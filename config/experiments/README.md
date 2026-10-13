@@ -1,0 +1,47 @@
+# config/experiments/ -- one file per experiment
+
+One experiment = one YAML file here, named `<stage>_<what>.yaml` (for example `filter_cluster_full.yaml`).
+It holds everything that makes this run different from the defaults in `config/base.yaml`, so the
+run can be repeated and reviewed before it starts. Show the file to the user before a long or paid run.
+
+Every GPU script takes it with `--exp`; a flag given on the command line overrides the file:
+
+```bash
+python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml
+python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --model qwen3-0.6b --limit 5   # smoke test
+```
+
+## Keys
+
+| Key | Used by | Meaning |
+|---|---|---|
+| `description` | all | What the experiment is for, in a sentence or two (optional). |
+| `stage` | all | The stage this experiment runs: `filter`, `gap`, `vectors` or `steer`. The script refuses a file of another stage. |
+| `model` | all | A key of `config/models.yaml` (`qwen3-32b`), never a Hugging Face id. |
+| `tag` | all | The run's tag: the run folder is `data/runs/<stage>/<date>_<model>_<tag>/`. |
+| `backend` | filter | `local` (the original weights on a GPU) or `openrouter` (hosted, costs money). |
+| `answers_run` | gap, vectors | The filter run whose open answers are used, by run id (`filter/2026-10-05_qwen3-32b_full`). Default: the source run of the split. |
+| `split` | gap, vectors, steer | The split's name (`v1`): `data/splits/<name>/`. |
+| `gap_run` | vectors | The gap run whose margins weight the `wmean` vectors, by run id (`gap/<run id>`). Optional. |
+| `vectors_run` | steer | The vectors run, by run id (`vectors/caa/<run id>`). |
+| `papers` | all | Which papers: `limit` (N papers evenly spaced, or N per split group; `null` = all) and, for gap and steer, `splits` (the split groups; exactly one for steer). |
+| `grid` | all | The stage's own settings for this run: `mc_modes`, `n_shuffles` (filter), `workers` (filter on OpenRouter), `batch_size` (gap), `variants` (vectors), `vectors`, `layers`, `alphas`, `positions` (steer). |
+
+## Checks before a run
+
+Upstream results are named by run id, never by path. Before anything is loaded, the script checks
+that each upstream run (and the split's source run) exists, is complete (`status: complete` in its
+`run.json`) and used the same model as this experiment (by model name: `qwen/qwen3-32b` on OpenRouter
+and `Qwen/Qwen3-32B` on the cluster are both `qwen3-32b`; an upstream run from OpenRouter gets a
+warning). If not, it prints a warning and stops. A smoke test (`--limit` on the command line) only
+warns about another model and does not take the file's `tag` (its run is tagged `smoke<N>`), so the
+documented smoke test -- the same command plus `--model qwen3-0.6b --limit 5` -- runs against the
+real upstream runs without touching the real run's folder.
+
+The run's `run.json` records the experiment file and its sha256 (`experiment`).
+
+## Worked example
+
+`filter_cluster_full.yaml`: Step 1 on the cluster with the original Qwen3-32B weights, all 9,108
+papers, every MC mode (collaborator_swap only for the papers that have the question), two shuffles.
+The run folder will be `data/runs/filter/<date>_qwen3-32b_cluster_full/`.

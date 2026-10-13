@@ -1,0 +1,29 @@
+---
+paths:
+  - "data/**"
+---
+# Data and runs
+
+## Folders and their rules
+| Folder | Holds | Rule |
+|---|---|---|
+| data/external/ | the old team's release files | read only |
+| data/prepared/ | Step 0 output: papers and MC questions | rebuilt only on purpose |
+| data/splits/<name>/ | split.csv + card.json (source run, bins, fractions, seed) | frozen once a run used it; a new split gets a new name |
+| data/runs/<stage>/<run_id>/ | every result | written once, never edited; new settings → new run |
+| data/runs/vectors/<method>/<run_id>/ | vector runs, grouped by method | same |
+| data/cache/ | resume caches | deletable; never a result |
+| data/INDEX.md | one line per run | rebuilt in full from the run.json files by common/runs.py; never edited by hand |
+
+## Run folders
+- run_id = <date>_<model>_<tag>, e.g. 2026-10-12_qwen3-32b_cluster-open. A comparison run: <date>_compare-<name>.
+- Every run folder has run.json (settings, upstream run ids, input sha256, the git commit of the code, torch and transformers versions), a generated README.md (every file and column explained) and its own figures/.
+- Upstream results are referenced by run id, never by path. Before running, the code checks that each one exists, is complete and used the same model.
+- Splits are created only by scripts/split/make.py. No stage creates a split by itself.
+- When files move, update the paths inside run.json in place and add nothing else.
+
+## Columns and metrics
+- Every column a stage writes is explained in the "Metrics" table of that stage's README.md or, for shared metrics, in src/elm/authorship/metrics/README.md. The architecture test fails otherwise.
+
+## Cluster copies
+- Run folders made on the cluster leave scratch as soon as the job ends: ALL of /scratch is deleted on the first Tuesday of every month (RC scratch policy).

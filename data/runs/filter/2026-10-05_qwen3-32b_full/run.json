@@ -1,0 +1,118 @@
+{
+  "run_id": "2026-10-05_qwen3-32b_full",
+  "created": "2026-10-05T11:17:11",
+  "date": "2026-10-05",
+  "step": "step1_filter",
+  "backend": "openrouter",
+  "model": "qwen/qwen3-32b",
+  "settings": {
+    "backend": "openrouter",
+    "model": "qwen/qwen3-32b",
+    "decoding": {
+      "temperature": 0.0,
+      "mc_max_tokens": 5,
+      "open_max_tokens": 96,
+      "reasoning_enabled": false,
+      "logprobs": true,
+      "top_logprobs": 5
+    },
+    "limit": null,
+    "n_shuffles": 2,
+    "seed": 42,
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "prompts_sha256": {
+      "open_question.json": "611c755bd69f014ed1a24427e0cf789c81577ec20149c12eb058778a34df1a61",
+      "mc_recognition.txt": "cafdb9d841a79b1ea551aa34ea2c0c31591febfad7e1f3dc3c2bc242257b7ca0",
+      "mc_no_title.txt": "beedd890167f1c4ace6319a868733981ad5b5e08479275d207a3cb9d7fc7dc7d"
+    }
+  },
+  "migrated": "2026-10-05: moved from data/results/step1_filter/openrouter/ to this layout; the columns provider and cache_key were added from the raw cache",
+  "upstream_runs": [],
+  "git_commit": null,
+  "code_warning": "the project is not a git repository: the code version is not recorded",
+  "updated": "2026-10-05T11:18:30",
+  "providers": {
+    "DeepInfra": 34177,
+    "Tenstorrent": 18961,
+    "SiliconFlow": 10618
+  },
+  "decoding": {
+    "temperature": 0.0,
+    "mc_max_tokens": 5,
+    "open_max_tokens": 96,
+    "reasoning_enabled": false,
+    "logprobs": true,
+    "top_logprobs": 5
+  },
+  "mc_modes": [
+    "random_field",
+    "same_field_swap",
+    "no_title"
+  ],
+  "n_shuffles": 2,
+  "n_papers": 9108,
+  "requests": {
+    "ok": 63756,
+    "failed_or_not_run": 0,
+    "expected": 63756
+  },
+  "inputs": [
+    {
+      "file": "data/prepared/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    {
+      "file": "data/prepared/mc_random_field.jsonl",
+      "sha256": "8d4e2394574f14fff022001dd045eab9470f87f3912c7aa2f15245c1c60bbb79"
+    },
+    {
+      "file": "data/prepared/mc_same_field_swap.jsonl",
+      "sha256": "62b069396f2eb842a63a21c4f177943c13fc83f0279a8ccd515e3091aa782ac7"
+    },
+    {
+      "file": "data/prepared/mc_no_title.jsonl",
+      "sha256": "b95e6697762114e6ff1f7b58cf3305a8b98a153479b42fbafcb6f2cdc7d3a80c"
+    }
+  ],
+  "prompts": [
+    {
+      "file": "config/prompts/open_question.json",
+      "sha256": "611c755bd69f014ed1a24427e0cf789c81577ec20149c12eb058778a34df1a61"
+    },
+    {
+      "file": "config/prompts/mc_recognition.txt",
+      "sha256": "cafdb9d841a79b1ea551aa34ea2c0c31591febfad7e1f3dc3c2bc242257b7ca0"
+    },
+    {
+      "file": "config/prompts/mc_no_title.txt",
+      "sha256": "beedd890167f1c4ace6319a868733981ad5b5e08479275d207a3cb9d7fc7dc7d"
+    }
+  ],
+  "status": "complete",
+  "one_line_result": "open perfect 1.4%; random_field both-right 69%; no_title control 36%; knows-but-can't-say 6,040 (plain rule) / 3,341 (strict rule)",
+  "result_sentences": [
+    "Open question: the model wrote the exact author list for only 1.4% of the 9,108 papers, and per citation bin this is very close to the old team's own Qwen3-32B run (1.45% overall there; 23.8% in the top bin `4097+` in both).",
+    "Multiple choice: `random_field` was right in both shuffles for 69% of the papers, but the `no_title` control (same options, title hidden) was still right for 36%, so a large part of that success comes from the look of the options, not from memory of the paper.",
+    "Knows-but-can't-say papers: 6,040 by the plain rule (`random_field` right twice, HR2 > 0.5) and 3,341 by the strict rule (also: the no-title control not right twice); `same_field_swap` was also run, `collaborator_swap` was not."
+  ],
+  "usage": {
+    "prompt_tokens": 23736717,
+    "completion_tokens": 402128,
+    "cost_usd": 2.4966,
+    "note": "summed from the 'usage' field of the raw responses (as billed by OpenRouter)"
+  },
+  "raw": {
+    "file": "raw.tar.gz",
+    "n_files": 63756,
+    "bytes": 11790121,
+    "sha256": "6fb3f8b0a31219fd84b76de4cc0792b71bf67d287932c21cea029eb1b458f6a4",
+    "verified": true,
+    "missing_in_cache": 0
+  },
+  "one_line_result_manual": "open perfect 1.4%; random_field both-right 69%; no_title control 36%; knows-but-can't-say 6,040 (plain rule) / 3,341 (strict rule)",
+  "result_sentences_manual": [
+    "Open question: the model wrote the exact author list for only 1.4% of the 9,108 papers, and per citation bin this is very close to the old team's own Qwen3-32B run (1.45% overall there; 23.8% in the top bin `4097+` in both).",
+    "Multiple choice: `random_field` was right in both shuffles for 69% of the papers, but the `no_title` control (same options, title hidden) was still right for 36%, so a large part of that success comes from the look of the options, not from memory of the paper.",
+    "Knows-but-can't-say papers: 6,040 by the plain rule (`random_field` right twice, HR2 > 0.5) and 3,341 by the strict rule (also: the no-title control not right twice); `same_field_swap` was also run, `collaborator_swap` was not."
+  ]
+}

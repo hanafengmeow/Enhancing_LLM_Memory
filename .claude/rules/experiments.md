@@ -1,0 +1,19 @@
+---
+paths:
+  - "config/**"
+  - "scripts/cluster/**"
+---
+# Planning and running experiments
+
+## Before a run
+- One experiment = one file in config/experiments/.
+- Before submitting any GPU job or paid run, even a short one, show the user the script, settings, papers and expected time, and wait for a yes. (2026-10-08: a job was submitted without asking.)
+- Smoke test first: the same command with qwen3-0.6b and --limit 5.
+- Paid API calls (OpenRouter) only when the user asked, after stating the papers, requests and estimated cost.
+- Results that later stages reuse (answers, groups, splits) must come from the same model setup as those stages: the cluster's original weights, not OpenRouter. (2026-10-08: only 10.6% of OpenRouter answers matched a local run word for word.)
+
+## While a run is going
+- Never cancel a running or queued experiment; to try other settings, queue another run and compare. Only exception: submit.sh cancels the waiting tasks of a chain that has finished. (2026-10-08: every result is informative.)
+
+## Where to run
+- GPU work runs on the Explorer cluster; its rules are in cluster.md and the procedure is the cluster skill.

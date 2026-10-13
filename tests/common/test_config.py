@@ -1,0 +1,51 @@
+"""Settings, models, experiment files and data paths (elm.common.config)."""
+
+import pytest
+
+from elm.common import config
+
+
+def test_base_yaml_has_one_section_per_stage():
+    cfg = config.load_config()
+    for section in ("prepare", "filter", "split", "gap", "vectors", "steer", "evaluation", "model", "paths"):
+        assert section in cfg, section
+    assert cfg["seed"] == 42
+    assert cfg["split"]["source_run"].startswith("filter/")                 # a run id, not a path
+
+
+def test_models_yaml_keys_name_the_models():
+    models = config.load_models()
+    for key in ("qwen3-32b", "qwen3-14b", "qwen3-8b", "qwen3-0.6b"):
+        assert set(models[key]) >= {"hf_id", "openrouter_id", "thinking"} and models[key]["thinking"] is False
+    assert models["qwen3-32b"]["hf_id"] == "Qwen/Qwen3-32B" and models["qwen3-32b"]["openrouter_id"] == "qwen/qwen3-32b"
+
+
+def test_data_folders_follow_the_layout():
+    data = config.ROOT / "data"
+    assert config.prepared_dir() == data / "prepared"
+    assert config.runs_dir("filter") == data / "runs" / "filter"
+    assert config.splits_dir() == data / "splits"
+    assert config.cache_dir("filter") == data / "cache" / "filter" and config.cache_dir("filter").is_dir()
+
+
+def test_prompts_are_read_from_config_prompts():
+    assert config.prompt_path("mc_recognition.txt") == config.ROOT / "config" / "prompts" / "mc_recognition.txt"
+    assert config.read_prompt("mc_2option.txt").rstrip().endswith("Answer:")
+
+
+def test_model_spec_takes_models_yaml_names_only():
+    assert config.model_spec("qwen3-32b")["hf_id"] == "Qwen/Qwen3-32B"
+    assert config.model_spec()["name"] == config.default_model() == "qwen3-8b"
+    with pytest.raises(config.ConfigError, match="models.yaml"):
+        config.model_spec("Qwen/Qwen3-32B")                                 # a Hugging Face id is not a name
+
+
+def test_load_experiment_checks_keys_and_stage(tmp_dir):
+    exp = config.load_experiment(config.ROOT / "config" / "experiments" / "filter_cluster_full.yaml", "filter")
+    assert exp["model"] == "qwen3-32b" and exp["backend"] == "local" and exp["grid"]["n_shuffles"] == 2
+    with pytest.raises(config.ConfigError, match="not 'gap'"):
+        config.load_experiment(config.ROOT / "config" / "experiments" / "filter_cluster_full.yaml", "gap")
+    bad = tmp_dir / "bad.yaml"
+    bad.write_text("stage: filter\nmodle: qwen3-32b\n", encoding="utf-8")
+    with pytest.raises(config.ConfigError, match="unknown keys"):
+        config.load_experiment(bad, "filter")

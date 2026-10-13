@@ -1,0 +1,35 @@
+# Enhancing_LLM_Memory
+
+NEU capstone: activation steering for long-tail authorship recall, built on the
+"Dreaming Up Authors" release (Zhong et al.). Single-user project, not shared. Git with a private
+GitHub repo comes after the reorganisation; until then there is no version control.
+Progress and next steps: @HANDOFF.md
+
+## Never
+- Never write under ../dataset/ (the old team's repo). Read only.
+- Never read, print or copy .env.
+- Never make a paid API call unless the user asked for that run in this conversation.
+- Never change data/external/, src/elm/vendor/, a finished run, or a split a run has used.
+- Never move, rename or delete project files without a plan the user approved.
+- Never install anything into the cluster home folder (~/.local), and never type the cluster password; see cluster.md.
+
+## Pipeline (same names in src/, scripts/, tests/ and data/)
+Step 0 prepare → Step 1 filter → split → Step 1.5 gap → Step 2 vectors → Step 3 steer → Step 4 evaluate
+
+## Rules by topic (.claude/rules/; each file loads by itself for the paths shown)
+| Before you…                                   | Read           | Loads by itself for                     |
+|-----------------------------------------------|----------------|-----------------------------------------|
+| create a file or folder                       | structure.md   | src/ scripts/ tests/ config/ notebooks/ |
+| write or change code                          | code.md        | src/ scripts/ tests/ notebooks/         |
+| read or write results, runs, splits           | data.md        | data/                                   |
+| plan or run an experiment (GPU, API)          | experiments.md | config/ scripts/cluster/                |
+| use the Explorer cluster                      | cluster.md     | scripts/cluster/ docs/cluster.md        |
+| write README, HANDOFF, decisions, stage docs  | docs.md        | any .md file                            |
+| say a task is done                            | done.md        | always loaded                           |
+
+## Skills (.claude/skills/)
+- add-rule: whenever the user asks to add, change or remember a rule. Rules never go into this file.
+- new-stage: whenever a new pipeline stage is added.
+- cluster: whenever work touches the Explorer cluster (connect, submit, watch, bring results back, rebuild after the purge).
+
+Subagents may not receive these files: when delegating, name the files they must read first.

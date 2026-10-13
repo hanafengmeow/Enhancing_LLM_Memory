@@ -1,0 +1,145 @@
+# Enhancing LLM Memory
+
+A language model often **knows** who wrote a paper (it picks the right author list in a multiple-choice question) but cannot **say** it (it fails the open question).
+This project tries to close that gap for Qwen3 models (currently Qwen3-32B) with **activation steering** -- adding a vector to the model's hidden states -- without retraining.
+It builds on the "Dreaming Up Authors" release (Zhong et al.) and uses the same papers, prompts and scoring rules, so our numbers can be compared with theirs.
+
+- Old team's repo (read-only, never edited): `/Users/hanafeng/Desktop/NEU/Capstone/dataset/dreaming-up-authors-code-v0`
+- Project plan: <https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g>
+- Current state and next steps: [HANDOFF.md](HANDOFF.md); research decisions: [docs/decisions.md](docs/decisions.md)
+
+## The pipeline
+
+The team's step names and the folder names used in `src/elm/stages/`, `scripts/`, `tests/stages/` and `data/runs/`:
+
+| Team name | Stage (folder) | What | Where | Status |
+|-----------|----------------|------|-------|--------|
+| Step 0    | `prepare`  | All 9,108 papers (13 citation bins, no sampling) and their multiple-choice (MC) questions. | laptop, CPU | done; `collaborator_swap` only 286 items |
+| Step 1    | `filter`   | Ask each MC question twice (shuffled) and the open question once; group the papers (knows but can't say / knows and says / does not know). | cluster GPU (or OpenRouter) | done via OpenRouter, Qwen3-32B; to redo on the cluster |
+| --        | `split`    | Choose the papers to steer once: build / tune / test, plus the already_right and unknown sets. | laptop, CPU | split `v1` |
+| Step 1.5  | `gap`      | Log-probability of the true author list vs the model's own answer: how far each paper is from being said. | cluster GPU | code ready, not run |
+| Step 2    | `vectors`  | Steering vectors from the build papers (contrast methods), plus random and old-style controls. | cluster GPU | code ready, not run |
+| Step 3    | `steer`    | Add a vector while the model answers the open question; sweep layers and strengths on tune, report on test. | cluster GPU | code ready, not run |
+| Step 4    | `evaluate` | Evaluate on held-out papers against random-vector controls. | GPU + CPU | not started |
+
+What each stage reads, writes and measures (every file and column) is in its README: `src/elm/stages/<stage>/README.md`.
+The shared scores (M, H, U, HR2, perfect, ...) are defined in [src/elm/authorship/metrics/README.md](src/elm/authorship/metrics/README.md).
+
+## Folder map
+
+```
+Enhancing_LLM_Memory/
+├── config/                  settings: base.yaml (one section per stage), models.yaml, prompts/, experiments/
+├── data/                    everything the code writes and reads (see data/README.md)
+│   ├── external/            the old team's release files (read only)
+│   ├── prepared/            Step 0 output: papers and MC questions
+│   ├── splits/              one folder per split
+│   ├── runs/                one folder per run, by stage (vectors: by method)
+│   └── cache/               resume caches (deletable)
+├── docs/                    decisions.md, cluster.md
+├── notebooks/               the Colab notebook for the filter stage
+├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs)
+├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
+│   ├── common/              settings and paths, run folders, file helpers
+│   ├── llm/                 talking to a model: local GPU, chat template, steering hook, OpenRouter
+│   ├── authorship/          the task: papers, questions/, distractors/, metrics/
+│   ├── stages/              one folder per stage: prepare, filter, split, gap, vectors, steer
+│   └── vendor/              code copied from the old team's repo (MIT; never edited)
+└── tests/                   pytest tests, mirroring src/elm/ (no GPU, no paid calls)
+```
+
+## How to run
+
+### Set up the laptop
+
+```bash
+cd Enhancing_LLM_Memory
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -e . --no-deps           # the package elm, from src/
+```
+
+### Step 0 -- prepare (laptop; already done)
+
+```bash
+.venv/bin/python scripts/prepare/build_questions.py
+.venv/bin/python scripts/prepare/fetch_collaborators.py            # network, resumable; needs S2_API_KEY to finish
+.venv/bin/python scripts/prepare/build_collaborator_questions.py
+```
+
+### Step 1 -- filter
+
+On the cluster (the answers later stages reuse must come from the original weights): see
+[docs/cluster.md](docs/cluster.md). In short, on a login node:
+
+```bash
+scripts/cluster/submit.sh --hours 1 --name smoke scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --model qwen3-0.6b --limit 5
+scripts/cluster/submit.sh --chain 4 --mail --name filter_cluster_full scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml
+```
+
+Via OpenRouter from the laptop (paid; only when asked -- costs and caveats in the filter README):
+
+```bash
+.venv/bin/python scripts/filter/run_openrouter.py --models qwen3-32b --limit 20
+```
+
+On Colab: `notebooks/colab_step1_filter.ipynb`. Summaries and comparisons (CPU):
+
+```bash
+.venv/bin/python scripts/filter/summarize.py [--run-dir data/runs/filter/<run id>]
+.venv/bin/python scripts/filter/compare_models.py [--name NAME]
+```
+
+### Split
+
+```bash
+.venv/bin/python scripts/split/make.py --name v2           # settings: config/base.yaml -> split
+```
+
+### Steps 1.5, 2 and 3 -- gap, vectors, steer (GPU)
+
+All three take `--exp` (an experiment file, see `config/experiments/README.md`), `--model` (a name
+from `config/models.yaml`), `--tag`, `--run-dir` (continue a run from another day), `--split-tag`
+(which `data/splits/<name>/`, default `v1`) and `--limit N` (smoke test: N papers per split group).
+Before loading the model they check every upstream run (the split's source run, the gap run, the
+vectors run): it must exist, be complete and come from the same model (a smoke test only warns
+about another model). Every run is resumable and writes a run folder with `run.json` and
+`README.md`, listed in `data/INDEX.md`. Smoke test with the small model first (minutes; the numbers
+mean nothing, it checks the plumbing):
+
+```bash
+python scripts/gap/run.py       --model qwen3-0.6b --limit 5 --tag smoke
+python scripts/vectors/build.py --model qwen3-0.6b --limit 5 --tag smoke --gap-run gap/<date>_qwen3-0.6b_smoke
+python scripts/steer/run.py     --model qwen3-0.6b --limit 3 --tag smoke --vectors-run vectors/caa/<date>_qwen3-0.6b_smoke --layers 0 8 --alphas 2
+```
+
+On the cluster, replace `python` with `scripts/cluster/submit.sh [--chain N] --name NAME` in the same
+commands. The full steer procedure (tune sweep, then test and already_right) is in the steer README.
+
+### Tests
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+Some tests are optional and skip themselves when a package is missing (`torch`, `transformers`,
+`jinja2`). They download the Qwen3-8B *tokenizer* once (15 MB, into `.cache/` inside the project)
+and run the model code on a tiny random model on the CPU. No test needs a GPU or an API key.
+
+## Conventions
+
+- **Stages have names, not numbers**, the same in `src/elm/stages/`, `scripts/`, `tests/stages/` and `data/runs/`. Scripts are thin (parse arguments, call one pipeline function); the logic lives in `src/elm/`.
+- **One folder per run**: `data/runs/<stage>/<date>_<model>_<tag>/` with `run.json` (all settings, upstream run ids, inputs with sha256, the code version, torch / transformers versions and the GPU) and a generated `README.md` (every column explained). `data/INDEX.md` is rebuilt from all run cards. Runs are resumable and never overwritten by other settings: the scripts stop and ask for a new `--tag`.
+- **Upstream results are named by run id** (`filter/2026-10-05_qwen3-32b_full`), never by path, and checked before a run (exists, complete, same model).
+- **Model names are the keys of `config/models.yaml`** (`qwen3-32b`), never Hugging Face ids. One experiment = one file in `config/experiments/`.
+- **Splits are made only by `scripts/split/make.py`** and frozen once a run used them.
+- **`data/external/` and `src/elm/vendor/` are never edited; the old repo is never written to.**
+- **Settings live in `config/`** (`base.yaml`, `models.yaml`, `experiments/`), not in the code. Same seed everywhere (`seed: 42`).
+- Where new files go, and the code rules, are checked by `tests/test_architecture.py`.
+
+## Things worth knowing
+
+- **Our scoring equals the old team's**: the same M, H, U and HR2 on 9,096 of 9,108 papers of their released Qwen3-32B and Mistral-24B answers; in the other 12 the *old* run had a wrong true-author list (metrics README).
+- **Semicolon lists.** The old repo has two name splitters; only the one used for the open models understands `Name; Name`. The scorer adds that rule on top of the vendored code.
+- **"The authors are: ..."** is *not* cleaned away by the old team's rule (only "Authors: ..."). We keep it that way to stay comparable.
+- **30 papers have last-name-only authors** in the data and cannot be scored as correct by a normal answer; they are kept, not dropped (prepare README, "Known data caveats").

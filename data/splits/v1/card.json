@@ -1,0 +1,35 @@
+{
+  "name": "v1",
+  "created": "2026-10-07",
+  "source_run": "filter/2026-10-05_qwen3-32b_full",
+  "bins": [
+    "257-512",
+    "513-1024",
+    "1025-2048",
+    "2049-4096"
+  ],
+  "group": "knows_but_cant_say",
+  "fractions": {
+    "build": 0.5,
+    "tune": 0.1,
+    "test": 0.4
+  },
+  "seed": 42,
+  "n_unknown": 300,
+  "group_rule": {
+    "build, tune, test": "group_strict == <group>, split per citation bin (sorted ids, seeded shuffle, cut by fractions)",
+    "already_right": "group == knows_and_says",
+    "unknown": "a seeded sample of n_unknown papers with group == does_not_know"
+  },
+  "counts": {
+    "build": 472,
+    "tune": 94,
+    "test": 377,
+    "already_right": 148,
+    "unknown": 300
+  },
+  "split_sha256": "ce538655a66602febea04dab7b681b8257ab0ff6c23ea00a6fc71ae863e7513e",
+  "changes": [
+    "2026-10-08: split groups renamed sanity -> already_right and negative -> unknown (docs/decisions.md); same papers"
+  ]
+}

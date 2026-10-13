@@ -1,0 +1,46 @@
+"""What Step 0 (prepare) leaves for the later stages in data/prepared/: the papers (papers_9108.csv,
+read with ``authorship.papers.load_candidate_papers``) and the MC questions (mc_<mode>.jsonl)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from ...authorship.papers import PAPER_COLUMNS, PAPERS_FILE, mc_file_name
+from ...common.config import prepared_dir
+from ...common.files import read_jsonl
+from .items import FELL_BACK_KEY, MC_ITEM_KEYS
+
+# Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
+WRITTEN_COLUMNS = {
+    PAPERS_FILE: tuple(PAPER_COLUMNS),
+    mc_file_name("<mode>"): MC_ITEM_KEYS + (FELL_BACK_KEY,),
+}
+
+
+def papers_file() -> Path:
+    """data/prepared/papers_9108.csv"""
+    return prepared_dir() / PAPERS_FILE
+
+
+def mc_file(mode: str) -> Path:
+    """data/prepared/mc_<mode>.jsonl"""
+    return prepared_dir() / mc_file_name(mode)
+
+
+def load_mc_items(modes: list[str]) -> dict[str, dict[str, dict]]:
+    """``{mode: {paper_id: item}}`` from data/prepared/mc_<mode>.jsonl.
+
+    A mode whose file does not exist yet is left out (with a printed note),
+    so a run can start before every MC file is built. A file may also cover
+    only some papers (collaborator_swap while the fetch is still going); the
+    filter stage then asks that mode only for the papers it has.
+    """
+    out = {}
+    for mode in modes:
+        file = mc_file(mode)
+        if not file.exists():
+            print(f"[filter] NOTE: {file.name} does not exist yet -> mode '{mode}' is skipped for now. "
+                  "Build it and run the same command again to add it.")
+            continue
+        out[mode] = {it["paper_id"]: it for it in read_jsonl(file)}
+    return out

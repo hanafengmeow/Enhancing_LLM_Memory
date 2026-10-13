@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+tests/**/.tmp_*/
+
+# Secrets: the OpenRouter and Semantic Scholar keys live in .env and must never be committed.
+# (.env.example is the empty template and IS committed.)
+.env
+
+# macOS
+.DS_Store
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# NOTE: the result files of the runs (data/runs/**/*.jsonl, *.csv) are NOT ignored on purpose.
+# GPU runs are expensive, so their outputs are kept in the repo.
+
+# Local caches (for example the tokenizer downloaded by the tests)
+.cache/
+
+# Resume caches (one small file per request). Not committed: every finished run keeps
+# its own raw responses in <run folder>/raw.tar.gz, which IS committed (the largest so
+# far is 12 MB; ignore a run's archive here by hand if one ever grows past 50 MB).
+data/cache/
+
+# Log of the background Semantic Scholar fetch (scripts/prepare/fetch_collaborators.py)
+data/prepared/collaborators_fetch.log
+
+# Per-paper difference tensors of the vectors stage (hundreds of MB for a 32B model). The
+# aggregated vectors (vectors_*.pt, about 1 MB each) ARE committed.
+data/runs/vectors/**/diffs_*.pt

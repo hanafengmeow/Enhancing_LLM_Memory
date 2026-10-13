@@ -1,0 +1,73 @@
+# Enhancing LLM Memory -- the settings of every stage, one section per stage.
+# Paths are relative to the project root unless absolute. Models: config/models.yaml.
+# One experiment's own settings: config/experiments/ (see its README.md).
+
+seed: 42
+
+paths:
+  external: data/external          # read-only copies of the old team's release files
+  data: data                       # prepared/, splits/, runs/<stage>/, cache/<stage>/, INDEX.md
+  prepared: data/prepared          # Step 0 output: the candidate papers + their multiple-choice items
+  # Only used locally by scripts/prepare/, to borrow the old team's
+  # distractor-building code. Never written to.
+  old_repo: /Users/hanafeng/Desktop/NEU/Capstone/dataset/dreaming-up-authors-code-v0
+
+model:
+  default: qwen3-8b                # a key of config/models.yaml, used when no --model is given
+  dtype: bfloat16
+  max_new_tokens: 96               # same as the old team (up to ~20 authors)
+  fallback: qwen3-14b              # if too few papers pass the filter
+  # Thinking is set per model in models.yaml (always off, like the old team's open-model runs).
+
+evaluation:
+  # How an open answer is scored (shared by every stage; the old team's config.yaml -> evaluation).
+  # A true author counts as matched only at match levels L1-L4 (last name + first initial).
+  match_level_threshold: 4
+  recall_failure_threshold: 0.5    # HR2 above this = "can't say"
+
+prepare:                           # Step 0
+  # No sampling: every one of the 9,108 papers is a candidate, in all 13
+  # citation bins. This way no bin is judged from a lucky or unlucky sample,
+  # and the filter shows where the "knows but can't say" zone is for each model.
+  bins: ["0-2", "3-4", "5-8", "9-16", "17-32", "33-64", "65-128", "129-256", "257-512", "513-1024", "1025-2048", "2049-4096", "4097+"]
+  per_bin: all                     # "all" = every paper in the bin; or a number = random sample of that size
+  # The four multiple-choice constructions asked by the filter stage:
+  #   random_field       wrong options = random authors of the same field (easy)
+  #   same_field_swap    wrong options = true list with ONE name replaced by a field author
+  #   no_title           CONTROL: the random_field options, but the question hides the title.
+  #                      A model that is still right here is using surface cues, not memory.
+  #   collaborator_swap  hardest: ONE name replaced by a real co-author of the first author
+  #                      (needs scripts/prepare/fetch_collaborators.py + build_collaborator_questions.py;
+  #                      skipped by the filter until its file exists)
+  mc_modes: [random_field, same_field_swap, no_title, collaborator_swap]
+
+filter:                            # Step 1
+  n_shuffles: 2                    # ask each MC question twice with shuffled options
+  knows_rule: all_correct          # "knows" = right in every shuffle
+
+split:                             # between Step 1 and Step 1.5; made only by scripts/split/make.py
+  # Which filter run gives the paper groups (a run id: <stage>/<run id>), and which papers we steer.
+  source_run: filter/2026-10-05_qwen3-32b_full
+  group: knows_but_cant_say        # of group_strict (random_field right twice, no-title control not, HR2 > 0.5)
+  bins: ["257-512", "513-1024", "1025-2048", "2049-4096"]   # or "all"
+  fractions: {build: 0.5, tune: 0.1, test: 0.4}           # per citation bin, seeded
+  n_unknown: 300                   # does_not_know papers (same bins): the "unknown" set, for the old-style baseline vector
+
+gap:                               # Step 1.5: log-probability of the TRUE author list (and of the model's own answer)
+  batch_size: 8                    # prompts of similar length are batched together
+
+vectors:                           # Step 2
+  # CAA (contrastive activation addition) methods, the default (stages/vectors/methods/):
+  #   one_swap    MC with 2 options: true list vs the true list with ONE name swapped (same_field_swap distractor)
+  #   all_swap    MC with 2 options: true list vs a list with ALL names swapped (random_field distractor)
+  # Not CAA, never built by default and never in the same run as CAA:
+  #   open_names  ("contrast B") open answer replayed: first token of each name, matched minus hallucinated.
+  #               Only on purpose, in its own run: --variants open_names --tag open_names
+  variants: [one_swap, all_swap]
+  aggregations: [mean, wmean, median, pca]
+  n_random_controls: 3
+
+steer:                             # Step 3
+  layers: every_4th                # which layers to try on the tune split ("every_4th", "all", or a list)
+  alphas: [1, 2, 4, 8]             # the vector is multiplied by alpha (alpha 0 = no steering, always run)
+  positions: all                   # "all" positions, or "generated_only" (prompt untouched)

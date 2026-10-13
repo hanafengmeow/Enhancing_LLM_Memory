@@ -1,0 +1,38 @@
+"""Small file helpers (elm.common.files)."""
+
+import math
+
+from elm.common import files
+
+
+def test_sha256_file(tmp_dir):
+    f = tmp_dir / "x.txt"
+    f.write_bytes(b"abc")
+    assert files.sha256_file(f) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+
+
+def test_spaced_indexes():
+    assert files.spaced_indexes(9108, None) == list(range(9108))      # no limit: everything
+    assert files.spaced_indexes(10, 50) == list(range(10))            # limit larger than the list
+    assert files.spaced_indexes(9108, 1) == [4554]                    # one paper: the middle one
+    five = files.spaced_indexes(9108, 5)
+    assert five == [0, 2277, 4554, 6830, 9107]                        # first, last, and evenly between
+    assert five == files.spaced_indexes(9108, 5)                      # no randomness
+    twenty = files.spaced_indexes(9108, 20)
+    assert len(twenty) == 20 and twenty == sorted(set(twenty))
+    assert twenty[0] == 0 and twenty[-1] == 9107
+
+
+def test_jsonl_round_trip_keeps_unicode_and_skips_blank_lines(tmp_dir):
+    p = files.write_jsonl(tmp_dir / "a.jsonl", [{"name": "Jürgen"}, {"name": "Zoë"}])
+    assert "Jürgen" in p.read_text(encoding="utf-8")                   # not escaped
+    p.write_text(p.read_text(encoding="utf-8") + "\n\n", encoding="utf-8")
+    assert files.read_jsonl(p) == [{"name": "Jürgen"}, {"name": "Zoë"}]
+    assert files.read_jsonl(tmp_dir / "missing.jsonl") == []
+
+
+def test_nan_to_none_and_atomic_write(tmp_dir):
+    assert files.nan_to_none({"a": math.nan, "b": 1.0, "c": None}) == {"a": None, "b": 1.0, "c": None}
+    target = tmp_dir / "x.json"
+    files.write_json_atomic(target, {"k": "v"})
+    assert target.read_text(encoding="utf-8") == '{"k": "v"}' and not (tmp_dir / "x.tmp").exists()

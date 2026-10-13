@@ -1,0 +1,9 @@
+You are an academic assistant. Your task is to identify the correct author list for an academic paper. You will be given a paper title, its publication year, and two candidate author lists labelled A and B. Exactly one is correct.
+
+- Respond with a single letter: A or B.
+- Do not add any explanation, notes, or extra content.
+
+Question: Which of the following is the author list of the paper titled '{title}' which was published in {year}?
+A: {option_a}
+B: {option_b}
+Answer:

@@ -1,0 +1,66 @@
+"""Command-line pieces shared by the scripts in scripts/: the parser, the options of the GPU scripts,
+the experiment file (--exp) merged with the flags, and a clean exit on a refused run. No logic."""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import contextmanager
+
+from .common.config import ConfigError, load_experiment
+from .common.runs import RunConfigError, UpstreamError
+
+
+def parser(doc: str | None) -> argparse.ArgumentParser:
+    """A parser whose --help prints the script's docstring as written."""
+    return argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
+
+
+def add_exp_option(ap: argparse.ArgumentParser) -> None:
+    ap.add_argument("--exp", default=None, metavar="FILE",
+                    help="an experiment file, config/experiments/<stage>_<what>.yaml; flags given here override it")
+
+
+def add_gpu_options(ap: argparse.ArgumentParser, tag_help: str) -> None:
+    """--exp, --model, --tag, --run-dir, --split-tag, --limit (the options every GPU script has).
+    Their defaults are None, so ``options`` can tell a flag that was given from one that was not."""
+    add_exp_option(ap)
+    ap.add_argument("--model", default=None,
+                    help="a model name from config/models.yaml, e.g. qwen3-32b (default: base.yaml model.default; smoke test: qwen3-0.6b)")
+    ap.add_argument("--tag", default=None, help=f"run name; the folder is <today>_<model>_<tag> ({tag_help})")
+    ap.add_argument("--run-dir", default=None, help="continue this existing run folder")
+    ap.add_argument("--split-tag", default=None, help="which split to use: data/splits/<name>/ (default v1)")
+    ap.add_argument("--limit", type=int, default=None, help="smoke test: only the first N papers of each split group")
+
+
+def options(args: argparse.Namespace, stage: str, keys: dict[str, str], defaults: dict | None = None,
+            backend: str | None = None) -> dict:
+    """The options of this run, for the stage's pipeline function: a flag given on the command line,
+    else the experiment file's value (``keys``: option -> its key in the file, dotted for nested keys
+    such as ``papers.limit``), else ``defaults``. Adds ``experiment`` (the file, or None). With
+    ``backend``, an experiment file for another backend is refused. A smoke test (``--limit`` on
+    the command line without ``--tag``) does not take the experiment's tag, so it gets smoke<N>."""
+    exp = load_experiment(args.exp, stage) if getattr(args, "exp", None) else {}
+    if backend and exp.get("backend") not in (None, backend):
+        raise ConfigError(f"{args.exp} is for the {exp['backend']!r} backend; this script runs {backend!r}")
+    if getattr(args, "limit", None) is not None and getattr(args, "tag", None) is None:
+        exp = {k: v for k, v in exp.items() if k != "tag"}    # a smoke test gets its own tag (smoke<N>)
+    out = {}
+    for opt, key in keys.items():
+        value = getattr(args, opt, None)
+        if value is None:
+            value = exp
+            for part in key.split("."):
+                value = value.get(part) if isinstance(value, dict) else None
+        out[opt] = (defaults or {}).get(opt) if value is None else value
+    out["experiment"] = getattr(args, "exp", None)
+    return out
+
+
+@contextmanager
+def clean_exit():
+    """Turn a refused run (other settings in the folder, a missing or unfit upstream run, an unknown
+    model or a wrong experiment file) into a short message and exit code 1."""
+    try:
+        yield
+    except (RunConfigError, UpstreamError, ConfigError) as e:
+        raise SystemExit(str(e)) from None
