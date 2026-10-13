@@ -30,12 +30,14 @@
 
 ## Next
 1. CAA redesign (user, 2026-10-13): the first CAA experiment is redone from scratch; the 10/8 cluster runs
-   (vectors, firstlook, screens) were only a cluster test, not copied back, not used. A staged design was proposed
-   to the user on 2026-10-13 (re-measure on the cluster, contrasts and checks, score-only screen, answers, test);
-   waiting for the user's decisions; plan, expert audit and open questions in docs/discussions/caa/. The
-   proposal (~/Downloads/Project_Proposal.pdf) and the code differ in ~30 places (list in the same folder).
-2. When the user says go: Step 1 on the cluster for all 9,108 papers (config/experiments/filter_cluster_full.yaml,
-   `submit.sh --chain 2`; about 7.5 h at the trial's speed), then split v2, and the CAA stages on it.
+   were only a cluster test, not used. Plan v2 (docs/discussions/caa/, start at README.md) was revised after an
+   eight-auditor review and a consistency check the same day; it waits for the user's nine decisions
+   (plan_v2.md section 9). Nothing has run and no v2 code exists. After the OK: code in five streams
+   (background agents), a 30-minute speed test, then the measure stage; every GPU job is shown to the user first.
+2. The measure stage of plan v2 (new questions on the cluster for all 9,108 papers) replaces the plain Step 1 run
+   (config/experiments/filter_cluster_full.yaml) if the user approves plan v2.
+3. Agree with Minyan before the measure stage is submitted: the proposal gives recognition measurement to
+   Minyan, and the measure stage runs levels L1-L2 of that ladder (plan_v2_files_and_reuse.md section 8).
 
 ## Later (not CAA)
 Parked topics, one folder each, with what was decided and what is open: docs/discussions/README.md

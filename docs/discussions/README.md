@@ -11,7 +11,7 @@ HANDOFF.md. This folder keeps what was discussed around them: ideas, plans, open
 
 | Topic | Status (2026-10-13) | Folder |
 |---|---|---|
-| CAA redesign | Current focus. Plan under discussion; the list of ~30 places where the submitted proposal and the code differ. | [caa/](caa/) |
+| CAA redesign | Current focus. Plan v2, revised after an eight-auditor review, waits for nine decisions by the user; the list of 30 places where the submitted proposal and the code differ. | [caa/](caa/) |
 | ITI | Not deprioritised (user, 2026-10-13); parked while the CAA experiment is redesigned; no code yet. | [iti/](iti/) |
 | Retrieve vs fabricate | The user's idea (2026-10-08): probe whether the model is making a name up or retrieving it, then steer on that. The design, a new metric and four algorithms were only proposed; nothing run. | [retrieve_vs_fabricate/](retrieve_vs_fabricate/) |
 | BiPO | Promised in the submitted proposal (3.4.4); no code; parked. Settle per-token vs whole-list log-probability first. | [bipo/](bipo/) |
