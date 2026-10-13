@@ -7,7 +7,8 @@ paths:
 | Kind | Place |
 |---|---|
 | Current state, next steps, open questions | HANDOFF.md (under 80 lines, loaded every session; update it at the end of each work session) |
-| Research decisions with date and reason | docs/decisions.md (append only; mark tentative ones) |
+| Research decisions that are current, with date and reason | docs/decisions.md (current decisions only: edit or delete a line when it changes, git keeps the old versions; mark tentative ones) (2026-10-13: user) |
+| Topics under discussion, now or later (plans, ideas, open questions per topic) | docs/discussions/<topic>/, README.md first, each item marked decided or proposed with its source (2026-10-13: user) |
 | Rules for Claude | .claude/rules/<topic>.md, added with the add-rule skill |
 | What a stage does, reads, writes and records | src/elm/stages/<stage>/README.md |
 | Shared metric definitions | src/elm/authorship/metrics/README.md |

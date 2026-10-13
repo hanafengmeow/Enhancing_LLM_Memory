@@ -1,8 +1,8 @@
 # Enhancing_LLM_Memory
 
 NEU capstone: activation steering for long-tail authorship recall, built on the
-"Dreaming Up Authors" release (Zhong et al.). Single-user project, not shared. Git with a private
-GitHub repo comes after the reorganisation; until then there is no version control.
+"Dreaming Up Authors" release (Zhong et al.). Single-user project, not shared. Private GitHub repo:
+hanafengmeow/Enhancing_LLM_Memory (since 2026-10-13). Topics under discussion: docs/discussions/.
 Progress and next steps: @HANDOFF.md
 
 ## Never
@@ -25,6 +25,8 @@ Step 0 prepare → Step 1 filter → split → Step 1.5 gap → Step 2 vectors �
 | plan or run an experiment (GPU, API)          | experiments.md | config/ scripts/cluster/                |
 | use the Explorer cluster                      | cluster.md     | scripts/cluster/ docs/cluster.md        |
 | write README, HANDOFF, decisions, stage docs  | docs.md        | any .md file                            |
+| start any task (skills, parallel agents, git) | working.md     | always loaded                           |
+| think about, plan or discuss the research     | research.md    | always loaded                           |
 | say a task is done                            | done.md        | always loaded                           |
 
 ## Skills (.claude/skills/)
