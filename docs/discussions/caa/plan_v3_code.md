@@ -4,6 +4,20 @@
 corrected), waiting for the user's OK.** Companion of [plan_v3.md](plan_v3.md). Nothing here exists yet except
 where marked "exists". The rules it follows: structure.md (homes), code.md, data.md.
 
+## 0. Where a version lives (user's question of 2026-10-14)
+
+- **Code has no version folders.** One implementation per job; a new approach replaces the old one in place, and
+  git keeps every earlier version. Any finished run can be reproduced by checking out the commit recorded in its
+  run.json, so old code is not kept "just in case". Two kinds that both exist (random-name options for the old
+  test, real-team options for the new one) are two files, not two versions of one file.
+- **Versions live in data and configs.** A new split is a new name (data/splits/v2/); a new rule set is a new
+  label run; a new experiment is a new config file whose tag says what it is (`v3-measure`, `v3-screen-a`), and
+  every run folder carries the date, the model and that tag. Nothing under data/runs/ is ever overwritten.
+- **Plans and decisions are versioned as documents**: plan_v3.md replaces plan_v2.md (archived), decisions.md holds
+  only current decisions, git holds the history.
+- **Everything measured is kept** (data.md): per paper, per setting, per candidate, per token, so a later change of
+  a rule or metric never needs a new GPU run.
+
 ## 1. Principles
 
 1. **One setting is data, not code.** A steering setting (kind, method, aggregation, seed, layer, strength,
@@ -204,8 +218,7 @@ output format; 5 needs all.
 | measure | open answers (9,108) + team multiple choice (9,108 x 4 orders) | 1 h + 1-2 h batched |
 | gap | 20 candidates x 9,108 papers (+ own first name) | 1.5-2 h |
 | vectors | C1 (12 texts) + C2 (4 texts) on about 1,200 build papers; states on tune and control papers | 1-2 h |
-| screen A | 512 real settings + 640 controls, 300 papers, score path with the prompt cache | 6-8 h |
-| screen B | 8 cells x (8 real + 30 controls + 8 -v), 600 papers; positions for the top 2; first names | 8-12 h |
+| screen (one pass if it fits in about 3 jobs after the speed test; else two rounds keeping 16 cells; user 2026-10-14) | one pass: 512 real + 2,560 controls on 600 papers; two rounds: A = 512 real + 640 controls on 300 papers, B = 16 cells with full controls, -v, positions, on 600 papers | one pass 15-51 h; two rounds about 17-25 h |
 | tune | 3 settings x 13 conditions x 600 papers, full answers | 10-12 h |
 | test | 1 setting x 13 conditions x about 1,600 papers | 10-12 h |
 
@@ -251,11 +264,11 @@ Changing data/prepared/ needs the user's decision (data.md).
 |---|---|---|
 | 1 | delete methods/old_style.py, the vectors step that builds it, the `CONTROLS` registry, `model.fallback`, `--logprob-run` | C0 is not used (decision 2026-10-13); dead code |
 | 2 | `scripts/filter/summarize.py` and `write_run_card` refuse to rewrite a complete run (with `--rebuild-check`) | data.md: finished runs are never edited |
-| 3 | `split.default` in base.yaml, read by cli.py and the pipelines | "v1" is hard-coded in six places and cli.py |
+| 3 | (not now, user 2026-10-14) the hard-coded default split name "v1" stays; every v3 experiment file names its split explicitly (`split: v2`), so the default is never relied on | a convenience only |
 | 4 | base.yaml default model qwen3-32b; the steer docstring; the README folder map | stale |
 | 5 | split `llm/local.py`, `steer/pipeline.py`, `filter/runner.py` by job | they will pass 300 lines |
 | 6 | one loader of papers by part and group (label stage), used by every later stage | one group definition |
-| 7 | distractors share one interface; the kind is a field of the item; the candidates come from the same distractor | real_team and coauthor without editing a dispatcher |
+| 7 | the new kinds (real_team, coauthor) get their own files and their own item builder (stages/prepare/team_items.py; coauthor later), separate from the old option builders (random_field, same_field_swap, prepare/items.py), which stay untouched for the record of the 10/5 run; the kind is a field of the item; the candidates come from the real_team builder with n = 19 | user, 2026-10-14: keep the new option building apart from the old |
 | 8 | vectors carry a kind in manifest.csv; steer selects by kind; position modes and the baseline id owned once | controls never enter a method grid by accident; names owned once |
 | 9 | `data.md`: collaborators_cache is the only copy of the Semantic Scholar fetch, not deletable | the rule calls caches deletable |
 | 10 | retire bench_model.py's own prompts and the Colab notebook; check_gpu.py takes models.yaml names | rule compliance |

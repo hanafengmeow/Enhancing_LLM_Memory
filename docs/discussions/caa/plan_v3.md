@@ -288,6 +288,9 @@ pushes are also tried.
 
 ## 7. Screens, tuning, test (steps 5-8)
 
+- **One pass or two rounds** (user, 2026-10-14): one pass over the whole grid with full controls on all tune papers
+  is at least as accurate and is chosen if the speed test shows it fits in about three 8-hour jobs; otherwise two
+  rounds, with 16 cells (not 8) kept after screen A. Every per-paper, per-setting score is stored either way.
 - **Screen A** (fast score, tune targets 200 + guard 50 + control 50): {C1, C2} x 4 aggregations x every 4th layer
   x 4 strengths x +v, `p1_and_generated`; per (layer, strength) cell 10 random directions shared by all vectors.
   Kept: settings whose effect beats all 10 random controls in their cell; cells ranked by the best real setting's
