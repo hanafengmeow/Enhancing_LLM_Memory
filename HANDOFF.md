@@ -21,7 +21,7 @@
 | Stage | State | Where |
 |---|---|---|
 | prepare (Step 0) | done; collaborator_swap only 286 items (Semantic Scholar key rejected) | data/prepared/ |
-| filter (Step 1) | done via OpenRouter, Qwen3-32B, all 9,108 papers. Cluster: a 100-paper trial (11% of open answers match OpenRouter word for word, 91% same strict group) | data/runs/filter/2026-10-05_qwen3-32b_full/; cluster: data/runs/filter/2026-10-08_qwen3-32b_smoke100/ |
+| filter (Step 1) | done via OpenRouter, Qwen3-32B, all 9,108 papers. Cluster: a 100-paper trial (11% of open answers match OpenRouter word for word, 91% same strict group) | data/runs/filter/2026-10-05_qwen3-32b_full/; the trial stays on scratch, not copied back (user, 10/13), so it is gone after 11/03 |
 | split | v1 from the OpenRouter run: build 472 / tune 94 / test 377 / already_right 148 / unknown 300 | data/splits/v1/ |
 | gap (Step 1.5) | code tested on a tiny model (CPU); never run on a GPU | -- |
 | vectors (Step 2) | only a cluster test on 2026-10-08 (CAA on v1, unfair controls); discarded by the user on 2026-10-13; redesign in docs/discussions/caa/ | -- (left on /scratch, not used) |
