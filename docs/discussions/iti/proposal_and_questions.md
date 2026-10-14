@@ -32,17 +32,17 @@ How the K and α values got in:
 
 | When (UTC) | What | Label |
 |---|---|---|
-| 2026-10-08 09:35-09:38 | The assistant listed missing implementation details, including "ITI 读哪个位置、K 取哪些值" (which position ITI reads, which K). The user (09:38): "这个不管" (leave these out). | Decided (user, 2026-10-08): no implementation details |
+| 2026-10-08 09:35-09:38 | The assistant listed missing implementation details, including "which position ITI reads, which values K takes". The user (09:38): "don't bother with this" (leave these out). | Decided (user, 2026-10-08): no implementation details |
 | 2026-10-08 10:21 | The assistant proposed default values K ∈ {16, 48, 96}, α ∈ {5, 10, 15} and asked for a nod. | Proposed (assistant, 2026-10-08) |
-| 2026-10-08 10:23 | The user: "proposal 改" (change the proposal). She did not comment on the values. | Decided (user): change the proposal, not the code |
-| 2026-10-08 10:35 | The assistant: "你没改默认值，就按我上次提的写了" (you did not change the defaults, so I wrote mine). | The numbers themselves were never confirmed by the user |
+| 2026-10-08 10:23 | The user: "change the proposal". She did not comment on the values. | Decided (user): change the proposal, not the code |
+| 2026-10-08 10:35 | The assistant: "you did not change the defaults, so I wrote it the way I proposed last time". | The numbers themselves were never confirmed by the user |
 
 ## 2. Four questions prepared for the professor
 
-Proposed (assistant, session B, 2026-10-08 15:41 UTC), for that day's meeting. The user had asked: "那今天开会是不是
-可以重点 讲下 iti 的构造？" (should today's meeting focus on how ITI is built?). The assistant gave three reasons: CAA's
+Proposed (assistant, session B, 2026-10-08 15:41 UTC), for that day's meeting. The user had asked: "So in today's meeting, should we focus
+on explaining how ITI is built?". The assistant gave three reasons: CAA's
 design was settled; ITI is the next method (10/26-11/9) with the most open choices; the professor brought up ITI
-on 10/5 ("ITI 是教授 10/5 主动提的"). It also offered 3 slides (no answer).
+on 10/5 ("the professor brought up ITI unprompted on 10/5"). It also offered 3 slides (no answer).
 **No record of the professor's answers was found in the sources.**
 
 1. **What data should the probes use?** Now: the MC texts, where the model judges a list it is shown. This may find
@@ -63,12 +63,12 @@ The assistant added that, if the professor agreed with question 1 or 2, a senten
 submitting". **Conflict:** Canvas shows the proposal had already been submitted at 14:59:54Z, before this 15:41 message.
 
 The user then asked two questions (15:47); the answers (15:48, Proposed explanations):
-- "我们每道题没有对的平均和错的平均好像 就 2 次？" (we have no true mean and false mean per paper, only 2 texts?):
+- "It seems that for each question we have no true average and false average, just 2 times?" (that is: no true mean and false mean per paper, only 2 texts?):
   yes, 2 texts per side, but d = (h1 - h2) + (h3 - h4) = 2 x [mean(h1, h3) - mean(h2, h4)] already is "true mean minus
   false mean". The two texts per side cancel letter and position bias; the real averaging is across the build papers.
   Ways to get more texts per side: use both false-list versions (4 per side), several false lists per paper, or the
   open-answer contrast (which averages over the names in one answer, for example 2 true vs 3 made-up names).
-- "一个共享方向够不够 ... 没理解" (did not understand "is one shared direction enough"): shared = the same vector for every
+- "'is one shared direction enough' ... didn't understand": shared = the same vector for every
   paper at test time. Example: paper A's authors are "Zhang San, Li Si", paper B's are "Smith, Lee". If v held "Zhang
   San", asking about B would also push toward Zhang San, which is wrong. So v can only hold something both papers can
   use, such as "retrieve from memory, do not invent" ("how to retrieve, not which authors"). Two made-up examples of
@@ -79,8 +79,8 @@ The user then asked two questions (15:47); the answers (15:48, Proposed explanat
 ## 3. "Our ITI" (Proposed (assistant, 2026-10-08 17:10 UTC), not confirmed)
 
 Background: the user's own idea, "probe whether the model is making up or retrieving, then push based on that"
-(15:51), and her request for the high level first: "你这些东西都还有点太具体 我感觉我们 iti 方向 high level 还没有搞清楚"
-(17:05: this is still too specific; our ITI direction is not clear at the high level). Details, data and math are in
+(15:51), and her request for the high level first: "all of this is still a bit too specific; I feel we
+have not yet figured out our ITI direction at the high level" (17:05). Details, data and math are in
 [../retrieve_vs_fabricate/](../retrieve_vs_fabricate/).
 
 | | ITI (three sentences) | Ours (one to one) |

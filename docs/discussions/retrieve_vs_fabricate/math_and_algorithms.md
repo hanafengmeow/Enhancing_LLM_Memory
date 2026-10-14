@@ -1,9 +1,9 @@
 # Retrieve vs fabricate: math notes and four algorithms
 
 Everything here is **Proposed (assistant, session B 16e4e147, 2026-10-08), not decided**. Nothing has been run.
-The user asked for it twice: "回答以上问题的同时思考下数学上是不是有优化推导这类的可以帮助到我们" (17:05 UTC: while
-answering, think about whether math, such as optimisation derivations, can help us) and "这里面有算法可以提升的不？"
-(17:53 UTC: can the algorithms be improved?). The answer to the second came at 21:36 UTC (a usage limit paused the
+The user asked for it twice: "while answering the questions above, think about whether there is
+math, such as optimisation derivations, that could help us" (17:05 UTC) and "is there anything algorithmic in here that
+can be improved?" (17:53 UTC). The answer to the second came at 21:36 UTC (a usage limit paused the
 session from 17:53 to 21:35).
 
 ## Math notes (17:10 UTC)
@@ -127,5 +127,5 @@ cluster test, not used (docs/decisions.md); see [../caa/](../caa/). All four sta
 2. Algorithms 2 and 3 on top of 1, at almost no extra cost.
 3. Algorithm 4 separately; the newest and the most likely core contribution.
 
-The assistant ended with: "要不要我先把算法 1 的具体计算步骤写出来，看能不能直接接到现有的 screen 里？" (shall I write out
-the steps of algorithm 1 and see whether it plugs into the existing screen?). **Not answered** in the sources.
+The assistant ended with: "shall I first write out the concrete computation
+steps of algorithm 1, to see whether it plugs directly into the existing screen?". **Not answered** in the sources.

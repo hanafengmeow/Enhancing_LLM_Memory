@@ -80,8 +80,8 @@ separate check; many NeurIPS/ICLR papers have no DOI.
 
 ## 5. Mistakes and corrections in that session
 
-- The assistant first said to keep using "your institution's LibKey" for citation checks (04:49). The user asked "啥是我们
-  机构的 libkey?" (what is our institution's LibKey?). The assistant explained (04:57): LibKey (Third Iron) finds
+- The assistant first said to keep using "your institution's LibKey" for citation checks (04:49). The user asked "what is our
+  institution's LibKey?". The assistant explained (04:57): LibKey (Third Iron) finds
   full-text links through a library's subscriptions; the organisation's admin asks for the "Scholarly Full Text
   Article Access with LibKey" connector, but that connector was not connected in the session, so the earlier advice
   was wrong. Free alternatives named: Crossref/DOI, Semantic Scholar, OpenAlex, arXiv.

@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | What happened | In session A (78154130) on 2026-10-08 the user pasted the Explorer cluster password into the chat (before 08:42 UTC). The assistant did not use it. At 08:42 it said the password is now stored in the conversation file under `~/.claude/projects/…` and was sent with the chat, and advised changing it in the university account system today; passwords should be typed only in the browser terminal, never in the chat. |
-| Later | At 14:11 UTC the user wrote "我密码弄好了" (my password is done / sorted). This came right after the assistant asked her to type the password into a terminal tab for a code sync, so it most likely means she typed it there (inferred). No source says the password was changed. |
+| Later | At 14:11 UTC the user wrote "I've got my password done" (the original can mean done or sorted out). This came right after the assistant asked her to type the password into a terminal tab for a code sync, so it most likely means she typed it there (inferred). No source says the password was changed. |
 | Open | Whether the password was changed. Ask the user. Never repeat or use the password (CLAUDE.md: never type the cluster password; `.claude/rules/cluster.md`). |
 
 ## 2. Was the email to Research Computing sent?

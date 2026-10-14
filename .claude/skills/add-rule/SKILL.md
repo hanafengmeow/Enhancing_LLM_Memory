@@ -1,6 +1,6 @@
 ---
 name: add-rule
-description: Use whenever the user asks to add, change or remember a rule or convention for the Enhancing_LLM_Memory project ("加规则", "以后都要…", "记住…", "这个错误别再犯", "from now on", "always/never do X"). Decides where the rule belongs (a topic rule file, a test, memory, docs/decisions.md or nowhere), shows the exact edit, and writes it only after the user agrees. Never adds rules to CLAUDE.md.
+description: Use whenever the user asks to add, change or remember a rule or convention for the Enhancing_LLM_Memory project ("add a rule", "from now on always…", "remember…", "don't make this mistake again", "from now on", "always/never do X"; the user often writes these in Chinese). Decides where the rule belongs (a topic rule file, a test, memory, docs/decisions.md or nowhere), shows the exact edit, and writes it only after the user agrees. Never adds rules to CLAUDE.md.
 ---
 
 # Adding a rule

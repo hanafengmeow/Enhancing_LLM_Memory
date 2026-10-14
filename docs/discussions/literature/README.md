@@ -2,7 +2,7 @@
 
 **Status:** Archived reference, not decisions. On 2026-10-08 (16:08 UTC, session B 16e4e147) the user asked the
 assistant to study all related papers carefully, check whether the "retrieve vs fabricate" plan is feasible, find
-problems and fixes, and look for bold new methods and gaps ("你要大胆创新！！找 gap！！"). The assistant started four
+problems and fixes, and look for bold new methods and gaps ("Be boldly innovative!! Find gaps!!"). The assistant started four
 read-only research agents; their reports came back between 16:33 and 16:42 UTC. The originals lived only in a
 temporary folder. Each file below keeps the full report text; the prompt is replaced by a one-paragraph summary.
 The agents marked what they could not check as UNVERIFIED; nobody re-checked their papers afterwards.

@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: Use whenever the user corrects Claude or repeats a complaint about how Claude works or explains ("我之前说过", "又", "没看懂", "说清楚", "没上下文", "跑偏", "以后", "反省", "you did it again"). Finds the rule or memory that should have prevented the mistake, makes it concrete with the failing sentence and the corrected one, and tells the user in one line what changed. Never skips the fix of the current answer.
+description: Use whenever the user corrects Claude or repeats a complaint about how Claude works or explains ("I said this before", "again", "I didn't understand", "say it clearly", "no context", "off track", "from now on", "reflect on this", "you did it again"; the user often writes these in Chinese). Finds the rule or memory that should have prevented the mistake, makes it concrete with the failing sentence and the corrected one, and tells the user in one line what changed. Never skips the fix of the current answer.
 ---
 
 # Learning from a correction

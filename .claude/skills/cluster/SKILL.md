@@ -1,6 +1,6 @@
 ---
 name: cluster
-description: Use whenever work touches the Explorer HPC cluster for the Enhancing_LLM_Memory project ("集群", "cluster", "H200", "Explorer", "OOD", "提交任务", "sbatch", "跑在 GPU 上", "下载模型"). Step-by-step playbook for connecting, checking the environment, getting the code there, submitting and chaining jobs, watching them, bringing results back through git, and rebuilding the environment or the model cache.
+description: Use whenever work touches the Explorer HPC cluster for the Enhancing_LLM_Memory project ("cluster", "H200", "Explorer", "OOD", "submit a job", "sbatch", "run it on the GPU", "download the model"; the user often writes these in Chinese). Step-by-step playbook for connecting, checking the environment, getting the code there, submitting and chaining jobs, watching them, bringing results back through git, and rebuilding the environment or the model cache.
 ---
 
 # Working on the Explorer cluster

@@ -25,7 +25,7 @@ proposal (checked by SHA-256). 2.1 was then expanded with the papers from the la
 venue from memory). Compiles with 0 errors; the text runs to about 2.6 pages. 2.5 (Minyan) still cites the deleted
 Section 3.3 (`\ref{sec:recognition}`, shown as "Section ??"); the user said to leave it (2026-10-13).
 
-Citations: the user said checking can wait (session C, 2026-10-12: "这个可以不那么急？先弄好也不是不行"); the assistant
+Citations: the user said checking can wait (session C, 2026-10-12: "this need not be so urgent? getting it done first is not a bad idea either"); the assistant
 offered to check the few D3 citations by hand when needed. Warnings, mostly BibTeX "missing pages or publisher":
 41 (B, 06:08) and 58 (B, 06:39); later that morning the Overleaf log showed 64-65 warnings of all kinds. The .bib
 entries were not checked one by one against DBLP (B, 06:03: the assistant stopped checking to start writing).
@@ -61,16 +61,16 @@ entries were not checked one by one against DBLP (B, 06:03: the assistant stoppe
 
 | Decision | Quote or wording |
 |---|---|
-| Edit only `sigconf.tex`, never Minyan's `main_minyanxu.tex` | "先不管他的文件 只关注我让你打开的这个" (05:47) |
-| Introduction: no example paper, no 36% no-title limitation, no own preliminary results; "knowledge is stored" as a short paragraph that states cited conclusions; nothing that is not in the prior paper's main text; RQs from a real understanding of the research, not copied from slides | replies at 05:55; "这个论文正文没有的东西不要写" |
-| Slides are not a source; use the discussion records and code | "我要说多少次 slide 不管" (09:11) |
+| Edit only `sigconf.tex`, never Minyan's `main_minyanxu.tex` | "leave that file alone for now; focus only on the one I asked you to open" (05:47) |
+| Introduction: no example paper, no 36% no-title limitation, no own preliminary results; "knowledge is stored" as a short paragraph that states cited conclusions; nothing that is not in the prior paper's main text; RQs from a real understanding of the research, not copied from slides | replies at 05:55; "don't write anything that is not in the main text of that paper" |
+| Slides are not a source; use the discussion records and code | "how many times do I have to say it: ignore the slides" (09:11) |
 | 3.4: each method under its own subheading; detailed, with the +/- table | 06:42, 06:58 |
-| No implementation details; no Step 1 results | "这个不管" (09:38) |
-| Add -v; no cross-paper baseline vector | "那就加" (09:11); "不用" (09:20) |
+| No implementation details; no Step 1 results | "don't bother with this" (09:38) |
+| Add -v; no cross-paper baseline vector | "then add it" (09:11); "no need" (09:20) |
 | Step 1.5 is not named: the harder co-author lures go into the knowledge check, the list log-probability into BiPO | 09:11 |
 | Do not change hana's parts to fit teammates' sections | 07:58 |
-| Fix everything the reviewer pass found | "全部改" (09:43) |
-| Change the proposal, not the code | "proposal 改" (10:23) |
+| Fix everything the reviewer pass found | "change everything" (09:43) |
+| Change the proposal, not the code | "change the proposal" (10:23) |
 
 Whether these carry over to D3 is not stated.
 

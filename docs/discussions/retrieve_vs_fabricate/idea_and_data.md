@@ -7,9 +7,8 @@ All times are UTC, session B (16e4e147), 2026-10-08, unless another source is na
 Raised by the user (15:51), after she said the assistant was only copying methods from papers and should design
 from our own problem and data:
 
-> 我们难道不可以去探测更可能是编造还是要去寻找自己的记忆 然后按这个去推呢？
-> (Couldn't we probe whether the model is more likely making a name up or trying to retrieve it from memory, and
-> then push based on that?)
+> Couldn't we probe whether the model is more likely making a name up or trying to retrieve it from memory, and
+> then push based on that?
 
 ## 2. The first concrete plan (Proposed (assistant, 15:54), not decided)
 
@@ -141,8 +140,8 @@ Sampling more answers per paper was also suggested by the reports; the user late
 
 | Time | The user asked | Answer given |
 |---|---|---|
-| 16:08 | Where is the proposal wrong? ("说明 proposal 里写的不对 在哪个部分写的啊？") | 3.4.1, open-answer contrast: the text is right, but only 55 build papers qualify and the risk is not stated. No change made. |
-| 16:51 | "所以我还是没能理解你研究半天的结论是啥" (what is the conclusion?) | One sentence, see [metric_and_framing.md](metric_and_framing.md) |
-| 17:05 | "可是我们不是本来就在模型已有的知识里去提高 recall 吗？" (aren't we raising recall within existing knowledge anyway?) | Yes; the unknown group is a test that tells a "retrieve" direction from a "confidence" direction. Made-up example: X and Y both raise M from 0.15 to 0.25 on target papers; on unknown papers X raises H from 5.7 to 7, Y does not, so Y is the one we want. |
-| 17:05 | "我们不是本来就 step1 筛选过模型是有知识的才去做 steering 吗？" (Step 1 already checked the knowledge) | Step 1 shows the model can recognise the list, not how close it is to saying it; see the rank argument in [math_and_algorithms.md](math_and_algorithms.md). |
-| 17:14 | "所以只能用那种本来就很随机偶尔能答对某个 但答不对完整的论文？" (so only papers answered partly right by chance?) | Within one answer, yes (55 build + 517 outside); the data in section 4 suggests they are not random; section 6 lists contrasts that need no mixed answers. |
+| 16:08 | Where is the proposal wrong? ("So that means the proposal has it wrong; in which part is it written?") | 3.4.1, open-answer contrast: the text is right, but only 55 build papers qualify and the risk is not stated. No change made. |
+| 16:51 | "so I still don't understand what the conclusion of all your research is" | One sentence, see [metric_and_framing.md](metric_and_framing.md) |
+| 17:05 | "but aren't we raising recall within the model's existing knowledge in the first place?" | Yes; the unknown group is a test that tells a "retrieve" direction from a "confidence" direction. Made-up example: X and Y both raise M from 0.15 to 0.25 on target papers; on unknown papers X raises H from 5.7 to 7, Y does not, so Y is the one we want. |
+| 17:05 | "didn't we already use Step 1 to keep only papers the model has knowledge of before doing steering?" | Step 1 shows the model can recognise the list, not how close it is to saying it; see the rank argument in [math_and_algorithms.md](math_and_algorithms.md). |
+| 17:14 | "so we can only use papers that are answered fairly randomly, occasionally getting one name right but never the full list?" | Within one answer, yes (55 build + 517 outside); the data in section 4 suggests they are not random; section 6 lists contrasts that need no mixed answers. |

@@ -16,8 +16,8 @@ HR2 = (H + U) / (M + H + U), with M = true authors named, H = made-up names, U =
 
 ## 2. The user's direction
 
-Raised by the user (17:05): "指标可以不用 hr2 啊 我们自己新设立一个指标主要是针对参考 iti 方法的" (the metric need not be
-HR2; we can set up our own metric, modelled mainly on the ITI method). The exact form is open.
+Raised by the user (17:05): "the metric doesn't have to be HR2; we can set up a new metric of
+our own, mainly drawing on the ITI method". The exact form is open.
 
 ## 3. Proposed metric: Truth x Info (Proposed (assistant, 17:10), not confirmed)
 
@@ -50,7 +50,7 @@ many true names a random same-field list of the same length hits).
 
 ### 4.1 The one-sentence conclusion (Proposed, 16:53)
 
-Asked "所以我还是没能理解你研究半天的结论是啥" (I still don't get your conclusion), the assistant answered: nobody has shown
+Asked "so I still don't understand what the conclusion of all your research is", the assistant answered: nobody has shown
 that steering can make a model say long-tail facts it cannot say; our target group (recognises but cannot recall) is
 the case most likely to work, so success would be new. The user's idea works with one change: the probe decides
 **when** to push; **where** to push is chosen by whether the true list becomes more likely, not along the probe.
@@ -106,6 +106,6 @@ proposal after this, and Canvas shows it had been submitted at 14:59:54Z anyway.
 
 | Decision | Quote | Label |
 |---|---|---|
-| Scope is steering only; teammates' directions and multiple sampling are out | "不需要考虑他们的东西 我说的就是 steering 多次采样别人的方向不要管" (16:51) | Decided (user, 2026-10-08) |
-| Settle the high level before details | "你这些东西都还有点太具体 我感觉我们 iti 方向 high level 还没有搞清楚" (17:05) | Decided (user, 2026-10-08) |
-| Be bold, find gaps, aim for a top venue | "你要大胆创新！！找 gap！！你的目标是要发顶刊！！" (16:08) | Instruction from the user |
+| Scope is steering only; teammates' directions and multiple sampling are out | "no need to consider their stuff; what I mean is steering; multiple sampling is someone else's direction, leave it alone" (16:51) | Decided (user, 2026-10-08) |
+| Settle the high level before details | "all of this is still a bit too specific; I feel we have not yet figured out our ITI direction at the high level" (17:05) | Decided (user, 2026-10-08) |
+| Be bold, find gaps, aim for a top venue | "Be boldly innovative!! Find gaps!! Your goal is to publish in a top venue!!" (16:08) | Instruction from the user |

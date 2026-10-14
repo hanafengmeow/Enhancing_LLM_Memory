@@ -81,7 +81,7 @@ def clean_generated_text(text: str | None) -> str:
         return ""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
     text = re.sub(r"(?i)^(the\s+)?authors?\s*(of[^:]*)?:\s*", "", text.strip())
-    text = text.strip().strip('"').strip("'").lstrip(";,，；").strip()
+    text = text.strip().strip('"').strip("'").lstrip(";,\uff0c\uff1b").strip()
     return text
 
 

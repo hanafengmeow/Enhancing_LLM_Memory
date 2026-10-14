@@ -4,7 +4,7 @@ Doc: "Enhancing LLM Memory Team Tracker",
 https://docs.google.com/document/d/156954reCTw6X8a25PasUAsXsRt2u_hEwzIOIczck8eI (also in HANDOFF, Links). Tabs:
 Team Tracker (`t.0`); Hana -> Oct 1 (a sub-tab); Oct8 (`t.tpw5f9oqa4vr`).
 
-Why a Google Doc: "老师不用 lark" (the advisor does not use Lark), so the tracker moved from Lark (session D,
+Why a Google Doc: "the advisor doesn't use Lark", so the tracker moved from Lark (session D,
 58531d5f, 2026-10-08 15:10 UTC). Decided (user, 2026-10-08).
 
 ## 1. Oct8 tab: the update of 2026-10-08 (three open issues)
@@ -41,8 +41,8 @@ Copied from the first page of the Lark tracker without its Plan/Gantt part (sess
 | Lark side | A mis-click added an empty child row under Meeting Log #01 in Lark; it was undone (back to 5 records), but the Lark page shows "Modified Today". | Done; for information |
 | Unanswered question | The user sent the path `Enhancing_LLM_Memory/`; the assistant asked what she wanted done with it. | Not answered |
 
-Formatting: Decided (user, 2026-10-08 15:28, session D): "所有标题都小一号 然后不要有 emoji" (all headings one size
-smaller, no emoji). Applied: title 23pt -> 18pt, section headings 17pt -> 14pt, emoji removed.
+Formatting: Decided (user, 2026-10-08 15:28, session D): "make all headings one size
+smaller, and no emoji". Applied: title 23pt -> 18pt, section headings 17pt -> 14pt, emoji removed.
 
 ## 3. Hana -> Oct 1 tab
 

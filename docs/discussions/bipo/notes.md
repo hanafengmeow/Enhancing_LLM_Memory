@@ -41,9 +41,9 @@ Source: `~/Downloads/Project_Proposal.pdf` (submitted 2026-10-08T14:59:54Z), sec
 |---|---|---|
 | y- = the model's own wrong answer | Decided 2026-10-07 ("It is the error the model actually makes") | docs/decisions.md |
 | y- must be the cluster model's own answer, not the OpenRouter answer (only 10.6% of OpenRouter answers match a local run word for word; "BiPO pushes away someone else's wrong answer") | Rule since 2026-10-08 | `.claude/rules/experiments.md`; session A (78154130), 2026-10-08 08:27 |
-| Train only at the two best CAA layers; β and epochs on tune | Proposed (assistant, 2026-10-08 10:21); written in after the user's general "proposal 改"; the user never commented on the values | session B |
-| Use the per-token average for list log-probabilities | Proposed (assistant) in the reviewer pass (09:41, data-checked); the user answered "全部改" (change everything, 09:43) | session B |
-| One `bipo.py` with an option for the negative (own wrong answer or a one-swap false list); each BiPO run in its own folder; changing the construction = a new run | Answer (08:27) to the user's question "那这个是单独在给 bipo 的 data 文件夹下吗？因为可能后面我们会修改 bipo 的构造方式？" (08:23); now in docs/decisions.md (2026-10-08, "a method with its own pipeline (e.g. BiPO) gets its own folder"), `.claude/rules/code.md` and `.claude/rules/structure.md` | session A |
+| Train only at the two best CAA layers; β and epochs on tune | Proposed (assistant, 2026-10-08 10:21); written in after the user's general "change the proposal"; the user never commented on the values | session B |
+| Use the per-token average for list log-probabilities | Proposed (assistant) in the reviewer pass (09:41, data-checked); the user answered "change everything" (09:43) | session B |
+| One `bipo.py` with an option for the negative (own wrong answer or a one-swap false list); each BiPO run in its own folder; changing the construction = a new run | Answer (08:27) to the user's question "So does this go in a separate data folder just for BiPO? Because we might change how BiPO is constructed later?" (08:23); now in docs/decisions.md (2026-10-08, "a method with its own pipeline (e.g. BiPO) gets its own folder"), `.claude/rules/code.md` and `.claude/rules/structure.md` | session A |
 
 ## 3. Open: per-token or whole-list log-probability?
 
