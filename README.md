@@ -5,7 +5,8 @@ This project tries to close that gap for Qwen3 models (currently Qwen3-32B) with
 It builds on the "Dreaming Up Authors" release (Zhong et al.) and uses the same papers, prompts and scoring rules, so our numbers can be compared with theirs.
 
 - Old team's repo (read-only, never edited): `/Users/hanafeng/Desktop/NEU/Capstone/dataset/dreaming-up-authors-code-v0`
-- Project plan: <https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g>
+- Team plan from before the proposal (Lark): <https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g>
+- Current CAA plan: docs/discussions/caa/plan_v3.md (proposed 2026-10-13)
 - Current state and next steps: [HANDOFF.md](HANDOFF.md); research decisions: [docs/decisions.md](docs/decisions.md)
 
 ## The pipeline
@@ -17,9 +18,9 @@ The team's step names and the folder names used in `src/elm/stages/`, `scripts/`
 | Step 0    | `prepare`  | All 9,108 papers (13 citation bins, no sampling) and their multiple-choice (MC) questions. | laptop, CPU | done; `collaborator_swap` only 286 items |
 | Step 1    | `filter`   | Ask each MC question twice (shuffled) and the open question once; group the papers (knows but can't say / knows and says / does not know). | cluster GPU (or OpenRouter) | done via OpenRouter, Qwen3-32B; to redo on the cluster |
 | --        | `split`    | Choose the papers to steer once: build / tune / test, plus the already_right and unknown sets. | laptop, CPU | split `v1` |
-| Step 1.5  | `gap`      | Log-probability of the true author list vs the model's own answer: how far each paper is from being said. | cluster GPU | code ready, not run |
-| Step 2    | `vectors`  | Steering vectors from the build papers (contrast methods), plus random and old-style controls. | cluster GPU | code ready, not run |
-| Step 3    | `steer`    | Add a vector while the model answers the open question; sweep layers and strengths on tune, report on test. | cluster GPU | code ready, not run |
+| Step 1.5  | `gap`      | Log-probability of the true author list vs the model's own answer: how far each paper is from being said. | cluster GPU | tested on a tiny model only; not run on a GPU |
+| Step 2    | `vectors`  | Steering vectors from the build papers (contrast methods), plus random controls. The old-style cross-paper vector is still in the code but not used (decision 2026-10-13). | cluster GPU | only a cluster test on 10/8, discarded; being redesigned (docs/discussions/caa/) |
+| Step 3    | `steer`    | Add a vector while the model answers the open question; sweep layers and strengths on tune, report on test. | cluster GPU | only a cluster test on 10/8, discarded; being redesigned |
 | Step 4    | `evaluate` | Evaluate on held-out papers against random-vector controls. | GPU + CPU | not started |
 
 What each stage reads, writes and measures (every file and column) is in its README: `src/elm/stages/<stage>/README.md`.

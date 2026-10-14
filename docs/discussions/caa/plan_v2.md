@@ -1,8 +1,8 @@
 # CAA experiment, plan v2: overview
 
-**Status: Proposed (assistant, 2026-10-13), not decided; being refocused** (user, 2026-10-13: it drifted toward measuring
-recognition; steering only, no teammate coordination). Nothing in this plan has run. The user decides the
-points in section 9 before any code is written. This version revises the draft that eight expert auditors
+**Withdrawn (2026-10-13):** the user judged that this plan drifted toward measuring recognition instead of testing
+steering; it is replaced by [plan_v3.md](plan_v3.md) (proposed). Its nine decisions in section 9 are withdrawn, and
+the teammate coordination is dropped (steering only). Kept until plan v3 is approved, then archived. This version revises the draft that eight expert auditors
 reviewed on 2026-10-13, and was then checked for consistency by a review agent (record:
 [audit_2026-10-13.md](audit_2026-10-13.md)).
 

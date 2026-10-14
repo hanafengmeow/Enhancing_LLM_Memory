@@ -1,5 +1,7 @@
 # CAA plan v2: contrasts, vectors, steering, controls
 
+**Withdrawn (2026-10-13):** replaced by [plan_v3.md](plan_v3.md) (proposed). Kept until plan v3 is approved, then archived.
+
 **Status: Proposed (assistant, 2026-10-13), not decided.** Overview, terms and decisions: [plan_v2.md](plan_v2.md).
 Stages here: vectors, screen, pre-register, confirm, test, selective steering (plan_v2.md 4).
 

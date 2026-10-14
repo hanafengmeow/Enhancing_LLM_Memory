@@ -7,33 +7,26 @@ coordination in plan v2 is dropped (user: steering only). Nothing has run and no
 
 | File | What |
 |---|---|
-| [plan_v2.md](plan_v2.md) | overview: why, questions, definitions, stage map, gates, timeline, decisions |
-| [plan_v2_measurement.md](plan_v2_measurement.md) | split v2, speed test, measure stage, label stage |
-| [plan_v2_steering.md](plan_v2_steering.md) | contrasts, aggregation, strength, positions, controls; vectors, screen, confirm, test |
-| [plan_v2_metrics.md](plan_v2_metrics.md) | metrics per stage, endpoints, chance correction, statistics |
-| [plan_v2_files_and_reuse.md](plan_v2_files_and_reuse.md) | outputs, code, reuse, parallel work, pre-mortem, departures from the proposal |
+| [plan_v3.md](plan_v3.md) | **the current proposal**: steering only, six steps, four questions for the user |
+| [plan_v2.md](plan_v2.md) | withdrawn: overview of plan v2 |
+| [plan_v2_measurement.md](plan_v2_measurement.md) | withdrawn: split v2, speed test, measure stage, label stage |
+| [plan_v2_steering.md](plan_v2_steering.md) | withdrawn: contrasts, aggregation, strength, positions, controls; vectors, screen, confirm, test |
+| [plan_v2_metrics.md](plan_v2_metrics.md) | withdrawn: metrics per stage, endpoints, chance correction, statistics |
+| [plan_v2_files_and_reuse.md](plan_v2_files_and_reuse.md) | withdrawn: outputs, code, reuse, parallel work, pre-mortem, departures from the proposal |
 | [audit_2026-10-13.md](audit_2026-10-13.md) | the audit and the verdict on each point; sources in audit_2026-10-13_sources/ |
 | [proposal_vs_code_2026-10-13.md](proposal_vs_code_2026-10-13.md) | 30 places where the submitted proposal and the code differ |
 
-## Decided (user)
+## Decisions and open questions
 
-| Date | Decision |
-|---|---|
-| 2026-10-13 | Redo the first CAA experiment from scratch; the 10/8 cluster runs were only a test and are not used. |
-| 2026-10-13 | All 13 citation bins (tentative; decision 2 would make it final); no "popular" or "medium" band defined in advance. |
-| 2026-10-13 | No old-style cross-paper vector (C0), not even as a control. |
-| 2026-10-13 | ITI is not deprioritised; parked while CAA is redesigned. |
-| 2026-10-08 | Never cancel a run; show every GPU job before submitting it. |
-| 2026-10-08 | CAA = the 2-option multiple-choice contrast; the open-answer contrast is a separate method. |
-| 2026-10-07 | BiPO's unwanted answer = the model's own wrong answer. |
+- Current decisions: [../../decisions.md](../../decisions.md) (CAA rows: 10/07 split; 10/08 what counts as CAA
+  and the vector folders; 10/13 redesign, all bins, no old-style vector, ITI parked, steering only, the research
+  question as the user defined it).
+- Open questions for the user: [plan_v3.md](plan_v3.md), section "Waiting for the user". Plan v2's nine decisions
+  are withdrawn.
 
-## Proposed (assistant, 2026-10-13), not decided
+## Raised by the user (2026-10-13)
 
-The nine decisions in plan_v2.md section 9: what "recognised" means; split v2; the measure stage and the speed test;
-OpenAlex for post-cutoff papers; Update 1 scope; endpoint and guard margins; the thinking baseline; a shared
-measurement with Minyan; the fallback headline.
-
-## Raised by the user (2026-10-13) and where plan v2 answers it
+Short answers were given in chat on 2026-10-13; the long versions below are in the withdrawn plan v2 files.
 
 | Question | Where |
 |---|---|

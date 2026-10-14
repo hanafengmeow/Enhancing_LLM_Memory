@@ -30,11 +30,11 @@
 
 ## Next
 1. CAA redesign (user, 2026-10-13): the first CAA experiment is redone from scratch; the 10/8 cluster runs
-   were only a cluster test, not used. Plan v2 (docs/discussions/caa/) drifted toward measuring recognition
-   (user, 10/13); a leaner, steering-focused version was proposed in chat on 10/13 and replaces plan v2 after
-   the user's OK. Nothing has run and no v2 code exists. Every GPU job is shown to the user first.
-2. The measure stage of plan v2 (new questions on the cluster for all 9,108 papers) replaces the plain Step 1 run
-   (config/experiments/filter_cluster_full.yaml) if the user approves plan v2.
+   were only a cluster test, not used. Plan v2 drifted toward measuring recognition (user, 10/13) and is
+   withdrawn; plan v3 (docs/discussions/caa/plan_v3.md, steering only) waits for the user's OK on four
+   questions. Nothing has run and no new code exists. Every GPU job is shown to the user first.
+2. Steps 1-2 of plan v3 (open question and the improved multiple choice on the cluster, all 9,108 papers) replace
+   the plain Step 1 run (config/experiments/filter_cluster_full.yaml) if the user approves plan v3.
 
 ## Later (not CAA)
 Parked topics, one folder each, with what was decided and what is open: docs/discussions/README.md

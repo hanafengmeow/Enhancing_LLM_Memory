@@ -1,5 +1,7 @@
 # CAA plan v2: files, reuse, parallel work, risks, departures from the proposal
 
+**Withdrawn (2026-10-13):** replaced by [plan_v3.md](plan_v3.md) (proposed). Kept until plan v3 is approved, then archived.
+
 **Status: Proposed (assistant, 2026-10-13), not decided.** Overview, terms and decisions: [plan_v2.md](plan_v2.md).
 
 ## 1. What each stage writes, and who reads it

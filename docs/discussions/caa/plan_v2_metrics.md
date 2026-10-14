@@ -1,5 +1,7 @@
 # CAA plan v2: metrics per stage, endpoints, statistics
 
+**Withdrawn (2026-10-13):** replaced by [plan_v3.md](plan_v3.md) (proposed). Kept until plan v3 is approved, then archived.
+
 **Status: Proposed (assistant, 2026-10-13), not decided.** Overview, terms and decisions: [plan_v2.md](plan_v2.md).
 Numbers marked "auditor" were computed by the expert auditors on 2026-10-13 and not re-run by the assistant.
 
