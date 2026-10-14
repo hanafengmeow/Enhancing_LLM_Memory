@@ -91,3 +91,13 @@ def test_leakage_share_counts_papers_whose_key_is_in_any_build_text():
     assert negatives.leakage_share(items, papers) == pytest.approx(2 / 3)
     assert math.isnan(negatives.leakage_share(items, []))
     assert negatives.leakage_share({}, papers) == 0.0
+
+
+def test_the_build_draw_ignores_the_order_of_the_build_papers():
+    from elm.stages.vectors.negatives import draw_from_build_pool
+    papers = [{"paper_id": f"p{i}", "title": f"T{i}", "field": "f", "citation_bin": ("b0", "b1")[i % 2], "year": 2000 + i % 3,
+               "authors": [f"A{i} One", f"B{i} Two"]} for i in range(12)]
+    first = draw_from_build_pool(papers, papers, ["b0", "b1"], seed=3)
+    second = draw_from_build_pool(list(reversed(papers)), papers, ["b0", "b1"], seed=3)
+    assert [r["paper_id"] for r in first] == [p["paper_id"] for p in papers]           # records in the input order
+    assert {r["paper_id"]: r["sources"] for r in first} == {r["paper_id"]: r["sources"] for r in second}

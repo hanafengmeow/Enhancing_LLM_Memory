@@ -44,3 +44,15 @@ def test_chance_corrected_m():
     assert chance.chance_corrected_m("The authors are: Zed Zane; Yara Young", 2, teams, scorer) == 2.0
     assert math.isnan(chance.chance_corrected_m("Ann Adams", 1, [], scorer))
     assert math.isnan(chance.chance_corrected_m("Ann Adams", math.nan, teams, scorer))
+
+
+def test_the_null_m_counts_the_same_names_as_the_panel():
+    from elm.authorship.metrics.recall import Scorer
+    from elm.stages.evaluate.chance import chance_corrected_m
+    scorer = Scorer()
+    teams = [["Kim Lee", "Ann Other"]]
+    # "et al." and the half-written last name of a cut-off answer are not names: only "Kim Lee" can match the null team
+    assert chance_corrected_m("Shelley Wu; Kim Lee; et al.", 2.0, teams, scorer) == 1.0
+    # a cut-off answer's last name is not scored (it may be half-written), by the panel and here alike
+    assert chance_corrected_m("Shelley Wu; Kim Lee; Ann Other", 2.0, teams, scorer, "length") == 1.0
+    assert chance_corrected_m("Shelley Wu; Kim Lee; Ann Other", 2.0, teams, scorer) == 0.0   # complete: both match

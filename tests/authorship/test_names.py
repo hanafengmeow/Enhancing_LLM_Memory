@@ -4,7 +4,8 @@ import pytest
 
 from elm.authorship.metrics.recall import Scorer
 from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, OWN_NAME_MAX_WORDS, author_key, cap_words, first_name_text,
-                                  format_list, has_full_first_name, initial_surname, scored_names, valid_key)
+                                  format_list, has_full_first_name, initial_surname, scored_names, shown_names,
+                                  valid_key)
 
 
 @pytest.mark.parametrize("name,expected", [
@@ -101,3 +102,8 @@ def test_author_key_is_surname_plus_first_initial():
 def test_author_key_agrees_with_the_matcher_at_level_4(a, b, same):
     assert (author_key(a) == author_key(b)) is same
     assert (Scorer().score([a], b)["m"] == 1) is same
+
+
+def test_shown_names_caps_at_8_and_adds_et_al():
+    assert shown_names([f"N{i}" for i in range(8)]) == [f"N{i}" for i in range(8)]
+    assert shown_names([f"N{i}" for i in range(9)]) == [f"N{i}" for i in range(8)] + [ET_AL]

@@ -10,7 +10,8 @@ import pandas as pd
 
 from ...common import config
 from ...common.files import read_jsonl
-from ...common.runs import read_run_card, resolve_run
+from ...common.runs import UpstreamError, read_run_card, resolve_run
+from ..prepare.results import KIND_COAUTHOR, KIND_TEAM, KIND_TEAM_B
 
 STAGE = "filter"
 
@@ -22,9 +23,9 @@ BINS_FILE = "bin_table.csv"
 COMPARISON_FILE = "comparison.csv"      # written by compare.py into a <date>_compare-<name> run
 
 MEASURE_MODE = "measure"                # settings.mode of a plan v3 measure run (the old runs have no mode)
-MC_KIND_TEAM = "team"                   # the multiple-choice kind every label uses (plan v3, section 1.4)
-MC_KIND_TEAM_B = "team_b"               # the second draw of the false lists, asked for the sampled papers only (1.4 (iii))
-MC_KIND_COAUTHOR = "coauthor"           # one position replaced by three real co-authors, asked for the papers with an item
+# The multiple-choice kinds, named by the prepare stage that builds their items (plan v3, section 1.4): team (every
+# label uses it), team_b (the second draw, the sampled papers only), coauthor (the papers with a coauthor item).
+MC_KIND_TEAM, MC_KIND_TEAM_B, MC_KIND_COAUTHOR = KIND_TEAM, KIND_TEAM_B, KIND_COAUTHOR
 
 # The columns of each file (checked against README.md by tests/test_architecture.py).
 MC_KEYS = ("paper_id", "mode", "shuffle", "order", "correct_label", "probs", "chosen", "correct",
@@ -99,8 +100,18 @@ def load_measure_open(run: str | Path) -> list[dict]:
 
 
 def load_measure_mc(run: str | Path, kind: str = MC_KIND_TEAM) -> list[dict]:
-    """The multiple-choice rows of one kind of a measure run (MEASURE_MC_KEYS), one per paper and order."""
-    return [r for r in read_jsonl(resolve_run(run) / MC_FILE) if r.get("kind") == kind]
+    """The multiple-choice rows of one kind of a measure run (MEASURE_MC_KEYS), one per paper and order. Every row
+    must say its ``kind``: a run whose rows carry ``mode`` instead (the 10/5 runs: shuffled 4-option items of the
+    old modes, no orders) is old-format multiple choice and refused, and so is a row without either
+    (UpstreamError); nothing is ever taken as team by default."""
+    rows = read_jsonl(resolve_run(run) / MC_FILE)
+    without = [r for r in rows if "kind" not in r]
+    if without:
+        if all("mode" in r for r in without):
+            raise UpstreamError(f"filter run {run} holds old-format multiple choice (rows carry 'mode', "
+                                f"not 'kind'; {len(without)} of {len(rows)} rows): not usable for labels")
+        raise UpstreamError(f"filter run {run}: {len(without)} of {len(rows)} rows of {MC_FILE} have no 'kind'")
+    return [r for r in rows if r["kind"] == kind]
 
 
 def load_noise_rows(run: str | Path) -> list[dict]:

@@ -2,7 +2,7 @@
 
 ## What it does
 
-Two paths, one run folder format. **The measure path** (plan v3 step 1, `measure/run.py` and
+Two paths, one run folder format. **The measure path** (plan v3 step 1, `measure/run.py`, `measure/mc.py` (the multiple-choice orders and the letter-mass stop) and
 `measure/report.py`; chosen by `--kinds` or `grid.kinds` in the experiment file) is the one the
 label, gap and later stages read.
 **The old path** (`runner.py`, `backends.py`; no `--kinds`) is the Step 1 of the 10/5 runs and stays

@@ -106,10 +106,11 @@ def paper_table(run: str, answers: pd.DataFrame, grid: list[dict], labels: pd.Da
     df = answers.copy()
     df["run"], df["kind"], df["sign"] = run, df["setting_id"].map(kinds), df["setting_id"].map(signs)
     m_chance = []
-    for pid, text, m in zip(df["paper_id"], df["generated_text"], df["m"]):
+    reasons = df["finish_reason"] if "finish_reason" in df else [None] * len(df)
+    for pid, text, m, reason in zip(df["paper_id"], df["generated_text"], df["m"], reasons):
         if pid not in teams:
             teams[pid] = null_teams(papers[pid], pool, n_null, seed) if pid in papers else []
-        m_chance.append(chance_corrected_m(text, m, teams[pid], scorer))
+        m_chance.append(chance_corrected_m(text, m, teams[pid], scorer, reason if isinstance(reason, str) else None))
     df["m_chance"] = m_chance
     lab = labels.set_index("paper_id")[list(LABEL_COLUMNS)]
     df = df.join(lab, on="paper_id")

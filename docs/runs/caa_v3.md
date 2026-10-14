@@ -11,7 +11,7 @@ and pushes the runs it wrote (docs/cluster.md e).
 
 | # | Do | Command | Writes | Check |
 |---|---|---|---|---|
-| A | build the real-team questions, the second draw for 500 papers and the candidate lists; then the coauthor questions | `.venv/bin/python scripts/prepare/build_team_items.py`; `gunzip -k data/prepared/coauthors.jsonl.gz` and `.venv/bin/python scripts/prepare/build_coauthor_items.py` | data/prepared/mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl, mc_coauthor.jsonl | done 2026-10-14 (commits e9a4f96 and the coauthor commit): every paper has a team item; 7,061 have a coauthor item; commit the files |
+| A | build the real-team questions, the second draw for 500 papers and the candidate lists; then the coauthor questions | `.venv/bin/python scripts/prepare/build_team_items.py`; `gunzip -k data/prepared/coauthors.jsonl.gz` and `.venv/bin/python scripts/prepare/build_coauthor_items.py` | data/prepared/mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl, mc_coauthor.jsonl | done 2026-10-14 (commits e9a4f96 and the coauthor commit): every paper has a team item; 7,060 have a coauthor item; commit the files |
 | B | the cluster's clone, its deploy key and identity, once | docs/cluster.md section a (the user adds the key on GitHub) | ~/Enhancing_LLM_Memory, ~/.ssh/elm_deploy | `git -C ~/Enhancing_LLM_Memory log -1` on the cluster shows the laptop's last commit |
 | C | the environment and Qwen3-32B in the course folder, once | docs/cluster.md section b (`setup_env.sh`; the copy from scratch before 2026-11-03, else `download_models.sh`) | /courses/CS7980.202710/students/feng.yi3/envs/elm, hf_cache | the env log ends with "the installed versions are those of .../elm.lock.txt" and "done"; the model adds up to 65.5 GB |
 
@@ -37,7 +37,7 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 
 | | |
 |---|---|
-| Purpose | the open question (baseline recall) and the multiple choice (4 orders, letter probabilities): team kind for all 9,108 papers, team_b for 500, coauthor for the 7,061 papers with an item (about 28,000 more letter questions than the team kind alone; the speed test says how long); then the unsteered log p of the 20 candidate lists per paper |
+| Purpose | the open question (baseline recall) and the multiple choice (4 orders, letter probabilities): team kind for all 9,108 papers, team_b for 500, coauthor for the 7,060 papers with an item (about 28,000 more letter questions than the team kind alone; the speed test says how long); then the unsteered log p of the 20 candidate lists per paper |
 | Configs | config/experiments/filter_v3_measure.yaml (stage filter, backend local, kinds [team, team_b, coauthor], orders 4, noise_rerun 400, papers all); config/experiments/gap_v3_candidates.yaml (stage gap, filter_run = the measure run id) |
 | Commands | `scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml`; when complete: `scripts/cluster/submit.sh --chain 1 --mail --name v3-candidates scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml` |
 | Outputs | data/runs/filter/<date>_qwen3-32b_v3-measure/ (open_results.jsonl, mc_results.jsonl, open_results_noise.jsonl); data/runs/gap/<date>_qwen3-32b_v3-candidates/ (candidate_logp.jsonl) |

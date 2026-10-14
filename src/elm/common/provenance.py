@@ -1,9 +1,9 @@
 """What made a run: the code version and the environment, recorded in every run.json by runs.write_run_card.
 
-    git_info()          git_commit: the last commit that changed code (anything outside data/), a laptop commit
+    git_info()          git_commit: the last commit that changed code (CODE_PATHS: src, scripts, config and the install files), a laptop commit
                         that is on GitHub; results commits never count (a sync may rebase them, which changes
-                        their ids). code_warning: uncommitted changes outside data/ (results and data/INDEX.md
-                        change during every run and are not code). In a cluster job also submitted_commit
+                        their ids). code_warning: uncommitted changes to CODE_PATHS (results, data/INDEX.md and docs
+                        change without changing how a run executes). In a cluster job also submitted_commit
                         ($ELM_COMMIT, the code commit submit.sh pinned the job to)
     environment_info()  torch_version, transformers_version and the GPU this process used
     SEGMENT_KEYS        the fields of one segment in run.json's ``segments`` list (runs.write_run_card appends a
@@ -22,6 +22,9 @@ from .config import ROOT
 
 COMMIT_ENV = "ELM_COMMIT"       # set by scripts/cluster/submit.sh: the commit the job was submitted from
 SEGMENT_KEYS = ("git_commit", "submitted_commit", "torch_version", "transformers_version", "gpu")
+# What counts as code: the files that change how a run executes. Docs, notes, tests and data/ do not, so a HANDOFF
+# edit never blocks a run. scripts/cluster/env.sh holds the same list (ELM_CODE_PATHS) for job.sh and submit.sh.
+CODE_PATHS = ("src", "scripts", "config", "pyproject.toml", "requirements.txt", "requirements-gpu.txt")
 
 
 def git_info() -> dict:
@@ -34,8 +37,8 @@ def git_info() -> dict:
         if not (ROOT / ".git").exists():
             return {"git_commit": None, **submitted,
                     "code_warning": "the project is not a git repository: the code version is not recorded"}
-        commit = git("log", "-1", "--format=%H", "--", ".", ":(exclude)data").stdout.strip() or None
-        dirty = bool(git("status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)data").stdout.strip())
+        commit = git("log", "-1", "--format=%H", "--", *CODE_PATHS).stdout.strip() or None
+        dirty = bool(git("status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHS).stdout.strip())
         return {"git_commit": commit, **submitted,
                 "code_warning": "uncommitted code changes when the run card was written" if dirty else None}
     except Exception as e:  # noqa: BLE001 - git missing or broken: record it, do not fail the run

@@ -51,9 +51,9 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
   python "$PROJECT/scripts/cluster/push_results.py" --sync \
     || { echo "submit.sh: the clone could not be brought up to date (above); nothing was submitted." >&2; exit 1; }
 fi
-CHANGED=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- . ':(exclude)data')
+CHANGED=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- $ELM_CODE_PATHS)
 [ -z "$CHANGED" ] || { echo "submit.sh: code files in $PROJECT differ from its commit (code is changed on the laptop and pulled): $CHANGED" >&2; exit 1; }
-COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- . ':(exclude)data')   # the last code commit: on GitHub, never rebased
+COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- $ELM_CODE_PATHS)   # the last code commit: on GitHub, never rebased
 
 ARGS=(--partition=gpu --gres=gpu:h200:1 --time="$HOURS:00:00" --job-name="$NAME" --account="$ELM_ACCOUNT"
       --chdir="$PROJECT" --export="ALL,ELM_PROJECT=$PROJECT,ELM_RUN_DATE=$(date +%F),ELM_COMMIT=$COMMIT")

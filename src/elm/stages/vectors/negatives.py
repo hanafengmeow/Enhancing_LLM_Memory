@@ -34,7 +34,7 @@ import random
 from collections import Counter
 
 from ...authorship.distractors import REAL_TEAM
-from ...authorship.distractors.real_team import N_FALSE, build, make_pool
+from ...authorship.distractors.real_team import N_FALSE, build, draw_order, make_pool
 from ...authorship.names import author_key, initial_surname, valid_key
 from .methods.mc_contrast import false_lists
 from .results import BUILD_LIST_KEYS
@@ -60,16 +60,17 @@ def draw_from_build_pool(build_papers: list[dict], pool_papers: list[dict], bins
                          dev_papers: list[dict] | None = None) -> list[dict]:
     """One record per build paper, in order (results.BUILD_LIST_KEYS): N_FALSE false lists drawn by the
     real_team rule from ``pool_papers`` (the build part of the split), the paper's own list excluded; the
-    reuse cap is counted over the build papers in their order and the tie-breaks are seeded per paper,
-    exactly as the team items are built. With ``dev_papers`` (the split's build + tune papers), a paper
+    reuse cap is counted over the build papers in real_team.draw_order (seeded, independent of the input
+    order, so no citation bin draws last) and the tie-breaks are seeded per paper, exactly as the team items
+    are built; the records come back in the build papers' order. With ``dev_papers`` (the split's build + tune papers), a paper
     that got fewer than N_FALSE lists draws the rest from them (the sources and lists already found
     excluded, the same counter and rng); ``bin_window`` is the build draw's when it found a list, else the
     dev draw's; ``over_cap`` and ``et_al_mismatch`` add up over both draws."""
     pool = make_pool(pool_papers, bins)
     dev = make_pool(dev_papers, bins) if dev_papers is not None else None
     used: Counter = Counter()
-    out = []
-    for paper in build_papers:
+    out = {}
+    for paper in draw_order(build_papers, seed):
         rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}")
         s = build(paper, pool, N_FALSE, rng, used=used, exclude_lists=[true_list(paper)])
         lists, sources, window, over_cap, et_al = list(s.lists), list(s.sources), s.window, s.over_cap, s.et_al_mismatch
@@ -81,8 +82,8 @@ def draw_from_build_pool(build_papers: list[dict], pool_papers: list[dict], bins
                 fallback, window = DEV_POOL, (window if lists else d.window)
                 lists, sources = lists + d.lists, sources + d.sources
                 over_cap, et_al = over_cap + d.over_cap, et_al + d.et_al_mismatch
-        out.append(_record(paper["paper_id"], lists, sources, window, over_cap, et_al, fallback))
-    return out
+        out[paper["paper_id"]] = _record(paper["paper_id"], lists, sources, window, over_cap, et_al, fallback)
+    return [out[p["paper_id"]] for p in build_papers]
 
 
 def from_measure_items(build_papers: list[dict], items: dict[str, dict]) -> list[dict]:

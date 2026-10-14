@@ -270,6 +270,9 @@ OWNED_ONCE = {
     r"^STRONG_OUTCOME\s*=": set(),            # label/results.py STRONG
     r"^DEFAULT_RULES\s*=": set(),             # base.yaml -> label, read by label/rules.load_rules
     r"^(TARGET|OTHER)_FRACTIONS\s*=": set(),  # base.yaml -> split.fractions / other_fractions
+    r"^(MC_KIND_\w+|KIND(_B)?)\s*=\s*\"": {"stages/prepare/team_items.py"},   # the kind names: prepare owns them
+    r"^\w*CANDIDATES\s*=\s*\d": {"stages/prepare/team_items.py"},           # the 19 false candidate lists
+    r"^OWN_FIRST_NAME\s*=": set(),           # the filter column: filter/results.load_own_first_names reads it
 }
 
 

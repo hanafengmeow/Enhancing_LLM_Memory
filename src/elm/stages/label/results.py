@@ -13,13 +13,14 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from ...common.files import read_jsonl
-from ...common.runs import UpstreamError, resolve_run
-from ..filter.results import MC_FILE, OPEN_FILE
+from ...common.runs import resolve_run
+from ..filter.results import (  # noqa: F401  (re-exported: the filter stage owns its files and the kind names)
+    MC_FILE, MC_KIND_COAUTHOR, MC_KIND_TEAM, MC_KIND_TEAM_B, OPEN_FILE, load_measure_mc, load_measure_open,
+)
 from ..gap.results import (  # noqa: F401  (re-exported: the gap stage owns the candidate file and its indexes)
     AUTHOR_FIRST_KIND, CANDIDATE_LOGP_FILE, OWN_FIRST_CANDIDATE, TRUE_CANDIDATE, load_candidate_logp,
 )
-from ..prepare.results import N_ORDERS
+from ..prepare.results import N_CANDIDATES, N_ORDERS
 
 STAGE = "label"
 
@@ -64,10 +65,8 @@ BIN_COLUMNS = ("bin", "n", "n_R0", "n_R1", "n_R2", *(f"n_{oc}" for oc in OUTCOME
 WRITTEN_COLUMNS = {LABELS_FILE: LABEL_COLUMNS, BINS_FILE: BIN_COLUMNS}
 
 # ── the upstream files (plan_v3_code.md section 3) ──────────────────────────
-MC_KIND_TEAM = "team"                        # the multiple-choice kind every label uses
-MC_KIND_TEAM_B = "team_b"                    # the second draw of the false lists (the sampled papers; the agreement check)
-MC_KIND_COAUTHOR = "coauthor"                # one position replaced by real co-authors (the knows_full_list mark)
-N_FALSE_CANDIDATES = 19                      # candidate_index 1..19 = real teams of other papers (the margins' false mean)
+# MC_KIND_TEAM, MC_KIND_TEAM_B, MC_KIND_COAUTHOR: the filter stage's (above).
+N_FALSE_CANDIDATES = N_CANDIDATES            # candidate_index 1..19 = real teams of other papers (the margins' false mean)
 # CANDIDATE_LOGP_FILE, TRUE_CANDIDATE (0), OWN_FIRST_CANDIDATE (-1), AUTHOR_FIRST_KIND: from stages/gap/results.py above.
 
 
@@ -96,21 +95,12 @@ def papers_in_groups(run: str | Path, groups=None) -> pd.DataFrame:
 # ── the filter files ─────────────────────────────────────────────────────────
 
 def load_open_rows(filter_run: str | Path) -> pd.DataFrame:
-    """open_results.jsonl of a filter run, one row per paper (the last row wins if a paper repeats)."""
-    df = pd.DataFrame(read_jsonl(resolve_run(filter_run) / OPEN_FILE))
-    return df.drop_duplicates("paper_id", keep="last") if len(df) else df
+    """open_results.jsonl of a filter run as a table, one row per paper (the filter stage's loader: the last
+    row wins if a paper repeats)."""
+    return pd.DataFrame(load_measure_open(filter_run))
 
 
 def load_mc_rows(filter_run: str | Path, kind: str = MC_KIND_TEAM) -> pd.DataFrame:
-    """mc_results.jsonl of a filter run, the rows of one kind (one row per paper and order). Every row
-    must say its ``kind``: a run whose rows carry ``mode`` instead (the 10/5 runs: shuffled 4-option
-    items of the old modes, no orders) is old-format multiple choice, not usable for labels, and a row
-    without either is refused too (UpstreamError); nothing is ever taken as team by default."""
-    rows = read_jsonl(resolve_run(filter_run) / MC_FILE)
-    without = [r for r in rows if "kind" not in r]
-    if without:
-        if all("mode" in r for r in without):
-            raise UpstreamError(f"filter run {filter_run} holds old-format multiple choice (rows carry 'mode', "
-                                f"not 'kind'; {len(without)} of {len(rows)} rows): not usable for labels")
-        raise UpstreamError(f"filter run {filter_run}: {len(without)} of {len(rows)} rows of {MC_FILE} have no 'kind'")
-    return pd.DataFrame([r for r in rows if r["kind"] == kind])
+    """mc_results.jsonl of a filter run, the rows of one kind as a table (one row per paper and order), through
+    the filter stage's loader, which refuses old-format multiple choice and rows without a ``kind``."""
+    return pd.DataFrame(load_measure_mc(filter_run, kind))

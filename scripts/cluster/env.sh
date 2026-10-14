@@ -21,6 +21,9 @@ export GIT_OPTIONAL_LOCKS=0        # a `git status` never takes the index lock t
 export PYTHONNOUSERSITE=1
 export PIP_NO_CACHE_DIR=1
 export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
+# The files that change how a run executes (common/provenance.py CODE_PATHS: the same list). job.sh compares only
+# these with the submitted commit, so a docs or HANDOFF commit never stops a waiting job.
+export ELM_CODE_PATHS="src scripts config pyproject.toml requirements.txt requirements-gpu.txt"
 if [ "$(command -v python)" != "$ELM_ENV/bin/python" ]; then
   echo "env.sh: WARNING: python is $(command -v python), expected $ELM_ENV/bin/python" >&2
 fi

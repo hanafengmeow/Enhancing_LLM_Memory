@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from ....authorship.metrics.panel import CUT_OFF, REFUSAL
+from ....authorship.names import shown_names
 from ....authorship.papers import PAPERS_FILE, load_candidate_papers
 from ....authorship.questions.mc4 import mc4_text
 from ....authorship.questions.open import open_messages
@@ -19,7 +20,7 @@ from ....common import runs
 from ....common.config import load_config, prepared_dir, prompt_path
 from ....common.files import read_jsonl
 from ..results import BINS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, load_measure_open, load_noise_rows
-from .run import KINDS, PROMPT_FILES, shown_names
+from .run import KINDS, PROMPT_FILES
 
 
 def summarize_measure(run_dir: str | Path, write: bool = True, verbose: bool = True):

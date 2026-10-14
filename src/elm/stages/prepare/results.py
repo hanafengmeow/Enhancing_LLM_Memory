@@ -13,10 +13,13 @@ from ...authorship.papers import PAPER_COLUMNS, PAPERS_FILE, mc_file_name
 from ...common.config import prepared_dir
 from ...common.files import read_jsonl
 from .coauthor_items import COAUTHOR_ITEM_KEYS, MC_COAUTHOR_FILE
+from .coauthor_items import KIND as KIND_COAUTHOR
 from .items import FELL_BACK_KEY, MC_ITEM_KEYS
 from .team_items import (
-    CANDIDATE_KEYS, CANDIDATES_FILE, MC_TEAM_B_FILE, MC_TEAM_FILE, ORDERS, TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS,
+    CANDIDATE_KEYS, CANDIDATES_FILE, MC_TEAM_B_FILE, MC_TEAM_FILE, N_CANDIDATES, ORDERS, TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS,
 )
+from .team_items import KIND as KIND_TEAM
+from .team_items import KIND_B as KIND_TEAM_B
 
 N_ORDERS = len(ORDERS)   # the orders every team item is asked in (4; a label needs all of them)
 

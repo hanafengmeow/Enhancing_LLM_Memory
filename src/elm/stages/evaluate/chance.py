@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 import random
 
-from ...authorship.metrics.panel import strip_preamble
+from ...authorship.metrics.panel import answer_names
 from ...authorship.metrics.recall import Scorer
 
 POOL_KEYS = ("field", "citation_bin")
@@ -51,10 +51,13 @@ def null_teams(paper: dict, pool: dict[int, list[dict]], n: int, seed: int) -> l
     return [list(q["authors"]) for q in chosen]
 
 
-def chance_corrected_m(text: str | None, m: float, teams: list[list[str]], scorer: Scorer) -> float:
-    """``m`` minus the mean M of the same answer scored against each null team (NaN without teams or m)."""
+def chance_corrected_m(text: str | None, m: float, teams: list[list[str]], scorer: Scorer,
+                       finish_reason: str | None = None) -> float:
+    """``m`` minus the mean M of the same answer scored against each null team (NaN without teams or m). The answer
+    is cleaned exactly as the panel cleans it for ``m`` (panel.answer_names: preamble, "et al.", the half-written
+    last name of a cut-off answer), so both numbers count the same names."""
     if not teams or m is None or (isinstance(m, float) and math.isnan(m)):
         return math.nan
-    cleaned = strip_preamble(text)
+    cleaned = "; ".join(answer_names(text, finish_reason))
     null = [scorer.score(team, cleaned)["m"] for team in teams]
     return float(m) - sum(null) / len(null)

@@ -13,7 +13,7 @@ minutes of loading; ``run_measure`` adds the model identity (weights revision, c
 settings and asks. A low letter mass stops the run (plan_v3_code.md section 5): the mean of each kind's
 first MASS_CHECK_ORDERS orders below base.yaml label.letter_mass_min raises LowLetterMassError. The old
 one-question-at-a-time runner stays in ../runner.py; the summary of a measure run is report.py next to
-this file.
+this file; the multiple choice (the tasks per order, the asking, the rows, the early letter-mass check) is mc.py.
 """
 
 from __future__ import annotations
@@ -25,10 +25,9 @@ from pathlib import Path
 from tqdm import tqdm
 
 from ....authorship.metrics.panel import panel
-from ....authorship.names import cap_words, initial_surname, shown_names
+from ....authorship.names import cap_words, initial_surname
 from ....authorship.papers import PAPERS_FILE, load_candidate_papers
 from ....authorship.questions import mc4, open as open_question
-from ....authorship.questions.mc4 import LETTERS4, mc4_text, mc_messages
 from ....authorship.questions.open import open_messages
 from ....common import runs
 from ....common.config import ConfigError, load_config, prepared_dir, prompt_path
@@ -36,10 +35,13 @@ from ....common.files import nan_to_none, read_jsonl, read_jsonl_resume, sha256_
 from ....llm.chat import render_chat, thinking_of
 from ....llm.generation import generate_batch
 from ....llm.loading import model_identity
-from ....llm.scoring import letter_readout_batch
 from ...prepare.results import (load_mc_coauthor, load_mc_team, load_mc_team_b, mc_coauthor_file, mc_team_b_file,
                                 mc_team_file)
 from ..results import MC_FILE, MC_KIND_COAUTHOR, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
+from .mc import (  # noqa: F401  (the multiple choice lives in mc.py; these names are this module's interface too)
+    MASS_CHECK_ORDERS, TOP_TOKENS, LowLetterMassError, ask_mc, check_letter_mass, letter_mass_floor, mc_row, mc_tasks,
+    orders_to_ask,
+)
 
 PROMPT_FILES = (open_question.PROMPT_FILE, mc4.PROMPT_FILE)   # their sha256 is part of the settings
 DEFAULT_BATCH_SIZE, DEFAULT_MC_BATCH_SIZE, DEFAULT_NOISE_BATCH_SIZE = 8, 32, 1   # the experiment file sets them
@@ -48,22 +50,12 @@ RESULT_FILES = (OPEN_FILE, MC_FILE, NOISE_FILE)
 # every result file is still empty (a crash before the first row, e.g. out of GPU memory); never afterwards.
 BATCH_KEYS = ("batch_size", "mc_batch_size", "noise_batch_size")
 IDENTITY_KEYS = ("model_revision", "chat_template_sha256")    # llm/loading.model_identity: known once loaded
-# The early letter-mass check: the mean mass of a kind's first 256 orders (all of them when the kind has
-# fewer) below base.yaml label.letter_mass_min stops the run. 256 orders = 8 batches of 32, about a minute
-# on an H200: enough for a stable mean, early enough that a template or prompt fault costs little GPU time.
-MASS_CHECK_ORDERS = 256
-TOP_TOKENS = 5   # per multiple-choice row: the 5 most probable next tokens (why the mass is low, if it is)
 
 # The multiple-choice kinds: the loader and the file of their items in data/prepared/. A kind is asked for the
 # papers that have an item (team: every paper; team_b: the second draw's sample; coauthor: the papers that can
 # have one, not single-author papers or those without enough co-authors).
 KINDS = {MC_KIND_TEAM: (load_mc_team, mc_team_file), MC_KIND_TEAM_B: (load_mc_team_b, mc_team_b_file),
          MC_KIND_COAUTHOR: (load_mc_coauthor, mc_coauthor_file)}
-
-
-class LowLetterMassError(RuntimeError):
-    """The mean letter mass of a kind's first orders is below label.letter_mass_min: the model does not
-    answer with a letter, so its multiple-choice rows would mean nothing. The run stops."""
 
 
 @dataclass
@@ -87,12 +79,6 @@ class MeasurePlan:
     card_fields: dict = field(default_factory=dict)
     letter_mass_min: float = 0.0
     finished: bool = False               # the folder holds a complete run: nothing to do
-
-
-def letter_mass_floor() -> float:
-    """base.yaml label.letter_mass_min: the one definition of "the model answers with a letter" (the label
-    stage counts an order below it as not correct; here a kind whose first orders average below it stops)."""
-    return float(load_config()["label"]["letter_mass_min"])
 
 
 def count_option(name: str, value, default: int, minimum: int = 1) -> int:
@@ -267,111 +253,6 @@ def rerun_open(model, tokenizer, out_dir: Path, papers: list[dict], n: int, batc
     if missing:
         raise RuntimeError(f"noise re-run: {len(missing)} papers have no first answer in {OPEN_FILE} (run the open question first)")
     return answer_open(model, tokenizer, out_dir / NOISE_FILE, chosen, batch_size, max_new_tokens, resume, first=first)
-
-
-# ── the multiple choice ──────────────────────────────────────────────────────
-
-def orders_to_ask(items: dict[str, dict[str, dict]], n_orders: int | None) -> int:
-    """``n_orders`` checked against the stored orders of every item (default: all of them, four)."""
-    stored = min(len(it["orders"]) for its in items.values() for it in its.values())
-    n = stored if n_orders is None else int(n_orders)
-    if not 1 <= n <= stored:
-        raise ConfigError(f"orders must be between 1 and {stored} (the orders stored per item), got {n}")
-    return n
-
-
-def mc_tasks(tokenizer, papers: list[dict], kind: str, items: dict[str, dict], n_orders: int,
-             have: set[tuple]) -> list[dict]:
-    """One task per (paper with an item) x order not in ``have``: the prompt in the chat template, the
-    order (the stored option shown as A, B, C, D) and the letter of the true list."""
-    tasks = []
-    for p in papers:
-        item = items.get(p["paper_id"])
-        if item is None:
-            continue
-        for k in range(n_orders):
-            if (p["paper_id"], kind, k) in have:
-                continue
-            order = [int(i) for i in item["orders"][k]]
-            shown = [shown_names(item["options"][i]) for i in order]
-            tasks.append({"paper_id": p["paper_id"], "order_index": k, "order": order,
-                          "correct_label": LETTERS4[order.index(int(item["correct_index"]))],
-                          "prompt": render_chat(tokenizer, mc_messages(mc4_text(p["title"], p["year"], shown)))})
-    return tasks
-
-
-def ask_mc(model, tokenizer, path: Path, papers: list[dict], kind: str, items: dict[str, dict], n_orders: int,
-           batch_size: int, resume: bool = True, letter_mass_min: float | None = None) -> float:
-    """The letter probabilities of every (paper, order) of ``kind`` not yet in ``path``, ``batch_size``
-    prompts per forward pass, one line per order after each batch (``mc_row``). Once the kind's first
-    MASS_CHECK_ORDERS orders are written (all of them for a smaller kind), their mean letter mass is
-    checked (``check_letter_mass``: below ``letter_mass_min``, default base.yaml label.letter_mass_min,
-    the run stops). At the end the mean mass of the kind is printed, a WARNING below the threshold.
-    Returns that mean."""
-    if letter_mass_min is None:
-        letter_mass_min = letter_mass_floor()
-    done = read_jsonl_resume(path) if resume else []
-    have = {(r["paper_id"], r["kind"], int(r["order_index"])) for r in done}
-    tasks = mc_tasks(tokenizer, papers, kind, items, n_orders, have)
-    rows = [r for r in done if r["kind"] == kind]
-    n_total = len(rows) + len(tasks)
-    print(f"[filter] {path.name}: kind {kind}: {len(tasks)} questions to ask ({len(rows)} done)")
-    checked = check_letter_mass(kind, rows, n_total, letter_mass_min)
-    with open(path, "a", encoding="utf-8") as f:
-        for b in tqdm(range(0, len(tasks), batch_size), desc=f"multiple choice ({kind})", unit="batch"):
-            part = tasks[b:b + batch_size]
-            res = letter_readout_batch(model, tokenizer, [t["prompt"] for t in part], LETTERS4, batch_size=batch_size,
-                                       top_k=TOP_TOKENS)
-            for t, r in zip(part, res):
-                row = mc_row(kind, t, r)
-                rows.append(row)
-                f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            f.flush()
-            if not checked:
-                checked = check_letter_mass(kind, rows, n_total, letter_mass_min)
-    masses = [float(r["mass"]) for r in rows]
-    mean = sum(masses) / len(masses) if masses else float("nan")
-    print(f"[filter] kind {kind}: mean probability mass on the four letters = {mean:.3f} over {len(masses)} orders")
-    if masses and mean < letter_mass_min:
-        print(f"[filter] WARNING: the letter mass is below {letter_mass_min} (label.letter_mass_min): the model does not answer with a letter; "
-              "these multiple-choice results should not be trusted (the label stage counts such orders as not correct)")
-    return mean
-
-
-def mc_row(kind: str, task: dict, r) -> dict:
-    """One line of mc_results.jsonl (MEASURE_MC_KEYS) from a task of ``mc_tasks`` and its
-    ``llm.scoring.LetterReadout`` (non-finite probabilities never get here: the readout raises)."""
-    return {"paper_id": task["paper_id"], "kind": kind, "order_index": task["order_index"], "order": task["order"],
-            "correct_label": task["correct_label"], "probs": r.probs, "mass": r.mass, "chosen": r.chosen,
-            "correct": int(r.chosen == task["correct_label"]), "letter_token_probs": r.token_probs,
-            "top_tokens": r.top_tokens}
-
-
-def check_letter_mass(kind: str, rows: list[dict], n_total: int, letter_mass_min: float) -> bool:
-    """The early check of the letter mass: once ``rows`` (of one kind, in file order) hold the first
-    ``min(MASS_CHECK_ORDERS, n_total)`` orders of the kind, their mean mass below ``letter_mass_min``
-    raises LowLetterMassError, naming the next tokens the model prefers (``top_tokens``). Returns True
-    when the check was made (passed), False while too few rows are written."""
-    n_check = min(MASS_CHECK_ORDERS, n_total)
-    if n_check == 0 or len(rows) < n_check:
-        return False
-    first = rows[:n_check]
-    mean = sum(float(r["mass"]) for r in first) / n_check
-    if mean < letter_mass_min:
-        favourite: dict[str, int] = {}
-        for r in first:
-            if r.get("top_tokens"):
-                tok = r["top_tokens"][0][1]
-                favourite[tok] = favourite.get(tok, 0) + 1
-        common = ", ".join(f"{t!r} x{n}" for t, n in sorted(favourite.items(), key=lambda x: -x[1])[:3])
-        raise LowLetterMassError(
-            f"kind {kind}: the mean letter mass of the first {n_check} orders is {mean:.3f}, below "
-            f"label.letter_mass_min = {letter_mass_min} (base.yaml): the model does not answer with a letter, so its "
-            f"multiple-choice rows would mean nothing. The run stops (plan_v3_code.md section 5)."
-            + (f" Most probable next token instead: {common}." if common else "")
-            + f" The rows written so far stay in {MC_FILE} (letter_token_probs, top_tokens); check the prompt and "
-              "the chat template before a new run (a new --tag).")
-    return True
 
 
 # ── what defines one run's configuration ─────────────────────────────────────

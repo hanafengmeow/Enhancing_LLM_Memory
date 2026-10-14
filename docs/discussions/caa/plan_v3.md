@@ -85,21 +85,26 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
   8 authors and a shorter true list gets lists of its exact size, and "et al." shows in every option or in none
   (only when the pool has too few lists on the true list's side, the other side fills in and the item records how
   many, `et_al_mismatch`); same citation bin, widened step by step (one neighbouring bin, two, any bin) only
-  until enough papers qualify; among those, publication year as close as possible; no author in common (surname +
-  first initial); each paper used as a false list at most 3 times (a soft cap: when the pool runs out even in any
-  bin, the least-used sources fill in and the item records it in `over_cap`). The same rule with 19 lists builds the fast-score
+  until enough papers qualify; among those, the nearest citation bin first, then publication year as close as
+  possible (the bin distance counts at every step, "any bin" included); no author in common (surname + first
+  initial); each paper used as a false list at most 3 times (a soft cap: when the pool runs out even in any bin,
+  the least-used sources fill in and the item records it in `over_cap`). The papers are drawn in a seeded order
+  that ignores their order in the file (real_team.draw_order), so no citation bin finds its neighbours used up
+  (audit of 2026-10-14: with the file's low-to-high order and year-only ranking at "any bin", 4097+ took 120 of
+  its 366 false lists from bins 0-8; after the fix the mean bin distance there is 0.50, was 6.63). The same rule with 19 lists builds the fast-score
   candidates (section 5); when fewer than 19 exist even with any bin, the available ones are used (at least 3) and
   the count is recorded. All four options are written "initial. surname" (section 4). The two solved examples of
   the prompt stay as the old team wrote them (answers A and B): the four orders already put the true list once in
   each position, so a preference for a letter adds noise but no bias.
 - **Kind "coauthor" (built 2026-10-14; asked in step 1, user):** the true list with one position (the same
   position in all three false lists, never the first author, always among the 8 shown names) replaced by three
-  different real collaborators of the first author, drawn uniformly from those who are not authors of the paper
+  different real collaborators of the first author, drawn uniformly from those who are not authors of the paper (also
+  when Semantic Scholar writes the name the other way round, "Qiang Xiao" for the stored "X. Qiang")
   and are written in Latin letters (authorship/distractors/coauthor.py; data/prepared/mc_coauthor.jsonl).
   "Same position" avoids the centre-option shortcut of the old team's one-swap items (the true list was the
-  unique centre option in 88.0% of them; verified 2026-10-13). 7,061 of 9,108 papers have an item; 1,552 are
-  single-author, 322 have fewer than 3 co-authors who can stand in, 173 have no co-author list (the share is
-  lowest in the 0-2 bin, 461 of 796). It marks the target papers that also pass it (`knows_full_list`, label
+  unique centre option in 88.0% of them; verified 2026-10-13). 7,060 of 9,108 papers have an item; 1,552 are
+  single-author, 323 have fewer than 3 co-authors who can stand in, 173 have no co-author list (the share is
+  lowest in the 0-2 bin). It marks the target papers that also pass it (`knows_full_list`, label
   stage); it never changes a group.
 - **Orders:** 4 (ABDC, BCAD, CDBA, DACB over the canonical option order true, false 1, false 2, false 3): the true
   list sits once in each position, and each option follows each other option once.
@@ -127,7 +132,8 @@ all four orders; a model that always prefers a letter passes in exactly one orde
 extremes; the real rate of false passes lies between them and is estimated from data, not from the table:
 (i) the floor check below; (ii) by symmetry a team preference lands on each false team as often as on the true
 one, so preference-driven passes are about consistent_wrong / 3 per bin; (iii) a second, independent draw of the
-three false lists for a stratified sample of 500 papers (kind "team_b", asked in the same 4 orders): a team
+three false lists for a stratified sample of 500 papers (kind "team_b", asked in the same 4 orders), by the same rule
+and continuing the first draw's reuse counter, never one of the paper's first-draw sources or lists: a team
 preference passes both draws with probability about 1/16, and the agreement of the pass label between the draws
 (kappa) is reported per bin, with `pass_agree` and `group_both` recorded per paper.
 
@@ -183,7 +189,7 @@ are shown to the user before the split is made.
 
 | Step | Does | Reads | Writes | GPU |
 |---|---|---|---|---|
-| 1 measure | open question (all 9,108 papers) and the multiple choice in 4 orders: team kind (every paper), team_b (500 papers), coauthor kind (the 7,061 papers with an item) | prepared items | data/runs/filter/<run>/ | yes |
+| 1 measure | open question (all 9,108 papers) and the multiple choice in 4 orders: team kind (every paper), team_b (500 papers), coauthor kind (the 7,060 papers with an item) | prepared items | data/runs/filter/<run>/ | yes |
 | 1.5 gap | unsteered log p of 20 candidate lists per paper (section 5), all papers | prepared candidates; step 1 (own first name) | data/runs/gap/<run>/ | yes |
 | 2 label | recall level, outcomes, group (plain and tightened) | steps 1, 1.5 | data/runs/label/<run>/paper_labels.csv | no |
 | 3 split | parts and blocks (section 3) | step 2 | data/splits/v2/ | no |
@@ -263,7 +269,7 @@ order is the right test. For partial recall (R1) the first name written is the t
 another true author in 21.6%: the first name is the gate of generation, but it need not be the first author.
 Therefore (a) nothing in the selection privileges the first author, (b) "first name written is any true author" is
 recorded next to FA@1, and (c) one more cheap set of candidates is scored: each true author alone as the first
-name, so an order-free "any true author could come first" margin is recorded too (about 4 extra candidates).
+name (the first 8 authors, the scored names), so an order-free "any true author could come first" margin is recorded too (about 4 extra candidates).
 
 ## 6. Vectors (step 4)
 

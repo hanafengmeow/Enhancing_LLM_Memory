@@ -32,7 +32,8 @@ from ...common import runs
 from ...common.config import ConfigError, load_config, model_spec
 from ...common.files import nan_to_none, read_jsonl_resume, sha256_file, spaced_indexes
 from ...llm.chat import render_chat
-from ..label.results import TARGET, load_open_rows
+from ..filter.results import is_measure_run, load_own_first_names
+from ..label.results import TARGET
 from ..prepare.results import load_candidates
 from ..split.results import TUNE, require_split, split_file
 from .generate import answer_rows, first_name_rows, rerun_budget
@@ -44,7 +45,6 @@ from .score import score_paper
 from .settings import Directions, Setting, baseline_dict, expand_grid, load_directions
 from .shards import ScoreStore
 
-OWN_FIRST_NAME = "own_first_name"      # the filter run's column with the model's own first name
 
 
 def select_papers(split_df: pd.DataFrame, parts, groups, limit: int | None = None) -> list[dict]:
@@ -66,12 +66,9 @@ def select_papers(split_df: pd.DataFrame, parts, groups, limit: int | None = Non
 
 def own_first_names(filter_run: str | Path | None) -> dict[str, str]:
     """``{paper_id: the model's own first name}`` of a filter run (empty without the run or the column)."""
-    if not filter_run:
+    if not filter_run or not is_measure_run(filter_run):
         return {}
-    df = load_open_rows(filter_run)
-    if df.empty or OWN_FIRST_NAME not in df.columns:
-        return {}
-    return {pid: name for pid, name in zip(df["paper_id"], df[OWN_FIRST_NAME]) if isinstance(name, str) and name}
+    return {pid: name for pid, name in load_own_first_names(filter_run).items() if isinstance(name, str) and name}
 
 
 def base_settings(from_run: str | Path | None, model: str | None, smoke: bool, top_cells: int | None = None) -> list[Setting] | None:
