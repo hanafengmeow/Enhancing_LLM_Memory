@@ -64,6 +64,7 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
 
 ## Cluster (Explorer)
 - /scratch/feng.yi3 holds the environment, the models (Qwen3-0.6B, Qwen3-32B), the setup scripts and the logs; see its README.md.
+- 2026-10-14: old project copy renamed old_Enhancing_LLM_Memory_2026-10-08 (user deletes it); GitHub reachable from login and CPU nodes (GPU untested), no key yet.
 - 2026-10-08: the environment works on an H200 and python exits normally in a batch job. squeue shows every
   job under the account cs7980.202710.
 - 2026-10-08 speed, Qwen3-32B on one H200: 61 GB GPU memory, 0.16 s per MC question; the 100-paper trial
