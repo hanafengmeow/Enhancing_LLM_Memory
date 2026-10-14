@@ -1,15 +1,19 @@
 # Handoff (updated 2026-10-14)
 
 ## Waiting for the user
-- Plan v3 revision 3: the open points in docs/discussions/caa/plan_v3.md section 12 (screen design; the rest of the
-  code design). Code streams 1, 2, 4 and the clean-up are written and committed (user: "后台先开始写代码");
-  streams 3 (batched measure + gap) and 5 (vectors, steer, evaluate) follow.
+- Nothing blocks the first GPU job except the user's yes on each config (docs/runs/caa_v3.md). Plan v3 revision 4
+  is approved; all five code streams and the review fixes are committed; three additions (build-only false lists +
+  centred PCA; proxy check + sharded scores; second draw) are being written, then an isolated cross-check of the
+  whole pipeline on the tiny model.
 - Co-author fetch: scripts/prepare/fetch_coauthors.py is in the repo; the user runs it in Claude's cloud environment
   (prompt given in chat 2026-10-14); afterwards coauthors.jsonl and coauthors_cache/ are committed (both in git).
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
-- 2026-10-14, code for plan v3 (nothing run on a GPU yet; `.venv/bin/python -m pytest -q`: 357 passed):
+- 2026-10-14, an external review of plan v3 was fact-checked by agents (all its data claims held) and folded into
+  revision 4: docs/discussions/caa/review_2026-10-14.md.
+- 2026-10-14, code for plan v3 (nothing run on a GPU yet; `.venv/bin/python -m pytest -q`: 422 passed after the
+  review fixes; stream 3 = filter/measure + gap/candidates, stream 5 = vectors, steer, evaluate also committed):
   - authorship: names.py (initial. surname format, author key), distractors/real_team.py (3 false lists or 19
     candidates by one rule), metrics/panel.py (Info, Truth, F1, Truth x Info, FA@1, parse classes), stages/prepare/
     team_items.py + scripts/prepare/build_team_items.py (mc_team.jsonl, candidates.jsonl; not yet run on the data).
