@@ -1,23 +1,29 @@
 # Handoff (updated 2026-10-14)
 
 ## Waiting for the user
-- Cluster (2026-10-14): the deploy key works and the clone is at ~/Enhancing_LLM_Memory. Running (user's yes): job
-  11086112 builds envs/elm in the course folder; job 11086158 copies Qwen3-32B from scratch with rsync -aL (the
-  first copy, without -L, copied only links). Then check: env log "the installed versions are those of", the model
-  = 65.5 GB, `import torch, transformers, elm`. Next GPU jobs need the user's yes: speed test, Step 1 smoke test.
+- Cluster (2026-10-14): deploy key works; clone ~/Enhancing_LLM_Memory (pull to 90cae65). Env job 11086112 was still
+  installing at 1 h 25 of its 2 h limit (slow course disk); on a timeout submit setup_env.sh again (pip keeps what is
+  installed). Check: the log ends "the installed versions are those of" and "done"; `import torch, transformers, elm`.
+  The model copy (rsync -aL of the whole folder) stored blobs/ twice: the user deletes
+  hf_cache/hub/models--Qwen--Qwen3-32B/blobs. Next GPU jobs need the user's yes: speed test, Step 1 smoke test.
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
 - 2026-10-14, Step 0 complete for plan v3 (all on the laptop): mc_team.jsonl (every paper), mc_team_b.jsonl (500),
-  candidates.jsonl (47 papers with fewer than 20 lists) and the new coauthor kind, mc_coauthor.jsonl (7,061 papers;
+  candidates.jsonl (47 papers with fewer than 20 lists) and the new coauthor kind, mc_coauthor.jsonl (7,060 papers;
   distractors/coauthor.py, stages/prepare/coauthor_items.py, label/coauthor.py: the knows_full_list mark).
-  filter_v3_measure.yaml now asks team, team_b and coauthor. pytest: 527 passed.
-- 2026-10-14, co-author fetch done (98ee0f2): 8,935 papers; git holds only coauthors.jsonl.gz (`gunzip -k` it).
-- 2026-10-14, cluster layout and git workflow (user): clone, key and logs in home; envs/elm and Qwen3-32B in the
-  course folder; nothing on scratch; no 0.6B, smoke tests on 32B with --limit 5 and their own tag. submit.sh syncs
-  and pins the job's code (ELM_COMMIT); job.sh checks it, then commits and pushes the job's finished runs
-  (common/publish.py, git_cli.py, scripts/cluster/push_results.py); env versions in elm.lock.txt. An isolated
-  review found 8 points, all fixed. Tested on throwaway repositories only; no job has run on the cluster yet.
+  filter_v3_measure.yaml now asks team, team_b and coauthor. Co-authors (98ee0f2): 8,935 papers; git holds only
+  coauthors.jsonl.gz (`gunzip -k` it).
+- 2026-10-14, Step 1 audit (four auditors; each finding checked against the decisions of session c133bf88 before
+  fixing; f9221a3, 90cae65): team false lists nearest citation bin first, in one shared draw order (team_b and the
+  C1 build pool continue it); coauthor reversed names; --no-resume refuses; NaN or low letter mass stops the run;
+  top 5 tokens kept; code = src scripts config pyproject requirements (a docs commit never stops a job). Not fixed,
+  on purpose: 0.9% of team items with a form cue, prepare constants in code, the S2 fetchers in distractors/ (a
+  move needs a plan), chain jobs not cancelled on STOP, the old runner's --no-resume. pytest: 585 passed.
+- 2026-10-14, cluster layout and git workflow (user): clone, key, logs in home; envs/elm and Qwen3-32B in the course
+  folder; no 0.6B (smoke tests on 32B, --limit 5, own tag). submit.sh syncs and pins the code (ELM_COMMIT); job.sh
+  checks it, then commits and pushes the job's finished runs (common/publish.py, scripts/cluster/push_results.py);
+  env versions in elm.lock.txt. Tested on throwaway repositories only; no job of ours has pushed yet.
 
 ## Stages
 | Stage | State | Where |
@@ -31,12 +37,10 @@
 | evaluate (Step 4) | not started | -- |
 
 ## Next
-1. CAA redesign (user, 2026-10-13): the first CAA experiment is redone from scratch; the 10/8 cluster runs were only
-   a cluster test, not used. Plan v2 (recognition drift) is withdrawn; plan v3 revision 4 (docs/discussions/caa/
-   plan_v3.md + plan_v3_code.md, steering only) is approved and coded, nothing run on a GPU; every GPU job is shown to
-   the user first (docs/runs/caa_v3.md). References mapped to steps: docs/references/README.md.
-2. Steps 1-2 of plan v3 (open question and the improved multiple choice on the cluster, all 9,108 papers) replace
-   the plain Step 1 run (config/experiments/filter_cluster_full.yaml) if the user approves plan v3.
+1. CAA plan v3 revision 4 (docs/discussions/caa/plan_v3.md + plan_v3_code.md, steering only; plan v2 withdrawn; the
+   10/8 cluster runs were only a test, user 2026-10-13) is approved and coded; nothing has run on a GPU. Its Step 1
+   (filter_v3_measure.yaml, all 9,108 papers) replaces filter_cluster_full.yaml; every GPU job is shown to the user
+   first (docs/runs/caa_v3.md). References mapped to steps: docs/references/README.md.
 
 ## Later (not CAA)
 Parked topics, one folder each, with what was decided and what is open: docs/discussions/README.md
@@ -54,24 +58,20 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
   segment 4: compress the shards, cap their size, or keep scores out of git.
 - The push from a GPU node is untested (CPU node: GitHub reachable); the first job's log shows it.
 - Doubts left by the first cross-check (2026-10-14), not settled by the second:
-  - C1 mirrored pairs: in a small build pool, paper X's true list can be a false list of paper Y while Y's true
-    list is a false list of X; their C1 differences then partly cancel. Nothing in vectors/negatives.py prevents
-    it; count how often it happens in the first real vectors run.
-  - `checks_passed` when a label check cannot run (e.g. no guard papers): the code counts it as not passed, so
-    the split refuses the label run unless `allow_failed_checks` (label/report.py, split/pipeline.py). Whether
-    that is the right rule is still open.
-  - Stop tokens: generation stops at the ids of the model's generation_config plus the tokenizer's end-of-text
-    id (llm/generation.py, `stop_token_ids`); the tiny model cannot show that Qwen3-32B's config holds
-    `<|im_end|>`. Check it in the first GPU job (the speed test).
+  - C1 mirrored pairs: X's true list can be a false list of Y while Y's is a false list of X; their C1 differences
+    then partly cancel (vectors/negatives.py allows it): count them in the first real vectors run.
+  - `checks_passed` when a label check cannot run (e.g. no guard papers) counts as not passed, so the split refuses
+    the label run unless `allow_failed_checks` (label/report.py, split/pipeline.py): still open.
+  - Stop tokens (llm/generation.py `stop_token_ids`): check in the speed test that Qwen3-32B's generation_config
+    holds `<|im_end|>`; the tiny model cannot show it.
 
 ## Cluster (Explorer)
 - Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/.ssh/elm_deploy, ~/elm_logs; the course folder
   /courses/CS7980.202710/students/feng.yi3 (envs/elm 7.1 GB, hf_cache: Qwen3-32B 65.5 GB). Home holds 75 GB.
 - 2026-10-14: the old scratch copy is renamed old_Enhancing_LLM_Memory_2026-10-08 (the user deletes it); the old
   environment and models stay on scratch until the 11/03 purge (the model is copied from there).
-- 2026-10-08 speed, Qwen3-32B on one H200: 61 GB GPU memory, 0.16 s per MC question; the 100-paper trial
-  (4 CPUs) took about 3 s per paper → the full Step 1 ≈ 7.5 h one question at a time, so no batching.
-  Loading the model took 152 s in the benchmark, 7 min in the trial and 11 min in the first screen.
+- 2026-10-08 speed, Qwen3-32B on one H200, one question at a time: 61 GB GPU memory, 0.16 s per MC question, about
+  3 s per paper in the 100-paper trial; loading took 152 s to 11 min. The batched v3 speed is segment 1's job.
 
 ## Links
 - Team plan from before the proposal (Lark): https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g
