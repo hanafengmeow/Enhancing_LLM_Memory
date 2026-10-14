@@ -150,7 +150,7 @@ def test_team_b_rows_are_written_for_the_sampled_papers_only_and_resume_per_kind
 
 def test_refusals(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
     with pytest.raises(ConfigError, match="unknown multiple-choice kind"):
-        run(tiny_model, tokenizer, tmp_dir, kinds=["coauthor"])
+        run(tiny_model, tokenizer, tmp_dir, kinds=["no_such_kind"])
     with pytest.raises(ConfigError, match="orders must be between 1 and 4"):
         run(tiny_model, tokenizer, tmp_dir, n_orders=5)
     monkeypatch.setitem(measure.KINDS, MC_KIND_TEAM, (lambda: {}, measure.KINDS[MC_KIND_TEAM][1]))
@@ -171,7 +171,7 @@ def test_shown_names_cap_and_the_experiment_file():
     assert measure.shown_names([f"N{i}" for i in range(9)]) == [f"N{i}" for i in range(8)] + ["et al."]
     exp = load_experiment("config/experiments/filter_v3_measure.yaml", "filter")
     assert exp["backend"] == "local" and exp["model"] == "qwen3-32b" and exp["tag"] == "v3-measure"
-    assert exp["papers"]["limit"] is None and exp["grid"]["kinds"] == ["team", "team_b"] and exp["grid"]["orders"] == 4
+    assert exp["papers"]["limit"] is None and exp["grid"]["kinds"] == ["team", "team_b", "coauthor"] and exp["grid"]["orders"] == 4
     assert all(k in measure.KINDS for k in exp["grid"]["kinds"])
     assert exp["grid"]["noise_rerun"] == 400 and exp["grid"]["noise_batch_size"] == 1
     assert {"batch_size", "mc_batch_size"} <= set(exp["grid"])

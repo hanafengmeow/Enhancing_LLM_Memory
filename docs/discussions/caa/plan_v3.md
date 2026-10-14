@@ -92,10 +92,15 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
   the count is recorded. All four options are written "initial. surname" (section 4). The two solved examples of
   the prompt stay as the old team wrote them (answers A and B): the four orders already put the true list once in
   each position, so a preference for a letter adds noise but no bias.
-- **Kind "coauthor" (future; needs co-author data, section 10):** the true list with one position (the same
-  position in all three false lists, never the first author) replaced by three different real collaborators of
-  the first author. "Same position" avoids the centre-option shortcut of the old team's one-swap items (the true
-  list was the unique centre option in 88.0% of them; verified 2026-10-13).
+- **Kind "coauthor" (built 2026-10-14; asked in step 1, user):** the true list with one position (the same
+  position in all three false lists, never the first author, always among the 8 shown names) replaced by three
+  different real collaborators of the first author, drawn uniformly from those who are not authors of the paper
+  and are written in Latin letters (authorship/distractors/coauthor.py; data/prepared/mc_coauthor.jsonl).
+  "Same position" avoids the centre-option shortcut of the old team's one-swap items (the true list was the
+  unique centre option in 88.0% of them; verified 2026-10-13). 7,061 of 9,108 papers have an item; 1,552 are
+  single-author, 322 have fewer than 3 co-authors who can stand in, 173 have no co-author list (the share is
+  lowest in the 0-2 bin, 461 of 796). It marks the target papers that also pass it (`knows_full_list`, label
+  stage); it never changes a group.
 - **Orders:** 4 (ABDC, BCAD, CDBA, DACB over the canonical option order true, false 1, false 2, false 3): the true
   list sits once in each position, and each option follows each other option once.
 - **Title:** the real title only. The title-hidden and title-swapped controls are not asked (decided by the user
@@ -178,7 +183,7 @@ are shown to the user before the split is made.
 
 | Step | Does | Reads | Writes | GPU |
 |---|---|---|---|---|
-| 1 measure | open question (all 9,108 papers) and team-kind multiple choice (4 orders; coauthor kind when its items exist) | prepared items | data/runs/filter/<run>/ | yes |
+| 1 measure | open question (all 9,108 papers) and the multiple choice in 4 orders: team kind (every paper), team_b (500 papers), coauthor kind (the 7,061 papers with an item) | prepared items | data/runs/filter/<run>/ | yes |
 | 1.5 gap | unsteered log p of 20 candidate lists per paper (section 5), all papers | prepared candidates; step 1 (own first name) | data/runs/gap/<run>/ | yes |
 | 2 label | recall level, outcomes, group (plain and tightened) | steps 1, 1.5 | data/runs/label/<run>/paper_labels.csv | no |
 | 3 split | parts and blocks (section 3) | step 2 | data/splits/v2/ | no |
@@ -443,7 +448,6 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 | Item | Why later | What it needs |
 |---|---|---|
 | Prompting baselines: reference-entry prompt ("Title: ... Year: ... Authors:"); few-shot with 3 solved examples; steering on top of the better prompt | user, 2026-10-13; AxBench found prompting beats steering, so reviewers will ask | one generation job |
-| Coauthor kind of the multiple choice | co-author lists: the keyless Semantic Scholar fetch code is being written (user, 2026-10-14; plan_v3_code.md section 10) | the fetched lists; "same position" items |
 | Real thinking mode as a baseline | needs sampling (the model card advises against greedy with thinking on) | sampled answers |
 | A gate that pushes only when a signal says it helps | only if per-paper effects split into helped and hurt | per-paper effects from step 7 |
 | ITI ("our ITI" on C3 data), BiPO | parked topics | their own pipelines |
@@ -465,7 +469,8 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 
 Decided on 2026-10-14: the title controls are dropped; the block key is surname + first initial + field; no primary
 metric before the data are seen; the few-shot examples stay as the old team wrote them; smoke tests run on the
-cluster; the country flag is not used; the co-author fetch code is written now.
+cluster; the country flag is not used; the co-author fetch code is written now; the coauthor kind is built and
+asked in step 1 together with the team kind (user, 2026-10-14, after the fetch finished).
 Decided on 2026-10-14 (second round): build from all pass targets; the screen design of section 7 with the proxy
 check and 16 cells; the code design and its changes (item 3 not now); false lists of the build texts from build
 papers only; the second draw for 500 papers; PCA centred.

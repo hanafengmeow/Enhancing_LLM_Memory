@@ -159,15 +159,15 @@ This stage asks no model, so it has no metrics of its own; these are the columns
 | `authors_json` | papers_9108.csv | JSON list of the true author names, in order. |
 | `true_authors` | mc files | List of the true author names. |
 | `mode` | mc files | `random_field`, `same_field_swap`, `no_title` or `collaborator_swap`. |
-| `options` | mc files | List of 4 author lists. `mc_<mode>.jsonl`: in the order A, B, C, D, names as stored. `mc_team.jsonl`: in the canonical order true, false 1, false 2, false 3 (the shown orders are `orders`); every name "initial. surname"; every author of the source paper (the question shows the first 8 and "et al.", `names.format_list`). |
-| `correct_index` | mc files | Position of the true list in `options` (0-3; always 0 in `mc_team.jsonl`). |
+| `options` | mc files | List of 4 author lists. `mc_<mode>.jsonl`: in the order A, B, C, D, names as stored. `mc_team.jsonl` and `mc_coauthor.jsonl`: in the canonical order true, false 1, false 2, false 3 (the shown orders are `orders`); every name "initial. surname"; every author of the source paper (the question shows the first 8 and "et al.", `names.format_list`). |
+| `correct_index` | mc files | Position of the true list in `options` (0-3; always 0 in `mc_team.jsonl` and `mc_coauthor.jsonl`). |
 | `correct_label` | mc files | The same as a letter (A-D). |
 | `fell_back` | mc_collaborator_swap.jsonl | `true` if the first author had fewer than 3 usable co-authors; the old team's code then builds the item like `same_field_swap`. |
-| `kind` | mc_team.jsonl, mc_team_b.jsonl | `team`: the wrong options are real author lists of other papers (`coauthor` later); `team_b`: the second, independent draw of those lists for the sampled papers. |
+| `kind` | mc_team.jsonl, mc_team_b.jsonl, mc_coauthor.jsonl | `team`: the wrong options are real author lists of other papers; `team_b`: the second, independent draw of those lists for the sampled papers; `coauthor`: the true list with one author replaced by a real co-author of the first author. |
 | `false_sources` | mc_team.jsonl, mc_team_b.jsonl | The `paper_id` of the three papers whose author lists are `options[1:4]`, in that order. |
 | `first_draw_sources` | mc_team_b.jsonl | The `false_sources` of the same paper's `team` item: the second draw never uses these papers, nor their lists by name. |
-| `orders` | mc_team.jsonl, mc_team_b.jsonl | The four orders in which the filter asks the question, each a list of the canonical option indexes shown at A, B, C, D: `[0,1,3,2]`, `[1,2,0,3]`, `[2,3,1,0]`, `[3,0,2,1]` (ABDC, BCAD, CDBA, DACB). |
-| `format` | mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl | `initial_surname`: every name is written "initial. surname" (`authorship/names.py`). |
+| `orders` | mc_team.jsonl, mc_team_b.jsonl, mc_coauthor.jsonl | The four orders in which the filter asks the question, each a list of the canonical option indexes shown at A, B, C, D: `[0,1,3,2]`, `[1,2,0,3]`, `[2,3,1,0]`, `[3,0,2,1]` (ABDC, BCAD, CDBA, DACB). |
+| `format` | mc_team.jsonl, mc_team_b.jsonl, mc_coauthor.jsonl, candidates.jsonl | `initial_surname`: every name is written "initial. surname" (`authorship/names.py`). |
 | `bin_window` | mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl | How far the citation bin was widened to find the lists (`mc_team.jsonl`, `mc_team_b.jsonl`: the question's three false lists; `candidates.jsonl`: the sixteen extra lists): 0 = the same bin, 1 = one bin each way, 2 = two bins each way, 3 = any bin; `null` when none was found. |
 | `over_cap` | mc_team.jsonl, mc_team_b.jsonl | How many of the three false lists come from a paper already used 3 times (the reuse cap is soft: the least-used sources fill in only when no other source existed even in any bin; the second draw counts its own uses). |
 | `et_al_mismatch` | mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl | How many of the false lists (the item's three; the candidate row's nineteen) are on the other side of the 8-name cap than the true list, so "et al." shows in some options and not in others; 0 unless the pool had too few lists on the true list's side even in any bin (the only case in which the other side fills in). |
@@ -175,6 +175,12 @@ This stage asks no model, so it has no metrics of its own; these are the columns
 | `sources` | candidates.jsonl | The `paper_id` behind each entry of `lists` (index 0: the paper itself). |
 | `author_first` | candidates.jsonl | Each true author alone as a one-name list, for the order-free first-name margin of plan v3 section 5. |
 | `n_lists` | candidates.jsonl | Length of `lists` (20 when the pool gave 19 distinct false lists; fewer when it was exhausted). |
+| `swap_position` | mc_coauthor.jsonl | The 1-based position replaced in all three wrong options: 2 to min(number of authors, 8), drawn per paper with a seeded generator; never the first author, always among the 8 names the question shows. |
+| `swapped_out` | mc_coauthor.jsonl | The true author at that position ("initial. surname"). |
+| `swapped_in` | mc_coauthor.jsonl | The three co-authors of the first author who replace it, one per wrong option (`options[1:4]`), "initial. surname": real colleagues who are not authors of this paper (compared by surname + first initial), written in Latin letters, drawn uniformly from those that can stand in. |
+| `swapped_in_ids` | mc_coauthor.jsonl | Their Semantic Scholar author ids (from `coauthors.jsonl`). |
+| `swapped_in_shared_papers` | mc_coauthor.jsonl | How many papers each of them shares with the first author (kept, so a harder subset with the closest colleagues can be analysed). |
+| `n_stand_ins` | mc_coauthor.jsonl | How many co-authors could have been drawn for this paper. |
 | `first_author_id` | coauthors.jsonl | Semantic Scholar id of the first author of this paper (the first entry of the paper's author list in Semantic Scholar); `null` when Semantic Scholar does not know the paper or lists no id for that author. |
 | `first_author_name` | coauthors.jsonl | That author's name as Semantic Scholar writes it (may differ from `authors_json`, e.g. "S. Bree" vs "Sjoerd Bree"); `null` with `first_author_id`. |
 | `n_author_papers` | coauthors.jsonl | Number of papers Semantic Scholar lists for the first author (at most 10,000); `null` with `first_author_id`. |

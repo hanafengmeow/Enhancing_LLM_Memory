@@ -24,6 +24,7 @@ COMPARISON_FILE = "comparison.csv"      # written by compare.py into a <date>_co
 MEASURE_MODE = "measure"                # settings.mode of a plan v3 measure run (the old runs have no mode)
 MC_KIND_TEAM = "team"                   # the multiple-choice kind every label uses (plan v3, section 1.4)
 MC_KIND_TEAM_B = "team_b"               # the second draw of the false lists, asked for the sampled papers only (1.4 (iii))
+MC_KIND_COAUTHOR = "coauthor"           # one position replaced by three real co-authors, asked for the papers with an item
 
 # The columns of each file (checked against README.md by tests/test_architecture.py).
 MC_KEYS = ("paper_id", "mode", "shuffle", "order", "correct_label", "probs", "chosen", "correct",

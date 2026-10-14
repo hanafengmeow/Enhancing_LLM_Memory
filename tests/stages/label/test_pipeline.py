@@ -162,3 +162,18 @@ def test_first_is_any_true_from_the_row_or_from_the_names():
     assert pipeline.first_is_any_true({"names": ["A. One"], "hallucinated": ["A. One"]}) == 0
     assert pipeline.first_is_any_true({"names": [], "hallucinated": []}) == 0
     assert math.isnan(pipeline.first_is_any_true({"first_is_any_true": None})) and math.isnan(pipeline.first_is_any_true({}))
+
+
+def test_coauthor_orders_mark_the_targets_that_know_the_full_list(toy):
+    import json
+    mc = [json.loads(line) for line in (toy.filter_run / "mc_results.jsonl").read_text(encoding="utf-8").splitlines()]
+    co = [{**r, "kind": "coauthor"} for r in mc if r.get("kind") == "team"]    # the same answers asked as coauthor orders
+    opens = [json.loads(line) for line in (toy.filter_run / "open_results.jsonl").read_text(encoding="utf-8").splitlines()]
+    filter_co = toy.write_run(toy.dir / "filter_co", {"open_results.jsonl": opens, "mc_results.jsonl": mc + co})
+    out = pipeline.make(filter_co, out_dir=toy.dir / "label_co", papers=toy.papers, tag="co")
+    df = load_labels(out)
+    targets = df[df["group"] == "target"]
+    assert len(targets) and targets["knows_full_list"].astype(bool).all()       # the same answers pass both kinds
+    assert df.loc[df["group"] != "target", "knows_full_list"].isna().all()
+    assert (df["mc_coauthor_outcome"].dropna() == df.loc[df["mc_coauthor_outcome"].notna(), "mc_team_outcome"]).all()
+    assert runs.read_run_card(out)["checks"]["coauthor"]["n_knows_full_list"] == len(targets)

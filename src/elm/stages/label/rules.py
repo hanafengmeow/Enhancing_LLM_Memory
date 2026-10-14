@@ -236,8 +236,9 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     (the question or the letter reading is suspect), the run still completes, and run.json's
     ``checks_passed`` (report.py) is false. Second draw: with SECOND_DRAW_INPUTS in the table, the
     SECOND_DRAW_COLUMNS are added (``second_draw_labels``) and ``checks.second_draw`` holds the overall
-    agreement (``second_draw_stats``; no threshold, reported only). Returns the table (the label columns
-    added) and the ``checks`` block of run.json."""
+    agreement (``second_draw_stats``; no threshold, reported only). Coauthor kind: the COAUTHOR_COLUMNS and
+    ``checks.coauthor`` (coauthor.py; reported only). Returns the table (the label columns added) and the
+    ``checks`` block of run.json."""
     df = df.copy()
     complete = df["mc_orders_complete"].astype(bool) if "mc_orders_complete" in df else pd.Series(True, index=df.index)
 
@@ -269,4 +270,7 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     }
     df = second_draw_labels(df, rules)
     checks["second_draw"] = second_draw_stats(df)
+    from .coauthor import coauthor_labels, coauthor_stats   # coauthor.py builds on this module's functions
+    df = coauthor_labels(df, rules)
+    checks["coauthor"] = coauthor_stats(df)
     return df, checks

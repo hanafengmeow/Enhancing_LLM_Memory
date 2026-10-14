@@ -45,22 +45,26 @@ PASS_AGREE = ("both", "one", "neither")                  # pass under both draws
 # agreement of the pass label, strong under both, and the group that needs a pass under both draws.
 SECOND_DRAW_COLUMNS = ("mc_team_b_a", "mc_team_b_p_true", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both")
 SECOND_DRAW_BIN_COLUMNS = ("n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share")
+# The coauthor kind (data/prepared/mc_coauthor.jsonl; coauthor.py): its plain outcome and the knows_full_list mark.
+COAUTHOR_COLUMNS = ("mc_coauthor_a", "mc_coauthor_p_true", "mc_coauthor_outcome", "knows_full_list")
+COAUTHOR_BIN_COLUMNS = ("n_coauthor_items", "coauthor_pass_rate", "n_knows_full_list", "knows_full_list_share")
 
 LABEL_COLUMNS = ("paper_id", "citation_bin", "field", "recall_level", "m", "h", "u", "hr2", "fa1",
                  "first_is_any_true", "mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin",
                  "mc_team_consistent_wrong", "mc_team_mass_min", "mc_team_outcome",
                  "margin_pos1", "margin_all", "margin_any_first", "own_margin", GROUP_COLUMN,
-                 f"mc_team_outcome{TIGHT}", f"{GROUP_COLUMN}{TIGHT}", *SECOND_DRAW_COLUMNS)
+                 f"mc_team_outcome{TIGHT}", f"{GROUP_COLUMN}{TIGHT}", *SECOND_DRAW_COLUMNS, *COAUTHOR_COLUMNS)
 BIN_COLUMNS = ("bin", "n", "n_R0", "n_R1", "n_R2", *(f"n_{oc}" for oc in OUTCOMES),
                "n_guard", "n_target", "n_control", "n_excluded", "pass_rate", "guard_pass_rate",
                "low_mass_share", *(f"n_{oc}{TIGHT}" for oc in RULED), *(f"n_{gr}{TIGHT}" for gr in GROUPS),
-               f"pass_rate{TIGHT}", f"guard_pass_rate{TIGHT}", *SECOND_DRAW_BIN_COLUMNS)
+               f"pass_rate{TIGHT}", f"guard_pass_rate{TIGHT}", *SECOND_DRAW_BIN_COLUMNS, *COAUTHOR_BIN_COLUMNS)
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {LABELS_FILE: LABEL_COLUMNS, BINS_FILE: BIN_COLUMNS}
 
 # ── the upstream files (plan_v3_code.md section 3) ──────────────────────────
 MC_KIND_TEAM = "team"                        # the multiple-choice kind every label uses
 MC_KIND_TEAM_B = "team_b"                    # the second draw of the false lists (the sampled papers; the agreement check)
+MC_KIND_COAUTHOR = "coauthor"                # one position replaced by real co-authors (the knows_full_list mark)
 N_FALSE_CANDIDATES = 19                      # candidate_index 1..19 = real teams of other papers (the margins' false mean)
 # CANDIDATE_LOGP_FILE, TRUE_CANDIDATE (0), OWN_FIRST_CANDIDATE (-1), AUTHOR_FIRST_KIND: from stages/gap/results.py above.
 

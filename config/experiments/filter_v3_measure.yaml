@@ -19,7 +19,7 @@ tag: v3-measure                  # -> data/runs/filter/<date>_qwen3-32b_v3-measu
 papers:
   limit: null                    # all 9,108 papers (those with a team item get the multiple choice)
 grid:
-  kinds: [team, team_b]          # the multiple-choice kinds asked: team for every paper, team_b for the sampled papers that have an item (coauthor later, when its items exist)
+  kinds: [team, team_b, coauthor]   # the multiple-choice kinds asked: team for every paper, team_b for the sampled papers, coauthor for the papers with a coauthor item
   orders: 4                      # the stored orders per item: ABDC, BCAD, CDBA, DACB over true, false 1-3
   batch_size: 16                 # open-question prompts per generate call (guess; the speed test replaces it)
   mc_batch_size: 32              # multiple-choice prompts per forward pass

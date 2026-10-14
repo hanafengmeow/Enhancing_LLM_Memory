@@ -29,17 +29,20 @@ from ....common.files import nan_to_none, read_jsonl, read_jsonl_resume, sha256_
 from ....llm.chat import render_chat, thinking_of
 from ....llm.generation import generate_batch
 from ....llm.scoring import letter_probs_batch
-from ...prepare.results import load_mc_team, load_mc_team_b, mc_team_b_file, mc_team_file
-from ..results import MC_FILE, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
+from ...prepare.results import (load_mc_coauthor, load_mc_team, load_mc_team_b, mc_coauthor_file, mc_team_b_file,
+                                mc_team_file)
+from ..results import MC_FILE, MC_KIND_COAUTHOR, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
 
 PROMPT_FILES = (open_question.PROMPT_FILE, mc4.PROMPT_FILE)   # their sha256 is part of the settings
 DEFAULT_BATCH_SIZE, DEFAULT_MC_BATCH_SIZE, DEFAULT_NOISE_BATCH_SIZE = 8, 32, 1   # the experiment file sets them
 # A mean letter mass below base.yaml -> label.letter_mass_min is printed as a WARNING (the label stage
 # counts such orders as not correct); the one definition of that threshold is base.yaml's.
 
-# The multiple-choice kinds: the loader and the file of their items in data/prepared/ (coauthor: one more line).
-# A kind is asked for the papers that have an item (team: every paper; team_b: the second draw's sample).
-KINDS = {MC_KIND_TEAM: (load_mc_team, mc_team_file), MC_KIND_TEAM_B: (load_mc_team_b, mc_team_b_file)}
+# The multiple-choice kinds: the loader and the file of their items in data/prepared/. A kind is asked for the
+# papers that have an item (team: every paper; team_b: the second draw's sample; coauthor: the papers that can
+# have one, not single-author papers or those without enough co-authors).
+KINDS = {MC_KIND_TEAM: (load_mc_team, mc_team_file), MC_KIND_TEAM_B: (load_mc_team_b, mc_team_b_file),
+         MC_KIND_COAUTHOR: (load_mc_coauthor, mc_coauthor_file)}
 
 
 def run_measure(model, tokenizer, hf_id: str, run_dir: str | Path | None = None, limit: int | None = None,
@@ -69,7 +72,8 @@ def run_measure(model, tokenizer, hf_id: str, run_dir: str | Path | None = None,
     items = {k: KINDS[k][0]() for k in kinds}
     missing = [k for k, its in items.items() if not its]
     if missing:
-        raise ConfigError(f"no items for kind(s) {missing}: build them first (scripts/prepare/build_team_items.py)")
+        raise ConfigError(f"no items for kind(s) {missing}: build them first (scripts/prepare/build_team_items.py; "
+                          "coauthor: scripts/prepare/build_coauthor_items.py)")
     n_orders = orders_to_ask(items, n_orders)
 
     out_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, hf_id, tag or runs.default_tag(limit))

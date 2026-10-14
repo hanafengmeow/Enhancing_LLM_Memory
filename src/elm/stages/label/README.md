@@ -104,10 +104,18 @@ is labelled if it has an open answer; without exactly 4 distinct team orders its
 | `pass_agree` | paper_labels.csv | `both`: the paper passes (strong or pass) under both draws; `one`: under one of them; `neither`: under neither. Empty unless both outcomes are complete. |
 | `strong_both` | paper_labels.csv | True if a = 4 under both draws (strong under both). Empty like `pass_agree`. |
 | `group_both` | paper_labels.csv | The plain `group` when the draws agree on the pass (`both` or `neither`); `guard` for a recalled paper (R2) whatever the draws say; `excluded` when the draws disagree (`one`); empty without a comparison. The group of a paper stays the first draw's `group`. |
+| `mc_coauthor_a` | paper_labels.csv | Orders won (0-4, with enough letter mass) of the coauthor multiple choice (data/prepared/mc_coauthor.jsonl: the true list against three lists that each replace the same author, never the first, by a real co-author of the first author). Empty without a coauthor item (no co-author list, a single author, or fewer than 3 co-authors who can stand in). |
+| `mc_coauthor_p_true` | paper_labels.csv | Mean probability of the true letter over the coauthor orders. Empty without an item. |
+| `mc_coauthor_outcome` | paper_labels.csv | `strong`, `pass`, `uncertain` or `fail` by the plain rule on the coauthor orders; `incomplete` without exactly 4 distinct orders; empty without an item. |
+| `knows_full_list` | paper_labels.csv | True for a target paper that also passes the coauthor question (the model tells the true list from lists that differ in one real colleague); False for a target paper whose complete coauthor outcome does not pass; empty for every other paper. It never changes `group`. Example: a target paper winning 3 of its 4 coauthor orders is True; one winning 1 of 4 is False. |
 | `n_second_draw` | bin_table.csv | Papers of the bin with a second draw (`team_b` orders). |
 | `pass_agree_rate` | bin_table.csv | Share of the compared papers (both outcomes complete) whose pass label is the same under both draws (`pass_agree` = `both` or `neither`). Empty without compared papers. |
 | `pass_kappa` | bin_table.csv | Cohen's kappa of the pass label between the two draws over the compared papers: (observed agreement - chance agreement) / (1 - chance agreement), the chance agreement from each draw's own pass rate. Empty when both labels are constant. |
 | `strong_both_share` | bin_table.csv | Share of the compared papers that are strong (a = 4) under both draws. |
+| `n_coauthor_items` | bin_table.csv | Papers of the bin with coauthor orders. |
+| `coauthor_pass_rate` | bin_table.csv | Share of the bin's complete coauthor outcomes that pass (strong or pass); empty without any. |
+| `n_knows_full_list` | bin_table.csv | Target papers of the bin marked `knows_full_list`. |
+| `knows_full_list_share` | bin_table.csv | `n_knows_full_list` over the bin's target papers with a complete coauthor outcome; empty without any. |
 
 ## How to run
 

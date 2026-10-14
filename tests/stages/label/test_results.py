@@ -55,10 +55,13 @@ def test_written_columns_and_constants():
     assert results.PASSING == ("strong", "pass") and set(results.PASSING) <= set(results.OUTCOMES)
     assert results.OUTCOMES == ("strong", "pass", "uncertain", "fail", "incomplete") and results.RULED == results.OUTCOMES[:4]
     assert results.GROUPS == ("guard", "target", "control", "excluded") and results.N_ORDERS == 4
-    assert results.LABEL_COLUMNS[-8:-6] == ("mc_team_outcome_tight", "group_tight")
-    assert results.LABEL_COLUMNS[-6:] == results.SECOND_DRAW_COLUMNS == (
+    assert results.LABEL_COLUMNS[-12:-10] == ("mc_team_outcome_tight", "group_tight")
+    assert results.LABEL_COLUMNS[-10:-4] == results.SECOND_DRAW_COLUMNS == (
         "mc_team_b_a", "mc_team_b_p_true", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both")
+    assert results.LABEL_COLUMNS[-4:] == results.COAUTHOR_COLUMNS == (
+        "mc_coauthor_a", "mc_coauthor_p_true", "mc_coauthor_outcome", "knows_full_list")
     assert {"n_incomplete", "n_strong_tight", "n_excluded_tight", "pass_rate_tight", "guard_pass_rate_tight"} <= set(results.BIN_COLUMNS)
-    assert results.BIN_COLUMNS[-4:] == results.SECOND_DRAW_BIN_COLUMNS == ("n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share")
+    assert results.BIN_COLUMNS[-8:-4] == results.SECOND_DRAW_BIN_COLUMNS == ("n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share")
+    assert results.BIN_COLUMNS[-4:] == results.COAUTHOR_BIN_COLUMNS
     assert results.PASS_AGREE == ("both", "one", "neither") and results.MC_KIND_TEAM_B == "team_b"
     assert json.dumps(results.RECALL_LEVELS) == '["R0", "R1", "R2"]'

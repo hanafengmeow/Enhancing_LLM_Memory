@@ -159,7 +159,7 @@ _OPEN_COLUMNS = """| Key | Meaning |
 _MC_COLUMNS = """| Key | Meaning |
 |-----|---------|
 | `paper_id` | Paper id. |
-| `kind` | The multiple-choice kind: `team` (the three wrong options are the real author lists of other papers); `team_b` (a second, independent draw of those lists, asked for the sampled papers of `mc_team_b.jsonl` only). |
+| `kind` | The multiple-choice kind: `team` (the three wrong options are the real author lists of other papers); `team_b` (a second, independent draw of those lists, asked for the sampled papers of `mc_team_b.jsonl` only); `coauthor` (three lists that each replace the same author, never the first, by a real co-author of the first author, asked for the papers of `mc_coauthor.jsonl`). |
 | `order_index` | Which of the stored orders (0-3: ABDC, BCAD, CDBA, DACB over the canonical options). |
 | `order` | The canonical option shown as A, B, C, D; 0 is the true list. `[1, 2, 0, 3]` means the true list was C. |
 | `correct_label` | The letter of the true list in this order. |
@@ -181,7 +181,8 @@ def write_readme(run_dir: Path, card: dict, kinds: list[str]) -> Path:
          f"For the model **{card.get('model')}** (local weights): what does it write when asked openly for the authors of "
          "each paper (scored with the metric panel), and does it pick the true author list among the real teams of three "
          f"other papers, in {card.get('n_orders')} orders of the options (kind `team_b`, when asked: the same with a second "
-         "draw of the three teams, for the sampled papers)? The label stage turns these rows into recall "
+         "draw of the three teams, for the sampled papers; kind `coauthor`, when asked: three lists that each swap one author "
+         "for a real co-author of the first author)? The label stage turns these rows into recall "
          "levels, outcomes and groups.", "",
          "## Result in 3 sentences", ""]
     L += [f"{i}. {s}" for i, s in enumerate(card.get("result_sentences") or [], 1)]

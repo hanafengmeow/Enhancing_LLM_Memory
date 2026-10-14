@@ -12,9 +12,10 @@ import yaml
 from ...common import runs
 from ...common.config import load_config
 from .results import (
-    BINS_FILE, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE, SECOND_DRAW_BIN_COLUMNS,
-    STAGE, TIGHT,
+    BINS_FILE, COAUTHOR_BIN_COLUMNS, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE,
+    SECOND_DRAW_BIN_COLUMNS, STAGE, TIGHT,
 )
+from .coauthor import coauthor_stats
 from .rules import pass_rate, second_draw_stats
 
 COLUMN_MEANINGS = {
@@ -36,6 +37,9 @@ COLUMN_MEANINGS = {
     "pass_agree": "both / one / neither: the paper passes under both draws, under one of them, under neither (empty unless both outcomes are complete).",
     "strong_both": "True if a = 4 under both draws (strong under both); empty like pass_agree.",
     "group_both": "The plain group when the draws agree on the pass (both or neither); guard for a recalled paper whatever the draws say; excluded when the draws disagree; empty without a comparison. The group of a paper stays the first draw's.",
+    "mc_coauthor_a, mc_coauthor_p_true": "The coauthor multiple choice (the true list vs three lists that each replace the same author by a real co-author of the first author; empty without an item): orders won and mean probability of the true letter.",
+    "mc_coauthor_outcome": "Plain rule on the coauthor orders (strong, pass, uncertain, fail; incomplete without exactly 4 distinct orders); empty without an item.",
+    "knows_full_list": "True for a target paper that also passes the coauthor question, False for a target paper whose complete coauthor outcome does not pass; empty otherwise. It never changes the group.",
 }
 BIN_MEANINGS = {
     "bin, n": "Citation bin (last row `all`) and its papers.",
@@ -52,6 +56,10 @@ BIN_MEANINGS = {
     "pass_agree_rate": "Share of the compared papers (both outcomes complete) whose pass label is the same under both draws (pass_agree both or neither); empty without compared papers.",
     "pass_kappa": "Cohen's kappa of the pass label between the two draws over the compared papers; empty when both labels are constant.",
     "strong_both_share": "Share of the compared papers that are strong (a = 4) under both draws.",
+    "n_coauthor_items": "Papers of the bin with coauthor orders.",
+    "coauthor_pass_rate": "Share of the complete coauthor outcomes that pass (strong or pass); empty without any.",
+    "n_knows_full_list": "Target papers of the bin marked knows_full_list.",
+    "knows_full_list_share": "That count over the target papers judged (with a complete coauthor outcome); empty without any.",
 }
 
 
@@ -75,6 +83,8 @@ def bin_table(df: pd.DataFrame) -> pd.DataFrame:
         row[f"guard_pass_rate{TIGHT}"] = pass_rate(guard[f"mc_team_outcome{TIGHT}"])
         second = second_draw_stats(g)
         row.update({k: math.nan if second[k] is None else second[k] for k in SECOND_DRAW_BIN_COLUMNS})
+        co = coauthor_stats(g)
+        row.update({k: math.nan if co[k] is None else co[k] for k in COAUTHOR_BIN_COLUMNS})
         rows.append(row)
     return pd.DataFrame(rows).set_index("bin")
 
@@ -101,6 +111,7 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
         yaml.safe_dump(dict(rules), f, sort_keys=False)
     a, floor, kp, lm = table.loc["all"], checks["floor"], checks["known_positive"], checks["letter_mass"]
     sd = checks.get("second_draw") or {"n_second_draw": 0}
+    ca = checks.get("coauthor") or {"n_coauthor_items": 0}
     passed = checks_passed(checks)
     counts = ", ".join(f"{gr} {int(a[f'n_{gr}'])}" for gr in GROUPS)
     prefer = "the tightened labels are the ones to prefer" if floor["exceeded"] else "the plain labels hold" if floor["exceeded"] is False else "no floor papers, not checked"
@@ -111,7 +122,9 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
     one_line = (f"{len(df)} papers: {counts} ({int(a['n_strong'])} strong, {int(a[f'n_{INCOMPLETE}'])} incomplete); "
                 f"floor bin {floor['bin']} pass rate {_pct(floor['pass_rate'])} -> {prefer}; guard pass rate "
                 f"{_pct(kp['pass_rate'])}; low-mass orders {_pct(lm['low_mass_share'])}; checks {'passed' if passed else 'FAILED'}"
-                + (f"; second draw: pass label agrees {_pct(sd['pass_agree_rate'])} of {sd['n_compared']}" if sd["n_second_draw"] else ""))
+                + (f"; second draw: pass label agrees {_pct(sd['pass_agree_rate'])} of {sd['n_compared']}" if sd["n_second_draw"] else "")
+                + (f"; coauthor kind: {ca['n_knows_full_list']} of {ca['n_targets_judged']} judged targets know the full list"
+                   if ca["n_coauthor_items"] else ""))
     kp_text = ("check passed" if kp["passed"] else "CHECK FAILED: the question or the letter reading is suspect"
                if kp["passed"] is False else "no guard papers, not checked")
     lm_text = ("check passed" if lm["passed"] else "CHECK FAILED: the model does not answer with a letter"

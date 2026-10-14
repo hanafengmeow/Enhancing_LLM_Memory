@@ -1,7 +1,8 @@
 """What Step 0 (prepare) leaves for the later stages in data/prepared/: the papers (papers_9108.csv,
 read with ``authorship.papers.load_candidate_papers``), the MC questions (mc_<mode>.jsonl), the "team"
-items, their second draw for a sample of papers and the fast-score candidates of plan v3 (mc_team.jsonl,
-mc_team_b.jsonl, candidates.jsonl) and the co-authors of the first authors (coauthors.jsonl)."""
+items, their second draw for a sample of papers, the "coauthor" items and the fast-score candidates of plan v3
+(mc_team.jsonl, mc_team_b.jsonl, mc_coauthor.jsonl, candidates.jsonl) and the co-authors of the first authors
+(coauthors.jsonl)."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from ...authorship.distractors.coauthors_s2 import SUMMARY_FILE, SUMMARY_KEYS
 from ...authorship.papers import PAPER_COLUMNS, PAPERS_FILE, mc_file_name
 from ...common.config import prepared_dir
 from ...common.files import read_jsonl
+from .coauthor_items import COAUTHOR_ITEM_KEYS, MC_COAUTHOR_FILE
 from .items import FELL_BACK_KEY, MC_ITEM_KEYS
 from .team_items import (
     CANDIDATE_KEYS, CANDIDATES_FILE, MC_TEAM_B_FILE, MC_TEAM_FILE, ORDERS, TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS,
@@ -24,6 +26,7 @@ WRITTEN_COLUMNS = {
     mc_file_name("<mode>"): MC_ITEM_KEYS + (FELL_BACK_KEY,),
     MC_TEAM_FILE: TEAM_ITEM_KEYS,
     MC_TEAM_B_FILE: TEAM_B_ITEM_KEYS,
+    MC_COAUTHOR_FILE: COAUTHOR_ITEM_KEYS,
     CANDIDATES_FILE: CANDIDATE_KEYS,
     SUMMARY_FILE: SUMMARY_KEYS,
 }
@@ -49,6 +52,11 @@ def mc_team_b_file() -> Path:
     return prepared_dir() / MC_TEAM_B_FILE
 
 
+def mc_coauthor_file() -> Path:
+    """data/prepared/mc_coauthor.jsonl"""
+    return prepared_dir() / MC_COAUTHOR_FILE
+
+
 def candidates_file() -> Path:
     """data/prepared/candidates.jsonl"""
     return prepared_dir() / CANDIDATES_FILE
@@ -70,6 +78,13 @@ def load_mc_team_b() -> dict[str, dict]:
     for the sampled papers only (kind ``team_b``, the same orders and columns as mc_team.jsonl plus
     ``first_draw_sources``); {} while the file is not built."""
     return {it["paper_id"]: it for it in read_jsonl(mc_team_b_file())}
+
+
+def load_mc_coauthor() -> dict[str, dict]:
+    """``{paper_id: item}`` from data/prepared/mc_coauthor.jsonl: the coauthor kind (one position replaced by
+    three real co-authors of the first author; the same four orders, the true list first) for the papers that
+    can have an item; {} while the file is not built."""
+    return {it["paper_id"]: it for it in read_jsonl(mc_coauthor_file())}
 
 
 def load_candidates() -> dict[str, dict]:

@@ -1,23 +1,23 @@
 # Handoff (updated 2026-10-14)
 
 ## Waiting for the user
-- Cluster setup (docs/cluster.md a-b): the user adds the deploy key on GitHub; then the clone in home, the
-  environment build and the Qwen3-32B copy from scratch (two CPU jobs, before the 11/03 purge), each shown first.
-- Then nothing blocks the first GPU job except the user's yes on each config (docs/runs/caa_v3.md). Plan v3
-  revision 4 is approved and coded; two rounds of isolated cross-checks found 30 defects, all fixed.
+- Cluster: the deploy key works (read and write) and the clone is at ~/Enhancing_LLM_Memory (2026-10-14). Next, each
+  shown first: the environment build and the Qwen3-32B copy from scratch (two CPU jobs, docs/cluster.md b, before
+  the 11/03 purge); then segment 1 (the speed test) needs the user's yes.
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
-- 2026-10-14, co-author fetch done (Claude's cloud, keyless; commit 98ee0f2): 8,935 of 9,108 papers have a co-author
-  list (169 first authors have no Semantic Scholar id). Git holds only compressed copies in data/prepared/
-  (coauthors.jsonl is 179 MB): `gunzip -k coauthors.jsonl.gz` before use (load_coauthors reads the unpacked file);
-  `for f in coauthors_cache_*of4.tar.gz; do tar -xzf "$f"; done` only to resume the fetch.
+- 2026-10-14, Step 0 complete for plan v3 (all on the laptop): mc_team.jsonl (every paper), mc_team_b.jsonl (500),
+  candidates.jsonl (47 papers with fewer than 20 lists) and the new coauthor kind, mc_coauthor.jsonl (7,061 papers;
+  distractors/coauthor.py, stages/prepare/coauthor_items.py, label/coauthor.py: the knows_full_list mark).
+  filter_v3_measure.yaml now asks team, team_b and coauthor. pytest: 527 passed.
+- 2026-10-14, co-author fetch done (cloud, keyless; 98ee0f2): 8,935 papers have a co-author list. Git holds only the
+  compressed copies in data/prepared/: `gunzip -k coauthors.jsonl.gz` before use (the cache tars only to resume).
 - 2026-10-14, cluster layout and git workflow (user): clone, key and logs in home; envs/elm and Qwen3-32B in the
   course folder; nothing on scratch; no 0.6B, smoke tests on 32B with --limit 5 and their own tag. submit.sh syncs
   and pins the job's code (ELM_COMMIT); job.sh checks it, then commits and pushes the job's finished runs
-  (common/publish.py, git_cli.py, scripts/cluster/push_results.py); the env versions are in elm.lock.txt. An
-  isolated review found 8 points, all fixed (not_in_git.txt guard, code commit in run.json, lock and SIGTERM,
-  safe laptop sync, GIT_OPTIONAL_LOCKS). Tested on throwaway repositories only; not run on the cluster yet.
+  (common/publish.py, git_cli.py, scripts/cluster/push_results.py); env versions in elm.lock.txt. An isolated
+  review found 8 points, all fixed. Tested on throwaway repositories only; no job has run on the cluster yet.
 
 ## Stages
 | Stage | State | Where |
