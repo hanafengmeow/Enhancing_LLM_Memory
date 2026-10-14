@@ -1,10 +1,12 @@
 """What Step 0 (prepare) leaves for the later stages in data/prepared/: the papers (papers_9108.csv,
-read with ``authorship.papers.load_candidate_papers``) and the MC questions (mc_<mode>.jsonl)."""
+read with ``authorship.papers.load_candidate_papers``), the MC questions (mc_<mode>.jsonl) and the
+co-authors of the first authors (coauthors.jsonl)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from ...authorship.distractors.coauthors_s2 import SUMMARY_FILE, SUMMARY_KEYS
 from ...authorship.papers import PAPER_COLUMNS, PAPERS_FILE, mc_file_name
 from ...common.config import prepared_dir
 from ...common.files import read_jsonl
@@ -14,6 +16,7 @@ from .items import FELL_BACK_KEY, MC_ITEM_KEYS
 WRITTEN_COLUMNS = {
     PAPERS_FILE: tuple(PAPER_COLUMNS),
     mc_file_name("<mode>"): MC_ITEM_KEYS + (FELL_BACK_KEY,),
+    SUMMARY_FILE: SUMMARY_KEYS,
 }
 
 
@@ -25,6 +28,17 @@ def papers_file() -> Path:
 def mc_file(mode: str) -> Path:
     """data/prepared/mc_<mode>.jsonl"""
     return prepared_dir() / mc_file_name(mode)
+
+
+def coauthors_file() -> Path:
+    """data/prepared/coauthors.jsonl"""
+    return prepared_dir() / SUMMARY_FILE
+
+
+def load_coauthors() -> dict[str, dict]:
+    """``{paper_id: row}`` from data/prepared/coauthors.jsonl (the first author and the co-authors of
+    every fetched paper); {} while nothing is fetched."""
+    return {r["paper_id"]: r for r in read_jsonl(coauthors_file())}
 
 
 def load_mc_items(modes: list[str]) -> dict[str, dict[str, dict]]:

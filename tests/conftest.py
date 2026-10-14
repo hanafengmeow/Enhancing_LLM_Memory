@@ -3,6 +3,7 @@
 * ``tokenizer``: the Qwen/Qwen3-8B tokenizer (optional)
 * ``tiny_model``: a tiny random model with the Qwen3 architecture (CPU)
 * ``tmp_dir``: a temporary folder INSIDE the project (tests/), removed after the test
+* ``polite_session``: a factory of ``common.polite_http.Session`` over a fake HTTP layer and a fake clock
 """
 
 import os
@@ -68,6 +69,56 @@ def tmp_dir(request):
     """A temporary folder next to the test file (inside the project), removed after the test."""
     with tempfile.TemporaryDirectory(dir=request.path.parent, prefix=".tmp_") as d:
         yield Path(d)
+
+
+# ── a polite HTTP session without network and without sleeping ───────────────
+
+class FakeResponse:
+    def __init__(self, status, data):
+        self.status_code, self._data = status, data
+
+    def json(self):
+        if self._data is None:
+            raise ValueError("no body")
+        return self._data
+
+
+class FakeHttp:
+    """Stands in for requests.Session: ``handler(method, url, params, json) -> (status, data)``;
+    ``calls`` records every request as ``(method, url, params, json)``."""
+
+    def __init__(self, handler):
+        self.handler, self.calls = handler, []
+
+    def request(self, method, url, params=None, json=None, **kw):
+        self.calls.append((method, url, params, json))
+        return FakeResponse(*self.handler(method, url, params, json))
+
+
+class FakeClock:
+    """``clock()`` is the fake time; ``sleep(s)`` records the wait in ``sleeps`` and advances the time."""
+
+    def __init__(self):
+        self.t, self.sleeps = 0.0, []
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.sleeps.append(s)
+        self.t += s
+
+
+@pytest.fixture()
+def polite_session():
+    """``polite_session(handler, **session_kwargs) -> Session`` with ``session.http.calls`` (the requests
+    made) and ``session.clock.sleeps`` (the waits); nothing touches the network or really sleeps."""
+    from elm.common.polite_http import Session
+
+    def make(handler, **kw):
+        clock = FakeClock()
+        return Session(sleep=clock.sleep, clock=clock, http=FakeHttp(handler), **kw)
+    return make
 
 
 # ── real papers from data/prepared (Step 0 output) ──────────────────────────

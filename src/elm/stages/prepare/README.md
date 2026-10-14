@@ -31,7 +31,7 @@ science, chemistry.
 |---|---|
 | `data/external/eval_sample_9108.csv.gz` | The old team's evaluation sample, copied from their `data/release/eval_sample_9108.csv` (read only). **One row = one paper.** Columns below. |
 | the old team's repo (`config/base.yaml -> paths.old_repo`) | Their distractor and collaborator code, imported read-only (never written to; `sys.dont_write_bytecode`). |
-| Semantic Scholar API | The co-authors of every first author (only `fetch_collaborators.py`). |
+| Semantic Scholar API | The co-authors of every first author: `fetch_collaborators.py` (by name, with the old team's code, needs a key) and `fetch_coauthors.py` (by paper id, **without a key**; see below). |
 
 Columns of `eval_sample_9108.csv.gz`:
 
@@ -63,6 +63,9 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
 | `mc_collaborator_swap.jsonl`  | 286   | **partial sample**: only papers whose first author has been fetched from Semantic Scholar so far |
 | `collaborators_cache/`        | 279 files | **partial**: one file per fetched first author (8,929 when complete) |
 | `collaborators_fetch.log`     |       | progress log of the last fetch (git-ignored) |
+| `coauthors_cache/`            | 1 file per paper + 1 per first author | the keyless fetch (`fetch_coauthors.py`): `papers/<paper_id>.json` (the batch answer) and `authors/<author_id>.json` (the author's papers with their authors) |
+| `coauthors.jsonl`             | grows with the fetch | one row per paper whose first author is fetched: the first author's id and name, the number of papers, the co-authors with shared-paper counts; rebuilt from `coauthors_cache/` at the end of every run |
+| `coauthors_fetch.log`         |       | progress log of the keyless fetch, appended (git-ignored) |
 
 - `papers_9108.csv`: **one row = one paper**, ordered by citation bin from `0-2` to `4097+`, and in
   the original file order inside each bin.
@@ -80,6 +83,19 @@ Caveat of `collaborator_swap` (inherited from the old team's method): the first 
 on Semantic Scholar **by name only** and the top hit is used. For a common name such as "S. Bree"
 the co-authors can belong to a different person with the same name. The options are still real
 people, but not always this author's own colleagues.
+
+- `coauthors_cache/` and `coauthors.jsonl` (the keyless fetch, `authorship/distractors/coauthors_s2.py`)
+  avoid that caveat: the paper is looked up **by its Semantic Scholar id** (`paper_id`), so the first
+  author is the one Semantic Scholar lists on this very paper, and the co-authors are the union of the
+  other authors over all of that author's papers. `papers/<paper_id>.json` holds `paper_id`, `paper`
+  (the batch entry: `paperId`, `authors` with `authorId` and `name`; `null` when Semantic Scholar does
+  not know the id) and `fetched_at`. `authors/<author_id>.json` holds `author_id`, `found` (`false` on a
+  404), `n_papers`, `truncated` (`true` if paging stopped at 10,000 papers), `papers` (each with
+  `paperId`, `title`, `year`, `authors`) and `fetched_at`. A paper whose call failed has no file and is
+  asked again on the next run. Keep this folder: it is the only copy of the fetch (Semantic Scholar
+  changes over time). Worked example: paper `e7f41e22...` (first in `papers_9108.csv`) gives first
+  author "S. Bree" with her own Semantic Scholar id; her co-authors are everyone who shares a paper with
+  that id, each with the number of papers shared.
 
 ## Metrics
 
@@ -101,6 +117,11 @@ This stage asks no model, so it has no metrics of its own; these are the columns
 | `correct_index` | mc files | Position of the true list in `options` (0-3). |
 | `correct_label` | mc files | The same as a letter (A-D). |
 | `fell_back` | mc_collaborator_swap.jsonl | `true` if the first author had fewer than 3 usable co-authors; the old team's code then builds the item like `same_field_swap`. |
+| `first_author_id` | coauthors.jsonl | Semantic Scholar id of the first author of this paper (the first entry of the paper's author list in Semantic Scholar); `null` when Semantic Scholar does not know the paper or lists no id for that author. |
+| `first_author_name` | coauthors.jsonl | That author's name as Semantic Scholar writes it (may differ from `authors_json`, e.g. "S. Bree" vs "Sjoerd Bree"); `null` with `first_author_id`. |
+| `n_author_papers` | coauthors.jsonl | Number of papers Semantic Scholar lists for the first author (at most 10,000); `null` with `first_author_id`. |
+| `coauthors` | coauthors.jsonl | List of `{author_id, name, n_shared_papers}`: every other author over the first author's papers, counted once per paper, most shared papers first, then by name. Authors without a Semantic Scholar id are skipped. Empty when `first_author_id` is `null`. |
+| `fetched_at` | coauthors.jsonl | UTC time (ISO) when the author's papers were fetched (when the paper was looked up, if it has no first author id). |
 
 ## How to run
 
@@ -110,6 +131,7 @@ On the laptop (CPU). The MC questions need the old team's repo at `config/base.y
 .venv/bin/python scripts/prepare/build_questions.py              # papers + random_field, same_field_swap, no_title (about half a minute)
 .venv/bin/python scripts/prepare/fetch_collaborators.py          # co-authors from Semantic Scholar (network, resumable)
 .venv/bin/python scripts/prepare/build_collaborator_questions.py # mc_collaborator_swap.jsonl from the fetched co-authors
+.venv/bin/python scripts/prepare/fetch_coauthors.py              # co-authors WITHOUT a key (network, resumable): coauthors_cache/, coauthors.jsonl
 ```
 
 It is already done; running `build_questions.py` again gives the same files. To use a random
@@ -124,6 +146,18 @@ papers spread over all bins: `--limit 200`). Ask for a key at
 <https://www.semanticscholar.org/product/api#api-key-form>, put `S2_API_KEY=...` in `.env`, and run
 the command again; with a key it should take a few hours (not measured). `build_collaborator_questions.py`
 is fast, needs no network, and can be run on a partial fetch and again later.
+
+**The keyless fetch** (`fetch_coauthors.py`, 2026-10-14) needs no key at all: 19 batch calls give the
+first author id of every paper (500 ids per call), then one call per distinct first author (one more
+per 1,000 papers of a prolific author) gives that author's papers with their authors. It keeps at least
+`--interval` seconds (default 1.0) between calls, waits 2, 4, 8, ... 64 seconds and asks again on a
+429 or 5xx, and stops after `--max-fail-streak` (default 15) failed calls in a row; every answer is
+cached, so stopping and running the same command again continues where it stopped. `--limit N` fetches
+only the first N papers of `papers_9108.csv` (a test); `coauthors.jsonl` (`--summary`) is always rebuilt
+from the whole cache (`--cache-dir`). Progress lines are appended to `coauthors_fetch.log` next to the
+summary. The full run is NOT made on the laptop (user, 2026-10-14): it runs on another machine with only
+Python, `pip install requests` and this repo (`PYTHONPATH=src`), and the cache folder and the summary are
+copied back into `data/prepared/` afterwards; the exact commands are in the script's `--help`.
 
 ## Known data caveats
 

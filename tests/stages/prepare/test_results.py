@@ -3,12 +3,13 @@
 import pytest
 
 from elm.common.config import prepared_dir
-from elm.stages.prepare.results import load_mc_items, mc_file, papers_file
+from elm.stages.prepare.results import coauthors_file, load_mc_items, mc_file, papers_file
 
 
 def test_file_names_follow_the_layout():
     assert papers_file() == prepared_dir() / "papers_9108.csv"
     assert mc_file("random_field") == prepared_dir() / "mc_random_field.jsonl"
+    assert coauthors_file() == prepared_dir() / "coauthors.jsonl"
 
 
 def test_missing_mode_file_is_skipped_with_a_note(capsys):

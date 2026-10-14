@@ -66,6 +66,7 @@ python3.12 -m venv .venv
 .venv/bin/python scripts/prepare/build_questions.py
 .venv/bin/python scripts/prepare/fetch_collaborators.py            # network, resumable; needs S2_API_KEY to finish
 .venv/bin/python scripts/prepare/build_collaborator_questions.py
+.venv/bin/python scripts/prepare/fetch_coauthors.py                # network, resumable, NO key: co-authors by paper id
 ```
 
 ### Step 1 -- filter

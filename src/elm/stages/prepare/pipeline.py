@@ -6,6 +6,10 @@ Three entry points, one per script in scripts/prepare/:
 * ``fetch_collaborators``          co-authors of every first author from Semantic Scholar (network, resumable)
 * ``build_collaborator_questions`` mc_collaborator_swap.jsonl from the fetched co-authors
 
+The fourth script, scripts/prepare/fetch_coauthors.py (co-authors WITHOUT an API key: coauthors_cache/
+and coauthors.jsonl), calls ``authorship.distractors.coauthors_s2.run`` directly instead of a function
+here, so that it runs on a machine with only ``requests`` (this module needs pandas and pyyaml).
+
 Everything is written to data/prepared/. Running them again gives the same files.
 """
 
