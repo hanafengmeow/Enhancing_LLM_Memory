@@ -7,10 +7,19 @@ from elm.common import config
 
 def test_base_yaml_has_one_section_per_stage():
     cfg = config.load_config()
-    for section in ("prepare", "filter", "split", "gap", "vectors", "steer", "evaluation", "model", "paths"):
+    for section in ("prepare", "filter", "split", "gap", "label", "vectors", "steer", "evaluation", "model", "paths"):
         assert section in cfg, section
     assert cfg["seed"] == 42
     assert cfg["split"]["source_run"].startswith("filter/")                 # a run id, not a path
+    assert "fallback" not in cfg["model"]                                  # removed 2026-10-14 (never read)
+
+
+def test_label_section_holds_the_thresholds_of_plan_v3():
+    label = config.load_config()["label"]
+    assert label == {"pass_min_orders": 3, "strong_orders": 4, "uncertain_orders": 2,
+                     "tightened": {"min_orders": 4, "min_p_true": 0.5}, "floor_bin": "0-2",
+                     "floor_max_pass_rate": 0.10, "letter_mass_min": 0.5,
+                     "known_positive_min_pass_rate": 0.90, "recall_failure_threshold": 0.5}
 
 
 def test_models_yaml_keys_name_the_models():
@@ -35,7 +44,7 @@ def test_prompts_are_read_from_config_prompts():
 
 def test_model_spec_takes_models_yaml_names_only():
     assert config.model_spec("qwen3-32b")["hf_id"] == "Qwen/Qwen3-32B"
-    assert config.model_spec()["name"] == config.default_model() == "qwen3-8b"
+    assert config.model_spec()["name"] == config.default_model() == "qwen3-32b"
     with pytest.raises(config.ConfigError, match="models.yaml"):
         config.model_spec("Qwen/Qwen3-32B")                                 # a Hugging Face id is not a name
 

@@ -18,22 +18,24 @@ def test_caa_is_the_default_and_contrast_b_is_kept_apart():
     with pytest.raises(SystemExit, match="unknown"):
         methods.check_variants(["nope"])
     assert methods.is_caa_or_control("one_swap_mean") and methods.is_caa_or_control("random0")
-    assert methods.is_caa_or_control("old_style") and not methods.is_caa_or_control("open_names_mean")
+    assert not methods.is_caa_or_control("open_names_mean")
 
 
 def test_caa_vectors_leaves_contrast_b_out():
     import torch
     from elm.stages.vectors.results import caa_vectors
-    names = ["one_swap_mean", "all_swap_pca", "open_names_mean", "open_names_wmean", "random0", "old_style"]
+    names = ["one_swap_mean", "all_swap_pca", "open_names_mean", "open_names_wmean", "random0"]
     vecs = {n: torch.zeros(1) for n in names}
-    assert sorted(caa_vectors(vecs)) == ["all_swap_pca", "old_style", "one_swap_mean", "random0"]
+    assert sorted(caa_vectors(vecs)) == ["all_swap_pca", "one_swap_mean", "random0"]
 
 
 def test_registry_names_and_options():
     assert list(methods.CONTRAST_METHODS) == ["one_swap", "all_swap", "open_names"]
     assert methods.CONTRAST_METHODS["one_swap"][1] == {"distractor": "same_field_swap"}
     assert methods.CONTRAST_METHODS["all_swap"][1] == {"distractor": "random_field"}
-    assert set(methods.CONTROLS) == {"random", "old_style"} and methods.CAA_GROUP == "caa"
+    from elm.stages.vectors.methods.random_control import NAME as RANDOM
+    assert RANDOM == "random" and methods.CAA_GROUP == "caa"
+    assert not hasattr(methods, "CONTROLS") and not hasattr(methods, "old_style")   # removed 2026-10-14 (decision 2026-10-13)
     assert methods.run_group(["one_swap", "all_swap"]) == "caa" and methods.run_group(["open_names"]) == "open_names"
 
 

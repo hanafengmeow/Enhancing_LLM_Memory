@@ -5,8 +5,7 @@
    -> diffs_<variant>.pt (resumable).
 2. Aggregate them (mean, wmean, median, pca; methods/aggregation.py)
    -> vectors_<variant>_<agg>.pt. A gap run's margins weight ``wmean``.
-3. Controls: random vectors with the norm of the first mean vector
-   (vectors_random<k>.pt) and the old team's construction (vectors_old_style.pt).
+3. Controls: random vectors with the norm of the first mean vector (vectors_random<k>.pt).
 4. norms.csv, run.json, README.md and the row in data/INDEX.md.
 
 Output: data/runs/vectors/caa/<date>_<model>_<tag>/ (CAA), or data/runs/vectors/open_names/... for a
@@ -21,12 +20,11 @@ from ...common import runs
 from ...common.config import load_config, model_spec
 from ...common.files import sha256_file
 from ..gap.results import load_margins
-from ..split.results import ALREADY_RIGHT, BUILD, UNKNOWN, limit_per_split, papers_for, require_split, split_file, summary
+from ..split.results import BUILD, limit_per_split, papers_for, require_split, split_file, summary
 from .diffs import collect_diffs
-from .methods import check_variants, random_control, run_group
+from .methods import check_variants, run_group
 from .methods.aggregation import aggregate, weights_from_margins
-from .methods.old_style import NAME as OLD_STYLE
-from .methods.old_style import old_style, p1_states
+from .methods.random_control import NAME as RANDOM
 from .methods.random_control import random_like
 from .report import write_norms, write_readme
 from .results import STAGE, save_vector
@@ -54,8 +52,6 @@ def run_vectors(model: str | None = None, tag: str | None = None, run_dir: str |
     papers, answers = papers_for(split_df, answers_run)
     papers = limit_per_split(papers, limit)
     build = [p for p in papers if p["split"] == BUILD]
-    already_right = [p for p in papers if p["split"] == ALREADY_RIGHT]
-    unknown = [p for p in papers if p["split"] == UNKNOWN]
 
     hf_id = spec["hf_id"]
     print(f"loading {hf_id} ...")
@@ -88,16 +84,9 @@ def run_vectors(model: str | None = None, tag: str | None = None, run_dir: str |
     if vectors:
         ref = next(v for k, v in vectors.items() if k.endswith("_mean"))
         for k in range(int(vcfg.get("n_random_controls", 3))):
-            name = f"{random_control.NAME}{k}"
+            name = f"{RANDOM}{k}"
             vectors[name] = random_like(ref, seed=cfg["seed"] + k)
             save_vector(run_dir, name, vectors[name], {"control": "random, same norm per layer as the first mean vector"})
-    if already_right and unknown:
-        h_pos, h_neg = p1_states(m, tokenizer, already_right), p1_states(m, tokenizer, unknown)
-        vectors[OLD_STYLE] = old_style(h_pos, h_neg)
-        save_vector(run_dir, OLD_STYLE, vectors[OLD_STYLE], {"control": "old team's stage 14: mean P1 state of knows_and_says minus does_not_know",
-                    "n_pos": len(already_right), "n_neg": len(unknown)})
-    else:
-        print("[vectors] no already_right or no unknown papers: old_style vector not built")
 
     norms = write_norms(run_dir, vectors)
     one_line = f"{len(vectors)} vectors from {len(build)} build papers; diffs per variant: {n_diffs}"

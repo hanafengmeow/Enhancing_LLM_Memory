@@ -27,7 +27,8 @@ Why the cluster: its H200 GPU has 143 GB of memory, so even Qwen3-32B fits witho
 | `env.sh` | Enter the environment: `source scripts/cluster/env.sh` (every job and every shell starts with it). |
 | `setup_env.sh` | Batch job: build or rebuild the Python environment `/scratch/feng.yi3/envs/elm` (and install this project into it). |
 | `download_models.sh` | Batch job: download model weights into `/scratch/feng.yi3/hf_cache`. |
-| `check_gpu.py` | One-minute check of the environment, the GPU and the model cache. |
+| `check_gpu.py` | One-minute check of the environment, the GPU and the model cache (a models.yaml name, default `qwen3-0.6b`). |
+| `bench_model.py` | The speed test of plan_v3_code.md section 9: seconds per letter question, open answer and candidate scoring, batched = unbatched check, on 50 real papers. |
 | `submit.sh` | Submit a GPU job (or a chain of them) that runs one of our scripts. |
 | `job.sh` | The body of every job that `submit.sh` submits (not called by hand). |
 
@@ -63,7 +64,8 @@ Wait until both logs (`/scratch/feng.yi3/logs/env_<jobid>.log`, `models_<jobid>.
 
 ```bash
 scripts/cluster/submit.sh --hours 1 --name check scripts/cluster/check_gpu.py
-scripts/cluster/submit.sh --hours 1 --name check32 scripts/cluster/check_gpu.py Qwen/Qwen3-32B
+scripts/cluster/submit.sh --hours 1 --name check32 scripts/cluster/check_gpu.py qwen3-32b
+scripts/cluster/submit.sh --hours 1 --name bench scripts/cluster/bench_model.py --model qwen3-32b     # the speed test
 ```
 
 The log shows the GPU, the load time and a short answer about "Attention Is All You Need".

@@ -16,6 +16,11 @@ A run is named elsewhere by its reference ``<stage>/<run id>`` (vectors:
 ``vectors/<method>/<run id>``), never by a path; ``resolve_run`` finds the folder
 and ``check_upstream`` checks it before a stage uses it. data/INDEX.md is rebuilt
 in full from every run.json whenever a run card is written.
+
+A finished run (``status: complete`` in the run.json of a folder under data/runs/) is never
+rewritten: ``check_settings`` and ``write_run_card`` refuse with ``FinishedRunError``. A copy of
+its files outside data/runs/ (a test folder, the ``--rebuild-check`` of scripts/filter/summarize.py)
+can be rebuilt freely, so the code can be checked against the stored result.
 """
 
 from __future__ import annotations
@@ -25,7 +30,6 @@ import json
 import os
 import subprocess
 import sys
-import tarfile
 from importlib import metadata
 from pathlib import Path
 
@@ -49,6 +53,10 @@ class RunConfigError(RuntimeError):
 
 class UpstreamError(RuntimeError):
     """An earlier run this run needs is missing, not complete, or made with another model."""
+
+
+class FinishedRunError(RuntimeError):
+    """The run folder holds a complete run: finished runs are never rewritten (data.md)."""
 
 
 # ── names ────────────────────────────────────────────────────────────────────
@@ -209,8 +217,25 @@ def read_run_card(run_dir: str | Path) -> dict | None:
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
 
 
+def is_finished(run_dir: str | Path) -> bool:
+    """True when the folder's run.json says ``status: complete``."""
+    card = read_run_card(run_dir)
+    return bool(card) and card.get("status") == "complete"
+
+
+def check_not_finished(run_dir: str | Path) -> None:
+    """Refuse to touch a finished run under data/runs/ (FinishedRunError): a run is written once.
+    A copy outside data/runs/ (a test folder, a rebuild check) is not a run and may be rewritten."""
+    if is_real_run(run_dir) and is_finished(run_dir):
+        raise FinishedRunError(
+            f"{run_ref(run_dir)} is complete: a finished run is never rewritten (data.md). "
+            "New settings, papers or model: a new --tag. To check that the code still rebuilds a "
+            "filter run's summaries: scripts/filter/summarize.py --run-dir <folder> --rebuild-check.")
+
+
 def check_settings(run_dir: str | Path, settings: dict) -> None:
-    """Refuse to continue a run folder whose stored settings differ."""
+    """Refuse to continue a run folder that is finished, or whose stored settings differ."""
+    check_not_finished(run_dir)
     card = read_run_card(run_dir)
     if not card or "settings" not in card:
         return
@@ -227,8 +252,10 @@ def check_settings(run_dir: str | Path, settings: dict) -> None:
 
 def write_run_card(run_dir: str | Path, **fields) -> dict:
     """Create or update ``run.json``. Fields given here replace stored ones;
-    everything else already in the file is kept. ``created`` is set once."""
+    everything else already in the file is kept. ``created`` is set once.
+    A finished run under data/runs/ is refused (``check_not_finished``)."""
     run_dir = Path(run_dir)
+    check_not_finished(run_dir)
     card = read_run_card(run_dir) or {}
     now = _dt.datetime.now().isoformat(timespec="seconds")
     card.setdefault("run_id", run_dir.name)
@@ -264,27 +291,3 @@ def rebuild_index() -> Path:
     index = data / INDEX_FILE
     index.write_text(INDEX_HEADER + "".join(r[-1] + "\n" for r in sorted(rows)), encoding="utf-8")
     return index
-
-
-# ── raw responses archive ────────────────────────────────────────────────────
-
-def pack_raw(run_dir: str | Path, files: list[Path], name: str = "raw.tar.gz") -> dict:
-    """Pack the raw response files of one run into ``<run_dir>/raw.tar.gz``
-    and check the archive (every member present and readable as JSON).
-    The cache files themselves are left where they are (needed for resume)."""
-    run_dir = Path(run_dir)
-    out, tmp = run_dir / name, run_dir / (name + ".tmp")
-    files = sorted(set(files))
-    with tarfile.open(tmp, "w:gz") as tar:
-        for f in files:
-            tar.add(f, arcname=f"raw/{f.name}")
-    n = 0
-    with tarfile.open(tmp, "r:gz") as tar:
-        for m in tar:
-            json.loads(tar.extractfile(m).read())
-            n += 1
-    if n != len(files):
-        tmp.unlink()
-        raise RuntimeError(f"raw archive check failed: {n} members, expected {len(files)}")
-    tmp.replace(out)
-    return {"file": name, "n_files": n, "bytes": out.stat().st_size, "sha256": sha256_file(out), "verified": True}

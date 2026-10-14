@@ -39,8 +39,8 @@ How each vector is built: `src/elm/stages/vectors/methods/` (one file per method
 
 Diffs per variant: {n_diffs}
 
-Vector names are `<variant>_<aggregation>` (CAA variants one_swap / all_swap; open_names only in a run of its own; aggregations mean / wmean / median / pca),
-`random<k>` (random control with the same norm per layer as the first mean vector) and `old_style` (old team's construction).
+Vector names are `<variant>_<aggregation>` (CAA variants one_swap / all_swap; open_names only in a run of its own; aggregations mean / wmean / median / pca)
+and `random<k>` (random control with the same norm per layer as the first mean vector).
 
 ## Norm per layer
 

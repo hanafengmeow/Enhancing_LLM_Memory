@@ -3,7 +3,8 @@
 
 ``summarize_run`` is the entry point used by the scripts: it groups the
 papers (groups.py), writes the CSV files, then refreshes the run card and
-the generated README.
+the generated README. A finished run is never rewritten (``pipeline.rebuild_check``
+rebuilds its summaries in a temporary folder and compares them byte for byte).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from ...authorship.questions import mc_question_text
 from ...authorship.questions.open import open_messages
 from ...common import runs
 from ...common.config import load_config, prepared_dir, prompt_path
+from ...common.files import pack_raw as pack_raw_files
 from ...common.files import read_jsonl
 from ..prepare.results import load_mc_items, mc_file
 from .groups import bin_table, paper_groups, verdict
@@ -25,11 +27,15 @@ from .runner import PROMPT_FILES
 from .results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, STAGE, cache_dir
 
 
-def summarize_run(out_dir: str | Path, write: bool = True, verbose: bool = True):
+def summarize_run(out_dir: str | Path, write: bool = True, verbose: bool = True, pack_raw: bool = False):
     """Group the papers, write ``paper_groups.csv`` and ``bin_table.csv``,
     refresh ``run.json`` / ``README.md`` / the index, and print the per-bin table.
-    Returns ``(groups_df, bin_table_df)``."""
+    Returns ``(groups_df, bin_table_df)``. A finished run under data/runs/ is refused
+    before anything is written (``runs.check_not_finished``); an in-progress run is
+    refreshed as before. ``pack_raw``: also pack the raw OpenRouter responses (``refresh_run``)."""
     out_dir = Path(out_dir)
+    if write:
+        runs.check_not_finished(out_dir)
     df = paper_groups(out_dir)
     if df.empty:
         print(f"[filter] no complete results in {out_dir}")
@@ -38,7 +44,7 @@ def summarize_run(out_dir: str | Path, write: bool = True, verbose: bool = True)
     if write:
         df.to_csv(out_dir / GROUPS_FILE, index=False)
         table.round(3).to_csv(out_dir / BINS_FILE)
-        refresh_run(out_dir, df=df)      # run.json, README.md (and, for real runs, data/INDEX.md)
+        refresh_run(out_dir, df=df, pack_raw=pack_raw)      # run.json, README.md (and, for real runs, data/INDEX.md)
     if verbose:
         pd.set_option("display.width", 250)
         pd.set_option("display.max_columns", 30)
@@ -131,7 +137,7 @@ def refresh_run(run_dir: str | Path, df: pd.DataFrame | None = None, pack_raw: b
         usage["note"] = "summed from the 'usage' field of the raw responses (as billed by OpenRouter)"
         fields["usage"] = usage
         if present:
-            fields["raw"] = {**runs.pack_raw(run_dir, present), "missing_in_cache": len(files) - len(present)}
+            fields["raw"] = {**pack_raw_files(run_dir, present), "missing_in_cache": len(files) - len(present)}
 
     if df is None:
         df = paper_groups(run_dir)

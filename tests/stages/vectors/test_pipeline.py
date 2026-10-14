@@ -20,7 +20,7 @@ def test_run_vectors_builds_every_vector_and_the_controls(tiny_model, tokenizer,
                                variants=["one_swap", "all_swap"], limit=1)
     vectors = load_all_vectors(out)
     assert set(vectors) == {f"{v}_{a}" for v in ("one_swap", "all_swap") for a in ("mean", "wmean", "median", "pca")} \
-        | {"random0", "random1", "random2", "old_style"}
+        | {"random0", "random1", "random2"}                            # no old-style cross-paper vector (decision 2026-10-13)
     assert all(v.shape == (3, 32) for v in vectors.values())
     card = runs.read_run_card(out)
     assert card["status"] == "complete" and card["settings"]["step"] == "vectors"

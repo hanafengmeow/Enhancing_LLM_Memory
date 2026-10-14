@@ -1,4 +1,4 @@
-"""Step 1 (filter; CPU): compare every filter run (local, Colab and OpenRouter) in one table.
+"""Step 1 (filter; CPU): compare every filter run (local and OpenRouter) in one table.
 
     python scripts/filter/compare_models.py [--name NAME]
 

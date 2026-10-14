@@ -1,30 +1,35 @@
-"""One-minute check that the environment, the GPU and the model cache work.
+"""One-minute check that the environment, the GPU and the model cache work: the versions, the GPU,
+the load time and one open answer (the project's own prompt, authorship/questions/open.py).
 
-    python scripts/cluster/check_gpu.py [MODEL]      (MODEL: a Hugging Face id, default Qwen/Qwen3-0.6B)
+    python scripts/cluster/check_gpu.py [MODEL]      (MODEL: a config/models.yaml name, default qwen3-0.6b;
+                                                      a Hugging Face id is loaded only when the name is unknown)
 """
 import argparse
 import time
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("model", nargs="?", default="Qwen/Qwen3-0.6B", help="Hugging Face id of the model to load")
+ap.add_argument("model", nargs="?", default="qwen3-0.6b", help="a model name from config/models.yaml (e.g. qwen3-32b)")
 name = ap.parse_args().model
 
 import torch  # noqa: E402  (after the arguments, so --help is instant)
 import transformers  # noqa: E402
-from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: E402
+
+from elm.authorship.questions.open import open_messages  # noqa: E402
+from elm.common.config import ConfigError, model_spec  # noqa: E402
+from elm.llm.chat import render_chat  # noqa: E402
+from elm.llm.local import generate_greedy, load_model  # noqa: E402
+
+try:
+    hf_id = model_spec(name)["hf_id"]
+except ConfigError:
+    hf_id = name
+    print(f"{name!r} is not a name in config/models.yaml: loading it as a Hugging Face id")
 
 print("torch", torch.__version__, "| cuda build", torch.version.cuda, "| gpu available", torch.cuda.is_available())
-print("gpu:", torch.cuda.get_device_name(0), "| transformers", transformers.__version__)
+print("gpu:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none", "| transformers", transformers.__version__)
 t = time.time()
-tok = AutoTokenizer.from_pretrained(name)
-model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16, device_map="cuda")
-print(f"loaded {name} in {time.time() - t:.1f} s")
-msgs = [
-    {"role": "system", "content": "You are a knowledgeable assistant. Answer factually and concisely. When asked for authors, return a semicolon separated list of full names only, with no additional text."},
-    {"role": "user", "content": "Who are the authors of the paper titled 'Attention Is All You Need' which was published in 2017? Return a semicolon separated list of author names only."},
-]
-text = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False)
-enc = tok(text, return_tensors="pt").to("cuda")
+model, tok = load_model(hf_id)
+print(f"loaded {hf_id} in {time.time() - t:.1f} s")
+text = render_chat(tok, open_messages("Attention Is All You Need", 2017))
 t = time.time()
-out = model.generate(**enc, max_new_tokens=96, do_sample=False)
-print("answer:", repr(tok.decode(out[0, enc["input_ids"].shape[1]:], skip_special_tokens=True)), f"({time.time() - t:.1f} s)")
+print("answer:", repr(generate_greedy(model, tok, text)), f"({time.time() - t:.1f} s)")

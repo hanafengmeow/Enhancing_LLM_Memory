@@ -13,8 +13,9 @@ the CAA vectors and the controls of the run (open_names, "contrast B", only when
 
 Sweep on the TUNE split first (default), then run the chosen (layer, alpha)
 on the TEST split, e.g. --split test --layers 20 --alphas 4. The alpha-0
-baseline is always included. Controls: pass --vectors with random<k> and
-old_style (default: every vector in the vectors run). The vectors run and the
+baseline is always included. Without --vectors the run uses the CAA vectors
+and the random<k> controls of the vectors run (not every vector: open_names_*
+only when named). The vectors run and the
 split are checked first. Output: data/runs/steer/<date>_<model>_<tag>/
 (steer_results.jsonl, comparison.csv, comparison_by_bin.csv, run.json,
 README.md). Resumable. Flags override the experiment file.

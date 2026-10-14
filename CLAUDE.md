@@ -14,13 +14,13 @@ Progress and next steps: @HANDOFF.md
 - Never install anything into the cluster home folder (~/.local), and never type the cluster password; see cluster.md.
 
 ## Pipeline (same names in src/, scripts/, tests/ and data/)
-Step 0 prepare → Step 1 filter → split → Step 1.5 gap → Step 2 vectors → Step 3 steer → Step 4 evaluate
+Step 0 prepare → Step 1 filter → label → split → Step 1.5 gap → Step 2 vectors → Step 3 steer → Step 4 evaluate
 
 ## Rules by topic (.claude/rules/; each file loads by itself for the paths shown)
 | Before you…                                   | Read           | Loads by itself for                     |
 |-----------------------------------------------|----------------|-----------------------------------------|
-| create a file or folder                       | structure.md   | src/ scripts/ tests/ config/ notebooks/ |
-| write or change code                          | code.md        | src/ scripts/ tests/ notebooks/         |
+| create a file or folder                       | structure.md   | src/ scripts/ tests/ config/            |
+| write or change code                          | code.md        | src/ scripts/ tests/                    |
 | read or write results, runs, splits           | data.md        | data/                                   |
 | plan or run an experiment (GPU, API)          | experiments.md | config/ scripts/cluster/                |
 | use the Explorer cluster                      | cluster.md     | scripts/cluster/ docs/cluster.md        |

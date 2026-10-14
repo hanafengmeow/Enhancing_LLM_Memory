@@ -19,7 +19,7 @@ list under steering is computed (teacher forcing, one forward pass per paper, no
 Procedure: screen the layers on the **tune** split (`--layers all --score-only`), sweep the best layers
 with generated answers on **tune**, pick (vector, layer, alpha), then run that setting on the
 **test** split (`--split test --layers L --alphas a`) and on the **already_right** split (steering must
-not break papers the model already answers). Controls: the `random<k>` vectors and `old_style`.
+not break papers the model already answers). Controls: the `random<k>` vectors.
 The vectors run and the split are checked before the model is loaded (exists, complete, same
 model; a smoke test only warns about another model).
 
@@ -51,7 +51,7 @@ Shared metrics, defined in [`authorship/metrics/README.md`](../../authorship/met
 
 | Column | File | Meaning |
 |---|---|---|
-| `vector` | all | `none` for the baseline, `<variant>_<aggregation>` for a steering vector, `random<k>` for a random control, `old_style` for the old team's construction. |
+| `vector` | all | `none` for the baseline, `<variant>_<aggregation>` for a steering vector, `random<k>` for a random control. |
 | `layer` | all | Decoder layer whose output the vector was added to (-1 for the baseline). |
 | `alpha` | all | Strength: the vector was multiplied by alpha (0 for the baseline). |
 | `paper_id`, `split` | steer_results.jsonl, steer_scores.jsonl | The paper and its split group (tune / test / already_right). |

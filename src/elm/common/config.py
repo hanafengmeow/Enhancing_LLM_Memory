@@ -2,7 +2,7 @@
 
 Settings come from config/base.yaml (one section per stage) and config/models.yaml (one entry per
 model). Every path is relative to the project root (the folder that holds config/, data/ and src/),
-so the same code runs on the laptop, on the cluster and on Colab.
+so the same code runs on the laptop and on the cluster.
 
 Data layout (see data/README.md):
 

@@ -1,20 +1,16 @@
-"""Writing a filter run folder (elm.stages.filter.report), and the refactor guard: the real
-Qwen3-32B run's summaries are rebuilt byte for byte."""
+"""Writing a filter run folder (elm.stages.filter.report) and the finished-run guard (the refactor
+guard, the byte-for-byte rebuild of the real Qwen3-32B run, is in test_pipeline.py)."""
 
-import filecmp
-import shutil
 import tempfile
 from pathlib import Path
 
 import pytest
 
 from elm.common import runs
-from elm.common.config import prepared_dir, runs_dir
+from elm.common.config import prepared_dir
 from elm.stages.filter.runner import run_filter
 from elm.stages.filter.report import summarize_run
-from elm.stages.filter.results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE
-
-REAL_RUN = runs_dir("filter") / "2026-10-05_qwen3-32b_full"
+from elm.stages.filter.results import BINS_FILE, GROUPS_FILE
 
 pytestmark = pytest.mark.skipif(not (prepared_dir() / "papers_9108.csv").exists(),
                                 reason="data/prepared is empty: run scripts/prepare/build_questions.py first")
@@ -57,10 +53,17 @@ def test_run_folder_gets_card_and_readme(out_dir):
     assert (out_dir / "bin_table.csv").exists()
 
 
-@pytest.mark.skipif(not (REAL_RUN / MC_FILE).exists(), reason="the Qwen3-32B filter run is not on this machine")
-def test_rebuild_of_the_real_run_summary_is_byte_identical(out_dir):
-    for name in (MC_FILE, OPEN_FILE, runs.RUN_CARD):
-        shutil.copy(REAL_RUN / name, out_dir / name)
-    summarize_run(out_dir, verbose=False)
-    for name in (GROUPS_FILE, BINS_FILE):
-        assert filecmp.cmp(out_dir / name, REAL_RUN / name, shallow=False), name
+def test_a_finished_run_under_data_runs_is_refused_before_anything_is_written(tmp_dir, monkeypatch):
+    monkeypatch.setattr(runs, "path", lambda key: tmp_dir)                 # tmp_dir/runs/ plays data/runs/
+    run = tmp_dir / "runs" / "filter" / "2026-10-14_fake-always-a_smoke2"
+    run.mkdir(parents=True)
+    run_filter(AlwaysABackend(), run, limit=2, modes=["random_field"])
+    summarize_run(run, verbose=False)                                       # finishes it: status complete
+    assert runs.read_run_card(run)["status"] == "complete"
+    before = {n: (run / n).stat().st_mtime_ns for n in (GROUPS_FILE, BINS_FILE, runs.RUN_CARD)}
+    with pytest.raises(runs.FinishedRunError, match="never rewritten"):
+        summarize_run(run, verbose=False)
+    with pytest.raises(runs.FinishedRunError):
+        run_filter(AlwaysABackend(), run, limit=2, modes=["random_field", "no_title"])   # no new mode either
+    assert {n: (run / n).stat().st_mtime_ns for n in before} == before
+    summarize_run(run, write=False, verbose=False)                          # reading it is fine

@@ -1,4 +1,4 @@
-# GPU environment (Colab A100 / cluster). torch comes pre-installed on Colab.
+# GPU environment (the Explorer cluster; torch is installed by scripts/cluster/setup_env.sh).
 transformers>=4.56                # from_pretrained(dtype=...); the cluster uses 5.18.0
 accelerate>=0.34
 pyyaml

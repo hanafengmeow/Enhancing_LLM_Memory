@@ -7,7 +7,7 @@ import argparse
 from contextlib import contextmanager
 
 from .common.config import ConfigError, load_experiment
-from .common.runs import RunConfigError, UpstreamError
+from .common.runs import FinishedRunError, RunConfigError, UpstreamError
 
 
 def parser(doc: str | None) -> argparse.ArgumentParser:
@@ -58,9 +58,9 @@ def options(args: argparse.Namespace, stage: str, keys: dict[str, str], defaults
 
 @contextmanager
 def clean_exit():
-    """Turn a refused run (other settings in the folder, a missing or unfit upstream run, an unknown
-    model or a wrong experiment file) into a short message and exit code 1."""
+    """Turn a refused run (other settings in the folder, a finished run, a missing or unfit upstream
+    run, an unknown model or a wrong experiment file) into a short message and exit code 1."""
     try:
         yield
-    except (RunConfigError, UpstreamError, ConfigError) as e:
+    except (RunConfigError, FinishedRunError, UpstreamError, ConfigError) as e:
         raise SystemExit(str(e)) from None

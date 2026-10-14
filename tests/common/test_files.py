@@ -1,6 +1,8 @@
 """Small file helpers (elm.common.files)."""
 
+import json
 import math
+import tarfile
 
 from elm.common import files
 
@@ -36,3 +38,18 @@ def test_nan_to_none_and_atomic_write(tmp_dir):
     target = tmp_dir / "x.json"
     files.write_json_atomic(target, {"k": "v"})
     assert target.read_text(encoding="utf-8") == '{"k": "v"}' and not (tmp_dir / "x.tmp").exists()
+
+
+def test_pack_raw_writes_a_checked_archive(tmp_dir):
+    cache = tmp_dir / "cache"
+    cache.mkdir()
+    raw = []
+    for i in range(3):
+        f = cache / f"k{i}.json"
+        f.write_text(json.dumps({"i": i}), encoding="utf-8")
+        raw.append(f)
+    info = files.pack_raw(tmp_dir, raw)
+    assert info["n_files"] == 3 and info["verified"] and info["sha256"] == files.sha256_file(tmp_dir / "raw.tar.gz")
+    with tarfile.open(tmp_dir / "raw.tar.gz") as tar:
+        assert sorted(m.name for m in tar) == ["raw/k0.json", "raw/k1.json", "raw/k2.json"]
+    assert all(f.exists() for f in raw)                      # the cache is not touched

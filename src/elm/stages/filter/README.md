@@ -122,8 +122,10 @@ python scripts/filter/run_local.py --model qwen3-8b --mc-modes random_field no_t
 Models are named by their key in `config/models.yaml`; flags override the experiment file.
 
 The run writes one line per answer and can be resumed: run the same command again and it skips
-what is done. It summarises the run at the end (`scripts/filter/summarize.py` does that alone).
-On Colab: `notebooks/colab_step1_filter.ipynb`.
+what is done. It summarises the run at the end (`scripts/filter/summarize.py` does that alone for a
+run still in progress). A finished run (`run.json` says complete) is never rewritten, not even by
+`summarize.py`; `summarize.py --run-dir <folder> --rebuild-check` rebuilds its summaries and README
+in a temporary folder and prints whether they are byte-identical to the run's files.
 
 **OpenRouter (laptop, no GPU; paid -- only when the user asked).** Put `OPENROUTER_API_KEY=...` in
 `.env` (copy `.env.example`; the key is never printed or written to a result or cache file), then:

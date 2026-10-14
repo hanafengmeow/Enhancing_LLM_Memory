@@ -10,10 +10,10 @@
    run: a true list the model almost said counts more; equal weights without a gap run), `median`
    (element-wise, robust to odd papers), `pca` (first principal component of the centred diffs
    per layer, sign aligned with the mean, scaled to the mean's norm).
-3. **Controls**: random vectors with the same norm per layer as the first mean vector (seeds
-   42 + k), and the old team's construction (`old_style`): mean state at the last prompt token (P1)
-   of the open question for the already_right papers minus the unknown papers -- not a contrast
-   pair, it mixes "knowing" with everything else that differs between the two groups.
+3. **Control**: random vectors with the same norm per layer as the first mean vector (seeds
+   42 + k). The old team's cross-paper vector (mean state of the already_right papers minus the
+   unknown papers) is not built, not even as a control: it mixes "knowing" with everything else
+   that differs between the two groups (decision 2026-10-13).
 
 One file per method in `methods/` (registry in `methods/__init__.py`). **CAA** (contrastive activation
 addition) is the 2-option MC contrast: `one_swap` and `all_swap`. They are the default (`base.yaml ->
@@ -27,7 +27,6 @@ the script, and the steer stage leaves its vectors out unless they are named wit
 | `all_swap` (CAA) | mc_contrast.py (`distractor: random_field`) | the same with a list where EVERY name is replaced | the LAST token | same |
 | `open_names` ("contrast B", not CAA, off by default) | open_names.py | the model's own filter-stage open answer replayed (teacher forcing) | the FIRST token of each name in the answer | mean over matched names minus mean over hallucinated names (names labelled with the shared scorer); papers need >= 1 of each |
 | `random` (control) | random_control.py | -- | -- | Gaussian, same norm per layer as the first mean vector |
-| `old_style` (control) | old_style.py | the open-question prompt | the last prompt token (P1) | mean(already_right) - mean(unknown) |
 
 The false list of `one_swap` / `all_swap` is the first wrong option of the prepared MC item.
 
@@ -35,7 +34,7 @@ The false list of `one_swap` / `all_swap` is the first wrong option of the prepa
 
 | Input | What |
 |---|---|
-| `data/splits/<name>/split.csv` | The build papers (and already_right / unknown for `old_style`), through `stages/split/results.py`. |
+| `data/splits/<name>/split.csv` | The build papers, through `stages/split/results.py`. |
 | the filter run's `open_results.jsonl` | The model's own answers for `open_names` (`--answers-run`, default the split's source run), through `stages/filter/results.py`. |
 | `data/prepared/mc_same_field_swap.jsonl`, `mc_random_field.jsonl` | The false lists of `one_swap` and `all_swap`, through `stages/prepare/results.py`. |
 | a gap run (optional, `--gap-run gap/<run id>`) | The margins that weight `wmean`, through `stages/gap/results.py`. |
@@ -53,7 +52,6 @@ against them; a run of `open_names` alone goes to `data/runs/vectors/open_names/
 | `diffs_<variant>.pt` | `paper_ids`, `diffs` = float16 tensor `[n_build_papers, n_layers, d_model]`, `skipped`, `position`. Git-ignored (large). |
 | `vectors_<variant>_<agg>.pt` | `vector` = float32 tensor `[n_layers, d_model]`, plus `variant`, `aggregation`, `n_papers`, `position`, `weights`. |
 | `vectors_random<k>.pt` | Random control, seed `42 + k`. |
-| `vectors_old_style.pt` | The old team's construction (`n_pos`, `n_neg`). |
 | `norms.csv` | One row per layer, one column per vector: its L2 norm. |
 | `run.json`, `README.md` | Run card (settings, upstream runs, counts) and description. |
 
@@ -62,7 +60,7 @@ against them; a run of `open_names` alone goes to `data/runs/vectors/open_names/
 | Column | File | Meaning |
 |---|---|---|
 | `layer` | norms.csv | Decoder layer (0 = the first). |
-| `<variant>_<aggregation>`, `random<k>`, `old_style` | norms.csv | One column per vector: its L2 norm at that layer. |
+| `<variant>_<aggregation>`, `random<k>` | norms.csv | One column per vector: its L2 norm at that layer. |
 
 ## How to run
 

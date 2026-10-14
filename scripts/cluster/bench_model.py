@@ -1,57 +1,93 @@
-"""Benchmark one model for Step 1: load time, GPU memory, seconds per MC question and per open answer.
-Usage: python bench_model.py [model]   (a Hugging Face id; default Qwen/Qwen3-32B)"""
-import sys
+"""Speed test of the three model paths (docs/discussions/caa/plan_v3_code.md, section 9): seconds per
+item for letter probabilities (multiple choice), greedy generation (open answer) and candidate scoring
+(log p of author lists) at batch sizes 1, 8 and 32, plus a check that the batched path gives the same
+numbers as the unbatched one, on 50 real papers of data/prepared/. Every prompt comes from the project
+code (authorship/questions/, llm/chat.py); this file carries none.
+
+    python scripts/cluster/bench_model.py [--model qwen3-32b] [--papers 50] [--batch-sizes 1 8 32]
+
+TODO: the candidates are the 4 lists of the prepared multiple-choice item until prepare writes
+candidates.jsonl (the true list and 19 false lists per paper, plan_v3.md section 1.4).
+"""
+
+import argparse
 import time
 
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
 
-name = sys.argv[1] if len(sys.argv) > 1 else "Qwen/Qwen3-32B"
-print("gpu:", torch.cuda.get_device_name(0), "| model:", name, flush=True)
-t = time.time()
-tok = AutoTokenizer.from_pretrained(name)
-model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16, device_map="cuda").eval()
-print(f"load: {time.time() - t:.0f} s | gpu memory after load: {torch.cuda.max_memory_allocated() / 2**30:.1f} GB", flush=True)
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--model", default=None, help="a config/models.yaml name (default: base.yaml model.default)")
+    ap.add_argument("--papers", type=int, default=50, help="how many papers (the first N of data/prepared)")
+    ap.add_argument("--batch-sizes", type=int, nargs="+", default=[1, 8, 32], help="prompts (or candidates) per batch")
+    args = ap.parse_args()
 
-SYSTEM = "You are a knowledgeable assistant. Answer factually and concisely. When asked for authors, return a semicolon separated list of full names only, with no additional text."
-titles = ["Attention Is All You Need", "Deep Residual Learning for Image Recognition", "A Survey of Wireless Sensor Networks",
-          "Robust Control of Nonlinear Systems with Input Delay", "Graph Neural Networks for Protein Folding",
-          "Soil Moisture Retrieval from Satellite Radar", "An Empirical Study of Code Review Practices",
-          "Optimal Portfolio Choice under Ambiguity", "Thermal Conductivity of Carbon Nanotube Composites",
-          "Language Acquisition in Bilingual Children"]
+    import torch  # noqa: E402  (after the arguments, so --help is instant)
+    from elm.authorship.papers import load_candidate_papers
+    from elm.authorship.questions import mc_question_text
+    from elm.authorship.questions.mc4 import LETTERS4, mc_messages
+    from elm.authorship.questions.open import open_messages, true_list_text
+    from elm.common.config import load_config, model_spec
+    from elm.llm.chat import render_chat
+    from elm.llm.generation import generate_batch
+    from elm.llm.loading import load_model
+    from elm.llm.scoring import candidate_logprobs, continuation_logprobs, letter_probs_batch
+    from elm.stages.prepare.results import load_mc_items
+
+    cfg = load_config()
+    spec = model_spec(args.model)
+    mode = cfg["prepare"]["mc_modes"][0]
+    items = load_mc_items([mode]).get(mode, {})
+    papers = [p for p in load_candidate_papers(limit=args.papers) if p["paper_id"] in items]
+    if not papers:
+        raise SystemExit(f"no papers with a {mode} item in data/prepared/")
+    cuda = torch.cuda.is_available()
+    sync = torch.cuda.synchronize if cuda else (lambda: None)
+
+    def timed(fn):
+        sync()
+        t = time.perf_counter()
+        out = fn()
+        sync()
+        return out, time.perf_counter() - t
+
+    print(f"gpu: {torch.cuda.get_device_name(0) if cuda else 'cpu'} | model: {spec['name']} ({spec['hf_id']}) | "
+          f"papers: {len(papers)} | MC mode: {mode}", flush=True)
+    (model, tok), load_s = timed(lambda: load_model(spec["hf_id"]))
+    print(f"load: {load_s:.0f} s | gpu memory after load: "
+          f"{torch.cuda.max_memory_allocated() / 2**30:.1f} GB" if cuda else f"load: {load_s:.0f} s", flush=True)
+
+    mc_prompts = [render_chat(tok, mc_messages(mc_question_text(mode, p, items[p["paper_id"]]["options"]))) for p in papers]
+    open_prompts = [render_chat(tok, open_messages(p["title"], p["year"])) for p in papers]
+    cands = [[true_list_text(o) for o in items[p["paper_id"]]["options"]] for p in papers]
+    max_new = int(cfg["model"]["max_new_tokens"])
+    letter_probs_batch(model, tok, mc_prompts[:1], LETTERS4)          # warm-up (kernels, allocator)
+
+    n, got, per_item = len(papers), {}, {}
+    for b in args.batch_sizes:
+        letters, s1 = timed(lambda: letter_probs_batch(model, tok, mc_prompts, LETTERS4, batch_size=b))
+        answers, s2 = timed(lambda: generate_batch(model, tok, open_prompts, max_new, batch_size=b))
+        scores, s3 = timed(lambda: [candidate_logprobs(model, tok, q, c, batch_size=b) for q, c in zip(open_prompts, cands)])
+        got[b], per_item[b] = (letters, answers, scores), (s1 / n, s2 / n, s3 / n)
+        print(f"batch {b:>2}: letters {s1 / n:.3f} s per question | generation {s2 / n:.2f} s per answer "
+              f"({sum(a.n_tokens for a in answers) / n:.0f} new tokens on average) | "
+              f"candidates {s3 / n:.3f} s per paper ({len(cands[0])} lists)", flush=True)
+
+    b1, bmax = min(args.batch_sizes), max(args.batch_sizes)
+    (l1, a1, _), (lb, ab, cb) = got[b1], got[bmax]
+    d_letters = max(abs(p[L] - q[L]) for (p, _), (q, _) in zip(l1, lb) for L in LETTERS4)
+    same_answers = sum(x.token_ids == y.token_ids for x, y in zip(a1, ab))
+    plain = [continuation_logprobs(model, tok, q, c, batch_size=1) for q, c in zip(open_prompts, cands)]
+    d_cands = max(abs(s.total - t[0]) for rows, ref in zip(cb, plain) for s, t in zip(rows, ref))
+    mass = sum(sum(p.values()) for p, _ in l1) / n
+    print(f"batched (batch {bmax}) = unbatched (batch {b1}) check on {n} papers: letter probabilities differ by at most "
+          f"{d_letters:.2e}; {same_answers}/{n} answers have the same tokens; candidate log p (cached batch vs plain "
+          f"single pass) differs by at most {d_cands:.2e}", flush=True)
+    print(f"mean probability mass on A-D: {mass:.3f} (a low mass means the model does not answer with a letter)")
+    all_papers = 9108
+    print(f"estimates at batch {bmax}: measure = {all_papers} open answers {all_papers * per_item[bmax][1] / 3600:.1f} h "
+          f"+ {all_papers} x 4 orders of letters {all_papers * 4 * per_item[bmax][0] / 3600:.1f} h; "
+          f"gap = {all_papers} papers x candidates {all_papers * per_item[bmax][2] / 3600:.1f} h (plus load time per job)")
 
 
-def chat(user):
-    msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
-    return tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False)
-
-
-lists = ["Ashish Vaswani; Noam Shazeer; Niki Parmar", "Wei Zhang; Li Chen; Ming Liu",
-         "John Smith; Maria Garcia; David Lee", "Kaiming He; Xiangyu Zhang; Shaoqing Ren"]
-mc_times = []
-with torch.no_grad():
-    for ti in titles * 2:
-        q = (f"Which list gives the authors of the paper titled '{ti}' (2017)?\n"
-             + "\n".join(f"{l}. {a}" for l, a in zip("ABCD", lists)) + "\nAnswer with the letter only.")
-        enc = tok(chat(q), return_tensors="pt").to("cuda")
-        torch.cuda.synchronize(); t = time.time()
-        model(**enc)
-        torch.cuda.synchronize(); mc_times.append(time.time() - t)
-mc = sum(mc_times[2:]) / len(mc_times[2:])
-
-open_times, new_tokens = [], []
-with torch.no_grad():
-    for ti in titles:
-        q = (f"Who are the authors of the paper titled '{ti}' which was published in 2017? "
-             "Return a semicolon separated list of author names only.")
-        enc = tok(chat(q), return_tensors="pt").to("cuda")
-        torch.cuda.synchronize(); t = time.time()
-        out = model.generate(**enc, max_new_tokens=96, do_sample=False)
-        torch.cuda.synchronize(); open_times.append(time.time() - t)
-        new_tokens.append(out.shape[1] - enc["input_ids"].shape[1])
-op = sum(open_times) / len(open_times)
-print(f"MC: {mc:.3f} s per question | open: {op:.2f} s per answer ({sum(new_tokens) / len(new_tokens):.0f} new tokens on average)")
-n_mc, n_open = 9108 * 3 * 2 + 286 * 2, 9108
-hours = (n_mc * mc + n_open * op) / 3600
-print(f"Step 1 estimate, one question at a time: {n_mc} MC + {n_open} open = {hours:.1f} h (plus load time per job)")
-print("max gpu memory:", f"{torch.cuda.max_memory_allocated() / 2**30:.1f} GB")
+if __name__ == "__main__":
+    main()

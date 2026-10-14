@@ -1,31 +1,33 @@
-# Handoff (updated 2026-10-13)
+# Handoff (updated 2026-10-14)
 
-## Waiting for the user (2026-10-14)
-- Plan v3 revision 3: the three open points in docs/discussions/caa/plan_v3.md section 12 (build set, screen
-  design, the code design with its ten changes). No experiment code is written before the OK; the co-author fetch
-  code is the exception (approved).
-- Co-author fetch: code ready and pushed (scripts/prepare/fetch_coauthors.py, keyless Semantic Scholar, resumable;
-  `--help` shows the cloud command). The user runs it in Claude's cloud environment on this repo; nothing runs on
-  the laptop. Afterwards: commit data/prepared/coauthors.jsonl and coauthors_cache/ (both in git, user).
+## Waiting for the user
+- Plan v3 revision 3: the open points in docs/discussions/caa/plan_v3.md section 12 (screen design; the rest of the
+  code design). Code streams 1, 2, 4 and the clean-up are written and committed (user: "后台先开始写代码");
+  streams 3 (batched measure + gap) and 5 (vectors, steer, evaluate) follow.
+- Co-author fetch: scripts/prepare/fetch_coauthors.py is in the repo; the user runs it in Claude's cloud environment
+  (prompt given in chat 2026-10-14); afterwards coauthors.jsonl and coauthors_cache/ are committed (both in git).
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
-- Done or dropped on 2026-10-14: D3 submitted (user); the two research plugins are not wanted.
 
 ## Now
-- The reorganisation is done (batch 1 and batch 2, 2026-10-08): the code, scripts, tests and data
-  follow .claude/rules/. Batch 1 changed no outputs: the Qwen3-32B filter summaries and split v1 were
-  rebuilt byte for byte by the new code.
-- Batch 2 added: model names = keys of config/models.yaml; `--exp config/experiments/<file>.yaml` on
-  every GPU script (flags override it); upstream checks before a run (exists, complete, same model;
-  a smoke test only warns); splits only from scripts/split/make.py; run.json records torch,
-  transformers and the GPU; data/INDEX.md rebuilt in full from the run cards; the metrics check in
-  tests/test_architecture.py; split groups renamed in v1 (already_right, unknown; same papers).
-- Since then: CAA (one_swap, all_swap) is the only default vector method; open_names ("contrast B") is
-  built only in a run of its own and steer leaves it out unless named; steer has `--score-only` (layer
-  screen). `.venv/bin/python -m pytest -q`: 202 passed.
-- The package is installed with `.venv/bin/python -m pip install -e . --no-deps` (no sys.path hacks).
-- 2026-10-13: private GitHub repo hanafengmeow/Enhancing_LLM_Memory (first commit = the state above).
-  The 10/8 cluster runs were only a cluster test (user): not copied back, not used. The first CAA
-  experiment is being redesigned (Next 1). New always-loaded rules: research.md, working.md.
+- 2026-10-14, code for plan v3 (nothing run on a GPU yet; `.venv/bin/python -m pytest -q`: 357 passed):
+  - authorship: names.py (initial. surname format, author key), distractors/real_team.py (3 false lists or 19
+    candidates by one rule), metrics/panel.py (Info, Truth, F1, Truth x Info, FA@1, parse classes), stages/prepare/
+    team_items.py + scripts/prepare/build_team_items.py (mc_team.jsonl, candidates.jsonl; not yet run on the data).
+  - llm: local.py split into loading, batching, generation (batched greedy, finish reason), scoring (batched letter
+    probabilities; candidate log p with a prompt cache), states (layer outputs by hooks); hooks.py with four
+    position modes keyed on position_ids (transformers 5.18), per-row vectors.
+  - label stage (new, CPU): rules of plan v3 1.3-1.5 -> paper_labels.csv, bin_table.csv, rules.yaml; split v2 path
+    from a label run with author blocks (surname + initial + field) and parts for every group; v1 still rebuilds
+    byte for byte.
+  - clean-up: the old-style vector is gone; finished runs under data/runs/ cannot be rewritten (summarize.py
+    --rebuild-check compares instead); base.yaml default model qwen3-32b, `label:` and `split.other_fractions`
+    keys; bench_model.py and check_gpu.py use the project's prompts and model names; the Colab notebook is gone.
+- Earlier (2026-10-08): the reorganisation; model names = keys of config/models.yaml; `--exp` on every GPU
+  script; upstream checks; splits only from scripts/split/make.py; run.json records torch, transformers, the GPU
+  and the git commit; data/INDEX.md rebuilt from the run cards; the package installed with
+  `.venv/bin/python -m pip install -e . --no-deps`.
+- 2026-10-13: private GitHub repo hanafengmeow/Enhancing_LLM_Memory; the 10/8 cluster runs were only a cluster
+  test (user): not copied back, not used; new always-loaded rules research.md, working.md, communication.md.
 
 ## Stages
 | Stage | State | Where |
@@ -55,7 +57,6 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
 ## Open points
 - The generated README.md of the three finished filter runs still names the old scripts
   (`scripts/01b_summarize_filter.py`, `elm.step1_filter`); finished runs are never edited, so they were left as they are.
-- `check_gpu.py` takes a Hugging Face id (default Qwen/Qwen3-0.6B), not a models.yaml name (a cluster diagnostic).
 - gap has not met a real model yet; expect small fixes at its first run.
 
 ## Cluster (Explorer)

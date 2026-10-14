@@ -4,7 +4,6 @@ paths:
   - "scripts/**"
   - "tests/**"
   - "config/**"
-  - "notebooks/**"
 ---
 # Where new things go
 

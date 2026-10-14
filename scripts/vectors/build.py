@@ -9,8 +9,8 @@ only when named, and only in a run of its own (--variants open_names --tag open_
 
 For every contrast method, one difference vector per build paper ->
 diffs_<variant>.pt (resumable); aggregated (mean, wmean, median, pca) ->
-vectors_<variant>_<agg>.pt; plus random controls (vectors_random<k>.pt), the
-old-style baseline (vectors_old_style.pt) and norms.csv. --gap-run names the
+vectors_<variant>_<agg>.pt; plus random controls (vectors_random<k>.pt) and
+norms.csv. --gap-run names the
 gap run whose margins weight the "wmean" vectors. The upstream runs are
 checked first. Output: data/runs/vectors/caa/<date>_<model>_<tag>/ (CAA; a run of open_names alone goes
 to data/runs/vectors/open_names/).
@@ -29,8 +29,7 @@ def main() -> None:
     ap.add_argument("--variants", nargs="+", default=None,
                     help=f"contrast methods (default: base.yaml vectors.variants = the CAA methods {tuple(CAA_METHODS)}; "
                          f"not CAA, only in a run of their own: {tuple(OTHER_METHODS)})")
-    ap.add_argument("--gap-run", "--logprob-run", dest="gap_run", default=None,
-                    help="gap run (gap/<run id>); its margins weight the wmean vectors")
+    ap.add_argument("--gap-run", default=None, help="gap run (gap/<run id>); its margins weight the wmean vectors")
     args = ap.parse_args()
     with cli.clean_exit():
         o = cli.options(args, "vectors", {"model": "model", "tag": "tag", "split_tag": "split", "answers_run": "answers_run",

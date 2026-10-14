@@ -1,14 +1,11 @@
-"""Run folders, run cards, the index and the raw archive (elm.common.runs)."""
+"""Run folders, run cards, the finished-run guard and the index (elm.common.runs)."""
 
-import json
-import tarfile
 import tempfile
 from pathlib import Path
 
 import pytest
 
 from elm.common import runs
-from elm.common.files import sha256_file
 
 
 @pytest.fixture()
@@ -106,6 +103,28 @@ def test_index_is_rebuilt_from_every_run_card(tmp, monkeypatch):
     assert runs.rebuild_index().read_text(encoding="utf-8").count("| 20") == 3     # rebuilt in full, never appended
 
 
+def test_a_finished_run_under_data_runs_is_never_rewritten(tmp, monkeypatch):
+    import shutil
+    monkeypatch.setattr(runs, "path", lambda key: tmp)
+    run = tmp / "runs" / "filter" / "2026-10-05_m_full"
+    run.mkdir(parents=True)
+    runs.write_run_card(run, model="m", settings={"a": 1}, status="started")
+    runs.check_settings(run, {"a": 1})                                 # in progress: may be continued
+    assert not runs.is_finished(run)
+    runs.write_run_card(run, status="partial")                         # ... and refreshed
+    card = runs.write_run_card(run, status="complete")                 # the write that finishes it is fine
+    assert runs.is_finished(run) and card["status"] == "complete"
+    with pytest.raises(runs.FinishedRunError, match="never rewritten"):
+        runs.write_run_card(run, n_papers=1)
+    with pytest.raises(runs.FinishedRunError, match="rebuild-check"):
+        runs.check_settings(run, {"a": 1})                             # every stage checks this before writing
+    assert "n_papers" not in runs.read_run_card(run)                   # untouched
+    copy = tmp / "copy_outside_data_runs"                              # a test folder or a rebuild check: not a run
+    copy.mkdir()
+    shutil.copy(run / runs.RUN_CARD, copy / runs.RUN_CARD)
+    assert runs.write_run_card(copy, n_papers=1)["n_papers"] == 1
+
+
 def test_cards_outside_data_runs_leave_the_index_alone(tmp, monkeypatch):
     monkeypatch.setattr(runs, "path", lambda key: tmp / "data")
     runs.write_run_card(tmp, model="m")                                # a test folder, not under data/runs/
@@ -134,18 +153,3 @@ def test_check_upstream(tmp, monkeypatch, capsys):
         runs.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-8b")
     assert runs.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-0.6b", smoke=True) == run
     assert "smoke test: continuing" in capsys.readouterr().out
-
-
-def test_pack_raw_writes_a_checked_archive(tmp):
-    cache = tmp / "cache"
-    cache.mkdir()
-    files = []
-    for i in range(3):
-        f = cache / f"k{i}.json"
-        f.write_text(json.dumps({"i": i}), encoding="utf-8")
-        files.append(f)
-    info = runs.pack_raw(tmp, files)
-    assert info["n_files"] == 3 and info["verified"] and info["sha256"] == sha256_file(tmp / "raw.tar.gz")
-    with tarfile.open(tmp / "raw.tar.gz") as tar:
-        assert sorted(m.name for m in tar) == ["raw/k0.json", "raw/k1.json", "raw/k2.json"]
-    assert all(f.exists() for f in files)                    # the cache is not touched

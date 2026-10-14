@@ -1,7 +1,7 @@
 """What a vectors run (Step 2) leaves for the later stages: the vector files and their loaders.
 
 A vector file ``vectors_<name>.pt`` holds ``{"name", "vector": float32 [n_layers, d_model], ...}``.
-Names: ``<method>_<aggregation>`` (e.g. ``one_swap_mean``), ``random<k>``, ``old_style``.
+Names: ``<method>_<aggregation>`` (e.g. ``one_swap_mean``) and ``random<k>`` (the random control).
 """
 
 from __future__ import annotations

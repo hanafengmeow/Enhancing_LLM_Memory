@@ -69,7 +69,7 @@ def _write_readme(run_dir: Path, card: dict, comp: pd.DataFrame) -> None:
              f"| `{COMPARISON_FILE}` | one setting, all papers together; sorted by the change in HR2 (most improved first) |",
              f"| `{BINS_FILE}` | one setting x one citation bin |", "",
              f"### Columns of `{RESULTS_FILE}`", "", "| Key | Meaning |", "|-----|---------|",
-             "| `vector` | Name of the steering vector (`none` = baseline without steering; `random<k>` = random control; `old_style` = the old team's construction). |",
+             "| `vector` | Name of the steering vector (`none` = baseline without steering; `random<k>` = random control). |",
              "| `layer` | Decoder layer whose output the vector was added to (-1 for the baseline). |",
              "| `alpha` | Strength: the vector was multiplied by alpha (0 for the baseline). |",
              "| `paper_id`, `citation_bin`, `split` | The paper and the split group it belongs to (tune / test / already_right). |",

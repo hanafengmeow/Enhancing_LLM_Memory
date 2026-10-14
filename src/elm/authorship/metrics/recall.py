@@ -73,8 +73,9 @@ def clean_generated_text(text: str | None) -> str:
     Known limit, kept on purpose so we match the old team: the preamble
     pattern does NOT remove "The authors are: ..." (there is no rule for the
     word "are"). Such an answer keeps its preamble glued to the first name,
-    which is then scored as a made-up name. The Colab smoke test checks that
-    the model answers with names only.
+    which is then scored as a made-up name. The cluster smoke test checks that
+    the model answers with names only; metrics/panel.py classes such answers
+    before matching for the new pipeline.
     """
     if text is None:
         return ""

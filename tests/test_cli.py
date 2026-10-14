@@ -4,7 +4,7 @@ import pytest
 
 from elm import cli
 from elm.common.config import ConfigError
-from elm.common.runs import RunConfigError, UpstreamError
+from elm.common.runs import FinishedRunError, RunConfigError, UpstreamError
 
 EXP = "config/experiments/filter_cluster_full.yaml"
 KEYS = {"model": "model", "tag": "tag", "limit": "papers.limit", "mc_modes": "grid.mc_modes", "n_shuffles": "grid.n_shuffles"}
@@ -45,8 +45,8 @@ def test_defaults_and_wrong_files():
         cli.options(_args("--exp", EXP), "steer", KEYS)
 
 
-@pytest.mark.parametrize("error", [RunConfigError("other settings"), UpstreamError("other settings"),
-                                   ConfigError("other settings")])
+@pytest.mark.parametrize("error", [RunConfigError("other settings"), FinishedRunError("other settings"),
+                                   UpstreamError("other settings"), ConfigError("other settings")])
 def test_clean_exit_turns_a_refused_run_into_a_message(error):
     with pytest.raises(SystemExit, match="other settings"):
         with cli.clean_exit():

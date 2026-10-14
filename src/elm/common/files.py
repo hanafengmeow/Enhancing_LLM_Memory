@@ -1,4 +1,5 @@
-"""Small file helpers: JSON lines, NaN-free records, sha256, atomic JSON writes, evenly spaced indexes."""
+"""Small file helpers: JSON lines, NaN-free records, sha256, atomic JSON writes, evenly spaced indexes,
+a checked tar.gz archive of JSON files."""
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import tarfile
 from pathlib import Path
 
 
@@ -45,6 +47,28 @@ def write_json_atomic(p: Path, data: dict) -> None:
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, p)
+
+
+def pack_raw(out_dir: str | Path, files: list[Path], name: str = "raw.tar.gz") -> dict:
+    """Pack JSON files (e.g. the raw responses of one run) into ``<out_dir>/<name>`` as ``raw/<file>``
+    and check the archive (every member present and readable as JSON). The files themselves are
+    left where they are (a resume cache needs them)."""
+    out_dir = Path(out_dir)
+    out, tmp = out_dir / name, out_dir / (name + ".tmp")
+    files = sorted(set(files))
+    with tarfile.open(tmp, "w:gz") as tar:
+        for f in files:
+            tar.add(f, arcname=f"raw/{f.name}")
+    n = 0
+    with tarfile.open(tmp, "r:gz") as tar:
+        for m in tar:
+            json.loads(tar.extractfile(m).read())
+            n += 1
+    if n != len(files):
+        tmp.unlink()
+        raise RuntimeError(f"raw archive check failed: {n} members, expected {len(files)}")
+    tmp.replace(out)
+    return {"file": name, "n_files": n, "bytes": out.stat().st_size, "sha256": sha256_file(out), "verified": True}
 
 
 def spaced_indexes(n: int, limit: int | None) -> list[int]:

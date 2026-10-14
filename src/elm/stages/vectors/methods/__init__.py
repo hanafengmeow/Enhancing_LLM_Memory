@@ -1,14 +1,14 @@
 """Ways to build a steering vector: one file per method, registered here.
 
 Contrast methods give one diff per build paper (collected by ../diffs.py) and
-are aggregated by aggregation.py; controls are built from other vectors or
-other papers. A new method is one new file plus one line below.
+are aggregated by aggregation.py; the random control (random_control.py) is
+built from the aggregated vectors. A new method is one new file plus one line below.
 """
 
 from __future__ import annotations
 
 from ....authorship.distractors import RANDOM_FIELD, SAME_FIELD_SWAP
-from . import mc_contrast, old_style, open_names, random_control
+from . import mc_contrast, open_names
 
 # name -> (module, options of that module's diff_function)
 # CAA (contrastive activation addition): the 2-option MC contrasts. They are the default methods.
@@ -21,7 +21,8 @@ OTHER_METHODS = {
     open_names.NAME: (open_names, {}),                            # contrast B: matched minus made-up names
 }
 CONTRAST_METHODS = {**CAA_METHODS, **OTHER_METHODS}
-CONTROLS = {random_control.NAME: random_control, old_style.NAME: old_style}
+# The only control, built in every run from the aggregated vectors: random_control.py (random vectors
+# with the norm of the first mean vector). No registry line: it is not a contrast method.
 
 # Run folders: a CAA run (its CAA methods plus the controls built against them) goes to
 # data/runs/vectors/caa/; a run of a non-CAA method to data/runs/vectors/<that method>/

@@ -1,17 +1,23 @@
 """Step 1 (filter): which papers does the model KNOW, and which can it SAY? The entry points of the
 scripts in scripts/filter/: ``run_local`` (the original weights on a GPU), ``run_openrouter`` (hosted
-models, paid) and ``summarize``. The questions are asked by runner.py; the papers are grouped by
-groups.py and written up by report.py. Output: data/runs/filter/<date>_<model>_<tag>/.
+models, paid) and ``summarize`` (with ``rebuild_check``, the refactor check of a finished run). The
+questions are asked by runner.py; the papers are grouped by groups.py and written up by report.py.
+Output: data/runs/filter/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
 
+import filecmp
+import shutil
+import tempfile
 from pathlib import Path
 
 from ...common import runs
 from ...common.config import ConfigError, model_spec
-from .results import list_runs
+from .results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, list_runs
 from .runner import run_filter
+
+REBUILT_FILES = (GROUPS_FILE, BINS_FILE, "README.md")   # compared by rebuild_check; the summaries are the two CSVs
 
 
 # ── entry points of the scripts ──────────────────────────────────────────────
@@ -46,7 +52,7 @@ def run_openrouter(models: list[str], limit: int | None = None, tag: str | None 
     from ...llm import openrouter
     from .backends import OpenRouterBackend, check_model_ids
     from .compare import compare_runs
-    from .report import refresh_run, summarize_run
+    from .report import summarize_run
 
     if not models:
         raise ConfigError("name at least one model: --models qwen3-32b (or model: in the experiment file)")
@@ -68,9 +74,8 @@ def run_openrouter(models: list[str], limit: int | None = None, tag: str | None 
         backend = OpenRouterBackend(m)
         out_dir = run_filter(backend, run_dir=run_dir, limit=limit, resume=resume, n_workers=workers,
                              modes=modes, tag=tag, n_shuffles=n_shuffles, card_fields=runs.experiment_entry(experiment))
-        summarize_run(out_dir)
-        print("[filter] packing the raw responses of this run into raw.tar.gz ...")
-        refresh_run(out_dir, pack_raw=True)
+        print("[filter] summarising; the raw responses of this run are packed into raw.tar.gz ...")
+        summarize_run(out_dir, pack_raw=True)      # one write of run.json: a run that is complete after it is never rewritten
         out_dirs.append(out_dir)
 
     print("\n=== model comparison (this run) ===")
@@ -79,13 +84,44 @@ def run_openrouter(models: list[str], limit: int | None = None, tag: str | None 
     return out_dirs
 
 
-def summarize(run_dir: str | None = None) -> list[Path]:
-    """Group the papers of one run (default: every run in data/runs/filter/) and print the per-bin table."""
+def rebuild_check(run_dir: str | Path) -> dict[str, bool]:
+    """The refactor check of done.md: the summaries of a run (``paper_groups.csv``, ``bin_table.csv``)
+    and its ``README.md`` are rebuilt from its answer files and run.json in a temporary folder and
+    compared byte for byte with the files in the run folder, which is not touched. Returns
+    ``{file: identical}`` for ``REBUILT_FILES`` (a file the run lacks counts as not identical)."""
+    from .report import summarize_run
+
+    run_dir = Path(run_dir)
+    with tempfile.TemporaryDirectory(prefix="elm_rebuild_") as tmp:
+        copy = Path(tmp) / run_dir.name
+        copy.mkdir()
+        for name in (MC_FILE, OPEN_FILE, runs.RUN_CARD, "run.log"):
+            if (run_dir / name).exists():
+                shutil.copy(run_dir / name, copy / name)
+        summarize_run(copy, verbose=False)
+        return {name: (run_dir / name).exists() and (copy / name).exists()
+                and filecmp.cmp(copy / name, run_dir / name, shallow=False) for name in REBUILT_FILES}
+
+
+def summarize(run_dir: str | None = None, compare_rebuild: bool = False) -> list[Path]:
+    """Group the papers of one run (default: every run in data/runs/filter/) and print the per-bin table.
+    A finished run is never rewritten: it is skipped when every run is summarised and refused when named
+    with ``run_dir``. With ``compare_rebuild`` (--rebuild-check) nothing is written: ``rebuild_check``
+    rebuilds the summaries in a temporary folder and compares them byte for byte with the run's files."""
     from .report import summarize_run
 
     run_dirs = [Path(run_dir)] if run_dir else list_runs()
     if not run_dirs:
         print("no filter runs found in data/runs/filter/")
     for d in run_dirs:
-        summarize_run(d)
+        if compare_rebuild:
+            same = rebuild_check(d)
+            for name in REBUILT_FILES:
+                print(f"[filter] {d.name}: {name} rebuilt {'byte-identical' if same[name] else 'DIFFERENT'}")
+            summaries = all(same[name] for name in REBUILT_FILES[:2])
+            print(f"[filter] {d.name}: summaries {'byte-identical' if summaries else 'DIFFERENT'} (the run folder was not touched)")
+        elif not run_dir and runs.is_finished(d):
+            print(f"[filter] {d.name}: complete, not rewritten (--run-dir {d} --rebuild-check compares a rebuild)")
+        else:
+            summarize_run(d)
     return run_dirs

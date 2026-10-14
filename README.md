@@ -17,9 +17,10 @@ The team's step names and the folder names used in `src/elm/stages/`, `scripts/`
 |-----------|----------------|------|-------|--------|
 | Step 0    | `prepare`  | All 9,108 papers (13 citation bins, no sampling) and their multiple-choice (MC) questions. | laptop, CPU | done; `collaborator_swap` only 286 items |
 | Step 1    | `filter`   | Ask each MC question twice (shuffled) and the open question once; group the papers (knows but can't say / knows and says / does not know). | cluster GPU (or OpenRouter) | done via OpenRouter, Qwen3-32B; to redo on the cluster |
+| --        | `label`    | One label per paper from a filter run (and a gap run): recall level R0/R1/R2, multiple-choice outcome, group guard / target / control / excluded (plan v3). | laptop, CPU | code and tests only; no run yet |
 | --        | `split`    | Choose the papers to steer once: build / tune / test, plus the already_right and unknown sets. | laptop, CPU | split `v1` |
 | Step 1.5  | `gap`      | Log-probability of the true author list vs the model's own answer: how far each paper is from being said. | cluster GPU | tested on a tiny model only; not run on a GPU |
-| Step 2    | `vectors`  | Steering vectors from the build papers (contrast methods), plus random controls. The old-style cross-paper vector is still in the code but not used (decision 2026-10-13). | cluster GPU | only a cluster test on 10/8, discarded; being redesigned (docs/discussions/caa/) |
+| Step 2    | `vectors`  | Steering vectors from the build papers (contrast methods), plus random controls (no old-style cross-paper vector: decision 2026-10-13). | cluster GPU | only a cluster test on 10/8, discarded; being redesigned (docs/discussions/caa/) |
 | Step 3    | `steer`    | Add a vector while the model answers the open question; sweep layers and strengths on tune, report on test. | cluster GPU | only a cluster test on 10/8, discarded; being redesigned |
 | Step 4    | `evaluate` | Evaluate on held-out papers against random-vector controls. | GPU + CPU | not started |
 
@@ -33,18 +34,17 @@ Enhancing_LLM_Memory/
 ├── config/                  settings: base.yaml (one section per stage), models.yaml, prompts/, experiments/
 ├── data/                    everything the code writes and reads (see data/README.md)
 │   ├── external/            the old team's release files (read only)
-│   ├── prepared/            Step 0 output: papers and MC questions
+│   ├── prepared/            Step 0 output: papers and MC questions; its collaborators_cache/ (Semantic Scholar fetch of 2026-10-05, 279 files) and coauthors_cache/ are raw data, not caches
 │   ├── splits/              one folder per split
 │   ├── runs/                one folder per run, by stage (vectors: by method)
-│   └── cache/               resume caches (deletable)
+│   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
 ├── docs/                    decisions.md, cluster.md, discussions/ (topics under discussion), references/ (sources by step)
-├── notebooks/               the Colab notebook for the filter stage
 ├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
 │   ├── common/              settings and paths, run folders, file helpers
-│   ├── llm/                 talking to a model: local GPU, chat template, steering hook, OpenRouter
+│   ├── llm/                 talking to a model: loading, batched generation and scoring, hidden states, steering hook, chat template, OpenRouter
 │   ├── authorship/          the task: papers, questions/, distractors/, metrics/
-│   ├── stages/              one folder per stage: prepare, filter, split, gap, vectors, steer
+│   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer
 │   └── vendor/              code copied from the old team's repo (MIT; never edited)
 └── tests/                   pytest tests, mirroring src/elm/ (no GPU, no paid calls)
 ```
@@ -85,10 +85,11 @@ Via OpenRouter from the laptop (paid; only when asked -- costs and caveats in th
 .venv/bin/python scripts/filter/run_openrouter.py --models qwen3-32b --limit 20
 ```
 
-On Colab: `notebooks/colab_step1_filter.ipynb`. Summaries and comparisons (CPU):
+Summaries and comparisons (CPU; a finished run is never rewritten, `--rebuild-check` compares a
+rebuild in a temporary folder with the run's files):
 
 ```bash
-.venv/bin/python scripts/filter/summarize.py [--run-dir data/runs/filter/<run id>]
+.venv/bin/python scripts/filter/summarize.py [--run-dir data/runs/filter/<run id>] [--rebuild-check]
 .venv/bin/python scripts/filter/compare_models.py [--name NAME]
 ```
 

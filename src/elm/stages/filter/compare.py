@@ -1,4 +1,4 @@
-"""Comparing filter runs (local, Colab, OpenRouter): one row per run with the group counts.
+"""Comparing filter runs (local, OpenRouter): one row per run with the group counts.
 
 ``compare_models`` prints the table; with a name it also saves it as a run of
 this stage, data/runs/filter/<date>_compare-<name>/ (comparison.csv, run.json,
