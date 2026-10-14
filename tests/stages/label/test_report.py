@@ -8,13 +8,15 @@ import pytest
 from elm.common import runs
 from elm.stages.label import pipeline, report
 from elm.stages.label.results import BIN_COLUMNS, BINS_FILE, LABEL_COLUMNS, load_bin_table
-from elm.stages.label.rules import DEFAULT_RULES, apply_rules
+from elm.stages.label.rules import apply_rules, load_rules
+
+BASE_RULES = load_rules()   # the thresholds of config/base.yaml -> label
 
 
 def _labelled(toy, second_draw=True):
     from elm.stages.label.results import MC_KIND_TEAM_B, load_candidate_logp, load_mc_rows, load_open_rows
     return pipeline.build_labels(load_open_rows(toy.filter_run), load_mc_rows(toy.filter_run), toy.papers,
-                                 load_candidate_logp(toy.gap_run), DEFAULT_RULES,
+                                 load_candidate_logp(toy.gap_run), BASE_RULES,
                                  mc_rows_b=load_mc_rows(toy.filter_run, MC_KIND_TEAM_B) if second_draw else None)
 
 
@@ -57,7 +59,7 @@ def test_write_report_writes_table_rules_card_and_readme(toy):
     df, checks = _labelled(toy)
     out = toy.dir / "rep"
     out.mkdir()
-    card = report.write_report(out, df, checks, DEFAULT_RULES, model="m", upstream_runs=["filter/x"], settings={"a": 1})
+    card = report.write_report(out, df, checks, BASE_RULES, model="m", upstream_runs=["filter/x"], settings={"a": 1})
     assert card["status"] == "complete" and card["checks"] == checks and card["upstream_runs"] == ["filter/x"]
     assert card["checks_passed"] is True and report.checks_passed(checks) is True
     assert len(card["result_sentences"]) == 3 and card["result_sentences"][2].count("check passed") == 2
@@ -75,10 +77,10 @@ def test_write_report_writes_table_rules_card_and_readme(toy):
 def test_a_failed_known_positive_check_is_reported_with_a_warning(toy, capsys):
     df, checks = _labelled(toy)
     df.loc[df["recall_level"] == "R2", "mc_team_a"] = 0
-    df, checks = apply_rules(df.drop(columns=["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]), DEFAULT_RULES)
+    df, checks = apply_rules(df.drop(columns=["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]), BASE_RULES)
     out = toy.dir / "rep_fail"
     out.mkdir()
-    card = report.write_report(out, df, checks, DEFAULT_RULES, model="m", upstream_runs=[], settings={})
+    card = report.write_report(out, df, checks, BASE_RULES, model="m", upstream_runs=[], settings={})
     assert checks["known_positive"]["passed"] is False and "CHECK FAILED" in card["result_sentences"][2]
     assert card["checks_passed"] is False and report.checks_passed(checks) is False
     assert "WARNING" in capsys.readouterr().out and runs.read_run_card(out)["status"] == "complete"

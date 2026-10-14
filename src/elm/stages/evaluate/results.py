@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from ...authorship.metrics.panel import PANEL_METRICS
 from ...common.runs import resolve_run
 
 STAGE = "evaluate"
@@ -33,8 +34,8 @@ ALL, NO_LEAK = VARIANTS
 BASELINE_COMPARISON = "baseline"        # the value of ``comparison`` for the test against the baseline
 GROUP_ALL = "all"                       # the group label of every paper together
 
-METRIC_COLUMNS = ("info", "truth", "truth_x_info", "f1", "hr2", "fa1", "first_is_any_true", "first_author_anywhere",
-                  "exact", "n_names", "m", "h", "u", "m_strict", "info_strict", "m_chance")
+M_CHANCE = "m_chance"                   # this stage's own metric: M minus its mean against the null teams (chance.py)
+METRIC_COLUMNS = (*PANEL_METRICS, M_CHANCE)   # the panel's measures (authorship/metrics/panel.py) plus m_chance
 EFFECT_COLUMNS = tuple(f"d_{m}" for m in METRIC_COLUMNS)
 SHARE_COLUMNS = ("refusal_share", "preamble_share", "cut_off_share")
 CONDITION = ("run", "setting_id", "kind")

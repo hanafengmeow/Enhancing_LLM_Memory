@@ -115,7 +115,7 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 | `statistic` | tests.csv | The mean over papers of (metric under the setting - under the comparison), paired. |
 | `p` | tests.csv | Two-sided permutation p of the statistic (random sign flips of the per-paper differences, per paper; `(hits + 1) / (n_permutations + 1)`). |
 | `ci_low`, `ci_high` | tests.csv | 95% percentile bootstrap interval of the statistic, resampling author blocks (`block_id`), not papers. |
-| `rank` | tests.csv, proxy.csv | tests.csv, on the baseline rows: how many of the effects (against the baseline) of the controls of the setting's own `cell` reach the setting's (0 = beats them all); empty on control rows. proxy.csv: the setting's rank by the S2 effect among all settings of the score run (1 = the largest). |
+| `rank` | tests.csv, proxy.csv | tests.csv, on the baseline rows: how many of the effects (against the baseline) of the controls of the setting's own `cell` reach the setting's (0 = beats them all); empty on control rows. proxy.csv: the setting's rank by effect among the eligible real settings and the controls of the score run (its `kept_settings.json`; 1 = the largest). |
 | `n_controls` | tests.csv | Controls of the setting's own `cell` in that group (0 when the run holds none there, e.g. the proxy answers run: then `rank` is 0 by default and says nothing). |
 | `share_helped`, `share_hurt` | tests.csv | Shares of papers whose paired difference is above / below 0. |
 | `score_run` | proxy.csv | The score run the answers run continued (its reference). |

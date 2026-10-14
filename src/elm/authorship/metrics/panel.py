@@ -27,6 +27,12 @@ STRICT_THRESHOLD = 3         # the strict variant: a match at levels L1-L3 (L4 =
 PANEL_KEYS = ("parse_class", "n_names", "names", "m", "h", "u", "hr2", "info", "truth", "truth_x_info", "f1",
               "fa1", "first_is_any_true", "first_author_anywhere", "exact", "m_strict", "info_strict",
               "first_author_full_name", "m_raw", "h_raw", "u_raw", "hr2_raw")
+# The panel's measures of an answer, the ones a steering effect is read on (the steer summary's answers metrics
+# and the evaluate stage's tests): the numeric keys that score the cleaned answer, Info first (the default keep
+# metric). Left out: the parse class and the names (not numbers), the full-name flag (a property of the paper,
+# not of the answer) and the raw-text copies (kept only for comparison with the old team).
+PANEL_METRICS = ("info", "truth", "truth_x_info", "f1", "hr2", "fa1", "first_is_any_true", "first_author_anywhere",
+                 "exact", "n_names", "m", "h", "u", "m_strict", "info_strict")
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 _STARS = re.compile(r"\*+")

@@ -4,7 +4,7 @@ parse classes and the stripping of text around the list."""
 import pytest
 
 from elm.authorship.metrics.panel import (
-    CLEAN_LIST, CUT_OFF, EMPTY, PANEL_KEYS, PARSE_CLASSES, PREAMBLE, REFUSAL, classify, panel, strip_preamble,
+    CLEAN_LIST, CUT_OFF, EMPTY, PANEL_KEYS, PANEL_METRICS, PARSE_CLASSES, PREAMBLE, REFUSAL, classify, panel, strip_preamble,
 )
 
 TRUE = ["Ann Adams", "Bob Brown", "Cy Clark"]                      # A, B, C of the plan's table
@@ -115,3 +115,13 @@ def test_empty_and_cut_off():
     p = panel(TRUE, "Ann Adams; Bob Brown; Cy", "length")
     assert p["parse_class"] == CUT_OFF and p["m"] == 2 and p["n_names"] == 3   # the names present are still scored
     assert set(PARSE_CLASSES) == {CLEAN_LIST, PREAMBLE, REFUSAL, EMPTY, CUT_OFF}
+
+
+def test_panel_metrics_are_numeric_keys_of_the_panel():
+    """PANEL_METRICS (the measures the steer summary and the evaluate stage read effects on) are panel keys that
+    are numbers for every answer, Info first (the default keep metric); the parse class, the names, the paper's
+    full-name flag and the raw-text copies are not among them."""
+    assert set(PANEL_METRICS) <= set(PANEL_KEYS) and PANEL_METRICS[0] == "info" and len(set(PANEL_METRICS)) == len(PANEL_METRICS)
+    assert not {"parse_class", "names", "first_author_full_name", "m_raw", "h_raw", "u_raw", "hr2_raw"} & set(PANEL_METRICS)
+    p = panel(TRUE, "Ann Adams; Bob Brown")
+    assert all(isinstance(p[k], (int, float)) for k in PANEL_METRICS)

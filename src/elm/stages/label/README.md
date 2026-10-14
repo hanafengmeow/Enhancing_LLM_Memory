@@ -49,7 +49,7 @@ model's own first name (candidate -1).
 | `data/runs/filter/<run id>/mc_results.jsonl` | One row per paper and order of kind `team`: `kind`, `order_index` (0-3), `order` (stored option shown as A-D; 0 = the true list), `correct_label`, `probs` (A-D), `mass`, `chosen`; `results.load_mc_rows`. The rows of kind `team_b` (the second draw, the sampled papers only) are read the same way for the agreement columns; a run without them leaves those columns empty. Every row must carry `kind`: a run whose rows carry `mode` instead (the 10/5 runs) is old-format multiple choice, not usable for labels, and a row without either is refused; nothing is taken as `team` by default. |
 | `data/runs/gap/<run id>/candidate_logp.jsonl` (optional) | One row per paper and candidate: `candidate_index` (0 the true list, 1-19 real teams, -1 the own first name), `per_name_logp` (the first 8 positions are read, `names.scored_names`, the gap stage's and the steer score's rule), optional `kind` (`author_first`); through `stages/gap/results.load_candidate_logp` (re-exported by `results.py` here). |
 | `data/prepared/papers_9108.csv` | `citation_bin` and `field` of every paper. |
-| `config/base.yaml -> label` | The thresholds (defaults in `rules.DEFAULT_RULES` until the section exists). |
+| `config/base.yaml -> label` | The thresholds (every key of `rules.RULE_KEYS`; a missing section or key stops the run, there is no default). |
 
 Both runs are checked first (exist, complete; the gap run made with the filter run's model). A paper
 is labelled if it has an open answer; without exactly 4 distinct team orders its outcome is `incomplete`.

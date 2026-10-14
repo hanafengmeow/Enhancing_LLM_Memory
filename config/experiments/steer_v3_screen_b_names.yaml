@@ -1,0 +1,33 @@
+# Plan v3 step 6, screen B's first-name generation (S3; plan_v3.md sections 5 and 7; run sheet segment 4): the
+# reality check of the fast score. Every eligible (+v) setting of the 8 best cells of the screen B score run
+# (grid.top_cells: the cells ranked by their best z within the cell on that run's selection table, no bar; not
+# only the 3 settings it kept), each at its own position, with 7 random directions per cell and 3 label-shuffled
+# vectors per cell and method (two methods: 13 controls per cell), on the tune targets only.
+#   scripts/cluster/submit.sh --hours 5 --name steer_v3_screen_b_names scripts/steer/run.py --exp config/experiments/steer_v3_screen_b_names.yaml
+# Smoke test first: the same command plus --model qwen3-0.6b --limit 3 (its run is tagged smoke3_first_name).
+# Size: 8 cells x (8 real + 13 controls) = 168 settings x about 250 tune targets x 0.3 s (10/8 speed) = about
+# 3.5 h plus the model load: about 3-4 GPU hours, instead of about 30 for the whole screen B grid on all tune papers.
+# Its summary ranks the settings by any_true_first (the S3 ranking, read next to S2's); nothing continues this run.
+description: >
+  Screen B, first-name generation: the first name generated (10 tokens, greedy) under every eligible setting of
+  the 8 best cells of the screen B score run (grid.top_cells; cells ranked by their best z within the cell, no
+  bar), each at its own position, plus 7 random directions per cell and 3 label-shuffled vectors per cell and
+  method, on the tune targets; the effects, z and the keep rule (every eligible setting, ranked by
+  any_true_first) on those targets.
+stage: steer
+model: qwen3-32b
+tag: v3_screen_b_names            # -> data/runs/steer/<date>_qwen3-32b_v3_screen_b_names/
+split: v2
+vectors_runs: [vectors/caa/<run id>, vectors/open_answer/<run id>]
+from_run: steer/<screen B run id>     # the score run: its selection table gives the cells (grid.top_cells), not only the 3 settings it kept
+papers:
+  parts: [tune]
+  groups: [target]                    # tune targets only
+  limit: null
+grid:
+  mode: first_name
+  top_cells: 8                        # the 8 best cells of the run continued, every eligible setting in them, each at its own position and sign
+  n_random_controls: 7
+  n_shuffled_controls: 3
+  batch_size: 32
+  keep: {metric: any_true_first, top_cells: null, top_settings: null}   # every eligible setting, ranked by any_true_first: the S3 ranking

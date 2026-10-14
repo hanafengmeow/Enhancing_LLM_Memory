@@ -5,9 +5,11 @@
 # Smoke test first: the same command plus --model qwen3-0.6b --limit 3 (its run is tagged smoke3_score).
 # Needs: the two vectors runs (vectors_v3_caa.yaml, vectors_v3_open_answer.yaml), split v2, candidates.jsonl,
 # and the measure run of step 1 (the model's own first name, for own_margin).
-# Keep rule `spread` (steer/report.py): from the ranking of the real settings by the margin_all effect on the
+# Keep rule `spread` (steer/keep.py): from the ranking of the real settings by the margin_all effect on the
 # 100 targets, the 4 best, 4 around the median and the 4 worst, plus 4 random controls spread over the controls' ranking
 # -> kept_settings.json with each setting's rank, effect and band; part 2 generates full answers for exactly these 16.
+# The bar (the largest control effect of any cell) is NOT enforced here: the check needs settings over the whole S2
+# range, winners or not; the bar is screen B's (require_above_bar there only). An empty band is noted (`note`).
 # Size: 2 x 8 layers x 4 strengths = 64 real settings + 8 x 4 cells x 10 random = 320 controls, x 100 papers
 # at about 0.1 s each (10/8 speed) = about 1.1 h plus the model load.
 description: >
@@ -37,6 +39,4 @@ grid:
   n_random_controls: 10
   n_shuffled_controls: 0
   batch_size: 32
-  keep: {rule: spread, metric: margin_all, require_above_bar: true, k_top: 4, k_middle: 4, k_bottom: 4, k_controls: 4}
-  # require_above_bar: the top band holds only real settings whose effect beats every control of every cell (the
-  # plan's bar); the middle and bottom bands still span every real setting, so the proxy check keeps its range.
+  keep: {rule: spread, metric: margin_all, k_top: 4, k_middle: 4, k_bottom: 4, k_controls: 4}   # plain spread, no bar

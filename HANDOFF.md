@@ -2,19 +2,22 @@
 
 ## Waiting for the user
 - Nothing blocks the first GPU job except the user's yes on each config (docs/runs/caa_v3.md). Plan v3 revision 4
-  is approved; all five code streams and the review fixes are committed; three additions (build-only false lists +
-  centred PCA; proxy check + sharded scores; second draw) are being written, then an isolated cross-check of the
-  whole pipeline on the tiny model.
+  is approved and coded; the cross-checks and the round-2 re-check (below) are done, uncommitted.
 - Co-author fetch: scripts/prepare/fetch_coauthors.py is in the repo; the user runs it in Claude's cloud environment
   (prompt given in chat 2026-10-14); afterwards coauthors.jsonl and coauthors_cache/ are committed (both in git).
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
+- 2026-10-14, round-2 logic re-check, fixed with tests, uncommitted: split `--group-column group|group_tight` (card
+  `group_column`); the proxy check keeps by plain spread 4/4/4/4 (the bar is screen B's alone; empty bands noted); the
+  first-name run has its own config, steer_v3_screen_b_names.yaml (`grid.top_cells: 8` = the 8 best cells of the screen B
+  score run, 7 random + 3 shuffled per method and cell, tune targets, about 3-4 GPU h); names owned once (no default
+  dicts for base.yaml); directions.py merged into steer/settings.py; plan v3 docs aligned with the code. pytest: 491 passed.
 - 2026-10-14, cross-check A (plan v3 end to end on a tiny model) found 17 defects, all fixed with tests, uncommitted:
   one scored-names rule (first 8 names: gap = label = steer), own name capped at 6 words, dev-pool false lists, split
-  quotas by largest remainder, continued settings keep their position, `require_above_bar` (screen B, proxy), keep-metric
+  quotas by largest remainder, continued settings keep their position, `require_above_bar` (screen B), keep-metric
   fallback + 0-kept WARNING, ranks within the cell, proxy no-spread rule, prereg.md template (a TODO is refused),
-  evaluate_v3_tune.yaml, CPU load without accelerate. `.venv/bin/python -m pytest -q`: 485 passed.
+  evaluate_v3_tune.yaml, CPU load without accelerate.
 - 2026-10-14, the external review of plan v3 was fact-checked (all data claims held): revision 4, review_2026-10-14.md.
 - 2026-10-14, code for plan v3 (nothing run on a GPU yet; stream 3 = filter/measure + gap/candidates, stream 5 =
   vectors, steer, evaluate also committed):
@@ -22,19 +25,15 @@
     candidates by one rule), metrics/panel.py (Info, Truth, F1, Truth x Info, FA@1, parse classes), stages/prepare/
     team_items.py + scripts/prepare/build_team_items.py (mc_team.jsonl, candidates.jsonl; not yet run on the data).
   - llm: local.py split into loading, batching, generation (batched greedy, finish reason), scoring (batched letter
-    probabilities; candidate log p with a prompt cache), states (layer outputs by hooks); hooks.py with four
-    position modes keyed on position_ids (transformers 5.18), per-row vectors.
+    probabilities; candidate log p with a prompt cache), states (layer outputs by hooks); hooks.py: four position modes.
   - label stage (new, CPU): rules of plan v3 1.3-1.5 -> paper_labels.csv, bin_table.csv, rules.yaml; split v2 path
-    from a label run with author blocks (surname + initial + field) and parts for every group; v1 still rebuilds
-    byte for byte.
+    from a label run with author blocks (surname + initial + field) and parts for every group; v1 rebuilds byte for byte.
   - clean-up: the old-style vector is gone; finished runs under data/runs/ cannot be rewritten (summarize.py
-    --rebuild-check compares instead); base.yaml default model qwen3-32b, `label:` and `split.other_fractions`
-    keys; bench_model.py and check_gpu.py use the project's prompts and model names; the Colab notebook is gone.
+    --rebuild-check compares instead); base.yaml default model qwen3-32b; the Colab notebook is gone.
 - Earlier (2026-10-08): the reorganisation; model names = keys of config/models.yaml; `--exp` on every GPU script;
   upstream checks; splits only from scripts/split/make.py; run.json records torch, transformers, the GPU and the git
-  commit; data/INDEX.md rebuilt from the run cards; installed with `.venv/bin/python -m pip install -e . --no-deps`.
-- 2026-10-13: private GitHub repo hanafengmeow/Enhancing_LLM_Memory; the 10/8 cluster runs were only a cluster
-  test (user): not copied back, not used; new always-loaded rules research.md, working.md, communication.md.
+  commit; data/INDEX.md from the run cards; installed with `.venv/bin/python -m pip install -e . --no-deps`.
+- 2026-10-13: private GitHub repo hanafengmeow/Enhancing_LLM_Memory; the 10/8 cluster runs were only a cluster test (user): not used; always-loaded rules research.md, working.md, communication.md.
 
 ## Stages
 | Stage | State | Where |

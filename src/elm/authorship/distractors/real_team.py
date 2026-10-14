@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from ..names import LIST_CAP, author_key, initial_surname, valid_key
 
 NAME = "real_team"
+N_FALSE = 3                   # false lists in a question (the "team" item), and in a build text of the vectors stage
 REUSE_CAP = 3                 # a paper is a false list of the question at most this many times (soft)
 ANY_BIN = 3                   # the last widening step: bins no longer matter
 WINDOWS = (0, 1, 2, ANY_BIN)  # same bin; one bin each way; two bins each way; any bin

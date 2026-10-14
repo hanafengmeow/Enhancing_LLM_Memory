@@ -5,7 +5,8 @@ and the tightened rule both label every paper; the floor bin's pass rate says wh
 known-positive check and the letter-mass check. The second draw (1.4 (iii)): for the papers that also
 have the team_b orders, the plain outcome under the other three false lists and the agreement of the
 pass label between the draws (``pass_agree``, ``strong_both``, ``group_both``; Cohen's kappa in the
-``second_draw`` check). Thresholds: config/base.yaml -> label (defaults below)."""
+``second_draw`` check). Thresholds: config/base.yaml -> label (every key of RULE_KEYS; a missing one stops
+the run)."""
 
 from __future__ import annotations
 
@@ -14,21 +15,17 @@ from collections import Counter
 
 import pandas as pd
 
-from ...common.config import load_config
+from ...authorship.questions.mc4 import LETTERS4
+from ...common.config import ConfigError, load_config
 from .results import (
-    CONTROL, EXCLUDED, GUARD, INCOMPLETE, N_ORDERS, PASS_AGREE, PASSING, SECOND_DRAW_COLUMNS, TARGET, TIGHT,
+    CONTROL, EXCLUDED, FAIL, GUARD, INCOMPLETE, N_ORDERS, PASS, PASS_AGREE, PASSING, SECOND_DRAW_COLUMNS, STRONG, TARGET,
+    TIGHT, UNCERTAIN,
 )
 
-LETTERS = "ABCD"
-
-# The thresholds, as base.yaml -> label will hold them; used when that section does not exist yet.
-DEFAULT_RULES = {
-    "pass_min_orders": 3, "strong_orders": 4, "uncertain_orders": 2,
-    "tightened": {"min_orders": 4, "min_p_true": 0.5},
-    "floor_bin": "0-2", "floor_max_pass_rate": 0.10,
-    "letter_mass_min": 0.5, "low_mass_max_share": 0.10, "known_positive_min_pass_rate": 0.90,
-    "recall_failure_threshold": 0.5,
-}
+# The thresholds base.yaml -> label must hold (plan v3 1.3-1.5); ``tightened`` is a block of TIGHTENED_KEYS.
+RULE_KEYS = ("pass_min_orders", "strong_orders", "uncertain_orders", "tightened", "floor_bin", "floor_max_pass_rate",
+             "letter_mass_min", "low_mass_max_share", "known_positive_min_pass_rate", "recall_failure_threshold")
+TIGHTENED_KEYS = ("min_orders", "min_p_true")
 
 MC_SUMMARY_KEYS = ("mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin", "mc_team_consistent_wrong",
                    "mc_team_mass_min", "mc_n_orders", "mc_n_low_mass", "mc_orders_complete")
@@ -38,11 +35,16 @@ SECOND_DRAW_INPUTS = ("mc_team_b_a", "mc_team_b_p_true", "mc_team_b_n_orders", "
 
 
 def load_rules() -> dict:
-    """base.yaml -> label over the defaults (the ``tightened`` block merged too)."""
-    own = dict(load_config().get("label") or {})
-    rules = {**DEFAULT_RULES, **own}
-    rules["tightened"] = {**DEFAULT_RULES["tightened"], **(own.get("tightened") or {})}
-    return rules
+    """The thresholds of base.yaml -> label (RULE_KEYS, ``tightened`` with TIGHTENED_KEYS); a missing
+    section or key is a ConfigError, never a silent default."""
+    own = load_config().get("label")
+    if not isinstance(own, dict):
+        raise ConfigError("config/base.yaml has no 'label' section (the thresholds of plan v3 sections 1.3-1.5)")
+    missing = [k for k in RULE_KEYS if k not in own]
+    missing += [f"tightened.{k}" for k in TIGHTENED_KEYS if k not in (own.get("tightened") or {})]
+    if missing:
+        raise ConfigError(f"config/base.yaml -> label lacks {missing}")
+    return {k: (dict(own[k]) if k == "tightened" else own[k]) for k in RULE_KEYS}
 
 
 # ── recall level (1.3) ──────────────────────────────────────────────────────
@@ -61,8 +63,8 @@ def _probs(row: dict) -> dict[str, float] | None:
     if p is None:
         return None
     if isinstance(p, dict):
-        return {k: float(v) for k, v in p.items() if k in LETTERS}
-    return dict(zip(LETTERS, map(float, p)))          # a list in A-D order
+        return {k: float(v) for k, v in p.items() if k in LETTERS4}
+    return dict(zip(LETTERS4, map(float, p)))         # a list in A-D order
 
 
 def orders_complete(rows: list[dict]) -> bool:
@@ -92,8 +94,8 @@ def mc_team_summary(rows: list[dict], letter_mass_min: float) -> dict:
         margins.append(p[true] - best_false)
         masses.append(mass)
         chosen, order = r.get("chosen"), r.get("order")
-        if chosen in LETTERS and order:
-            team = order[LETTERS.index(chosen)]           # the stored option shown as that letter
+        if chosen in LETTERS4 and order:
+            team = order[LETTERS4.index(chosen)]          # the stored option shown as that letter
             if team != 0:
                 chosen_false[team] += 1
     mean = lambda xs: float(sum(xs) / len(xs)) if xs else math.nan  # noqa: E731
@@ -117,8 +119,8 @@ def outcome(a: int, p_true: float, rules: dict, tightened: bool = False, complet
     min_orders = rules["tightened"]["min_orders"] if tightened else rules["pass_min_orders"]
     min_p = rules["tightened"]["min_p_true"] if tightened else None
     if a >= min_orders and (min_p is None or (not math.isnan(p_true) and p_true >= min_p)):
-        return "strong" if a >= rules["strong_orders"] else "pass"
-    return "uncertain" if a >= rules["uncertain_orders"] else "fail"
+        return STRONG if a >= rules["strong_orders"] else PASS
+    return UNCERTAIN if a >= rules["uncertain_orders"] else FAIL
 
 
 # ── groups (1.5) ────────────────────────────────────────────────────────────
@@ -133,7 +135,7 @@ def group(level: str, mc_outcome: str) -> str:
         return EXCLUDED
     if mc_outcome in PASSING:
         return TARGET
-    return EXCLUDED if mc_outcome == "uncertain" else CONTROL
+    return EXCLUDED if mc_outcome == UNCERTAIN else CONTROL
 
 
 def pass_rate(outcomes: pd.Series) -> float:
@@ -196,7 +198,7 @@ def second_draw_labels(df: pd.DataFrame, rules: dict) -> pd.DataFrame:
     both, neither = PASS_AGREE[0], PASS_AGREE[2]
     df["pass_agree"] = [(both if a and b else neither if not a and not b else PASS_AGREE[1]) if c else math.nan
                         for a, b, c in zip(pass_a, pass_b, compared)]
-    df["strong_both"] = [bool(a == "strong" and b == "strong") if c else math.nan
+    df["strong_both"] = [bool(a == STRONG and b == STRONG) if c else math.nan
                          for a, b, c in zip(df["mc_team_outcome"], df["mc_team_b_outcome"], compared)]
     df["group_both"] = [(g if ag != PASS_AGREE[1] else GUARD if lv == "R2" else EXCLUDED) if c else math.nan
                         for g, ag, lv, c in zip(df["group"], df["pass_agree"], df["recall_level"], compared)]

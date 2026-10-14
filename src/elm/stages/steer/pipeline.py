@@ -7,8 +7,9 @@ question, measured by one of three modes, the baseline (no push) run in the same
   first_name  the first name generated (generate.py): several papers per batch at one setting
   answers     full greedy answers with the metric panel (generate.py)
 
-The settings come from the experiment's grid (settings.py) or from the settings an earlier run kept
-(``from_run`` -> kept_settings.json); the vectors from the vectors runs by kind (directions.py); the
+The settings come from the experiment's grid (settings.py) or from an earlier run (``from_run``: the
+settings it kept, kept_settings.json; or with ``grid.top_cells`` every eligible setting of its best cells,
+from its selection table); the vectors from the vectors runs by kind (settings.Directions); the
 papers from the split's parts and groups with limits (their label-run group travels with them: the
 summary selects on the target papers only). Score rows go to shards (shards.py: scores/<layer and
 position>.jsonl plus scores/index.json); the generate modes to one file. Resumable: a (paper, setting)
@@ -34,12 +35,13 @@ from ...llm.chat import render_chat
 from ..label.results import TARGET, load_open_rows
 from ..prepare.results import load_candidates
 from ..split.results import TUNE, require_split, split_file
-from .directions import Directions, load_directions
 from .generate import answer_rows, first_name_rows, rerun_budget
+from .keep import TOP, keep_settings
 from .report import summarize
-from .results import ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, load_kept_settings
+from .results import (ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, load_kept_settings,
+                      load_summary)
 from .score import score_paper
-from .settings import Setting, baseline_dict, expand_grid
+from .settings import Directions, Setting, baseline_dict, expand_grid, load_directions
 from .shards import ScoreStore
 
 OWN_FIRST_NAME = "own_first_name"      # the filter run's column with the model's own first name
@@ -72,11 +74,19 @@ def own_first_names(filter_run: str | Path | None) -> dict[str, str]:
     return {pid: name for pid, name in zip(df["paper_id"], df[OWN_FIRST_NAME]) if isinstance(name, str) and name}
 
 
-def base_settings(from_run: str | Path | None, model: str | None, smoke: bool) -> list[Setting] | None:
-    """The settings kept by the run this one continues (checked: exists, complete, same model), or None."""
+def base_settings(from_run: str | Path | None, model: str | None, smoke: bool, top_cells: int | None = None) -> list[Setting] | None:
+    """The settings of the run this one continues (checked: exists, complete, same model), or None: the
+    settings it kept (kept_settings.json), or with ``top_cells`` every eligible setting of its ``top_cells``
+    best cells, the ``top`` keep rule re-applied to its selection table on its keep metric (cells ranked by
+    their best z within the cell, no bar, no cap on settings: the first-name run of screen B)."""
     if not from_run:
         return None
-    kept = load_kept_settings(runs.check_upstream(from_run, model, smoke))
+    run_dir = runs.check_upstream(from_run, model, smoke)
+    kept = load_kept_settings(run_dir)
+    if top_cells:
+        rule = {"rule": TOP, "metric": kept["metric"], "top_cells": int(top_cells), "top_settings": None,
+                "beats_all_controls": False, "require_above_bar": False}
+        kept = keep_settings(load_summary(run_dir, kept["mode"]), rule, kept["mode"])
     return [Setting.from_dict(s) for s in kept["settings"]]
 
 
@@ -133,10 +143,11 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
               keep: dict | None = None, from_run: str | None = None, filter_run: str | None = None,
               limit: int | None = None, experiment: str | None = None) -> Path:
     """The entry point of scripts/steer/run.py. ``papers``: ``{parts: [...], groups: [...] or {group: limit}}``
-    (default: the tune part, every group); ``grid``: the experiment's grid (settings.expand_grid);
-    ``keep``: the keep rule of report.py; ``from_run``: the steer run whose kept settings this run
-    continues; ``filter_run``: the filter run with the model's own first names (score mode). The upstream
-    runs are checked before the model is loaded."""
+    (default: the tune part, every group); ``grid``: the experiment's grid (settings.expand_grid; with
+    ``from_run``, ``grid.top_cells`` takes the best cells of that run instead of its kept settings,
+    ``base_settings``); ``keep``: the keep rule of report.py; ``from_run``: the steer run this run continues;
+    ``filter_run``: the filter run with the model's own first names (score mode). The upstream runs are
+    checked before the model is loaded."""
     from ...llm.local import load_model
 
     if mode not in MODES:
@@ -152,7 +163,8 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
     except ValueError as e:
         raise ConfigError(str(e)) from None
     directions = load_directions(list(vectors_runs or []), spec["name"], smoke, scfg.get("alpha_reference"))
-    settings = expand_grid(grid, directions.n_layers, directions.relative_norm, base_settings(from_run, spec["name"], smoke), scfg)
+    base = base_settings(from_run, spec["name"], smoke, grid.get("top_cells"))
+    settings = expand_grid(grid, directions.n_layers, directions.relative_norm, base, scfg)
     chosen = select_papers(split_df, papers.get("parts") or [TUNE], papers.get("groups") or sorted(split_df["group"].unique()), limit)
     if not chosen:
         raise ConfigError(f"no paper in parts {papers.get('parts')} and groups {papers.get('groups')} of split {split_tag!r}")

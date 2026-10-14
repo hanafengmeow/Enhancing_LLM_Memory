@@ -5,7 +5,8 @@ importing another stage other than through its results.py, a file over 1000 line
 below with a reason), a stage folder without README.md / pipeline.py / results.py, a forbidden or
 numbered file name, an unknown top-level entry in src/elm/, a package without a one-line purpose,
 a sys.path hack in scripts/ or tests/, a column a stage writes that is in neither the "Metrics"
-table of its README nor src/elm/authorship/metrics/README.md.
+table of its README nor src/elm/authorship/metrics/README.md, a name defined once (OWNED_ONCE) that
+is defined again elsewhere.
 Warns on: a file over 300 lines, a folder over 10 files, a module without its mirrored test file.
 """
 
@@ -252,3 +253,32 @@ def test_every_written_column_is_explained(stage):
                   | _metrics_table_names(SRC / "authorship" / "metrics" / "README.md"))
     missing = [f"{file}: {col}" for file, cols in results.WRITTEN_COLUMNS.items() for col in cols if col not in documented]
     assert not missing, f"explain these columns in the Metrics table of stages/{stage}/README.md: " + ", ".join(missing)
+
+
+# ── names owned once ─────────────────────────────────────────────────────────
+
+# A definition that lives in ONE module (code.md: names of modes, files and columns are defined once): the
+# regular expression of its line (under src/elm/, vendor left out) -> the files allowed to hold it, relative to
+# src/elm/ (an empty set: a retired copy that must not come back; the owner is named in the comment).
+OWNED_ONCE = {
+    r"^SIGNS\s*=": {"stages/steer/results.py"},
+    r"^PLUS, MINUS\s*=": {"stages/steer/results.py"},
+    r"^N_FALSE\s*=": {"authorship/distractors/real_team.py"},
+    r"^LETTERS\d?\s*=\s*[\"(]": {"authorship/questions/mc4.py", "authorship/questions/mc2.py"},
+    r"^PANEL_METRICS\s*=": {"authorship/metrics/panel.py"},
+    r"\"info\", \"truth\", \"truth_x_info\"": {"authorship/metrics/panel.py"},     # the metric list of the answers (PANEL_METRICS)
+    r"^STRONG_OUTCOME\s*=": set(),            # label/results.py STRONG
+    r"^DEFAULT_RULES\s*=": set(),             # base.yaml -> label, read by label/rules.load_rules
+    r"^(TARGET|OTHER)_FRACTIONS\s*=": set(),  # base.yaml -> split.fractions / other_fractions
+}
+
+
+def test_names_are_defined_once():
+    bad = []
+    for pattern, owners in OWNED_ONCE.items():
+        rx = re.compile(pattern, re.M)
+        for f in _code_files(SRC):
+            rel = f.relative_to(SRC).as_posix()
+            if not rel.startswith("vendor/") and rx.search(f.read_text(encoding="utf-8")) and rel not in owners:
+                bad.append(f"src/elm/{rel} defines {pattern!r}; owner: {', '.join(sorted(owners)) or 'none (retired)'}")
+    assert not bad, "import the owner's name instead:\n" + "\n".join(bad)

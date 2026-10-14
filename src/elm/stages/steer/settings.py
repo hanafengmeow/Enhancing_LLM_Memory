@@ -1,5 +1,5 @@
-"""One steering setting is data, not code (plan_v3_code.md section 4): a frozen record with a stable id,
-and the grid of a run expanded from its experiment file.
+"""One steering setting is data, not code (plan_v3_code.md section 4): a frozen record with a stable id, the
+grid of a run expanded from its experiment file, and the direction and absolute strength of every setting.
 
 A setting = (kind, method, aggregation, seed, layer, alpha, position, sign). ``alpha`` is a fraction of
 the typical hidden-state norm of the layer (the push is alpha x typical norm x the unit vector); the
@@ -9,22 +9,30 @@ Controls share the cell (layer, alpha, position) of the real settings: ``random`
 from the seed at run time) and ``shuffled`` vectors (read from the vectors runs by kind). ``sign`` -1
 is -v, the sign control of the same +v setting (``is_eligible`` is False: reported, never kept). The
 baseline (no push) has the id results.BASELINE.
+
+``Directions`` (the second half): every stored vector of the vectors runs, keyed by (kind, method,
+aggregation, seed), never by file name; random directions drawn from the seed (unit Gaussian per layer) at
+run time; alpha_abs = alpha x the typical hidden-state norm of the layer.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import lru_cache
+from pathlib import Path
 
-from ...llm.hooks import DEFAULT_MODE, mode_name
-from ..vectors.results import REAL, SHUFFLED
-from .results import BASELINE, SETTING_KEYS, alpha_label, cell_name  # noqa: F401  (alpha_label: kept importable from here)
+import torch
+
+from ...common import runs
+from ...llm.hooks import DEFAULT_MODE, Steer, mode_name
+from ..vectors.results import REAL, SHUFFLED, load_vectors, natural_norms, typical_norms
+from .results import BASELINE, MINUS, PLUS, SETTING_KEYS, SIGNS, alpha_label, cell_name  # noqa: F401  (alpha_label: kept importable from here)
 
 RANDOM = "random"
 KINDS = (REAL, RANDOM, SHUFFLED)
 CONTROL_KINDS = (RANDOM, SHUFFLED)
 NONE = "none"                      # method / aggregation of a random direction
-SIGNS = (1, -1)
-SIGN_WORD = {1: "plus", -1: "minus"}       # POSITION_SHORT (results.py) names the position in ids and shard files
+SIGN_WORD = {PLUS: "plus", MINUS: "minus"}   # POSITION_SHORT (results.py) names the position in ids and shard files
 ALPHAS_FROM_NORM = "multiples"     # grid.alphas: this word, or a list of explicit alphas
 
 
@@ -77,7 +85,7 @@ class Setting:
     def is_eligible(self) -> bool:
         """A real vector pushed as +v: the only settings a keep rule may keep. -v (sign -1) is the sign
         control of its +v setting: reported next to it, never kept, never counted as real."""
-        return self.kind == REAL and self.sign == 1
+        return self.kind == REAL and self.sign == PLUS
 
     def to_dict(self) -> dict:
         return {"setting_id": self.setting_id, "kind": self.kind, "method": self.method, "aggregation": self.aggregation,
@@ -129,14 +137,15 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
                 base: list[Setting] | None = None, defaults: dict | None = None) -> list[Setting]:
     """The settings of a run from its ``grid`` (the experiment file's section; ``defaults`` = base.yaml ->
     steer): real vectors x layers x alphas x positions x signs, then the controls of every cell. With
-    ``base`` (the settings kept by the run this one continues), the real settings are those settings
+    ``base`` (the settings of the run this one continues: those it kept, or with ``grid.top_cells`` every
+    eligible setting of its best cells, pipeline.base_settings), the real settings are those settings
     (optionally only the ids in ``grid.settings``), each at its OWN layer, alpha, position and sign (a
     setting kept at position ``all`` is re-run at ``all``); only when this grid names ``positions`` (or
     ``signs``) explicitly is the cross product with them run instead (screen B: every other position
     than the first applies only to the first ``positions_for_top`` settings; -v for every real vector)."""
     d = defaults or {}
     positions = [mode_name(p) for p in (grid.get("positions") or [d.get("position", DEFAULT_MODE)])]
-    signs = [int(s) for s in (grid.get("signs") or [1])]
+    signs = [int(s) for s in (grid.get("signs") or [PLUS])]
     real: list[Setting] = []
     if base is not None:
         wanted = grid.get("settings")
@@ -164,11 +173,95 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
     n_shuffled = int(grid.get("n_shuffled_controls", d.get("n_shuffled_controls", 0)))
     controls: list[Setting] = []
     for L, a, p in cells:
-        controls += [Setting(RANDOM, NONE, NONE, k, L, a, p, 1) for k in range(1, n_random + 1)]
-        controls += [Setting(SHUFFLED, m, "mean", k, L, a, p, 1) for m in methods for k in range(1, n_shuffled + 1)]
+        controls += [Setting(RANDOM, NONE, NONE, k, L, a, p, PLUS) for k in range(1, n_random + 1)]
+        controls += [Setting(SHUFFLED, m, "mean", k, L, a, p, PLUS) for m in methods for k in range(1, n_shuffled + 1)]
     seen, out = set(), []
     for s in real + controls:
         if s.setting_id not in seen:
             seen.add(s.setting_id)
             out.append(s)
     return out
+
+
+# ── the directions and strengths ─────────────────────────────────────────────
+
+@lru_cache(maxsize=64)
+def random_direction(seed: int, n_layers: int, d: int) -> torch.Tensor:
+    """``[n_layers, d]`` Gaussian directions at unit length per layer; the same for the same seed."""
+    g = torch.Generator().manual_seed(int(seed))
+    r = torch.randn(n_layers, d, generator=g)
+    return r / r.norm(dim=-1, keepdim=True)
+
+
+class Directions:
+    """Every stored vector of the vectors runs, keyed by (kind, method, aggregation, seed), plus the typical
+    norm per layer and the natural relative norm of the reference vector (the anchor of the alpha grid)."""
+
+    def __init__(self, vectors: dict[tuple, torch.Tensor], typical: dict[int, float],
+                 relative_norm: dict[int, float] | None, runs_used: dict[str, str]):
+        self.vectors = vectors
+        self.typical = typical
+        self.relative_norm = relative_norm
+        self.runs_used = runs_used                     # method -> run reference
+        some = next(iter(vectors.values()))
+        self.n_layers, self.d = int(some.shape[0]), int(some.shape[1])
+
+    @property
+    def methods(self) -> list[str]:
+        return sorted(self.runs_used)
+
+    def full_vector(self, s: Setting) -> torch.Tensor:
+        """``[n_layers, d]`` of the setting's direction, before the sign and the layer are applied."""
+        if s.kind == RANDOM:
+            return random_direction(s.seed, self.n_layers, self.d)
+        key = (s.kind, s.method, s.aggregation, s.seed)
+        if key not in self.vectors:
+            raise KeyError(f"no stored vector for {s.setting_id}: kind {s.kind}, method {s.method}, "
+                           f"aggregation {s.aggregation}, seed {s.seed} (runs: {self.runs_used})")
+        return self.vectors[key]
+
+    def vector(self, s: Setting) -> torch.Tensor:
+        """``[d]``: the unit direction at the setting's layer, times its sign."""
+        return float(s.sign) * self.full_vector(s)[s.layer]
+
+    def alpha_abs(self, s: Setting) -> float:
+        return float(s.alpha) * float(self.typical[s.layer])
+
+    def steer(self, settings: list[Setting], repeats: int = 1) -> Steer:
+        """One push for a batch of ``settings`` that share a layer and a position: row r of the batch carries
+        setting ``settings[r // repeats]`` (``repeats`` rows per setting, e.g. one per candidate)."""
+        layers, positions = {s.layer for s in settings}, {s.position for s in settings}
+        if len(layers) != 1 or len(positions) != 1:
+            raise ValueError(f"one push needs one layer and one position, got layers {layers}, positions {positions}")
+        vectors = torch.stack([self.vector(s) for s in settings for _ in range(repeats)])
+        alphas = torch.tensor([self.alpha_abs(s) for s in settings for _ in range(repeats)])
+        return Steer(layers.pop(), vectors, alphas, positions.pop())
+
+
+def load_directions(vectors_runs: list[str], model: str | None, smoke: bool, reference: dict | None = None) -> Directions:
+    """The vectors of every run in ``vectors_runs`` (checked: exist, complete, same model), the typical norm
+    of the reference method's run (``reference`` = {method, aggregation}, default c1 mean) and the
+    relative norm natural / typical of the reference vector per layer (None when that run is absent)."""
+    if not vectors_runs:
+        raise runs.UpstreamError("name at least one vectors run (vectors_runs: in the experiment, or --vectors-runs)")
+    ref = {"method": "c1", "aggregation": "mean", **(reference or {})}
+    vectors: dict[tuple, torch.Tensor] = {}
+    dirs: dict[str, Path] = {}
+    for run in vectors_runs:
+        run_dir = runs.check_upstream(run, model, smoke)
+        for v in load_vectors(run_dir):
+            if v["kind"] not in (REAL, SHUFFLED):
+                continue
+            if v["method"] in dirs and dirs[v["method"]] != run_dir:
+                raise runs.UpstreamError(f"two vectors runs hold method {v['method']!r}: {dirs[v['method']]} and {run_dir}")
+            dirs[v["method"]] = run_dir
+            vectors[(v["kind"], v["method"], v["aggregation"], int(v["seed"]))] = v["vector"]
+    if not vectors:
+        raise runs.UpstreamError(f"no vectors_*.pt in {vectors_runs}")
+    typical_run = dirs.get(ref["method"]) or next(iter(dirs.values()))
+    typical = typical_norms(typical_run)
+    relative = None
+    if ref["method"] in dirs:
+        nat = natural_norms(dirs[ref["method"]], ref["aggregation"])
+        relative = {L: nat[L] / typical[L] for L in nat}
+    return Directions(vectors, typical, relative, {m: runs.run_ref(d) for m, d in dirs.items()})

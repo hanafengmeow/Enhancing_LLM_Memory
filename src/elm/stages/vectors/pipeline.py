@@ -27,7 +27,7 @@ from ...authorship.papers import load_candidate_papers
 from ...common import runs
 from ...common.config import load_config, model_spec
 from ...common.files import sha256_file, spaced_indexes, write_jsonl
-from ..label.results import CONTROL, TARGET, load_labels
+from ..label.results import CONTROL, STRONG, TARGET, load_labels
 from ..prepare.results import load_mc_team
 from ..split.results import BUILD, TEST, TUNE, require_split, split_file
 from .checks import N_TOP_BINS, run_checks
@@ -40,8 +40,6 @@ from .norms import typical_norm_table
 from .report import finish, write_manifest, write_table
 from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, REAL, SHUFFLED, SHUFFLED_AGGREGATION, STAGE, TYPICAL_NORM_FILE,
                       load_vectors, manifest_rows, save_vector)
-
-STRONG_OUTCOME = "strong"
 
 
 def select_papers(split_df: pd.DataFrame, part: str, groups, limit: int | None = None,
@@ -63,7 +61,7 @@ def label_info(label_run: str | Path, paper_ids: list[str]) -> tuple[list[float]
     multiple-choice outcome is strong."""
     df = load_labels(label_run).set_index("paper_id")
     margins = [float(df["margin_all"].get(pid, float("nan"))) if pid in df.index else float("nan") for pid in paper_ids]
-    strong = [bool(pid in df.index and df["mc_team_outcome"].get(pid) == STRONG_OUTCOME) for pid in paper_ids]
+    strong = [bool(pid in df.index and df["mc_team_outcome"].get(pid) == STRONG) for pid in paper_ids]
     return margins, strong
 
 

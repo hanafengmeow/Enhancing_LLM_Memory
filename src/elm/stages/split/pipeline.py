@@ -1,6 +1,7 @@
 """Split: choose the papers for steering once, so every later run uses the same papers. Two paths:
 
-* **from a label run** (plan v3; ``--label-run``): every labelled paper but the excluded ones. Targets
+* **from a label run** (plan v3; ``--label-run``): every labelled paper but the excluded ones, the groups
+  read from the column ``--group-column`` names (``group``, or ``group_tight`` for the tightened rule). Targets
   are cut per citation bin into build / tune / test (50 / 10 / 40 %), guard and control papers into
   tune / test (50 / 50 %). Whole **blocks** (papers whose authors share surname + first initial +
   field, stages/split/blocks.py) go to one part, greedily (stages/split/parts.py). A label run whose
@@ -25,11 +26,11 @@ from pathlib import Path
 import pandas as pd
 
 from ...authorship.papers import PAPERS_FILE
-from ...common.config import load_config, prepared_dir
+from ...common.config import ConfigError, load_config, prepared_dir
 from ...common.files import sha256_file
 from ...common.runs import UpstreamError, check_upstream, read_run_card, today
 from ..filter.results import load_paper_groups
-from ..label.results import CONTROL, EXCLUDED, GUARD, TARGET, load_labels
+from ..label.results import CONTROL, EXCLUDED, GROUP_COLUMN, GROUP_COLUMNS, GUARD, TARGET, load_labels
 from ..prepare.results import load_mc_team, mc_team_file
 from .blocks import KEY_NAME, author_keys, find_blocks, leakage_share
 from .parts import PARTS, assign_parts
@@ -47,10 +48,8 @@ PART_RULE = {
     CONTROL: "the same as guard",
     EXCLUDED: "no part (not in split.csv)",
 }
-# What base.yaml -> split holds for a split from a label run (``fractions`` exists; the others fall
-# back to these values until they are added to base.yaml).
-TARGET_FRACTIONS = {"build": 0.5, "tune": 0.1, "test": 0.4}
-OTHER_FRACTIONS = {"tune": 0.5, "test": 0.5}
+# GROUP_COLUMN / GROUP_COLUMNS (label/results.py): the label column the groups come from, ``group`` (the plain
+# rule, the default) or ``group_tight`` (the tightened rule; plan v3 1.4 and 9b), chosen with --group-column.
 
 
 # ── from a filter run (v1) ──────────────────────────────────────────────────
@@ -125,14 +124,20 @@ def make_split(groups: pd.DataFrame | None = None, bins=None, fractions: dict | 
 
 # ── from a label run (plan v3) ──────────────────────────────────────────────
 
-def label_split_settings(label_run: str) -> dict:
-    """The settings of a split from a label run: the fractions of base.yaml -> split (``fractions`` for
-    targets, ``other_fractions`` for guard and control), the block key, the seed, every bin."""
+def label_split_settings(label_run: str, group_column: str = GROUP_COLUMN) -> dict:
+    """The settings of a split from a label run: the label column the groups come from (``group_column``,
+    one of GROUP_COLUMNS), the fractions of base.yaml -> split (``fractions`` for targets, ``other_fractions``
+    for guard and control), the block key, the seed, every bin. A missing key of base.yaml stops the run."""
+    if group_column not in GROUP_COLUMNS:
+        raise ConfigError(f"group_column must be one of {GROUP_COLUMNS}, got {group_column!r}")
     cfg = load_config()
     s = cfg.get("split") or {}
-    other = dict(s.get("other_fractions") or OTHER_FRACTIONS)
-    return {"source_run": label_run, "label_run": label_run, "bins": "all",
-            "fractions": {TARGET: dict(s.get("fractions") or TARGET_FRACTIONS), GUARD: other, CONTROL: dict(other)},
+    missing = [f"split.{k}" for k in ("fractions", "other_fractions") if k not in s] + (["seed"] if "seed" not in cfg else [])
+    if missing:
+        raise ConfigError(f"config/base.yaml lacks {missing}")
+    other = dict(s["other_fractions"])
+    return {"source_run": label_run, "label_run": label_run, "group_column": group_column, "bins": "all",
+            "fractions": {TARGET: dict(s["fractions"]), GUARD: other, CONTROL: dict(other)},
             "block_key": KEY_NAME, "seed": cfg["seed"]}
 
 
@@ -167,12 +172,18 @@ def check_label_run(label_run: str | Path, allow_failed_checks: bool = False) ->
 
 
 def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], fractions: dict[str, dict],
-                           seed: int, bins=None, false_lists: dict[str, list[list[str]]] | None = None) -> tuple[pd.DataFrame, dict]:
+                           seed: int, bins=None, false_lists: dict[str, list[list[str]]] | None = None,
+                           group_column: str = GROUP_COLUMN) -> tuple[pd.DataFrame, dict]:
     """The split table (paper_id, citation_bin, group, block_id, part; excluded papers left out) and
     what the card records about it (sizes per bin x group x part and the same as fractions achieved
     -- every part of the group's fractions, 0.0 when none -- the largest block, the two leakage
     shares: test papers sharing surname + initial, any field, with the true list of a build paper, and
-    with a false list of a build paper's team item -- ``false_lists``, None = unknown, recorded as null)."""
+    with a false list of a build paper's team item -- ``false_lists``, None = unknown, recorded as null).
+    ``group_column``: the label column the groups come from (``group``, or ``group_tight`` for the
+    tightened rule); the table's ``group`` column holds its values."""
+    if group_column not in labels.columns:
+        raise KeyError(f"the label run has no column {group_column!r} (choose from {GROUP_COLUMNS})")
+    labels = labels.assign(group=labels[group_column])
     df = _in_bins(labels[labels["group"] != EXCLUDED], bins)[["paper_id", "citation_bin", "field", "group"]].copy()
     missing = [p for p in df["paper_id"] if p not in authors]
     if missing:
@@ -235,23 +246,25 @@ def write_split(df: pd.DataFrame, name: str, settings: dict | None = None, out_d
 
 def make(name: str, out_dir: str | Path | None = None, label_run: str | None = None,
          authors: dict[str, list[str]] | None = None, allow_failed_checks: bool = False,
-         false_lists: dict[str, list[list[str]]] | None | bool = False) -> Path:
+         false_lists: dict[str, list[list[str]]] | None | bool = False, group_column: str = GROUP_COLUMN) -> Path:
     """Create the split ``name`` (the entry point of scripts/split/make.py): from the label run
-    ``label_run`` (plan v3), else from base.yaml -> split (a filter run, the v1 way). An existing split
-    is never overwritten: choose a new name for new settings. ``false_lists``: the build papers' false
-    lists for the negatives leakage share (False = read data/prepared/mc_team.jsonl, None = unknown)."""
+    ``label_run`` (plan v3; ``group_column`` = the label column the groups come from, ``group`` or
+    ``group_tight``, recorded in the card), else from base.yaml -> split (a filter run, the v1 way). An
+    existing split is never overwritten: choose a new name for new settings. ``false_lists``: the build
+    papers' false lists for the negatives leakage share (False = read data/prepared/mc_team.jsonl, None =
+    unknown)."""
     target = Path(out_dir) if out_dir else split_dir(name)
     if (target / SPLIT_FILE).exists():
         raise SystemExit(f"{target / SPLIT_FILE} already exists. A split is frozen once made; use a new --name.")
     if label_run:
-        settings = {**label_split_settings(label_run), "allow_failed_checks": bool(allow_failed_checks)}
+        settings = {**label_split_settings(label_run, group_column), "allow_failed_checks": bool(allow_failed_checks)}
         check_label_run(label_run, allow_failed_checks)   # exists, complete, checks passed (or allowed)
         if false_lists is False:
             false_lists = load_false_lists()
         df, info = make_split_from_labels(load_labels(label_run), authors or load_authors(), settings["fractions"],
-                                          settings["seed"], settings["bins"], false_lists)
+                                          settings["seed"], settings["bins"], false_lists, group_column)
         out = write_split(df, name, settings, out_dir=target, info=info)
-        print(f"split {name!r} from {label_run} -> {out}; largest block {info['largest_block']['size']} papers; "
+        print(f"split {name!r} from {label_run} (groups: column {group_column!r}) -> {out}; largest block {info['largest_block']['size']} papers; "
               f"leakage share {info['leakage_share']} (negatives: {info['leakage_share_negatives']}); "
               f"{info['n_excluded']} excluded papers left out")
     else:

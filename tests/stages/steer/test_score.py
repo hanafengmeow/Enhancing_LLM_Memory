@@ -12,7 +12,7 @@ from elm.authorship.questions.open import open_messages  # noqa: E402
 from elm.llm.chat import render_chat  # noqa: E402
 from elm.llm.scoring import CandidateScore, candidate_logprobs  # noqa: E402
 from elm.stages.steer import score  # noqa: E402
-from elm.stages.steer.directions import load_directions  # noqa: E402
+from elm.stages.steer.settings import load_directions  # noqa: E402
 from elm.stages.steer.results import BASELINE, SCORE_KEYS  # noqa: E402
 from elm.stages.steer.settings import Setting  # noqa: E402
 

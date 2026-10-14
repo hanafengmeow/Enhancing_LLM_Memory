@@ -34,7 +34,7 @@ import random
 from collections import Counter
 
 from ...authorship.distractors import REAL_TEAM
-from ...authorship.distractors.real_team import build, make_pool
+from ...authorship.distractors.real_team import N_FALSE, build, make_pool
 from ...authorship.names import author_key, initial_surname, valid_key
 from .methods.mc_contrast import false_lists
 from .results import BUILD_LIST_KEYS
@@ -42,7 +42,7 @@ from .results import BUILD_LIST_KEYS
 NEGATIVES = ("build_pool", "measure_items")
 BUILD_POOL, MEASURE_ITEMS = NEGATIVES
 DEFAULT_NEGATIVES = BUILD_POOL
-N_FALSE = 3                        # false lists per build paper, as in its team item (plan v3, section 6.1)
+# N_FALSE (3 false lists per build paper, as in its team item; plan v3, section 6.1) is the distractor's.
 DEV_POOL = "dev"                   # the pool_fallback value of a record with a list from the build + tune pool
 
 

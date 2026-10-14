@@ -58,3 +58,29 @@ def test_load_experiment_checks_keys_and_stage(tmp_dir):
     bad.write_text("stage: filter\nmodle: qwen3-32b\n", encoding="utf-8")
     with pytest.raises(config.ConfigError, match="unknown keys"):
         config.load_experiment(bad, "filter")
+
+
+def test_every_experiment_file_loads_and_every_cited_one_exists():
+    """Each config/experiments/<stage>_<what>.yaml loads for the stage of its name; every experiment file the
+    run sheet, the READMEs and the configs themselves cite exists; the screen B names config and the proxy
+    score config hold the decisions of 2026-10-14 (top_cells 8 with 7 + 3 controls on tune targets; a plain
+    spread rule without the bar, which screen B alone enforces)."""
+    import re
+    folder = config.ROOT / "config" / "experiments"
+    files = sorted(folder.glob("*.yaml"))
+    assert files
+    for f in files:
+        assert config.load_experiment(f, f.name.split("_")[0])["stage"] == f.name.split("_")[0]
+    cited = set()
+    for doc in [*(config.ROOT / "docs" / "runs").glob("*.md"), *(config.ROOT / "src" / "elm" / "stages").glob("*/README.md"),
+                config.ROOT / "README.md", *files]:
+        cited |= set(re.findall(r"\b([a-z]+_[a-z0-9_]+\.yaml)\b", doc.read_text(encoding="utf-8")))
+    missing = sorted(c for c in cited if c not in {f.name for f in files} and c not in ("base.yaml", "models.yaml"))
+    assert not missing, f"cited experiment files that do not exist: {missing}"
+    names = config.load_experiment(folder / "steer_v3_screen_b_names.yaml", "steer")
+    assert names["grid"]["mode"] == "first_name" and names["grid"]["top_cells"] == 8 and names["tag"] == "v3_screen_b_names"
+    assert (names["grid"]["n_random_controls"], names["grid"]["n_shuffled_controls"]) == (7, 3)
+    assert names["papers"] == {"parts": ["tune"], "groups": ["target"], "limit": None} and names["from_run"].startswith("steer/")
+    proxy = config.load_experiment(folder / "steer_v3_proxy_score.yaml", "steer")["grid"]["keep"]
+    assert proxy == {"rule": "spread", "metric": "margin_all", "k_top": 4, "k_middle": 4, "k_bottom": 4, "k_controls": 4}
+    assert config.load_experiment(folder / "steer_v3_screen_b.yaml", "steer")["grid"]["keep"]["require_above_bar"] is True

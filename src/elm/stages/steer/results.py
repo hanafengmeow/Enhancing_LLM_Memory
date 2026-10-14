@@ -46,6 +46,8 @@ ROW_FILES = {SCORE: SCORES_DIR, FIRST_NAME: FIRST_NAMES_FILE, ANSWERS: ANSWERS_F
 POSITION_SHORT = {"p1_and_generated": "p1gen", "assistant_turn": "turn", "generated_only": "gen", "all": "all"}
 
 SETTING_KEYS = ("setting_id", "kind", "method", "aggregation", "seed", "layer", "alpha", "position", "sign")
+SIGNS = (1, -1)                       # the values of ``sign``: +v, and -v (the sign control of the same +v setting)
+PLUS, MINUS = SIGNS
 
 
 def alpha_label(alpha: float) -> str:

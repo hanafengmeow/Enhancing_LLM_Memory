@@ -19,7 +19,7 @@ from __future__ import annotations
 import torch
 
 from ....authorship.names import shown_names
-from ....authorship.questions.mc2 import mc2_text
+from ....authorship.questions.mc2 import LETTERS2, mc2_text
 from ....authorship.questions.mc4 import mc_messages
 from ....llm.chat import render_chat
 from ....llm.states import hidden_states_at
@@ -28,7 +28,7 @@ NAME = "c1"
 GROUP = "caa"
 POSITION = "the answer letter (the last token), at every layer"
 DIFF_SCALE = 2.0                  # (h1 - h2) + (h3 - h4) = 2 * (mean of right - mean of wrong)
-LETTERS = ("A", "B")
+A, B = LETTERS2                   # the two answer letters of the 2-option question (authorship/questions/mc2.py)
 RIGHT = (True, False, True, False)   # text 1..4: which carry the right letter
 
 
@@ -47,8 +47,8 @@ def contrast_texts(tokenizer, title: str, year, true_list: list[str], false_list
     """The four texts of one false list, in the order text 1..4 of the module docstring."""
     q_tf = question_text(title, year, true_list, false_list)
     q_ft = question_text(title, year, false_list, true_list)
-    return [contrast_text(tokenizer, q_tf, "A"), contrast_text(tokenizer, q_tf, "B"),
-            contrast_text(tokenizer, q_ft, "B"), contrast_text(tokenizer, q_ft, "A")]
+    return [contrast_text(tokenizer, q_tf, A), contrast_text(tokenizer, q_tf, B),
+            contrast_text(tokenizer, q_ft, B), contrast_text(tokenizer, q_ft, A)]
 
 
 def false_lists(item: dict) -> list[list[str]]:

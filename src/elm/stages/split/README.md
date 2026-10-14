@@ -7,9 +7,12 @@ is **frozen** once a run has used it; new settings get a new name (data.md). Onl
 `scripts/split/make.py` creates splits. Two ways to make one:
 
 **From a label run** (`--label-run label/<run id>`, plan v3): every labelled paper except the
-`excluded` ones, in every citation bin. The label run must say `checks_passed: true` in its run.json
-(the known-positive and letter-mass checks); otherwise the split is refused unless
-`--allow-failed-checks` is given, and the card records that flag (`allow_failed_checks`).
+`excluded` ones, in every citation bin. The groups come from the label column `--group-column` names:
+`group` (the plain rule, the default) or `group_tight` (the tightened rule, a = 4 and p_true >= 0.5:
+plan_v3.md 1.4 and 9b, when the floor check failed and the other two checks passed); the card records it
+(`group_column`). The label run must say `checks_passed: true` in its run.json (the known-positive and
+letter-mass checks); otherwise the split is refused unless `--allow-failed-checks` is given, and the card
+records that flag (`allow_failed_checks`).
 
 | Group (from the label run) | Parts, per citation bin | Used for |
 |---|---|---|
@@ -60,7 +63,7 @@ byte from its card.
 | `data/prepared/papers_9108.csv` | With `--label-run`: `authors_json` for the block keys. |
 | `data/prepared/mc_team.jsonl` (optional) | With `--label-run`: the build papers' false lists for `leakage_share_negatives`, through `stages/prepare/results.py`. |
 | `data/runs/filter/<run id>/paper_groups.csv` | Without it: the groups of the filter run named in `config/base.yaml -> split.source_run`, through `stages/filter/results.py`. |
-| `config/base.yaml -> split`, `seed` | `fractions` (targets, or the v1 papers), `other_fractions` (guard and control; `{tune: 0.5, test: 0.5}` until the key exists), and for the filter-run path `source_run`, `bins`, `group`, `n_unknown`. |
+| `config/base.yaml -> split`, `seed` | `fractions` (targets, or the v1 papers), `other_fractions` (guard and control; a missing key stops the run), and for the filter-run path `source_run`, `bins`, `group`, `n_unknown`. |
 
 The upstream run is checked first (exists, complete; from a label run also `checks_passed`).
 
@@ -71,7 +74,7 @@ The upstream run is checked first (exists, complete; from a label run also `chec
 | File | Content |
 |---|---|
 | `split.csv` | One row per chosen paper. From a label run: `paper_id`, `citation_bin`, `group`, `block_id`, `part`. From a filter run: `paper_id`, `bin`, `split`. |
-| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `bins`, `block_key`, `allow_failed_checks`, `sizes` (per bin x group x part), `fractions_achieved` (per bin x group: the share of each part of the group's fractions, 0.0 when none), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `leakage_share_negatives` (`null` without `mc_team.jsonl`), `n_excluded`; from a filter run `bins`, `group`, `n_unknown`. |
+| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `group_column` (`group` or `group_tight`), `bins`, `block_key`, `allow_failed_checks`, `sizes` (per bin x group x part), `fractions_achieved` (per bin x group: the share of each part of the group's fractions, 0.0 when none), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `leakage_share_negatives` (`null` without `mc_team.jsonl`), `n_excluded`; from a filter run `bins`, `group`, `n_unknown`. |
 
 ## Metrics
 
@@ -93,7 +96,7 @@ which column holds the part.
 ## How to run
 
 ```bash
-.venv/bin/python scripts/split/make.py --name v2 --label-run label/<run id> [--allow-failed-checks]   # plan v3
+.venv/bin/python scripts/split/make.py --name v2 --label-run label/<run id> [--group-column group_tight] [--allow-failed-checks]   # plan v3
 .venv/bin/python scripts/split/make.py --name v1b                                # the v1 way, from base.yaml -> split
 ```
 

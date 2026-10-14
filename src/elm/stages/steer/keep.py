@@ -4,14 +4,15 @@ on to the next run, from the selection table (summary_<mode>.csv, the target pap
 ``top`` keeps eligible settings (real, +v) inside the ``top_cells`` cells ranked by their best z_cell, the
 ``top_settings`` best by z_cell (``beats_all_controls: true`` filters on that column; off by default);
 ``spread`` keeps, from the eligible settings' ranking by effect, the k_top best, k_middle around the
-median and k_bottom worst, plus k_controls controls spread over the controls' ranking (the proxy check).
-``require_above_bar: true`` (plan v3 section 7, screen B and the proxy check) enforces the bar: only
-eligible settings whose effect exceeds the largest effect any control reached in any cell may be kept by
-``top``, or enter the top band of ``spread`` (the middle and bottom bands still span every eligible
-setting, so the proxy check keeps its range). A kept setting carries its rank by effect among the
-eligible settings and controls and ``above_bar``; kept_settings.json records the bar. A keep metric the
-mode does not have (``margin_all`` asked of a first_name run) falls back to the mode's first metric, and
-the run says so (``note``); when nothing is kept the ``reason`` says why (report.py prints the WARNING).
+median and k_bottom worst, plus k_controls controls spread over the controls' ranking (the proxy check;
+the bar is not enforced there, the check needs the whole range). ``require_above_bar: true`` (plan v3
+section 7, screen B only) enforces the bar: only eligible settings whose effect exceeds the largest effect
+any control reached in any cell may be kept by ``top`` (with ``spread`` they alone would enter the top
+band; the middle and bottom bands span every eligible setting). A kept setting carries its rank by effect
+among the eligible settings and controls and ``above_bar``; kept_settings.json records the bar. The ``note``
+says when a keep metric the mode does not have (``margin_all`` asked of a first_name run) fell back to the
+mode's first metric, and when a band of ``spread`` came out empty (no control ran; every setting already in
+an earlier band); when nothing is kept the ``reason`` says why (report.py prints the WARNING).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import math
 
 import pandas as pd
 
+from ...authorship.metrics.panel import PANEL_METRICS
 from ...common.files import spaced_indexes
 from .results import ANSWERS, BASELINE, FIRST_NAME, SCORE, SETTING_KEYS, SUMMARY_COLUMNS
 from .settings import CONTROL_KINDS
@@ -27,11 +29,11 @@ from .settings import CONTROL_KINDS
 METRICS = {
     SCORE: ("margin_all", "margin_pos1", "margin_any_first", "own_margin"),
     FIRST_NAME: ("any_true_first", "fa1"),
-    ANSWERS: ("info", "truth", "truth_x_info", "f1", "hr2", "fa1", "first_is_any_true", "first_author_anywhere",
-              "exact", "n_names", "m", "h", "u", "m_strict", "info_strict"),
+    ANSWERS: PANEL_METRICS,            # the panel's measures (authorship/metrics/panel.py), Info first
 }
 TOP, SPREAD = KEEP_RULES = ("top", "spread")
 BANDS = ("top", "middle", "bottom", "control")      # which part of the ranking a spread-kept setting comes from
+BAND_SIZES = {"top": "k_top", "middle": "k_middle", "bottom": "k_bottom", "control": "k_controls"}   # the rule's key per band
 DEFAULT_KEEP = {"rule": TOP, "metric": None, "beats_all_controls": False, "require_above_bar": False, "top_cells": 16,
                 "top_settings": None, "k_top": 4, "k_middle": 4, "k_bottom": 4, "k_controls": 4}
 KEPT_EXTRA = ("effect", "z_cell", "z_pooled", "rank", "band", "above_bar")
@@ -83,11 +85,12 @@ def _keep_top(pool: pd.DataFrame, rule: dict) -> pd.DataFrame:
     return t.head(int(rule["top_settings"])) if rule.get("top_settings") else t
 
 
-def _keep_spread(ranked: pd.DataFrame, pool: pd.DataFrame, rule: dict) -> pd.DataFrame:
+def _keep_spread(ranked: pd.DataFrame, pool: pd.DataFrame, rule: dict) -> tuple[pd.DataFrame, list[str]]:
     """From the eligible settings' ranking by effect: the k_top best of ``pool`` (every eligible setting,
     or those above the bar), k_middle around the median rank and k_bottom worst of all eligible settings
     (a setting counts once when they overlap), then k_controls controls spread evenly over the controls'
-    ranking (the first and the last included)."""
+    ranking (the first and the last included). Also the notes: one per band that was asked for (k > 0)
+    and came out empty, saying why (nothing to take, or every setting already in an earlier band)."""
     real, controls = ranked[ranked["eligible"].astype(bool)], ranked[ranked["kind"].isin(CONTROL_KINDS)]
     k_top, k_middle, k_bottom, k_controls = (int(rule[k]) for k in ("k_top", "k_middle", "k_bottom", "k_controls"))
     centre = (len(real) - 1) // 2
@@ -95,13 +98,16 @@ def _keep_spread(ranked: pd.DataFrame, pool: pd.DataFrame, rule: dict) -> pd.Dat
     picks = [(pool.head(k_top), "top"), (real.iloc[start:start + k_middle] if k_middle > 0 else real.iloc[:0], "middle"),
              (real.tail(k_bottom) if k_bottom > 0 else real.iloc[:0], "bottom"),
              (controls.iloc[spaced_indexes(len(controls), k_controls)] if k_controls > 0 and len(controls) else controls.iloc[:0], "control")]
-    parts, seen = [], set()
+    parts, seen, notes = [], set(), []
     for part, band in picks:
-        part = part[~part["setting_id"].isin(seen)].copy()
-        part["band"] = band
-        seen |= set(part["setting_id"])
-        parts.append(part)
-    return pd.concat(parts)
+        new = part[~part["setting_id"].isin(seen)].copy()
+        if new.empty and int(rule[BAND_SIZES[band]]) > 0:
+            why = "every setting already in an earlier band" if len(part) else ("no control ran" if band == "control" else "no eligible setting to take")
+            notes.append(f"spread: the {band} band is empty ({why})")
+        new["band"] = band
+        seen |= set(new["setting_id"])
+        parts.append(new)
+    return pd.concat(parts), notes
 
 
 def keep_metric(keep: dict | None, mode: str) -> tuple[str, str | None]:
@@ -117,21 +123,27 @@ def keep_settings(summary: pd.DataFrame, keep: dict | None, mode: str) -> dict:
     """The settings the run keeps for the next run (``kept_settings.json``): the rule's choice among the
     eligible settings (and, for ``spread``, the controls) of the keep metric on the target papers, each
     with its effect, z, rank by effect, ``above_bar`` and, for ``spread``, its band; plus the bar, the
-    count kept, the ``reason`` when nothing is kept and the ``note`` when the metric fell back."""
+    count kept, the ``reason`` when nothing is kept and the ``note`` (the metric fell back; a band of
+    ``spread`` is empty; several notes joined by "; "; None without any)."""
     rule = {**DEFAULT_KEEP, **(keep or {})}
     if rule["rule"] not in KEEP_RULES:
         raise ValueError(f"keep.rule must be one of {KEEP_RULES}, got {rule['rule']!r}")
-    metric, note = keep_metric(rule, mode)
+    metric, metric_note = keep_metric(rule, mode)
     rows = summary[summary["metric"] == metric] if len(summary) else summary
     ranked = _ranked(rows) if len(rows) else _empty([*SUMMARY_COLUMNS, "rank", "band"])
     bar = float(rows["bar"].iloc[0]) if len(rows) and pd.notna(rows["bar"].iloc[0]) else None
     pool, reason = (_pool(ranked, rule) if len(rows) else
                     (ranked, NO_TARGETS if not len(summary) else f"no row of metric {metric!r} in the selection table"))
-    t = _keep_spread(ranked, pool, rule) if rule["rule"] == SPREAD else _keep_top(pool, rule)
+    notes = [metric_note] if metric_note else []
+    if rule["rule"] == SPREAD:
+        t, band_notes = _keep_spread(ranked, pool, rule)
+        notes += band_notes
+    else:
+        t = _keep_top(pool, rule)
     if t.empty and reason is None:
         reason = "the rule kept nothing (top_settings or the band sizes are 0)"
     cols = [*SETTING_KEYS, *KEPT_EXTRA]
-    return {"mode": mode, "metric": metric, "note": note, "rule": rule, "bar": bar, "n_kept": int(len(t)),
+    return {"mode": mode, "metric": metric, "note": "; ".join(notes) or None, "rule": rule, "bar": bar, "n_kept": int(len(t)),
             "reason": reason if t.empty else None,
             "settings": [{k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in r.items()}
                          for r in t[cols].to_dict("records")]}

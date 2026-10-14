@@ -19,9 +19,8 @@ import math
 
 from ...authorship.names import first_name_text, format_list, scored_names
 from ...llm.scoring import CandidateScore, candidate_logprobs
-from .directions import Directions
 from .results import BASELINE
-from .settings import Setting
+from .settings import Directions, Setting
 
 LIST, AUTHOR_FIRST, OWN = "list", "author_first", "own"      # the kinds of candidate texts
 TRUE_INDEX = 0

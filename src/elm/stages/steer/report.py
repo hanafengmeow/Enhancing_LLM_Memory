@@ -35,12 +35,10 @@ from ..label.results import CONTROL, TARGET
 from .keep import (  # noqa: F401  (re-exported: the keep rules are read from here by the pipeline and the tests)
     BANDS, DEFAULT_KEEP, KEEP_RULES, KEPT_EXTRA, METRICS, NO_TARGETS, SPREAD, TOP, keep_metric, keep_settings,
 )
-from .results import (BASELINE, CELL_COLUMNS, GROUP_SUMMARY_COLUMNS, KEPT_FILE, SCORE, SETTING_KEYS, SIGN_COLUMNS,
-                      STATS_COLUMNS, SUMMARY_COLUMNS, load_grid, load_rows, score_effects_by_group, sign_file,
+from .results import (BASELINE, CELL_COLUMNS, GROUP_SUMMARY_COLUMNS, KEPT_FILE, MINUS, PLUS, SCORE, SETTING_KEYS,
+                      SIGN_COLUMNS, STATS_COLUMNS, SUMMARY_COLUMNS, load_grid, load_rows, score_effects_by_group, sign_file,
                       summary_by_group_file, summary_file)
 from .settings import CONTROL_KINDS, REAL
-
-PLUS, MINUS = 1, -1
 
 
 def _z(value: float, others: pd.Series) -> float:

@@ -131,8 +131,9 @@ preference passes both draws with probability about 1/16, and the agreement of t
   produce (not recalling does not prove not holding, so it is a bound, not a measurement). If it is
   far above the 5.1% chance rate (say above 10%), the known-positive and letter-mass checks (section 1.5) are
   read first: if either fails, the question or the letter reading is fixed and the papers relabelled; if both
-  pass, the tightened pass rule, a = 4 and p_true >= 0.5, gives the labels the vectors are built from
-  (`group_tight`), and both labels are reported. Both labels are always written for every paper
+  pass, the split is made with `--group-column group_tight` (scripts/split/make.py; the tightened pass rule,
+  a = 4 and p_true >= 0.5), so the vectors are built from the tightened labels, and both labels are reported.
+  The split card records the column used (`group_column`). Both labels are always written for every paper
   (`mc_team_outcome`, `group` by the plain rule; `mc_team_outcome_tight`, `group_tight` by the tightened rule)
   and the floor pass rate is recorded; nothing is replaced. (The same rule in the decision tree, section 9b.)
 
@@ -169,8 +170,9 @@ are shown to the user before the split is made.
 - **Setting:** one choice of (method, aggregation, layer, strength, position mode, sign). Example: "C1, mean,
   layer 28, alpha 0.08, p1_and_generated, +v".
 - **Controls for a setting** (same layer, strength, position): random directions; label-shuffled vectors (each
-  build paper's difference multiplied by a random +1 or -1 before averaging: same data, no true/false meaning);
-  and -v. A setting counts only against its own controls.
+  build paper's difference multiplied by a random +1 or -1 before averaging: same data, no true/false meaning).
+  A setting counts only against its own controls. -v is the sign control (paired with its +v setting; not part
+  of the null distribution).
 
 ## 2. Pipeline
 
@@ -178,19 +180,19 @@ are shown to the user before the split is made.
 |---|---|---|---|---|
 | 1 measure | open question (all 9,108 papers) and team-kind multiple choice (4 orders; coauthor kind when its items exist) | prepared items | data/runs/filter/<run>/ | yes |
 | 1.5 gap | unsteered log p of 20 candidate lists per paper (section 5), all papers | prepared candidates; step 1 (own first name) | data/runs/gap/<run>/ | yes |
-| 2 label | recall level, outcomes, flag, group | steps 1, 1.5 | data/runs/label/<run>/paper_labels.csv | no |
+| 2 label | recall level, outcomes, group (plain and tightened) | steps 1, 1.5 | data/runs/label/<run>/paper_labels.csv | no |
 | 3 split | parts and blocks (section 3) | step 2 | data/splits/v2/ | no |
 | 4 vectors | C1 and C2 differences on build papers; states on tune papers; 4 aggregations; shuffled controls; checks | steps 1.5, 3 | data/runs/vectors/caa/ and /open_answer/ | short |
-| 5 screen A | fast score of every setting with 10 random controls per cell | step 4 | data/runs/steer/<run>_screen-a/ | yes |
-| 6 screen B | top cells with full controls, -v, 4 position modes, first-name generation | step 5 | data/runs/steer/<run>_screen-b/ | yes |
-| 7 tune | full answers for the best 3 settings with controls; one setting chosen by the fixed rule | step 6 | data/runs/steer/<run>_tune/; prereg.md | yes |
-| 8 test | the chosen setting once, on test papers of every group | step 7 | data/runs/steer/<run>_test/ | yes |
+| 5 screen A | fast score of every setting with 10 random controls per cell | step 4 | data/runs/steer/<date>_<model>_v3_screen_a/ | yes |
+| 6 screen B | top cells with full controls, -v, 4 position modes; then first-name generation (its own run) | step 5 | data/runs/steer/<date>_<model>_v3_screen_b/ and _v3_screen_b_names/ | yes |
+| 7 tune | full answers for the best 3 settings with controls; one setting chosen by the fixed rule | step 6 | data/runs/steer/<date>_<model>_v3_tune/; prereg.md | yes |
+| 8 test | the chosen setting once, on test papers of every group | step 7 | data/runs/steer/<date>_<model>_v3_test/ | yes |
 | 9 evaluate | statistics, group tables, curves over citations | steps 7-8 | data/runs/evaluate/<run>/ | no |
 
 ## 3. Split
 
-- **Target papers** per bin: 50% build / 10% tune / 40% test (the 10/07 rule). **Guard, control and flagged
-  papers:** half tune, half test (none are used to build).
+- **Target papers** per bin: 50% build / 10% tune / 40% test (the 10/07 rule). **Guard and control papers:**
+  half tune, half test (none are used to build).
 - **Blocks (decided by the user, 2026-10-14):** two papers whose authors share a key stay in one part. Key = surname + first initial + field
   ("wang_y|biology"). Why this key: the matcher's rule (surname + first initial) is right for grading, but used alone
   for blocking it chains 3,043 papers (33.4%) into one block through common names; the same rule inside one field
@@ -200,8 +202,10 @@ are shown to the user before the split is made.
 - **Leakage check at test:** results are also reported without the test papers that share surname + first
   initial (any field) with a build paper. The split card records two shares: `leakage_share`, test papers whose
   authors appear in a build paper's true list, and `leakage_share_negatives`, test papers whose authors appear in
-  the false lists of a build paper's team item (the names the vectors see as wrong answers; `null` while
-  `mc_team.jsonl` is not built).
+  the false lists of a build paper's *measure item* (`mc_team.jsonl`, the lists the multiple choice showed; `null`
+  while that file is not built). The lists the vectors actually see as wrong answers are drawn by the vectors
+  stage (section 6.1), and its run.json records `leakage_share_build_texts`: the share of tune and test papers
+  whose author key appears in any build text, true or false lists.
 
 ## 4. Names written as initials: where, and why it is safe
 
@@ -283,9 +287,12 @@ name, so an order-free "any true author could come first" margin is recorded too
   cue could share a direction and bend the mean. Check (CPU): the cosine between the vector built from the top
   bins and the vector built from all bins, next to the strong-subset checks.
 - **False lists of the build texts come from build papers only** (user, 2026-10-14): the vectors stage re-draws
-  each build paper's 3 false lists by the same rule from a pool of build-part papers, records them, and reports
-  `leakage_share_build_texts`, the share of tune and test papers whose author key appears in any build text (true
-  or false lists). Before this change 181 of 472 build papers of split v1 had a false list from a test paper.
+  each build paper's 3 false lists by the same rule from a pool of build-part papers, records them
+  (`build_false_lists.jsonl`), and reports `leakage_share_build_texts`, the share of tune and test papers whose
+  author key appears in any build text (true or false lists). When the build pool gives a paper fewer than 3
+  lists, the rest come from the dev pool (the split's build + tune papers of every group, never a test paper)
+  and the record says `pool_fallback: dev` (`n_pool_fallback` in run.json counts such papers). Before this change
+  181 of 472 build papers of split v1 had a false list from a test paper.
 
 ### 6.2 Aggregation: the ways to turn many differences into one vector
 Survey (sources in docs/references/README.md): the plain mean is what CAA, ITI (mass-mean shift), Marks & Tegmark
@@ -319,7 +326,8 @@ pushes are also tried.
   (0.5 = chance). Also on control papers: a direction about knowledge should separate targets clearly better than
   papers the model does not hold.
 - Cosines between C1 and C2, between aggregations, across layers; natural lengths per layer; the typical
-  hidden-state length per layer (median over content positions of 200 prompts).
+  hidden-state length per layer (the median over the last prompt token and the generated positions of the
+  papers' own answers, 200 papers: measured where the push goes).
 
 ## 7. Screens, tuning, test (steps 5-8)
 
@@ -328,7 +336,8 @@ pushes are also tried.
   rounds, with 16 cells (not 8) kept after screen A. Every per-paper, per-setting score is stored either way.
 - **Proxy check, before any screen** (user, 2026-10-14; about 1 GPU hour): the fast score on a small grid (C1 and C2
   mean, every 8th layer, 4 strengths, 10 random controls per cell) on 100 tune targets; then full answers for 16
-  settings spread over the S2 ranking (4 top, 4 middle, 4 bottom, 4 controls). Rule fixed now: if the rank
+  settings spread over the S2 ranking (keep rule `spread`, 4 top, 4 middle, 4 bottom, 4 controls; the bar of
+  screen B is not enforced here: the check needs the whole range, not the winners). Rule fixed now: if the rank
   correlation between the S2 effect and the Info gain is at least 0.5 and the top 4 by S2 contain the top 2 by Info
   gain, the screen selects on S2; otherwise it selects on first-name generation (S3). Without this check the whole
   screen rests on an unvalidated proxy.
@@ -338,19 +347,26 @@ pushes are also tried.
   cells go on. "Beats all 10 controls" is reported but is not the filter: with 512 real settings about 47 would beat
   10 controls by chance, and the smallest empirical p with 10 controls is 1/11.
 - **Screen B** (all tune papers): the top 16 cells with 20 random + 10 label-shuffled controls per method, -v for
-  every real vector; the 4 position modes for the top 2 settings; first-name generation (S3) for the real vectors
-  and 10 controls. The best real setting's effect must also exceed the largest effect any control reached in any
-  cell of screen B (the same random seeds in every cell, so the per-seed maximum over cells is a selection-matched
-  null); failure signatures (fixed now, each a reason to look, not an automatic rejection): +v does not exceed -v
+  every real vector; the 4 position modes for the top 2 settings. The best real setting's effect must also exceed
+  the largest effect any control reached in any cell of screen B (the same random seeds in every cell, so the
+  per-seed maximum over cells is a selection-matched null; `require_above_bar`, enforced in screen B only);
+  failure signatures (fixed now, each a reason to look, not an automatic rejection): +v does not exceed -v
   and the random controls; the true candidates rise no more than the false ones (relative change); gains on
   control papers above the nulls; the own-answer margin rises only because the own name fell.
+  **First-name generation (S3)** is its own run (config/experiments/steer_v3_screen_b_names.yaml): every eligible
+  (+v) setting of the 8 best cells of the screen B score run (`grid.top_cells`, cells ranked by their best z within
+  the cell), each at its own position, with 7 random directions per cell and 3 label-shuffled vectors per cell
+  and method (13 controls per cell with two methods), on the tune targets only: 8 cells x (8 real + 13 controls)
+  = 168 settings x about 250 papers x 0.3 s, about 3-4 GPU hours instead of about 30 for the whole screen B grid
+  on all tune papers. Its summary ranks the settings by `any_true_first` next to S2's ranking (the reality check
+  of section 5).
 - **Tune** (full answers, all tune papers of every group): the best 3 settings, each with -v, no push, 5 random and
   5 shuffled controls at its layer and strength. **Rule for the one setting:** every metric of section 8 is
   recorded for every condition; the rule that picks the setting and the test's success criterion are written into
   prereg.md with the user after the tune results are read and before the test runs (user, 2026-10-14: no metric is
   declared primary before the data are seen; the test is still run once with a rule fixed beforehand).
 - **Test** (once): the chosen setting, -v, no push, 10 controls (5 random, 5 shuffled), on the test papers of every
-  group (targets as strong vs plain and R0 vs R1; guard; control; flagged).
+  group (targets as strong vs plain and R0 vs R1; guard; control).
 
 ## 8. What is recorded, and what the groups are for
 
@@ -367,9 +383,10 @@ pushes are also tried.
 - **Length and format:** the cut-off class (96 tokens hit) is reported by team size; on tune papers that were cut
   off, a 160-token re-run shows how much the budget hides.
 - **Recorded:** Info, Truth, Truth x Info, F1, HR2, FA@1, first name written is any true author, first author anywhere, exact lists, number of names,
-  refusals and preambles, chance-corrected M (each answer also scored against 10 null teams of the same field and
-  bin with a similar mix of names), the share of papers helped and hurt, and every number as a curve over citation
-  count (no band fixed in advance).
+  refusals and preambles, chance-corrected M (each answer also scored against 10 null teams matched on size, then
+  field and bin; matching the mix of names is not implemented: the project has no measure of how common a name
+  is), the share of papers helped and hurt, and every number as a curve over citation count (no band fixed in
+  advance).
 - **Why several numbers and not one:** Info says whether more true authors came out; Truth and H say whether
   made-up names came with them; FA@1 says whether the first name changed (the hardest position, and the one the
   fast score gates on); the product and F1 summarise. A single number would hide which of these moved.
@@ -400,7 +417,7 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 
 | After | Outcome | Next step |
 |---|---|---|
-| labels | the floor bin's pass rate is far above 10% | first the known-positive and letter-mass checks: if either fails, fix the question or the letter reading, relabel on CPU, no vectors until it passes; if both pass, build the vectors from the tightened labels (`group_tight`) and report both labels (section 1.4) |
+| labels | the floor bin's pass rate is far above 10% | first the known-positive and letter-mass checks: if either fails, fix the question or the letter reading, relabel on CPU, no vectors until it passes; if both pass, the split is made with `--group-column group_tight` (so the vectors are built from the tightened labels) and both labels are reported (section 1.4) |
 | labels | the known-positive or the letter-mass check fails (floor rate normal) | fix the question or the letter reading; relabel on CPU; no vectors until it passes |
 | labels | targets for the test under about 350 | compute the smallest detectable effect with the real counts; widen to "recognised by either draw" or accept lower power, decided with the user before the split is frozen |
 | vectors | no method is stable (split-half not above the shuffled null) or specific (separation on targets not above controls) | stop the screen; report; choose the next method (ITI or BiPO) with the user |

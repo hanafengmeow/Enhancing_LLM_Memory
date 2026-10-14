@@ -11,9 +11,8 @@ from __future__ import annotations
 from ...authorship.metrics.panel import CUT_OFF_REASON, panel
 from ...llm.generation import generate_batch
 from ...llm.hooks import Steer
-from .directions import Directions
 from .results import BASELINE, RERUN_KEYS
-from .settings import Setting
+from .settings import Directions, Setting
 
 NAME_END = (";", "\n")
 RERUN_MAX_NEW_TOKENS = 160     # the budget of the re-run of cut-off answers (plan v3 section 8); RERUN_KEYS carry it

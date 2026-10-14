@@ -9,7 +9,7 @@ import pytest
 from elm.stages.label import rules
 from elm.stages.label.results import CONTROL, EXCLUDED, GUARD, TARGET
 
-R = rules.DEFAULT_RULES
+R = rules.load_rules()   # the thresholds of config/base.yaml -> label
 
 
 def test_recall_levels():
@@ -184,8 +184,21 @@ def test_second_draw_labels_and_stats(toy):
                                       "pass_agree_rate": None, "pass_kappa": None, "strong_both_share": None}
 
 
-def test_load_rules_merges_base_yaml_over_the_defaults():
+def test_load_rules_reads_base_yaml_and_stops_without_a_key(monkeypatch):
+    """No silent defaults: every threshold comes from config/base.yaml -> label, and a missing section or key
+    stops the run."""
+    from elm.common.config import ConfigError, load_config
     r = rules.load_rules()
-    assert set(r) == set(R) and set(r["tightened"]) == {"min_orders", "min_p_true"}
+    assert set(r) == set(rules.RULE_KEYS) and set(r["tightened"]) == set(rules.TIGHTENED_KEYS)
     assert 0 < r["low_mass_max_share"] < 1
     assert r["pass_min_orders"] <= r["strong_orders"] and 0 < r["floor_max_pass_rate"] < 1
+    full = load_config()
+    monkeypatch.setattr(rules, "load_config", lambda: {**full, "label": {k: v for k, v in full["label"].items() if k != "floor_bin"}})
+    with pytest.raises(ConfigError, match="floor_bin"):
+        rules.load_rules()
+    monkeypatch.setattr(rules, "load_config", lambda: {**full, "label": {**full["label"], "tightened": {"min_orders": 4}}})
+    with pytest.raises(ConfigError, match="tightened.min_p_true"):
+        rules.load_rules()
+    monkeypatch.setattr(rules, "load_config", lambda: {k: v for k, v in full.items() if k != "label"})
+    with pytest.raises(ConfigError, match="no 'label' section"):
+        rules.load_rules()

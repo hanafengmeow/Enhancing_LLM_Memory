@@ -54,3 +54,20 @@ def test_spread_rule_keeps_top_middle_bottom_and_spaced_controls():
     assert [x["band"] for x in barred["settings"]] == ["top", "middle", "middle", "bottom", "bottom", "control", "control"]
     assert barred["settings"][0]["setting_id"] == REAL10[0].setting_id and barred["settings"][0]["above_bar"] is True
     assert barred["bar"] == pytest.approx(0.95) and barred["n_kept"] == 7 and barred["reason"] is None
+
+
+def test_spread_notes_an_empty_band():
+    """kept_settings.json says (``note``) when a band of ``spread`` came out empty: no control ran, or every
+    setting of the band was already taken by an earlier band; a band of size 0 is not asked for and gets no
+    note; the metric fallback and an empty band both go into the note."""
+    t = report.effects_table(_rows(effects=EFFECTS16), GRID16, ["margin_all"])
+    no_controls = t[~t["kind"].isin(["random", "shuffled"])]
+    kept = keep.keep_settings(no_controls, {"rule": "spread", "k_controls": 2}, SCORE)
+    assert kept["n_kept"] == 10 and kept["note"] == "spread: the control band is empty (no control ran)"
+    assert keep.keep_settings(no_controls, {"rule": "spread", "k_controls": 0}, SCORE)["note"] is None
+    big = keep.keep_settings(t, {"rule": "spread", "k_top": 20, "k_middle": 2, "k_bottom": 2, "k_controls": 2}, SCORE)
+    assert big["note"] == ("spread: the middle band is empty (every setting already in an earlier band); "
+                           "spread: the bottom band is empty (every setting already in an earlier band)")
+    assert big["n_kept"] == 12 and keep.keep_settings(t, {"rule": "spread"}, SCORE)["note"] is None
+    fb = keep.keep_settings(no_controls.assign(metric="any_true_first"), {"rule": "spread", "metric": "margin_all"}, "first_name")
+    assert fb["note"].startswith("keep metric 'margin_all' does not exist") and "the control band is empty" in fb["note"]

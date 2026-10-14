@@ -30,8 +30,8 @@ from ...common import runs
 from ...common.config import ConfigError, load_config
 from ..label.results import TARGET, load_labels
 from ..split.results import BUILD, require_split
-from ..steer.results import (ANSWERS, BASELINE, SCORE, SETTING_KEYS, cell_name, load_answers, load_from_run, load_grid,
-                             load_kept_settings, run_mode, score_effects)
+from ..steer.results import (ANSWERS, BASELINE, MINUS, PLUS, SCORE, SETTING_KEYS, cell_name, load_answers, load_from_run,
+                             load_grid, load_kept_settings, run_mode, score_effects)
 from ..vectors.results import REAL
 from .chance import chance_corrected_m, null_pool, null_teams
 from .prereg import load_prereg
@@ -43,7 +43,7 @@ from .stats import block_sums, bootstrap_ci, helped_hurt, paired_permutation, ra
 
 LABEL_COLUMNS = ("citation_bin", "group", "recall_level", "mc_team_outcome")
 SHARES = {"refusal_share": REFUSAL, "preamble_share": PREAMBLE, "cut_off_share": CUT_OFF}
-PLUS, MINUS = 1, -1                      # the sign of a setting: +v is tested, -v is its sign control
+# PLUS / MINUS (steer/results.py): +v is tested, -v is its sign control.
 
 
 def sign_partners(grid: list[dict]) -> dict[str, str]:

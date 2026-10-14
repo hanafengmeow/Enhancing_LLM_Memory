@@ -25,13 +25,17 @@ a stable id such as `real-c1-mean-L28-a0.08-p1gen-plus`, `random-s7-L28-a0.08-p1
 (`typical_norm.csv` of the vectors run); unless the grid lists alphas, a layer's alphas are
 `alpha_multiples` (0.5, 1, 2, 4) x the natural relative norm of the C1 mean vector at that layer, so
 alpha = 1 x r_L is the push the data suggests. Controls share the **cell** (layer, alpha, position) of
-the real settings: `random` directions (unit Gaussian drawn from the seed at run time, `directions.py`)
-and `shuffled` vectors (read from the vectors runs by kind); `sign` -1 is -v (`is_eligible` False:
-`is_control` stays random / shuffled). A continued run (`from_run`) takes the settings its predecessor
-kept (`kept_settings.json`), each at its own layer, alpha, position mode and sign (a setting kept at
-position `all` is re-run at `all`); only when the continuing grid names `positions` (or `signs`)
+the real settings: `random` directions (unit Gaussian drawn from the seed at run time, `settings.py`,
+`Directions`) and `shuffled` vectors (read from the vectors runs by kind); `sign` -1 is -v (`is_eligible`
+False: `is_control` stays random / shuffled). A continued run (`from_run`) takes the settings its
+predecessor kept (`kept_settings.json`), each at its own layer, alpha, position mode and sign (a setting
+kept at position `all` is re-run at `all`); only when the continuing grid names `positions` (or `signs`)
 explicitly is the cross product with them run instead -- screen B does (the four position modes for the
-top 2, -v for every real vector), the tune and test runs name `signs` only.
+top 2, -v for every real vector), the tune and test runs name `signs` only. With `grid.top_cells: N` a
+continued run takes instead every eligible setting of the predecessor's N best cells (the `top` rule
+re-applied to its selection table, cells ranked by their best z within the cell, no bar): the first-name
+run of screen B (`steer_v3_screen_b_names.yaml`) reads the 8 best cells of the screen B score run, not
+only the 3 settings it kept.
 
 Batching (`plan_v3_code.md` section 4): the score path runs, per paper, all settings of one layer and
 position in one push with a vector per row (candidates x settings rows, the prompt's cache built once);
@@ -54,18 +58,20 @@ settings by `z_cell` (ties by effect); `beats_all_controls` is a reported column
 (`keep.beats_all_controls: true` turns it into one; off by default: with 512 settings about 47 would beat
 10 controls by chance). `spread` (the proxy check) keeps, from the ranking of the eligible settings by
 effect, the `k_top` best, `k_middle` around the median and `k_bottom` worst, plus `k_controls` controls
-spread evenly over the controls' ranking (defaults 4/4/4/4). **The bar** (plan v3 section 7): with
-`keep.require_above_bar: true` (screen B, the proxy check; `false` in base.yaml, so screen A keeps cells
-to look at) only eligible settings whose effect exceeds the largest effect any control reached in any
-cell of the run may be kept by `top`, or enter the top band of `spread` (the middle and bottom bands and
-the controls still span the whole range, which is what the proxy check needs). Every kept setting
-carries its `effect`, `z_cell`, `z_pooled`, `rank` (by effect among the eligible settings and controls of
-the run, 1 = the largest), `above_bar` and, for `spread`, its `band` (`top`, `middle`, `bottom`,
-`control`); `kept_settings.json` also records the `bar`, `n_kept`, the `reason` when nothing was kept
-and a `note` when the keep metric fell back. A keep metric the mode does not measure (`margin_all` asked
-of a `first_name` run) falls back to the mode's first metric (`any_true_first`) and the run says so; a
-run that keeps nothing while real settings ran prints a WARNING, and run.json records `n_kept: 0` with
-`kept_reason` (segment 4 of the run sheet: the null is the result). `z_pooled` is reported only.
+spread evenly over the controls' ranking (defaults 4/4/4/4; the proxy check uses it plain, without the
+bar: it needs the whole range). **The bar** (plan v3 section 7): with `keep.require_above_bar: true`
+(screen B only; `false` in base.yaml, so screen A keeps cells to look at) only eligible settings whose
+effect exceeds the largest effect any control reached in any cell of the run may be kept by `top` (with
+`spread` they alone would enter the top band). Every kept setting carries its `effect`, `z_cell`,
+`z_pooled`, `rank` (by effect among the eligible settings and controls of the run, 1 = the largest),
+`above_bar` and, for `spread`, its `band` (`top`, `middle`, `bottom`, `control`); `kept_settings.json`
+also records the `bar`, `n_kept`, the `reason` when nothing was kept and a `note` when the keep metric
+fell back or a band of `spread` came out empty (no control ran; every setting already in an earlier
+band). A keep metric the mode does not measure (`margin_all` asked of a `first_name` run) falls back to
+the mode's first metric (`any_true_first`) and the run says so; a run that keeps nothing while real
+settings ran prints a WARNING, and run.json records `n_kept: 0` with `kept_reason` (segment 4 of the run
+sheet: the null is the result). `z_pooled` is reported only. The answers metrics of the summary are the
+panel's measures (`authorship/metrics/panel.PANEL_METRICS`).
 
 Worked example (score mode, one tune target with true list `S. Wu; J. Park`, setting
 `real-c1-mean-L28-a0.08-p1gen-plus`): the 20 candidate lists are scored under the push and without it;
@@ -84,7 +90,7 @@ push also raises the margin on the control papers (`control_z_cell` 2.5), the pu
 | `data/splits/<name>/split.csv` (`split:`, default `v2`) | The papers of `papers.parts` x `papers.groups` (with limits per group), through `stages/split/results.py`. |
 | `data/prepared/candidates.jsonl` (score mode) | The 20 candidate lists and `author_first` of every paper, through `stages/prepare/results.py`. |
 | the filter run's `open_results.jsonl` (`filter_run:`, optional, score mode) | The model's own first name (`own_first_name`), through `stages/label/results.py`. |
-| an earlier steer run (`from_run:`, optional) | Its `kept_settings.json`, through `stages/steer/results.py`. |
+| an earlier steer run (`from_run:`, optional) | Its `kept_settings.json`, or with `grid.top_cells` its `summary_<mode>.csv` (the selection table), through `stages/steer/results.py`. |
 | `config/base.yaml -> steer`, `model.max_new_tokens` | Defaults: position, alpha multiples, the reference vector, control counts, batch size, the first-name length, the keep rule (`top`, metric `margin_all`, 16 cells, no `beats_all_controls` filter). |
 | the experiment's `grid.rerun_cut_off` (answers mode, optional) | `160`: the cut-off answers are generated again with that budget (`generate.RERUN_MAX_NEW_TOKENS`; another number is refused, the columns carry it). |
 
@@ -178,7 +184,7 @@ python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_score.yaml  
 python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_answers.yaml                    # full answers for the 16 kept settings (then evaluate_v3_proxy.yaml)
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml                         # mode score, every 4th layer
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml                         # the kept cells, full controls, -v, positions
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml --mode first_name --tag v3_screen_b_names
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b_names.yaml                   # first names (S3): the 8 best cells of screen B, tune targets
 python scripts/steer/run.py --exp config/experiments/steer_v3_tune.yaml                             # full answers, the best 3 settings
 python scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml                             # once, the setting of prereg.md
 ```

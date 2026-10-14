@@ -11,7 +11,9 @@ from elm.common import runs
 from elm.stages.label import pipeline
 from elm.stages.label.results import (BINS_FILE, LABEL_COLUMNS, LABELS_FILE, RULES_FILE, load_labels, load_rules,
                                       papers_in_groups)
-from elm.stages.label.rules import DEFAULT_RULES
+from elm.stages.label.rules import load_rules as base_rules
+
+BASE_RULES = base_rules()   # the thresholds of config/base.yaml -> label
 
 
 def test_make_labels_every_paper_and_writes_the_run(toy):
@@ -46,13 +48,13 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
     card = runs.read_run_card(out)
     assert card["status"] == "complete" and card["n_papers"] == 24 and card["model"] == "qwen/qwen3-32b"
     assert card["upstream_runs"] == [str(toy.filter_run.resolve()), str(toy.gap_run.resolve())]
-    assert card["settings"]["rules"] == DEFAULT_RULES
+    assert card["settings"]["rules"] == BASE_RULES
     assert card["checks"]["floor"] == {"bin": "0-2", "n": 12, "pass_rate": pytest.approx(1 / 12), "max_pass_rate": 0.1,
                                        "exceeded": False, "pass_rate_tight": pytest.approx(1 / 12)}
     assert card["checks"]["known_positive"] == {"n_guard": 3, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
     assert card["checks"]["letter_mass"] == {"n_orders": 92, "low_mass_share": pytest.approx(1 / 92), "max_share": 0.1, "passed": True}
     assert card["checks"]["incomplete"] == {"n": 3} and card["checks_passed"] is True
-    assert load_rules(out) == DEFAULT_RULES
+    assert load_rules(out) == BASE_RULES
     for f in (LABELS_FILE, BINS_FILE, RULES_FILE, "run.json", "README.md"):
         assert (out / f).exists()
     assert "guard" in card["one_line_result"] and "plain labels hold" in card["one_line_result"] and "checks passed" in card["one_line_result"]
@@ -101,7 +103,7 @@ def test_make_without_a_gap_run_leaves_the_margins_empty(toy):
 
 
 def test_an_exceeded_floor_check_is_recorded_and_relabels_nobody(toy):
-    r = {**DEFAULT_RULES, "floor_max_pass_rate": 0.05}            # the toy floor bin passes 8.3%
+    r = {**BASE_RULES, "floor_max_pass_rate": 0.05}            # the toy floor bin passes 8.3%
     out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_tight", papers=toy.papers, rules=r)
     df = load_labels(out).set_index("paper_id")
     card = runs.read_run_card(out)
@@ -114,12 +116,12 @@ def test_an_exceeded_floor_check_is_recorded_and_relabels_nobody(toy):
 
 
 def test_failed_checks_make_checks_passed_false(toy, capsys):
-    r = {**DEFAULT_RULES, "known_positive_min_pass_rate": 1.01}   # nobody can reach it
+    r = {**BASE_RULES, "known_positive_min_pass_rate": 1.01}   # nobody can reach it
     out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_failed", papers=toy.papers, rules=r)
     card = runs.read_run_card(out)
     assert card["checks"]["known_positive"]["passed"] is False and card["checks_passed"] is False
     assert card["status"] == "complete" and "WARNING" in capsys.readouterr().out
-    r = {**DEFAULT_RULES, "low_mass_max_share": 0.0}              # one low-mass order (b4) is one too many
+    r = {**BASE_RULES, "low_mass_max_share": 0.0}              # one low-mass order (b4) is one too many
     out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_mass", papers=toy.papers, rules=r)
     card = runs.read_run_card(out)
     assert card["checks"]["letter_mass"]["passed"] is False and card["checks_passed"] is False

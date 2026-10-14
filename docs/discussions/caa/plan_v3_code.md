@@ -1,8 +1,9 @@
 # Plan v3: code, data and pipeline design
 
-**Status: Proposed (assistant, 2026-10-13; checked against the repository by a review agent on 2026-10-14 and
-corrected), waiting for the user's OK.** Companion of [plan_v3.md](plan_v3.md). Nothing here exists yet except
-where marked "exists". The rules it follows: structure.md (homes), code.md, data.md.
+**Status: implemented on 2026-10-14; see git** (proposed by the assistant on 2026-10-13, checked against the
+repository by a review agent on 2026-10-14 and corrected; the user's OK of 2026-10-14). Companion of
+[plan_v3.md](plan_v3.md). The stage READMEs under src/elm/stages/ are the authority for every file and column;
+section 3 is the overview. The rules it follows: structure.md (homes), code.md, data.md.
 
 ## 0. Where a version lives (user's question of 2026-10-14)
 
@@ -57,15 +58,17 @@ authorship/    papers.py (loader; the name formatter "initial. surname")       c
                  coauthor.py (future)
                metrics/ recall.py (exists) + panel.py (Info, Truth, F1, Truth x Info, FA@1, exact, n_names,
                  parse class, chance-corrected M) + README.md                    change
-stages/        prepare/  mc_team.jsonl, candidates.jsonl, flags.csv             change
+stages/        prepare/  mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl       change
                filter/   measure: open answers + letter probabilities, batched   change
                gap/      candidate log p, unsteered, all papers (no split needed) change
                label/    rules -> paper_labels.csv (new stage, new-stage skill)  new
                split/    parts + blocks from a label run                         change
                vectors/  methods/ (mc_contrast = C1; open_answer = C2, new file), aggregation.py (4 ways + a
                          sign-flip option that makes the shuffled controls), checks.py, diffs.py, results.py
-               steer/    settings.py (Setting, grid), score.py, generate.py, pipeline.py, report.py, results.py
-               evaluate/ Step 4 of the pipeline line: statistics on tune and test runs (new stage)
+               steer/    settings.py (Setting, grid, the directions and strengths), score.py, generate.py,
+                         shards.py (the score store), keep.py (keep rules), pipeline.py, report.py, results.py
+               evaluate/ Step 4 of the pipeline line: statistics on tune and test runs, proxy.py (the proxy
+                         check), chance.py, stats.py, prereg.py (new stage)
 vendor/        the old team's matcher and metrics                                exists
 ```
 scripts/<stage>/<verb>.py stays one thin entry point per stage; config/experiments/<stage>_<what>.yaml per run.
@@ -78,49 +81,74 @@ Plain `.jsonl` everywhere (the resume code appends to plain files; common/files.
 **prepared (CPU, rebuilt only on purpose)**
 - `papers_9108.csv` (exists): paper_id, title, year, field, citations, citation_bin, n_authors, authors_json.
 - `mc_team.jsonl`: paper_id, kind="team", options (4 lists in the shared format), correct_index, false_sources
-  (the 3 paper_ids), orders (the 4 permutations), format="initial_surname". `mc_coauthor.jsonl` later, same columns.
+  (the 3 paper_ids), orders (the 4 permutations), format="initial_surname", bin_window (how far the citation bin
+  was widened: 0 same bin, 1, 2, 3 any bin), over_cap (lists from a source over the soft reuse cap),
+  et_al_mismatch (lists on the other side of the 8-name cap). `mc_team_b.jsonl` (the second draw, kind="team_b",
+  500 sampled papers): the same plus first_draw_sources. `mc_coauthor.jsonl` later, same columns.
 - `candidates.jsonl`: paper_id, lists (20: index 0 = the true list, 1-3 = the multiple-choice false lists, 4-19
-  more by the same rule, built by the same distractor with n = 19), sources, format; plus `author_first` lists
-  (each true author alone, for the order-free margin).
+  more by the same rule, built by the same distractor with n = 19), sources, author_first (each true author alone,
+  for the order-free margin), format, n_lists, bin_window, et_al_mismatch.
 
 **filter run (step 1, GPU)**: `open_results.jsonl`: paper_id, generated_text, finish_reason, n_tokens, parse_class
 (clean_list / preamble / refusal / empty / cut_off), names (parsed), m, h, u, hr2, fa1, exact, n_names,
-own_first_name, batch_id; `mc_results.jsonl`: paper_id, kind, order_index, order, correct_label, probs (A-D), mass
-(sum of the four), chosen, correct; `bin_table.csv`; run.json; README.md.
+own_first_name, batch_id; `mc_results.jsonl`: paper_id, kind (team / team_b), order_index, order, correct_label,
+probs (A-D), mass (sum of the four), chosen, correct; `open_results_noise.jsonl` (the noise re-run at another
+batch size, + changed); `bin_table.csv`; run.json; README.md.
 
-**gap run (step 1.5, GPU)**: `candidate_logp.jsonl`: paper_id, candidate_index, n_names, per_name_logp (list; the
-";" after a name belongs to that name), per_token_logp (list), token_offsets, fallback_join (0/1); one row per
-paper for the model's own first name (candidate_index = -1).
+**gap run (step 1.5, GPU)**: `candidate_logp.jsonl`: paper_id, kind (list / author_first), candidate_index, text
+(the candidate as written), n_names, truncated (0/1: the list shown with "et al."), token_ids, per_token_logp
+(list), token_offsets, per_name_logp (list; the ";" after a name belongs to that name), fallback_join (0/1); one
+row per paper for the model's own first name (candidate_index = -1).
 
 **label run (step 2, CPU)**: `paper_labels.csv`: paper_id, citation_bin, field, recall_level (R0/R1/R2), m, h, u,
 hr2, fa1, first_is_any_true, mc_team_a, mc_team_p_true, mc_team_p_min, mc_team_margin, mc_team_consistent_wrong,
-mc_team_mass_min, mc_team_outcome (pass / strong / uncertain / fail), mc_coauthor_* (when present), margin_pos1,
-margin_all, margin_any_first, own_margin, group; `bin_table.csv` (counts per bin and group, the
-0-2 floor check); `rules.yaml` (the thresholds used, copied from base.yaml's `label:` section); run.json; README.md.
+mc_team_mass_min, mc_team_outcome (strong / pass / uncertain / fail / incomplete: not exactly 4 distinct team
+orders), margin_pos1, margin_all, margin_any_first, own_margin, group (guard / target / control / excluded),
+mc_team_outcome_tight and group_tight (the same under the tightened rule, a = 4 and p_true >= 0.5), and the second
+draw's columns for the sampled papers: mc_team_b_a, mc_team_b_p_true, mc_team_b_outcome, pass_agree (both / one /
+neither), strong_both, group_both; `bin_table.csv` (counts per bin, outcome and group under both rules, the 0-2
+floor check, the guard pass rate, the letter-mass share, the second draw's agreement and kappa); `rules.yaml` (the
+thresholds used, copied from base.yaml's `label:` section); run.json (`checks`: floor, known_positive,
+letter_mass, incomplete, second_draw; `checks_passed`); README.md.
 
 **split (step 3, CPU)**: `split.csv`: paper_id, citation_bin, group, block_id, part (build / tune / test);
-`card.json`: label run id, seed, fractions, block key, sizes per bin x group x part, largest block, leakage share.
+`card.json`: label run id, group_column (`group` or `group_tight`, the label column the groups came from), seed,
+fractions, block key, allow_failed_checks, sizes per bin x group x part, fractions_achieved, largest block,
+leakage_share (true lists), leakage_share_negatives (the measure items' false lists), n_excluded.
 
 **vectors run (step 4; one run per method, data/runs/vectors/caa/ for C1 and /open_answer/ for C2, decision
 2026-10-08)**: `vectors_<aggregation>.pt` for the real vectors and `vectors_shuffled<k>.pt` (kind = shuffled, seed
 k, mean aggregation), each [n_layers, d] at unit length; `manifest.csv`: file, method, aggregation, kind, seed,
 n_papers, natural_norm per layer; `typical_norm.csv` (per layer, measured at the last prompt token and at generated
-positions, section 11); `diffs_<method>.pt` (the existing resumable format, bf16, about 0.8 GB per method; scratch
-and laptop only, never git); `states_tune.pt` (tune and control papers' states for the checks); `checks.csv`
-(split-half, separation rates, cosines); run.json; README.md.
+positions, section 11); `build_false_lists.jsonl` (per build paper: paper_id, lists, sources, bin_window, over_cap,
+et_al_mismatch, pool_fallback = dev when a list came from the build + tune pool); `diffs_<method>.pt` (the
+existing resumable format, bf16, about 0.8 GB per method; scratch and laptop only, never git); `states_tune.pt`
+(tune and control papers' states for the checks); `checks.csv` (split-half, separation rates, cosines); run.json
+(with leakage_share_build_texts, n_pool_fallback, lists_per_paper, n_build_short_lists); README.md.
 
 **steer run (steps 5-8)**: `grid.json` (the expanded settings); `scores/<shard>.jsonl` (score path; one shard per
-layer and position, e.g. `scores/L28_p1gen.jsonl`, plus `scores/baseline.jsonl`; `scores/index.json` lists every
-shard's rows, bytes and sha256; appended as the run goes, read shard by shard, never as one table): paper_id,
-setting_id, logp_true_per_position, margin_pos1, margin_all, margin_any_first, own_margin, candidate_logp (the
-per-candidate per-name log p), author_first_logp, own_logp, n_fallback, batch_id; the unsteered row has setting_id = the
-baseline id of steer/results.py; `answers.jsonl` (generate path): paper_id, setting_id, generated_text,
-finish_reason, parse_class and the metric panel; `first_names.jsonl` (screen B): paper_id, setting_id, first_name,
-fa1, any_true_first; `summary_*.csv` per setting with effects, z against controls, the best-control bar;
-`kept_settings.json` (written by the run's own report from the keep rule in its config); figures/.
+layer and position, e.g. `scores/L28_p1gen.jsonl`, plus `scores/baseline.jsonl`; appended as the run goes, read
+shard by shard, never as one table): paper_id, setting_id, logp_true_per_position, margin_pos1, margin_all,
+margin_any_first, own_margin, candidate_logp (the per-candidate per-name log p), author_first_logp, own_logp,
+n_fallback, batch_id; the unsteered row has setting_id = the baseline id of steer/results.py; `scores/index.json`
+(n_rows, n_shards, columns, shards: one entry per shard with shard, file, layer, position, n_rows, bytes, sha256,
+written when the run ends); `answers.jsonl` (generate path): paper_id, setting_id, generated_text, finish_reason,
+n_tokens, generated_text_160 and cut_off_160 (the 160-token re-run of a cut-off answer, `rerun_cut_off`), the
+metric panel (parse_class included), batch_id; `first_names.jsonl` (the screen B names run): paper_id,
+setting_id, first_name, fa1, any_true_first, batch_id; `summary_<mode>.csv` (the selection table: per setting
+and metric on the target papers, the effect, z_cell, z_pooled, rank_in_cell, n_controls_in_cell,
+beats_all_controls, bar, above_bar, control_z_cell), `summary_<mode>_by_group.csv` (the same per group: target,
+guard, control), `summary_<mode>_sign.csv` (every +v setting next to its -v: effect_plus, effect_minus,
+difference, minus_setting_id); `kept_settings.json` (written by the run's own report from the keep rule in its
+config: mode, metric, note, rule, bar, n_kept, reason, settings, each with its effect, z_cell, z_pooled, rank,
+band, above_bar); figures: later.
 
-**evaluate run (step 9, CPU)**: `tests.csv` (each pre-registered test: statistic, p, interval), `groups.csv`,
-`bins.csv`, `papers.csv` (per-paper effects), figures/.
+**evaluate run (step 9, CPU)**: `tests.csv` (each test: statistic, p, interval, rank among the controls of the
+setting's cell, shares helped and hurt), `groups.csv`, `bins.csv`, `papers.csv` (per-paper values and effects);
+with the proxy check `proxy.csv` (per kept setting of the score run: kind, band, rank, s2_effect, n_papers, the
+generation deltas d_info, d_h, d_n_names, d_fa1, d_first_is_any_true) and `proxy_rule.json` (the rule, the
+Spearman correlations, top_by_s2, top_by_delta, top_condition, correlation_ok, s2_is_selector, selector, reason,
+line); figures: later.
 
 ## 4. The setting and its grid
 
@@ -178,8 +206,8 @@ class Setting:
 | prepare | scripts/prepare/build_items.py, build_candidates.py | kinds, n_candidates, pool rules (field, bin window, size, year, reuse cap), format |
 | filter | scripts/filter/run_local.py | kinds, orders, batch sizes, papers |
 | gap | scripts/gap/run.py | candidates file, filter run (own first name), batch sizes; no split |
-| label | scripts/label/make.py | filter run, gap run; thresholds from base.yaml `label:` (a, p_true, HR2 0.5, flag words) |
-| split | scripts/split/make.py | label run, fractions, block key, seed, name |
+| label | scripts/label/make.py | filter run, gap run; thresholds from base.yaml `label:` (a, p_true, HR2 0.5) |
+| split | scripts/split/make.py | label run, `--group-column` (group or group_tight), fractions, block key, seed, name |
 | vectors | scripts/vectors/build.py | split, method (one per run), aggregations, n_shuffled, which papers' states to save |
 | steer | scripts/steer/run.py | vectors_runs (list), mode (score / first_name / answers), layers, alphas, positions, signs, controls, papers (parts x groups, limits), from_run, keep rule |
 | evaluate | scripts/evaluate/run.py | steer runs, label run, split, prereg file |

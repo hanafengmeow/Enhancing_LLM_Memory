@@ -6,6 +6,7 @@ import json
 import pandas as pd
 import pytest
 
+from elm.common.config import ConfigError
 from elm.common.runs import UpstreamError
 from elm.stages.split import pipeline, results
 from elm.stages.split.results import CARD_FILE, PART_COLUMNS, SPLIT_FILE, load_split, summary
@@ -172,3 +173,26 @@ def test_a_label_run_that_failed_its_checks_is_refused_unless_allowed(toy_label_
     (t.run / "run.json").write_text(json.dumps(card), encoding="utf-8")
     with pytest.raises(UpstreamError, match="no checks_passed"):
         pipeline.make("v2old", out_dir=t.dir / "v2old", label_run=str(t.run), authors=t.authors, false_lists=None)
+
+
+def test_a_split_from_the_tightened_labels_takes_group_tight(toy_label_run):
+    """``--group-column group_tight`` (plan v3 1.4 and 9b): the groups come from the tightened rule's column,
+    so the three targets it excludes get no part; the card records ``group_column``; the default stays
+    ``group``; another column name, or a label run without the column, stops the run."""
+    t = toy_label_run
+    out = pipeline.make("v2tight", out_dir=t.dir / "v2tight", label_run=str(t.run), authors=t.authors, false_lists=None,
+                        group_column="group_tight")
+    df = pd.read_csv(out / SPLIT_FILE, dtype={"paper_id": str})
+    card = json.loads((out / CARD_FILE).read_text(encoding="utf-8"))
+    assert card["group_column"] == "group_tight" and len(df) == 137 and card["n_excluded"] == 8
+    assert not set(df["paper_id"]) & {"t03", "t04", "u03"} and set(df["group"]) == {"target", "guard", "control"}
+    assert card["counts"] == {p: int((df["part"] == p).sum()) for p in ("build", "tune", "test")}
+    plain = pipeline.make("v2plain", out_dir=t.dir / "v2plain", label_run=str(t.run), authors=t.authors, false_lists=None)
+    assert json.loads((plain / CARD_FILE).read_text(encoding="utf-8"))["group_column"] == "group"
+    assert len(pd.read_csv(plain / SPLIT_FILE)) == 140
+    with pytest.raises(ConfigError, match="group_column"):
+        pipeline.make("v2bad", out_dir=t.dir / "v2badcol", label_run=str(t.run), authors=t.authors, false_lists=None,
+                      group_column="group_loose")
+    with pytest.raises(KeyError, match="no column"):
+        pipeline.make_split_from_labels(t.labels.drop(columns=["group_tight"]), t.authors, t.fractions, seed=42,
+                                        group_column="group_tight")

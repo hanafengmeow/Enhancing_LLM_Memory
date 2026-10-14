@@ -30,7 +30,7 @@ from collections import Counter
 from pathlib import Path
 
 from ...authorship.distractors import REAL_TEAM
-from ...authorship.distractors.real_team import WINDOW_NAMES, WINDOWS, build, make_pool
+from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, make_pool
 from ...authorship.names import FORMAT, LIST_CAP, initial_surname
 from ...authorship.papers import load_candidate_papers, mc_file_name
 from ...common.config import load_config, prepared_dir
@@ -41,7 +41,7 @@ KIND_B = "team_b"                      # the second, independent draw of the fal
 MC_TEAM_FILE = mc_file_name(KIND)      # mc_team.jsonl
 MC_TEAM_B_FILE = mc_file_name(KIND_B)  # mc_team_b.jsonl
 CANDIDATES_FILE = "candidates.jsonl"
-N_FALSE = 3                            # false lists in the question
+# N_FALSE (3, the false lists in the question) is the distractor's (authorship/distractors/real_team.py).
 N_CANDIDATES = 19                      # false lists among the candidates; the first N_FALSE are the question's
 # The four Williams orders over the canonical options 0 (true), 1, 2, 3: ABDC, BCAD, CDBA, DACB.
 # ORDERS[k][i] is the canonical option shown at letter i (A, B, C, D) in order k.

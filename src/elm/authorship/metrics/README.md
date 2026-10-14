@@ -43,7 +43,9 @@ say"), HR4 = 0.5, HR5 = 2/3, perfect = 0, n_names = 2.
 answer. The answer is classed (`classify`) and the text around the name list is stripped
 (`strip_preamble`), then the same `Scorer` counts M, H and U, so the model's format does not change
 the counts; the raw text is scored the old way as well (`*_raw`). The six example answers of plan v3
-section 1.2 are the test cases (`tests/authorship/metrics/test_panel.py`).
+section 1.2 are the test cases (`tests/authorship/metrics/test_panel.py`). `PANEL_METRICS` names the
+measures a steering effect is read on (the steer summary's answers metrics, the evaluate stage's tests):
+the numeric keys below except `first_author_full_name` and the `*_raw` copies, `info` first.
 
 | Column | Meaning |
 |---|---|

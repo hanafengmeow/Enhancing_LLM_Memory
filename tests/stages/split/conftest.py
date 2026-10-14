@@ -14,12 +14,13 @@ def toy_labels():
     has its own author; a few share one: t00 + u00 share "Y. Wang" in biology (a block across two bins),
     t01 + g00 share "K. Lee" (a target with a guard: never build), t02 is "Yan Wang" in chemistry (same
     person by surname + initial, another field: a different block, a leakage candidate), x0 (excluded)
-    shares "Y. Wang" in biology but gets no part."""
+    shares "Y. Wang" in biology but gets no part. ``group_tight`` (the tightened rule) is the same except
+    that the targets t03, t04 and u03 are excluded under it."""
     rows, authors = [], {}
 
     def add(pid, bin_, group, field="biology", extra=()):
         rows.append({"paper_id": pid, "citation_bin": bin_, "field": field, "group": group, "recall_level": "R0",
-                     "mc_team_outcome": "pass", "mc_team_a": 3})
+                     "mc_team_outcome": "pass", "mc_team_a": 3, "group_tight": group})
         surname = "".join("abcdefghij"[int(c)] if c.isdigit() else c for c in pid)   # letters only: t07 -> tah
         authors[pid] = [f"Q. {surname.capitalize()}own", *extra]
 
@@ -39,6 +40,8 @@ def toy_labels():
     authors["x0"] += ["Y. Wang"]
     rows[[r["paper_id"] for r in rows].index("t02")]["field"] = "chemistry"
     authors["t02"] += ["Yan Wang"]
+    for pid in ("t03", "t04", "u03"):                                         # a = 3: a pass, but not under the tightened rule
+        rows[[r["paper_id"] for r in rows].index(pid)]["group_tight"] = "excluded"
     return pd.DataFrame(rows), authors
 
 

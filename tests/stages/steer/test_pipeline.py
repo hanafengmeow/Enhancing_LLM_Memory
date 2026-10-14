@@ -1,7 +1,9 @@
 """The steer stage end to end on the tiny random model (elm.stages.steer.pipeline): the papers by part and
 group with limits, the three modes, resume, the kept settings continued by a second run, and the checks."""
 
+import json
 
+import pandas as pd
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -10,9 +12,9 @@ from elm.common import runs  # noqa: E402
 from elm.common.config import ConfigError  # noqa: E402
 from elm.common.files import sha256_file  # noqa: E402
 from elm.stages.steer import pipeline  # noqa: E402
-from elm.stages.steer.results import (ANSWER_KEYS, BASELINE, FIRST_NAME_KEYS, GRID_FILE, RERUN_KEYS, SCORE_KEYS,  # noqa: E402
-                                      iter_scores, list_shards, load_grid, load_kept_settings, load_rows, load_scores_index,
-                                      load_sign_table, load_summary, load_summary_by_group)
+from elm.stages.steer.results import (ANSWER_KEYS, BASELINE, FIRST_NAME_KEYS, GRID_FILE, KEPT_FILE, RERUN_KEYS,  # noqa: E402
+                                      SCORE_KEYS, iter_scores, list_shards, load_grid, load_kept_settings, load_rows,
+                                      load_scores_index, load_sign_table, load_summary, load_summary_by_group, summary_file)
 
 GRID = {"methods": ["c1"], "aggregations": ["mean", "pca"], "layers": [1], "alphas": "multiples", "alpha_multiples": [1, 2],
         "n_random_controls": 2, "batch_size": 8}
@@ -112,3 +114,40 @@ def test_run_steer_stops_before_loading_on_bad_inputs(toy, monkeypatch):
         pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-32b", split_tag="toy", grid=GRID)
     with pytest.raises(ConfigError, match="rerun_cut_off"):                                    # the plan's budget is 160
         pipeline.run_steer("answers", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", grid={**GRID, "rerun_cut_off": 200})
+
+
+def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):
+    """``grid.top_cells`` (the first-name run of screen B): base_settings re-applies the ``top`` rule to the
+    predecessor's selection table and takes every eligible setting of its N best cells (ranked by their best z
+    within the cell, no bar), not only the settings it kept; steer_v3_screen_b_names.yaml then expands to
+    8 cells x (8 real + 7 random + 3 shuffled per method, two methods) = 8 x 21 = 168 settings, each real one at
+    its own position and sign."""
+    from elm.common.config import load_config, load_experiment
+    from elm.stages.steer import report
+    from elm.stages.steer.settings import Setting, baseline_dict, expand_grid
+    real = [Setting("real", m, a, 0, L, 0.1, "p1_and_generated", 1)
+            for L in range(10) for m in ("c1", "c2") for a in ("mean", "wmean", "median", "pca")]
+    controls = [Setting("random", "none", "none", k, L, 0.1, "p1_and_generated", 1) for L in range(10) for k in (1, 2)]
+    effects = {s.setting_id: 1.0 - 0.05 * s.layer - 0.001 * i for i, s in enumerate(real)}   # the best cells: the lowest layers
+    effects.update({c.setting_id: 0.01 * c.seed for c in controls})
+    grid = [baseline_dict(), *[s.to_dict() for s in real + controls]]
+    rows = []
+    for i, pid in enumerate(("a", "b", "c")):
+        rows.append({"paper_id": pid, "setting_id": BASELINE, "margin_all": float(i)})
+        rows += [{"paper_id": pid, "setting_id": sid, "margin_all": float(i) + e} for sid, e in effects.items()]
+    run = tmp_dir / "screen_b"
+    run.mkdir()
+    report.effects_table(pd.DataFrame(rows), grid, ["margin_all"]).to_csv(run / summary_file("score"), index=False)
+    (run / KEPT_FILE).write_text(json.dumps({"mode": "score", "metric": "margin_all", "settings": [s.to_dict() for s in real[:3]]}),
+                                 encoding="utf-8")
+    runs.write_run_card(run, step="steer", model="Qwen/Qwen3-0.6B", status="complete", settings={"mode": "score"})
+    assert [s.setting_id for s in pipeline.base_settings(str(run), "qwen3-0.6b", True)] == [s.setting_id for s in real[:3]]
+    base = pipeline.base_settings(str(run), "qwen3-0.6b", True, top_cells=8)
+    assert len(base) == 64 and {s.layer for s in base} == set(range(8)) and all(s.is_eligible for s in base)
+    exp = load_experiment("config/experiments/steer_v3_screen_b_names.yaml", "steer")
+    settings = expand_grid({k: v for k, v in exp["grid"].items() if k not in ("mode", "keep")}, 64, None, base, load_config()["steer"])
+    kinds = pd.Series([s.kind for s in settings]).value_counts().to_dict()
+    assert len(settings) == 8 * (8 + 7 + 2 * 3) and kinds == {"real": 64, "random": 56, "shuffled": 48}
+    assert len({s.cell for s in settings}) == 8 and all(s.position == "p1_and_generated" and s.sign == 1 for s in settings)
+    assert exp["grid"]["mode"] == "first_name" and exp["papers"]["groups"] == ["target"]
+    assert pipeline.base_settings(None, "qwen3-0.6b", True, top_cells=8) is None
