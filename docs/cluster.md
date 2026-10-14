@@ -90,11 +90,12 @@ sbatch scripts/cluster/setup_env.sh
 ```
 
 The model: until the scratch purge of 2026-11-03 the old copy on scratch can be copied (no download);
-afterwards, or if the copy fails, it is downloaded (65.5 GB):
+afterwards, or if the copy fails, it is downloaded (65.5 GB). `-L` matters: in the scratch cache every file of
+the model is a link into `hub/blobs/`, so a copy without it copies only the links (2026-10-14: 0 GB copied):
 
 ```bash
 sbatch -p short -A cs7980.202710 -t 02:00:00 -c 2 --mem=4G -J elm_copy -o /home/%u/elm_logs/copy_%j.log \
-  --wrap 'mkdir -p /courses/CS7980.202710/students/$USER/hf_cache/hub && rsync -a /scratch/$USER/hf_cache/hub/models--Qwen--Qwen3-32B /courses/CS7980.202710/students/$USER/hf_cache/hub/ && echo done'
+  --wrap 'mkdir -p /courses/CS7980.202710/students/$USER/hf_cache/hub && rsync -aL /scratch/$USER/hf_cache/hub/models--Qwen--Qwen3-32B /courses/CS7980.202710/students/$USER/hf_cache/hub/ && echo done'
 sbatch scripts/cluster/download_models.sh                       # instead of the copy: Qwen/Qwen3-32B
 sbatch scripts/cluster/download_models.sh Qwen/Qwen3-8B         # another model
 ```
