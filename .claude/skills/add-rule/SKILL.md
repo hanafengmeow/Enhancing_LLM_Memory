@@ -10,7 +10,7 @@ description: Use whenever the user asks to add, change or remember a rule or con
 
 | It is… | Example | Goes to |
 |---|---|---|
-| how Claude should talk to the user | "explain with examples" | Claude's memory, not the repo |
+| how Claude should talk to the user | "explain with examples" | .claude/rules/communication.md (always loaded), and Claude's memory |
 | a rule a test can check | "no file over 1000 lines" | tests/test_architecture.py + one line in the topic file pointing to the test |
 | where things go, naming | "figures go in the run folder" | .claude/rules/structure.md |
 | how to write code | "variants are one file each" | .claude/rules/code.md |

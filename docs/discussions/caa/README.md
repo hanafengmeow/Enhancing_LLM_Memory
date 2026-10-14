@@ -1,13 +1,14 @@
 # CAA: the first steering experiment, redesigned (current focus)
 
-**Status (2026-10-13):** plan v2 was written after an eight-auditor review, then judged by the user to have drifted
-toward measuring recognition instead of testing steering. A leaner, steering-focused version was proposed in chat
-on 2026-10-13 and will replace plan v2 after the user's OK; its nine decisions are withdrawn. The teammate
-coordination in plan v2 is dropped (user: steering only). Nothing has run and no v2 code exists yet.
+**Status (2026-10-13):** plan v3 (revision 2) is the current proposal, written after two rounds of the user's
+questions; it waits for the user's OK on six points (plan_v3.md section 12). Plan v2 is withdrawn (it drifted toward
+measuring recognition; its files stay until plan v3 is approved, then move to an archive). Nothing has run and no
+new code exists. References by step: docs/references/README.md.
 
 | File | What |
 |---|---|
-| [plan_v3.md](plan_v3.md) | **the current proposal**: steering only, six steps, four questions for the user |
+| [plan_v3.md](plan_v3.md) | **the current proposal (revision 2)**: goal, exact definitions, pipeline, fast score, vectors, screens, metrics, what was dropped and why, six questions for the user |
+| [plan_v3_code.md](plan_v3_code.md) | the code, data and pipeline design behind plan v3: modules, file contracts, the setting grid, the hook, tests, GPU jobs, changes needing approval |
 | [plan_v2.md](plan_v2.md) | withdrawn: overview of plan v2 |
 | [plan_v2_measurement.md](plan_v2_measurement.md) | withdrawn: split v2, speed test, measure stage, label stage |
 | [plan_v2_steering.md](plan_v2_steering.md) | withdrawn: contrasts, aggregation, strength, positions, controls; vectors, screen, confirm, test |

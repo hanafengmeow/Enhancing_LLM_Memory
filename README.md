@@ -37,7 +37,7 @@ Enhancing_LLM_Memory/
 │   ├── splits/              one folder per split
 │   ├── runs/                one folder per run, by stage (vectors: by method)
 │   └── cache/               resume caches (deletable)
-├── docs/                    decisions.md, cluster.md
+├── docs/                    decisions.md, cluster.md, discussions/ (topics under discussion), references/ (sources by step)
 ├── notebooks/               the Colab notebook for the filter stage
 ├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)

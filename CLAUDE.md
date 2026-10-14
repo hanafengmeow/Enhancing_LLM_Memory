@@ -27,11 +27,13 @@ Step 0 prepare → Step 1 filter → split → Step 1.5 gap → Step 2 vectors �
 | write README, HANDOFF, decisions, stage docs  | docs.md        | any .md file                            |
 | start any task (skills, parallel agents, git) | working.md     | always loaded                           |
 | think about, plan or discuss the research     | research.md    | always loaded                           |
+| write any reply to the user                   | communication.md | always loaded                         |
 | say a task is done                            | done.md        | always loaded                           |
 
 ## Skills (.claude/skills/)
 - add-rule: whenever the user asks to add, change or remember a rule. Rules never go into this file.
 - new-stage: whenever a new pipeline stage is added.
 - cluster: whenever work touches the Explorer cluster (connect, submit, watch, bring results back, rebuild after the purge).
+- feedback: whenever the user corrects Claude or repeats a complaint; makes the rule that failed concrete.
 
 Subagents may not receive these files: when delegating, name the files they must read first.

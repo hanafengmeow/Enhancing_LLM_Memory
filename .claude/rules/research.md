@@ -3,6 +3,8 @@
 For every proposal, plan, experiment design and answer about the research. Sources at the end.
 
 ## Before proposing anything
+- Every part of a plan says how it serves the research goal: making a model recall long-tail knowledge it holds but cannot retrieve, tested on paper authorship (it picks the true author list among options but cannot name the authors). Measuring recognition is a tool for choosing papers, never a goal; keep the user's definitions unless the user agrees to change them. (2026-10-13: user, plan v2 drifted)
+- Scope is steering only: no plans for, or coordination with, the teammates' directions. (2026-10-13: user)
 - State the question it answers, the hypothesis, the result that would refute it, and the decision that result changes; if it changes no decision, drop it or label it time-boxed exploration. (2026-10-13: user; Platt, Popper)
 - Keep asking "why" until the answer reaches the project goal (the model names authors it recognises) and the next milestone; say so when a step serves neither. (2026-10-13: user)
 - Place every question in the whole experiment first: what it depends on, what depends on it, what changes downstream; never answer only the literal question. (2026-10-13: user)
@@ -15,6 +17,7 @@ For every proposal, plan, experiment design and answer about the research. Sourc
 - Explain each option with a concrete worked example from our data. (2026-10-07: user)
 
 ## While designing
+- For every design choice (a rule, a threshold, a score, a filter, a normalisation, a shortcut), write next to it: why this way, what research value it adds, and what possibly valuable information it discards; keep information (report it) rather than filter it unless the cost is real. (2026-10-13: user)
 - Write the decision tree before running: for each plausible outcome (works, null, harmful), the next step and which outputs of this run it uses. (2026-10-13: user, "think ten steps ahead"; Platt, Klein)
 - Every steering comparison has no steering, a prompting baseline, and a null from many random directions of matched norm, plus a label-shuffled vector when the vector comes from labels. (2026-10-13: Adebayo et al. 2018; AxBench)
 - Measure the target behaviour (true authors named in free generation), not only a proxy (MC accuracy, log p), and say how the two could diverge. (2026-10-13: Pres et al. 2024; Nanda 2025)

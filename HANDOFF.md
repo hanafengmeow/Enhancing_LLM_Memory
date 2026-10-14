@@ -31,8 +31,10 @@
 ## Next
 1. CAA redesign (user, 2026-10-13): the first CAA experiment is redone from scratch; the 10/8 cluster runs
    were only a cluster test, not used. Plan v2 drifted toward measuring recognition (user, 10/13) and is
-   withdrawn; plan v3 (docs/discussions/caa/plan_v3.md, steering only) waits for the user's OK on four
-   questions. Nothing has run and no new code exists. Every GPU job is shown to the user first.
+   withdrawn; plan v3 revision 2 (docs/discussions/caa/plan_v3.md + plan_v3_code.md, steering only) waits for
+   the user's OK on six points. Nothing has run and no new code exists. Every GPU job is shown to the user first.
+   References mapped to steps: docs/references/README.md. New always-loaded rule: communication.md; new skill:
+   feedback.
 2. Steps 1-2 of plan v3 (open question and the improved multiple choice on the cluster, all 9,108 papers) replace
    the plain Step 1 run (config/experiments/filter_cluster_full.yaml) if the user approves plan v3.
 
@@ -57,7 +59,7 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
   download_models.sh; results leave scratch as soon as a job ends (.claude/rules/cluster.md).
 
 ## Links
-- Plan (Lark): https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g
+- Team plan from before the proposal (Lark): https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g
 - Team tracker for the advisor (Google Doc, tab "Team Tracker"; copied from the Lark tracker page on 2026-10-08 without its Plan/Gantt section): https://docs.google.com/document/d/156954reCTw6X8a25PasUAsXsRt2u_hEwzIOIczck8eI/edit?tab=t.0
 - Earlier conversation (48 MB, search it, do not read it whole): ~/.claude/projects/-Users-hanafeng-Desktop-NEU-Capstone-Enhancing-LLM-Memory/c133bf88-397b-416c-b7ad-bc67e1a37be5.jsonl
 - Course milestones: Intro + Related Work PDF 10/14 (Canvas; earlier than the syllabus suggests), Update 1 10/26 (steering vs baseline), Update 2 11/9, Update 3 11/16, draft 11/30, final report/video/GitHub 12/8, final talk 12/14.

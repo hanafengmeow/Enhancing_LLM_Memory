@@ -24,7 +24,7 @@
 | Why it matters | The submitted proposal (3.2) says the harder co-author version "will re-check the labels once the co-author lists have been collected". |
 | Options mentioned | OpenAlex instead of Semantic Scholar (in memory as of 10/7, session B 04:20; a session C review agent on 2026-10-11, marked as inference, "needs your decision" because it changes `data/prepared/`; the CAA list's plan column says "decide (OpenAlex)"). Asking the prior work's authors (Tamir, Sijia) for their cached co-author data (in memory as of 10/7, session B 04:20). |
 | Conflicts | Size: 286 items (decisions.md, HANDOFF) vs "about 200 papers" of co-author data (session B, 2026-10-08 08:59). Cost: one session C agent listed OpenAlex among paid services ("billed per request"), while another agent and the assistant called it a free API (K-Dense `paper-lookup` uses 18 free scholarly APIs including OpenAlex, no keys). Not checked. |
-| Open | Not decided. Changing `data/prepared/` needs the user's decision. |
+| Open | Not decided. Changing `data/prepared/` needs the user's decision. Cost checked 2026-10-14: OpenAlex is free for lookups and about $0.91 for the whole fetch against a free key's $1/day; Semantic Scholar's paper-batch and author-papers endpoints work without a key (about 10 h); see docs/discussions/caa/plan_v3_code.md section 9. |
 
 ## 4. Other small items found in the sources
 
