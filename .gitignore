@@ -40,3 +40,6 @@ data/runs/vectors/**/diffs_*.pt
 # Per-paper tune states of the vectors stage (states_tune.pt, about 400 MB for a 32B model): kept on scratch and the
 # laptop; to go into git it must be sharded under 50 MB per file (GitHub refuses files over 100 MB).
 data/runs/vectors/**/states_tune.pt
+
+# Worktrees of isolated agents (throwaway copies of the repo)
+.claude/worktrees/
