@@ -1,5 +1,14 @@
 # Handoff (updated 2026-10-13)
 
+## Waiting for the user (2026-10-14)
+- D3 (Introduction + Related Work PDF) is due today, Wed 10/14 23:59 (Canvas); where to write it is undecided
+  (docs/discussions/writing/).
+- Plan v3 revision 2: the seven points in docs/discussions/caa/plan_v3.md section 12, plus the ten code changes
+  in plan_v3_code.md section 12. No code is written before the OK.
+- Co-author data: fetch now with the keyless Semantic Scholar script (about 10 h in the background) or later.
+- Plugins Research integrity and Research Desk: not installed yet (ListPlugins, 2026-10-14).
+- After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
+
 ## Now
 - The reorganisation is done (batch 1 and batch 2, 2026-10-08): the code, scripts, tests and data
   follow .claude/rules/. Batch 1 changed no outputs: the Qwen3-32B filter summaries and split v1 were

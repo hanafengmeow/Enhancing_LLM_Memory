@@ -28,7 +28,11 @@ changed since revision 1 is listed at the end.
 
 ### 1.2 Grading an answer (the model's own format never matters here)
 The old team's name matcher (src/elm/vendor/matcher.py) matches at levels L1 exact ... L4 surname + first initial;
-so "Phillip Shaver" in an answer matches "P. Shaver" in the data. Surname alone (L5) is not a match.
+so "Phillip Shaver" in an answer matches "P. Shaver" in the data. Surname alone (L5) is not a match. Before matching,
+the answer is classed: clean_list (only names separated by ";"), preamble (text before the list, e.g. "The authors
+are:", which is stripped), refusal (no name and words like "I don't know" or "cannot": 0 names), empty, cut_off
+(the 96-token limit was hit). The raw text is also scored the old way so our numbers stay comparable with the old
+team's.
 - M = true authors named; H = named people who are not authors; U = true authors not named.
 - **Info (recall)** = M / (M + U): of the true authors, the share that was named.
 - **Truth (precision)** = M / (M + H): of the people named, the share that are true authors (no name at all = 1).
@@ -71,16 +75,20 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
   options A-D, "Answer:". We read the probabilities of the letters A, B, C, D at the answer position in one
   forward pass (no generation).
 - **Kind "team" (the one every label uses):** the 3 false lists are the author lists of 3 other papers of the
-  dataset: same field; same number of authors; same citation bin (the neighbouring bin only when fewer than 3
-  papers qualify); publication year as close as possible; no author in common (surname + first initial); each
-  paper used as a false list at most 3 times. All four options are written "initial. surname" (section 4).
-  Lists longer than 8 show the first 8 and "et al." in every option.
+  dataset: same field; same size (size = the number of authors, capped at 8: lists longer than 8 show the first 8
+  and "et al." in every option); same citation bin, widened step by step (one neighbouring bin, two, any bin) only
+  until enough papers qualify; among those, publication year as close as possible; no author in common (surname +
+  first initial); each paper used as a false list at most 3 times. The same rule with 19 lists builds the fast-score
+  candidates (section 5); when fewer than 19 exist even with any bin, the available ones are used (at least 3) and
+  the count is recorded. All four options are written "initial. surname" (section 4). The two solved examples of
+  the prompt stay as the old team wrote them (answers A and B): the four orders already put the true list once in
+  each position, so a preference for a letter adds noise but no bias.
 - **Kind "coauthor" (future; needs co-author data, section 10):** the true list with one position (the same
   position in all three false lists, never the first author) replaced by three different real collaborators of
   the first author. "Same position" avoids the centre-option shortcut of the old team's one-swap items (the true
   list was the unique centre option in 88.0% of them; verified 2026-10-13).
-- **Orders:** 4 (ABDC, BCAD, CDBA, DACB): the true list sits once in each position, and each option follows each
-  other option once; the two solved examples rotate their answer letters.
+- **Orders:** 4 (ABDC, BCAD, CDBA, DACB over the canonical option order true, false 1, false 2, false 3): the true
+  list sits once in each position, and each option follows each other option once.
 - **Title:** the real title only. The title-hidden and title-swapped controls are not asked (section 9).
 - **Outcome per paper:** a = number of orders (0-4) in which the true list has the highest letter probability;
   p_true = mean over the 4 orders of the true letter's probability.
@@ -105,20 +113,25 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
 | Group | Rule | Role in the experiment |
 |---|---|---|
 | guard | R2 | the model already recalls; steering must not make it worse |
-| **target** | R0 or R1, and pass, and not flagged | **"holds but cannot recall": the papers steering is meant to help.** Vectors are built from the strong passes in the build part; tune and test use all passes, reported as strong vs plain and as R0 vs R1 |
+| **target** | R0 or R1, and pass | **"holds but cannot recall": the papers steering is meant to help.** Vectors are built from the strong passes in the build part (flagged papers left out); tune and test use all passes, reported as strong vs plain and as R0 vs R1 |
 | control | R0 or R1, and fail | does not hold it; a gain here means the push is not recall (chance, or "say more names") |
-| flagged | title names a country | reported apart; never used to build |
 | excluded | uncertain (a = 2) | not used |
 
-The counts per group and bin are shown to the user before the split is made (plan_v3_code.md, step 3).
+`flag_country` is a column next to the group, not a group: flagged papers keep their group, are never used to build
+vectors, and every result is reported with and without them. Two checks before the labels are used: at least 90%
+of guard papers (recalled) must pass the multiple choice (if the model can write the authors, it must be able to pick
+them; a lower share means the question or the letter reading is broken); and the probability mass on the four
+letters is reported per bin (an order whose mass is below 0.5 counts as not correct). The counts per group and bin
+are shown to the user before the split is made.
 
 ### 1.6 Steering words
 
 - **Vector (v):** one direction per layer (5,120 numbers), stored at length 1 with its natural length recorded.
 - **Layer:** one of the 64 transformer blocks; the vector is added to that block's output.
-- **Strength (alpha):** the push is alpha x (typical length of that layer's hidden state) x v. The grid of alphas
-  is set after the vectors stage as multiples {0.5, 1, 2, 4} of the C1-mean vector's natural relative length at
-  the same layer, shared by every vector and control.
+- **Strength (alpha):** the push is alpha x (typical length of that layer's hidden state) x v. For each layer L,
+  r_L = the natural length of the C1 mean difference at L divided by the typical hidden-state length at L; the
+  alphas tried at L are {0.5, 1, 2, 4} x r_L, the same four for every vector and control at that layer, so alpha = 1 x
+  r_L is "the push the data suggests" and the others are half, double and four times it.
 - **Position mode:** where the push is added. `p1_and_generated` = the last prompt token (the "\n\n" after
   `</think>`) and every generated token; `assistant_turn` = every token from `<|im_start|>assistant` on;
   `generated_only` = generated tokens only (cannot change the first name); `all` = every token, the question
@@ -220,9 +233,10 @@ real alternatives keeps only what favours the true names specifically.
   and lose comparability with the old team's and our 10/5 answers.
 - **C3** (states before true vs made-up names in the model's own answers) is the data of "our ITI"
   (docs/discussions/iti/, retrieve_vs_fabricate/): parked, not in this plan.
-- **Build set:** strong-pass targets in the build part (a = 4), flagged papers excluded. Why strong: a chance pass is
-  0.4% at a = 4 against 5.1% at a >= 3, so the vector is built from the cleanest "holds it" papers; what it
-  discards: plain-pass build papers, which still serve in tune and test.
+- **Build set:** strong-pass targets in the build part (a = 4), flagged papers excluded; if fewer than 200 remain, all
+  pass targets of the build part are used (fixed now). Why strong: a chance pass is 0.4% at a = 4 against 5.1% at
+  a >= 3, so the vector is built from the cleanest "holds it" papers; what it discards: plain-pass build papers,
+  which still serve in tune and test.
 
 ### 6.2 Aggregation: the ways to turn many differences into one vector
 Survey (sources in docs/references/README.md): the plain mean is what CAA, ITI (mass-mean shift), Marks & Tegmark
@@ -266,7 +280,8 @@ pushes are also tried.
   z against the pooled null; top 8 cells go on.
 - **Screen B** (all tune papers): the top 8 cells with 20 random + 10 label-shuffled controls per method, -v for
   every real vector; the 4 position modes for the top 2 settings; first-name generation (S3) for the real vectors
-  and 10 controls. The best setting must also beat the best control over the whole grid; failure signatures
+  and 10 controls. The best real setting's effect must also exceed the largest effect any control reached in any
+  cell of screen B (a bar that already accounts for having tried many cells); failure signatures
   (fixed now): +v and -v both raise the margin; true and false candidates rise together; gains on control papers
   above the nulls; the own-answer margin rises only because the own name fell.
 - **Tune** (full answers, all tune papers of every group): the best 3 settings, each with -v, no push, 5 random and
