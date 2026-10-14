@@ -10,8 +10,9 @@ from elm.common import runs  # noqa: E402
 from elm.common.config import ConfigError  # noqa: E402
 from elm.common.files import sha256_file  # noqa: E402
 from elm.stages.steer import pipeline  # noqa: E402
-from elm.stages.steer.results import (ANSWER_KEYS, BASELINE, FIRST_NAME_KEYS, GRID_FILE, SCORE_KEYS, iter_scores,  # noqa: E402
-                                      list_shards, load_grid, load_kept_settings, load_rows, load_scores_index, load_summary)
+from elm.stages.steer.results import (ANSWER_KEYS, BASELINE, FIRST_NAME_KEYS, GRID_FILE, RERUN_KEYS, SCORE_KEYS,  # noqa: E402
+                                      iter_scores, list_shards, load_grid, load_kept_settings, load_rows, load_scores_index,
+                                      load_sign_table, load_summary, load_summary_by_group)
 
 GRID = {"methods": ["c1"], "aggregations": ["mean", "pca"], "layers": [1], "alphas": "multiples", "alpha_multiples": [1, 2],
         "n_random_controls": 2, "batch_size": 8}
@@ -47,12 +48,17 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     assert index["shards"][1]["sha256"] == sha256_file(list_shards(out)[1]) and index["shards"][1]["layer"] == 1
     card = runs.read_run_card(out)
     assert card["status"] == "complete" and card["mode"] == "score" and card["n_papers"] == 3 and card["settings"]["grid"] == GRID
+    assert card["n_target_papers"] == 1 and card["n_papers_by_group"] == {"control": 1, "guard": 1, "target": 1}
     assert card["upstream_runs"] == [runs.run_ref(toy.vectors)] and card["split_name"] == "toy"
     summary = load_summary(out, "score")
     assert set(summary["metric"]) == {"margin_all", "margin_pos1", "margin_any_first", "own_margin"}
-    assert (summary[summary["metric"] != "own_margin"]["n"] == 3).all() and (summary[summary["metric"] == "own_margin"]["n"] == 0).all()   # no own first name
+    assert (summary[summary["metric"] != "own_margin"]["n"] == 1).all() and (summary[summary["metric"] == "own_margin"]["n"] == 0).all()   # the one tune target; no own first name
+    by_group = load_summary_by_group(out, "score")
+    assert set(by_group["group"]) == {"target", "guard", "control"} and (by_group[by_group["metric"] != "own_margin"]["n"] == 1).all()
+    assert summary[summary["metric"] == "margin_all"]["control_z_cell"].notna().sum() == 4                 # every real setting has a control-paper z (a control among 2 has one other: no z)
+    assert load_sign_table(out, "score").empty                                                          # no -v in this grid
     kept = load_kept_settings(out)
-    assert len(kept["settings"]) == 1 and kept["settings"][0]["kind"] == "real"
+    assert len(kept["settings"]) == 1 and kept["settings"][0]["kind"] == "real" and kept["settings"][0]["sign"] == 1
     before = [p.read_bytes() for p in list_shards(out)]
     pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "screen"), split_tag="toy",
                        papers=PAPERS, grid=GRID, keep={"metric": "margin_all", "beats_all_controls": False, "top_settings": 1})
@@ -71,18 +77,26 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     names = load_rows(second, "first_name")
     assert len(names) == 3 * len(g2) and all(tuple(r) == FIRST_NAME_KEYS for r in names.to_dict("records"))
     assert set(load_summary(second, "first_name")["metric"]) == {"any_true_first", "fa1"}
+    sign = load_sign_table(second, "first_name")
+    assert len(sign) == 2 * 2 and (sign["sign"] == 1).all() and set(sign["minus_setting_id"]) == {s["setting_id"] for s in real if s["sign"] == -1}
+    assert all(s["sign"] == 1 for s in load_kept_settings(second)["settings"])                          # -v is never kept
     assert runs.read_run_card(second)["upstream_runs"] == [runs.run_ref(toy.vectors), str(out)]
 
 
-def test_answers_mode(patched, toy):
+def test_answers_mode_with_the_rerun_of_cut_off_answers(patched, toy):
+    grid = {**GRID, "aggregations": ["mean"], "alpha_multiples": [2], "n_random_controls": 1, "rerun_cut_off": 160}
     out = pipeline.run_steer("answers", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "answers"), split_tag="toy",
-                             papers={"parts": ["tune"], "groups": ["target"]}, grid={**GRID, "aggregations": ["mean"], "alpha_multiples": [2],
-                                                                                     "n_random_controls": 1}, limit=1)
+                             papers={"parts": ["tune"], "groups": ["target"]}, grid=grid, limit=1)
     rows = load_rows(out, "answers")
     assert len(rows) == 3 and set(rows["setting_id"]) == {s["setting_id"] for s in load_grid(out)}
     assert all(tuple(r) == ANSWER_KEYS for r in rows.to_dict("records")) and (rows["n_tokens"] <= 96).all()
-    assert set(load_summary(out, "answers")["metric"]) >= {"info", "truth", "f1", "hr2", "fa1", "n_names"}
-    assert runs.read_run_card(out)["settings"]["limit"] == 1 and (out / GRID_FILE).exists()
+    cut = rows[rows["finish_reason"] == "length"]
+    assert len(cut) >= 1, "the tiny random model never writes an end token in 96 tokens"
+    assert cut[RERUN_KEYS[0]].map(lambda t: isinstance(t, str)).all() and cut[RERUN_KEYS[1]].isin([0, 1]).all()
+    assert rows[rows["finish_reason"] != "length"][list(RERUN_KEYS)].isna().all().all()
+    assert set(load_summary(out, "answers")["metric"]) >= {"info", "truth", "f1", "hr2", "fa1", "n_names", "info_strict"}
+    assert runs.read_run_card(out)["settings"]["grid"]["rerun_cut_off"] == 160 and (out / GRID_FILE).exists()
+    assert runs.read_run_card(out)["settings"]["limit"] == 1
 
 
 def test_run_steer_stops_before_loading_on_bad_inputs(toy, monkeypatch):
@@ -96,3 +110,5 @@ def test_run_steer_stops_before_loading_on_bad_inputs(toy, monkeypatch):
         pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", papers={"parts": ["test"], "groups": ["target"]}, grid=GRID)
     with pytest.raises(runs.UpstreamError, match="made with"):
         pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-32b", split_tag="toy", grid=GRID)
+    with pytest.raises(ConfigError, match="rerun_cut_off"):                                    # the plan's budget is 160
+        pipeline.run_steer("answers", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", grid={**GRID, "rerun_cut_off": 200})

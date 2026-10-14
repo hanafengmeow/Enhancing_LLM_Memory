@@ -70,7 +70,8 @@ def test_groups():
     assert rules.group("R0", "pass") == TARGET and rules.group("R1", "strong") == TARGET
     assert rules.group("R0", "fail") == CONTROL and rules.group("R1", "fail") == CONTROL
     assert rules.group("R0", "uncertain") == EXCLUDED
-    assert rules.group("R2", "incomplete") == rules.group("R0", "incomplete") == EXCLUDED
+    assert rules.group("R0", "incomplete") == rules.group("R1", "incomplete") == EXCLUDED
+    assert rules.group("R2", "incomplete") == GUARD                              # a recalled paper needs no multiple choice
 
 
 def _table(floor_a, other_a=(4, 3, 2, 1, 4), p_true=0.9, complete=True):
@@ -117,8 +118,9 @@ def test_incomplete_papers_are_excluded_under_both_rules_and_left_out_of_the_rat
     t.loc[t["paper_id"].isin(["f0", "o0", "o4"]), "mc_orders_complete"] = False   # a floor pass, a target, the guard
     df, checks = rules.apply_rules(t, R)
     s = df.set_index("paper_id")
-    for pid in ("f0", "o0", "o4"):
+    for pid in ("f0", "o0"):
         assert s.loc[pid, ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", EXCLUDED] * 2
+    assert s.loc["o4", ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", GUARD] * 2
     assert checks["incomplete"] == {"n": 3}
     assert checks["floor"]["n"] == 4 and checks["floor"]["pass_rate"] == pytest.approx(1 / 3)   # f1 of f1, f2, f3
     assert checks["known_positive"] == {"n_guard": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}

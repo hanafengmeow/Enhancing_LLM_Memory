@@ -73,7 +73,7 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 | Configs | one pass: config/experiments/steer_v3_screen_a.yaml with `papers: all tune` and full controls; two rounds: steer_v3_screen_a.yaml (300 papers, 10 random per cell, keep 16 cells) then steer_v3_screen_b.yaml (`from_run` = screen A, full controls, -v, 4 position modes for the top 2, first-name mode). If segment 3b chose the first-name score: `grid.mode: first_name` and `keep.metric: any_true_first` in these files, and the chain length from the first-name speed |
 | Commands | `scripts/cluster/submit.sh --chain N --mail --name v3-screen-a scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml` (N from the speed test); then screen B the same way |
 | Outputs | data/runs/steer/<id>_v3-screen-a/ (score mode: scores/<layer>_<position>.jsonl shards, every paper x setting, with scores/index.json; first-name mode: first_names.jsonl; summary_*.csv; kept_settings.json), <id>_v3-screen-b/ (+ first_names.jsonl) |
-| Then on the laptop | the summary tables with the user: which settings beat all their controls, the best-control bar, the failure signatures; the 3 settings for segment 5 are those kept by screen B's rule |
+| Then on the laptop | the summary tables with the user (effects on the tune targets only): z within the cell, which settings beat all their controls (reported, not the filter), the best-control bar, the failure signatures (+v against -v in `summary_score_sign.csv`, `control_z_cell`); the 3 settings for segment 5 are those kept by screen B's rule |
 | Stop if | no real setting beats the best control over the grid: report the null and stop CAA |
 
 ## Segment 5: tune generation (about 10-12 h, chain of 2)

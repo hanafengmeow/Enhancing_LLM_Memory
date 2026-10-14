@@ -11,11 +11,11 @@ a new run in minutes.
 |---|---|---|
 | recall level | R0: m = 0; R1: m >= 1 and HR2 > 0.5; R2: HR2 <= 0.5 (`recall_failure_threshold`) | `recall_level` |
 | orders won | a = orders in which the true letter has the highest probability AND the order's letter mass >= `letter_mass_min` | `mc_team_a` |
-| complete orders | a label needs exactly 4 distinct `order_index` values of kind `team`; fewer (none at all included), more or a duplicate -> `incomplete`, excluded under both rules, counted per bin | `mc_team_outcome = incomplete`, `n_incomplete`, `run.json -> checks.incomplete` |
+| complete orders | a label needs exactly 4 distinct `order_index` values of kind `team`; fewer (none at all included), more or a duplicate -> `incomplete`: no outcome, counted per bin; an R0/R1 paper is then excluded under both rules, an R2 paper stays a guard (the open answer alone makes a guard; the guard group needs no multiple choice) | `mc_team_outcome = incomplete`, `n_incomplete`, `run.json -> checks.incomplete` |
 | outcome (plain rule) | strong a = 4; pass a >= 3; uncertain a = 2; fail a <= 1 | `mc_team_outcome` |
-| outcome (tightened rule) | a pass needs a = 4 and p_true >= 0.5 (`tightened`); a = 2 or 3 is uncertain; fail a <= 1. Always written next to the plain one; nothing is relabelled | `mc_team_outcome_tight` |
-| floor check | the pass rate of the floor bin (`0-2`, papers almost never recalled) is recorded under both rules; `exceeded` says whether the plain rate is above `floor_max_pass_rate` (then the `_tight` labels are the ones to prefer) | `run.json -> checks.floor` |
-| group | guard = R2; target = R0 or R1 and a pass; control = R0 or R1 and fail; excluded = uncertain or incomplete; once per rule | `group`, `group_tight` |
+| outcome (tightened rule) | a pass needs a = 4 and p_true >= 0.5 (`tightened`). `uncertain` covers a = 2, a = 3, and a = 4 with p_true < 0.5: a paper that wins every order with a low probability for the true letter is kept as uncertain (excluded from every group), not turned into a fail (a control paper must not hold the knowledge, and such a paper may), and not kept as a pass (the win is too weak to build a vector from). Fail stays a <= 1. Always written next to the plain one; nothing is relabelled | `mc_team_outcome_tight` |
+| floor check | the pass rate of the floor bin (`0-2`, papers almost never recalled) is recorded under both rules; `exceeded` says whether the plain rate is above `floor_max_pass_rate`: then (plan v3 1.4 and 9b) the known-positive and letter-mass checks are read first, and if both pass the `_tight` labels are the ones the vectors are built from, both labels reported | `run.json -> checks.floor` |
+| group | guard = R2 (whatever the multiple choice says, incomplete included); target = R0 or R1 and a pass; control = R0 or R1 and fail; excluded = R0 or R1 and uncertain or incomplete; once per rule | `group`, `group_tight` |
 | known-positive check | the share of complete guard papers that pass (plain rule) must reach `known_positive_min_pass_rate`; a lower share is reported with a warning (the question or the letter reading is suspect), the run still completes | `run.json -> checks.known_positive` |
 | letter-mass check | the share of orders whose letter mass is below `letter_mass_min` must stay at or below `low_mass_max_share`; a higher share means the model does not answer with a letter | `run.json -> checks.letter_mass` |
 | checks passed | true only when the known-positive and the letter-mass checks both passed (a check that could not run, e.g. without guard papers, is not a pass); the split stage refuses a label run whose value is false unless `--allow-failed-checks` is given | `run.json -> checks_passed` |
@@ -28,7 +28,7 @@ lost), p_true = 0.625, p_min = 0.4, margin = 0.35, outcome pass, group **target*
 rule (a = 3 is not enough) `mc_team_outcome_tight` = uncertain and `group_tight` = excluded. Both are
 written; if the 0-2 bin had a pass rate of 14%, `checks.floor.exceeded` would be true and the `_tight`
 columns would be the labels to use. A paper whose filter run holds only 3 of its 4 orders gets
-`incomplete` and excluded under both rules, whatever its recall level. If the same paper is one of
+`incomplete` and, unless it is R2 (then it is a guard), excluded under both rules. If the same paper is one of
 the 500 with a second draw and wins only 1 of its 4 `team_b` orders, `mc_team_b_outcome` = fail,
 `pass_agree` = one, `strong_both` = False, `group_both` = excluded (its `group` stays target): a pass
 that depends on which three teams were drawn. A model that prefers one of the four teams for reasons
@@ -85,7 +85,7 @@ is labelled if it has an open answer; without exactly 4 distinct team orders its
 | `margin_any_first` | paper_labels.csv | max over true authors written alone as the first name, minus the same false mean. Empty without `author_first` rows. |
 | `own_margin` | paper_labels.csv | log p(true first author) - log p(the model's own first name). Empty without candidate -1. |
 | `group` | paper_labels.csv | `guard`, `target`, `control` or `excluded` under the plain rule. |
-| `mc_team_outcome_tight` | paper_labels.csv | The outcome under the tightened rule (a pass needs a = 4 and p_true >= `tightened.min_p_true`; a = 2 or 3 is uncertain); `incomplete` is the same under both rules. |
+| `mc_team_outcome_tight` | paper_labels.csv | The outcome under the tightened rule (a pass needs a = 4 and p_true >= `tightened.min_p_true`; a = 2, a = 3, and a = 4 with a lower p_true are uncertain); `incomplete` is the same under both rules. |
 | `group_tight` | paper_labels.csv | The group under the tightened rule (from `mc_team_outcome_tight`). |
 | `bin` | bin_table.csv | Citation bin; last row `all`. |
 | `n` | bin_table.csv | Papers in the bin. |

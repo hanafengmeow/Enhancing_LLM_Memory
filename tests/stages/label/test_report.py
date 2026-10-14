@@ -33,11 +33,11 @@ def test_bin_table_counts_per_level_outcome_and_group(toy):
     assert b[["n_guard_tight", "n_target_tight", "n_control_tight", "n_excluded_tight"]].tolist() == [2, 0, 1, 3]
     assert b["pass_rate_tight"] == pytest.approx(2 / 6) and b["guard_pass_rate_tight"] == 1.0
     assert table.loc["0-2", "pass_rate"] == pytest.approx(1 / 12) and math.isnan(table.loc["0-2", "guard_pass_rate"])
-    # the incomplete papers: counted, excluded under both rules, out of the rates
+    # the incomplete papers: counted, out of the rates, excluded under both rules unless recalled (d1 is R2: guard)
     d = table.loc["3-4"]
-    assert d[["n", "n_incomplete", "n_excluded", "n_excluded_tight", "n_R2"]].tolist() == [3, 3, 3, 3, 1]
+    assert d[["n", "n_incomplete", "n_excluded", "n_excluded_tight", "n_R2", "n_guard"]].tolist() == [3, 3, 2, 2, 1, 1]
     assert math.isnan(d["pass_rate"]) and math.isnan(d["guard_pass_rate"]) and math.isnan(d["pass_rate_tight"])
-    assert table.loc["all", "n"] == 24 and table.loc["all", "n_guard"] == 3 and table.loc["all", "n_incomplete"] == 3
+    assert table.loc["all", "n"] == 24 and table.loc["all", "n_guard"] == 4 and table.loc["all", "n_incomplete"] == 3
     assert table.loc["all", "pass_rate"] == pytest.approx((table.loc["all", "n_strong"] + table.loc["all", "n_pass"]) / 21)
     # the second draw per bin: 0-2 has a01 (agrees, both constant -> no kappa); 257-512 has b1, b2, b3, b6, all
     # disagreeing (kappa -1); 4097+ has c2 (incomplete, not compared) and c3; 3-4 has d1 (not compared)

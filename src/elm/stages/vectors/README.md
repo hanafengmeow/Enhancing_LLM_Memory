@@ -90,15 +90,15 @@ test only warns about another model).
 | `n_papers` | manifest.csv | Build papers the vector was aggregated from. |
 | `layer` | manifest.csv, typical_norm.csv, checks.csv | Decoder layer (0 = the first); the vector is added to that layer's output. |
 | `natural_norm` | manifest.csv | The vector's L2 norm at that layer before scaling to 1 (pca: the mean absolute projection of the differences onto the direction). |
-| `typical_norm` | typical_norm.csv | Median L2 norm of the hidden state at the last prompt token and at the generated positions of `n_typical_papers` open prompts, pooled: the unit of the steer stage's alpha (`alpha_abs = alpha x typical_norm`). |
+| `typical_norm` | typical_norm.csv | Median L2 norm of the hidden state at the last prompt token and at the generated positions of `n_typical_papers` open prompts, pooled: the unit of the steer stage's alpha (`alpha_abs = alpha x typical_norm`). The model's own answer is joined to the prompt by the gap stage's rule (`llm.scoring.candidate_tokens`: the prompt's token ids must stay unchanged, else the answer is tokenised apart; `norms.joined_ids`), so the last prompt token is the one the model saw. |
 | `last_prompt` | typical_norm.csv | The median over the last prompt tokens alone. |
 | `generated` | typical_norm.csv | The median over the generated positions alone (empty when no answer had a token). |
 | `n_positions` | typical_norm.csv | Positions behind `typical_norm` (last prompt tokens + generated positions). |
-| `check` | checks.csv | `split_half`, `separation`, `cosine_aggregations` or `cosine_methods` (defined in `checks.py`). |
-| `subset` | checks.csv | split_half: `all` build papers or `strong` (a = 4) only; separation: `tune_target` or `tune_control`; else empty. |
+| `check` | checks.csv | `split_half`, `separation`, `cosine_aggregations`, `cosine_methods` or `cosine_top_bins` (the mean vector from the build papers of the 4 highest citation bins of `prepare.bins` against the mean vector from all build papers: does the direction come from the well-cited papers alone?); defined in `checks.py`. |
+| `subset` | checks.csv | split_half: `all` build papers or `strong` (a = 4) only; separation: `tune_target` or `tune_control`; cosine_top_bins: `top_bins`; else empty. |
 | `value` | checks.csv | The check's value at that layer: a cosine (split_half, averaged over the repeats; cosines), or a separation rate (share of papers with `(pos - neg) . v > 0`; 0.5 = chance). |
-| `n` | checks.csv | Repeats (split_half), papers (separation), build papers (cosines). |
-| `other` | checks.csv | The second aggregation (cosine_aggregations), `<run ref>:<aggregation>` (cosine_methods), `strong` for a separation rate of the vector built from the strong build papers only; else empty. |
+| `n` | checks.csv | Repeats (split_half), papers (separation), build papers (cosines; cosine_top_bins: the build papers in the top bins). |
+| `other` | checks.csv | The second aggregation (cosine_aggregations), `<run ref>:<aggregation>` (cosine_methods), `strong` for a separation rate of the vector built from the strong build papers only, the bins joined with `,` (cosine_top_bins); else empty. |
 | `paper_id` | build_false_lists.jsonl | The build target the line belongs to. |
 | `lists` | build_false_lists.jsonl | Its false lists (up to 3), each a list of names in the shared "initial. surname" format; `[]` when the pool holds no fitting source (the paper is skipped). |
 | `sources` | build_false_lists.jsonl | The papers whose teams the lists are, in the same order (with `negatives: build_pool` all build-part papers; with `measure_items` the item's `false_sources`). |

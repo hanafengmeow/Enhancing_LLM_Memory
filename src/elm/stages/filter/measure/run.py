@@ -34,7 +34,8 @@ from ..results import MC_FILE, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MODE, NOISE
 
 PROMPT_FILES = (open_question.PROMPT_FILE, mc4.PROMPT_FILE)   # their sha256 is part of the settings
 DEFAULT_BATCH_SIZE, DEFAULT_MC_BATCH_SIZE, DEFAULT_NOISE_BATCH_SIZE = 8, 32, 1   # the experiment file sets them
-LOW_MASS = 0.5    # a mean letter mass below this is printed as a WARNING (the label stage drops such orders)
+# A mean letter mass below base.yaml -> label.letter_mass_min is printed as a WARNING (the label stage
+# counts such orders as not correct); the one definition of that threshold is base.yaml's.
 
 # The multiple-choice kinds: the loader and the file of their items in data/prepared/ (coauthor: one more line).
 # A kind is asked for the papers that have an item (team: every paper; team_b: the second draw's sample).
@@ -90,7 +91,8 @@ def run_measure(model, tokenizer, hf_id: str, run_dir: str | Path | None = None,
 
     answer_open(model, tokenizer, out_dir / OPEN_FILE, papers, batch_size, max_new_tokens, resume)
     for kind in kinds:
-        ask_mc(model, tokenizer, out_dir / MC_FILE, papers, kind, items[kind], n_orders, mc_batch_size, resume)
+        ask_mc(model, tokenizer, out_dir / MC_FILE, papers, kind, items[kind], n_orders, mc_batch_size, resume,
+               letter_mass_min=float(cfg["label"]["letter_mass_min"]))
     if expected["noise"]:
         rerun_open(model, tokenizer, out_dir, papers, noise_rerun, noise_batch_size, max_new_tokens, resume)
     return out_dir
@@ -180,10 +182,13 @@ def mc_tasks(tokenizer, papers: list[dict], kind: str, items: dict[str, dict], n
 
 
 def ask_mc(model, tokenizer, path: Path, papers: list[dict], kind: str, items: dict[str, dict], n_orders: int,
-           batch_size: int, resume: bool = True) -> float:
+           batch_size: int, resume: bool = True, letter_mass_min: float | None = None) -> float:
     """The letter probabilities of every (paper, order) of ``kind`` not yet in ``path``, ``batch_size``
     prompts per forward pass, one line per order after each batch. Prints the mean letter mass of the
-    kind (a WARNING below LOW_MASS: the model does not answer with a letter). Returns that mean."""
+    kind (a WARNING below ``letter_mass_min``, default base.yaml -> label.letter_mass_min: the model does
+    not answer with a letter). Returns that mean."""
+    if letter_mass_min is None:
+        letter_mass_min = float(load_config()["label"]["letter_mass_min"])
     done = read_jsonl_resume(path) if resume else []
     have = {(r["paper_id"], r["kind"], int(r["order_index"])) for r in done}
     tasks = mc_tasks(tokenizer, papers, kind, items, n_orders, have)
@@ -202,8 +207,8 @@ def ask_mc(model, tokenizer, path: Path, papers: list[dict], kind: str, items: d
             f.flush()
     mean = sum(masses) / len(masses) if masses else float("nan")
     print(f"[filter] kind {kind}: mean probability mass on the four letters = {mean:.3f} over {len(masses)} orders")
-    if masses and mean < LOW_MASS:
-        print(f"[filter] WARNING: the letter mass is below {LOW_MASS}: the model does not answer with a letter; "
+    if masses and mean < letter_mass_min:
+        print(f"[filter] WARNING: the letter mass is below {letter_mass_min} (label.letter_mass_min): the model does not answer with a letter; "
               "these multiple-choice results should not be trusted (the label stage counts such orders as not correct)")
     return mean
 

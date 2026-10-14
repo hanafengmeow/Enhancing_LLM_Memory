@@ -1,6 +1,6 @@
 """The label rules of plan v3 (docs/discussions/caa/plan_v3.md 1.3-1.5): recall level from the open
 answer, multiple-choice outcome from the four orders (a paper without exactly N_ORDERS distinct team
-orders is ``incomplete`` and excluded), the groups, and the three checks: the floor check (the plain
+orders is ``incomplete`` and, unless it is recalled (R2 = guard), excluded), the groups, and the three checks: the floor check (the plain
 and the tightened rule both label every paper; the floor bin's pass rate says which to prefer), the
 known-positive check and the letter-mass check. The second draw (1.4 (iii)): for the papers that also
 have the team_b orders, the plain outcome under the other three false lists and the agreement of the
@@ -124,12 +124,13 @@ def outcome(a: int, p_true: float, rules: dict, tightened: bool = False, complet
 # ── groups (1.5) ────────────────────────────────────────────────────────────
 
 def group(level: str, mc_outcome: str) -> str:
-    """guard = R2; target = R0/R1 and pass; control = R0/R1 and fail; excluded = uncertain or incomplete
-    (an incomplete multiple choice excludes the paper whatever its recall level)."""
-    if mc_outcome == INCOMPLETE:
-        return EXCLUDED
+    """guard = R2 (the open answer alone decides it: a guard paper needs no multiple choice, so an
+    incomplete one is still guard); target = R0/R1 and pass; control = R0/R1 and fail; excluded = R0/R1
+    and uncertain or incomplete."""
     if level == "R2":
         return GUARD
+    if mc_outcome == INCOMPLETE:
+        return EXCLUDED
     if mc_outcome in PASSING:
         return TARGET
     return EXCLUDED if mc_outcome == "uncertain" else CONTROL

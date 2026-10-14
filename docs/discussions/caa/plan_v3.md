@@ -129,10 +129,12 @@ preference passes both draws with probability about 1/16, and the agreement of t
 - **Floor check:** papers with 0-2 citations are almost never recalled (about 5 of 796 open answers name the true
   first author, 10/5). Their pass rate is an upper bound of the share of passes that cues, preferences and chance
   produce (not recalling does not prove not holding, so it is a bound, not a measurement). If it is
-  far above the 5.1% chance rate (say above 10%), the tightened pass rule, a = 4 and p_true >= 0.5, is the one to
-  use. Both labels are always written for every paper (`mc_team_outcome`, `group` by the plain rule;
-  `mc_team_outcome_tight`, `group_tight` by the tightened rule) and the floor pass rate is recorded; nothing is
-  replaced.
+  far above the 5.1% chance rate (say above 10%), the known-positive and letter-mass checks (section 1.5) are
+  read first: if either fails, the question or the letter reading is fixed and the papers relabelled; if both
+  pass, the tightened pass rule, a = 4 and p_true >= 0.5, gives the labels the vectors are built from
+  (`group_tight`), and both labels are reported. Both labels are always written for every paper
+  (`mc_team_outcome`, `group` by the plain rule; `mc_team_outcome_tight`, `group_tight` by the tightened rule)
+  and the floor pass rate is recorded; nothing is replaced. (The same rule in the decision tree, section 9b.)
 
 ### 1.5 Groups (one label per paper)
 
@@ -296,7 +298,7 @@ exist as variants; trained vectors (BiPO, ReFT) are a different kind; no source 
 | mean | average of the differences | the standard; comparability | nothing |
 | wmean | weight exp(c / tau), c = the paper's unsteered margin over all positions (section 5), tau = the smallest of {0.5, 1, 2} that keeps the effective number of papers >= half | papers closer to recalling may carry a cleaner direction | papers far from recalling |
 | median | per-coordinate median (true median for even counts) | robust to a few odd papers | the direction is not an average, so its meaning is less clear |
-| pca | centred: the mean difference is subtracted, then the first principal component of the differences, sign set to agree with the mean | is there one dominant axis along which the papers' differences differ, apart from their shared mean? (an uncentred PCA returns the mean direction again, and random sign flips change nothing: verified 2026-10-14) | everything outside that axis; it is a different question from "the shared direction" |
+| pca | each difference is scaled to unit length, then the mean of those unit differences is subtracted, then the first principal component is taken, with its sign set to agree with the mean (`methods/aggregation.py`) | is there one dominant axis along which the papers' differences differ, apart from their shared mean? (an uncentred PCA returns the mean direction again, and random sign flips change nothing: verified 2026-10-14) | everything outside that axis; it is a different question from "the shared direction" |
 
 All four of both methods go to the GPU screen (user, 2026-10-13); nothing is pre-selected on CPU. The CPU checks
 of 6.3 are reported next to the screen results so a win can be read together with its stability.
@@ -398,7 +400,8 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 
 | After | Outcome | Next step |
 |---|---|---|
-| labels | known-positive check fails, or the floor bin's pass rate is far above 10% | fix the question or the letter reading; relabel on CPU; no vectors until it passes |
+| labels | the floor bin's pass rate is far above 10% | first the known-positive and letter-mass checks: if either fails, fix the question or the letter reading, relabel on CPU, no vectors until it passes; if both pass, build the vectors from the tightened labels (`group_tight`) and report both labels (section 1.4) |
+| labels | the known-positive or the letter-mass check fails (floor rate normal) | fix the question or the letter reading; relabel on CPU; no vectors until it passes |
 | labels | targets for the test under about 350 | compute the smallest detectable effect with the real counts; widen to "recognised by either draw" or accept lower power, decided with the user before the split is frozen |
 | vectors | no method is stable (split-half not above the shuffled null) or specific (separation on targets not above controls) | stop the screen; report; choose the next method (ITI or BiPO) with the user |
 | proxy check | S2 does not track the Info gain | the screen selects on first-name generation; the fast score is reported only |

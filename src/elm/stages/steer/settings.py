@@ -7,7 +7,8 @@ alphas of a layer are, unless the file lists them, multiples of the natural rela
 vector at that layer (natural norm / typical norm), so alpha = 1 x r_L is "the push the data suggests".
 Controls share the cell (layer, alpha, position) of the real settings: ``random`` directions (drawn
 from the seed at run time) and ``shuffled`` vectors (read from the vectors runs by kind). ``sign`` -1
-is -v. The baseline (no push) has the id results.BASELINE.
+is -v, the sign control of the same +v setting (``is_eligible`` is False: reported, never kept). The
+baseline (no push) has the id results.BASELINE.
 """
 
 from __future__ import annotations
@@ -68,7 +69,14 @@ class Setting:
 
     @property
     def is_control(self) -> bool:
+        """A random direction or a label-shuffled vector (a null of its cell)."""
         return self.kind in CONTROL_KINDS
+
+    @property
+    def is_eligible(self) -> bool:
+        """A real vector pushed as +v: the only settings a keep rule may keep. -v (sign -1) is the sign
+        control of its +v setting: reported next to it, never kept, never counted as real."""
+        return self.kind == REAL and self.sign == 1
 
     def to_dict(self) -> dict:
         return {"setting_id": self.setting_id, "kind": self.kind, "method": self.method, "aggregation": self.aggregation,

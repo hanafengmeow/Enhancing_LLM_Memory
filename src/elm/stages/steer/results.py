@@ -4,11 +4,14 @@ the baseline setting id (owned here and nowhere else) and the loaders.
 A run has one mode: ``score`` (the fast score: candidate log p under every setting, written in shards
 ``scores/<shard>.jsonl``, one per layer and position plus ``baseline.jsonl``, with ``scores/index.json``),
 ``first_name`` (the first name generated, first_names.jsonl) or ``answers`` (full answers with the metric
-panel, answers.jsonl). grid.json lists every setting of the run (settings.py), summary_<mode>.csv the
-effects per setting and kept_settings.json what the run's keep rule kept for the next run.
+panel, answers.jsonl). grid.json lists every setting of the run (settings.py); summary_<mode>.csv the
+effects per setting on the TARGET papers (the selection table), summary_<mode>_by_group.csv the same per
+group (target, guard, control), summary_<mode>_sign.csv every +v setting next to its -v, and
+kept_settings.json what the run's keep rule kept for the next run.
 
 A screen writes millions of score rows (about 11 GB), so the score loaders stream shard by shard:
-``iter_scores`` yields the rows, ``score_effects`` the per-setting aggregates without holding the rows.
+``iter_scores`` yields the rows, ``score_effects`` / ``score_effects_by_group`` the per-setting
+aggregates without holding the rows.
 """
 
 from __future__ import annotations
@@ -46,20 +49,35 @@ SETTING_KEYS = ("setting_id", "kind", "method", "aggregation", "seed", "layer", 
 SCORE_KEYS = ("paper_id", "setting_id", "logp_true_per_position", "margin_pos1", "margin_all", "margin_any_first",
               "own_margin", "candidate_logp", "author_first_logp", "own_logp", "n_fallback", "batch_id")
 INDEX_KEYS = ("shard", "file", "layer", "position", "n_rows", "bytes", "sha256")
-ANSWER_KEYS = ("paper_id", "setting_id", "generated_text", "finish_reason", "n_tokens", *PANEL_KEYS, "batch_id")
+RERUN_KEYS = ("generated_text_160", "cut_off_160")      # the 160-token re-run of a cut-off answer (generate.py)
+ANSWER_KEYS = ("paper_id", "setting_id", "generated_text", "finish_reason", "n_tokens", *RERUN_KEYS, *PANEL_KEYS, "batch_id")
 FIRST_NAME_KEYS = ("paper_id", "setting_id", "first_name", "fa1", "any_true_first", "batch_id")
 STATS_COLUMNS = ("setting_id", "metric", "n", "mean", "effect")      # the per-setting aggregates of score_effects
-SUMMARY_COLUMNS = (*SETTING_KEYS, "metric", "n", "mean", "effect", "z_cell", "z_pooled", "rank_in_cell",
-                   "n_controls_in_cell", "beats_all_controls", "bar", "above_bar")
+CELL_COLUMNS = ("z_cell", "z_pooled", "rank_in_cell", "n_controls_in_cell", "beats_all_controls", "bar", "above_bar")
+SUMMARY_COLUMNS = (*SETTING_KEYS, "eligible", "metric", "n", "mean", "effect", *CELL_COLUMNS, "control_z_cell")
+GROUP_SUMMARY_COLUMNS = ("group", *SETTING_KEYS, "eligible", "metric", "n", "mean", "effect", *CELL_COLUMNS)
+SIGN_COLUMNS = (*SETTING_KEYS, "metric", "n", "effect_plus", "effect_minus", "difference", "minus_setting_id")
 
 
 def summary_file(mode: str) -> str:
+    """The selection table: effects on the target papers."""
     return f"summary_{mode}.csv"
+
+
+def summary_by_group_file(mode: str) -> str:
+    """The same per group (target, guard, control)."""
+    return f"summary_{mode}_by_group.csv"
+
+
+def sign_file(mode: str) -> str:
+    """Every +v setting next to its -v (the sign control), on the target papers."""
+    return f"summary_{mode}_sign.csv"
 
 
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {GRID_FILE: SETTING_KEYS, SCORES_SHARD: SCORE_KEYS, SCORES_INDEX: INDEX_KEYS, FIRST_NAMES_FILE: FIRST_NAME_KEYS,
-                   ANSWERS_FILE: ANSWER_KEYS, summary_file("<mode>"): SUMMARY_COLUMNS}
+                   ANSWERS_FILE: ANSWER_KEYS, summary_file("<mode>"): SUMMARY_COLUMNS,
+                   summary_by_group_file("<mode>"): GROUP_SUMMARY_COLUMNS, sign_file("<mode>"): SIGN_COLUMNS}
 
 
 def load_grid(run: str | Path) -> list[dict]:
@@ -86,6 +104,14 @@ def load_first_names(run: str | Path) -> pd.DataFrame:
 
 def load_summary(run: str | Path, mode: str) -> pd.DataFrame:
     return pd.read_csv(resolve_run(run) / summary_file(mode))
+
+
+def load_summary_by_group(run: str | Path, mode: str) -> pd.DataFrame:
+    return pd.read_csv(resolve_run(run) / summary_by_group_file(mode))
+
+
+def load_sign_table(run: str | Path, mode: str) -> pd.DataFrame:
+    return pd.read_csv(resolve_run(run) / sign_file(mode))
 
 
 def load_kept_settings(run: str | Path) -> dict:
@@ -186,34 +212,30 @@ def _num(v) -> float:
         return math.nan
 
 
-def score_effects(run: str | Path, metrics, paper_ids=None) -> pd.DataFrame:
-    """Per setting and metric (STATS_COLUMNS) from the shards, one shard at a time, nothing else held:
-    ``n`` = papers with the metric under both the setting and the baseline (the baseline row: papers with
-    the metric), ``mean`` = the metric's mean under the setting, ``effect`` = the mean over papers of
-    (under the setting - under the baseline), paired (0 for the baseline, NaN without a pair). Only the
-    papers in ``paper_ids`` when given; a paper repeated under a setting counts once; a metric no row
-    carries is left out. The same numbers as report.stats_from_rows on one table."""
-    wanted = None if paper_ids is None else set(paper_ids)
+def _accumulate(run: str | Path, metrics, group_of: dict[str, str] | None) -> dict[str, pd.DataFrame]:
+    """``{group: STATS_COLUMNS table}`` from the shards in one pass (``group_of`` = paper -> group; None =
+    every paper in the group ``""``). See ``score_effects`` for the numbers."""
     metrics = list(metrics)
     base: dict[str, dict[str, float]] = {}
     for r in iter_shard(shard_file(run, BASELINE)):
         pid = r["paper_id"]
-        if (wanted is None or pid in wanted) and pid not in base:
+        if (group_of is None or pid in group_of) and pid not in base:
             base[pid] = {m: _num(r.get(m)) for m in metrics}
-    acc: dict[tuple[str, str], list] = {}            # (setting, metric) -> [sum of differences, n pairs, sum, n]
+    acc: dict[tuple[str, str, str], list] = {}        # (group, setting, metric) -> [sum of differences, n pairs, sum, n]
     present: set[str] = set()
     for shard in list_shards(run):
         seen: set[tuple[str, str]] = set()
         for r in iter_shard(shard):
             pid, sid = r["paper_id"], r["setting_id"]
-            if (wanted is not None and pid not in wanted) or (pid, sid) in seen:
+            if (group_of is not None and pid not in group_of) or (pid, sid) in seen:
                 continue
             seen.add((pid, sid))
+            g = group_of[pid] if group_of is not None else ""
             for m in metrics:
                 if m not in r:
                     continue
                 present.add(m)
-                a = acc.setdefault((sid, m), [0.0, 0, 0.0, 0])
+                a = acc.setdefault((g, sid, m), [0.0, 0, 0.0, 0])
                 v = _num(r.get(m))
                 if math.isnan(v):
                     continue
@@ -225,6 +247,27 @@ def score_effects(run: str | Path, metrics, paper_ids=None) -> pd.DataFrame:
                 if not math.isnan(b):
                     a[0] += v - b
                     a[1] += 1
-    rows = [{"setting_id": sid, "metric": m, "n": a[3] if sid == BASELINE else a[1], "mean": a[2] / a[3] if a[3] else math.nan,
-             "effect": 0.0 if sid == BASELINE else (a[0] / a[1] if a[1] else math.nan)} for (sid, m), a in acc.items() if m in present]
-    return pd.DataFrame(rows, columns=list(STATS_COLUMNS))
+    out: dict[str, list[dict]] = {}
+    for (g, sid, m), a in acc.items():
+        if m in present:
+            out.setdefault(g, []).append({"setting_id": sid, "metric": m, "n": a[3] if sid == BASELINE else a[1],
+                                          "mean": a[2] / a[3] if a[3] else math.nan,
+                                          "effect": 0.0 if sid == BASELINE else (a[0] / a[1] if a[1] else math.nan)})
+    return {g: pd.DataFrame(rows, columns=list(STATS_COLUMNS)) for g, rows in out.items()}
+
+
+def score_effects(run: str | Path, metrics, paper_ids=None) -> pd.DataFrame:
+    """Per setting and metric (STATS_COLUMNS) from the shards, one shard at a time, nothing else held:
+    ``n`` = papers with the metric under both the setting and the baseline (the baseline row: papers with
+    the metric), ``mean`` = the metric's mean under the setting, ``effect`` = the mean over papers of
+    (under the setting - under the baseline), paired (0 for the baseline, NaN without a pair). Only the
+    papers in ``paper_ids`` when given; a paper repeated under a setting counts once; a metric no row
+    carries is left out. The same numbers as report.stats_from_rows on one table."""
+    group_of = None if paper_ids is None else {pid: "" for pid in paper_ids}
+    return _accumulate(run, metrics, group_of).get("", pd.DataFrame(columns=list(STATS_COLUMNS)))
+
+
+def score_effects_by_group(run: str | Path, metrics, groups: dict[str, str]) -> dict[str, pd.DataFrame]:
+    """``{group: STATS_COLUMNS table}`` for the papers of ``groups`` (paper -> group), the same numbers as
+    ``score_effects`` on each group's papers, from one pass over the shards."""
+    return _accumulate(run, metrics, dict(groups))

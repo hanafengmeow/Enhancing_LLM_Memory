@@ -9,10 +9,12 @@ question, measured by one of three modes, the baseline (no push) run in the same
 
 The settings come from the experiment's grid (settings.py) or from the settings an earlier run kept
 (``from_run`` -> kept_settings.json); the vectors from the vectors runs by kind (directions.py); the
-papers from the split's parts and groups with limits. Score rows go to shards (shards.py: scores/<layer and
+papers from the split's parts and groups with limits (their label-run group travels with them: the
+summary selects on the target papers only). Score rows go to shards (shards.py: scores/<layer and
 position>.jsonl plus scores/index.json); the generate modes to one file. Resumable: a (paper, setting)
 already written is not run again (a torn last line is dropped and redone). At the end report.py writes
-summary_<mode>.csv, kept_settings.json, run.json and README.md. Output: data/runs/steer/<date>_<model>_<tag>/.
+summary_<mode>.csv (targets), summary_<mode>_by_group.csv, summary_<mode>_sign.csv, kept_settings.json,
+run.json and README.md. Output: data/runs/steer/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -29,11 +31,11 @@ from ...common import runs
 from ...common.config import ConfigError, load_config, model_spec
 from ...common.files import nan_to_none, read_jsonl_resume, sha256_file, spaced_indexes
 from ...llm.chat import render_chat
-from ..label.results import load_open_rows
+from ..label.results import TARGET, load_open_rows
 from ..prepare.results import load_candidates
 from ..split.results import TUNE, require_split, split_file
 from .directions import Directions, load_directions
-from .generate import answer_rows, first_name_rows
+from .generate import answer_rows, first_name_rows, rerun_budget
 from .report import summarize
 from .results import ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, load_kept_settings
 from .score import score_paper
@@ -86,9 +88,12 @@ def _append(file: Path, rows: list[dict]) -> None:
 
 def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict], settings: list[Setting],
                  directions: Directions | None, batch_size: int, max_new_tokens: int | None = None,
-                 candidates: dict[str, dict] | None = None, own_names: dict[str, str] | None = None) -> int:
+                 candidates: dict[str, dict] | None = None, own_names: dict[str, str] | None = None,
+                 rerun_cut_off: int | None = None) -> int:
     """Run every (paper, setting) not yet written and append the rows (score mode: the shards of
-    scores/, then their index; the other modes: the mode's rows file). Returns the rows written."""
+    scores/, then their index; the other modes: the mode's rows file). ``rerun_cut_off`` (answers mode):
+    the papers cut at max_new_tokens are generated again with that budget (generate.answer_rows).
+    Returns the rows written."""
     prompts = {p["paper_id"]: render_chat(tokenizer, open_messages(p["title"], p["year"])) for p in papers}
     n = 0
     if mode == SCORE:
@@ -111,13 +116,13 @@ def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict],
         return n
     out = run_dir / ROW_FILES[mode]
     done = {(r["paper_id"], r["setting_id"]) for r in read_jsonl_resume(out)}
-    make = answer_rows if mode == ANSWERS else first_name_rows
     for s in tqdm([None, *settings], desc=mode):
         sid = s.setting_id if s else BASELINE
         todo = [p for p in papers if (p["paper_id"], sid) not in done]
         if not todo:
             continue
-        rows = make(model, tokenizer, todo, [prompts[p["paper_id"]] for p in todo], s, directions, max_new_tokens, batch_size)
+        args = (model, tokenizer, todo, [prompts[p["paper_id"]] for p in todo], s, directions, max_new_tokens, batch_size)
+        rows = answer_rows(*args, rerun_cut_off=rerun_cut_off) if mode == ANSWERS else first_name_rows(*args)
         _append(out, rows)
         n += len(rows)
     return n
@@ -142,11 +147,17 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
     split_df, card = require_split(split_tag, spec["name"], smoke)
     if "part" not in split_df.columns:
         raise runs.UpstreamError(f"split {split_tag!r} is not a split from a label run (no part column)")
+    try:
+        rerun = rerun_budget(grid.get("rerun_cut_off")) if mode == ANSWERS else None
+    except ValueError as e:
+        raise ConfigError(str(e)) from None
     directions = load_directions(list(vectors_runs or []), spec["name"], smoke, scfg.get("alpha_reference"))
     settings = expand_grid(grid, directions.n_layers, directions.relative_norm, base_settings(from_run, spec["name"], smoke), scfg)
     chosen = select_papers(split_df, papers.get("parts") or [TUNE], papers.get("groups") or sorted(split_df["group"].unique()), limit)
     if not chosen:
         raise ConfigError(f"no paper in parts {papers.get('parts')} and groups {papers.get('groups')} of split {split_tag!r}")
+    if not any(p["group"] == TARGET for p in chosen):
+        print(f"[steer] WARNING: no target paper among the {len(chosen)} chosen: the summary (effects on targets) will be empty")
     candidates = load_candidates() if mode == SCORE else None
     if mode == SCORE and not candidates:
         raise runs.UpstreamError("data/prepared/candidates.jsonl is empty: build the team items first")
@@ -173,7 +184,7 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
 
     max_new = int(scfg["max_new_tokens_first_name"]) if mode == FIRST_NAME else int(cfg["model"]["max_new_tokens"])
     n = run_settings(m, tokenizer, run_dir, mode, chosen, settings, directions, int(grid.get("batch_size") or scfg["batch_size"]),
-                     max_new, candidates, own)
-    summarize(run_dir, mode, keep if keep is not None else scfg.get("keep"), len(chosen))
+                     max_new, candidates, own, rerun)
+    summarize(run_dir, mode, keep if keep is not None else scfg.get("keep"), {p["paper_id"]: p["group"] for p in chosen})
     print(f"done ({n} new rows) -> {run_dir}")
     return run_dir

@@ -22,7 +22,9 @@ def test_candidate_texts_and_kinds(five_papers, candidates):
     texts, kinds = score.candidate_texts(c, "X. Own")
     n_true = len(c["lists"][0])
     assert len(texts) == 20 + n_true + 1 and kinds == ["list"] * 20 + ["author_first"] * n_true + ["own"]
-    assert texts[0] == "; ".join(c["lists"][0][:8]) and texts[-1] == "X. Own" and texts[20] == c["lists"][0][0]
+    assert texts[0] == "; ".join(c["lists"][0][:8]) and texts[-1] == "X. Own;" and texts[20] == c["lists"][0][0] + ";"   # the gap stage's ";" rule
+    one = {"lists": [["A. One"], ["B. Two"]], "author_first": [["A. One"]]}
+    assert score.candidate_texts(one, "X. Own")[0] == ["A. One", "B. Two", "A. One", "X. Own"]                   # a one-author paper: no ";"
     assert score.names_per_candidate(c, "X. Own") == [min(len(x), 8) for x in c["lists"]] + [1] * n_true + [1]
     assert score.candidate_texts(c, None)[1][-1] == "author_first"
 

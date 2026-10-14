@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 
-from ...authorship.names import LIST_CAP, format_list
+from ...authorship.names import LIST_CAP, first_name_text, format_list
 from ...llm.scoring import CandidateScore, candidate_logprobs
 from .directions import Directions
 from .results import BASELINE
@@ -29,14 +29,17 @@ TRUE_INDEX = 0
 
 def candidate_texts(candidates: dict, own_first_name: str | None) -> tuple[list[str], list[str]]:
     """``(texts, kinds)`` of one paper's candidates.jsonl row (keys ``lists``, ``author_first``) and its own
-    first name (None when the filter run stored none)."""
+    first name (None when the filter run stored none). A single name (``author_first``, ``own``) ends with
+    ";" when the true list has more than one name (``names.first_name_text``, the gap stage's rule), so it
+    scores exactly as position 1 of a list."""
+    true = candidates["lists"][TRUE_INDEX]
     texts = [format_list(names) for names in candidates["lists"]]
     kinds = [LIST] * len(texts)
     for names in candidates.get("author_first") or []:
-        texts.append(format_list(names))
+        texts.append(first_name_text(format_list(names), true))
         kinds.append(AUTHOR_FIRST)
     if own_first_name:
-        texts.append(format_list([own_first_name]))
+        texts.append(first_name_text(format_list([own_first_name]), true))
         kinds.append(OWN)
     return texts, kinds
 

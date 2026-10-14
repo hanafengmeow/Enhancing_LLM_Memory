@@ -8,15 +8,15 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from ...authorship.names import author_key
+from ...authorship.names import author_key, valid_key
 
 KEY_NAME = "surname_initial_field"
 
 
 def author_keys(authors: list[str], field: str | None) -> set[str]:
     """The ``author_key`` of a paper's authors, scoped to its field (``"wang_y|biology"``); ``field=None``
-    leaves the field out (the leakage checks). A name without letters gives no key."""
-    keys = {k for k in map(author_key, authors) if k and k != "_"}
+    leaves the field out (the leakage checks). A name without letters gives no key (``names.valid_key``)."""
+    keys = {k for k in map(author_key, authors) if valid_key(k)}
     return {f"{k}|{field}" for k in keys} if field is not None else keys
 
 

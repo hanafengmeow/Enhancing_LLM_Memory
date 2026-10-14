@@ -15,7 +15,10 @@ def test_constants():
     assert results.ROW_FILES == {"score": "scores", "first_name": "first_names.jsonl", "answers": "answers.jsonl"}
     assert results.summary_file("score") == "summary_score.csv" and results.SCORES_INDEX == "scores/index.json"
     assert set(results.WRITTEN_COLUMNS) == {"grid.json", "scores/<shard>.jsonl", "scores/index.json", "first_names.jsonl",
-                                            "answers.jsonl", "summary_<mode>.csv"}
+                                            "answers.jsonl", "summary_<mode>.csv", "summary_<mode>_by_group.csv", "summary_<mode>_sign.csv"}
+    assert results.summary_by_group_file("score") == "summary_score_by_group.csv" and results.sign_file("answers") == "summary_answers_sign.csv"
+    assert results.RERUN_KEYS == ("generated_text_160", "cut_off_160") and set(results.RERUN_KEYS) <= set(results.ANSWER_KEYS)
+    assert "eligible" in results.SUMMARY_COLUMNS and "control_z_cell" in results.SUMMARY_COLUMNS and results.GROUP_SUMMARY_COLUMNS[0] == "group"
     assert results.SETTING_KEYS[0] == "setting_id" and "batch_id" in results.SCORE_KEYS and "parse_class" in results.ANSWER_KEYS
     assert results.shard_name(28, "p1_and_generated") == "L28_p1gen" and results.shard_name(None, None) == "baseline"
     assert results.shard_name(3, "all") == "L3_all" and results.STATS_COLUMNS == ("setting_id", "metric", "n", "mean", "effect")

@@ -11,6 +11,10 @@ states and reported next to the screen results; they never filter anything.
   cosine_aggregations  cosine between two aggregations of this run's method (``other`` = the second)
   cosine_methods       cosine between this run's vector and the same aggregation of another run
                        (``other`` = ``<run ref>:<aggregation>``)
+  cosine_top_bins      cosine between the mean vector built from the build papers of the N_TOP_BINS
+                       highest citation bins only and the mean vector from all build papers (subset
+                       ``top_bins``, ``other`` = the bins, ``n`` = the papers in them): does the
+                       direction come from the well-cited papers, or do the rare ones share it?
 Every row is one layer (results.CHECK_COLUMNS).
 """
 
@@ -22,8 +26,18 @@ import torch
 from .methods.aggregation import AGGREGATIONS, aggregate, flip_signs
 from .results import CHECK_COLUMNS, REAL, SHUFFLED
 
-SUBSET_ALL, SUBSET_STRONG = "all", "strong"
+SUBSET_ALL, SUBSET_STRONG, SUBSET_TOP_BINS = "all", "strong", "top_bins"
 STATE_GROUPS = {"target": "tune_target", "control": "tune_control"}
+N_TOP_BINS = 4                      # the highest citation bins of config prepare.bins used by cosine_top_bins
+
+
+def top_bins_cosine(diffs: torch.Tensor, bins: list[str], top_bins: list[str]) -> tuple[torch.Tensor, int]:
+    """``(cosine per layer, n)``: the mean vector of the build papers whose bin is in ``top_bins`` against
+    the mean vector of all of them; NaN and 0 when no build paper is in those bins."""
+    idx = [i for i, b in enumerate(bins) if b in set(top_bins)]
+    if not idx:
+        return torch.full((diffs.shape[1],), float("nan")), 0
+    return cosine(unit_vector(diffs[idx], "mean", None), unit_vector(diffs, "mean", None)), len(idx)
 
 
 def cosine(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
@@ -80,12 +94,17 @@ def _rows(check: str, method: str, aggregation: str, kind: str, seed: int, subse
 
 def run_checks(method: str, diffs: torch.Tensor, margins: list[float] | None, strong: list[bool] | None,
                states: dict, vectors: list[dict], n_repeats: int, seed: int, aggregations=AGGREGATIONS,
-               others: list[tuple[str, list[dict]]] = ()) -> pd.DataFrame:
+               others: list[tuple[str, list[dict]]] = (), bins: list[str] | None = None,
+               top_bins: list[str] = ()) -> pd.DataFrame:
     """Every check as one long table. ``vectors``: this run's stored vectors (results.load_vector dicts);
     ``states``: the collected tune states (``pos``, ``neg``, ``groups``); ``strong``: per build paper, a
-    strong pass or not; ``others``: ``(run ref, its vectors)`` for the cosines between methods."""
+    strong pass or not; ``others``: ``(run ref, its vectors)`` for the cosines between methods; ``bins``:
+    per build paper, its citation bin, and ``top_bins`` the bins of the cosine_top_bins check."""
     rows: list[dict] = []
     n = diffs.shape[0]
+    if bins is not None and top_bins:
+        values, n_top = top_bins_cosine(diffs, bins, list(top_bins))
+        rows += _rows("cosine_top_bins", method, "mean", REAL, 0, SUBSET_TOP_BINS, values, n_top, ",".join(top_bins))
     for agg in aggregations:
         rows += _rows("split_half", method, agg, REAL, 0, SUBSET_ALL,
                       split_half(diffs, agg, margins, n_repeats, seed).nanmean(dim=0), n_repeats)

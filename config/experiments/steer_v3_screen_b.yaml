@@ -4,14 +4,15 @@
 # Then the first-name generation (S3) for the same settings and 10 random controls:
 #   scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml --mode first_name --tag v3_screen_b_names
 # Smoke test first: the same command plus --model qwen3-0.6b --limit 3.
-# Failure signatures to read in summary_score.csv (fixed in advance): +v and -v both raise the margin;
-# true and false candidates rise together (candidate_logp in scores.jsonl); gains on control papers above
-# the nulls; the own-answer margin rises only because the own name fell (own_logp).
+# Failure signatures to read (fixed in advance): +v and -v both raise the margin (summary_score_sign.csv:
+# +v next to its -v; -v is never kept); true and false candidates rise together (candidate_logp in the
+# shards); gains on control papers above the nulls (control_z_cell in summary_score.csv, from
+# summary_score_by_group.csv); the own-answer margin rises only because the own name fell (own_logp).
 description: >
   Screen B: the settings kept by screen A, each with 20 random and 10 label-shuffled controls per cell,
-  -v, and the four position modes for the top 2 settings, fast score on every tune paper. The best real
-  setting must beat the largest effect any control reached in any cell (the bar). Kept: the best 3
-  settings by z against the pooled null for the tune run.
+  -v, and the four position modes for the top 2 settings, fast score on every tune paper; effects and the
+  keep rule on the tune targets only. The best real setting must beat the largest effect any control
+  reached in any cell (the bar). Kept: the best 3 +v settings by z within the cell for the tune run.
 stage: steer
 model: qwen3-32b
 tag: v3_screen_b
@@ -31,4 +32,4 @@ grid:
   n_random_controls: 20
   n_shuffled_controls: 10
   batch_size: 32
-  keep: {metric: margin_all, beats_all_controls: true, top_cells: null, top_settings: 3}
+  keep: {metric: margin_all, top_cells: null, top_settings: 3}

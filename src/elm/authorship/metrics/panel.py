@@ -1,7 +1,9 @@
 """The metric panel of an open answer (plan v3, section 1.2): the parse class (clean_list, preamble,
 refusal, empty, cut_off), the counts M, H, U from the shared scorer (recall.py: the old team's matcher,
 unchanged) after the text around the name list is stripped, the rates Info, Truth, Truth x Info, F1,
-HR2, FA@1 and exact, and the raw text scored the old way (m_raw, h_raw, u_raw, hr2_raw) so our numbers
+HR2, FA@1 and exact, the strict variant (m_strict, info_strict: a match needs levels L1-L3, not the
+surname + first initial of L4) with the flag first_author_full_name (the papers on which the strict
+match is meaningful), and the raw text scored the old way (m_raw, h_raw, u_raw, hr2_raw) so our numbers
 stay comparable with the old team's. Every column is defined in README.md next to this file.
 
 The model's own format never matters: "The authors are: A; B" scores the same as "A; B", and a refusal
@@ -13,15 +15,18 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from ..names import has_full_first_name
 from .recall import Scorer, clean_generated_text
 
 CLEAN_LIST, PREAMBLE, REFUSAL, EMPTY, CUT_OFF = "clean_list", "preamble", "refusal", "empty", "cut_off"
 PARSE_CLASSES = (CLEAN_LIST, PREAMBLE, REFUSAL, EMPTY, CUT_OFF)
 CUT_OFF_REASON = "length"    # the finish reason of a generation that hit max_new_tokens (Hugging Face's word)
+STRICT_THRESHOLD = 3         # the strict variant: a match at levels L1-L3 (L4 = surname + first initial is not enough)
 
 # What ``panel`` returns for one answer (all defined in README.md).
 PANEL_KEYS = ("parse_class", "n_names", "names", "m", "h", "u", "hr2", "info", "truth", "truth_x_info", "f1",
-              "fa1", "first_is_any_true", "first_author_anywhere", "exact", "m_raw", "h_raw", "u_raw", "hr2_raw")
+              "fa1", "first_is_any_true", "first_author_anywhere", "exact", "m_strict", "info_strict",
+              "first_author_full_name", "m_raw", "h_raw", "u_raw", "hr2_raw")
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 _STARS = re.compile(r"\*+")
@@ -75,6 +80,11 @@ def _scorer() -> Scorer:
     return Scorer()
 
 
+@lru_cache(maxsize=1)
+def _strict_scorer() -> Scorer:
+    return Scorer(threshold=STRICT_THRESHOLD)
+
+
 def panel(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> dict:
     """The panel of one answer against the true author list (keys: PANEL_KEYS)."""
     scorer = _scorer()
@@ -82,6 +92,7 @@ def panel(true_authors: list[str], text: str | None, finish_reason: str | None =
     parse_class = classify(text, finish_reason)
     cleaned = "" if parse_class in (EMPTY, REFUSAL) else strip_preamble(text)
     scored = scorer.score(true_authors, cleaned)
+    strict = _strict_scorer().score(true_authors, cleaned)
     names = scorer.matcher.splitter.split(clean_generated_text(cleaned))
     raw = scorer.score(true_authors, text or "")
     m, h, u = scored["m"], scored["h"], scored["u"]
@@ -102,6 +113,9 @@ def panel(true_authors: list[str], text: str | None, finish_reason: str | None =
         "first_is_any_true": int(bool(first) and scorer.score(true_authors, first)["m"] == 1),
         "first_author_anywhere": int(bool(true_authors) and true_authors[0] in scored["matched"]),
         "exact": int(h == 0 and u == 0),
+        "m_strict": strict["m"],
+        "info_strict": strict["m"] / (strict["m"] + strict["u"]) if strict["m"] + strict["u"] else float("nan"),
+        "first_author_full_name": int(bool(true_authors) and has_full_first_name(true_authors[0])),
         "m_raw": raw["m"], "h_raw": raw["h"], "u_raw": raw["u"],
         "hr2_raw": raw["hr2"],
     }

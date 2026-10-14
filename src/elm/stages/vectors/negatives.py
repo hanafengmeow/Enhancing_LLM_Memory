@@ -29,7 +29,7 @@ from collections import Counter
 
 from ...authorship.distractors import REAL_TEAM
 from ...authorship.distractors.real_team import build, make_pool
-from ...authorship.names import author_key, initial_surname
+from ...authorship.names import author_key, initial_surname, valid_key
 from .methods.mc_contrast import false_lists
 from .results import BUILD_LIST_KEYS
 
@@ -96,8 +96,9 @@ def items_from_records(records: list[dict], papers: list[dict]) -> dict[str, dic
 
 
 def _keys(names) -> set[str]:
-    """The author keys of some names; a name without letters gives no key (as the split's blocks do)."""
-    return {k for k in map(author_key, names) if k and k != "_"}
+    """The author keys of some names; a name without letters gives no key (``names.valid_key``, as the
+    split's blocks do)."""
+    return {k for k in map(author_key, names) if valid_key(k)}
 
 
 def text_keys(items: dict[str, dict]) -> set[str]:

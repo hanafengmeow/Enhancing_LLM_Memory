@@ -16,13 +16,20 @@ def hidden_states_at(model, tokenizer, texts: list[str], positions: list[list[in
     """One ``[n_positions, n_layers, d]`` float32 CPU tensor per text. ``positions[i]`` are indices into
     text i's tokens (negative counts from the end; default ``[-1]``, the last token). Texts run in
     left-padded batches with position ids from the attention mask, so a batch equals the single runs."""
-    positions = positions if positions is not None else [[-1] for _ in texts]
-    if len(positions) != len(texts):
-        raise ValueError(f"{len(positions)} position lists for {len(texts)} texts")
+    return hidden_states_of_ids(model, tokenizer, [token_ids(tokenizer, t) for t in texts], positions, batch_size)
+
+
+@torch.no_grad()
+def hidden_states_of_ids(model, tokenizer, rows: list[list[int]], positions: list[list[int]] | None = None,
+                         batch_size: int = 8) -> list[torch.Tensor]:
+    """The same as ``hidden_states_at`` for rows of token ids already made (a prompt and an answer joined
+    by the caller's rule, e.g. stages/vectors/norms.py)."""
+    positions = positions if positions is not None else [[-1] for _ in rows]
+    if len(positions) != len(rows):
+        raise ValueError(f"{len(positions)} position lists for {len(rows)} rows")
     pad_id, out = pad_token_id(tokenizer), []
-    for b in range(0, len(texts), batch_size):
-        rows = [token_ids(tokenizer, t) for t in texts[b:b + batch_size]]
-        out += _states_of_rows(model, rows, positions[b:b + batch_size], pad_id)
+    for b in range(0, len(rows), batch_size):
+        out += _states_of_rows(model, rows[b:b + batch_size], positions[b:b + batch_size], pad_id)
     return out
 
 

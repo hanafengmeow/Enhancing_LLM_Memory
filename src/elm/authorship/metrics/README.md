@@ -51,12 +51,15 @@ section 1.2 are the test cases (`tests/authorship/metrics/test_panel.py`).
 | `names` | The names found after the stripping, in the answer's order (the splitter of `recall.py`). `n_names` is their number. |
 | `info` | Recall: M / (M + U), the share of the true authors that were named. |
 | `truth` | Precision: M / (M + H), the share of the names given that are true authors; 1 when no name was given. |
-| `truth_x_info` | `truth` x `info`, the summary ITI uses (Li et al. 2023). More names can raise `info` but lower `truth`, so the product cannot be raised by padding. |
+| `truth_x_info` | `truth` x `info`, the summary ITI uses (Li et al. 2023). Adding wrong names lowers `truth` and so the product (and `f1`); a true author added raises them, even when a fabrication comes with it (plan v3 section 1.2). So the summaries do not keep H flat: H (`h`) and the number of names are guarded separately. |
 | `f1` | 2M / (2M + H + U), the standard combination of precision and recall. |
 | `fa1` | 1 if the first name in the answer matches the first true author (levels L1-L4), else 0. |
 | `first_is_any_true` | 1 if the first name in the answer matches any true author. |
 | `first_author_anywhere` | 1 if the first true author is matched anywhere in the answer. |
 | `exact` | 1 if H = 0 and U = 0 (`perfect` under the panel's name). |
+| `m_strict` | M with a stricter match: a pair counts only at levels L1-L3 (an L4 pair, surname + first initial, is demoted like an L5 one). "P. Shaver" no longer matches "Phillip Shaver". |
+| `info_strict` | `m_strict` / (`m_strict` + the true authors not strictly matched): the strict Info. Read it on the papers whose `first_author_full_name` is 1; on a paper stored as initials every true name is an L4 match at best, so the strict Info is 0 by construction. |
+| `first_author_full_name` | 1 if the true first author is stored with a full first name ("Shelley Wu", not "S. Wu"; `names.has_full_first_name`): the papers on which the strict match is meaningful. A property of the paper, the same for every answer. |
 | `m_raw`, `h_raw`, `u_raw`, `hr2_raw` | M, H, U and HR2 of the answer scored the old way (`Scorer.score` on the text as generated, with only the old team's cleaning): the numbers comparable with the old team's. |
 
 Worked example (true authors A, B, C). Answer `The authors are: X; A; Y; Z` is `preamble`; after the

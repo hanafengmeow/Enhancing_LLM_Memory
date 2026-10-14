@@ -1,7 +1,10 @@
 """How an author name is written and keyed (plan v3, section 4): ``initial_surname`` ("Shelley Wu" ->
 "S. Wu", the shared format of every multiple-choice option and candidate list), ``format_list`` (a list as
-answer text: at most LIST_CAP names, then "et al.") and ``author_key`` (surname + first initial, the
-matcher's level-4 rule; used for "no shared author" between option lists and for the split blocks).
+answer text: at most LIST_CAP names, then "et al."), ``first_name_text`` (one name written as the first
+name of a list: the gap stage's and the steer score's rule), ``author_key`` (surname + first initial, the
+matcher's level-4 rule; used for "no shared author" between option lists and for the split blocks),
+``valid_key`` (the one filter for a key without letters) and ``has_full_first_name`` (is the first name
+stored in full, not as an initial: the papers on which a strict match is meaningful).
 
 The name parts come from the same parser as the matcher (nameparser's HumanName after the matcher's
 "W.M." -> "W. M." spacing), so the formatted name is one the matcher grades as the same person. Names
@@ -63,6 +66,24 @@ def format_list(names: list[str], cap: int = LIST_CAP) -> str:
     return SEPARATOR.join(shown)
 
 
+def first_name_text(name: str, true_list: list[str]) -> str:
+    """A single name written as the first name of a list of the true list's length: followed by ";" when
+    the true list has more than one name, so its tokens are exactly the first name's tokens of such a
+    list (the true first author alone then scores the same as position 1 of the true list). The one
+    rule for the gap stage's candidates and the steer stage's fast score."""
+    return name + SEPARATOR.strip() if len(true_list) > 1 else name
+
+
+def has_full_first_name(name: str) -> bool:
+    """True when the first name is stored in full ("Shelley Wu", "Jean-Pierre Dupont"), False when it is
+    an initial or initials ("S. Wu", "W.M. Lastname", "H.-P. Lee") or when the parser finds no first
+    name ("Arndt", "MD Rausher"). A strict match (levels L1-L3) is meaningful only on such names."""
+    first, last = _first_last(" ".join(name.split()))
+    if not first or not last:
+        return False
+    return any(len([c for c in token if c.isalpha()]) >= 2 for token in re.split(r"[\s.\-]+", first))
+
+
 def author_key(name: str) -> str:
     """Surname + first initial as the matcher compares two names at level 4: "Yan Wang" and "Y. Wang" ->
     "wang_y"; "A. D. de Weck" -> "weck_a" (unidecoded, letters only, lower case, surname particles
@@ -74,3 +95,10 @@ def author_key(name: str) -> str:
     if not last or not parts["first"]:
         return f"{parsed['normalized_alpha']}_"
     return f"{last}_{parts['first'][0]}"
+
+
+def valid_key(key: str) -> bool:
+    """False for the key of a name without letters ("" or "_": an empty or punctuation-only name), which
+    would link every such paper to every other. The one filter of the split blocks, the leakage checks,
+    the build-text keys and the real_team rule."""
+    return bool(key) and key != "_"

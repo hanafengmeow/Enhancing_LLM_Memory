@@ -35,13 +35,29 @@ def test_cosine_split_half_and_separation(toy):
     assert torch.equal(rate, torch.ones(2)) and torch.equal(checks.separation_rate(states["pos"], states["neg"], -unit), torch.zeros(2))
 
 
+def test_top_bins_cosine(toy):
+    diffs, _, _, _ = toy
+    bins = ["4097+"] * 10 + ["0-2"] * 20
+    value, n = checks.top_bins_cosine(diffs, bins, ["2049-4096", "4097+"])
+    assert n == 10 and value.shape == (2,) and (value > 0.9).all()                    # the same shared direction in both
+    assert torch.allclose(value, checks.cosine(checks.unit_vector(diffs[:10], "mean", None), checks.unit_vector(diffs, "mean", None)))
+    none, n0 = checks.top_bins_cosine(diffs, bins, ["513-1024"])
+    assert n0 == 0 and torch.isnan(none).all()
+
+
 def test_run_checks_table(toy):
     diffs, vectors, states, unit = toy
     strong = [True] * 10 + [False] * 20
+    bins = ["4097+"] * 10 + ["0-2"] * 20
     t = checks.run_checks("c1", diffs, [-1.0] * 30, strong, states, vectors, n_repeats=3, seed=42,
-                          aggregations=["mean", "pca"], others=[("vectors/open_answer/x", vectors[:1])])
+                          aggregations=["mean", "pca"], others=[("vectors/open_answer/x", vectors[:1])],
+                          bins=bins, top_bins=["2049-4096", "4097+"])
     assert tuple(t.columns) == CHECK_COLUMNS and set(t["layer"]) == {0, 1}
     by = t.groupby(["check", "kind", "subset", "other"]).size().to_dict()
+    assert by[("cosine_top_bins", REAL, "top_bins", "2049-4096,4097+")] == 2
+    top = t[t["check"] == "cosine_top_bins"]
+    assert (top["n"] == 10).all() and (top["value"] > 0.9).all() and (top["aggregation"] == "mean").all()
+    assert "cosine_top_bins" not in set(checks.run_checks("c1", diffs, None, None, {}, vectors, 1, 1, aggregations=["mean"])["check"])
     assert by[("split_half", REAL, "all", "")] == 2 * 2 and by[("split_half", SHUFFLED, "all", "")] == 2
     assert by[("split_half", REAL, "strong", "")] == 2 and by[("split_half", SHUFFLED, "strong", "")] == 2
     assert by[("separation", REAL, "tune_target", "")] == 2 * 2 and by[("separation", SHUFFLED, "tune_control", "")] == 2

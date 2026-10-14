@@ -1,10 +1,12 @@
 """What an evaluate run (Step 4) leaves: its file names, their columns and the loaders.
 
-tests.csv holds every comparison (a real setting against the baseline and against each control, per
-group, variant and metric); groups.csv and bins.csv the metric means per condition; papers.csv the
-per-paper values and effects. The metrics are the answer panel plus the chance-corrected M. A proxy
-check (proxy.py) adds proxy.csv (per kept setting: the fast score's effect and rank against the
-generation deltas) and proxy_rule.json (the correlations and the pre-registered rule's outcome).
+tests.csv holds every comparison (a real +v setting against the baseline, against each control and
+against its own -v, per group, variant and metric); groups.csv and bins.csv the metric means per
+condition; papers.csv the per-paper values and effects, with the paper's author block (the unit the
+bootstrap resamples). The metrics are the answer panel (its strict variant included) plus the
+chance-corrected M. A proxy check (proxy.py) adds proxy.csv (per kept setting: the fast score's effect
+and rank against the generation deltas) and proxy_rule.json (the correlations and the pre-registered
+rule's outcome).
 """
 
 from __future__ import annotations
@@ -31,17 +33,18 @@ BASELINE_COMPARISON = "baseline"        # the value of ``comparison`` for the te
 GROUP_ALL = "all"                       # the group label of every paper together
 
 METRIC_COLUMNS = ("info", "truth", "truth_x_info", "f1", "hr2", "fa1", "first_is_any_true", "first_author_anywhere",
-                  "exact", "n_names", "m", "h", "u", "m_chance")
+                  "exact", "n_names", "m", "h", "u", "m_strict", "info_strict", "m_chance")
 EFFECT_COLUMNS = tuple(f"d_{m}" for m in METRIC_COLUMNS)
 SHARE_COLUMNS = ("refusal_share", "preamble_share", "cut_off_share")
 CONDITION = ("run", "setting_id", "kind")
+FULL_NAME = "full_name"                 # the subgroup "<group>:full_name": papers whose first author is stored with a full first name
 
-TEST_COLUMNS = ("run", "setting_id", "group", "variant", "metric", "comparison", "n", "statistic", "p", "ci_low", "ci_high",
-                "rank", "n_controls", "share_helped", "share_hurt")
+TEST_COLUMNS = ("run", "setting_id", "group", "variant", "metric", "comparison", "n", "n_blocks", "statistic", "p", "ci_low",
+                "ci_high", "rank", "n_controls", "share_helped", "share_hurt")
 GROUP_COLUMNS = (*CONDITION, "group", "variant", "n", *METRIC_COLUMNS, *SHARE_COLUMNS)
 BIN_COLUMNS = (*CONDITION, "group", "variant", "bin", "n", *METRIC_COLUMNS)
-PAPER_COLUMNS = ("run", "paper_id", "setting_id", "kind", "group", "citation_bin", "part", "recall_level", "mc_team_outcome",
-                 "leaks", "parse_class", *METRIC_COLUMNS, *EFFECT_COLUMNS)
+PAPER_COLUMNS = ("run", "paper_id", "setting_id", "kind", "sign", "group", "citation_bin", "part", "block_id", "recall_level",
+                 "mc_team_outcome", "first_author_full_name", "leaks", "parse_class", *METRIC_COLUMNS, *EFFECT_COLUMNS)
 PROXY_DELTAS = ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")      # the generation deltas the proxy is held against
 PROXY_COLUMNS = ("run", "score_run", "setting_id", "kind", "band", "rank", "s2_effect", "n_papers", *PROXY_DELTAS)
 PROXY_RULE_KEYS = ("rule", "n_settings", "spearman", "top_by_s2", "top_by_delta", "top_condition", "correlation_ok",

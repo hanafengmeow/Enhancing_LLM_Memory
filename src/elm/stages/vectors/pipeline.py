@@ -10,7 +10,8 @@
    -> vectors_<aggregation>.pt, and n_shuffled label-shuffled controls -> vectors_shuffled<k>.pt; every
    vector at unit length with its natural norm per layer in manifest.csv.
 4. typical_norm.csv (norms.py): the typical hidden-state norm per layer, the unit of the steer stage's alpha.
-5. checks.csv (checks.py): split-half stability, separation rates, cosines; run.json and README.md.
+5. checks.csv (checks.py): split-half stability, separation rates, cosines (between aggregations, between
+   methods, and between the mean of the 4 highest bins' build papers and the mean of all); run.json, README.md.
 
 Output: data/runs/vectors/<group>/<date>_<model>_<tag>/ (group = caa for c1, open_answer for c2).
 """
@@ -28,7 +29,7 @@ from ...common.files import sha256_file, spaced_indexes, write_jsonl
 from ..label.results import CONTROL, TARGET, load_labels
 from ..prepare.results import load_mc_team
 from ..split.results import BUILD, TEST, TUNE, require_split, split_file
-from .checks import run_checks
+from .checks import N_TOP_BINS, run_checks
 from .diffs import DIFF, NEG, POS, collect_diffs, collect_states, diffs_file
 from .methods import method_module, run_group
 from .methods.aggregation import aggregate, shuffled_vectors
@@ -146,8 +147,10 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     typical = typical_norm_table(m, tokenizer, typical_papers, int(cfg["model"]["max_new_tokens"]))
     write_table(run_dir, TYPICAL_NORM_FILE, typical)
     state_data = {"paper_ids": states["paper_ids"], "groups": states["groups"], POS: states[POS], NEG: states[NEG]}
+    bin_of = {p["paper_id"]: p["citation_bin"] for p in build}
     checks = run_checks(method, diffs[DIFF], margins, strong, state_data, load_vectors(run_dir), int(vcfg["split_half_repeats"]),
-                        int(cfg["seed"]), aggregations=list(vcfg["aggregations"]), others=others)
+                        int(cfg["seed"]), aggregations=list(vcfg["aggregations"]), others=others,
+                        bins=[bin_of.get(pid) for pid in diffs["paper_ids"]], top_bins=list(cfg["prepare"]["bins"])[-N_TOP_BINS:])
     write_table(run_dir, CHECKS_FILE, checks)
     finish(run_dir, method, manifest, typical, checks, diffs_file(run_dir, method).name, len(build), len(states["paper_ids"]),
            len(diffs["skipped"]), int(diffs["n_fallback"]) + int(states["n_fallback"]), wmean_info,

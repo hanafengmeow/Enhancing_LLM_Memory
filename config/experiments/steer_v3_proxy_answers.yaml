@@ -25,4 +25,4 @@ grid:
   n_random_controls: 0
   n_shuffled_controls: 0
   batch_size: 16
-  keep: {rule: top, metric: info, beats_all_controls: false, top_cells: null, top_settings: null}
+  keep: {rule: top, metric: info, top_cells: null, top_settings: null}

@@ -60,6 +60,20 @@ def test_text_around_the_list_is_stripped_before_matching(answer):
     assert p["parse_class"] == PREAMBLE and (p["m"], p["h"], p["u"]) == (3, 0, 0) and p["exact"] == 1
 
 
+def test_the_strict_variant_needs_more_than_surname_and_initial():
+    p = panel(TRUE, "A. Adams; Bob Brown; Cy Clarke")
+    assert (p["m"], p["u"]) == (2, 1) and p["info"] == pytest.approx(2 / 3)       # A. Adams matches Ann Adams at level 4
+    assert p["m_strict"] == 1 and p["info_strict"] == pytest.approx(1 / 3)         # only Bob Brown at levels 1-3
+    assert p["first_author_full_name"] == 1                                        # "Ann Adams" is stored in full
+    exact = panel(TRUE, "Ann Adams; Bob Brown; Cy Clark")
+    assert exact["m_strict"] == 3 and exact["info_strict"] == 1.0
+    stored_as_initials = panel(["A. Adams", "B. Brown"], "Ann Adams; Bob Brown")
+    assert stored_as_initials["m"] == 2 and stored_as_initials["first_author_full_name"] == 0   # the strict Info is not meaningful here
+    assert panel(TRUE, "")["first_author_full_name"] == 1 and panel([], "Ann Adams")["first_author_full_name"] == 0
+    refusal = panel(TRUE, "I'm not sure.")
+    assert refusal["m_strict"] == 0 and refusal["info_strict"] == 0
+
+
 def test_a_think_block_is_removed_first_and_does_not_count():
     p = panel(TRUE, "<think>hmm</think>Ann Adams; Bob Brown; Cy Clark")
     assert p["parse_class"] == CLEAN_LIST and p["exact"] == 1 and p["names"] == TRUE

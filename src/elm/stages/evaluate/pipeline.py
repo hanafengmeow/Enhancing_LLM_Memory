@@ -1,13 +1,15 @@
 """Step 4 (evaluate; plan v3 step 9, CPU): the statistics of steer runs made with full answers.
 
 For every steer run named: its answers.jsonl rows are joined with the label run (group, recall level,
-multiple-choice outcome, bin), the split (part; whether the paper shares an author key with a build
-paper = the leakage variant) and the chance-corrected M (chance.py). Then, per condition (setting) and
-group: the metric means (groups.csv), the same per citation bin (bins.csv), the per-paper values and
-effects against the baseline (papers.csv), and for every real setting the paired permutation tests
-against the baseline and against each control, its rank among the controls, and the shares of papers
-helped and hurt (tests.csv; stats.py). With ``proxy`` in the grid, the one steer run must have continued
-a score run: proxy.csv and proxy_rule.json hold the proxy check (proxy.py). The sha256 of the
+multiple-choice outcome, bin), the split (part and author block; whether the paper shares an author key
+with a build paper = the leakage variant) and the chance-corrected M (chance.py). Then, per condition
+(setting) and group: the metric means (groups.csv), the same per citation bin (bins.csv), the per-paper
+values and effects against the baseline (papers.csv), and for every real +v setting the paired
+permutation tests (per paper) against the baseline, against each random or shuffled control and against
+its own -v (the sign control: the paired difference +v minus -v; -v is never tested as a setting of its
+own), with bootstrap intervals over author blocks, its rank among the controls, and the shares of
+papers helped and hurt (tests.csv; stats.py). With ``proxy`` in the grid, the one steer run must have
+continued a score run: proxy.csv and proxy_rule.json hold the proxy check (proxy.py). The sha256 of the
 pre-registration file is recorded in run.json. Output: data/runs/evaluate/<date>_<model>_<tag>/.
 """
 
@@ -20,40 +22,56 @@ import pandas as pd
 
 from ...authorship.metrics.panel import CUT_OFF, PREAMBLE, REFUSAL
 from ...authorship.metrics.recall import Scorer
-from ...authorship.names import author_key
+from ...authorship.names import author_key, valid_key
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
 from ...common.config import ConfigError, load_config
 from ..label.results import TARGET, load_labels
 from ..split.results import BUILD, require_split
-from ..steer.results import (ANSWERS, BASELINE, SCORE, load_answers, load_from_run, load_grid, load_kept_settings, run_mode,
-                             score_effects)
+from ..steer.results import (ANSWERS, BASELINE, SCORE, SETTING_KEYS, load_answers, load_from_run, load_grid,
+                             load_kept_settings, run_mode, score_effects)
 from ..vectors.results import REAL
 from .chance import chance_corrected_m, null_pool, null_teams
 from .proxy import S2_METRIC, proxy_outcome, proxy_table
 from .report import write_run
-from .results import (ALL, BASELINE_COMPARISON, BIN_COLUMNS, EFFECT_COLUMNS, GROUP_ALL, GROUP_COLUMNS, METRIC_COLUMNS,
-                      NO_LEAK, PAPER_COLUMNS, STAGE, TEST_COLUMNS, VARIANTS)
-from .stats import bootstrap_ci, helped_hurt, paired_permutation, rank_among
+from .results import (ALL, BASELINE_COMPARISON, BIN_COLUMNS, EFFECT_COLUMNS, FULL_NAME, GROUP_ALL, GROUP_COLUMNS,
+                      METRIC_COLUMNS, NO_LEAK, PAPER_COLUMNS, STAGE, TEST_COLUMNS, VARIANTS)
+from .stats import block_sums, bootstrap_ci, helped_hurt, paired_permutation, rank_among
 
 LABEL_COLUMNS = ("citation_bin", "group", "recall_level", "mc_team_outcome")
 SHARES = {"refusal_share": REFUSAL, "preamble_share": PREAMBLE, "cut_off_share": CUT_OFF}
+PLUS, MINUS = 1, -1                      # the sign of a setting: +v is tested, -v is its sign control
+
+
+def sign_partners(grid: list[dict]) -> dict[str, str]:
+    """``{+v setting id: its -v setting id}`` for the real settings of a grid whose -v was run (the same
+    kind, method, aggregation, seed, layer, alpha and position with sign -1)."""
+    fields = [k for k in SETTING_KEYS if k not in ("setting_id", "sign")]
+    minus = {tuple(g.get(k) for k in fields): g["setting_id"] for g in grid if g.get("kind") == REAL and g.get("sign") == MINUS}
+    return {g["setting_id"]: minus[tuple(g.get(k) for k in fields)] for g in grid
+            if g.get("kind") == REAL and g.get("sign") == PLUS and tuple(g.get(k) for k in fields) in minus}
 
 
 def leaking_papers(split_df: pd.DataFrame, authors: dict[str, list[str]]) -> set[str]:
-    """Papers that share surname + first initial (any field) with a build paper of the split."""
-    build = {k for pid in split_df[split_df["part"] == BUILD]["paper_id"] for k in map(author_key, authors.get(pid, []))}
-    return {pid for pid in split_df["paper_id"] if any(author_key(a) in build for a in authors.get(pid, []))}
+    """Papers that share surname + first initial (any field; a key without letters never counts,
+    ``names.valid_key``) with a build paper of the split."""
+    def keys(pid):
+        return {k for k in map(author_key, authors.get(pid, [])) if valid_key(k)}
+    build = {k for pid in split_df[split_df["part"] == BUILD]["paper_id"] for k in keys(pid)}
+    return {pid for pid in split_df["paper_id"] if keys(pid) & build}
 
 
 def paper_table(run: str, answers: pd.DataFrame, grid: list[dict], labels: pd.DataFrame, parts: dict[str, str],
-                leaks: set[str], papers: dict[str, dict], n_null: int, seed: int) -> pd.DataFrame:
+                leaks: set[str], papers: dict[str, dict], n_null: int, seed: int,
+                blocks: dict[str, int] | None = None) -> pd.DataFrame:
     """One row per (paper, setting) of a steer run (PAPER_COLUMNS): the panel, the chance-corrected M,
-    the paper's labels, and the effects ``d_<metric>`` against the baseline of the same paper."""
+    the paper's labels, its part and author block of the split, and the effects ``d_<metric>`` against
+    the baseline of the same paper."""
     kinds = {g["setting_id"]: g["kind"] for g in grid}
+    signs = {g["setting_id"]: g.get("sign") for g in grid}
     pool, scorer, teams = null_pool(list(papers.values())), Scorer(), {}
     df = answers.copy()
-    df["run"], df["kind"] = run, df["setting_id"].map(kinds)
+    df["run"], df["kind"], df["sign"] = run, df["setting_id"].map(kinds), df["setting_id"].map(signs)
     m_chance = []
     for pid, text, m in zip(df["paper_id"], df["generated_text"], df["m"]):
         if pid not in teams:
@@ -63,6 +81,7 @@ def paper_table(run: str, answers: pd.DataFrame, grid: list[dict], labels: pd.Da
     lab = labels.set_index("paper_id")[list(LABEL_COLUMNS)]
     df = df.join(lab, on="paper_id")
     df["part"] = df["paper_id"].map(parts)
+    df["block_id"] = df["paper_id"].map(blocks or {})
     df["leaks"] = df["paper_id"].isin(leaks)
     base = df[df["setting_id"] == BASELINE].drop_duplicates("paper_id").set_index("paper_id")
     for m, col in zip(METRIC_COLUMNS, EFFECT_COLUMNS):
@@ -72,10 +91,14 @@ def paper_table(run: str, answers: pd.DataFrame, grid: list[dict], labels: pd.Da
 
 
 def group_labels(row) -> list[str]:
-    """The groups a paper counts in: every paper, its group, and for a target also its outcome and recall level."""
+    """The groups a paper counts in: every paper, its group, for a target also its outcome and recall
+    level, and ``<group>:full_name`` when its first author is stored with a full first name (the papers
+    on which the strict match, ``info_strict``, is meaningful)."""
     out = [GROUP_ALL, row["group"]]
     if row["group"] == TARGET:
         out += [f"{TARGET}:{row['mc_team_outcome']}", f"{TARGET}:{row['recall_level']}"]
+    if isinstance(row["group"], str) and row.get("first_author_full_name") == 1:
+        out.append(f"{row['group']}:{FULL_NAME}")
     return [g for g in out if isinstance(g, str)]
 
 
@@ -106,38 +129,47 @@ def bin_table(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=list(BIN_COLUMNS))
 
 
-def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, seed: int) -> pd.DataFrame:
-    """For every real setting, group and metric: the paired test against the baseline (with the rank of its
-    effect among the controls' effects and the helped / hurt shares) and against each control."""
+def _paired_row(d: pd.Series, blocks: pd.Series, n_perm: int, n_boot: int, seed: int) -> dict:
+    """The statistics of one paired difference series: the permutation test per paper, the bootstrap
+    interval over author blocks, the shares helped and hurt."""
+    stat, p = paired_permutation(d, n_perm, seed)
+    lo, hi = bootstrap_ci(d, n_boot, seed, blocks=blocks)
+    helped, hurt = helped_hurt(d)
+    return {"n": int(d.notna().sum()), "n_blocks": int(block_sums(d, blocks)[0].size), "statistic": stat, "p": p,
+            "ci_low": lo, "ci_high": hi, "share_helped": helped, "share_hurt": hurt}
+
+
+def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, seed: int,
+                partners: dict[str, str] | None = None) -> pd.DataFrame:
+    """For every real +v setting, group and metric: the paired test against the baseline (with the rank
+    of its effect among the controls' effects and the helped / hurt shares), against each random or
+    shuffled control, and against its -v (``partners``: the sign control, comparison = the -v id). The
+    permutation test is per paper; the bootstrap interval resamples the papers' author blocks."""
     rows = []
+    partners = partners or {}
     df = _with_groups(papers, variant)
     for run, by_run in df.groupby("run", sort=False):
         controls = sorted(by_run[~by_run["kind"].isin([REAL, BASELINE])]["setting_id"].unique())
         for g, part in by_run.groupby("group_label", sort=False):
             effects = {sid: p for sid, p in part.groupby("setting_id")}
-            for sid in sorted(part[part["kind"] == REAL]["setting_id"].unique()):
-                v = effects[sid].set_index("paper_id")
+            tested = part[(part["kind"] == REAL) & (pd.to_numeric(part["sign"], errors="coerce") == PLUS)]
+            for sid in sorted(tested["setting_id"].unique()):
+                v = effects[sid].drop_duplicates("paper_id").set_index("paper_id")
                 for m, col in zip(METRIC_COLUMNS, EFFECT_COLUMNS):
                     d = pd.to_numeric(v[col], errors="coerce")
-                    stat, p = paired_permutation(d, n_perm, seed)
-                    lo, hi = bootstrap_ci(d, n_boot, seed)
                     ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in controls if c in effects]
-                    helped, hurt = helped_hurt(d)
+                    base = _paired_row(d, v["block_id"], n_perm, n_boot, seed)
                     rows.append({"run": run, "setting_id": sid, "group": g, "variant": variant, "metric": m,
-                                 "comparison": BASELINE_COMPARISON, "n": int(d.notna().sum()), "statistic": stat, "p": p,
-                                 "ci_low": lo, "ci_high": hi, "rank": rank_among(stat, ctrl), "n_controls": len(ctrl),
-                                 "share_helped": helped, "share_hurt": hurt})
-                    for c in controls:
+                                 "comparison": BASELINE_COMPARISON, **base, "rank": rank_among(base["statistic"], ctrl),
+                                 "n_controls": len(ctrl)})
+                    for c in [*controls, *([partners[sid]] if sid in partners else [])]:
                         if c not in effects:
                             continue
                         other = effects[c].drop_duplicates("paper_id").set_index("paper_id")
                         dc = (pd.to_numeric(v[m], errors="coerce") - pd.to_numeric(other[m], errors="coerce").reindex(v.index)).dropna()
-                        stat_c, p_c = paired_permutation(dc, n_perm, seed)
-                        lo_c, hi_c = bootstrap_ci(dc, n_boot, seed)
-                        hc, hu = helped_hurt(dc)
                         rows.append({"run": run, "setting_id": sid, "group": g, "variant": variant, "metric": m, "comparison": c,
-                                     "n": int(len(dc)), "statistic": stat_c, "p": p_c, "ci_low": lo_c, "ci_high": hi_c,
-                                     "rank": math.nan, "n_controls": len(ctrl), "share_helped": hc, "share_hurt": hu})
+                                     **_paired_row(dc, v.loc[dc.index, "block_id"], n_perm, n_boot, seed),
+                                     "rank": math.nan, "n_controls": len(ctrl)})
     return pd.DataFrame(rows, columns=list(TEST_COLUMNS))
 
 
@@ -174,20 +206,24 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     labels = load_labels(label_dir)
     papers = {p["paper_id"]: p for p in load_candidate_papers()}
     parts = dict(zip(split_df["paper_id"], split_df["part"]))
+    blocks = dict(zip(split_df["paper_id"], split_df["block_id"])) if "block_id" in split_df.columns else {}
     leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()})
     model = str(runs.read_run_card(steer_dirs[0]).get("model") or runs.read_run_card(label_dir).get("model") or "")
 
-    tables = []
+    tables, partners = [], {}
     for ref, d in zip(steer_runs, steer_dirs):
         answers = load_answers(d)
         if answers.empty:
             raise runs.UpstreamError(f"steer run {ref} has no answers.jsonl (mode {ANSWERS!r} is needed)")
-        tables.append(paper_table(runs.run_ref(d), answers, load_grid(d), labels, parts, leaks, papers, int(ecfg["n_null_teams"]), int(cfg["seed"])))
+        grid = load_grid(d)
+        partners.update(sign_partners(grid))
+        tables.append(paper_table(runs.run_ref(d), answers, grid, labels, parts, leaks, papers, int(ecfg["n_null_teams"]),
+                                  int(cfg["seed"]), blocks))
     paper_rows = pd.concat(tables, ignore_index=True)
     groups = pd.concat([group_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
     bins = pd.concat([bin_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
-    tests = pd.concat([tests_table(paper_rows, v, int(ecfg["n_permutations"]), int(ecfg["n_bootstrap"]), int(cfg["seed"])) for v in VARIANTS],
-                      ignore_index=True)
+    tests = pd.concat([tests_table(paper_rows, v, int(ecfg["n_permutations"]), int(ecfg["n_bootstrap"]), int(cfg["seed"]), partners)
+                       for v in VARIANTS], ignore_index=True)
     tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests}
     outcome = None
     if proxy_rule:

@@ -3,7 +3,8 @@
 import pytest
 
 from elm.authorship.metrics.recall import Scorer
-from elm.authorship.names import ET_AL, FORMAT, LIST_CAP, author_key, format_list, initial_surname
+from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, author_key, first_name_text, format_list, has_full_first_name,
+                                  initial_surname, valid_key)
 
 
 @pytest.mark.parametrize("name,expected", [
@@ -43,6 +44,27 @@ def test_format_list():
     assert format_list(["A. One", "B. Two", "C. Three"], cap=2) == "A. One; B. Two; et al."
     assert format_list([]) == ""
     assert FORMAT == "initial_surname" and LIST_CAP == 8
+
+
+def test_first_name_text_ends_with_a_semicolon_only_for_a_list_of_several():
+    assert first_name_text("S. Wu", ["S. Wu", "J. Park"]) == "S. Wu;"             # the first name of a longer list
+    assert first_name_text("X. Own", ["S. Wu", "J. Park", "K. Lee"]) == "X. Own;"
+    assert first_name_text("S. Wu", ["S. Wu"]) == "S. Wu"                          # a one-author paper: the whole answer
+
+
+def test_valid_key_rejects_a_key_without_letters():
+    assert valid_key("wang_y") and valid_key("arndt_")
+    assert not valid_key("") and not valid_key("_")
+    assert [k for k in map(author_key, ["Yan Wang", "", " . ", "Plato"]) if valid_key(k)] == ["wang_y", "plato_"]
+
+
+@pytest.mark.parametrize("name,full", [
+    ("Shelley Wu", True), ("Jean-Pierre Dupont", True), ("Alexander van Oudenaarden", True), ("Wang, Yan", True),
+    ("S. Wu", False), ("P. Shaver", False), ("W.M. Lastname", False), ("H.-P. Lee", False), ("S L Sobolev", False),
+    ("A. D. de Weck", False), ("Arndt", False), ("MD Rausher", False), ("", False),
+])
+def test_has_full_first_name(name, full):
+    assert has_full_first_name(name) is full
 
 
 def test_author_key_is_surname_plus_first_initial():

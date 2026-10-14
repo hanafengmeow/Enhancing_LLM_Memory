@@ -5,8 +5,8 @@
 # Smoke test first: the same command plus --model qwen3-0.6b --limit 3 (its run is tagged smoke3_score).
 # Needs: the two vectors runs (vectors_v3_caa.yaml, vectors_v3_open_answer.yaml), split v2, candidates.jsonl,
 # and the measure run of step 1 (the model's own first name, for own_margin).
-# Keep rule `spread` (steer/report.py): from the ranking of the real settings by the margin_all effect, the
-# 4 best, 4 around the median and the 4 worst, plus 4 random controls spread over the controls' ranking
+# Keep rule `spread` (steer/report.py): from the ranking of the real settings by the margin_all effect on the
+# 100 targets, the 4 best, 4 around the median and the 4 worst, plus 4 random controls spread over the controls' ranking
 # -> kept_settings.json with each setting's rank, effect and band; part 2 generates full answers for exactly these 16.
 # Size: 2 x 8 layers x 4 strengths = 64 real settings + 8 x 4 cells x 10 random = 320 controls, x 100 papers
 # at about 0.1 s each (10/8 speed) = about 1.1 h plus the model load.

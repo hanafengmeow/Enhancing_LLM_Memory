@@ -75,8 +75,12 @@ def test_run_vectors_writes_every_file(patched, toy_runs, five_papers, team_item
     t = load_typical_norm(out)
     assert list(t["layer"]) == [0, 1, 2] and (t["n_papers"] == 2).all() and (t["typical_norm"] > 0).all()
     c = pd.read_csv(out / CHECKS_FILE)
-    assert tuple(c.columns) == CHECK_COLUMNS and {"split_half", "separation", "cosine_aggregations"} <= set(c["check"])
+    assert tuple(c.columns) == CHECK_COLUMNS and {"split_half", "separation", "cosine_aggregations", "cosine_top_bins"} <= set(c["check"])
     assert set(c[c["check"] == "separation"]["subset"]) == {"tune_target", "tune_control"}
+    top = c[c["check"] == "cosine_top_bins"]
+    assert len(top) == N_LAYERS and top["other"].iloc[0] == "513-1024,1025-2048,2049-4096,4097+"        # the 4 highest bins of base.yaml
+    n_top = sum(p["citation_bin"] in top["other"].iloc[0].split(",") for p in five_papers[:3])
+    assert (top["n"] == n_top).all() and (top["value"].notna().all() if n_top else top["value"].isna().all())
     assert (out / "README.md").exists() and (out / TYPICAL_NORM_FILE).exists()
     assert "wmean" in load_vectors(out)[-1]["file"] and load_vectors(out)[-1]["tau"] in (0.5, 1.0, 2.0)
 

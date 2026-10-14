@@ -1,8 +1,9 @@
 """The statistics of a paired comparison over papers: the mean difference, its two-sided permutation p
 (random sign flips of the per-paper differences; the observed statistic counts, so p is never 0), a
-percentile bootstrap interval of the mean, the rank of a value among controls, the shares of papers
-helped and hurt, and the Spearman rank correlation of two paired series (the proxy check). Everything
-is seeded and runs in numpy.
+percentile bootstrap interval of the mean that resamples author blocks (the unit of the split: the
+papers of one block move together, so papers that share an author are not counted as independent),
+the rank of a value among controls, the shares of papers helped and hurt, and the Spearman rank
+correlation of two paired series (the proxy check). Everything is seeded and runs in numpy.
 """
 
 from __future__ import annotations
@@ -41,19 +42,37 @@ def paired_permutation(d, n_perm: int, seed: int) -> tuple[float, float]:
     return stat, (hits + 1) / (n_perm + 1)
 
 
-def bootstrap_ci(d, n_boot: int, seed: int, level: float = CI_LEVEL) -> tuple[float, float]:
-    """The percentile interval of the mean difference over ``n_boot`` resamples of the papers."""
-    x = _clean(d)
-    if x.size == 0:
+def block_sums(d, blocks=None) -> tuple[np.ndarray, np.ndarray]:
+    """``(sum of the differences, number of differences)`` per block, NaN differences left out. Without
+    ``blocks`` (or with a NaN block id) every paper is its own block, so the resampling is over papers."""
+    x = np.asarray(d, dtype=float).reshape(-1)
+    b = np.arange(x.size) if blocks is None else np.asarray(blocks).reshape(-1)
+    if b.size != x.size:
+        raise ValueError(f"{b.size} block ids for {x.size} differences")
+    keep = ~np.isnan(x)
+    x, b = x[keep], b[keep]
+    if b.dtype.kind == "f":
+        b = np.where(np.isnan(b), np.arange(b.size) - b.size - 1, b)     # a missing id: a block of its own
+    _, inverse = np.unique(b, return_inverse=True)
+    n = int(inverse.max()) + 1 if x.size else 0
+    return np.bincount(inverse, weights=x, minlength=n), np.bincount(inverse, minlength=n).astype(float)
+
+
+def bootstrap_ci(d, n_boot: int, seed: int, level: float = CI_LEVEL, blocks=None) -> tuple[float, float]:
+    """The percentile interval of the mean difference over ``n_boot`` resamples of the blocks (the author
+    blocks of the split, ``blocks`` = one id per difference; the papers of a block are drawn together,
+    the mean is over the papers drawn). Without blocks the papers are resampled."""
+    sums, counts = block_sums(d, blocks)
+    if sums.size == 0:
         return math.nan, math.nan
     rng = np.random.default_rng(seed)
     means = np.empty(n_boot)
-    chunk = max(1, min(n_boot, int(2_000_000 // max(1, x.size))))
+    chunk = max(1, min(n_boot, int(2_000_000 // max(1, sums.size))))
     done = 0
     while done < n_boot:
         k = min(chunk, n_boot - done)
-        idx = rng.integers(0, x.size, size=(k, x.size))
-        means[done:done + k] = x[idx].mean(axis=1)
+        idx = rng.integers(0, sums.size, size=(k, sums.size))
+        means[done:done + k] = sums[idx].sum(axis=1) / counts[idx].sum(axis=1)
         done += k
     lo, hi = np.quantile(means, [(1 - level) / 2, 1 - (1 - level) / 2])
     return float(lo), float(hi)

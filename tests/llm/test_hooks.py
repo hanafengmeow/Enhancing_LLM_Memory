@@ -173,6 +173,19 @@ def test_hook_rejects_unknown_position_mode(tiny_model, vector):
         SteeringHook(tiny_model, LAYER, vector, positions="everywhere")
 
 
+def test_a_layer_call_without_position_ids_is_refused_not_guessed(tiny_model, vector):
+    """Another transformers version that stops passing position_ids to the layers must stop the run with
+    the version in the message (an arange would push the pads of a left-padded batch)."""
+    import transformers
+    with SteeringHook(tiny_model, LAYER, vector, 1.0, "all") as hook:
+        hidden = torch.zeros(2, 3, HIDDEN)
+        with pytest.raises(RuntimeError, match="position_ids") as e:
+            hook._hook(None, (), {"cache_position": torch.arange(3)}, (hidden,))
+        assert transformers.__version__ in str(e.value)
+        out = hook._hook(None, (), {"position_ids": torch.arange(3)[None]}, (hidden,))[0]      # with them: the push lands
+        assert torch.allclose(out, vector.expand_as(out), atol=1e-6)
+
+
 def test_legacy_prompt_len_steers_only_the_answer_part(tiny_model, tokenizer, prompt, vector):
     enc = _encode(tokenizer, prompt + "A; B")
     n_prompt = _encode(tokenizer, prompt)["input_ids"].shape[1]

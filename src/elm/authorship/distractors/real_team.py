@@ -25,7 +25,7 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from ..names import LIST_CAP, author_key, initial_surname
+from ..names import LIST_CAP, author_key, initial_surname, valid_key
 
 NAME = "real_team"
 REUSE_CAP = 3                 # a paper is a false list of the question at most this many times (soft)
@@ -44,7 +44,7 @@ class Team:
     bin_index: int
     year: int
     names: tuple[str, ...]    # every author, "initial. surname"
-    keys: frozenset[str]      # author_key of every author
+    keys: frozenset[str]      # author_key of every author with letters (names.valid_key)
 
 
 @dataclass
@@ -82,7 +82,7 @@ def _team(paper: dict, bin_index: dict[str, int]) -> Team:
     return Team(
         paper_id=paper["paper_id"], field=paper["field"], size=min(len(authors), LIST_CAP),
         long=len(authors) > LIST_CAP, bin_index=bin_index[paper["citation_bin"]], year=int(paper["year"]),
-        names=tuple(initial_surname(a) for a in authors), keys=frozenset(author_key(a) for a in authors),
+        names=tuple(initial_surname(a) for a in authors), keys=frozenset(k for k in map(author_key, authors) if valid_key(k)),
     )
 
 

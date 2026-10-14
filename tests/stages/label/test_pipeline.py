@@ -21,9 +21,11 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
     assert df.loc["a01", ["recall_level", "mc_team_outcome", "group"]].tolist() == ["R0", "strong", "target"]
     assert df.loc["a01", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["strong", "target"]
     assert df.loc["b1", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", "excluded"]   # a = 3: tight says no
-    # incomplete multiple choice (3 orders, a duplicate order, no order at all): no outcome, excluded, even an R2 paper
-    for pid in ("d1", "d2", "d3"):
+    # incomplete multiple choice (3 orders, a duplicate order, no order at all): no outcome, excluded; the R2 paper
+    # (d1) stays guard, since the open answer alone makes a guard
+    for pid in ("d2", "d3"):
         assert df.loc[pid, ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", "excluded"] * 2
+    assert df.loc["d1", ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", "guard"] * 2
     assert df.loc["d1", "recall_level"] == "R2" and df.loc["d1", "mc_team_a"] == 3 and math.isnan(df.loc["d3", "mc_team_p_true"])
     assert df.loc["a02", ["mc_team_a", "mc_team_outcome", "group"]].tolist() == [1, "fail", "control"]
     assert df.loc["b1", ["recall_level", "mc_team_a", "mc_team_outcome", "group"]].tolist() == ["R1", 3, "pass", "target"]
@@ -55,7 +57,7 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
         assert (out / f).exists()
     assert "guard" in card["one_line_result"] and "plain labels hold" in card["one_line_result"] and "checks passed" in card["one_line_result"]
     assert set(papers_in_groups(out)["group"]) == {"guard", "target", "control"}
-    assert set(papers_in_groups(out, ["excluded"])["paper_id"]) == {"b3", "b4", "d1", "d2", "d3"}
+    assert set(papers_in_groups(out, ["excluded"])["paper_id"]) == {"b3", "b4", "d2", "d3"}        # d1 (R2, incomplete) is a guard
 
 
 def test_second_draw_columns_pass_under_both_one_or_neither(toy):

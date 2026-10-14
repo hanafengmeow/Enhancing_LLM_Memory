@@ -1,6 +1,7 @@
 """The summary of a steer run (elm.stages.steer.report) on a hand-written scores table: effects against the
-baseline, z against the controls of the cell and of the run, the rank, the bar, the keep rules (top and
-spread) and the same numbers from the score shards as from one table."""
+baseline on the target papers, z against the controls of the cell and of the run, the rank, the bar, the
+eligibility of +v only, the sign table, the per-group summaries, the keep rules (top and spread) and the
+same numbers from the score shards as from one table."""
 
 import json
 import math
@@ -10,18 +11,21 @@ import pytest
 
 from elm.common import runs
 from elm.stages.steer import report
-from elm.stages.steer.results import BASELINE, KEPT_FILE, SCORE, SUMMARY_COLUMNS, load_summary, score_effects
+from elm.stages.steer.results import (BASELINE, GROUP_SUMMARY_COLUMNS, KEPT_FILE, SCORE, SIGN_COLUMNS, SUMMARY_COLUMNS,
+                                      load_sign_table, load_summary, load_summary_by_group, score_effects, score_effects_by_group)
 from elm.stages.steer.settings import Setting, baseline_dict
 from elm.stages.steer.shards import ScoreStore
 
 V = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", 1)
+V_MINUS = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", -1)
 W = Setting("real", "c2", "pca", 0, 8, 0.2, "p1_and_generated", 1)
 CONTROLS = [Setting("random", "none", "none", k, 4, 0.1, "p1_and_generated", 1) for k in (1, 2, 3)]
 CONTROLS8 = [Setting("random", "none", "none", k, 8, 0.2, "p1_and_generated", 1) for k in (1, 2)]
-SETTINGS = [V, W, *CONTROLS, *CONTROLS8]
+SETTINGS = [V, V_MINUS, W, *CONTROLS, *CONTROLS8]
 GRID = [baseline_dict(), *[s.to_dict() for s in SETTINGS]]
-EFFECTS = {V.setting_id: 1.0, W.setting_id: 0.2, CONTROLS[0].setting_id: 0.1, CONTROLS[1].setting_id: 0.2, CONTROLS[2].setting_id: 0.3,
-           CONTROLS8[0].setting_id: 0.5, CONTROLS8[1].setting_id: -0.1}
+EFFECTS = {V.setting_id: 1.0, V_MINUS.setting_id: 2.0, W.setting_id: 0.2, CONTROLS[0].setting_id: 0.1, CONTROLS[1].setting_id: 0.2,
+           CONTROLS[2].setting_id: 0.3, CONTROLS8[0].setting_id: 0.5, CONTROLS8[1].setting_id: -0.1}   # -v "wins" but is never eligible
+TARGETS = {"a": "target", "b": "target", "c": "target"}
 
 
 def _rows(papers=("a", "b", "c"), effects=EFFECTS):
@@ -44,6 +48,9 @@ def test_effects_table_z_rank_and_bar():
     assert m.loc[V.setting_id, "n_controls_in_cell"] == 3 and bool(m.loc[V.setting_id, "beats_all_controls"])
     assert m.loc[V.setting_id, "bar"] == pytest.approx(0.5) and bool(m.loc[V.setting_id, "above_bar"])
     assert m.loc[W.setting_id, "rank_in_cell"] == 1 and not bool(m.loc[W.setting_id, "beats_all_controls"]) and not bool(m.loc[W.setting_id, "above_bar"])
+    assert m["eligible"].astype(bool).tolist() == [False, True, False, True, False, False, False, False, False]   # +v real only
+    assert m.loc[V_MINUS.setting_id, "z_cell"] == pytest.approx((2.0 - 0.2) / 0.1) and m["control_z_cell"].isna().all()   # -v reported, not in the bar
+    assert m.loc[V.setting_id, "bar"] == pytest.approx(0.5)
     pooled = [0.1, 0.2, 0.3, 0.5, -0.1]
     mean, sd = sum(pooled) / 5, pd.Series(pooled).std(ddof=1)
     assert m.loc[V.setting_id, "z_pooled"] == pytest.approx((1.0 - mean) / sd)
@@ -60,25 +67,42 @@ def test_keep_rule_top_and_summarize(tmp_dir):
     assert [s["setting_id"] for s in kept["settings"]] == [V.setting_id] and kept["metric"] == "margin_all" and kept["rule"]["rule"] == "top"
     assert kept["settings"][0]["layer"] == 4 and kept["settings"][0]["effect"] == pytest.approx(1.0)
     assert kept["settings"][0]["rank"] == 1 and kept["settings"][0]["band"] is None
-    loose = report.keep_settings(t, {"beats_all_controls": False, "top_settings": 1}, SCORE)
+    loose = report.keep_settings(t, {"top_settings": 1}, SCORE)                                   # beats_all_controls is off by default
     assert [s["setting_id"] for s in loose["settings"]] == [V.setting_id] and loose["rule"]["top_settings"] == 1
-    one_cell = report.keep_settings(t, {"beats_all_controls": False, "top_cells": 1}, SCORE)
-    assert [s["setting_id"] for s in one_cell["settings"]] == [V.setting_id]
-    both = report.keep_settings(t, {"beats_all_controls": False}, SCORE)
-    assert [s["setting_id"] for s in both["settings"]] == [V.setting_id, W.setting_id]            # sorted by z_pooled
-    assert [s["rank"] for s in both["settings"]] == [1, 4]                                         # by effect among all: 1.0, 0.5, 0.3, then W's 0.2 before the control's 0.2 (grid order)
+    assert loose["rule"]["beats_all_controls"] is False and loose["rule"]["top_cells"] == 16
+    one_cell = report.keep_settings(t, {"top_cells": 1}, SCORE)
+    assert [s["setting_id"] for s in one_cell["settings"]] == [V.setting_id]                        # the cell with the best z_cell
+    both = report.keep_settings(t, {}, SCORE)
+    assert [s["setting_id"] for s in both["settings"]] == [V.setting_id, W.setting_id]            # sorted by z_cell; -v never kept
+    assert [s["rank"] for s in both["settings"]] == [1, 4]                                         # by effect among eligible + controls: 1.0, 0.5, 0.3, then W's 0.2 before the control's 0.2 (grid order)
+    assert [s["setting_id"] for s in report.keep_settings(t, {"top_settings": 10}, SCORE)["settings"]] == [V.setting_id, W.setting_id]
     with pytest.raises(ValueError, match="keep.rule"):
         report.keep_settings(t, {"rule": "best"}, SCORE)
-    # summarize writes the files from a run folder (score mode: from the shards)
+    # the sign table: +v next to its -v
+    sign = report.sign_table(t)
+    assert tuple(sign.columns) == SIGN_COLUMNS and len(sign) == 1 and sign.iloc[0]["setting_id"] == V.setting_id
+    assert sign.iloc[0][["effect_plus", "effect_minus", "difference", "minus_setting_id"]].tolist() == [1.0, 2.0, -1.0, V_MINUS.setting_id]
+    # summarize writes the files from a run folder (score mode: from the shards), on the target papers only
     (tmp_dir / "grid.json").write_text(json.dumps(GRID), encoding="utf-8")
     ScoreStore(tmp_dir, SETTINGS).append(_rows().to_dict("records"))
     runs.write_run_card(tmp_dir, step="steer", model="tiny", status="started", settings={"mode": SCORE})
-    summary, kept = report.summarize(tmp_dir, SCORE, {"metric": "margin_all", "beats_all_controls": True}, n_papers=3)
+    summary, kept = report.summarize(tmp_dir, SCORE, {"metric": "margin_all", "beats_all_controls": True}, {"a": "target", "b": "guard", "c": "control"})
     assert tuple(load_summary(tmp_dir, SCORE).columns) == SUMMARY_COLUMNS and len(summary) == len(GRID) * 2   # the two metrics the rows hold
+    assert (summary["n"] == 1).all()                                                                 # one target paper
+    assert summary.set_index(["setting_id", "metric"]).loc[(V.setting_id, "margin_all"), "control_z_cell"] == pytest.approx(8.0)   # the same constants on paper c
+    by_group = load_summary_by_group(tmp_dir, SCORE)
+    assert tuple(by_group.columns) == GROUP_SUMMARY_COLUMNS and set(by_group["group"]) == {"target", "guard", "control"}
+    assert len(by_group) == 3 * len(GRID) * 2 and (by_group["n"] == 1).all()
+    assert load_sign_table(tmp_dir, SCORE)["setting_id"].tolist() == [V.setting_id] * 2
     assert json.loads((tmp_dir / KEPT_FILE).read_text())["settings"][0]["setting_id"] == V.setting_id
     card = runs.read_run_card(tmp_dir)
     assert card["status"] == "complete" and card["n_settings"] == len(GRID) - 1 and V.setting_id in card["one_line_result"]
-    assert "## Top settings" in (tmp_dir / "README.md").read_text(encoding="utf-8")
+    assert card["n_papers"] == 3 and card["n_target_papers"] == 1 and card["n_papers_by_group"] == {"control": 1, "guard": 1, "target": 1}
+    text = (tmp_dir / "README.md").read_text(encoding="utf-8")
+    assert "## Top settings" in text and "TARGET papers only (1 of 3)" in text and "+v against -v" in text
+    # no target paper: an empty selection table, nothing kept, the run still completes
+    summary0, kept0 = report.summarize(tmp_dir, SCORE, None, {"a": "guard"})
+    assert summary0.empty and kept0["settings"] == [] and runs.read_run_card(tmp_dir)["n_target_papers"] == 0
 
 
 # ── the spread rule on a toy ranking ─────────────────────────────────────────
@@ -118,7 +142,18 @@ def test_summary_from_shards_equals_one_table(tmp_dir):
     store.append(rows.to_dict("records"))
     store.append(rows[rows["paper_id"] == "a"].to_dict("records"))                               # a repeated paper counts once
     assert len(store.shard_of) == len(GRID16) and len(set(store.shard_of.values())) == 1 + 5        # the baseline + 5 layers (the controls share L0, L4)
-    streamed = report.summary_from_stats(score_effects(tmp_dir, ["margin_all", "margin_pos1"]), GRID16)
+    streamed = report.with_control_z(report.summary_from_stats(score_effects(tmp_dir, ["margin_all", "margin_pos1"]), GRID16), None)
     pd.testing.assert_frame_equal(one_table.reset_index(drop=True), streamed.reset_index(drop=True), check_dtype=False)
     m = streamed[streamed["metric"] == "margin_all"].set_index("setting_id")
     assert m.loc[REAL10[0].setting_id, "n"] == 3 and m.loc[BASELINE, "n"] == 4
+    # per group in one pass over the shards = stats_from_rows on each group's rows
+    groups = {"a": "target", "b": "target", "c": "control", "d": "guard"}
+    by_group = score_effects_by_group(tmp_dir, ["margin_all", "margin_pos1"], groups)
+    in_memory = report.stats_by_group(rows, ["margin_all", "margin_pos1"], groups)
+    assert set(by_group) == set(in_memory) == {"target", "control", "guard"}
+    for g in by_group:
+        a = by_group[g].sort_values(["metric", "setting_id"]).reset_index(drop=True)
+        b = in_memory[g].sort_values(["metric", "setting_id"]).reset_index(drop=True)
+        pd.testing.assert_frame_equal(a, b, check_dtype=False)
+    assert (by_group["target"]["n"] <= 2).all() and (by_group["control"][by_group["control"]["setting_id"] != BASELINE]["n"] == 1).all()
+    assert score_effects_by_group(tmp_dir, ["margin_all"], {"zzz": "target"}) == {}

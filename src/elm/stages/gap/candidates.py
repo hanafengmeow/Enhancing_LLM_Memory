@@ -15,27 +15,21 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from ...authorship.names import FORMAT, LIST_CAP, format_list
+from ...authorship.names import FORMAT, LIST_CAP, first_name_text, format_list
 from ...authorship.questions.open import PROMPT_FILE, open_messages
 from ...common import runs
 from ...common.config import load_config, prompt_path
 from ...common.files import nan_to_none, read_jsonl_resume, sha256_file
 from ...llm.chat import render_chat
-from ...llm.scoring import NAME_SEPARATOR, candidate_logprobs
+from ...llm.scoring import candidate_logprobs
 from .results import AUTHOR_FIRST_KIND, CANDIDATE_LOGP_FILE, CANDIDATES_MODE, LIST_KIND, OWN_FIRST_CANDIDATE, STAGE, TRUE_CANDIDATE
-
-
-def first_name_text(name: str, true_list: list[str]) -> str:
-    """A single name written as the first name of a list of the true list's length: followed by ";" when
-    the true list has more than one name, so its tokens are exactly the first name's tokens of such a
-    list (the true first author alone then scores the same as position 1 of the true list)."""
-    return name + NAME_SEPARATOR if len(true_list) > 1 else name
 
 
 def candidate_texts(row: dict, own_first_name: str | None) -> list[tuple[str, int, str]]:
     """``(kind, candidate_index, text)`` of every candidate of one paper: the lists in stored order (the
     shared format, at most LIST_CAP names then "et al."), the model's own first name (index -1) when it
-    wrote one, then each true author alone (kind ``author_first``, index = its position)."""
+    wrote one, then each true author alone (kind ``author_first``, index = its position); the single
+    names end with ";" when the true list has more than one name (``names.first_name_text``)."""
     lists = row["lists"]
     true = lists[TRUE_CANDIDATE]
     out = [(LIST_KIND, i, format_list(names)) for i, names in enumerate(lists)]

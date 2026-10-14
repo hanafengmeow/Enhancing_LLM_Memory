@@ -26,6 +26,30 @@ def test_a_known_effect_is_found_and_bounded():
     assert stats.paired_permutation(d, 2000, seed=3) == stats.paired_permutation(d, 2000, seed=3)      # seeded
 
 
+def test_bootstrap_resamples_author_blocks_not_papers():
+    """Papers of one block move together: with every paper in one block the interval collapses to the
+    mean; with two blocks of opposite means it is wide; per-paper resampling (no blocks) is the old answer."""
+    d = np.array([1.0] * 30 + [-1.0] * 30)
+    two = [0] * 30 + [1] * 30
+    sums, counts = stats.block_sums(d, two)
+    assert sums.tolist() == [30.0, -30.0] and counts.tolist() == [30.0, 30.0]
+    assert stats.block_sums([1.0, math.nan, 2.0], [5, 5, 7])[0].tolist() == [1.0, 2.0]       # NaN left out; ids need not be 0..n
+    assert stats.block_sums([1.0, 2.0, 3.0], [1.0, math.nan, math.nan])[1].tolist() == [1.0, 1.0, 1.0]   # a missing id: its own block
+    assert stats.bootstrap_ci(d, 200, seed=0, blocks=[0] * 60) == (0.0, 0.0)                # one block: nothing to resample
+    lo, hi = stats.bootstrap_ci(d, 200, seed=0, blocks=two)
+    assert lo == -1.0 and hi == 1.0                                                          # only the three block mixes exist
+    lo_p, hi_p = stats.bootstrap_ci(d, 200, seed=0)
+    assert -0.5 < lo_p < 0 < hi_p < 0.5                                                      # papers resampled: far narrower
+    assert stats.bootstrap_ci(d, 200, seed=0, blocks=list(range(60))) == (lo_p, hi_p)        # one paper per block = per paper
+    rng = np.random.default_rng(2)
+    x = rng.normal(0.5, 1.0, 60)
+    blocks = np.repeat(np.arange(6), 10)
+    lo_b, hi_b = stats.bootstrap_ci(x, 500, seed=1, blocks=blocks)
+    assert lo_b < x.mean() < hi_b
+    with pytest.raises(ValueError, match="block ids"):
+        stats.bootstrap_ci(d, 10, 0, blocks=[0, 1])
+
+
 def test_edge_cases_rank_and_shares():
     assert all(math.isnan(x) for x in stats.paired_permutation([math.nan, math.nan], 10, 0))
     assert stats.paired_permutation([0.0, 0.0, 0.0], 10, 0) == (0.0, 1.0)

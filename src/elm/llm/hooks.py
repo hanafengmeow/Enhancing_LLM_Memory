@@ -5,7 +5,8 @@ Positions are content positions: the index of a token among the real tokens of i
 ``position_ids`` every decoder layer receives (``generate`` derives them from the attention mask, so left
 padding does not shift them; llm/batching.py does the same for our own forward passes). The push is
 added where ``position_ids >= start``, so a prefill, a decode step, a teacher-forced pass and a cached
-suffix pass (llm/scoring.py) all steer exactly the same tokens.
+suffix pass (llm/scoring.py) all steer exactly the same tokens. A layer call without ``position_ids``
+(another transformers version) raises instead of guessing them.
 """
 
 from __future__ import annotations
@@ -130,10 +131,15 @@ class SteeringHook:
 
     @staticmethod
     def _content_positions(kwargs: dict, hidden: torch.Tensor) -> torch.Tensor:
+        """The ``position_ids`` the decoder layer received (``[B or 1, T]``). Without them the hook cannot
+        tell a padded row's content positions apart (an ``arange`` would push the pads and shift every
+        left-padded row), so a transformers version that stops passing them to the layers is refused."""
         pos = kwargs.get("position_ids")
-        if pos is None:                                   # older transformers: cache_position; else a fresh pass
-            cp = kwargs.get("cache_position")
-            pos = cp.reshape(1, -1) if cp is not None else torch.arange(hidden.shape[1], device=hidden.device)[None]
+        if pos is None:
+            import transformers
+            raise RuntimeError(f"the decoder layer received no position_ids (transformers {transformers.__version__}, "
+                               f"layer kwargs {sorted(kwargs)}): the steering hook needs them to find each row's content "
+                               "positions; pin a transformers version whose decoder layers take position_ids")
         return pos.to(hidden.device)
 
     def _start_for(self, pos: torch.Tensor) -> torch.Tensor:

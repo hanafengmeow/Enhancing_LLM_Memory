@@ -29,10 +29,15 @@ def test_paper_table_joins_labels_effects_and_chance(toy):
     papers = {p["paper_id"]: p for p in toy.papers}
     leaks = pipeline.leaking_papers(toy.split_df, {k: p["authors"] for k, p in papers.items()})
     t = pipeline.paper_table("steer/x", load_answers(toy.steer), load_grid(toy.steer), load_labels(toy.label),
-                             dict(zip(toy.split_df["paper_id"], toy.split_df["part"])), leaks, papers, 3, 42)
+                             dict(zip(toy.split_df["paper_id"], toy.split_df["part"])), leaks, papers, 3, 42,
+                             dict(zip(toy.split_df["paper_id"], toy.split_df["block_id"])))
+    assert pipeline.sign_partners(load_grid(toy.steer)) == {toy.v.setting_id: toy.minus.setting_id}
     assert tuple(t.columns) == PAPER_COLUMNS and len(t) == toy.n_test * 5 and set(t["kind"]) == {"baseline", "real", "random"}
     v = t[t["setting_id"] == toy.v.setting_id].set_index("paper_id")
     assert v.loc["p02", ["group", "part", "recall_level", "mc_team_outcome", "leaks"]].tolist() == ["target", "test", "R0", "strong", False]
+    assert v.loc["p02", ["sign", "block_id", "first_author_full_name"]].tolist() == [1, 2, 1]      # the split's block; "Yan Park" is a full name
+    assert v.loc["p02", "info_strict"] == 1.0 and v.loc["p02", "m_strict"] == 2 and v.loc["p02", "d_info_strict"] == pytest.approx(1.0)
+    assert t[t["setting_id"] == toy.minus.setting_id]["sign"].eq(-1).all() and t[t["setting_id"] == BASELINE]["sign"].eq(0).all()
     assert bool(v.loc["p12", "leaks"]) and v.loc["p02", "info"] == 1.0 and v.loc["p02", "d_info"] == pytest.approx(1.0)
     assert v.loc["p10", "d_info"] == pytest.approx(0.0)                                          # a guard: right under both
     assert t[t["setting_id"] == BASELINE]["d_info"].isna().all()
@@ -48,23 +53,29 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     groups, bins, papers, tests = load_groups(out), load_bins(out), load_papers(out), load_tests(out)
     assert tuple(groups.columns) == GROUP_COLUMNS and tuple(bins.columns) == BIN_COLUMNS and tuple(tests.columns) == TEST_COLUMNS
     g = groups[(groups["variant"] == "all")].set_index(["setting_id", "group"])
-    assert set(groups["group"]) == {"all", "target", "guard", "control", "target:strong", "target:pass", "target:R0", "target:R1"}
+    assert set(groups["group"]) == {"all", "target", "guard", "control", "target:strong", "target:pass", "target:R0", "target:R1",
+                                    "target:full_name", "guard:full_name", "control:full_name"}      # every toy first author is a full name
+    assert g.loc[(toy.v.setting_id, "target:full_name"), "n"] == 8 and g.loc[(toy.v.setting_id, "target:full_name"), "info_strict"] == pytest.approx(7 / 8)
     assert g.loc[(toy.v.setting_id, "target"), "n"] == 8 and g.loc[(toy.v.setting_id, "target"), "info"] == pytest.approx(7 / 8)
     assert g.loc[(BASELINE, "target"), "info"] == 0 and g.loc[(BASELINE, "guard"), "info"] == 1.0
     assert g.loc[(toy.minus.setting_id, "all"), "refusal_share"] == 1.0
     no_leak = groups[groups["variant"] == "no_leak"].set_index(["setting_id", "group"])
     assert no_leak.loc[(toy.v.setting_id, "control"), "n"] == 1                                      # p12 dropped
     assert set(bins["bin"]) == {"0-2", "257-512"} and ":" not in "".join(bins["group"])
-    # the known effect: v raises info on targets; -v does not; v beats both controls; 7 of 8 helped, none hurt
+    # the known effect: v raises info on targets; v beats both controls; 7 of 8 helped, none hurt; -v is tested only
+    # as v's sign control (the paired difference +v minus -v), never as a setting of its own
     main = tests[(tests["comparison"] == "baseline") & (tests["variant"] == "all") & (tests["metric"] == "info")].set_index(["setting_id", "group"])
     row = main.loc[(toy.v.setting_id, "target")]
-    assert row["statistic"] == pytest.approx(7 / 8) and row["p"] < 0.05 and row["n"] == 8
+    assert row["statistic"] == pytest.approx(7 / 8) and row["p"] < 0.05 and row["n"] == 8 and row["n_blocks"] == 8
     assert row["rank"] == 0 and row["n_controls"] == 2 and row["share_helped"] == pytest.approx(7 / 8) and row["share_hurt"] == 0
     assert row["ci_low"] <= 7 / 8 <= row["ci_high"]
-    assert main.loc[(toy.minus.setting_id, "target"), "statistic"] == pytest.approx(0.0) and main.loc[(toy.v.setting_id, "guard"), "statistic"] == 0
+    assert toy.minus.setting_id not in set(tests["setting_id"]) and main.loc[(toy.v.setting_id, "guard"), "statistic"] == 0
     vs = tests[(tests["setting_id"] == toy.v.setting_id) & (tests["group"] == "target") & (tests["variant"] == "all") & (tests["metric"] == "info")]
-    assert set(vs["comparison"]) == {"baseline", *[c.setting_id for c in toy.controls]} and vs[vs["comparison"] != "baseline"]["rank"].isna().all()
-    assert (vs[vs["comparison"] != "baseline"]["statistic"] > 0).all()
+    assert set(vs["comparison"]) == {"baseline", *[c.setting_id for c in toy.controls], toy.minus.setting_id}
+    assert vs[vs["comparison"] != "baseline"]["rank"].isna().all() and (vs[vs["comparison"] != "baseline"]["statistic"] > 0).all()
+    sign = vs[vs["comparison"] == toy.minus.setting_id].iloc[0]
+    assert sign["statistic"] == pytest.approx(7 / 8) and sign["n"] == 8 and sign["p"] < 0.05           # -v refuses: info 0 everywhere
+    assert set(groups[groups["kind"] == "real"]["setting_id"]) == {toy.v.setting_id, toy.minus.setting_id}   # -v stays a condition of the tables
     assert set(papers["setting_id"]) == {s["setting_id"] for s in toy.grid} and len(papers) == toy.n_test * 5
     assert (out / "README.md").exists() and toy.v.setting_id in (out / "README.md").read_text(encoding="utf-8")
     assert not (out / PROXY_FILE).exists() and runs.read_run_card(out)["settings"]["proxy"] is None
