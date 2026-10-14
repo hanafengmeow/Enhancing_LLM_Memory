@@ -52,7 +52,7 @@ llm/           chat.py (template)                                               
                  4 position modes defined here only)                            change
 authorship/    papers.py (loader; the name formatter "initial. surname")       change
                questions/ open.py, mc4.py, mc2.py (exist; shared option format) change
-               distractors/ base.py (one interface: build(paper, pool, n, rng) -> n false lists),
+               distractors/ (one file per way of building false options, registered in __init__.py),
                  random_field.py (exists), same_field_swap.py (exists, not default),
                  real_team.py (new; n = 3 for the multiple choice, 19 for the candidates, same rule),
                  coauthor.py (future)
@@ -84,14 +84,16 @@ Plain `.jsonl` everywhere (the resume code appends to plain files; common/files.
   (the 3 paper_ids), orders (the 4 permutations), format="initial_surname", bin_window (how far the citation bin
   was widened: 0 same bin, 1, 2, 3 any bin), over_cap (lists from a source over the soft reuse cap),
   et_al_mismatch (lists on the other side of the 8-name cap). `mc_team_b.jsonl` (the second draw, kind="team_b",
-  500 sampled papers): the same plus first_draw_sources. `mc_coauthor.jsonl` later, same columns.
+  500 sampled papers): the same plus first_draw_sources. `mc_coauthor.jsonl` (kind coauthor, 7,061 papers): paper_id,
+  kind, options, correct_index, orders, format, swap_position, swapped_out, swapped_in, swapped_in_ids,
+  swapped_in_shared_papers, n_stand_ins (stages/prepare/README.md).
 - `candidates.jsonl`: paper_id, lists (20: index 0 = the true list, 1-3 = the multiple-choice false lists, 4-19
   more by the same rule, built by the same distractor with n = 19), sources, author_first (each true author alone,
   for the order-free margin), format, n_lists, bin_window, et_al_mismatch.
 
 **filter run (step 1, GPU)**: `open_results.jsonl`: paper_id, generated_text, finish_reason, n_tokens, parse_class
-(clean_list / preamble / refusal / empty / cut_off), names (parsed), m, h, u, hr2, fa1, exact, n_names,
-own_first_name, batch_id; `mc_results.jsonl`: paper_id, kind (team / team_b), order_index, order, correct_label,
+(clean_list / preamble / refusal / empty / cut_off), names (parsed), m, h, u, hr2, fa1, first_is_any_true, exact,
+n_names, own_first_name, batch_id; `mc_results.jsonl`: paper_id, kind (team / team_b / coauthor), order_index, order, correct_label,
 probs (A-D), mass (sum of the four), chosen, correct; `open_results_noise.jsonl` (the noise re-run at another
 batch size, + changed); `bin_table.csv`; run.json; README.md.
 
@@ -106,7 +108,8 @@ mc_team_mass_min, mc_team_outcome (strong / pass / uncertain / fail / incomplete
 orders), margin_pos1, margin_all, margin_any_first, own_margin, group (guard / target / control / excluded),
 mc_team_outcome_tight and group_tight (the same under the tightened rule, a = 4 and p_true >= 0.5), and the second
 draw's columns for the sampled papers: mc_team_b_a, mc_team_b_p_true, mc_team_b_outcome, pass_agree (both / one /
-neither), strong_both, group_both; `bin_table.csv` (counts per bin, outcome and group under both rules, the 0-2
+neither), strong_both, group_both, and the coauthor kind's columns: mc_coauthor_a, mc_coauthor_p_true,
+mc_coauthor_outcome, knows_full_list and their _tight versions; `bin_table.csv` (counts per bin, outcome and group under both rules, the 0-2
 floor check, the guard pass rate, the letter-mass share, the second draw's agreement and kappa); `rules.yaml` (the
 thresholds used, copied from base.yaml's `label:` section); run.json (`checks`: floor, known_positive,
 letter_mass, incomplete, second_draw; `checks_passed`); README.md.

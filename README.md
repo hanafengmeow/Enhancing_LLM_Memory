@@ -75,8 +75,8 @@ On the cluster (the answers later stages reuse must come from the original weigh
 [docs/cluster.md](docs/cluster.md). In short, on a login node:
 
 ```bash
-scripts/cluster/submit.sh --hours 1 --name smoke scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter
-scripts/cluster/submit.sh --chain 4 --mail --name filter_cluster_full scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml
+scripts/cluster/submit.sh --hours 1 --name smoke-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure
+scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
 ```
 
 Via OpenRouter from the laptop (paid; only when asked -- costs and caveats in the filter README):
@@ -96,7 +96,7 @@ rebuild in a temporary folder with the run's files):
 ### Split
 
 ```bash
-.venv/bin/python scripts/split/make.py --name v2           # settings: config/base.yaml -> split
+.venv/bin/python scripts/split/make.py --label-run label/<run id> --name v2   # plan v3: from a label run (docs/runs/caa_v3.md, segment 2)
 ```
 
 ### Steps 1.5, 2 and 3 -- gap, vectors, steer (GPU)

@@ -9,7 +9,7 @@ paths:
 |---|---|---|
 | data/external/ | the old team's release files | read only |
 | data/prepared/ | Step 0 output: papers and MC questions | rebuilt only on purpose |
-| data/prepared/collaborators_cache/, data/prepared/coauthors_cache/ | the raw Semantic Scholar fetches (collaborators: 2026-10-05, 279 files; co-authors: the keyless fetch of plan_v3 section 10) | raw data, the only copy: never deleted or rewritten; not a cache although the folders are named so |
+| data/prepared/collaborators_cache/, data/prepared/coauthors_cache_1of4..4of4.tar.gz | the raw Semantic Scholar fetches (collaborators: 2026-10-05, 279 files; co-authors: the keyless fetch of plan_v3 section 10, in git only as the four tar.gz parts; the unpacked coauthors_cache/ and coauthors.jsonl are git-ignored) | raw data, the only copy: never deleted or rewritten; not a cache although the folders are named so |
 | data/splits/<name>/ | split.csv + card.json (source run, bins, fractions, seed) | frozen once a run used it; a new split gets a new name |
 | data/runs/<stage>/<run_id>/ | every result | written once, never edited; new settings → new run |
 | data/runs/vectors/<method>/<run_id>/ | vector runs, grouped by method | same |
