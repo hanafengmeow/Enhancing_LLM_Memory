@@ -1,0 +1,94 @@
+"""Label (CPU, plan v3 step 2): the rules of plan_v3.md 1.3-1.5 applied to one filter run (open answers
+and the team multiple choice) and, when given, one gap run (candidate log p for the margins).
+
+Output: data/runs/label/<date>_<model>_<tag>/ with paper_labels.csv (one row per paper: recall level,
+multiple-choice outcome, margins, group), bin_table.csv, rules.yaml, run.json (with the ``checks``
+block: floor check, known-positive check) and README.md. The model is the filter run's. A finished
+run is never rewritten: new rules get a new tag (data.md).
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import pandas as pd
+
+from ...authorship.papers import PAPERS_FILE
+from ...common import runs
+from ...common.config import prepared_dir
+from .margins import NO_MARGINS, paper_margins
+from .report import write_report
+from .results import LABEL_COLUMNS, LABELS_FILE, STAGE, load_candidate_logp, load_mc_rows, load_open_rows
+from .rules import apply_rules, load_rules, mc_team_summary, recall_level
+
+PAPER_COLUMNS = ("paper_id", "citation_bin", "field")
+OPEN_COLUMNS = ("m", "h", "u", "hr2", "fa1")
+
+
+def load_papers() -> pd.DataFrame:
+    """paper_id, citation_bin and field of every paper (data/prepared/papers_9108.csv)."""
+    return pd.read_csv(prepared_dir() / PAPERS_FILE, dtype={"paper_id": str})[list(PAPER_COLUMNS)]
+
+
+def first_is_any_true(open_row: dict):
+    """1 if the first name the model wrote matches any true author. Read from the row when the filter
+    run stored it; else from ``names`` (the parsed answer) and ``hallucinated`` (the names that matched
+    no true author); NaN when neither is there."""
+    v = open_row.get("first_is_any_true")
+    if v is not None and not (isinstance(v, float) and math.isnan(v)):
+        return int(v)
+    names, wrong = open_row.get("names"), open_row.get("hallucinated")
+    if isinstance(names, list) and isinstance(wrong, list):
+        return int(len(names) > 0 and names[0] not in wrong)
+    return math.nan
+
+
+def build_labels(open_rows: pd.DataFrame, mc_rows: pd.DataFrame, papers: pd.DataFrame,
+                 candidates: dict[str, list[dict]] | None, rules: dict) -> tuple[pd.DataFrame, dict]:
+    """One row per paper that has an open answer and at least one team multiple-choice order, with
+    the recall level, the multiple-choice summary, the margins (NaN without a gap run), the outcome
+    and the group. Returns the table and the ``checks`` block (see ``rules.apply_rules``)."""
+    opens = {r["paper_id"]: r for r in open_rows.to_dict("records")} if len(open_rows) else {}
+    mc = {pid: g.to_dict("records") for pid, g in mc_rows.groupby("paper_id")} if len(mc_rows) else {}
+    rows = []
+    for p in papers.to_dict("records"):
+        pid = p["paper_id"]
+        if pid not in opens or pid not in mc:
+            continue
+        o = opens[pid]
+        rec = {**{k: p[k] for k in PAPER_COLUMNS},
+               "recall_level": recall_level(o.get("m"), o.get("hr2"), rules["recall_failure_threshold"]),
+               **{k: o.get(k, math.nan) for k in OPEN_COLUMNS}, "first_is_any_true": first_is_any_true(o)}
+        rec.update(mc_team_summary(mc[pid], rules["letter_mass_min"]))
+        rec.update(paper_margins(candidates.get(pid, [])) if candidates is not None else NO_MARGINS)
+        rows.append(rec)
+    if not rows:
+        raise ValueError("no paper has both an open answer and a team multiple-choice order")
+    return apply_rules(pd.DataFrame(rows), rules)
+
+
+def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | None = None,
+         out_dir: str | Path | None = None, papers: pd.DataFrame | None = None, rules: dict | None = None) -> Path:
+    """The entry point of scripts/label/make.py. The upstream runs are checked first (exist, complete;
+    the gap run made with the filter run's model). ``papers`` and ``rules`` default to the prepared
+    papers and base.yaml -> label. Returns the run folder."""
+    filter_dir = runs.check_upstream(filter_run, None)
+    model = str(runs.read_run_card(filter_dir).get("model") or "")
+    gap_dir = runs.check_upstream(gap_run, model or None) if gap_run else None
+    rules = rules or load_rules()
+    papers = load_papers() if papers is None else papers
+    run_dir = Path(out_dir) if out_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
+    card = runs.read_run_card(run_dir)
+    if card and card.get("status") == "complete":
+        raise runs.RunConfigError(f"{run_dir} holds a finished run; a run is never rewritten: use a new --tag")
+
+    df, checks = build_labels(load_open_rows(filter_dir), load_mc_rows(filter_dir), papers,
+                              load_candidate_logp(gap_dir) if gap_dir else None, rules)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    df[list(LABEL_COLUMNS)].to_csv(run_dir / LABELS_FILE, index=False)
+    upstream = [runs.run_ref(filter_dir)] + ([runs.run_ref(gap_dir)] if gap_dir else [])
+    settings = {"step": STAGE, "filter_run": upstream[0], "gap_run": upstream[1] if gap_dir else None, "rules": rules}
+    write_report(run_dir, df, checks, rules, model=model, upstream_runs=upstream, settings=settings)
+    print(f"[label] {len(df)} papers -> {run_dir}")
+    return run_dir

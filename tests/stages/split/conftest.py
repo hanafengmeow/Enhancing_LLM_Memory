@@ -1,0 +1,56 @@
+"""A toy label run (two bins; targets, guards, controls, excluded; a few shared authors) for the split tests."""
+
+import json
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+from elm.stages.label.results import LABELS_FILE
+
+
+def toy_labels():
+    """80 targets, 40 guards, 20 controls over the bins 0-2 and 257-512, plus 5 excluded papers. Every paper
+    has its own author; a few share one: t00 + u00 share "Y. Wang" in biology (a block across two bins),
+    t01 + g00 share "K. Lee" (a target with a guard: never build), t02 is "Yan Wang" in chemistry (same
+    person by surname + initial, another field: a different block, a leakage candidate), x0 (excluded)
+    shares "Y. Wang" in biology but gets no part."""
+    rows, authors = [], {}
+
+    def add(pid, bin_, group, field="biology", extra=()):
+        rows.append({"paper_id": pid, "citation_bin": bin_, "field": field, "group": group, "recall_level": "R0",
+                     "mc_team_outcome": "pass", "mc_team_a": 3})
+        surname = "".join("abcdefghij"[int(c)] if c.isdigit() else c for c in pid)   # letters only: t07 -> tah
+        authors[pid] = [f"Q. {surname.capitalize()}own", *extra]
+
+    for b, t, g, c in (("0-2", "t", "g", "c"), ("257-512", "u", "h", "d")):
+        for i in range(40):
+            add(f"{t}{i:02d}", b, "target")
+        for i in range(20):
+            add(f"{g}{i:02d}", b, "guard")
+        for i in range(10):
+            add(f"{c}{i:02d}", b, "control")
+    for i in range(5):
+        add(f"x{i}", "0-2", "excluded")
+    authors["t00"] += ["Y. Wang"]
+    authors["u00"] += ["Yan Wang"]
+    authors["t01"] += ["K. Lee"]
+    authors["g00"] += ["Kim Lee"]
+    authors["x0"] += ["Y. Wang"]
+    rows[[r["paper_id"] for r in rows].index("t02")]["field"] = "chemistry"
+    authors["t02"] += ["Yan Wang"]
+    return pd.DataFrame(rows), authors
+
+
+@pytest.fixture()
+def toy_label_run(tmp_dir):
+    """The toy labels written as a complete label run into ``tmp_dir``, plus the authors."""
+    labels, authors = toy_labels()
+    run = tmp_dir / "label_toy"
+    run.mkdir()
+    labels.to_csv(run / LABELS_FILE, index=False)
+    (run / "run.json").write_text(json.dumps({"run_id": run.name, "model": "qwen/qwen3-32b", "status": "complete"}),
+                                  encoding="utf-8")
+    fractions = {"target": {"build": 0.5, "tune": 0.1, "test": 0.4}, "guard": {"tune": 0.5, "test": 0.5},
+                 "control": {"tune": 0.5, "test": 0.5}}
+    return SimpleNamespace(run=run, labels=labels, authors=authors, fractions=fractions, dir=tmp_dir)

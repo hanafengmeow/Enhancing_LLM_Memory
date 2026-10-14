@@ -2,30 +2,55 @@
 
 ## What it does
 
-Takes the paper groups of one filter run and chooses, once, the papers every later stage uses:
+Chooses, once, the papers every later stage uses, and writes them to `data/splits/<name>/`. A split
+is **frozen** once a run has used it; new settings get a new name (data.md). Only
+`scripts/split/make.py` creates splits. Two ways to make one:
 
-| Split group | Papers | Used for |
+**From a label run** (`--label-run label/<run id>`, plan v3): every labelled paper except the
+`excluded` ones, in every citation bin.
+
+| Group (from the label run) | Parts, per citation bin | Used for |
 |---|---|---|
-| `build` | `knows_but_cant_say` papers (strict rule, column `group_strict`) in the chosen citation bins, 50% per bin | building the steering vectors (vectors stage) |
-| `tune` | the same, 10% per bin | choosing layer and strength (steer stage) |
-| `test` | the same, 40% per bin | the reported result (steer stage) |
-| `already_right` | `knows_and_says` papers (plain rule) in the same bins | steering must not break what already works |
-| `unknown` | a seeded sample of `does_not_know` papers (plain rule) in the same bins, 300 by default (`n_unknown`) | only the old-style baseline vector |
+| `target` | `build` 50% / `tune` 10% / `test` 40% (`split.fractions`) | vectors are built from build; layer and strength chosen on tune; reported on test |
+| `guard`, `control` | `tune` 50% / `test` 50% (`split.other_fractions`; never build) | the price (guard) and the artefact check (control) |
+| `excluded` | none (not in `split.csv`) | -- |
 
-Inside every bin the paper ids are sorted, shuffled with the seed and cut into build / tune / test
-in that order, so the same inputs always give the same split. A split is **frozen** once a run has
-used it; new settings get a new name (data.md). Only `scripts/split/make.py` creates splits.
+**Blocks** (decided 2026-10-14): two papers whose authors share a key stay in one part, so the same
+person is never in build and in test. Key = surname + first initial + field (`wang_y|biology`;
+`blocks.py`): "Y. Wang" and "Yan Wang" in biology are one person, "Yan Wang" in chemistry another. A
+paper with several authors links all of them; the blocks are the connected components. Whole blocks
+are placed largest first (equal sizes in a seeded random order); a block goes only to a part allowed
+for every group in it (a target and a guard together: tune or test), and among those to the part
+whose deficit -- expected papers minus assigned, summed over the (bin, group) cells the block touches
+-- is largest (`parts.py`). Single papers therefore hit the fractions almost exactly, while a block
+spanning two bins keeps all its papers in one part. The card records the leakage share: the test
+papers that still share surname + first initial with a build paper in *another* field; the test
+results are also reported without them.
 
-Worked example, split `v1` (2026-10-07): source run `filter/2026-10-05_qwen3-32b_full`, bins
-257-512 to 2049-4096, seed 42 -> build 472, tune 94, test 377, already_right 148, unknown 300
-(the last two were called sanity and negative until 2026-10-08; same papers).
+Worked example: targets t1 (bin 0-2, biology, authors "Y. Wang; K. Lee") and t2 (bin 257-512,
+biology, "Yan Wang; J. Park") share `wang_y|biology`, so they form one block and both land in the
+same part, say build. A guard paper g1 (biology, "K. Lee; M. Costa") shares `lee_k|biology` with t1,
+so the block is {t1, t2, g1} and can only go to tune or test (a guard never builds).
+
+**From a filter run** (no `--label-run`; base.yaml -> `split`; how split `v1` was made):
+`knows_but_cant_say` papers (strict rule, column `group_strict`) in the chosen citation bins are cut
+per bin into `build` 50% / `tune` 10% / `test` 40% (sorted ids, seeded shuffle, cut in that order);
+`knows_and_says` papers are the `already_right` set; a seeded sample of `does_not_know` papers (300,
+`n_unknown`) is the `unknown` set. Split `v1` (2026-10-07): source run
+`filter/2026-10-05_qwen3-32b_full`, bins 257-512 to 2049-4096, seed 42 -> build 472, tune 94,
+test 377, already_right 148, unknown 300. `tests/stages/split/test_pipeline.py` rebuilds it byte for
+byte from its card.
 
 ## Reads
 
 | Input | What |
 |---|---|
-| `data/runs/filter/<run id>/paper_groups.csv` | The groups of the filter run named in `config/base.yaml -> split.source_run` (a run id such as `filter/2026-10-05_qwen3-32b_full`), read through `stages/filter/results.py`. |
-| `config/base.yaml -> split`, `seed` | `bins`, `group`, `fractions`, `n_unknown`. |
+| `data/runs/label/<run id>/paper_labels.csv` | With `--label-run`: `citation_bin`, `field` and `group` of every paper, through `stages/label/results.py`. |
+| `data/prepared/papers_9108.csv` | With `--label-run`: `authors_json` for the block keys. |
+| `data/runs/filter/<run id>/paper_groups.csv` | Without it: the groups of the filter run named in `config/base.yaml -> split.source_run`, through `stages/filter/results.py`. |
+| `config/base.yaml -> split`, `seed` | `fractions` (targets, or the v1 papers), `other_fractions` (guard and control; `{tune: 0.5, test: 0.5}` until the key exists), and for the filter-run path `source_run`, `bins`, `group`, `n_unknown`. |
+
+The upstream run is checked first (exists, complete).
 
 ## Writes
 
@@ -33,8 +58,8 @@ Worked example, split `v1` (2026-10-07): source run `filter/2026-10-05_qwen3-32b
 
 | File | Content |
 |---|---|
-| `split.csv` | One row per chosen paper: `paper_id`, `bin`, `split`. |
-| `card.json` | How the split was made: `name`, `created`, `source_run`, `bins`, `group`, `fractions`, `seed`, `n_unknown`, `group_rule` (the rule of each split group in words), `counts` (papers per split group), `split_sha256` (and `changes`, if any). |
+| `split.csv` | One row per chosen paper. From a label run: `paper_id`, `citation_bin`, `group`, `block_id`, `part`. From a filter run: `paper_id`, `bin`, `split`. |
+| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `bins`, `block_key`, `sizes` (per bin x group x part), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `n_excluded`; from a filter run `bins`, `group`, `n_unknown`. |
 
 ## Metrics
 
@@ -43,13 +68,21 @@ No metrics of its own (it asks no model). The columns of `split.csv`:
 | Column | File | Meaning |
 |---|---|---|
 | `paper_id` | split.csv | Paper id (as in `data/prepared/papers_9108.csv`). |
-| `bin` | split.csv | Citation bin. |
-| `split` | split.csv | `build`, `tune`, `test`, `already_right` or `unknown` (table above). |
+| `citation_bin` | split.csv (from a label run) | Citation bin. |
+| `group` | split.csv (from a label run) | `target`, `guard` or `control` (the label run's group; excluded papers are left out). |
+| `block_id` | split.csv (from a label run) | The paper's block (0 = the largest); every paper of a block has the same `part`. |
+| `part` | split.csv (from a label run) | `build`, `tune` or `test`. |
+| `bin` | split.csv (from a filter run) | Citation bin. |
+| `split` | split.csv (from a filter run) | `build`, `tune`, `test`, `already_right` or `unknown`. |
+
+`results.load_split(name, splits=[...], groups=[...])` reads either format; `part_column(df)` says
+which column holds the part.
 
 ## How to run
 
 ```bash
-.venv/bin/python scripts/split/make.py --name v2
+.venv/bin/python scripts/split/make.py --name v2 --label-run label/<run id>     # plan v3
+.venv/bin/python scripts/split/make.py --name v1b                                # the v1 way, from base.yaml -> split
 ```
 
 It refuses to overwrite an existing split. No other stage makes a split: the later stages choose

@@ -1,12 +1,14 @@
-"""Choosing the papers for steering and splitting them (elm.stages.split.pipeline)."""
+"""Choosing the papers for steering and splitting them (elm.stages.split.pipeline): the v1 path from a
+filter run (rebuilt byte for byte) and the plan v3 path from a label run (parts and blocks)."""
 
 import json
 
 import pandas as pd
 import pytest
 
-from elm.stages.split import pipeline
-from elm.stages.split.results import CARD_FILE, SPLIT_FILE, summary
+from elm.common.runs import UpstreamError
+from elm.stages.split import pipeline, results
+from elm.stages.split.results import CARD_FILE, PART_COLUMNS, SPLIT_FILE, load_split, summary
 
 
 def _groups():
@@ -74,3 +76,65 @@ def test_make_never_overwrites_a_split(tmp_dir):
     (tmp_dir / "v9" / SPLIT_FILE).write_text("paper_id,bin,split\n", encoding="utf-8")
     with pytest.raises(SystemExit, match="frozen"):
         pipeline.make("v9", out_dir=tmp_dir / "v9")
+    with pytest.raises(SystemExit, match="frozen"):
+        pipeline.make("v9", out_dir=tmp_dir / "v9", label_run="label/x")
+
+
+@pytest.mark.skipif(not results.split_file("v1").exists(), reason="split v1 is not on this machine")
+def test_split_v1_rebuilds_byte_for_byte_from_its_card(tmp_dir):
+    card = results.load_card("v1")
+    try:
+        groups = pipeline.source_groups(card["source_run"])
+    except FileNotFoundError:
+        pytest.skip("the source run of split v1 is not on this machine")
+    df = pipeline.make_split(groups, bins=card["bins"], fractions=card["fractions"], seed=card["seed"],
+                             group=card["group"], n_unknown=card["n_unknown"])
+    out = pipeline.write_split(df, "v1", {k: card[k] for k in ("source_run", "bins", "group", "fractions", "seed", "n_unknown")},
+                               out_dir=tmp_dir / "v1", created=card["created"])
+    assert (out / SPLIT_FILE).read_bytes() == results.split_file("v1").read_bytes()
+    assert json.loads((out / CARD_FILE).read_text(encoding="utf-8"))["split_sha256"] == card["split_sha256"]
+
+
+# ── from a label run (plan v3) ──────────────────────────────────────────────
+
+def test_make_split_from_labels_gives_parts_and_blocks(toy_label_run):
+    t = toy_label_run
+    df, info = pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42)
+    assert tuple(df.columns) == PART_COLUMNS and df["paper_id"].is_unique and len(df) == 140   # the 5 excluded are left out
+    assert set(df["group"]) == {"target", "guard", "control"} and set(df["part"]) == {"build", "tune", "test"}
+    assert list(df["citation_bin"].drop_duplicates()) == ["0-2", "257-512"]                    # config bin order
+    s = df.set_index("paper_id")
+    assert s.loc["t00", "block_id"] == s.loc["u00", "block_id"] and s.loc["t00", "part"] == s.loc["u00", "part"]
+    assert s.loc["t01", "part"] == s.loc["g00", "part"] != "build"
+    assert info["largest_block"] == {"block_id": 0, "size": 2, "n_blocks": 138} and info["n_excluded"] == 5
+    assert info["sizes"]["0-2"]["guard"]["tune"] + info["sizes"]["0-2"]["guard"]["test"] == 20
+    assert info["sizes"]["257-512"]["target"] == {p: int((s.loc[s["citation_bin"] == "257-512"].query("group == 'target'")["part"] == p).sum())
+                                                 for p in ("build", "tune", "test")}
+    # the leakage share, recomputed by hand: test papers sharing surname + initial (any field) with a build paper
+    from elm.stages.split.blocks import author_keys
+    build = set().union(*(author_keys(t.authors[p], None) for p in s.index[s["part"] == "build"]))
+    tests = s.index[s["part"] == "test"]
+    assert info["leakage_share"] == pytest.approx(sum(bool(author_keys(t.authors[p], None) & build) for p in tests) / len(tests))
+    assert pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42)[0].equals(df)
+    only = pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42, bins=["0-2"])[0]
+    assert set(only["citation_bin"]) == {"0-2"}
+    with pytest.raises(KeyError, match="no authors"):
+        pipeline.make_split_from_labels(t.labels, {}, t.fractions, seed=42)
+
+
+def test_make_from_a_label_run_writes_the_split_and_its_card(toy_label_run, capsys):
+    t = toy_label_run
+    out = pipeline.make("v2toy", out_dir=t.dir / "v2toy", label_run=str(t.run), authors=t.authors)
+    df = pd.read_csv(out / SPLIT_FILE, dtype={"paper_id": str})
+    assert tuple(df.columns) == PART_COLUMNS and len(df) == 140
+    card = json.loads((out / CARD_FILE).read_text(encoding="utf-8"))
+    assert card["source_run"] == card["label_run"] == str(t.run) and card["block_key"] == "surname_initial_field"
+    assert card["fractions"]["target"] == {"build": 0.5, "tune": 0.1, "test": 0.4}
+    assert card["fractions"]["guard"] == card["fractions"]["control"] == {"tune": 0.5, "test": 0.5}
+    assert card["bins"] == "all" and card["seed"] == 42 and set(card["group_rule"]) == {"target", "guard", "control", "excluded"}
+    assert card["counts"] == {p: int((df["part"] == p).sum()) for p in ("build", "tune", "test")}
+    assert card["largest_block"]["size"] == 2 and 0 <= card["leakage_share"] <= 1 and len(card["split_sha256"]) == 64
+    assert "largest block 2 papers" in capsys.readouterr().out
+    with pytest.raises(UpstreamError, match="does not exist"):
+        pipeline.make("v2bad", out_dir=t.dir / "v2bad", label_run=str(t.dir / "no_such_run"), authors=t.authors)
+    assert not (t.dir / "v2bad" / SPLIT_FILE).exists()

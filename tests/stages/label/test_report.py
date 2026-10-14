@@ -1,0 +1,60 @@
+"""The label run summary (elm.stages.label.report): the per-bin table, the card and the README."""
+
+import math
+
+import pandas as pd
+import pytest
+
+from elm.common import runs
+from elm.stages.label import pipeline, report
+from elm.stages.label.results import BIN_COLUMNS, BINS_FILE, LABEL_COLUMNS, load_bin_table
+from elm.stages.label.rules import DEFAULT_RULES, apply_rules
+
+
+def _labelled(toy):
+    from elm.stages.label.results import load_candidate_logp, load_mc_rows, load_open_rows
+    return pipeline.build_labels(load_open_rows(toy.filter_run), load_mc_rows(toy.filter_run), toy.papers,
+                                 load_candidate_logp(toy.gap_run), DEFAULT_RULES)
+
+
+def test_bin_table_counts_per_level_outcome_and_group(toy):
+    df, checks = _labelled(toy)
+    table = report.bin_table(df)
+    assert (table.index.name, *table.columns) == BIN_COLUMNS
+    assert list(table.index) == ["0-2", "257-512", "4097+", "all"]              # config bin order
+    b = table.loc["257-512"]
+    assert b[["n", "n_R0", "n_R1", "n_R2"]].tolist() == [6, 2, 2, 2]
+    assert b[["n_strong", "n_pass", "n_uncertain", "n_fail"]].tolist() == [2, 1, 2, 1]
+    assert b[["n_guard", "n_target", "n_control", "n_excluded"]].tolist() == [2, 1, 1, 2]
+    assert b["pass_rate"] == pytest.approx(0.5) and b["guard_pass_rate"] == 1.0 and b["low_mass_share"] == pytest.approx(1 / 24)
+    assert table.loc["0-2", "pass_rate"] == pytest.approx(1 / 12) and math.isnan(table.loc["0-2", "guard_pass_rate"])
+    assert table.loc["all", "n"] == 21 and table.loc["all", "n_guard"] == 3
+
+
+def test_write_report_writes_table_rules_card_and_readme(toy):
+    df, checks = _labelled(toy)
+    out = toy.dir / "rep"
+    out.mkdir()
+    card = report.write_report(out, df, checks, DEFAULT_RULES, model="m", upstream_runs=["filter/x"], settings={"a": 1})
+    assert card["status"] == "complete" and card["checks"] == checks and card["upstream_runs"] == ["filter/x"]
+    assert len(card["result_sentences"]) == 3 and "check passed" in card["result_sentences"][2]
+    written = load_bin_table(out)
+    assert tuple(written.columns) == BIN_COLUMNS and (out / BINS_FILE).exists()
+    text = (out / "README.md").read_text(encoding="utf-8")
+    assert "## Result in 3 sentences" in text and "## Per-bin table" in text
+    for col in LABEL_COLUMNS:                                   # every written column is explained
+        assert f"`{col}`" in text, col
+    for col in BIN_COLUMNS:
+        assert f"`{col}`" in text, col
+
+
+def test_a_failed_known_positive_check_is_reported_with_a_warning(toy, capsys):
+    df, checks = _labelled(toy)
+    df.loc[df["recall_level"] == "R2", "mc_team_a"] = 0
+    df, checks = apply_rules(df.drop(columns=["mc_team_outcome", "group"]), DEFAULT_RULES)
+    out = toy.dir / "rep_fail"
+    out.mkdir()
+    card = report.write_report(out, df, checks, DEFAULT_RULES, model="m", upstream_runs=[], settings={})
+    assert checks["known_positive"]["passed"] is False and "CHECK FAILED" in card["result_sentences"][2]
+    assert "WARNING" in capsys.readouterr().out and runs.read_run_card(out)["status"] == "complete"
+    assert isinstance(pd.read_csv(out / BINS_FILE), pd.DataFrame)

@@ -1,43 +1,59 @@
-"""Split (between Step 1 and Step 1.5): choose the papers for steering from the groups of one filter
-run and split them once, so every later run uses the same papers.
+"""Split: choose the papers for steering once, so every later run uses the same papers. Two paths:
 
-* ``knows_but_cant_say`` papers (by the strict rule, see stages/filter/groups.py) in
-  the configured citation bins are split into **build** (vectors are made from
-  them), **tune** (pick layer and alpha) and **test** (report), stratified by
-  citation bin, with a fixed seed.
-* ``knows_and_says`` papers in the same bins are the **already_right** set:
-  steering must not break what already works.
-* A seeded sample of ``does_not_know`` papers (same bins) is the **unknown**
-  set, needed only for the old-style baseline vector (Step 2).
+* **from a label run** (plan v3; ``--label-run``): every labelled paper but the excluded ones. Targets
+  are cut per citation bin into build / tune / test (50 / 10 / 40 %), guard and control papers into
+  tune / test (50 / 50 %). Whole **blocks** (papers whose authors share surname + first initial +
+  field, stages/split/blocks.py) go to one part, greedily (stages/split/parts.py).
+* **from a filter run** (split v1, kept so v1 rebuilds byte for byte): ``knows_but_cant_say`` papers
+  (strict rule, stages/filter/groups.py) in the configured bins are cut into build / tune / test per
+  bin; ``knows_and_says`` papers are the **already_right** set; a seeded sample of ``does_not_know``
+  papers is the **unknown** set.
 
-``make`` writes data/splits/<name>/split.csv and card.json (settings from
-base.yaml -> split). Splits are made only here (scripts/split/make.py); a
-split is frozen once a run has used it, and new settings get a new name.
+``make`` writes data/splits/<name>/split.csv and card.json. Splits are made only here
+(scripts/split/make.py); a split is frozen once a run has used it, and new settings get a new name.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import random
 from pathlib import Path
 
 import pandas as pd
 
-from ...common.config import load_config
+from ...authorship.papers import PAPERS_FILE
+from ...common.config import load_config, prepared_dir
 from ...common.files import sha256_file
 from ...common.runs import check_upstream, today
 from ..filter.results import load_paper_groups
-from .results import ALREADY_RIGHT, CARD_FILE, COLUMNS, EXTRA, SPLIT_FILE, SPLITS, UNKNOWN, split_dir, summary
+from ..label.results import CONTROL, EXCLUDED, GUARD, TARGET, load_labels
+from .blocks import KEY_NAME, author_keys, find_blocks, leakage_share
+from .parts import assign_parts
+from .results import (ALREADY_RIGHT, CARD_FILE, COLUMNS, EXTRA, PART_COLUMNS, SPLIT_FILE, SPLITS, UNKNOWN,
+                      split_dir, summary)
 
 GROUP_RULE = {
     "build, tune, test": "group_strict == <group>, split per citation bin (sorted ids, seeded shuffle, cut by fractions)",
     ALREADY_RIGHT: "group == knows_and_says",
     UNKNOWN: "a seeded sample of n_unknown papers with group == does_not_know",
 }
+PART_RULE = {
+    TARGET: "build / tune / test per citation bin by split.fractions; whole blocks in one part",
+    GUARD: "tune / test per citation bin by split.other_fractions (never build)",
+    CONTROL: "the same as guard",
+    EXCLUDED: "no part (not in split.csv)",
+}
+# What base.yaml -> split holds for a split from a label run (``fractions`` exists; the others fall
+# back to these values until they are added to base.yaml).
+TARGET_FRACTIONS = {"build": 0.5, "tune": 0.1, "test": 0.4}
+OTHER_FRACTIONS = {"tune": 0.5, "test": 0.5}
 
+
+# ── from a filter run (v1) ──────────────────────────────────────────────────
 
 def split_settings() -> dict:
-    """The settings of a new split: base.yaml -> split, plus the seed."""
+    """The settings of a split from a filter run: base.yaml -> split, plus the seed."""
     cfg = load_config()
     s = cfg["split"]
     return {"source_run": s["source_run"], "bins": s["bins"], "group": s.get("group", "knows_but_cant_say"),
@@ -49,10 +65,10 @@ def source_groups(run: str | Path | None = None) -> pd.DataFrame:
     return load_paper_groups(run or load_config()["split"]["source_run"])
 
 
-def _in_bins(df: pd.DataFrame, bins) -> pd.DataFrame:
-    if bins is None or bins == "all" or (isinstance(bins, str) and bins.lower() == "all"):
+def _in_bins(df: pd.DataFrame, bins, column: str = "citation_bin") -> pd.DataFrame:
+    if bins is None or (isinstance(bins, str) and bins.lower() == "all"):
         return df
-    return df[df["citation_bin"].isin(list(bins))]
+    return df[df[column].isin(list(bins))]
 
 
 def stratified_split(paper_ids_by_bin: dict[str, list[str]], fractions: dict[str, float],
@@ -104,36 +120,102 @@ def make_split(groups: pd.DataFrame | None = None, bins=None, fractions: dict | 
     return out
 
 
-def split_card(name: str, settings: dict, df: pd.DataFrame, split_csv: Path, created: str | None = None) -> dict:
-    """card.json of a split: how it was made (source run, bins, group rule, fractions, seed) and what it holds."""
-    counts = df["split"].value_counts()
-    return {"name": name, "created": created or today(), **settings, "group_rule": GROUP_RULE,
-            "counts": {k: int(counts.get(k, 0)) for k in (*SPLITS, *EXTRA)},
+# ── from a label run (plan v3) ──────────────────────────────────────────────
+
+def label_split_settings(label_run: str) -> dict:
+    """The settings of a split from a label run: the fractions of base.yaml -> split (``fractions`` for
+    targets, ``other_fractions`` for guard and control), the block key, the seed, every bin."""
+    cfg = load_config()
+    s = cfg.get("split") or {}
+    other = dict(s.get("other_fractions") or OTHER_FRACTIONS)
+    return {"source_run": label_run, "label_run": label_run, "bins": "all",
+            "fractions": {TARGET: dict(s.get("fractions") or TARGET_FRACTIONS), GUARD: other, CONTROL: dict(other)},
+            "block_key": KEY_NAME, "seed": cfg["seed"]}
+
+
+def load_authors() -> dict[str, list[str]]:
+    """``{paper_id: authors}`` of every paper (data/prepared/papers_9108.csv)."""
+    df = pd.read_csv(prepared_dir() / PAPERS_FILE, dtype={"paper_id": str})
+    return {pid: json.loads(a) for pid, a in zip(df["paper_id"], df["authors_json"])}
+
+
+def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], fractions: dict[str, dict],
+                           seed: int, bins=None) -> tuple[pd.DataFrame, dict]:
+    """The split table (paper_id, citation_bin, group, block_id, part; excluded papers left out) and
+    what the card records about it (sizes per bin x group x part, the largest block, the leakage share:
+    test papers sharing surname + initial, any field, with a build paper)."""
+    df = _in_bins(labels[labels["group"] != EXCLUDED], bins)[["paper_id", "citation_bin", "field", "group"]].copy()
+    missing = [p for p in df["paper_id"] if p not in authors]
+    if missing:
+        raise KeyError(f"{len(missing)} labelled papers have no authors (first: {missing[0]})")
+    keyed = {r.paper_id: author_keys(authors[r.paper_id], r.field) for r in df.itertuples(index=False)}
+    block_of = find_blocks(keyed)
+    df["block_id"] = df["paper_id"].map(block_of)
+    part_of = assign_parts(df, fractions, seed)
+    df["part"] = df["paper_id"].map(part_of)
+    order = {b: i for i, b in enumerate(load_config()["prepare"]["bins"])}
+    df = df.assign(_o=df["citation_bin"].map(lambda b: order.get(b, len(order)))).sort_values(["_o", "paper_id"])
+    out = df[list(PART_COLUMNS)].reset_index(drop=True)
+    sizes: dict = {}
+    for (b, g, p), n in out.groupby(["citation_bin", "group", "part"], sort=False).size().items():
+        sizes.setdefault(b, {}).setdefault(g, {})[p] = int(n)
+    counts = out["block_id"].value_counts()
+    largest = int(counts[counts == counts.max()].index.min())      # the lowest id among the largest blocks
+    leak = leakage_share(part_of, {p: author_keys(authors[p], None) for p in part_of})
+    info = {"sizes": sizes,
+            "largest_block": {"block_id": largest, "size": int(counts.max()), "n_blocks": int(len(counts))},
+            "leakage_share": None if math.isnan(leak) else leak,
+            "n_excluded": int((labels["group"] == EXCLUDED).sum())}
+    return out, info
+
+
+# ── writing ─────────────────────────────────────────────────────────────────
+
+def split_card(name: str, settings: dict, df: pd.DataFrame, split_csv: Path, created: str | None = None,
+               info: dict | None = None) -> dict:
+    """card.json of a split: how it was made (source run, fractions, seed, rules) and what it holds."""
+    col = "part" if "part" in df.columns else "split"
+    counts = df[col].value_counts()
+    parts = SPLITS if col == "part" else (*SPLITS, *EXTRA)
+    return {"name": name, "created": created or today(), **settings,
+            "group_rule": PART_RULE if col == "part" else GROUP_RULE,
+            "counts": {k: int(counts.get(k, 0)) for k in parts}, **(info or {}),
             "split_sha256": sha256_file(split_csv)}
 
 
 def write_split(df: pd.DataFrame, name: str, settings: dict | None = None, out_dir: Path | None = None,
-                created: str | None = None) -> Path:
+                created: str | None = None, info: dict | None = None) -> Path:
     """Write ``split.csv`` and ``card.json`` into data/splits/<name>/ (or ``out_dir``). Returns the folder."""
     out_dir = Path(out_dir) if out_dir else split_dir(name)
     out_dir.mkdir(parents=True, exist_ok=True)
     f = out_dir / SPLIT_FILE
     df.to_csv(f, index=False)
-    card = split_card(name, settings or split_settings(), df, f, created)
+    card = split_card(name, settings or split_settings(), df, f, created, info)
     (out_dir / CARD_FILE).write_text(json.dumps(card, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return out_dir
 
 
-def make(name: str, out_dir: str | Path | None = None) -> Path:
-    """Create the split ``name`` from base.yaml -> split (the entry point of scripts/split/make.py).
-    An existing split is never overwritten: choose a new name for new settings."""
+def make(name: str, out_dir: str | Path | None = None, label_run: str | None = None,
+         authors: dict[str, list[str]] | None = None) -> Path:
+    """Create the split ``name`` (the entry point of scripts/split/make.py): from the label run
+    ``label_run`` (plan v3), else from base.yaml -> split (a filter run, the v1 way). An existing split
+    is never overwritten: choose a new name for new settings."""
     target = Path(out_dir) if out_dir else split_dir(name)
     if (target / SPLIT_FILE).exists():
         raise SystemExit(f"{target / SPLIT_FILE} already exists. A split is frozen once made; use a new --name.")
-    settings = split_settings()
-    check_upstream(settings["source_run"], None)          # the filter run exists and is complete
-    df = make_split()
-    out = write_split(df, name, settings, out_dir=target)
-    print(f"split {name!r} from {settings['source_run']} -> {out}")
+    if label_run:
+        settings = label_split_settings(label_run)
+        check_upstream(label_run, None)                   # the label run exists and is complete
+        df, info = make_split_from_labels(load_labels(label_run), authors or load_authors(), settings["fractions"],
+                                          settings["seed"], settings["bins"])
+        out = write_split(df, name, settings, out_dir=target, info=info)
+        print(f"split {name!r} from {label_run} -> {out}; largest block {info['largest_block']['size']} papers; "
+              f"leakage share {info['leakage_share']}; {info['n_excluded']} excluded papers left out")
+    else:
+        settings = split_settings()
+        check_upstream(settings["source_run"], None)      # the filter run exists and is complete
+        df = make_split()
+        out = write_split(df, name, settings, out_dir=target)
+        print(f"split {name!r} from {settings['source_run']} -> {out}")
     print(summary(df))
     return out

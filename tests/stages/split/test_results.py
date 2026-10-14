@@ -1,14 +1,39 @@
-"""What a split leaves for the later stages (elm.stages.split.results), on split v1."""
+"""What a split leaves for the later stages (elm.stages.split.results): both formats, and split v1."""
 
+import pandas as pd
 import pytest
 
 from elm.common.files import sha256_file
 from elm.common.runs import UpstreamError
 from elm.stages.split import results
 
-pytestmark = pytest.mark.skipif(not results.split_file("v1").exists(), reason="split v1 is not on this machine")
+
+def test_both_split_formats_are_read_the_same_way():
+    v1 = pd.DataFrame({"paper_id": ["a", "b"], "bin": ["0-2", "0-2"], "split": ["build", "test"]})
+    v2 = pd.DataFrame({"paper_id": ["a", "b", "c"], "citation_bin": ["0-2", "0-2", "3-4"], "group": ["target", "guard", "target"],
+                       "block_id": [0, 1, 2], "part": ["build", "test", "test"]})
+    assert results.part_column(v1) == "split" and results.part_column(v2) == "part"
+    assert results.bin_column(v1) == "bin" and results.bin_column(v2) == "citation_bin"
+    assert results.summary(v2).loc["0-2", "test"] == 1 and results.summary(v1).loc["0-2", "build"] == 1
+    assert results.WRITTEN_COLUMNS["split.csv"] == ("paper_id", "bin", "split", "citation_bin", "group", "block_id", "part")
 
 
+def test_load_split_filters_parts_and_groups(tmp_dir, monkeypatch):
+    v2 = pd.DataFrame({"paper_id": ["a", "b", "c"], "citation_bin": ["0-2", "0-2", "3-4"], "group": ["target", "guard", "target"],
+                       "block_id": [0, 1, 2], "part": ["build", "test", "test"]})
+    (tmp_dir / "t").mkdir()
+    v2.to_csv(tmp_dir / "t" / results.SPLIT_FILE, index=False)
+    monkeypatch.setattr(results, "splits_dir", lambda: tmp_dir)
+    assert results.load_split("t", splits=["test"])["paper_id"].tolist() == ["b", "c"]
+    assert results.load_split("t", groups=["target"])["paper_id"].tolist() == ["a", "c"]
+    assert results.load_split("t", splits=["test"], groups=["target"])["paper_id"].tolist() == ["c"]
+    assert results.load_card("t") is None
+
+
+needs_v1 = pytest.mark.skipif(not results.split_file("v1").exists(), reason="split v1 is not on this machine")
+
+
+@needs_v1
 def test_split_v1_and_its_card_agree():
     df = results.load_split("v1")
     card = results.load_card("v1")
@@ -20,6 +45,7 @@ def test_split_v1_and_its_card_agree():
     assert len(results.load_split("v1", splits=["build"])) == card["counts"]["build"]
 
 
+@needs_v1
 def test_papers_for_joins_the_papers_and_the_filter_answers():
     df = results.load_split("v1", splits=["tune"]).head(4)
     papers, answers = results.papers_for(df, source_run="filter/2026-10-05_qwen3-32b_full")
@@ -34,6 +60,7 @@ def test_limit_per_split_keeps_every_group():
     assert results.limit_per_split(papers, None) == papers
 
 
+@needs_v1
 def test_require_split_checks_the_split_and_its_source_run(capsys):
     df, card = results.require_split("v1", "qwen3-32b")                   # made from the Qwen3-32B filter run
     assert len(df) == sum(card["counts"].values())
