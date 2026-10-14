@@ -1,7 +1,7 @@
 # Plan v3 (revision 2): steering a model to recall knowledge it holds but cannot retrieve, CAA first
 
-**Status: Proposed (assistant, 2026-10-13, revision 2 after the user's second round of questions), waiting for the
-user's OK.** Nothing has run. The code and data design is in [plan_v3_code.md](plan_v3_code.md); the references
+**Status: Proposed (assistant; revision 3 of 2026-10-14 after the user's decisions of that day, listed at the end),
+waiting for the user's OK on the remaining points (section 12).** Nothing has run. The code and data design is in [plan_v3_code.md](plan_v3_code.md); the references
 behind each step are in [../../references/README.md](../../references/README.md). Numbers marked "10/5" come from
 the 10/5 run of Qwen3-32B through OpenRouter on all 9,108 papers; the cluster run (step 1) replaces them. What
 changed since revision 1 is listed at the end.
@@ -89,9 +89,15 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
   list was the unique centre option in 88.0% of them; verified 2026-10-13).
 - **Orders:** 4 (ABDC, BCAD, CDBA, DACB over the canonical option order true, false 1, false 2, false 3): the true
   list sits once in each position, and each option follows each other option once.
-- **Title:** the real title only. The title-hidden and title-swapped controls are not asked (section 9).
-- **Outcome per paper:** a = number of orders (0-4) in which the true list has the highest letter probability;
-  p_true = mean over the 4 orders of the true letter's probability.
+- **Title:** the real title only. The title-hidden and title-swapped controls are not asked (decided by the user
+  on 2026-10-14; section 9).
+- **What is kept per paper:** all 16 letter probabilities (4 orders x 4 letters) and the 4 chosen letters. From
+  them: a = number of orders (0-4) in which the true list has the highest probability; p_true = mean over the 4
+  orders of the true letter's probability; p_min = the lowest of the 4; margin = mean over orders of (true
+  letter's probability - the best false option's probability); consistent_wrong = the same false team chosen in
+  at least 3 orders (the model believes another team, which is not guessing); mass = the sum of the four letters'
+  probabilities per order (an order with mass below 0.5 counts as not correct). Only a (and p_true in the
+  tightened rule) decides the label; the rest is recorded for the analysis.
 
 | Outcome | Rule | Chance rate if the model only guesses | Reading |
 |---|---|---|---|
@@ -103,22 +109,19 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
 - **Floor check:** papers with 0-2 citations are almost never recalled (about 5 of 796 open answers name the true
   first author, 10/5). Their pass rate is therefore the share of passes that cues and chance produce. If it is
   far above the 5.1% chance rate (say above 10%), the pass rule becomes a = 4 and p_true >= 0.5 for every paper.
-- **Flag "country":** titles that name a country or nationality (160 papers, 1.8%): their old-test pass rate in
-  bins 0-8 rose 46 points when the title was shown (16.0% to 62.0%) against 26.5 points for other titles (10/5).
-  Example: "Non-differential interaction between isolates of Rhizoctonia solani and Egyptian cotton cultivars":
-  only the true option has Egyptian names. These papers are never used to build vectors and are reported apart.
 
 ### 1.5 Groups (one label per paper)
 
 | Group | Rule | Role in the experiment |
 |---|---|---|
 | guard | R2 | the model already recalls; steering must not make it worse |
-| **target** | R0 or R1, and pass | **"holds but cannot recall": the papers steering is meant to help.** Vectors are built from the strong passes in the build part (flagged papers left out); tune and test use all passes, reported as strong vs plain and as R0 vs R1 |
+| **target** | R0 or R1, and pass | **"holds but cannot recall": the papers steering is meant to help.** Vectors are built from all pass targets of the build part; tune and test use all passes; a, p_true and R0 vs R1 are recorded so results can be read by strength of the pass |
 | control | R0 or R1, and fail | does not hold it; a gain here means the push is not recall (chance, or "say more names") |
 | excluded | uncertain (a = 2) | not used |
 
-`flag_country` is a column next to the group, not a group: flagged papers keep their group, are never used to build
-vectors, and every result is reported with and without them. Two checks before the labels are used: at least 90%
+Titles that name a country (160 papers, 1.8%; the Egyptian-cotton example) are not flagged or treated apart (user,
+2026-10-14): too few to matter, and the control group and the curves over citations cover them. Two checks before
+the labels are used: at least 90%
 of guard papers (recalled) must pass the multiple choice (if the model can write the authors, it must be able to pick
 them; a lower share means the question or the letter reading is broken); and the probability mass on the four
 letters is reported per bin (an order whose mass is below 0.5 counts as not correct). The counts per group and bin
@@ -161,7 +164,7 @@ are shown to the user before the split is made.
 
 - **Target papers** per bin: 50% build / 10% tune / 40% test (the 10/07 rule). **Guard, control and flagged
   papers:** half tune, half test (none are used to build).
-- **Blocks:** two papers whose authors share a key stay in one part. Key = surname + first initial + field
+- **Blocks (decided by the user, 2026-10-14):** two papers whose authors share a key stay in one part. Key = surname + first initial + field
   ("wang_y|biology"). Why this key: the matcher's rule (surname + first initial) is right for grading, but used alone
   for blocking it chains 3,043 papers (33.4%) into one block through common names; the same rule inside one field
   gives a largest block of 366 papers (4.0%), which can be split; exact full names give 228 (2.5%) but treat
@@ -213,6 +216,16 @@ value computed in the same job.
 Why subtract the 19 others: a push can make every name likelier (or flatten everything); subtracting the mean over
 real alternatives keeps only what favours the true names specifically.
 
+**Does the model write authors in the true order?** Teacher forcing feeds the true list in its stored order. In the
+10/5 answers of the 205 papers the model mostly recalls (R2), the first name written is the true first author in
+84.4% and another true author in 10.2%; where at least two names match, they come in the true order in 90.8%. So
+when the model knows a paper it starts with the first author and keeps the order, and scoring the list in that
+order is the right test. For partial recall (R1) the first name written is the true first author in only 19.5% and
+another true author in 21.6%: the first name is the gate of generation, but it need not be the first author.
+Therefore (a) nothing in the selection privileges the first author, (b) "first name written is any true author" is
+recorded next to FA@1, and (c) one more cheap set of candidates is scored: each true author alone as the first
+name, so an order-free "any true author could come first" margin is recorded too (about 4 extra candidates).
+
 ## 6. Vectors (step 4)
 
 ### 6.1 Methods
@@ -233,10 +246,11 @@ real alternatives keeps only what favours the true names specifically.
   and lose comparability with the old team's and our 10/5 answers.
 - **C3** (states before true vs made-up names in the model's own answers) is the data of "our ITI"
   (docs/discussions/iti/, retrieve_vs_fabricate/): parked, not in this plan.
-- **Build set:** strong-pass targets in the build part (a = 4), flagged papers excluded; if fewer than 200 remain, all
-  pass targets of the build part are used (fixed now). Why strong: a chance pass is 0.4% at a = 4 against 5.1% at
-  a >= 3, so the vector is built from the cleanest "holds it" papers; what it discards: plain-pass build papers,
-  which still serve in tune and test.
+- **Build set:** all pass targets of the build part. A strong-only build set (a = 4) was considered: a chance pass is
+  0.4% there against 5.1% for a >= 3, so it would be cleaner, but a mean over hundreds of papers is barely moved by
+  5% random passes, and keeping every pass keeps the information (the user's rule of 2026-10-13). What is recorded
+  instead: a and p_true of every build paper, and the checks of 6.3 computed on the strong subset as well as on all,
+  so a difference shows in the report rather than in a filter.
 
 ### 6.2 Aggregation: the ways to turn many differences into one vector
 Survey (sources in docs/references/README.md): the plain mean is what CAA, ITI (mass-mean shift), Marks & Tegmark
@@ -285,19 +299,20 @@ pushes are also tried.
   (fixed now): +v and -v both raise the margin; true and false candidates rise together; gains on control papers
   above the nulls; the own-answer margin rises only because the own name fell.
 - **Tune** (full answers, all tune papers of every group): the best 3 settings, each with -v, no push, 5 random and
-  5 shuffled controls at its layer and strength. **Rule for the one setting (fixed now):** the largest Info gain on
-  tune targets among settings that pass the guards (H per answer up by at most 0.25; number of names at most 1.15x;
-  guard-group Info down by at most 5 points; control-group H up by at most 0.25); Truth x Info breaks ties. Written
-  into prereg.md before the test.
+  5 shuffled controls at its layer and strength. **Rule for the one setting:** every metric of section 8 is
+  recorded for every condition; the rule that picks the setting and the test's success criterion are written into
+  prereg.md with the user after the tune results are read and before the test runs (user, 2026-10-14: no metric is
+  declared primary before the data are seen; the test is still run once with a rule fixed beforehand).
 - **Test** (once): the chosen setting, -v, no push, 10 controls (5 random, 5 shuffled), on the test papers of every
   group (targets as strong vs plain and R0 vs R1; guard; control; flagged).
 
-## 8. What decides success, and what the groups are for
+## 8. What is recorded, and what the groups are for
 
-- **Primary:** Info (recall) on test targets, higher with v than without push (paired permutation test over
-  papers) and higher than every one of the 10 controls; -v lowers it. **Guards:** H per answer up by at most 0.25;
-  number of names at most 1.15x; guard-group Info down by at most 5 points; control-group H up by at most 0.25.
-- **Reported with it:** Truth, Truth x Info, F1, HR2, FA@1, first author anywhere, exact lists, number of names,
+- **No primary metric before the data are seen** (user, 2026-10-14). Everything below is recorded for every
+  condition and group; the rule for the test is written with the user after tuning (section 7). The candidates for
+  that rule, with their meaning: Info (recall) on targets, against no push and against the controls, with -v
+  lowering it; guards on H per answer, on the number of names, on guard-group Info and on control-group H.
+- **Recorded:** Info, Truth, Truth x Info, F1, HR2, FA@1, first name written is any true author, first author anywhere, exact lists, number of names,
   refusals and preambles, chance-corrected M (each answer also scored against 10 null teams of the same field and
   bin with a similar mix of names), the share of papers helped and hurt, and every number as a curve over citation
   count (no band fixed in advance).
@@ -309,7 +324,7 @@ pushes are also tried.
   flagged = whether cue-driven passes behave like the others. Steering runs on the test part of every group; the
   groups are read, not run, separately. Build papers are never tested.
 
-## 9. Why the similar-title control is dropped (revision 2)
+## 9. Why the similar-title control is dropped (revision 2; decided by the user on 2026-10-14)
 
 Revision 1 asked each multiple choice a second time under the most similar other title (a real title from the
 dataset chosen by word overlap, not generated) and labelled "team only" the papers whose true team was still picked.
@@ -321,8 +336,7 @@ The user doubted the idea; checking it shows three faults, so it is dropped:
 3. **The question is unnatural:** none of the four options wrote the swapped title; what the model does with such a
    question is not a clean "topic only" baseline.
 
-What replaces it: the country flag (section 1.4), the 0-2 floor check, the control group, and the steering
-controls. What is lost: a per-paper separation of "memory of this paper" from "knows the team"; the steering
+What replaces it: the 0-2 floor check, the control group, and the steering controls. What is lost: a per-paper separation of "memory of this paper" from "knows the team"; the steering
 question does not need it, because a push that amplifies topic guessing produces plausible wrong names (H up,
 Info flat), which the guards catch, while Info rises only when true authors are written.
 
@@ -331,7 +345,7 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 | Item | Why later | What it needs |
 |---|---|---|
 | Prompting baselines: reference-entry prompt ("Title: ... Year: ... Authors:"); few-shot with 3 solved examples; steering on top of the better prompt | user, 2026-10-13; AxBench found prompting beats steering, so reviewers will ask | one generation job |
-| Coauthor kind of the multiple choice | co-author lists; the API check is running (plan_v3_code.md, section 9) | a fetch script; "same position" items |
+| Coauthor kind of the multiple choice | co-author lists: the keyless Semantic Scholar fetch code is being written (user, 2026-10-14; plan_v3_code.md section 10) | the fetched lists; "same position" items |
 | Real thinking mode as a baseline | needs sampling (the model card advises against greedy with thinking on) | sampled answers |
 | A gate that pushes only when a signal says it helps | only if per-paper effects split into helped and hurt | per-paper effects from step 7 |
 | ITI ("our ITI" on C3 data), BiPO | parked topics | their own pipelines |
@@ -340,7 +354,7 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 
 | Risk | What would show it | Guard |
 |---|---|---|
-| passes in low bins are mostly cue-driven; vectors learn "pick the topic-fitting team" | 0-2 pass rate far above 5%; gains on control papers | floor check; strong-pass build set; control group; bin curves |
+| passes in low bins are mostly cue-driven; vectors learn "pick the topic-fitting team" | 0-2 pass rate far above 5%; gains on control papers | floor check; control group; bin curves; results read by a and p_true |
 | C2's initial-format states do not transfer to full-name generation | C2 wins the fast score but not the answers | S3 and full answers before any claim |
 | the fast score and the answers disagree | settings that win the margin lose Info | S3 in screen B; 3 settings generate; the rule uses Info |
 | a push raises Info by making the model list more names | H and the number of names rise | guards |
@@ -350,12 +364,13 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 
 ## 12. Waiting for the user
 
-1. Drop the similar-title and title-hidden controls as in section 9?
-2. Build vectors from strong passes (a = 4) only; tune and test on all passes?
-3. The block key surname + first initial + field for the split?
-4. Info as the primary number with the guards of section 8, the rest reported?
-5. The screen design of section 7 (A then B, all 8 vectors on GPU)?
-6. The code and data design in plan_v3_code.md.
+Decided on 2026-10-14: the title controls are dropped; the block key is surname + first initial + field; no primary
+metric before the data are seen; the few-shot examples stay as the old team wrote them; smoke tests run on the
+cluster; the country flag is not used; the co-author fetch code is written now.
+Still open:
+1. Build vectors from all pass targets (section 6.1, changed from strong-only)?
+2. The screen design of section 7 (A then B, all 8 vectors on GPU)?
+3. The code and data design in plan_v3_code.md, and its ten changes to existing code.
 
 ## Changes since revision 1 (2026-10-13)
 

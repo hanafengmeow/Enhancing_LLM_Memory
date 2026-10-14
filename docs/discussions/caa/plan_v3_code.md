@@ -66,8 +66,8 @@ Plain `.jsonl` everywhere (the resume code appends to plain files; common/files.
 - `mc_team.jsonl`: paper_id, kind="team", options (4 lists in the shared format), correct_index, false_sources
   (the 3 paper_ids), orders (the 4 permutations), format="initial_surname". `mc_coauthor.jsonl` later, same columns.
 - `candidates.jsonl`: paper_id, lists (20: index 0 = the true list, 1-3 = the multiple-choice false lists, 4-19
-  more by the same rule, built by the same distractor with n = 19), sources, format.
-- `flags.csv`: paper_id, flag_country (0/1), the matched word.
+  more by the same rule, built by the same distractor with n = 19), sources, format; plus `author_first` lists
+  (each true author alone, for the order-free margin).
 
 **filter run (step 1, GPU)**: `open_results.jsonl`: paper_id, generated_text, finish_reason, n_tokens, parse_class
 (clean_list / preamble / refusal / empty / cut_off), names (parsed), m, h, u, hr2, fa1, exact, n_names,
@@ -79,8 +79,9 @@ own_first_name, batch_id; `mc_results.jsonl`: paper_id, kind, order_index, order
 paper for the model's own first name (candidate_index = -1).
 
 **label run (step 2, CPU)**: `paper_labels.csv`: paper_id, citation_bin, field, recall_level (R0/R1/R2), m, h, u,
-hr2, fa1, mc_team_a, mc_team_p_true, mc_team_outcome (pass / strong / uncertain / fail), mc_coauthor_* (when
-present), flag_country, margin_pos1, margin_all, own_margin, group; `bin_table.csv` (counts per bin and group, the
+hr2, fa1, first_is_any_true, mc_team_a, mc_team_p_true, mc_team_p_min, mc_team_margin, mc_team_consistent_wrong,
+mc_team_mass_min, mc_team_outcome (pass / strong / uncertain / fail), mc_coauthor_* (when present), margin_pos1,
+margin_all, margin_any_first, own_margin, group; `bin_table.csv` (counts per bin and group, the
 0-2 floor check); `rules.yaml` (the thresholds used, copied from base.yaml's `label:` section); run.json; README.md.
 
 **split (step 3, CPU)**: `split.csv`: paper_id, citation_bin, group, block_id, part (build / tune / test);
@@ -177,7 +178,8 @@ test run's run.json.
   position once, each option after each other once); the parser classes; the label rules on a toy table (floor
   check included); the block builder (field-scoped key); the grid expansion and setting ids; the chance-corrected
   M; per-name token groups decode back to the names.
-- Tiny-model smoke tests (--limit 5) for every GPU stage; the equality tests of section 5.
+- Tiny-model smoke tests (--limit 5) for every GPU stage, run on the cluster (qwen3-0.6b is there; the user decided
+  on 2026-10-14 that nothing is downloaded to the laptop); the equality tests of section 5 likewise.
 - Architecture test: `label` and `evaluate` registered in tests/test_architecture.py STAGES, each with the
   5-section README, results.WRITTEN_COLUMNS, scripts/<stage>/ and tests/stages/<stage>/ (the new-stage skill).
 
@@ -209,7 +211,11 @@ output format; 5 needs all.
 
 About 40-50 GPU hours in 8-hour jobs; every job is shown to the user before submission (experiments.md).
 
-## 10. Co-author data (for the coauthor kind, future; API terms verified by an agent on 2026-10-14)
+## 10. Co-author data (the keyless Semantic Scholar fetch code is being written; user, 2026-10-14)
+
+Files: `src/elm/authorship/distractors/coauthors_s2.py`, `scripts/prepare/fetch_coauthors.py`, cache in
+`data/prepared/coauthors_cache/`, summary `data/prepared/coauthors.jsonl` (one row per paper: first author id and
+name, number of papers, co-authors with shared-paper counts). Facts behind it:
 
 Our `paper_id` is a Semantic Scholar id, so no title search is needed. Two free routes, both without a key:
 - **Semantic Scholar, keyless.** `POST /paper/batch` (500 ids per call, 19 calls) returns each paper's author ids;
