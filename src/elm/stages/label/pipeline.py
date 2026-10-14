@@ -2,10 +2,11 @@
 and the team multiple choice) and, when given, one gap run (candidate log p for the margins).
 
 Output: data/runs/label/<date>_<model>_<tag>/ with paper_labels.csv (one row per paper: recall level,
-multiple-choice outcome, margins, group, each label under the plain and under the tightened rule),
+multiple-choice outcome, margins, group, each label under the plain and under the tightened rule; for
+the papers with the second draw of the false lists, the outcome under it and the agreement columns),
 bin_table.csv, rules.yaml, run.json (with the ``checks`` block: floor, known-positive, letter mass,
-incomplete; and ``checks_passed``) and README.md. The model is the filter run's. A finished run is
-never rewritten: new rules get a new tag (data.md).
+incomplete, second draw; and ``checks_passed``) and README.md. The model is the filter run's. A
+finished run is never rewritten: new rules get a new tag (data.md).
 """
 
 from __future__ import annotations
@@ -20,8 +21,10 @@ from ...common import runs
 from ...common.config import prepared_dir
 from .margins import NO_MARGINS, paper_margins
 from .report import checks_passed, write_report
-from .results import LABEL_COLUMNS, LABELS_FILE, STAGE, load_candidate_logp, load_mc_rows, load_open_rows
-from .rules import apply_rules, load_rules, mc_team_summary, recall_level
+from .results import (
+    LABEL_COLUMNS, LABELS_FILE, MC_KIND_TEAM_B, STAGE, load_candidate_logp, load_mc_rows, load_open_rows,
+)
+from .rules import apply_rules, load_rules, mc_team_summary, recall_level, second_draw_summary
 
 PAPER_COLUMNS = ("paper_id", "citation_bin", "field")
 OPEN_COLUMNS = ("m", "h", "u", "hr2", "fa1")
@@ -46,13 +49,18 @@ def first_is_any_true(open_row: dict):
 
 
 def build_labels(open_rows: pd.DataFrame, mc_rows: pd.DataFrame, papers: pd.DataFrame,
-                 candidates: dict[str, list[dict]] | None, rules: dict) -> tuple[pd.DataFrame, dict]:
+                 candidates: dict[str, list[dict]] | None, rules: dict,
+                 mc_rows_b: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
     """One row per paper that has an open answer, with the recall level, the multiple-choice summary
     of its team orders (a paper without exactly 4 distinct orders -- none at all included -- is
-    ``incomplete`` and excluded), the margins (NaN without a gap run), and the outcome and group under
-    both rules. Returns the table and the ``checks`` block (see ``rules.apply_rules``)."""
+    ``incomplete`` and excluded), the margins (NaN without a gap run), the outcome and group under
+    both rules, and, from ``mc_rows_b`` (the team_b orders of the sampled papers), the outcome under
+    the second draw and the agreement columns (NaN for the other papers). Returns the table and the
+    ``checks`` block (see ``rules.apply_rules``)."""
     opens = {r["paper_id"]: r for r in open_rows.to_dict("records")} if len(open_rows) else {}
     mc = {pid: g.to_dict("records") for pid, g in mc_rows.groupby("paper_id")} if len(mc_rows) else {}
+    mc_b = ({pid: g.to_dict("records") for pid, g in mc_rows_b.groupby("paper_id")}
+            if mc_rows_b is not None and len(mc_rows_b) else {})
     rows = []
     for p in papers.to_dict("records"):
         pid = p["paper_id"]
@@ -64,6 +72,7 @@ def build_labels(open_rows: pd.DataFrame, mc_rows: pd.DataFrame, papers: pd.Data
                **{k: o.get(k, math.nan) for k in OPEN_COLUMNS}, "first_is_any_true": first_is_any_true(o)}
         rec.update(mc_team_summary(mc.get(pid, []), rules["letter_mass_min"]))
         rec.update(paper_margins(candidates.get(pid, [])) if candidates is not None else NO_MARGINS)
+        rec.update(second_draw_summary(mc_b.get(pid, []), rules["letter_mass_min"]))
         rows.append(rec)
     if not rows:
         raise ValueError("no paper has an open answer in the filter run")
@@ -86,7 +95,8 @@ def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | N
         raise runs.RunConfigError(f"{run_dir} holds a finished run; a run is never rewritten: use a new --tag")
 
     df, checks = build_labels(load_open_rows(filter_dir), load_mc_rows(filter_dir), papers,
-                              load_candidate_logp(gap_dir) if gap_dir else None, rules)
+                              load_candidate_logp(gap_dir) if gap_dir else None, rules,
+                              mc_rows_b=load_mc_rows(filter_dir, kind=MC_KIND_TEAM_B))
     run_dir.mkdir(parents=True, exist_ok=True)
     df[list(LABEL_COLUMNS)].to_csv(run_dir / LABELS_FILE, index=False)
     upstream = [runs.run_ref(filter_dir)] + ([runs.run_ref(gap_dir)] if gap_dir else [])

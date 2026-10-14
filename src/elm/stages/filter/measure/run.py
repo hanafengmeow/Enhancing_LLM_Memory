@@ -1,11 +1,13 @@
 """Asking the questions of the measure path (plan v3 step 1; GPU): the open question for every paper
 in left-padded batches, scored with the metric panel; the "team" multiple choice in its stored orders
-(the true list once in each position), the letter probabilities read in one forward pass per order;
-and an optional noise re-run of some papers at another batch size (the batch that an answer came from
-is the only thing that changes, so a changed text is batching noise). One JSON line per answer,
-appended as soon as its batch is done; a stopped run continues where it was (a torn last line is
-dropped and redone). The old one-question-at-a-time runner stays in ../runner.py; the summary of a
-measure run is report.py next to this file.
+(the true list once in each position), the letter probabilities read in one forward pass per order,
+and, with kind "team_b", the second draw of the false lists for the sampled papers that have an item
+(the same orders, rows marked by their kind); and an optional noise re-run of some papers at another
+batch size (the batch that an answer came from is the only thing that changes, so a changed text is
+batching noise). One JSON line per answer, appended as soon as its batch is done; a stopped run
+continues where it was, per kind (a torn last line is dropped and redone). The old
+one-question-at-a-time runner stays in ../runner.py; the summary of a measure run is report.py next to
+this file.
 """
 
 from __future__ import annotations
@@ -27,15 +29,16 @@ from ....common.files import nan_to_none, read_jsonl, read_jsonl_resume, sha256_
 from ....llm.chat import render_chat, thinking_of
 from ....llm.generation import generate_batch
 from ....llm.scoring import letter_probs_batch
-from ...prepare.results import load_mc_team, mc_team_file
-from ..results import MC_FILE, MC_KIND_TEAM, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
+from ...prepare.results import load_mc_team, load_mc_team_b, mc_team_b_file, mc_team_file
+from ..results import MC_FILE, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
 
 PROMPT_FILES = (open_question.PROMPT_FILE, mc4.PROMPT_FILE)   # their sha256 is part of the settings
 DEFAULT_BATCH_SIZE, DEFAULT_MC_BATCH_SIZE, DEFAULT_NOISE_BATCH_SIZE = 8, 32, 1   # the experiment file sets them
 LOW_MASS = 0.5    # a mean letter mass below this is printed as a WARNING (the label stage drops such orders)
 
 # The multiple-choice kinds: the loader and the file of their items in data/prepared/ (coauthor: one more line).
-KINDS = {MC_KIND_TEAM: (load_mc_team, mc_team_file)}
+# A kind is asked for the papers that have an item (team: every paper; team_b: the second draw's sample).
+KINDS = {MC_KIND_TEAM: (load_mc_team, mc_team_file), MC_KIND_TEAM_B: (load_mc_team_b, mc_team_b_file)}
 
 
 def run_measure(model, tokenizer, hf_id: str, run_dir: str | Path | None = None, limit: int | None = None,
@@ -44,8 +47,9 @@ def run_measure(model, tokenizer, hf_id: str, run_dir: str | Path | None = None,
                 noise_batch_size: int | None = None, max_new_tokens: int | None = None,
                 card_fields: dict | None = None) -> Path:
     """Answer the open question for every candidate paper (``limit``: N evenly spaced), ask each kind's
-    multiple choice in its first ``n_orders`` stored orders (default: all four), then re-answer
-    ``noise_rerun`` evenly spaced papers at ``noise_batch_size``. Writes open_results.jsonl,
+    multiple choice (for the papers that have an item of that kind) in its first ``n_orders`` stored
+    orders (default: all four), then re-answer ``noise_rerun`` evenly spaced papers at
+    ``noise_batch_size``. Writes open_results.jsonl,
     mc_results.jsonl and open_results_noise.jsonl into the run folder (``run_dir``, else
     data/runs/filter/<today>_<model>_<tag>/) and the run card with the counts expected; the summary
     is measure_report.summarize_measure. The same folder with other settings is refused."""

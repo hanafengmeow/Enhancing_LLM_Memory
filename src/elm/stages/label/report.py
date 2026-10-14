@@ -11,8 +11,11 @@ import yaml
 
 from ...common import runs
 from ...common.config import load_config
-from .results import BINS_FILE, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE, STAGE, TIGHT
-from .rules import pass_rate
+from .results import (
+    BINS_FILE, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE, SECOND_DRAW_BIN_COLUMNS,
+    STAGE, TIGHT,
+)
+from .rules import pass_rate, second_draw_stats
 
 COLUMN_MEANINGS = {
     "paper_id, citation_bin, field": "The paper (from data/prepared/papers_9108.csv).",
@@ -28,6 +31,11 @@ COLUMN_MEANINGS = {
     "margin_pos1, margin_all, margin_any_first, own_margin": "From the gap run (empty without one): log p of the true first author minus the mean over 19 real teams of their first author's; the same averaged over every position; the best single true author as first name; true first author minus the model's own first name.",
     "group": "Plain rule: guard = R2; target = R0/R1 and a pass; control = R0/R1 and fail; excluded = uncertain or incomplete.",
     f"mc_team_outcome{TIGHT}, group{TIGHT}": "The same two labels under the tightened rule (a pass needs a = 4 and p_true >= tightened.min_p_true; a = 2 or 3 is uncertain). Always written; preferred when the floor check is exceeded (run.json -> checks.floor).",
+    "mc_team_b_a, mc_team_b_p_true": "The second draw of the false lists (kind team_b, the sampled papers; empty without one): orders won and mean probability of the true letter.",
+    "mc_team_b_outcome": "Plain rule on the second draw; incomplete without its 4 orders; empty without a second draw.",
+    "pass_agree": "both / one / neither: the paper passes under both draws, under one of them, under neither (empty unless both outcomes are complete).",
+    "strong_both": "True if a = 4 under both draws (strong under both); empty like pass_agree.",
+    "group_both": "The plain group when the draws agree on the pass (both or neither); guard for a recalled paper whatever the draws say; excluded when the draws disagree; empty without a comparison. The group of a paper stays the first draw's.",
 }
 BIN_MEANINGS = {
     "bin, n": "Citation bin (last row `all`) and its papers.",
@@ -40,6 +48,10 @@ BIN_MEANINGS = {
     f"n_strong{TIGHT}, n_pass{TIGHT}, n_uncertain{TIGHT}, n_fail{TIGHT}": "Papers per outcome under the tightened rule (incomplete is the same under both rules).",
     f"n_guard{TIGHT}, n_target{TIGHT}, n_control{TIGHT}, n_excluded{TIGHT}": "Papers per group under the tightened rule (guard is the same under both rules).",
     f"pass_rate{TIGHT}, guard_pass_rate{TIGHT}": "The two rates under the tightened rule.",
+    "n_second_draw": "Papers with the second draw of the false lists (kind team_b).",
+    "pass_agree_rate": "Share of the compared papers (both outcomes complete) whose pass label is the same under both draws (pass_agree both or neither); empty without compared papers.",
+    "pass_kappa": "Cohen's kappa of the pass label between the two draws over the compared papers; empty when both labels are constant.",
+    "strong_both_share": "Share of the compared papers that are strong (a = 4) under both draws.",
 }
 
 
@@ -61,6 +73,8 @@ def bin_table(df: pd.DataFrame) -> pd.DataFrame:
         row.update({f"n_{gr}{TIGHT}": int((g[f"group{TIGHT}"] == gr).sum()) for gr in GROUPS})
         row[f"pass_rate{TIGHT}"] = pass_rate(g[f"mc_team_outcome{TIGHT}"])
         row[f"guard_pass_rate{TIGHT}"] = pass_rate(guard[f"mc_team_outcome{TIGHT}"])
+        second = second_draw_stats(g)
+        row.update({k: math.nan if second[k] is None else second[k] for k in SECOND_DRAW_BIN_COLUMNS})
         rows.append(row)
     return pd.DataFrame(rows).set_index("bin")
 
@@ -86,12 +100,18 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
     with open(run_dir / RULES_FILE, "w", encoding="utf-8") as f:
         yaml.safe_dump(dict(rules), f, sort_keys=False)
     a, floor, kp, lm = table.loc["all"], checks["floor"], checks["known_positive"], checks["letter_mass"]
+    sd = checks.get("second_draw") or {"n_second_draw": 0}
     passed = checks_passed(checks)
     counts = ", ".join(f"{gr} {int(a[f'n_{gr}'])}" for gr in GROUPS)
     prefer = "the tightened labels are the ones to prefer" if floor["exceeded"] else "the plain labels hold" if floor["exceeded"] is False else "no floor papers, not checked"
+    kappa = "n/a" if sd.get("pass_kappa") is None else f"{sd['pass_kappa']:.2f}"
+    second = (f" Second draw of the false lists for {sd['n_second_draw']} papers ({sd['n_compared']} compared): the pass label "
+              f"agrees for {_pct(sd['pass_agree_rate'])} (kappa {kappa}), {_pct(sd['strong_both_share'])} strong under both."
+              if sd["n_second_draw"] else "")
     one_line = (f"{len(df)} papers: {counts} ({int(a['n_strong'])} strong, {int(a[f'n_{INCOMPLETE}'])} incomplete); "
                 f"floor bin {floor['bin']} pass rate {_pct(floor['pass_rate'])} -> {prefer}; guard pass rate "
-                f"{_pct(kp['pass_rate'])}; low-mass orders {_pct(lm['low_mass_share'])}; checks {'passed' if passed else 'FAILED'}")
+                f"{_pct(kp['pass_rate'])}; low-mass orders {_pct(lm['low_mass_share'])}; checks {'passed' if passed else 'FAILED'}"
+                + (f"; second draw: pass label agrees {_pct(sd['pass_agree_rate'])} of {sd['n_compared']}" if sd["n_second_draw"] else ""))
     kp_text = ("check passed" if kp["passed"] else "CHECK FAILED: the question or the letter reading is suspect"
                if kp["passed"] is False else "no guard papers, not checked")
     lm_text = ("check passed" if lm["passed"] else "CHECK FAILED: the model does not answer with a letter"
@@ -105,7 +125,7 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
         f"{_pct(floor['max_pass_rate'])} ({_pct(floor['pass_rate_tight'])} under the tightened rule): {prefer}; both labels are written.",
         f"{_pct(kp['pass_rate'])} of the {kp['n_guard']} guard papers pass the multiple choice (minimum {_pct(kp['min_pass_rate'])}): "
         f"{kp_text}; {_pct(lm['low_mass_share'])} of the {lm['n_orders']} orders have a letter mass below "
-        f"{rules['letter_mass_min']} (maximum {_pct(lm['max_share'])}): {lm_text}; checks_passed = {str(passed).lower()}.",
+        f"{rules['letter_mass_min']} (maximum {_pct(lm['max_share'])}): {lm_text}; checks_passed = {str(passed).lower()}." + second,
     ]
     if not passed:
         print(f"WARNING: {sentences[2]}")

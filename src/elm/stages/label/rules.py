@@ -2,7 +2,10 @@
 answer, multiple-choice outcome from the four orders (a paper without exactly N_ORDERS distinct team
 orders is ``incomplete`` and excluded), the groups, and the three checks: the floor check (the plain
 and the tightened rule both label every paper; the floor bin's pass rate says which to prefer), the
-known-positive check and the letter-mass check. Thresholds: config/base.yaml -> label (defaults below)."""
+known-positive check and the letter-mass check. The second draw (1.4 (iii)): for the papers that also
+have the team_b orders, the plain outcome under the other three false lists and the agreement of the
+pass label between the draws (``pass_agree``, ``strong_both``, ``group_both``; Cohen's kappa in the
+``second_draw`` check). Thresholds: config/base.yaml -> label (defaults below)."""
 
 from __future__ import annotations
 
@@ -12,7 +15,9 @@ from collections import Counter
 import pandas as pd
 
 from ...common.config import load_config
-from .results import CONTROL, EXCLUDED, GUARD, INCOMPLETE, N_ORDERS, PASSING, TARGET, TIGHT
+from .results import (
+    CONTROL, EXCLUDED, GUARD, INCOMPLETE, N_ORDERS, PASS_AGREE, PASSING, SECOND_DRAW_COLUMNS, TARGET, TIGHT,
+)
 
 LETTERS = "ABCD"
 
@@ -27,6 +32,9 @@ DEFAULT_RULES = {
 
 MC_SUMMARY_KEYS = ("mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin", "mc_team_consistent_wrong",
                    "mc_team_mass_min", "mc_n_orders", "mc_n_low_mass", "mc_orders_complete")
+# What build_labels keeps of the second draw's orders (NaN / 0 / False without them): its a, p_true,
+# number of orders and completeness; apply_rules turns them into SECOND_DRAW_COLUMNS.
+SECOND_DRAW_INPUTS = ("mc_team_b_a", "mc_team_b_p_true", "mc_team_b_n_orders", "mc_team_b_complete")
 
 
 def load_rules() -> dict:
@@ -138,6 +146,79 @@ def _none_if_nan(x: float):
     return None if math.isnan(x) else x
 
 
+# ── the second draw (1.4 (iii)) ─────────────────────────────────────────────
+
+def second_draw_summary(rows: list[dict], letter_mass_min: float) -> dict:
+    """SECOND_DRAW_INPUTS of one paper from its team_b orders (``mc_team_summary`` on them): a and p_true
+    NaN, 0 orders and not complete when the paper has no second draw."""
+    if not rows:
+        return {"mc_team_b_a": math.nan, "mc_team_b_p_true": math.nan, "mc_team_b_n_orders": 0, "mc_team_b_complete": False}
+    s = mc_team_summary(rows, letter_mass_min)
+    return {"mc_team_b_a": s["mc_team_a"], "mc_team_b_p_true": s["mc_team_p_true"], "mc_team_b_n_orders": s["mc_n_orders"],
+            "mc_team_b_complete": s["mc_orders_complete"]}
+
+
+def cohen_kappa(a: list[bool], b: list[bool]) -> float:
+    """Cohen's kappa of two binary labels of the same papers: (observed agreement - chance agreement) /
+    (1 - chance agreement), the chance agreement from each label's own rate. NaN without papers, or when
+    both labels are constant (chance agreement 1)."""
+    n = len(a)
+    if n == 0:
+        return math.nan
+    po = sum(bool(x) == bool(y) for x, y in zip(a, b)) / n
+    pa, pb = sum(map(bool, a)) / n, sum(map(bool, b)) / n
+    pe = pa * pb + (1 - pa) * (1 - pb)
+    return math.nan if pe == 1 else (po - pe) / (1 - pe)
+
+
+def second_draw_labels(df: pd.DataFrame, rules: dict) -> pd.DataFrame:
+    """SECOND_DRAW_COLUMNS for a table with the plain labels (mc_team_outcome, group, recall_level) and
+    SECOND_DRAW_INPUTS (all NaN without them): ``mc_team_b_outcome`` by the plain rule on the second
+    draw's a and p_true (``incomplete`` without its four orders; NaN without a second draw);
+    ``pass_agree`` = both / one / neither (pass under both draws, under one, under neither) where both
+    outcomes are complete, else NaN; ``strong_both`` = a = 4 under both draws (strong under both), NaN
+    likewise; ``group_both`` = the plain group when the draws agree on the pass (both or neither), guard
+    for a recalled paper whatever the draws say, excluded when the draws disagree, NaN without a
+    comparison. The group of a paper stays the first draw's."""
+    df = df.copy()
+    if "mc_team_b_a" not in df:
+        for c in SECOND_DRAW_COLUMNS:
+            df[c] = math.nan
+        return df
+    has = df["mc_team_b_a"].notna()
+    complete_b = df["mc_team_b_complete"].astype(bool) if "mc_team_b_complete" in df else has
+    df["mc_team_b_a"] = df["mc_team_b_a"].astype("Int64")
+    df["mc_team_b_outcome"] = [outcome(int(a), float(p), rules, complete=bool(c)) if h else math.nan
+                               for a, p, c, h in zip(df["mc_team_b_a"], df["mc_team_b_p_true"], complete_b, has)]
+    compared = has & complete_b & (df["mc_team_outcome"] != INCOMPLETE)
+    pass_a, pass_b = df["mc_team_outcome"].isin(PASSING), df["mc_team_b_outcome"].isin(PASSING)
+    both, neither = PASS_AGREE[0], PASS_AGREE[2]
+    df["pass_agree"] = [(both if a and b else neither if not a and not b else PASS_AGREE[1]) if c else math.nan
+                        for a, b, c in zip(pass_a, pass_b, compared)]
+    df["strong_both"] = [bool(a == "strong" and b == "strong") if c else math.nan
+                         for a, b, c in zip(df["mc_team_outcome"], df["mc_team_b_outcome"], compared)]
+    df["group_both"] = [(g if ag != PASS_AGREE[1] else GUARD if lv == "R2" else EXCLUDED) if c else math.nan
+                        for g, ag, lv, c in zip(df["group"], df["pass_agree"], df["recall_level"], compared)]
+    return df
+
+
+def second_draw_stats(df: pd.DataFrame) -> dict:
+    """The agreement of the pass label between the draws over the papers of ``df`` (the ``second_draw``
+    check of run.json; per bin in bin_table.csv): papers with a second draw, papers compared (both
+    outcomes complete), the counts per ``pass_agree`` value, the share that agree (both or neither),
+    Cohen's kappa of the pass label, and the share strong under both. Rates are None without papers."""
+    has = df["mc_team_b_a"].notna() if "mc_team_b_a" in df else pd.Series(False, index=df.index)
+    agree = df["pass_agree"] if "pass_agree" in df else pd.Series(math.nan, index=df.index)
+    c = df[agree.notna()]
+    counts = {f"n_{v}": int((c["pass_agree"] == v).sum()) for v in PASS_AGREE}
+    pass_a, pass_b = c["mc_team_outcome"].isin(PASSING), c["mc_team_b_outcome"].isin(PASSING)
+    n = len(c)
+    return {"n_second_draw": int(has.sum()), "n_compared": n, **counts,
+            "pass_agree_rate": (counts["n_both"] + counts["n_neither"]) / n if n else None,
+            "pass_kappa": _none_if_nan(cohen_kappa(list(pass_a), list(pass_b))),
+            "strong_both_share": float(c["strong_both"].astype(bool).mean()) if n else None}
+
+
 def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     """Outcome and group for a table with recall_level, citation_bin, mc_team_a, mc_team_p_true,
     mc_orders_complete, mc_n_orders and mc_n_low_mass.
@@ -150,8 +231,10 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     reach ``known_positive_min_pass_rate``. Letter-mass check: the share of orders whose letter mass is
     below ``letter_mass_min`` must stay at or below ``low_mass_max_share``. A failed check is reported
     (the question or the letter reading is suspect), the run still completes, and run.json's
-    ``checks_passed`` (report.py) is false. Returns the table (the four label columns added) and the
-    ``checks`` block of run.json."""
+    ``checks_passed`` (report.py) is false. Second draw: with SECOND_DRAW_INPUTS in the table, the
+    SECOND_DRAW_COLUMNS are added (``second_draw_labels``) and ``checks.second_draw`` holds the overall
+    agreement (``second_draw_stats``; no threshold, reported only). Returns the table (the label columns
+    added) and the ``checks`` block of run.json."""
     df = df.copy()
     complete = df["mc_orders_complete"].astype(bool) if "mc_orders_complete" in df else pd.Series(True, index=df.index)
 
@@ -181,4 +264,6 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
                         "passed": None if math.isnan(low_share) else bool(low_share <= rules["low_mass_max_share"])},
         "incomplete": {"n": int((~complete).sum())},
     }
+    df = second_draw_labels(df, rules)
+    checks["second_draw"] = second_draw_stats(df)
     return df, checks

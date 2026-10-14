@@ -1,5 +1,7 @@
-"""The "team" items and the fast-score candidates (elm.stages.prepare.team_items): the Williams orders, a
-toy build, and the real papers with --limit (skipped while data/prepared/ is empty)."""
+"""The "team" items, their second draw (kind team_b) and the fast-score candidates
+(elm.stages.prepare.team_items): the Williams orders, a toy build, the stratified seeded sample, the second
+draw's lists never equal to the first draw's, and the real papers with --limit (skipped while
+data/prepared/ is empty)."""
 
 import json
 from collections import Counter
@@ -9,10 +11,10 @@ import pytest
 from elm.authorship.distractors.real_team import REUSE_CAP
 from elm.authorship.names import FORMAT
 from elm.authorship.papers import PAPERS_FILE
-from elm.common.config import prepared_dir
+from elm.common.config import load_config, prepared_dir
 from elm.stages.prepare.team_items import (
-    CANDIDATE_KEYS, CANDIDATES_FILE, KIND, MC_TEAM_FILE, N_CANDIDATES, N_FALSE, ORDERS, TEAM_ITEM_KEYS,
-    build_team_items, write_team_items,
+    CANDIDATE_KEYS, CANDIDATES_FILE, KIND, KIND_B, MC_TEAM_B_FILE, MC_TEAM_FILE, N_CANDIDATES, N_FALSE, ORDERS,
+    TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS, build_team_b_items, build_team_items, second_draw_sample, write_team_items,
 )
 
 BINS = ["b0", "b1", "b2"]
@@ -93,10 +95,50 @@ def test_a_long_true_list_gets_long_false_lists_and_records_a_mismatch():
     assert c["p2"]["et_al_mismatch"] == 2 and c["p2"]["n_lists"] == 6
 
 
+def test_second_draw_sample_is_stratified_and_seeded():
+    # 30 papers: 12 in b0, 12 in b1, 6 in b2; 20 asked -> 7, 7, 6 (b2 has only 6), bin order, file order inside
+    papers = [paper(i, bin=["b0", "b1", "b2"][min(i // 12, 2)]) for i in range(30)]
+    sample = second_draw_sample(papers, BINS, 20, seed=42)
+    assert Counter(p["citation_bin"] for p in sample) == {"b0": 7, "b1": 7, "b2": 6}
+    ids = [p["paper_id"] for p in sample]
+    assert ids == [p["paper_id"] for p in papers if p["paper_id"] in set(ids)]        # bin order, file order inside
+    assert sample == second_draw_sample(papers, BINS, 20, seed=42)                      # seeded
+    assert sample != second_draw_sample(papers, BINS, 20, seed=43)                      # the seed matters
+    assert [p["paper_id"] for p in second_draw_sample(papers, BINS, 100, seed=1)] == [p["paper_id"] for p in papers]
+    assert second_draw_sample([], BINS, 20, seed=42) == []
+
+
+def test_second_draw_lists_never_equal_the_first_draw_lists():
+    # 2-author papers of b1 (years 2000-2009) plus twins carrying the teams of p1 and p2: the second draw
+    # must skip the first draw's sources AND their lists, even on another paper (the twin)
+    papers = [paper(i, year=2000 + i) for i in range(10)]
+    papers += [{**paper(1, year=2011), "paper_id": "p91"}, {**paper(2, year=2012), "paper_id": "p92"}]
+    items, _, skipped = build_team_items(papers, papers, BINS, seed=42)
+    assert skipped == []
+    first = {it["paper_id"]: it for it in items}
+    sample = second_draw_sample(papers, BINS, 6, seed=42)
+    items_b, skipped_b = build_team_b_items(papers, sample, first, BINS, seed=42)
+    assert skipped_b == [] and [it["paper_id"] for it in items_b] == [p["paper_id"] for p in sample]
+    for it in items_b:
+        a = first[it["paper_id"]]
+        assert tuple(it) == TEAM_B_ITEM_KEYS and it["kind"] == KIND_B and a["kind"] == KIND
+        assert it["options"][0] == a["options"][0] and it["correct_index"] == 0 and it["orders"] == a["orders"]
+        assert it["first_draw_sources"] == a["false_sources"] and it["format"] == FORMAT
+        assert not set(it["false_sources"]) & set(a["false_sources"])                  # other source papers
+        assert not {tuple(o) for o in it["options"][1:]} & {tuple(o) for o in a["options"]}   # other lists by name
+        assert len({tuple(o) for o in it["options"]}) == 1 + N_FALSE and it["paper_id"] not in it["false_sources"]
+    assert (items_b, skipped_b) == build_team_b_items(papers, sample, first, BINS, seed=42)   # deterministic
+    # a paper whose field has only three other teams has nothing left for a second draw: skipped, no item
+    few = [paper(i, year=2000 + i) for i in range(4)]
+    items, _, _ = build_team_items(few, few, BINS, seed=42)
+    items_b, skipped_b = build_team_b_items(few, few, {it["paper_id"]: it for it in items}, BINS, seed=42)
+    assert items_b == [] and skipped_b == [p["paper_id"] for p in few]
+
+
 @pytest.mark.skipif(not (prepared_dir() / PAPERS_FILE).exists(), reason="data/prepared is empty")
 def test_write_team_items_on_five_real_papers(tmp_dir, capsys):
     written = write_team_items(limit=5, out_dir=tmp_dir)
-    assert [p.name for p in written] == [MC_TEAM_FILE, CANDIDATES_FILE]
+    assert [p.name for p in written] == [MC_TEAM_FILE, CANDIDATES_FILE, MC_TEAM_B_FILE]
     items = [json.loads(line) for line in (tmp_dir / MC_TEAM_FILE).read_text(encoding="utf-8").splitlines()]
     cands = [json.loads(line) for line in (tmp_dir / CANDIDATES_FILE).read_text(encoding="utf-8").splitlines()]
     assert len(items) == len(cands) == 5
@@ -106,4 +148,16 @@ def test_write_team_items_on_five_real_papers(tmp_dir, capsys):
         assert all(len(o) == len(it["options"][0]) for o in it["options"] if len(it["options"][0]) <= 8)
         assert all((len(o) > 8) == (len(it["options"][0]) > 8) for o in it["options"]) or it["et_al_mismatch"]
         assert len({tuple(lst) for lst in c["lists"]}) == c["n_lists"]
-    assert "papers: 5 | items: 5" in capsys.readouterr().out
+    # the second draw: all five are sampled (fewer than n_papers), with new sources and lists
+    second = load_config()["prepare"]["second_draw"]
+    assert second["n_papers"] == 500 and second["seed"] == 42
+    items_b = [json.loads(line) for line in (tmp_dir / MC_TEAM_B_FILE).read_text(encoding="utf-8").splitlines()]
+    first = {it["paper_id"]: it for it in items}
+    assert [it["paper_id"] for it in items_b] == [it["paper_id"] for it in items]
+    for it in items_b:
+        a = first[it["paper_id"]]
+        assert tuple(it) == TEAM_B_ITEM_KEYS and it["kind"] == KIND_B and it["first_draw_sources"] == a["false_sources"]
+        assert not set(it["false_sources"]) & set(a["false_sources"])
+        assert not {tuple(o) for o in it["options"][1:]} & {tuple(o) for o in a["options"]}
+    out = capsys.readouterr().out
+    assert "papers: 5 | items: 5" in out and "second draw (kind team_b; n_papers 500, seed 42): sample 5 papers" in out

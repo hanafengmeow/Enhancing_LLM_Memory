@@ -39,6 +39,11 @@ prepare:                           # Step 0
   #                      (needs scripts/prepare/fetch_collaborators.py + build_collaborator_questions.py;
   #                      skipped by the filter until its file exists)
   mc_modes: [random_field, same_field_swap, no_title, collaborator_swap]
+  # Plan v3: the "team" items (mc_team.jsonl, scripts/prepare/build_team_items.py) and, for a seeded sample of
+  # papers stratified by citation bin (about the same number per bin), a second, independent draw of the three
+  # false lists (mc_team_b.jsonl, kind team_b): the label stage reports how far the pass label agrees between
+  # the two draws (plan_v3.md 1.4 (iii)).
+  second_draw: {n_papers: 500, seed: 42}
 
 filter:                            # Step 1
   n_shuffles: 2                    # ask each MC question twice with shuffled options

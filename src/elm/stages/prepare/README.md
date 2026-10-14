@@ -41,6 +41,18 @@ chemistry paper of 2004 in bin `33-64`, the sources are 2-author chemistry paper
 years are closest to 2004 and whose authors share no surname + initial with the true pair; if fewer
 than three such papers are still under the cap, bins `17-32` and `65-128` are added, and so on.
 
+**The second draw (kind `team_b`, `mc_team_b.jsonl`; plan v3 section 1.4 (iii)).** For a seeded
+sample of papers stratified by citation bin (`prepare.second_draw` in base.yaml: `n_papers: 500`,
+`seed: 42`; 500 / 13 bins = 38 or 39 per bin, in file order inside a bin, `random.Random(seed)`),
+the same script draws three more false lists by the same rule from the same pool, never one of the
+first draw's three sources nor one of its four lists by name (a reuse counter of its own over the
+sample; tie-breaks seeded per paper with the second draw's seed), asked in the same four orders. The
+measure run asks both items; the label stage labels the paper by the first draw and reports how often
+the pass label agrees between the draws (a model that prefers one team for reasons unrelated to the
+truth passes both draws with probability about 1/16). Worked example: the chemistry paper above gets
+three other 2-author chemistry papers of bin `33-64`, the next closest in year after the first draw's
+three; its `first_draw_sources` are those three.
+
 **Citation bins.** The old team put each paper in one of 13 bins by citation count: `0-2`, `3-4`,
 `5-8`, `9-16`, `17-32`, `33-64`, `65-128`, `129-256`, `257-512`, `513-1024`, `1025-2048`,
 `2049-4096`, `4097+`. Papers per bin: 796, 799, then 800 in each of the next eight bins, then 665,
@@ -87,6 +99,7 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
 | `mc_collaborator_swap.jsonl`  | 286   | **partial sample**: only papers whose first author has been fetched from Semantic Scholar so far |
 | `mc_team.jsonl`               | 9,108 | **not built yet** (plan v3; `build_team_items.py`, run when the user decides to rebuild data/prepared/) |
 | `candidates.jsonl`            | 9,108 | **not built yet** (the same script) |
+| `mc_team_b.jsonl`             | 500   | **not built yet** (the same script): the second draw of the false lists for the sampled papers (`prepare.second_draw`) |
 | `collaborators_cache/`        | 279 files | **partial**: one file per fetched first author (8,929 when complete) |
 | `collaborators_fetch.log`     |       | progress log of the last fetch (git-ignored) |
 | `coauthors_cache/`            | 1 file per paper + 1 per first author | the keyless fetch (`fetch_coauthors.py`): `papers/<paper_id>.json` (the batch answer) and `authors/<author_id>.json` (the author's papers with their authors) |
@@ -103,7 +116,9 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
   paper whose field and list size give fewer than 3 sources even in any bin has no line (the script
   prints how many). `candidates.jsonl`: **one line = the 20 candidate lists of one paper**;
   `lists[0]` is the true list and `lists[1:4]` are the item's three false lists, in the same order.
-  Both are read with `results.load_mc_team()` and `results.load_candidates()`.
+  Both are read with `results.load_mc_team()` and `results.load_candidates()`. `mc_team_b.jsonl`:
+  **one line = the `team_b` item of one sampled paper** (bin order, file order inside a bin; a sampled
+  paper left with fewer than 3 new sources has no line); read with `results.load_mc_team_b()`.
 - `collaborators_cache/`: **one small JSON file = one first author** (the file name is a hash of the
   name), made by the old team's `CollaboratorIndex`. Keys: `query` (the name searched), `author_id`
   (Semantic Scholar id of the top hit, `null` if none), `collaborators` (that author's co-authors,
@@ -148,13 +163,14 @@ This stage asks no model, so it has no metrics of its own; these are the columns
 | `correct_index` | mc files | Position of the true list in `options` (0-3; always 0 in `mc_team.jsonl`). |
 | `correct_label` | mc files | The same as a letter (A-D). |
 | `fell_back` | mc_collaborator_swap.jsonl | `true` if the first author had fewer than 3 usable co-authors; the old team's code then builds the item like `same_field_swap`. |
-| `kind` | mc_team.jsonl | `team`: the wrong options are real author lists of other papers (`coauthor` later). |
-| `false_sources` | mc_team.jsonl | The `paper_id` of the three papers whose author lists are `options[1:4]`, in that order. |
-| `orders` | mc_team.jsonl | The four orders in which the filter asks the question, each a list of the canonical option indexes shown at A, B, C, D: `[0,1,3,2]`, `[1,2,0,3]`, `[2,3,1,0]`, `[3,0,2,1]` (ABDC, BCAD, CDBA, DACB). |
-| `format` | mc_team.jsonl, candidates.jsonl | `initial_surname`: every name is written "initial. surname" (`authorship/names.py`). |
-| `bin_window` | mc_team.jsonl, candidates.jsonl | How far the citation bin was widened to find the lists (`mc_team.jsonl`: the question's three false lists; `candidates.jsonl`: the sixteen extra lists): 0 = the same bin, 1 = one bin each way, 2 = two bins each way, 3 = any bin; `null` when none was found. |
-| `over_cap` | mc_team.jsonl | How many of the three false lists come from a paper already used 3 times (the reuse cap is soft: the least-used sources fill in only when no other source existed even in any bin). |
-| `et_al_mismatch` | mc_team.jsonl, candidates.jsonl | How many of the false lists (the item's three; the candidate row's nineteen) are on the other side of the 8-name cap than the true list, so "et al." shows in some options and not in others; 0 unless the pool had too few lists on the true list's side even in any bin (the only case in which the other side fills in). |
+| `kind` | mc_team.jsonl, mc_team_b.jsonl | `team`: the wrong options are real author lists of other papers (`coauthor` later); `team_b`: the second, independent draw of those lists for the sampled papers. |
+| `false_sources` | mc_team.jsonl, mc_team_b.jsonl | The `paper_id` of the three papers whose author lists are `options[1:4]`, in that order. |
+| `first_draw_sources` | mc_team_b.jsonl | The `false_sources` of the same paper's `team` item: the second draw never uses these papers, nor their lists by name. |
+| `orders` | mc_team.jsonl, mc_team_b.jsonl | The four orders in which the filter asks the question, each a list of the canonical option indexes shown at A, B, C, D: `[0,1,3,2]`, `[1,2,0,3]`, `[2,3,1,0]`, `[3,0,2,1]` (ABDC, BCAD, CDBA, DACB). |
+| `format` | mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl | `initial_surname`: every name is written "initial. surname" (`authorship/names.py`). |
+| `bin_window` | mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl | How far the citation bin was widened to find the lists (`mc_team.jsonl`, `mc_team_b.jsonl`: the question's three false lists; `candidates.jsonl`: the sixteen extra lists): 0 = the same bin, 1 = one bin each way, 2 = two bins each way, 3 = any bin; `null` when none was found. |
+| `over_cap` | mc_team.jsonl, mc_team_b.jsonl | How many of the three false lists come from a paper already used 3 times (the reuse cap is soft: the least-used sources fill in only when no other source existed even in any bin; the second draw counts its own uses). |
+| `et_al_mismatch` | mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl | How many of the false lists (the item's three; the candidate row's nineteen) are on the other side of the 8-name cap than the true list, so "et al." shows in some options and not in others; 0 unless the pool had too few lists on the true list's side even in any bin (the only case in which the other side fills in). |
 | `lists` | candidates.jsonl | The candidate author lists, every name "initial. surname", distinct as lists of names: index 0 the true list, 1-3 the question's false lists, 4-19 sixteen more by the same rule without the reuse cap; fewer than 20 when the field and list size give fewer distinct lists. |
 | `sources` | candidates.jsonl | The `paper_id` behind each entry of `lists` (index 0: the paper itself). |
 | `author_first` | candidates.jsonl | Each true author alone as a one-name list, for the order-free first-name margin of plan v3 section 5. |
@@ -174,13 +190,15 @@ On the laptop (CPU). The MC questions need the old team's repo at `config/base.y
 .venv/bin/python scripts/prepare/fetch_collaborators.py          # co-authors from Semantic Scholar (network, resumable)
 .venv/bin/python scripts/prepare/build_collaborator_questions.py # mc_collaborator_swap.jsonl from the fetched co-authors
 .venv/bin/python scripts/prepare/fetch_coauthors.py              # co-authors WITHOUT a key (network, resumable): coauthors_cache/, coauthors.jsonl
-.venv/bin/python scripts/prepare/build_team_items.py             # plan v3: mc_team.jsonl + candidates.jsonl (a few minutes; --limit N --out-dir DIR for a test)
+.venv/bin/python scripts/prepare/build_team_items.py             # plan v3: mc_team.jsonl + candidates.jsonl + mc_team_b.jsonl (a few minutes; --limit N --out-dir DIR for a test)
 ```
 
 `build_team_items.py` needs no network and not the old team's repo; it reads `papers_9108.csv` and
 prints how far the bins had to widen, how many items took a source over the reuse cap, how many could
-not keep "et al." uniform (`et_al_mismatch`) and how many papers have fewer than 20 candidates. Not run on the full data yet: data/prepared/ is rebuilt only when
-the user decides.
+not keep "et al." uniform (`et_al_mismatch`), how many papers have fewer than 20 candidates, and the
+same for the second draw (its sample per bin). With `--limit N` the second draw samples from those N
+papers (all of them when N is below `n_papers`). Not run on the full data yet: data/prepared/ is
+rebuilt only when the user decides.
 
 It is already done; running `build_questions.py` again gives the same files. To use a random
 sample instead of every paper, set `prepare.per_bin` in `config/base.yaml` to a number.

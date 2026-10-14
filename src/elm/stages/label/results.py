@@ -33,21 +33,28 @@ PASSING = ("strong", "pass")
 GROUPS = ("guard", "target", "control", "excluded")
 GUARD, TARGET, CONTROL, EXCLUDED = GROUPS
 TIGHT = "_tight"                                         # suffix of the columns labelled with the tightened rule
+PASS_AGREE = ("both", "one", "neither")                  # pass under both draws of the false lists / under one / under neither
+
+# The second draw of the false lists (kind team_b, the sampled papers): the plain outcome under it, the
+# agreement of the pass label, strong under both, and the group that needs a pass under both draws.
+SECOND_DRAW_COLUMNS = ("mc_team_b_a", "mc_team_b_p_true", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both")
+SECOND_DRAW_BIN_COLUMNS = ("n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share")
 
 LABEL_COLUMNS = ("paper_id", "citation_bin", "field", "recall_level", "m", "h", "u", "hr2", "fa1",
                  "first_is_any_true", "mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin",
                  "mc_team_consistent_wrong", "mc_team_mass_min", "mc_team_outcome",
                  "margin_pos1", "margin_all", "margin_any_first", "own_margin", "group",
-                 f"mc_team_outcome{TIGHT}", f"group{TIGHT}")
+                 f"mc_team_outcome{TIGHT}", f"group{TIGHT}", *SECOND_DRAW_COLUMNS)
 BIN_COLUMNS = ("bin", "n", "n_R0", "n_R1", "n_R2", *(f"n_{oc}" for oc in OUTCOMES),
                "n_guard", "n_target", "n_control", "n_excluded", "pass_rate", "guard_pass_rate",
                "low_mass_share", *(f"n_{oc}{TIGHT}" for oc in RULED), *(f"n_{gr}{TIGHT}" for gr in GROUPS),
-               f"pass_rate{TIGHT}", f"guard_pass_rate{TIGHT}")
+               f"pass_rate{TIGHT}", f"guard_pass_rate{TIGHT}", *SECOND_DRAW_BIN_COLUMNS)
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {LABELS_FILE: LABEL_COLUMNS, BINS_FILE: BIN_COLUMNS}
 
 # ── the upstream files (plan_v3_code.md section 3) ──────────────────────────
 MC_KIND_TEAM = "team"                        # the multiple-choice kind every label uses
+MC_KIND_TEAM_B = "team_b"                    # the second draw of the false lists (the sampled papers; the agreement check)
 CANDIDATE_LOGP_FILE = "candidate_logp.jsonl"  # the gap run's per-candidate log p (one row per candidate)
 TRUE_CANDIDATE = 0                           # candidate_index of the true list
 OWN_FIRST_CANDIDATE = -1                     # candidate_index of the model's own first name

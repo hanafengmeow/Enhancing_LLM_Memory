@@ -11,10 +11,11 @@ from elm.stages.label.results import BIN_COLUMNS, BINS_FILE, LABEL_COLUMNS, load
 from elm.stages.label.rules import DEFAULT_RULES, apply_rules
 
 
-def _labelled(toy):
-    from elm.stages.label.results import load_candidate_logp, load_mc_rows, load_open_rows
+def _labelled(toy, second_draw=True):
+    from elm.stages.label.results import MC_KIND_TEAM_B, load_candidate_logp, load_mc_rows, load_open_rows
     return pipeline.build_labels(load_open_rows(toy.filter_run), load_mc_rows(toy.filter_run), toy.papers,
-                                 load_candidate_logp(toy.gap_run), DEFAULT_RULES)
+                                 load_candidate_logp(toy.gap_run), DEFAULT_RULES,
+                                 mc_rows_b=load_mc_rows(toy.filter_run, MC_KIND_TEAM_B) if second_draw else None)
 
 
 def test_bin_table_counts_per_level_outcome_and_group(toy):
@@ -38,6 +39,18 @@ def test_bin_table_counts_per_level_outcome_and_group(toy):
     assert math.isnan(d["pass_rate"]) and math.isnan(d["guard_pass_rate"]) and math.isnan(d["pass_rate_tight"])
     assert table.loc["all", "n"] == 24 and table.loc["all", "n_guard"] == 3 and table.loc["all", "n_incomplete"] == 3
     assert table.loc["all", "pass_rate"] == pytest.approx((table.loc["all", "n_strong"] + table.loc["all", "n_pass"]) / 21)
+    # the second draw per bin: 0-2 has a01 (agrees, both constant -> no kappa); 257-512 has b1, b2, b3, b6, all
+    # disagreeing (kappa -1); 4097+ has c2 (incomplete, not compared) and c3; 3-4 has d1 (not compared)
+    sd = ["n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share"]
+    assert table.loc["0-2", sd].tolist()[:2] == [1, 1.0] and math.isnan(table.loc["0-2", "pass_kappa"]) and table.loc["0-2", "strong_both_share"] == 1.0
+    assert table.loc["257-512", sd].tolist() == [4, 0.0, -1.0, 0.0]
+    assert table.loc["4097+", sd].tolist()[:2] == [2, 1.0] and math.isnan(table.loc["4097+", "pass_kappa"]) and table.loc["4097+", "strong_both_share"] == 0.0
+    assert table.loc["3-4", "n_second_draw"] == 1 and table.loc["3-4", sd[1:]].isna().all()
+    assert table.loc["all", sd].tolist() == [8, pytest.approx(2 / 6), pytest.approx(-1 / 3), pytest.approx(1 / 6)]
+    # without team_b rows the four columns are there and empty (n_second_draw 0)
+    df0, _ = _labelled(toy, second_draw=False)
+    t0 = report.bin_table(df0)
+    assert (t0.index.name, *t0.columns) == BIN_COLUMNS and (t0["n_second_draw"] == 0).all() and t0[sd[1:]].isna().all().all()
 
 
 def test_write_report_writes_table_rules_card_and_readme(toy):

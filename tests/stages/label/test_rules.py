@@ -142,6 +142,46 @@ def test_known_positive_and_letter_mass_checks_fail_or_are_skipped():
     assert rules.apply_rules(t, R)[1]["letter_mass"] == {"n_orders": 0, "low_mass_share": None, "max_share": 0.1, "passed": None}
 
 
+def test_cohen_kappa():
+    assert rules.cohen_kappa([True, False, True, False], [True, False, True, False]) == 1.0
+    assert rules.cohen_kappa([True, True, False, False], [False, False, True, True]) == -1.0
+    assert rules.cohen_kappa([True, True, False, False], [True, False, True, False]) == 0.0     # chance
+    assert rules.cohen_kappa([1, 1, 0], [1, 0, 0]) == pytest.approx((2 / 3 - 4 / 9) / (5 / 9))   # 0.4
+    assert math.isnan(rules.cohen_kappa([], [])) and math.isnan(rules.cohen_kappa([True, True], [True, True]))
+
+
+def test_second_draw_labels_and_stats(toy):
+    # a with no second draw: all empty; b both pass; c pass then fail; d fail then pass; e fail under both;
+    # f guard disagreeing; g incomplete second draw; h incomplete first draw
+    t = _table([], other_a=(4, 4, 3, 1, 1, 4, 4, 4))
+    t["recall_level"] = ["R0", "R0", "R1", "R0", "R0", "R2", "R0", "R0"]
+    t["mc_team_b_a"] = [math.nan, 4, 0, 4, 1, 0, 4, 4]
+    t["mc_team_b_p_true"] = [math.nan, 0.9, 0.1, 0.8, 0.2, 0.1, 0.9, 0.9]
+    t["mc_team_b_n_orders"] = [0, 4, 4, 4, 4, 4, 3, 4]
+    t["mc_team_b_complete"] = [False, True, True, True, True, True, False, True]
+    t.loc[t["paper_id"] == "o7", "mc_orders_complete"] = False
+    df, checks = rules.apply_rules(t, R)
+    s = df.set_index("paper_id")
+    assert s.loc["o0", ["mc_team_b_a", "mc_team_b_p_true", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].isna().all()
+    assert s.loc["o1", ["mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["strong", "both", True, TARGET]
+    assert s.loc["o2", ["mc_team_outcome", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["pass", "fail", "one", False, EXCLUDED]
+    assert s.loc["o3", ["mc_team_b_outcome", "pass_agree", "group", "group_both"]].tolist() == ["strong", "one", CONTROL, EXCLUDED]
+    assert s.loc["o4", ["mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["fail", "neither", False, CONTROL]
+    assert s.loc["o5", ["pass_agree", "group", "group_both"]].tolist() == ["one", GUARD, GUARD]
+    assert s.loc["o6", "mc_team_b_outcome"] == "incomplete" and s.loc["o6", ["pass_agree", "strong_both", "group_both"]].isna().all()
+    assert s.loc["o7", ["mc_team_outcome", "mc_team_b_outcome"]].tolist() == ["incomplete", "strong"] and s.loc["o7", ["pass_agree", "group_both"]].isna().all()
+    assert s["group"].tolist() == [TARGET, TARGET, TARGET, CONTROL, CONTROL, GUARD, TARGET, EXCLUDED]   # the first draw decides
+    # kappa over the 5 compared: observed agreement 2/5; pass rates 3/5 and 2/5 -> chance 0.48
+    assert checks["second_draw"] == {"n_second_draw": 7, "n_compared": 5, "n_both": 1, "n_one": 3, "n_neither": 1,
+                                     "pass_agree_rate": 0.4, "pass_kappa": pytest.approx((0.4 - 0.48) / 0.52),
+                                     "strong_both_share": 0.2}
+    # a table without the second draw's inputs: the columns are there and empty, the check counts nothing
+    df0, checks0 = rules.apply_rules(_table([0] * 3, other_a=(4,)), R)
+    assert df0[list(rules.SECOND_DRAW_COLUMNS)].isna().all().all()
+    assert checks0["second_draw"] == {"n_second_draw": 0, "n_compared": 0, "n_both": 0, "n_one": 0, "n_neither": 0,
+                                      "pass_agree_rate": None, "pass_kappa": None, "strong_both_share": None}
+
+
 def test_load_rules_merges_base_yaml_over_the_defaults():
     r = rules.load_rules()
     assert set(r) == set(R) and set(r["tightened"]) == {"min_orders", "min_p_true"}

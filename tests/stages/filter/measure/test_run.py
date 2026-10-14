@@ -19,7 +19,7 @@ from elm.common.files import read_jsonl  # noqa: E402
 from elm.llm.generation import Generated  # noqa: E402
 from elm.stages.filter.measure import run as measure  # noqa: E402
 from elm.stages.filter.results import (  # noqa: E402
-    MC_FILE, MC_KIND_TEAM, MEASURE_MC_KEYS, MEASURE_OPEN_KEYS, NOISE_FILE, NOISE_KEYS, OPEN_FILE,
+    MC_FILE, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MC_KEYS, MEASURE_OPEN_KEYS, NOISE_FILE, NOISE_KEYS, OPEN_FILE,
 )
 
 N = 3
@@ -111,6 +111,43 @@ def test_noise_rerun_marks_changed_answers(tiny_model, tokenizer, tmp_dir, items
     assert len(noise) == 3 and all(r["changed"] == 1 and r["generated_text"] != first[r["paper_id"]] for r in noise)
 
 
+def test_team_b_rows_are_written_for_the_sampled_papers_only_and_resume_per_kind(tiny_model, tokenizer, tmp_dir,
+                                                                                   serve_team_items, capsys):
+    papers = load_candidate_papers(N)
+    serve_team_items(papers, papers_b=papers[:2])                          # two of the three papers have a second draw
+    out = run(tiny_model, tokenizer, tmp_dir, kinds=[MC_KIND_TEAM, MC_KIND_TEAM_B], noise_rerun=0)
+    mc = read_jsonl(out / MC_FILE)
+    team = [r for r in mc if r["kind"] == MC_KIND_TEAM]
+    team_b = [r for r in mc if r["kind"] == MC_KIND_TEAM_B]
+    assert len(team) == N * 4 and len(team_b) == 2 * 4 and len(mc) == len(team) + len(team_b)
+    assert all(tuple(r) == MEASURE_MC_KEYS for r in team_b)
+    assert {r["paper_id"] for r in team_b} == {p["paper_id"] for p in papers[:2]}
+    for p in papers[:2]:                                                   # the same four orders, the true list once per letter
+        rows = [r for r in team_b if r["paper_id"] == p["paper_id"]]
+        assert [r["order_index"] for r in rows] == [0, 1, 2, 3] and sorted(r["correct_label"] for r in rows) == list(LETTERS4)
+        assert all(0 < r["mass"] < 1 and r["chosen"] == max(r["probs"], key=r["probs"].get) for r in rows)
+    card = runs.read_run_card(out)
+    assert card["settings"]["kinds"] == ["team", "team_b"] and card["expected"]["mc"] == {"team": N * 4, "team_b": 2 * 4}
+    assert set(card["settings"]["items_sha256"]) == {"team", "team_b"}
+    # a resume redoes nothing of either kind
+    capsys.readouterr()
+    run(tiny_model, tokenizer, tmp_dir, kinds=[MC_KIND_TEAM, MC_KIND_TEAM_B], noise_rerun=0)
+    printed = capsys.readouterr().out
+    assert f"kind team: 0 questions to ask ({N * 4} done)" in printed and "kind team_b: 0 questions to ask (8 done)" in printed
+    assert read_jsonl(out / MC_FILE) == mc
+    # the sampled papers are not among those asked (a smoke test): team_b is asked for nobody, which is no error
+    other = load_candidate_papers()[1]                                     # in file order; not among the N evenly spaced
+    assert other["paper_id"] not in {p["paper_id"] for p in papers}
+    serve_team_items(papers, papers_b=[other])
+    out = run(tiny_model, tokenizer, tmp_dir / "none", kinds=[MC_KIND_TEAM, MC_KIND_TEAM_B], noise_rerun=0)
+    assert runs.read_run_card(out)["expected"]["mc"] == {"team": N * 4, "team_b": 0}
+    assert not [r for r in read_jsonl(out / MC_FILE) if r["kind"] == MC_KIND_TEAM_B]
+    # an empty item file is "not built": refused like a missing team file
+    serve_team_items(papers, papers_b=[])
+    with pytest.raises(ConfigError, match="no items for kind\\(s\\) \\['team_b'\\]"):
+        run(tiny_model, tokenizer, tmp_dir / "empty", kinds=[MC_KIND_TEAM, MC_KIND_TEAM_B], noise_rerun=0)
+
+
 def test_refusals(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
     with pytest.raises(ConfigError, match="unknown multiple-choice kind"):
         run(tiny_model, tokenizer, tmp_dir, kinds=["coauthor"])
@@ -134,7 +171,8 @@ def test_shown_names_cap_and_the_experiment_file():
     assert measure.shown_names([f"N{i}" for i in range(9)]) == [f"N{i}" for i in range(8)] + ["et al."]
     exp = load_experiment("config/experiments/filter_v3_measure.yaml", "filter")
     assert exp["backend"] == "local" and exp["model"] == "qwen3-32b" and exp["tag"] == "v3-measure"
-    assert exp["papers"]["limit"] is None and exp["grid"]["kinds"] == ["team"] and exp["grid"]["orders"] == 4
+    assert exp["papers"]["limit"] is None and exp["grid"]["kinds"] == ["team", "team_b"] and exp["grid"]["orders"] == 4
+    assert all(k in measure.KINDS for k in exp["grid"]["kinds"])
     assert exp["grid"]["noise_rerun"] == 400 and exp["grid"]["noise_batch_size"] == 1
     assert {"batch_size", "mc_batch_size"} <= set(exp["grid"])
 

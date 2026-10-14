@@ -95,6 +95,14 @@ def toy_filter_files():
     opens += [open_row("d1", 3, 0, 0, fa1=1), open_row("d2", 0, 2, 2), open_row("d3", 0, 2, 2)]
     mcs += mc_rows("d1", HIGH, [0.1] * 4)[:3]
     mcs += mc_rows("d2", HIGH, [0.1] * 4) + mc_rows("d2", HIGH, [0.1] * 4)[:1]
+    # the second draw (kind team_b) for 8 papers: a01 passes under both; b1 (pass), b2 (guard, strong) and
+    # c3 (fail) fail under it; b3 (uncertain) and b6 (fail) pass under it; c2 has only 3 team_b orders
+    # (incomplete second draw); d1 has a complete second draw but an incomplete first one
+    b = "team_b"
+    mcs += mc_rows("a01", HIGH, [0.2] * 4, kind=b) + mc_rows("b1", LOW, [0.5] * 4, kind=b)
+    mcs += mc_rows("b2", LOW, [0.5] * 4, kind=b) + mc_rows("b3", HIGH, [0.1] * 4, kind=b)
+    mcs += mc_rows("b6", PASS3, FALSE3, kind=b) + mc_rows("c2", HIGH, [0.1] * 4, kind=b)[:3]
+    mcs += mc_rows("c3", LOW, [0.5] * 4, kind=b) + mc_rows("d1", HIGH, [0.1] * 4, kind=b)
     return {OPEN_FILE: opens, MC_FILE: mcs}
 
 

@@ -58,6 +58,38 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
     assert set(papers_in_groups(out, ["excluded"])["paper_id"]) == {"b3", "b4", "d1", "d2", "d3"}
 
 
+def test_second_draw_columns_pass_under_both_one_or_neither(toy):
+    out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_b", papers=toy.papers, tag="b")
+    df = load_labels(out).set_index("paper_id")
+    cols = ["mc_team_b_a", "mc_team_b_p_true", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]
+    # a01: strong under both -> both, strong_both, target stays; b1: pass, then fail -> one, excluded;
+    # c3: fail under both -> neither, control stays; b2: a recalled paper is guard whatever the draws say
+    assert df.loc["a01", cols].tolist() == [4, pytest.approx(0.75), "strong", "both", True, "target"]
+    assert df.loc["b1", cols].tolist() == [0, pytest.approx(0.1125), "fail", "one", False, "excluded"]
+    assert df.loc["c3", cols].tolist() == [0, pytest.approx(0.1125), "fail", "neither", False, "control"]
+    assert df.loc["b2", ["mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == ["fail", "one", "guard", "guard"]
+    # b3 (uncertain) and b6 (fail) pass only under the second draw: one, excluded; the first draw's group stays
+    assert df.loc["b3", ["mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == ["strong", "one", "excluded", "excluded"]
+    assert df.loc["b6", ["mc_team_b_a", "mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == [3, "pass", "one", "excluded", "control"]
+    # an incomplete second draw (c2) or first draw (d1): no comparison
+    assert df.loc["c2", ["mc_team_b_a", "mc_team_b_outcome", "group"]].tolist() == [3, "incomplete", "target"]
+    assert df.loc["c2", ["pass_agree", "strong_both", "group_both"]].isna().all()
+    assert df.loc["d1", ["mc_team_b_outcome", "mc_team_outcome"]].tolist() == ["strong", "incomplete"]
+    assert df.loc["d1", ["pass_agree", "strong_both", "group_both"]].isna().all()
+    # papers without a second draw: every column empty; the first-draw labels are untouched
+    assert df.loc[["a02", "b4", "b5", "c1", "d2", "d3"], cols].isna().all().all()
+    assert df["mc_team_b_a"].notna().sum() == 8 and df["pass_agree"].notna().sum() == 6
+    assert tuple(load_labels(out).columns) == LABEL_COLUMNS
+    card = runs.read_run_card(out)
+    assert card["checks"]["second_draw"] == {"n_second_draw": 8, "n_compared": 6, "n_both": 1, "n_one": 4, "n_neither": 1,
+                                             "pass_agree_rate": pytest.approx(2 / 6), "pass_kappa": pytest.approx(-1 / 3),
+                                             "strong_both_share": pytest.approx(1 / 6)}
+    assert card["checks_passed"] is True                                  # the second draw is reported, not a check
+    assert "second draw: pass label agrees 33.3% of 6" in card["one_line_result"]
+    assert "Second draw of the false lists for 8 papers (6 compared)" in card["result_sentences"][2]
+    assert "kappa -0.33" in card["result_sentences"][2]
+
+
 def test_make_without_a_gap_run_leaves_the_margins_empty(toy):
     out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_nogap", papers=toy.papers, tag="x")
     df = load_labels(out)

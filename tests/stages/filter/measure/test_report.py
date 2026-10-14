@@ -60,6 +60,25 @@ def test_summary_table_card_and_readme(measured, capsys):
     assert all(v is None or isinstance(v, str) for v in own.values())
 
 
+def test_summary_with_the_second_draw_adds_its_four_columns(tiny_model, tokenizer, tmp_dir, serve_team_items):
+    papers = load_candidate_papers(N)
+    serve_team_items(papers, papers_b=papers[:1])
+    out = measure.run_measure(tiny_model, tokenizer, "tiny/random", run_dir=tmp_dir, limit=N, batch_size=2, mc_batch_size=4,
+                              noise_rerun=0, max_new_tokens=5, kinds=["team", "team_b"])
+    df, table = summarize_measure(out, verbose=False)
+    extra = ("team_b_n", "team_b_acc", "team_b_all_orders_%", "team_b_mass_mean")
+    assert tuple(pd.read_csv(out / BINS_FILE).columns) == (*MEASURE_BIN_COLUMNS[:-2], *extra, *MEASURE_BIN_COLUMNS[-2:])
+    assert table.loc["all", "team_n"] == N and table.loc["all", "team_b_n"] == 1 and 0 <= table.loc["all", "team_b_acc"] <= 1
+    assert df["team_b_n_orders"].notna().sum() == 1 and df["team_b_n_orders"].max() == 4
+    card = runs.read_run_card(out)
+    assert card["status"] == "complete" and card["mc_kinds"] == ["team", "team_b"]
+    assert card["requests"]["ok"]["mc"] == {"team": N * 4, "team_b": 4}
+    assert "team_b: all 4 orders right for" in card["one_line_result"]
+    assert len(load_measure_mc(out, "team_b")) == 4
+    readme = (out / "README.md").read_text(encoding="utf-8")
+    assert "### Kind `team_b`, order 0" in readme and "`team_b`" in readme
+
+
 def test_status_is_partial_until_every_expected_row_is_there(measured):
     (measured / NOISE_FILE).unlink()
     summarize_measure(measured, verbose=False)

@@ -14,6 +14,8 @@ def test_upstream_loaders(toy):
     assert len(opens) == 24 and opens["paper_id"].is_unique and {"m", "hr2", "fa1"} <= set(opens.columns)
     mc = results.load_mc_rows(toy.filter_run)
     assert len(mc) == 21 * 4 + 3 + 5 and set(mc["kind"]) == {"team"}
+    mc_b = results.load_mc_rows(toy.filter_run, kind=results.MC_KIND_TEAM_B)
+    assert len(mc_b) == 7 * 4 + 3 and set(mc_b["kind"]) == {"team_b"} and mc_b["paper_id"].nunique() == 8
     assert results.load_mc_rows(toy.filter_run, kind="coauthor").empty
     cands = results.load_candidate_logp(toy.gap_run)
     assert set(cands) == {"a01", "b1", "c3"} and len(cands["a01"]) == 8 and len(cands["c3"]) == 1
@@ -50,6 +52,10 @@ def test_written_columns_and_constants():
     assert results.PASSING == ("strong", "pass") and set(results.PASSING) <= set(results.OUTCOMES)
     assert results.OUTCOMES == ("strong", "pass", "uncertain", "fail", "incomplete") and results.RULED == results.OUTCOMES[:4]
     assert results.GROUPS == ("guard", "target", "control", "excluded") and results.N_ORDERS == 4
-    assert results.LABEL_COLUMNS[-2:] == ("mc_team_outcome_tight", "group_tight")
+    assert results.LABEL_COLUMNS[-8:-6] == ("mc_team_outcome_tight", "group_tight")
+    assert results.LABEL_COLUMNS[-6:] == results.SECOND_DRAW_COLUMNS == (
+        "mc_team_b_a", "mc_team_b_p_true", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both")
     assert {"n_incomplete", "n_strong_tight", "n_excluded_tight", "pass_rate_tight", "guard_pass_rate_tight"} <= set(results.BIN_COLUMNS)
+    assert results.BIN_COLUMNS[-4:] == results.SECOND_DRAW_BIN_COLUMNS == ("n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share")
+    assert results.PASS_AGREE == ("both", "one", "neither") and results.MC_KIND_TEAM_B == "team_b"
     assert json.dumps(results.RECALL_LEVELS) == '["R0", "R1", "R2"]'

@@ -22,7 +22,11 @@ For every candidate paper, in batches on a GPU:
   false 1, false 2, false 3: the true list sits once in each position), `mc_batch_size` prompts per
   forward pass; per order the probabilities of the letters A-D at the answer position are stored, with
   their sum (the letter mass) and the argmax letter; the mean mass is printed and a mean below 0.5 is
-  a loud WARNING (the model does not answer with a letter);
+  a loud WARNING (the model does not answer with a letter); with kind `team_b` in `grid.kinds`, the
+  **second draw** (`data/prepared/mc_team_b.jsonl`: three other real teams for a seeded sample of 500
+  papers, never the first draw's sources or lists) is asked the same way for the papers that have an
+  item, its rows marked `kind: team_b`, so the label stage can say how far the pass label depends on
+  which false lists were drawn;
 - the **noise re-run**: `noise_rerun` papers evenly spaced through the list are answered again at
   `noise_batch_size` (1 = one at a time); `changed` says whether the text differs from the first
   answer, so the share of answers that batching alone changes is measured on the real model.
@@ -49,6 +53,7 @@ the text; letter probabilities from first-token logprobs when the provider retur
 |---|---|
 | `data/prepared/papers_9108.csv` | The papers (prepare stage). |
 | `data/prepared/mc_team.jsonl` | Measure path: the team items (options in the canonical order, the four orders), through `stages/prepare/results.load_mc_team`. Must exist (`scripts/prepare/build_team_items.py`). |
+| `data/prepared/mc_team_b.jsonl` | Measure path, kind `team_b`: the second draw's items for the sampled papers, through `stages/prepare/results.load_mc_team_b`. Must exist when `team_b` is in `grid.kinds` (the same script builds it). |
 | `data/prepared/mc_<mode>.jsonl` | Old path: the MC questions of each mode. A mode without its file is skipped; it can be added later by running the same command again. |
 | `config/prompts/` | `open_question.json`, `mc_recognition.txt` (and, old path, `mc_no_title.txt`); their sha256 is part of the run's settings. |
 | `data/cache/filter/` | OpenRouter only: one JSON file per request, so a stopped run continues without paying twice (deletable; each finished run keeps its own copy in `raw.tar.gz`). |
@@ -99,7 +104,7 @@ This stage's own columns:
 | `own_first_name` | open_results.jsonl, open_results_noise.jsonl (measure) | The first name the model wrote (`names[0]`) as "initial. surname" (`authorship/names.initial_surname`); `null` when it wrote no name. The gap stage scores it as candidate -1. |
 | `batch_id` | open_results.jsonl, open_results_noise.jsonl (measure) | Number of the batch the answer was generated in (0, 1, ...; continued on a resume), so answers that shared a batch can be found. |
 | `changed` | open_results_noise.jsonl (measure) | 1 if the re-run's text differs from the first answer of the same paper in open_results.jsonl (batching noise), else 0. |
-| `kind` | mc_results.jsonl (measure) | The multiple-choice kind: `team` (the wrong options are the real author lists of three other papers; `coauthor` later). |
+| `kind` | mc_results.jsonl (measure) | The multiple-choice kind: `team` (the wrong options are the real author lists of three other papers); `team_b` (the second, independent draw of those lists, asked for the sampled papers of `mc_team_b.jsonl` only); `coauthor` later. |
 | `order_index` | mc_results.jsonl (measure) | Which stored order was shown: 0-3 = ABDC, BCAD, CDBA, DACB over the canonical options (true, false 1, false 2, false 3). |
 | `mass` | mc_results.jsonl (measure) | The four letter probabilities summed. Close to 1 = the model answers with a letter; the label stage counts an order below 0.5 as not correct. |
 | `mode` | mc_results.jsonl (old) | Which MC construction: `random_field`, `same_field_swap`, `no_title` or `collaborator_swap`. |
@@ -134,6 +139,7 @@ This stage's own columns:
 | `team_acc` | bin_table.csv (measure) | Share of the `team` orders answered right. |
 | `team_all_orders_%` | bin_table.csv (measure) | % of those papers right in every order asked. |
 | `team_mass_mean` | bin_table.csv (measure) | Mean letter mass of the `team` orders. |
+| `team_b_n`, `team_b_acc`, `team_b_all_orders_%`, `team_b_mass_mean` | bin_table.csv (measure) | The same four for the second draw (kind `team_b`): only the sampled papers are asked, so `team_b_n` is about 38 per bin; present only when the run asked `team_b`. |
 | `noise_n`, `noise_changed_%` | bin_table.csv (measure) | Papers of the noise re-run in the bin, and the % whose text changed. |
 | `mc_v1_both_right_%` | bin_table.csv, comparison.csv | `random_field`: % of papers right in both shuffles. |
 | `mc_v2_both_right_%`, `mc_no_title_both_right_%`, `mc_collab_both_right_%` | bin_table.csv, comparison.csv | The same for the other modes (empty if not run). |

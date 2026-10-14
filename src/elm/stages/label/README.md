@@ -19,6 +19,7 @@ a new run in minutes.
 | known-positive check | the share of complete guard papers that pass (plain rule) must reach `known_positive_min_pass_rate`; a lower share is reported with a warning (the question or the letter reading is suspect), the run still completes | `run.json -> checks.known_positive` |
 | letter-mass check | the share of orders whose letter mass is below `letter_mass_min` must stay at or below `low_mass_max_share`; a higher share means the model does not answer with a letter | `run.json -> checks.letter_mass` |
 | checks passed | true only when the known-positive and the letter-mass checks both passed (a check that could not run, e.g. without guard papers, is not a pass); the split stage refuses a label run whose value is false unless `--allow-failed-checks` is given | `run.json -> checks_passed` |
+| second draw | for the sampled papers that also have `team_b` orders (plan_v3.md 1.4 (iii): three other false lists, same rule, same 4 orders): the plain outcome under them; `pass_agree` = both / one / neither (pass under both draws, under one, under neither; only where both outcomes are complete); `strong_both` = a = 4 under both; `group_both` = the plain group when the draws agree on the pass, guard for a recalled paper, excluded when they disagree. The group of a paper stays the first draw's. Per bin and overall: the agreement rate, Cohen's kappa of the pass label and the share strong under both; reported, no threshold | `mc_team_b_a`, `mc_team_b_p_true`, `mc_team_b_outcome`, `pass_agree`, `strong_both`, `group_both`, `n_second_draw`, `pass_agree_rate`, `pass_kappa`, `strong_both_share`, `run.json -> checks.second_draw` |
 
 Worked example, thresholds as in base.yaml. A paper whose open answer names 1 of 5 authors
 (m = 1, HR2 = 0.8) is R1. Its four orders give the true letter probabilities 0.7, 0.6, 0.4, 0.8 with
@@ -27,7 +28,12 @@ lost), p_true = 0.625, p_min = 0.4, margin = 0.35, outcome pass, group **target*
 rule (a = 3 is not enough) `mc_team_outcome_tight` = uncertain and `group_tight` = excluded. Both are
 written; if the 0-2 bin had a pass rate of 14%, `checks.floor.exceeded` would be true and the `_tight`
 columns would be the labels to use. A paper whose filter run holds only 3 of its 4 orders gets
-`incomplete` and excluded under both rules, whatever its recall level.
+`incomplete` and excluded under both rules, whatever its recall level. If the same paper is one of
+the 500 with a second draw and wins only 1 of its 4 `team_b` orders, `mc_team_b_outcome` = fail,
+`pass_agree` = one, `strong_both` = False, `group_both` = excluded (its `group` stays target): a pass
+that depends on which three teams were drawn. A model that prefers one of the four teams for reasons
+unrelated to the truth passes both draws with probability about 1/16, so `pass_kappa` per bin says
+how much of the pass label such preferences explain.
 
 Margins (only with a gap run; plan_v3.md section 5): at list position k, the true author's log p
 minus the mean over the 19 real teams of their k-th author's log p. `margin_pos1` is position 1,
@@ -40,7 +46,7 @@ model's own first name (candidate -1).
 | Input | What |
 |---|---|
 | `data/runs/filter/<run id>/open_results.jsonl` | One row per paper: `m`, `h`, `u`, `hr2`, `fa1`, `parse_class`, `names`, `hallucinated`, `own_first_name` (plan_v3_code.md section 3), read by `results.load_open_rows`. |
-| `data/runs/filter/<run id>/mc_results.jsonl` | One row per paper and order of kind `team`: `kind`, `order_index` (0-3), `order` (stored option shown as A-D; 0 = the true list), `correct_label`, `probs` (A-D), `mass`, `chosen`; `results.load_mc_rows`. Every row must carry `kind`: a run whose rows carry `mode` instead (the 10/5 runs) is old-format multiple choice, not usable for labels, and a row without either is refused; nothing is taken as `team` by default. |
+| `data/runs/filter/<run id>/mc_results.jsonl` | One row per paper and order of kind `team`: `kind`, `order_index` (0-3), `order` (stored option shown as A-D; 0 = the true list), `correct_label`, `probs` (A-D), `mass`, `chosen`; `results.load_mc_rows`. The rows of kind `team_b` (the second draw, the sampled papers only) are read the same way for the agreement columns; a run without them leaves those columns empty. Every row must carry `kind`: a run whose rows carry `mode` instead (the 10/5 runs) is old-format multiple choice, not usable for labels, and a row without either is refused; nothing is taken as `team` by default. |
 | `data/runs/gap/<run id>/candidate_logp.jsonl` (optional) | One row per paper and candidate: `candidate_index` (0 the true list, 1-19 real teams, -1 the own first name), `per_name_logp`, optional `kind` (`author_first`); `results.load_candidate_logp`. |
 | `data/prepared/papers_9108.csv` | `citation_bin` and `field` of every paper. |
 | `config/base.yaml -> label` | The thresholds (defaults in `rules.DEFAULT_RULES` until the section exists). |
@@ -54,10 +60,10 @@ is labelled if it has an open answer; without exactly 4 distinct team orders its
 
 | File | One line / row is |
 |---|---|
-| `paper_labels.csv` | one paper (the outcome and group under the plain rule and, `_tight`, under the tightened rule) |
-| `bin_table.csv` | one citation bin (counts per level, outcome and group under both rules; the floor and guard pass rates; last row `all`) |
+| `paper_labels.csv` | one paper (the outcome and group under the plain rule and, `_tight`, under the tightened rule; the second draw's outcome and the agreement columns for the sampled papers) |
+| `bin_table.csv` | one citation bin (counts per level, outcome and group under both rules; the floor and guard pass rates; the second draw's agreement; last row `all`) |
 | `rules.yaml` | the thresholds used |
-| `run.json`, `README.md` | the run card (upstream run ids; `checks`: floor, known-positive, letter mass, incomplete; `checks_passed`) and the generated description |
+| `run.json`, `README.md` | the run card (upstream run ids; `checks`: floor, known-positive, letter mass, incomplete, second draw; `checks_passed`) and the generated description |
 
 ## Metrics
 
@@ -92,6 +98,16 @@ is labelled if it has an open answer; without exactly 4 distinct team orders its
 | `n_strong_tight`, `n_pass_tight`, `n_uncertain_tight`, `n_fail_tight` | bin_table.csv | Papers per outcome under the tightened rule. |
 | `n_guard_tight`, `n_target_tight`, `n_control_tight`, `n_excluded_tight` | bin_table.csv | Papers per group under the tightened rule (guard is the same under both). |
 | `pass_rate_tight`, `guard_pass_rate_tight` | bin_table.csv | The two rates under the tightened rule. |
+| `mc_team_b_a` | paper_labels.csv | Orders won (0-4, with enough letter mass) under the second draw of the false lists (kind `team_b`; the sampled papers only). Empty without a second draw. |
+| `mc_team_b_p_true` | paper_labels.csv | Mean probability of the true letter over the second draw's orders. Empty without a second draw. |
+| `mc_team_b_outcome` | paper_labels.csv | `strong`, `pass`, `uncertain` or `fail` by the plain rule on the second draw; `incomplete` without exactly 4 distinct `team_b` orders; empty without a second draw. |
+| `pass_agree` | paper_labels.csv | `both`: the paper passes (strong or pass) under both draws; `one`: under one of them; `neither`: under neither. Empty unless both outcomes are complete. |
+| `strong_both` | paper_labels.csv | True if a = 4 under both draws (strong under both). Empty like `pass_agree`. |
+| `group_both` | paper_labels.csv | The plain `group` when the draws agree on the pass (`both` or `neither`); `guard` for a recalled paper (R2) whatever the draws say; `excluded` when the draws disagree (`one`); empty without a comparison. The group of a paper stays the first draw's `group`. |
+| `n_second_draw` | bin_table.csv | Papers of the bin with a second draw (`team_b` orders). |
+| `pass_agree_rate` | bin_table.csv | Share of the compared papers (both outcomes complete) whose pass label is the same under both draws (`pass_agree` = `both` or `neither`). Empty without compared papers. |
+| `pass_kappa` | bin_table.csv | Cohen's kappa of the pass label between the two draws over the compared papers: (observed agreement - chance agreement) / (1 - chance agreement), the chance agreement from each draw's own pass rate. Empty when both labels are constant. |
+| `strong_both_share` | bin_table.csv | Share of the compared papers that are strong (a = 4) under both draws. |
 
 ## How to run
 
