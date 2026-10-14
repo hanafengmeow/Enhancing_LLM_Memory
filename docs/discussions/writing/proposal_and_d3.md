@@ -12,13 +12,16 @@
 Date conflicts: the proposal's timeline puts the "Introduction and related work" milestone in the week of 10/19; the
 syllabus wording looked like 10/21 (session D); Canvas says 10/14. Canvas wins.
 
-**Open: where to write D3 (not decided).**
-- Google Doc: on 2026-10-12 (session C, 31484938) the user said "写作好像就是在我的 goggle doc 里就可以了？" (writing can
-  just be done in my Google Doc?) when asked where writing files should live; the assistant agreed not to make a
-  writing folder in the repo. Whether this covers D3 was not asked.
-- Overleaf: the proposal (D2) had to be an ACM-template LaTeX PDF (course handout, session B 2026-10-08 05:45); the
-  syllabus says the draft paper (D7, 11/30) is shared with the instructor in Overleaf; `sigconf.tex` already has an
-  Introduction (hana) and Related Work 2.1 (hana), 2.2-2.4 (Zhiqi) and 2.5 (teammate).
+**Where D3 is written (Decided (user, 2026-10-13, session 4bf51483)).** The report draft lives in the Overleaf
+project "Enhancing Memory of LLM - First Draft" (https://www.overleaf.com/project/6acf18097ee758fe251923d8), a copy
+of the proposal project. The user's rules for it: keep only the title and the names; Introduction and Related Work
+cover the whole team; wherever the text is about Zhiqi's or Minyan's work, use their own wording and do not improve
+it; hana's parts follow the latest discussion (steering only, the research goal in docs/decisions.md 2026-10-13).
+State on 2026-10-13 (assistant): `sigconf.tex` = title and authors unchanged, a new Introduction (team scope,
+"Our contributions are ... (TBD)"), Related Work 2.1 rewritten by hana's rules, 2.2-2.5 copied byte for byte from the
+proposal (checked by SHA-256); 9 new references in `references.bib` (arXiv pages checked; venues from NeurIPS, ICML
+listing, ACL Anthology). Compiles with 0 errors; one open item: 2.5 (Minyan) still cites the deleted Section 3.3
+(`\ref{sec:recognition}`), shown as "Section ??".
 
 Citations: the user said checking can wait (session C, 2026-10-12: "这个可以不那么急？先弄好也不是不行"); the assistant
 offered to check the few D3 citations by hand when needed. Warnings, mostly BibTeX "missing pages or publisher":
