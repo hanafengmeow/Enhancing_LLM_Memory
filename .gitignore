@@ -30,9 +30,8 @@ data/cache/
 # Log of the background Semantic Scholar fetch (scripts/prepare/fetch_collaborators.py)
 data/prepared/collaborators_fetch.log
 data/prepared/coauthors_fetch.log
-# Raw cache of the keyless co-author fetch (one JSON per paper and per author; can reach hundreds of MB).
-# It is the only copy of the fetch: keep it outside git (cloud disk or a laptop copy); the summary coauthors.jsonl IS committed.
-data/prepared/coauthors_cache/
+# The raw cache of the keyless co-author fetch (data/prepared/coauthors_cache/, one small JSON per paper and per
+# author) IS committed, like the summary coauthors.jsonl (user, 2026-10-14).
 
 # Per-paper difference tensors of the vectors stage (hundreds of MB for a 32B model). The
 # aggregated vectors (vectors_*.pt, about 1 MB each) ARE committed.

@@ -6,7 +6,7 @@
   code is the exception (approved).
 - Co-author fetch: code ready and pushed (scripts/prepare/fetch_coauthors.py, keyless Semantic Scholar, resumable;
   `--help` shows the cloud command). The user runs it in Claude's cloud environment on this repo; nothing runs on
-  the laptop. Afterwards: commit data/prepared/coauthors.jsonl; the cache folder stays outside git.
+  the laptop. Afterwards: commit data/prepared/coauthors.jsonl and coauthors_cache/ (both in git, user).
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 - Done or dropped on 2026-10-14: D3 submitted (user); the two research plugins are not wanted.
 
