@@ -2,13 +2,14 @@
 
 ## Waiting for the user
 - Nothing blocks the first GPU job except the user's yes on each config (docs/runs/caa_v3.md). Plan v3 revision 4
-  is approved and coded; the cross-checks and the round-2 re-check (below) are done, uncommitted.
+  is approved and coded; two rounds of isolated cross-checks (an end-to-end run on a tiny model, a logic
+  re-check, a model-path check) found 30 defects, all fixed and committed; `.venv/bin/python -m pytest -q`: 492 passed.
 - Co-author fetch: scripts/prepare/fetch_coauthors.py is in the repo; the user runs it in Claude's cloud environment
   (prompt given in chat 2026-10-14); afterwards coauthors.jsonl and coauthors_cache/ are committed (both in git).
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
-- 2026-10-14, round-2 logic re-check, fixed with tests, uncommitted: split `--group-column group|group_tight` (card
+- 2026-10-14, round-2 logic re-check, fixed with tests (committed 0ca6bbf, d4b7d91): split `--group-column group|group_tight` (card
   `group_column`); the proxy check keeps by plain spread 4/4/4/4 (the bar is screen B's alone; empty bands noted); the
   first-name run has its own config, steer_v3_screen_b_names.yaml (`grid.top_cells: 8` = the 8 best cells of the screen B
   score run, 7 random + 3 shuffled per method and cell, tune targets, about 3-4 GPU h); names owned once (no default
