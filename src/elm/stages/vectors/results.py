@@ -1,46 +1,143 @@
-"""What a vectors run (Step 2) leaves for the later stages: the vector files and their loaders.
+"""What a vectors run (Step 2) leaves for the later stages: the vector files, manifest.csv (every vector
+with its kind, seed and natural norm per layer), typical_norm.csv (the typical hidden-state norm per
+layer, the unit of the steer stage's alpha), checks.csv, states_tune.pt, and their loaders.
 
-A vector file ``vectors_<name>.pt`` holds ``{"name", "vector": float32 [n_layers, d_model], ...}``.
-Names: ``<method>_<aggregation>`` (e.g. ``one_swap_mean``) and ``random<k>`` (the random control).
+One method per run, in data/runs/vectors/<group>/<run id>/ (group = ``caa`` for C1, ``open_answer`` for
+C2; decision 2026-10-08). A vector file ``vectors_<aggregation>.pt`` (kind real) or
+``vectors_shuffled<seed>.pt`` (kind shuffled) holds ``vector`` = float32 ``[n_layers, d_model]`` at unit
+length per layer, ``natural_norm`` = float32 ``[n_layers]`` (its length before scaling) and its manifest
+row. The steer stage selects vectors by kind, method, aggregation and seed, never by file name.
 """
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
+import pandas as pd
 import torch
 
 from ...common.runs import resolve_run
 
 STAGE = "vectors"
-NORMS_FILE = "norms.csv"
-NORMS_INDEX = "layer"            # norms.csv: one row per layer, one column per vector
-# Every fixed column this stage writes, per file (checked against README.md by tests/test_architecture.py).
-WRITTEN_COLUMNS = {NORMS_FILE: (NORMS_INDEX,)}
+
+MANIFEST_FILE = "manifest.csv"
+TYPICAL_NORM_FILE = "typical_norm.csv"
+CHECKS_FILE = "checks.csv"
+STATES_FILE = "states_tune.pt"      # the tune papers' contrast states (pos, neg) for the separation check
+
+KINDS = ("real", "shuffled")        # what a stored vector is: built from the labels, or from sign-flipped diffs
+REAL, SHUFFLED = KINDS
+SHUFFLED_AGGREGATION = "mean"       # a label-shuffled vector is always the mean of the flipped diffs
+
+MANIFEST_COLUMNS = ("file", "method", "aggregation", "kind", "seed", "n_papers", "layer", "natural_norm")
+TYPICAL_NORM_COLUMNS = ("layer", "typical_norm", "last_prompt", "generated", "n_papers", "n_positions")
+CHECK_COLUMNS = ("check", "method", "aggregation", "kind", "seed", "subset", "layer", "value", "n", "other")
+# Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
+WRITTEN_COLUMNS = {MANIFEST_FILE: MANIFEST_COLUMNS, TYPICAL_NORM_FILE: TYPICAL_NORM_COLUMNS,
+                   CHECKS_FILE: CHECK_COLUMNS}
+
+
+# ── vector files ─────────────────────────────────────────────────────────────
+
+def vector_name(kind: str, aggregation: str | None = None, seed: int = 0) -> str:
+    """``mean`` for a real vector of that aggregation, ``shuffled3`` for the label-shuffled vector of seed 3."""
+    if kind == REAL:
+        if not aggregation:
+            raise ValueError("a real vector needs its aggregation")
+        return aggregation
+    if kind == SHUFFLED:
+        return f"{SHUFFLED}{int(seed)}"
+    raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
 
 
 def vector_file(run_dir: str | Path, name: str) -> Path:
     return Path(run_dir) / f"vectors_{name}.pt"
 
 
-def save_vector(run_dir: str | Path, name: str, vector: torch.Tensor, meta: dict | None = None) -> Path:
+def save_vector(run_dir: str | Path, vector: torch.Tensor, natural_norm: torch.Tensor, method: str, kind: str,
+                aggregation: str, seed: int, n_papers: int, **meta) -> Path:
+    """Write ``vectors_<name>.pt``: the vector at unit length per layer, its natural norm per layer and its
+    manifest fields (``meta``: anything else worth keeping, e.g. the wmean tau)."""
+    name = vector_name(kind, aggregation, seed)
+    v = vector.float()
+    norms = v.norm(dim=-1, keepdim=True).clamp_min(1e-12)
     f = vector_file(run_dir, name)
-    torch.save({"name": name, "vector": vector.float().contiguous(), **(meta or {})}, f)
+    torch.save({"name": name, "vector": (v / norms).contiguous(), "natural_norm": natural_norm.float().contiguous(),
+                "method": method, "kind": kind, "aggregation": aggregation, "seed": int(seed),
+                "n_papers": int(n_papers), **meta}, f)
     return f
 
 
-def load_vector(file: str | Path) -> torch.Tensor:
-    return torch.load(Path(file))["vector"].float()
+def load_vector(file: str | Path) -> dict:
+    """The stored dict of one vector file (``vector`` float32 ``[n_layers, d]`` at unit length, ``natural_norm``
+    ``[n_layers]``, ``method``, ``kind``, ``aggregation``, ``seed``, ``n_papers``, ...)."""
+    d = torch.load(Path(file))
+    d["vector"] = d["vector"].float()
+    d["natural_norm"] = torch.as_tensor(d["natural_norm"]).float()
+    return d
 
 
-def load_all_vectors(run: str | Path) -> dict[str, torch.Tensor]:
-    """Every ``vectors_<name>.pt`` of a vectors run (a reference such as
-    ``vectors/caa/<run id>``, or its folder), by name."""
-    return {f.stem[len("vectors_"):]: load_vector(f) for f in sorted(resolve_run(run).glob("vectors_*.pt"))}
+def load_vectors(run: str | Path, kind: str | None = None) -> list[dict]:
+    """Every vector of a vectors run (a reference such as ``vectors/caa/<run id>``, or its folder), as the
+    stored dicts plus ``file``; with ``kind``, only the real or only the shuffled ones."""
+    out = []
+    for f in sorted(resolve_run(run).glob("vectors_*.pt")):
+        d = load_vector(f)
+        if kind is None or d.get("kind") == kind:
+            out.append({**d, "file": f.name})
+    return out
 
 
-def caa_vectors(vectors: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
-    """Only the CAA vectors and the controls: the vectors of a non-CAA method (open_names, "contrast B")
-    are left out. The default set of vectors a later stage uses."""
-    from .methods import is_caa_or_control
-    return {k: v for k, v in vectors.items() if is_caa_or_control(k)}
+def manifest_rows(file: str, method: str, kind: str, aggregation: str, seed: int, n_papers: int,
+                  natural_norm: torch.Tensor) -> list[dict]:
+    """One manifest row per layer of one vector file."""
+    return [{"file": file, "method": method, "aggregation": aggregation, "kind": kind, "seed": int(seed),
+             "n_papers": int(n_papers), "layer": L, "natural_norm": float(x)} for L, x in enumerate(natural_norm.tolist())]
+
+
+# ── tables ───────────────────────────────────────────────────────────────────
+
+def load_manifest(run: str | Path) -> pd.DataFrame:
+    """manifest.csv: one row per vector file and layer (MANIFEST_COLUMNS)."""
+    return pd.read_csv(resolve_run(run) / MANIFEST_FILE)
+
+
+def run_method(run: str | Path) -> str:
+    """The method of a vectors run (``c1`` or ``c2``), read from its manifest."""
+    methods = set(load_manifest(run)["method"])
+    if len(methods) != 1:
+        raise ValueError(f"a vectors run holds one method, {run} has {sorted(methods)}")
+    return methods.pop()
+
+
+def natural_norms(run: str | Path, aggregation: str, kind: str = REAL, seed: int = 0) -> dict[int, float]:
+    """``{layer: natural norm}`` of one vector of a run, from its manifest."""
+    m = load_manifest(run)
+    rows = m[(m["kind"] == kind) & (m["aggregation"] == aggregation) & (m["seed"] == seed)]
+    if rows.empty:
+        raise KeyError(f"{run} has no {kind} vector with aggregation {aggregation!r} and seed {seed}")
+    return {int(L): float(x) for L, x in zip(rows["layer"], rows["natural_norm"])}
+
+
+def load_typical_norm(run: str | Path) -> pd.DataFrame:
+    return pd.read_csv(resolve_run(run) / TYPICAL_NORM_FILE)
+
+
+def typical_norms(run: str | Path) -> dict[int, float]:
+    """``{layer: typical hidden-state norm}`` of a run (the unit of the steer stage's alpha)."""
+    t = load_typical_norm(run)
+    out = {int(L): float(x) for L, x in zip(t["layer"], t["typical_norm"])}
+    if any(math.isnan(x) or x <= 0 for x in out.values()):
+        raise ValueError(f"{run}: typical_norm.csv has an empty or zero norm")
+    return out
+
+
+def load_checks(run: str | Path) -> pd.DataFrame:
+    return pd.read_csv(resolve_run(run) / CHECKS_FILE)
+
+
+def load_states(run: str | Path) -> dict:
+    """states_tune.pt: ``paper_ids``, ``groups``, ``pos`` and ``neg`` (bf16 ``[n, n_layers, d]``), ``position``."""
+    f = resolve_run(run) / STATES_FILE
+    return torch.load(f) if f.exists() else {}

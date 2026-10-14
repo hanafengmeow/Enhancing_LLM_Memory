@@ -20,9 +20,9 @@ The team's step names and the folder names used in `src/elm/stages/`, `scripts/`
 | --        | `label`    | One label per paper from a filter run (and a gap run): recall level R0/R1/R2, multiple-choice outcome, group guard / target / control / excluded (plan v3). | laptop, CPU | code and tests only; no run yet |
 | --        | `split`    | Choose the papers to steer once: build / tune / test, plus the already_right and unknown sets. | laptop, CPU | split `v1` |
 | Step 1.5  | `gap`      | Log-probability of the true author list vs the model's own answer: how far each paper is from being said. | cluster GPU | tested on a tiny model only; not run on a GPU |
-| Step 2    | `vectors`  | Steering vectors from the build papers (contrast methods), plus random controls (no old-style cross-paper vector: decision 2026-10-13). | cluster GPU | only a cluster test on 10/8, discarded; being redesigned (docs/discussions/caa/) |
-| Step 3    | `steer`    | Add a vector while the model answers the open question; sweep layers and strengths on tune, report on test. | cluster GPU | only a cluster test on 10/8, discarded; being redesigned |
-| Step 4    | `evaluate` | Evaluate on held-out papers against random-vector controls. | GPU + CPU | not started |
+| Step 2    | `vectors`  | One method's steering vectors (C1 = CAA on the team-kind false lists, C2 = the open-answer contrast) from the build targets: four aggregations, label-shuffled controls, the typical hidden-state norm, CPU checks (plan v3 section 6). | cluster GPU | plan v3 code and tests only; no run yet |
+| Step 3    | `steer`    | Every setting of a grid (vector, layer, strength, position, sign; random and shuffled controls) while the model answers the open question: the fast score, the first name, or full answers; the baseline in the same job (plan v3 section 7). | cluster GPU | plan v3 code and tests only; no run yet |
+| Step 4    | `evaluate` | Statistics of the tune and test runs: panel means per condition and group, paired permutation tests against the baseline and the controls, ranks, helped / hurt shares, bin curves, the leakage variant, the chance-corrected M (plan v3 section 8). | laptop, CPU | code and tests only; no run yet |
 
 What each stage reads, writes and measures (every file and column) is in its README: `src/elm/stages/<stage>/README.md`.
 The shared scores (M, H, U, HR2, perfect, ...) are defined in [src/elm/authorship/metrics/README.md](src/elm/authorship/metrics/README.md).
@@ -44,7 +44,7 @@ Enhancing_LLM_Memory/
 │   ├── common/              settings and paths, run folders, file helpers
 │   ├── llm/                 talking to a model: loading, batched generation and scoring, hidden states, steering hook, chat template, OpenRouter
 │   ├── authorship/          the task: papers, questions/, distractors/, metrics/
-│   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer
+│   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer, evaluate
 │   └── vendor/              code copied from the old team's repo (MIT; never edited)
 └── tests/                   pytest tests, mirroring src/elm/ (no GPU, no paid calls)
 ```
@@ -112,12 +112,19 @@ mean nothing, it checks the plumbing):
 
 ```bash
 python scripts/gap/run.py       --model qwen3-0.6b --limit 5 --tag smoke
-python scripts/vectors/build.py --model qwen3-0.6b --limit 5 --tag smoke --gap-run gap/<date>_qwen3-0.6b_smoke
-python scripts/steer/run.py     --model qwen3-0.6b --limit 3 --tag smoke --vectors-run vectors/caa/<date>_qwen3-0.6b_smoke --layers 0 8 --alphas 2
+python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml   --model qwen3-0.6b --limit 5
+python scripts/steer/run.py     --exp config/experiments/steer_v3_screen_a.yaml --model qwen3-0.6b --limit 3
 ```
 
 On the cluster, replace `python` with `scripts/cluster/submit.sh [--chain N] --name NAME` in the same
-commands. The full steer procedure (tune sweep, then test and already_right) is in the steer README.
+commands. The plan v3 sequence (two vectors runs, screen A, screen B, tune, test) is one experiment
+file each in `config/experiments/` and is described in the vectors and steer READMEs.
+
+### Step 4 -- evaluate (laptop, CPU)
+
+```bash
+.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml
+```
 
 ### Tests
 

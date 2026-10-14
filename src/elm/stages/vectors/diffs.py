@@ -1,10 +1,10 @@
-"""Per-paper difference vectors ("diffs") of one contrast method, collected for many papers (resumable).
+"""Per-paper contrasts of one method, collected for many papers into one file, resumably.
 
-A diff ``d_i`` is the hidden state when the model is in a "knows / recalls"
-state minus the hidden state in a "does not know / makes up" state, read at
-every layer (``hidden_states[1:]``, i.e. the output of every decoder layer).
-One diff per paper; methods/aggregation.py turns them into vectors. How each
-method builds its diff: methods/mc_contrast.py and methods/open_names.py.
+A method (methods/) gives for one paper ``pos`` and ``neg`` (``[n_layers, d]`` float32) and the number
+of tokenisation fallbacks. For the build papers the file keeps ``diff = DIFF_SCALE * (pos - neg)``
+(diffs_<method>.pt); for the tune papers it keeps ``pos`` and ``neg`` themselves (states_tune.pt, the
+separation check). Tensors are stored in bf16 (the aggregation accumulates in float32); the file is
+re-saved every ``checkpoint_every`` papers and the same call continues where it stopped.
 """
 
 from __future__ import annotations
@@ -14,51 +14,81 @@ from pathlib import Path
 import torch
 from tqdm import tqdm
 
-from .methods import diff_function
+from .methods import method_module
+from .results import STATES_FILE
+
+DIFF, POS, NEG = "diff", "pos", "neg"
+STORED_DTYPE = torch.bfloat16
 
 
-def diffs_file(run_dir: str | Path, variant: str) -> Path:
-    return Path(run_dir) / f"diffs_{variant}.pt"
+def diffs_file(run_dir: str | Path, method: str) -> Path:
+    return Path(run_dir) / f"diffs_{method}.pt"
 
 
-def load_diffs(file: str | Path) -> dict:
-    """``{"paper_ids": [...], "diffs": float16 tensor [n, n_layers, d], ...}`` or an empty dict."""
+def states_file(run_dir: str | Path) -> Path:
+    return Path(run_dir) / STATES_FILE
+
+
+def load_collected(file: str | Path) -> dict:
+    """The stored dict (``paper_ids``, ``groups``, ``skipped``, ``n_fallback``, ``position``, the tensors), or {}."""
     file = Path(file)
     return torch.load(file) if file.exists() else {}
 
 
-def collect_diffs(model, tokenizer, papers: list[dict], variant: str, run_dir: str | Path,
-                  answers: dict[str, str] | None = None, checkpoint_every: int = 25) -> dict:
-    """Compute the diff of every paper for one contrast method and save them to
-    ``diffs_<variant>.pt`` (float16, [n_papers, n_layers, d]). Resumable: papers
-    already in the file are skipped; the file is re-saved every
-    ``checkpoint_every`` papers. Papers without a diff (open_names: no matched
-    or no hallucinated name) are listed in ``skipped``."""
-    file = diffs_file(run_dir, variant)
-    data = load_diffs(file)
+def collect(model, tokenizer, papers: list[dict], method: str, items: dict[str, dict], file: str | Path,
+            keep=(DIFF,), checkpoint_every: int = 25) -> dict:
+    """Run the method's contrast on every paper not yet in ``file`` and store the tensors named in ``keep``
+    (``diff``, ``pos``, ``neg``) as bf16 ``[n_papers, n_layers, d]``, with ``paper_ids``, ``groups`` (the
+    papers' ``group`` when they carry one), ``skipped`` (papers without an item), ``n_fallback`` and
+    ``position``. Returns the stored dict (tensors in bf16)."""
+    module = method_module(method)
+    file = Path(file)
+    data = load_collected(file)
+    if data and data.get("method") not in (None, method):
+        raise ValueError(f"{file} holds method {data.get('method')!r}, not {method!r}")
     ids = list(data.get("paper_ids", []))
-    diffs = [d for d in data["diffs"]] if ids else []
+    groups = list(data.get("groups", [None] * len(ids)))
     skipped = list(data.get("skipped", []))
+    n_fallback = int(data.get("n_fallback", 0))
+    tensors = {k: [t for t in data[k]] if ids else [] for k in keep}
     done = set(ids) | set(skipped)
-    diff, position = diff_function(variant, model, tokenizer, answers)
+    fn = module.contrast_function(model, tokenizer, items)
 
-    def save():
-        out = {"variant": variant, "paper_ids": ids, "skipped": skipped, "position": position,
-               "diffs": torch.stack(diffs).to(torch.float16) if diffs else torch.empty(0)}
+    def save() -> dict:
+        out = {"method": method, "paper_ids": ids, "groups": groups, "skipped": skipped, "n_fallback": n_fallback,
+               "position": module.POSITION, "keep": list(keep)}
+        for k, ts in tensors.items():
+            out[k] = torch.stack(ts).to(STORED_DTYPE) if ts else torch.empty(0, dtype=STORED_DTYPE)
         tmp = file.with_suffix(".pt.tmp")
         torch.save(out, tmp)
         tmp.replace(file)
         return out
 
     todo = [p for p in papers if p["paper_id"] not in done]
-    print(f"[vectors] variant {variant}: {len(papers)} papers, {len(todo)} to do, {len(ids)} done, {len(skipped)} skipped")
-    for i, p in enumerate(tqdm(todo, desc=f"diffs {variant}"), 1):
-        d = diff(p)
-        if d is None:
+    print(f"[vectors] {method} {file.name}: {len(papers)} papers, {len(todo)} to do, {len(ids)} done, {len(skipped)} skipped")
+    for i, p in enumerate(tqdm(todo, desc=f"{method} {file.stem}"), 1):
+        c = fn(p)
+        if c is None:
             skipped.append(p["paper_id"])
         else:
             ids.append(p["paper_id"])
-            diffs.append(d.to(torch.float16))
+            groups.append(p.get("group"))
+            n_fallback += int(c.get("fallback", 0))
+            c[DIFF] = module.DIFF_SCALE * (c[POS] - c[NEG])
+            for k in keep:
+                tensors[k].append(c[k].to(STORED_DTYPE))
         if i % checkpoint_every == 0:
             save()
     return save()
+
+
+def collect_diffs(model, tokenizer, papers: list[dict], method: str, items: dict[str, dict], run_dir: str | Path,
+                  checkpoint_every: int = 25) -> dict:
+    """The build papers' differences -> diffs_<method>.pt (key ``diff``)."""
+    return collect(model, tokenizer, papers, method, items, diffs_file(run_dir, method), (DIFF,), checkpoint_every)
+
+
+def collect_states(model, tokenizer, papers: list[dict], method: str, items: dict[str, dict], run_dir: str | Path,
+                   checkpoint_every: int = 25) -> dict:
+    """The tune papers' ``pos`` and ``neg`` states -> states_tune.pt (the separation check)."""
+    return collect(model, tokenizer, papers, method, items, states_file(run_dir), (POS, NEG), checkpoint_every)

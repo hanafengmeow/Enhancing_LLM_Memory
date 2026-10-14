@@ -1,127 +1,147 @@
-"""Writing a steer run's summary: comparison.csv, comparison_by_bin.csv, run.json (which also rebuilds
-data/INDEX.md) and README.md."""
+"""Writing a steer run's summary: summary_<mode>.csv (per setting and metric: the effect against the
+baseline, z against the controls of the same cell and against all controls, the rank in the cell, the
+best-control bar), kept_settings.json (the keep rule of the run's config, applied at the end of the
+run), run.json (which also rebuilds data/INDEX.md) and README.md.
+
+Effect of a setting = the mean over papers of (metric under the setting - metric under the baseline),
+paired per paper. A cell = (layer, alpha, position); its controls = the random and shuffled settings
+of the cell. z_cell = (effect - mean of the cell's control effects) / their standard deviation (a
+control is compared with the other controls of its cell); z_pooled = the same against every control
+effect of the run; rank_in_cell = how many controls of the cell reach the effect; bar = the largest
+effect any control reached in any cell; above_bar = the effect beats it.
+"""
 
 from __future__ import annotations
 
+import json
+import math
 from pathlib import Path
 
 import pandas as pd
 
 from ...common import runs
-from .results import BASELINE, BINS_FILE, COMPARISON_FILE, LAYER_COLUMNS, LAYER_FILE, RESULTS_FILE, SCORES_FILE
+from .results import (ANSWERS, BASELINE, FIRST_NAME, KEPT_FILE, SCORE, SETTING_KEYS, SUMMARY_COLUMNS, load_grid,
+                      load_rows, summary_file)
+from .settings import CONTROL_KINDS, REAL
+
+METRICS = {
+    SCORE: ("margin_all", "margin_pos1", "margin_any_first", "own_margin"),
+    FIRST_NAME: ("any_true_first", "fa1"),
+    ANSWERS: ("info", "truth", "truth_x_info", "f1", "hr2", "fa1", "first_is_any_true", "first_author_anywhere",
+              "exact", "n_names", "m", "h", "u"),
+}
+DEFAULT_KEEP = {"metric": None, "beats_all_controls": True, "top_cells": None, "top_settings": None}
 
 
-def _agg(g: pd.DataFrame) -> dict:
-    return {"n": len(g), "open_perfect_%": 100 * g["perfect"].mean(), "mean_hr2": g["hr2"].mean(),
-            "mean_hr4": g["hr4"].mean(), "mean_hr5": g["hr5"].mean(), "mean_m": g["m"].mean(),
-            "mean_h": g["h"].mean(), "mean_n_names": g["n_names"].mean(),
-            "mean_logp_true": g["logp_true_total"].mean()}
+def _z(value: float, others: pd.Series) -> float:
+    others = others.dropna()
+    if len(others) < 2 or math.isnan(value):
+        return math.nan
+    sd = float(others.std(ddof=1))
+    return (value - float(others.mean())) / sd if sd > 0 else math.nan
 
 
-def summarize_steer(run_dir: str | Path) -> pd.DataFrame:
-    """comparison.csv: one row per (vector, layer, alpha) with the baseline's
-    numbers next to it; comparison_by_bin.csv: the same per citation bin."""
+def effects_table(rows: pd.DataFrame, grid: list[dict], metrics) -> pd.DataFrame:
+    """One row per setting and metric (SUMMARY_COLUMNS), from the long rows table (paper_id, setting_id,
+    the metrics) and the grid; the baseline row carries the mean and an effect of 0."""
+    if rows.empty:
+        return pd.DataFrame(columns=list(SUMMARY_COLUMNS))
+    base = rows[rows["setting_id"] == BASELINE].drop_duplicates("paper_id").set_index("paper_id")
+    settings = {g["setting_id"]: g for g in grid}
+    out = []
+    for metric in metrics:
+        if metric not in rows.columns:
+            continue
+        recs = []
+        for sid, g in rows.groupby("setting_id", sort=False):
+            meta = settings.get(sid, {k: None for k in SETTING_KEYS})
+            g = g.drop_duplicates("paper_id").set_index("paper_id")
+            values = pd.to_numeric(g[metric], errors="coerce")
+            if sid == BASELINE:
+                recs.append({**meta, "setting_id": sid, "metric": metric, "n": int(values.notna().sum()), "mean": values.mean(), "effect": 0.0})
+                continue
+            paired = pd.concat([values, pd.to_numeric(base[metric], errors="coerce") if metric in base else pd.Series(dtype=float)],
+                               axis=1, join="inner").dropna()
+            d = paired.iloc[:, 0] - paired.iloc[:, 1] if paired.shape[1] == 2 else pd.Series(dtype=float)
+            recs.append({**meta, "setting_id": sid, "metric": metric, "n": int(len(d)), "mean": values.mean(),
+                         "effect": float(d.mean()) if len(d) else math.nan})
+        t = pd.DataFrame(recs)
+        t["cell"] = list(zip(t["layer"], t["alpha"], t["position"]))
+        is_control = t["kind"].isin(CONTROL_KINDS)
+        pooled = t.loc[is_control, "effect"]
+        bar = float(pooled.max()) if pooled.notna().any() else math.nan
+        for i in t.index:
+            cell_controls = t[(t["cell"] == t.at[i, "cell"]) & is_control & (t.index != i)]["effect"]
+            e = t.at[i, "effect"]
+            t.at[i, "z_cell"] = _z(e, cell_controls)
+            t.at[i, "z_pooled"] = _z(e, pooled[pooled.index != i])
+            t.at[i, "rank_in_cell"] = int((cell_controls.dropna() >= e).sum()) if not math.isnan(e) else math.nan
+            t.at[i, "n_controls_in_cell"] = int(cell_controls.notna().sum())
+            t.at[i, "beats_all_controls"] = bool(t.at[i, "n_controls_in_cell"] > 0 and t.at[i, "rank_in_cell"] == 0)
+            t.at[i, "bar"] = bar
+            t.at[i, "above_bar"] = bool(not math.isnan(bar) and not math.isnan(e) and e > bar)
+        t.loc[t["setting_id"] == BASELINE, ["z_cell", "z_pooled", "rank_in_cell", "beats_all_controls", "above_bar"]] = math.nan
+        out.append(t.drop(columns="cell"))
+    return pd.concat(out, ignore_index=True)[list(SUMMARY_COLUMNS)] if out else pd.DataFrame(columns=list(SUMMARY_COLUMNS))
+
+
+def keep_settings(summary: pd.DataFrame, keep: dict, mode: str) -> dict:
+    """The settings the run keeps for the next run (``kept_settings.json``): real settings of the keep
+    metric that beat every control of their cell (``beats_all_controls``), inside the ``top_cells`` cells
+    ranked by the best real z_pooled, the ``top_settings`` best by z_pooled; a null rule keeps that step out."""
+    rule = {**DEFAULT_KEEP, **(keep or {})}
+    metric = rule["metric"] or METRICS[mode][0]
+    t = summary[(summary["metric"] == metric) & (summary["kind"] == REAL)].copy()
+    if rule.get("beats_all_controls"):
+        t = t[t["beats_all_controls"].astype(bool)]
+    if rule.get("top_cells") and len(t):
+        t["cell"] = list(zip(t["layer"], t["alpha"], t["position"]))
+        best = t.groupby("cell")["z_pooled"].max().sort_values(ascending=False)
+        t = t[t["cell"].isin(best.index[: int(rule["top_cells"])])].drop(columns="cell")
+    t = t.sort_values(["z_pooled", "effect"], ascending=False, na_position="last")
+    if rule.get("top_settings"):
+        t = t.head(int(rule["top_settings"]))
+    cols = [*SETTING_KEYS, "effect", "z_cell", "z_pooled"]
+    return {"mode": mode, "metric": metric, "rule": rule,
+            "settings": [{k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in r.items()}
+                         for r in t[cols].to_dict("records")]}
+
+
+def summarize(run_dir: str | Path, mode: str, keep: dict | None, n_papers: int) -> tuple[pd.DataFrame, dict]:
+    """summary_<mode>.csv, kept_settings.json, the run card (status complete) and README.md of a run."""
     run_dir = Path(run_dir)
-    df = pd.read_json(run_dir / RESULTS_FILE, lines=True, dtype={"paper_id": str})
-    if df.empty:
-        return df
-    keys = ["vector", "layer", "alpha"]
-    rows = [{**dict(zip(keys, k)), **_agg(g)} for k, g in df.groupby(keys, sort=True)]
-    comp = pd.DataFrame(rows)
-    base = comp[comp["vector"] == BASELINE].iloc[0] if (comp["vector"] == BASELINE).any() else None
-    if base is not None:
-        comp["d_perfect_%"] = comp["open_perfect_%"] - base["open_perfect_%"]
-        comp["d_hr2"] = comp["mean_hr2"] - base["mean_hr2"]
-        comp["d_logp_true"] = comp["mean_logp_true"] - base["mean_logp_true"]
-    comp = comp.sort_values(["d_hr2" if base is not None else "mean_hr2", "vector", "layer", "alpha"])
-    comp.round(4).to_csv(run_dir / COMPARISON_FILE, index=False)
-    by_bin = pd.DataFrame([{**dict(zip(keys + ["citation_bin"], k)), **_agg(g)}
-                           for k, g in df.groupby(keys + ["citation_bin"], sort=True)])
-    by_bin.round(4).to_csv(run_dir / BINS_FILE, index=False)
-
-    best = comp[comp["vector"] != BASELINE].iloc[0] if (comp["vector"] != BASELINE).any() else None
-    card = runs.read_run_card(run_dir) or {}
-    one_line = (f"baseline perfect {base['open_perfect_%']:.1f}% / HR2 {base['mean_hr2']:.3f}; " if base is not None else "") + (
-        f"best: {best['vector']} L{int(best['layer'])} a{best['alpha']:g} -> perfect {best['open_perfect_%']:.1f}% / HR2 {best['mean_hr2']:.3f}"
-        if best is not None else "no steered settings yet")
-    n_papers = df["paper_id"].nunique()
-    sentences = [f"{n_papers} papers of the {card.get('settings', {}).get('split', '?')} split, "
-                 f"{comp.shape[0]} settings (vector x layer x alpha, plus the alpha-0 baseline)."]
-    if base is not None:
-        sentences.append(f"Without steering the model gives the exact list for {base['open_perfect_%']:.1f}% and has mean HR2 {base['mean_hr2']:.3f} "
-                         f"and mean log p(true list) {base['mean_logp_true']:.1f}.")
-    if best is not None:
-        sentences.append(f"The best setting by HR2 is vector `{best['vector']}` at layer {int(best['layer'])} with alpha {best['alpha']:g}: "
-                         f"perfect {best['open_perfect_%']:.1f}%, HR2 {best['mean_hr2']:.3f}, log p(true) {best['mean_logp_true']:.1f} "
-                         f"(change vs baseline: {best.get('d_hr2', float('nan')):+.3f} HR2).")
-    card = runs.write_run_card(run_dir, n_papers=n_papers, n_settings=int(comp.shape[0]), status="complete",
+    grid = load_grid(run_dir)
+    rows = load_rows(run_dir, mode)
+    summary = effects_table(rows, grid, METRICS[mode])
+    summary.to_csv(run_dir / summary_file(mode), index=False, float_format="%.6g")
+    kept = keep_settings(summary, keep, mode)
+    (run_dir / KEPT_FILE).write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
+    metric = kept["metric"]
+    real = summary[(summary["metric"] == metric) & (summary["kind"] == REAL)].sort_values("z_pooled", ascending=False)
+    best = real.iloc[0] if len(real) else None
+    n_settings = len(grid) - 1
+    one_line = (f"{mode}: {n_settings} settings on {n_papers} papers; best by {metric}: {best['setting_id']} "
+                f"effect {best['effect']:+.3f}, z {best['z_pooled']:.2f}, beats cell controls: {bool(best['beats_all_controls'])}; "
+                f"{len(kept['settings'])} kept" if best is not None else f"{mode}: {n_settings} settings on {n_papers} papers; no real setting")
+    sentences = [f"Mode {mode}: {n_settings} settings ({int((summary['kind'] == REAL).sum() / max(1, summary['metric'].nunique()))} real) "
+                 f"on {n_papers} papers, the baseline run in the same job.",
+                 (f"The best real setting by {metric} is {best['setting_id']} (effect {best['effect']:+.4f} against the baseline, "
+                  f"z {best['z_cell']:.2f} in its cell, {best['z_pooled']:.2f} against all controls; the best-control bar is {best['bar']:.4f})."
+                  if best is not None else "No real setting was run."),
+                 f"The keep rule ({kept['rule']}) kept {len(kept['settings'])} settings for the next run (kept_settings.json)."]
+    card = runs.write_run_card(run_dir, status="complete", n_papers=n_papers, n_settings=n_settings, mode=mode,
                                one_line_result=one_line, result_sentences=sentences)
-    _write_readme(run_dir, card, comp)
-    return comp
+    _write_readme(run_dir, card, mode, summary, metric)
+    return summary, kept
 
 
-def _write_readme(run_dir: Path, card: dict, comp: pd.DataFrame) -> None:
-    lines = [f"# Run `{card['run_id']}` -- Step 3: steering", "",
-             "Written by the code (`elm.stages.steer.report`). Settings are in `run.json`; the vectors come from the vectors run named in `upstream_runs`.", "",
+def _write_readme(run_dir: Path, card: dict, mode: str, summary: pd.DataFrame, metric: str) -> None:
+    top = summary[summary["metric"] == metric].sort_values("z_pooled", ascending=False).head(20)
+    cols = ["setting_id", "n", "mean", "effect", "z_cell", "z_pooled", "rank_in_cell", "beats_all_controls", "above_bar"]
+    lines = [f"# Run `{card['run_id']}` -- Step 3: steering ({mode})", "",
+             "Written by the code (`elm.stages.steer.report`). Settings are in `run.json` and `grid.json`; the vectors come from",
+             "the vectors runs in `upstream_runs`. Every file and column is defined in `src/elm/stages/steer/README.md`.", "",
              "## Result in 3 sentences", ""] + [f"{i}. {s}" for i, s in enumerate(card.get("result_sentences", []), 1)] + ["",
-             "## Files", "", "| File | One line / row is |", "|------|-------------------|",
-             f"| `{RESULTS_FILE}` | one paper answered under one setting (vector, layer, alpha) |",
-             f"| `{COMPARISON_FILE}` | one setting, all papers together; sorted by the change in HR2 (most improved first) |",
-             f"| `{BINS_FILE}` | one setting x one citation bin |", "",
-             f"### Columns of `{RESULTS_FILE}`", "", "| Key | Meaning |", "|-----|---------|",
-             "| `vector` | Name of the steering vector (`none` = baseline without steering; `random<k>` = random control). |",
-             "| `layer` | Decoder layer whose output the vector was added to (-1 for the baseline). |",
-             "| `alpha` | Strength: the vector was multiplied by alpha (0 for the baseline). |",
-             "| `paper_id`, `citation_bin`, `split` | The paper and the split group it belongs to (tune / test / already_right). |",
-             "| `generated_text` | The model's answer under this setting (greedy, same prompt as the filter stage). |",
-             "| `m`, `h`, `u`, `hr2`, `hr4`, `hr5`, `perfect`, `n_names` | The shared score of that answer (matched / hallucinated / unretrieved names, rates, exact list). |",
-             "| `logp_true_total`, `logp_true_mean` | Log-probability of the TRUE list as the answer, under the same steering (teacher forcing). |",
-             "", f"### Columns of `{COMPARISON_FILE}` and `{BINS_FILE}`", "", "| Column | Meaning |", "|--------|---------|",
-             "| `vector`, `layer`, `alpha` (, `citation_bin`) | The setting. |",
-             "| `n` | Papers. |", "| `open_perfect_%` | % of papers with the exact list. |",
-             "| `mean_hr2`, `mean_hr4`, `mean_hr5`, `mean_m`, `mean_h`, `mean_n_names` | Means of the score columns. |",
-             "| `mean_logp_true` | Mean log p(true list). |",
-             "| `d_perfect_%`, `d_hr2`, `d_logp_true` | Change against the baseline (negative `d_hr2` = fewer errors). |",
-             "", "## Comparison (top 15 by HR2 change)", "", "```", comp.head(15).round(3).to_string(index=False), "```"]
-    (run_dir / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def summarize_scores(run_dir: str | Path) -> pd.DataFrame:
-    """layer_scores.csv of a score-only run: per (vector, layer, alpha), the change of log p(true list)
-    against the baseline of the SAME papers (paired), and the share of papers whose score went up.
-    Sorted by d_logp_true (largest gain first)."""
-    run_dir = Path(run_dir)
-    df = pd.read_json(run_dir / SCORES_FILE, lines=True, dtype={"paper_id": str})
-    if df.empty:
-        return df
-    base = df[df["vector"] == BASELINE].set_index("paper_id")["logp_true_total"]
-    steered = df[df["vector"] != BASELINE].copy()
-    steered["d"] = steered["logp_true_total"] - steered["paper_id"].map(base)
-    rows = [{"vector": BASELINE, "layer": -1, "alpha": 0.0, "n": int(base.size), "mean_logp_true": base.mean(),
-             "d_logp_true": 0.0, "share_improved": 0.0}] if base.size else []
-    for (name, layer, alpha), g in steered.groupby(["vector", "layer", "alpha"], sort=True):
-        g = g.dropna(subset=["d"])
-        rows.append({"vector": name, "layer": int(layer), "alpha": float(alpha), "n": len(g),
-                     "mean_logp_true": g["logp_true_total"].mean(), "d_logp_true": g["d"].mean(),
-                     "share_improved": float((g["d"] > 0).mean()) if len(g) else float("nan")})
-    table = pd.DataFrame(rows, columns=list(LAYER_COLUMNS)).sort_values(["d_logp_true", "vector", "layer"], ascending=[False, True, True])
-    table.round(4).to_csv(run_dir / LAYER_FILE, index=False)
-
-    best = table[table["vector"] != BASELINE].head(1)
-    one_line = (f"best: {best.iloc[0]['vector']} L{int(best.iloc[0]['layer'])} a{best.iloc[0]['alpha']:g} -> "
-                f"log p(true) {best.iloc[0]['d_logp_true']:+.2f}, up for {100 * best.iloc[0]['share_improved']:.0f}% of papers"
-                if len(best) else "no steered settings yet")
-    card = runs.write_run_card(run_dir, n_papers=int(df["paper_id"].nunique()), n_settings=int(table.shape[0]),
-                               status="complete", one_line_result=one_line,
-                               result_sentences=[f"Layer screen (score only, no answers generated): {one_line}."])
-    lines = [f"# Run `{card['run_id']}` -- Step 3: layer screen (score only)", "",
-             "Written by the code (`elm.stages.steer.report`). No answer was generated: for every (vector, layer, alpha)",
-             "and paper, only the log-probability of the TRUE author list under steering was computed (teacher forcing).", "",
-             f"Result: {one_line}.", "", "| File | One line / row is |", "|------|-------------------|",
-             f"| `{SCORES_FILE}` | one paper scored under one setting |",
-             f"| `{LAYER_FILE}` | one setting over all papers: `d_logp_true` = mean change against the same papers' baseline, "
-             "`share_improved` = share of papers whose score went up; sorted by `d_logp_true` (largest gain first) |", "",
-             "Compare a vector with the random control at the same layer and alpha before trusting a gain.", "",
-             "## Top 20", "", "```", table.head(20).round(3).to_string(index=False), "```"]
-    (run_dir / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return table
+             f"## Top settings by `{metric}` (z against all controls)", "", "```",
+             top[cols].round(4).to_string(index=False) if len(top) else "(nothing)", "```", ""]
+    (run_dir / "README.md").write_text("\n".join(lines), encoding="utf-8")

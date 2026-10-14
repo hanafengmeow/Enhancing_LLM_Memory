@@ -1,43 +1,38 @@
-"""Step 2 (vectors; GPU): build the steering vectors from the build papers of a split.
+"""Step 2 (vectors; GPU): the steering vectors of ONE method from the build papers of a split (plan v3 step 4).
 
-    python scripts/vectors/build.py [--exp config/experiments/<file>.yaml] [--model qwen3-32b] [--tag TAG]
-                                    [--run-dir DIR] [--split-tag v1] [--answers-run filter/<run id>]
-                                    [--variants one_swap all_swap] [--gap-run gap/<run id>] [--limit N]
+    python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml [--model qwen3-32b] [--tag TAG]
+                                    [--run-dir DIR] [--split-tag v2] [--label-run label/<run id>]
+                                    [--method c1|c2] [--compare-runs vectors/caa/<run id> ...] [--limit N]
 
-The default methods are CAA (one_swap, all_swap). open_names ("contrast B") is not CAA: it is built
-only when named, and only in a run of its own (--variants open_names --tag open_names).
-
-For every contrast method, one difference vector per build paper ->
-diffs_<variant>.pt (resumable); aggregated (mean, wmean, median, pca) ->
-vectors_<variant>_<agg>.pt; plus random controls (vectors_random<k>.pt) and
-norms.csv. --gap-run names the
-gap run whose margins weight the "wmean" vectors. The upstream runs are
-checked first. Output: data/runs/vectors/caa/<date>_<model>_<tag>/ (CAA; a run of open_names alone goes
-to data/runs/vectors/open_names/).
-Flags override the experiment file.
+For every build target, the method's difference (c1: the 2-option multiple choice on the team-kind false
+lists; c2: the open answer with the true list vs the same false teams) -> diffs_<method>.pt (resumable);
+the tune papers' states -> states_tune.pt; the aggregations mean, wmean, median, pca and n label-shuffled
+controls -> vectors_*.pt at unit length with manifest.csv (natural norms); typical_norm.csv; checks.csv.
+The split, the label run and the compared runs are checked first. Output: data/runs/vectors/caa/<date>_
+<model>_<tag>/ (c1) or data/runs/vectors/open_answer/... (c2). Flags override the experiment file.
 """
 
 from elm import cli
 from elm.stages.vectors import pipeline
-from elm.stages.vectors.methods import CAA_METHODS, OTHER_METHODS
+from elm.stages.vectors.methods import METHODS
 
 
 def main() -> None:
     ap = cli.parser(__doc__)
     cli.add_gpu_options(ap, tag_help='default "full", or "smoke<N>" with --limit N')
-    ap.add_argument("--answers-run", default=None, help="the filter run with the open answers (default: the split's source run)")
-    ap.add_argument("--variants", nargs="+", default=None,
-                    help=f"contrast methods (default: base.yaml vectors.variants = the CAA methods {tuple(CAA_METHODS)}; "
-                         f"not CAA, only in a run of their own: {tuple(OTHER_METHODS)})")
-    ap.add_argument("--gap-run", default=None, help="gap run (gap/<run id>); its margins weight the wmean vectors")
+    ap.add_argument("--method", default=None, choices=list(METHODS), help="the method of this run (default: base.yaml vectors.method)")
+    ap.add_argument("--label-run", default=None, help="the label run with the margins and outcomes (default: the split's label run)")
+    ap.add_argument("--compare-runs", nargs="+", default=None, help="other vectors runs to compare with (cosines between methods)")
     args = ap.parse_args()
     with cli.clean_exit():
-        o = cli.options(args, "vectors", {"model": "model", "tag": "tag", "split_tag": "split", "answers_run": "answers_run",
-                                          "gap_run": "gap_run", "limit": "papers.limit", "variants": "grid.variants"},
-                        defaults={"split_tag": "v1"})
-        pipeline.run_vectors(model=o["model"], tag=o["tag"], run_dir=args.run_dir, split_tag=o["split_tag"],
-                             variants=o["variants"], gap_run=o["gap_run"], limit=o["limit"],
-                             answers_run=o["answers_run"], experiment=o["experiment"])
+        o = cli.options(args, "vectors", {"model": "model", "tag": "tag", "split_tag": "split", "label_run": "label_run",
+                                          "method": "grid.method", "limit": "papers.limit", "compare_runs": "vectors_runs",
+                                          "grid": "grid"},
+                        defaults={"split_tag": "v2"})
+        grid = {k: v for k, v in (o["grid"] or {}).items() if k != "method"}
+        pipeline.run_vectors(o["method"] or pipeline.load_config()["vectors"]["method"], model=o["model"], tag=o["tag"],
+                             run_dir=args.run_dir, split_tag=o["split_tag"], label_run=o["label_run"], limit=o["limit"],
+                             experiment=o["experiment"], compare_runs=o["compare_runs"], grid=grid)
 
 
 if __name__ == "__main__":

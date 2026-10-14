@@ -1,100 +1,133 @@
-"""Step 2 (vectors): build the steering vectors from the build papers of a split.
+"""Step 2 (vectors): the steering vectors of ONE method from the build papers of a split (plan v3, step 4).
 
-1. For every contrast method chosen (base.yaml -> vectors.variants), one
-   difference vector per build paper (methods/, collected by diffs.py)
-   -> diffs_<variant>.pt (resumable).
-2. Aggregate them (mean, wmean, median, pca; methods/aggregation.py)
-   -> vectors_<variant>_<agg>.pt. A gap run's margins weight ``wmean``.
-3. Controls: random vectors with the norm of the first mean vector (vectors_random<k>.pt).
-4. norms.csv, run.json, README.md and the row in data/INDEX.md.
+1. Per build paper (the targets of the build part), the method's difference (methods/, collected by
+   diffs.py) -> diffs_<method>.pt (bf16, resumable); per tune paper (targets and a sample of controls),
+   its contrast states -> states_tune.pt.
+2. The aggregations mean, wmean (weights from the label run's margins), median, pca (methods/aggregation.py)
+   -> vectors_<aggregation>.pt, and n_shuffled label-shuffled controls -> vectors_shuffled<k>.pt; every
+   vector at unit length with its natural norm per layer in manifest.csv.
+3. typical_norm.csv (norms.py): the typical hidden-state norm per layer, the unit of the steer stage's alpha.
+4. checks.csv (checks.py): split-half stability, separation rates, cosines; run.json and README.md.
 
-Output: data/runs/vectors/caa/<date>_<model>_<tag>/ (CAA), or data/runs/vectors/open_names/... for a
-run of that non-CAA method alone.
+Output: data/runs/vectors/<group>/<date>_<model>_<tag>/ (group = caa for c1, open_answer for c2).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
+
+from ...authorship.papers import load_candidate_papers
 from ...common import runs
 from ...common.config import load_config, model_spec
-from ...common.files import sha256_file
-from ..gap.results import load_margins
-from ..split.results import BUILD, limit_per_split, papers_for, require_split, split_file, summary
-from .diffs import collect_diffs
-from .methods import check_variants, run_group
-from .methods.aggregation import aggregate, weights_from_margins
-from .methods.random_control import NAME as RANDOM
-from .methods.random_control import random_like
-from .report import write_norms, write_readme
-from .results import STAGE, save_vector
+from ...common.files import sha256_file, spaced_indexes
+from ..label.results import CONTROL, TARGET, load_labels
+from ..prepare.results import load_mc_team
+from ..split.results import BUILD, TUNE, require_split, split_file
+from .checks import run_checks
+from .diffs import DIFF, NEG, POS, collect_diffs, collect_states, diffs_file
+from .methods import method_module, run_group
+from .methods.aggregation import aggregate, shuffled_vectors
+from .norms import typical_norm_table
+from .report import finish, write_manifest, write_table
+from .results import (CHECKS_FILE, REAL, SHUFFLED, SHUFFLED_AGGREGATION, STAGE, TYPICAL_NORM_FILE, load_vectors,
+                      manifest_rows, save_vector)
+
+STRONG_OUTCOME = "strong"
 
 
-def run_vectors(model: str | None = None, tag: str | None = None, run_dir: str | None = None,
-                split_tag: str = "v1", variants: list[str] | None = None, gap_run: str | None = None,
-                limit: int | None = None, answers_run: str | None = None, experiment: str | None = None) -> Path:
-    """The entry point of scripts/vectors/build.py (model: a models.yaml name; default base.yaml ->
-    model.default). ``answers_run`` (the open answers of open_names) defaults to the split's source
-    run. The upstream runs are checked first."""
+def select_papers(split_df: pd.DataFrame, part: str, groups, limit: int | None = None) -> list[dict]:
+    """The papers of one part and some groups of a split from a label run, as dicts with ``part`` and
+    ``group``, in split order; with ``limit``, that many per group evenly spaced through the group."""
+    rows = split_df[(split_df["part"] == part) & (split_df["group"].isin(list(groups)))]
+    chosen: dict[str, dict] = {}
+    for group, g in rows.groupby("group", sort=False):
+        ids = g["paper_id"].tolist()
+        for i in spaced_indexes(len(ids), limit):
+            chosen[ids[i]] = {"part": part, "group": group}
+    return [{**p, **chosen[p["paper_id"]]} for p in load_candidate_papers() if p["paper_id"] in chosen]
+
+
+def label_info(label_run: str | Path, paper_ids: list[str]) -> tuple[list[float], list[bool]]:
+    """Per build paper (in order): its unsteered ``margin_all`` (NaN when missing) and whether its
+    multiple-choice outcome is strong."""
+    df = load_labels(label_run).set_index("paper_id")
+    margins = [float(df["margin_all"].get(pid, float("nan"))) if pid in df.index else float("nan") for pid in paper_ids]
+    strong = [bool(pid in df.index and df["mc_team_outcome"].get(pid) == STRONG_OUTCOME) for pid in paper_ids]
+    return margins, strong
+
+
+def run_vectors(method: str, model: str | None = None, tag: str | None = None, run_dir: str | None = None,
+                split_tag: str = "v2", label_run: str | None = None, limit: int | None = None,
+                experiment: str | None = None, compare_runs: list[str] | None = None, grid: dict | None = None) -> Path:
+    """The entry point of scripts/vectors/build.py. ``method``: c1 or c2 (one per run); ``model``: a
+    models.yaml name; ``label_run``: default the split's label run; ``compare_runs``: other vectors runs
+    whose vectors are compared with this run's (cosines between methods); ``grid``: this run's values
+    for base.yaml -> vectors (aggregations, n_shuffled, ...). The upstream runs are checked first."""
     from ...llm.local import load_model
 
     cfg = load_config()
-    vcfg = cfg["vectors"]
-    variants = check_variants(list(variants) if variants else list(vcfg["variants"]))
-
+    vcfg = {**cfg["vectors"], **(grid or {})}
+    module = method_module(method)
     spec, smoke = model_spec(model), limit is not None
     split_df, card = require_split(split_tag, spec["name"], smoke)
-    answers_run = answers_run or card["source_run"]
-    upstream = [runs.run_ref(runs.check_upstream(answers_run, spec["name"], smoke))]
-    if gap_run:
-        upstream.append(runs.run_ref(runs.check_upstream(gap_run, spec["name"], smoke)))
-    print(f"using split {split_tag}:\n{summary(split_df)}")
-    papers, answers = papers_for(split_df, answers_run)
-    papers = limit_per_split(papers, limit)
-    build = [p for p in papers if p["split"] == BUILD]
+    if "part" not in split_df.columns:
+        raise runs.UpstreamError(f"split {split_tag!r} is not a split from a label run (no part column); plan v3 needs one")
+    label_run = label_run or card.get("label_run") or card["source_run"]
+    label_dir = runs.check_upstream(label_run, spec["name"], smoke)
+    others = [(ref, load_vectors(runs.check_upstream(ref, spec["name"], smoke))) for ref in (compare_runs or [])]
+    items = load_mc_team()
+    if not items:
+        raise runs.UpstreamError("data/prepared/mc_team.jsonl is empty: build the team items first (scripts/prepare/build_team_items.py)")
+
+    build = select_papers(split_df, BUILD, [TARGET], limit)
+    tune = select_papers(split_df, TUNE, [TARGET], limit) + select_papers(split_df, TUNE, [CONTROL], limit or vcfg["n_states_controls"])
+    typical_papers = [build[i] for i in spaced_indexes(len(build), limit or vcfg["n_typical_papers"])]
+    print(f"[vectors] method {method}: {len(build)} build targets, {len(tune)} tune papers for states, "
+          f"{len(typical_papers)} papers for the typical norm")
 
     hf_id = spec["hf_id"]
     print(f"loading {hf_id} ...")
     m, tokenizer = load_model(hf_id)
-    run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], tag or runs.default_tag(limit),
-                                                              method=run_group(variants))
-    settings = {"step": STAGE, "model": hf_id, "split_tag": split_tag, "limit": limit,
-                "source_run": card["source_run"], "split_sha256": sha256_file(split_file(split_tag))}
+    run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], tag or runs.default_tag(limit), method=run_group(method))
+    run_dir.mkdir(parents=True, exist_ok=True)
+    settings = {"step": STAGE, "model": hf_id, "method": method, "split_tag": split_tag, "label_run": runs.run_ref(label_dir),
+                "limit": limit, "split_sha256": sha256_file(split_file(split_tag)), "aggregations": list(vcfg["aggregations"]),
+                "n_shuffled": int(vcfg["n_shuffled"]), "wmean_taus": list(vcfg["wmean_taus"]), "position": module.POSITION}
     runs.check_settings(run_dir, settings)
-    fields = {"upstream_runs": upstream, "split_name": split_tag, **runs.experiment_entry(experiment)}
     if not runs.read_run_card(run_dir):
-        runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings,
-                            status="started", **fields)
+        runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings, status="started",
+                            upstream_runs=[runs.run_ref(label_dir), *(compare_runs or [])], split_name=split_tag,
+                            **runs.experiment_entry(experiment))
 
-    margins = load_margins(gap_run) if gap_run else {}
-    vectors, n_diffs = {}, {}
-    for variant in variants:
-        data = collect_diffs(m, tokenizer, build, variant, run_dir, answers=answers)
-        if not data["paper_ids"]:
-            print(f"[vectors] variant {variant}: no diffs, skipped")
-            continue
-        n_diffs[variant] = {"n_papers": len(data["paper_ids"]), "n_skipped": len(data["skipped"])}
-        aggs = aggregate(data["diffs"], weights_from_margins(data["paper_ids"], margins), which=vcfg["aggregations"])
-        for agg, v in aggs.items():
-            vectors[f"{variant}_{agg}"] = v
-            save_vector(run_dir, f"{variant}_{agg}", v, {"variant": variant, "aggregation": agg,
-                        "n_papers": len(data["paper_ids"]), "position": data["position"],
-                        "weights": "exp(gap margin)" if (agg == "wmean" and margins) else "equal"})
+    diffs = collect_diffs(m, tokenizer, build, method, items, run_dir)
+    states = collect_states(m, tokenizer, tune, method, items, run_dir)
+    if not diffs["paper_ids"]:
+        raise runs.UpstreamError(f"no build paper has a team item: no vector can be built ({len(build)} build papers)")
+    margins, strong = label_info(label_dir, diffs["paper_ids"])
 
-    if vectors:
-        ref = next(v for k, v in vectors.items() if k.endswith("_mean"))
-        for k in range(int(vcfg.get("n_random_controls", 3))):
-            name = f"{RANDOM}{k}"
-            vectors[name] = random_like(ref, seed=cfg["seed"] + k)
-            save_vector(run_dir, name, vectors[name], {"control": "random, same norm per layer as the first mean vector"})
+    rows, wmean_info = [], None
+    aggs = aggregate(diffs[DIFF], which=vcfg["aggregations"], margins=margins, taus=vcfg["wmean_taus"], seed=int(cfg["seed"]))
+    for agg, a in aggs.items():
+        meta = {k: v for k, v in a.items() if k not in ("vector", "natural_norm")}
+        if agg == "wmean":
+            wmean_info = meta
+        f = save_vector(run_dir, a["vector"], a["natural_norm"], method, REAL, agg, 0, len(diffs["paper_ids"]), **meta)
+        rows += manifest_rows(f.name, method, REAL, agg, 0, len(diffs["paper_ids"]), a["natural_norm"])
+    for seed, s in shuffled_vectors(diffs[DIFF], range(1, int(vcfg["n_shuffled"]) + 1)).items():
+        f = save_vector(run_dir, s["vector"], s["natural_norm"], method, SHUFFLED, SHUFFLED_AGGREGATION, seed,
+                        len(diffs["paper_ids"]), signs=s["signs"].tolist())
+        rows += manifest_rows(f.name, method, SHUFFLED, SHUFFLED_AGGREGATION, seed, len(diffs["paper_ids"]), s["natural_norm"])
+    manifest = write_manifest(run_dir, rows)
 
-    norms = write_norms(run_dir, vectors)
-    one_line = f"{len(vectors)} vectors from {len(build)} build papers; diffs per variant: {n_diffs}"
-    runs.write_run_card(run_dir, status="complete", n_papers=len(build), n_vectors=len(vectors), diffs=n_diffs,
-                        vectors=sorted(vectors), one_line_result=one_line,
-                        result_sentences=[f"Vectors were built from {len(build)} build papers of split `{split_tag}`.",
-                                          f"Diffs per variant (papers with a diff / skipped): {n_diffs}.",
-                                          f"{len(vectors)} vector files were written (see norms.csv for the norm per layer)."])
-    write_readme(run_dir, vectors, n_diffs, norms)
-    print(f"done -> {run_dir}\nvectors: {sorted(vectors)}")
+    typical = typical_norm_table(m, tokenizer, typical_papers, int(cfg["model"]["max_new_tokens"]))
+    write_table(run_dir, TYPICAL_NORM_FILE, typical)
+    state_data = {"paper_ids": states["paper_ids"], "groups": states["groups"], POS: states[POS], NEG: states[NEG]}
+    checks = run_checks(method, diffs[DIFF], margins, strong, state_data, load_vectors(run_dir), int(vcfg["split_half_repeats"]),
+                        int(cfg["seed"]), aggregations=list(vcfg["aggregations"]), others=others)
+    write_table(run_dir, CHECKS_FILE, checks)
+    finish(run_dir, method, manifest, typical, checks, diffs_file(run_dir, method).name, len(build), len(states["paper_ids"]),
+           len(diffs["skipped"]), int(diffs["n_fallback"]) + int(states["n_fallback"]), wmean_info)
+    print(f"done -> {run_dir}\nvectors: {sorted(manifest['file'].unique())}")
     return run_dir

@@ -1,0 +1,176 @@
+"""Step 4 (evaluate; plan v3 step 9, CPU): the statistics of steer runs made with full answers.
+
+For every steer run named: its answers.jsonl rows are joined with the label run (group, recall level,
+multiple-choice outcome, bin), the split (part; whether the paper shares an author key with a build
+paper = the leakage variant) and the chance-corrected M (chance.py). Then, per condition (setting) and
+group: the metric means (groups.csv), the same per citation bin (bins.csv), the per-paper values and
+effects against the baseline (papers.csv), and for every real setting the paired permutation tests
+against the baseline and against each control, its rank among the controls, and the shares of papers
+helped and hurt (tests.csv; stats.py). The sha256 of the pre-registration file is recorded in run.json.
+Output: data/runs/evaluate/<date>_<model>_<tag>/.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import pandas as pd
+
+from ...authorship.metrics.panel import CUT_OFF, PREAMBLE, REFUSAL
+from ...authorship.metrics.recall import Scorer
+from ...authorship.names import author_key
+from ...authorship.papers import load_candidate_papers
+from ...common import runs
+from ...common.config import load_config
+from ..label.results import TARGET, load_labels
+from ..split.results import BUILD, require_split
+from ..steer.results import ANSWERS, BASELINE, load_answers, load_grid
+from ..vectors.results import REAL
+from .chance import chance_corrected_m, null_pool, null_teams
+from .report import write_run
+from .results import (ALL, BASELINE_COMPARISON, BIN_COLUMNS, EFFECT_COLUMNS, GROUP_ALL, GROUP_COLUMNS, METRIC_COLUMNS,
+                      NO_LEAK, PAPER_COLUMNS, STAGE, TEST_COLUMNS, VARIANTS)
+from .stats import bootstrap_ci, helped_hurt, paired_permutation, rank_among
+
+LABEL_COLUMNS = ("citation_bin", "group", "recall_level", "mc_team_outcome")
+SHARES = {"refusal_share": REFUSAL, "preamble_share": PREAMBLE, "cut_off_share": CUT_OFF}
+
+
+def leaking_papers(split_df: pd.DataFrame, authors: dict[str, list[str]]) -> set[str]:
+    """Papers that share surname + first initial (any field) with a build paper of the split."""
+    build = {k for pid in split_df[split_df["part"] == BUILD]["paper_id"] for k in map(author_key, authors.get(pid, []))}
+    return {pid for pid in split_df["paper_id"] if any(author_key(a) in build for a in authors.get(pid, []))}
+
+
+def paper_table(run: str, answers: pd.DataFrame, grid: list[dict], labels: pd.DataFrame, parts: dict[str, str],
+                leaks: set[str], papers: dict[str, dict], n_null: int, seed: int) -> pd.DataFrame:
+    """One row per (paper, setting) of a steer run (PAPER_COLUMNS): the panel, the chance-corrected M,
+    the paper's labels, and the effects ``d_<metric>`` against the baseline of the same paper."""
+    kinds = {g["setting_id"]: g["kind"] for g in grid}
+    pool, scorer, teams = null_pool(list(papers.values())), Scorer(), {}
+    df = answers.copy()
+    df["run"], df["kind"] = run, df["setting_id"].map(kinds)
+    m_chance = []
+    for pid, text, m in zip(df["paper_id"], df["generated_text"], df["m"]):
+        if pid not in teams:
+            teams[pid] = null_teams(papers[pid], pool, n_null, seed) if pid in papers else []
+        m_chance.append(chance_corrected_m(text, m, teams[pid], scorer))
+    df["m_chance"] = m_chance
+    lab = labels.set_index("paper_id")[list(LABEL_COLUMNS)]
+    df = df.join(lab, on="paper_id")
+    df["part"] = df["paper_id"].map(parts)
+    df["leaks"] = df["paper_id"].isin(leaks)
+    base = df[df["setting_id"] == BASELINE].drop_duplicates("paper_id").set_index("paper_id")
+    for m, col in zip(METRIC_COLUMNS, EFFECT_COLUMNS):
+        df[col] = pd.to_numeric(df[m], errors="coerce") - df["paper_id"].map(pd.to_numeric(base[m], errors="coerce"))
+        df.loc[df["setting_id"] == BASELINE, col] = math.nan
+    return df.reindex(columns=list(PAPER_COLUMNS))
+
+
+def group_labels(row) -> list[str]:
+    """The groups a paper counts in: every paper, its group, and for a target also its outcome and recall level."""
+    out = [GROUP_ALL, row["group"]]
+    if row["group"] == TARGET:
+        out += [f"{TARGET}:{row['mc_team_outcome']}", f"{TARGET}:{row['recall_level']}"]
+    return [g for g in out if isinstance(g, str)]
+
+
+def _with_groups(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
+    df = papers[~papers["leaks"]] if variant == NO_LEAK else papers
+    df = df.assign(group_label=[group_labels(r) for r in df.to_dict("records")]).explode("group_label")
+    return df.assign(variant=variant)
+
+
+def group_table(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
+    rows = []
+    for (run, sid, kind, g), part in _with_groups(papers, variant).groupby(["run", "setting_id", "kind", "group_label"], sort=False):
+        rec = {"run": run, "setting_id": sid, "kind": kind, "group": g, "variant": variant, "n": len(part)}
+        rec.update({m: pd.to_numeric(part[m], errors="coerce").mean() for m in METRIC_COLUMNS})
+        rec.update({k: float((part["parse_class"] == v).mean()) for k, v in SHARES.items()})
+        rows.append(rec)
+    return pd.DataFrame(rows, columns=list(GROUP_COLUMNS))
+
+
+def bin_table(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
+    rows = []
+    df = _with_groups(papers, variant)
+    df = df[~df["group_label"].str.contains(":", na=False)]
+    for (run, sid, kind, g, b), part in df.groupby(["run", "setting_id", "kind", "group_label", "citation_bin"], sort=False):
+        rec = {"run": run, "setting_id": sid, "kind": kind, "group": g, "variant": variant, "bin": b, "n": len(part)}
+        rec.update({m: pd.to_numeric(part[m], errors="coerce").mean() for m in METRIC_COLUMNS})
+        rows.append(rec)
+    return pd.DataFrame(rows, columns=list(BIN_COLUMNS))
+
+
+def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, seed: int) -> pd.DataFrame:
+    """For every real setting, group and metric: the paired test against the baseline (with the rank of its
+    effect among the controls' effects and the helped / hurt shares) and against each control."""
+    rows = []
+    df = _with_groups(papers, variant)
+    for run, by_run in df.groupby("run", sort=False):
+        controls = sorted(by_run[~by_run["kind"].isin([REAL, BASELINE])]["setting_id"].unique())
+        for g, part in by_run.groupby("group_label", sort=False):
+            effects = {sid: p for sid, p in part.groupby("setting_id")}
+            for sid in sorted(part[part["kind"] == REAL]["setting_id"].unique()):
+                v = effects[sid].set_index("paper_id")
+                for m, col in zip(METRIC_COLUMNS, EFFECT_COLUMNS):
+                    d = pd.to_numeric(v[col], errors="coerce")
+                    stat, p = paired_permutation(d, n_perm, seed)
+                    lo, hi = bootstrap_ci(d, n_boot, seed)
+                    ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in controls if c in effects]
+                    helped, hurt = helped_hurt(d)
+                    rows.append({"run": run, "setting_id": sid, "group": g, "variant": variant, "metric": m,
+                                 "comparison": BASELINE_COMPARISON, "n": int(d.notna().sum()), "statistic": stat, "p": p,
+                                 "ci_low": lo, "ci_high": hi, "rank": rank_among(stat, ctrl), "n_controls": len(ctrl),
+                                 "share_helped": helped, "share_hurt": hurt})
+                    for c in controls:
+                        if c not in effects:
+                            continue
+                        other = effects[c].drop_duplicates("paper_id").set_index("paper_id")
+                        dc = (pd.to_numeric(v[m], errors="coerce") - pd.to_numeric(other[m], errors="coerce").reindex(v.index)).dropna()
+                        stat_c, p_c = paired_permutation(dc, n_perm, seed)
+                        lo_c, hi_c = bootstrap_ci(dc, n_boot, seed)
+                        hc, hu = helped_hurt(dc)
+                        rows.append({"run": run, "setting_id": sid, "group": g, "variant": variant, "metric": m, "comparison": c,
+                                     "n": int(len(dc)), "statistic": stat_c, "p": p_c, "ci_low": lo_c, "ci_high": hi_c,
+                                     "rank": math.nan, "n_controls": len(ctrl), "share_helped": hc, "share_hurt": hu})
+    return pd.DataFrame(rows, columns=list(TEST_COLUMNS))
+
+
+def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", prereg: str | Path | None = None,
+                 tag: str | None = None, run_dir: str | Path | None = None, grid: dict | None = None) -> Path:
+    """The entry point of scripts/evaluate/run.py: the tables of every steer run in ``steer_runs`` (answers
+    mode), with the labels of ``label_run`` and the split ``split_tag``; ``grid`` overrides base.yaml ->
+    evaluate (n_permutations, n_bootstrap, n_null_teams). The upstream runs are checked first."""
+    cfg = load_config()
+    ecfg = {**cfg["evaluate"], **(grid or {})}
+    label_dir = runs.check_upstream(label_run, None)
+    steer_dirs = [runs.check_upstream(r, None) for r in steer_runs]
+    split_df, _ = require_split(split_tag)
+    labels = load_labels(label_dir)
+    papers = {p["paper_id"]: p for p in load_candidate_papers()}
+    parts = dict(zip(split_df["paper_id"], split_df["part"]))
+    leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()})
+    model = str(runs.read_run_card(steer_dirs[0]).get("model") or runs.read_run_card(label_dir).get("model") or "")
+
+    tables = []
+    for ref, d in zip(steer_runs, steer_dirs):
+        answers = load_answers(d)
+        if answers.empty:
+            raise runs.UpstreamError(f"steer run {ref} has no answers.jsonl (mode {ANSWERS!r} is needed)")
+        tables.append(paper_table(runs.run_ref(d), answers, load_grid(d), labels, parts, leaks, papers, int(ecfg["n_null_teams"]), int(cfg["seed"])))
+    paper_rows = pd.concat(tables, ignore_index=True)
+    groups = pd.concat([group_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
+    bins = pd.concat([bin_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
+    tests = pd.concat([tests_table(paper_rows, v, int(ecfg["n_permutations"]), int(ecfg["n_bootstrap"]), int(cfg["seed"])) for v in VARIANTS],
+                      ignore_index=True)
+    run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
+    settings = {"step": STAGE, "steer_runs": [runs.run_ref(d) for d in steer_dirs], "label_run": runs.run_ref(label_dir),
+                "split_tag": split_tag, "n_permutations": int(ecfg["n_permutations"]), "n_bootstrap": int(ecfg["n_bootstrap"]),
+                "n_null_teams": int(ecfg["n_null_teams"]), "prereg": str(prereg) if prereg else None}
+    runs.check_settings(run_dir, settings)
+    write_run(run_dir, {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests}, settings, model,
+              [runs.run_ref(label_dir), *settings["steer_runs"]], prereg, variant=ALL)
+    print(f"[evaluate] {paper_rows['paper_id'].nunique()} papers, {len(tests)} tests -> {run_dir}")
+    return run_dir

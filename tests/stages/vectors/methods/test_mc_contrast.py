@@ -1,54 +1,50 @@
-"""MC contrast (one_swap / all_swap) on a real paper and the tiny random model."""
+"""C1 = CAA (elm.stages.vectors.methods.mc_contrast) on real team items and the tiny random model: the 12 texts,
+the letter read at the last token, pos / neg against single runs, the difference formula."""
 
 import pytest
 
 torch = pytest.importorskip("torch")
 
-from elm.authorship.questions.mc4 import join_names  # noqa: E402
-from elm.llm.local import last_token_states  # noqa: E402
-from elm.stages.prepare.results import load_mc_items  # noqa: E402
+from elm.authorship.names import format_list  # noqa: E402
+from elm.llm.states import hidden_states_at  # noqa: E402
 from elm.stages.vectors.methods import mc_contrast  # noqa: E402
 
 N_LAYERS, HIDDEN = 3, 32
 ASSISTANT_START = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 
-def test_contrast_text_ends_with_letter(tokenizer):
-    text = mc_contrast.contrast_text(tokenizer, "Question?\nAnswer:", "B")
-    assert text.endswith(ASSISTANT_START + "B")
+def test_contrast_texts_write_the_letter_after_the_shared_format_options(tokenizer, five_papers, team_items):
+    p = five_papers[0]
+    item = team_items[0][p["paper_id"]]
+    true, falses = item["options"][0], mc_contrast.false_lists(item)
+    assert len(falses) == 3 and all(len(f) == len(true) for f in falses)
+    texts = mc_contrast.contrast_texts(tokenizer, p["title"], p["year"], true, falses[0])
+    assert len(texts) == 4 and all(text.count("<|im_start|>assistant") == 1 for text in texts)
+    assert texts[0].endswith(ASSISTANT_START + "A") and texts[1].endswith(ASSISTANT_START + "B")
+    assert texts[2].endswith(ASSISTANT_START + "B") and texts[3].endswith(ASSISTANT_START + "A")
+    assert texts[0][:-1] == texts[1][:-1] and texts[2][:-1] == texts[3][:-1]          # same question, other letter
+    t, f = format_list(true), format_list(falses[0])
+    assert f"A: {t}\nB: {f}" in texts[0] and f"A: {f}\nB: {t}" in texts[2] and p["title"] in texts[0]
+    assert ";" in t and ", " not in t.replace(". ", "")                                  # the shared "; " format
 
 
-def test_mc2_contrast_texts_real_paper(tokenizer, papers):
-    p = papers[0]
-    item = load_mc_items(["same_field_swap"])["same_field_swap"][p["paper_id"]]
-    false = mc_contrast.false_list(item)
-    assert false != p["authors"] and len(false) == len(p["authors"])
-    assert sum(a != b for a, b in zip(false, p["authors"])) == 1          # one name swapped
-    texts = mc_contrast.mc2_contrast_texts(tokenizer, p["title"], p["year"], p["authors"], false)
-    assert len(texts) == 4
-    t, f = join_names(p["authors"]), join_names(false)
-    for i, text in enumerate(texts):
-        assert p["title"] in text and str(p["year"]) in text and text.count("<|im_start|>assistant") == 1
-    assert texts[0].endswith("</think>\n\nA") and texts[1].endswith("</think>\n\nB")
-    assert texts[2].endswith("</think>\n\nB") and texts[3].endswith("</think>\n\nA")
-    assert f"A: {t}\nB: {f}" in texts[0] and texts[0][:-1] == texts[1][:-1]      # same question, other letter
-    assert f"A: {f}\nB: {t}" in texts[2] and texts[2][:-1] == texts[3][:-1]
-    all_swap = mc_contrast.false_list(load_mc_items(["random_field"])["random_field"][p["paper_id"]])
-    assert not set(all_swap) & set(p["authors"])                            # every name swapped
+def test_contrast_reads_the_letter_and_equals_single_runs(tiny_model, tokenizer, five_papers, team_items):
+    p = five_papers[0]
+    item = team_items[0][p["paper_id"]]
+    c = mc_contrast.contrast(tiny_model, tokenizer, p, item)
+    assert c["pos"].shape == c["neg"].shape == (N_LAYERS, HIDDEN) and c["fallback"] == 0
+    assert c["pos"].dtype == torch.float32 and torch.isfinite(c["pos"]).all()
+    diffs = []
+    for false in mc_contrast.false_lists(item):
+        texts = mc_contrast.contrast_texts(tokenizer, p["title"], p["year"], item["options"][0], false)
+        h = torch.stack([hidden_states_at(tiny_model, tokenizer, [t])[0][0] for t in texts])   # one text at a time
+        diffs.append((h[0] - h[1]) + (h[2] - h[3]))
+    paper_diff = torch.stack(diffs).mean(dim=0)
+    assert torch.allclose(mc_contrast.DIFF_SCALE * (c["pos"] - c["neg"]), paper_diff, atol=1e-4)
+    assert mc_contrast.contrast(tiny_model, tokenizer, p, item, batch_size=5)["pos"].allclose(c["pos"], atol=1e-4)
 
 
-def test_mc_diff_shape(tiny_model, tokenizer, papers):
-    p = papers[0]
-    item = load_mc_items(["same_field_swap"])["same_field_swap"][p["paper_id"]]
-    d = mc_contrast.mc_diff(tiny_model, tokenizer, p, item)
-    assert d.shape == (N_LAYERS, HIDDEN) and d.dtype == torch.float32 and torch.isfinite(d).all()
-    # (h1-h2)+(h3-h4) computed one text at a time (no padding) gives the same result
-    texts = mc_contrast.mc2_contrast_texts(tokenizer, p["title"], p["year"], p["authors"], mc_contrast.false_list(item))
-    h = torch.cat([last_token_states(tiny_model, tokenizer, [t]) for t in texts])
-    assert torch.allclose(d, (h[0] - h[1]) + (h[2] - h[3]), atol=1e-4)
-
-
-def test_diff_function_reads_the_items_of_its_distractor(tiny_model, tokenizer, papers):
-    diff = mc_contrast.diff_function(tiny_model, tokenizer, distractor="same_field_swap")
-    assert diff(papers[0]).shape == (N_LAYERS, HIDDEN)
-    assert diff({**papers[0], "paper_id": "not-a-paper"}) is None            # no item -> no diff
+def test_contrast_function_needs_an_item(tiny_model, tokenizer, five_papers, team_items):
+    fn = mc_contrast.contrast_function(tiny_model, tokenizer, team_items[0])
+    assert fn(five_papers[1])["pos"].shape == (N_LAYERS, HIDDEN)
+    assert fn({**five_papers[1], "paper_id": "not-a-paper"}) is None

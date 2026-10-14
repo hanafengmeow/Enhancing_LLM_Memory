@@ -1,53 +1,95 @@
-"""Writing a vectors run's summary: norms.csv (L2 norm of every vector per layer) and README.md."""
+"""Writing a vectors run's tables and description: manifest.csv, typical_norm.csv, checks.csv, run.json
+(which also rebuilds data/INDEX.md) and README.md."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 import pandas as pd
-import torch
 
-from .results import NORMS_FILE, NORMS_INDEX
+from ...common import runs
+from .results import CHECKS_FILE, MANIFEST_COLUMNS, MANIFEST_FILE, REAL, STATES_FILE, TYPICAL_NORM_FILE
 
-
-def norms_table(vectors: dict[str, torch.Tensor]) -> pd.DataFrame:
-    """One row per layer, one column per vector: the L2 norm."""
-    return pd.DataFrame({name: v.float().norm(dim=-1).tolist() for name, v in vectors.items()}).rename_axis(NORMS_INDEX)
-
-
-def write_norms(run_dir: str | Path, vectors: dict[str, torch.Tensor]) -> pd.DataFrame:
-    norms = norms_table(vectors)
-    norms.round(4).to_csv(Path(run_dir) / NORMS_FILE)
-    return norms
+COLUMN_MEANINGS = {
+    MANIFEST_FILE: "one vector file and one layer: `file`, `method`, `aggregation`, `kind` (real / shuffled), `seed`, `n_papers`, `layer`, `natural_norm` (the vector's length at that layer before it was scaled to 1)",
+    TYPICAL_NORM_FILE: "one layer: `typical_norm` (median hidden-state norm at the last prompt token and the generated positions, pooled: the unit of alpha), `last_prompt`, `generated`, `n_papers`, `n_positions`",
+    CHECKS_FILE: "one check at one layer: `check` (split_half / separation / cosine_aggregations / cosine_methods), `method`, `aggregation`, `kind`, `seed`, `subset`, `layer`, `value`, `n`, `other`",
+}
 
 
-def write_readme(run_dir: str | Path, vectors: dict[str, torch.Tensor], n_diffs: dict, norms: pd.DataFrame) -> Path:
-    rows = "\n".join(f"| `vectors_{k}.pt` | `[n_layers, d_model]` float32 |" for k in sorted(vectors))
-    text = f"""# Run `{Path(run_dir).name}` -- Step 2: steering vectors
+def write_manifest(run_dir: str | Path, rows: list[dict]) -> pd.DataFrame:
+    m = pd.DataFrame(rows, columns=list(MANIFEST_COLUMNS))
+    m.to_csv(Path(run_dir) / MANIFEST_FILE, index=False, float_format="%.6g")
+    return m
 
-Written by the code (`elm.stages.vectors`). Settings and upstream runs are in `run.json`.
-How each vector is built: `src/elm/stages/vectors/methods/` (one file per method) and
-`methods/aggregation.py` (mean, wmean, median, pca).
 
-## Files
+def write_table(run_dir: str | Path, name: str, table: pd.DataFrame) -> Path:
+    f = Path(run_dir) / name
+    table.to_csv(f, index=False, float_format="%.6g")
+    return f
 
-| File | Content |
-|------|---------|
-| `diffs_<variant>.pt` | `paper_ids` (list), `diffs` (float16 tensor `[n_papers, n_layers, d_model]`, one difference vector per build paper), `skipped` (papers without a diff), `position` (which token). |
-{rows}
-| `{NORMS_FILE}` | One row per layer, one column per vector: its L2 norm. |
 
-Diffs per variant: {n_diffs}
+def _norm_table(manifest: pd.DataFrame) -> str:
+    """Natural norm per layer, one column per vector file (every 4th layer when there are many)."""
+    if manifest.empty:
+        return "(no vectors)"
+    wide = manifest.pivot_table(index="layer", columns="file", values="natural_norm")
+    if len(wide) > 16:
+        wide = wide.iloc[::4]
+    return wide.round(3).to_string()
 
-Vector names are `<variant>_<aggregation>` (CAA variants one_swap / all_swap; open_names only in a run of its own; aggregations mean / wmean / median / pca)
-and `random<k>` (random control with the same norm per layer as the first mean vector).
 
-## Norm per layer
+def _check_summary(checks: pd.DataFrame) -> str:
+    if checks is None or checks.empty:
+        return "(no checks)"
+    g = checks.groupby(["check", "aggregation", "kind", "subset", "other"], dropna=False)["value"].agg(["mean", "min", "max"])
+    return g.round(3).to_string()
 
-```
-{norms.round(2).to_string()}
-```
-"""
+
+def write_readme(run_dir: str | Path, card: dict, manifest: pd.DataFrame, typical: pd.DataFrame | None,
+                 checks: pd.DataFrame | None, method: str, diffs_file: str, n_build: int, n_tune: int) -> Path:
+    files = [f"| `{f}` | {m} |" for f, m in COLUMN_MEANINGS.items()]
+    vectors = sorted(manifest["file"].unique()) if not manifest.empty else []
+    lines = [f"# Run `{card['run_id']}` -- Step 2: steering vectors of method `{method}`", "",
+             "Written by the code (`elm.stages.vectors.report`). Settings and upstream runs are in `run.json`; how the",
+             "method reads its states: `src/elm/stages/vectors/methods/`; the aggregations: `methods/aggregation.py`;",
+             "the checks: `checks.py`. Every column is defined in `src/elm/stages/vectors/README.md` (Metrics).", "",
+             "## Result in 3 sentences", ""] + [f"{i}. {s}" for i, s in enumerate(card.get("result_sentences", []), 1)] + ["",
+             "## Files", "", "| File | One row is |", "|------|------------|", *files,
+             f"| `{diffs_file}` | the build papers' differences, bf16 `[n_papers, n_layers, d]` with `paper_ids`, `skipped`, `n_fallback` (git-ignored) |",
+             f"| `{STATES_FILE}` | the tune papers' `pos` and `neg` states (bf16) with `paper_ids` and `groups`, for the separation check |",
+             *[f"| `{v}` | `vector` float32 `[n_layers, d]` at unit length per layer, `natural_norm` `[n_layers]`, and its manifest fields |" for v in vectors],
+             "", f"Build papers: {n_build} (targets of the build part); tune papers with states: {n_tune}.", "",
+             "## Natural norm per layer", "", "```", _norm_table(manifest), "```", "",
+             "## Checks (mean / min / max over layers)", "", "```", _check_summary(checks), "```", ""]
+    if typical is not None and not typical.empty:
+        lines += ["## Typical hidden-state norm per layer", "", "```", typical.round(3).to_string(index=False), "```", ""]
     out = Path(run_dir) / "README.md"
-    out.write_text(text, encoding="utf-8")
+    out.write_text("\n".join(lines), encoding="utf-8")
     return out
+
+
+def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd.DataFrame | None, checks: pd.DataFrame | None,
+           diffs_file: str, n_build: int, n_tune: int, n_skipped: int, n_fallback: int, wmean_info: dict | None) -> dict:
+    """The run card (status complete, the counts, three sentences) and README.md."""
+    real = sorted(manifest[manifest["kind"] == REAL]["aggregation"].unique()) if not manifest.empty else []
+    n_shuffled = int(manifest[manifest["kind"] != REAL]["file"].nunique()) if not manifest.empty else 0
+    mean_norm = manifest[(manifest["kind"] == REAL) & (manifest["aggregation"] == "mean")]["natural_norm"]
+    sh = ""
+    if checks is not None and not checks.empty:
+        s = checks[(checks["check"] == "split_half") & (checks["subset"] == "all") & (checks["aggregation"] == "mean")]
+        by_kind = s.groupby("kind")["value"].mean()
+        sh = " Split-half cosine of the mean vector: " + ", ".join(f"{k} {v:.2f}" for k, v in by_kind.items()) + "."
+    one_line = (f"method {method}: {len(real)} aggregations + {n_shuffled} shuffled from {n_build} build papers"
+                f" ({n_skipped} without an item); mean natural norm {mean_norm.mean():.2f}.{sh}" if len(mean_norm) else
+                f"method {method}: no vectors ({n_build} build papers)")
+    sentences = [f"Vectors of method `{method}` were built from {n_build} build papers ({n_skipped} skipped without a team item, "
+                 f"{n_fallback} tokenisation fallbacks): aggregations {real} plus {n_shuffled} label-shuffled controls, "
+                 "every vector stored at unit length with its natural norm in manifest.csv.",
+                 (f"wmean used tau {wmean_info.get('tau')} (effective papers {wmean_info.get('n_eff', float('nan')):.1f}, "
+                  f"{wmean_info.get('n_missing')} without a margin)." if wmean_info else "No wmean vector was built."),
+                 f"States of {n_tune} tune papers were kept for the separation check.{sh}"]
+    card = runs.write_run_card(run_dir, status="complete", n_papers=n_build, n_vectors=int(manifest["file"].nunique()) if not manifest.empty else 0,
+                               one_line_result=one_line, result_sentences=sentences)
+    write_readme(run_dir, card, manifest, typical, checks, method, diffs_file, n_build, n_tune)
+    return card

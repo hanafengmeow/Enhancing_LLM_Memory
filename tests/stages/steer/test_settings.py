@@ -1,0 +1,71 @@
+"""One setting as data and the grid of a run (elm.stages.steer.settings): ids, cells, the alphas per layer,
+the full product, the controls per cell, a continued grid, and the errors."""
+
+import pytest
+
+from elm.stages.steer import settings as st
+from elm.stages.steer.results import BASELINE
+from elm.stages.steer.settings import Setting, expand_grid
+
+GRID = {"methods": ["c1", "c2"], "aggregations": ["mean", "wmean", "median", "pca"], "layers": "every_4th",
+        "alphas": "multiples", "alpha_multiples": [0.5, 1, 2, 4], "positions": ["p1_and_generated"], "signs": [1],
+        "n_random_controls": 10, "n_shuffled_controls": 0}
+
+
+def test_setting_ids_and_round_trip():
+    s = Setting("real", "c1", "mean", 0, 28, 0.08, "p1_and_generated", 1)
+    assert s.setting_id == "real-c1-mean-L28-a0.08-p1gen-plus" and s.cell == (28, 0.08, "p1_and_generated") and not s.is_control
+    assert Setting("random", "none", "none", 7, 28, 0.08, "p1_and_generated", 1).setting_id == "random-s7-L28-a0.08-p1gen-plus"
+    assert Setting("shuffled", "c1", "mean", 3, 28, 0.08, "all", -1).setting_id == "shuffled-c1-s3-L28-a0.08-all-minus"
+    assert Setting("real", "c2", "pca", 0, 4, 0.1234567, "generated", 1).setting_id == "real-c2-pca-L4-a0.1235-gen-plus"   # the old name maps
+    assert Setting.from_dict(s.to_dict()) == s and s.to_dict()["setting_id"] == s.setting_id
+    assert st.baseline_dict()["setting_id"] == BASELINE and st.baseline_dict()["layer"] == -1
+    for bad in (dict(kind="other"), dict(sign=2), dict(position="everywhere")):
+        with pytest.raises(ValueError):
+            Setting(**{**dict(kind="real", method="c1", aggregation="mean", seed=0, layer=1, alpha=0.1, position="all", sign=1), **bad})
+
+
+def test_layers_and_alphas():
+    assert st.parse_layers("every_4th", 10) == [0, 4, 8] and st.parse_layers("all", 3) == [0, 1, 2]
+    assert st.parse_layers(["0", "2"], 3) == [0, 2] and st.parse_layers("1 2", 3) == [1, 2] and st.parse_layers(2, 3) == [2]
+    with pytest.raises(ValueError, match="do not exist"):
+        st.parse_layers([5], 3)
+    rel = {0: 0.1, 4: 0.2}
+    assert st.layer_alphas([0, 4], "multiples", [0.5, 1, 2, 4], rel) == {0: [0.05, 0.1, 0.2, 0.4], 4: [0.1, 0.2, 0.4, 0.8]}
+    assert st.layer_alphas([0, 4], [0.3], [1], None) == {0: [0.3], 4: [0.3]}                   # explicit alphas need no norm
+    with pytest.raises(ValueError, match="relative norm"):
+        st.layer_alphas([0], None, [1], None)
+
+
+def test_expand_grid_counts_and_controls():
+    rel = {L: 0.1 for L in range(64)}
+    grid = expand_grid(GRID, 64, rel)
+    real = [s for s in grid if not s.is_control]
+    cells = {s.cell for s in real}
+    assert len(real) == 2 * 4 * 16 * 4 and len(cells) == 16 * 4                              # plan v3: 512 real settings
+    assert len(grid) == len(real) + 10 * len(cells)                                           # 10 random directions per cell
+    assert len({s.setting_id for s in grid}) == len(grid)
+    assert all(s.kind == "random" and s.sign == 1 and s.seed in range(1, 11) for s in grid if s.is_control)
+    assert grid[0].setting_id == "real-c1-mean-L0-a0.05-p1gen-plus"
+    with_shuffled = expand_grid({**GRID, "layers": [0], "n_shuffled_controls": 2, "signs": [1, -1]}, 64, rel)
+    sh = [s for s in with_shuffled if s.kind == "shuffled"]
+    assert len(sh) == 2 * 2 * 4 and {s.method for s in sh} == {"c1", "c2"} and {s.aggregation for s in sh} == {"mean"}
+    assert sum(s.sign == -1 for s in with_shuffled) == 2 * 4 * 4                              # -v only for the real vectors
+    assert expand_grid({"methods": [], "aggregations": [], "layers": [0]}, 3, {0: 1.0}) == []
+    with pytest.raises(ValueError, match="positions must be"):
+        expand_grid({**GRID, "layers": [0], "positions": ["everywhere"]}, 64, rel)
+
+
+def test_expand_grid_continues_the_kept_settings():
+    base = [Setting("real", "c1", "mean", 0, 8, 0.2, "p1_and_generated", 1), Setting("real", "c2", "pca", 0, 12, 0.4, "p1_and_generated", 1),
+            Setting("real", "c1", "wmean", 0, 8, 0.2, "p1_and_generated", 1)]
+    grid = expand_grid({"positions": ["p1_and_generated", "assistant_turn", "generated_only", "all"], "positions_for_top": 2,
+                        "signs": [1, -1], "n_random_controls": 1, "n_shuffled_controls": 1}, 64, None, base)
+    real = [s for s in grid if not s.is_control]
+    assert len(real) == 2 * 4 * 2 + 1 * 1 * 2                                                 # top 2 get every position
+    assert {s.position for s in real if s.aggregation == "wmean"} == {"p1_and_generated"}
+    assert {s.sign for s in real} == {1, -1} and {s.layer for s in real} == {8, 12}
+    cells = {s.cell for s in real}
+    assert sum(s.kind == "random" for s in grid) == len(cells) and sum(s.kind == "shuffled" for s in grid) == 2 * len(cells)
+    only = expand_grid({"settings": [base[1].setting_id], "signs": [1], "n_random_controls": 0}, 64, None, base)
+    assert [s.setting_id for s in only] == [base[1].setting_id]

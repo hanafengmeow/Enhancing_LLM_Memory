@@ -1,82 +1,128 @@
-# steer (Step 3) -- steering the open answer and measuring the effect
+# steer (Step 3; plan v3 steps 5-8) -- steering the open answer and measuring the effect
 
 ## What it does
 
-Adds `alpha * v[L]` to the output of decoder layer `L` while the model answers the open question
-(greedy decoding, the filter stage's prompt), for every vector of a vectors run, every layer in
-`--layers` and every strength in `--alphas`, plus the alpha-0 baseline (always run once). Each
-answer is scored with the shared scorer, and the log-probability of the TRUE author list under the
-same steering is computed (the gap method, teacher forcing with the same hook). Positions: `all`
-(default; every position, prompt and answer) or `generated_only` (the prompt is left untouched).
+Adds `alpha x typical_norm[L] x v[L]` to the output of decoder layer `L` (`llm/hooks.py`, position mode
+`p1_and_generated` by default) while the model answers the open question, for every **setting** of a
+grid, and measures the effect in one of three modes. The baseline (no push) is run in the same job with
+the same batching, and the controls of every cell with it.
 
-By default the vectors are the CAA vectors (`one_swap_*`, `all_swap_*`) and the controls of the vectors
-run; `open_names_*` ("contrast B", not CAA) is used only when named with `--vectors`.
+| Mode | File | Measures | Cost per paper (10/8 speeds) |
+|---|---|---|---|
+| `score` | scores.jsonl | the fast score (plan v3 section 5): the per-name log p of the 20 candidate lists (index 0 the true list), each true author alone as a first name and the model's own first name, under every setting; from them the margins | about 0.1 s per setting |
+| `first_name` | first_names.jsonl | the first name generated (at most 10 tokens, greedy): FA@1 and "any true author first" (S3) | about 0.3 s per setting |
+| `answers` | answers.jsonl | the full greedy answer (96 tokens) with the metric panel of section 1.2 | about 1.9 s per setting |
 
-**Layer screen (`--score-only`)**: for every (vector, layer, alpha) only the log-probability of the TRUE
-list under steering is computed (teacher forcing, one forward pass per paper, nothing generated), so all
-64 layers can be screened quickly; the answers are then generated only for the best layers.
+**A setting is data** (`settings.py`): `(kind, method, aggregation, seed, layer, alpha, position, sign)` with
+a stable id such as `real-c1-mean-L28-a0.08-p1gen-plus`, `random-s7-L28-a0.08-p1gen-plus` or
+`shuffled-c1-s3-L28-a0.08-p1gen-plus`. `alpha` is a fraction of the layer's typical hidden-state norm
+(`typical_norm.csv` of the vectors run); unless the grid lists alphas, a layer's alphas are
+`alpha_multiples` (0.5, 1, 2, 4) x the natural relative norm of the C1 mean vector at that layer, so
+alpha = 1 x r_L is the push the data suggests. Controls share the **cell** (layer, alpha, position) of
+the real settings: `random` directions (unit Gaussian drawn from the seed at run time, `directions.py`)
+and `shuffled` vectors (read from the vectors runs by kind); `sign` -1 is -v. A continued run
+(`from_run`) takes the settings its predecessor kept (`kept_settings.json`) at the positions and signs
+of its own grid.
 
-Procedure: screen the layers on the **tune** split (`--layers all --score-only`), sweep the best layers
-with generated answers on **tune**, pick (vector, layer, alpha), then run that setting on the
-**test** split (`--split test --layers L --alphas a`) and on the **already_right** split (steering must
-not break papers the model already answers). Controls: the `random<k>` vectors.
-The vectors run and the split are checked before the model is loaded (exists, complete, same
-model; a smoke test only warns about another model).
+Batching (`plan_v3_code.md` section 4): the score path runs, per paper, all settings of one layer and
+position in one push with a vector per row (candidates x settings rows, the prompt's cache built once);
+the generate path runs several papers at one setting per left-padded batch. `batch_id` names the group
+every row came from.
+
+Worked example (score mode, one tune target with true list `S. Wu; J. Park`, setting
+`real-c1-mean-L28-a0.08-p1gen-plus`): the 20 candidate lists are scored under the push and without it;
+`margin_all` = mean over the two positions of (log p of the true name - mean over the 19 teams of their
+name's log p). If it is -1.2 without the push and -0.7 with it, the setting's effect on this paper is
++0.5; the run's effect is the mean over papers, compared with the 10 random directions of the same cell
+(z, rank) and with the best effect any control reached in the run (the bar).
 
 ## Reads
 
 | Input | What |
 |---|---|
-| a vectors run (`--vectors-run vectors/caa/<run id>`) | Every `vectors_*.pt` (or the ones named with `--vectors`), through `stages/vectors/results.py`. |
-| `data/splits/<name>/split.csv` | The papers of the chosen split group, through `stages/split/results.py`. |
-| `data/prepared/papers_9108.csv` | Titles, years and true authors. |
+| vectors runs (`vectors_runs:` / `--vectors-runs`, one per method) | `vectors_*.pt` by kind, `manifest.csv` (natural norms), `typical_norm.csv`, through `stages/vectors/results.py`. |
+| `data/splits/<name>/split.csv` (`split:`, default `v2`) | The papers of `papers.parts` x `papers.groups` (with limits per group), through `stages/split/results.py`. |
+| `data/prepared/candidates.jsonl` (score mode) | The 20 candidate lists and `author_first` of every paper, through `stages/prepare/results.py`. |
+| the filter run's `open_results.jsonl` (`filter_run:`, optional, score mode) | The model's own first name (`own_first_name`), through `stages/label/results.py`. |
+| an earlier steer run (`from_run:`, optional) | Its `kept_settings.json`, through `stages/steer/results.py`. |
+| `config/base.yaml -> steer`, `model.max_new_tokens` | Defaults: position, alpha multiples, the reference vector, control counts, batch size, the first-name length, the keep rule. |
+
+Every upstream run is checked before the model is loaded (exists, complete, same model; a smoke test
+only warns about another model).
 
 ## Writes
 
-`data/runs/steer/<date>_<model>_<tag>/` (tag: the split group, e.g. `tune`, `test`, `already_right`):
+`data/runs/steer/<date>_<model>_<tag>/` (tag: the experiment's, default the mode):
 
 | File | One line / row is |
-|------|-------------------|
-| `steer_results.jsonl` | one paper answered under one setting (vector, layer, alpha) |
-| `comparison.csv` | one setting over all papers, with the change against the baseline; sorted by `d_hr2` (most improved first) |
-| `comparison_by_bin.csv` | the same per setting x citation bin (without the changes) |
-| `steer_scores.jsonl` | (`--score-only`) one paper scored under one setting: log p(true list) only |
-| `layer_scores.csv` | (`--score-only`) one setting over all papers: mean change of log p(true list) against the same papers' baseline; sorted by `d_logp_true` (largest gain first) |
-| `run.json`, `README.md` | run card (the vectors run is in `upstream_runs`) and generated description |
+|---|---|
+| `grid.json` | one setting (the baseline first) |
+| `scores.jsonl` | one paper under one setting (score mode) |
+| `first_names.jsonl` | one paper under one setting (first_name mode) |
+| `answers.jsonl` | one paper under one setting (answers mode) |
+| `summary_<mode>.csv` | one setting and one metric: the effect against the baseline and the comparison with the controls |
+| `kept_settings.json` | the keep rule of the run's config and the settings it kept (`mode`, `metric`, `rule`, `settings`) |
+| `run.json`, `README.md` | the run card (upstream runs, grid, papers, keep rule) and the generated description |
 
 ## Metrics
 
-Shared metrics, defined in [`authorship/metrics/README.md`](../../authorship/metrics/README.md):
-`m`, `h`, `u`, `hr2`, `hr4`, `hr5`, `perfect`, `n_names`. This stage's own columns:
+Shared metrics (answers.jsonl), defined in [`authorship/metrics/README.md`](../../authorship/metrics/README.md):
+`parse_class`, `n_names`, `names`, `m`, `h`, `u`, `hr2`, `info`, `truth`, `truth_x_info`, `f1`, `fa1`,
+`first_is_any_true`, `first_author_anywhere`, `exact`, `m_raw`, `h_raw`, `u_raw`, `hr2_raw`. This stage's own:
 
 | Column | File | Meaning |
 |---|---|---|
-| `vector` | all | `none` for the baseline, `<variant>_<aggregation>` for a steering vector, `random<k>` for a random control. |
-| `layer` | all | Decoder layer whose output the vector was added to (-1 for the baseline). |
-| `alpha` | all | Strength: the vector was multiplied by alpha (0 for the baseline). |
-| `paper_id`, `split` | steer_results.jsonl, steer_scores.jsonl | The paper and its split group (tune / test / already_right). |
-| `citation_bin` | steer_results.jsonl, steer_scores.jsonl, comparison_by_bin.csv | Citation bin of the paper. |
-| `generated_text` | steer_results.jsonl | The model's answer under this setting. |
-| `logp_true_total`, `logp_true_mean` | steer_results.jsonl, steer_scores.jsonl | Log-probability of the TRUE list as the answer under the same steering (total, per token). |
-| `n` | comparison files, layer_scores.csv | Papers. |
-| `open_perfect_%` | comparison files | % of papers with the exact list. |
-| `mean_hr2`, `mean_hr4`, `mean_hr5`, `mean_m`, `mean_h`, `mean_n_names` | comparison files | Means of the score columns. |
-| `mean_logp_true` | comparison files, layer_scores.csv | Mean `logp_true_total`. |
-| `d_perfect_%`, `d_hr2`, `d_logp_true` | comparison.csv, layer_scores.csv (`d_logp_true`) | Change against the baseline (negative `d_hr2` = fewer errors). |
-| `share_improved` | layer_scores.csv | Share of papers whose log p(true list) is higher than without steering (paired per paper). |
+| `setting_id` | all | The setting's id (`settings.py`); `baseline` = no push. |
+| `kind` | grid.json, summary | `real`, `random`, `shuffled`, or `baseline`. |
+| `method` | grid.json, summary | `c1`, `c2`, or `none` (a random direction, the baseline). |
+| `aggregation` | grid.json, summary | `mean`, `wmean`, `median`, `pca`, or `none`. |
+| `seed` | grid.json, summary | The draw of a random direction or the flip seed of a shuffled vector; 0 for a real vector. |
+| `layer` | grid.json, summary | Decoder layer whose output is pushed (-1 for the baseline). |
+| `alpha` | grid.json, summary | Strength as a fraction of the layer's typical hidden-state norm (0 for the baseline). |
+| `position` | grid.json, summary | Where the push is added: a mode of `llm/hooks.py` (`p1_and_generated`, `assistant_turn`, `generated_only`, `all`). |
+| `sign` | grid.json, summary | +1 for v, -1 for -v. |
+| `paper_id` | rows files | The paper. |
+| `logp_true_per_position` | scores.jsonl | log p of each true author given the true authors before it (the ";" after a name belongs to it), in list order. |
+| `margin_pos1` | scores.jsonl | log p(true first author) - mean over the 19 real teams of log p(their first author). |
+| `margin_all` | scores.jsonl | The same margin at every position of the true list, averaged (the selector of the screens). |
+| `margin_any_first` | scores.jsonl | max over the true authors written alone as the first name, minus the false mean at position 1. |
+| `own_margin` | scores.jsonl | log p(true first author) - log p(the model's own first name); empty without the own name. |
+| `candidate_logp` | scores.jsonl | The per-name log p of each of the 20 candidate lists (index 0 the true list): every other rule can be recomputed from it. |
+| `author_first_logp` | scores.jsonl | log p of each true author written alone as the first name. |
+| `own_logp` | scores.jsonl | log p of the model's own first name written as the answer. |
+| `n_fallback` | scores.jsonl | Candidates whose join changed the prompt's tokens (tokenised apart). |
+| `generated_text` | answers.jsonl | The answer under the setting (greedy, the filter stage's prompt). |
+| `finish_reason` | answers.jsonl | `stop` (an end token) or `length` (cut at max_new_tokens). |
+| `n_tokens` | answers.jsonl | Tokens generated before the end token. |
+| `first_name` | first_names.jsonl | The text before the first ";" of a 10-token generation. |
+| `any_true_first` | first_names.jsonl | 1 if that first name matches any true author (`first_is_any_true` of the panel on it); `fa1` = it matches the first true author. |
+| `batch_id` | rows files | The forward group the row came from: `<paper>:L<layer>:<position>` (score), `<setting>:<batch>` (generate). |
+| `metric` | summary | The metric the row is about (score: `margin_all`, `margin_pos1`, `margin_any_first`, `own_margin`; first_name: `any_true_first`, `fa1`; answers: the panel rates and counts). |
+| `n` | summary | Papers with the metric under both the setting and the baseline. |
+| `mean` | summary | Mean of the metric under the setting. |
+| `effect` | summary | Mean over papers of (metric under the setting - under the baseline), paired. |
+| `z_cell` | summary | (effect - mean effect of the cell's controls) / their standard deviation (a control against the other controls of its cell). |
+| `z_pooled` | summary | The same against every control effect of the run. |
+| `rank_in_cell` | summary | Controls of the cell whose effect reaches the setting's (0 = beats them all). |
+| `n_controls_in_cell` | summary | Controls in the cell. |
+| `beats_all_controls` | summary | `rank_in_cell` = 0 with at least one control. |
+| `bar` | summary | The largest effect any control reached in any cell of the run. |
+| `above_bar` | summary | The effect beats the bar. |
 
 ## How to run
 
-GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test with the small model first:
+GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test with the small model first; the
+grids of plan v3 section 7 are the experiment files:
 
 ```bash
-python scripts/steer/run.py --model qwen3-0.6b --limit 3 --tag smoke --vectors-run vectors/caa/<date>_qwen3-0.6b_smoke --layers 0 8 --alphas 2
-python scripts/steer/run.py --model qwen3-32b --vectors-run vectors/caa/<date>_qwen3-32b_full --layers all --score-only --vectors one_swap_mean random0   # layer screen
-python scripts/steer/run.py --model qwen3-32b --vectors-run vectors/caa/<date>_qwen3-32b_full --layers <best layers>     # tune sweep with answers
-python scripts/steer/run.py --model qwen3-32b --vectors-run vectors/caa/<date>_qwen3-32b_full --split test --vectors <best> --layers <L> --alphas <a>
-python scripts/steer/run.py --model qwen3-32b --vectors-run vectors/caa/<date>_qwen3-32b_full --split already_right --vectors <best> --layers <L> --alphas <a>
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --model qwen3-0.6b --limit 3
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml                         # mode score, every 4th layer
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml                         # the kept cells, full controls, -v, positions
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml --mode first_name --tag v3_screen_b_names
+python scripts/steer/run.py --exp config/experiments/steer_v3_tune.yaml                             # full answers, the best 3 settings
+python scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml                             # once, the setting of prereg.md
 ```
 
-The tune sweep tries every 4th layer x alphas 1, 2, 4, 8 x every vector (with the controls); read
-`comparison.csv` of that run, choose `<best>`, `<L>` and `<a>`, then run the test and already_right lines.
-Resumable: the same command continues the run.
+`--score-only` is the old name of `--mode score`. Flags (`--mode`, `--layers`, `--alphas`, `--positions`,
+`--vectors-runs`, `--from-run`, `--filter-run`) override the experiment file. Resumable: the same command
+continues the run; the summary and the kept settings are rewritten at its end.

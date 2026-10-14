@@ -1,0 +1,16 @@
+# Plan v3 step 9: the statistics of the tune and test runs (CPU, minutes).
+#   .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml
+# Run after the test run; the pre-registration file must exist (its sha256 goes into run.json).
+description: >
+  Tests, group tables, bin curves, the leakage variant and the chance-corrected M for the tune and test
+  steer runs, against the label run's groups and split v2.
+stage: evaluate
+tag: v3_test                      # -> data/runs/evaluate/<date>_<model>_v3_test/ (the model is the steer runs')
+split: v2
+label_run: label/<run id>
+steer_runs: [steer/<tune run id>, steer/<test run id>]
+prereg: docs/discussions/caa/prereg.md
+grid:
+  n_permutations: 10000
+  n_bootstrap: 2000
+  n_null_teams: 10

@@ -1,61 +1,37 @@
-"""Ways to build a steering vector: one file per method, registered here.
+"""Ways to build a steering vector: one file per method, registered here (plan v3, section 6.1).
 
-Contrast methods give one diff per build paper (collected by ../diffs.py) and
-are aggregated by aggregation.py; the random control (random_control.py) is
-built from the aggregated vectors. A new method is one new file plus one line below.
+A method gives, per paper, a *contrast*: the state in which the model is right (``pos``) and the state in
+which it is wrong (``neg``), each ``[n_layers, d]``, read at the positions the method names. Its
+difference ``diff = DIFF_SCALE * (pos - neg)`` is one paper's vote; ../diffs.py collects the votes
+of the build papers (resumably) and aggregation.py turns them into vectors. Every method module has
+``NAME`` (the method's name in settings and manifests), ``GROUP`` (its folder under data/runs/vectors/),
+``POSITION`` (which tokens are read, in words), ``DIFF_SCALE``, ``contrast(model, tokenizer, paper,
+item)`` and ``contrast_function(model, tokenizer, items)``. A new method is one new file plus one line
+below; a run holds one method.
 """
 
 from __future__ import annotations
 
-from ....authorship.distractors import RANDOM_FIELD, SAME_FIELD_SWAP
-from . import mc_contrast, open_names
+from . import mc_contrast, open_answer, open_names
 
-# name -> (module, options of that module's diff_function)
-# CAA (contrastive activation addition): the 2-option MC contrasts. They are the default methods.
-CAA_METHODS = {
-    "one_swap": (mc_contrast, {"distractor": SAME_FIELD_SWAP}),   # 2-option MC, false list = ONE name swapped
-    "all_swap": (mc_contrast, {"distractor": RANDOM_FIELD}),      # 2-option MC, false list = EVERY name swapped
+# The methods of plan v3: C1 = CAA (the 2-option multiple-choice contrast), C2 = the open-answer contrast.
+METHODS = {
+    mc_contrast.NAME: mc_contrast,     # c1 -> data/runs/vectors/caa/
+    open_answer.NAME: open_answer,     # c2 -> data/runs/vectors/open_answer/
 }
-# Not CAA: built only when named on purpose, and never in the same run as CAA.
-OTHER_METHODS = {
-    open_names.NAME: (open_names, {}),                            # contrast B: matched minus made-up names
-}
-CONTRAST_METHODS = {**CAA_METHODS, **OTHER_METHODS}
-# The only control, built in every run from the aggregated vectors: random_control.py (random vectors
-# with the norm of the first mean vector). No registry line: it is not a contrast method.
-
-# Run folders: a CAA run (its CAA methods plus the controls built against them) goes to
-# data/runs/vectors/caa/; a run of a non-CAA method to data/runs/vectors/<that method>/
-# (e.g. data/runs/vectors/open_names/). CAA and contrast B never share a folder.
-CAA_GROUP = "caa"
+# C3 (states before true vs made-up names in the model's own answers, "contrast B" / "our ITI"): parked
+# (docs/discussions/iti/); importable, never default, built only when named on purpose.
+PARKED = {open_names.NAME: open_names}
+ALL_METHODS = {**METHODS, **PARKED}
 
 
-def run_group(variants: list[str]) -> str:
-    """The method folder of a vectors run under data/runs/vectors/ (after check_variants)."""
-    other = [v for v in variants if v in OTHER_METHODS]
-    return other[0] if other else CAA_GROUP
+def method_module(name: str):
+    """The module of a method name (``c1``, ``c2``; the parked ``open_names`` only when named)."""
+    if name not in ALL_METHODS:
+        raise ValueError(f"unknown vector method {name!r}; choose from {tuple(METHODS)} (parked: {tuple(PARKED)})")
+    return ALL_METHODS[name]
 
 
-def check_variants(variants: list[str]) -> list[str]:
-    """Stop on an unknown method, or on CAA mixed with a non-CAA method in one run."""
-    bad = [v for v in variants if v not in CONTRAST_METHODS]
-    if bad:
-        raise SystemExit(f"unknown variants {bad}; choose from {tuple(CONTRAST_METHODS)}")
-    other = [v for v in variants if v in OTHER_METHODS]
-    if other and len(other) < len(variants):
-        raise SystemExit(f"{other} is not CAA and cannot share a run with the CAA methods {tuple(CAA_METHODS)}; "
-                         f"build it in its own run: --variants {' '.join(other)}")
-    if len(other) > 1:
-        raise SystemExit(f"one non-CAA method per run, got {other}")
-    return list(variants)
-
-
-def is_caa_or_control(vector_name: str) -> bool:
-    """False for the vectors of a non-CAA method (``open_names_mean`` ...), True otherwise."""
-    return not any(vector_name.startswith(f"{m}_") for m in OTHER_METHODS)
-
-
-def diff_function(name: str, model, tokenizer, answers: dict[str, str] | None = None):
-    """``(paper -> diff or None, position description)`` of one contrast method."""
-    module, options = CONTRAST_METHODS[name]
-    return module.diff_function(model, tokenizer, answers, **options), module.POSITION
+def run_group(name: str) -> str:
+    """The folder of a method's runs under data/runs/vectors/ (``caa`` for c1, ``open_answer`` for c2)."""
+    return method_module(name).GROUP

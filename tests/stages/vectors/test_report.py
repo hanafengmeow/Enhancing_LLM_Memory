@@ -1,25 +1,33 @@
-"""norms.csv and the README of a vectors run (elm.stages.vectors.report)."""
+"""The tables and the README of a vectors run (elm.stages.vectors.report)."""
 
 import pandas as pd
 import pytest
 
 torch = pytest.importorskip("torch")
 
+from elm.common import runs  # noqa: E402
 from elm.stages.vectors import report  # noqa: E402
-from elm.stages.vectors.results import NORMS_FILE  # noqa: E402
+from elm.stages.vectors.results import (CHECKS_FILE, MANIFEST_COLUMNS, MANIFEST_FILE, REAL, SHUFFLED,  # noqa: E402
+                                        TYPICAL_NORM_FILE, manifest_rows)
 
 
-def test_norms_table_one_column_per_vector():
-    v = torch.ones(2, 4)
-    t = report.norms_table({"a": v, "b": 2 * v})
-    assert list(t.columns) == ["a", "b"] and t.index.name == "layer" and t.loc[1, "b"] == pytest.approx(4.0)
-
-
-def test_norms_file_and_readme(tmp_dir):
-    vectors = {"one_swap_mean": torch.ones(3, 4), "random0": 2 * torch.ones(3, 4)}
-    norms = report.write_norms(tmp_dir, vectors)
-    written = pd.read_csv(tmp_dir / NORMS_FILE)
-    assert list(written.columns) == ["layer", "one_swap_mean", "random0"] and len(written) == 3
-    assert written["random0"].iloc[0] == pytest.approx(4.0)
-    text = report.write_readme(tmp_dir, vectors, {"one_swap": {"n_papers": 2, "n_skipped": 0}}, norms).read_text()
-    assert "`vectors_one_swap_mean.pt`" in text and "`vectors_random0.pt`" in text and "## Norm per layer" in text
+def test_manifest_tables_and_readme(tmp_dir):
+    rows = manifest_rows("vectors_mean.pt", "c1", REAL, "mean", 0, 12, torch.tensor([1.5, 2.0]))
+    rows += manifest_rows("vectors_shuffled1.pt", "c1", SHUFFLED, "mean", 1, 12, torch.tensor([0.5, 0.6]))
+    m = report.write_manifest(tmp_dir, rows)
+    assert tuple(pd.read_csv(tmp_dir / MANIFEST_FILE).columns) == MANIFEST_COLUMNS and len(m) == 4
+    typical = pd.DataFrame({"layer": [0, 1], "typical_norm": [10.0, 20.0], "last_prompt": [9.0, 19.0], "generated": [11.0, 21.0],
+                            "n_papers": [2, 2], "n_positions": [8, 8]})
+    checks = pd.DataFrame([{"check": "split_half", "method": "c1", "aggregation": "mean", "kind": k, "seed": 0, "subset": "all",
+                            "layer": L, "value": v, "n": 3, "other": ""} for k, v in ((REAL, 0.9), (SHUFFLED, 0.1)) for L in (0, 1)])
+    report.write_table(tmp_dir, TYPICAL_NORM_FILE, typical)
+    report.write_table(tmp_dir, CHECKS_FILE, checks)
+    runs.write_run_card(tmp_dir, date="2026-10-14", step="vectors", model="tiny", status="started")
+    card = report.finish(tmp_dir, "c1", m, typical, checks, "diffs_c1.pt", n_build=12, n_tune=3, n_skipped=1, n_fallback=0,
+                         wmean_info={"tau": 0.5, "n_eff": 9.0, "n_missing": 2})
+    assert card["status"] == "complete" and card["n_papers"] == 12 and card["n_vectors"] == 2
+    assert "real 0.90, shuffled 0.10" in card["one_line_result"] and "tau 0.5" in card["result_sentences"][1]
+    text = (tmp_dir / "README.md").read_text(encoding="utf-8")
+    for needle in ("`vectors_mean.pt`", "`vectors_shuffled1.pt`", "`diffs_c1.pt`", "## Natural norm per layer", "## Checks",
+                   "## Typical hidden-state norm per layer", "Build papers: 12"):
+        assert needle in text

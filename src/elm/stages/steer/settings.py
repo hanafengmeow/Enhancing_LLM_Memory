@@ -1,0 +1,162 @@
+"""One steering setting is data, not code (plan_v3_code.md section 4): a frozen record with a stable id,
+and the grid of a run expanded from its experiment file.
+
+A setting = (kind, method, aggregation, seed, layer, alpha, position, sign). ``alpha`` is a fraction of
+the typical hidden-state norm of the layer (the push is alpha x typical norm x the unit vector); the
+alphas of a layer are, unless the file lists them, multiples of the natural relative norm of the C1 mean
+vector at that layer (natural norm / typical norm), so alpha = 1 x r_L is "the push the data suggests".
+Controls share the cell (layer, alpha, position) of the real settings: ``random`` directions (drawn
+from the seed at run time) and ``shuffled`` vectors (read from the vectors runs by kind). ``sign`` -1
+is -v. The baseline (no push) has the id results.BASELINE.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+from ...llm.hooks import DEFAULT_MODE, mode_name
+from ..vectors.results import REAL, SHUFFLED
+from .results import BASELINE, SETTING_KEYS
+
+RANDOM = "random"
+KINDS = (REAL, RANDOM, SHUFFLED)
+CONTROL_KINDS = (RANDOM, SHUFFLED)
+NONE = "none"                      # method / aggregation of a random direction
+SIGNS = (1, -1)
+POSITION_SHORT = {"p1_and_generated": "p1gen", "assistant_turn": "turn", "generated_only": "gen", "all": "all"}
+SIGN_WORD = {1: "plus", -1: "minus"}
+ALPHAS_FROM_NORM = "multiples"     # grid.alphas: this word, or a list of explicit alphas
+
+
+def alpha_label(alpha: float) -> str:
+    return f"{float(alpha):.4g}"
+
+
+@dataclass(frozen=True)
+class Setting:
+    kind: str          # real | random | shuffled
+    method: str        # c1 | c2 | none
+    aggregation: str   # mean | wmean | median | pca | none
+    seed: int          # 0 for real vectors; the draw of a random direction or the flip seed of a shuffled vector
+    layer: int
+    alpha: float       # fraction of the typical hidden-state norm
+    position: str      # a mode of llm/hooks.py
+    sign: int          # +1 | -1
+
+    def __post_init__(self):
+        if self.kind not in KINDS:
+            raise ValueError(f"kind must be one of {KINDS}, got {self.kind!r}")
+        if self.sign not in SIGNS:
+            raise ValueError(f"sign must be +1 or -1, got {self.sign!r}")
+        object.__setattr__(self, "position", mode_name(self.position))
+        object.__setattr__(self, "alpha", float(self.alpha))
+        object.__setattr__(self, "layer", int(self.layer))
+        object.__setattr__(self, "seed", int(self.seed))
+
+    @property
+    def setting_id(self) -> str:
+        """``real-c1-mean-L28-a0.08-p1gen-plus``, ``random-s7-L28-a0.08-p1gen-plus``, ``shuffled-c1-s3-L28-...``."""
+        tail = f"L{self.layer}-a{alpha_label(self.alpha)}-{POSITION_SHORT[self.position]}-{SIGN_WORD[self.sign]}"
+        if self.kind == REAL:
+            return f"{REAL}-{self.method}-{self.aggregation}-{tail}"
+        if self.kind == RANDOM:
+            return f"{RANDOM}-s{self.seed}-{tail}"
+        return f"{SHUFFLED}-{self.method}-s{self.seed}-{tail}"
+
+    @property
+    def cell(self) -> tuple[int, float, str]:
+        return (self.layer, self.alpha, self.position)
+
+    @property
+    def is_control(self) -> bool:
+        return self.kind in CONTROL_KINDS
+
+    def to_dict(self) -> dict:
+        return {"setting_id": self.setting_id, "kind": self.kind, "method": self.method, "aggregation": self.aggregation,
+                "seed": self.seed, "layer": self.layer, "alpha": self.alpha, "position": self.position, "sign": self.sign}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Setting":
+        return cls(**{k: d[k] for k in SETTING_KEYS if k != "setting_id"})
+
+
+def baseline_dict() -> dict:
+    """The baseline's grid.json entry: the same keys, no vector."""
+    return {"setting_id": BASELINE, "kind": BASELINE, "method": NONE, "aggregation": NONE, "seed": 0, "layer": -1,
+            "alpha": 0.0, "position": NONE, "sign": 0}
+
+
+# ── layers and alphas ────────────────────────────────────────────────────────
+
+def parse_layers(spec, n_layers: int) -> list[int]:
+    """``"every_4th"`` -> 0, 4, 8, ...; ``"all"`` -> every layer; a list or a string of numbers -> itself."""
+    if isinstance(spec, int):
+        spec = [spec]
+    if isinstance(spec, str):
+        if spec == "all":
+            return list(range(n_layers))
+        if spec.startswith("every_"):
+            k = int(spec[len("every_"):].rstrip("thndsr"))
+            return list(range(0, n_layers, k))
+        spec = spec.replace(",", " ").split()
+    layers = [int(x) for x in spec]
+    bad = [L for L in layers if not 0 <= L < n_layers]
+    if bad:
+        raise ValueError(f"layers {bad} do not exist (the model has {n_layers})")
+    return layers
+
+
+def layer_alphas(layers: list[int], alphas, multiples, relative_norm: dict[int, float] | None) -> dict[int, list[float]]:
+    """``{layer: alphas}``: explicit alphas for every layer, or the multiples of the layer's relative norm."""
+    if alphas not in (None, ALPHAS_FROM_NORM):
+        return {L: [float(a) for a in alphas] for L in layers}
+    if relative_norm is None:
+        raise ValueError("alphas as multiples need the natural relative norm per layer (from the vectors runs)")
+    return {L: [float(m) * float(relative_norm[L]) for m in multiples] for L in layers}
+
+
+# ── the grid ─────────────────────────────────────────────────────────────────
+
+def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | None = None,
+                base: list[Setting] | None = None, defaults: dict | None = None) -> list[Setting]:
+    """The settings of a run from its ``grid`` (the experiment file's section; ``defaults`` = base.yaml ->
+    steer): real vectors x layers x alphas x positions x signs, then the controls of every cell. With
+    ``base`` (the settings kept by the run this one continues), the real settings are those settings
+    (optionally only the ids in ``grid.settings``) at the positions and signs of this grid; every other
+    position than the first applies only to the first ``positions_for_top`` of them."""
+    d = defaults or {}
+    positions = [mode_name(p) for p in (grid.get("positions") or [d.get("position", DEFAULT_MODE)])]
+    signs = [int(s) for s in (grid.get("signs") or [1])]
+    real: list[Setting] = []
+    if base is not None:
+        wanted = grid.get("settings")
+        chosen = [s for s in base if wanted is None or s.setting_id in wanted]
+        top = grid.get("positions_for_top")
+        for i, s in enumerate(chosen):
+            for p in (positions if top is None or i < int(top) else positions[:1]):
+                for sg in signs:
+                    real.append(replace(s, position=p, sign=sg))
+    else:
+        layers = parse_layers(grid.get("layers", "all"), n_layers)
+        alphas = layer_alphas(layers, grid.get("alphas"), grid.get("alpha_multiples") or d.get("alpha_multiples", [1]), relative_norm)
+        for method in grid.get("methods", []):
+            for agg in grid.get("aggregations", []):
+                for L in layers:
+                    for a in alphas[L]:
+                        for p in positions:
+                            for sg in signs:
+                                real.append(Setting(REAL, method, agg, 0, L, a, p, sg))
+    cells = sorted({s.cell for s in real}, key=lambda c: (c[0], c[1], c[2]))
+    methods = sorted({s.method for s in real})
+    n_random = int(grid.get("n_random_controls", d.get("n_random_controls", 0)))
+    n_shuffled = int(grid.get("n_shuffled_controls", d.get("n_shuffled_controls", 0)))
+    controls: list[Setting] = []
+    for L, a, p in cells:
+        controls += [Setting(RANDOM, NONE, NONE, k, L, a, p, 1) for k in range(1, n_random + 1)]
+        controls += [Setting(SHUFFLED, m, "mean", k, L, a, p, 1) for m in methods for k in range(1, n_shuffled + 1)]
+    seen, out = set(), []
+    for s in real + controls:
+        if s.setting_id not in seen:
+            seen.add(s.setting_id)
+            out.append(s)
+    return out

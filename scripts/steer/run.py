@@ -1,54 +1,52 @@
-"""Step 3 (steer; GPU): steer the open answer and measure the effect.
+"""Step 3 (steer; GPU; plan v3 steps 5-8): every setting of a grid applied while the model answers the open
+question, with the baseline and the controls in the same job.
 
-    python scripts/steer/run.py --vectors-run vectors/caa/<run id> [--exp config/experiments/<file>.yaml]
-                                [--split tune|test|already_right] [--vectors NAME ...]
-                                [--layers every_4th|all|0 4 8] [--alphas 1 2 4 8] [--positions all|generated_only]
-                                [--model qwen3-32b] [--tag TAG] [--run-dir DIR] [--split-tag v1] [--limit N]
-                                [--score-only]
+    python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml [--mode score|first_name|answers]
+                                [--vectors-runs vectors/caa/<id> vectors/open_answer/<id>] [--from-run steer/<id>]
+                                [--filter-run filter/<id>] [--layers every_4th|all|0 4 8] [--alphas 0.04 0.08]
+                                [--positions p1_and_generated ...] [--model qwen3-32b] [--tag TAG] [--run-dir DIR]
+                                [--split-tag v2] [--limit N] [--score-only]
 
---score-only is the fast layer screen: for every (vector, layer, alpha) only the log-probability of
-the TRUE list under steering is computed (one forward pass per paper, nothing is generated), e.g.
---layers all --score-only; then generate answers only for the best layers. By default the vectors are
-the CAA vectors and the controls of the run (open_names, "contrast B", only when named).
-
-Sweep on the TUNE split first (default), then run the chosen (layer, alpha)
-on the TEST split, e.g. --split test --layers 20 --alphas 4. The alpha-0
-baseline is always included. Without --vectors the run uses the CAA vectors
-and the random<k> controls of the vectors run (not every vector: open_names_*
-only when named). The vectors run and the
-split are checked first. Output: data/runs/steer/<date>_<model>_<tag>/
-(steer_results.jsonl, comparison.csv, comparison_by_bin.csv, run.json,
-README.md). Resumable. Flags override the experiment file.
+Modes: score (the fast score of the 20 candidate lists, screens A and B), first_name (the first name
+generated, S3), answers (full answers with the metric panel, tune and test). --score-only means --mode
+score. The grid (methods, aggregations, layers, alphas, positions, signs, controls, keep rule) and the
+papers (parts x groups with limits) come from the experiment file; flags override it. A run named with
+--from-run continues the settings that run kept. The vectors runs, the split and the other upstream
+runs are checked first. Output: data/runs/steer/<date>_<model>_<tag>/ (grid.json, the mode's rows
+file, summary_<mode>.csv, kept_settings.json, run.json, README.md). Resumable.
 """
 
 from elm import cli
 from elm.stages.steer import pipeline
+from elm.stages.steer.results import MODES, SCORE
 
 
 def main() -> None:
     ap = cli.parser(__doc__)
-    cli.add_gpu_options(ap, tag_help="default: the split group, e.g. tune")
-    ap.add_argument("--vectors-run", default=None, help="the vectors run (vectors/caa/<run id>)")
-    ap.add_argument("--split", default=None, choices=list(pipeline.SPLIT_GROUPS), help="which split group (default tune)")
-    ap.add_argument("--vectors", nargs="+", default=None,
-                    help="vector names to try (default: the run's CAA vectors and controls; open_names_* only when named)")
-    ap.add_argument("--layers", nargs="+", default=None, help='e.g. every_4th, all, or "0 4 8" (default: base.yaml steer.layers)')
-    ap.add_argument("--alphas", nargs="+", type=float, default=None, help="default: base.yaml steer.alphas")
-    ap.add_argument("--positions", default=None, choices=["all", "generated_only"], help="default: base.yaml steer.positions")
-    ap.add_argument("--score-only", action="store_const", const=True, default=None,
-                    help="fast layer screen: only log p(true list) under steering, no answers generated "
-                         "(-> steer_scores.jsonl, layer_scores.csv); e.g. with --layers all")
+    cli.add_gpu_options(ap, tag_help="default: the mode, e.g. score")
+    ap.add_argument("--mode", default=None, choices=list(MODES), help="what is measured (default: the experiment's grid.mode)")
+    ap.add_argument("--score-only", action="store_true", help="the same as --mode score")
+    ap.add_argument("--vectors-runs", nargs="+", default=None, help="the vectors runs, one per method (vectors/caa/<id> ...)")
+    ap.add_argument("--from-run", default=None, help="the steer run whose kept settings this run continues (steer/<id>)")
+    ap.add_argument("--filter-run", default=None, help="the filter run with the model's own first names (score mode)")
+    ap.add_argument("--layers", nargs="+", default=None, help='e.g. every_4th, all, or "0 4 8"')
+    ap.add_argument("--alphas", nargs="+", type=float, default=None, help="explicit alphas (fractions of the typical norm)")
+    ap.add_argument("--positions", nargs="+", default=None, help="position modes (llm/hooks.py)")
     args = ap.parse_args()
     with cli.clean_exit():
-        o = cli.options(args, "steer", {"model": "model", "tag": "tag", "split_tag": "split", "vectors_run": "vectors_run",
-                                        "split": "papers.splits", "limit": "papers.limit", "vectors": "grid.vectors",
-                                        "layers": "grid.layers", "alphas": "grid.alphas", "positions": "grid.positions",
-                                        "score_only": "grid.score_only"},
-                        defaults={"split_tag": "v1", "split": "tune", "score_only": False})
-        pipeline.run_steer(o["vectors_run"], model=o["model"], split=o["split"], vectors=o["vectors"], layers=o["layers"],
-                           alphas=o["alphas"], positions=o["positions"], tag=o["tag"], run_dir=args.run_dir,
-                           split_tag=o["split_tag"], limit=o["limit"], experiment=o["experiment"],
-                           score_only=bool(o["score_only"]))
+        o = cli.options(args, "steer", {"model": "model", "tag": "tag", "split_tag": "split", "vectors_runs": "vectors_runs",
+                                        "from_run": "from_run", "filter_run": "filter_run", "limit": "papers.limit",
+                                        "papers": "papers", "grid": "grid", "mode": "grid.mode"},
+                        defaults={"split_tag": "v2"})
+        grid = {k: v for k, v in (o["grid"] or {}).items() if k not in ("mode", "keep")}
+        layers = args.layers[0] if args.layers and len(args.layers) == 1 and not args.layers[0].isdigit() else args.layers
+        for key, value in (("layers", layers), ("alphas", args.alphas), ("positions", args.positions)):
+            if value is not None:
+                grid[key] = value
+        mode = SCORE if args.score_only else (o["mode"] or SCORE)
+        pipeline.run_steer(mode, o["vectors_runs"], model=o["model"], tag=o["tag"], run_dir=args.run_dir,
+                           split_tag=o["split_tag"], papers=o["papers"], grid=grid, keep=(o["grid"] or {}).get("keep"),
+                           from_run=o["from_run"], filter_run=o["filter_run"], limit=o["limit"], experiment=o["experiment"])
 
 
 if __name__ == "__main__":

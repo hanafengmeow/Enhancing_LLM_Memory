@@ -16,7 +16,7 @@ python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.
 | Key | Used by | Meaning |
 |---|---|---|
 | `description` | all | What the experiment is for, in a sentence or two (optional). |
-| `stage` | all | The stage this experiment runs: `filter`, `gap`, `vectors` or `steer`. The script refuses a file of another stage. |
+| `stage` | all | The stage this experiment runs: `filter`, `gap`, `vectors`, `steer` or `evaluate`. The script refuses a file of another stage. |
 | `model` | all | A key of `config/models.yaml` (`qwen3-32b`), never a Hugging Face id. |
 | `tag` | all | The run's tag: the run folder is `data/runs/<stage>/<date>_<model>_<tag>/`. |
 | `backend` | filter | `local` (the original weights on a GPU) or `openrouter` (hosted, costs money). |
@@ -24,14 +24,14 @@ python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.
 | `split` | gap, vectors, steer | The split's name (`v1`): `data/splits/<name>/`. |
 | `gap_run` | vectors | The gap run whose margins weight the `wmean` vectors, by run id (`gap/<run id>`). Optional. |
 | `vectors_run` | steer | The vectors run, by run id (`vectors/caa/<run id>`). |
-| `papers` | all | Which papers: `limit` (N papers evenly spaced, or N per split group; `null` = all) and, for gap and steer, `splits` (the split groups; exactly one for steer). |
+| `papers` | all | Which papers: `limit` (N papers evenly spaced, or N per split group; `null` = all); for gap, `splits` (the split groups); for steer, `parts` (e.g. `[tune]`) and `groups` (a list, or `{group: limit}` for that many papers per group, evenly spaced through the group). |
 | `filter_run` | gap, label, steer | The filter run (open answers, multiple choice) by run id (`filter/<run id>`). |
 | `label_run` | split, evaluate | The label run by run id (`label/<run id>`). |
-| `vectors_runs` | steer | A list of vectors runs by run id (`vectors/caa/<run id>`, `vectors/open_answer/<run id>`); every stored vector carries its kind. |
+| `vectors_runs` | steer, vectors | A list of vectors runs by run id (`vectors/caa/<run id>`, `vectors/open_answer/<run id>`); every stored vector carries its kind. For a vectors run: the runs whose vectors are compared with this run's (cosines between methods). |
 | `from_run` | steer | The screen run this run continues (its `kept_settings.json`), by run id. |
 | `steer_runs` | evaluate | The steer runs to evaluate, by run id. |
 | `prereg` | evaluate | The pre-registration file whose sha256 is recorded (docs/discussions/caa/prereg.md). |
-| `grid` | all | The stage's own settings for this run: `mc_modes`, `n_shuffles` (filter, old path), `kinds`, `orders`, `batch_size`, `mc_batch_size`, `noise_rerun`, `noise_batch_size` (filter, measure path of plan v3), `workers` (filter on OpenRouter), `batch_size` (gap), `variants` (vectors), `vectors`, `layers`, `alphas`, `positions` (steer). |
+| `grid` | all | The stage's own settings for this run: `mc_modes`, `n_shuffles` (filter, old path), `kinds`, `orders`, `batch_size`, `mc_batch_size`, `noise_rerun`, `noise_batch_size` (filter, measure path of plan v3), `workers` (filter on OpenRouter), `batch_size` (gap), `method`, `aggregations`, `wmean_taus`, `n_shuffled`, `n_typical_papers`, `n_states_controls`, `split_half_repeats` (vectors); `mode`, `methods`, `aggregations`, `layers`, `alphas` (`multiples` or a list), `alpha_multiples`, `positions`, `positions_for_top`, `signs`, `settings`, `n_random_controls`, `n_shuffled_controls`, `batch_size`, `keep` (steer; see its README); `n_permutations`, `n_bootstrap`, `n_null_teams` (evaluate). |
 
 ## Checks before a run
 

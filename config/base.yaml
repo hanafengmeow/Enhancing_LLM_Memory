@@ -67,18 +67,30 @@ label:                             # one label per paper from the filter and gap
   known_positive_min_pass_rate: 0.90   # at least this share of guard papers (recalled, R2) must pass, else the question or the letter reading is broken
   recall_failure_threshold: 0.5    # HR2 above this = recall fails: R0 (M = 0), R1 (M >= 1 and HR2 > 0.5); R2 = HR2 <= 0.5 (guard)
 
-vectors:                           # Step 2
-  # CAA (contrastive activation addition) methods, the default (stages/vectors/methods/):
-  #   one_swap    MC with 2 options: true list vs the true list with ONE name swapped (same_field_swap distractor)
-  #   all_swap    MC with 2 options: true list vs a list with ALL names swapped (random_field distractor)
-  # Not CAA, never built by default and never in the same run as CAA:
-  #   open_names  ("contrast B") open answer replayed: first token of each name, matched minus hallucinated.
-  #               Only on purpose, in its own run: --variants open_names --tag open_names
-  variants: [one_swap, all_swap]
+vectors:                           # Step 2 (plan v3 step 4): one method per run (stages/vectors/methods/)
+  #   c1  CAA: the 2-option multiple-choice contrast on the team-kind false lists -> data/runs/vectors/caa/
+  #   c2  the open-answer contrast: the true list vs the same false teams written as the answer -> data/runs/vectors/open_answer/
+  #   open_names (C3, "contrast B") is parked: importable, never default (docs/discussions/iti/)
+  method: c1                       # the default method of scripts/vectors/build.py
   aggregations: [mean, wmean, median, pca]
-  n_random_controls: 3
+  wmean_taus: [0.5, 1, 2]          # wmean weights exp(margin_all / tau): the smallest tau keeping the effective number of papers >= half
+  n_shuffled: 10                   # label-shuffled controls (each paper's difference times a random +1 / -1, seeds 1..n)
+  n_typical_papers: 200            # papers whose open prompts and own answers give the typical hidden-state norm per layer
+  n_states_controls: 200           # tune control papers whose states are kept for the separation check (all tune targets are kept)
+  split_half_repeats: 20           # repeats of the split-half stability check
 
-steer:                             # Step 3
-  layers: every_4th                # which layers to try on the tune split ("every_4th", "all", or a list)
-  alphas: [1, 2, 4, 8]             # the vector is multiplied by alpha (alpha 0 = no steering, always run)
-  positions: all                   # "all" positions, or "generated_only" (prompt untouched)
+steer:                             # Step 3 (plan v3 steps 5-8): the grid comes from the experiment file; these are the defaults
+  position: p1_and_generated       # where the push is added (llm/hooks.py POSITION_MODES)
+  alpha_multiples: [0.5, 1, 2, 4]  # alphas per layer = these x the natural relative norm of the C1 mean vector at that layer
+  alpha_reference: {method: c1, aggregation: mean}   # the vector whose natural relative norm anchors the alpha grid
+  n_random_controls: 10            # random directions per (layer, alpha, position) cell, seeds 1..n
+  n_shuffled_controls: 0           # label-shuffled vectors per cell and method (from the vectors runs)
+  batch_size: 32                   # rows per forward pass (score path: candidates x settings; generate path: papers)
+  max_new_tokens_first_name: 10    # the first-name mode (S3): enough for one name
+  keep: {metric: margin_all, beats_all_controls: true, top_cells: null, top_settings: null}   # the default keep rule (report.py)
+
+evaluate:                          # Step 4 (plan v3 step 9), CPU
+  n_permutations: 10000            # paired permutation tests (sign flips over papers)
+  n_bootstrap: 2000                # bootstrap resamples for the confidence intervals
+  n_null_teams: 10                 # null teams per paper for the chance-corrected M (same field and bin)
+  # The metrics tested are the answer panel plus m_chance (stages/evaluate/results.py METRIC_COLUMNS).

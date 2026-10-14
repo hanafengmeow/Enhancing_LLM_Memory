@@ -1,75 +1,96 @@
-# vectors (Step 2) -- steering vectors from the build papers
+# vectors (Step 2; plan v3 step 4) -- one method's steering vectors from the build papers
 
 ## What it does
 
-1. For every **contrast method** chosen (`config/base.yaml -> vectors.variants`), one difference
-   vector ("diff") per build paper: the hidden state when the model is in a "knows / recalls"
-   state minus the state in a "does not know / makes up" state, at every layer (the output of
-   every decoder layer).
-2. Four **aggregations** of the diffs per method: `mean`, `wmean` (weight `exp(margin)` from a gap
-   run: a true list the model almost said counts more; equal weights without a gap run), `median`
-   (element-wise, robust to odd papers), `pca` (first principal component of the centred diffs
-   per layer, sign aligned with the mean, scaled to the mean's norm).
-3. **Control**: random vectors with the same norm per layer as the first mean vector (seeds
-   42 + k). The old team's cross-paper vector (mean state of the already_right papers minus the
-   unknown papers) is not built, not even as a control: it mixes "knowing" with everything else
-   that differs between the two groups (decision 2026-10-13).
+One run builds the vectors of **one method** (plan v3, section 6.1) from the target papers of the
+`build` part of a split made from a label run, keeps the contrast states of the tune papers, aggregates
+the differences four ways, adds label-shuffled controls, measures the typical hidden-state norm and
+runs the CPU checks of section 6.3. Every vector is stored at unit length per layer with its natural
+norm recorded, so the steer stage's alpha means the same push for every vector and control.
 
-One file per method in `methods/` (registry in `methods/__init__.py`). **CAA** (contrastive activation
-addition) is the 2-option MC contrast: `one_swap` and `all_swap`. They are the default (`base.yaml ->
-vectors.variants`). `open_names` ("contrast B") is **not CAA**: it is built only when named, and only
-in a run of its own (`--variants open_names --tag open_names`); mixing it with CAA in one run stops
-the script, and the steer stage leaves its vectors out unless they are named with `--vectors`.
-
-| Method | File | Texts | Token position | Diff |
+| Method | File | Texts per paper | State read at | Difference |
 |---|---|---|---|---|
-| `one_swap` (CAA) | mc_contrast.py (`distractor: same_field_swap`) | 2-option MC question (true list vs the true list with ONE name replaced), chat template, answer letter written: (true,false)+A, (true,false)+B, (false,true)+B, (false,true)+A | the LAST token (the answer letter) | (h1 - h2) + (h3 - h4): right answer minus wrong answer, both option orders |
-| `all_swap` (CAA) | mc_contrast.py (`distractor: random_field`) | the same with a list where EVERY name is replaced | the LAST token | same |
-| `open_names` ("contrast B", not CAA, off by default) | open_names.py | the model's own filter-stage open answer replayed (teacher forcing) | the FIRST token of each name in the answer | mean over matched names minus mean over hallucinated names (names labelled with the shared scorer); papers need >= 1 of each |
-| `random` (control) | random_control.py | -- | -- | Gaussian, same norm per layer as the first mean vector |
+| `c1` = CAA | methods/mc_contrast.py | 12: for each of the 3 team-kind false lists of its item, the 2-option question (`config/prompts/mc_2option.txt`, both options "initial. surname" via `names.format_list`) with the letter written: (true=A, "A"), (true=A, "B"), (true=B, "B"), (true=B, "A") | the letter (last token), every layer | per false list (t1 - t2) + (t3 - t4); the paper's difference = the mean over its false lists = `2 * (pos - neg)` |
+| `c2` = open answer | methods/open_answer.py | 4: the open question + a list in the shared format + the end-of-turn token; the true list and the same 3 false teams | every `;` of the list and the end token, averaged | `pos - neg` = true text minus the mean of the 3 false texts |
+| `open_names` (C3, parked) | methods/open_names.py | the model's own answer replayed | first token of each name | matched minus made-up names; never built by default |
 
-The false list of `one_swap` / `all_swap` is the first wrong option of the prepared MC item.
+Aggregations (`methods/aggregation.py`, plan v3 section 6.2; float32 accumulation over bf16 differences):
+`mean`; `wmean` (weight `exp(margin_all / tau)` from the label run, tau the smallest of `vectors.wmean_taus`
+keeping the effective number of papers at or above half; a paper without a margin gets the median);
+`median` (per coordinate, the true median for even counts); `pca` (RepE: unit-normalised differences,
+random sign flips, first principal component, sign aligned with the mean; its natural norm is the mean
+absolute projection of the differences onto it). Shuffled controls: each paper's difference times a
+random +1 / -1 (seed k = 1..`n_shuffled`), then the mean (kind `shuffled`).
+
+Worked example (`c1`, one build paper with true list `S. Wu; J. Park` and false list `A. One; B. Two`):
+text 1 asks "A: S. Wu; J. Park / B: A. One; B. Two" and writes "A" (right), text 2 the same question with
+"B" (wrong), text 3 "A: A. One; B. Two / B: S. Wu; J. Park" with "B" (right), text 4 with "A" (wrong).
+The states at the letter give `(h1 - h2) + (h3 - h4)`; the same for the other two false lists, averaged.
+With 600 such papers the `mean` vector at layer 28 may have natural norm 3.2 while the typical hidden
+state there has norm 40: the relative norm 0.08 is the "push the data suggests" (alpha = 1 x 0.08 in
+the steer stage).
 
 ## Reads
 
 | Input | What |
 |---|---|
-| `data/splits/<name>/split.csv` | The build papers, through `stages/split/results.py`. |
-| the filter run's `open_results.jsonl` | The model's own answers for `open_names` (`--answers-run`, default the split's source run), through `stages/filter/results.py`. |
-| `data/prepared/mc_same_field_swap.jsonl`, `mc_random_field.jsonl` | The false lists of `one_swap` and `all_swap`, through `stages/prepare/results.py`. |
-| a gap run (optional, `--gap-run gap/<run id>`) | The margins that weight `wmean`, through `stages/gap/results.py`. |
+| `data/splits/<name>/split.csv` (`--split-tag`, default `v2`) | A split from a label run: the `build` targets (vectors), the `tune` targets and a sample of `tune` controls (states), through `stages/split/results.py`. |
+| `data/runs/label/<run id>/paper_labels.csv` (`--label-run`, default the split's label run) | `margin_all` (the wmean weights) and `mc_team_outcome` (the strong subset of the checks), through `stages/label/results.py`. |
+| `data/prepared/mc_team.jsonl` | The true list and the 3 team-kind false lists of every paper (options already in the shared format), through `stages/prepare/results.py`. A paper without an item is skipped and counted. |
+| `data/prepared/papers_9108.csv` | Titles and years. |
+| other vectors runs (`vectors_runs:` / `--compare-runs`, optional) | Their vectors, for the cosines between methods. |
+| `config/base.yaml -> vectors`, `model.max_new_tokens`, `seed` | Aggregations, taus, counts, repeats; the answer length of the typical-norm generation. |
 
-Every upstream run is checked before the model is loaded (exists, complete, same model; a smoke
+The split, the label run and the compared runs are checked first (exist, complete, same model; a smoke
 test only warns about another model).
 
 ## Writes
 
-`data/runs/vectors/caa/<date>_<model>_<tag>/` (the CAA methods of one run and the controls built
-against them; a run of `open_names` alone goes to `data/runs/vectors/open_names/`, never to `caa/`; tag `full`, or `smoke<N>` with `--limit N`):
+`data/runs/vectors/caa/<date>_<model>_<tag>/` for `c1`, `data/runs/vectors/open_answer/...` for `c2`
+(decision 2026-10-08; tag `full`, or `smoke<N>` with `--limit N`):
 
 | File | Content |
-|------|---------|
-| `diffs_<variant>.pt` | `paper_ids`, `diffs` = float16 tensor `[n_build_papers, n_layers, d_model]`, `skipped`, `position`. Git-ignored (large). |
-| `vectors_<variant>_<agg>.pt` | `vector` = float32 tensor `[n_layers, d_model]`, plus `variant`, `aggregation`, `n_papers`, `position`, `weights`. |
-| `vectors_random<k>.pt` | Random control, seed `42 + k`. |
-| `norms.csv` | One row per layer, one column per vector: its L2 norm. |
-| `run.json`, `README.md` | Run card (settings, upstream runs, counts) and description. |
+|---|---|
+| `diffs_<method>.pt` | `paper_ids`, `groups`, `skipped`, `n_fallback`, `position`, `diff` = bf16 `[n_build_papers, n_layers, d]`. Resumable (saved every 25 papers). Git-ignored. |
+| `states_tune.pt` | The same for the tune papers with `pos` and `neg` (bf16) instead of `diff`, for the separation check. |
+| `vectors_<aggregation>.pt` | kind `real`: `vector` float32 `[n_layers, d]` at unit length per layer, `natural_norm` `[n_layers]`, `method`, `kind`, `aggregation`, `seed` 0, `n_papers`; wmean also `tau`, `n_eff`, `n_missing`; pca `pca_seed`. |
+| `vectors_shuffled<k>.pt` | kind `shuffled`, seed k, aggregation `mean`, plus the `signs` used. |
+| `manifest.csv` | one row per vector file and layer (below). The steer stage selects vectors by `kind`, `method`, `aggregation`, `seed`. |
+| `typical_norm.csv` | one row per layer (below). |
+| `checks.csv` | one row per check and layer (below). |
+| `run.json`, `README.md` | the run card (settings, label run, compared runs, counts) and the generated description. |
 
 ## Metrics
 
 | Column | File | Meaning |
 |---|---|---|
-| `layer` | norms.csv | Decoder layer (0 = the first). |
-| `<variant>_<aggregation>`, `random<k>` | norms.csv | One column per vector: its L2 norm at that layer. |
+| `file` | manifest.csv | The vector file (`vectors_mean.pt`, `vectors_shuffled3.pt`, ...). |
+| `method` | manifest.csv, checks.csv | `c1` or `c2`. |
+| `aggregation` | manifest.csv, checks.csv | `mean`, `wmean`, `median`, `pca` (a shuffled vector: `mean`). |
+| `kind` | manifest.csv, checks.csv | `real` (built from the labels) or `shuffled` (sign-flipped differences). |
+| `seed` | manifest.csv, checks.csv | The sign-flip seed of a shuffled vector; 0 for a real one. |
+| `n_papers` | manifest.csv | Build papers the vector was aggregated from. |
+| `layer` | manifest.csv, typical_norm.csv, checks.csv | Decoder layer (0 = the first); the vector is added to that layer's output. |
+| `natural_norm` | manifest.csv | The vector's L2 norm at that layer before scaling to 1 (pca: the mean absolute projection of the differences onto the direction). |
+| `typical_norm` | typical_norm.csv | Median L2 norm of the hidden state at the last prompt token and at the generated positions of `n_typical_papers` open prompts, pooled: the unit of the steer stage's alpha (`alpha_abs = alpha x typical_norm`). |
+| `last_prompt` | typical_norm.csv | The median over the last prompt tokens alone. |
+| `generated` | typical_norm.csv | The median over the generated positions alone (empty when no answer had a token). |
+| `n_positions` | typical_norm.csv | Positions behind `typical_norm` (last prompt tokens + generated positions). |
+| `check` | checks.csv | `split_half`, `separation`, `cosine_aggregations` or `cosine_methods` (defined in `checks.py`). |
+| `subset` | checks.csv | split_half: `all` build papers or `strong` (a = 4) only; separation: `tune_target` or `tune_control`; else empty. |
+| `value` | checks.csv | The check's value at that layer: a cosine (split_half, averaged over the repeats; cosines), or a separation rate (share of papers with `(pos - neg) . v > 0`; 0.5 = chance). |
+| `n` | checks.csv | Repeats (split_half), papers (separation), build papers (cosines). |
+| `other` | checks.csv | The second aggregation (cosine_aggregations), `<run ref>:<aggregation>` (cosine_methods), `strong` for a separation rate of the vector built from the strong build papers only; else empty. |
 
 ## How to run
 
 GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test with the small model first:
 
 ```bash
-python scripts/vectors/build.py --model qwen3-0.6b --limit 5 --tag smoke --gap-run gap/<date>_qwen3-0.6b_smoke
-python scripts/vectors/build.py --model qwen3-32b --gap-run gap/<date>_qwen3-32b_full
+python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml --model qwen3-0.6b --limit 5
+python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml                       # c1 -> vectors/caa/
+python scripts/vectors/build.py --exp config/experiments/vectors_v3_open_answer.yaml               # c2 -> vectors/open_answer/
 ```
 
-Resumable: the diffs are saved every 25 papers and the same command continues. Memory: the states
-kept are small (no computation graph); 32B in bfloat16 needs about 65 GB on the GPU.
+Resumable: the differences and states are saved every 25 papers and the same command continues. The
+aggregations, norms and checks are recomputed at the end of every run.
