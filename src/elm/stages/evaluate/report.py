@@ -32,10 +32,13 @@ def prereg_entry(prereg: str | Path | None) -> dict:
 
 
 def headline_row(main: pd.DataFrame, prereg: dict | None):
-    """The row of the target-group Info test the headline is about: the pre-registered setting when it
-    was tested, else the setting with the largest effect; None without rows."""
+    """The row of the target-group Info test the headline is about, taken from the LAST steer run named in
+    the config (the held-out test run when tune and test are evaluated together): the pre-registered setting
+    when it was tested there, else the setting with the largest effect; None without rows."""
     if not len(main):
         return None
+    if "run" in main.columns:
+        main = main[main["run"] == main["run"].drop_duplicates().iloc[-1]]
     wanted = (prereg or {}).get("setting_id")
     named = main[main["setting_id"] == wanted] if wanted else main.iloc[:0]
     return named.iloc[0] if len(named) else main.sort_values("statistic", ascending=False).iloc[0]

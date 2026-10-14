@@ -45,7 +45,8 @@ def test_summary_table_card_and_readme(measured, capsys):
     assert card["status"] == "complete" and card["n_papers"] == N and card["mc_kinds"] == ["team"] and card["n_orders"] == 4
     assert card["requests"] == {"ok": {"open": N, "mc": {"team": N * 4}, "noise": 2}, "expected": card["expected"]}
     assert len(card["result_sentences"]) == 3 and "batching noise" in card["result_sentences"][2]
-    assert [e["file"].split("/")[-1] for e in card["inputs"]] == ["papers_9108.csv"]   # mc_team.jsonl is not on disk
+    inputs = [e["file"].split("/")[-1] for e in card["inputs"]]
+    assert inputs[0] == "papers_9108.csv" and set(inputs) <= {"papers_9108.csv", "mc_team.jsonl", "mc_team_b.jsonl"}   # the item files are listed when they exist on disk
     assert [e["file"].split("/")[-1] for e in card["prompts"]] == ["open_question.json", "mc_recognition.txt"]
     readme = (measured / "README.md").read_text(encoding="utf-8")
     for part in ("measure path", "## Result in 3 sentences", "### Columns of `mc_results.jsonl`", "| `own_first_name` |",

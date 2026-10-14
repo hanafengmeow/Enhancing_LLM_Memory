@@ -60,3 +60,19 @@ def test_proxy_sentences_say_null_correlations_and_the_no_spread_reason():
              "line": "top-4 by S2 contains the top-2 by delta Info: no (no spread of delta Info: no setting changed generation)"}
     s = report.proxy_sentences(proxy)
     assert "delta Info n/a" in s[0] and "(12 real)" in s[0] and "reason: no spread" in s[2] and "mode first_name" in s[2]
+
+
+def test_headline_row_comes_from_the_last_steer_run_named():
+    """With tune and test evaluated together the headline must describe the held-out test run (the last run
+    in the config), not the tune run that selected the setting."""
+    import pandas as pd
+    main = pd.DataFrame([
+        {"run": "steer/tune", "setting_id": "real-c1-mean-L4-a0.1-p1gen-plus", "statistic": 0.9, "n": 35},
+        {"run": "steer/tune", "setting_id": "real-c2-pca-L8-a0.2-p1gen-plus", "statistic": 0.5, "n": 35},
+        {"run": "steer/test", "setting_id": "real-c2-pca-L8-a0.2-p1gen-plus", "statistic": 0.1, "n": 18},
+        {"run": "steer/test", "setting_id": "real-c1-mean-L4-a0.1-p1gen-plus", "statistic": 0.3, "n": 18},
+    ])
+    row = report.headline_row(main, {"setting_id": "real-c2-pca-L8-a0.2-p1gen-plus"})
+    assert row["run"] == "steer/test" and row["n"] == 18 and row["statistic"] == 0.1
+    best = report.headline_row(main, None)
+    assert best["run"] == "steer/test" and best["setting_id"] == "real-c1-mean-L4-a0.1-p1gen-plus"
