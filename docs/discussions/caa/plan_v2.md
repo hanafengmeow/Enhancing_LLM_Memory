@@ -1,6 +1,7 @@
 # CAA experiment, plan v2: overview
 
-**Status: Proposed (assistant, 2026-10-13), not decided.** Nothing in this plan has run. The user decides the
+**Status: Proposed (assistant, 2026-10-13), not decided; being refocused** (user, 2026-10-13: it drifted toward measuring
+recognition; steering only, no teammate coordination). Nothing in this plan has run. The user decides the
 points in section 9 before any code is written. This version revises the draft that eight expert auditors
 reviewed on 2026-10-13, and was then checked for consistency by a review agent (record:
 [audit_2026-10-13.md](audit_2026-10-13.md)).

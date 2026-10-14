@@ -30,14 +30,11 @@
 
 ## Next
 1. CAA redesign (user, 2026-10-13): the first CAA experiment is redone from scratch; the 10/8 cluster runs
-   were only a cluster test, not used. Plan v2 (docs/discussions/caa/, start at README.md) was revised after an
-   eight-auditor review and a consistency check the same day; it waits for the user's nine decisions
-   (plan_v2.md section 9). Nothing has run and no v2 code exists. After the OK: code in five streams
-   (background agents), a 30-minute speed test, then the measure stage; every GPU job is shown to the user first.
+   were only a cluster test, not used. Plan v2 (docs/discussions/caa/) drifted toward measuring recognition
+   (user, 10/13); a leaner, steering-focused version was proposed in chat on 10/13 and replaces plan v2 after
+   the user's OK. Nothing has run and no v2 code exists. Every GPU job is shown to the user first.
 2. The measure stage of plan v2 (new questions on the cluster for all 9,108 papers) replaces the plain Step 1 run
    (config/experiments/filter_cluster_full.yaml) if the user approves plan v2.
-3. Agree with Minyan before the measure stage is submitted: the proposal gives recognition measurement to
-   Minyan, and the measure stage runs levels L1-L2 of that ladder (plan_v2_files_and_reuse.md section 8).
 
 ## Later (not CAA)
 Parked topics, one folder each, with what was decided and what is open: docs/discussions/README.md

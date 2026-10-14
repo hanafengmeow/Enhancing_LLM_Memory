@@ -28,3 +28,5 @@ history keeps every old version (`git log -p docs/decisions.md`). Tentative deci
 | 2026-10-13 | ITI is not deprioritised; it is parked until the CAA redesign is done (docs/discussions/iti/). | The proposal promises it and the user wants it. |
 | 2026-10-13 | Code and results are in the private GitHub repo hanafengmeow/Enhancing_LLM_Memory; run.json records the commit. | History, undo, and moving code to the cluster. |
 | 2026-10-13 | docs/decisions.md keeps current decisions only; old versions live in git. | One place for what is true now. |
+| 2026-10-13 | Scope: this work covers steering only. Plans do not include or coordinate with the teammates' directions (recognition measurement and generate-then-select; J-Lens). | User: "我们不管 minyan 我们只做 steering 相关的东西". |
+| 2026-10-13 | The research question stays as framed: does steering make the model say authors it knows but cannot say, where "knows but cannot say" = the open answer is wrong and the multiple-choice question is right. The multiple-choice check is a tool for choosing papers, improved only as far as steering needs. | User: plan v2 drifted toward studying why the model picks the right list. |

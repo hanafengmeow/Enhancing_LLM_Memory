@@ -1,8 +1,9 @@
 # CAA: the first steering experiment, redesigned (current focus)
 
-**Status (2026-10-13):** plan v2 written after an eight-auditor review and checked by a consistency-review agent;
-waiting for the user's nine decisions
-([plan_v2.md](plan_v2.md), section 9). Nothing has run and no v2 code exists yet.
+**Status (2026-10-13):** plan v2 was written after an eight-auditor review, then judged by the user to have drifted
+toward measuring recognition instead of testing steering. A leaner, steering-focused version was proposed in chat
+on 2026-10-13 and will replace plan v2 after the user's OK; its nine decisions are withdrawn. The teammate
+coordination in plan v2 is dropped (user: steering only). Nothing has run and no v2 code exists yet.
 
 | File | What |
 |---|---|
