@@ -1,14 +1,15 @@
-"""One-minute check that the environment, the GPU and the model cache work: the versions, the GPU,
-the load time and one open answer (the project's own prompt, authorship/questions/open.py).
+"""A short check that the environment, the GPU and the model cache work: the versions, the GPU, the load
+time (Qwen3-32B: 2.5 to 11 minutes so far) and one open answer (the project's own prompt,
+authorship/questions/open.py).
 
-    python scripts/cluster/check_gpu.py [MODEL]      (MODEL: a config/models.yaml name, default qwen3-0.6b;
+    python scripts/cluster/check_gpu.py [MODEL]      (MODEL: a config/models.yaml name, default qwen3-32b;
                                                       a Hugging Face id is loaded only when the name is unknown)
 """
 import argparse
 import time
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("model", nargs="?", default="qwen3-0.6b", help="a model name from config/models.yaml (e.g. qwen3-32b)")
+ap.add_argument("model", nargs="?", default="qwen3-32b", help="a model name from config/models.yaml (default qwen3-32b)")
 name = ap.parse_args().model
 
 import torch  # noqa: E402  (after the arguments, so --help is instant)

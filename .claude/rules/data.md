@@ -27,5 +27,5 @@ paths:
 ## Columns and metrics
 - Every column a stage writes is explained in the "Metrics" table of that stage's README.md or, for shared metrics, in src/elm/authorship/metrics/README.md. The architecture test fails otherwise.
 
-## Cluster copies
-- Run folders made on the cluster leave scratch as soon as the job ends: ALL of /scratch is deleted on the first Tuesday of every month (RC scratch policy).
+## Cluster runs
+- Run folders made on the cluster are written in the cluster's git clone (home folder, never purged) and reach GitHub through git: the job commits and pushes them, or the next push_results.py --sync does (docs/cluster.md e). Files over 95 MB and the git-ignored tensors stay in that clone; copy them to the laptop with rsync when needed. A file over 95 MB is listed in its run's not_in_git.txt (written by common/publish.py), and check_upstream refuses that run wherever the file is missing.

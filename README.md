@@ -75,7 +75,7 @@ On the cluster (the answers later stages reuse must come from the original weigh
 [docs/cluster.md](docs/cluster.md). In short, on a login node:
 
 ```bash
-scripts/cluster/submit.sh --hours 1 --name smoke scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --model qwen3-0.6b --limit 5
+scripts/cluster/submit.sh --hours 1 --name smoke scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter
 scripts/cluster/submit.sh --chain 4 --mail --name filter_cluster_full scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml
 ```
 
@@ -107,13 +107,13 @@ from `config/models.yaml`), `--tag`, `--run-dir` (continue a run from another da
 Before loading the model they check every upstream run (the split's source run, the gap run, the
 vectors run): it must exist, be complete and come from the same model (a smoke test only warns
 about another model). Every run is resumable and writes a run folder with `run.json` and
-`README.md`, listed in `data/INDEX.md`. Smoke test with the small model first (minutes; the numbers
-mean nothing, it checks the plumbing):
+`README.md`, listed in `data/INDEX.md`. Smoke test first, on the real model with a few papers and its
+own tag (about 15 GPU minutes, mostly loading Qwen3-32B; it checks the plumbing and that the answers parse):
 
 ```bash
-python scripts/gap/run.py       --model qwen3-0.6b --limit 5 --tag smoke
-python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml   --model qwen3-0.6b --limit 5
-python scripts/steer/run.py     --exp config/experiments/steer_v3_screen_a.yaml --model qwen3-0.6b --limit 3
+python scripts/gap/run.py       --exp config/experiments/gap_v3_candidates.yaml --limit 5 --tag smoke-gap
+python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml   --limit 5 --tag smoke-caa
+python scripts/steer/run.py     --exp config/experiments/steer_v3_screen_a.yaml --limit 3 --tag smoke-screen-a
 ```
 
 On the cluster, replace `python` with `scripts/cluster/submit.sh [--chain N] --name NAME` in the same

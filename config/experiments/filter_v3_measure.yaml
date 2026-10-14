@@ -1,7 +1,7 @@
 # Plan v3 step 1 (measure) on the Explorer cluster with the original Qwen3-32B weights. Not run yet.
 #   scripts/cluster/submit.sh --chain N --name filter_v3_measure scripts/filter/run_local.py \
 #       --exp config/experiments/filter_v3_measure.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 5 (its run is tagged smoke5).
+# Smoke test first: the same command plus --limit 5 --tag smoke-<name> (Qwen3-32B).
 # Needs data/prepared/mc_team.jsonl and mc_team_b.jsonl (scripts/prepare/build_team_items.py).
 description: >
   Measure every paper once, unsteered: the open question in batches (greedy, 96 tokens, scored with the

@@ -1,7 +1,7 @@
 # Plan v3 step 5, screen A (plan_v3.md section 7): the fast score of every setting, with 10 random
 # directions per (layer, strength) cell shared by all vectors.
 #   scripts/cluster/submit.sh --chain 3 --name steer_v3_screen_a scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 3 (its run is tagged smoke3_score).
+# Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Needs: the two vectors runs (vectors_v3_caa.yaml, vectors_v3_open_answer.yaml), split v2, candidates.jsonl,
 # and the cluster filter run (the model's own first name, for own_margin).
 #

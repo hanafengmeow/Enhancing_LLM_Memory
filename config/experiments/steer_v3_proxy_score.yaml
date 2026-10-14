@@ -2,7 +2,7 @@
 # on a small explicit grid, so that part 2 (steer_v3_proxy_answers.yaml) and the evaluate stage can test
 # whether S2 ranks settings the way full generation does, before the screen spends its GPU hours on S2.
 #   scripts/cluster/submit.sh --hours 3 --name steer_v3_proxy_score scripts/steer/run.py --exp config/experiments/steer_v3_proxy_score.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 3 (its run is tagged smoke3_score).
+# Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Needs: the two vectors runs (vectors_v3_caa.yaml, vectors_v3_open_answer.yaml), split v2, candidates.jsonl,
 # and the measure run of step 1 (the model's own first name, for own_margin).
 # Keep rule `spread` (steer/keep.py): from the ranking of the real settings by the margin_all effect on the

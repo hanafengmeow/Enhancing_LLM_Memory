@@ -27,7 +27,7 @@ For every proposal, plan, experiment design and answer about the research. Sourc
 ## Before running
 - Fix the selection rule (vector, layer, strength, position, metric) and the success threshold before seeing results; select on tune, confirm once on test. (2026-10-13: Nosek et al. 2018; Gelman & Loken 2013)
 - Estimate the smallest effect the data can detect (sizes, label noise); if the expected effect is smaller, enlarge the data or do not run. (2026-10-13: Card et al. 2020)
-- Check feasibility (GPU memory, time per item x items, queue, scratch purge) and run the smallest version that answers the question; smoke-test that strength 0 reproduces the unsteered output and that outputs parse. (2026-10-13: Karpathy 2019; Dodge et al. 2019)
+- Check feasibility (GPU memory, time per item x items, queue, storage: home 75 GB, the course folder deleted when the course closes) and run the smallest version that answers the question; smoke-test that strength 0 reproduces the unsteered output and that outputs parse. (2026-10-13: Karpathy 2019; Dodge et al. 2019)
 
 ## After results
 - Read raw outputs and per-paper effects before averages; report the spread and the share of papers that move the wrong way. (2026-10-13: Karpathy 2019; Tan et al. 2024)

@@ -1,7 +1,7 @@
 # Plan v3 step 7, tune (plan_v3.md section 7): full answers for the best 3 settings of screen B, each with
 # -v, no push, 5 random and 5 shuffled controls at its layer and strength, on every tune paper.
 #   scripts/cluster/submit.sh --chain 2 --name steer_v3_tune scripts/steer/run.py --exp config/experiments/steer_v3_tune.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 3.
+# Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Every metric of section 8 is recorded (answers.jsonl + summary_answers.csv); the rule that picks the one
 # setting and the test's success criterion are written into docs/discussions/caa/prereg.md with the user
 # after these results are read (decision 2026-10-14). The keep rule below only orders the settings by the

@@ -114,9 +114,9 @@ row 0 is "S. Wu;" (offsets [[0, 4]], the same first number), row 1 is "J. Park;"
 GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test with the small model first:
 
 ```bash
-python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml --model qwen3-0.6b --limit 5   # candidates path, smoke test
+python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml --limit 5 --tag smoke-gap   # candidates path, smoke test (Qwen3-32B)
 python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml                                # all papers with candidates
-python scripts/gap/run.py --model qwen3-0.6b --limit 5 --tag smoke                                       # old path (split v1)
+python scripts/gap/run.py --limit 5 --tag smoke                                                          # old path (split v1)
 ```
 
 `filter_run` in the experiment file (or `--filter-run filter/<run id>`) names the measure run whose

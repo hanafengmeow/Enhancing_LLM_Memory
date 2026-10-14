@@ -149,6 +149,12 @@ def test_make_checks_the_upstream_runs_and_never_rewrites_a_finished_run(toy):
         pipeline.make(toy.filter_run, out_dir=out, papers=toy.papers)
 
 
+def test_a_gap_run_without_its_candidate_rows_stops_the_labels(toy):
+    empty_gap = toy.write_run(toy.dir / "gap_empty", {})     # e.g. candidate_logp.jsonl too big for git and not copied
+    with pytest.raises(runs.UpstreamError, match="no candidate rows"):
+        pipeline.make(toy.filter_run, gap_run=empty_gap, out_dir=toy.dir / "x", papers=toy.papers)
+
+
 def test_first_is_any_true_from_the_row_or_from_the_names():
     assert pipeline.first_is_any_true({"first_is_any_true": 1}) == 1
     assert pipeline.first_is_any_true({"first_is_any_true": 0.0, "names": ["A"], "hallucinated": []}) == 0

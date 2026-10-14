@@ -121,7 +121,7 @@ test only warns about another model).
 GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test with the small model first:
 
 ```bash
-python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml --model qwen3-0.6b --limit 5
+python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml --limit 5 --tag smoke-caa
 python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml                       # c1 -> vectors/caa/
 python scripts/vectors/build.py --exp config/experiments/vectors_v3_open_answer.yaml               # c2 -> vectors/open_answer/
 ```

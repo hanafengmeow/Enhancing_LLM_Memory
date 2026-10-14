@@ -8,7 +8,7 @@ Every GPU script takes it with `--exp`; a flag given on the command line overrid
 
 ```bash
 python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml
-python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --model qwen3-0.6b --limit 5   # smoke test
+python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter   # smoke test (Qwen3-32B)
 ```
 
 ## Keys
@@ -40,9 +40,10 @@ that each upstream run (and the split's source run) exists, is complete (`status
 `run.json`) and used the same model as this experiment (by model name: `qwen/qwen3-32b` on OpenRouter
 and `Qwen/Qwen3-32B` on the cluster are both `qwen3-32b`; an upstream run from OpenRouter gets a
 warning). If not, it prints a warning and stops. A smoke test (`--limit` on the command line) only
-warns about another model and does not take the file's `tag` (its run is tagged `smoke<N>`), so the
-documented smoke test -- the same command plus `--model qwen3-0.6b --limit 5` -- runs against the
-real upstream runs without touching the real run's folder.
+warns about another model and does not take the file's `tag` (without `--tag` its run is tagged `smoke<N>`), so
+the documented smoke test -- the same command plus `--limit 5 --tag smoke-<name>`, on Qwen3-32B since the 0.6B
+model is no longer kept (2026-10-14) -- runs against the real upstream runs without touching the real run's
+folder. Its own tag keeps two smoke tests of one stage on one day in different folders.
 
 The run's `run.json` records the experiment file and its sha256 (`experiment`).
 

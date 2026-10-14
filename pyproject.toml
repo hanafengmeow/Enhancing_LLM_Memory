@@ -7,7 +7,8 @@ name = "elm"
 version = "0.1.0"
 description = "Enhancing LLM Memory: activation steering for long-tail authorship recall (NEU capstone)"
 requires-python = ">=3.11"
-# Exact versions: requirements.txt (laptop) and requirements-gpu.txt (GPU). Install the package itself with
+# Exact versions: requirements.txt (laptop) and scripts/cluster/elm.lock.txt (the cluster's GPU environment;
+# requirements-gpu.txt lists the GPU packages without versions). Install the package itself with
 #   .venv/bin/python -m pip install -e . --no-deps
 dependencies = [
     "numpy", "pandas", "pyyaml", "tqdm", "requests", "python-dotenv",

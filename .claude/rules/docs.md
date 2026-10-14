@@ -15,7 +15,7 @@ paths:
 | Shared metric definitions | src/elm/authorship/metrics/README.md |
 | What one run contains | that run's generated README.md |
 | Project overview, how to run, folder map (folders only, not files) | README.md |
-| Cluster layout | /scratch/feng.yi3/README.md and docs/cluster.md |
+| Cluster layout (where the clone, the environment, the models and the logs live) | docs/cluster.md |
 | How one experiment runs on the cluster, segment by segment (configs, commands, outputs, what to check before the next segment) | docs/runs/<experiment>.md (2026-10-14: user) |
 
 - Change a doc in the same change as the code it describes.

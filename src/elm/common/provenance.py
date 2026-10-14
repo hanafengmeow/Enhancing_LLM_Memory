@@ -1,0 +1,51 @@
+"""What made a run: the code version and the environment, recorded in every run.json by runs.write_run_card.
+
+    git_info()          git_commit: the last commit that changed code (anything outside data/), a laptop commit
+                        that is on GitHub; results commits never count (a sync may rebase them, which changes
+                        their ids). code_warning: uncommitted changes outside data/ (results and data/INDEX.md
+                        change during every run and are not code). In a cluster job also submitted_commit
+                        ($ELM_COMMIT, the code commit submit.sh pinned the job to)
+    environment_info()  torch_version, transformers_version and the GPU this process used
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from importlib import metadata
+
+from .config import ROOT
+
+COMMIT_ENV = "ELM_COMMIT"       # set by scripts/cluster/submit.sh: the commit the job was submitted from
+
+
+def git_info() -> dict:
+    """The code's commit, or null if the project is not a git repository (see the module docstring)."""
+    def git(*args):   # GIT_OPTIONAL_LOCKS=0: a status here never blocks another job's commit in the same clone
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=10,
+                              env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
+    submitted = {"submitted_commit": os.environ[COMMIT_ENV]} if os.environ.get(COMMIT_ENV) else {}
+    try:
+        if not (ROOT / ".git").exists():
+            return {"git_commit": None, **submitted,
+                    "code_warning": "the project is not a git repository: the code version is not recorded"}
+        commit = git("log", "-1", "--format=%H", "--", ".", ":(exclude)data").stdout.strip() or None
+        dirty = bool(git("status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)data").stdout.strip())
+        return {"git_commit": commit, **submitted,
+                "code_warning": "uncommitted code changes when the run card was written" if dirty else None}
+    except Exception as e:  # noqa: BLE001 - git missing or broken: record it, do not fail the run
+        return {"git_commit": None, **submitted, "code_warning": f"could not read git state: {e}"}
+
+
+def environment_info() -> dict:
+    """The torch and transformers versions (null when not installed) and the GPU this process used
+    (``torch.cuda.get_device_name(0)``; "cpu" when torch was not used or no GPU is available)."""
+    def version(package):
+        try:
+            return metadata.version(package)
+        except metadata.PackageNotFoundError:
+            return None
+    torch = sys.modules.get("torch")          # only a process that loaded a model has imported torch
+    gpu = torch.cuda.get_device_name(0) if torch is not None and torch.cuda.is_available() else "cpu"
+    return {"torch_version": version("torch"), "transformers_version": version("transformers"), "gpu": gpu}

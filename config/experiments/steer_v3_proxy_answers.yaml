@@ -3,7 +3,7 @@
 # extra controls (the 4 kept random controls come along as kept settings). Then, on the laptop:
 #   .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_proxy.yaml   (proxy.csv, the rule)
 #   scripts/cluster/submit.sh --hours 3 --name steer_v3_proxy_answers scripts/steer/run.py --exp config/experiments/steer_v3_proxy_answers.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 3.
+# Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Size: 16 settings + the baseline, x 100 papers at about 1.9 s each (10/8 speed, unbatched) = about 0.9 h.
 description: >
   Proxy check, answers part: full greedy answers (96 tokens) with the metric panel for the 16 settings the

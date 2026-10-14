@@ -1,4 +1,4 @@
-"""Small file helpers: JSON lines, NaN-free records, sha256, atomic JSON writes, evenly spaced indexes,
+"""Small file helpers: JSON lines, NaN-free records, sha256, atomic text and JSON writes, evenly spaced indexes,
 a checked tar.gz archive of JSON files."""
 
 from __future__ import annotations
@@ -66,6 +66,14 @@ def sha256_file(file: str | Path) -> str:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def write_text_atomic(p: Path, text: str) -> None:
+    """Write through a hidden temporary file of this process and a rename, so another process (a second job
+    in the same clone) never reads half a file and a crash never leaves one."""
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, p)
 
 
 def write_json_atomic(p: Path, data: dict) -> None:

@@ -179,7 +179,7 @@ GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test with the
 grids of plan v3 section 7 are the experiment files:
 
 ```bash
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --model qwen3-0.6b --limit 3
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --limit 3 --tag smoke-screen-a
 python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_score.yaml                      # the proxy check: a small grid, keep rule spread
 python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_answers.yaml                    # full answers for the 16 kept settings (then evaluate_v3_proxy.yaml)
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml                         # mode score, every 4th layer

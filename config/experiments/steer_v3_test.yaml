@@ -1,7 +1,7 @@
 # Plan v3 step 8, test (plan_v3.md section 7): the one setting chosen by the rule of prereg.md, run once on
 # the test papers of every group, with -v, no push, 5 random and 5 shuffled controls.
 #   scripts/cluster/submit.sh --chain 2 --name steer_v3_test scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 3.
+# Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Fill grid.settings with the setting id written in docs/discussions/caa/prereg.md before the run; the
 # evaluate stage records the sha256 of that file next to the results.
 description: >

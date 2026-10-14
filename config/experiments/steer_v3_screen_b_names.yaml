@@ -4,7 +4,7 @@
 # only the 3 settings it kept), each at its own position, with 7 random directions per cell and 3 label-shuffled
 # vectors per cell and method (two methods: 13 controls per cell), on the tune targets only.
 #   scripts/cluster/submit.sh --hours 5 --name steer_v3_screen_b_names scripts/steer/run.py --exp config/experiments/steer_v3_screen_b_names.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 3 (its run is tagged smoke3_first_name).
+# Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Size: 8 cells x (8 real + 13 controls) = 168 settings x about 250 tune targets x 0.3 s (10/8 speed) = about
 # 3.5 h plus the model load: about 3-4 GPU hours, instead of about 30 for the whole screen B grid on all tune papers.
 # Its summary ranks the settings by any_true_first (the S3 ranking, read next to S2's); nothing continues this run.

@@ -1,7 +1,7 @@
 # Plan v3 step 4, method c2: the open-answer contrast (the true list vs the same 3 false teams written
 # as the answer to the open question; states at every ";" and at the end-of-turn token).
 #   scripts/cluster/submit.sh --hours 2 --name vectors_v3_open_answer scripts/vectors/build.py --exp config/experiments/vectors_v3_open_answer.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 5. Run after vectors_v3_caa.yaml so
+# Smoke test first: the same command plus --limit 5 --tag smoke-<name> (Qwen3-32B). Run after vectors_v3_caa.yaml so
 # the cosines between the methods can be computed (vectors_runs below).
 description: >
   C2 vectors from the same build targets as the C1 run: per paper 4 texts, the state averaged over the

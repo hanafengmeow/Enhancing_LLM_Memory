@@ -1,6 +1,6 @@
 # Plan v3 step 4, method c1 (CAA): the 2-option multiple-choice contrast on the team-kind false lists.
 #   scripts/cluster/submit.sh --hours 3 --name vectors_v3_caa scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 5 (its run is tagged smoke5).
+# Smoke test first: the same command plus --limit 5 --tag smoke-<name> (Qwen3-32B).
 # Needs: split v2 (from the label run of the cluster filter + gap runs) and data/prepared/mc_team.jsonl.
 description: >
   C1 vectors from every pass target of the build part of split v2: per paper 12 texts (3 false lists x 4),

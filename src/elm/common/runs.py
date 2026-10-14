@@ -28,17 +28,19 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import os
-import subprocess
-import sys
-from importlib import metadata
 from pathlib import Path
 
 from .config import ROOT, path, runs_dir
-from .files import sha256_file
+from .files import sha256_file, write_text_atomic
+from .provenance import environment_info, git_info
 
 RUN_CARD = "run.json"
 INDEX_FILE = "INDEX.md"
+NOT_IN_GIT_FILE = "not_in_git.txt"   # a run's files too big for git (common/publish.py writes it, check_upstream reads it)
+NOT_IN_GIT_HEADER = ("# Files of this run that are not in git (GitHub refuses files over 100 MB). They are in the\n"
+                     "# cluster's clone; runs.check_upstream refuses this run wherever one of them is missing.\n")
 RUN_DATE_ENV = "ELM_RUN_DATE"   # set by scripts/cluster/submit.sh: every task of a job array continues the same run
+JOB_RUNS_ENV = "ELM_JOB_RUNS"   # set by scripts/cluster/job.sh: a file listing the runs the job wrote (common/publish.py)
 INDEX_HEADER = ("# Index of runs\n\n"
                 "One row per run, oldest first. The run folder holds `run.json` (all settings) and a\n"
                 "`README.md` that explains every file and column. Rebuilt in full from the run.json files\n"
@@ -155,34 +157,6 @@ def is_real_run(run_dir: str | Path) -> bool:
     return runs_root().resolve() in Path(run_dir).resolve().parents
 
 
-def git_info() -> dict:
-    """Commit of the code, or null if the project is not a git repository."""
-    def git(*args):
-        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=10)
-    try:
-        if not (ROOT / ".git").exists():
-            return {"git_commit": None, "code_warning": "the project is not a git repository: the code version is not recorded"}
-        commit = git("rev-parse", "HEAD").stdout.strip() or None
-        dirty = bool(git("status", "--porcelain", "--untracked-files=no").stdout.strip())
-        return {"git_commit": commit,
-                "code_warning": "uncommitted code changes when the run card was written" if dirty else None}
-    except Exception as e:  # noqa: BLE001 - git missing or broken: record it, do not fail the run
-        return {"git_commit": None, "code_warning": f"could not read git state: {e}"}
-
-
-def environment_info() -> dict:
-    """The torch and transformers versions (null when not installed) and the GPU this process used
-    (``torch.cuda.get_device_name(0)``; "cpu" when torch was not used or no GPU is available)."""
-    def version(package):
-        try:
-            return metadata.version(package)
-        except metadata.PackageNotFoundError:
-            return None
-    torch = sys.modules.get("torch")          # only a process that loaded a model has imported torch
-    gpu = torch.cuda.get_device_name(0) if torch is not None and torch.cuda.is_available() else "cpu"
-    return {"torch_version": version("torch"), "transformers_version": version("transformers"), "gpu": gpu}
-
-
 def check_upstream(ref: str | Path, model: str | None, smoke: bool = False) -> Path:
     """The folder of an earlier run this run reads, after checking that it exists, is complete
     (``status: complete`` in its run.json) and was made with the same model (``model``: a models.yaml
@@ -196,6 +170,9 @@ def check_upstream(ref: str | Path, model: str | None, smoke: bool = False) -> P
         problem = f"upstream run {ref} does not exist ({run_dir})"
     elif card.get("status") != "complete":
         problem = f"upstream run {ref} is not complete (status: {card.get('status')!r})"
+    elif missing := [f for f in files_not_in_git(run_dir) if not (run_dir / f).exists()]:
+        problem = (f"upstream run {ref} has files that are not in git (too big for GitHub) and are missing here: "
+                   f"{', '.join(missing)}; copy them from the cluster's clone (docs/cluster.md e)")
     elif model is not None and model_slug(str(card.get("model", ""))) != model_slug(model):
         msg = f"upstream run {ref} was made with {card.get('model')!r}, this run uses {model!r}"
         if not smoke:
@@ -265,10 +242,25 @@ def write_run_card(run_dir: str | Path, **fields) -> dict:
     card.update(git_info())
     card.update(environment_info())
     card["updated"] = now
-    (run_dir / RUN_CARD).write_text(json.dumps(card, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_text_atomic(run_dir / RUN_CARD, json.dumps(card, indent=2, ensure_ascii=False) + "\n")
     if is_real_run(run_dir):
         rebuild_index()
+        note_job_run(run_dir)
     return card
+
+
+def note_job_run(run_dir: str | Path) -> None:
+    """Inside a cluster job ($ELM_JOB_RUNS set by job.sh): add the run's reference to that file, once, so
+    the job commits exactly the runs it wrote (common/publish.py)."""
+    target = os.environ.get(JOB_RUNS_ENV)
+    if not target:
+        return
+    ref, f = run_ref(run_dir), Path(target)
+    known = f.read_text(encoding="utf-8").split() if f.exists() else []
+    if ref not in known:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with open(f, "a", encoding="utf-8") as out:
+            out.write(ref + "\n")
 
 
 # ── data/INDEX.md ────────────────────────────────────────────────────────────
@@ -289,5 +281,20 @@ def rebuild_index() -> Path:
                      f"| {card.get('date', '')} | {stage} | [{run_dir.name}]({rel}/) | {card.get('model', '')} | "
                      f"{'' if n_papers is None else n_papers} | {result} |"))
     index = data / INDEX_FILE
-    index.write_text(INDEX_HEADER + "".join(r[-1] + "\n" for r in sorted(rows)), encoding="utf-8")
+    write_text_atomic(index, INDEX_HEADER + "".join(r[-1] + "\n" for r in sorted(rows)))
     return index
+
+
+def files_not_in_git(run_dir: str | Path) -> dict[str, str]:
+    """``{file relative to the run folder: bytes}`` of the run's not_in_git.txt (empty without one)."""
+    f = Path(run_dir) / NOT_IN_GIT_FILE
+    lines = f.read_text(encoding="utf-8").splitlines() if f.exists() else []
+    return dict((ln.split("\t") + [""])[:2] for ln in lines if ln.strip() and not ln.startswith("#"))
+
+
+def write_not_in_git(run_dir: str | Path, entries: list[tuple[str, int]]) -> Path:
+    """Add (file relative to the run folder, bytes) entries to the run's not_in_git.txt; returns the file."""
+    f = Path(run_dir) / NOT_IN_GIT_FILE
+    known = {**files_not_in_git(run_dir), **{name: str(n) for name, n in entries}}
+    write_text_atomic(f, NOT_IN_GIT_HEADER + "".join(f"{k}\t{v}\n" for k, v in sorted(known.items())))
+    return f

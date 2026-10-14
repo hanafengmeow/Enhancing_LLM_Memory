@@ -8,7 +8,7 @@ paths:
 ## Before a run
 - One experiment = one file in config/experiments/.
 - Before submitting any GPU job or paid run, even a short one, show the user the script, settings, papers and expected time, and wait for a yes. (2026-10-08: a job was submitted without asking.)
-- Smoke test first: the same command with qwen3-0.6b and --limit 5.
+- Smoke test first: the same command with `--limit 5 --tag smoke-<name>` on the real model, qwen3-32b (about 15 GPU minutes, mostly loading the model). The 0.6B model is no longer kept on the cluster. (2026-10-14: user)
 - Paid API calls (OpenRouter) only when the user asked, after stating the papers, requests and estimated cost.
 - Results that later stages reuse (answers, groups, splits) must come from the same model setup as those stages: the cluster's original weights, not OpenRouter. (2026-10-08: only 10.6% of OpenRouter answers matched a local run word for word.)
 

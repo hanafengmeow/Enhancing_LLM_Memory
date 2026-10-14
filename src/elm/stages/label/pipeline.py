@@ -22,7 +22,8 @@ from ...common.config import prepared_dir
 from .margins import NO_MARGINS, paper_margins
 from .report import checks_passed, write_report
 from .results import (
-    LABEL_COLUMNS, LABELS_FILE, MC_KIND_TEAM_B, STAGE, load_candidate_logp, load_mc_rows, load_open_rows,
+    CANDIDATE_LOGP_FILE, LABEL_COLUMNS, LABELS_FILE, MC_KIND_TEAM_B, STAGE, load_candidate_logp, load_mc_rows,
+    load_open_rows,
 )
 from .rules import apply_rules, load_rules, mc_team_summary, recall_level, second_draw_summary
 
@@ -94,8 +95,11 @@ def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | N
     if card and card.get("status") == "complete":
         raise runs.RunConfigError(f"{run_dir} holds a finished run; a run is never rewritten: use a new --tag")
 
-    df, checks = build_labels(load_open_rows(filter_dir), load_mc_rows(filter_dir), papers,
-                              load_candidate_logp(gap_dir) if gap_dir else None, rules,
+    candidates = load_candidate_logp(gap_dir) if gap_dir else None
+    if gap_dir is not None and not candidates:      # a missing file would silently give NaN margins for every paper
+        raise runs.UpstreamError(f"gap run {gap_run} has no candidate rows ({gap_dir / CANDIDATE_LOGP_FILE} is missing "
+                                 "or empty); if it was too big for git, copy it from the cluster's clone (docs/cluster.md e)")
+    df, checks = build_labels(load_open_rows(filter_dir), load_mc_rows(filter_dir), papers, candidates, rules,
                               mc_rows_b=load_mc_rows(filter_dir, kind=MC_KIND_TEAM_B))
     run_dir.mkdir(parents=True, exist_ok=True)
     df[list(LABEL_COLUMNS)].to_csv(run_dir / LABELS_FILE, index=False)

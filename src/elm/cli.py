@@ -25,7 +25,7 @@ def add_gpu_options(ap: argparse.ArgumentParser, tag_help: str) -> None:
     Their defaults are None, so ``options`` can tell a flag that was given from one that was not."""
     add_exp_option(ap)
     ap.add_argument("--model", default=None,
-                    help="a model name from config/models.yaml, e.g. qwen3-32b (default: base.yaml model.default; smoke test: qwen3-0.6b)")
+                    help="a model name from config/models.yaml, e.g. qwen3-32b (default: base.yaml model.default, qwen3-32b, also for smoke tests)")
     ap.add_argument("--tag", default=None, help=f"run name; the folder is <today>_<model>_<tag> ({tag_help})")
     ap.add_argument("--run-dir", default=None, help="continue this existing run folder")
     ap.add_argument("--split-tag", default=None, help="which split to use: data/splits/<name>/ (default v1)")

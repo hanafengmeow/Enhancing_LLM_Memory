@@ -164,7 +164,7 @@ the true list as D, so `correct_label` = D; `probs` {A 0.05, B 0.10, C 0.15, D 0
 On the cluster through `scripts/cluster/submit.sh` (docs/cluster.md), or on any GPU machine:
 
 ```bash
-python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --model qwen3-0.6b --limit 5   # smoke test, own folder ..._smoke5
+python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure   # smoke test (Qwen3-32B), own folder
 python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml                                # all 9,108 papers
 ```
 
@@ -176,7 +176,7 @@ test prints the mean letter mass; a mean below 0.5 is a WARNING and such a run s
 **Old path, local model (GPU).**
 
 ```bash
-python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --model qwen3-0.6b --limit 5   # smoke test, own folder ..._smoke5
+python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter   # smoke test (Qwen3-32B), own folder
 python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml                                # all 9,108 papers (81,972 model calls)
 python scripts/filter/run_local.py --model qwen3-8b --mc-modes random_field no_title                                # without an experiment file
 ```

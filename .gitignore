@@ -40,9 +40,14 @@ data/prepared/coauthors_cache/
 # aggregated vectors (vectors_*.pt, about 1 MB each) ARE committed.
 data/runs/vectors/**/diffs_*.pt
 
-# Per-paper tune states of the vectors stage (states_tune.pt, about 400 MB for a 32B model): kept on scratch and the
+# Per-paper tune states of the vectors stage (states_tune.pt, about 400 MB for a 32B model): kept in the cluster's clone and the
 # laptop; to go into git it must be sharded under 50 MB per file (GitHub refuses files over 100 MB).
 data/runs/vectors/**/states_tune.pt
+
+# Slurm's default log of an sbatch without -o (our scripts always set -o), and the temporary file of an atomic
+# write left by a killed process (common/files.write_text_atomic)
+slurm-*.out
+data/**/.*.tmp
 
 # Worktrees of isolated agents (throwaway copies of the repo)
 .claude/worktrees/

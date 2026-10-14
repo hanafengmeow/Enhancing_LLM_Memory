@@ -1,23 +1,23 @@
 # Handoff (updated 2026-10-14)
 
 ## Waiting for the user
-- Nothing blocks the first GPU job except the user's yes on each config (docs/runs/caa_v3.md). Plan v3 revision 4
-  is approved and coded; two rounds of isolated cross-checks (an end-to-end run on a tiny model, a logic
-  re-check, a model-path check) found 30 defects, all fixed and committed; `.venv/bin/python -m pytest -q`: 492 passed.
+- Cluster setup (docs/cluster.md a-b): the user adds the deploy key on GitHub; then the clone in home, the
+  environment build and the Qwen3-32B copy from scratch (two CPU jobs, before the 11/03 purge), each shown first.
+- Then nothing blocks the first GPU job except the user's yes on each config (docs/runs/caa_v3.md). Plan v3
+  revision 4 is approved and coded; two rounds of isolated cross-checks found 30 defects, all fixed.
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
-- 2026-10-14, co-author fetch done (Claude's cloud, keyless, 9 h 15 min in three runs; commit 98ee0f2): all 9,108 papers
-  answered; 8,874 of the 8,878 distinct first authors fetched, so 8,935 papers have a co-author list (169 papers have
-  no Semantic Scholar id for their first author). Git holds only compressed copies (coauthors.jsonl is 179 MB, over
-  GitHub's 100 MB): coauthors.jsonl.gz and coauthors_cache_1of4..4of4.tar.gz in data/prepared/. Unpack there before
-  use: `gunzip -k coauthors.jsonl.gz` (load_coauthors reads the unpacked file) and, only to resume the fetch,
-  `for f in coauthors_cache_*of4.tar.gz; do tar -xzf "$f"; done`.
-- 2026-10-14, round-2 logic re-check, fixed with tests (committed 0ca6bbf, d4b7d91): split `--group-column group|group_tight` (card
-  `group_column`); the proxy check keeps by plain spread 4/4/4/4 (the bar is screen B's alone; empty bands noted); the
-  first-name run has its own config, steer_v3_screen_b_names.yaml (`grid.top_cells: 8` = the 8 best cells of the screen B
-  score run, 7 random + 3 shuffled per method and cell, tune targets, about 3-4 GPU h); names owned once (no default
-  dicts for base.yaml); directions.py merged into steer/settings.py; plan v3 docs aligned with the code. pytest: 491 passed.
+- 2026-10-14, co-author fetch done (Claude's cloud, keyless; commit 98ee0f2): 8,935 of 9,108 papers have a co-author
+  list (169 first authors have no Semantic Scholar id). Git holds only compressed copies in data/prepared/
+  (coauthors.jsonl is 179 MB): `gunzip -k coauthors.jsonl.gz` before use (load_coauthors reads the unpacked file);
+  `for f in coauthors_cache_*of4.tar.gz; do tar -xzf "$f"; done` only to resume the fetch.
+- 2026-10-14, cluster layout and git workflow (user): clone, key and logs in home; envs/elm and Qwen3-32B in the
+  course folder; nothing on scratch; no 0.6B, smoke tests on 32B with --limit 5 and their own tag. submit.sh syncs
+  and pins the job's code (ELM_COMMIT); job.sh checks it, then commits and pushes the job's finished runs
+  (common/publish.py, git_cli.py, scripts/cluster/push_results.py); the env versions are in elm.lock.txt. An
+  isolated review found 8 points, all fixed (not_in_git.txt guard, code commit in run.json, lock and SIGTERM,
+  safe laptop sync, GIT_OPTIONAL_LOCKS). Tested on throwaway repositories only; not run on the cluster yet.
 
 ## Stages
 | Stage | State | Where |
@@ -48,9 +48,11 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
 - Co-authors: 4 first authors (big physics collaborations, e.g. Semantic Scholar id 10303357) are not fetched: a page
   of 1,000 papers gives HTTP 500, a page of 100 works (checked 2026-10-14); a smaller-page fallback is not written yet.
   Semantic Scholar seems to list at most 500 authors per paper, so 309 first authors have incomplete co-author lists.
-- Moving data between laptop and cluster (checked 2026-10-14): scripts/cluster/job.sh neither pulls nor pushes, although
-  docs/runs/caa_v3.md (step B, "Bring back") says it does; today both directions are rsync (docs/cluster.md a, e).
-  diffs_*.pt and states_tune.pt are git-ignored: the laptop copy is their only copy after the purge.
+- Big files vs GitHub (estimates from the row formats, not measured): the gap run's candidate_logp.jsonl about
+  160 MB; a one-pass screen about 230 MB per layer shard, 3.7 GB in all (GitHub: 100 MB per file, 2 GB per push).
+  Files over 95 MB stay in the cluster clone and are listed in not_in_git.txt (copy them by rsync). Decide before
+  segment 4: compress the shards, cap their size, or keep scores out of git.
+- The push from a GPU node is untested (CPU node: GitHub reachable); the first job's log shows it.
 - Doubts left by the first cross-check (2026-10-14), not settled by the second:
   - C1 mirrored pairs: in a small build pool, paper X's true list can be a false list of paper Y while Y's true
     list is a false list of X; their C1 differences then partly cancel. Nothing in vectors/negatives.py prevents
@@ -63,15 +65,13 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
     `<|im_end|>`. Check it in the first GPU job (the speed test).
 
 ## Cluster (Explorer)
-- /scratch/feng.yi3 holds the environment, the models (Qwen3-0.6B, Qwen3-32B), the setup scripts and the logs; see its README.md.
-- 2026-10-14: old project copy renamed old_Enhancing_LLM_Memory_2026-10-08 (user deletes it); GitHub reachable from login and CPU nodes (GPU untested), no key yet.
-- 2026-10-08: the environment works on an H200 and python exits normally in a batch job. squeue shows every
-  job under the account cs7980.202710.
+- Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/.ssh/elm_deploy, ~/elm_logs; the course folder
+  /courses/CS7980.202710/students/feng.yi3 (envs/elm 7.1 GB, hf_cache: Qwen3-32B 65.5 GB). Home holds 75 GB.
+- 2026-10-14: the old scratch copy is renamed old_Enhancing_LLM_Memory_2026-10-08 (the user deletes it); the old
+  environment and models stay on scratch until the 11/03 purge (the model is copied from there).
 - 2026-10-08 speed, Qwen3-32B on one H200: 61 GB GPU memory, 0.16 s per MC question; the 100-paper trial
   (4 CPUs) took about 3 s per paper → the full Step 1 ≈ 7.5 h one question at a time, so no batching.
   Loading the model took 152 s in the benchmark, 7 min in the trial and 11 min in the first screen.
-- ALL of /scratch is deleted on the first Tuesday of every month: rebuild with setup_env.sh and
-  download_models.sh; results leave scratch as soon as a job ends (.claude/rules/cluster.md).
 
 ## Links
 - Team plan from before the proposal (Lark): https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g

@@ -19,7 +19,7 @@ qwen3-8b:
   openrouter_id: qwen/qwen3-8b
   thinking: false
 
-qwen3-0.6b:                        # smoke tests only
+qwen3-0.6b:                        # the unit tests' name for their tiny model; not kept on the cluster (smoke tests use qwen3-32b)
   hf_id: Qwen/Qwen3-0.6B
   openrouter_id: null
   thinking: false

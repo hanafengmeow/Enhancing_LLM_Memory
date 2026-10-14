@@ -71,3 +71,11 @@ def test_pack_raw_writes_a_checked_archive(tmp_dir):
     with tarfile.open(tmp_dir / "raw.tar.gz") as tar:
         assert sorted(m.name for m in tar) == ["raw/k0.json", "raw/k1.json", "raw/k2.json"]
     assert all(f.exists() for f in raw)                      # the cache is not touched
+
+
+def test_write_text_atomic_replaces_the_file_through_a_temporary_one(tmp_dir):
+    from elm.common.files import write_text_atomic
+    f = tmp_dir / "INDEX.md"
+    f.write_text("old\n", encoding="utf-8")
+    write_text_atomic(f, "new\n")
+    assert f.read_text(encoding="utf-8") == "new\n" and [p.name for p in tmp_dir.iterdir()] == ["INDEX.md"]

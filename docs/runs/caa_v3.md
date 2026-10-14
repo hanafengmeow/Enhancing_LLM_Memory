@@ -1,23 +1,26 @@
 # Run sheet: CAA plan v3 on the Explorer cluster
 
 **Status (2026-10-14):** written before any job ran. Segments 1-6 are GPU jobs on the cluster, each submitted only
-after the user has seen its config file (experiments.md). The CPU steps between them run on the laptop. Code
-streams 3 (measure, gap) and 5 (vectors, steer, evaluate) are still being written: the config files they create
-are named here as planned; this sheet is updated when they land. Plan: docs/discussions/caa/plan_v3.md; cluster
-procedure: docs/cluster.md and the cluster skill.
+after the user has seen its config file (experiments.md). The CPU steps between them run on the laptop. Plan:
+docs/discussions/caa/plan_v3.md; cluster procedure, and where the clone, the environment, the model and the logs
+live: docs/cluster.md and the cluster skill. Code and results move only through git: the laptop pushes code and
+its CPU results, `submit.sh` pulls them into the cluster's clone before every submission, and every job commits
+and pushes the runs it wrote (docs/cluster.md e).
 
 ## Before the first job (laptop, CPU)
 
 | # | Do | Command | Writes | Check |
 |---|---|---|---|---|
 | A | build the real-team questions, the second draw for 500 papers and the candidate lists | `.venv/bin/python scripts/prepare/build_team_items.py` | data/prepared/mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl | every paper has 3 false lists and 19 candidates (the script prints the counts and how many bins were widened); commit both files |
-| B | push, and make sure the cluster clone is current | `git push`; on the cluster `git pull` (job.sh pulls at job start) | -- | `git log -1` agrees on both sides |
-| C | rebuild the cluster environment if /scratch was wiped (first Tuesday of the month) | `sbatch scripts/cluster/setup_env.sh`, then `download_models.sh` | /scratch/feng.yi3/envs, hf_cache | both logs end with "done" |
+| B | the cluster's clone, its deploy key and identity, once | docs/cluster.md section a (the user adds the key on GitHub) | ~/Enhancing_LLM_Memory, ~/.ssh/elm_deploy | `git -C ~/Enhancing_LLM_Memory log -1` on the cluster shows the laptop's last commit |
+| C | the environment and Qwen3-32B in the course folder, once | docs/cluster.md section b (`setup_env.sh`; the copy from scratch before 2026-11-03, else `download_models.sh`) | /courses/CS7980.202710/students/feng.yi3/envs/elm, hf_cache | the env log ends with "the installed versions are those of .../elm.lock.txt" and "done"; the model adds up to 65.5 GB |
 
-Every GPU segment below starts with the smoke test (the tiny model, 5 papers) and the user's yes:
+Every GPU segment below starts with the user's yes and the smoke test: the same script and config on the real
+model, Qwen3-32B, with 5 papers (steer: 3) and its own tag, about 15 GPU minutes (the 0.6B model is no longer kept,
+user 2026-10-14):
 
 ```bash
-scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <config> --model qwen3-0.6b --limit 5
+scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <config> --limit 5 --tag smoke-<segment>
 ```
 
 ## Segment 1: speed test (about 0.5 h)
@@ -26,7 +29,7 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 |---|---|
 | Purpose | seconds per paper for letters, generation and candidate scoring at batch 1 / 8 / 32; batched = unbatched on 50 papers; GPU memory |
 | Command | `scripts/cluster/submit.sh --hours 1 --name bench scripts/cluster/bench_model.py --model qwen3-32b` |
-| Output | the log /scratch/feng.yi3/logs/bench_<jobid>.log; the speed table is copied into docs/cluster.md |
+| Output | the log ~/elm_logs/bench_<jobid>.log; the speed table is copied into docs/cluster.md; also check that the job's generation stops at `<|im_end|>` (HANDOFF open point) and that the end of the log says the push worked from a GPU node |
 | Decides | batch sizes of every later config; whether the screen runs as one pass (fits in about 3 jobs) or two rounds; chain lengths |
 | Stop if | batched and unbatched results differ: fix llm/ before any batched run |
 
@@ -38,17 +41,17 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 | Configs | config/experiments/filter_v3_measure.yaml (stage filter, backend local, kinds [team, team_b], orders 4, noise_rerun 400, papers all); config/experiments/gap_v3_candidates.yaml (stage gap, filter_run = the measure run id) |
 | Commands | `scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml`; when complete: `scripts/cluster/submit.sh --chain 1 --mail --name v3-candidates scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml` |
 | Outputs | data/runs/filter/<date>_qwen3-32b_v3-measure/ (open_results.jsonl, mc_results.jsonl, open_results_noise.jsonl); data/runs/gap/<date>_qwen3-32b_v3-candidates/ (candidate_logp.jsonl) |
-| Bring back | the job pushes the run folder (once the deploy key exists), else rsync (docs/cluster.md e) |
-| Then on the laptop | `scripts/label/make.py --filter-run filter/<id> --gap-run gap/<id>` -> data/runs/label/<id>/; look at bin_table.csv with the user (counts per bin and group, the 0-2 floor check, the share of R2 papers that pass, letter mass); `scripts/split/make.py --label-run label/<id> --name v2` -> data/splits/v2/ (with `--group-column group_tight` when the floor check failed and the other two checks passed, plan_v3.md 1.4; the card records `group_column`); commit |
+| Bring back | each job commits and pushes its run folder; `git pull` on the laptop (docs/cluster.md e) |
+| Then on the laptop | `push_results.py --sync` (docs/cluster.md e); if the gap run's `not_in_git.txt` lists `candidate_logp.jsonl` (likely: about 160 MB by an estimate from its row format, not measured), copy it from the cluster first, or the label stage stops; `scripts/label/make.py --filter-run filter/<id> --gap-run gap/<id>` -> data/runs/label/<id>/; look at bin_table.csv with the user (counts per bin and group, the 0-2 floor check, the share of R2 papers that pass, letter mass); `scripts/split/make.py --label-run label/<id> --name v2` -> data/splits/v2/ (with `--group-column group_tight` when the floor check failed and the other two checks passed, plan_v3.md 1.4; the card records `group_column`); commit and push (the next submit.sh pulls them) |
 | Stop if | fewer than 90% of R2 papers pass (the question or the letter reading is broken); the 0-2 pass rate is far above 10% even after tightening; too few targets for the test (plan_v3.md 1.5) |
 
-## Segment 3: vectors (about 1-2 h, two jobs that can run in parallel)
+## Segment 3: vectors (about 1-2 h each, two jobs one after the other: C2 is compared with the finished C1 run)
 
 | | |
 |---|---|
 | Purpose | C1 (CAA) and C2 (open-answer) differences on the build-part targets; four aggregations; label-shuffled controls; states of tune targets and controls for the checks; the typical hidden-state norm per layer |
-| Configs | config/experiments/vectors_v3_caa.yaml (split v2, method c1); vectors_v3_open_answer.yaml (method c2); both name the label run (wmean weights) |
-| Commands | `scripts/cluster/submit.sh --hours 4 --mail --name v3-caa scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml`; the same with `--name v3-open-answer` and the other config |
+| Configs | config/experiments/vectors_v3_caa.yaml (split v2, method c1); vectors_v3_open_answer.yaml (method c2, `vectors_runs` = the C1 run, which must be complete: the run checks it before it starts); both name the label run (wmean weights) |
+| Commands | `scripts/cluster/submit.sh --hours 4 --mail --name v3-caa scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml`; when it is complete, write its run id into `vectors_runs` of vectors_v3_open_answer.yaml on the laptop, commit and push, then the same command with `--name v3-open-answer` and that config |
 | Outputs | data/runs/vectors/caa/<id>/ and data/runs/vectors/open_answer/<id>/: vectors_<aggregation>.pt, vectors_shuffled<k>.pt, manifest.csv, typical_norm.csv, checks.csv, diffs_<method>.pt (bf16, kept) |
 | Then on the laptop | read checks.csv with the user: split-half cosine vs the shuffled null, separation rate on targets vs controls, C1-C2 cosine; the alpha grid per layer is derived from manifest.csv (multiples of the C1-mean natural norm) |
 | Stop if | no method is stable and specific (plan_v3.md 6.3): discuss before spending the screen's GPU hours |
@@ -99,8 +102,13 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 ## Rules that apply to every segment
 
 - The config file is shown to the user before `submit.sh` (experiments.md); never cancel a running job.
-- Every run folder leaves the cluster as soon as its job ends: the job commits and pushes it (deploy key, to be
-  set up by the user), or rsync (docs/cluster.md e). Files over 50 MB are written in shards (plan_v3_code.md).
-- No chain across the first Tuesday of a month (/scratch purge; next 2026-11-03).
+- Every run folder is written in the cluster's clone (home, never purged); the job commits and pushes it, or the
+  next submit.sh does (docs/cluster.md e). GitHub refuses files over 100 MB: push_results.py leaves files over
+  95 MB out of the commit and lists them (they stay in the clone). The score shards of segment 4 can exceed that
+  (HANDOFF open point): decide how they are stored before segment 4.
+- Jobs run one after another; a job submitted next to one that is queued or running needs `--no-sync` (it then
+  runs the same code, and the clone does not change under the first).
+- Nothing lives on /scratch any more, so the monthly purge does not stop a chain; the course folder is deleted only
+  when the course closes.
 - Each segment's results are read with the user before the next config is written: the alpha grid (segment 3),
   the kept settings (segment 4), the prereg rule (segment 5) all come from the previous segment's data.

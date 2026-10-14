@@ -122,7 +122,7 @@ k, mean aggregation), each [n_layers, d] at unit length; `manifest.csv`: file, m
 n_papers, natural_norm per layer; `typical_norm.csv` (per layer, measured at the last prompt token and at generated
 positions, section 11); `build_false_lists.jsonl` (per build paper: paper_id, lists, sources, bin_window, over_cap,
 et_al_mismatch, pool_fallback = dev when a list came from the build + tune pool); `diffs_<method>.pt` (the
-existing resumable format, bf16, about 0.8 GB per method; scratch and laptop only, never git); `states_tune.pt`
+existing resumable format, bf16, about 0.8 GB per method; the cluster's clone and the laptop only, never git); `states_tune.pt`
 (tune and control papers' states for the checks); `checks.csv` (split-half, separation rates, cosines); run.json
 (with leakage_share_build_texts, n_pool_fallback, lists_per_paper, n_build_short_lists); README.md.
 
@@ -193,8 +193,8 @@ class Setting:
 - **Letter probabilities**: "A" (id 32) and " A" (id 362) are single tokens; both are summed (the existing
   letter_token_ids); the probability mass on the four letters is printed by every smoke test, and a low mass
   stops the run.
-- **Equality tests on the tiny model** (qwen3-0.6b has to be downloaded once; the unit tests use the random tiny
-  model of tests/conftest.py): cached batch of 3 candidates x 2 settings equals uncached singles (atol 1e-4);
+- **Equality tests on the tiny model** (the unit tests use the random tiny model of tests/conftest.py; on the
+  real model, bench_model.py checks batched = unbatched in segment 1): cached batch of 3 candidates x 2 settings equals uncached singles (atol 1e-4);
   alpha = 0 equals no hook; `p1_and_generated` with teacher forcing equals the first-token logits of generation;
   3 rows with different vectors equal 3 singles; 3 papers batched vs single give the same token ids; a bf16
   round trip of a difference and the mean in bf16 vs fp32 agree to 1e-2.
@@ -223,8 +223,9 @@ test run's run.json.
   position once, each option after each other once); the parser classes; the label rules on a toy table (floor
   check included); the block builder (field-scoped key); the grid expansion and setting ids; the chance-corrected
   M; per-name token groups decode back to the names.
-- Tiny-model smoke tests (--limit 5) for every GPU stage, run on the cluster (qwen3-0.6b is there; the user decided
-  on 2026-10-14 that nothing is downloaded to the laptop); the equality tests of section 5 likewise.
+- Smoke tests (--limit 5, own --tag) for every GPU stage, run on the cluster on Qwen3-32B (the user decided on
+  2026-10-14 that nothing is downloaded to the laptop and that the 0.6B model is not kept); the equality tests of
+  section 5 run in the unit tests and in bench_model.py.
 - Architecture test: `label` and `evaluate` registered in tests/test_architecture.py STAGES, each with the
   5-section README, results.WRITTEN_COLUMNS, scripts/<stage>/ and tests/stages/<stage>/ (the new-stage skill).
 

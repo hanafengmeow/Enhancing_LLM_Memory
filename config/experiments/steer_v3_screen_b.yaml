@@ -3,7 +3,7 @@
 #   scripts/cluster/submit.sh --chain 3 --name steer_v3_screen_b scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml
 # Then the first-name generation (S3) has its own config, steer_v3_screen_b_names.yaml (from_run = this run:
 # every eligible setting of its 8 best cells, 7 random + 3 shuffled controls per method and cell, the tune targets only).
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 3.
+# Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Failure signatures to read (fixed in advance): +v and -v both raise the margin (summary_score_sign.csv:
 # +v next to its -v; -v is never kept); true and false candidates rise together (candidate_logp in the
 # shards); gains on control papers above the nulls (control_z_cell in summary_score.csv, from

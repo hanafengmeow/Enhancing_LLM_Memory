@@ -15,7 +15,7 @@ description: Use whenever the user asks to add, change or remember a rule or con
 | where things go, naming | "figures go in the run folder" | .claude/rules/structure.md |
 | how to write code | "variants are one file each" | .claude/rules/code.md |
 | data, runs, splits | "splits are frozen once used" | .claude/rules/data.md |
-| planning or running experiments, paid APIs | "smoke test with qwen3-0.6b first" | .claude/rules/experiments.md |
+| planning or running experiments, paid APIs | "smoke test with --limit 5 first" | .claude/rules/experiments.md |
 | using the Explorer cluster | "no heavy commands on a login node" | .claude/rules/cluster.md (and, if it is a procedure step, the cluster skill) |
 | where information is written | "status only in HANDOFF.md" | .claude/rules/docs.md |
 | a research decision | "start with bins 257–4,096" | docs/decisions.md (not a rule) |

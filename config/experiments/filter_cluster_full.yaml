@@ -1,7 +1,7 @@
 # Step 1 (filter) on the Explorer cluster with the original Qwen3-32B weights. Not run yet.
 #   scripts/cluster/submit.sh --chain N --name filter_cluster_full scripts/filter/run_local.py \
 #       --exp config/experiments/filter_cluster_full.yaml
-# Smoke test first: the same command plus --model qwen3-0.6b --limit 5 (its run is tagged smoke5)
+# Smoke test first: the same command plus --limit 5 --tag smoke-<name> (Qwen3-32B)
 description: >
   Redo Step 1 on the cluster's original Qwen3-32B for all 9,108 papers: the open question and every
   MC mode, two shuffles. Later stages use these answers and a new split v2 (decisions.md, 2026-10-08).
