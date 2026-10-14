@@ -3,7 +3,7 @@
 import random
 from collections import Counter
 
-from elm.authorship.distractors.real_team import ANY_BIN, REUSE_CAP, WINDOWS, build, make_pool
+from elm.authorship.distractors.real_team import ANY_BIN, REUSE_CAP, WINDOWS, build, draw_order, make_pool
 from elm.authorship.names import LIST_CAP
 
 BINS = ["b0", "b1", "b2", "b3", "b4"]
@@ -46,7 +46,9 @@ def test_bins_widen_step_by_step_only_until_enough_qualify():
     used = Counter({p["paper_id"]: REUSE_CAP for p in SAME_BIN})   # the same bin is used up
     s = build(ME, pool, 3, rng(), used=used)
     assert s.window == 2                                      # one bin each way gives only n1, n3
-    assert sorted(s.sources) == ["f0", "f4", "n1"]            # the three with the paper's year; n3 is a year off
+    # the nearest bins first, then the year: n1 and n3 (one bin away; n3 a year off) before f0 or f4
+    # (two bins away, the paper's year)
+    assert s.sources[:2] == ["n1", "n3"] and s.sources[2] in ("f0", "f4")
     assert s.over_cap == 0
 
 
@@ -58,6 +60,31 @@ def test_any_bin_then_the_least_used_sources_over_the_cap():
     assert s.window == ANY_BIN and s.over_cap == 1
     assert set(s.sources) == {"f0", "f4", "q3"}               # the free ones, then the least used, closest year
     assert used["q3"] == REUSE_CAP + 1 and used["f0"] == used["f4"] == 1
+
+
+def test_any_bin_still_ranks_by_bin_distance_before_year():
+    # the paper is in the top bin b4; b4, b3 and b2 have no free source but one in b3 (a far year); b0
+    # has three of the paper's year. "Any bin" takes the b3 source first, then the nearest of b0.
+    top = paper("me", ["Ann Adams", "Bob Brown"], bin="b4")
+    near = paper("n3", names("X", 2), bin="b3", year=1980)
+    low = [paper(f"l{i}", names(chr(80 + i), 2), bin="b0") for i in range(3)]
+    used_up = [paper(f"u{i}", names(chr(70 + i), 2), bin="b4") for i in range(3)]
+    used = Counter({p["paper_id"]: REUSE_CAP for p in used_up})
+    s = build(top, make_pool([top, near, *low, *used_up], BINS), 3, rng(), used=used)
+    assert s.window == ANY_BIN and s.sources[0] == "n3" and set(s.sources[1:]) <= {"l0", "l1", "l2"}
+    # over the cap too: among equally used sources the nearest bin comes before the closest year
+    used = Counter({p["paper_id"]: REUSE_CAP for p in [near, *low]})
+    s = build(top, make_pool([top, near, *low], BINS), 3, rng(), used=used)
+    assert s.over_cap == 3 and s.sources[0] == "n3"
+
+
+def test_draw_order_is_seeded_and_ignores_the_order_the_papers_come_in():
+    papers = [paper(f"p{i:02d}", names("Q", 2), bin=BINS[i // 8]) for i in range(40)]   # sorted by bin
+    order = draw_order(papers, 42)
+    assert sorted(p["paper_id"] for p in order) == [p["paper_id"] for p in papers]      # a permutation
+    assert order == draw_order(list(reversed(papers)), 42) and order != draw_order(papers, 43)
+    assert [p["citation_bin"] for p in order] != sorted(p["citation_bin"] for p in order)   # not by bin
+    assert {p["citation_bin"] for p in order[:10]} != {"b0"}
 
 
 def test_the_reuse_cap_counts_and_skips():

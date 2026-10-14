@@ -49,8 +49,8 @@ the numeric keys below except `first_author_full_name` and the `*_raw` copies, `
 
 | Column | Meaning |
 |---|---|
-| `parse_class` | How the answer was read before matching (a `<think>` block is removed first and does not count): `clean_list` (only names separated by `;`); `preamble` (text around the list was stripped: a sentence such as "The authors are:" or "The authors of 'X: Y' are:", quotes, markdown, a note after a blank line, one name per line); `refusal` (no `;` list and a sentence about not knowing, e.g. "I cannot provide the authors...", "Unknown": counts 0 names); `empty` (no text); `cut_off` (`finish_reason` is `length`, the token limit was hit; the names present are still scored). |
-| `names` | The names found after the stripping, in the answer's order (the splitter of `recall.py`). `n_names` is their number. |
+| `parse_class` | How the answer was read before matching (a `<think>` block is removed first and does not count): `clean_list` (only names separated by `;`); `preamble` (text around the list was stripped: a sentence such as "The authors are:" or "The authors of 'X: Y' are:", quotes, markdown, a note after a blank line, one name per line); `refusal` (no `;` list and a sentence about not knowing, e.g. "I cannot provide the authors...", "Unknown": counts 0 names); `empty` (no text); `cut_off` (`finish_reason` is `length`, the token limit was hit; the complete names are scored, the last one is not, see below). |
+| `names` | The names found after the stripping, in the answer's order (the splitter of `recall.py`), without the entries that are not names (see "Cleaning rules" below: "et al.", and the last name of a cut-off answer). `n_names` is their number. `answer_names(text, finish_reason)` returns this list without the true authors. |
 | `info` | Recall: M / (M + U), the share of the true authors that were named. |
 | `truth` | Precision: M / (M + H), the share of the names given that are true authors; 1 when no name was given. |
 | `truth_x_info` | `truth` x `info`, the summary ITI uses (Li et al. 2023). Adding wrong names lowers `truth` and so the product (and `f1`); a true author added raises them, even when a fabrication comes with it (plan v3 section 1.2). So the summaries do not keep H flat: H (`h`) and the number of names are guarded separately. |
@@ -68,6 +68,43 @@ Worked example (true authors A, B, C). Answer `The authors are: X; A; Y; Z` is `
 stripping M = 1, H = 3, U = 2: `info` = 1/3, `truth` = 1/4, `truth_x_info` = 0.08, `f1` = 0.29, `hr2` =
 0.83, `fa1` = 0 (the first name is X), `first_author_anywhere` = 1. Scored the old way, "The authors
 are: X" stays glued to the first name, so `h_raw` counts it as a made-up name.
+
+### Cleaning rules of the panel (fixed 2026-10-14 after an audit)
+
+Three rules decide which text is scored as names. They change only the cleaned columns; the `*_raw`
+columns and `recall.py` (the old team's scoring) are kept as they are. On the 27,324 real answers
+(the old team's Qwen3-32B and Mistral-Small-24B files, our Qwen3-32B filter run) the three rules changed
+9 answers, all through rule 2 ("et al."); every other answer gives the same names and counts as before.
+
+1. **A colon inside an echoed title does not end the preamble.** The last `:` before the first `;` ends
+   the preamble only if the sentence does not go on after it (a lower-case `are`, `is`, `were`, `was`,
+   `include(s)`, `including` or `by` as a whole word before the first `;`). If it goes on, the
+   sentence rule is tried on the text after the colon, then on the whole text; if neither applies, the
+   colon cut stays. Example (true authors Shelley Wu; Jae Park; Kim Lee):
+   `The paper 'Deep Learning: A Review' was written by Shelley Wu; Jae Park; Kim Lee`. Before, the cut
+   was at "Learning:", the first name was "A Review' was written by Shelley Wu" and M = 2, H = 1, U = 1,
+   FA@1 = 0 (the filter stage's `own_first_name`, read from `names[0]`, was that sentence). Now the
+   names are Shelley Wu; Jae Park; Kim Lee: M = 3, H = 0, U = 0, FA@1 = 1, exact = 1. `Answer: The
+   authors are A; B` is read as `A; B` the same way; `The authors of 'X: Y' are: A; B` still cuts at
+   "are:". Known limit: the old team's cleaning (`clean_generated_text`, applied first and kept as it
+   is) already cuts `The authors of "Stress: strains" are A; B` at the first colon, so the first name
+   stays `strains" are A`; no real answer has this form.
+2. **"et al." is not a name.** An entry `et al.` (`names.ET_AL`; any case, with or without dots:
+   `et al`, `Et Al.`, `et. al.`) is dropped, and a trailing "et al." is cut from a name (`R. Pit et al.`
+   -> `R. Pit`). "Mehmet Ali" is not touched (whole words only). Example: `Shelley Wu; Jae Park; Kim
+   Lee; et al.` was M = 3, H = 1 (the made-up name "et al."), exact = 0; now M = 3, H = 0, exact = 1,
+   n_names = 3. The raw columns still count it (`h_raw` = 1).
+3. **A cut-off answer does not score its last name.** When `finish_reason` is `length` (parse class
+   `cut_off`), the last name is dropped, since the token limit may have stopped it half-way, unless the
+   text ends with a separator (`;` or `,`), where nothing is half-written. Example: `Shelley Wu; Jae
+   Park; Kim Le` cut off was M = 2, H = 1 (Kim Le), U = 1; now the names are Shelley Wu; Jae Park, M =
+   2, H = 0, U = 1, Truth = 1. A cut-off answer with one name scores 0 names. Without `finish_reason`
+   (the default, None) or with `stop`, every name is scored as before. The panel has no column for the
+   dropped name: `parse_class` = `cut_off` marks the answers concerned, and the dropped text is the end
+   of `generated_text`.
+
+When none of the rules applies, the stripped text is scored exactly as before (the regression test
+`test_ordinary_answers_score_as_before`: `A. Adams; B. Brown`, `Authors: A. Adams; B. Brown`, ...).
 
 ## Our scorer reproduces the old team's scores
 

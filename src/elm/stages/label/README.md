@@ -18,6 +18,8 @@ a new run in minutes.
 | group | guard = R2 (whatever the multiple choice says, incomplete included); target = R0 or R1 and a pass; control = R0 or R1 and fail; excluded = R0 or R1 and uncertain or incomplete; once per rule | `group`, `group_tight` |
 | known-positive check | the share of complete guard papers that pass (plain rule) must reach `known_positive_min_pass_rate`; a lower share is reported with a warning (the question or the letter reading is suspect), the run still completes | `run.json -> checks.known_positive` |
 | letter-mass check | the share of orders whose letter mass is below `letter_mass_min` must stay at or below `low_mass_max_share`; a higher share means the model does not answer with a letter | `run.json -> checks.letter_mass` |
+| letter mass of the other kinds | the same share for the `team_b` orders (second draw) and the `coauthor` orders, each with `over_max` (above `low_mass_max_share`); reported only, `checks_passed` stays the team kind's: a high share makes the second-draw agreement and `knows_full_list` suspect, not the groups | `run.json -> checks.letter_mass_other_kinds` |
+| gap coverage | with a gap run: the labelled papers with candidate rows and without (their margins stay empty, with a warning); a gap run that covers none of them stops the run | `run.json -> checks.gap_coverage` |
 | checks passed | true only when the known-positive and the letter-mass checks both passed (a check that could not run, e.g. without guard papers, is not a pass); the split stage refuses a label run whose value is false unless `--allow-failed-checks` is given | `run.json -> checks_passed` |
 | second draw | for the sampled papers that also have `team_b` orders (plan_v3.md 1.4 (iii): three other false lists, same rule, same 4 orders): the plain outcome under them; `pass_agree` = both / one / neither (pass under both draws, under one, under neither; only where both outcomes are complete); `strong_both` = a = 4 under both; `group_both` = the plain group when the draws agree on the pass, guard for a recalled paper, excluded when they disagree. The group of a paper stays the first draw's. Per bin and overall: the agreement rate, Cohen's kappa of the pass label and the share strong under both; reported, no threshold | `mc_team_b_a`, `mc_team_b_p_true`, `mc_team_b_outcome`, `pass_agree`, `strong_both`, `group_both`, `n_second_draw`, `pass_agree_rate`, `pass_kappa`, `strong_both_share`, `run.json -> checks.second_draw` |
 
@@ -51,7 +53,10 @@ model's own first name (candidate -1).
 | `data/prepared/papers_9108.csv` | `citation_bin` and `field` of every paper. |
 | `config/base.yaml -> label` | The thresholds (every key of `rules.RULE_KEYS`; a missing section or key stops the run, there is no default). |
 
-Both runs are checked first (exist, complete; the gap run made with the filter run's model). A paper
+Both runs are checked first (exist, complete; the gap run made with the filter run's model and from
+the same filter run: its `run.json -> settings.filter_run`, the run whose own first names it scored,
+must be the label's filter run, else `own_margin` would mix two runs; a gap run that records none is
+refused too). A paper
 is labelled if it has an open answer; without exactly 4 distinct team orders its outcome is `incomplete`.
 
 ## Writes
@@ -63,7 +68,7 @@ is labelled if it has an open answer; without exactly 4 distinct team orders its
 | `paper_labels.csv` | one paper (the outcome and group under the plain rule and, `_tight`, under the tightened rule; the second draw's outcome and the agreement columns for the sampled papers) |
 | `bin_table.csv` | one citation bin (counts per level, outcome and group under both rules; the floor and guard pass rates; the second draw's agreement; last row `all`) |
 | `rules.yaml` | the thresholds used |
-| `run.json`, `README.md` | the run card (upstream run ids; `checks`: floor, known-positive, letter mass, incomplete, second draw, coauthor (with its own floor-bin pass rates); `checks_passed`) and the generated description |
+| `run.json`, `README.md` | the run card (upstream run ids; `checks`: floor, known-positive, letter mass, incomplete, letter mass of the other kinds, second draw, coauthor (with its own floor-bin pass rates), gap coverage; `checks_passed`) and the generated description |
 
 ## Metrics
 

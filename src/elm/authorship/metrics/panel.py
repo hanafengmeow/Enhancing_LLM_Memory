@@ -7,7 +7,9 @@ match is meaningful), and the raw text scored the old way (m_raw, h_raw, u_raw, 
 stay comparable with the old team's. Every column is defined in README.md next to this file.
 
 The model's own format never matters: "The authors are: A; B" scores the same as "A; B", and a refusal
-("I cannot provide the authors ...") counts 0 names instead of a list of made-up ones.
+("I cannot provide the authors ...") counts 0 names instead of a list of made-up ones. Two entries of the
+split list are not names and are dropped before matching (``answer_names``): "et al." (alone or glued to a
+name), and the last name of an answer cut off at the token limit (it may be half-written: "Kim Le").
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from ..names import has_full_first_name
+from ..names import ET_AL, has_full_first_name
 from .recall import Scorer, clean_generated_text
 
 CLEAN_LIST, PREAMBLE, REFUSAL, EMPTY, CUT_OFF = "clean_list", "preamble", "refusal", "empty", "cut_off"
@@ -47,6 +49,11 @@ _SENTENCE = re.compile(
     r"^(?:(?:the\s+)?(?:authors?|paper|article|study|work|it)\b[^;]{0,60}\b(?:are|is|were|was|include|includes"
     r"|including|by)|(?:written|authored)\s+by|by)\s+", re.IGNORECASE)
 _LIST_MARK = re.compile(r"^\s*(?:\d+[.)]|[-*•])\s+")
+# After a colon, a sentence that goes on (a lower-case verb as a whole word): the colon was inside an echoed
+# title ("The paper 'Deep Learning: A Review' was written by ..."), not the end of a preamble. Case-sensitive,
+# so a name ("Is", "By") does not trigger it.
+_GOES_ON = re.compile(r"\b(?:are|is|were|was|include|includes|included|including|by)\b")
+_ET_AL_WORDS = ET_AL.replace(".", " ").split()    # ["et", "al"]: "et al", "et al.", "Et Al.", "et. al." alike
 
 
 def _body(text: str | None) -> str:
@@ -54,14 +61,32 @@ def _body(text: str | None) -> str:
     return _THINK.sub("", text or "").strip()
 
 
+def _cut_sentence(t: str) -> str:
+    """The text without the sentence before the list. The last colon before the first ";" ends the sentence,
+    unless the sentence goes on after it (``_GOES_ON``: the colon was inside an echoed title, "The paper
+    'Deep Learning: A Review' was written by A; B"); then the sentence rule (``_SENTENCE``) is tried on the
+    text after the colon ("Answer: The authors are A; B" -> "A; B"), then on the whole text ("The paper ...
+    was written by A; B" -> "A; B"). If neither applies, the colon cut stays (the rule before 2026-10-14).
+    Without a colon, only the sentence rule."""
+    colon = t.split(";", 1)[0].rfind(":")
+    if colon < 0:
+        return _SENTENCE.sub("", t, count=1)
+    rest = t[colon + 1:].strip()
+    if not _GOES_ON.search(rest.split(";", 1)[0]):
+        return rest
+    for candidate in (rest, t):
+        cut = _SENTENCE.sub("", candidate, count=1)
+        if cut != candidate:
+            return cut.strip()
+    return rest
+
+
 def strip_preamble(text: str | None) -> str:
     """The name list alone: without a <think> block, markdown stars, the old team's preambles
     ("Authors:", quotes), a sentence before the list ("The authors of 'X: Y' are:" -- the last colon
-    before the first ";" ends it; "The authors are A and B"), anything after a blank line that follows
-    the list, and with one name per line turned into a ";" list."""
-    t = clean_generated_text(_STARS.sub("", _body(text)))
-    colon = t.split(";", 1)[0].rfind(":")
-    t = t[colon + 1:].strip() if colon >= 0 else _SENTENCE.sub("", t, count=1)
+    before the first ";" ends it, ``_cut_sentence``; "The authors are A and B"), anything after a blank
+    line that follows the list, and with one name per line turned into a ";" list."""
+    t = _cut_sentence(clean_generated_text(_STARS.sub("", _body(text))))
     t = t.split("\n\n", 1)[0].strip()
     if ";" not in t and "\n" in t:
         t = "; ".join(_LIST_MARK.sub("", line).strip() for line in t.splitlines() if line.strip())
@@ -91,15 +116,46 @@ def _strict_scorer() -> Scorer:
     return Scorer(threshold=STRICT_THRESHOLD)
 
 
+def _without_et_al(name: str) -> str:
+    """The name without a trailing "et al." ("R. Pit et al." -> "R. Pit"; "et al." -> "")."""
+    words = name.split()
+    if [w.strip(".,").lower() for w in words[-2:]] != _ET_AL_WORDS:
+        return name                       # unchanged, character for character
+    return " ".join(words[:-2]).strip(" ,")
+
+
+def _scored(text: str | None, parse_class: str) -> tuple[list[str], str]:
+    """(the names the panel scores, the text it scores). The names are the split of the stripped answer
+    (``strip_preamble``) without two entries that are not names: in a cut-off answer the last one, unless the
+    answer ends with a separator (";" or ","), since the token limit may have stopped it half-way ("Kim Le");
+    and "et al." (``names.ET_AL``, any case, with or without dots), alone or at the end of a name. When nothing
+    is dropped the stripped text is scored as it is, so such an answer scores exactly as before 2026-10-14."""
+    if parse_class in (EMPTY, REFUSAL):
+        return [], ""
+    stripped = strip_preamble(text)
+    split = _scorer().matcher.splitter.split(clean_generated_text(stripped))
+    names = list(split)
+    if parse_class == CUT_OFF and names and not stripped.endswith((";", ",")):
+        names = names[:-1]
+    names = [n for n in map(_without_et_al, names) if n]
+    return names, stripped if names == split else "; ".join(names)
+
+
+def answer_names(text: str | None, finish_reason: str | None = None) -> list[str]:
+    """The names of an answer as the panel scores them (its ``names`` column), without the true authors."""
+    return _scored(text, classify(text, finish_reason))[0]
+
+
 def panel(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> dict:
-    """The panel of one answer against the true author list (keys: PANEL_KEYS)."""
+    """The panel of one answer against the true author list (keys: PANEL_KEYS). ``finish_reason`` is the
+    generation's ("length" = the token limit was hit: parse class cut_off, and the last, possibly half-written
+    name is not scored); None (the default, for callers without it) treats the answer as complete."""
     scorer = _scorer()
     true_authors = list(true_authors)
     parse_class = classify(text, finish_reason)
-    cleaned = "" if parse_class in (EMPTY, REFUSAL) else strip_preamble(text)
+    names, cleaned = _scored(text, parse_class)
     scored = scorer.score(true_authors, cleaned)
     strict = _strict_scorer().score(true_authors, cleaned)
-    names = scorer.matcher.splitter.split(clean_generated_text(cleaned))
     raw = scorer.score(true_authors, text or "")
     m, h, u = scored["m"], scored["h"], scored["u"]
     first = names[0] if names else None

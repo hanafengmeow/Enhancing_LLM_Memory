@@ -1,17 +1,21 @@
 # Plan v3 step 1 (measure) on the Explorer cluster with the original Qwen3-32B weights. Not run yet.
-#   scripts/cluster/submit.sh --chain N --name filter_v3_measure scripts/filter/run_local.py \
-#       --exp config/experiments/filter_v3_measure.yaml
+#   scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py \
+#       --exp config/experiments/filter_v3_measure.yaml          (docs/runs/caa_v3.md, segment 2)
 # Smoke test first: the same command plus --limit 5 --tag smoke-<name> (Qwen3-32B).
-# Needs data/prepared/mc_team.jsonl and mc_team_b.jsonl (scripts/prepare/build_team_items.py).
+# Needs data/prepared/mc_team.jsonl and mc_team_b.jsonl (scripts/prepare/build_team_items.py) and
+# mc_coauthor.jsonl (scripts/prepare/build_coauthor_items.py).
 description: >
   Measure every paper once, unsteered: the open question in batches (greedy, 96 tokens, scored with the
   metric panel) and the "team" multiple choice (the three wrong options are the real author lists of
   three other papers) in its four stored orders, with the probabilities of the letters A-D; for the
   500 sampled papers of mc_team_b.jsonl also the second draw of the false lists (kind team_b, the same
   four orders), so the label stage can say how far the pass label depends on which false lists were
-  drawn. Then 400 evenly spaced papers are answered again one at a time: a changed text is batching
-  noise. The label stage (plan_v3.md 1.3-1.5) reads this run; the gap stage reads the model's own first
-  names from it.
+  drawn; for the papers of mc_coauthor.jsonl also the coauthor question (kind coauthor: the true list
+  against three lists that each replace the same author, never the first, by a real co-author of the
+  first author; the same four orders), from which the label stage marks the targets that know the full
+  list. A mean letter mass below label.letter_mass_min over a kind's first 256 orders stops the run.
+  Then 400 evenly spaced papers are answered again one at a time: a changed text is batching noise. The
+  label stage (plan_v3.md 1.3-1.5) reads this run; the gap stage reads the model's own first names from it.
 stage: filter
 model: qwen3-32b                 # config/models.yaml
 backend: local                   # the original weights on the GPU (scripts/filter/run_local.py)

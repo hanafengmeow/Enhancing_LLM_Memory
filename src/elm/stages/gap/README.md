@@ -68,7 +68,7 @@ plan v3 is tagged `v3-candidates` by its experiment file):
 | `candidate_logp.jsonl` | candidates path: one candidate of one paper (appended paper by paper; a run killed mid-write leaves a torn last line, which the next run drops and redoes) |
 | `logprobs.jsonl` | old path: one paper |
 | `bin_table.csv` | one citation bin (last row `all`): the candidates path's descriptive means, or the old path's means of `logprobs.jsonl` plus `frac_true_more_likely` |
-| `run.json`, `README.md` | the run card (`settings.mode: candidates` for the candidates path; the counts expected and written) and the generated description (every column explained) |
+| `run.json`, `README.md` | the run card (`settings.mode: candidates` for the candidates path, with `limit`, `filter_run` (the reference of the filter run whose own first names were scored; the label stage checks it), `model_revision` and `chat_template_sha256` (`llm/loading.model_identity`); the counts expected and written: `status: complete` only when the papers and rows written equal the expected ones exactly) and the generated description (every column explained) |
 
 ## Metrics
 
@@ -123,4 +123,6 @@ python scripts/gap/run.py --limit 5 --tag smoke                                 
 open answers give the own first names; fill it in before the run. `--batch-size` (`grid.batch_size`)
 is the number of candidates per forward pass. Resumable: the same command continues the run (on a
 later day add `--run-dir <folder>`); a paper with any row missing is scored again and only its
-missing rows are written.
+missing rows are written. A later segment must have the same settings (model, weights revision, chat
+template, batch size, `--limit`, `--filter-run`, prompt): another value is refused (use a new `--tag`),
+and the run's recorded `upstream_runs` are never replaced.

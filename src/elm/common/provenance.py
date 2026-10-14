@@ -6,6 +6,9 @@
                         change during every run and are not code). In a cluster job also submitted_commit
                         ($ELM_COMMIT, the code commit submit.sh pinned the job to)
     environment_info()  torch_version, transformers_version and the GPU this process used
+    SEGMENT_KEYS        the fields of one segment in run.json's ``segments`` list (runs.write_run_card appends a
+                        segment, with its time, whenever one of them changes: a run continued on another GPU or
+                        with other versions keeps the history instead of only the last segment's values)
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from importlib import metadata
 from .config import ROOT
 
 COMMIT_ENV = "ELM_COMMIT"       # set by scripts/cluster/submit.sh: the commit the job was submitted from
+SEGMENT_KEYS = ("git_commit", "submitted_commit", "torch_version", "transformers_version", "gpu")
 
 
 def git_info() -> dict:

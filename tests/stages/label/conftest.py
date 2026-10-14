@@ -118,6 +118,7 @@ def toy_gap_files():
 def toy(tmp_dir):
     """The builders plus a toy filter run and a toy gap run already written into ``tmp_dir``."""
     filter_run = write_run(tmp_dir / "filter_toy", toy_filter_files())
-    gap_run = write_run(tmp_dir / "gap_toy", toy_gap_files())
+    gap_run = write_run(tmp_dir / "gap_toy", toy_gap_files(),                  # scored the toy filter run's own names
+                        settings={"mode": "candidates", "filter_run": str(filter_run.resolve())})
     return SimpleNamespace(mc_rows=mc_rows, open_row=open_row, gap_rows=gap_rows, write_run=write_run,
                            papers=toy_papers(), filter_run=filter_run, gap_run=gap_run, dir=tmp_dir)

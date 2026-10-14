@@ -21,6 +21,11 @@ A finished run (``status: complete`` in the run.json of a folder under data/runs
 rewritten: ``check_settings`` and ``write_run_card`` refuse with ``FinishedRunError``. A copy of
 its files outside data/runs/ (a test folder, the ``--rebuild-check`` of scripts/filter/summarize.py)
 can be rebuilt freely, so the code can be checked against the stored result.
+
+A run is continued only by the code that started it: ``check_settings`` refuses a folder whose
+run.json records another code commit (provenance ``git_commit``). ``write_run_card`` keeps a
+``segments`` list (code commit, torch and transformers versions, GPU, time), with a new entry
+whenever one of them changes, so run.json holds the history of every segment, not only the last.
 """
 
 from __future__ import annotations
@@ -30,9 +35,9 @@ import json
 import os
 from pathlib import Path
 
-from .config import ROOT, path, runs_dir
+from .config import ROOT, ConfigError, path, runs_dir
 from .files import sha256_file, write_text_atomic
-from .provenance import environment_info, git_info
+from .provenance import SEGMENT_KEYS, environment_info, git_info
 
 RUN_CARD = "run.json"
 INDEX_FILE = "INDEX.md"
@@ -101,8 +106,13 @@ def run_id(model: str, tag: str, date: str | None = None) -> str:
 
 
 def default_tag(limit: int | None) -> str:
-    """The tag of a run without --tag: ``full``, or ``smoke<N>`` for a smoke test on N papers."""
-    return f"smoke{limit}" if limit else "full"
+    """The tag of a run without --tag: ``full`` (``limit`` None: every paper), or ``smoke<N>`` for a smoke
+    test on N papers. A limit below 1 is refused (ConfigError): 0 must never mean "all papers"."""
+    if limit is None:
+        return "full"
+    if int(limit) < 1:
+        raise ConfigError(f"--limit must be at least 1 (got {limit}); leave it out for every paper")
+    return f"smoke{int(limit)}"
 
 
 def compare_run_id(name: str, date: str | None = None) -> str:
@@ -206,19 +216,23 @@ def check_not_finished(run_dir: str | Path) -> None:
     if is_real_run(run_dir) and is_finished(run_dir):
         raise FinishedRunError(
             f"{run_ref(run_dir)} is complete: a finished run is never rewritten (data.md). "
-            "New settings, papers or model: a new --tag. To check that the code still rebuilds a "
-            "filter run's summaries: scripts/filter/summarize.py --run-dir <folder> --rebuild-check.")
+            "New settings, papers or model: a new --tag. To check that the code still rebuilds a run's "
+            "summaries, use its stage's rebuild check where it has one (the filter stage: "
+            "scripts/filter/summarize.py --run-dir <folder> --rebuild-check).")
 
 
-def check_settings(run_dir: str | Path, settings: dict) -> None:
-    """Refuse to continue a run folder that is finished, or whose stored settings differ."""
+def check_settings(run_dir: str | Path, settings: dict, ignore=()) -> None:
+    """Refuse to continue a run folder that is finished, whose stored settings differ (keys in ``ignore``
+    are not compared: e.g. the batch sizes of a run that has no result row yet, or the model identity
+    before the model is loaded), or that was started by another code commit (``check_code_commit``)."""
     check_not_finished(run_dir)
     card = read_run_card(run_dir)
-    if not card or "settings" not in card:
+    if not card:
         return
-    old = card["settings"]
-    diff = {k: (old.get(k), settings.get(k)) for k in sorted(set(old) | set(settings))
-            if old.get(k) != settings.get(k)}
+    check_code_commit(run_dir, card)
+    if "settings" not in card:
+        return
+    diff = settings_diff(card["settings"], settings, ignore)
     if diff:
         lines = "\n".join(f"  {k}: this folder has {a!r}, you asked for {b!r}" for k, (a, b) in diff.items())
         raise RunConfigError(
@@ -227,9 +241,28 @@ def check_settings(run_dir: str | Path, settings: dict) -> None:
             "Use a new --tag (a new folder) for the new settings.")
 
 
+def check_code_commit(run_dir: str | Path, card: dict | None = None) -> None:
+    """Refuse (RunConfigError) to continue a run whose run.json records another code commit than the
+    current one (provenance ``git_commit``: the last commit that changed code): the rows of one run come
+    from one version of the code. Unknown on either side (not a git repository): allowed."""
+    card = read_run_card(run_dir) if card is None else card
+    old, now = (card or {}).get("git_commit"), git_info().get("git_commit")
+    if old and now and old != now:
+        raise RunConfigError(
+            f"{run_ref(run_dir)} was started by the code of commit {old[:9]}, but the code is now at commit "
+            f"{now[:9]}: a run is continued only by the code that started it (run.json records one code version). "
+            f"Use a new --tag for a run with this code, or continue this run from a checkout of {old[:9]}.")
+
+
+def settings_diff(old: dict, new: dict, ignore=()) -> dict:
+    """``{key: (stored value, asked value)}`` for every top-level key whose values differ (``ignore`` left out)."""
+    return {k: (old.get(k), new.get(k)) for k in sorted(set(old) | set(new)) if k not in ignore and old.get(k) != new.get(k)}
+
+
 def write_run_card(run_dir: str | Path, **fields) -> dict:
     """Create or update ``run.json``. Fields given here replace stored ones;
-    everything else already in the file is kept. ``created`` is set once.
+    everything else already in the file is kept. ``created`` is set once. The provenance (code
+    commit, versions, GPU) is the current process's; ``segments`` keeps one entry per change of it.
     A finished run under data/runs/ is refused (``check_not_finished``)."""
     run_dir = Path(run_dir)
     check_not_finished(run_dir)
@@ -239,14 +272,27 @@ def write_run_card(run_dir: str | Path, **fields) -> dict:
     card.setdefault("created", now)
     card.update(fields)
     card.setdefault("upstream_runs", [])
-    card.update(git_info())
-    card.update(environment_info())
+    prov = {**git_info(), **environment_info()}
+    card["segments"] = segments_with(card, prov, now)
+    card.update(prov)
     card["updated"] = now
     write_text_atomic(run_dir / RUN_CARD, json.dumps(card, indent=2, ensure_ascii=False) + "\n")
     if is_real_run(run_dir):
         rebuild_index()
         note_job_run(run_dir)
     return card
+
+
+def segments_with(card: dict, prov: dict, now: str) -> list[dict]:
+    """``card``'s ``segments`` plus the current provenance (SEGMENT_KEYS and ``time``) when it differs
+    from the last entry. A card written before segments existed starts with its stored provenance."""
+    segments = list(card.get("segments") or [])
+    if not segments and "git_commit" in card:
+        segments.append({**{k: card.get(k) for k in SEGMENT_KEYS}, "time": card.get("updated")})
+    current = {k: prov.get(k) for k in SEGMENT_KEYS}
+    if not segments or {k: segments[-1].get(k) for k in SEGMENT_KEYS} != current:
+        segments.append({**current, "time": now})
+    return segments
 
 
 def note_job_run(run_dir: str | Path) -> None:

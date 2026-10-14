@@ -1,8 +1,9 @@
 """Step 4 (evaluate; plan v3 step 9, CPU): the statistics of steer runs made with full answers.
 
-For every steer run named: its answers.jsonl rows are joined with the label run (group, recall level,
-multiple-choice outcome, bin), the split (part and author block; whether the paper shares an author key
-with a build paper = the leakage variant) and the chance-corrected M (chance.py). Then, per condition
+For every steer run named: its answers.jsonl rows are joined with the split (the group, as the vectors and
+steer stages read it; part and author block; whether the paper shares an author key with a build paper =
+the leakage variant), the label run (recall level, bin, and the multiple-choice outcome under the rule
+that made the split's groups: split_labels) and the chance-corrected M (chance.py). Then, per condition
 (setting) and group: the metric means (groups.csv), the same per citation bin (bins.csv), the per-paper
 values and effects against the baseline (papers.csv), and for every real +v setting the paired
 permutation tests (per paper) against the baseline, against each random or shuffled control and against
@@ -28,7 +29,8 @@ from ...authorship.names import author_key, valid_key
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
 from ...common.config import ConfigError, load_config
-from ..label.results import TARGET, load_labels
+from ..label.results import GROUP_COLUMN, TARGET, TIGHT, load_labels
+from ..label.results import GROUP_COLUMNS as LABEL_GROUP_COLUMNS
 from ..split.results import BUILD, require_split
 from ..steer.results import (ANSWERS, BASELINE, MINUS, PLUS, SCORE, SETTING_KEYS, cell_name, load_answers, load_from_run,
                              load_grid, load_kept_settings, run_mode, score_effects)
@@ -42,6 +44,9 @@ from .results import (ALL, BASELINE_COMPARISON, BIN_COLUMNS, EFFECT_COLUMNS, FUL
 from .stats import block_sums, bootstrap_ci, helped_hurt, paired_permutation, rank_among
 
 LABEL_COLUMNS = ("citation_bin", "group", "recall_level", "mc_team_outcome")
+# The label column of the multiple-choice outcome under the rule that made a split's groups (its card's
+# group_column): the plain rule's for ``group``, the tightened rule's for ``group_tight``.
+OUTCOME_COLUMNS = dict(zip(LABEL_GROUP_COLUMNS, ("mc_team_outcome", f"mc_team_outcome{TIGHT}")))
 SHARES = {"refusal_share": REFUSAL, "preamble_share": PREAMBLE, "cut_off_share": CUT_OFF}
 # PLUS / MINUS (steer/results.py): +v is tested, -v is its sign control.
 
@@ -68,6 +73,25 @@ def leaking_papers(split_df: pd.DataFrame, authors: dict[str, list[str]]) -> set
         return {k for k in map(author_key, authors.get(pid, [])) if valid_key(k)}
     build = {k for pid in split_df[split_df["part"] == BUILD]["paper_id"] for k in keys(pid)}
     return {pid for pid in split_df["paper_id"] if keys(pid) & build}
+
+
+def split_labels(labels: pd.DataFrame, split_df: pd.DataFrame, group_column: str = GROUP_COLUMN) -> pd.DataFrame:
+    """The labels evaluate reports by (paper_id + LABEL_COLUMNS), made to describe the papers the split's
+    stages steered: ``group`` from split.csv (the vectors and steer stages read it there; for a split made
+    with ``--group-column group_tight`` it is the tightened group), ``mc_team_outcome`` from the label column
+    of the same rule (OUTCOME_COLUMNS), ``citation_bin`` and ``recall_level`` from the label run. A paper
+    absent from the split has no group."""
+    if group_column not in OUTCOME_COLUMNS:
+        raise ConfigError(f"the split's group_column must be one of {LABEL_GROUP_COLUMNS}, got {group_column!r}")
+    if "group" not in split_df.columns:
+        raise runs.UpstreamError("the split has no group column: it is not a split from a label run")
+    outcome = OUTCOME_COLUMNS[group_column]
+    if outcome not in labels.columns:
+        raise runs.UpstreamError(f"the label run has no column {outcome!r}, needed for a split made from {group_column!r}")
+    out = labels[["paper_id", "citation_bin", "recall_level"]].copy()
+    out["mc_team_outcome"] = labels[outcome].values
+    out["group"] = out["paper_id"].map(dict(zip(split_df["paper_id"], split_df["group"])))
+    return out[["paper_id", *LABEL_COLUMNS]]
 
 
 def paper_table(run: str, answers: pd.DataFrame, grid: list[dict], labels: pd.DataFrame, parts: dict[str, str],
@@ -217,8 +241,13 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
         load_prereg(prereg)                    # exists and holds no TODO: the test is not evaluated before the rule is written
     label_dir = runs.check_upstream(label_run, None)
     steer_dirs = [runs.check_upstream(r, None) for r in steer_runs]
-    split_df, _ = require_split(split_tag)
-    labels = load_labels(label_dir)
+    split_df, split_card = require_split(split_tag)
+    split_label = (split_card or {}).get("label_run")
+    if split_label and runs.run_ref(runs.resolve_run(split_label)) != runs.run_ref(label_dir):
+        raise runs.UpstreamError(f"split {split_tag!r} was made from label run {split_label}, not {runs.run_ref(label_dir)}: "
+                                 "the groups would describe other papers than the ones steered")
+    group_column = (split_card or {}).get("group_column") or GROUP_COLUMN
+    labels = split_labels(load_labels(label_dir), split_df, group_column)
     papers = {p["paper_id"]: p for p in load_candidate_papers()}
     parts = dict(zip(split_df["paper_id"], split_df["part"]))
     blocks = dict(zip(split_df["paper_id"], split_df["block_id"])) if "block_id" in split_df.columns else {}
@@ -246,7 +275,7 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
         tables["proxy"], outcome = proxy_check(steer_dirs[0], paper_rows, proxy_rule if isinstance(proxy_rule, dict) else None)
     run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
     settings = {"step": STAGE, "steer_runs": [runs.run_ref(d) for d in steer_dirs], "label_run": runs.run_ref(label_dir),
-                "split_tag": split_tag, "n_permutations": int(ecfg["n_permutations"]), "n_bootstrap": int(ecfg["n_bootstrap"]),
+                "split_tag": split_tag, "group_column": group_column, "n_permutations": int(ecfg["n_permutations"]), "n_bootstrap": int(ecfg["n_bootstrap"]),
                 "n_null_teams": int(ecfg["n_null_teams"]), "prereg": str(prereg) if prereg else None,
                 "proxy": outcome["rule"] if outcome else None}
     runs.check_settings(run_dir, settings)

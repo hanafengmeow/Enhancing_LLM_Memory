@@ -12,7 +12,7 @@ import yaml
 from ...common import runs
 from ...common.config import load_config
 from .results import (
-    BINS_FILE, COAUTHOR_BIN_COLUMNS, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE,
+    BINS_FILE, COAUTHOR_BIN_COLUMNS, EXCLUDED, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE,
     SECOND_DRAW_BIN_COLUMNS, STAGE, TIGHT,
 )
 from .coauthor import coauthor_stats
@@ -118,6 +118,14 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
     counts = ", ".join(f"{gr} {int(a[f'n_{gr}'])}" for gr in GROUPS)
     prefer = "the tightened labels are the ones to prefer" if floor["exceeded"] else "the plain labels hold" if floor["exceeded"] is False else "no floor papers, not checked"
     kappa = "n/a" if sd.get("pass_kappa") is None else f"{sd['pass_kappa']:.2f}"
+    # the incomplete papers among the excluded ones (an incomplete R2 paper is a guard, not excluded)
+    n_excl_incomplete = int(((df["group"] == EXCLUDED) & (df["mc_team_outcome"] == INCOMPLETE)).sum())
+    cov = checks.get("gap_coverage")
+    coverage = (f" The gap run has candidate rows for {cov['n_with_candidates']} of the {cov['n_papers']} papers "
+                f"({cov['n_without_candidates']} without: their margins are empty)." if cov else " No gap run: the margins are empty.")
+    other = checks.get("letter_mass_other_kinds") or {}
+    other_mass = "".join(f" {k} orders: {_pct(v['low_mass_share'])} of {v['n_orders']} below the letter mass"
+                         f"{' (ABOVE the maximum; reported only)' if v['over_max'] else ''}." for k, v in other.items() if v["n_orders"])
     second = (f" Second draw of the false lists for {sd['n_second_draw']} papers ({sd['n_compared']} compared): the pass label "
               f"agrees for {_pct(sd['pass_agree_rate'])} (kappa {kappa}), {_pct(sd['strong_both_share'])} strong under both."
               if sd["n_second_draw"] else "")
@@ -134,13 +142,15 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
     sentences = [
         f"Of {len(df)} papers, {int(a['n_R2'])} are recalled (R2, guard), {int(a['n_target'])} are targets "
         f"(held but not recalled; {int(a['n_strong'])} strong), {int(a['n_control'])} are controls and {int(a['n_excluded'])} are "
-        f"excluded ({int(a[f'n_{INCOMPLETE}'])} without a complete multiple choice); under the tightened rule "
-        f"{int(a[f'n_target{TIGHT}'])} targets, {int(a[f'n_control{TIGHT}'])} controls, {int(a[f'n_excluded{TIGHT}'])} excluded.",
+        f"excluded ({n_excl_incomplete} of them without a complete multiple choice); under the tightened rule "
+        f"{int(a[f'n_target{TIGHT}'])} targets, {int(a[f'n_control{TIGHT}'])} controls, {int(a[f'n_excluded{TIGHT}'])} excluded."
+        + coverage,
         f"The floor bin {floor['bin']} ({floor['n']} papers) has a pass rate of {_pct(floor['pass_rate'])} against a maximum of "
         f"{_pct(floor['max_pass_rate'])} ({_pct(floor['pass_rate_tight'])} under the tightened rule): {prefer}; both labels are written.",
         f"{_pct(kp['pass_rate'])} of the {kp['n_guard']} guard papers pass the multiple choice (minimum {_pct(kp['min_pass_rate'])}): "
         f"{kp_text}; {_pct(lm['low_mass_share'])} of the {lm['n_orders']} orders have a letter mass below "
-        f"{rules['letter_mass_min']} (maximum {_pct(lm['max_share'])}): {lm_text}; checks_passed = {str(passed).lower()}." + second,
+        f"{rules['letter_mass_min']} (maximum {_pct(lm['max_share'])}): {lm_text}; checks_passed = {str(passed).lower()}."
+        + other_mass + second,
     ]
     if not passed:
         print(f"WARNING: {sentences[2]}")

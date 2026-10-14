@@ -4,8 +4,10 @@ parse classes and the stripping of text around the list."""
 import pytest
 
 from elm.authorship.metrics.panel import (
-    CLEAN_LIST, CUT_OFF, EMPTY, PANEL_KEYS, PANEL_METRICS, PARSE_CLASSES, PREAMBLE, REFUSAL, classify, panel, strip_preamble,
+    CLEAN_LIST, CUT_OFF, EMPTY, PANEL_KEYS, PANEL_METRICS, PARSE_CLASSES, PREAMBLE, REFUSAL, answer_names, classify, panel,
+    strip_preamble,
 )
+from elm.authorship.metrics.recall import Scorer
 
 TRUE = ["Ann Adams", "Bob Brown", "Cy Clark"]                      # A, B, C of the plan's table
 FAKES = ["Dan Dee", "Eve Earl", "Fay Fox", "Gus Gray", "Hal Hart", "Ian Ivy", "Jo Jones", "Kim Kay", "Lou Lamb"]
@@ -113,7 +115,7 @@ def test_empty_and_cut_off():
     assert classify("Ann Adams; Bob Brown; Cy", "length") == CUT_OFF
     assert classify("Ann Adams; Bob Brown; Cy", "stop") == CLEAN_LIST
     p = panel(TRUE, "Ann Adams; Bob Brown; Cy", "length")
-    assert p["parse_class"] == CUT_OFF and p["m"] == 2 and p["n_names"] == 3   # the names present are still scored
+    assert p["parse_class"] == CUT_OFF and p["m"] == 2 and p["n_names"] == 2   # the complete names are scored, "Cy" is not
     assert set(PARSE_CLASSES) == {CLEAN_LIST, PREAMBLE, REFUSAL, EMPTY, CUT_OFF}
 
 
@@ -125,3 +127,85 @@ def test_panel_metrics_are_numeric_keys_of_the_panel():
     assert not {"parse_class", "names", "first_author_full_name", "m_raw", "h_raw", "u_raw", "hr2_raw"} & set(PANEL_METRICS)
     p = panel(TRUE, "Ann Adams; Bob Brown")
     assert all(isinstance(p[k], (int, float)) for k in PANEL_METRICS)
+
+
+WU = ["Shelley Wu", "Jae Park", "Kim Lee"]
+
+
+@pytest.mark.parametrize("answer", [
+    "The paper 'Deep Learning: A Review' was written by Shelley Wu; Jae Park; Kim Lee",   # the audited case
+    'The paper "Deep Learning: A Review" was written by Shelley Wu; Jae Park; Kim Lee',
+    "The paper Deep Learning: A Review was written by Shelley Wu; Jae Park; Kim Lee",     # no quotes
+    "Answer: The authors are Shelley Wu; Jae Park; Kim Lee",                              # the sentence after the colon
+])
+def test_a_colon_inside_an_echoed_title_does_not_end_the_preamble(answer):
+    """Before the fix the cut was at the title's colon: the first name was "A Review' was written by Shelley Wu"
+    (m=2, h=1, u=1, fa1=0)."""
+    assert strip_preamble(answer) == "Shelley Wu; Jae Park; Kim Lee"
+    p = panel(WU, answer)
+    assert p["names"] == WU and (p["m"], p["h"], p["u"]) == (3, 0, 0) and p["fa1"] == 1 and p["exact"] == 1
+    assert p["parse_class"] == PREAMBLE
+
+
+def test_a_colon_that_ends_a_preamble_still_cuts():
+    for answer in ("The authors of 'Deep Learning: A Review' are: Shelley Wu; Jae Park; Kim Lee",
+                   'The authors of the paper titled "Books: received" published in 2007 are:\n\nShelley Wu; Jae Park; Kim Lee',
+                   "Authors: Shelley Wu; Jae Park; Kim Lee", "Answer: Shelley Wu; Jae Park; Kim Lee"):
+        assert strip_preamble(answer) == "Shelley Wu; Jae Park; Kim Lee"
+
+
+@pytest.mark.parametrize("answer", [
+    "Shelley Wu; Jae Park; Kim Lee; et al.",       # the audited case
+    "Shelley Wu; Jae Park; Kim Lee; et al",
+    "Shelley Wu; Jae Park; Kim Lee; Et Al.",
+    "Shelley Wu; Jae Park; Kim Lee;et. al.",
+    "Shelley Wu, Jae Park, Kim Lee, et al.",
+    "Shelley Wu; Jae Park; Kim Lee et al.",        # glued to the last name
+])
+def test_et_al_is_not_a_name(answer):
+    """Before the fix "et al." was a made-up name: h=1, exact=0 (and a glued "Kim Lee et al." did not match)."""
+    p = panel(WU, answer)
+    assert p["names"] == WU and (p["m"], p["h"], p["u"]) == (3, 0, 0) and p["exact"] == 1 and p["n_names"] == 3
+    assert p["h_raw"] >= 1                         # the old way is kept as it is
+
+
+def test_et_al_inside_a_name_is_kept():
+    p = panel(["Mehmet Ali Aksoy", "Ali Etal"], "Mehmet Ali Aksoy; Ali Etal")
+    assert p["names"] == ["Mehmet Ali Aksoy", "Ali Etal"] and p["m"] == 2
+    assert answer_names("et al.") == [] and answer_names("Shelley Wu et al.") == ["Shelley Wu"]
+
+
+def test_a_cut_off_answer_does_not_score_its_last_name():
+    """Before the fix the half-written "Kim Le" was scored: m=2, h=1, u=1."""
+    cut = "Shelley Wu; Jae Park; Kim Le"
+    p = panel(WU, cut, "length")
+    assert p["parse_class"] == CUT_OFF and p["names"] == ["Shelley Wu", "Jae Park"]
+    assert (p["m"], p["h"], p["u"], p["n_names"]) == (2, 0, 1, 2) and p["truth"] == 1.0
+    assert (p["m_raw"], p["h_raw"], p["u_raw"]) == (2, 1, 1)       # the old way is kept as it is
+    for reason in (None, "stop"):                                  # not cut off: every name is scored, as before
+        q = panel(WU, cut, reason)
+        assert q["names"] == WU[:2] + ["Kim Le"] and (q["m"], q["h"], q["u"]) == (2, 1, 1)
+    assert panel(WU, cut)["names"] == panel(WU, cut, None)["names"]   # None is the default
+    ended = panel(WU, "Shelley Wu; Jae Park; Kim Lee;", "length")   # stopped right after a separator: nothing is half-written
+    assert ended["names"] == WU and ended["m"] == 3
+    one = panel(WU, "Shelley W", "length")                          # the only name was cut: no name
+    assert one["names"] == [] and (one["m"], one["h"], one["u"]) == (0, 0, 3) and one["fa1"] == 0
+    assert answer_names(cut, "length") == ["Shelley Wu", "Jae Park"] and answer_names(cut) == WU[:2] + ["Kim Le"]
+
+
+@pytest.mark.parametrize("answer,names,mhu,parse_class", [
+    ("A. Adams; B. Brown", ["A. Adams", "B. Brown"], (2, 0, 1), CLEAN_LIST),
+    ("Authors: A. Adams; B. Brown", ["A. Adams", "B. Brown"], (2, 0, 1), PREAMBLE),
+    ("Ann Adams; Bob Brown; Cy Clark", TRUE, (3, 0, 0), CLEAN_LIST),
+    ("The authors are: Xavier Xu; Ann Adams", ["Xavier Xu", "Ann Adams"], (1, 1, 2), PREAMBLE),
+    ("Adams, Ann; Brown, Bob", ["Ann Adams", "Bob Brown"], (2, 0, 1), CLEAN_LIST),
+])
+def test_ordinary_answers_score_as_before(answer, names, mhu, parse_class):
+    """The three fixes of 2026-10-14 leave an ordinary answer as it was: the same names, and the same counts as
+    the shared scorer gives on the stripped text (the panel's rule before the fixes)."""
+    for reason in (None, "stop"):
+        p = panel(TRUE, answer, reason)
+        assert p["names"] == names and (p["m"], p["h"], p["u"]) == mhu and p["parse_class"] == parse_class
+        before = Scorer().score(TRUE, strip_preamble(answer))
+        assert (p["m"], p["h"], p["u"], p["n_names"]) == (before["m"], before["h"], before["u"], before["n_names"])
+        assert p["m_strict"] == Scorer(threshold=3).score(TRUE, strip_preamble(answer))["m"]

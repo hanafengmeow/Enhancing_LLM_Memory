@@ -183,3 +183,14 @@ def test_run_vectors_stops_before_loading_on_a_bad_upstream(toy_runs, monkeypatc
         pipeline.run_vectors("c1", model="qwen3-0.6b", split_tag="toy")
     with pytest.raises(ValueError, match="unknown vector method"):
         pipeline.run_vectors("one_swap", model="qwen3-0.6b", split_tag="toy")
+
+
+def test_the_model_identity_is_in_the_settings_and_another_one_is_refused(patched, toy_runs, tiny_model, tokenizer, monkeypatch):
+    """A later segment loaded with other weights or another chat template must not continue the run."""
+    import elm.llm.loading
+    out = pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(toy_runs.dir / "ident"), split_tag="toy", grid=GRID)
+    settings = runs.read_run_card(out)["settings"]
+    assert {k: settings[k] for k in ("model_revision", "chat_template_sha256")} == elm.llm.loading.model_identity(tiny_model, tokenizer)
+    monkeypatch.setattr(elm.llm.loading, "model_identity", lambda m, t: {"model_revision": None, "chat_template_sha256": "0" * 64})
+    with pytest.raises(runs.RunConfigError, match="chat_template_sha256"):
+        pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(toy_runs.dir / "ident"), split_tag="toy", grid=GRID)

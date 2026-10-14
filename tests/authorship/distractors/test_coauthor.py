@@ -4,7 +4,7 @@ are not authors of the paper (by surname + first initial), in Latin letters, dis
 
 from elm.authorship.distractors import COAUTHOR
 from elm.authorship.distractors.coauthor import (NO_COAUTHORS, SINGLE_AUTHOR, TOO_FEW, build, latin,
-                                                 stand_ins)
+                                                 reversed_key, stand_ins)
 
 TRUE = ["S. Bree", "S. Snoek", "J. Vliet", "W. Jonge"]
 
@@ -24,6 +24,19 @@ def test_stand_ins_are_colleagues_who_are_not_authors_and_look_like_the_stored_n
     # "J. A. van der Vliet" and "W. de Jonge" are this paper's authors; Cyrillic, no first name and a
     # second "G. Matteoli" (same key) are left out
     assert latin("A. Némethová") and not latin("Т. Вашека") and COAUTHOR == "coauthor"
+
+
+def test_a_paper_author_written_the_other_way_round_never_stands_in():
+    # Semantic Scholar writes the stored "X. Qiang" (surname Qiang) as "Qiang Xiao": its key "xiao_q"
+    # differs, but read the other way round (first word = surname, last word's initial) it is "qiang_x"
+    assert reversed_key("Qiang Xiao") == "qiang_x" and reversed_key("Hai-Na Lei") == "haina_l"
+    assert reversed_key("Arndt") is None
+    true = ["R. Zhu", "Q. Sun", "X. Qiang", "B. Zhou"]
+    pool = stand_ins(true, [co("Qiang Xiao", "1"), co("Lei Haina", "2"), co("Xiao Qiang", "3"), co("Wei Hu", "4")])
+    assert [c["shown"] for c in pool] == ["L. Haina", "W. Hu"]     # "Xiao Qiang" has the key qiang_x itself
+    # a co-author whose reversed key belongs to nobody on the paper still stands in
+    assert [c["shown"] for c in stand_ins(["A. Zeilinger"], [co("Anton Zeilinger", "1"), co("Zeilinger Anton", "2"),
+                                                             co("Jian Pan", "3")])] == ["J. Pan"]
 
 
 def test_one_position_is_replaced_in_all_three_wrong_lists():

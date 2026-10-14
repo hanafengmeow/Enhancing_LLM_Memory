@@ -30,8 +30,13 @@ TIGHTENED_KEYS = ("min_orders", "min_p_true")
 MC_SUMMARY_KEYS = ("mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin", "mc_team_consistent_wrong",
                    "mc_team_mass_min", "mc_n_orders", "mc_n_low_mass", "mc_orders_complete")
 # What build_labels keeps of the second draw's orders (NaN / 0 / False without them): its a, p_true,
-# number of orders and completeness; apply_rules turns them into SECOND_DRAW_COLUMNS.
-SECOND_DRAW_INPUTS = ("mc_team_b_a", "mc_team_b_p_true", "mc_team_b_n_orders", "mc_team_b_complete")
+# number of orders, of orders below letter_mass_min, and completeness; apply_rules turns them into
+# SECOND_DRAW_COLUMNS (and the low-mass count into checks.letter_mass_other_kinds).
+SECOND_DRAW_INPUTS = ("mc_team_b_a", "mc_team_b_p_true", "mc_team_b_n_orders", "mc_team_b_n_low_mass", "mc_team_b_complete")
+# The letter-mass share of the other kinds asked (reported only; checks_passed reads the team kind's alone):
+# kind -> (its column of orders, its column of low-mass orders), both filled by build_labels.
+OTHER_KIND_MASS = {"team_b": ("mc_team_b_n_orders", "mc_team_b_n_low_mass"),
+                   "coauthor": ("mc_coauthor_n_orders", "mc_coauthor_n_low_mass")}
 
 
 def load_rules() -> dict:
@@ -153,12 +158,27 @@ def _none_if_nan(x: float):
 
 def second_draw_summary(rows: list[dict], letter_mass_min: float) -> dict:
     """SECOND_DRAW_INPUTS of one paper from its team_b orders (``mc_team_summary`` on them): a and p_true
-    NaN, 0 orders and not complete when the paper has no second draw."""
+    NaN, 0 orders (0 low-mass) and not complete when the paper has no second draw."""
     if not rows:
-        return {"mc_team_b_a": math.nan, "mc_team_b_p_true": math.nan, "mc_team_b_n_orders": 0, "mc_team_b_complete": False}
+        return {"mc_team_b_a": math.nan, "mc_team_b_p_true": math.nan, "mc_team_b_n_orders": 0, "mc_team_b_n_low_mass": 0,
+                "mc_team_b_complete": False}
     s = mc_team_summary(rows, letter_mass_min)
     return {"mc_team_b_a": s["mc_team_a"], "mc_team_b_p_true": s["mc_team_p_true"], "mc_team_b_n_orders": s["mc_n_orders"],
-            "mc_team_b_complete": s["mc_orders_complete"]}
+            "mc_team_b_n_low_mass": s["mc_n_low_mass"], "mc_team_b_complete": s["mc_orders_complete"]}
+
+
+def other_kinds_mass(df: pd.DataFrame, rules: dict) -> dict:
+    """The letter-mass share of the team_b and coauthor orders (``checks.letter_mass_other_kinds``): per kind,
+    its orders, the share below letter_mass_min and whether that share is above low_mass_max_share
+    (``over_max``; None without orders). Reported only: a model that stops answering with a letter on these
+    kinds makes their outcomes (second draw, knows_full_list) suspect, but checks_passed stays the team kind's."""
+    out = {}
+    for kind, (n_col, low_col) in OTHER_KIND_MASS.items():
+        n = int(df[n_col].sum()) if n_col in df else 0
+        share = float(df[low_col].sum() / n) if n and low_col in df else math.nan
+        out[kind] = {"n_orders": n, "low_mass_share": _none_if_nan(share), "max_share": rules["low_mass_max_share"],
+                     "over_max": None if math.isnan(share) else bool(share > rules["low_mass_max_share"])}
+    return out
 
 
 def cohen_kappa(a: list[bool], b: list[bool]) -> float:
@@ -237,8 +257,9 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     ``checks_passed`` (report.py) is false. Second draw: with SECOND_DRAW_INPUTS in the table, the
     SECOND_DRAW_COLUMNS are added (``second_draw_labels``) and ``checks.second_draw`` holds the overall
     agreement (``second_draw_stats``; no threshold, reported only). Coauthor kind: the COAUTHOR_COLUMNS and
-    ``checks.coauthor`` (coauthor.py; reported only). Returns the table (the label columns added) and the
-    ``checks`` block of run.json."""
+    ``checks.coauthor`` (coauthor.py; reported only). The letter-mass share of the team_b and coauthor
+    orders: ``checks.letter_mass_other_kinds`` (``other_kinds_mass``; reported only). Returns the table (the
+    label columns added) and the ``checks`` block of run.json."""
     df = df.copy()
     complete = df["mc_orders_complete"].astype(bool) if "mc_orders_complete" in df else pd.Series(True, index=df.index)
 
@@ -267,6 +288,7 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
                         "max_share": rules["low_mass_max_share"],
                         "passed": None if math.isnan(low_share) else bool(low_share <= rules["low_mass_max_share"])},
         "incomplete": {"n": int((~complete).sum())},
+        "letter_mass_other_kinds": other_kinds_mass(df, rules),
     }
     df = second_draw_labels(df, rules)
     checks["second_draw"] = second_draw_stats(df)

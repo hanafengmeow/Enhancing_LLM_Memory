@@ -17,6 +17,7 @@ from elm.common import runs  # noqa: E402
 from elm.common.config import ConfigError, load_experiment, prepared_dir  # noqa: E402
 from elm.common.files import read_jsonl  # noqa: E402
 from elm.llm.generation import Generated  # noqa: E402
+from elm.llm.scoring import LetterReadout, NonFiniteProbabilityError  # noqa: E402
 from elm.stages.filter.measure import run as measure  # noqa: E402
 from elm.stages.filter.results import (  # noqa: E402
     MC_FILE, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MC_KEYS, MEASURE_OPEN_KEYS, NOISE_FILE, NOISE_KEYS, OPEN_FILE,
@@ -64,6 +65,13 @@ def test_measure_writes_every_column_and_four_orders(tiny_model, tokenizer, tmp_
             assert list(r["probs"]) == list(LETTERS4) and r["mass"] == pytest.approx(sum(r["probs"].values()))
             assert 0 < r["mass"] < 1 and r["chosen"] == max(r["probs"], key=r["probs"].get)
             assert r["correct"] == int(r["chosen"] == r["correct_label"])
+            # the raw next-token data kept to explain a low mass: each letter token alone, the top 5 tokens
+            assert set(r["letter_token_probs"]) == {v for L in LETTERS4 for v in (L, " " + L)}
+            for L in LETTERS4:
+                assert r["letter_token_probs"][L] + r["letter_token_probs"][" " + L] == pytest.approx(r["probs"][L], rel=1e-4)
+            assert len(r["top_tokens"]) == measure.TOP_TOKENS
+            assert all(isinstance(i, int) and isinstance(t, str) and 0 < q < 1 for i, t, q in r["top_tokens"])
+            assert [q for _, _, q in r["top_tokens"]] == sorted((q for _, _, q in r["top_tokens"]), reverse=True)
 
     noise = read_jsonl(out / NOISE_FILE)
     assert len(noise) == 2 and all(tuple(r) == NOISE_KEYS for r in noise)
@@ -73,6 +81,8 @@ def test_measure_writes_every_column_and_four_orders(tiny_model, tokenizer, tmp_
     card = runs.read_run_card(out)
     assert card["settings"]["mode"] == "measure" and card["settings"]["kinds"] == ["team"] and card["status"] == "started"
     assert card["expected"] == {"open": N, "noise": 2, "mc": {"team": N * 4}}
+    assert card["settings"]["model_revision"] is None                      # a model built in memory has no revision
+    assert len(card["settings"]["chat_template_sha256"]) == 64 and card["settings"]["mc_top_tokens"] == 5
 
 
 def test_resume_survives_a_torn_last_line_and_redoes_only_that_row(tiny_model, tokenizer, tmp_dir, items, capsys):
@@ -187,3 +197,106 @@ def test_mc_rows_are_what_the_label_stage_reads(tiny_model, tokenizer, tmp_dir, 
         best_false = max(v for k, v in r["probs"].items() if k != true)
         assert (r["probs"][true] > best_false) == bool(r["correct"]) or r["probs"][true] == best_false
         assert r["order"][LETTERS4.index(true)] == 0
+
+
+# ── the audited defects of 2026-10-14 ────────────────────────────────────────
+
+def test_no_resume_refuses_a_folder_that_holds_rows(tiny_model, tokenizer, tmp_dir, items):
+    """--no-resume used to append: every row twice, a torn last line glued to the next row."""
+    out = run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, resume=False)          # an empty folder: fine
+    assert len(read_jsonl(out / MC_FILE)) == N * 4 and len(read_jsonl(out / OPEN_FILE)) == N
+    before = {f: (out / f).read_bytes() for f in (OPEN_FILE, MC_FILE)}
+    with pytest.raises(runs.RunConfigError, match="--no-resume needs a run folder without result rows"):
+        run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, resume=False)
+    assert {f: (out / f).read_bytes() for f in (OPEN_FILE, MC_FILE)} == before
+
+
+class NanModel:
+    """Logits of NaN for every row (broken weights or an overflow): the letters must not be scored."""
+
+    def __init__(self, vocab):
+        self.vocab, self.device = vocab, torch.device("cpu")
+
+    def __call__(self, input_ids, **kw):
+        from types import SimpleNamespace
+        return SimpleNamespace(logits=torch.full((input_ids.shape[0], 1, self.vocab), float("nan")))
+
+
+def test_nan_letter_probabilities_stop_the_run_and_write_no_row(tokenizer, tmp_dir, items):
+    papers = load_candidate_papers(N)
+    with pytest.raises(NonFiniteProbabilityError, match="not finite"):
+        measure.ask_mc(NanModel(len(tokenizer)), tokenizer, tmp_dir / MC_FILE, papers, MC_KIND_TEAM, items, 4, 4,
+                       letter_mass_min=0.0)
+    assert (tmp_dir / MC_FILE).read_text(encoding="utf-8") == ""                     # max() never picked "A"
+
+
+def test_a_low_letter_mass_stops_the_run_after_the_first_orders(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
+    monkeypatch.setattr(measure, "MASS_CHECK_ORDERS", 4)
+    with pytest.raises(measure.LowLetterMassError, match="first 4 orders is 0.000.*Most probable next token") as e:
+        run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, mc_batch_size=2, letter_mass_min=0.5)
+    assert "letter_mass_min = 0.5" in str(e.value)
+    assert len(read_jsonl(tmp_dir / MC_FILE)) == 4                                   # stopped after 2 batches of 2; rows kept
+    with pytest.raises(measure.LowLetterMassError):                                  # the next segment stops before loading
+        measure.plan_measure("tiny/random", run_dir=tmp_dir, limit=N, batch_size=2, mc_batch_size=2, noise_rerun=0,
+                             noise_batch_size=1, max_new_tokens=6, letter_mass_min=0.5)
+    # a kind smaller than MASS_CHECK_ORDERS is checked once all of its orders are written
+    monkeypatch.setattr(measure, "MASS_CHECK_ORDERS", 256)
+    with pytest.raises(measure.LowLetterMassError, match=f"first {N * 4} orders"):
+        run(tiny_model, tokenizer, tmp_dir / "small", noise_rerun=0, letter_mass_min=0.5)
+
+
+def test_the_final_mass_warning_stays_when_only_later_orders_are_low(tiny_model, tokenizer, tmp_dir, items, monkeypatch,
+                                                                      capsys):
+    real, calls = measure.letter_readout_batch, []
+
+    def first_batch_answers(*a, **kw):                                               # the first batch: mass 1
+        out = real(*a, **kw)
+        calls.append(1)
+        if len(calls) == 1:
+            out = [LetterReadout({"A": 1.0, "B": 0.0, "C": 0.0, "D": 0.0}, "A", 1.0, r.token_probs, r.top_tokens) for r in out]
+        return out
+
+    monkeypatch.setattr(measure, "letter_readout_batch", first_batch_answers)
+    monkeypatch.setattr(measure, "MASS_CHECK_ORDERS", 4)
+    run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, mc_batch_size=4, letter_mass_min=0.4)   # first 4: mean 1, passes
+    assert "WARNING: the letter mass is below 0.4" in capsys.readouterr().out                    # all 12: mean about 1/3
+
+
+def test_options_of_zero_are_refused_not_read_as_defaults(items):
+    plan = lambda **kw: measure.plan_measure("tiny/random", **{"limit": N, **kw})   # noqa: E731
+    for kw, msg in (({"limit": 0}, "--limit must be at least 1"), ({"n_orders": 0}, "between 1 and 4.*got 0"),
+                    ({"batch_size": 0}, "batch_size must be at least 1"), ({"mc_batch_size": 0}, "mc_batch_size"),
+                    ({"noise_batch_size": 0}, "noise_batch_size"), ({"max_new_tokens": 0}, "max_new_tokens"),
+                    ({"noise_rerun": -1}, "noise_rerun must be at least 0")):
+        with pytest.raises(ConfigError, match=msg):
+            plan(**kw)
+    with pytest.raises(ConfigError, match="--limit must be at least 1"):
+        runs.default_tag(0)
+
+
+def test_batch_sizes_may_change_only_while_no_row_is_written(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
+    def out_of_memory(*a, **kw):
+        raise RuntimeError("CUDA out of memory")
+    with monkeypatch.context() as m:
+        m.setattr(measure, "answer_open", out_of_memory)
+        with pytest.raises(RuntimeError, match="out of memory"):
+            run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, batch_size=4)         # crashed before the first row
+    assert runs.read_run_card(tmp_dir)["settings"]["batch_size"] == 4
+    run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, batch_size=1, mc_batch_size=3)   # smaller batches: allowed
+    assert runs.read_run_card(tmp_dir)["settings"]["batch_size"] == 1
+    with pytest.raises(runs.RunConfigError, match="batch_size"):
+        run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, batch_size=2, mc_batch_size=3)   # rows exist now
+    with pytest.raises(runs.RunConfigError, match="max_new_tokens|decoding"):
+        with monkeypatch.context() as m:                                             # only the batch sizes
+            m.setattr(measure, "written_results", lambda d: {})
+            run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, batch_size=1, mc_batch_size=3, max_new_tokens=7)
+
+
+def test_other_weights_or_another_chat_template_are_refused(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
+    run(tiny_model, tokenizer, tmp_dir, noise_rerun=0)
+    monkeypatch.setattr(measure, "model_identity", lambda m, t: {"model_revision": None, "chat_template_sha256": "0" * 64})
+    with pytest.raises(runs.RunConfigError, match="chat_template_sha256"):
+        run(tiny_model, tokenizer, tmp_dir, noise_rerun=0)
+    monkeypatch.setattr(measure, "model_identity", lambda m, t: {"model_revision": "abc", "chat_template_sha256": None})
+    with pytest.raises(runs.RunConfigError, match="model_revision"):
+        run(tiny_model, tokenizer, tmp_dir, noise_rerun=0)

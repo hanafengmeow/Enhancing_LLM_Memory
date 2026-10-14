@@ -24,6 +24,7 @@ from ...common import runs
 from ...common.config import load_config, prompt_path
 from ...common.files import nan_to_none, read_jsonl_resume, sha256_file
 from ...llm.chat import render_chat
+from ...llm.loading import model_identity
 from ...llm.scoring import candidate_logprobs
 from .results import AUTHOR_FIRST_KIND, CANDIDATE_LOGP_FILE, CANDIDATES_MODE, LIST_KIND, OWN_FIRST_CANDIDATE, STAGE, TRUE_CANDIDATE
 
@@ -71,26 +72,40 @@ def score_paper(model, tokenizer, paper: dict, cand_row: dict, own_first_name: s
 
 def score_candidates(model, tokenizer, run_dir: str | Path, papers: list[dict], candidates: dict[str, dict],
                      own_first_names: dict[str, str | None], batch_size: int | None = None, resume: bool = True,
-                     model_id: str = "", card_fields: dict | None = None) -> Path:
+                     model_id: str = "", card_fields: dict | None = None, limit: int | None = None,
+                     filter_run: str | None = None) -> Path:
     """Score the candidates of every paper that has a row in ``candidates`` (``{paper_id: row}`` of
     candidates.jsonl), appending the rows to ``candidate_logp.jsonl`` after each paper (a paper with any
     row missing is scored again and only its missing rows are written), then write bin_table.csv,
-    run.json and README.md (report.summarize_candidates). ``card_fields`` go into run.json."""
+    run.json and README.md (report.summarize_candidates). ``card_fields`` go into run.json.
+
+    The settings hold the paper ``limit`` and the ``filter_run`` (the reference of the run whose own first
+    names are scored) next to the model's identity (``loading.model_identity``: weights revision and
+    chat-template hash), so a later segment with another limit, another filter run, other weights or
+    another template is refused (``runs.check_settings``) instead of mixing two runs in one file. A
+    continued run never replaces its recorded ``upstream_runs``: a segment that names other ones is refused."""
     from .report import summarize_candidates
 
     batch_size = int(batch_size or load_config()["gap"]["batch_size"])
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     out = run_dir / CANDIDATE_LOGP_FILE
-    settings = {"step": STAGE, "mode": CANDIDATES_MODE, "model": model_id, "batch_size": batch_size,
-                "format": FORMAT, "list_cap": LIST_CAP, "prompt_sha256": sha256_file(prompt_path(PROMPT_FILE))}
+    settings = {"step": STAGE, "mode": CANDIDATES_MODE, "model": model_id, **model_identity(model, tokenizer),
+                "batch_size": batch_size, "format": FORMAT, "list_cap": LIST_CAP, "limit": limit, "filter_run": filter_run,
+                "prompt_sha256": sha256_file(prompt_path(PROMPT_FILE))}
     runs.check_settings(run_dir, settings)
     todo = [p for p in papers if p["paper_id"] in candidates]
     without_own = sum(1 for p in todo if not own_first_names.get(p["paper_id"]))
     plan = {p["paper_id"]: candidate_texts(candidates[p["paper_id"]], own_first_names.get(p["paper_id"])) for p in todo}
     expected = {"papers": len(todo), "rows": sum(len(t) for t in plan.values())}
     fields = {**(card_fields or {}), "expected": expected}
-    if runs.read_run_card(run_dir):
+    card = runs.read_run_card(run_dir)
+    if card:
+        given = fields.pop("upstream_runs", None)
+        if given is not None and list(given) != list(card.get("upstream_runs") or []):
+            raise runs.RunConfigError(
+                f"{run_dir} was started with the upstream runs {card.get('upstream_runs')}; this segment names {given}. "
+                "A run's upstream runs are never replaced: use a new --tag (a new folder).")
         runs.write_run_card(run_dir, **fields)
     else:
         runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=model_id, settings=settings,

@@ -127,4 +127,6 @@ python scripts/vectors/build.py --exp config/experiments/vectors_v3_open_answer.
 ```
 
 Resumable: the differences and states are saved every 25 papers and the same command continues. The
-aggregations, norms and checks are recomputed at the end of every run.
+aggregations, norms and checks are recomputed at the end of every run. The settings in run.json hold
+`model_revision` and `chat_template_sha256` (`llm/loading.model_identity`): a later segment loaded with
+other weights or another chat template is refused.

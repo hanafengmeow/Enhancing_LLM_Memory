@@ -72,6 +72,7 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     models.yaml name; ``label_run``: default the split's label run; ``compare_runs``: other vectors runs
     whose vectors are compared with this run's (cosines between methods); ``grid``: this run's values
     for base.yaml -> vectors (aggregations, n_shuffled, negatives, ...). The upstream runs are checked first."""
+    from ...llm.loading import model_identity
     from ...llm.local import load_model
 
     cfg = load_config()
@@ -117,7 +118,7 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     m, tokenizer = load_model(hf_id)
     run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], tag or runs.default_tag(limit), method=run_group(method))
     run_dir.mkdir(parents=True, exist_ok=True)
-    settings = {"step": STAGE, "model": hf_id, "method": method, "split_tag": split_tag, "label_run": runs.run_ref(label_dir),
+    settings = {"step": STAGE, "model": hf_id, **model_identity(m, tokenizer), "method": method, "split_tag": split_tag, "label_run": runs.run_ref(label_dir),
                 "limit": limit, "split_sha256": sha256_file(split_file(split_tag)), "aggregations": list(vcfg["aggregations"]),
                 "n_shuffled": int(vcfg["n_shuffled"]), "wmean_taus": list(vcfg["wmean_taus"]), "position": module.POSITION,
                 "negatives": negatives, "seed": int(cfg["seed"])}

@@ -34,7 +34,8 @@ OPEN_KEYS = ("paper_id", "citation_bin", "generated_text", "provider", "cache_ke
 # A measure run (plan_v3_code.md section 3): the same two files with these columns, plus the noise file.
 MEASURE_OPEN_KEYS = ("paper_id", "generated_text", "finish_reason", "n_tokens", "parse_class", "names", "m", "h",
                      "u", "hr2", "fa1", "first_is_any_true", "exact", "n_names", "own_first_name", "batch_id")
-MEASURE_MC_KEYS = ("paper_id", "kind", "order_index", "order", "correct_label", "probs", "mass", "chosen", "correct")
+MEASURE_MC_KEYS = ("paper_id", "kind", "order_index", "order", "correct_label", "probs", "mass", "chosen", "correct",
+                   "letter_token_probs", "top_tokens")   # the last two: raw next-token data to explain a low mass
 NOISE_KEYS = (*MEASURE_OPEN_KEYS, "changed")
 MEASURE_BIN_COLUMNS = ("bin", "n", "exact_%", "mean_hr2", "fa1_%", "first_any_true_%", "refusal_%", "cut_off_%",
                        "mean_n_names", "team_n", "team_acc", "team_all_orders_%", "team_mass_mean",

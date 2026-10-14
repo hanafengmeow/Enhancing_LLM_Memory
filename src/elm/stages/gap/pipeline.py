@@ -63,9 +63,10 @@ def run_candidates(model: str | None = None, tag: str | None = None, run_dir: st
     print(f"loading {spec['hf_id']} ...")
     m, tokenizer = load_model(spec["hf_id"])
     run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], tag or runs.default_tag(limit))
-    fields = {"upstream_runs": [runs.run_ref(filter_dir)], **runs.experiment_entry(experiment)}
+    filter_ref = runs.run_ref(filter_dir)
+    fields = {"upstream_runs": [filter_ref], **runs.experiment_entry(experiment)}
     score_candidates(m, tokenizer, run_dir, papers, candidates, own, batch_size=batch_size, model_id=spec["hf_id"],
-                     card_fields=fields)
+                     card_fields=fields, limit=limit, filter_run=filter_ref)
     print(f"done -> {run_dir}")
     return run_dir
 

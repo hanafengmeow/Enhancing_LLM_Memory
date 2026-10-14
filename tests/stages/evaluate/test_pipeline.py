@@ -151,3 +151,48 @@ def test_the_test_config_is_refused_while_the_prereg_holds_a_todo_and_names_the_
     assert other in card["one_line_result"] and "the pre-registered setting" in card["one_line_result"]
     assert toy.v.setting_id not in card["one_line_result"] and toy.minus.setting_id not in card["result_sentences"][1]
     assert other in (out / "README.md").read_text(encoding="utf-8")
+
+
+def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(toy, monkeypatch):
+    """A split made with --group-column group_tight: the vectors and steer stages read its groups, so evaluate
+    must too. Under the tightened rule the toy's 'pass' targets are uncertain (excluded: not in the split), the
+    'strong' ones stay targets with the tightened outcome."""
+    import pandas as pd
+    from elm.stages.label.results import LABELS_FILE
+    labels = pd.read_csv(toy.label / LABELS_FILE, dtype={"paper_id": str})
+    tight = {"strong": "strong", "pass": "uncertain", "fail": "fail"}
+    labels["mc_team_outcome_tight"] = labels["mc_team_outcome"].map(tight)
+    labels["group_tight"] = [("excluded" if o == "pass" else g) if g == "target" else g
+                             for g, o in zip(labels["group"], labels["mc_team_outcome"])]
+    labels.to_csv(toy.label / LABELS_FILE, index=False)
+    by_id = labels.set_index("paper_id")
+    split_tight = toy.split_df.assign(group=toy.split_df["paper_id"].map(by_id["group_tight"]))
+    split_tight = split_tight[split_tight["group"] != "excluded"].reset_index(drop=True)
+    card = {"name": "toy_tight", "group_column": "group_tight", "label_run": str(toy.label)}
+    monkeypatch.setattr(pipeline, "require_split", lambda name, *a, **k: (split_tight, card))
+    out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy_tight", run_dir=toy.dir / "eval_tight", grid=GRID)
+    assert runs.read_run_card(out)["settings"]["group_column"] == "group_tight"
+    papers = load_papers(out).drop_duplicates("paper_id").set_index("paper_id")
+    in_split = dict(zip(split_tight["paper_id"], split_tight["group"]))
+    for pid, row in papers.iterrows():
+        assert (row["group"] if isinstance(row["group"], str) else None) == in_split.get(pid), pid    # the split's group, never the label's
+        assert row["mc_team_outcome"] == by_id.loc[pid, "mc_team_outcome_tight"]
+    assert papers.loc["p03", "mc_team_outcome"] == "uncertain" and not isinstance(papers.loc["p03", "group"], str)   # a plain target, tight: not steered as one
+    g = load_groups(out)
+    g = g[(g["variant"] == "all") & (g["setting_id"] == toy.v.setting_id)].set_index("group")
+    assert g.loc["target", "n"] == 4 and g.loc["target:strong", "n"] == 4 and "target:pass" not in g.index
+    # a split made from another label run is refused: its groups describe other labels
+    monkeypatch.setattr(pipeline, "require_split", lambda name, *a, **k: (split_tight, {**card, "label_run": str(toy.dir / "label_other")}))
+    with pytest.raises(runs.UpstreamError, match="was made from label run"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy_tight", run_dir=toy.dir / "eval_other", grid=GRID)
+
+
+def test_split_labels_takes_the_plain_outcome_for_a_plain_split(toy):
+    labels = load_labels(toy.label)
+    split = toy.split_df.assign(group="control")                 # whatever the split says wins
+    t = pipeline.split_labels(labels, split).set_index("paper_id")
+    assert (t["group"] == "control").all() and (t["mc_team_outcome"] == labels.set_index("paper_id")["mc_team_outcome"]).all()
+    with pytest.raises(runs.UpstreamError, match="mc_team_outcome_tight"):
+        pipeline.split_labels(labels, split, "group_tight")      # the toy label run has no tightened columns
+    with pytest.raises(ConfigError, match="group_column"):
+        pipeline.split_labels(labels, split, "group_both")

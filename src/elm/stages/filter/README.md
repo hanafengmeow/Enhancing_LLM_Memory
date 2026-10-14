@@ -21,8 +21,12 @@ For every candidate paper, in batches on a GPU:
   most 8 names then "et al."), asked in its four stored orders (ABDC, BCAD, CDBA, DACB over true,
   false 1, false 2, false 3: the true list sits once in each position), `mc_batch_size` prompts per
   forward pass; per order the probabilities of the letters A-D at the answer position are stored, with
-  their sum (the letter mass) and the argmax letter; the mean mass is printed and a mean below 0.5 is
-  a loud WARNING (the model does not answer with a letter); with kind `team_b` in `grid.kinds`, the
+  their sum (the letter mass), the argmax letter, each letter token alone ("A" and " A") and the five
+  most probable next tokens (so a low mass can be explained without a new GPU run). A low mass stops
+  the run: once a kind's first 256 orders are written (all of them for a smaller kind), a mean mass
+  below `label.letter_mass_min` of base.yaml (0.5) raises `LowLetterMassError` (the model does not
+  answer with a letter), and the mean of the whole kind is printed at its end, a WARNING below the
+  threshold. A NaN or infinite probability raises at once (it is never scored as an answer); with kind `team_b` in `grid.kinds`, the
   **second draw** (`data/prepared/mc_team_b.jsonl`: three other real teams for a seeded sample of 500
   papers, never the first draw's sources or lists) is asked the same way for the papers that have an
   item, its rows marked `kind: team_b`, so the label stage can say how far the pass label depends on
@@ -74,11 +78,17 @@ One folder per run: `data/runs/filter/<date>_<model>_<tag>/`, for example
   continue a run from an earlier day: `--run-dir data/runs/filter/<folder>`). Different settings
   never share a folder: the script refuses and asks for a new `--tag`. Every line is appended as soon
   as its batch is done; a run killed in the middle of a write leaves a torn last line, which the next
-  run drops and redoes.
+  run drops and redoes. Measure path: the settings include the model identity (`model_revision`,
+  `chat_template_sha256`), so other weights or another chat template are refused too; the batch sizes
+  alone may change while every result file is still empty (a crash before the first row); `--no-resume`
+  is refused on a folder that already holds rows (they would be written twice); a run is continued only
+  by the code commit that started it (`run.json` keeps a `segments` list of commit, versions and GPU);
+  the checks that need no model run before the model is loaded, and a folder that already holds a
+  complete run is reported and left alone (a later task of a cluster chain ends without error).
 
 | File | What it is | One row / line is |
 |---|---|---|
-| `run.json` | The run card: model, settings (`mode: measure` for the measure path), the counts expected and written, providers, token usage and cost (OpenRouter), input and prompt files with their sha256, code version (git), torch / transformers versions and GPU, the experiment file if one was used. | |
+| `run.json` | The run card: model, settings (`mode: measure` for the measure path), the counts expected and written, providers, token usage and cost (OpenRouter), input and prompt files with their sha256, code version (git), torch / transformers versions and GPU, `segments` (one entry per change of code commit, versions or GPU, with its time), the experiment file if one was used. Measure path: `status` is complete only when the distinct rows (papers; paper x kind x order) equal the expected counts exactly and no row is written twice (`requests.duplicate_rows`). | |
 | `README.md` | Written by the code: the result in 3 sentences, every file and column, sample prompts. | |
 | `mc_results.jsonl` | Every multiple-choice answer. | measure path: one paper x kind x order; old path: one paper x mode x shuffle |
 | `open_results.jsonl` | Every open-question answer with its score. | one paper |
@@ -111,6 +121,8 @@ This stage's own columns:
 | `kind` | mc_results.jsonl (measure) | The multiple-choice kind: `team` (the wrong options are the real author lists of three other papers); `team_b` (the second, independent draw of those lists, asked for the sampled papers of `mc_team_b.jsonl` only); `coauthor` (the true list against three lists that each replace the same author by a real co-author of the first author, asked for the papers of `mc_coauthor.jsonl`). |
 | `order_index` | mc_results.jsonl (measure) | Which stored order was shown: 0-3 = ABDC, BCAD, CDBA, DACB over the canonical options (true, false 1, false 2, false 3). |
 | `mass` | mc_results.jsonl (measure) | The four letter probabilities summed. Close to 1 = the model answers with a letter; the label stage counts an order below 0.5 as not correct. |
+| `letter_token_probs` | mc_results.jsonl (measure) | Each letter token alone, keyed by its text: `{"A": .., " A": .., "B": .., ...}` (`probs` is the sum per letter), 6 significant digits. Says whether the model writes the letter with or without a leading space. |
+| `top_tokens` | mc_results.jsonl (measure) | The 5 most probable next tokens at the answer position, `[token id, text, probability]` (6 significant digits), e.g. `[[32, "A", 0.61], [33, "B", 0.2], [151667, "<think>", 0.05], ...]`: what the model wants to write instead when the mass is low. |
 | `mode` | mc_results.jsonl (old) | Which MC construction: `random_field`, `same_field_swap`, `no_title` or `collaborator_swap`. |
 | `shuffle` | mc_results.jsonl (old) | 0 = options in the stored order; 1 = shuffled so the correct letter moves. |
 | `order` | mc_results.jsonl | The original (old) or canonical (measure) option indexes in the order shown. `[1, 2, 0, 3]` means stored option 1 was shown as A; in the measure path 0 is the true list. |
@@ -144,6 +156,7 @@ This stage's own columns:
 | `team_all_orders_%` | bin_table.csv (measure) | % of those papers right in every order asked. |
 | `team_mass_mean` | bin_table.csv (measure) | Mean letter mass of the `team` orders. |
 | `team_b_n`, `team_b_acc`, `team_b_all_orders_%`, `team_b_mass_mean` | bin_table.csv (measure) | The same four for the second draw (kind `team_b`): only the sampled papers are asked, so `team_b_n` is about 38 per bin; present only when the run asked `team_b`. |
+| `coauthor_n`, `coauthor_acc`, `coauthor_all_orders_%`, `coauthor_mass_mean` | bin_table.csv (measure) | The same four for the coauthor question (kind `coauthor`): only the papers of `mc_coauthor.jsonl` are asked (no single-author papers, none without enough co-authors); present only when the run asked `coauthor`. The columns of each kind come after `mean_n_names` in the order of `grid.kinds`. |
 | `noise_n`, `noise_changed_%` | bin_table.csv (measure) | Papers of the noise re-run in the bin, and the % whose text changed. |
 | `mc_v1_both_right_%` | bin_table.csv, comparison.csv | `random_field`: % of papers right in both shuffles. |
 | `mc_v2_both_right_%`, `mc_no_title_both_right_%`, `mc_collab_both_right_%` | bin_table.csv, comparison.csv | The same for the other modes (empty if not run). |
@@ -172,10 +185,11 @@ python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.ya
 python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml                                # all 9,108 papers
 ```
 
-The experiment file sets `grid.kinds` (`[team]`), `grid.orders` (4), the batch sizes and the noise
-re-run (`noise_rerun: 400`, `noise_batch_size: 1`); every one of them is also a flag (`--kinds`,
-`--orders`, `--batch-size`, `--mc-batch-size`, `--noise-rerun`, `--noise-batch-size`). The smoke
-test prints the mean letter mass; a mean below 0.5 is a WARNING and such a run should not be used.
+The experiment file sets `grid.kinds` (`[team, team_b, coauthor]`), `grid.orders` (4), the batch sizes
+and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); every one of them is also a flag
+(`--kinds`, `--orders`, `--batch-size`, `--mc-batch-size`, `--noise-rerun`, `--noise-batch-size`; a 0
+is refused, never read as "default"; `--noise-rerun 0` means no re-run). The smoke test prints the mean
+letter mass of each kind; a mean below 0.5 over a kind's first orders stops the run.
 
 **Old path, local model (GPU).**
 

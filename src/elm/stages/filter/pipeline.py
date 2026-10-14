@@ -30,24 +30,34 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
               n_orders: int | None = None, batch_size: int | None = None, mc_batch_size: int | None = None,
               noise_rerun: int | None = None, noise_batch_size: int | None = None) -> Path:
     """Load the model (a models.yaml name; default base.yaml -> model.default), ask every question,
-    then summarise the run. With ``kinds`` (the experiment's ``grid.kinds``, e.g. ``[team]``) the
-    measure path of plan v3 runs (measure/run.py: batched open answers with the metric panel, the
-    multiple choice in its stored orders, the noise re-run); without it the old path (runner.py:
-    one question at a time, the MC modes of ``modes``)."""
+    then summarise the run. With ``kinds`` (the experiment's ``grid.kinds``, e.g. ``[team, team_b,
+    coauthor]``) the measure path of plan v3 runs (measure/run.py: batched open answers with the metric
+    panel, the multiple choice in its stored orders, the noise re-run); without it the old path (runner.py:
+    one question at a time, the MC modes of ``modes``). On the measure path every check that needs no
+    model runs before the model is loaded (``plan_measure``); a folder that already holds a complete run
+    (a later task of a cluster chain) is reported and returned without loading anything, so job.sh still
+    cancels the waiting tasks and publishes."""
     from ...llm.local import load_model
     from .report import summarize_run
 
     hf_id = model_spec(model)["hf_id"]
-    print(f"loading {hf_id} ...")
-    m, tokenizer = load_model(hf_id)
     card_fields = runs.experiment_entry(experiment)
     if kinds:
-        from .measure.run import run_measure
-        out_dir = run_measure(m, tokenizer, hf_id, run_dir=run_dir, limit=limit, tag=tag, resume=resume, kinds=kinds,
-                              n_orders=n_orders, batch_size=batch_size, mc_batch_size=mc_batch_size,
-                              noise_rerun=noise_rerun, noise_batch_size=noise_batch_size, card_fields=card_fields)
+        from .measure.run import plan_measure, run_measure
+        plan = plan_measure(hf_id, run_dir=run_dir, limit=limit, tag=tag, resume=resume, kinds=kinds,
+                            n_orders=n_orders, batch_size=batch_size, mc_batch_size=mc_batch_size,
+                            noise_rerun=noise_rerun, noise_batch_size=noise_batch_size, card_fields=card_fields)
+        if plan.finished:
+            print(f"[filter] {runs.run_ref(plan.out_dir)} is already complete: nothing to do, not rewritten "
+                  "(a later task of a chain; --rebuild-check of scripts/filter/summarize.py compares a rebuild)")
+            return plan.out_dir
+        print(f"loading {hf_id} ...")
+        m, tokenizer = load_model(hf_id)
+        out_dir = run_measure(m, tokenizer, hf_id, plan=plan)
     else:
         from .backends import LocalBackend
+        print(f"loading {hf_id} ...")
+        m, tokenizer = load_model(hf_id)
         backend = LocalBackend(m, tokenizer, hf_id=hf_id)
         out_dir = run_filter(backend, run_dir=run_dir, limit=limit, resume=resume, modes=modes, tag=tag,
                              n_shuffles=n_shuffles, card_fields=card_fields)

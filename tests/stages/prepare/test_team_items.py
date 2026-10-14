@@ -53,15 +53,34 @@ def test_toy_build():
         assert cand["lists"][0] == it["options"][0] and cand["lists"][1:4] == it["options"][1:]
         assert cand["sources"][0] == p["paper_id"] and cand["sources"][1:4] == it["false_sources"]
         assert len(set(cand["sources"])) == len(cand["sources"]) == cand["n_lists"] == 7   # 6 other 2-author papers
-        assert cand["author_first"] == [[a] for a in it["options"][0]]
+        assert cand["author_first"] == [[a] for a in it["options"][0]]                 # 2 authors: both
         assert 0 <= it["over_cap"] <= N_FALSE and it["bin_window"] in (0, 1, 2, 3)
         assert it["et_al_mismatch"] == cand["et_al_mismatch"] == 0                      # no list is over the cap
-    assert items[0]["bin_window"] == 1 and items[0]["over_cap"] == 0        # p7: b0 has no source, b1 has six
-    assert items[1]["bin_window"] == 0                                      # p0: its own bin suffices
+    assert items[0]["bin_window"] >= 1                                      # p7: b0 has no source but p7
     uses = Counter(s for it in items for s in it["false_sources"])          # 21 uses over 6 sources: the cap
     assert max(uses.values()) <= REUSE_CAP + max(it["over_cap"] for it in items)   # is passed only with over_cap
     assert sum(it["over_cap"] for it in items) == sum(max(0, n - REUSE_CAP) for n in uses.values())
     assert (items, candidates, skipped) == build_team_items(papers, papers, BINS, seed=42)   # deterministic
+
+
+def test_the_draw_order_is_shuffled_so_no_bin_is_served_last():
+    # 2-author papers, sorted by bin like papers_9108.csv: 12 in b0, 12 in b1, 3 in b2 (the "top bin").
+    # Drawn in file order, b0 and b1 would use up b1 before b2 draws; the seeded shuffle makes the result
+    # independent of the order of ``chosen``, and the output keeps that order.
+    papers = [paper(i, bin=["b0", "b1", "b2"][0 if i < 12 else 1 if i < 24 else 2], year=2000 + i % 5) for i in range(27)]
+    items, candidates, skipped = build_team_items(papers, papers, BINS, seed=42)
+    assert [it["paper_id"] for it in items] == [c["paper_id"] for c in candidates] == [p["paper_id"] for p in papers]
+    again, _, _ = build_team_items(papers, list(reversed(papers)), BINS, seed=42)
+    assert {it["paper_id"]: it for it in again} == {it["paper_id"]: it for it in items}
+    assert [it["paper_id"] for it in again] == [p["paper_id"] for p in reversed(papers)]
+    assert build_team_items(papers, papers, BINS, seed=43)[0] != items            # the order is seeded
+
+
+def test_author_first_is_capped_at_the_scored_names():
+    papers = [paper(i, k=12, year=2000 + i) for i in range(4)]                   # 12 authors each
+    _, candidates, _ = build_team_items(papers, papers, BINS, seed=42)
+    for c in candidates:
+        assert c["author_first"] == [[a] for a in c["lists"][0][:8]] and len(c["lists"][0]) == 12
 
 
 def test_candidate_lists_are_distinct_as_lists_of_names():
@@ -128,6 +147,16 @@ def test_second_draw_lists_never_equal_the_first_draw_lists():
         assert not {tuple(o) for o in it["options"][1:]} & {tuple(o) for o in a["options"]}   # other lists by name
         assert len({tuple(o) for o in it["options"]}) == 1 + N_FALSE and it["paper_id"] not in it["false_sources"]
     assert (items_b, skipped_b) == build_team_b_items(papers, sample, first, BINS, seed=42)   # deterministic
+    # the second draw continues the first draw's final counter: 12 papers x 3 lists over 12 sources use
+    # nearly every source 3 times, so second-draw lists go over the cap (a fresh counter would give none),
+    # and the overruns of both draws together are exactly the uses beyond 3 of the combined counter
+    both = Counter(s for it in [*items, *items_b] for s in it["false_sources"])
+    assert sum(it["over_cap"] for it in items_b) > 0
+    assert sum(it["over_cap"] for it in [*items, *items_b]) == sum(max(0, n - REUSE_CAP) for n in both.values())
+    # with a source left free by the first draw, the second draw takes it before any used-up one
+    spare = {**paper(20, year=1990), "paper_id": "p20"}                            # never chosen: far year
+    items_b, _ = build_team_b_items([*papers, spare], sample[:1], first, BINS, seed=42)
+    assert "p20" in items_b[0]["false_sources"] and items_b[0]["over_cap"] == N_FALSE - 1
     # a paper whose field has only three other teams has nothing left for a second draw: skipped, no item
     few = [paper(i, year=2000 + i) for i in range(4)]
     items, _, _ = build_team_items(few, few, BINS, seed=42)

@@ -151,3 +151,15 @@ def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):
     assert len({s.cell for s in settings}) == 8 and all(s.position == "p1_and_generated" and s.sign == 1 for s in settings)
     assert exp["grid"]["mode"] == "first_name" and exp["papers"]["groups"] == ["target"]
     assert pipeline.base_settings(None, "qwen3-0.6b", True, top_cells=8) is None
+
+
+def test_the_model_identity_is_in_the_settings_and_another_one_is_refused(patched, toy, tiny_model, tokenizer, monkeypatch):
+    """A later segment loaded with other weights or another chat template must not continue the run."""
+    import elm.llm.loading
+    kw = dict(model="qwen3-0.6b", run_dir=str(toy.dir / "ident"), split_tag="toy", papers=PAPERS, grid=GRID)
+    out = pipeline.run_steer("score", [str(toy.vectors)], **kw)
+    settings = runs.read_run_card(out)["settings"]
+    assert {k: settings[k] for k in ("model_revision", "chat_template_sha256")} == elm.llm.loading.model_identity(tiny_model, tokenizer)
+    monkeypatch.setattr(elm.llm.loading, "model_identity", lambda m, t: {"model_revision": "abc123", "chat_template_sha256": "0" * 64})
+    with pytest.raises(runs.RunConfigError, match="model_revision"):
+        pipeline.run_steer("score", [str(toy.vectors)], **kw)

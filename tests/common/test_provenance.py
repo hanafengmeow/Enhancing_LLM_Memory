@@ -63,3 +63,9 @@ def test_the_code_commit_ignores_results_commits(tmp, monkeypatch):
     git("commit", "-q", "-m", "results")                                # a later sync may rebase this one
     monkeypatch.setattr(provenance, "ROOT", tmp)
     assert provenance.git_info()["git_commit"] == code_commit
+
+
+def test_segment_keys_are_what_git_info_and_environment_info_give(monkeypatch):
+    monkeypatch.setenv(provenance.COMMIT_ENV, "abc123")
+    have = {**provenance.git_info(), **provenance.environment_info()}
+    assert set(provenance.SEGMENT_KEYS) <= set(have)

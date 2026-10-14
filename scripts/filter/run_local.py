@@ -4,7 +4,7 @@ loaded model (the original weights), then summarise the run.
     python scripts/filter/run_local.py [--exp config/experiments/<file>.yaml] [--model qwen3-32b]
                                        [--limit N] [--tag TAG] [--run-dir DIR] [--no-resume]
                                        [--mc-modes MODE ...] [--n-shuffles K]
-                                       [--kinds team] [--orders 4] [--batch-size 8] [--mc-batch-size 32]
+                                       [--kinds team team_b coauthor] [--orders 4] [--batch-size 8] [--mc-batch-size 32]
                                        [--noise-rerun 400] [--noise-batch-size 1]
 
 Two paths. With --kinds (or grid.kinds in the experiment file, plan v3: config/experiments/
@@ -15,7 +15,7 @@ Without it the old path runs (the MC modes of --mc-modes, --n-shuffles times, on
 
 Results go to one run folder: data/runs/filter/<date>_<model>_<tag>/
 (tag = "full", or "smoke<N>" with --limit N). Running the same command again
-on the same day continues the run. To continue a run from an earlier day,
+on the same day continues the run (a run that is already complete is reported and left alone). To continue a run from an earlier day,
 give its folder with --run-dir. A run folder is never reused for different
 settings: the script stops and asks for a new --tag. Flags override the
 experiment file.
@@ -29,14 +29,14 @@ def main() -> None:
     ap = cli.parser(__doc__)
     cli.add_exp_option(ap)
     ap.add_argument("--model", default=None, help="a model name from config/models.yaml, e.g. qwen3-32b (default: base.yaml model.default)")
-    ap.add_argument("--limit", type=int, default=None, help="smoke test: only N papers, evenly spaced through the list (low, middle and high citation bins)")
+    ap.add_argument("--limit", type=int, default=None, help="smoke test: only N papers (N >= 1), evenly spaced through the list (low, middle and high citation bins)")
     ap.add_argument("--tag", default=None, help='name of the run (default: "full", or "smoke<N>" with --limit N)')
     ap.add_argument("--run-dir", default=None, help="continue this existing run folder (instead of <today>_<model>_<tag>)")
-    ap.add_argument("--no-resume", action="store_true", help="do not skip papers already in the output")
+    ap.add_argument("--no-resume", action="store_true", help="do not skip what is already in the output (measure path: refused when the run folder already holds result rows, which would be written twice)")
     ap.add_argument("--mc-modes", nargs="+", default=None,
                     help="old path: only these MC modes (default: all of prepare.mc_modes in base.yaml)")
     ap.add_argument("--n-shuffles", type=int, default=None, help="old path: shuffles per MC question (default: base.yaml filter.n_shuffles)")
-    ap.add_argument("--kinds", nargs="+", default=None, help="measure path: the multiple-choice kinds to ask (team)")
+    ap.add_argument("--kinds", nargs="+", default=None, help="measure path: the multiple-choice kinds to ask (team, team_b, coauthor)")
     ap.add_argument("--orders", type=int, default=None, help="measure path: how many of the stored orders to ask (default: all four)")
     ap.add_argument("--batch-size", type=int, default=None, help="measure path: open-question prompts per generate call")
     ap.add_argument("--mc-batch-size", type=int, default=None, help="measure path: multiple-choice prompts per forward pass")

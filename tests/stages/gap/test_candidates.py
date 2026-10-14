@@ -179,9 +179,76 @@ def test_run_candidates_entry_point_checks_the_filter_run_first(tiny_model, toke
     card = runs.read_run_card(out)
     assert card["status"] == "complete" and card["model"] == "Qwen/Qwen3-0.6B" and card["n_papers"] == N
     assert card["upstream_runs"] == [str(done.resolve())] and card["experiment"]["file"] == exp
+    assert card["settings"]["limit"] == N and card["settings"]["filter_run"] == str(done.resolve())
     by_paper = load_candidate_logp(out)
     assert len(by_paper) == N and len(by_paper[papers[0]["paper_id"]]) == N_LISTS + len(papers[0]["authors"])   # no own name
     assert len(by_paper[papers[1]["paper_id"]]) == N_LISTS + 1 + len(papers[1]["authors"])
+
+
+def _reopen(run_dir):
+    """Mark a finished toy run as stopped mid-way, as a killed job leaves it."""
+    runs.write_run_card(run_dir, status="started")
+
+
+def test_a_continued_run_refuses_another_limit_filter_run_model_identity_or_upstream(tiny_model, tokenizer, papers, tmp_dir, monkeypatch):
+    """The audited case: an unfinished run continued with another --limit and another --filter-run was
+    accepted, its upstream replaced. Now each is refused and the stored card is left as it was."""
+    from elm.llm.loading import model_identity
+    cands, own = fake_candidates(papers), own_names(papers)
+    first = {"upstream_runs": ["filter/run_a"]}
+    candidates.score_candidates(tiny_model, tokenizer, tmp_dir, papers[:1], cands, own, batch_size=8, model_id="tiny",
+                                card_fields=first, limit=1, filter_run="filter/run_a")
+    card = runs.read_run_card(tmp_dir)
+    assert card["settings"]["limit"] == 1 and card["settings"]["filter_run"] == "filter/run_a"
+    assert {k: card["settings"][k] for k in ("model_revision", "chat_template_sha256")} == model_identity(tiny_model, tokenizer)
+    assert card["settings"]["chat_template_sha256"] and card["settings"]["model_revision"] is None   # a model built in memory
+    _reopen(tmp_dir)
+    with pytest.raises(runs.RunConfigError, match="limit"):
+        candidates.score_candidates(tiny_model, tokenizer, tmp_dir, papers, cands, own, batch_size=8, model_id="tiny",
+                                    card_fields=first, limit=N, filter_run="filter/run_a")
+    with pytest.raises(runs.RunConfigError, match="filter_run"):
+        candidates.score_candidates(tiny_model, tokenizer, tmp_dir, papers[:1], cands, own, batch_size=8, model_id="tiny",
+                                    card_fields={"upstream_runs": ["filter/run_b"]}, limit=1, filter_run="filter/run_b")
+    monkeypatch.setattr(candidates, "model_identity", lambda m, t: {"model_revision": "abc123", "chat_template_sha256": "0" * 64})
+    with pytest.raises(runs.RunConfigError, match="chat_template_sha256"):
+        candidates.score_candidates(tiny_model, tokenizer, tmp_dir, papers[:1], cands, own, batch_size=8, model_id="tiny",
+                                    card_fields=first, limit=1, filter_run="filter/run_a")
+    monkeypatch.undo()
+    # the same settings but other upstream runs: refused too (the card's upstream_runs are never replaced)
+    with pytest.raises(runs.RunConfigError, match="never replaced"):
+        candidates.score_candidates(tiny_model, tokenizer, tmp_dir, papers[:1], cands, own, batch_size=8, model_id="tiny",
+                                    card_fields={"upstream_runs": ["filter/run_b"]}, limit=1, filter_run="filter/run_a")
+    assert runs.read_run_card(tmp_dir)["upstream_runs"] == ["filter/run_a"] and runs.read_run_card(tmp_dir)["status"] == "started"
+    # the same everything: the run continues and completes, its upstream kept
+    candidates.score_candidates(tiny_model, tokenizer, tmp_dir, papers[:1], cands, own, batch_size=8, model_id="tiny",
+                                card_fields=first, limit=1, filter_run="filter/run_a")
+    card = runs.read_run_card(tmp_dir)
+    assert card["status"] == "complete" and card["upstream_runs"] == ["filter/run_a"]
+
+
+def test_complete_needs_exactly_the_expected_papers_and_rows(tiny_model, tokenizer, papers, tmp_dir):
+    """More papers or rows than planned (rows of another plan mixed in) is not complete, nor is fewer."""
+    from elm.stages.gap.report import summarize_candidates
+    cands, own = fake_candidates(papers), own_names(papers)
+    candidates.score_candidates(tiny_model, tokenizer, tmp_dir, papers, cands, own, batch_size=8, model_id="tiny")
+    card = runs.read_run_card(tmp_dir)
+    n_rows = card["expected"]["rows"]
+    assert card["status"] == "complete" and card["expected"]["papers"] == N
+    runs.write_run_card(tmp_dir, expected={"papers": 1, "rows": n_rows})           # 3 papers written, 1 planned
+    summarize_candidates(tmp_dir)
+    assert runs.read_run_card(tmp_dir)["status"] == "partial"
+    runs.write_run_card(tmp_dir, expected={"papers": N, "rows": n_rows - 1})       # one row more than planned
+    summarize_candidates(tmp_dir)
+    assert runs.read_run_card(tmp_dir)["status"] == "partial"
+    runs.write_run_card(tmp_dir, expected={"papers": N + 1, "rows": n_rows + 5})   # fewer than planned
+    summarize_candidates(tmp_dir)
+    assert runs.read_run_card(tmp_dir)["status"] == "partial"
+    runs.write_run_card(tmp_dir, expected={})                                     # no plan recorded: never complete
+    summarize_candidates(tmp_dir)
+    assert runs.read_run_card(tmp_dir)["status"] == "partial"
+    runs.write_run_card(tmp_dir, expected={"papers": N, "rows": n_rows})
+    summarize_candidates(tmp_dir)
+    assert runs.read_run_card(tmp_dir)["status"] == "complete"
 
 
 def test_the_experiment_file():
@@ -207,11 +274,12 @@ def test_label_stage_reads_a_measure_run_and_a_candidates_run(tiny_model, tokeni
                                 "orders": [[0, 1, 3, 2], [1, 2, 0, 3], [2, 3, 1, 0], [3, 0, 2, 1]]}
     monkeypatch.setitem(measure.KINDS, "team", (lambda: items, measure.KINDS["team"][1]))
     f = measure.run_measure(tiny_model, tokenizer, "Qwen/Qwen3-0.6B", run_dir=tmp_dir / "filter", limit=N, batch_size=2,
-                            mc_batch_size=4, noise_rerun=0, max_new_tokens=5)
+                            mc_batch_size=4, noise_rerun=0, max_new_tokens=5,
+                            letter_mass_min=0.0)                   # the tiny random model answers no letter: no early stop
     summarize_measure(f, verbose=False)                                # status complete
     own = load_own_first_names(f)
     g = candidates.score_candidates(tiny_model, tokenizer, tmp_dir / "gap", papers, fake_candidates(papers), own,
-                                    batch_size=8, model_id="Qwen/Qwen3-0.6B")
+                                    batch_size=8, model_id="Qwen/Qwen3-0.6B", limit=N, filter_run=runs.run_ref(f))
     out = label.make(f, gap_run=g, out_dir=tmp_dir / "label")
     df = load_labels(out).set_index("paper_id")
     assert sorted(df.index) == sorted(p["paper_id"] for p in papers)

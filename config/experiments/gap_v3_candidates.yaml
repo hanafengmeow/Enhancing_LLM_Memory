@@ -3,6 +3,8 @@
 #   scripts/cluster/submit.sh --chain N --name gap_v3_candidates scripts/gap/run.py \
 #       --exp config/experiments/gap_v3_candidates.yaml
 # Smoke test first: the same command plus --limit 5 --tag smoke-<name> (Qwen3-32B).
+# A later segment (--run-dir) must use the same limit, filter_run, weights and chat template: run.json's settings
+# hold them and another value is refused.
 # Needs data/prepared/candidates.jsonl (scripts/prepare/build_team_items.py).
 description: >
   For every paper, the unsteered log p (per token and per name) of 20 candidate author lists written as

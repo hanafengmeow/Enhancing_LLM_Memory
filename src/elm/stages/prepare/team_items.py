@@ -6,18 +6,24 @@ One item per paper: the four options in the canonical order [true, false 1, fals
 name "initial. surname" (authorship/names.py), and the four Williams orders in which the question is
 asked: the true list sits once in each position and each option follows each other option once.
 One candidate row per paper: the true list, the item's three false lists, sixteen more by the same rule
-without the reuse cap, and each true author alone as a one-name list (the order-free first-name margin).
+without the reuse cap, and each of the first 8 true authors alone as a one-name list (the order-free
+first-name margin; names.scored_names: only the first 8 names of a list are ever scored).
 The candidate lists are distinct as lists of names (not only by source paper): a team that another paper
 carries too appears once, and sources are drawn until 19 distinct false lists exist or the pool is
 exhausted (``n_lists`` records how many there are). The reuse cap of the question's false lists is soft:
 at most 3 uses per paper, filled from the least-used sources when the pool runs out, recorded in
-``over_cap``. "et al." is a hard constraint: a long true list (more than 8 authors) gets long false lists
+``over_cap``. The reuse counter is filled in a seeded random order of the papers (real_team.draw_order),
+not in file order, which is sorted by citation bin and would leave the top bins the used-up neighbours;
+the output keeps file order. "et al." is a hard constraint: a long true list (more than 8 authors) gets long false lists
 and a short one short ones; ``et_al_mismatch`` counts the lists for which the pool could not meet it.
 
 The second draw (kind "team_b", mc_team_b.jsonl; plan v3 section 1.4 (iii)): for a seeded sample of
 papers stratified by citation bin (base.yaml -> prepare.second_draw: n_papers, seed; about the same
 number per bin), three more false lists by the same rule from the same pool, never one of the first
-draw's three sources nor one of its four lists by name, asked in the same four orders. The label stage
+draw's three sources nor one of its four lists by name, asked in the same four orders. "The same rule"
+includes the reuse cap: the second draw continues the first draw's final counter (every first-draw use
+counts) in a seeded random order of the sample, so its lists stretch as far in bin as the first draw's
+would for papers drawn last, instead of meeting a fresh counter that keeps them in the nearest bins. The label stage
 compares the pass label under the two draws: a model that prefers one team for reasons unrelated to the
 truth passes both draws with probability about 1/16, so the agreement says how much of the label depends
 on which false lists were drawn. ``first_draw_sources`` records the first draw's sources for the check.
@@ -30,8 +36,8 @@ from collections import Counter
 from pathlib import Path
 
 from ...authorship.distractors import REAL_TEAM
-from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, make_pool
-from ...authorship.names import FORMAT, LIST_CAP, initial_surname
+from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, draw_order, make_pool
+from ...authorship.names import FORMAT, LIST_CAP, initial_surname, scored_names
 from ...authorship.papers import load_candidate_papers, mc_file_name
 from ...common.config import load_config, prepared_dir
 from ...common.files import spaced_indexes, write_jsonl
@@ -59,37 +65,47 @@ def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str]
                      seed: int) -> tuple[list[dict], list[dict], list[str]]:
     """One item and one candidate row per chosen paper; the pool of sources is ``all_papers``.
 
-    Returns (items, candidates, skipped): ``skipped`` holds the papers whose field and list size give
-    fewer than N_FALSE sources even in any bin; they get no item and no candidates. The reuse cap is
-    counted over the chosen papers in their order (file order), the random tie-breaks are seeded per paper.
-    The extra candidates exclude the question's sources by id and the question's four lists by name.
+    Returns (items, candidates, skipped), each in the order of ``chosen``: ``skipped`` holds the papers
+    whose field and list size give fewer than N_FALSE sources even in any bin; they get no item and no
+    candidates. The reuse cap is counted over the chosen papers in a seeded random order
+    (``real_team.draw_order(chosen, seed)``), so no citation bin is drawn last; the random tie-breaks
+    are seeded per paper. The extra candidates exclude the question's sources by id and the question's
+    four lists by name.
     """
     pool = make_pool(all_papers, bins)
     used: Counter = Counter()
-    items, candidates, skipped = [], [], []
-    for paper in chosen:
+    built: dict[str, tuple[dict, dict] | None] = {}
+    for paper in draw_order(chosen, seed):
         rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}")
         question = build(paper, pool, N_FALSE, rng, used=used)
         if len(question.lists) < N_FALSE:
-            skipped.append(paper["paper_id"])
+            built[paper["paper_id"]] = None
             continue
         true = [initial_surname(a) for a in paper["authors"]]
         extra = build(paper, pool, N_CANDIDATES - N_FALSE, rng, exclude=set(question.sources),
                       exclude_lists=[true, *question.lists])
-        items.append({
+        item = {
             "paper_id": paper["paper_id"], "kind": KIND, "options": [true, *question.lists],
             "correct_index": 0, "false_sources": question.sources, "orders": [list(o) for o in ORDERS],
             "format": FORMAT, "bin_window": question.window, "over_cap": question.over_cap,
             "et_al_mismatch": question.et_al_mismatch,
-        })
+        }
         lists = [true, *question.lists, *extra.lists]
         assert len({tuple(lst) for lst in lists}) == len(lists), f"{paper['paper_id']}: candidate lists repeat"
-        candidates.append({
+        built[paper["paper_id"]] = (item, {
             "paper_id": paper["paper_id"], "lists": lists,
             "sources": [paper["paper_id"], *question.sources, *extra.sources],
-            "author_first": [[a] for a in true], "format": FORMAT, "n_lists": len(lists),
+            "author_first": [[a] for a in scored_names(true)], "format": FORMAT, "n_lists": len(lists),
             "bin_window": extra.window, "et_al_mismatch": question.et_al_mismatch + extra.et_al_mismatch,
         })
+    items, candidates, skipped = [], [], []
+    for paper in chosen:                                    # back to the order of ``chosen`` (file order)
+        row = built[paper["paper_id"]]
+        if row is None:
+            skipped.append(paper["paper_id"])
+        else:
+            items.append(row[0])
+            candidates.append(row[1])
     return items, candidates, skipped
 
 
@@ -117,29 +133,32 @@ def second_draw_sample(papers: list[dict], bins: list[str], n_papers: int, seed:
 def build_team_b_items(all_papers: list[dict], sample: list[dict], first_draw: dict[str, dict], bins: list[str],
                        seed: int) -> tuple[list[dict], list[str]]:
     """One team_b item per paper of ``sample``: three false lists by the same rule as the first draw
-    (``real_team.build``; a reuse counter of its own over the sample in its order; tie-breaks seeded per
-    paper with ``seed``), never one of the first draw's three sources (``first_draw``: the team items by
-    paper id) nor one of its four lists by name. Returns (items, skipped): a paper left with fewer than
-    N_FALSE sources gets no item."""
+    (``real_team.build``; tie-breaks seeded per paper with ``seed``), never one of the first draw's three
+    sources (``first_draw``: the team items by paper id, all of them) nor one of its four lists by name.
+    The reuse counter continues the first draw's final one (each first-draw source counted once per use,
+    exactly the counter the first draw ended with) and is updated over the sample in a seeded random
+    order (``real_team.draw_order(sample, seed)``). Returns (items, skipped) in the order of ``sample``:
+    a paper left with fewer than N_FALSE sources gets no item."""
     pool = make_pool(all_papers, bins)
-    used: Counter = Counter()
-    items, skipped = [], []
-    for paper in sample:
+    used: Counter = Counter(s for it in first_draw.values() for s in it["false_sources"])
+    built: dict[str, dict | None] = {}
+    for paper in draw_order(sample, seed):
         first = first_draw[paper["paper_id"]]
         rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}-{KIND_B}")
         question = build(paper, pool, N_FALSE, rng, used=used, exclude=set(first["false_sources"]),
                          exclude_lists=first["options"])
         if len(question.lists) < N_FALSE:
-            skipped.append(paper["paper_id"])
+            built[paper["paper_id"]] = None
             continue
         assert not set(question.sources) & set(first["false_sources"]), f"{paper['paper_id']}: a source repeats"
-        items.append({
+        built[paper["paper_id"]] = {
             "paper_id": paper["paper_id"], "kind": KIND_B, "options": [first["options"][0], *question.lists],
             "correct_index": 0, "false_sources": question.sources, "orders": [list(o) for o in ORDERS],
             "format": FORMAT, "bin_window": question.window, "over_cap": question.over_cap,
             "et_al_mismatch": question.et_al_mismatch, "first_draw_sources": list(first["false_sources"]),
-        })
-    return items, skipped
+        }
+    items = [built[p["paper_id"]] for p in sample if built[p["paper_id"]] is not None]
+    return items, [p["paper_id"] for p in sample if built[p["paper_id"]] is None]
 
 
 def write_team_items(limit: int | None = None, out_dir: str | Path | None = None) -> list[Path]:

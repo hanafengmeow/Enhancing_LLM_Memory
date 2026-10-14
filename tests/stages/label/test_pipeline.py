@@ -150,7 +150,8 @@ def test_make_checks_the_upstream_runs_and_never_rewrites_a_finished_run(toy):
 
 
 def test_a_gap_run_without_its_candidate_rows_stops_the_labels(toy):
-    empty_gap = toy.write_run(toy.dir / "gap_empty", {})     # e.g. candidate_logp.jsonl too big for git and not copied
+    empty_gap = toy.write_run(toy.dir / "gap_empty", {},     # e.g. candidate_logp.jsonl too big for git and not copied
+                              settings={"filter_run": str(toy.filter_run.resolve())})
     with pytest.raises(runs.UpstreamError, match="no candidate rows"):
         pipeline.make(toy.filter_run, gap_run=empty_gap, out_dir=toy.dir / "x", papers=toy.papers)
 
@@ -177,3 +178,63 @@ def test_coauthor_orders_mark_the_targets_that_know_the_full_list(toy):
     assert df.loc[df["group"] != "target", "knows_full_list"].isna().all()
     assert (df["mc_coauthor_outcome"].dropna() == df.loc[df["mc_coauthor_outcome"].notna(), "mc_team_outcome"]).all()
     assert runs.read_run_card(out)["checks"]["coauthor"]["n_knows_full_list"] == len(targets)
+
+
+def test_the_gap_run_must_come_from_the_same_filter_run(toy):
+    """own_margin compares the true first author with the first name of the gap run's filter run: a gap run
+    made from another filter run (or one that does not say which) is refused before anything is written."""
+    other_filter = toy.write_run(toy.dir / "filter_other", {})
+    files = {"candidate_logp.jsonl": [{"paper_id": "a01", "candidate_index": 0, "per_name_logp": [-1.0]}]}
+    gap_other = toy.write_run(toy.dir / "gap_other_filter", files, settings={"filter_run": str(other_filter.resolve())})
+    with pytest.raises(runs.UpstreamError, match="own_margin would mix two runs"):
+        pipeline.make(toy.filter_run, gap_run=gap_other, out_dir=toy.dir / "x", papers=toy.papers)
+    gap_unknown = toy.write_run(toy.dir / "gap_unknown", files, settings={"mode": "candidates"})
+    with pytest.raises(runs.UpstreamError, match="records no filter run"):
+        pipeline.make(toy.filter_run, gap_run=gap_unknown, out_dir=toy.dir / "x", papers=toy.papers)
+    assert not (toy.dir / "x").exists()
+
+
+def test_gap_coverage_is_recorded_and_a_gap_run_covering_no_paper_stops(toy, capsys):
+    out = pipeline.make(toy.filter_run, gap_run=toy.gap_run, out_dir=toy.dir / "label_cov", papers=toy.papers)
+    card = runs.read_run_card(out)
+    assert card["checks"]["gap_coverage"] == {"n_papers": 24, "n_with_candidates": 3, "n_without_candidates": 21,
+                                              "share": pytest.approx(3 / 24)}
+    assert "21 of 24 papers have no candidate rows" in capsys.readouterr().out
+    assert "candidate rows for 3 of the 24 papers (21 without" in card["result_sentences"][0]
+    nogap = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_cov_none", papers=toy.papers)
+    assert runs.read_run_card(nogap)["checks"]["gap_coverage"] is None
+    files = {"candidate_logp.jsonl": [{"paper_id": "zz_not_labelled", "candidate_index": 0, "per_name_logp": [-1.0]}]}
+    gap_elsewhere = toy.write_run(toy.dir / "gap_elsewhere", files, settings={"filter_run": str(toy.filter_run.resolve())})
+    with pytest.raises(runs.UpstreamError, match="none of the 24 labelled papers"):
+        pipeline.make(toy.filter_run, gap_run=gap_elsewhere, out_dir=toy.dir / "x", papers=toy.papers)
+    assert not (toy.dir / "x").exists()
+
+
+def test_the_readme_counts_the_incomplete_papers_among_the_excluded_only(toy):
+    """3 papers are incomplete (d1, d2, d3) but d1 is R2, so a guard: of the 4 excluded (b3, b4, d2, d3), 2 lack a
+    complete multiple choice."""
+    out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_excl", papers=toy.papers)
+    card = runs.read_run_card(out)
+    assert card["checks"]["incomplete"] == {"n": 3}
+    assert "4 are excluded (2 of them without a complete multiple choice)" in card["result_sentences"][0]
+    assert "4 are excluded (2 of them" in (out / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_letter_mass_of_the_team_b_and_coauthor_orders_is_reported_only(toy):
+    import json
+    mc = [json.loads(line) for line in (toy.filter_run / "mc_results.jsonl").read_text(encoding="utf-8").splitlines()]
+    opens = [json.loads(line) for line in (toy.filter_run / "open_results.jsonl").read_text(encoding="utf-8").splitlines()]
+    # coauthor orders for a01 and b1: the letter mass of 3 of their 8 orders is below letter_mass_min (0.5)
+    co = toy.mc_rows("a01", HIGH_CO, [0.1] * 4, mass=[0.3, 0.3, 0.9, 0.9], kind="coauthor")
+    co += toy.mc_rows("b1", HIGH_CO, [0.1] * 4, mass=[0.2, 0.9, 0.9, 0.9], kind="coauthor")
+    filter_mass = toy.write_run(toy.dir / "filter_mass", {"open_results.jsonl": opens, "mc_results.jsonl": mc + co})
+    out = pipeline.make(filter_mass, out_dir=toy.dir / "label_mass_other", papers=toy.papers)
+    card = runs.read_run_card(out)
+    other = card["checks"]["letter_mass_other_kinds"]
+    assert other["team_b"] == {"n_orders": 31, "low_mass_share": 0.0, "max_share": 0.1, "over_max": False}   # the toy's 8 papers
+    assert other["coauthor"] == {"n_orders": 8, "low_mass_share": pytest.approx(3 / 8), "max_share": 0.1, "over_max": True}
+    assert card["checks_passed"] is True                    # reported only: the team kind's checks decide
+    assert "coauthor orders: 37.5% of 8 below the letter mass (ABOVE the maximum; reported only)" in card["result_sentences"][2]
+
+
+HIGH_CO = [0.7, 0.6, 0.8, 0.9]

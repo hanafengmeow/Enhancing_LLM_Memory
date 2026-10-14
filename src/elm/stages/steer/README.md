@@ -191,4 +191,6 @@ python scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml         
 
 `--score-only` is the old name of `--mode score`. Flags (`--mode`, `--layers`, `--alphas`, `--positions`,
 `--vectors-runs`, `--from-run`, `--filter-run`) override the experiment file. Resumable: the same command
-continues the run; the summary and the kept settings are rewritten at its end.
+continues the run; the summary and the kept settings are rewritten at its end. The settings in run.json
+hold `model_revision` and `chat_template_sha256` (`llm/loading.model_identity`): a later segment loaded
+with other weights or another chat template is refused.

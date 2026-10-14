@@ -24,18 +24,21 @@ import pandas as pd
 from .results import COAUTHOR_COLUMNS, INCOMPLETE, PASSING, TARGET, TIGHT
 from .rules import mc_team_summary, outcome, pass_rate
 
-COAUTHOR_INPUTS = ("mc_coauthor_a", "mc_coauthor_p_true", "mc_coauthor_n_orders", "mc_coauthor_complete")
+COAUTHOR_INPUTS = ("mc_coauthor_a", "mc_coauthor_p_true", "mc_coauthor_n_orders", "mc_coauthor_n_low_mass",
+                   "mc_coauthor_complete")
 
 
 def coauthor_summary(rows: list[dict], letter_mass_min: float) -> dict:
     """COAUTHOR_INPUTS of one paper: a (orders won with enough letter mass) and p_true of its coauthor orders,
-    their number and completeness; NaN, 0 orders and not complete when the paper has no coauthor item."""
+    their number, the number below letter_mass_min (rules.other_kinds_mass) and completeness; NaN, 0 orders and
+    not complete when the paper has no coauthor item."""
     if not rows:
         return {"mc_coauthor_a": math.nan, "mc_coauthor_p_true": math.nan, "mc_coauthor_n_orders": 0,
-                "mc_coauthor_complete": False}
+                "mc_coauthor_n_low_mass": 0, "mc_coauthor_complete": False}
     s = mc_team_summary(rows, letter_mass_min)
     return {"mc_coauthor_a": s["mc_team_a"], "mc_coauthor_p_true": s["mc_team_p_true"],
-            "mc_coauthor_n_orders": s["mc_n_orders"], "mc_coauthor_complete": s["mc_orders_complete"]}
+            "mc_coauthor_n_orders": s["mc_n_orders"], "mc_coauthor_n_low_mass": s["mc_n_low_mass"],
+            "mc_coauthor_complete": s["mc_orders_complete"]}
 
 
 def coauthor_labels(df: pd.DataFrame, rules: dict) -> pd.DataFrame:

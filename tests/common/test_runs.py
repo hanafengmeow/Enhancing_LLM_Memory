@@ -1,5 +1,6 @@
 """Run folders, run cards, the finished-run guard and the index (elm.common.runs)."""
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -22,7 +23,11 @@ def test_run_id_and_model_slug():
 
 
 def test_default_tag():
+    from elm.common.config import ConfigError
     assert runs.default_tag(None) == "full" and runs.default_tag(5) == "smoke5"
+    for bad in (0, -1):                                                 # 0 never means "every paper"
+        with pytest.raises(ConfigError, match="at least 1"):
+            runs.default_tag(bad)
 
 
 def test_slug():
@@ -116,8 +121,9 @@ def test_a_finished_run_under_data_runs_is_never_rewritten(tmp, monkeypatch):
     assert runs.is_finished(run) and card["status"] == "complete"
     with pytest.raises(runs.FinishedRunError, match="never rewritten"):
         runs.write_run_card(run, n_papers=1)
-    with pytest.raises(runs.FinishedRunError, match="rebuild-check"):
+    with pytest.raises(runs.FinishedRunError, match="its stage's rebuild check") as e:
         runs.check_settings(run, {"a": 1})                             # every stage checks this before writing
+    assert "rebuild-check" in str(e.value)
     assert "n_papers" not in runs.read_run_card(run)                   # untouched
     copy = tmp / "copy_outside_data_runs"                              # a test folder or a rebuild check: not a run
     copy.mkdir()
@@ -188,3 +194,50 @@ def test_check_upstream_refuses_a_run_whose_big_files_did_not_come_with_it(tmp, 
         (run / name).write_text("{}\n", encoding="utf-8")                # copied from the cluster
     assert runs.check_upstream(run, "qwen3-32b") == run
     assert not list(run.glob(".*.tmp")) and not list(tmp.glob(".*.tmp"))   # atomic writes leave nothing behind
+
+
+def test_check_settings_can_leave_keys_out(tmp):
+    runs.write_run_card(tmp, settings={"a": 1, "batch_size": 8})
+    with pytest.raises(runs.RunConfigError, match="batch_size"):
+        runs.check_settings(tmp, {"a": 1, "batch_size": 4})
+    runs.check_settings(tmp, {"a": 1, "batch_size": 4}, ignore=("batch_size",))
+    assert runs.settings_diff({"a": 1, "b": 2}, {"a": 1, "c": 3}, ignore=("c",)) == {"b": (2, None)}
+
+
+def test_a_run_is_continued_only_by_the_code_commit_that_started_it(tmp, monkeypatch):
+    runs.write_run_card(tmp, settings={"a": 1}, status="started")
+    runs.check_settings(tmp, {"a": 1})                                  # the same process: the same commit
+    runs.write_run_card(tmp, status="complete")                         # ... written and finished in one process
+    started = runs.read_run_card(tmp)["git_commit"]
+    if started is None:
+        pytest.skip("not a git checkout: no commit to compare")
+    other = "f" * 40 if started != "f" * 40 else "e" * 40
+    monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": other, "code_warning": None})
+    runs.write_run_card(tmp, status="started")                          # writing a card is not continuing
+    (tmp / runs.RUN_CARD).write_text(json.dumps({**runs.read_run_card(tmp), "git_commit": started}), encoding="utf-8")
+    with pytest.raises(runs.RunConfigError, match=f"started by the code of commit {started[:9]}.*now at commit {other[:9]}"):
+        runs.check_settings(tmp, {"a": 1})
+    monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": None, "code_warning": "not a git repository"})
+    runs.check_settings(tmp, {"a": 1})                                  # unknown now: allowed
+
+
+def test_run_card_keeps_one_segment_per_change_of_provenance(tmp, monkeypatch):
+    runs.write_run_card(tmp, model="m", status="started")
+    card = runs.write_run_card(tmp, n_papers=3)                         # same process: still one segment
+    assert len(card["segments"]) == 1
+    seg = card["segments"][0]
+    assert set(seg) >= {"git_commit", "torch_version", "transformers_version", "gpu", "time"}
+    assert seg["git_commit"] == card["git_commit"] and seg["gpu"] == card["gpu"]
+    real = runs.environment_info
+    monkeypatch.setattr(runs, "environment_info", lambda: {**real(), "gpu": "NVIDIA H200"})
+    card = runs.write_run_card(tmp, status="partial")                   # the next segment ran on a GPU
+    assert [s["gpu"] for s in card["segments"]] == [seg["gpu"], "NVIDIA H200"] and card["gpu"] == "NVIDIA H200"
+    assert len(runs.write_run_card(tmp, status="partial")["segments"]) == 2
+    # a card written before segments existed starts with its own provenance
+    old = {"run_id": "x", "git_commit": "a" * 40, "torch_version": "2.0", "transformers_version": "4.0", "gpu": "A100",
+           "updated": "2026-10-01T00:00:00"}
+    (tmp / runs.RUN_CARD).write_text(json.dumps(old), encoding="utf-8")
+    segs = runs.write_run_card(tmp, status="partial")["segments"]
+    assert segs[0] == {"git_commit": "a" * 40, "submitted_commit": None, "torch_version": "2.0",
+                       "transformers_version": "4.0", "gpu": "A100", "time": "2026-10-01T00:00:00"}
+    assert len(segs) == 2 and segs[1]["gpu"] == "NVIDIA H200"

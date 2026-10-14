@@ -12,10 +12,10 @@ from elm.common import runs  # noqa: E402
 from elm.common.config import prepared_dir  # noqa: E402
 from elm.stages.filter import pipeline  # noqa: E402
 from elm.stages.filter.measure import run as measure  # noqa: E402
-from elm.stages.filter.measure.report import summarize_measure  # noqa: E402
+from elm.stages.filter.measure.report import is_complete, summarize_measure  # noqa: E402
 from elm.stages.filter.report import summarize_run  # noqa: E402
 from elm.stages.filter.results import (  # noqa: E402
-    BINS_FILE, MEASURE_BIN_COLUMNS, NOISE_FILE, is_measure_run, load_measure_mc, load_measure_open, load_noise_rows,
+    BINS_FILE, MC_FILE, MEASURE_BIN_COLUMNS, NOISE_FILE, OPEN_FILE, is_measure_run, load_measure_mc, load_measure_open, load_noise_rows,
     load_own_first_names,
 )
 
@@ -43,7 +43,8 @@ def test_summary_table_card_and_readme(measured, capsys):
     assert table.loc["all", "noise_changed_%"] == 0 and table.loc["all", "mean_n_names"] >= 0
     card = runs.read_run_card(measured)
     assert card["status"] == "complete" and card["n_papers"] == N and card["mc_kinds"] == ["team"] and card["n_orders"] == 4
-    assert card["requests"] == {"ok": {"open": N, "mc": {"team": N * 4}, "noise": 2}, "expected": card["expected"]}
+    assert card["requests"] == {"ok": {"open": N, "mc": {"team": N * 4}, "noise": 2}, "expected": card["expected"],
+                                "duplicate_rows": {"open": 0, "mc": 0, "noise": 0}}
     assert len(card["result_sentences"]) == 3 and "batching noise" in card["result_sentences"][2]
     inputs = [e["file"].split("/")[-1] for e in card["inputs"]]
     assert inputs[0] == "papers_9108.csv" and set(inputs) <= {"papers_9108.csv", "mc_team.jsonl", "mc_team_b.jsonl"}   # the item files are listed when they exist on disk
@@ -86,6 +87,38 @@ def test_status_is_partial_until_every_expected_row_is_there(measured):
     assert runs.read_run_card(measured)["status"] == "partial"
 
 
+def test_status_counts_distinct_rows_and_needs_the_exact_expected_counts(measured, capsys):
+    """A row written twice (e.g. --no-resume appending to a full folder before that was refused) never makes
+    a run complete: the counts are of distinct papers and (paper, kind, order), and duplicates keep it partial."""
+    lines = (measured / MC_FILE).read_text(encoding="utf-8").splitlines(keepends=True)
+    (measured / MC_FILE).write_text("".join(lines + lines[:1]), encoding="utf-8")       # one order written twice
+    summarize_measure(measured, verbose=False)
+    card = runs.read_run_card(measured)
+    assert card["status"] == "partial" and card["requests"]["duplicate_rows"] == {"open": 0, "mc": 1, "noise": 0}
+    assert card["requests"]["ok"]["mc"] == {"team": N * 4}                               # distinct: not N * 4 + 1
+    assert "written twice" in capsys.readouterr().out
+    (measured / MC_FILE).write_text("".join(lines), encoding="utf-8")
+    opens = (measured / OPEN_FILE).read_text(encoding="utf-8").splitlines(keepends=True)
+    (measured / OPEN_FILE).write_text("".join(opens + opens[-1:]), encoding="utf-8")   # an open row twice
+    summarize_measure(measured, verbose=False)
+    assert runs.read_run_card(measured)["status"] == "partial"
+    (measured / OPEN_FILE).write_text("".join(opens), encoding="utf-8")
+    summarize_measure(measured, verbose=False)
+    assert runs.read_run_card(measured)["status"] == "complete"
+
+
+def test_is_complete_wants_exact_counts():
+    exp = {"open": 3, "noise": 2, "mc": {"team": 12, "team_b": 0}}
+    none = {"open": 0, "mc": 0, "noise": 0}
+    assert is_complete({"open": 3, "noise": 2, "mc": {"team": 12}}, exp, none)
+    assert not is_complete({"open": 4, "noise": 2, "mc": {"team": 12}}, exp, none)            # more than expected
+    assert not is_complete({"open": 3, "noise": 2, "mc": {"team": 13}}, exp, none)
+    assert not is_complete({"open": 3, "noise": 1, "mc": {"team": 12}}, exp, none)
+    assert not is_complete({"open": 3, "noise": 2, "mc": {"team": 12, "coauthor": 4}}, exp, none)   # a kind not asked
+    assert not is_complete({"open": 3, "noise": 2, "mc": {"team": 12}}, {}, none)                 # nothing to check against
+    assert not is_complete({"open": 3, "noise": 2, "mc": {"team": 12}}, exp, {**none, "noise": 1})
+
+
 def test_rebuild_check_of_a_measure_run(measured, capsys):
     summarize_measure(measured, verbose=False)
     before = {n: (measured / n).stat().st_mtime_ns for n in pipeline.MEASURE_REBUILT_FILES}
@@ -109,6 +142,39 @@ def test_run_local_measure_path(tiny_model, tokenizer, tmp_dir, monkeypatch, ser
     assert card["status"] == "complete" and card["model"] == "Qwen/Qwen3-0.6B" and card["settings"]["mode"] == "measure"
     assert card["settings"]["decoding"]["max_new_tokens"] == 96 and card["experiment"]["file"] == exp
     assert (out / BINS_FILE).exists() and len(load_measure_mc(out)) == 2 * 4 and len(load_noise_rows(out)) == 1
+
+
+def test_run_local_checks_before_loading_and_leaves_a_complete_run_alone(tiny_model, tokenizer, tmp_dir, monkeypatch,
+                                                                         serve_team_items, capsys):
+    """A wrong config fails before the model is loaded; a folder that already holds a complete run (a later
+    task of a chain) is reported and returned without loading, so job.sh goes on to cancel and publish."""
+    import elm.llm.local
+    from elm.common.config import ConfigError
+    loads = []
+    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: loads.append(hf_id) or (tiny_model, tokenizer))
+    serve_team_items(load_candidate_papers(2))
+    opts = dict(model="qwen3-0.6b", limit=2, kinds=["team"], batch_size=2, mc_batch_size=4, noise_rerun=0)
+    with pytest.raises(ConfigError, match="orders must be between 1 and 4"):
+        pipeline.run_local(run_dir=str(tmp_dir / "a"), n_orders=5, **opts)
+    with pytest.raises(ConfigError, match="between 1 and 4.*got 0"):
+        pipeline.run_local(run_dir=str(tmp_dir / "a"), n_orders=0, **opts)              # 0 is not "all four"
+    with pytest.raises(ConfigError, match="mc_batch_size must be at least 1"):
+        pipeline.run_local(run_dir=str(tmp_dir / "a"), **{**opts, "mc_batch_size": 0})
+    with pytest.raises(ConfigError, match="--limit must be at least 1"):
+        pipeline.run_local(run_dir=str(tmp_dir / "a"), **{**opts, "limit": 0})          # 0 is not "every paper"
+    assert loads == []
+    out = pipeline.run_local(run_dir=str(tmp_dir / "b"), **opts)
+    assert loads == ["Qwen/Qwen3-0.6B"] and runs.read_run_card(out)["status"] == "complete"
+    with pytest.raises(runs.RunConfigError, match="complete run with other settings \\(mc_batch_size\\)"):
+        pipeline.run_local(run_dir=str(out), **{**opts, "mc_batch_size": 2})            # not "nothing to do"
+    before = (out / MC_FILE).read_bytes(), runs.read_run_card(out)
+    capsys.readouterr()
+    assert pipeline.run_local(run_dir=str(out), **opts) == out                           # the chain's next task
+    assert loads == ["Qwen/Qwen3-0.6B"] and "already complete: nothing to do" in capsys.readouterr().out
+    assert ((out / MC_FILE).read_bytes(), runs.read_run_card(out)) == before
+    with pytest.raises(runs.FinishedRunError):
+        measure.run_measure(tiny_model, tokenizer, "Qwen/Qwen3-0.6B", run_dir=out, limit=2, kinds=["team"], batch_size=2,
+                            mc_batch_size=4, noise_rerun=0)                         # called directly: refused
 
 
 def test_an_old_mode_run_has_no_own_first_names(tmp_dir):

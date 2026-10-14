@@ -202,3 +202,18 @@ def test_load_rules_reads_base_yaml_and_stops_without_a_key(monkeypatch):
     monkeypatch.setattr(rules, "load_config", lambda: {k: v for k, v in full.items() if k != "label"})
     with pytest.raises(ConfigError, match="no 'label' section"):
         rules.load_rules()
+
+
+def test_the_letter_mass_of_the_other_kinds_is_reported_and_never_fails_the_checks(toy):
+    s = rules.second_draw_summary(toy.mc_rows("p", [0.7] * 4, [0.1] * 4, mass=[0.3, 0.9, 0.9, 0.9], kind="team_b"), 0.5)
+    assert s["mc_team_b_n_orders"] == 4 and s["mc_team_b_n_low_mass"] == 1
+    assert rules.second_draw_summary([], 0.5)["mc_team_b_n_low_mass"] == 0
+    t = _table([0] * 4, other_a=(4,))
+    assert rules.apply_rules(t, R)[1]["letter_mass_other_kinds"] == {
+        k: {"n_orders": 0, "low_mass_share": None, "max_share": 0.1, "over_max": None} for k in ("team_b", "coauthor")}
+    t["mc_team_b_n_orders"], t["mc_team_b_n_low_mass"] = [4, 4, 0, 0, 0], [0, 1, 0, 0, 0]     # 1 of 8 = 12.5%
+    t["mc_coauthor_n_orders"], t["mc_coauthor_n_low_mass"] = [4, 0, 0, 0, 0], [0, 0, 0, 0, 0]
+    checks = rules.apply_rules(t, R)[1]
+    assert checks["letter_mass_other_kinds"]["team_b"] == {"n_orders": 8, "low_mass_share": 0.125, "max_share": 0.1, "over_max": True}
+    assert checks["letter_mass_other_kinds"]["coauthor"]["over_max"] is False
+    assert checks["letter_mass"]["passed"] is True                       # the team kind's check is untouched

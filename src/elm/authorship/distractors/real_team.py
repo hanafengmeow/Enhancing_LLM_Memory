@@ -5,17 +5,24 @@ A source for a paper is another paper of the same field, with the same list size
 capped at names.LIST_CAP) and on the same side of the cap (a list longer than LIST_CAP is shown as the
 first LIST_CAP names and "et al.": a long true list gets long false lists, a short one short ones, so
 "et al." never marks an option; a hard constraint of the pool, not a preference), whose authors share
-no key with the true list (names.author_key), in the same citation bin, widened step by step (one bin
-each way, two, any bin) only until at least ``n`` such sources are under the reuse cap (``used``, a
-counter passed in and updated). Among those: the closest publication year, ties by the fewest uses,
-then ``rng``. Two sources with the same names count once, and names given in ``exclude_lists`` are
-never chosen.
+no key with the true list (names.author_key), in the same citation bin, widened step by step to the
+neighbouring bins (one bin each way, two, any bin) only until at least ``n`` such sources are under the
+reuse cap (``used``, a counter passed in and updated). Among those, at every step: the nearest citation
+bin first (so a wider step never takes a far bin while a nearer one has a free source, and "any bin"
+still goes outward bin by bin), then the closest publication year, ties by the fewest uses, then
+``rng``. Two sources with the same names count once, and names given in ``exclude_lists`` are never
+chosen.
 
 The reuse cap is soft: a paper is a false list at most ``cap`` times; when even "any bin" has fewer
-than n sources under the cap, the least-used sources over the cap fill the rest and ``over_cap`` says
-how many. Only when the pool has fewer than n sources on the true list's side of the cap at all, the
-other side fills the rest (closest year first) and ``et_al_mismatch`` says how many; when fewer than n
-exist on both sides, the available ones are returned.
+than n sources under the cap, the least-used sources over the cap fill the rest (then nearest bin,
+closest year) and ``over_cap`` says how many. Only when the pool has fewer than n sources on the true
+list's side of the cap at all, the other side fills the rest (under the cap first, then nearest bin,
+closest year) and ``et_al_mismatch`` says how many; when fewer than n exist on both sides, the
+available ones are returned.
+
+The counter makes the result depend on the order in which the papers are built: a paper built late
+finds its neighbours' teams used up. A caller that builds many papers therefore builds them in a
+seeded random order (``draw_order``), never in an order sorted by bin, so no bin is served last.
 """
 
 from __future__ import annotations
@@ -92,6 +99,16 @@ def make_pool(papers: list[dict], bins: list[str]) -> Pool:
     return Pool(papers, bins)
 
 
+def draw_order(papers: list[dict], seed: int | str) -> list[dict]:
+    """``papers`` in the order in which ``build`` draws for them under one reuse counter: sorted by
+    paper id, then shuffled by ``random.Random(f"{seed}-{NAME}-order")``, so the order depends on the
+    seed and the set of papers only, never on the order they came in. A file sorted by citation bin
+    would otherwise let the low bins use up the sources first and send the top bins far."""
+    order = sorted(papers, key=lambda p: p["paper_id"])
+    random.Random(f"{seed}-{NAME}-order").shuffle(order)
+    return order
+
+
 def build(paper: dict, pool: Pool, n: int, rng: random.Random, used: Counter | None = None,
           cap: int = REUSE_CAP, exclude: frozenset[str] | set[str] = frozenset(),
           exclude_lists: Iterable[Sequence[str]] = ()) -> Selection:
@@ -110,8 +127,8 @@ def build(paper: dict, pool: Pool, n: int, rng: random.Random, used: Counter | N
     other_side = [t for t in pool.side(me, not me.long) if fit(t)] if me.size == LIST_CAP else []
     tie = {t.paper_id: rng.random() for t in same_side + other_side}   # drawn in pool order: deterministic
 
-    def rank(t: Team):
-        return (abs(t.year - me.year), uses(t), tie[t.paper_id])
+    def rank(t: Team):   # nearest bin, then closest year, at every widening step (any bin included)
+        return (abs(t.bin_index - me.bin_index), abs(t.year - me.year), uses(t), tie[t.paper_id])
 
     chosen: list[Team] = []
     window = None

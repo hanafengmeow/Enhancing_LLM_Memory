@@ -85,14 +85,42 @@ def build_labels(open_rows: pd.DataFrame, mc_rows: pd.DataFrame, papers: pd.Data
     return apply_rules(pd.DataFrame(rows), rules)
 
 
+def check_gap_filter_run(gap_dir: Path, filter_dir: Path) -> None:
+    """Refuse a gap run whose recorded filter run (run.json -> settings.filter_run, the run whose own first
+    names it scored) is not ``filter_dir``, or that records none: its ``own_margin`` would mix the first
+    names of one filter run with the open answers and multiple choice of another."""
+    recorded = ((runs.read_run_card(gap_dir) or {}).get("settings") or {}).get("filter_run")
+    if not recorded:
+        raise runs.UpstreamError(f"gap run {runs.run_ref(gap_dir)} records no filter run (run.json -> settings.filter_run): "
+                                 f"it cannot be shown to come from {runs.run_ref(filter_dir)}")
+    if runs.run_ref(runs.resolve_run(recorded)) != runs.run_ref(filter_dir):
+        raise runs.UpstreamError(f"gap run {runs.run_ref(gap_dir)} scored the own first names of filter run {recorded}, "
+                                 f"this label run reads filter run {runs.run_ref(filter_dir)}: own_margin would mix two runs")
+
+
+def gap_coverage(df: pd.DataFrame, candidates: dict[str, list[dict]] | None) -> dict | None:
+    """How many labelled papers (the filter run's papers with an open answer) have candidate rows in the
+    gap run (``run.json -> checks.gap_coverage``); the others get empty margins. None without a gap run."""
+    if candidates is None:
+        return None
+    n = len(df)
+    covered = int(df["paper_id"].isin(set(candidates)).sum())
+    return {"n_papers": n, "n_with_candidates": covered, "n_without_candidates": n - covered,
+            "share": covered / n if n else None}
+
+
 def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | None = None,
          out_dir: str | Path | None = None, papers: pd.DataFrame | None = None, rules: dict | None = None) -> Path:
     """The entry point of scripts/label/make.py. The upstream runs are checked first (exist, complete;
-    the gap run made with the filter run's model). ``papers`` and ``rules`` default to the prepared
-    papers and base.yaml -> label. Returns the run folder."""
+    the gap run made with the filter run's model and from the same filter run, ``check_gap_filter_run``).
+    A gap run that covers none of the labelled papers stops the run; the coverage is recorded in
+    ``checks.gap_coverage``. ``papers`` and ``rules`` default to the prepared papers and base.yaml -> label.
+    Returns the run folder."""
     filter_dir = runs.check_upstream(filter_run, None)
     model = str(runs.read_run_card(filter_dir).get("model") or "")
     gap_dir = runs.check_upstream(gap_run, model or None) if gap_run else None
+    if gap_dir is not None:
+        check_gap_filter_run(gap_dir, filter_dir)
     rules = rules or load_rules()
     papers = load_papers() if papers is None else papers
     run_dir = Path(out_dir) if out_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
@@ -107,6 +135,15 @@ def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | N
     df, checks = build_labels(load_open_rows(filter_dir), load_mc_rows(filter_dir), papers, candidates, rules,
                               mc_rows_b=load_mc_rows(filter_dir, kind=MC_KIND_TEAM_B),
                               mc_rows_c=load_mc_rows(filter_dir, kind=MC_KIND_COAUTHOR))
+    coverage = gap_coverage(df, candidates)
+    if coverage is not None:
+        if coverage["n_with_candidates"] == 0:
+            raise runs.UpstreamError(f"gap run {gap_run} has candidate rows for none of the {coverage['n_papers']} labelled papers "
+                                     "of the filter run: every margin would be empty")
+        if coverage["n_without_candidates"]:
+            print(f"[label] WARNING: {coverage['n_without_candidates']} of {coverage['n_papers']} papers have no candidate rows "
+                  "in the gap run: their margins stay empty")
+    checks["gap_coverage"] = coverage
     run_dir.mkdir(parents=True, exist_ok=True)
     df[list(LABEL_COLUMNS)].to_csv(run_dir / LABELS_FILE, index=False)
     upstream = [runs.run_ref(filter_dir)] + ([runs.run_ref(gap_dir)] if gap_dir else [])

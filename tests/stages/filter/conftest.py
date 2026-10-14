@@ -1,5 +1,8 @@
 """Shared pieces of the filter tests: hand-built "team" items (and their second draw, kind team_b) for the
-measure path, served instead of data/prepared/mc_team.jsonl and mc_team_b.jsonl (which need not be built)."""
+measure path, served instead of data/prepared/mc_team.jsonl and mc_team_b.jsonl (which need not be built);
+and the letter-mass threshold set to 0 for every test (the tiny random model spreads its next token over
+the whole vocabulary, a letter mass of about 1e-5, so the early check would stop every run; the tests of
+that check set their own threshold)."""
 
 import pytest
 
@@ -40,3 +43,9 @@ def serve_team_items(monkeypatch):
             monkeypatch.setitem(measure.KINDS, MC_KIND_TEAM_B, (lambda: items_b, measure.KINDS[MC_KIND_TEAM_B][1]))
         return items
     return serve
+
+
+@pytest.fixture(autouse=True)
+def tiny_model_letter_mass(monkeypatch):
+    """label.letter_mass_min as 0 for the measure path (see the module docstring)."""
+    monkeypatch.setattr(measure, "letter_mass_floor", lambda: 0.0)

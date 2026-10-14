@@ -69,8 +69,8 @@ group says what recalled papers lost; `m_chance` says whether the gain survives 
 |---|---|
 | steer runs (`steer_runs:`, by run id) | `answers.jsonl` and `grid.json` (the kind of every setting), through `stages/steer/results.py`. |
 | the score run the answers run continued (proxy check: its `from_run`) | `kept_settings.json` (rank, band) and the `scores/` shards, streamed one at a time (`score_effects`), through `stages/steer/results.py`. |
-| `data/runs/label/<run id>/paper_labels.csv` (`label_run:`) | `group`, `recall_level`, `mc_team_outcome`, `citation_bin`, through `stages/label/results.py`. |
-| `data/splits/<name>/split.csv` (`split:`) | `part` and `block_id` (the author block the bootstrap resamples) of every paper and the build papers (leakage), through `stages/split/results.py`. |
+| `data/runs/label/<run id>/paper_labels.csv` (`label_run:`) | `recall_level`, `citation_bin` and the multiple-choice outcome under the rule that made the split's groups (`mc_team_outcome` for a split made from `group`, `mc_team_outcome_tight` for one made from `group_tight`), through `stages/label/results.py`. Never the group: see the split. |
+| `data/splits/<name>/split.csv` and `card.json` (`split:`) | `group` (the group the vectors and steer stages took the papers by: for a split made with `--group-column group_tight` the tightened group; a paper left out of the split has none), `part` and `block_id` (the author block the bootstrap resamples) of every paper and the build papers (leakage); the card's `group_column` (recorded in this run's settings) and `label_run`, through `stages/split/results.py`. A split made from another label run than `label_run:` is refused. |
 | `data/prepared/papers_9108.csv` | Authors (the leakage keys and the null teams), field and bin. |
 | `prereg:` (docs/discussions/caa/prereg.md) | The pre-registration file whose sha256 and setting id go into `run.json`; refused while it holds a `TODO` (`prereg.py`). |
 | `config/base.yaml -> evaluate`, `seed` | `n_permutations`, `n_bootstrap`, `n_null_teams`. |
@@ -98,7 +98,7 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 | `cell` | tests.csv | The tested setting's cell, `L<layer>-a<alpha>-<position short name>` (`L28-a0.08-p1gen`, `stages/steer/results.cell_name`): `rank` and `n_controls` count the controls of this cell only. |
 | `kind` | groups, bins, papers | `real`, `random`, `shuffled` or `baseline` (from the run's grid). |
 | `sign` | papers.csv | +1 for v, -1 for -v (from the run's grid; 0 for the baseline). Only sign +1 settings are tested; -v is the sign control. |
-| `group` | all | `all`, `target`, `guard`, `control`, `target:<outcome>`, `target:<recall level>` (the paper's label-run group), `<group>:full_name` (the papers of the group whose first author is stored with a full first name: where the strict Info is meaningful). |
+| `group` | all | `all`, `target`, `guard`, `control`, `target:<outcome>`, `target:<recall level>` (the paper's group from the split, the one it was steered by), `<group>:full_name` (the papers of the group whose first author is stored with a full first name: where the strict Info is meaningful). |
 | `variant` | all | `all` papers, or `no_leak` (without the papers that share an author key with a build paper). |
 | `n` | tests, groups, bins | Papers behind the row (tests: the paired differences). |
 | `n_blocks` | tests.csv | Author blocks behind the paired differences (the units the bootstrap resamples; a paper without a block id is a block of its own). |
@@ -107,7 +107,7 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 | `refusal_share`, `preamble_share`, `cut_off_share` | groups.csv | Shares of answers whose `parse_class` is refusal, preamble, cut_off. |
 | `bin` | bins.csv | Citation bin. |
 | `paper_id` | papers.csv | The paper. |
-| `citation_bin`, `part`, `recall_level`, `mc_team_outcome` | papers.csv | The paper's bin, split part, recall level and multiple-choice outcome (label run). |
+| `citation_bin`, `part`, `recall_level`, `mc_team_outcome` | papers.csv | The paper's bin, split part, recall level and multiple-choice outcome (label run; the tightened outcome when the split's `group_column` is `group_tight`). |
 | `leaks` | papers.csv | True if the paper shares surname + first initial (any field) with a build paper. |
 | `d_info`, `d_truth`, `d_truth_x_info`, `d_f1`, `d_hr2`, `d_fa1`, `d_first_is_any_true`, `d_first_author_anywhere`, `d_exact`, `d_n_names`, `d_m`, `d_h`, `d_u`, `d_m_strict`, `d_info_strict`, `d_m_chance` | papers.csv | The metric under the condition minus under the baseline for the same paper (empty on baseline rows). |
 | `metric` | tests.csv | The metric tested (one of the panel metrics, the strict ones included, or `m_chance`). |

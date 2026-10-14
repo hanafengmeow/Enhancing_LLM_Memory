@@ -148,6 +148,7 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
     ``base_settings``); ``keep``: the keep rule of report.py; ``from_run``: the steer run this run continues;
     ``filter_run``: the filter run with the model's own first names (score mode). The upstream runs are
     checked before the model is loaded."""
+    from ...llm.loading import model_identity
     from ...llm.local import load_model
 
     if mode not in MODES:
@@ -184,7 +185,7 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
         raise runs.UpstreamError(f"the vectors have {directions.n_layers} layers, the model {m.config.num_hidden_layers}")
     run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], tag or (f"smoke{limit}_{mode}" if limit else mode))
     run_dir.mkdir(parents=True, exist_ok=True)
-    settings_card = {"step": STAGE, "mode": mode, "model": hf_id, "split_tag": split_tag, "vectors_runs": list(vectors_runs or []),
+    settings_card = {"step": STAGE, "mode": mode, "model": hf_id, **model_identity(m, tokenizer), "split_tag": split_tag, "vectors_runs": list(vectors_runs or []),
                      "from_run": from_run, "filter_run": filter_run, "grid": grid, "papers": papers, "limit": limit,
                      "keep": keep, "split_sha256": sha256_file(split_file(split_tag))}
     runs.check_settings(run_dir, settings_card)

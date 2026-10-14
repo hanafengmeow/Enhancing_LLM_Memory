@@ -116,7 +116,7 @@ def candidate_bin_table(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def summarize_candidates(run_dir: str | Path) -> pd.DataFrame:
-    """bin_table.csv, run.json (complete when the rows and papers the runner expected are there) and
+    """bin_table.csv, run.json (complete when exactly the rows and papers the runner expected are there) and
     README.md of a candidates run. Returns the per-bin table (empty without rows)."""
     run_dir = Path(run_dir)
     df = candidate_paper_table(run_dir)
@@ -128,7 +128,9 @@ def summarize_candidates(run_dir: str | Path) -> pd.DataFrame:
     card = runs.read_run_card(run_dir) or {}
     expected = card.get("expected") or {}
     n_rows = sum(1 for _ in read_jsonl(run_dir / CANDIDATE_LOGP_FILE))
-    ok = len(df) >= expected.get("papers", len(df)) and n_rows >= expected.get("rows", n_rows)
+    # complete only with exactly the papers and rows the runner planned: fewer is unfinished, more means rows of
+    # another plan (another limit or candidates file) were mixed in; a card without a plan is never complete
+    ok = bool(expected) and len(df) == expected.get("papers") and n_rows == expected.get("rows")
     a = table.loc["all"]
     one_line = (f"{len(df)} papers x {a['n_lists']:.1f} lists; log p of the first name: true {a['true_pos1_logp']:.2f} vs "
                 f"false teams {a['false_pos1_logp']:.2f}; true list likeliest for {a['true_best_%']:.1f}%")
