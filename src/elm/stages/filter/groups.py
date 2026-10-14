@@ -54,7 +54,7 @@ def paper_groups(out_dir: str | Path) -> pd.DataFrame:
     mc = pd.DataFrame(read_jsonl(out_dir / MC_FILE))
     op = pd.DataFrame(read_jsonl(out_dir / OPEN_FILE))
     cand = pd.read_csv(prepared_dir() / PAPERS_FILE, dtype={"paper_id": str})
-    if mc.empty or op.empty:
+    if mc.empty or op.empty or "mode" not in mc.columns:     # no rows, or a measure run (kinds, not modes)
         return pd.DataFrame()
 
     per = (mc.groupby(["paper_id", "mode"])["correct"]

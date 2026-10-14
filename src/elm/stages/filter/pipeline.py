@@ -1,8 +1,9 @@
 """Step 1 (filter): which papers does the model KNOW, and which can it SAY? The entry points of the
-scripts in scripts/filter/: ``run_local`` (the original weights on a GPU), ``run_openrouter`` (hosted
-models, paid) and ``summarize`` (with ``rebuild_check``, the refactor check of a finished run). The
-questions are asked by runner.py; the papers are grouped by groups.py and written up by report.py.
-Output: data/runs/filter/<date>_<model>_<tag>/.
+scripts in scripts/filter/: ``run_local`` (the original weights on a GPU: the old one-question-at-a-time
+path of runner.py, or, with ``kinds``, the batched measure path of plan v3 in measure/run.py),
+``run_openrouter`` (hosted models, paid) and ``summarize`` (with ``rebuild_check``, the refactor check
+of a finished run). The papers of an old-mode run are grouped by groups.py and written up by
+report.py; a measure run is written up by measure/report.py. Output: data/runs/filter/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -14,29 +15,42 @@ from pathlib import Path
 
 from ...common import runs
 from ...common.config import ConfigError, model_spec
-from .results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, list_runs
+from .results import BINS_FILE, GROUPS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, is_measure_run, list_runs
 from .runner import run_filter
 
 REBUILT_FILES = (GROUPS_FILE, BINS_FILE, "README.md")   # compared by rebuild_check; the summaries are the two CSVs
+MEASURE_REBUILT_FILES = (BINS_FILE, "README.md")        # a measure run has no paper_groups.csv
 
 
 # ── entry points of the scripts ──────────────────────────────────────────────
 
 def run_local(model: str | None = None, limit: int | None = None, tag: str | None = None,
               run_dir: str | None = None, resume: bool = True, modes: list[str] | None = None,
-              n_shuffles: int | None = None, experiment: str | None = None) -> Path:
+              n_shuffles: int | None = None, experiment: str | None = None, kinds: list[str] | None = None,
+              n_orders: int | None = None, batch_size: int | None = None, mc_batch_size: int | None = None,
+              noise_rerun: int | None = None, noise_batch_size: int | None = None) -> Path:
     """Load the model (a models.yaml name; default base.yaml -> model.default), ask every question,
-    then summarise the run."""
+    then summarise the run. With ``kinds`` (the experiment's ``grid.kinds``, e.g. ``[team]``) the
+    measure path of plan v3 runs (measure/run.py: batched open answers with the metric panel, the
+    multiple choice in its stored orders, the noise re-run); without it the old path (runner.py:
+    one question at a time, the MC modes of ``modes``)."""
     from ...llm.local import load_model
-    from .backends import LocalBackend
     from .report import summarize_run
 
     hf_id = model_spec(model)["hf_id"]
     print(f"loading {hf_id} ...")
     m, tokenizer = load_model(hf_id)
-    backend = LocalBackend(m, tokenizer, hf_id=hf_id)
-    out_dir = run_filter(backend, run_dir=run_dir, limit=limit, resume=resume, modes=modes, tag=tag,
-                         n_shuffles=n_shuffles, card_fields=runs.experiment_entry(experiment))
+    card_fields = runs.experiment_entry(experiment)
+    if kinds:
+        from .measure.run import run_measure
+        out_dir = run_measure(m, tokenizer, hf_id, run_dir=run_dir, limit=limit, tag=tag, resume=resume, kinds=kinds,
+                              n_orders=n_orders, batch_size=batch_size, mc_batch_size=mc_batch_size,
+                              noise_rerun=noise_rerun, noise_batch_size=noise_batch_size, card_fields=card_fields)
+    else:
+        from .backends import LocalBackend
+        backend = LocalBackend(m, tokenizer, hf_id=hf_id)
+        out_dir = run_filter(backend, run_dir=run_dir, limit=limit, resume=resume, modes=modes, tag=tag,
+                             n_shuffles=n_shuffles, card_fields=card_fields)
     summarize_run(out_dir)
     print(f"done -> {out_dir}")
     return out_dir
@@ -84,23 +98,29 @@ def run_openrouter(models: list[str], limit: int | None = None, tag: str | None 
     return out_dirs
 
 
+def rebuilt_files(run_dir: str | Path) -> tuple[str, ...]:
+    """The files ``rebuild_check`` compares: the summaries and the README of an old-mode run
+    (``REBUILT_FILES``) or of a measure run (``MEASURE_REBUILT_FILES``)."""
+    return MEASURE_REBUILT_FILES if is_measure_run(run_dir) else REBUILT_FILES
+
+
 def rebuild_check(run_dir: str | Path) -> dict[str, bool]:
     """The refactor check of done.md: the summaries of a run (``paper_groups.csv``, ``bin_table.csv``)
     and its ``README.md`` are rebuilt from its answer files and run.json in a temporary folder and
     compared byte for byte with the files in the run folder, which is not touched. Returns
-    ``{file: identical}`` for ``REBUILT_FILES`` (a file the run lacks counts as not identical)."""
+    ``{file: identical}`` for ``rebuilt_files(run_dir)`` (a file the run lacks counts as not identical)."""
     from .report import summarize_run
 
     run_dir = Path(run_dir)
     with tempfile.TemporaryDirectory(prefix="elm_rebuild_") as tmp:
         copy = Path(tmp) / run_dir.name
         copy.mkdir()
-        for name in (MC_FILE, OPEN_FILE, runs.RUN_CARD, "run.log"):
+        for name in (MC_FILE, OPEN_FILE, NOISE_FILE, runs.RUN_CARD, "run.log"):
             if (run_dir / name).exists():
                 shutil.copy(run_dir / name, copy / name)
         summarize_run(copy, verbose=False)
         return {name: (run_dir / name).exists() and (copy / name).exists()
-                and filecmp.cmp(copy / name, run_dir / name, shallow=False) for name in REBUILT_FILES}
+                and filecmp.cmp(copy / name, run_dir / name, shallow=False) for name in rebuilt_files(run_dir)}
 
 
 def summarize(run_dir: str | None = None, compare_rebuild: bool = False) -> list[Path]:
@@ -116,9 +136,9 @@ def summarize(run_dir: str | None = None, compare_rebuild: bool = False) -> list
     for d in run_dirs:
         if compare_rebuild:
             same = rebuild_check(d)
-            for name in REBUILT_FILES:
-                print(f"[filter] {d.name}: {name} rebuilt {'byte-identical' if same[name] else 'DIFFERENT'}")
-            summaries = all(same[name] for name in REBUILT_FILES[:2])
+            for name, ok in same.items():
+                print(f"[filter] {d.name}: {name} rebuilt {'byte-identical' if ok else 'DIFFERENT'}")
+            summaries = all(ok for name, ok in same.items() if name != "README.md")
             print(f"[filter] {d.name}: summaries {'byte-identical' if summaries else 'DIFFERENT'} (the run folder was not touched)")
         elif not run_dir and runs.is_finished(d):
             print(f"[filter] {d.name}: complete, not rewritten (--run-dir {d} --rebuild-check compares a rebuild)")

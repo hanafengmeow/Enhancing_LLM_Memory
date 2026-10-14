@@ -31,7 +31,7 @@ python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.
 | `from_run` | steer | The screen run this run continues (its `kept_settings.json`), by run id. |
 | `steer_runs` | evaluate | The steer runs to evaluate, by run id. |
 | `prereg` | evaluate | The pre-registration file whose sha256 is recorded (docs/discussions/caa/prereg.md). |
-| `grid` | all | The stage's own settings for this run: `mc_modes`, `n_shuffles` (filter), `workers` (filter on OpenRouter), `batch_size` (gap), `variants` (vectors), `vectors`, `layers`, `alphas`, `positions` (steer). |
+| `grid` | all | The stage's own settings for this run: `mc_modes`, `n_shuffles` (filter, old path), `kinds`, `orders`, `batch_size`, `mc_batch_size`, `noise_rerun`, `noise_batch_size` (filter, measure path of plan v3), `workers` (filter on OpenRouter), `batch_size` (gap), `variants` (vectors), `vectors`, `layers`, `alphas`, `positions` (steer). |
 
 ## Checks before a run
 

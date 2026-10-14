@@ -1,0 +1,24 @@
+# Plan v3 step 1 (measure) on the Explorer cluster with the original Qwen3-32B weights. Not run yet.
+#   scripts/cluster/submit.sh --chain N --name filter_v3_measure scripts/filter/run_local.py \
+#       --exp config/experiments/filter_v3_measure.yaml
+# Smoke test first: the same command plus --model qwen3-0.6b --limit 5 (its run is tagged smoke5).
+# Needs data/prepared/mc_team.jsonl (scripts/prepare/build_team_items.py).
+description: >
+  Measure every paper once, unsteered: the open question in batches (greedy, 96 tokens, scored with the
+  metric panel) and the "team" multiple choice (the three wrong options are the real author lists of
+  three other papers) in its four stored orders, with the probabilities of the letters A-D. Then 400
+  evenly spaced papers are answered again one at a time: a changed text is batching noise. The label
+  stage (plan_v3.md 1.3-1.5) reads this run; the gap stage reads the model's own first names from it.
+stage: filter
+model: qwen3-32b                 # config/models.yaml
+backend: local                   # the original weights on the GPU (scripts/filter/run_local.py)
+tag: v3-measure                  # -> data/runs/filter/<date>_qwen3-32b_v3-measure/
+papers:
+  limit: null                    # all 9,108 papers (those with a team item get the multiple choice)
+grid:
+  kinds: [team]                  # the multiple-choice kinds asked (coauthor later, when its items exist)
+  orders: 4                      # the stored orders per item: ABDC, BCAD, CDBA, DACB over true, false 1-3
+  batch_size: 16                 # open-question prompts per generate call (guess; the speed test replaces it)
+  mc_batch_size: 32              # multiple-choice prompts per forward pass
+  noise_rerun: 400               # papers answered again, evenly spaced through the list
+  noise_batch_size: 1            # ... one at a time, so batched vs unbatched is what changes

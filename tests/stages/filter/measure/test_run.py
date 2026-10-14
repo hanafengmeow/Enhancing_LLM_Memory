@@ -1,0 +1,151 @@
+"""The measure path of the filter stage (elm.stages.filter.measure.run) on the tiny random model: every
+column of the three files, the four orders with their letter mass, resume after a torn last line, the
+noise re-run, the refusals. The team items are hand-built for the papers (data/prepared/mc_team.jsonl is
+not needed, see ../conftest.py); the papers come from data/prepared/papers_9108.csv."""
+
+import json
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from elm.authorship.metrics.panel import PARSE_CLASSES  # noqa: E402
+from elm.authorship.names import initial_surname  # noqa: E402
+from elm.authorship.papers import load_candidate_papers  # noqa: E402
+from elm.authorship.questions.mc4 import LETTERS4  # noqa: E402
+from elm.common import runs  # noqa: E402
+from elm.common.config import ConfigError, load_experiment, prepared_dir  # noqa: E402
+from elm.common.files import read_jsonl  # noqa: E402
+from elm.llm.generation import Generated  # noqa: E402
+from elm.stages.filter.measure import run as measure  # noqa: E402
+from elm.stages.filter.results import (  # noqa: E402
+    MC_FILE, MC_KIND_TEAM, MEASURE_MC_KEYS, MEASURE_OPEN_KEYS, NOISE_FILE, NOISE_KEYS, OPEN_FILE,
+)
+
+N = 3
+
+pytestmark = pytest.mark.skipif(not (prepared_dir() / "papers_9108.csv").exists(),
+                                reason="data/prepared is empty: run scripts/prepare/build_questions.py first")
+
+
+@pytest.fixture()
+def items(serve_team_items):
+    """The team items of the N papers of --limit N, served instead of data/prepared/mc_team.jsonl."""
+    return serve_team_items(load_candidate_papers(N))
+
+
+def run(tiny_model, tokenizer, out_dir, **kw):
+    args = dict(run_dir=out_dir, limit=N, batch_size=2, mc_batch_size=5, noise_rerun=2, noise_batch_size=1, max_new_tokens=6)
+    return measure.run_measure(tiny_model, tokenizer, "tiny/random", **{**args, **kw})
+
+
+def test_measure_writes_every_column_and_four_orders(tiny_model, tokenizer, tmp_dir, items):
+    out = run(tiny_model, tokenizer, tmp_dir)
+    papers = load_candidate_papers(N)
+    opens = read_jsonl(out / OPEN_FILE)
+    assert [r["paper_id"] for r in opens] == [p["paper_id"] for p in papers]
+    assert all(tuple(r) == MEASURE_OPEN_KEYS for r in opens)
+    for r in opens:
+        assert r["finish_reason"] in ("stop", "length") and 0 <= r["n_tokens"] <= 6
+        assert r["parse_class"] in PARSE_CLASSES and r["m"] + r["u"] >= 1 and 0 <= r["hr2"] <= 1
+        assert r["own_first_name"] == (initial_surname(r["names"][0]) if r["names"] else None)
+        assert r["n_names"] == len(r["names"]) and r["fa1"] in (0, 1) and r["exact"] in (0, 1)
+    assert [r["batch_id"] for r in opens] == [0, 0, 1]                      # batches of 2
+
+    mc = read_jsonl(out / MC_FILE)
+    assert len(mc) == N * 4 and all(tuple(r) == MEASURE_MC_KEYS for r in mc)
+    for p in papers:
+        rows = [r for r in mc if r["paper_id"] == p["paper_id"]]
+        assert [r["order_index"] for r in rows] == [0, 1, 2, 3]
+        assert [r["order"] for r in rows] == items[p["paper_id"]]["orders"]
+        assert sorted(r["correct_label"] for r in rows) == list(LETTERS4)   # the true list once in each position
+        for r in rows:
+            assert r["kind"] == MC_KIND_TEAM and r["correct_label"] == LETTERS4[r["order"].index(0)]
+            assert list(r["probs"]) == list(LETTERS4) and r["mass"] == pytest.approx(sum(r["probs"].values()))
+            assert 0 < r["mass"] < 1 and r["chosen"] == max(r["probs"], key=r["probs"].get)
+            assert r["correct"] == int(r["chosen"] == r["correct_label"])
+
+    noise = read_jsonl(out / NOISE_FILE)
+    assert len(noise) == 2 and all(tuple(r) == NOISE_KEYS for r in noise)
+    first = {r["paper_id"]: r["generated_text"] for r in opens}
+    for r in noise:                                   # greedy one at a time gives the same text as the batch
+        assert r["generated_text"] == first[r["paper_id"]] and r["changed"] == 0
+    card = runs.read_run_card(out)
+    assert card["settings"]["mode"] == "measure" and card["settings"]["kinds"] == ["team"] and card["status"] == "started"
+    assert card["expected"] == {"open": N, "noise": 2, "mc": {"team": N * 4}}
+
+
+def test_resume_survives_a_torn_last_line_and_redoes_only_that_row(tiny_model, tokenizer, tmp_dir, items, capsys):
+    out = run(tiny_model, tokenizer, tmp_dir)
+    mc_before, open_before = read_jsonl(out / MC_FILE), read_jsonl(out / OPEN_FILE)
+    text = (out / MC_FILE).read_text(encoding="utf-8")
+    (out / MC_FILE).write_text(text[:-10], encoding="utf-8")              # the last line is cut in the middle
+    (out / NOISE_FILE).unlink()
+    capsys.readouterr()
+    run(tiny_model, tokenizer, tmp_dir)
+    printed = capsys.readouterr().out
+    assert "torn last line" in printed and "1 questions to ask (11 done)" in printed
+    assert "0 papers to answer (3 done)" in printed                        # the open file was complete
+    mc_after = read_jsonl(out / MC_FILE)                                   # the file is clean JSON lines again
+    assert len(mc_after) == len(mc_before) == N * 4
+    assert mc_after[:-1] == mc_before[:-1]
+    assert mc_after[-1]["paper_id"] == mc_before[-1]["paper_id"] and mc_after[-1]["order_index"] == 3
+    assert mc_after[-1]["probs"] == pytest.approx(mc_before[-1]["probs"])
+    assert read_jsonl(out / OPEN_FILE) == open_before
+    assert len(read_jsonl(out / NOISE_FILE)) == 2                           # the noise re-run was redone
+
+
+def test_noise_rerun_marks_changed_answers(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
+    real = measure.generate_batch
+
+    def noisy(model, tok, prompts, max_new_tokens=None, steer=None, batch_size=8):
+        out = real(model, tok, prompts, max_new_tokens, steer, batch_size)
+        if batch_size == 1:                                                 # the noise re-run answers differently
+            out = [Generated(g.text + " more", g.token_ids, g.finish_reason) for g in out]
+        return out
+
+    monkeypatch.setattr(measure, "generate_batch", noisy)
+    out = run(tiny_model, tokenizer, tmp_dir, noise_rerun=3)
+    noise = read_jsonl(out / NOISE_FILE)
+    first = {r["paper_id"]: r["generated_text"] for r in read_jsonl(out / OPEN_FILE)}
+    assert len(noise) == 3 and all(r["changed"] == 1 and r["generated_text"] != first[r["paper_id"]] for r in noise)
+
+
+def test_refusals(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
+    with pytest.raises(ConfigError, match="unknown multiple-choice kind"):
+        run(tiny_model, tokenizer, tmp_dir, kinds=["coauthor"])
+    with pytest.raises(ConfigError, match="orders must be between 1 and 4"):
+        run(tiny_model, tokenizer, tmp_dir, n_orders=5)
+    monkeypatch.setitem(measure.KINDS, MC_KIND_TEAM, (lambda: {}, measure.KINDS[MC_KIND_TEAM][1]))
+    with pytest.raises(ConfigError, match="build_team_items"):
+        run(tiny_model, tokenizer, tmp_dir)
+    assert not (tmp_dir / OPEN_FILE).exists()                              # nothing was written
+
+
+def test_other_settings_never_share_a_folder(tiny_model, tokenizer, tmp_dir, items):
+    run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, n_orders=2)
+    assert len(read_jsonl(tmp_dir / MC_FILE)) == N * 2 and not (tmp_dir / NOISE_FILE).exists()
+    with pytest.raises(runs.RunConfigError, match="new --tag"):
+        run(tiny_model, tokenizer, tmp_dir, noise_rerun=0, n_orders=4)
+
+
+def test_shown_names_cap_and_the_experiment_file():
+    assert measure.shown_names([f"N{i}" for i in range(8)]) == [f"N{i}" for i in range(8)]
+    assert measure.shown_names([f"N{i}" for i in range(9)]) == [f"N{i}" for i in range(8)] + ["et al."]
+    exp = load_experiment("config/experiments/filter_v3_measure.yaml", "filter")
+    assert exp["backend"] == "local" and exp["model"] == "qwen3-32b" and exp["tag"] == "v3-measure"
+    assert exp["papers"]["limit"] is None and exp["grid"]["kinds"] == ["team"] and exp["grid"]["orders"] == 4
+    assert exp["grid"]["noise_rerun"] == 400 and exp["grid"]["noise_batch_size"] == 1
+    assert {"batch_size", "mc_batch_size"} <= set(exp["grid"])
+
+
+def test_mc_rows_are_what_the_label_stage_reads(tiny_model, tokenizer, tmp_dir, items):
+    """The label stage reads probs (A-D), mass, correct_label, chosen and order (stored option per letter,
+    0 = the true list) and computes a = orders won: here from the rows as written."""
+    out = run(tiny_model, tokenizer, tmp_dir, noise_rerun=0)
+    for line in (out / MC_FILE).read_text(encoding="utf-8").splitlines():
+        r = json.loads(line)
+        true = r["correct_label"]
+        best_false = max(v for k, v in r["probs"].items() if k != true)
+        assert (r["probs"][true] > best_false) == bool(r["correct"]) or r["probs"][true] == best_false
+        assert r["order"][LETTERS4.index(true)] == 0

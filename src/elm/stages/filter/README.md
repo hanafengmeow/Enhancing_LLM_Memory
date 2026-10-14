@@ -2,88 +2,117 @@
 
 ## What it does
 
-For every candidate paper the model is asked
+Two paths, one run folder format. **The measure path** (plan v3 step 1, `measure/run.py` and
+`measure/report.py`; chosen by `--kinds` or `grid.kinds` in the experiment file) is the one the
+label, gap and later stages read.
+**The old path** (`runner.py`, `backends.py`; no `--kinds`) is the Step 1 of the 10/5 runs and stays
+for comparison with them.
 
-- up to four **multiple-choice (MC)** questions ("which of these four author lists is the right
-  one?", one per MC mode, see `stages/prepare/README.md`), each asked twice with the options
-  shuffled (shuffle 0 = the stored order, shuffle 1 = a seeded order in which the correct letter
-  moves; `no_title` uses exactly the `random_field` shuffles), and
-- one **open question** ("who are the authors of ...?"), answered with greedy decoding and scored
-  against the true authors with the shared scorer (`authorship/metrics/`).
+### The measure path (plan v3)
 
-Every paper then gets a group:
+For every candidate paper, in batches on a GPU:
 
-- **knows_but_cant_say** -- MC right in both shuffles, open answer mostly wrong (HR2 > 0.5). *These are the papers we steer.*
-- **knows_and_says** -- MC right in both shuffles, open answer mostly right.
-- **does_not_know** -- MC wrong at least once.
+- the **open question** ("who are the authors of ...?"), greedy, at most 96 tokens, `batch_size`
+  prompts per left-padded batch; the answer is scored with the metric panel
+  (`authorship/metrics/panel.py`: parse class, M, H, U, HR2, FA@1, exact ...) and the first name the
+  model wrote is kept in the shared format "initial. surname" (the gap stage scores it as a candidate);
+- the **team multiple choice** (`data/prepared/mc_team.jsonl`: the three wrong options are the real
+  author lists of three other papers of the same field and size, every name "initial. surname", at
+  most 8 names then "et al."), asked in its four stored orders (ABDC, BCAD, CDBA, DACB over true,
+  false 1, false 2, false 3: the true list sits once in each position), `mc_batch_size` prompts per
+  forward pass; per order the probabilities of the letters A-D at the answer position are stored, with
+  their sum (the letter mass) and the argmax letter; the mean mass is printed and a mean below 0.5 is
+  a loud WARNING (the model does not answer with a letter);
+- the **noise re-run**: `noise_rerun` papers evenly spaced through the list are answered again at
+  `noise_batch_size` (1 = one at a time); `changed` says whether the text differs from the first
+  answer, so the share of answers that batching alone changes is measured on the real model.
 
-"MC right" means `random_field` (the plain rule, kept for comparison with earlier runs). The
-**strict** rule also needs the `no_title` control NOT to be right in both shuffles (so the title
-was really needed); `knows_hard` counts the papers that pass the hard `collaborator_swap` mode.
-There is no automatic "enough / not enough" verdict: compare the models with
-`scripts/filter/compare_models.py`.
+Nothing is labelled here: recall levels, outcomes and groups are the label stage's
+(`stages/label/`), computed from these rows on a CPU, so a changed rule never needs a new GPU run.
 
-Two ways to ask (backends.py): a **local** model (the original weights on a GPU: the letter is the
-argmax of the next-token probability of A/B/C/D) or a hosted model through **OpenRouter** (the
-letter is read from the text; letter probabilities from first-token logprobs when the provider
-returns them).
+### The old path
+
+Up to four **multiple-choice (MC)** questions per paper (one per MC mode, see
+`stages/prepare/README.md`), each asked twice with the options shuffled (shuffle 0 = the stored
+order, shuffle 1 = a seeded order in which the correct letter moves; `no_title` uses exactly the
+`random_field` shuffles), and the open question, one question at a time. Every paper then gets a
+group: **knows_but_cant_say** (MC right in both shuffles, open answer mostly wrong, HR2 > 0.5),
+**knows_and_says**, **does_not_know**. "MC right" means `random_field`; the **strict** rule also
+needs the `no_title` control NOT right in both shuffles; `knows_hard` counts the papers that pass
+`collaborator_swap`. Two backends (backends.py): a **local** model (the letter is the argmax of the
+next-token probability of A/B/C/D) or a hosted model through **OpenRouter** (the letter is read from
+the text; letter probabilities from first-token logprobs when the provider returns them).
 
 ## Reads
 
 | Input | What |
 |---|---|
-| `data/prepared/papers_9108.csv`, `data/prepared/mc_<mode>.jsonl` | The papers and their MC questions (prepare stage). A mode without its file is skipped; it can be added later by running the same command again. |
-| `config/prompts/` | `open_question.json`, `mc_recognition.txt`, `mc_no_title.txt` (their sha256 is part of the run's settings). |
+| `data/prepared/papers_9108.csv` | The papers (prepare stage). |
+| `data/prepared/mc_team.jsonl` | Measure path: the team items (options in the canonical order, the four orders), through `stages/prepare/results.load_mc_team`. Must exist (`scripts/prepare/build_team_items.py`). |
+| `data/prepared/mc_<mode>.jsonl` | Old path: the MC questions of each mode. A mode without its file is skipped; it can be added later by running the same command again. |
+| `config/prompts/` | `open_question.json`, `mc_recognition.txt` (and, old path, `mc_no_title.txt`); their sha256 is part of the run's settings. |
 | `data/cache/filter/` | OpenRouter only: one JSON file per request, so a stopped run continues without paying twice (deletable; each finished run keeps its own copy in `raw.tar.gz`). |
 
 ## Writes
 
 One folder per run: `data/runs/filter/<date>_<model>_<tag>/`, for example
-`data/runs/filter/2026-10-05_qwen3-32b_full/`.
+`data/runs/filter/2026-10-05_qwen3-32b_full/` (old path) or `..._qwen3-32b_v3-measure/` (measure path).
 
 - `<model>` is the model's name in `config/models.yaml` (`qwen3-32b`; the last part of its id in lower case).
 - `<tag>` is `full` for all papers, or `smoke<N>` for a test on N papers (`--limit N`: N papers
   evenly spaced from the lowest to the highest citation bin). Choose another with `--tag`.
 - Same date + model + tag = same folder, so running the same command again continues the run (to
   continue a run from an earlier day: `--run-dir data/runs/filter/<folder>`). Different settings
-  never share a folder: the script refuses and asks for a new `--tag`.
+  never share a folder: the script refuses and asks for a new `--tag`. Every line is appended as soon
+  as its batch is done; a run killed in the middle of a write leaves a torn last line, which the next
+  run drops and redoes.
 
 | File | What it is | One row / line is |
 |---|---|---|
-| `run.json` | The run card: model, settings, providers, token usage and cost, input and prompt files with their sha256, code version (git), torch / transformers versions and GPU, the experiment file if one was used. | |
+| `run.json` | The run card: model, settings (`mode: measure` for the measure path), the counts expected and written, providers, token usage and cost (OpenRouter), input and prompt files with their sha256, code version (git), torch / transformers versions and GPU, the experiment file if one was used. | |
 | `README.md` | Written by the code: the result in 3 sentences, every file and column, sample prompts. | |
-| `mc_results.jsonl` | Every multiple-choice answer. | one question asked once (paper x mode x shuffle) |
+| `mc_results.jsonl` | Every multiple-choice answer. | measure path: one paper x kind x order; old path: one paper x mode x shuffle |
 | `open_results.jsonl` | Every open-question answer with its score. | one paper |
-| `paper_groups.csv` | Everything about each paper in one row, with its group. | one paper |
+| `open_results_noise.jsonl` | Measure path: the noise re-run. | one re-answered paper |
 | `bin_table.csv` | Summary per citation bin (last row `all`). | one citation bin |
+| `paper_groups.csv` | Old path: everything about each paper in one row, with its group. | one paper |
 | `raw.tar.gz` | OpenRouter runs: the raw, unchanged responses (checked after packing). | one request |
 | `run.log` | If kept: what the script printed while running. | |
 
-A comparison of runs (`compare_models.py --name NAME`) is a run of this stage too:
+A comparison of old-path runs (`compare_models.py --name NAME`) is a run of this stage too:
 `data/runs/filter/<date>_compare-<NAME>/` with `comparison.csv` (one row per run), `run.json` and
 `README.md`.
 
 ## Metrics
 
 Shared metrics, defined in [`authorship/metrics/README.md`](../../authorship/metrics/README.md):
-`m`, `h`, `u`, `hr2`, `hr4`, `hr5`, `perfect`, `n_names`, `matched`, `hallucinated`, `unretrieved`.
+`m`, `h`, `u`, `hr2`, `hr4`, `hr5`, `perfect`, `n_names`, `matched`, `hallucinated`, `unretrieved`,
+and the panel's `parse_class`, `names`, `fa1`, `first_is_any_true`, `exact`.
 This stage's own columns:
 
 | Column | File | Meaning |
 |---|---|---|
-| `paper_id`, `title`, `year`, `field`, `citations`, `citation_bin`, `n_authors` | paper_groups.csv (`paper_id`, `citation_bin` also in the jsonl files) | The paper (from `data/prepared/papers_9108.csv`). |
-| `mode` | mc_results.jsonl | Which MC construction: `random_field`, `same_field_swap`, `no_title` or `collaborator_swap`. |
-| `shuffle` | mc_results.jsonl | 0 = options in the stored order; 1 = shuffled so the correct letter moves. |
-| `order` | mc_results.jsonl | The original option indexes in the order shown. `[2,0,3,1]` means stored option 2 was shown as A. |
-| `correct_label` | mc_results.jsonl | The correct letter after the shuffle. |
-| `probs` | mc_results.jsonl | Probability of each letter A-D. Local: from the next-token distribution. OpenRouter: from first-token logprobs, or `null` when the provider gives none. |
-| `chosen` | mc_results.jsonl | The letter the model picked (`null` if no letter was found; counted as wrong). |
+| `paper_id`, `title`, `year`, `field`, `citations`, `citation_bin`, `n_authors` | paper_groups.csv (`paper_id` in every file; `citation_bin` also in the old open_results.jsonl) | The paper (from `data/prepared/papers_9108.csv`). |
+| `generated_text` | open_results.jsonl, open_results_noise.jsonl, paper_groups.csv | The model's raw answer to the open question. |
+| `finish_reason` | open_results.jsonl, open_results_noise.jsonl (measure) | `stop` (the model wrote an end-of-turn token) or `length` (cut by `max_new_tokens`; the panel classes it `cut_off`). |
+| `n_tokens` | open_results.jsonl, open_results_noise.jsonl (measure) | Tokens of the answer before the end token. |
+| `own_first_name` | open_results.jsonl, open_results_noise.jsonl (measure) | The first name the model wrote (`names[0]`) as "initial. surname" (`authorship/names.initial_surname`); `null` when it wrote no name. The gap stage scores it as candidate -1. |
+| `batch_id` | open_results.jsonl, open_results_noise.jsonl (measure) | Number of the batch the answer was generated in (0, 1, ...; continued on a resume), so answers that shared a batch can be found. |
+| `changed` | open_results_noise.jsonl (measure) | 1 if the re-run's text differs from the first answer of the same paper in open_results.jsonl (batching noise), else 0. |
+| `kind` | mc_results.jsonl (measure) | The multiple-choice kind: `team` (the wrong options are the real author lists of three other papers; `coauthor` later). |
+| `order_index` | mc_results.jsonl (measure) | Which stored order was shown: 0-3 = ABDC, BCAD, CDBA, DACB over the canonical options (true, false 1, false 2, false 3). |
+| `mass` | mc_results.jsonl (measure) | The four letter probabilities summed. Close to 1 = the model answers with a letter; the label stage counts an order below 0.5 as not correct. |
+| `mode` | mc_results.jsonl (old) | Which MC construction: `random_field`, `same_field_swap`, `no_title` or `collaborator_swap`. |
+| `shuffle` | mc_results.jsonl (old) | 0 = options in the stored order; 1 = shuffled so the correct letter moves. |
+| `order` | mc_results.jsonl | The original (old) or canonical (measure) option indexes in the order shown. `[1, 2, 0, 3]` means stored option 1 was shown as A; in the measure path 0 is the true list. |
+| `correct_label` | mc_results.jsonl | The correct letter in this order. |
+| `probs` | mc_results.jsonl | Probability of each letter A-D. Local: from the next-token distribution ("A" and " A" summed). OpenRouter: from first-token logprobs, or `null` when the provider gives none. |
+| `chosen` | mc_results.jsonl | The letter the model picked (local: the highest probability; `null` if no letter was found, counted as wrong). |
 | `correct` | mc_results.jsonl | 1 if `chosen` equals `correct_label`, else 0. |
-| `prob_correct` | mc_results.jsonl | `probs[correct_label]`, or `null`. |
-| `answer_text` | mc_results.jsonl | OpenRouter: the raw text answer. Local: `null`. |
-| `provider` | both jsonl files | OpenRouter: the company that served this request (it can differ between requests). Local: `null`. |
-| `cache_key` | both jsonl files | OpenRouter: name of the raw response file (`raw/<cache_key>.json` in `raw.tar.gz`). Local: `null`. |
-| `generated_text` | open_results.jsonl, paper_groups.csv | The model's raw answer to the open question. |
+| `prob_correct` | mc_results.jsonl (old) | `probs[correct_label]`, or `null`. |
+| `answer_text` | mc_results.jsonl (old) | OpenRouter: the raw text answer. Local: `null`. |
+| `provider` | both jsonl files (old) | OpenRouter: the company that served this request (it can differ between requests). Local: `null`. |
+| `cache_key` | both jsonl files (old) | OpenRouter: name of the raw response file (`raw/<cache_key>.json` in `raw.tar.gz`). Local: `null`. |
 | `mc_v1_acc`, `mc_v1_all_correct` | paper_groups.csv, bin_table.csv (`mc_v1_acc`) | `random_field`: share of its questions answered right, and 1 if right in EVERY shuffle. |
 | `mc_v2_acc`, `mc_v2_all_correct` | paper_groups.csv | The same for `same_field_swap`. Empty if not run. |
 | `mc_no_title_acc`, `mc_no_title_all_correct` | paper_groups.csv | The same for the `no_title` control. Empty if not run. |
@@ -96,11 +125,20 @@ This stage's own columns:
 | `group_strict` | paper_groups.csv | Strict rule: like `group` but built from `knows_strict`; `not_measured` without the control. |
 | `bin` | bin_table.csv | Citation bin; the last row `all` is every paper. |
 | `n` | bin_table.csv | Number of papers. |
+| `exact_%` | bin_table.csv (measure) | % of papers whose open answer is exactly the true list (`exact` = 1). |
+| `mean_hr2` | bin_table.csv, comparison.csv | Mean HR2 of the open answers. |
+| `fa1_%`, `first_any_true_%` | bin_table.csv (measure) | % of papers whose first name written is the first true author / any true author. |
+| `refusal_%`, `cut_off_%` | bin_table.csv (measure) | % of open answers whose `parse_class` is `refusal` / `cut_off`. |
+| `mean_n_names` | bin_table.csv (measure) | Mean number of names in the open answers. |
+| `team_n` | bin_table.csv (measure) | Papers asked the `team` multiple choice (another kind gets the same four columns under its name). |
+| `team_acc` | bin_table.csv (measure) | Share of the `team` orders answered right. |
+| `team_all_orders_%` | bin_table.csv (measure) | % of those papers right in every order asked. |
+| `team_mass_mean` | bin_table.csv (measure) | Mean letter mass of the `team` orders. |
+| `noise_n`, `noise_changed_%` | bin_table.csv (measure) | Papers of the noise re-run in the bin, and the % whose text changed. |
 | `mc_v1_both_right_%` | bin_table.csv, comparison.csv | `random_field`: % of papers right in both shuffles. |
 | `mc_v2_both_right_%`, `mc_no_title_both_right_%`, `mc_collab_both_right_%` | bin_table.csv, comparison.csv | The same for the other modes (empty if not run). |
 | `n_collab` | bin_table.csv | Papers that have a `collaborator_swap` question. |
 | `open_perfect_%` | bin_table.csv, comparison.csv | % of papers whose open answer is exactly the true list. |
-| `mean_hr2` | bin_table.csv, comparison.csv | Mean HR2 of the open answers. |
 | `n_knows_but_cant_say` | bin_table.csv, comparison.csv | Papers in that group by the plain rule. |
 | `n_kbcs_strict` | bin_table.csv, comparison.csv | The same by the strict rule. |
 | `n_knows_hard` | bin_table.csv, comparison.csv | Papers that pass `collaborator_swap` in both shuffles. |
@@ -108,10 +146,28 @@ This stage's own columns:
 | `n_papers` | comparison.csv | Papers in that run. |
 | `n_knows_and_says`, `n_does_not_know` | comparison.csv | Papers in those groups (plain rule). |
 
+Worked example (measure path). A paper with true authors A, B, C; the model answers "A; X; Y"
+(`finish_reason` stop, `parse_class` clean_list): m = 1, h = 2, u = 2, hr2 = 0.8, fa1 = 1, exact = 0,
+`own_first_name` = "A. Surname". Its team question in order 2 (CDBA: `order` = [2, 3, 1, 0]) shows
+the true list as D, so `correct_label` = D; `probs` {A 0.05, B 0.10, C 0.15, D 0.65}, `mass` 0.95,
+`chosen` D, `correct` 1.
+
 ## How to run
 
-**Local model (GPU; the results later stages reuse must come from here, see experiments.md).**
+**Measure path (GPU, plan v3; the results every later stage reuses, see experiments.md).**
 On the cluster through `scripts/cluster/submit.sh` (docs/cluster.md), or on any GPU machine:
+
+```bash
+python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --model qwen3-0.6b --limit 5   # smoke test, own folder ..._smoke5
+python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml                                # all 9,108 papers
+```
+
+The experiment file sets `grid.kinds` (`[team]`), `grid.orders` (4), the batch sizes and the noise
+re-run (`noise_rerun: 400`, `noise_batch_size: 1`); every one of them is also a flag (`--kinds`,
+`--orders`, `--batch-size`, `--mc-batch-size`, `--noise-rerun`, `--noise-batch-size`). The smoke
+test prints the mean letter mass; a mean below 0.5 is a WARNING and such a run should not be used.
+
+**Old path, local model (GPU).**
 
 ```bash
 python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --model qwen3-0.6b --limit 5   # smoke test, own folder ..._smoke5
@@ -121,14 +177,15 @@ python scripts/filter/run_local.py --model qwen3-8b --mc-modes random_field no_t
 
 Models are named by their key in `config/models.yaml`; flags override the experiment file.
 
-The run writes one line per answer and can be resumed: run the same command again and it skips
-what is done. It summarises the run at the end (`scripts/filter/summarize.py` does that alone for a
+Both paths write one line per answer and can be resumed: run the same command again and it skips
+what is done. The run is summarised at the end (`scripts/filter/summarize.py` does that alone for a
 run still in progress). A finished run (`run.json` says complete) is never rewritten, not even by
 `summarize.py`; `summarize.py --run-dir <folder> --rebuild-check` rebuilds its summaries and README
 in a temporary folder and prints whether they are byte-identical to the run's files.
 
-**OpenRouter (laptop, no GPU; paid -- only when the user asked).** Put `OPENROUTER_API_KEY=...` in
-`.env` (copy `.env.example`; the key is never printed or written to a result or cache file), then:
+**OpenRouter (laptop, no GPU; paid -- only when the user asked; old path only).** Put
+`OPENROUTER_API_KEY=...` in `.env` (copy `.env.example`; the key is never printed or written to a
+result or cache file), then:
 
 ```bash
 .venv/bin/python scripts/filter/run_openrouter.py --models qwen3-32b --limit 20   # smoke test first
@@ -154,4 +211,5 @@ requests; on rate limits (HTTP 429) the script waits and retries.
   the answers come back empty and the script prints a **WARNING** (more than 5% empty answers) --
   do not trust such a run.
 
-**Compare runs** (any time, CPU): `.venv/bin/python scripts/filter/compare_models.py [--name NAME]`.
+**Compare old-path runs** (any time, CPU): `.venv/bin/python scripts/filter/compare_models.py [--name NAME]`
+(a measure run is left out of the comparison: it has no groups).

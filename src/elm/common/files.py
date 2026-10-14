@@ -20,6 +20,32 @@ def read_jsonl(p: str | Path) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
+def read_jsonl_resume(p: str | Path) -> list[dict]:
+    """The complete rows of a JSON-lines file a run appends to, for a resume. A torn last line (the
+    process was killed in the middle of a write: the last line has no newline) is cut off the file,
+    so the next append starts on a clean line and that row is redone; a note says so. A broken line
+    elsewhere is corruption and raises. [] if the file does not exist."""
+    p = Path(p)
+    if not p.exists():
+        return []
+    data = p.read_bytes()
+    rows, keep = [], 0
+    for line in data.splitlines(keepends=True):
+        if not line.endswith(b"\n"):
+            break                                   # the torn tail: everything before it is kept
+        if line.strip():
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError as e:
+                raise ValueError(f"{p}: line {len(rows) + 1} is not valid JSON: {e}") from None
+        keep += len(line)
+    if keep < len(data):
+        print(f"[resume] {p.name}: a torn last line ({len(data) - keep} bytes) is dropped; its row is redone")
+        with open(p, "r+b") as f:
+            f.truncate(keep)
+    return rows
+
+
 def write_jsonl(p: str | Path, records) -> Path:
     """Write the records, one JSON object per line (non-ASCII characters kept as they are)."""
     p = Path(p)

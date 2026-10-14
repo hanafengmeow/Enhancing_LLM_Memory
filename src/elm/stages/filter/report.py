@@ -3,7 +3,8 @@
 
 ``summarize_run`` is the entry point used by the scripts: it groups the
 papers (groups.py), writes the CSV files, then refreshes the run card and
-the generated README. A finished run is never rewritten (``pipeline.rebuild_check``
+the generated README. A measure run of plan v3 (``results.is_measure_run``) is
+handed to measure/report.py instead. A finished run is never rewritten (``pipeline.rebuild_check``
 rebuilds its summaries in a temporary folder and compares them byte for byte).
 """
 
@@ -24,7 +25,7 @@ from ...common.files import read_jsonl
 from ..prepare.results import load_mc_items, mc_file
 from .groups import bin_table, paper_groups, verdict
 from .runner import PROMPT_FILES
-from .results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, STAGE, cache_dir
+from .results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, STAGE, cache_dir, is_measure_run
 
 
 def summarize_run(out_dir: str | Path, write: bool = True, verbose: bool = True, pack_raw: bool = False):
@@ -32,8 +33,12 @@ def summarize_run(out_dir: str | Path, write: bool = True, verbose: bool = True,
     refresh ``run.json`` / ``README.md`` / the index, and print the per-bin table.
     Returns ``(groups_df, bin_table_df)``. A finished run under data/runs/ is refused
     before anything is written (``runs.check_not_finished``); an in-progress run is
-    refreshed as before. ``pack_raw``: also pack the raw OpenRouter responses (``refresh_run``)."""
+    refreshed as before. ``pack_raw``: also pack the raw OpenRouter responses (``refresh_run``).
+    A measure run (plan v3) returns ``(papers_df, bin_table_df)`` from measure/report.summarize_measure."""
     out_dir = Path(out_dir)
+    if is_measure_run(out_dir):
+        from .measure.report import summarize_measure
+        return summarize_measure(out_dir, write=write, verbose=verbose)
     if write:
         runs.check_not_finished(out_dir)
     df = paper_groups(out_dir)

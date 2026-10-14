@@ -4,6 +4,8 @@ import json
 import math
 import tarfile
 
+import pytest
+
 from elm.common import files
 
 
@@ -31,6 +33,22 @@ def test_jsonl_round_trip_keeps_unicode_and_skips_blank_lines(tmp_dir):
     p.write_text(p.read_text(encoding="utf-8") + "\n\n", encoding="utf-8")
     assert files.read_jsonl(p) == [{"name": "Jürgen"}, {"name": "Zoë"}]
     assert files.read_jsonl(tmp_dir / "missing.jsonl") == []
+
+
+def test_read_jsonl_resume_drops_a_torn_last_line(tmp_dir, capsys):
+    p = tmp_dir / "rows.jsonl"
+    assert files.read_jsonl_resume(p) == []                            # no file yet
+    files.write_jsonl(p, [{"i": 0}, {"i": 1}, {"i": 2}])
+    clean = p.read_bytes()
+    p.write_bytes(clean + b'\n{"i": 3, "x": "cut he')                 # a blank line, then a write that was killed
+    assert files.read_jsonl_resume(p) == [{"i": 0}, {"i": 1}, {"i": 2}]
+    assert "torn last line" in capsys.readouterr().out
+    assert p.read_bytes() == clean + b"\n"                             # cut back to the last complete line
+    assert files.read_jsonl_resume(p) == [{"i": 0}, {"i": 1}, {"i": 2}] and p.read_bytes() == clean + b"\n"
+    assert files.read_jsonl(p) == [{"i": 0}, {"i": 1}, {"i": 2}]        # the plain reader agrees
+    p.write_bytes(b'{"i": 0}\nnot json\n{"i": 2}\n')                   # corruption in the middle is not silently dropped
+    with pytest.raises(ValueError, match="line 2"):
+        files.read_jsonl_resume(p)
 
 
 def test_nan_to_none_and_atomic_write(tmp_dir):

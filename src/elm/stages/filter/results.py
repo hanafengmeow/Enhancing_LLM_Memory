@@ -1,5 +1,6 @@
 """What a filter run (Step 1) leaves for the later stages: its file names, their columns, and the
-loaders (paper groups, the model's open answers)."""
+loaders (paper groups, the model's open answers; for a measure run of plan v3: the open rows with
+the metric panel, the multiple-choice rows per kind and order, the model's own first names)."""
 
 from __future__ import annotations
 
@@ -9,21 +10,33 @@ import pandas as pd
 
 from ...common import config
 from ...common.files import read_jsonl
-from ...common.runs import resolve_run
+from ...common.runs import read_run_card, resolve_run
 
 STAGE = "filter"
 
 MC_FILE = "mc_results.jsonl"
 OPEN_FILE = "open_results.jsonl"
+NOISE_FILE = "open_results_noise.jsonl"   # measure runs: the noise re-run of some papers at another batch size
 GROUPS_FILE = "paper_groups.csv"
 BINS_FILE = "bin_table.csv"
 COMPARISON_FILE = "comparison.csv"      # written by compare.py into a <date>_compare-<name> run
+
+MEASURE_MODE = "measure"                # settings.mode of a plan v3 measure run (the old runs have no mode)
+MC_KIND_TEAM = "team"                   # the multiple-choice kind every label uses (plan v3, section 1.4)
 
 # The columns of each file (checked against README.md by tests/test_architecture.py).
 MC_KEYS = ("paper_id", "mode", "shuffle", "order", "correct_label", "probs", "chosen", "correct",
            "prob_correct", "answer_text", "provider", "cache_key")
 OPEN_KEYS = ("paper_id", "citation_bin", "generated_text", "provider", "cache_key", "m", "h", "u",
              "hr2", "hr4", "hr5", "perfect", "n_names", "matched", "hallucinated", "unretrieved")
+# A measure run (plan_v3_code.md section 3): the same two files with these columns, plus the noise file.
+MEASURE_OPEN_KEYS = ("paper_id", "generated_text", "finish_reason", "n_tokens", "parse_class", "names", "m", "h",
+                     "u", "hr2", "fa1", "first_is_any_true", "exact", "n_names", "own_first_name", "batch_id")
+MEASURE_MC_KEYS = ("paper_id", "kind", "order_index", "order", "correct_label", "probs", "mass", "chosen", "correct")
+NOISE_KEYS = (*MEASURE_OPEN_KEYS, "changed")
+MEASURE_BIN_COLUMNS = ("bin", "n", "exact_%", "mean_hr2", "fa1_%", "first_any_true_%", "refusal_%", "cut_off_%",
+                       "mean_n_names", "team_n", "team_acc", "team_all_orders_%", "team_mass_mean",
+                       "noise_n", "noise_changed_%")
 GROUP_COLUMNS = ("paper_id", "title", "year", "field", "citations", "citation_bin", "n_authors",
                  "mc_v1_acc", "mc_v1_all_correct", "mc_v2_acc", "mc_v2_all_correct",
                  "mc_no_title_acc", "mc_no_title_all_correct", "mc_collab_acc", "mc_collab_all_correct",
@@ -36,7 +49,9 @@ COMPARISON_COLUMNS = ("run", "n_papers", "mc_v1_both_right_%", "mc_v2_both_right
                       "mc_collab_both_right_%", "open_perfect_%", "mean_hr2", "n_knows_but_cant_say",
                       "n_kbcs_strict", "n_knows_hard", "n_knows_and_says", "n_does_not_know")
 WRITTEN_COLUMNS = {MC_FILE: MC_KEYS, OPEN_FILE: OPEN_KEYS, GROUPS_FILE: GROUP_COLUMNS,
-                   BINS_FILE: BIN_COLUMNS, COMPARISON_FILE: COMPARISON_COLUMNS}
+                   BINS_FILE: BIN_COLUMNS, COMPARISON_FILE: COMPARISON_COLUMNS,
+                   f"{OPEN_FILE} ({MEASURE_MODE})": MEASURE_OPEN_KEYS, f"{MC_FILE} ({MEASURE_MODE})": MEASURE_MC_KEYS,
+                   NOISE_FILE: NOISE_KEYS, f"{BINS_FILE} ({MEASURE_MODE})": MEASURE_BIN_COLUMNS}
 
 
 def cache_dir() -> Path:
@@ -63,3 +78,40 @@ def load_open_answers(run: str | Path, paper_ids=None) -> dict[str, str]:
     want = set(paper_ids) if paper_ids is not None else None
     return {r["paper_id"]: r["generated_text"] for r in read_jsonl(resolve_run(run) / OPEN_FILE)
             if want is None or r["paper_id"] in want}
+
+
+# ── measure runs (plan v3 step 1) ────────────────────────────────────────────
+
+def is_measure_run(run: str | Path) -> bool:
+    """True when the run card says ``settings.mode == "measure"`` (open answers in batches with the metric
+    panel, the team multiple choice in four orders); False for the old-mode runs and for no card."""
+    card = read_run_card(resolve_run(run)) or {}
+    return (card.get("settings") or {}).get("mode") == MEASURE_MODE
+
+
+def load_measure_open(run: str | Path) -> list[dict]:
+    """The open rows of a measure run (MEASURE_OPEN_KEYS), one per paper (the last row of a paper wins)."""
+    rows = {r["paper_id"]: r for r in read_jsonl(resolve_run(run) / OPEN_FILE)}
+    return list(rows.values())
+
+
+def load_measure_mc(run: str | Path, kind: str = MC_KIND_TEAM) -> list[dict]:
+    """The multiple-choice rows of one kind of a measure run (MEASURE_MC_KEYS), one per paper and order."""
+    return [r for r in read_jsonl(resolve_run(run) / MC_FILE) if r.get("kind") == kind]
+
+
+def load_noise_rows(run: str | Path) -> list[dict]:
+    """The rows of the noise re-run (NOISE_KEYS); [] when the run had none."""
+    return read_jsonl(resolve_run(run) / NOISE_FILE)
+
+
+def load_own_first_names(run: str | Path) -> dict[str, str | None]:
+    """``{paper_id: own_first_name}`` of a measure run: the first name the model wrote in its open answer,
+    formatted "initial. surname" (``None`` when the answer has no name). The gap stage scores it as one
+    more candidate. Raises for an old-mode run, which has no such column."""
+    out = {}
+    for r in load_measure_open(run):
+        if "own_first_name" not in r:
+            raise ValueError(f"{run}: no own_first_name column (not a measure run of plan v3)")
+        out[r["paper_id"]] = r["own_first_name"]
+    return out

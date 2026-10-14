@@ -1,21 +1,17 @@
-"""Step 1.5 (gap): how far is each paper from being said?
+"""Step 1.5 (gap): how far is each paper from being said? Two paths.
 
-For every paper we compute the log-probability of a continuation of the
-open-question prompt (same chat template and prompt as the filter stage,
-thinking off):
+The candidates path (plan v3; ``run_candidates``, chosen by ``run_gap`` when a ``filter_run`` is named):
+for every paper of data/prepared/candidates.jsonl, the unsteered log p of the true list, of 19 real
+teams of other papers, of each true author alone and of the model's own first name (from the filter
+run), written as answers to the open question (candidates.py). No split is needed; the label stage
+computes the margins. Output: data/runs/gap/<date>_<model>_<tag>/ (candidate_logp.jsonl, bin_table.csv,
+run.json, README.md).
 
-* ``logp_true``: the true author list, written as the prompt asks
-  (``"Name; Name; Name"``), as the model's answer;
-* ``logp_own``: the model's own filter-stage answer (``generated_text``), for
-  comparison.
-
-``margin = logp_true_total - logp_own_total`` says how far the true list is
-from what the model actually said (greedy decoding maximises the product of
-chosen probabilities, so ``margin`` is usually <= 0). The per-paper margin
-is later used as a weight when averaging contrast vectors (vectors stage).
-Token positions and scoring: ``llm.local.continuation_logprobs``.
-
-Output: data/runs/gap/<date>_<model>_<tag>/ (logprobs.jsonl, bin_table.csv, run.json, README.md).
+The old path (``score_papers``; used when no filter run is named): for every paper of a split, the
+log p of the true author list (``"Name; Name; Name"``) and of the model's own filter-stage answer
+(``generated_text``) as continuations of the open-question prompt; ``margin = logp_true_total -
+logp_own_total`` (greedy decoding maximises the product of chosen probabilities, so it is usually <= 0),
+the weight of the ``wmean`` vectors. Output: logprobs.jsonl, bin_table.csv, run.json, README.md.
 """
 
 from __future__ import annotations
@@ -25,18 +21,56 @@ from pathlib import Path
 
 from tqdm import tqdm
 
+from ...authorship.papers import load_candidate_papers
 from ...authorship.questions.open import open_messages, true_list_text
 from ...common import runs
-from ...common.config import load_config, model_spec, prompt_path
+from ...common.config import ConfigError, load_config, model_spec, prompt_path
 from ...common.files import nan_to_none, read_jsonl, sha256_file
 from ...llm.chat import render_chat
 from ...llm.local import continuation_logprobs
+from ..filter.results import load_own_first_names
+from ..prepare.results import load_candidates
 from ..split.results import ALREADY_RIGHT, SPLITS, limit_per_split, papers_for, require_split, summary
+from .candidates import score_candidates
 from .report import summarize_gap
 from .results import RESULTS_FILE, STAGE
 
-DEFAULT_SPLITS = (*SPLITS, ALREADY_RIGHT)      # build, tune, test, already_right
+DEFAULT_SPLITS = (*SPLITS, ALREADY_RIGHT)      # build, tune, test, already_right (the old path)
 
+
+# ── the candidates path (plan v3) ────────────────────────────────────────────
+
+def run_candidates(model: str | None = None, tag: str | None = None, run_dir: str | None = None,
+                   filter_run: str | None = None, limit: int | None = None, batch_size: int | None = None,
+                   experiment: str | None = None) -> Path:
+    """Every paper of data/prepared/candidates.jsonl (``limit``: N papers evenly spaced through the
+    list), the own first names of ``filter_run`` (a measure run of the filter stage, checked first:
+    exists, complete, same model; a smoke test only warns), the model (a models.yaml name), one run
+    folder. Returns the run folder."""
+    from ...llm.local import load_model
+
+    if not filter_run:
+        raise ConfigError("the candidates path needs the filter run whose open answers give the model's own first "
+                          "name: --filter-run filter/<run id> (or filter_run: in the experiment file)")
+    spec, smoke = model_spec(model), limit is not None
+    filter_dir = runs.check_upstream(filter_run, spec["name"], smoke)
+    own = load_own_first_names(filter_dir)
+    candidates = load_candidates()
+    if not candidates:
+        raise ConfigError("data/prepared/candidates.jsonl is not built: scripts/prepare/build_team_items.py")
+    papers = load_candidate_papers(limit)
+
+    print(f"loading {spec['hf_id']} ...")
+    m, tokenizer = load_model(spec["hf_id"])
+    run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], tag or runs.default_tag(limit))
+    fields = {"upstream_runs": [runs.run_ref(filter_dir)], **runs.experiment_entry(experiment)}
+    score_candidates(m, tokenizer, run_dir, papers, candidates, own, batch_size=batch_size, model_id=spec["hf_id"],
+                     card_fields=fields)
+    print(f"done -> {run_dir}")
+    return run_dir
+
+
+# ── the old path: true list vs own answer on a split ─────────────────────────
 
 def score_paper(model, tokenizer, paper: dict, own_text: str | None, batch_size: int = 8) -> dict:
     """logp of the true list and of the model's own answer for one paper."""
@@ -88,10 +122,16 @@ def score_papers(model, tokenizer, run_dir: str | Path, papers: list[dict], own_
 
 def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | None = None,
             split_tag: str = "v1", limit: int | None = None, splits=DEFAULT_SPLITS,
-            answers_run: str | None = None, batch_size: int | None = None, experiment: str | None = None) -> Path:
-    """The entry point of scripts/gap/run.py: the papers of ``splits`` of data/splits/<split_tag>/, the
-    own answers of ``answers_run`` (default: the split's source run), the model (a models.yaml name;
-    default base.yaml -> model.default), one run folder. The upstream runs are checked first."""
+            answers_run: str | None = None, batch_size: int | None = None, experiment: str | None = None,
+            filter_run: str | None = None) -> Path:
+    """The entry point of scripts/gap/run.py. With ``filter_run`` the candidates path of plan v3 runs
+    (``run_candidates``: all papers, no split). Otherwise the old path: the papers of ``splits`` of
+    data/splits/<split_tag>/, the own answers of ``answers_run`` (default: the split's source run), the
+    model (a models.yaml name; default base.yaml -> model.default), one run folder. The upstream runs
+    are checked first."""
+    if filter_run:
+        return run_candidates(model=model, tag=tag, run_dir=run_dir, filter_run=filter_run, limit=limit,
+                              batch_size=batch_size, experiment=experiment)
     from ...llm.local import load_model
 
     spec, smoke = model_spec(model), limit is not None
@@ -110,4 +150,3 @@ def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | Non
                  card_fields=fields)
     print(f"done -> {run_dir}")
     return run_dir
-

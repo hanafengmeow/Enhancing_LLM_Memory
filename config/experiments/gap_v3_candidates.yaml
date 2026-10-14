@@ -1,0 +1,19 @@
+# Plan v3 step 1.5 (gap, candidates path) on the Explorer cluster with the original Qwen3-32B weights.
+# Not run yet; fill in filter_run with the finished measure run first.
+#   scripts/cluster/submit.sh --chain N --name gap_v3_candidates scripts/gap/run.py \
+#       --exp config/experiments/gap_v3_candidates.yaml
+# Smoke test first: the same command plus --model qwen3-0.6b --limit 5 (its run is tagged smoke5).
+# Needs data/prepared/candidates.jsonl (scripts/prepare/build_team_items.py).
+description: >
+  For every paper, the unsteered log p (per token and per name) of 20 candidate author lists written as
+  the answer to the open question: the true list and the real teams of 19 other papers, plus each true
+  author alone as the first name and the first name the model itself wrote in the measure run. No split
+  is needed. The label stage computes the margins of plan_v3.md section 5 from these rows.
+stage: gap
+model: qwen3-32b                 # config/models.yaml
+tag: v3-candidates               # -> data/runs/gap/<date>_qwen3-32b_v3-candidates/
+filter_run: filter/<to-be-filled-with-the-finished-v3-measure-run-id>   # its open answers give the own first names
+papers:
+  limit: null                    # all papers that have a candidates row
+grid:
+  batch_size: 16                 # candidates per forward pass (the prompt's cache is shared; a guess until the speed test)
