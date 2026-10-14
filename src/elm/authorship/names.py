@@ -46,6 +46,15 @@ def initial_surname(name: str) -> str:
     return f"{initial.upper()}. {last}"
 
 
+def shown_names(names: list[str], cap: int = LIST_CAP) -> list[str]:
+    """The names a multiple-choice option shows, as a list: at most ``cap`` names, then "et al." (the question
+    joins them with ", "). The same rule as format_list, which joins with "; " for answer text."""
+    shown = list(names[:cap])
+    if len(names) > cap:
+        shown.append(ET_AL)
+    return shown
+
+
 def format_list(names: list[str], cap: int = LIST_CAP) -> str:
     """The list as answer text, "S. Wu; J. Park": at most ``cap`` names, then "; et al." when it is longer."""
     shown = list(names[:cap])

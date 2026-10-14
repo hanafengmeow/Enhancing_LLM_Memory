@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import torch
 
-from ....authorship.names import format_list
+from ....authorship.names import shown_names
 from ....authorship.questions.mc2 import mc2_text
 from ....authorship.questions.mc4 import mc_messages
 from ....llm.chat import render_chat
@@ -32,14 +32,10 @@ LETTERS = ("A", "B")
 RIGHT = (True, False, True, False)   # text 1..4: which carry the right letter
 
 
-def option_text(names: list[str]) -> str:
-    """One option in the shared format ("S. Wu; J. Park; et al."); passed to the prompt as one piece so the
-    question's own ", " join leaves it unchanged."""
-    return format_list(list(names))
-
-
 def question_text(title: str, year, option_a: list[str], option_b: list[str]) -> str:
-    return mc2_text(title, year, [option_text(option_a)], [option_text(option_b)])
+    """The 2-option question with each option shown exactly as the measure run shows it (at most 8 names,
+    then "et al.", joined by the question's ", ")."""
+    return mc2_text(title, year, shown_names(option_a), shown_names(option_b))
 
 
 def contrast_text(tokenizer, question: str, letter: str) -> str:

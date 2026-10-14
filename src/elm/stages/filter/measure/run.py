@@ -16,7 +16,7 @@ from pathlib import Path
 from tqdm import tqdm
 
 from ....authorship.metrics.panel import panel
-from ....authorship.names import ET_AL, LIST_CAP, initial_surname
+from ....authorship.names import initial_surname, shown_names
 from ....authorship.papers import PAPERS_FILE, load_candidate_papers
 from ....authorship.questions import mc4, open as open_question
 from ....authorship.questions.mc4 import LETTERS4, mc4_text, mc_messages
@@ -153,12 +153,6 @@ def orders_to_ask(items: dict[str, dict[str, dict]], n_orders: int | None) -> in
     if not 1 <= n <= stored:
         raise ConfigError(f"orders must be between 1 and {stored} (the orders stored per item), got {n}")
     return n
-
-
-def shown_names(option: list[str]) -> list[str]:
-    """An option as the question shows it: at most LIST_CAP names, then "et al." (the rule of
-    names.format_list as a list, because the question joins its options with ", ")."""
-    return list(option[:LIST_CAP]) + ([ET_AL] if len(option) > LIST_CAP else [])
 
 
 def mc_tasks(tokenizer, papers: list[dict], kind: str, items: dict[str, dict], n_orders: int,

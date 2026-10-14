@@ -5,7 +5,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from elm.authorship.names import format_list  # noqa: E402
+from elm.authorship.names import shown_names  # noqa: E402
 from elm.llm.states import hidden_states_at  # noqa: E402
 from elm.stages.vectors.methods import mc_contrast  # noqa: E402
 
@@ -13,7 +13,7 @@ N_LAYERS, HIDDEN = 3, 32
 ASSISTANT_START = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 
-def test_contrast_texts_write_the_letter_after_the_shared_format_options(tokenizer, five_papers, team_items):
+def test_contrast_texts_write_the_letter_after_the_options_as_the_measure_run_shows_them(tokenizer, five_papers, team_items):
     p = five_papers[0]
     item = team_items[0][p["paper_id"]]
     true, falses = item["options"][0], mc_contrast.false_lists(item)
@@ -23,9 +23,9 @@ def test_contrast_texts_write_the_letter_after_the_shared_format_options(tokeniz
     assert texts[0].endswith(ASSISTANT_START + "A") and texts[1].endswith(ASSISTANT_START + "B")
     assert texts[2].endswith(ASSISTANT_START + "B") and texts[3].endswith(ASSISTANT_START + "A")
     assert texts[0][:-1] == texts[1][:-1] and texts[2][:-1] == texts[3][:-1]          # same question, other letter
-    t, f = format_list(true), format_list(falses[0])
+    t, f = ", ".join(shown_names(true)), ", ".join(shown_names(falses[0]))
     assert f"A: {t}\nB: {f}" in texts[0] and f"A: {f}\nB: {t}" in texts[2] and p["title"] in texts[0]
-    assert ";" in t and ", " not in t.replace(". ", "")                                  # the shared "; " format
+    assert ";" not in t                                   # the question joins with ", ", like the measure run
 
 
 def test_contrast_reads_the_letter_and_equals_single_runs(tiny_model, tokenizer, five_papers, team_items):
