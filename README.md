@@ -38,7 +38,7 @@ Enhancing_LLM_Memory/
 │   ├── splits/              one folder per split
 │   ├── runs/                one folder per run, by stage (vectors: by method)
 │   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
-├── docs/                    decisions.md, cluster.md, discussions/ (topics under discussion), references/ (sources by step)
+├── docs/                    decisions.md, cluster.md, discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment)
 ├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
 │   ├── common/              settings and paths, run folders, file helpers
