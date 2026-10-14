@@ -14,8 +14,9 @@ import pandas as pd
 import yaml
 
 from ...common.files import read_jsonl
-from ...common.runs import resolve_run
+from ...common.runs import UpstreamError, resolve_run
 from ..filter.results import MC_FILE, OPEN_FILE
+from ..prepare.results import N_ORDERS
 
 STAGE = "label"
 
@@ -25,18 +26,23 @@ RULES_FILE = "rules.yaml"
 
 # The values of the label columns.
 RECALL_LEVELS = ("R0", "R1", "R2")                       # names no true author / some / mostly right
-OUTCOMES = ("strong", "pass", "uncertain", "fail")       # multiple-choice outcome (strong is a pass too)
+INCOMPLETE = "incomplete"                                # not exactly N_ORDERS distinct team orders: no outcome
+OUTCOMES = ("strong", "pass", "uncertain", "fail", INCOMPLETE)   # multiple-choice outcome (strong is a pass too)
+RULED = OUTCOMES[:4]                                     # the outcomes a rule decides (incomplete is the same under both)
 PASSING = ("strong", "pass")
 GROUPS = ("guard", "target", "control", "excluded")
 GUARD, TARGET, CONTROL, EXCLUDED = GROUPS
+TIGHT = "_tight"                                         # suffix of the columns labelled with the tightened rule
 
 LABEL_COLUMNS = ("paper_id", "citation_bin", "field", "recall_level", "m", "h", "u", "hr2", "fa1",
                  "first_is_any_true", "mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin",
                  "mc_team_consistent_wrong", "mc_team_mass_min", "mc_team_outcome",
-                 "margin_pos1", "margin_all", "margin_any_first", "own_margin", "group")
-BIN_COLUMNS = ("bin", "n", "n_R0", "n_R1", "n_R2", "n_strong", "n_pass", "n_uncertain", "n_fail",
+                 "margin_pos1", "margin_all", "margin_any_first", "own_margin", "group",
+                 f"mc_team_outcome{TIGHT}", f"group{TIGHT}")
+BIN_COLUMNS = ("bin", "n", "n_R0", "n_R1", "n_R2", *(f"n_{oc}" for oc in OUTCOMES),
                "n_guard", "n_target", "n_control", "n_excluded", "pass_rate", "guard_pass_rate",
-               "low_mass_share")
+               "low_mass_share", *(f"n_{oc}{TIGHT}" for oc in RULED), *(f"n_{gr}{TIGHT}" for gr in GROUPS),
+               f"pass_rate{TIGHT}", f"guard_pass_rate{TIGHT}")
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {LABELS_FILE: LABEL_COLUMNS, BINS_FILE: BIN_COLUMNS}
 
@@ -80,9 +86,18 @@ def load_open_rows(filter_run: str | Path) -> pd.DataFrame:
 
 
 def load_mc_rows(filter_run: str | Path, kind: str = MC_KIND_TEAM) -> pd.DataFrame:
-    """mc_results.jsonl of a filter run, the rows of one kind (one row per paper and order)."""
+    """mc_results.jsonl of a filter run, the rows of one kind (one row per paper and order). Every row
+    must say its ``kind``: a run whose rows carry ``mode`` instead (the 10/5 runs: shuffled 4-option
+    items of the old modes, no orders) is old-format multiple choice, not usable for labels, and a row
+    without either is refused too (UpstreamError); nothing is ever taken as team by default."""
     rows = read_jsonl(resolve_run(filter_run) / MC_FILE)
-    return pd.DataFrame([r for r in rows if r.get("kind", MC_KIND_TEAM) == kind])
+    without = [r for r in rows if "kind" not in r]
+    if without:
+        if all("mode" in r for r in without):
+            raise UpstreamError(f"filter run {filter_run} holds old-format multiple choice (rows carry 'mode', "
+                                f"not 'kind'; {len(without)} of {len(rows)} rows): not usable for labels")
+        raise UpstreamError(f"filter run {filter_run}: {len(without)} of {len(rows)} rows of {MC_FILE} have no 'kind'")
+    return pd.DataFrame([r for r in rows if r["kind"] == kind])
 
 
 def load_candidate_logp(gap_run: str | Path) -> dict[str, list[dict]]:

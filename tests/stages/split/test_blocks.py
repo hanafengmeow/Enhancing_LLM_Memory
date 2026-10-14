@@ -1,22 +1,20 @@
-"""Author keys, blocks (connected components) and the leakage share (elm.stages.split.blocks)."""
+"""Author keys, blocks (connected components) and the leakage shares (elm.stages.split.blocks)."""
 
 import math
 
+from elm.authorship.names import author_key
 from elm.stages.split import blocks
 
 
-def test_name_key_is_surname_and_first_initial():
-    assert blocks.name_key("Yan Wang") == "wang_y" and blocks.name_key("Y. Wang") == "wang_y"
-    assert blocks.name_key("R. V. D. Wijngaard") == "wijngaard_r"
-    assert blocks.name_key("M. García-Tasende,") == "garciatasende_m"          # accents folded, punctuation dropped
-    assert blocks.name_key("A. van der Meyden") == "meyden_a"                  # the last word, as the matcher strips particles
-    assert blocks.name_key("Plato") == "plato_" and blocks.name_key("") == "" and blocks.name_key(" . ") == ""
-
-
-def test_author_keys_with_and_without_the_field():
+def test_author_keys_are_the_one_key_of_the_project_with_and_without_the_field():
     assert blocks.author_keys(["Y. Wang", "Yan Wang", "K. Lee"], "biology") == {"wang_y|biology", "lee_k|biology"}
     assert blocks.author_keys(["Y. Wang", "K. Lee"], None) == {"wang_y", "lee_k"}
     assert blocks.author_keys([], "biology") == set()
+    # names.author_key, not a key of its own: "Wang, Yan" is Y. Wang (a last-word rule would say "yan_w"),
+    # particles are stripped the matcher's way, a bare surname keeps its text, an empty name gives no key
+    assert blocks.author_keys(["Wang, Yan", "A. D. de Weck", "Plato", "", " . "], None) == {"wang_y", "weck_a", "plato_"}
+    for name in ["Wang, Yan", "A. van der Meyden", "M. García-Tasende,", "R. V. D. Wijngaard"]:
+        assert blocks.author_keys([name], None) == {author_key(name)}
 
 
 def test_find_blocks_links_papers_through_any_shared_author():
@@ -35,3 +33,12 @@ def test_leakage_share_counts_test_papers_sharing_a_key_with_build():
     assert blocks.leakage_share(parts, keys) == 0.5                                # c shares wang_y with a; d does not
     assert blocks.leakage_share(parts, keys, source="build", target="tune") == 1.0
     assert math.isnan(blocks.leakage_share({"a": "build"}, keys)) and math.isnan(blocks.leakage_share({}, keys))
+
+
+def test_leakage_share_negatives_uses_the_build_papers_false_lists():
+    keys = {"a": {"wang_y"}, "b": {"lee_k"}, "c": {"wang_y", "park_j"}, "d": {"costa_m"}, "e": {"lee_k"}}
+    parts = {"a": "build", "b": "build", "c": "test", "d": "test", "e": "tune"}
+    false_keys = {"a": {"costa_m", "kim_s"}, "b": set()}                          # a's false lists name M. Costa
+    neg = blocks.leakage_share(parts, keys, source_keys_of=lambda p: false_keys.get(p, set()))
+    assert neg == 0.5                                                              # d, not c
+    assert blocks.leakage_share(parts, keys, source_keys_of=lambda p: set()) == 0.0

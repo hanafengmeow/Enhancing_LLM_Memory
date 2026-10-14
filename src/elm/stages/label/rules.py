@@ -1,6 +1,8 @@
 """The label rules of plan v3 (docs/discussions/caa/plan_v3.md 1.3-1.5): recall level from the open
-answer, multiple-choice outcome from the four orders, the floor check that may tighten the pass rule,
-the groups, and the known-positive check. Thresholds: config/base.yaml -> label (defaults below)."""
+answer, multiple-choice outcome from the four orders (a paper without exactly N_ORDERS distinct team
+orders is ``incomplete`` and excluded), the groups, and the three checks: the floor check (the plain
+and the tightened rule both label every paper; the floor bin's pass rate says which to prefer), the
+known-positive check and the letter-mass check. Thresholds: config/base.yaml -> label (defaults below)."""
 
 from __future__ import annotations
 
@@ -10,7 +12,7 @@ from collections import Counter
 import pandas as pd
 
 from ...common.config import load_config
-from .results import CONTROL, EXCLUDED, GUARD, PASSING, TARGET
+from .results import CONTROL, EXCLUDED, GUARD, INCOMPLETE, N_ORDERS, PASSING, TARGET, TIGHT
 
 LETTERS = "ABCD"
 
@@ -19,12 +21,12 @@ DEFAULT_RULES = {
     "pass_min_orders": 3, "strong_orders": 4, "uncertain_orders": 2,
     "tightened": {"min_orders": 4, "min_p_true": 0.5},
     "floor_bin": "0-2", "floor_max_pass_rate": 0.10,
-    "letter_mass_min": 0.5, "known_positive_min_pass_rate": 0.90,
+    "letter_mass_min": 0.5, "low_mass_max_share": 0.10, "known_positive_min_pass_rate": 0.90,
     "recall_failure_threshold": 0.5,
 }
 
 MC_SUMMARY_KEYS = ("mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin", "mc_team_consistent_wrong",
-                   "mc_team_mass_min", "mc_n_orders", "mc_n_low_mass")
+                   "mc_team_mass_min", "mc_n_orders", "mc_n_low_mass", "mc_orders_complete")
 
 
 def load_rules() -> dict:
@@ -55,11 +57,18 @@ def _probs(row: dict) -> dict[str, float] | None:
     return dict(zip(LETTERS, map(float, p)))          # a list in A-D order
 
 
+def orders_complete(rows: list[dict]) -> bool:
+    """True if the rows are exactly N_ORDERS orders with N_ORDERS distinct ``order_index`` values (fewer,
+    more, a duplicate or a missing index: the paper gets no outcome)."""
+    idx = [r.get("order_index") for r in rows]
+    return len(idx) == N_ORDERS and None not in idx and len(set(idx)) == N_ORDERS
+
+
 def mc_team_summary(rows: list[dict], letter_mass_min: float) -> dict:
     """The four orders of one paper -> a (orders won with enough letter mass), p_true, p_min, margin,
-    consistent_wrong (the same false team chosen in at least 3 orders), mass_min, and the counts of
-    orders and of orders whose letter mass is below the minimum. An order without probabilities
-    counts as not won and is left out of the means."""
+    consistent_wrong (the same false team chosen in at least 3 orders), mass_min, the counts of
+    orders and of orders whose letter mass is below the minimum, and whether the orders are complete
+    (``orders_complete``). An order without probabilities counts as not won and is left out of the means."""
     a, p_true, margins, masses, chosen_false, n_low = 0, [], [], [], Counter(), 0
     for r in rows:
         p = _probs(r)
@@ -84,15 +93,19 @@ def mc_team_summary(rows: list[dict], letter_mass_min: float) -> dict:
             "mc_team_margin": mean(margins),
             "mc_team_consistent_wrong": bool(chosen_false and max(chosen_false.values()) >= 3),
             "mc_team_mass_min": min(masses) if masses else math.nan,
-            "mc_n_orders": len(rows), "mc_n_low_mass": n_low}
+            "mc_n_orders": len(rows), "mc_n_low_mass": n_low, "mc_orders_complete": orders_complete(rows)}
 
 
-def outcome(a: int, p_true: float, rules: dict, tightened: bool = False) -> str:
-    """strong / pass / uncertain / fail from a (and p_true under the tightened rule).
+def outcome(a: int, p_true: float, rules: dict, tightened: bool = False, complete: bool = True) -> str:
+    """strong / pass / uncertain / fail from a (and p_true under the tightened rule); ``incomplete``
+    when the paper's orders are not complete, whatever a is.
 
-    Plain rule: strong a = 4, pass a >= 3, uncertain a = 2, fail a <= 1. Tightened rule (after the
-    floor check): a pass needs a >= tightened.min_orders and p_true >= tightened.min_p_true (so every
-    pass is strong); a = 2 or 3, or a = 4 with a low p_true, is uncertain; fail stays a <= 1."""
+    Plain rule: strong a = 4, pass a >= 3, uncertain a = 2, fail a <= 1. Tightened rule (the second
+    label of every paper; preferred when the floor check fails): a pass needs a >= tightened.min_orders
+    and p_true >= tightened.min_p_true (so every pass is strong); a = 2 or 3, or a = 4 with a low
+    p_true, is uncertain; fail stays a <= 1."""
+    if not complete:
+        return INCOMPLETE
     min_orders = rules["tightened"]["min_orders"] if tightened else rules["pass_min_orders"]
     min_p = rules["tightened"]["min_p_true"] if tightened else None
     if a >= min_orders and (min_p is None or (not math.isnan(p_true) and p_true >= min_p)):
@@ -103,7 +116,10 @@ def outcome(a: int, p_true: float, rules: dict, tightened: bool = False) -> str:
 # ── groups (1.5) ────────────────────────────────────────────────────────────
 
 def group(level: str, mc_outcome: str) -> str:
-    """guard = R2; target = R0/R1 and pass; control = R0/R1 and fail; excluded = uncertain."""
+    """guard = R2; target = R0/R1 and pass; control = R0/R1 and fail; excluded = uncertain or incomplete
+    (an incomplete multiple choice excludes the paper whatever its recall level)."""
+    if mc_outcome == INCOMPLETE:
+        return EXCLUDED
     if level == "R2":
         return GUARD
     if mc_outcome in PASSING:
@@ -111,38 +127,58 @@ def group(level: str, mc_outcome: str) -> str:
     return EXCLUDED if mc_outcome == "uncertain" else CONTROL
 
 
-def _pass_rate(df: pd.DataFrame) -> float:
-    return float(df["mc_team_outcome"].isin(PASSING).mean()) if len(df) else math.nan
+def pass_rate(outcomes: pd.Series) -> float:
+    """The share of passing outcomes among the complete ones (incomplete papers have no outcome and
+    are left out of every rate); NaN without complete papers."""
+    complete = outcomes[outcomes != INCOMPLETE]
+    return float(complete.isin(PASSING).mean()) if len(complete) else math.nan
+
+
+def _none_if_nan(x: float):
+    return None if math.isnan(x) else x
 
 
 def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
-    """Outcome and group for a table with recall_level, citation_bin, mc_team_a and mc_team_p_true.
+    """Outcome and group for a table with recall_level, citation_bin, mc_team_a, mc_team_p_true,
+    mc_orders_complete, mc_n_orders and mc_n_low_mass.
 
-    Floor check: if the pass rate of the floor bin (papers almost never recalled) is above
-    ``floor_max_pass_rate``, every paper is relabelled with the tightened rule. Known-positive check:
-    the share of guard papers (R2) that pass must reach ``known_positive_min_pass_rate``; a lower
-    share is reported (the question or the letter reading is suspect), the run still completes.
-    Returns the table (columns mc_team_outcome, group added) and the ``checks`` block of run.json."""
+    Every paper gets both labels: ``mc_team_outcome`` and ``group`` by the plain rule, and
+    ``mc_team_outcome_tight`` and ``group_tight`` by the tightened rule; nothing is relabelled. Floor
+    check: the pass rate of the floor bin (papers almost never recalled) is recorded, and ``exceeded``
+    says whether it is above ``floor_max_pass_rate`` (then the tightened labels are the ones to prefer).
+    Known-positive check: the share of guard papers (R2, complete) that pass under the plain rule must
+    reach ``known_positive_min_pass_rate``. Letter-mass check: the share of orders whose letter mass is
+    below ``letter_mass_min`` must stay at or below ``low_mass_max_share``. A failed check is reported
+    (the question or the letter reading is suspect), the run still completes, and run.json's
+    ``checks_passed`` (report.py) is false. Returns the table (the four label columns added) and the
+    ``checks`` block of run.json."""
     df = df.copy()
+    complete = df["mc_orders_complete"].astype(bool) if "mc_orders_complete" in df else pd.Series(True, index=df.index)
 
     def label(tightened):
-        return [outcome(int(a), float(p), rules, tightened) for a, p in zip(df["mc_team_a"], df["mc_team_p_true"])]
+        return [outcome(int(a), float(p), rules, tightened, bool(c))
+                for a, p, c in zip(df["mc_team_a"], df["mc_team_p_true"], complete)]
 
-    df["mc_team_outcome"] = label(False)
+    for suffix, tightened in (("", False), (TIGHT, True)):
+        df[f"mc_team_outcome{suffix}"] = label(tightened)
+        df[f"group{suffix}"] = [group(lv, oc) for lv, oc in zip(df["recall_level"], df[f"mc_team_outcome{suffix}"])]
     floor = df[df["citation_bin"] == rules["floor_bin"]]
-    floor_rate = _pass_rate(floor)
-    tightened = bool(not math.isnan(floor_rate) and floor_rate > rules["floor_max_pass_rate"])
-    if tightened:
-        df["mc_team_outcome"] = label(True)
-    df["group"] = [group(lv, oc) for lv, oc in zip(df["recall_level"], df["mc_team_outcome"])]
-    guard = df[df["recall_level"] == "R2"]
-    kp_rate = _pass_rate(guard)
+    floor_rate = pass_rate(floor["mc_team_outcome"])
+    guard = df[(df["recall_level"] == "R2") & complete]
+    kp_rate = pass_rate(guard["mc_team_outcome"])
+    n_orders = int(df["mc_n_orders"].sum()) if "mc_n_orders" in df else 0
+    low_share = float(df["mc_n_low_mass"].sum() / n_orders) if n_orders else math.nan
     checks = {
-        "floor": {"bin": rules["floor_bin"], "n": int(len(floor)), "pass_rate": None if math.isnan(floor_rate) else floor_rate,
-                  "max_pass_rate": rules["floor_max_pass_rate"], "tightened": tightened,
-                  "rule_applied": "tightened" if tightened else "plain"},
-        "known_positive": {"n_guard": int(len(guard)), "pass_rate": None if math.isnan(kp_rate) else kp_rate,
+        "floor": {"bin": rules["floor_bin"], "n": int(len(floor)), "pass_rate": _none_if_nan(floor_rate),
+                  "max_pass_rate": rules["floor_max_pass_rate"],
+                  "exceeded": None if math.isnan(floor_rate) else bool(floor_rate > rules["floor_max_pass_rate"]),
+                  "pass_rate_tight": _none_if_nan(pass_rate(floor[f"mc_team_outcome{TIGHT}"]))},
+        "known_positive": {"n_guard": int(len(guard)), "pass_rate": _none_if_nan(kp_rate),
                            "min_pass_rate": rules["known_positive_min_pass_rate"],
                            "passed": None if math.isnan(kp_rate) else bool(kp_rate >= rules["known_positive_min_pass_rate"])},
+        "letter_mass": {"n_orders": n_orders, "low_mass_share": _none_if_nan(low_share),
+                        "max_share": rules["low_mass_max_share"],
+                        "passed": None if math.isnan(low_share) else bool(low_share <= rules["low_mass_max_share"])},
+        "incomplete": {"n": int((~complete).sum())},
     }
     return df, checks

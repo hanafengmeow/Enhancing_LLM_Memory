@@ -1,27 +1,34 @@
 """real_team: the wrong options are the author lists of real other papers of the dataset (the "team" kind
 of plan v3, section 1.4; with n = 19 and no cap, the fast-score candidates of section 5).
 
-A source for a paper is another paper of the same field with the same list size (number of authors,
-capped at names.LIST_CAP) whose authors share no key with the true list (names.author_key), in the same
-citation bin, widened step by step (one bin each way, two, any bin) only until at least ``n`` such
-sources are under the reuse cap (``used``, a counter passed in and updated: a paper serves as a false
-list at most ``cap`` times). Among those: a source on the same side of the cap first (both longer than
-LIST_CAP, so "et al." shows in every option or in none), then the closest publication year, ties by the
-fewest uses, then ``rng``. Two sources with the same names count once. When even "any bin" has fewer
-than n sources under the cap, the least-used sources over the cap fill the rest and ``over_cap`` says how
-many; when fewer than n exist at all, the available ones are returned.
+A source for a paper is another paper of the same field, with the same list size (number of authors,
+capped at names.LIST_CAP) and on the same side of the cap (a list longer than LIST_CAP is shown as the
+first LIST_CAP names and "et al.": a long true list gets long false lists, a short one short ones, so
+"et al." never marks an option; a hard constraint of the pool, not a preference), whose authors share
+no key with the true list (names.author_key), in the same citation bin, widened step by step (one bin
+each way, two, any bin) only until at least ``n`` such sources are under the reuse cap (``used``, a
+counter passed in and updated). Among those: the closest publication year, ties by the fewest uses,
+then ``rng``. Two sources with the same names count once, and names given in ``exclude_lists`` are
+never chosen.
+
+The reuse cap is soft: a paper is a false list at most ``cap`` times; when even "any bin" has fewer
+than n sources under the cap, the least-used sources over the cap fill the rest and ``over_cap`` says
+how many. Only when the pool has fewer than n sources on the true list's side of the cap at all, the
+other side fills the rest (closest year first) and ``et_al_mismatch`` says how many; when fewer than n
+exist on both sides, the available ones are returned.
 """
 
 from __future__ import annotations
 
 import random
 from collections import Counter
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from ..names import LIST_CAP, author_key, initial_surname
 
 NAME = "real_team"
-REUSE_CAP = 3                 # a paper is a false list of the question at most this many times
+REUSE_CAP = 3                 # a paper is a false list of the question at most this many times (soft)
 ANY_BIN = 3                   # the last widening step: bins no longer matter
 WINDOWS = (0, 1, 2, ANY_BIN)  # same bin; one bin each way; two bins each way; any bin
 WINDOW_NAMES = {0: "the same bin", 1: "one bin each way", 2: "two bins each way", ANY_BIN: "any bin"}
@@ -42,26 +49,32 @@ class Team:
 
 @dataclass
 class Selection:
-    """What ``build`` returns: the lists, their source papers, the widening step and the cap overruns."""
+    """What ``build`` returns: the lists, their source papers, the widening step, the cap overruns and
+    the lists from the other side of the LIST_CAP ("et al." shown in some options but not all)."""
     lists: list[list[str]]
     sources: list[str]
     window: int | None        # a value of WINDOWS; None when no source exists at all
     over_cap: int
+    et_al_mismatch: int = 0
 
 
 class Pool:
-    """Every paper as a Team, grouped by (field, size); ``bins`` fixes the order of the citation bins."""
+    """Every paper as a Team, grouped by (field, size, long); ``bins`` fixes the order of the citation bins."""
 
     def __init__(self, papers: list[dict], bins: list[str]):
         self.bin_index = {b: i for i, b in enumerate(bins)}
         self.teams = {p["paper_id"]: _team(p, self.bin_index) for p in papers}
-        self.classes: dict[tuple[str, int], list[Team]] = {}
+        self.classes: dict[tuple[str, int, bool], list[Team]] = {}
         for t in self.teams.values():
-            self.classes.setdefault((t.field, t.size), []).append(t)
+            self.classes.setdefault((t.field, t.size, t.long), []).append(t)
 
     def team(self, paper: dict) -> Team:
         """The Team of a paper dict (paper_id, field, citation_bin, year, authors), from the pool if it is there."""
         return self.teams.get(paper["paper_id"]) or _team(paper, self.bin_index)
+
+    def side(self, me: Team, long: bool) -> list[Team]:
+        """The papers of ``me``'s field and size on one side of the cap (``long``)."""
+        return self.classes.get((me.field, me.size, long), [])
 
 
 def _team(paper: dict, bin_index: dict[str, int]) -> Team:
@@ -79,43 +92,57 @@ def make_pool(papers: list[dict], bins: list[str]) -> Pool:
 
 
 def build(paper: dict, pool: Pool, n: int, rng: random.Random, used: Counter | None = None,
-          cap: int = REUSE_CAP, exclude: frozenset[str] | set[str] = frozenset()) -> Selection:
+          cap: int = REUSE_CAP, exclude: frozenset[str] | set[str] = frozenset(),
+          exclude_lists: Iterable[Sequence[str]] = ()) -> Selection:
     """``n`` false lists for ``paper`` by the rule in the module docstring. With ``used`` the reuse cap
     applies and the chosen sources are counted; without it there is no cap (the extra candidates).
-    ``exclude``: paper ids never chosen (the question's sources, when the extra candidates are built)."""
+    ``exclude``: paper ids never chosen (the question's sources, when the extra candidates are built);
+    ``exclude_lists``: name lists never chosen, however many papers carry them (the question's lists)."""
     me = pool.team(paper)
-    others = [t for t in pool.classes.get((me.field, me.size), [])
-              if t.paper_id != me.paper_id and t.paper_id not in exclude and not (t.keys & me.keys)]
+    taken_names = {tuple(names) for names in exclude_lists}
+
+    def fit(t: Team) -> bool:
+        return t.paper_id != me.paper_id and t.paper_id not in exclude and not (t.keys & me.keys)
+
     uses = (lambda t: used[t.paper_id]) if used is not None else (lambda t: 0)
-    tie = {t.paper_id: rng.random() for t in others}            # drawn in pool order: deterministic
+    same_side = [t for t in pool.side(me, me.long) if fit(t)]
+    other_side = [t for t in pool.side(me, not me.long) if fit(t)] if me.size == LIST_CAP else []
+    tie = {t.paper_id: rng.random() for t in same_side + other_side}   # drawn in pool order: deterministic
 
     def rank(t: Team):
-        return (t.long != me.long, abs(t.year - me.year), uses(t), tie[t.paper_id])
+        return (abs(t.year - me.year), uses(t), tie[t.paper_id])
 
     chosen: list[Team] = []
     window = None
     for w in WINDOWS:
-        inside = [t for t in others if w == ANY_BIN or abs(t.bin_index - me.bin_index) <= w]
+        inside = [t for t in same_side if w == ANY_BIN or abs(t.bin_index - me.bin_index) <= w]
         free = [t for t in inside if used is None or uses(t) < cap]
         if len(free) >= n or w == ANY_BIN:
             window = w
-            chosen = _distinct(sorted(free, key=rank), n)
+            chosen = _distinct(sorted(free, key=rank), n, taken_names)
             if len(chosen) < n:                                  # over the cap: least used first
                 taken = {t.paper_id for t in chosen}
                 rest = sorted((t for t in inside if t.paper_id not in taken), key=lambda t: (uses(t),) + rank(t))
-                chosen += _distinct(rest, n - len(chosen), chosen)
+                chosen += _distinct(rest, n - len(chosen), taken_names)
             break
+    et_al_mismatch = 0
+    if len(chosen) < n and other_side:                           # the hard constraint cannot be met
+        fallback = sorted(other_side, key=lambda t: (uses(t) >= cap if used is not None else False, uses(t)) + rank(t))
+        extra = _distinct(fallback, n - len(chosen), taken_names)
+        et_al_mismatch = len(extra)
+        chosen += extra
+        window = ANY_BIN
     over_cap = sum(1 for t in chosen if used is not None and uses(t) >= cap)
     if used is not None:
         for t in chosen:
             used[t.paper_id] += 1
     return Selection(lists=[list(t.names) for t in chosen], sources=[t.paper_id for t in chosen],
-                     window=window if chosen else None, over_cap=over_cap)
+                     window=window if chosen else None, over_cap=over_cap, et_al_mismatch=et_al_mismatch)
 
 
-def _distinct(ranked: list[Team], n: int, already: list[Team] = ()) -> list[Team]:
-    """The first ``n`` of ``ranked`` whose names differ from each other and from ``already``."""
-    seen = {t.names for t in already}
+def _distinct(ranked: list[Team], n: int, seen: set[tuple[str, ...]]) -> list[Team]:
+    """The first ``n`` of ``ranked`` whose names differ from each other and from ``seen`` (which is
+    extended with the chosen names, so later calls stay distinct from earlier ones)."""
     out: list[Team] = []
     for t in ranked:
         if len(out) == n:

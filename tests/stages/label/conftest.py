@@ -56,12 +56,13 @@ def write_run(folder, files, model="qwen/qwen3-32b", status="complete", **card):
     return folder
 
 
-# ── the toy data set: 12 floor-bin papers (1 pass), 6 in 257-512, 3 in 4097+ ────────────────────
+# ── the toy data set: 12 floor-bin papers (1 pass), 6 in 257-512, 3 in 4097+, 3 incomplete in 3-4 ──
 
 def toy_papers():
     rows = [("a%02d" % i, "0-2", "biology") for i in range(1, 13)]
     rows += [(f"b{i}", "257-512", "chemistry") for i in range(1, 7)]
     rows += [(f"c{i}", "4097+", "physics") for i in range(1, 4)]
+    rows += [(f"d{i}", "3-4", "biology") for i in range(1, 4)]
     return pd.DataFrame(rows, columns=["paper_id", "citation_bin", "field"])
 
 
@@ -89,6 +90,11 @@ def toy_filter_files():
     # 4097+: c1 R2 -> guard; c2 R0 strong -> target; c3 R0 fail -> control
     opens += [open_row("c1", 2, 0, 0, fa1=1), open_row("c2", 0, 2, 2), open_row("c3", 0, 2, 2)]
     mcs += mc_rows("c1", HIGH, [0.1] * 4) + mc_rows("c2", HIGH, [0.1] * 4) + mc_rows("c3", LOW, [0.5] * 4)
+    # 3-4: incomplete multiple choice -> no outcome, excluded: d1 (R2!) has 3 orders, d2 has a duplicate
+    # order (5 rows, order 0 twice), d3 has an open answer and no team order at all
+    opens += [open_row("d1", 3, 0, 0, fa1=1), open_row("d2", 0, 2, 2), open_row("d3", 0, 2, 2)]
+    mcs += mc_rows("d1", HIGH, [0.1] * 4)[:3]
+    mcs += mc_rows("d2", HIGH, [0.1] * 4) + mc_rows("d2", HIGH, [0.1] * 4)[:1]
     return {OPEN_FILE: opens, MC_FILE: mcs}
 
 

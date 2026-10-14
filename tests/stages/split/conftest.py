@@ -49,8 +49,14 @@ def toy_label_run(tmp_dir):
     run = tmp_dir / "label_toy"
     run.mkdir()
     labels.to_csv(run / LABELS_FILE, index=False)
-    (run / "run.json").write_text(json.dumps({"run_id": run.name, "model": "qwen/qwen3-32b", "status": "complete"}),
-                                  encoding="utf-8")
+    (run / "run.json").write_text(json.dumps({"run_id": run.name, "model": "qwen/qwen3-32b", "status": "complete",
+                                              "checks_passed": True}), encoding="utf-8")
     fractions = {"target": {"build": 0.5, "tune": 0.1, "test": 0.4}, "guard": {"tune": 0.5, "test": 0.5},
                  "control": {"tune": 0.5, "test": 0.5}}
-    return SimpleNamespace(run=run, labels=labels, authors=authors, fractions=fractions, dir=tmp_dir)
+    # the false lists of every paper's team item: three one-name lists of nobody, except that every
+    # paper's first false list names "M. Costa", the author of the control paper c05 (so c05 leaks as a
+    # negative wherever it lands if any build paper exists)
+    authors["c05"] = ["M. Costa"]
+    false_lists = {pid: [["M. Costa"], ["N. Nobody"], ["O. Nobody"]] for pid in authors}
+    return SimpleNamespace(run=run, labels=labels, authors=authors, fractions=fractions, false_lists=false_lists,
+                           dir=tmp_dir)

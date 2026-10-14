@@ -86,13 +86,44 @@ def test_ties_are_broken_by_the_rng_deterministically():
     assert any(build(ME, pool, 2, rng(seed)).sources != a.sources for seed in range(1, 20))
 
 
-def test_the_same_side_of_the_cap_is_preferred_so_et_al_is_uniform():
+def test_the_side_of_the_cap_is_a_hard_constraint_so_et_al_is_uniform():
     long_me = paper("me", names("M", LIST_CAP + 4))
     exact = [paper(f"e{i}", names(chr(65 + i), LIST_CAP)) for i in range(3)]                  # 8 authors, this year
     longer = [paper(f"l{i}", names(chr(80 + i), LIST_CAP + 1), year=1980) for i in range(3)]  # 9 authors, far year
     s = build(long_me, make_pool([long_me, *exact, *longer], BINS), 3, rng())
-    assert sorted(s.sources) == ["l0", "l1", "l2"]
+    assert sorted(s.sources) == ["l0", "l1", "l2"] and s.et_al_mismatch == 0
     assert all(len(lst) == LIST_CAP + 1 for lst in s.lists)   # every author is kept; the question shows 8 + "et al."
+    # the short side is used only when the long side has too few, however close the short papers' years
+    # are, and the item records how many lists do not match the true list's "et al."
+    few = build(long_me, make_pool([long_me, *exact, longer[0]], BINS), 3, rng())
+    assert few.sources[0] == "l0" and len(few.sources) == 3 and set(few.sources[1:]) <= {"e0", "e1", "e2"}
+    assert few.et_al_mismatch == 2 and few.window == ANY_BIN and few.over_cap == 0
+    # the other way round: an 8-author paper gets 8-author lists; long lists only as a fallback
+    short_me = paper("me", names("M", LIST_CAP))
+    s = build(short_me, make_pool([short_me, *exact, *longer], BINS), 3, rng())
+    assert sorted(s.sources) == ["e0", "e1", "e2"] and s.et_al_mismatch == 0
+    # a list under the cap has no other side: nothing to fall back to
+    s = build(ME, make_pool([ME, paper("x", names("X", 3))], BINS), 3, rng())
+    assert s.sources == [] and s.et_al_mismatch == 0
+
+
+def test_the_same_side_over_the_cap_comes_before_the_other_side():
+    long_me = paper("me", names("M", LIST_CAP + 4))
+    exact = [paper(f"e{i}", names(chr(65 + i), LIST_CAP)) for i in range(3)]
+    longer = [paper(f"l{i}", names(chr(80 + i), LIST_CAP + 1)) for i in range(2)]
+    used = Counter({"l0": REUSE_CAP, "l1": REUSE_CAP})
+    s = build(long_me, make_pool([long_me, *exact, *longer], BINS), 3, rng(), used=used)
+    assert sorted(s.sources[:2]) == ["l0", "l1"] and s.sources[2].startswith("e")
+    assert s.over_cap == 2 and s.et_al_mismatch == 1
+
+
+def test_excluded_lists_are_never_chosen_whichever_paper_carries_them():
+    twin = paper("twin", names("Q", 2), year=2001)                       # the same names as q1
+    pool = make_pool([ME, *SAME_BIN, twin], BINS)
+    s = build(ME, pool, 3, rng(), exclude={"q1"}, exclude_lists=[["A. Qa", "B. Qb"]])
+    assert "twin" not in s.sources and "q1" not in s.sources and sorted(s.sources) == ["q2", "q3", "q4"]
+    s = build(ME, pool, 3, rng(), exclude_lists=[ME["authors"]])                                   # harmless
+    assert s.sources[0] == "q3" and len(s.sources) == 3 and len({tuple(lst) for lst in s.lists}) == 3
 
 
 def test_identical_teams_count_once():

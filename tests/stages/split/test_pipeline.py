@@ -115,7 +115,14 @@ def test_make_split_from_labels_gives_parts_and_blocks(toy_label_run):
     build = set().union(*(author_keys(t.authors[p], None) for p in s.index[s["part"] == "build"]))
     tests = s.index[s["part"] == "test"]
     assert info["leakage_share"] == pytest.approx(sum(bool(author_keys(t.authors[p], None) & build) for p in tests) / len(tests))
+    assert info["leakage_share_negatives"] is None                                  # no false lists given: unknown
     assert pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42)[0].equals(df)
+    # with the false lists: the test papers whose authors are named in a build paper's false lists (c05, M. Costa)
+    df2, info2 = pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42, false_lists=t.false_lists)
+    assert df2.equals(df) and info2["leakage_share"] == info["leakage_share"]
+    expected = (1 if s.loc["c05", "part"] == "test" else 0) / len(tests)
+    assert info2["leakage_share_negatives"] == pytest.approx(expected)
+    assert pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42, false_lists={})[1]["leakage_share_negatives"] == 0.0
     only = pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42, bins=["0-2"])[0]
     assert set(only["citation_bin"]) == {"0-2"}
     with pytest.raises(KeyError, match="no authors"):
@@ -124,11 +131,12 @@ def test_make_split_from_labels_gives_parts_and_blocks(toy_label_run):
 
 def test_make_from_a_label_run_writes_the_split_and_its_card(toy_label_run, capsys):
     t = toy_label_run
-    out = pipeline.make("v2toy", out_dir=t.dir / "v2toy", label_run=str(t.run), authors=t.authors)
+    out = pipeline.make("v2toy", out_dir=t.dir / "v2toy", label_run=str(t.run), authors=t.authors, false_lists=t.false_lists)
     df = pd.read_csv(out / SPLIT_FILE, dtype={"paper_id": str})
     assert tuple(df.columns) == PART_COLUMNS and len(df) == 140
     card = json.loads((out / CARD_FILE).read_text(encoding="utf-8"))
     assert card["source_run"] == card["label_run"] == str(t.run) and card["block_key"] == "surname_initial_field"
+    assert card["allow_failed_checks"] is False and 0 <= card["leakage_share_negatives"] <= 1
     assert card["fractions"]["target"] == {"build": 0.5, "tune": 0.1, "test": 0.4}
     assert card["fractions"]["guard"] == card["fractions"]["control"] == {"tune": 0.5, "test": 0.5}
     assert card["bins"] == "all" and card["seed"] == 42 and set(card["group_rule"]) == {"target", "guard", "control", "excluded"}
@@ -138,3 +146,23 @@ def test_make_from_a_label_run_writes_the_split_and_its_card(toy_label_run, caps
     with pytest.raises(UpstreamError, match="does not exist"):
         pipeline.make("v2bad", out_dir=t.dir / "v2bad", label_run=str(t.dir / "no_such_run"), authors=t.authors)
     assert not (t.dir / "v2bad" / SPLIT_FILE).exists()
+    # without mc_team.jsonl the negatives share is unknown (null), not a number
+    out = pipeline.make("v2none", out_dir=t.dir / "v2none", label_run=str(t.run), authors=t.authors, false_lists=None)
+    assert json.loads((out / CARD_FILE).read_text(encoding="utf-8"))["leakage_share_negatives"] is None
+
+
+def test_a_label_run_that_failed_its_checks_is_refused_unless_allowed(toy_label_run, capsys):
+    t = toy_label_run
+    card = json.loads((t.run / "run.json").read_text(encoding="utf-8"))
+    (t.run / "run.json").write_text(json.dumps({**card, "checks_passed": False}), encoding="utf-8")
+    with pytest.raises(UpstreamError, match="did not pass its checks"):
+        pipeline.make("v2fail", out_dir=t.dir / "v2fail", label_run=str(t.run), authors=t.authors, false_lists=None)
+    assert not (t.dir / "v2fail").exists()
+    out = pipeline.make("v2fail", out_dir=t.dir / "v2fail", label_run=str(t.run), authors=t.authors, false_lists=None,
+                        allow_failed_checks=True)
+    assert json.loads((out / CARD_FILE).read_text(encoding="utf-8"))["allow_failed_checks"] is True
+    assert "suspect labels" in capsys.readouterr().out
+    del card["checks_passed"]                                                   # a run without the field: refused too
+    (t.run / "run.json").write_text(json.dumps(card), encoding="utf-8")
+    with pytest.raises(UpstreamError, match="no checks_passed"):
+        pipeline.make("v2old", out_dir=t.dir / "v2old", label_run=str(t.run), authors=t.authors, false_lists=None)

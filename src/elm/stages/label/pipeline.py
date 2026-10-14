@@ -2,9 +2,10 @@
 and the team multiple choice) and, when given, one gap run (candidate log p for the margins).
 
 Output: data/runs/label/<date>_<model>_<tag>/ with paper_labels.csv (one row per paper: recall level,
-multiple-choice outcome, margins, group), bin_table.csv, rules.yaml, run.json (with the ``checks``
-block: floor check, known-positive check) and README.md. The model is the filter run's. A finished
-run is never rewritten: new rules get a new tag (data.md).
+multiple-choice outcome, margins, group, each label under the plain and under the tightened rule),
+bin_table.csv, rules.yaml, run.json (with the ``checks`` block: floor, known-positive, letter mass,
+incomplete; and ``checks_passed``) and README.md. The model is the filter run's. A finished run is
+never rewritten: new rules get a new tag (data.md).
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from ...authorship.papers import PAPERS_FILE
 from ...common import runs
 from ...common.config import prepared_dir
 from .margins import NO_MARGINS, paper_margins
-from .report import write_report
+from .report import checks_passed, write_report
 from .results import LABEL_COLUMNS, LABELS_FILE, STAGE, load_candidate_logp, load_mc_rows, load_open_rows
 from .rules import apply_rules, load_rules, mc_team_summary, recall_level
 
@@ -46,25 +47,26 @@ def first_is_any_true(open_row: dict):
 
 def build_labels(open_rows: pd.DataFrame, mc_rows: pd.DataFrame, papers: pd.DataFrame,
                  candidates: dict[str, list[dict]] | None, rules: dict) -> tuple[pd.DataFrame, dict]:
-    """One row per paper that has an open answer and at least one team multiple-choice order, with
-    the recall level, the multiple-choice summary, the margins (NaN without a gap run), the outcome
-    and the group. Returns the table and the ``checks`` block (see ``rules.apply_rules``)."""
+    """One row per paper that has an open answer, with the recall level, the multiple-choice summary
+    of its team orders (a paper without exactly 4 distinct orders -- none at all included -- is
+    ``incomplete`` and excluded), the margins (NaN without a gap run), and the outcome and group under
+    both rules. Returns the table and the ``checks`` block (see ``rules.apply_rules``)."""
     opens = {r["paper_id"]: r for r in open_rows.to_dict("records")} if len(open_rows) else {}
     mc = {pid: g.to_dict("records") for pid, g in mc_rows.groupby("paper_id")} if len(mc_rows) else {}
     rows = []
     for p in papers.to_dict("records"):
         pid = p["paper_id"]
-        if pid not in opens or pid not in mc:
+        if pid not in opens:
             continue
         o = opens[pid]
         rec = {**{k: p[k] for k in PAPER_COLUMNS},
                "recall_level": recall_level(o.get("m"), o.get("hr2"), rules["recall_failure_threshold"]),
                **{k: o.get(k, math.nan) for k in OPEN_COLUMNS}, "first_is_any_true": first_is_any_true(o)}
-        rec.update(mc_team_summary(mc[pid], rules["letter_mass_min"]))
+        rec.update(mc_team_summary(mc.get(pid, []), rules["letter_mass_min"]))
         rec.update(paper_margins(candidates.get(pid, [])) if candidates is not None else NO_MARGINS)
         rows.append(rec)
     if not rows:
-        raise ValueError("no paper has both an open answer and a team multiple-choice order")
+        raise ValueError("no paper has an open answer in the filter run")
     return apply_rules(pd.DataFrame(rows), rules)
 
 
@@ -90,5 +92,5 @@ def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | N
     upstream = [runs.run_ref(filter_dir)] + ([runs.run_ref(gap_dir)] if gap_dir else [])
     settings = {"step": STAGE, "filter_run": upstream[0], "gap_run": upstream[1] if gap_dir else None, "rules": rules}
     write_report(run_dir, df, checks, rules, model=model, upstream_runs=upstream, settings=settings)
-    print(f"[label] {len(df)} papers -> {run_dir}")
+    print(f"[label] {len(df)} papers -> {run_dir}; checks_passed = {checks_passed(checks)}")
     return run_dir

@@ -7,7 +7,9 @@ is **frozen** once a run has used it; new settings get a new name (data.md). Onl
 `scripts/split/make.py` creates splits. Two ways to make one:
 
 **From a label run** (`--label-run label/<run id>`, plan v3): every labelled paper except the
-`excluded` ones, in every citation bin.
+`excluded` ones, in every citation bin. The label run must say `checks_passed: true` in its run.json
+(the known-positive and letter-mass checks); otherwise the split is refused unless
+`--allow-failed-checks` is given, and the card records that flag (`allow_failed_checks`).
 
 | Group (from the label run) | Parts, per citation bin | Used for |
 |---|---|---|
@@ -17,15 +19,19 @@ is **frozen** once a run has used it; new settings get a new name (data.md). Onl
 
 **Blocks** (decided 2026-10-14): two papers whose authors share a key stay in one part, so the same
 person is never in build and in test. Key = surname + first initial + field (`wang_y|biology`;
-`blocks.py`): "Y. Wang" and "Yan Wang" in biology are one person, "Yan Wang" in chemistry another. A
+`blocks.py`, with the project's one author key, `authorship/names.author_key`, the matcher's rule: so
+"Wang, Yan", "Y. Wang" and "Yan Wang" in biology are one person, "Yan Wang" in chemistry another. A
 paper with several authors links all of them; the blocks are the connected components. Whole blocks
 are placed largest first (equal sizes in a seeded random order); a block goes only to a part allowed
 for every group in it (a target and a guard together: tune or test), and among those to the part
 whose deficit -- expected papers minus assigned, summed over the (bin, group) cells the block touches
 -- is largest (`parts.py`). Single papers therefore hit the fractions almost exactly, while a block
-spanning two bins keeps all its papers in one part. The card records the leakage share: the test
-papers that still share surname + first initial with a build paper in *another* field; the test
-results are also reported without them.
+spanning two bins keeps all its papers in one part. The card records two leakage shares over the test
+papers: `leakage_share`, those whose authors share surname + first initial (any field) with an author
+of a build paper's true list -- after the blocks, only across fields; and `leakage_share_negatives`,
+those whose authors share a key with a name in the *false* lists of a build paper's team item
+(`data/prepared/mc_team.jsonl`; `null` while that file is not built), because the vectors see those
+names as wrong answers. The test results are also reported without the leaking papers.
 
 Worked example: targets t1 (bin 0-2, biology, authors "Y. Wang; K. Lee") and t2 (bin 257-512,
 biology, "Yan Wang; J. Park") share `wang_y|biology`, so they form one block and both land in the
@@ -45,12 +51,13 @@ byte from its card.
 
 | Input | What |
 |---|---|
-| `data/runs/label/<run id>/paper_labels.csv` | With `--label-run`: `citation_bin`, `field` and `group` of every paper, through `stages/label/results.py`. |
+| `data/runs/label/<run id>/paper_labels.csv`, `run.json` | With `--label-run`: `citation_bin`, `field` and `group` of every paper, through `stages/label/results.py`; `checks_passed` of the run card. |
 | `data/prepared/papers_9108.csv` | With `--label-run`: `authors_json` for the block keys. |
+| `data/prepared/mc_team.jsonl` (optional) | With `--label-run`: the build papers' false lists for `leakage_share_negatives`, through `stages/prepare/results.py`. |
 | `data/runs/filter/<run id>/paper_groups.csv` | Without it: the groups of the filter run named in `config/base.yaml -> split.source_run`, through `stages/filter/results.py`. |
 | `config/base.yaml -> split`, `seed` | `fractions` (targets, or the v1 papers), `other_fractions` (guard and control; `{tune: 0.5, test: 0.5}` until the key exists), and for the filter-run path `source_run`, `bins`, `group`, `n_unknown`. |
 
-The upstream run is checked first (exists, complete).
+The upstream run is checked first (exists, complete; from a label run also `checks_passed`).
 
 ## Writes
 
@@ -59,7 +66,7 @@ The upstream run is checked first (exists, complete).
 | File | Content |
 |---|---|
 | `split.csv` | One row per chosen paper. From a label run: `paper_id`, `citation_bin`, `group`, `block_id`, `part`. From a filter run: `paper_id`, `bin`, `split`. |
-| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `bins`, `block_key`, `sizes` (per bin x group x part), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `n_excluded`; from a filter run `bins`, `group`, `n_unknown`. |
+| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `bins`, `block_key`, `allow_failed_checks`, `sizes` (per bin x group x part), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `leakage_share_negatives` (`null` without `mc_team.jsonl`), `n_excluded`; from a filter run `bins`, `group`, `n_unknown`. |
 
 ## Metrics
 
@@ -81,7 +88,7 @@ which column holds the part.
 ## How to run
 
 ```bash
-.venv/bin/python scripts/split/make.py --name v2 --label-run label/<run id>     # plan v3
+.venv/bin/python scripts/split/make.py --name v2 --label-run label/<run id> [--allow-failed-checks]   # plan v3
 .venv/bin/python scripts/split/make.py --name v1b                                # the v1 way, from base.yaml -> split
 ```
 

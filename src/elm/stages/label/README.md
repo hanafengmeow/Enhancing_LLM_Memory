@@ -11,17 +11,23 @@ a new run in minutes.
 |---|---|---|
 | recall level | R0: m = 0; R1: m >= 1 and HR2 > 0.5; R2: HR2 <= 0.5 (`recall_failure_threshold`) | `recall_level` |
 | orders won | a = orders in which the true letter has the highest probability AND the order's letter mass >= `letter_mass_min` | `mc_team_a` |
-| outcome | strong a = 4; pass a >= 3; uncertain a = 2; fail a <= 1 | `mc_team_outcome` |
-| floor check | if the pass rate of the floor bin (`0-2`, papers almost never recalled) is above `floor_max_pass_rate`, every paper is relabelled with the tightened rule: a pass needs a = 4 and p_true >= 0.5 (then a = 2 or 3 is uncertain) | `run.json -> checks.floor`, `rules.yaml -> rule_applied` |
-| group | guard = R2; target = R0 or R1 and a pass; control = R0 or R1 and fail; excluded = uncertain | `group` |
-| known-positive check | the share of guard papers that pass must reach `known_positive_min_pass_rate`; a lower share is reported with a warning (the question or the letter reading is suspect), the run still completes | `run.json -> checks.known_positive` |
+| complete orders | a label needs exactly 4 distinct `order_index` values of kind `team`; fewer (none at all included), more or a duplicate -> `incomplete`, excluded under both rules, counted per bin | `mc_team_outcome = incomplete`, `n_incomplete`, `run.json -> checks.incomplete` |
+| outcome (plain rule) | strong a = 4; pass a >= 3; uncertain a = 2; fail a <= 1 | `mc_team_outcome` |
+| outcome (tightened rule) | a pass needs a = 4 and p_true >= 0.5 (`tightened`); a = 2 or 3 is uncertain; fail a <= 1. Always written next to the plain one; nothing is relabelled | `mc_team_outcome_tight` |
+| floor check | the pass rate of the floor bin (`0-2`, papers almost never recalled) is recorded under both rules; `exceeded` says whether the plain rate is above `floor_max_pass_rate` (then the `_tight` labels are the ones to prefer) | `run.json -> checks.floor` |
+| group | guard = R2; target = R0 or R1 and a pass; control = R0 or R1 and fail; excluded = uncertain or incomplete; once per rule | `group`, `group_tight` |
+| known-positive check | the share of complete guard papers that pass (plain rule) must reach `known_positive_min_pass_rate`; a lower share is reported with a warning (the question or the letter reading is suspect), the run still completes | `run.json -> checks.known_positive` |
+| letter-mass check | the share of orders whose letter mass is below `letter_mass_min` must stay at or below `low_mass_max_share`; a higher share means the model does not answer with a letter | `run.json -> checks.letter_mass` |
+| checks passed | true only when the known-positive and the letter-mass checks both passed (a check that could not run, e.g. without guard papers, is not a pass); the split stage refuses a label run whose value is false unless `--allow-failed-checks` is given | `run.json -> checks_passed` |
 
 Worked example, thresholds as in base.yaml. A paper whose open answer names 1 of 5 authors
 (m = 1, HR2 = 0.8) is R1. Its four orders give the true letter probabilities 0.7, 0.6, 0.4, 0.8 with
 the best false option at 0.2, 0.3, 0.5, 0.1 and letter mass 0.95 each: a = 3 (the third order is
-lost), p_true = 0.625, p_min = 0.4, margin = 0.35, outcome pass, group **target**. If the 0-2 bin
-had a pass rate of 14%, the tightened rule would apply and this paper (a = 3) would become
-uncertain and excluded.
+lost), p_true = 0.625, p_min = 0.4, margin = 0.35, outcome pass, group **target**; under the tightened
+rule (a = 3 is not enough) `mc_team_outcome_tight` = uncertain and `group_tight` = excluded. Both are
+written; if the 0-2 bin had a pass rate of 14%, `checks.floor.exceeded` would be true and the `_tight`
+columns would be the labels to use. A paper whose filter run holds only 3 of its 4 orders gets
+`incomplete` and excluded under both rules, whatever its recall level.
 
 Margins (only with a gap run; plan_v3.md section 5): at list position k, the true author's log p
 minus the mean over the 19 real teams of their k-th author's log p. `margin_pos1` is position 1,
@@ -34,13 +40,13 @@ model's own first name (candidate -1).
 | Input | What |
 |---|---|
 | `data/runs/filter/<run id>/open_results.jsonl` | One row per paper: `m`, `h`, `u`, `hr2`, `fa1`, `parse_class`, `names`, `hallucinated`, `own_first_name` (plan_v3_code.md section 3), read by `results.load_open_rows`. |
-| `data/runs/filter/<run id>/mc_results.jsonl` | One row per paper and order of kind `team`: `order` (stored option shown as A-D; 0 = the true list), `correct_label`, `probs` (A-D), `mass`, `chosen`; `results.load_mc_rows`. |
+| `data/runs/filter/<run id>/mc_results.jsonl` | One row per paper and order of kind `team`: `kind`, `order_index` (0-3), `order` (stored option shown as A-D; 0 = the true list), `correct_label`, `probs` (A-D), `mass`, `chosen`; `results.load_mc_rows`. Every row must carry `kind`: a run whose rows carry `mode` instead (the 10/5 runs) is old-format multiple choice, not usable for labels, and a row without either is refused; nothing is taken as `team` by default. |
 | `data/runs/gap/<run id>/candidate_logp.jsonl` (optional) | One row per paper and candidate: `candidate_index` (0 the true list, 1-19 real teams, -1 the own first name), `per_name_logp`, optional `kind` (`author_first`); `results.load_candidate_logp`. |
 | `data/prepared/papers_9108.csv` | `citation_bin` and `field` of every paper. |
 | `config/base.yaml -> label` | The thresholds (defaults in `rules.DEFAULT_RULES` until the section exists). |
 
 Both runs are checked first (exist, complete; the gap run made with the filter run's model). A paper
-is labelled only if it has an open answer and at least one team order.
+is labelled if it has an open answer; without exactly 4 distinct team orders its outcome is `incomplete`.
 
 ## Writes
 
@@ -48,10 +54,10 @@ is labelled only if it has an open answer and at least one team order.
 
 | File | One line / row is |
 |---|---|
-| `paper_labels.csv` | one paper |
-| `bin_table.csv` | one citation bin (counts per level, outcome and group; the floor and guard pass rates; last row `all`) |
-| `rules.yaml` | the thresholds used and `rule_applied` (plain or tightened) |
-| `run.json`, `README.md` | the run card (upstream run ids, `checks`: floor and known-positive) and the generated description |
+| `paper_labels.csv` | one paper (the outcome and group under the plain rule and, `_tight`, under the tightened rule) |
+| `bin_table.csv` | one citation bin (counts per level, outcome and group under both rules; the floor and guard pass rates; last row `all`) |
+| `rules.yaml` | the thresholds used |
+| `run.json`, `README.md` | the run card (upstream run ids; `checks`: floor, known-positive, letter mass, incomplete; `checks_passed`) and the generated description |
 
 ## Metrics
 
@@ -67,20 +73,25 @@ is labelled only if it has an open answer and at least one team order.
 | `mc_team_margin` | paper_labels.csv | Mean over orders of (true letter's probability - the best false option's). |
 | `mc_team_consistent_wrong` | paper_labels.csv | True if the same false team was chosen in at least 3 orders (the model believes another team). |
 | `mc_team_mass_min` | paper_labels.csv | Lowest letter mass (sum of the four letters' probabilities) over the orders. |
-| `mc_team_outcome` | paper_labels.csv | `strong`, `pass`, `uncertain` or `fail` (table above). |
+| `mc_team_outcome` | paper_labels.csv | `strong`, `pass`, `uncertain` or `fail` under the plain rule; `incomplete` without exactly 4 distinct team orders (table above). |
 | `margin_pos1` | paper_labels.csv | log p(true first author) - mean over the 19 teams of log p(their first author). Empty without a gap run. |
 | `margin_all` | paper_labels.csv | The same margin at every position of the true list, averaged (the selector of the screens). |
 | `margin_any_first` | paper_labels.csv | max over true authors written alone as the first name, minus the same false mean. Empty without `author_first` rows. |
 | `own_margin` | paper_labels.csv | log p(true first author) - log p(the model's own first name). Empty without candidate -1. |
-| `group` | paper_labels.csv | `guard`, `target`, `control` or `excluded`. |
+| `group` | paper_labels.csv | `guard`, `target`, `control` or `excluded` under the plain rule. |
+| `mc_team_outcome_tight` | paper_labels.csv | The outcome under the tightened rule (a pass needs a = 4 and p_true >= `tightened.min_p_true`; a = 2 or 3 is uncertain); `incomplete` is the same under both rules. |
+| `group_tight` | paper_labels.csv | The group under the tightened rule (from `mc_team_outcome_tight`). |
 | `bin` | bin_table.csv | Citation bin; last row `all`. |
 | `n` | bin_table.csv | Papers in the bin. |
 | `n_R0`, `n_R1`, `n_R2` | bin_table.csv | Papers per recall level. |
-| `n_strong`, `n_pass`, `n_uncertain`, `n_fail` | bin_table.csv | Papers per outcome. |
-| `n_guard`, `n_target`, `n_control`, `n_excluded` | bin_table.csv | Papers per group. |
-| `pass_rate` | bin_table.csv | Share of papers whose outcome is strong or pass; the floor bin's value is the floor check. |
-| `guard_pass_rate` | bin_table.csv | Share of R2 papers that pass (the known-positive check). Empty without R2 papers. |
-| `low_mass_share` | bin_table.csv | Share of multiple-choice orders whose letter mass is below `letter_mass_min`. |
+| `n_strong`, `n_pass`, `n_uncertain`, `n_fail`, `n_incomplete` | bin_table.csv | Papers per outcome under the plain rule (`incomplete`: not exactly 4 distinct team orders). |
+| `n_guard`, `n_target`, `n_control`, `n_excluded` | bin_table.csv | Papers per group under the plain rule. |
+| `pass_rate` | bin_table.csv | Share of complete papers whose outcome is strong or pass (incomplete papers are left out of every rate); the floor bin's value is the floor check. |
+| `guard_pass_rate` | bin_table.csv | Share of complete R2 papers that pass (the known-positive check). Empty without such papers. |
+| `low_mass_share` | bin_table.csv | Share of multiple-choice orders whose letter mass is below `letter_mass_min` (the `all` row is the letter-mass check). |
+| `n_strong_tight`, `n_pass_tight`, `n_uncertain_tight`, `n_fail_tight` | bin_table.csv | Papers per outcome under the tightened rule. |
+| `n_guard_tight`, `n_target_tight`, `n_control_tight`, `n_excluded_tight` | bin_table.csv | Papers per group under the tightened rule (guard is the same under both). |
+| `pass_rate_tight`, `guard_pass_rate_tight` | bin_table.csv | The two rates under the tightened rule. |
 
 ## How to run
 
@@ -89,5 +100,6 @@ is labelled only if it has an open answer and at least one team order.
 ```
 
 The counts per bin and group are printed (and in `bin_table.csv`) so they can be shown to the user
-before the split is made (`scripts/split/make.py --label-run label/<run id>`). A finished run is
-never rewritten: new thresholds get a new tag.
+before the split is made (`scripts/split/make.py --label-run label/<run id>`; refused while
+`checks_passed` is false unless `--allow-failed-checks`). A finished run is never rewritten: new
+thresholds get a new tag.

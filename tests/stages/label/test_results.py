@@ -2,31 +2,54 @@
 
 import json
 
+import pytest
+
+from elm.common.runs import UpstreamError
 from elm.stages.filter.results import MC_FILE, OPEN_FILE
 from elm.stages.label import results
 
 
 def test_upstream_loaders(toy):
     opens = results.load_open_rows(toy.filter_run)
-    assert len(opens) == 21 and opens["paper_id"].is_unique and {"m", "hr2", "fa1"} <= set(opens.columns)
+    assert len(opens) == 24 and opens["paper_id"].is_unique and {"m", "hr2", "fa1"} <= set(opens.columns)
     mc = results.load_mc_rows(toy.filter_run)
-    assert len(mc) == 21 * 4 and set(mc["kind"]) == {"team"}
+    assert len(mc) == 21 * 4 + 3 + 5 and set(mc["kind"]) == {"team"}
     assert results.load_mc_rows(toy.filter_run, kind="coauthor").empty
     cands = results.load_candidate_logp(toy.gap_run)
     assert set(cands) == {"a01", "b1", "c3"} and len(cands["a01"]) == 8 and len(cands["c3"]) == 1
 
 
-def test_loaders_take_the_last_row_of_a_repeated_paper_and_rows_without_a_kind(toy):
+def test_loaders_take_the_last_row_of_a_repeated_paper(toy):
     rows = [{"paper_id": "p", "m": 0}, {"paper_id": "p", "m": 2}]
-    mcs = [{"paper_id": "p", "order_index": 0, "probs": None}]            # no kind: counts as team
+    mcs = [{"paper_id": "p", "kind": "team", "order_index": 0, "probs": None}]
     run = toy.write_run(toy.dir / "dup", {OPEN_FILE: rows, MC_FILE: mcs})
     assert results.load_open_rows(run)["m"].tolist() == [2]
     assert len(results.load_mc_rows(run)) == 1
     assert results.load_open_rows(toy.dir / "missing").empty and results.load_candidate_logp(toy.dir / "missing") == {}
+    assert results.load_mc_rows(toy.dir / "missing").empty
+
+
+def test_multiple_choice_rows_without_a_kind_are_refused_never_taken_as_team(toy):
+    good = toy.mc_rows("p", [0.9] * 4, [0.05] * 4)
+    # the 10/5 runs: rows of the old modes carry "mode" and a shuffle, no kind -> old format, not usable
+    old = [{"paper_id": "p", "mode": "random_field", "shuffle": 0, "order": [0, 1, 2, 3], "correct_label": "A"}]
+    run = toy.write_run(toy.dir / "old_format", {MC_FILE: old + good})
+    with pytest.raises(UpstreamError, match="old-format multiple choice.*not usable for labels") as e:
+        results.load_mc_rows(run)
+    assert "old_format" in str(e.value)                                     # names the run
+    # a row with neither kind nor mode: refused with the run's name and the count
+    bad = [{"paper_id": "p", "order_index": 0, "probs": None}]
+    run = toy.write_run(toy.dir / "no_kind", {MC_FILE: good + bad})
+    with pytest.raises(UpstreamError, match="no_kind.*1 of 5 rows.*have no 'kind'"):
+        results.load_mc_rows(run)
+    assert results.load_mc_rows(toy.write_run(toy.dir / "fine", {MC_FILE: good}))["kind"].tolist() == ["team"] * 4
 
 
 def test_written_columns_and_constants():
     assert set(results.WRITTEN_COLUMNS) == {results.LABELS_FILE, results.BINS_FILE}
     assert results.PASSING == ("strong", "pass") and set(results.PASSING) <= set(results.OUTCOMES)
-    assert results.GROUPS == ("guard", "target", "control", "excluded")
+    assert results.OUTCOMES == ("strong", "pass", "uncertain", "fail", "incomplete") and results.RULED == results.OUTCOMES[:4]
+    assert results.GROUPS == ("guard", "target", "control", "excluded") and results.N_ORDERS == 4
+    assert results.LABEL_COLUMNS[-2:] == ("mc_team_outcome_tight", "group_tight")
+    assert {"n_incomplete", "n_strong_tight", "n_excluded_tight", "pass_rate_tight", "guard_pass_rate_tight"} <= set(results.BIN_COLUMNS)
     assert json.dumps(results.RECALL_LEVELS) == '["R0", "R1", "R2"]'

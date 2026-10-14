@@ -20,20 +20,26 @@ again gives the same files.
 **The `team` kind (plan v3, section 1.4; `mc_team.jsonl`, built by `team_items.py` with
 `authorship/distractors/real_team.py`, apart from the four modes above, which stay as the record of the
 10/5 run).** The three wrong options are the author lists of three other papers of the dataset: same
-field; same list size (number of authors, capped at 8: longer lists show the first 8 and "et al." in
-every option); same citation bin, widened step by step (one bin each way, two, any bin) only until three
-qualify; no author in common (surname + first initial, the matcher's rule, `names.author_key`); the
-closest publication year; each paper used as a false list at most 3 times (the least-used sources fill
-in only when nothing else exists even in any bin, and `over_cap` says so). All four options are written
-"initial. surname" (`names.initial_surname`), so no option stands out by its format. The item stores
-the options in the canonical order [true, false 1, false 2, false 3] and the four Williams orders in
-which the filter asks the question (ABDC, BCAD, CDBA, DACB): the true list sits once in each position
-and each option directly follows each other option once. The same rule with 19 lists and no reuse cap
-gives the fast-score candidates of plan v3 section 5 (`candidates.jsonl`): the true list, the item's
-three false lists, sixteen more, and each true author alone. Worked example: for a 2-author chemistry
-paper of 2004 in bin `33-64`, the sources are 2-author chemistry papers of bin `33-64` whose years are
-closest to 2004 and whose authors share no surname + initial with the true pair; if fewer than three
-such papers are still under the cap, bins `17-32` and `65-128` are added, and so on.
+field; same list size (number of authors, capped at 8) and the same side of the cap -- a true list of
+more than 8 authors (shown as the first 8 and "et al.") gets false lists of more than 8 authors, a
+shorter one gets lists of its exact size, so "et al." never marks an option (a hard constraint of the
+pool; only when the pool has too few lists on that side, the other side fills in and `et_al_mismatch`
+counts those lists); same citation bin, widened step by step (one bin each way, two, any bin) only
+until three qualify; no author in common (surname + first initial, the matcher's rule,
+`names.author_key`); the closest publication year; reuse cap: at most 3 uses per paper, soft -- filled
+from the least-used sources when the pool runs out even in any bin, recorded in `over_cap`. All four
+options are written "initial. surname" (`names.initial_surname`), so no option stands out by its
+format. The item stores the options in the canonical order [true, false 1, false 2, false 3] and the
+four Williams orders in which the filter asks the question (ABDC, BCAD, CDBA, DACB): the true list sits
+once in each position and each option directly follows each other option once. The same rule with 19
+lists and no reuse cap gives the fast-score candidates of plan v3 section 5 (`candidates.jsonl`): the
+true list, the item's three false lists, sixteen more, and each true author alone. The 20 lists are
+distinct as lists of names, not only by source paper: a team that several papers carry appears once,
+the extras skip the question's four lists by name, and sources are drawn until 19 distinct false lists
+exist or the pool is exhausted (`n_lists` says how many there are). Worked example: for a 2-author
+chemistry paper of 2004 in bin `33-64`, the sources are 2-author chemistry papers of bin `33-64` whose
+years are closest to 2004 and whose authors share no surname + initial with the true pair; if fewer
+than three such papers are still under the cap, bins `17-32` and `65-128` are added, and so on.
 
 **Citation bins.** The old team put each paper in one of 13 bins by citation count: `0-2`, `3-4`,
 `5-8`, `9-16`, `17-32`, `33-64`, `65-128`, `129-256`, `257-512`, `513-1024`, `1025-2048`,
@@ -147,11 +153,12 @@ This stage asks no model, so it has no metrics of its own; these are the columns
 | `orders` | mc_team.jsonl | The four orders in which the filter asks the question, each a list of the canonical option indexes shown at A, B, C, D: `[0,1,3,2]`, `[1,2,0,3]`, `[2,3,1,0]`, `[3,0,2,1]` (ABDC, BCAD, CDBA, DACB). |
 | `format` | mc_team.jsonl, candidates.jsonl | `initial_surname`: every name is written "initial. surname" (`authorship/names.py`). |
 | `bin_window` | mc_team.jsonl, candidates.jsonl | How far the citation bin was widened to find the lists (`mc_team.jsonl`: the question's three false lists; `candidates.jsonl`: the sixteen extra lists): 0 = the same bin, 1 = one bin each way, 2 = two bins each way, 3 = any bin; `null` when none was found. |
-| `over_cap` | mc_team.jsonl | How many of the three false lists come from a paper already used 3 times (only when no other source existed even in any bin). |
-| `lists` | candidates.jsonl | The candidate author lists, every name "initial. surname": index 0 the true list, 1-3 the question's false lists, 4-19 sixteen more by the same rule without the reuse cap; fewer than 20 when the field and list size give fewer. |
+| `over_cap` | mc_team.jsonl | How many of the three false lists come from a paper already used 3 times (the reuse cap is soft: the least-used sources fill in only when no other source existed even in any bin). |
+| `et_al_mismatch` | mc_team.jsonl, candidates.jsonl | How many of the false lists (the item's three; the candidate row's nineteen) are on the other side of the 8-name cap than the true list, so "et al." shows in some options and not in others; 0 unless the pool had too few lists on the true list's side even in any bin (the only case in which the other side fills in). |
+| `lists` | candidates.jsonl | The candidate author lists, every name "initial. surname", distinct as lists of names: index 0 the true list, 1-3 the question's false lists, 4-19 sixteen more by the same rule without the reuse cap; fewer than 20 when the field and list size give fewer distinct lists. |
 | `sources` | candidates.jsonl | The `paper_id` behind each entry of `lists` (index 0: the paper itself). |
 | `author_first` | candidates.jsonl | Each true author alone as a one-name list, for the order-free first-name margin of plan v3 section 5. |
-| `n_lists` | candidates.jsonl | Length of `lists` (20 when the pool sufficed). |
+| `n_lists` | candidates.jsonl | Length of `lists` (20 when the pool gave 19 distinct false lists; fewer when it was exhausted). |
 | `first_author_id` | coauthors.jsonl | Semantic Scholar id of the first author of this paper (the first entry of the paper's author list in Semantic Scholar); `null` when Semantic Scholar does not know the paper or lists no id for that author. |
 | `first_author_name` | coauthors.jsonl | That author's name as Semantic Scholar writes it (may differ from `authors_json`, e.g. "S. Bree" vs "Sjoerd Bree"); `null` with `first_author_id`. |
 | `n_author_papers` | coauthors.jsonl | Number of papers Semantic Scholar lists for the first author (at most 10,000); `null` with `first_author_id`. |
@@ -171,8 +178,8 @@ On the laptop (CPU). The MC questions need the old team's repo at `config/base.y
 ```
 
 `build_team_items.py` needs no network and not the old team's repo; it reads `papers_9108.csv` and
-prints how far the bins had to widen, how many items took a source over the reuse cap and how many
-papers have fewer than 20 candidates. Not run on the full data yet: data/prepared/ is rebuilt only when
+prints how far the bins had to widen, how many items took a source over the reuse cap, how many could
+not keep "et al." uniform (`et_al_mismatch`) and how many papers have fewer than 20 candidates. Not run on the full data yet: data/prepared/ is rebuilt only when
 the user decides.
 
 It is already done; running `build_questions.py` again gives the same files. To use a random

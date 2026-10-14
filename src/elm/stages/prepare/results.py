@@ -12,7 +12,9 @@ from ...authorship.papers import PAPER_COLUMNS, PAPERS_FILE, mc_file_name
 from ...common.config import prepared_dir
 from ...common.files import read_jsonl
 from .items import FELL_BACK_KEY, MC_ITEM_KEYS
-from .team_items import CANDIDATE_KEYS, CANDIDATES_FILE, MC_TEAM_FILE, TEAM_ITEM_KEYS
+from .team_items import CANDIDATE_KEYS, CANDIDATES_FILE, MC_TEAM_FILE, ORDERS, TEAM_ITEM_KEYS
+
+N_ORDERS = len(ORDERS)   # the orders every team item is asked in (4; a label needs all of them)
 
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {

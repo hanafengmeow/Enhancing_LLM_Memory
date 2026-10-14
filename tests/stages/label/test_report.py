@@ -21,14 +21,23 @@ def test_bin_table_counts_per_level_outcome_and_group(toy):
     df, checks = _labelled(toy)
     table = report.bin_table(df)
     assert (table.index.name, *table.columns) == BIN_COLUMNS
-    assert list(table.index) == ["0-2", "257-512", "4097+", "all"]              # config bin order
+    assert list(table.index) == ["0-2", "3-4", "257-512", "4097+", "all"]       # config bin order
     b = table.loc["257-512"]
     assert b[["n", "n_R0", "n_R1", "n_R2"]].tolist() == [6, 2, 2, 2]
-    assert b[["n_strong", "n_pass", "n_uncertain", "n_fail"]].tolist() == [2, 1, 2, 1]
+    assert b[["n_strong", "n_pass", "n_uncertain", "n_fail", "n_incomplete"]].tolist() == [2, 1, 2, 1, 0]
     assert b[["n_guard", "n_target", "n_control", "n_excluded"]].tolist() == [2, 1, 1, 2]
     assert b["pass_rate"] == pytest.approx(0.5) and b["guard_pass_rate"] == 1.0 and b["low_mass_share"] == pytest.approx(1 / 24)
+    # the same bin under the tightened rule: b1 (a = 3) is uncertain and excluded; the guards stay
+    assert b[["n_strong_tight", "n_pass_tight", "n_uncertain_tight", "n_fail_tight"]].tolist() == [2, 0, 3, 1]
+    assert b[["n_guard_tight", "n_target_tight", "n_control_tight", "n_excluded_tight"]].tolist() == [2, 0, 1, 3]
+    assert b["pass_rate_tight"] == pytest.approx(2 / 6) and b["guard_pass_rate_tight"] == 1.0
     assert table.loc["0-2", "pass_rate"] == pytest.approx(1 / 12) and math.isnan(table.loc["0-2", "guard_pass_rate"])
-    assert table.loc["all", "n"] == 21 and table.loc["all", "n_guard"] == 3
+    # the incomplete papers: counted, excluded under both rules, out of the rates
+    d = table.loc["3-4"]
+    assert d[["n", "n_incomplete", "n_excluded", "n_excluded_tight", "n_R2"]].tolist() == [3, 3, 3, 3, 1]
+    assert math.isnan(d["pass_rate"]) and math.isnan(d["guard_pass_rate"]) and math.isnan(d["pass_rate_tight"])
+    assert table.loc["all", "n"] == 24 and table.loc["all", "n_guard"] == 3 and table.loc["all", "n_incomplete"] == 3
+    assert table.loc["all", "pass_rate"] == pytest.approx((table.loc["all", "n_strong"] + table.loc["all", "n_pass"]) / 21)
 
 
 def test_write_report_writes_table_rules_card_and_readme(toy):
@@ -37,7 +46,9 @@ def test_write_report_writes_table_rules_card_and_readme(toy):
     out.mkdir()
     card = report.write_report(out, df, checks, DEFAULT_RULES, model="m", upstream_runs=["filter/x"], settings={"a": 1})
     assert card["status"] == "complete" and card["checks"] == checks and card["upstream_runs"] == ["filter/x"]
-    assert len(card["result_sentences"]) == 3 and "check passed" in card["result_sentences"][2]
+    assert card["checks_passed"] is True and report.checks_passed(checks) is True
+    assert len(card["result_sentences"]) == 3 and card["result_sentences"][2].count("check passed") == 2
+    assert "checks_passed = true" in card["result_sentences"][2] and "both labels are written" in card["result_sentences"][1]
     written = load_bin_table(out)
     assert tuple(written.columns) == BIN_COLUMNS and (out / BINS_FILE).exists()
     text = (out / "README.md").read_text(encoding="utf-8")
@@ -51,10 +62,13 @@ def test_write_report_writes_table_rules_card_and_readme(toy):
 def test_a_failed_known_positive_check_is_reported_with_a_warning(toy, capsys):
     df, checks = _labelled(toy)
     df.loc[df["recall_level"] == "R2", "mc_team_a"] = 0
-    df, checks = apply_rules(df.drop(columns=["mc_team_outcome", "group"]), DEFAULT_RULES)
+    df, checks = apply_rules(df.drop(columns=["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]), DEFAULT_RULES)
     out = toy.dir / "rep_fail"
     out.mkdir()
     card = report.write_report(out, df, checks, DEFAULT_RULES, model="m", upstream_runs=[], settings={})
     assert checks["known_positive"]["passed"] is False and "CHECK FAILED" in card["result_sentences"][2]
+    assert card["checks_passed"] is False and report.checks_passed(checks) is False
     assert "WARNING" in capsys.readouterr().out and runs.read_run_card(out)["status"] == "complete"
     assert isinstance(pd.read_csv(out / BINS_FILE), pd.DataFrame)
+    # a check that could not run (no guard papers) does not count as passed
+    assert report.checks_passed({**checks, "known_positive": {**checks["known_positive"], "passed": None}}) is False

@@ -1,5 +1,5 @@
-"""Writing a label run's summary: bin_table.csv, rules.yaml, run.json (with the checks; it also
-rebuilds data/INDEX.md) and README.md."""
+"""Writing a label run's summary: bin_table.csv (both labels), rules.yaml, run.json (with the checks and
+``checks_passed``; it also rebuilds data/INDEX.md) and README.md."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ import yaml
 
 from ...common import runs
 from ...common.config import load_config
-from .results import BINS_FILE, GROUPS, LABELS_FILE, OUTCOMES, PASSING, RECALL_LEVELS, RULES_FILE, STAGE
+from .results import BINS_FILE, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE, STAGE, TIGHT
+from .rules import pass_rate
 
 COLUMN_MEANINGS = {
     "paper_id, citation_bin, field": "The paper (from data/prepared/papers_9108.csv).",
@@ -23,23 +24,27 @@ COLUMN_MEANINGS = {
     "mc_team_margin": "Mean over orders of (true letter's probability - the best false option's).",
     "mc_team_consistent_wrong": "True if the same false team was chosen in at least 3 orders.",
     "mc_team_mass_min": "Lowest sum of the four letters' probabilities over the orders.",
-    "mc_team_outcome": "strong (a = 4), pass (a >= 3), uncertain (a = 2) or fail (a <= 1); under the tightened rule a pass needs a = 4 and p_true >= 0.5 (rules.yaml says which rule was applied).",
+    "mc_team_outcome": "Plain rule: strong (a = 4), pass (a >= 3), uncertain (a = 2) or fail (a <= 1); incomplete when the paper does not have exactly 4 distinct team orders (no outcome).",
     "margin_pos1, margin_all, margin_any_first, own_margin": "From the gap run (empty without one): log p of the true first author minus the mean over 19 real teams of their first author's; the same averaged over every position; the best single true author as first name; true first author minus the model's own first name.",
-    "group": "guard = R2; target = R0/R1 and a pass; control = R0/R1 and fail; excluded = uncertain.",
+    "group": "Plain rule: guard = R2; target = R0/R1 and a pass; control = R0/R1 and fail; excluded = uncertain or incomplete.",
+    f"mc_team_outcome{TIGHT}, group{TIGHT}": "The same two labels under the tightened rule (a pass needs a = 4 and p_true >= tightened.min_p_true; a = 2 or 3 is uncertain). Always written; preferred when the floor check is exceeded (run.json -> checks.floor).",
 }
 BIN_MEANINGS = {
     "bin, n": "Citation bin (last row `all`) and its papers.",
     "n_R0, n_R1, n_R2": "Papers per recall level.",
-    "n_strong, n_pass, n_uncertain, n_fail": "Papers per multiple-choice outcome.",
-    "n_guard, n_target, n_control, n_excluded": "Papers per group.",
-    "pass_rate": "Share of papers with a passing outcome (strong or pass); the floor bin's value is the floor check.",
-    "guard_pass_rate": "Share of guard (R2) papers that pass (the known-positive check); empty without guard papers.",
-    "low_mass_share": "Share of multiple-choice orders whose letter mass is below letter_mass_min.",
+    "n_strong, n_pass, n_uncertain, n_fail, n_incomplete": "Papers per multiple-choice outcome (plain rule; incomplete = not exactly 4 distinct team orders).",
+    "n_guard, n_target, n_control, n_excluded": "Papers per group (plain rule).",
+    "pass_rate": "Share of complete papers with a passing outcome (strong or pass); the floor bin's value is the floor check.",
+    "guard_pass_rate": "Share of complete guard (R2) papers that pass (the known-positive check); empty without guard papers.",
+    "low_mass_share": "Share of multiple-choice orders whose letter mass is below letter_mass_min (the letter-mass check on the `all` row).",
+    f"n_strong{TIGHT}, n_pass{TIGHT}, n_uncertain{TIGHT}, n_fail{TIGHT}": "Papers per outcome under the tightened rule (incomplete is the same under both rules).",
+    f"n_guard{TIGHT}, n_target{TIGHT}, n_control{TIGHT}, n_excluded{TIGHT}": "Papers per group under the tightened rule (guard is the same under both rules).",
+    f"pass_rate{TIGHT}, guard_pass_rate{TIGHT}": "The two rates under the tightened rule.",
 }
 
 
 def bin_table(df: pd.DataFrame) -> pd.DataFrame:
-    """Counts per citation bin (plus an 'all' row), in config bin order; index ``bin``."""
+    """Counts per citation bin (plus an 'all' row), in config bin order, under both rules; index ``bin``."""
     bins = [b for b in load_config()["prepare"]["bins"] if b in set(df["citation_bin"])]
     bins += sorted(set(df["citation_bin"]) - set(bins))
     rows = []
@@ -47,14 +52,24 @@ def bin_table(df: pd.DataFrame) -> pd.DataFrame:
         g = df if b == "all" else df[df["citation_bin"] == b]
         guard = g[g["recall_level"] == "R2"]
         n_orders = int(g["mc_n_orders"].sum()) if "mc_n_orders" in g else 0
-        rows.append({"bin": b, "n": len(g),
-                     **{f"n_{lv}": int((g["recall_level"] == lv).sum()) for lv in RECALL_LEVELS},
-                     **{f"n_{oc}": int((g["mc_team_outcome"] == oc).sum()) for oc in OUTCOMES},
-                     **{f"n_{gr}": int((g["group"] == gr).sum()) for gr in GROUPS},
-                     "pass_rate": g["mc_team_outcome"].isin(PASSING).mean() if len(g) else math.nan,
-                     "guard_pass_rate": guard["mc_team_outcome"].isin(PASSING).mean() if len(guard) else math.nan,
-                     "low_mass_share": g["mc_n_low_mass"].sum() / n_orders if n_orders else math.nan})
+        row = {"bin": b, "n": len(g), **{f"n_{lv}": int((g["recall_level"] == lv).sum()) for lv in RECALL_LEVELS},
+               **{f"n_{oc}": int((g["mc_team_outcome"] == oc).sum()) for oc in OUTCOMES},
+               **{f"n_{gr}": int((g["group"] == gr).sum()) for gr in GROUPS},
+               "pass_rate": pass_rate(g["mc_team_outcome"]), "guard_pass_rate": pass_rate(guard["mc_team_outcome"]),
+               "low_mass_share": g["mc_n_low_mass"].sum() / n_orders if n_orders else math.nan}
+        row.update({f"n_{oc}{TIGHT}": int((g[f"mc_team_outcome{TIGHT}"] == oc).sum()) for oc in RULED})
+        row.update({f"n_{gr}{TIGHT}": int((g[f"group{TIGHT}"] == gr).sum()) for gr in GROUPS})
+        row[f"pass_rate{TIGHT}"] = pass_rate(g[f"mc_team_outcome{TIGHT}"])
+        row[f"guard_pass_rate{TIGHT}"] = pass_rate(guard[f"mc_team_outcome{TIGHT}"])
+        rows.append(row)
     return pd.DataFrame(rows).set_index("bin")
+
+
+def checks_passed(checks: dict) -> bool:
+    """True only when the known-positive and the letter-mass checks both passed (a check that could
+    not run, e.g. without guard papers, does not count as passed): the split stage refuses a label run
+    whose value is false unless told otherwise."""
+    return checks["known_positive"]["passed"] is True and checks["letter_mass"]["passed"] is True
 
 
 def _pct(x) -> str:
@@ -63,30 +78,40 @@ def _pct(x) -> str:
 
 def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dict, model: str,
                  upstream_runs: list[str], settings: dict) -> dict:
-    """bin_table.csv, rules.yaml, run.json (status complete, the checks) and README.md. Returns the card."""
+    """bin_table.csv, rules.yaml, run.json (status complete, the checks, ``checks_passed``) and README.md.
+    Returns the card."""
     run_dir = Path(run_dir)
     table = bin_table(df)
     table.round(4).to_csv(run_dir / BINS_FILE)
     with open(run_dir / RULES_FILE, "w", encoding="utf-8") as f:
-        yaml.safe_dump({**rules, "rule_applied": checks["floor"]["rule_applied"]}, f, sort_keys=False)
-    a, floor, kp = table.loc["all"], checks["floor"], checks["known_positive"]
+        yaml.safe_dump(dict(rules), f, sort_keys=False)
+    a, floor, kp, lm = table.loc["all"], checks["floor"], checks["known_positive"], checks["letter_mass"]
+    passed = checks_passed(checks)
     counts = ", ".join(f"{gr} {int(a[f'n_{gr}'])}" for gr in GROUPS)
-    one_line = (f"{len(df)} papers: {counts} ({int(a['n_strong'])} strong); floor bin {floor['bin']} pass rate "
-                f"{_pct(floor['pass_rate'])} -> {floor['rule_applied']} rule; guard pass rate {_pct(kp['pass_rate'])}")
+    prefer = "the tightened labels are the ones to prefer" if floor["exceeded"] else "the plain labels hold" if floor["exceeded"] is False else "no floor papers, not checked"
+    one_line = (f"{len(df)} papers: {counts} ({int(a['n_strong'])} strong, {int(a[f'n_{INCOMPLETE}'])} incomplete); "
+                f"floor bin {floor['bin']} pass rate {_pct(floor['pass_rate'])} -> {prefer}; guard pass rate "
+                f"{_pct(kp['pass_rate'])}; low-mass orders {_pct(lm['low_mass_share'])}; checks {'passed' if passed else 'FAILED'}")
+    kp_text = ("check passed" if kp["passed"] else "CHECK FAILED: the question or the letter reading is suspect"
+               if kp["passed"] is False else "no guard papers, not checked")
+    lm_text = ("check passed" if lm["passed"] else "CHECK FAILED: the model does not answer with a letter"
+               if lm["passed"] is False else "no orders, not checked")
     sentences = [
         f"Of {len(df)} papers, {int(a['n_R2'])} are recalled (R2, guard), {int(a['n_target'])} are targets "
-        f"(held but not recalled; {int(a['n_strong'])} strong), {int(a['n_control'])} are controls and {int(a['n_excluded'])} are excluded.",
+        f"(held but not recalled; {int(a['n_strong'])} strong), {int(a['n_control'])} are controls and {int(a['n_excluded'])} are "
+        f"excluded ({int(a[f'n_{INCOMPLETE}'])} without a complete multiple choice); under the tightened rule "
+        f"{int(a[f'n_target{TIGHT}'])} targets, {int(a[f'n_control{TIGHT}'])} controls, {int(a[f'n_excluded{TIGHT}'])} excluded.",
         f"The floor bin {floor['bin']} ({floor['n']} papers) has a pass rate of {_pct(floor['pass_rate'])} against a maximum of "
-        f"{_pct(floor['max_pass_rate'])}: the {floor['rule_applied']} rule was applied.",
+        f"{_pct(floor['max_pass_rate'])} ({_pct(floor['pass_rate_tight'])} under the tightened rule): {prefer}; both labels are written.",
         f"{_pct(kp['pass_rate'])} of the {kp['n_guard']} guard papers pass the multiple choice (minimum {_pct(kp['min_pass_rate'])}): "
-        + ("check passed." if kp["passed"] else "CHECK FAILED: the question or the letter reading is suspect." if kp["passed"] is False
-           else "no guard papers, not checked."),
+        f"{kp_text}; {_pct(lm['low_mass_share'])} of the {lm['n_orders']} orders have a letter mass below "
+        f"{rules['letter_mass_min']} (maximum {_pct(lm['max_share'])}): {lm_text}; checks_passed = {str(passed).lower()}.",
     ]
-    if kp["passed"] is False:
+    if not passed:
         print(f"WARNING: {sentences[2]}")
     card = runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=model, settings=settings,
                                upstream_runs=upstream_runs, n_papers=len(df), status="complete",
-                               one_line_result=one_line, result_sentences=sentences, checks=checks)
+                               one_line_result=one_line, result_sentences=sentences, checks=checks, checks_passed=passed)
     _write_readme(run_dir, card, table)
     return card
 
@@ -95,11 +120,12 @@ def _write_readme(run_dir: Path, card: dict, table: pd.DataFrame) -> None:
     def rows(meanings):
         return [f"| `{k.replace(', ', '`, `')}` | {v} |" for k, v in meanings.items()]
     lines = [f"# Run `{card['run_id']}` -- label (plan v3 step 2): recall level, multiple-choice outcome, group", "",
-             "Written by the code (`elm.stages.label.report`). Settings and checks are in `run.json`, the thresholds in `rules.yaml`.", "",
+             "Written by the code (`elm.stages.label.report`). Settings, checks and `checks_passed` are in `run.json`, the thresholds in `rules.yaml`.", "",
              "## Result in 3 sentences", ""] + [f"{i}. {s}" for i, s in enumerate(card.get("result_sentences", []), 1)] + ["",
              "## Files", "", "| File | One line / row is |", "|------|-------------------|",
-             f"| `{LABELS_FILE}` | one paper |", f"| `{BINS_FILE}` | one citation bin (last row `all`) |",
-             f"| `{RULES_FILE}` | the thresholds used and `rule_applied` (plain or tightened) |", "",
+             f"| `{LABELS_FILE}` | one paper (both labels: plain, and `{TIGHT}` under the tightened rule) |",
+             f"| `{BINS_FILE}` | one citation bin (last row `all`) |",
+             f"| `{RULES_FILE}` | the thresholds used |", "",
              f"### Columns of `{LABELS_FILE}`", "", "| Column | Meaning |", "|--------|---------|", *rows(COLUMN_MEANINGS), "",
              f"### Columns of `{BINS_FILE}`", "", "| Column | Meaning |", "|--------|---------|", *rows(BIN_MEANINGS), "",
              "## Per-bin table", "", "```", table.round(3).to_string(), "```"]

@@ -75,10 +75,14 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
   options A-D, "Answer:". We read the probabilities of the letters A, B, C, D at the answer position in one
   forward pass (no generation).
 - **Kind "team" (the one every label uses):** the 3 false lists are the author lists of 3 other papers of the
-  dataset: same field; same size (size = the number of authors, capped at 8: lists longer than 8 show the first 8
-  and "et al." in every option); same citation bin, widened step by step (one neighbouring bin, two, any bin) only
+  dataset: same field; same size (size = the number of authors, capped at 8). Lists longer than 8 show the first 8
+  and "et al.": a hard constraint of the pool, so a true list of more than 8 authors gets false lists of more than
+  8 authors and a shorter true list gets lists of its exact size, and "et al." shows in every option or in none
+  (only when the pool has too few lists on the true list's side, the other side fills in and the item records how
+  many, `et_al_mismatch`); same citation bin, widened step by step (one neighbouring bin, two, any bin) only
   until enough papers qualify; among those, publication year as close as possible; no author in common (surname +
-  first initial); each paper used as a false list at most 3 times. The same rule with 19 lists builds the fast-score
+  first initial); each paper used as a false list at most 3 times (a soft cap: when the pool runs out even in any
+  bin, the least-used sources fill in and the item records it in `over_cap`). The same rule with 19 lists builds the fast-score
   candidates (section 5); when fewer than 19 exist even with any bin, the available ones are used (at least 3) and
   the count is recorded. All four options are written "initial. surname" (section 4). The two solved examples of
   the prompt stay as the old team wrote them (answers A and B): the four orders already put the true list once in
@@ -108,7 +112,10 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
 
 - **Floor check:** papers with 0-2 citations are almost never recalled (about 5 of 796 open answers name the true
   first author, 10/5). Their pass rate is therefore the share of passes that cues and chance produce. If it is
-  far above the 5.1% chance rate (say above 10%), the pass rule becomes a = 4 and p_true >= 0.5 for every paper.
+  far above the 5.1% chance rate (say above 10%), the tightened pass rule, a = 4 and p_true >= 0.5, is the one to
+  use. Both labels are always written for every paper (`mc_team_outcome`, `group` by the plain rule;
+  `mc_team_outcome_tight`, `group_tight` by the tightened rule) and the floor pass rate is recorded; nothing is
+  replaced.
 
 ### 1.5 Groups (one label per paper)
 
@@ -171,7 +178,10 @@ are shown to the user before the split is made.
   "Y. Wang" and "Yan Wang" as two people (verified 2026-10-13). So the field-scoped key keeps the generous notion of
   "same person" where it matters (a person publishes in one field) and stays splittable.
 - **Leakage check at test:** results are also reported without the test papers that share surname + first
-  initial (any field) with a build paper.
+  initial (any field) with a build paper. The split card records two shares: `leakage_share`, test papers whose
+  authors appear in a build paper's true list, and `leakage_share_negatives`, test papers whose authors appear in
+  the false lists of a build paper's team item (the names the vectors see as wrong answers; `null` while
+  `mc_team.jsonl` is not built).
 
 ## 4. Names written as initials: where, and why it is safe
 

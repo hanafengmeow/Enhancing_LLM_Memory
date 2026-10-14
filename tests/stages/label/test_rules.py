@@ -1,5 +1,5 @@
 """The label rules of plan v3 on toy tables (elm.stages.label.rules): every branch, the mass rule,
-the floor tightening and the known-positive check."""
+the completeness of the orders, both labels, the floor check, the known-positive and letter-mass checks."""
 
 import math
 
@@ -24,6 +24,7 @@ def test_mc_team_summary_counts_orders_margins_and_the_mass_rule(toy):
     assert s["mc_team_a"] == 3 and s["mc_team_p_true"] == pytest.approx(0.625) and s["mc_team_p_min"] == 0.3
     assert s["mc_team_margin"] == pytest.approx((0.5 + 0.3 - 0.2 + 0.85) / 4)
     assert s["mc_team_consistent_wrong"] is False and s["mc_n_orders"] == 4 and s["mc_n_low_mass"] == 0
+    assert s["mc_orders_complete"] is True
     # an order with letter mass below the minimum is not won, even if the true letter is the likeliest
     low = rules.mc_team_summary(toy.mc_rows("p", [0.7, 0.6, 0.8, 0.3], [0.2, 0.3, 0.1, 0.5], mass=[0.95, 0.95, 0.4, 0.95]), 0.5)
     assert low["mc_team_a"] == 2 and low["mc_n_low_mass"] == 1 and low["mc_team_mass_min"] == 0.4
@@ -40,7 +41,19 @@ def test_mc_team_summary_counts_orders_margins_and_the_mass_rule(toy):
     # no probabilities at all: nothing won, means empty
     none = rules.mc_team_summary([{**r, "probs": None} for r in rows], 0.5)
     assert none["mc_team_a"] == 0 and math.isnan(none["mc_team_p_true"]) and math.isnan(none["mc_team_mass_min"])
-    assert rules.mc_team_summary([], 0.5)["mc_n_orders"] == 0
+    assert rules.mc_team_summary([], 0.5)["mc_n_orders"] == 0 and rules.mc_team_summary([], 0.5)["mc_orders_complete"] is False
+
+
+def test_orders_are_complete_only_with_exactly_four_distinct_order_indexes(toy):
+    rows = toy.mc_rows("p", [0.9] * 4, [0.05] * 4)
+    assert rules.orders_complete(rows) is True
+    assert rules.orders_complete(rows[:3]) is False                                  # fewer
+    assert rules.orders_complete(rows + rows[:1]) is False                           # more, a duplicate
+    assert rules.orders_complete(rows[:3] + [{**rows[3], "order_index": 0}]) is False   # four rows, a duplicate
+    assert rules.orders_complete(rows[:3] + [{**rows[3], "order_index": None}]) is False
+    assert rules.orders_complete([{**r, "order_index": r["order_index"] + 10} for r in rows]) is True   # any four distinct
+    assert rules.mc_team_summary(rows[:3], 0.5)["mc_orders_complete"] is False
+    assert rules.mc_team_summary(rows[:3], 0.5)["mc_team_a"] == 3                    # the other numbers are still kept
 
 
 def test_outcome_plain_and_tightened():
@@ -49,6 +62,7 @@ def test_outcome_plain_and_tightened():
     assert rules.outcome(4, 0.4, R, tightened=True) == "uncertain"       # a = 4 but p_true below 0.5
     assert rules.outcome(4, math.nan, R, tightened=True) == "uncertain"
     assert rules.outcome(4, math.nan, R) == "strong"                     # the plain rule ignores p_true
+    assert rules.outcome(4, 0.9, R, complete=False) == rules.outcome(4, 0.9, R, tightened=True, complete=False) == "incomplete"
 
 
 def test_groups():
@@ -56,47 +70,80 @@ def test_groups():
     assert rules.group("R0", "pass") == TARGET and rules.group("R1", "strong") == TARGET
     assert rules.group("R0", "fail") == CONTROL and rules.group("R1", "fail") == CONTROL
     assert rules.group("R0", "uncertain") == EXCLUDED
+    assert rules.group("R2", "incomplete") == rules.group("R0", "incomplete") == EXCLUDED
 
 
-def _table(floor_a, other_a=(4, 3, 2, 1, 4), p_true=0.9):
+def _table(floor_a, other_a=(4, 3, 2, 1, 4), p_true=0.9, complete=True):
     rows = [{"paper_id": f"f{i}", "citation_bin": "0-2", "recall_level": "R0", "mc_team_a": a, "mc_team_p_true": p_true}
             for i, a in enumerate(floor_a)]
     rows += [{"paper_id": f"o{i}", "citation_bin": "513-1024", "recall_level": "R2" if i == 4 else "R0",
               "mc_team_a": a, "mc_team_p_true": p_true} for i, a in enumerate(other_a)]
+    for r in rows:
+        r.update({"mc_orders_complete": complete, "mc_n_orders": 4, "mc_n_low_mass": 0})
     return pd.DataFrame(rows)
 
 
-def test_floor_check_keeps_the_plain_rule_when_the_floor_bin_rarely_passes():
-    df, checks = rules.apply_rules(_table([4] + [0] * 19), R)                # 1 of 20 = 5%
-    assert checks["floor"] == {"bin": "0-2", "n": 20, "pass_rate": 0.05, "max_pass_rate": 0.1, "tightened": False, "rule_applied": "plain"}
-    assert list(df.set_index("paper_id").loc[["o0", "o1", "o2", "o3"], "mc_team_outcome"]) == ["strong", "pass", "uncertain", "fail"]
-    assert list(df.set_index("paper_id").loc[["o0", "o1", "o2", "o3", "o4"], "group"]) == [TARGET, TARGET, EXCLUDED, CONTROL, GUARD]
+def test_both_labels_are_written_and_the_floor_check_only_records_its_rate():
+    df, checks = rules.apply_rules(_table([4] + [0] * 19), R)                # 1 of 20 = 5%: the plain labels hold
+    assert checks["floor"] == {"bin": "0-2", "n": 20, "pass_rate": 0.05, "max_pass_rate": 0.1, "exceeded": False,
+                               "pass_rate_tight": 0.05}
+    s = df.set_index("paper_id")
+    assert list(s.loc[["o0", "o1", "o2", "o3"], "mc_team_outcome"]) == ["strong", "pass", "uncertain", "fail"]
+    assert list(s.loc[["o0", "o1", "o2", "o3", "o4"], "group"]) == [TARGET, TARGET, EXCLUDED, CONTROL, GUARD]
+    assert list(s.loc[["o0", "o1", "o2", "o3"], "mc_team_outcome_tight"]) == ["strong", "uncertain", "uncertain", "fail"]
+    assert list(s.loc[["o0", "o1", "o2", "o3", "o4"], "group_tight"]) == [TARGET, EXCLUDED, EXCLUDED, CONTROL, GUARD]
     assert checks["known_positive"] == {"n_guard": 1, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
+    assert checks["letter_mass"] == {"n_orders": 100, "low_mass_share": 0.0, "max_share": 0.1, "passed": True}
+    assert checks["incomplete"] == {"n": 0}
 
 
-def test_floor_check_tightens_every_label_when_the_floor_bin_passes_too_often():
+def test_an_exceeded_floor_check_relabels_nobody_the_tight_columns_are_there_either_way():
     df, checks = rules.apply_rules(_table([4, 3, 0, 0, 0], other_a=(4, 3, 4, 1, 4), p_true=0.6), R)   # 40% > 10%
-    assert checks["floor"]["tightened"] is True and checks["floor"]["rule_applied"] == "tightened"
-    out = df.set_index("paper_id")["mc_team_outcome"]
-    assert out["f0"] == "strong" and out["f1"] == "uncertain"           # a = 3 no longer passes
-    assert out["o0"] == "strong" and out["o1"] == "uncertain" and out["o3"] == "fail"
-    low = _table([4, 0, 0, 0, 0], other_a=(4,), p_true=0.3)             # a = 4 but p_true 0.3: uncertain, excluded
+    assert checks["floor"]["exceeded"] is True and checks["floor"]["pass_rate"] == 0.4 and checks["floor"]["pass_rate_tight"] == 0.2
+    assert "tightened" not in checks["floor"] and "rule_applied" not in checks["floor"]
+    s = df.set_index("paper_id")
+    assert s.loc["f1", "mc_team_outcome"] == "pass" and s.loc["f1", "group"] == TARGET          # plain: unchanged
+    assert s.loc["f1", "mc_team_outcome_tight"] == "uncertain" and s.loc["f1", "group_tight"] == EXCLUDED
+    assert s.loc["o0", "mc_team_outcome_tight"] == "strong" and s.loc["o3", "mc_team_outcome_tight"] == "fail"
+    low = _table([4, 0, 0, 0, 0], other_a=(4,), p_true=0.3)             # a = 4 but p_true 0.3: tight = uncertain, excluded
     df2, _ = rules.apply_rules(low, R)
-    assert set(df2["mc_team_outcome"]) == {"uncertain", "fail"} and df2.set_index("paper_id").loc["o0", "group"] == EXCLUDED
+    s2 = df2.set_index("paper_id")
+    assert s2.loc["o0", ["mc_team_outcome", "group"]].tolist() == ["strong", TARGET]
+    assert s2.loc["o0", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", EXCLUDED]
 
 
-def test_known_positive_check_fails_when_guard_papers_do_not_pass_and_is_skipped_without_them():
+def test_incomplete_papers_are_excluded_under_both_rules_and_left_out_of_the_rates():
+    t = _table([4, 4, 0, 0], other_a=(4, 4, 4, 1, 4))
+    t.loc[t["paper_id"].isin(["f0", "o0", "o4"]), "mc_orders_complete"] = False   # a floor pass, a target, the guard
+    df, checks = rules.apply_rules(t, R)
+    s = df.set_index("paper_id")
+    for pid in ("f0", "o0", "o4"):
+        assert s.loc[pid, ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", EXCLUDED] * 2
+    assert checks["incomplete"] == {"n": 3}
+    assert checks["floor"]["n"] == 4 and checks["floor"]["pass_rate"] == pytest.approx(1 / 3)   # f1 of f1, f2, f3
+    assert checks["known_positive"] == {"n_guard": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
+
+
+def test_known_positive_and_letter_mass_checks_fail_or_are_skipped():
     t = _table([0] * 10, other_a=(1, 1, 4))
     t.loc[t["paper_id"].isin(["o0", "o1", "o2"]), "recall_level"] = "R2"
     _, checks = rules.apply_rules(t, R)
     assert checks["known_positive"]["pass_rate"] == pytest.approx(1 / 3) and checks["known_positive"]["passed"] is False
     _, checks = rules.apply_rules(_table([0] * 3, other_a=(1,)), R)
     assert checks["known_positive"] == {"n_guard": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
-    _, checks = rules.apply_rules(_table([], other_a=(4,)), R)             # no floor papers: cannot tighten
-    assert checks["floor"]["pass_rate"] is None and checks["floor"]["tightened"] is False
+    _, checks = rules.apply_rules(_table([], other_a=(4,)), R)             # no floor papers: nothing to compare
+    assert checks["floor"]["pass_rate"] is None and checks["floor"]["exceeded"] is None
+    t = _table([0] * 4, other_a=(4,))
+    t["mc_n_low_mass"] = [1, 0, 0, 0, 0]                                   # 1 of 20 orders = 5%: fine
+    assert rules.apply_rules(t, R)[1]["letter_mass"] == {"n_orders": 20, "low_mass_share": 0.05, "max_share": 0.1, "passed": True}
+    t["mc_n_low_mass"] = [4, 0, 0, 0, 0]                                   # 20%: failed
+    assert rules.apply_rules(t, R)[1]["letter_mass"]["passed"] is False
+    t["mc_n_orders"] = 0
+    assert rules.apply_rules(t, R)[1]["letter_mass"] == {"n_orders": 0, "low_mass_share": None, "max_share": 0.1, "passed": None}
 
 
 def test_load_rules_merges_base_yaml_over_the_defaults():
     r = rules.load_rules()
     assert set(r) == set(R) and set(r["tightened"]) == {"min_orders", "min_p_true"}
+    assert 0 < r["low_mass_max_share"] < 1
     assert r["pass_min_orders"] <= r["strong_orders"] and 0 < r["floor_max_pass_rate"] < 1

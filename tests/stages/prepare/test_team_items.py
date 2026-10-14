@@ -22,7 +22,7 @@ GIVEN = ["Ann", "Bob", "Cy"]
 def paper(i: int, k: int = 2, bin="b1", year=2000):
     team = chr(65 + i)
     return {"paper_id": f"p{i}", "title": f"T{i}", "field": "f", "citation_bin": bin, "year": year,
-            "authors": [f"{GIVEN[j]} {team}{chr(97 + j)}" for j in range(k)]}
+            "authors": [f"{GIVEN[j % len(GIVEN)]} {team}{chr(97 + j)}" for j in range(k)]}
 
 
 def test_orders_are_a_williams_square():
@@ -53,12 +53,44 @@ def test_toy_build():
         assert len(set(cand["sources"])) == len(cand["sources"]) == cand["n_lists"] == 7   # 6 other 2-author papers
         assert cand["author_first"] == [[a] for a in it["options"][0]]
         assert 0 <= it["over_cap"] <= N_FALSE and it["bin_window"] in (0, 1, 2, 3)
+        assert it["et_al_mismatch"] == cand["et_al_mismatch"] == 0                      # no list is over the cap
     assert items[0]["bin_window"] == 1 and items[0]["over_cap"] == 0        # p7: b0 has no source, b1 has six
     assert items[1]["bin_window"] == 0                                      # p0: its own bin suffices
     uses = Counter(s for it in items for s in it["false_sources"])          # 21 uses over 6 sources: the cap
     assert max(uses.values()) <= REUSE_CAP + max(it["over_cap"] for it in items)   # is passed only with over_cap
     assert sum(it["over_cap"] for it in items) == sum(max(0, n - REUSE_CAP) for n in uses.values())
     assert (items, candidates, skipped) == build_team_items(papers, papers, BINS, seed=42)   # deterministic
+
+
+def test_candidate_lists_are_distinct_as_lists_of_names():
+    # p1 and p9 carry the same team (twins); p2 and p8 too. Each team may appear once among the 20
+    # lists, whichever paper carries it, and the extras skip the question's lists by name.
+    papers = [paper(i, year=2000 + i) for i in range(8)]
+    twins = [{**paper(1, year=2010), "paper_id": "p9"}, {**paper(2, year=2011), "paper_id": "p8"}]
+    papers = papers[:8] + twins
+    items, candidates, skipped = build_team_items(papers, papers, BINS, seed=42)
+    assert skipped == []
+    for it, cand in zip(items, candidates):
+        lists = [tuple(lst) for lst in cand["lists"]]
+        assert len(set(lists)) == len(lists) == cand["n_lists"]
+        assert len(set(cand["sources"])) == len(cand["sources"])
+        assert cand["n_lists"] <= 1 + 7                       # 8 distinct teams other than the paper's own
+    me = candidates[0]
+    assert me["n_lists"] == 8 and sorted(len(lst) for lst in me["lists"]) == [2] * 8
+
+
+def test_a_long_true_list_gets_long_false_lists_and_records_a_mismatch():
+    long_ = [paper(i, k=12, year=2000 + i) for i in range(2)]               # two 12-author papers: one source each
+    eight = [paper(i, k=8, year=2000 + i) for i in range(2, 6)]             # four 8-author papers
+    items, candidates, skipped = build_team_items(long_ + eight, long_ + eight, BINS, seed=42)
+    assert skipped == []
+    by_id = {it["paper_id"]: it for it in items}
+    assert by_id["p0"]["false_sources"][0] == "p1" and by_id["p0"]["et_al_mismatch"] == 2
+    assert [len(o) for o in by_id["p0"]["options"]] == [12, 12, 8, 8]
+    assert by_id["p2"]["et_al_mismatch"] == 0 and all(len(o) == 8 for o in by_id["p2"]["options"])
+    c = {c["paper_id"]: c for c in candidates}
+    assert c["p0"]["et_al_mismatch"] == 2 + 2 and c["p0"]["n_lists"] == 6         # every other paper, once
+    assert c["p2"]["et_al_mismatch"] == 2 and c["p2"]["n_lists"] == 6
 
 
 @pytest.mark.skipif(not (prepared_dir() / PAPERS_FILE).exists(), reason="data/prepared is empty")
@@ -72,4 +104,6 @@ def test_write_team_items_on_five_real_papers(tmp_dir, capsys):
         assert tuple(it) == TEAM_ITEM_KEYS and tuple(c) == CANDIDATE_KEYS and it["paper_id"] == c["paper_id"]
         assert c["n_lists"] == len(c["lists"]) == 1 + N_CANDIDATES and c["lists"][:4] == it["options"]
         assert all(len(o) == len(it["options"][0]) for o in it["options"] if len(it["options"][0]) <= 8)
+        assert all((len(o) > 8) == (len(it["options"][0]) > 8) for o in it["options"]) or it["et_al_mismatch"]
+        assert len({tuple(lst) for lst in c["lists"]}) == c["n_lists"]
     assert "papers: 5 | items: 5" in capsys.readouterr().out

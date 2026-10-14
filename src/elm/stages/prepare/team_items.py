@@ -7,6 +7,12 @@ name "initial. surname" (authorship/names.py), and the four Williams orders in w
 asked: the true list sits once in each position and each option follows each other option once.
 One candidate row per paper: the true list, the item's three false lists, sixteen more by the same rule
 without the reuse cap, and each true author alone as a one-name list (the order-free first-name margin).
+The candidate lists are distinct as lists of names (not only by source paper): a team that another paper
+carries too appears once, and sources are drawn until 19 distinct false lists exist or the pool is
+exhausted (``n_lists`` records how many there are). The reuse cap of the question's false lists is soft:
+at most 3 uses per paper, filled from the least-used sources when the pool runs out, recorded in
+``over_cap``. "et al." is a hard constraint: a long true list (more than 8 authors) gets long false lists
+and a short one short ones; ``et_al_mismatch`` counts the lists for which the pool could not meet it.
 """
 
 from __future__ import annotations
@@ -17,7 +23,7 @@ from pathlib import Path
 
 from ...authorship.distractors import REAL_TEAM
 from ...authorship.distractors.real_team import WINDOW_NAMES, WINDOWS, build, make_pool
-from ...authorship.names import FORMAT, initial_surname
+from ...authorship.names import FORMAT, LIST_CAP, initial_surname
 from ...authorship.papers import load_candidate_papers, mc_file_name
 from ...common.config import load_config, prepared_dir
 from ...common.files import spaced_indexes, write_jsonl
@@ -33,8 +39,9 @@ ORDERS = ((0, 1, 3, 2), (1, 2, 0, 3), (2, 3, 1, 0), (3, 0, 2, 1))
 
 # Keys of one line of mc_team.jsonl and of candidates.jsonl (explained in README.md, "Metrics").
 TEAM_ITEM_KEYS = ("paper_id", "kind", "options", "correct_index", "false_sources", "orders", "format",
-                  "bin_window", "over_cap")
-CANDIDATE_KEYS = ("paper_id", "lists", "sources", "author_first", "format", "n_lists", "bin_window")
+                  "bin_window", "over_cap", "et_al_mismatch")
+CANDIDATE_KEYS = ("paper_id", "lists", "sources", "author_first", "format", "n_lists", "bin_window",
+                  "et_al_mismatch")
 
 
 def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str],
@@ -44,6 +51,7 @@ def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str]
     Returns (items, candidates, skipped): ``skipped`` holds the papers whose field and list size give
     fewer than N_FALSE sources even in any bin; they get no item and no candidates. The reuse cap is
     counted over the chosen papers in their order (file order), the random tie-breaks are seeded per paper.
+    The extra candidates exclude the question's sources by id and the question's four lists by name.
     """
     pool = make_pool(all_papers, bins)
     used: Counter = Counter()
@@ -54,19 +62,22 @@ def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str]
         if len(question.lists) < N_FALSE:
             skipped.append(paper["paper_id"])
             continue
-        extra = build(paper, pool, N_CANDIDATES - N_FALSE, rng, exclude=set(question.sources))
         true = [initial_surname(a) for a in paper["authors"]]
+        extra = build(paper, pool, N_CANDIDATES - N_FALSE, rng, exclude=set(question.sources),
+                      exclude_lists=[true, *question.lists])
         items.append({
             "paper_id": paper["paper_id"], "kind": KIND, "options": [true, *question.lists],
             "correct_index": 0, "false_sources": question.sources, "orders": [list(o) for o in ORDERS],
             "format": FORMAT, "bin_window": question.window, "over_cap": question.over_cap,
+            "et_al_mismatch": question.et_al_mismatch,
         })
         lists = [true, *question.lists, *extra.lists]
+        assert len({tuple(lst) for lst in lists}) == len(lists), f"{paper['paper_id']}: candidate lists repeat"
         candidates.append({
             "paper_id": paper["paper_id"], "lists": lists,
             "sources": [paper["paper_id"], *question.sources, *extra.sources],
             "author_first": [[a] for a in true], "format": FORMAT, "n_lists": len(lists),
-            "bin_window": extra.window,
+            "bin_window": extra.window, "et_al_mismatch": question.et_al_mismatch + extra.et_al_mismatch,
         })
     return items, candidates, skipped
 
@@ -89,13 +100,17 @@ def write_team_items(limit: int | None = None, out_dir: str | Path | None = None
 
 
 def print_report(items: list[dict], candidates: list[dict], skipped: list[str], n_chosen: int) -> None:
-    """How far the bins had to widen, the cap overruns, the short candidate rows, one example."""
+    """How far the bins had to widen, the cap overruns, the "et al." mismatches, the short candidate rows, one example."""
     print(f"papers: {n_chosen} | items: {len(items)} | without {N_FALSE} false lists (left out): {len(skipped)}")
     by_window = Counter(it["bin_window"] for it in items)
     print("the question's false lists found in: " + ", ".join(f"{WINDOW_NAMES[w]}: {by_window[w]}" for w in WINDOWS))
     over = [it for it in items if it["over_cap"]]
     print(f"items with a false list from a source over the reuse cap: {len(over)} "
           f"({sum(it['over_cap'] for it in over)} lists)")
+    mismatch = [it for it in items if it["et_al_mismatch"]]
+    print(f"items with a false list on the other side of the {LIST_CAP}-name cap (\"et al.\" not uniform): "
+          f"{len(mismatch)} ({sum(it['et_al_mismatch'] for it in mismatch)} lists); candidate rows: "
+          f"{sum(1 for c in candidates if c['et_al_mismatch'])}")
     by_window = Counter(c["bin_window"] for c in candidates)
     print("the extra candidates found in: " + ", ".join(f"{WINDOW_NAMES[w]}: {by_window[w]}" for w in WINDOWS)
           + f", none: {by_window[None]}")

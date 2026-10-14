@@ -1,30 +1,22 @@
 """Blocks: papers whose authors share a key stay in one part of the split, so the same person never
-sits in build and in test. Key = surname + first initial + field ("wang_y|biology"; plan_v3.md
-section 3, decided by the user on 2026-10-14). The leakage check uses the key without the field."""
+sits in build and in test. Key = ``names.author_key`` (surname + first initial, the matcher's rule; the
+one key of the project) + field ("wang_y|biology"; plan_v3.md section 3, decided by the user on
+2026-10-14). The leakage checks use the key without the field."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
-from unidecode import unidecode
+from ...authorship.names import author_key
 
 KEY_NAME = "surname_initial_field"
 
 
-def name_key(name: str) -> str:
-    """``"Yan Wang"``, ``"Y. Wang"`` -> ``"wang_y"``: the last word is the surname, the first letter of the
-    first word the initial; accents are folded and punctuation dropped the way the grading matcher
-    does it (``"Garcia-Tasende"`` -> ``garciatasende``). A one-word name gives ``"wang_"``."""
-    words = "".join(c for c in unidecode(name) if c.isalpha() or c.isspace()).lower().split()
-    if not words:
-        return ""
-    return f"{words[-1]}_{words[0][0] if len(words) > 1 else ''}"
-
-
 def author_keys(authors: list[str], field: str | None) -> set[str]:
-    """The keys of a paper's authors, scoped to its field (``"wang_y|biology"``); ``field=None`` leaves
-    the field out (the leakage check)."""
-    keys = {k for k in map(name_key, authors) if k}
+    """The ``author_key`` of a paper's authors, scoped to its field (``"wang_y|biology"``); ``field=None``
+    leaves the field out (the leakage checks). A name without letters gives no key."""
+    keys = {k for k in map(author_key, authors) if k and k != "_"}
     return {f"{k}|{field}" for k in keys} if field is not None else keys
 
 
@@ -61,10 +53,13 @@ def find_blocks(keys_of: dict[str, set[str]]) -> dict[str, int]:
 
 
 def leakage_share(part_of: dict[str, str], keys_of: dict[str, set[str]], source: str = "build",
-                  target: str = "test") -> float:
-    """The share of ``target`` papers that share a key (surname + initial, any field when ``keys_of``
-    was built without the field) with a ``source`` paper. NaN without target papers."""
-    source_keys = set().union(*(keys_of[p] for p, part in part_of.items() if part == source)) if part_of else set()
+                  target: str = "test", source_keys_of: Callable[[str], set[str]] | None = None) -> float:
+    """The share of ``target`` papers whose authors (``keys_of``, surname + initial, any field when it
+    was built without the field) share a key with a ``source`` paper. The source papers' keys are their
+    authors too (``keys_of``), or whatever ``source_keys_of(paper_id)`` returns: the names of their
+    false lists for the negatives share (plan_v3.md section 3). NaN without target papers."""
+    get = source_keys_of or keys_of.__getitem__
+    source_keys = set().union(*(get(p) for p, part in part_of.items() if part == source)) if part_of else set()
     targets = [p for p, part in part_of.items() if part == target]
     if not targets:
         return math.nan
