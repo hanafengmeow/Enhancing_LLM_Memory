@@ -1,0 +1,109 @@
+"""real_team: the false lists are real author lists of other papers (elm.authorship.distractors.real_team)."""
+
+import random
+from collections import Counter
+
+from elm.authorship.distractors.real_team import ANY_BIN, REUSE_CAP, WINDOWS, build, make_pool
+from elm.authorship.names import LIST_CAP
+
+BINS = ["b0", "b1", "b2", "b3", "b4"]
+GIVEN = ["Ann", "Bob", "Cy", "Dee", "Eve", "Fay", "Gus", "Hal", "Ian", "Jo", "Kim", "Lou"]
+
+
+def names(team: str, k: int) -> list[str]:
+    """k names whose keys ("xa_a", "xb_b", ...) are shared with no other team's."""
+    return [f"{GIVEN[j]} {team}{chr(97 + j)}" for j in range(k)]
+
+
+def paper(pid, authors, bin="b2", year=2000, field="f"):
+    return {"paper_id": pid, "field": field, "citation_bin": bin, "year": year, "authors": authors}
+
+
+ME = paper("me", ["Ann Adams", "Bob Brown"])
+SAME_BIN = [paper("q1", names("Q", 2), year=1999), paper("q2", names("R", 2), year=2005),
+            paper("q3", names("S", 2), year=2000), paper("q4", names("T", 2), year=1990)]
+UNFIT = [paper("shared", ["A. Adams", "Kim Kay"]),           # shares a key with the true list
+         paper("field", names("U", 2), field="g"),           # another field
+         paper("size", names("V", 3))]                       # another list size
+NEAR = [paper("n1", names("W", 2), bin="b1"), paper("n3", names("X", 2), bin="b3", year=2001)]
+FAR = [paper("f0", names("Y", 2), bin="b0"), paper("f4", names("Z", 2), bin="b4")]
+
+
+def rng(seed=0):
+    return random.Random(seed)
+
+
+def test_same_field_same_size_no_shared_key_closest_year_first():
+    pool = make_pool([ME, *SAME_BIN, *UNFIT, *NEAR, *FAR], BINS)
+    s = build(ME, pool, 3, rng())
+    assert s.sources == ["q3", "q1", "q2"]                   # years 2000, 1999, 2005; q4 (1990) is further
+    assert s.lists == [["A. Sa", "B. Sb"], ["A. Qa", "B. Qb"], ["A. Ra", "B. Rb"]]
+    assert s.window == 0 and s.over_cap == 0                 # the same bin sufficed: no widening
+
+
+def test_bins_widen_step_by_step_only_until_enough_qualify():
+    pool = make_pool([ME, *SAME_BIN, *NEAR, *FAR], BINS)
+    used = Counter({p["paper_id"]: REUSE_CAP for p in SAME_BIN})   # the same bin is used up
+    s = build(ME, pool, 3, rng(), used=used)
+    assert s.window == 2                                      # one bin each way gives only n1, n3
+    assert sorted(s.sources) == ["f0", "f4", "n1"]            # the three with the paper's year; n3 is a year off
+    assert s.over_cap == 0
+
+
+def test_any_bin_then_the_least_used_sources_over_the_cap():
+    pool = make_pool([ME, *SAME_BIN, *FAR], BINS)
+    used = Counter({p["paper_id"]: REUSE_CAP for p in SAME_BIN})
+    used["q1"] += 1                                           # the most used of all
+    s = build(ME, pool, 3, rng(), used=used)
+    assert s.window == ANY_BIN and s.over_cap == 1
+    assert set(s.sources) == {"f0", "f4", "q3"}               # the free ones, then the least used, closest year
+    assert used["q3"] == REUSE_CAP + 1 and used["f0"] == used["f4"] == 1
+
+
+def test_the_reuse_cap_counts_and_skips():
+    pool = make_pool([ME, *SAME_BIN, *NEAR], BINS)
+    used = Counter()
+    for _ in range(REUSE_CAP):
+        assert build(ME, pool, 3, rng(), used=used).sources == ["q3", "q1", "q2"]
+    assert used == Counter({"q3": 3, "q1": 3, "q2": 3})
+    s = build(ME, pool, 3, rng(), used=used)
+    assert s.window == 1 and sorted(s.sources) == ["n1", "n3", "q4"] and s.over_cap == 0
+
+
+def test_without_a_counter_there_is_no_cap_and_excluded_papers_stay_out():
+    pool = make_pool([ME, *SAME_BIN, *NEAR, *FAR], BINS)
+    used = Counter({p["paper_id"]: REUSE_CAP for p in SAME_BIN})
+    s = build(ME, pool, 16, rng(), exclude={"q1"})
+    assert "q1" not in s.sources and len(s.sources) == 7 and s.window == ANY_BIN
+    assert used == Counter({p["paper_id"]: REUSE_CAP for p in SAME_BIN})   # untouched
+
+
+def test_ties_are_broken_by_the_rng_deterministically():
+    tied = [paper(f"t{i}", names(chr(65 + i), 2)) for i in range(6)]       # same bin, same year
+    pool = make_pool([ME, *tied], BINS)
+    a, b = build(ME, pool, 2, rng(5)), build(ME, pool, 2, rng(5))
+    assert a.sources == b.sources and set(a.sources) <= {p["paper_id"] for p in tied}
+    assert any(build(ME, pool, 2, rng(seed)).sources != a.sources for seed in range(1, 20))
+
+
+def test_the_same_side_of_the_cap_is_preferred_so_et_al_is_uniform():
+    long_me = paper("me", names("M", LIST_CAP + 4))
+    exact = [paper(f"e{i}", names(chr(65 + i), LIST_CAP)) for i in range(3)]                  # 8 authors, this year
+    longer = [paper(f"l{i}", names(chr(80 + i), LIST_CAP + 1), year=1980) for i in range(3)]  # 9 authors, far year
+    s = build(long_me, make_pool([long_me, *exact, *longer], BINS), 3, rng())
+    assert sorted(s.sources) == ["l0", "l1", "l2"]
+    assert all(len(lst) == LIST_CAP + 1 for lst in s.lists)   # every author is kept; the question shows 8 + "et al."
+
+
+def test_identical_teams_count_once():
+    twins = [paper("t1", names("Q", 2)), paper("t2", names("Q", 2), year=2001)]
+    s = build(ME, make_pool([ME, *twins, *SAME_BIN[1:]], BINS), 3, rng())
+    assert len({tuple(lst) for lst in s.lists}) == 3 and not {"t1", "t2"} <= set(s.sources)
+
+
+def test_fewer_than_n_when_the_pool_is_small():
+    s = build(ME, make_pool([ME, SAME_BIN[0]], BINS), 3, rng())
+    assert s.sources == ["q1"] and s.window == ANY_BIN
+    none = build(ME, make_pool([ME], BINS), 3, rng())
+    assert none.lists == [] and none.sources == [] and none.window is None
+    assert WINDOWS == (0, 1, 2, ANY_BIN)

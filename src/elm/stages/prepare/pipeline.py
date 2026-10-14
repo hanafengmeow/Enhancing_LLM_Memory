@@ -1,6 +1,7 @@
 """Step 0 (prepare, laptop, CPU): choose the candidate papers and build their multiple-choice questions.
 
-Three entry points, one per script in scripts/prepare/:
+Entry points, one per script in scripts/prepare/ (team_items.py adds build_team_items.py for the real-team
+questions and the candidate lists of plan v3):
 
 * ``build_questions``              papers_9108.csv + mc_<mode>.jsonl for random_field, same_field_swap, no_title
 * ``fetch_collaborators``          co-authors of every first author from Semantic Scholar (network, resumable)

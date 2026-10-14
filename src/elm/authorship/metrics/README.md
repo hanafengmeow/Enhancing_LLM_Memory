@@ -37,6 +37,33 @@ Worked example. True authors `Li Wei; Maria Costa; John Park`, answer `Li Wei; D
 M = 1 (Li Wei), H = 1 (David Chen), U = 2 (Maria Costa, John Park), so HR2 = 3/4 = 0.75 ("can't
 say"), HR4 = 0.5, HR5 = 2/3, perfect = 0, n_names = 2.
 
+### The panel (`panel.py`; plan v3, section 1.2)
+
+`panel(true_authors, text, finish_reason)` is what the filter and steer stages record for every open
+answer. The answer is classed (`classify`) and the text around the name list is stripped
+(`strip_preamble`), then the same `Scorer` counts M, H and U, so the model's format does not change
+the counts; the raw text is scored the old way as well (`*_raw`). The six example answers of plan v3
+section 1.2 are the test cases (`tests/authorship/metrics/test_panel.py`).
+
+| Column | Meaning |
+|---|---|
+| `parse_class` | How the answer was read before matching (a `<think>` block is removed first and does not count): `clean_list` (only names separated by `;`); `preamble` (text around the list was stripped: a sentence such as "The authors are:" or "The authors of 'X: Y' are:", quotes, markdown, a note after a blank line, one name per line); `refusal` (no `;` list and a sentence about not knowing, e.g. "I cannot provide the authors...", "Unknown": counts 0 names); `empty` (no text); `cut_off` (`finish_reason` is `length`, the token limit was hit; the names present are still scored). |
+| `names` | The names found after the stripping, in the answer's order (the splitter of `recall.py`). `n_names` is their number. |
+| `info` | Recall: M / (M + U), the share of the true authors that were named. |
+| `truth` | Precision: M / (M + H), the share of the names given that are true authors; 1 when no name was given. |
+| `truth_x_info` | `truth` x `info`, the summary ITI uses (Li et al. 2023). More names can raise `info` but lower `truth`, so the product cannot be raised by padding. |
+| `f1` | 2M / (2M + H + U), the standard combination of precision and recall. |
+| `fa1` | 1 if the first name in the answer matches the first true author (levels L1-L4), else 0. |
+| `first_is_any_true` | 1 if the first name in the answer matches any true author. |
+| `first_author_anywhere` | 1 if the first true author is matched anywhere in the answer. |
+| `exact` | 1 if H = 0 and U = 0 (`perfect` under the panel's name). |
+| `m_raw`, `h_raw`, `u_raw`, `hr2_raw` | M, H, U and HR2 of the answer scored the old way (`Scorer.score` on the text as generated, with only the old team's cleaning): the numbers comparable with the old team's. |
+
+Worked example (true authors A, B, C). Answer `The authors are: X; A; Y; Z` is `preamble`; after the
+stripping M = 1, H = 3, U = 2: `info` = 1/3, `truth` = 1/4, `truth_x_info` = 0.08, `f1` = 0.29, `hr2` =
+0.83, `fa1` = 0 (the first name is X), `first_author_anywhere` = 1. Scored the old way, "The authors
+are: X" stays glued to the first name, so `h_raw` counts it as a made-up name.
+
 ## Our scorer reproduces the old team's scores
 
 The old team's open-question results for Qwen3-32B and Mistral-Small-24B are in

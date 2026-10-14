@@ -3,13 +3,14 @@ The mode names are defined once, in the method files (``NAME``)."""
 
 from __future__ import annotations
 
-from . import collaborator_swap, random_field, same_field_swap
+from . import collaborator_swap, random_field, real_team, same_field_swap
 
 RANDOM_FIELD = random_field.NAME
 SAME_FIELD_SWAP = same_field_swap.NAME
 COLLABORATOR_SWAP = collaborator_swap.NAME
+REAL_TEAM = real_team.NAME   # plan v3's "team" kind: real author lists of other papers (stages/prepare/team_items.py)
 
 # Methods the old team's sampler builds from the field pools alone (no outside data).
 SAMPLED = {m.NAME: m for m in (random_field, same_field_swap)}
-# Every method; collaborator_swap also needs the fetched co-authors (collaborators.py).
+# Every method of the old team's builder; collaborator_swap also needs the fetched co-authors (collaborators.py).
 METHODS = {**SAMPLED, COLLABORATOR_SWAP: collaborator_swap}

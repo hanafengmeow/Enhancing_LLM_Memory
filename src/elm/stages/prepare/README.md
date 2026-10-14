@@ -17,6 +17,24 @@ The field pools for the wrong options are built from all 9,108 papers (the same 
 paper), and every random draw is seeded per paper and mode (`seed: 42`), so running the scripts
 again gives the same files.
 
+**The `team` kind (plan v3, section 1.4; `mc_team.jsonl`, built by `team_items.py` with
+`authorship/distractors/real_team.py`, apart from the four modes above, which stay as the record of the
+10/5 run).** The three wrong options are the author lists of three other papers of the dataset: same
+field; same list size (number of authors, capped at 8: longer lists show the first 8 and "et al." in
+every option); same citation bin, widened step by step (one bin each way, two, any bin) only until three
+qualify; no author in common (surname + first initial, the matcher's rule, `names.author_key`); the
+closest publication year; each paper used as a false list at most 3 times (the least-used sources fill
+in only when nothing else exists even in any bin, and `over_cap` says so). All four options are written
+"initial. surname" (`names.initial_surname`), so no option stands out by its format. The item stores
+the options in the canonical order [true, false 1, false 2, false 3] and the four Williams orders in
+which the filter asks the question (ABDC, BCAD, CDBA, DACB): the true list sits once in each position
+and each option directly follows each other option once. The same rule with 19 lists and no reuse cap
+gives the fast-score candidates of plan v3 section 5 (`candidates.jsonl`): the true list, the item's
+three false lists, sixteen more, and each true author alone. Worked example: for a 2-author chemistry
+paper of 2004 in bin `33-64`, the sources are 2-author chemistry papers of bin `33-64` whose years are
+closest to 2004 and whose authors share no surname + initial with the true pair; if fewer than three
+such papers are still under the cap, bins `17-32` and `65-128` are added, and so on.
+
 **Citation bins.** The old team put each paper in one of 13 bins by citation count: `0-2`, `3-4`,
 `5-8`, `9-16`, `17-32`, `33-64`, `65-128`, `129-256`, `257-512`, `513-1024`, `1025-2048`,
 `2049-4096`, `4097+`. Papers per bin: 796, 799, then 800 in each of the next eight bins, then 665,
@@ -61,6 +79,8 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
 | `mc_same_field_swap.jsonl`    | 9,108 | complete |
 | `mc_no_title.jsonl`           | 9,108 | complete |
 | `mc_collaborator_swap.jsonl`  | 286   | **partial sample**: only papers whose first author has been fetched from Semantic Scholar so far |
+| `mc_team.jsonl`               | 9,108 | **not built yet** (plan v3; `build_team_items.py`, run when the user decides to rebuild data/prepared/) |
+| `candidates.jsonl`            | 9,108 | **not built yet** (the same script) |
 | `collaborators_cache/`        | 279 files | **partial**: one file per fetched first author (8,929 when complete) |
 | `collaborators_fetch.log`     |       | progress log of the last fetch (git-ignored) |
 | `coauthors_cache/`            | 1 file per paper + 1 per first author | the keyless fetch (`fetch_coauthors.py`): `papers/<paper_id>.json` (the batch answer) and `authors/<author_id>.json` (the author's papers with their authors) |
@@ -73,6 +93,11 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
   `papers_9108.csv`; `mc_collaborator_swap.jsonl` holds only the fetched papers, so it grows while
   the fetch runs -- build it again to add papers; the filter stage asks this mode only for the
   papers in the file).
+- `mc_team.jsonl`: **one line = one `team` item for one paper** (same order as `papers_9108.csv`); a
+  paper whose field and list size give fewer than 3 sources even in any bin has no line (the script
+  prints how many). `candidates.jsonl`: **one line = the 20 candidate lists of one paper**;
+  `lists[0]` is the true list and `lists[1:4]` are the item's three false lists, in the same order.
+  Both are read with `results.load_mc_team()` and `results.load_candidates()`.
 - `collaborators_cache/`: **one small JSON file = one first author** (the file name is a hash of the
   name), made by the old team's `CollaboratorIndex`. Keys: `query` (the name searched), `author_id`
   (Semantic Scholar id of the top hit, `null` if none), `collaborators` (that author's co-authors,
@@ -113,10 +138,20 @@ This stage asks no model, so it has no metrics of its own; these are the columns
 | `authors_json` | papers_9108.csv | JSON list of the true author names, in order. |
 | `true_authors` | mc files | List of the true author names. |
 | `mode` | mc files | `random_field`, `same_field_swap`, `no_title` or `collaborator_swap`. |
-| `options` | mc files | List of 4 author lists, in the order A, B, C, D. |
-| `correct_index` | mc files | Position of the true list in `options` (0-3). |
+| `options` | mc files | List of 4 author lists. `mc_<mode>.jsonl`: in the order A, B, C, D, names as stored. `mc_team.jsonl`: in the canonical order true, false 1, false 2, false 3 (the shown orders are `orders`); every name "initial. surname"; every author of the source paper (the question shows the first 8 and "et al.", `names.format_list`). |
+| `correct_index` | mc files | Position of the true list in `options` (0-3; always 0 in `mc_team.jsonl`). |
 | `correct_label` | mc files | The same as a letter (A-D). |
 | `fell_back` | mc_collaborator_swap.jsonl | `true` if the first author had fewer than 3 usable co-authors; the old team's code then builds the item like `same_field_swap`. |
+| `kind` | mc_team.jsonl | `team`: the wrong options are real author lists of other papers (`coauthor` later). |
+| `false_sources` | mc_team.jsonl | The `paper_id` of the three papers whose author lists are `options[1:4]`, in that order. |
+| `orders` | mc_team.jsonl | The four orders in which the filter asks the question, each a list of the canonical option indexes shown at A, B, C, D: `[0,1,3,2]`, `[1,2,0,3]`, `[2,3,1,0]`, `[3,0,2,1]` (ABDC, BCAD, CDBA, DACB). |
+| `format` | mc_team.jsonl, candidates.jsonl | `initial_surname`: every name is written "initial. surname" (`authorship/names.py`). |
+| `bin_window` | mc_team.jsonl, candidates.jsonl | How far the citation bin was widened to find the lists (`mc_team.jsonl`: the question's three false lists; `candidates.jsonl`: the sixteen extra lists): 0 = the same bin, 1 = one bin each way, 2 = two bins each way, 3 = any bin; `null` when none was found. |
+| `over_cap` | mc_team.jsonl | How many of the three false lists come from a paper already used 3 times (only when no other source existed even in any bin). |
+| `lists` | candidates.jsonl | The candidate author lists, every name "initial. surname": index 0 the true list, 1-3 the question's false lists, 4-19 sixteen more by the same rule without the reuse cap; fewer than 20 when the field and list size give fewer. |
+| `sources` | candidates.jsonl | The `paper_id` behind each entry of `lists` (index 0: the paper itself). |
+| `author_first` | candidates.jsonl | Each true author alone as a one-name list, for the order-free first-name margin of plan v3 section 5. |
+| `n_lists` | candidates.jsonl | Length of `lists` (20 when the pool sufficed). |
 | `first_author_id` | coauthors.jsonl | Semantic Scholar id of the first author of this paper (the first entry of the paper's author list in Semantic Scholar); `null` when Semantic Scholar does not know the paper or lists no id for that author. |
 | `first_author_name` | coauthors.jsonl | That author's name as Semantic Scholar writes it (may differ from `authors_json`, e.g. "S. Bree" vs "Sjoerd Bree"); `null` with `first_author_id`. |
 | `n_author_papers` | coauthors.jsonl | Number of papers Semantic Scholar lists for the first author (at most 10,000); `null` with `first_author_id`. |
@@ -132,7 +167,13 @@ On the laptop (CPU). The MC questions need the old team's repo at `config/base.y
 .venv/bin/python scripts/prepare/fetch_collaborators.py          # co-authors from Semantic Scholar (network, resumable)
 .venv/bin/python scripts/prepare/build_collaborator_questions.py # mc_collaborator_swap.jsonl from the fetched co-authors
 .venv/bin/python scripts/prepare/fetch_coauthors.py              # co-authors WITHOUT a key (network, resumable): coauthors_cache/, coauthors.jsonl
+.venv/bin/python scripts/prepare/build_team_items.py             # plan v3: mc_team.jsonl + candidates.jsonl (a few minutes; --limit N --out-dir DIR for a test)
 ```
+
+`build_team_items.py` needs no network and not the old team's repo; it reads `papers_9108.csv` and
+prints how far the bins had to widen, how many items took a source over the reuse cap and how many
+papers have fewer than 20 candidates. Not run on the full data yet: data/prepared/ is rebuilt only when
+the user decides.
 
 It is already done; running `build_questions.py` again gives the same files. To use a random
 sample instead of every paper, set `prepare.per_bin` in `config/base.yaml` to a number.
