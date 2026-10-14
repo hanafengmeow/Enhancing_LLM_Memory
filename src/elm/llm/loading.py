@@ -48,3 +48,17 @@ def load_model(hf_id: str | None = None, dtype: str | torch.dtype | None = None,
         model = model.to(device)
     model.eval()
     return model, tokenizer
+
+
+def model_identity(model, tokenizer) -> dict:
+    """What says exactly which weights and which chat template a run used (plan_v3_code.md section 1,
+    principle 4): ``model_revision`` (the Hugging Face commit of the loaded weights, ``config._commit_hash``;
+    None for a model built in memory, e.g. the tests' tiny model) and ``chat_template_sha256`` (of the
+    tokenizer's chat template text; None without one). A GPU stage puts both into its settings, so a later
+    segment with other weights or another template is refused instead of continuing the run."""
+    import hashlib
+    template = getattr(tokenizer, "chat_template", None)
+    if isinstance(template, dict):                       # several named templates: hash them in a fixed order
+        template = "\n".join(f"{k}\n{v}" for k, v in sorted(template.items()))
+    return {"model_revision": getattr(getattr(model, "config", None), "_commit_hash", None),
+            "chat_template_sha256": hashlib.sha256(template.encode("utf-8")).hexdigest() if template else None}

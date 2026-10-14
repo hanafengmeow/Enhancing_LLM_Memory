@@ -66,3 +66,15 @@ def test_without_accelerate_or_a_gpu_the_load_is_plain(fake_loaders, monkeypatch
     assert fake_loaders["model"] == ("some/model", torch.float32, None)
     _gpu(monkeypatch, True, True)
     assert loading.device_map() == "auto"
+
+
+def test_model_identity_names_the_weights_and_the_template():
+    from types import SimpleNamespace
+
+    from elm.llm.loading import model_identity
+    model = SimpleNamespace(config=SimpleNamespace(_commit_hash="abc123"))
+    a = model_identity(model, SimpleNamespace(chat_template="{{ messages }}"))
+    b = model_identity(model, SimpleNamespace(chat_template="{{ messages }} "))
+    assert a["model_revision"] == "abc123" and len(a["chat_template_sha256"]) == 64
+    assert a["chat_template_sha256"] != b["chat_template_sha256"]                 # any change of the template shows
+    assert model_identity(SimpleNamespace(), SimpleNamespace()) == {"model_revision": None, "chat_template_sha256": None}
