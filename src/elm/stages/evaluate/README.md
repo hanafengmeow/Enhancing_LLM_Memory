@@ -13,6 +13,23 @@ setting of the run: the real vector, -v, the baseline, the random and shuffled c
 | `bins.csv` | the same per citation bin (the curves over citations; groups without the `:` subgroups) |
 | `papers.csv` | one row per paper and condition: the panel, the chance-corrected M, the labels, and the effect `d_<metric>` against the baseline of the same paper |
 | `tests.csv` | for every real setting, group, variant and metric: the paired permutation test against the baseline (statistic = the mean paired difference; p from random sign flips of the per-paper differences, the observed statistic counted so p is never 0; a percentile bootstrap interval), the rank of its effect among the controls' effects, the shares of papers helped and hurt; and the same paired test against each control |
+| `proxy.csv`, `proxy_rule.json` | the proxy check (`proxy.py`; only with `proxy` in the grid): per setting the steer score run kept, the fast score's effect and rank against the generation deltas; the correlations and the pre-registered rule's outcome |
+
+**The proxy check** (plan v3 section 5; run sheet segment 3b): the screens rank thousands of settings
+by the fast score S2 (`margin_all`, teacher forcing) because full generation is 20 times slower. The check
+asks whether S2 ranks settings the way full generation does. Its input is one steer run of mode `answers`
+that continued (`from_run`) a score run whose keep rule was `spread` (the top, middle and bottom real
+settings by S2 and some controls, so the S2 effects cover the whole range). For each kept setting,
+`proxy.csv` holds the S2 effect recomputed from the score run's shards on the papers of the answers run,
+the setting's rank in the score run, and the generation deltas against the baseline on the same papers
+(delta Info, delta H, delta n_names, delta FA@1, the first_is_any_true gain). `proxy_rule.json` holds the
+Spearman rank correlation between the S2 effect and each delta over the kept settings, the top `k_top`
+settings by S2 and the top `k_top_delta` by delta Info, and the line "top-4 by S2 contains the top-2 by
+delta Info: yes/no". **Pre-registered rule (2026-10-14):** the correlation with delta Info is at least
+0.5 **and** the top-4 by S2 contain the top-2 by delta Info -> the screen selects on S2 (mode `score`,
+metric `margin_all`); otherwise the screen selects on the first-name generation score (mode `first_name`,
+metric `any_true_first`). The thresholds (`k_top` 4, `k_top_delta` 2, `min_correlation` 0.5, `delta`
+`d_info`) are in config/experiments/evaluate_v3_proxy.yaml and recorded in run.json.
 
 **Variants:** `all` = every paper; `no_leak` = without the papers that share surname + first initial
 (any field; `authorship/names.author_key`) with a build paper of the split (plan v3 section 3, the
@@ -31,18 +48,21 @@ group says what recalled papers lost; `m_chance` says whether the gain survives 
 | Input | What |
 |---|---|
 | steer runs (`steer_runs:`, by run id) | `answers.jsonl` and `grid.json` (the kind of every setting), through `stages/steer/results.py`. |
+| the score run the answers run continued (proxy check: its `from_run`) | `kept_settings.json` (rank, band) and the `scores/` shards, streamed one at a time (`score_effects`), through `stages/steer/results.py`. |
 | `data/runs/label/<run id>/paper_labels.csv` (`label_run:`) | `group`, `recall_level`, `mc_team_outcome`, `citation_bin`, through `stages/label/results.py`. |
 | `data/splits/<name>/split.csv` (`split:`) | `part` of every paper and the build papers (leakage), through `stages/split/results.py`. |
 | `data/prepared/papers_9108.csv` | Authors (the leakage keys and the null teams), field and bin. |
 | `prereg:` (docs/discussions/caa/prereg.md) | The pre-registration file whose sha256 goes into `run.json`. |
 | `config/base.yaml -> evaluate`, `seed` | `n_permutations`, `n_bootstrap`, `n_null_teams`. |
+| the experiment's `grid.proxy` | `true` or the rule (`k_top`, `k_top_delta`, `min_correlation`, `delta`): run the proxy check on the one steer run named. |
 
 The label run and every steer run are checked first (exist, complete).
 
 ## Writes
 
 `data/runs/evaluate/<date>_<model>_<tag>/` (the model is the steer runs'): `tests.csv`, `groups.csv`,
-`bins.csv`, `papers.csv`, `run.json` (settings, upstream runs, `prereg` file and sha256), `README.md`.
+`bins.csv`, `papers.csv`, `run.json` (settings, upstream runs, `prereg` file and sha256; the proxy outcome),
+`README.md`; with the proxy check also `proxy.csv` and `proxy_rule.json`.
 
 ## Metrics
 
@@ -71,13 +91,29 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 | `statistic` | tests.csv | The mean over papers of (metric under the setting - under the comparison), paired. |
 | `p` | tests.csv | Two-sided permutation p of the statistic (random sign flips; `(hits + 1) / (n_permutations + 1)`). |
 | `ci_low`, `ci_high` | tests.csv | 95% percentile bootstrap interval of the statistic. |
-| `rank` | tests.csv | On the baseline rows: how many controls' effects (against the baseline) reach the setting's (0 = beats them all); empty on control rows. |
+| `rank` | tests.csv, proxy.csv | tests.csv, on the baseline rows: how many controls' effects (against the baseline) reach the setting's (0 = beats them all); empty on control rows. proxy.csv: the setting's rank by the S2 effect among all settings of the score run (1 = the largest). |
 | `n_controls` | tests.csv | Controls of the run in that group. |
 | `share_helped`, `share_hurt` | tests.csv | Shares of papers whose paired difference is above / below 0. |
+| `score_run` | proxy.csv | The score run the answers run continued (its reference). |
+| `kind` | proxy.csv | `real`, `random` or `shuffled` (the kept setting's kind). |
+| `band` | proxy.csv | Where the score run's spread rule took the setting from: `top`, `middle`, `bottom` or `control`. |
+| `s2_effect` | proxy.csv | The fast score's effect: mean over the answers run's papers of (`margin_all` under the setting - under the baseline), from the score run's shards. |
+| `n_papers` | proxy.csv | Papers of the answers run with the setting's deltas. |
+| `d_info`, `d_h`, `d_n_names`, `d_fa1`, `d_first_is_any_true` | proxy.csv | The generation deltas (as in papers.csv) averaged over those papers: delta Info, delta H, delta n_names, delta FA@1, the first_is_any_true gain. |
+| `rule` | proxy_rule.json | The rule applied: `k_top`, `k_top_delta`, `min_correlation`, `delta`. |
+| `n_settings` | proxy_rule.json | Settings in proxy.csv. |
+| `spearman` | proxy_rule.json | The Spearman rank correlation between `s2_effect` and each delta over those settings (`{delta: r}`). |
+| `top_by_s2`, `top_by_delta` | proxy_rule.json | The top `k_top` setting ids by `s2_effect`; the top `k_top_delta` by the rule's delta. |
+| `top_condition` | proxy_rule.json | True when every id of `top_by_delta` is in `top_by_s2`. |
+| `correlation_ok` | proxy_rule.json | True when the correlation with the rule's delta reaches `min_correlation`. |
+| `s2_is_selector` | proxy_rule.json | `top_condition` and `correlation_ok`: the screen selects on S2. |
+| `selector` | proxy_rule.json | `{mode, metric}` the screen selects on: `score` / `margin_all`, or `first_name` / `any_true_first`. |
+| `line` | proxy_rule.json | "top-4 by S2 contains the top-2 by delta Info: yes/no". |
 
 ## How to run
 
 ```bash
+.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_proxy.yaml     # the proxy check (segment 3b)
 .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml
 .venv/bin/python scripts/evaluate/run.py --steer-runs steer/<tune run id> --label-run label/<run id> --split-tag v2 --prereg docs/discussions/caa/prereg.md
 ```

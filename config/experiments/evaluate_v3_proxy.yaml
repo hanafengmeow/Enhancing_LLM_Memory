@@ -1,0 +1,20 @@
+# Plan v3 section 5, the proxy check (run sheet docs/runs/caa_v3.md, segment 3b; CPU, minutes): does the fast
+# score S2 rank settings the way full generation does? Reads the proxy answers run and, through its from_run,
+# the proxy score run's shards and kept settings.
+#   .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_proxy.yaml
+# Writes, besides the usual tables, proxy.csv (per kept setting: the S2 effect, its rank, delta Info, delta H,
+# delta n_names, delta FA@1, the first_is_any_true gain) and proxy_rule.json (the Spearman correlations between
+# the S2 effect and each delta, "top-4 by S2 contains the top-2 by delta Info: yes/no", the selector).
+# Pre-registered rule (src/elm/stages/evaluate/README.md): correlation with delta Info >= 0.5 and the top-4
+# condition true -> the screen (segment 4) selects on S2; otherwise on the first-name generation score.
+description: >
+  The proxy check: the fast score's effect and rank of the 16 kept settings against their full-generation
+  deltas on the same 100 tune targets; Spearman correlations and the top-4 / top-2 condition decide whether
+  the screen selects on S2 (margin_all) or on the first-name generation score (any_true_first).
+stage: evaluate
+tag: v3_proxy                     # -> data/runs/evaluate/<date>_<model>_v3_proxy/ (the model is the steer run's)
+split: v2
+label_run: label/<run id>
+steer_runs: [steer/<proxy answers run id>]      # exactly one: the answers run that continued the proxy score run
+grid:
+  proxy: {k_top: 4, k_top_delta: 2, min_correlation: 0.5, delta: d_info}

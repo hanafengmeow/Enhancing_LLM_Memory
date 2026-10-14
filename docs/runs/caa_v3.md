@@ -10,7 +10,7 @@ procedure: docs/cluster.md and the cluster skill.
 
 | # | Do | Command | Writes | Check |
 |---|---|---|---|---|
-| A | build the real-team questions and the candidate lists | `.venv/bin/python scripts/prepare/build_team_items.py` | data/prepared/mc_team.jsonl, candidates.jsonl | every paper has 3 false lists and 19 candidates (the script prints the counts and how many bins were widened); commit both files |
+| A | build the real-team questions, the second draw for 500 papers and the candidate lists | `.venv/bin/python scripts/prepare/build_team_items.py` | data/prepared/mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl | every paper has 3 false lists and 19 candidates (the script prints the counts and how many bins were widened); commit both files |
 | B | push, and make sure the cluster clone is current | `git push`; on the cluster `git pull` (job.sh pulls at job start) | -- | `git log -1` agrees on both sides |
 | C | rebuild the cluster environment if /scratch was wiped (first Tuesday of the month) | `sbatch scripts/cluster/setup_env.sh`, then `download_models.sh` | /scratch/feng.yi3/envs, hf_cache | both logs end with "done" |
 
@@ -35,7 +35,7 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 | | |
 |---|---|
 | Purpose | the open question (baseline recall) and the team-kind multiple choice (4 orders, letter probabilities) for all 9,108 papers; then the unsteered log p of the 20 candidate lists per paper |
-| Configs | config/experiments/filter_v3_measure.yaml (stage filter, backend local, kinds [team], orders 4, noise_rerun 400, papers all); config/experiments/gap_v3_candidates.yaml (stage gap, filter_run = the measure run id) |
+| Configs | config/experiments/filter_v3_measure.yaml (stage filter, backend local, kinds [team, team_b], orders 4, noise_rerun 400, papers all); config/experiments/gap_v3_candidates.yaml (stage gap, filter_run = the measure run id) |
 | Commands | `scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml`; when complete: `scripts/cluster/submit.sh --chain 1 --mail --name v3-candidates scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml` |
 | Outputs | data/runs/filter/<date>_qwen3-32b_v3-measure/ (open_results.jsonl, mc_results.jsonl, open_results_noise.jsonl); data/runs/gap/<date>_qwen3-32b_v3-candidates/ (candidate_logp.jsonl) |
 | Bring back | the job pushes the run folder (once the deploy key exists), else rsync (docs/cluster.md e) |
@@ -53,14 +53,26 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 | Then on the laptop | read checks.csv with the user: split-half cosine vs the shuffled null, separation rate on targets vs controls, C1-C2 cosine; the alpha grid per layer is derived from manifest.csv (multiples of the C1-mean natural norm) |
 | Stop if | no method is stable and specific (plan_v3.md 6.3): discuss before spending the screen's GPU hours |
 
+## Segment 3b: proxy check (about 2 h GPU in two jobs, then minutes on the laptop)
+
+| | |
+|---|---|
+| Purpose | before the screen spends its GPU hours on the fast score S2 (`margin_all`, teacher forcing): does S2 rank settings the way full generation does? 16 settings whose S2 effects span the whole range (4 top, 4 middle, 4 bottom real settings, 4 random controls) get full answers on the same 100 tune targets, and the generation deltas are set against the S2 effects |
+| Configs | config/experiments/steer_v3_proxy_score.yaml (mode score; {c1, c2} x mean x every 8th layer x 4 strengths x +v, `p1_and_generated`, 10 random controls per cell, 100 tune targets, keep rule `spread` 4/4/4/4); steer_v3_proxy_answers.yaml (mode answers, `from_run` = the proxy score run, the same 100 targets, no -v); evaluate_v3_proxy.yaml (`steer_runs` = the proxy answers run, `grid.proxy` = the rule) |
+| Commands | `scripts/cluster/submit.sh --hours 3 --mail --name v3-proxy-score scripts/steer/run.py --exp config/experiments/steer_v3_proxy_score.yaml`; when complete and copied back, fill `from_run` and `scripts/cluster/submit.sh --hours 3 --mail --name v3-proxy-answers scripts/steer/run.py --exp config/experiments/steer_v3_proxy_answers.yaml`; then on the laptop `.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_proxy.yaml` |
+| Outputs | data/runs/steer/<id>_v3_proxy_score/ (scores/ shards + index.json, summary_score.csv, kept_settings.json with rank, effect and band per setting); data/runs/steer/<id>_v3_proxy_answers/ (answers.jsonl, summary_answers.csv); data/runs/evaluate/<id>_v3_proxy/ (proxy.csv: per setting the S2 effect, rank, delta Info, delta H, delta n_names, delta FA@1, first_is_any_true gain; proxy_rule.json: the Spearman correlation between the S2 effect and each delta, "top-4 by S2 contains the top-2 by delta Info: yes/no", the selector) |
+| The rule (pre-registered, src/elm/stages/evaluate/README.md) | correlation with delta Info >= 0.5 **and** the top-4 by S2 contain the top-2 by delta Info -> segment 4 selects on S2 (mode score, `margin_all`); otherwise segment 4 selects on the first-name generation score (mode first_name, `any_true_first`; about 3 times the cost per setting, so the one-pass / two-round choice of segment 4 is remade with that speed) |
+| Then on the laptop | read proxy.csv with the user (the spread of the deltas, the controls' place in it); write the outcome and the selector into segment 4's config before it is submitted |
+| Stop if | nothing: both outcomes have a next step. A near-zero spread of the deltas (no setting changes generation at all) is a different finding: the strengths are too small, revisit the alpha grid of segment 3 |
+
 ## Segment 4: screen (one pass 15-51 h, or two rounds; chain)
 
 | | |
 |---|---|
-| Purpose | rank the settings (vector x layer x strength) by the fast score against random and label-shuffled controls |
-| Configs | one pass: config/experiments/steer_v3_screen_a.yaml with `papers: all tune` and full controls; two rounds: steer_v3_screen_a.yaml (300 papers, 10 random per cell, keep 16 cells) then steer_v3_screen_b.yaml (`from_run` = screen A, full controls, -v, 4 position modes for the top 2, first-name mode) |
+| Purpose | rank the settings (vector x layer x strength) against random and label-shuffled controls by the selector segment 3b decided: the fast score S2 (`margin_all`) if the proxy check passed, else the first-name generation score (mode first_name, `any_true_first`) |
+| Configs | one pass: config/experiments/steer_v3_screen_a.yaml with `papers: all tune` and full controls; two rounds: steer_v3_screen_a.yaml (300 papers, 10 random per cell, keep 16 cells) then steer_v3_screen_b.yaml (`from_run` = screen A, full controls, -v, 4 position modes for the top 2, first-name mode). If segment 3b chose the first-name score: `grid.mode: first_name` and `keep.metric: any_true_first` in these files, and the chain length from the first-name speed |
 | Commands | `scripts/cluster/submit.sh --chain N --mail --name v3-screen-a scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml` (N from the speed test); then screen B the same way |
-| Outputs | data/runs/steer/<id>_v3-screen-a/ (scores.jsonl: every paper x setting; summary_*.csv; kept_settings.json), <id>_v3-screen-b/ (+ first_names.jsonl) |
+| Outputs | data/runs/steer/<id>_v3-screen-a/ (score mode: scores/<layer>_<position>.jsonl shards, every paper x setting, with scores/index.json; first-name mode: first_names.jsonl; summary_*.csv; kept_settings.json), <id>_v3-screen-b/ (+ first_names.jsonl) |
 | Then on the laptop | the summary tables with the user: which settings beat all their controls, the best-control bar, the failure signatures; the 3 settings for segment 5 are those kept by screen B's rule |
 | Stop if | no real setting beats the best control over the grid: report the null and stop CAA |
 

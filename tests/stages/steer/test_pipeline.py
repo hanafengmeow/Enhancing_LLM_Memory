@@ -1,7 +1,6 @@
 """The steer stage end to end on the tiny random model (elm.stages.steer.pipeline): the papers by part and
 group with limits, the three modes, resume, the kept settings continued by a second run, and the checks."""
 
-import json
 
 import pytest
 
@@ -9,9 +8,10 @@ torch = pytest.importorskip("torch")
 
 from elm.common import runs  # noqa: E402
 from elm.common.config import ConfigError  # noqa: E402
+from elm.common.files import sha256_file  # noqa: E402
 from elm.stages.steer import pipeline  # noqa: E402
-from elm.stages.steer.results import (ANSWER_KEYS, BASELINE, FIRST_NAME_KEYS, GRID_FILE, SCORE_KEYS, load_grid,  # noqa: E402
-                                      load_kept_settings, load_rows, load_summary)
+from elm.stages.steer.results import (ANSWER_KEYS, BASELINE, FIRST_NAME_KEYS, GRID_FILE, SCORE_KEYS, iter_scores,  # noqa: E402
+                                      list_shards, load_grid, load_kept_settings, load_rows, load_scores_index, load_summary)
 
 GRID = {"methods": ["c1"], "aggregations": ["mean", "pca"], "layers": [1], "alphas": "multiples", "alpha_multiples": [1, 2],
         "n_random_controls": 2, "batch_size": 8}
@@ -40,7 +40,11 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     assert grid[0]["setting_id"] == BASELINE and len(grid) == 1 + 2 * 2 + 2 * 2                       # 4 real + 2 random per cell
     rows = load_rows(out, "score")
     assert len(rows) == 3 * len(grid) and set(rows["paper_id"]) == {p["paper_id"] for p in five_papers[2:]}
-    assert all(tuple(r) == SCORE_KEYS for r in json.loads("[" + ",".join((out / "scores.jsonl").read_text().splitlines()) + "]"))
+    assert all(tuple(r) == SCORE_KEYS for r in iter_scores(out))
+    assert [p.stem for p in list_shards(out)] == ["baseline", "L1_p1gen"]                            # one shard per layer and position
+    index = load_scores_index(out)
+    assert index["n_rows"] == len(rows) and [s["n_rows"] for s in index["shards"]] == [3, 3 * (len(grid) - 1)]
+    assert index["shards"][1]["sha256"] == sha256_file(list_shards(out)[1]) and index["shards"][1]["layer"] == 1
     card = runs.read_run_card(out)
     assert card["status"] == "complete" and card["mode"] == "score" and card["n_papers"] == 3 and card["settings"]["grid"] == GRID
     assert card["upstream_runs"] == [runs.run_ref(toy.vectors)] and card["split_name"] == "toy"
@@ -49,10 +53,10 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     assert (summary[summary["metric"] != "own_margin"]["n"] == 3).all() and (summary[summary["metric"] == "own_margin"]["n"] == 0).all()   # no own first name
     kept = load_kept_settings(out)
     assert len(kept["settings"]) == 1 and kept["settings"][0]["kind"] == "real"
-    n = len((out / "scores.jsonl").read_text().splitlines())
+    before = [p.read_bytes() for p in list_shards(out)]
     pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "screen"), split_tag="toy",
                        papers=PAPERS, grid=GRID, keep={"metric": "margin_all", "beats_all_controls": False, "top_settings": 1})
-    assert len((out / "scores.jsonl").read_text().splitlines()) == n                                    # nothing repeated
+    assert [p.read_bytes() for p in list_shards(out)] == before                                         # nothing repeated
     with pytest.raises(runs.RunConfigError, match="different settings"):
         pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "screen"), split_tag="toy",
                            papers=PAPERS, grid={**GRID, "layers": [2]})

@@ -16,15 +16,14 @@ from dataclasses import dataclass, replace
 
 from ...llm.hooks import DEFAULT_MODE, mode_name
 from ..vectors.results import REAL, SHUFFLED
-from .results import BASELINE, SETTING_KEYS
+from .results import BASELINE, POSITION_SHORT, SETTING_KEYS
 
 RANDOM = "random"
 KINDS = (REAL, RANDOM, SHUFFLED)
 CONTROL_KINDS = (RANDOM, SHUFFLED)
 NONE = "none"                      # method / aggregation of a random direction
 SIGNS = (1, -1)
-POSITION_SHORT = {"p1_and_generated": "p1gen", "assistant_turn": "turn", "generated_only": "gen", "all": "all"}
-SIGN_WORD = {1: "plus", -1: "minus"}
+SIGN_WORD = {1: "plus", -1: "minus"}       # POSITION_SHORT (results.py) names the position in ids and shard files
 ALPHAS_FROM_NORM = "multiples"     # grid.alphas: this word, or a list of explicit alphas
 
 

@@ -2,11 +2,14 @@
 
 tests.csv holds every comparison (a real setting against the baseline and against each control, per
 group, variant and metric); groups.csv and bins.csv the metric means per condition; papers.csv the
-per-paper values and effects. The metrics are the answer panel plus the chance-corrected M.
+per-paper values and effects. The metrics are the answer panel plus the chance-corrected M. A proxy
+check (proxy.py) adds proxy.csv (per kept setting: the fast score's effect and rank against the
+generation deltas) and proxy_rule.json (the correlations and the pre-registered rule's outcome).
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -19,6 +22,8 @@ TESTS_FILE = "tests.csv"
 GROUPS_FILE = "groups.csv"
 BINS_FILE = "bins.csv"
 PAPERS_FILE = "papers.csv"
+PROXY_FILE = "proxy.csv"
+PROXY_RULE_FILE = "proxy_rule.json"
 
 VARIANTS = ("all", "no_leak")           # every paper, or without the test papers that share an author key with a build paper
 ALL, NO_LEAK = VARIANTS
@@ -37,12 +42,26 @@ GROUP_COLUMNS = (*CONDITION, "group", "variant", "n", *METRIC_COLUMNS, *SHARE_CO
 BIN_COLUMNS = (*CONDITION, "group", "variant", "bin", "n", *METRIC_COLUMNS)
 PAPER_COLUMNS = ("run", "paper_id", "setting_id", "kind", "group", "citation_bin", "part", "recall_level", "mc_team_outcome",
                  "leaks", "parse_class", *METRIC_COLUMNS, *EFFECT_COLUMNS)
+PROXY_DELTAS = ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")      # the generation deltas the proxy is held against
+PROXY_COLUMNS = ("run", "score_run", "setting_id", "kind", "band", "rank", "s2_effect", "n_papers", *PROXY_DELTAS)
+PROXY_RULE_KEYS = ("rule", "n_settings", "spearman", "top_by_s2", "top_by_delta", "top_condition", "correlation_ok",
+                   "s2_is_selector", "selector", "line")
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
-WRITTEN_COLUMNS = {TESTS_FILE: TEST_COLUMNS, GROUPS_FILE: GROUP_COLUMNS, BINS_FILE: BIN_COLUMNS, PAPERS_FILE: PAPER_COLUMNS}
+WRITTEN_COLUMNS = {TESTS_FILE: TEST_COLUMNS, GROUPS_FILE: GROUP_COLUMNS, BINS_FILE: BIN_COLUMNS, PAPERS_FILE: PAPER_COLUMNS,
+                   PROXY_FILE: PROXY_COLUMNS, PROXY_RULE_FILE: PROXY_RULE_KEYS}
 
 
 def _read(run: str | Path, name: str) -> pd.DataFrame:
     return pd.read_csv(resolve_run(run) / name, dtype={"paper_id": str} if name == PAPERS_FILE else None)
+
+
+def load_proxy(run: str | Path) -> pd.DataFrame:
+    return _read(run, PROXY_FILE)
+
+
+def load_proxy_rule(run: str | Path) -> dict:
+    """proxy_rule.json: the rule applied, the correlations and its outcome (PROXY_RULE_KEYS)."""
+    return json.loads((resolve_run(run) / PROXY_RULE_FILE).read_text(encoding="utf-8"))
 
 
 def load_tests(run: str | Path) -> pd.DataFrame:

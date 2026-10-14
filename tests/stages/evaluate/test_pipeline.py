@@ -1,16 +1,19 @@
 """The evaluate stage on toy tables (elm.stages.evaluate.pipeline): the per-paper table with the labels, the
 leakage flag and the chance-corrected M; the group and bin tables; the tests (a known effect is found, the
-rank among controls, helped / hurt); the run folder with the pre-registration sha256; the checks."""
+rank among controls, helped / hurt); the run folder with the pre-registration sha256; the proxy check
+against the score run the answers run continued; the checks."""
 
 import json
+import math
 
 import pytest
 
 from elm.common import runs
+from elm.common.config import ConfigError
 from elm.common.files import sha256_file
 from elm.stages.evaluate import pipeline
-from elm.stages.evaluate.results import (BIN_COLUMNS, GROUP_COLUMNS, PAPER_COLUMNS, TEST_COLUMNS, load_bins, load_groups,
-                                         load_papers, load_tests)
+from elm.stages.evaluate.results import (BIN_COLUMNS, GROUP_COLUMNS, PAPER_COLUMNS, PROXY_COLUMNS, PROXY_FILE, PROXY_RULE_FILE,
+                                         TEST_COLUMNS, load_bins, load_groups, load_papers, load_proxy, load_proxy_rule, load_tests)
 from elm.stages.label.results import load_labels
 from elm.stages.steer.results import BASELINE, load_answers, load_grid
 
@@ -64,8 +67,38 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     assert (vs[vs["comparison"] != "baseline"]["statistic"] > 0).all()
     assert set(papers["setting_id"]) == {s["setting_id"] for s in toy.grid} and len(papers) == toy.n_test * 5
     assert (out / "README.md").exists() and toy.v.setting_id in (out / "README.md").read_text(encoding="utf-8")
+    assert not (out / PROXY_FILE).exists() and runs.read_run_card(out)["settings"]["proxy"] is None
     with pytest.raises(runs.RunConfigError, match="different settings"):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "eval", grid={**GRID, "n_null_teams": 2})
+
+
+def test_proxy_check_against_the_score_run(toy):
+    out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "proxy",
+                                grid={**GRID, "proxy": {"k_top": 2, "k_top_delta": 1}})
+    table, rule = load_proxy(out), load_proxy_rule(out)
+    assert tuple(table.columns) == PROXY_COLUMNS and table["setting_id"].tolist() == [s["setting_id"] for s in toy.grid[1:]]
+    t = table.set_index("setting_id")
+    assert t["s2_effect"].to_dict() == pytest.approx(toy.s2)                                   # recomputed from the shards
+    assert t["rank"].to_dict() == {toy.v.setting_id: 1, toy.minus.setting_id: 4, toy.controls[0].setting_id: 2, toy.controls[1].setting_id: 3}
+    assert t.loc[toy.v.setting_id, ["kind", "band"]].tolist() == ["real", "top"] and (t["n_papers"] == toy.n_test).all()
+    assert t.loc[toy.v.setting_id, "d_info"] == pytest.approx(9 / 12) and t.loc[toy.minus.setting_id, "d_info"] == pytest.approx(-2 / 12, abs=1e-5)
+    assert t.loc[toy.minus.setting_id, "d_n_names"] < 0 and t["score_run"].unique().tolist() == [str(toy.score.resolve())]
+    # v leads on both S2 and delta Info, -v trails on both: a strong positive correlation, the top condition holds
+    assert rule["rule"] == {"k_top": 2, "k_top_delta": 1, "min_correlation": 0.5, "delta": "d_info"} and rule["n_settings"] == 4
+    assert rule["spearman"]["d_info"] > 0.5 and rule["top_by_s2"] == [toy.v.setting_id, toy.controls[0].setting_id]
+    assert rule["top_by_delta"] == [toy.v.setting_id] and rule["top_condition"] and rule["s2_is_selector"]
+    assert rule["selector"] == {"mode": "score", "metric": "margin_all"} and rule["line"] == "top-2 by S2 contains the top-1 by delta Info: yes"
+    card = runs.read_run_card(out)
+    assert card["proxy"]["s2_is_selector"] and card["settings"]["proxy"] == rule["rule"] and "proxy:" in card["one_line_result"]
+    text = (out / "README.md").read_text(encoding="utf-8")
+    assert "## Proxy check" in text and rule["line"] in text and "S2 is the selector" in text
+    assert (out / PROXY_RULE_FILE).exists() and all(not (isinstance(v, float) and math.isnan(v)) for v in rule["spearman"].values())
+    # proxy: true takes the default rule; two steer runs are refused; an answers run without a score run is refused
+    with pytest.raises(ConfigError, match="exactly one steer run"):
+        pipeline.run_evaluate([str(toy.steer), str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p2", grid={**GRID, "proxy": True})
+    (toy.steer / "run.json").write_text(json.dumps({**runs.read_run_card(toy.steer), "settings": {}}), encoding="utf-8")
+    with pytest.raises(runs.UpstreamError, match="continued none"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p3", grid={**GRID, "proxy": True})
 
 
 def test_run_evaluate_checks_its_inputs(toy):

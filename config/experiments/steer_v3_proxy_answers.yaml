@@ -1,0 +1,28 @@
+# Plan v3 section 5, the proxy check, part 2 (run sheet docs/runs/caa_v3.md, segment 3b): full answers
+# for the 16 settings kept by part 1 (steer_v3_proxy_score.yaml), on the same 100 tune targets; no -v, no
+# extra controls (the 4 kept random controls come along as kept settings). Then, on the laptop:
+#   .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_proxy.yaml   (proxy.csv, the rule)
+#   scripts/cluster/submit.sh --hours 3 --name steer_v3_proxy_answers scripts/steer/run.py --exp config/experiments/steer_v3_proxy_answers.yaml
+# Smoke test first: the same command plus --model qwen3-0.6b --limit 3.
+# Size: 16 settings + the baseline, x 100 papers at about 1.9 s each (10/8 speed, unbatched) = about 0.9 h.
+description: >
+  Proxy check, answers part: full greedy answers (96 tokens) with the metric panel for the 16 settings the
+  proxy score run kept (4 top, 4 middle, 4 bottom real settings, 4 random controls) and the baseline, on the
+  same 100 tune targets. The keep rule only orders them by the Info effect.
+stage: steer
+model: qwen3-32b
+tag: v3_proxy_answers             # -> data/runs/steer/<date>_qwen3-32b_v3_proxy_answers/
+split: v2
+vectors_runs: [vectors/caa/<run id>, vectors/open_answer/<run id>]
+from_run: steer/<proxy score run id>     # its kept_settings.json gives the 16 settings
+papers:
+  parts: [tune]
+  groups: {target: 100}           # the same 100 targets as part 1 (evenly spaced through the group)
+  limit: null
+grid:
+  mode: answers
+  signs: [1]
+  n_random_controls: 0
+  n_shuffled_controls: 0
+  batch_size: 16
+  keep: {rule: top, metric: info, beats_all_controls: false, top_cells: null, top_settings: null}

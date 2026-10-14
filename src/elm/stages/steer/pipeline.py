@@ -9,9 +9,10 @@ question, measured by one of three modes, the baseline (no push) run in the same
 
 The settings come from the experiment's grid (settings.py) or from the settings an earlier run kept
 (``from_run`` -> kept_settings.json); the vectors from the vectors runs by kind (directions.py); the
-papers from the split's parts and groups with limits. Resumable: a (paper, setting) already in the rows
-file is not run again. At the end report.py writes summary_<mode>.csv, kept_settings.json, run.json and
-README.md. Output: data/runs/steer/<date>_<model>_<tag>/.
+papers from the split's parts and groups with limits. Score rows go to shards (shards.py: scores/<layer and
+position>.jsonl plus scores/index.json); the generate modes to one file. Resumable: a (paper, setting)
+already written is not run again (a torn last line is dropped and redone). At the end report.py writes
+summary_<mode>.csv, kept_settings.json, run.json and README.md. Output: data/runs/steer/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from ...authorship.papers import load_candidate_papers
 from ...authorship.questions.open import open_messages
 from ...common import runs
 from ...common.config import ConfigError, load_config, model_spec
-from ...common.files import nan_to_none, read_jsonl, sha256_file, spaced_indexes
+from ...common.files import nan_to_none, read_jsonl_resume, sha256_file, spaced_indexes
 from ...llm.chat import render_chat
 from ..label.results import load_open_rows
 from ..prepare.results import load_candidates
@@ -37,6 +38,7 @@ from .report import summarize
 from .results import ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, load_kept_settings
 from .score import score_paper
 from .settings import Setting, baseline_dict, expand_grid
+from .shards import ScoreStore
 
 OWN_FIRST_NAME = "own_first_name"      # the filter run's column with the model's own first name
 
@@ -85,12 +87,13 @@ def _append(file: Path, rows: list[dict]) -> None:
 def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict], settings: list[Setting],
                  directions: Directions | None, batch_size: int, max_new_tokens: int | None = None,
                  candidates: dict[str, dict] | None = None, own_names: dict[str, str] | None = None) -> int:
-    """Run every (paper, setting) not yet in the rows file and append the rows. Returns the rows written."""
-    out = run_dir / ROW_FILES[mode]
-    done = {(r["paper_id"], r["setting_id"]) for r in read_jsonl(out)}
+    """Run every (paper, setting) not yet written and append the rows (score mode: the shards of
+    scores/, then their index; the other modes: the mode's rows file). Returns the rows written."""
     prompts = {p["paper_id"]: render_chat(tokenizer, open_messages(p["title"], p["year"])) for p in papers}
     n = 0
     if mode == SCORE:
+        store = ScoreStore(run_dir, settings)
+        done = store.done()
         cands = candidates or {}
         for p in tqdm(papers, desc="score"):
             pid = p["paper_id"]
@@ -102,9 +105,12 @@ def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict],
                 continue
             rows = score_paper(model, tokenizer, prompts[pid], pid, cands[pid], (own_names or {}).get(pid), todo,
                                directions, batch_size, with_baseline=with_base)
-            _append(out, rows)
+            store.append(rows)
             n += len(rows)
+        store.write_index()
         return n
+    out = run_dir / ROW_FILES[mode]
+    done = {(r["paper_id"], r["setting_id"]) for r in read_jsonl_resume(out)}
     make = answer_rows if mode == ANSWERS else first_name_rows
     for s in tqdm([None, *settings], desc=mode):
         sid = s.setting_id if s else BASELINE

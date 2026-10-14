@@ -1,28 +1,77 @@
-"""What a steer run leaves for the later stages (elm.stages.steer.results): the constants and the loaders."""
+"""What a steer run leaves for the later stages (elm.stages.steer.results): the constants, the loaders, the
+streamed score shards (a torn tail left out) and the per-setting aggregates from them."""
 
 import json
+import math
 
 import pandas as pd
+import pytest
 
 from elm.stages.steer import results
 
 
 def test_constants():
     assert results.BASELINE == "baseline" and results.MODES == ("score", "first_name", "answers")
-    assert results.ROW_FILES == {"score": "scores.jsonl", "first_name": "first_names.jsonl", "answers": "answers.jsonl"}
-    assert results.summary_file("score") == "summary_score.csv"
-    assert set(results.WRITTEN_COLUMNS) == {"grid.json", "scores.jsonl", "first_names.jsonl", "answers.jsonl", "summary_<mode>.csv"}
+    assert results.ROW_FILES == {"score": "scores", "first_name": "first_names.jsonl", "answers": "answers.jsonl"}
+    assert results.summary_file("score") == "summary_score.csv" and results.SCORES_INDEX == "scores/index.json"
+    assert set(results.WRITTEN_COLUMNS) == {"grid.json", "scores/<shard>.jsonl", "scores/index.json", "first_names.jsonl",
+                                            "answers.jsonl", "summary_<mode>.csv"}
     assert results.SETTING_KEYS[0] == "setting_id" and "batch_id" in results.SCORE_KEYS and "parse_class" in results.ANSWER_KEYS
+    assert results.shard_name(28, "p1_and_generated") == "L28_p1gen" and results.shard_name(None, None) == "baseline"
+    assert results.shard_name(3, "all") == "L3_all" and results.STATS_COLUMNS == ("setting_id", "metric", "n", "mean", "effect")
 
 
 def test_loaders(tmp_dir):
     grid = [{"setting_id": "baseline"}, {"setting_id": "real-c1-mean-L1-a0.1-p1gen-plus", "kind": "real"}]
     (tmp_dir / results.GRID_FILE).write_text(json.dumps(grid), encoding="utf-8")
     rows = [{"paper_id": "a", "setting_id": "baseline", "margin_all": 0.1}]
-    (tmp_dir / results.SCORES_FILE).write_text(json.dumps(rows[0]) + "\n", encoding="utf-8")
+    results.scores_dir(tmp_dir).mkdir()
+    results.shard_file(tmp_dir, "baseline").write_text(json.dumps(rows[0]) + "\n", encoding="utf-8")
     pd.DataFrame(columns=list(results.SUMMARY_COLUMNS)).to_csv(tmp_dir / results.summary_file("score"), index=False)
     (tmp_dir / results.KEPT_FILE).write_text(json.dumps({"mode": "score", "settings": grid[1:]}), encoding="utf-8")
+    (tmp_dir / "run.json").write_text(json.dumps({"run_id": "x", "settings": {"from_run": "steer/earlier"}}), encoding="utf-8")
     assert results.load_grid(tmp_dir) == grid and results.load_scores(tmp_dir)["margin_all"].tolist() == [0.1]
+    assert results.load_rows(tmp_dir, "score")["paper_id"].tolist() == ["a"]
     assert results.load_answers(tmp_dir).empty and results.load_first_names(tmp_dir).empty
     assert tuple(results.load_summary(tmp_dir, "score").columns) == results.SUMMARY_COLUMNS
     assert results.load_kept_settings(tmp_dir)["settings"][0]["kind"] == "real" and results.run_mode(tmp_dir) == "score"
+    assert results.load_from_run(tmp_dir) == "steer/earlier" and results.load_from_run(tmp_dir / "nowhere") is None
+    assert results.list_shards(tmp_dir / "nowhere") == [] and results.load_scores(tmp_dir / "nowhere").empty
+
+
+def test_shards_stream_and_a_torn_tail_is_left_out(tmp_dir, capsys):
+    results.scores_dir(tmp_dir).mkdir()
+    for shard, pid in (("L1_p1gen", "a"), ("L0_all", "b"), ("baseline", "c")):
+        results.shard_file(tmp_dir, shard).write_text(json.dumps({"paper_id": pid, "setting_id": shard}) + "\n", encoding="utf-8")
+    assert [p.stem for p in results.list_shards(tmp_dir)] == ["baseline", "L0_all", "L1_p1gen"]           # the baseline first
+    assert [r["paper_id"] for r in results.iter_scores(tmp_dir)] == ["c", "b", "a"]
+    torn = results.shard_file(tmp_dir, "L1_p1gen")
+    clean = torn.read_bytes()
+    torn.write_bytes(clean + b'{"paper_id": "z", "setting_id": "L1_p1')
+    assert [r["paper_id"] for r in results.iter_shard(torn)] == ["a"] and torn.read_bytes() != clean      # left out, file untouched
+    assert "torn last line" in capsys.readouterr().out
+    assert [r["paper_id"] for r in results.iter_shard(torn, repair=True)] == ["a"] and torn.read_bytes() == clean   # cut off
+    torn.write_bytes(b'{"paper_id": "a"}\nnot json\n' + clean)
+    with pytest.raises(ValueError, match="not valid JSON"):
+        list(results.iter_shard(torn))
+    assert list(results.iter_shard(tmp_dir / "missing.jsonl")) == []
+
+
+def test_score_effects_from_shards(tmp_dir):
+    results.scores_dir(tmp_dir).mkdir()
+    base = [{"paper_id": p, "setting_id": "baseline", "margin_all": b, "own_margin": None} for p, b in (("a", 0.0), ("b", 1.0), ("c", 2.0))]
+    v = [{"paper_id": "a", "setting_id": "v", "margin_all": 0.5, "own_margin": 1.0}, {"paper_id": "b", "setting_id": "v", "margin_all": 2.0, "own_margin": None},
+         {"paper_id": "c", "setting_id": "v", "margin_all": None, "own_margin": None}, {"paper_id": "a", "setting_id": "v", "margin_all": 9.0, "own_margin": 9.0},
+         {"paper_id": "a", "setting_id": "w", "margin_all": "0.25", "own_margin": None}, {"paper_id": "zz", "setting_id": "w", "margin_all": 7.0, "own_margin": None}]
+    results.shard_file(tmp_dir, "baseline").write_text("".join(json.dumps(r) + "\n" for r in base), encoding="utf-8")
+    results.shard_file(tmp_dir, "L1_p1gen").write_text("".join(json.dumps(r) + "\n" for r in v), encoding="utf-8")
+    t = results.score_effects(tmp_dir, ["margin_all", "own_margin"]).set_index(["setting_id", "metric"])
+    assert tuple(t.reset_index().columns) == results.STATS_COLUMNS and len(t) == 6
+    assert t.loc[("baseline", "margin_all"), ["n", "mean", "effect"]].tolist() == pytest.approx([3, 1.0, 0.0])
+    assert t.loc[("v", "margin_all"), "n"] == 2 and t.loc[("v", "margin_all"), "effect"] == pytest.approx((0.5 + 1.0) / 2)   # the repeat and the None left out
+    assert t.loc[("v", "margin_all"), "mean"] == pytest.approx(1.25) and t.loc[("v", "own_margin"), "n"] == 0
+    assert math.isnan(t.loc[("v", "own_margin"), "effect"]) and t.loc[("v", "own_margin"), "mean"] == pytest.approx(1.0)
+    assert t.loc[("w", "margin_all"), "n"] == 1 and t.loc[("w", "margin_all"), "effect"] == pytest.approx(0.25)   # "zz" has no baseline
+    only_a = results.score_effects(tmp_dir, ["margin_all"], paper_ids={"a"}).set_index(["setting_id", "metric"])
+    assert only_a.loc[("baseline", "margin_all"), "n"] == 1 and only_a.loc[("v", "margin_all"), "effect"] == pytest.approx(0.5)
+    assert results.score_effects(tmp_dir / "nowhere", ["margin_all"]).empty

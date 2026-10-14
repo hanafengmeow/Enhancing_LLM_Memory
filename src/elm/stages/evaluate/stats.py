@@ -1,7 +1,8 @@
 """The statistics of a paired comparison over papers: the mean difference, its two-sided permutation p
 (random sign flips of the per-paper differences; the observed statistic counts, so p is never 0), a
-percentile bootstrap interval of the mean, the rank of a value among controls, and the shares of papers
-helped and hurt. Everything is seeded and runs in numpy.
+percentile bootstrap interval of the mean, the rank of a value among controls, the shares of papers
+helped and hurt, and the Spearman rank correlation of two paired series (the proxy check). Everything
+is seeded and runs in numpy.
 """
 
 from __future__ import annotations
@@ -70,3 +71,27 @@ def helped_hurt(d) -> tuple[float, float]:
     if x.size == 0:
         return math.nan, math.nan
     return float((x > 0).mean()), float((x < 0).mean())
+
+
+def average_ranks(v: np.ndarray) -> np.ndarray:
+    """Ranks from 1, ties given the mean of the ranks they span."""
+    order = np.argsort(v, kind="mergesort")
+    s, ranks, i = v[order], np.empty(v.size), 0
+    while i < v.size:
+        j = i
+        while j + 1 < v.size and s[j + 1] == s[i]:
+            j += 1
+        ranks[order[i:j + 1]] = (i + j) / 2 + 1
+        i = j + 1
+    return ranks
+
+
+def spearman(x, y) -> float:
+    """The Spearman rank correlation of two paired series (average ranks for ties; a pair with a NaN is
+    left out; NaN with fewer than 2 pairs or when one side is constant)."""
+    a, b = np.asarray(x, dtype=float).reshape(-1), np.asarray(y, dtype=float).reshape(-1)
+    keep = ~(np.isnan(a) | np.isnan(b))
+    a, b = a[keep], b[keep]
+    if a.size < 2 or np.all(a == a[0]) or np.all(b == b[0]):
+        return math.nan
+    return float(np.corrcoef(average_ranks(a), average_ranks(b))[0, 1])

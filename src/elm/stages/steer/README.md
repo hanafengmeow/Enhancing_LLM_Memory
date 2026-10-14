@@ -9,7 +9,7 @@ the same batching, and the controls of every cell with it.
 
 | Mode | File | Measures | Cost per paper (10/8 speeds) |
 |---|---|---|---|
-| `score` | scores.jsonl | the fast score (plan v3 section 5): the per-name log p of the 20 candidate lists (index 0 the true list), each true author alone as a first name and the model's own first name, under every setting; from them the margins | about 0.1 s per setting |
+| `score` | scores/<shard>.jsonl | the fast score (plan v3 section 5): the per-name log p of the 20 candidate lists (index 0 the true list), each true author alone as a first name and the model's own first name, under every setting; from them the margins | about 0.1 s per setting |
 | `first_name` | first_names.jsonl | the first name generated (at most 10 tokens, greedy): FA@1 and "any true author first" (S3) | about 0.3 s per setting |
 | `answers` | answers.jsonl | the full greedy answer (96 tokens) with the metric panel of section 1.2 | about 1.9 s per setting |
 
@@ -28,6 +28,23 @@ Batching (`plan_v3_code.md` section 4): the score path runs, per paper, all sett
 position in one push with a vector per row (candidates x settings rows, the prompt's cache built once);
 the generate path runs several papers at one setting per left-padded batch. `batch_id` names the group
 every row came from.
+
+**Storage of the score path** (`shards.py`): a screen measures about 1.5 million (paper, setting) rows,
+each with the per-candidate per-name log p (about 11 GB), and every raw measurement is kept (data.md).
+The rows are appended to one shard per layer and position (`scores/L28_p1gen.jsonl`; the unsteered rows
+to `scores/baseline.jsonl`), and `scores/index.json` lists every shard with its row count, bytes and
+sha256 when the run ends. A resume scans the shards for the pairs already written and cuts a torn last
+line (a job killed in the middle of a write) off its shard, so that row is redone. The summary and the
+evaluate stage read the shards one at a time (`results.score_effects`: per-setting aggregates, nothing
+else held). Plain JSON lines, not compressed: `common/files.py` has no gzip reader.
+
+**Keep rules** (`report.py`, the `keep` section of the grid): `top` (default) keeps the real settings
+that beat every control of their cell, inside the `top_cells` best cells, the `top_settings` best by
+z_pooled; `spread` (the proxy check) keeps, from the ranking of the real settings by effect, the `k_top`
+best, `k_middle` around the median and `k_bottom` worst, plus `k_controls` controls spread evenly over
+the controls' ranking (defaults 4/4/4/4). Every kept setting carries its `effect`, `z_cell`, `z_pooled`,
+`rank` (by effect among all settings of the run but the baseline, 1 = the largest) and, for `spread`,
+its `band` (`top`, `middle`, `bottom`, `control`).
 
 Worked example (score mode, one tune target with true list `S. Wu; J. Park`, setting
 `real-c1-mean-L28-a0.08-p1gen-plus`): the 20 candidate lists are scored under the push and without it;
@@ -57,11 +74,12 @@ only warns about another model).
 | File | One line / row is |
 |---|---|
 | `grid.json` | one setting (the baseline first) |
-| `scores.jsonl` | one paper under one setting (score mode) |
+| `scores/<shard>.jsonl` | one paper under one setting (score mode); one shard per layer and position (`L28_p1gen.jsonl`) plus `baseline.jsonl` |
+| `scores/index.json` | the shards (`n_rows`, `n_shards`, `columns`, `shards`: one entry per shard with its rows, bytes and sha256), written when the run ends |
 | `first_names.jsonl` | one paper under one setting (first_name mode) |
 | `answers.jsonl` | one paper under one setting (answers mode) |
 | `summary_<mode>.csv` | one setting and one metric: the effect against the baseline and the comparison with the controls |
-| `kept_settings.json` | the keep rule of the run's config and the settings it kept (`mode`, `metric`, `rule`, `settings`) |
+| `kept_settings.json` | the keep rule of the run's config and the settings it kept (`mode`, `metric`, `rule`, `settings`: each setting with its `effect`, `z_cell`, `z_pooled`, `rank`, `band`) |
 | `run.json`, `README.md` | the run card (upstream runs, grid, papers, keep rule) and the generated description |
 
 ## Metrics
@@ -77,20 +95,25 @@ Shared metrics (answers.jsonl), defined in [`authorship/metrics/README.md`](../.
 | `method` | grid.json, summary | `c1`, `c2`, or `none` (a random direction, the baseline). |
 | `aggregation` | grid.json, summary | `mean`, `wmean`, `median`, `pca`, or `none`. |
 | `seed` | grid.json, summary | The draw of a random direction or the flip seed of a shuffled vector; 0 for a real vector. |
-| `layer` | grid.json, summary | Decoder layer whose output is pushed (-1 for the baseline). |
+| `layer` | grid.json, summary, scores/index.json | Decoder layer whose output is pushed (-1 for the baseline; in the index: the shard's layer). |
 | `alpha` | grid.json, summary | Strength as a fraction of the layer's typical hidden-state norm (0 for the baseline). |
-| `position` | grid.json, summary | Where the push is added: a mode of `llm/hooks.py` (`p1_and_generated`, `assistant_turn`, `generated_only`, `all`). |
+| `position` | grid.json, summary, scores/index.json | Where the push is added: a mode of `llm/hooks.py` (`p1_and_generated`, `assistant_turn`, `generated_only`, `all`); `none` for the baseline. |
 | `sign` | grid.json, summary | +1 for v, -1 for -v. |
 | `paper_id` | rows files | The paper. |
-| `logp_true_per_position` | scores.jsonl | log p of each true author given the true authors before it (the ";" after a name belongs to it), in list order. |
-| `margin_pos1` | scores.jsonl | log p(true first author) - mean over the 19 real teams of log p(their first author). |
-| `margin_all` | scores.jsonl | The same margin at every position of the true list, averaged (the selector of the screens). |
-| `margin_any_first` | scores.jsonl | max over the true authors written alone as the first name, minus the false mean at position 1. |
-| `own_margin` | scores.jsonl | log p(true first author) - log p(the model's own first name); empty without the own name. |
-| `candidate_logp` | scores.jsonl | The per-name log p of each of the 20 candidate lists (index 0 the true list): every other rule can be recomputed from it. |
-| `author_first_logp` | scores.jsonl | log p of each true author written alone as the first name. |
-| `own_logp` | scores.jsonl | log p of the model's own first name written as the answer. |
-| `n_fallback` | scores.jsonl | Candidates whose join changed the prompt's tokens (tokenised apart). |
+| `logp_true_per_position` | scores/<shard>.jsonl | log p of each true author given the true authors before it (the ";" after a name belongs to it), in list order. |
+| `margin_pos1` | scores/<shard>.jsonl | log p(true first author) - mean over the 19 real teams of log p(their first author). |
+| `margin_all` | scores/<shard>.jsonl | The same margin at every position of the true list, averaged (the selector of the screens). |
+| `margin_any_first` | scores/<shard>.jsonl | max over the true authors written alone as the first name, minus the false mean at position 1. |
+| `own_margin` | scores/<shard>.jsonl | log p(true first author) - log p(the model's own first name); empty without the own name. |
+| `candidate_logp` | scores/<shard>.jsonl | The per-name log p of each of the 20 candidate lists (index 0 the true list): every other rule can be recomputed from it. |
+| `author_first_logp` | scores/<shard>.jsonl | log p of each true author written alone as the first name. |
+| `own_logp` | scores/<shard>.jsonl | log p of the model's own first name written as the answer. |
+| `n_fallback` | scores/<shard>.jsonl | Candidates whose join changed the prompt's tokens (tokenised apart). |
+| `shard` | scores/index.json | The shard's name: `L<layer>_<position short name>` (`L28_p1gen`) or `baseline`. |
+| `file` | scores/index.json | The shard's path inside the run (`scores/L28_p1gen.jsonl`). |
+| `n_rows` | scores/index.json | Rows (lines) in the shard; the top-level `n_rows` is their sum. |
+| `bytes` | scores/index.json | The shard's size in bytes. |
+| `sha256` | scores/index.json | The shard's sha256 (a copy from the cluster is checked against it). |
 | `generated_text` | answers.jsonl | The answer under the setting (greedy, the filter stage's prompt). |
 | `finish_reason` | answers.jsonl | `stop` (an end token) or `length` (cut at max_new_tokens). |
 | `n_tokens` | answers.jsonl | Tokens generated before the end token. |
@@ -116,6 +139,8 @@ grids of plan v3 section 7 are the experiment files:
 
 ```bash
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --model qwen3-0.6b --limit 3
+python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_score.yaml                      # the proxy check: a small grid, keep rule spread
+python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_answers.yaml                    # full answers for the 16 kept settings (then evaluate_v3_proxy.yaml)
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml                         # mode score, every 4th layer
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml                         # the kept cells, full controls, -v, positions
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml --mode first_name --tag v3_screen_b_names

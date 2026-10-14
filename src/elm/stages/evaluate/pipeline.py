@@ -6,8 +6,9 @@ paper = the leakage variant) and the chance-corrected M (chance.py). Then, per c
 group: the metric means (groups.csv), the same per citation bin (bins.csv), the per-paper values and
 effects against the baseline (papers.csv), and for every real setting the paired permutation tests
 against the baseline and against each control, its rank among the controls, and the shares of papers
-helped and hurt (tests.csv; stats.py). The sha256 of the pre-registration file is recorded in run.json.
-Output: data/runs/evaluate/<date>_<model>_<tag>/.
+helped and hurt (tests.csv; stats.py). With ``proxy`` in the grid, the one steer run must have continued
+a score run: proxy.csv and proxy_rule.json hold the proxy check (proxy.py). The sha256 of the
+pre-registration file is recorded in run.json. Output: data/runs/evaluate/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -22,12 +23,14 @@ from ...authorship.metrics.recall import Scorer
 from ...authorship.names import author_key
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
-from ...common.config import load_config
+from ...common.config import ConfigError, load_config
 from ..label.results import TARGET, load_labels
 from ..split.results import BUILD, require_split
-from ..steer.results import ANSWERS, BASELINE, load_answers, load_grid
+from ..steer.results import (ANSWERS, BASELINE, SCORE, load_answers, load_from_run, load_grid, load_kept_settings, run_mode,
+                             score_effects)
 from ..vectors.results import REAL
 from .chance import chance_corrected_m, null_pool, null_teams
+from .proxy import S2_METRIC, proxy_outcome, proxy_table
 from .report import write_run
 from .results import (ALL, BASELINE_COMPARISON, BIN_COLUMNS, EFFECT_COLUMNS, GROUP_ALL, GROUP_COLUMNS, METRIC_COLUMNS,
                       NO_LEAK, PAPER_COLUMNS, STAGE, TEST_COLUMNS, VARIANTS)
@@ -138,13 +141,33 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
     return pd.DataFrame(rows, columns=list(TEST_COLUMNS))
 
 
+def proxy_check(steer_dir: Path, paper_rows: pd.DataFrame, rule: dict | None) -> tuple[pd.DataFrame, dict]:
+    """proxy.csv and the rule's outcome for an answers run that continued a score run (its ``from_run``):
+    the S2 effects of the settings that run kept are recomputed from its shards, streamed, on the papers of
+    the answers run, and set against the generation deltas of the same papers."""
+    ref, score_ref = runs.run_ref(steer_dir), load_from_run(steer_dir)
+    if not score_ref:
+        raise runs.UpstreamError(f"the proxy check needs a steer run that continued a score run (from_run); {ref} continued none")
+    score_dir = runs.check_upstream(score_ref, None)
+    if run_mode(score_dir) != SCORE:
+        raise runs.UpstreamError(f"the proxy check needs a score run; {score_ref} is of mode {run_mode(score_dir)!r}")
+    rows = paper_rows[paper_rows["run"] == ref]
+    s2 = score_effects(score_dir, [S2_METRIC], paper_ids=set(rows["paper_id"]))
+    table = proxy_table(ref, runs.run_ref(score_dir), rows, load_kept_settings(score_dir), s2)
+    return table, proxy_outcome(table, rule)
+
+
 def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", prereg: str | Path | None = None,
                  tag: str | None = None, run_dir: str | Path | None = None, grid: dict | None = None) -> Path:
     """The entry point of scripts/evaluate/run.py: the tables of every steer run in ``steer_runs`` (answers
     mode), with the labels of ``label_run`` and the split ``split_tag``; ``grid`` overrides base.yaml ->
-    evaluate (n_permutations, n_bootstrap, n_null_teams). The upstream runs are checked first."""
+    evaluate (n_permutations, n_bootstrap, n_null_teams) and may ask for the proxy check (``proxy``: true,
+    or its rule: k_top, k_top_delta, min_correlation, delta). The upstream runs are checked first."""
     cfg = load_config()
     ecfg = {**cfg["evaluate"], **(grid or {})}
+    proxy_rule = ecfg.get("proxy")
+    if proxy_rule and len(steer_runs) != 1:
+        raise ConfigError(f"the proxy check takes exactly one steer run (the proxy answers run), not {len(steer_runs)}")
     label_dir = runs.check_upstream(label_run, None)
     steer_dirs = [runs.check_upstream(r, None) for r in steer_runs]
     split_df, _ = require_split(split_tag)
@@ -165,12 +188,17 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     bins = pd.concat([bin_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
     tests = pd.concat([tests_table(paper_rows, v, int(ecfg["n_permutations"]), int(ecfg["n_bootstrap"]), int(cfg["seed"])) for v in VARIANTS],
                       ignore_index=True)
+    tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests}
+    outcome = None
+    if proxy_rule:
+        tables["proxy"], outcome = proxy_check(steer_dirs[0], paper_rows, proxy_rule if isinstance(proxy_rule, dict) else None)
     run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
     settings = {"step": STAGE, "steer_runs": [runs.run_ref(d) for d in steer_dirs], "label_run": runs.run_ref(label_dir),
                 "split_tag": split_tag, "n_permutations": int(ecfg["n_permutations"]), "n_bootstrap": int(ecfg["n_bootstrap"]),
-                "n_null_teams": int(ecfg["n_null_teams"]), "prereg": str(prereg) if prereg else None}
+                "n_null_teams": int(ecfg["n_null_teams"]), "prereg": str(prereg) if prereg else None,
+                "proxy": outcome["rule"] if outcome else None}
     runs.check_settings(run_dir, settings)
-    write_run(run_dir, {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests}, settings, model,
-              [runs.run_ref(label_dir), *settings["steer_runs"]], prereg, variant=ALL)
-    print(f"[evaluate] {paper_rows['paper_id'].nunique()} papers, {len(tests)} tests -> {run_dir}")
+    write_run(run_dir, tables, settings, model, [runs.run_ref(label_dir), *settings["steer_runs"]], prereg, variant=ALL, proxy=outcome)
+    print(f"[evaluate] {paper_rows['paper_id'].nunique()} papers, {len(tests)} tests" + (f"; proxy: {outcome['line']}" if outcome else "")
+          + f" -> {run_dir}")
     return run_dir

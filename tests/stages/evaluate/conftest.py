@@ -1,6 +1,8 @@
 """Toy inputs of the evaluate tests: fourteen papers (two fields, two bins; one test control shares an author
-with a build paper), a toy label run, a toy split and a toy steer run of mode answers whose real setting v
-names the true authors (a known effect) while the baseline and the random controls name made-up ones."""
+with a build paper), a toy label run, a toy split, a toy steer run of mode score (the fast score of v, -v
+and the controls in shards, kept with the spread rule) and a toy steer run of mode answers that continued
+it, whose real setting v names the true authors (a known effect) while the baseline and the random
+controls name made-up ones."""
 
 import json
 from types import SimpleNamespace
@@ -11,8 +13,9 @@ import pytest
 from elm.authorship.metrics.panel import panel
 from elm.stages.label.results import LABELS_FILE
 from elm.stages.split.results import PART_COLUMNS
-from elm.stages.steer.results import ANSWERS_FILE, BASELINE, GRID_FILE
+from elm.stages.steer.results import ANSWERS_FILE, BASELINE, GRID_FILE, KEPT_FILE
 from elm.stages.steer.settings import Setting, baseline_dict
+from elm.stages.steer.shards import ScoreStore
 
 SURNAMES = ["Wang", "Costa", "Park", "Novak", "Okafor", "Lind", "Ibarra", "Kato", "Moreau", "Singh", "Fischer", "Haddad", "Reyes", "Tanaka"]
 #              part,   group,     outcome,  level
@@ -25,6 +28,8 @@ GUARDS, LEAKING_CONTROL, V_MISSES = (10, 11), 12, 5
 V = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", 1)
 MINUS = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", -1)
 CONTROLS = [Setting("random", "none", "none", k, 4, 0.1, "p1_and_generated", 1) for k in (1, 2)]
+S2_EFFECTS = {V.setting_id: 2.0, MINUS.setting_id: -1.0, CONTROLS[0].setting_id: 0.5, CONTROLS[1].setting_id: 0.1}   # the fast score's effects
+BANDS = {V.setting_id: "top", MINUS.setting_id: "bottom", CONTROLS[0].setting_id: "control", CONTROLS[1].setting_id: "control"}
 
 
 def toy_papers() -> list[dict]:
@@ -61,9 +66,29 @@ def write_toy(folder):
     (label / "run.json").write_text(json.dumps({"run_id": label.name, "model": "Qwen/Qwen3-0.6B", "status": "complete"}), encoding="utf-8")
     split_df = pd.DataFrame([{"paper_id": p["paper_id"], "citation_bin": p["citation_bin"], "group": g, "block_id": i, "part": part}
                              for i, (p, (part, g, _, _)) in enumerate(zip(papers, ROLES))], columns=list(PART_COLUMNS))
+    grid = [baseline_dict(), V.to_dict(), MINUS.to_dict(), *[c.to_dict() for c in CONTROLS]]
+    settings = [V, MINUS, *CONTROLS]
+    test_papers = [p for i, p in enumerate(papers) if ROLES[i][0] != "build"]
+    # the score run: margin_all = a paper offset + the setting's effect, in shards; kept with the spread rule
+    score = folder / "score_toy"
+    score.mkdir()
+    (score / GRID_FILE).write_text(json.dumps(grid), encoding="utf-8")
+    store = ScoreStore(score, settings)
+    for i, p in enumerate(test_papers):
+        store.append([{"paper_id": p["paper_id"], "setting_id": BASELINE, "margin_all": -1.0 - i, "margin_pos1": 0.0, "batch_id": "x"}])
+        store.append([{"paper_id": p["paper_id"], "setting_id": s.setting_id, "margin_all": -1.0 - i + S2_EFFECTS[s.setting_id], "margin_pos1": 0.0,
+                       "batch_id": "x"} for s in settings])
+    store.write_index()
+    ranked = sorted(settings, key=lambda s: -S2_EFFECTS[s.setting_id])
+    kept = {"mode": "score", "metric": "margin_all", "rule": {"rule": "spread"},
+            "settings": [{**s.to_dict(), "effect": S2_EFFECTS[s.setting_id], "z_cell": None, "z_pooled": None, "rank": ranked.index(s) + 1,
+                          "band": BANDS[s.setting_id]} for s in [V, MINUS, *CONTROLS]]}
+    (score / KEPT_FILE).write_text(json.dumps(kept), encoding="utf-8")
+    (score / "run.json").write_text(json.dumps({"run_id": score.name, "model": "Qwen/Qwen3-0.6B", "status": "complete", "mode": "score"}),
+                                    encoding="utf-8")
+    # the answers run, continued from the score run
     steer = folder / "steer_toy"
     steer.mkdir()
-    grid = [baseline_dict(), V.to_dict(), MINUS.to_dict(), *[c.to_dict() for c in CONTROLS]]
     (steer / GRID_FILE).write_text(json.dumps(grid), encoding="utf-8")
     rows = []
     for s in grid:
@@ -74,12 +99,12 @@ def write_toy(folder):
             rows.append({"paper_id": p["paper_id"], "setting_id": s["setting_id"], "generated_text": text, "finish_reason": "stop",
                          "n_tokens": 5, **panel(p["authors"], text, "stop"), "batch_id": "x"})
     (steer / ANSWERS_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    (steer / "run.json").write_text(json.dumps({"run_id": steer.name, "model": "Qwen/Qwen3-0.6B", "status": "complete", "mode": "answers"}),
-                                    encoding="utf-8")
+    (steer / "run.json").write_text(json.dumps({"run_id": steer.name, "model": "Qwen/Qwen3-0.6B", "status": "complete", "mode": "answers",
+                                                "settings": {"from_run": str(score)}}), encoding="utf-8")
     prereg = folder / "prereg.md"
     prereg.write_text("# prereg\nthe rule: info on targets\n", encoding="utf-8")
-    return SimpleNamespace(dir=folder, papers=papers, label=label, split_df=split_df, steer=steer, prereg=prereg, grid=grid,
-                           v=V, minus=MINUS, controls=CONTROLS, n_test=sum(r[0] == "test" for r in ROLES))
+    return SimpleNamespace(dir=folder, papers=papers, label=label, split_df=split_df, steer=steer, score=score, prereg=prereg, grid=grid,
+                           v=V, minus=MINUS, controls=CONTROLS, s2=S2_EFFECTS, n_test=sum(r[0] == "test" for r in ROLES))
 
 
 @pytest.fixture()

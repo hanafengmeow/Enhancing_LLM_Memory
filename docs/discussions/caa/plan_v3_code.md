@@ -109,8 +109,11 @@ positions, section 11); `diffs_<method>.pt` (the existing resumable format, bf16
 and laptop only, never git); `states_tune.pt` (tune and control papers' states for the checks); `checks.csv`
 (split-half, separation rates, cosines); run.json; README.md.
 
-**steer run (steps 5-8)**: `grid.json` (the expanded settings); `scores.jsonl` (score path): paper_id, setting_id,
-logp_true_per_position, margin_pos1, margin_all, own_margin, batch_id; the unsteered row has setting_id = the
+**steer run (steps 5-8)**: `grid.json` (the expanded settings); `scores/<shard>.jsonl` (score path; one shard per
+layer and position, e.g. `scores/L28_p1gen.jsonl`, plus `scores/baseline.jsonl`; `scores/index.json` lists every
+shard's rows, bytes and sha256; appended as the run goes, read shard by shard, never as one table): paper_id,
+setting_id, logp_true_per_position, margin_pos1, margin_all, margin_any_first, own_margin, candidate_logp (the
+per-candidate per-name log p), author_first_logp, own_logp, n_fallback, batch_id; the unsteered row has setting_id = the
 baseline id of steer/results.py; `answers.jsonl` (generate path): paper_id, setting_id, generated_text,
 finish_reason, parse_class and the metric panel; `first_names.jsonl` (screen B): paper_id, setting_id, first_name,
 fa1, any_true_first; `summary_*.csv` per setting with effects, z against controls, the best-control bar;
