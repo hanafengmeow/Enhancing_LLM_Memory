@@ -1,5 +1,7 @@
 """The vector files, the manifest and the loaders of a vectors run (elm.stages.vectors.results)."""
 
+import json
+
 import pandas as pd
 import pytest
 
@@ -38,4 +40,12 @@ def test_manifest_and_norm_loaders(tmp_path):
                   "n_papers": [2, 2], "n_positions": [8, 8]}).to_csv(tmp_path / results.TYPICAL_NORM_FILE, index=False)
     assert results.typical_norms(tmp_path) == {0: 10.0, 1: 20.0}
     assert results.load_states(tmp_path) == {}
-    assert set(results.WRITTEN_COLUMNS) == {results.MANIFEST_FILE, results.TYPICAL_NORM_FILE, results.CHECKS_FILE}
+    assert set(results.WRITTEN_COLUMNS) == {results.MANIFEST_FILE, results.TYPICAL_NORM_FILE, results.CHECKS_FILE,
+                                            results.BUILD_FALSE_LISTS_FILE}
+
+
+def test_build_false_lists_loader(tmp_path):
+    assert results.load_build_false_lists(tmp_path) == {}
+    rec = dict(zip(results.BUILD_LIST_KEYS, ("p1", [["A. One", "B. Two"]], ["p2"], 1, 0, 0)))
+    (tmp_path / results.BUILD_FALSE_LISTS_FILE).write_text(json.dumps(rec) + "\n", encoding="utf-8")
+    assert results.load_build_false_lists(tmp_path) == {"p1": rec}

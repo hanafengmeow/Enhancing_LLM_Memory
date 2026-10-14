@@ -9,11 +9,15 @@ layer in float32 (fp32 accumulation; a bf16 sum of hundreds of papers would lose
            papers (sum w)^2 / sum w^2 at or above half the papers; a paper without a margin gets the
            median margin (counted and reported)
   median   the per-coordinate median (the true median: the mean of the two middle values when n is even)
-  pca      RepE's way: every difference scaled to unit length, a random sign flip per paper, the first
-           right singular vector, its sign set to agree with the mean; its natural norm (a direction has
-           none) is recorded as the mean absolute projection of the differences onto it
+  pca      centred: every difference scaled to unit length, the mean of those unit differences subtracted,
+           the first right singular vector, its sign set to agree with the mean. It is the axis along
+           which the papers' differences differ most, after removing their shared mean; it answers
+           whether one dominant axis exists apart from the mean, not what the shared direction is (the
+           mean answers that). No random sign flips (RepE's): they change nothing in X^T X, and without
+           centring the first component is only the mean again. Its natural norm (a direction has none)
+           is recorded as the mean absolute projection of the differences onto it
   shuffled each paper's difference times a random +1 or -1 (seeded), then the mean: the same data with
-           no true / false meaning (the label-shuffled control)
+           no true / false meaning (the label-shuffled control; the sign flips belong here)
 Every vector is returned at its natural length together with that length per layer; results.save_vector
 stores it at unit length and keeps the natural norm.
 """
@@ -84,20 +88,25 @@ def median_vector(diffs: torch.Tensor) -> torch.Tensor:
     return torch.stack(out)
 
 
-def pca_vector(diffs: torch.Tensor, mean: torch.Tensor, seed: int) -> tuple[torch.Tensor, torch.Tensor]:
-    """``(direction [n_layers, d] at unit length, natural norm [n_layers])``: RepE's first principal
-    component of the unit-normalised, randomly sign-flipped differences, sign aligned with the mean;
-    the natural norm = the mean absolute projection of the differences onto the direction."""
+def pca_vector(diffs: torch.Tensor, mean: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """``(direction [n_layers, d] at unit length, natural norm [n_layers])``: per layer, the first
+    principal component of the centred unit differences (each difference scaled to length 1, then
+    their mean subtracted), the first right singular vector of that matrix, its sign set to agree with
+    the mean (an axis orthogonal to the mean gets a sign that carries little meaning). It is the axis
+    along which the papers' differences differ most, after removing their shared mean; it answers
+    whether one dominant axis exists apart from the mean, not what the shared direction is. The natural
+    norm = the mean absolute projection of the differences onto the direction. With fewer than two
+    papers, or when every centred difference is zero, the direction is the mean's."""
     n, n_layers = diffs.shape[0], diffs.shape[1]
-    signs = flip_signs(n, seed)
     dirs, nat = [], []
     for L in range(n_layers):
         x = _layer(diffs, L)
-        if n < 2 or not torch.isfinite(x).all() or x.abs().max() == 0:
+        unit = x / x.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+        centred = unit - unit.mean(dim=0, keepdim=True)
+        if n < 2 or not torch.isfinite(centred).all() or centred.abs().max() == 0:
             pc = mean[L] / mean[L].norm().clamp_min(1e-12)
         else:
-            unit = x / x.norm(dim=-1, keepdim=True).clamp_min(1e-12)
-            _, _, vt = torch.linalg.svd(unit * signs[:, None], full_matrices=False)
+            _, _, vt = torch.linalg.svd(centred, full_matrices=False)
             pc = vt[0]
             if torch.dot(pc, mean[L]) < 0:
                 pc = -pc
@@ -122,11 +131,12 @@ def signed_mean(diffs: torch.Tensor, signs: torch.Tensor) -> torch.Tensor:
 
 # ── all at once ─────────────────────────────────────────────────────────────
 
-def aggregate(diffs: torch.Tensor, which=AGGREGATIONS, margins: list[float] | None = None, taus=WMEAN_TAUS,
-              seed: int = 0) -> dict[str, dict]:
+def aggregate(diffs: torch.Tensor, which=AGGREGATIONS, margins: list[float] | None = None,
+              taus=WMEAN_TAUS) -> dict[str, dict]:
     """``{aggregation: {"vector": [n_layers, d] at its natural length, "natural_norm": [n_layers], ...info}}``.
     ``margins`` (one per paper, the label run's ``margin_all``) are needed for ``wmean``; without them
-    every paper weighs the same and the info says so."""
+    every paper weighs the same and the info says so. Nothing here is random: the sign flips belong to
+    the shuffled controls (``shuffled_vectors``)."""
     if diffs.dim() != 3 or diffs.shape[0] == 0:
         raise ValueError(f"diffs must be [n_papers, n_layers, d] with at least one paper, got {tuple(diffs.shape)}")
     out: dict[str, dict] = {}
@@ -144,8 +154,8 @@ def aggregate(diffs: torch.Tensor, which=AGGREGATIONS, margins: list[float] | No
         v = median_vector(diffs)
         out["median"] = {"vector": v, "natural_norm": norms(v)}
     if "pca" in which:
-        direction, nat = pca_vector(diffs, mean, seed)
-        out["pca"] = {"vector": direction * nat[:, None], "natural_norm": nat, "pca_seed": int(seed)}
+        direction, nat = pca_vector(diffs, mean)
+        out["pca"] = {"vector": direction * nat[:, None], "natural_norm": nat, "centred": True}
     unknown = [a for a in which if a not in AGGREGATIONS]
     if unknown:
         raise ValueError(f"unknown aggregations {unknown}; choose from {AGGREGATIONS}")

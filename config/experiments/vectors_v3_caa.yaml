@@ -16,6 +16,7 @@ papers:
   limit: null                     # all build targets
 grid:
   method: c1
+  negatives: build_pool           # the 3 false lists of every build text are re-drawn from build-part papers only (no tune / test team leaks in; measure_items = the team items' lists)
   aggregations: [mean, wmean, median, pca]
   wmean_taus: [0.5, 1, 2]
   n_shuffled: 10

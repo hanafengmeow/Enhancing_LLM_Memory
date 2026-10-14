@@ -10,19 +10,36 @@ norm recorded, so the steer stage's alpha means the same push for every vector a
 
 | Method | File | Texts per paper | State read at | Difference |
 |---|---|---|---|---|
-| `c1` = CAA | methods/mc_contrast.py | 12: for each of the 3 team-kind false lists of its item, the 2-option question (`config/prompts/mc_2option.txt`, both options "initial. surname" via `names.format_list`) with the letter written: (true=A, "A"), (true=A, "B"), (true=B, "B"), (true=B, "A") | the letter (last token), every layer | per false list (t1 - t2) + (t3 - t4); the paper's difference = the mean over its false lists = `2 * (pos - neg)` |
+| `c1` = CAA | methods/mc_contrast.py | 12: for each of the paper's 3 false lists (below), the 2-option question (`config/prompts/mc_2option.txt`, both options "initial. surname" via `names.format_list`) with the letter written: (true=A, "A"), (true=A, "B"), (true=B, "B"), (true=B, "A") | the letter (last token), every layer | per false list (t1 - t2) + (t3 - t4); the paper's difference = the mean over its false lists = `2 * (pos - neg)` |
 | `c2` = open answer | methods/open_answer.py | 4: the open question + a list in the shared format + the end-of-turn token; the true list and the same 3 false teams | every `;` of the list and the end token, averaged | `pos - neg` = true text minus the mean of the 3 false texts |
 | `open_names` (C3, parked) | methods/open_names.py | the model's own answer replayed | first token of each name | matched minus made-up names; never built by default |
+
+**Where a build paper's 3 false lists come from** (`negatives.py`, option `negatives`; user, 2026-10-14):
+
+| `negatives` | The false lists of the build texts | Leak |
+|---|---|---|
+| `build_pool` (default) | drawn again for every build paper by the real_team rule (same field, same list size, same side of the "et al." cap, bin widened only when needed, closest year, no shared author key, soft reuse cap, never the paper's own list) from a pool of **the split's build-part papers only**; seed = `config/base.yaml -> seed`, the reuse cap counted over the build papers in order | no tune or test paper's team enters a build text |
+| `measure_items` | the 3 false lists of the paper's team item (`mc_team.jsonl`, pool = all 9,108 papers): the lists the measure run showed (the behaviour before 2026-10-14) | the teams of tune and test papers sit in the build texts (181 of 472 build papers of split v1 had a false list from a test paper) |
+
+Either way the lists and their sources are written to `build_false_lists.jsonl`, so the texts can be rebuilt
+without the model. A build paper whose pool holds no fitting source is skipped and counted; one with fewer than
+3 keeps the lists found (its difference averages over fewer texts; on split v1, 432 of 472 build papers get all
+three from a build-only pool, 5 get none). The tune papers' states always use the team items' lists: they build
+no vector. The run records `leakage_share_build_texts`: the share of the split's tune + test papers whose author
+key (`names.author_key`, surname + first initial, any field) appears in any build text, true or false lists.
 
 Aggregations (`methods/aggregation.py`, plan v3 section 6.2; float32 accumulation over bf16 differences):
 `mean`; `wmean` (weight `exp(margin_all / tau)` from the label run, tau the smallest of `vectors.wmean_taus`
 keeping the effective number of papers at or above half; a paper without a margin gets the median);
-`median` (per coordinate, the true median for even counts); `pca` (RepE: unit-normalised differences,
-random sign flips, first principal component, sign aligned with the mean; its natural norm is the mean
-absolute projection of the differences onto it). Shuffled controls: each paper's difference times a
-random +1 / -1 (seed k = 1..`n_shuffled`), then the mean (kind `shuffled`).
+`median` (per coordinate, the true median for even counts); `pca` (centred: unit-normalised differences,
+their mean subtracted, first principal component, sign aligned with the mean -- the axis along which the
+papers' differences differ most after removing their shared mean; it answers whether one dominant axis exists
+apart from the mean, not what the shared direction is; no random sign flips, they change nothing in X^T X;
+its natural norm is the mean absolute projection of the differences onto it). Shuffled controls: each
+paper's difference times a random +1 / -1 (seed k = 1..`n_shuffled`), then the mean (kind `shuffled`).
 
-Worked example (`c1`, one build paper with true list `S. Wu; J. Park` and false list `A. One; B. Two`):
+Worked example (`c1`, one build paper with true list `S. Wu; J. Park` and false list `A. One; B. Two`, the
+team of another build paper of the same field, size and bin):
 text 1 asks "A: S. Wu; J. Park / B: A. One; B. Two" and writes "A" (right), text 2 the same question with
 "B" (wrong), text 3 "A: A. One; B. Two / B: S. Wu; J. Park" with "B" (right), text 4 with "A" (wrong).
 The states at the letter give `(h1 - h2) + (h3 - h4)`; the same for the other two false lists, averaged.
@@ -34,12 +51,12 @@ the steer stage).
 
 | Input | What |
 |---|---|
-| `data/splits/<name>/split.csv` (`--split-tag`, default `v2`) | A split from a label run: the `build` targets (vectors), the `tune` targets and a sample of `tune` controls (states), through `stages/split/results.py`. |
+| `data/splits/<name>/split.csv` (`--split-tag`, default `v2`) | A split from a label run: the `build` targets (vectors), every `build` paper (the pool of false lists with `negatives: build_pool`), the `tune` targets and a sample of `tune` controls (states), every `tune` and `test` paper (the leakage share), through `stages/split/results.py`. |
 | `data/runs/label/<run id>/paper_labels.csv` (`--label-run`, default the split's label run) | `margin_all` (the wmean weights) and `mc_team_outcome` (the strong subset of the checks), through `stages/label/results.py`. |
-| `data/prepared/mc_team.jsonl` | The true list and the 3 team-kind false lists of every paper (options already in the shared format), through `stages/prepare/results.py`. A paper without an item is skipped and counted. |
-| `data/prepared/papers_9108.csv` | Titles and years. |
+| `data/prepared/mc_team.jsonl` | The true list and the 3 team-kind false lists of every paper (options already in the shared format), through `stages/prepare/results.py`: the tune papers' states always, the build texts only with `negatives: measure_items`. A tune paper without an item is skipped and counted. |
+| `data/prepared/papers_9108.csv` | Titles, years, authors (the true lists and the build pool), fields and bins. |
 | other vectors runs (`vectors_runs:` / `--compare-runs`, optional) | Their vectors, for the cosines between methods. |
-| `config/base.yaml -> vectors`, `model.max_new_tokens`, `seed` | Aggregations, taus, counts, repeats; the answer length of the typical-norm generation. |
+| `config/base.yaml -> vectors`, `prepare.bins`, `model.max_new_tokens`, `seed` | Aggregations, taus, counts, repeats, `negatives` (default `build_pool`); the bin order of the real_team rule; the answer length of the typical-norm generation; the seed of the draw. |
 
 The split, the label run and the compared runs are checked first (exist, complete, same model; a smoke
 test only warns about another model).
@@ -51,14 +68,15 @@ test only warns about another model).
 
 | File | Content |
 |---|---|
-| `diffs_<method>.pt` | `paper_ids`, `groups`, `skipped`, `n_fallback`, `position`, `diff` = bf16 `[n_build_papers, n_layers, d]`. Resumable (saved every 25 papers). Git-ignored. |
-| `states_tune.pt` | The same for the tune papers with `pos` and `neg` (bf16) instead of `diff`, for the separation check. |
-| `vectors_<aggregation>.pt` | kind `real`: `vector` float32 `[n_layers, d]` at unit length per layer, `natural_norm` `[n_layers]`, `method`, `kind`, `aggregation`, `seed` 0, `n_papers`; wmean also `tau`, `n_eff`, `n_missing`; pca `pca_seed`. |
+| `build_false_lists.jsonl` | one line per build target (below): the false lists of its texts, their source papers and how far the real_team rule had to stretch. Written before the model runs; the texts are rebuilt from it and `papers_9108.csv`. |
+| `diffs_<method>.pt` | `paper_ids`, `groups`, `skipped` (build papers without a false list), `n_fallback`, `position`, `diff` = bf16 `[n_build_papers, n_layers, d]`. Resumable (saved every 25 papers). Git-ignored. |
+| `states_tune.pt` | The same for the tune papers (on their team items' lists) with `pos` and `neg` (bf16) instead of `diff`, for the separation check. |
+| `vectors_<aggregation>.pt` | kind `real`: `vector` float32 `[n_layers, d]` at unit length per layer, `natural_norm` `[n_layers]`, `method`, `kind`, `aggregation`, `seed` 0, `n_papers`; wmean also `tau`, `n_eff`, `n_missing`; pca `centred` (true). |
 | `vectors_shuffled<k>.pt` | kind `shuffled`, seed k, aggregation `mean`, plus the `signs` used. |
 | `manifest.csv` | one row per vector file and layer (below). The steer stage selects vectors by `kind`, `method`, `aggregation`, `seed`. |
 | `typical_norm.csv` | one row per layer (below). |
 | `checks.csv` | one row per check and layer (below). |
-| `run.json`, `README.md` | the run card (settings, label run, compared runs, counts) and the generated description. |
+| `run.json`, `README.md` | the run card (settings incl. `negatives` and `seed`, label run, compared runs, counts, `leakage_share_build_texts`, `n_held_out_papers`, `n_build_short_lists`) and the generated description. |
 
 ## Metrics
 
@@ -81,6 +99,14 @@ test only warns about another model).
 | `value` | checks.csv | The check's value at that layer: a cosine (split_half, averaged over the repeats; cosines), or a separation rate (share of papers with `(pos - neg) . v > 0`; 0.5 = chance). |
 | `n` | checks.csv | Repeats (split_half), papers (separation), build papers (cosines). |
 | `other` | checks.csv | The second aggregation (cosine_aggregations), `<run ref>:<aggregation>` (cosine_methods), `strong` for a separation rate of the vector built from the strong build papers only; else empty. |
+| `paper_id` | build_false_lists.jsonl | The build target the line belongs to. |
+| `lists` | build_false_lists.jsonl | Its false lists (up to 3), each a list of names in the shared "initial. surname" format; `[]` when the pool holds no fitting source (the paper is skipped). |
+| `sources` | build_false_lists.jsonl | The papers whose teams the lists are, in the same order (with `negatives: build_pool` all build-part papers; with `measure_items` the item's `false_sources`). |
+| `bin_window` | build_false_lists.jsonl | How far the citation bin was widened to find them: 0 = the same bin, 1 / 2 = that many bins each way, 3 = any bin, `null` = no source at all. |
+| `over_cap` | build_false_lists.jsonl | How many of the lists come from a source already used 3 times (the soft reuse cap). |
+| `et_al_mismatch` | build_false_lists.jsonl | How many of the lists sit on the other side of the 8-name cap ("et al." shown in some options but not all). |
+| `leakage_share_build_texts` | run.json | The share of the split's tune + test papers (`n_held_out_papers`) with an author key (surname + first initial, any field) among the names of any build text, true or false lists; `null` without tune or test papers. |
+| `n_build_short_lists` | run.json | Build targets with 1 or 2 false lists instead of 3 (their difference averages over fewer texts). |
 
 ## How to run
 

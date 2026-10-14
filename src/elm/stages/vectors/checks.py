@@ -32,9 +32,9 @@ def cosine(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     return (a * b).sum(dim=-1) / (a.norm(dim=-1) * b.norm(dim=-1)).clamp_min(1e-12)
 
 
-def unit_vector(diffs: torch.Tensor, aggregation: str, margins: list[float] | None, seed: int) -> torch.Tensor:
+def unit_vector(diffs: torch.Tensor, aggregation: str, margins: list[float] | None) -> torch.Tensor:
     """The vector of one aggregation of ``diffs`` at unit length per layer."""
-    v = aggregate(diffs, which=[aggregation], margins=margins, seed=seed)[aggregation]["vector"]
+    v = aggregate(diffs, which=[aggregation], margins=margins)[aggregation]["vector"]
     return v / v.norm(dim=-1, keepdim=True).clamp_min(1e-12)
 
 
@@ -55,7 +55,7 @@ def split_half(diffs: torch.Tensor, aggregation: str, margins: list[float] | Non
             out.append(torch.full((diffs.shape[1],), float("nan")))
             continue
         m = (lambda idx: [margins[i] for i in idx.tolist()]) if margins is not None else (lambda idx: None)
-        out.append(cosine(unit_vector(x[a], aggregation, m(a), seed + r), unit_vector(x[b], aggregation, m(b), seed + r)))
+        out.append(cosine(unit_vector(x[a], aggregation, m(a)), unit_vector(x[b], aggregation, m(b))))
     return torch.stack(out)
 
 
@@ -108,7 +108,7 @@ def run_checks(method: str, diffs: torch.Tensor, margins: list[float] | None, st
                 rows += _rows("separation", method, v["aggregation"], v["kind"], v["seed"], subset,
                               separation_rate(pos, neg, v["vector"]), len(idx))
             if len(strong_idx) >= 2:
-                sv = unit_vector(diffs[strong_idx], "mean", None, seed)
+                sv = unit_vector(diffs[strong_idx], "mean", None)
                 rows += _rows("separation", method, "mean", REAL, 0, subset, separation_rate(pos, neg, sv), len(idx), SUBSET_STRONG)
     real = {v["aggregation"]: v for v in vectors if v["kind"] == REAL}
     names = [a for a in aggregations if a in real]

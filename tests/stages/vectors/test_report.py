@@ -24,10 +24,18 @@ def test_manifest_tables_and_readme(tmp_dir):
     report.write_table(tmp_dir, CHECKS_FILE, checks)
     runs.write_run_card(tmp_dir, date="2026-10-14", step="vectors", model="tiny", status="started")
     card = report.finish(tmp_dir, "c1", m, typical, checks, "diffs_c1.pt", n_build=12, n_tune=3, n_skipped=1, n_fallback=0,
-                         wmean_info={"tau": 0.5, "n_eff": 9.0, "n_missing": 2})
+                         wmean_info={"tau": 0.5, "n_eff": 9.0, "n_missing": 2}, negatives="build_pool", leakage=0.25,
+                         n_held_out=8, n_short_lists=1)
     assert card["status"] == "complete" and card["n_papers"] == 12 and card["n_vectors"] == 2
+    assert card["leakage_share_build_texts"] == 0.25 and card["n_held_out_papers"] == 8 and card["n_build_short_lists"] == 1
     assert "real 0.90, shuffled 0.10" in card["one_line_result"] and "tau 0.5" in card["result_sentences"][1]
+    assert "build part only" in card["one_line_result"] and "8 tune + test papers 0.250" in card["one_line_result"]
+    assert "1 with fewer than usual" in card["result_sentences"][0]
     text = (tmp_dir / "README.md").read_text(encoding="utf-8")
-    for needle in ("`vectors_mean.pt`", "`vectors_shuffled1.pt`", "`diffs_c1.pt`", "## Natural norm per layer", "## Checks",
-                   "## Typical hidden-state norm per layer", "Build papers: 12"):
+    for needle in ("`vectors_mean.pt`", "`vectors_shuffled1.pt`", "`diffs_c1.pt`", "`build_false_lists.jsonl`",
+                   "## Natural norm per layer", "## Checks", "## Typical hidden-state norm per layer", "Build papers: 12",
+                   "leakage share"):
         assert needle in text
+    card = report.finish(tmp_dir, "c1", m, typical, checks, "diffs_c1.pt", n_build=12, n_tune=3, n_skipped=1, n_fallback=0,
+                         wmean_info=None)                                                   # no held-out papers: unknown
+    assert card["leakage_share_build_texts"] is None and "unknown" in card["one_line_result"]

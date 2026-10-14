@@ -1,6 +1,8 @@
-"""Toy inputs of the vectors tests: five real papers with their team items (built from the real pool of
-papers_9108.csv), a toy split from a label run (3 build targets, 1 tune target, 1 tune control) and a
-toy label run (margins, outcomes), both written into a temporary folder."""
+"""Toy inputs of the vectors tests, written into a temporary folder: a toy split from a toy label run
+(``toy``: five real papers, 3 build targets, 1 tune target, 1 tune control; their team items from the real
+pool of papers_9108.csv) and a second one (``pool``: eight real papers of one field with the same number of
+authors and no shared author key, 6 build targets, 1 tune target, 1 tune control), where a pool of build
+papers alone gives every build paper its three false lists."""
 
 import json
 from types import SimpleNamespace
@@ -8,6 +10,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
+from elm.authorship.names import author_key
 from elm.authorship.papers import load_candidate_papers
 from elm.common.config import load_config
 from elm.stages.label.results import LABELS_FILE
@@ -18,6 +21,11 @@ N_PAPERS = 5
 PARTS = [("build", "target"), ("build", "target"), ("build", "target"), ("tune", "target"), ("tune", "control")]
 MARGINS = [-1.0, -0.5, float("nan"), -2.0, -3.0]
 OUTCOMES = ["strong", "pass", "strong", "pass", "fail"]
+
+POOL_N_BUILD = 6
+POOL_PARTS = [("build", "target")] * POOL_N_BUILD + [("tune", "target"), ("tune", "control")]
+POOL_MARGINS = [-1.0, -0.5, float("nan"), -2.0, -1.5, -0.8, -2.0, -3.0]
+POOL_OUTCOMES = ["strong", "pass", "strong", "pass", "strong", "pass", "pass", "fail"]
 
 
 @pytest.fixture(scope="session")
@@ -35,37 +43,76 @@ def team_items(five_papers):
     return {it["paper_id"]: it for it in items}, {c["paper_id"]: c for c in cands}
 
 
-def toy_split_df(five_papers) -> pd.DataFrame:
+@pytest.fixture(scope="session")
+def pool_papers(papers):
+    """Eight real papers of one field with the same number of authors (2-4) and pairwise no shared author
+    key (the largest such class, greedily, in file order): six build targets, then a tune target and a
+    tune control (POOL_PARTS)."""
+    classes: dict[tuple, list[dict]] = {}
+    for p in load_candidate_papers():
+        if 2 <= len(p["authors"]) <= 4:
+            classes.setdefault((p["field"], len(p["authors"])), []).append(p)
+    for key in sorted(classes, key=lambda k: (-len(classes[k]), k)):
+        chosen, keys = [], set()
+        for p in classes[key]:
+            k = {author_key(a) for a in p["authors"]}
+            if not (k & keys):
+                chosen.append(p)
+                keys |= k
+            if len(chosen) == len(POOL_PARTS):
+                return chosen
+    pytest.skip(f"no field has {len(POOL_PARTS)} papers of one size without a shared author key")
+
+
+@pytest.fixture(scope="session")
+def pool_items(pool_papers):
+    """The team items of the eight pool papers by paper id (false lists from the real pool of every paper)."""
+    items, _, skipped = build_team_items(load_candidate_papers(), pool_papers, load_config()["prepare"]["bins"], 42)
+    assert not skipped
+    return {it["paper_id"]: it for it in items}
+
+
+def toy_split_df(papers, parts=PARTS) -> pd.DataFrame:
     rows = [{"paper_id": p["paper_id"], "citation_bin": p["citation_bin"], "group": g, "block_id": i, "part": part}
-            for i, (p, (part, g)) in enumerate(zip(five_papers, PARTS))]
+            for i, (p, (part, g)) in enumerate(zip(papers, parts))]
     return pd.DataFrame(rows, columns=list(PART_COLUMNS))
 
 
-def toy_labels_df(five_papers) -> pd.DataFrame:
+def toy_labels_df(papers, parts=PARTS, margins=MARGINS, outcomes=OUTCOMES) -> pd.DataFrame:
     return pd.DataFrame([{"paper_id": p["paper_id"], "citation_bin": p["citation_bin"], "field": p["field"],
                           "recall_level": "R0", "mc_team_outcome": o, "group": g, "margin_all": m}
-                         for p, (_, g), m, o in zip(five_papers, PARTS, MARGINS, OUTCOMES)])
+                         for p, (_, g), m, o in zip(papers, parts, margins, outcomes)])
 
 
-def write_toy_runs(folder, five_papers, model="Qwen/Qwen3-0.6B"):
-    """A complete toy label run and the split ``toy`` made from it, under ``folder``; returns their paths."""
-    label = folder / "label_toy"
+def write_toy_runs(folder, papers, model="Qwen/Qwen3-0.6B", name="toy", parts=PARTS, margins=MARGINS, outcomes=OUTCOMES):
+    """A complete toy label run and the split ``name`` made from it, under ``folder``; returns their paths."""
+    label = folder / f"label_{name}"
     label.mkdir(parents=True, exist_ok=True)
-    toy_labels_df(five_papers).to_csv(label / LABELS_FILE, index=False)
+    toy_labels_df(papers, parts, margins, outcomes).to_csv(label / LABELS_FILE, index=False)
     (label / "run.json").write_text(json.dumps({"run_id": label.name, "model": model, "status": "complete"}), encoding="utf-8")
-    split = folder / "toy"
+    split = folder / name
     split.mkdir(parents=True, exist_ok=True)
-    toy_split_df(five_papers).to_csv(split / SPLIT_FILE, index=False)
-    (split / CARD_FILE).write_text(json.dumps({"name": "toy", "source_run": str(label), "label_run": str(label), "seed": 42}),
+    toy_split_df(papers, parts).to_csv(split / SPLIT_FILE, index=False)
+    (split / CARD_FILE).write_text(json.dumps({"name": name, "source_run": str(label), "label_run": str(label), "seed": 42}),
                                    encoding="utf-8")
     return label, split
 
 
+def _runs(tmp_dir, monkeypatch, papers, **kw):
+    import elm.stages.split.results as split_results
+    label, split = write_toy_runs(tmp_dir, papers, **kw)
+    monkeypatch.setattr(split_results, "splits_dir", lambda: tmp_dir)
+    return SimpleNamespace(dir=tmp_dir, label=label, split=split, split_df=toy_split_df(papers, kw.get("parts", PARTS)),
+                           labels=toy_labels_df(papers, kw.get("parts", PARTS), kw.get("margins", MARGINS), kw.get("outcomes", OUTCOMES)))
+
+
 @pytest.fixture()
 def toy_runs(tmp_dir, five_papers, monkeypatch):
-    """The toy label run and split written into ``tmp_dir``; the split stage reads splits from there."""
-    import elm.stages.split.results as split_results
-    label, split = write_toy_runs(tmp_dir, five_papers)
-    monkeypatch.setattr(split_results, "splits_dir", lambda: tmp_dir)
-    return SimpleNamespace(dir=tmp_dir, label=label, split=split, split_df=toy_split_df(five_papers),
-                           labels=toy_labels_df(five_papers))
+    """The toy label run and split ``toy`` written into ``tmp_dir``; the split stage reads splits from there."""
+    return _runs(tmp_dir, monkeypatch, five_papers)
+
+
+@pytest.fixture()
+def pool_runs(tmp_dir, pool_papers, monkeypatch):
+    """The label run and split ``pool`` of the eight pool papers, written into ``tmp_dir``."""
+    return _runs(tmp_dir, monkeypatch, pool_papers, name="pool", parts=POOL_PARTS, margins=POOL_MARGINS, outcomes=POOL_OUTCOMES)

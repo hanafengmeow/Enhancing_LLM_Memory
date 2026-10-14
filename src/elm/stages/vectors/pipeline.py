@@ -1,13 +1,16 @@
 """Step 2 (vectors): the steering vectors of ONE method from the build papers of a split (plan v3, step 4).
 
-1. Per build paper (the targets of the build part), the method's difference (methods/, collected by
-   diffs.py) -> diffs_<method>.pt (bf16, resumable); per tune paper (targets and a sample of controls),
-   its contrast states -> states_tune.pt.
-2. The aggregations mean, wmean (weights from the label run's margins), median, pca (methods/aggregation.py)
+1. Per build paper (the targets of the build part), its false lists (negatives.py: drawn from a pool of
+   build-part papers only, the default, or taken from its team item) -> build_false_lists.jsonl, and
+   the leakage share of the build texts over the tune and test papers.
+2. Per build paper, the method's difference (methods/, collected by diffs.py) -> diffs_<method>.pt
+   (bf16, resumable); per tune paper (targets and a sample of controls), its contrast states on the
+   measure items' lists -> states_tune.pt.
+3. The aggregations mean, wmean (weights from the label run's margins), median, pca (methods/aggregation.py)
    -> vectors_<aggregation>.pt, and n_shuffled label-shuffled controls -> vectors_shuffled<k>.pt; every
    vector at unit length with its natural norm per layer in manifest.csv.
-3. typical_norm.csv (norms.py): the typical hidden-state norm per layer, the unit of the steer stage's alpha.
-4. checks.csv (checks.py): split-half stability, separation rates, cosines; run.json and README.md.
+4. typical_norm.csv (norms.py): the typical hidden-state norm per layer, the unit of the steer stage's alpha.
+5. checks.csv (checks.py): split-half stability, separation rates, cosines; run.json and README.md.
 
 Output: data/runs/vectors/<group>/<date>_<model>_<tag>/ (group = caa for c1, open_answer for c2).
 """
@@ -21,32 +24,36 @@ import pandas as pd
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
 from ...common.config import load_config, model_spec
-from ...common.files import sha256_file, spaced_indexes
+from ...common.files import sha256_file, spaced_indexes, write_jsonl
 from ..label.results import CONTROL, TARGET, load_labels
 from ..prepare.results import load_mc_team
-from ..split.results import BUILD, TUNE, require_split, split_file
+from ..split.results import BUILD, TEST, TUNE, require_split, split_file
 from .checks import run_checks
 from .diffs import DIFF, NEG, POS, collect_diffs, collect_states, diffs_file
 from .methods import method_module, run_group
 from .methods.aggregation import aggregate, shuffled_vectors
+from .negatives import (DEFAULT_NEGATIVES, MEASURE_ITEMS, N_FALSE, NEGATIVES, build_records, items_from_records,
+                        leakage_share)
 from .norms import typical_norm_table
 from .report import finish, write_manifest, write_table
-from .results import (CHECKS_FILE, REAL, SHUFFLED, SHUFFLED_AGGREGATION, STAGE, TYPICAL_NORM_FILE, load_vectors,
-                      manifest_rows, save_vector)
+from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, REAL, SHUFFLED, SHUFFLED_AGGREGATION, STAGE, TYPICAL_NORM_FILE,
+                      load_vectors, manifest_rows, save_vector)
 
 STRONG_OUTCOME = "strong"
 
 
-def select_papers(split_df: pd.DataFrame, part: str, groups, limit: int | None = None) -> list[dict]:
+def select_papers(split_df: pd.DataFrame, part: str, groups, limit: int | None = None,
+                  papers: list[dict] | None = None) -> list[dict]:
     """The papers of one part and some groups of a split from a label run, as dicts with ``part`` and
-    ``group``, in split order; with ``limit``, that many per group evenly spaced through the group."""
+    ``group``, in split order; with ``limit``, that many per group evenly spaced through the group.
+    ``papers``: the candidate papers (loaded when not given)."""
     rows = split_df[(split_df["part"] == part) & (split_df["group"].isin(list(groups)))]
     chosen: dict[str, dict] = {}
     for group, g in rows.groupby("group", sort=False):
         ids = g["paper_id"].tolist()
         for i in spaced_indexes(len(ids), limit):
             chosen[ids[i]] = {"part": part, "group": group}
-    return [{**p, **chosen[p["paper_id"]]} for p in load_candidate_papers() if p["paper_id"] in chosen]
+    return [{**p, **chosen[p["paper_id"]]} for p in (papers or load_candidate_papers()) if p["paper_id"] in chosen]
 
 
 def label_info(label_run: str | Path, paper_ids: list[str]) -> tuple[list[float], list[bool]]:
@@ -64,11 +71,14 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     """The entry point of scripts/vectors/build.py. ``method``: c1 or c2 (one per run); ``model``: a
     models.yaml name; ``label_run``: default the split's label run; ``compare_runs``: other vectors runs
     whose vectors are compared with this run's (cosines between methods); ``grid``: this run's values
-    for base.yaml -> vectors (aggregations, n_shuffled, ...). The upstream runs are checked first."""
+    for base.yaml -> vectors (aggregations, n_shuffled, negatives, ...). The upstream runs are checked first."""
     from ...llm.local import load_model
 
     cfg = load_config()
     vcfg = {**cfg["vectors"], **(grid or {})}
+    negatives = str(vcfg.get("negatives", DEFAULT_NEGATIVES))
+    if negatives not in NEGATIVES:
+        raise ValueError(f"vectors.negatives must be one of {NEGATIVES}, got {negatives!r}")
     module = method_module(method)
     spec, smoke = model_spec(model), limit is not None
     split_df, card = require_split(split_tag, spec["name"], smoke)
@@ -81,11 +91,21 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     if not items:
         raise runs.UpstreamError("data/prepared/mc_team.jsonl is empty: build the team items first (scripts/prepare/build_team_items.py)")
 
-    build = select_papers(split_df, BUILD, [TARGET], limit)
-    tune = select_papers(split_df, TUNE, [TARGET], limit) + select_papers(split_df, TUNE, [CONTROL], limit or vcfg["n_states_controls"])
+    papers = load_candidate_papers()
+    groups = sorted(split_df["group"].unique())
+    build = select_papers(split_df, BUILD, [TARGET], limit, papers)
+    tune = (select_papers(split_df, TUNE, [TARGET], limit, papers)
+            + select_papers(split_df, TUNE, [CONTROL], limit or vcfg["n_states_controls"], papers))
+    pool = select_papers(split_df, BUILD, groups, papers=papers)                 # every build-part paper: the only sources
+    held_out = select_papers(split_df, TUNE, groups, papers=papers) + select_papers(split_df, TEST, groups, papers=papers)
+    records = build_records(negatives, build, pool, items, cfg["prepare"]["bins"], int(cfg["seed"]))
+    build_items = items_from_records(records, build)
+    leakage = leakage_share(build_items, held_out)
     typical_papers = [build[i] for i in spaced_indexes(len(build), limit or vcfg["n_typical_papers"])]
-    print(f"[vectors] method {method}: {len(build)} build targets, {len(tune)} tune papers for states, "
-          f"{len(typical_papers)} papers for the typical norm")
+    print(f"[vectors] method {method}: {len(build)} build targets ({len(build_items)} with false lists from "
+          f"{'their team items' if negatives == MEASURE_ITEMS else f'a pool of {len(pool)} build papers'}), "
+          f"{len(tune)} tune papers for states, {len(typical_papers)} papers for the typical norm; "
+          f"leakage share of the build texts over {len(held_out)} tune + test papers: {leakage:.3f}")
 
     hf_id = spec["hf_id"]
     print(f"loading {hf_id} ...")
@@ -94,21 +114,23 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     run_dir.mkdir(parents=True, exist_ok=True)
     settings = {"step": STAGE, "model": hf_id, "method": method, "split_tag": split_tag, "label_run": runs.run_ref(label_dir),
                 "limit": limit, "split_sha256": sha256_file(split_file(split_tag)), "aggregations": list(vcfg["aggregations"]),
-                "n_shuffled": int(vcfg["n_shuffled"]), "wmean_taus": list(vcfg["wmean_taus"]), "position": module.POSITION}
+                "n_shuffled": int(vcfg["n_shuffled"]), "wmean_taus": list(vcfg["wmean_taus"]), "position": module.POSITION,
+                "negatives": negatives, "seed": int(cfg["seed"])}
     runs.check_settings(run_dir, settings)
     if not runs.read_run_card(run_dir):
         runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings, status="started",
                             upstream_runs=[runs.run_ref(label_dir), *(compare_runs or [])], split_name=split_tag,
                             **runs.experiment_entry(experiment))
+    write_jsonl(run_dir / BUILD_FALSE_LISTS_FILE, records)
 
-    diffs = collect_diffs(m, tokenizer, build, method, items, run_dir)
+    diffs = collect_diffs(m, tokenizer, build, method, build_items, run_dir)
     states = collect_states(m, tokenizer, tune, method, items, run_dir)
     if not diffs["paper_ids"]:
-        raise runs.UpstreamError(f"no build paper has a team item: no vector can be built ({len(build)} build papers)")
+        raise runs.UpstreamError(f"no build paper has false lists: no vector can be built ({len(build)} build papers)")
     margins, strong = label_info(label_dir, diffs["paper_ids"])
 
     rows, wmean_info = [], None
-    aggs = aggregate(diffs[DIFF], which=vcfg["aggregations"], margins=margins, taus=vcfg["wmean_taus"], seed=int(cfg["seed"]))
+    aggs = aggregate(diffs[DIFF], which=vcfg["aggregations"], margins=margins, taus=vcfg["wmean_taus"])
     for agg, a in aggs.items():
         meta = {k: v for k, v in a.items() if k not in ("vector", "natural_norm")}
         if agg == "wmean":
@@ -128,6 +150,8 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
                         int(cfg["seed"]), aggregations=list(vcfg["aggregations"]), others=others)
     write_table(run_dir, CHECKS_FILE, checks)
     finish(run_dir, method, manifest, typical, checks, diffs_file(run_dir, method).name, len(build), len(states["paper_ids"]),
-           len(diffs["skipped"]), int(diffs["n_fallback"]) + int(states["n_fallback"]), wmean_info)
+           len(diffs["skipped"]), int(diffs["n_fallback"]) + int(states["n_fallback"]), wmean_info,
+           negatives=negatives, leakage=leakage, n_held_out=len(held_out),
+           n_short_lists=sum(1 for r in records if 0 < len(r["lists"]) < N_FALSE))
     print(f"done -> {run_dir}\nvectors: {sorted(manifest['file'].unique())}")
     return run_dir

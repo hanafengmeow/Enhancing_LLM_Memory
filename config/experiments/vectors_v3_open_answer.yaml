@@ -17,6 +17,7 @@ papers:
   limit: null
 grid:
   method: c2
+  negatives: build_pool           # the same build-only false lists as the C1 run (same split, seed and rule)
   aggregations: [mean, wmean, median, pca]
   wmean_taus: [0.5, 1, 2]
   n_shuffled: 10

@@ -1,6 +1,7 @@
 """What a vectors run (Step 2) leaves for the later stages: the vector files, manifest.csv (every vector
 with its kind, seed and natural norm per layer), typical_norm.csv (the typical hidden-state norm per
-layer, the unit of the steer stage's alpha), checks.csv, states_tune.pt, and their loaders.
+layer, the unit of the steer stage's alpha), checks.csv, states_tune.pt, build_false_lists.jsonl (the
+false lists of every build paper's texts and where they came from), and their loaders.
 
 One method per run, in data/runs/vectors/<group>/<run id>/ (group = ``caa`` for C1, ``open_answer`` for
 C2; decision 2026-10-08). A vector file ``vectors_<aggregation>.pt`` (kind real) or
@@ -17,6 +18,7 @@ from pathlib import Path
 import pandas as pd
 import torch
 
+from ...common.files import read_jsonl
 from ...common.runs import resolve_run
 
 STAGE = "vectors"
@@ -25,6 +27,7 @@ MANIFEST_FILE = "manifest.csv"
 TYPICAL_NORM_FILE = "typical_norm.csv"
 CHECKS_FILE = "checks.csv"
 STATES_FILE = "states_tune.pt"      # the tune papers' contrast states (pos, neg) for the separation check
+BUILD_FALSE_LISTS_FILE = "build_false_lists.jsonl"   # per build paper: the false lists of its texts and their sources (negatives.py)
 
 KINDS = ("real", "shuffled")        # what a stored vector is: built from the labels, or from sign-flipped diffs
 REAL, SHUFFLED = KINDS
@@ -33,9 +36,10 @@ SHUFFLED_AGGREGATION = "mean"       # a label-shuffled vector is always the mean
 MANIFEST_COLUMNS = ("file", "method", "aggregation", "kind", "seed", "n_papers", "layer", "natural_norm")
 TYPICAL_NORM_COLUMNS = ("layer", "typical_norm", "last_prompt", "generated", "n_papers", "n_positions")
 CHECK_COLUMNS = ("check", "method", "aggregation", "kind", "seed", "subset", "layer", "value", "n", "other")
+BUILD_LIST_KEYS = ("paper_id", "lists", "sources", "bin_window", "over_cap", "et_al_mismatch")   # one line of build_false_lists.jsonl
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {MANIFEST_FILE: MANIFEST_COLUMNS, TYPICAL_NORM_FILE: TYPICAL_NORM_COLUMNS,
-                   CHECKS_FILE: CHECK_COLUMNS}
+                   CHECKS_FILE: CHECK_COLUMNS, BUILD_FALSE_LISTS_FILE: BUILD_LIST_KEYS}
 
 
 # ── vector files ─────────────────────────────────────────────────────────────
@@ -141,3 +145,10 @@ def load_states(run: str | Path) -> dict:
     """states_tune.pt: ``paper_ids``, ``groups``, ``pos`` and ``neg`` (bf16 ``[n, n_layers, d]``), ``position``."""
     f = resolve_run(run) / STATES_FILE
     return torch.load(f) if f.exists() else {}
+
+
+def load_build_false_lists(run: str | Path) -> dict[str, dict]:
+    """``{paper_id: record}`` from build_false_lists.jsonl (BUILD_LIST_KEYS: the false lists of that build
+    paper's texts, their source papers, the bin window, the cap overruns, the "et al." mismatches); {}
+    while the file is not written."""
+    return {r["paper_id"]: r for r in read_jsonl(resolve_run(run) / BUILD_FALSE_LISTS_FILE)}

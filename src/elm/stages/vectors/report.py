@@ -8,12 +8,14 @@ from pathlib import Path
 import pandas as pd
 
 from ...common import runs
-from .results import CHECKS_FILE, MANIFEST_COLUMNS, MANIFEST_FILE, REAL, STATES_FILE, TYPICAL_NORM_FILE
+from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, MANIFEST_COLUMNS, MANIFEST_FILE, REAL, STATES_FILE,
+                      TYPICAL_NORM_FILE)
 
 COLUMN_MEANINGS = {
     MANIFEST_FILE: "one vector file and one layer: `file`, `method`, `aggregation`, `kind` (real / shuffled), `seed`, `n_papers`, `layer`, `natural_norm` (the vector's length at that layer before it was scaled to 1)",
     TYPICAL_NORM_FILE: "one layer: `typical_norm` (median hidden-state norm at the last prompt token and the generated positions, pooled: the unit of alpha), `last_prompt`, `generated`, `n_papers`, `n_positions`",
     CHECKS_FILE: "one check at one layer: `check` (split_half / separation / cosine_aggregations / cosine_methods), `method`, `aggregation`, `kind`, `seed`, `subset`, `layer`, `value`, `n`, `other`",
+    BUILD_FALSE_LISTS_FILE: "one build paper: `paper_id`, `lists` (the false lists of its texts, shared format), `sources` (the papers they are the teams of), `bin_window`, `over_cap`, `et_al_mismatch` (how the real_team rule had to stretch; see `run.json` -> `settings.negatives` for where the lists come from)",
 }
 
 
@@ -70,8 +72,11 @@ def write_readme(run_dir: str | Path, card: dict, manifest: pd.DataFrame, typica
 
 
 def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd.DataFrame | None, checks: pd.DataFrame | None,
-           diffs_file: str, n_build: int, n_tune: int, n_skipped: int, n_fallback: int, wmean_info: dict | None) -> dict:
-    """The run card (status complete, the counts, three sentences) and README.md."""
+           diffs_file: str, n_build: int, n_tune: int, n_skipped: int, n_fallback: int, wmean_info: dict | None,
+           negatives: str = "", leakage: float = float("nan"), n_held_out: int = 0, n_short_lists: int = 0) -> dict:
+    """The run card (status complete, the counts, where the false lists came from (``negatives``), the
+    leakage share of the build texts over the ``n_held_out`` tune and test papers, the build papers with
+    fewer false lists than usual, three sentences) and README.md."""
     real = sorted(manifest[manifest["kind"] == REAL]["aggregation"].unique()) if not manifest.empty else []
     n_shuffled = int(manifest[manifest["kind"] != REAL]["file"].nunique()) if not manifest.empty else 0
     mean_norm = manifest[(manifest["kind"] == REAL) & (manifest["aggregation"] == "mean")]["natural_norm"]
@@ -80,16 +85,21 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
         s = checks[(checks["check"] == "split_half") & (checks["subset"] == "all") & (checks["aggregation"] == "mean")]
         by_kind = s.groupby("kind")["value"].mean()
         sh = " Split-half cosine of the mean vector: " + ", ".join(f"{k} {v:.2f}" for k, v in by_kind.items()) + "."
+    leak = (f"leakage share of the build texts over the {n_held_out} tune + test papers {leakage:.3f}"
+            if leakage == leakage else "leakage share of the build texts unknown (no tune or test papers)")
+    source = {"build_pool": "false lists drawn from the build part only", "measure_items": "false lists of the team items"}.get(negatives, negatives)
     one_line = (f"method {method}: {len(real)} aggregations + {n_shuffled} shuffled from {n_build} build papers"
-                f" ({n_skipped} without an item); mean natural norm {mean_norm.mean():.2f}.{sh}" if len(mean_norm) else
+                f" ({n_skipped} without false lists; {source}; {leak}); mean natural norm {mean_norm.mean():.2f}.{sh}" if len(mean_norm) else
                 f"method {method}: no vectors ({n_build} build papers)")
-    sentences = [f"Vectors of method `{method}` were built from {n_build} build papers ({n_skipped} skipped without a team item, "
-                 f"{n_fallback} tokenisation fallbacks): aggregations {real} plus {n_shuffled} label-shuffled controls, "
-                 "every vector stored at unit length with its natural norm in manifest.csv.",
-                 (f"wmean used tau {wmean_info.get('tau')} (effective papers {wmean_info.get('n_eff', float('nan')):.1f}, "
-                  f"{wmean_info.get('n_missing')} without a margin)." if wmean_info else "No wmean vector was built."),
-                 f"States of {n_tune} tune papers were kept for the separation check.{sh}"]
+    sentences = [f"Vectors of method `{method}` were built from {n_build} build papers ({n_skipped} skipped without false lists, "
+                 f"{n_short_lists} with fewer than usual, {n_fallback} tokenisation fallbacks): aggregations {real} plus {n_shuffled} "
+                 "label-shuffled controls, every vector stored at unit length with its natural norm in manifest.csv.",
+                 f"The {source} ({negatives}) are recorded in {BUILD_FALSE_LISTS_FILE}; {leak}. "
+                 + (f"wmean used tau {wmean_info.get('tau')} (effective papers {wmean_info.get('n_eff', float('nan')):.1f}, "
+                    f"{wmean_info.get('n_missing')} without a margin)." if wmean_info else "No wmean vector was built."),
+                 f"States of {n_tune} tune papers (on their team items' lists) were kept for the separation check.{sh}"]
     card = runs.write_run_card(run_dir, status="complete", n_papers=n_build, n_vectors=int(manifest["file"].nunique()) if not manifest.empty else 0,
-                               one_line_result=one_line, result_sentences=sentences)
+                               leakage_share_build_texts=None if leakage != leakage else float(leakage), n_held_out_papers=int(n_held_out),
+                               n_build_short_lists=int(n_short_lists), one_line_result=one_line, result_sentences=sentences)
     write_readme(run_dir, card, manifest, typical, checks, method, diffs_file, n_build, n_tune)
     return card

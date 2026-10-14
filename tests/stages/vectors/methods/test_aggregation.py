@@ -47,18 +47,30 @@ def test_median_is_the_true_median_for_even_counts():
     assert torch.equal(agg.median_vector(x[:3]), torch.tensor([[2.0, 20.0]]))
 
 
-def test_pca_is_unit_sign_aligned_and_reproducible():
+def _cos(a, b):
+    return float(torch.dot(a, b) / (a.norm() * b.norm()))
+
+
+def test_pca_is_centred_and_finds_the_axis_of_variation_not_the_shared_mean():
+    """Differences = a shared vector + noise along one axis: centred PCA returns that axis, not the shared
+    vector; without centring the first singular vector would be the mean again."""
     g = torch.Generator().manual_seed(1)
-    direction = torch.tensor([1.0, 0, 0, 0])
-    coeff = torch.randn(50, generator=g) * 3
-    x = (coeff[:, None] * direction + 0.05 * torch.randn(50, 4, generator=g) + torch.tensor([0.5, 0, 0, 0]))[:, None, :]
+    shared, axis = torch.tensor([3.0, 0, 0, 0]), torch.tensor([0, 1.0, 0, 0])
+    coeff = torch.randn(60, generator=g)
+    x = (shared + coeff[:, None] * axis + 0.02 * torch.randn(60, 4, generator=g))[:, None, :]   # [60 papers, 1 layer, 4]
     mean = agg.mean_vector(x)
-    pc, nat = agg.pca_vector(x, mean, seed=3)
-    assert abs(pc[0, 0]) > 0.99 and pc[0].norm() == pytest.approx(1.0, abs=1e-5) and torch.dot(pc[0], mean[0]) > 0
+    pc, nat = agg.pca_vector(x, mean)
+    assert abs(_cos(pc[0], axis)) > 0.9 and abs(_cos(pc[0], shared)) < 0.5
+    assert pc[0].norm() == pytest.approx(1.0, abs=1e-5) and torch.dot(pc[0], mean[0]) >= 0   # unit, sign agrees with the mean
     assert nat[0] == pytest.approx(float((x[:, 0, :] @ pc[0]).abs().mean()))                # the mean absolute projection
-    assert torch.equal(pc, agg.pca_vector(x, mean, seed=3)[0])
-    out = agg.aggregate(x, which=["pca"], seed=3)["pca"]
-    assert torch.allclose(out["vector"], pc * nat[:, None]) and out["pca_seed"] == 3
+    assert torch.equal(pc, agg.pca_vector(x, mean)[0])                                      # nothing random
+    unit = x[:, 0, :] / x[:, 0, :].norm(dim=-1, keepdim=True)
+    uncentred = torch.linalg.svd(unit, full_matrices=False).Vh[0]
+    assert abs(_cos(uncentred, shared)) > 0.9                                               # what the old PCA returned
+    out = agg.aggregate(x, which=["pca"])["pca"]
+    assert torch.allclose(out["vector"], pc * nat[:, None]) and out["centred"] is True and "pca_seed" not in out
+    one = agg.pca_vector(x[:1], agg.mean_vector(x[:1]))[0]                                  # one paper: the mean's direction
+    assert _cos(one[0], x[0, 0]) == pytest.approx(1.0, abs=1e-5)
 
 
 def test_shuffled_vectors_flip_signs_with_the_seed(diffs):
