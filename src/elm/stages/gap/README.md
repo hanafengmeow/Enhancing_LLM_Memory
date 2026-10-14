@@ -18,16 +18,19 @@ candidates of one paper:
 
 | Rows | `kind` | `candidate_index` | Text |
 |---|---|---|---|
-| the true list | `list` | 0 | "initial. surname" names joined by "; ", at most 8 then "et al." (`authorship/names.format_list`) |
-| up to 19 real teams of other papers (same field, size, bin window) | `list` | 1-19 | the same format |
-| the first name the model itself wrote (from the filter run's `own_first_name`) | `list` | -1 | the name, followed by ";" when the true list has more than one name |
+| the true list | `list` | 0 | "initial. surname" names joined by "; ", at most 8 then "et al." (`authorship/names.format_list`); only the 8 names are scored (`names.scored_names`), "et al." is no name (`truncated` = 1) |
+| up to 19 real teams of other papers (same field, size, bin window) | `list` | 1-19 | the same format and rule |
+| the first name the model itself wrote (from the filter run's `own_first_name`) | `list` | -1 | the name (at most 6 words, `names.cap_words`), followed by ";" when the true list has more than one name |
 | each true author alone as the first name | `author_first` | its position in the true list (0 = first) | the same rule |
 
 A single name is written as the first name of a list of the true list's length (with the ";" that
 follows a first name), so the true first author alone scores exactly what position 1 of the true
-list scores, and the label stage's `margin_any_first` and `own_margin` compare like with like.
-The per-name log p is the sum over the name's tokens: the ";" after a name belongs to that name, the
-space before a name to that name ("S. Wu;" + " J. Park"); "et al." counts as one list position. A
+list scores, and the label stage's `margin_any_first` and `own_margin` compare like with like. The own
+first name is capped at 6 words (the first thing the model wrote before a ";" can be a sentence), so
+`own_margin` compares names, not lengths. The per-name log p is the sum over the name's tokens: the
+";" after a name belongs to that name, the space before a name to that name ("S. Wu;" + " J. Park");
+the first 8 names of a list get a span and a long list's "et al." gets none (its tokens stay in
+`token_ids` and `per_token_logp`), the one rule shared with the label margins and the steer score. A
 candidate whose join to the prompt changes the prompt's own tokens is tokenised apart
 (`fallback_join` = 1; counted in the summary). The margins of plan_v3.md section 5 (`margin_pos1`,
 `margin_all`, `margin_any_first`, `own_margin`) are computed by the label stage from these rows, so a
@@ -70,7 +73,7 @@ plan v3 is tagged `v3-candidates` by its experiment file):
 ## Metrics
 
 Shared metric: `n_names` ([`authorship/metrics/README.md`](../../authorship/metrics/README.md)); here
-it counts the list positions of a candidate. This stage's own columns:
+it counts the scored list positions of a candidate (at most 8, `names.scored_names`). This stage's own columns:
 
 | Column | File | Meaning |
 |---|---|---|
@@ -78,6 +81,7 @@ it counts the list positions of a candidate. This stage's own columns:
 | `kind` | candidate_logp.jsonl | `list` (a candidate author list) or `author_first` (one true author alone as the first name); table above. |
 | `candidate_index` | candidate_logp.jsonl | `list`: 0 = the true list, 1-19 = the real teams, -1 = the model's own first name; `author_first`: the author's position in the true list (0 = first). |
 | `text` | candidate_logp.jsonl | The candidate as written after the prompt (table above). |
+| `truncated` | candidate_logp.jsonl | 1 if the list had more than 8 names, so it was written with "et al." and only its first 8 names got a span (`n_names` = 8); else 0. |
 | `token_ids` | candidate_logp.jsonl | The candidate's tokens (after the prompt's; the prompt's own tokens are unchanged unless `fallback_join`). |
 | `per_token_logp` | candidate_logp.jsonl | log p of each token given the prompt and the tokens before it (one number per token). |
 | `token_offsets` | candidate_logp.jsonl | `[start, end)` into `token_ids` for each list position: the ";" after a name belongs to it, the space before a name to that name; a final ";" alone (a single name) belongs to the name before it. Decoding `token_ids[start:end]` gives the name back. |

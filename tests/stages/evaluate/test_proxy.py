@@ -2,6 +2,7 @@
 the S2 effects and the generation deltas; a perfect proxy gives a correlation of 1 and passes the top
 condition, a reversed one gives -1 and fails; the selector the rule names."""
 
+import json
 import math
 
 import pandas as pd
@@ -55,13 +56,41 @@ def test_a_perfect_proxy_and_a_reversed_one():
     assert out["line"] == "top-4 by S2 contains the top-2 by delta Info: yes"
     bad = proxy.proxy_table("r", "q", _papers({s: 0.1 + 0.05 * i for i, s in enumerate(SETTINGS)}), KEPT, _s2(effects))
     out = proxy.proxy_outcome(bad, None)
-    assert all(out["spearman"][d] == pytest.approx(-1.0) for d in PROXY_DELTAS) and out["top_by_delta"] == ["s7", "s6"]
+    assert all(out["spearman"][d] == pytest.approx(-1.0) for d in PROXY_DELTAS) and out["top_by_delta"] == ["s5", "s4"]   # real only
     assert not out["top_condition"] and not out["correlation_ok"] and not out["s2_is_selector"]
     assert out["selector"] == {"mode": "first_name", "metric": "any_true_first"} and out["line"].endswith(": no")
     # the two halves of the rule are separate: a top-4 that holds the top-2 but a weak correlation elsewhere
     mixed = proxy.proxy_table("r", "q", _papers({s: v for s, v in zip(SETTINGS, [0.9, 0.8, 0.1, 0.2, 0.7, 0.6, 0.5, 0.4])}), KEPT, _s2(effects))
     out = proxy.proxy_outcome(mixed, {"min_correlation": 0.9})
     assert out["top_condition"] and out["top_by_delta"] == ["s0", "s1"] and not out["correlation_ok"] and not out["s2_is_selector"]
-    assert 0.2 < out["spearman"]["d_info"] < 0.9
+    assert 0.2 < out["spearman"]["d_info"] < 0.9 and out["reason"] == "rule" and out["n_real"] == 6
     empty = proxy.proxy_outcome(mixed.iloc[:0], None)
-    assert empty["n_settings"] == 0 and not empty["s2_is_selector"] and all(math.isnan(v) for v in empty["spearman"].values())
+    assert empty["n_settings"] == 0 and not empty["s2_is_selector"] and all(v is None for v in empty["spearman"].values())
+    assert empty["spread"] == 0.0 and empty["reason"] == "no spread" and empty["selector"]["mode"] == "first_name"
+
+
+def test_the_top_condition_counts_real_settings_only():
+    """A control that leads on S2 and on delta Info does not fill the top sets: the question is which real
+    vectors the screen would pick."""
+    effects = {s: 1.0 - 0.1 * i for i, s in enumerate(SETTINGS)}
+    effects["s6"] = 2.0                                                        # a random control leads on S2 ...
+    deltas = {s: 0.5 - 0.05 * i for i, s in enumerate(SETTINGS)}
+    deltas["s6"] = 0.9                                                         # ... and on delta Info
+    out = proxy.proxy_outcome(proxy.proxy_table("r", "q", _papers(deltas), KEPT, _s2(effects)), {"k_top": 2, "k_top_delta": 1})
+    assert out["top_by_s2"] == ["s0", "s1"] and out["top_by_delta"] == ["s0"] and out["top_condition"] and out["n_real"] == 6
+    assert out["n_settings"] == 8 and json.loads(json.dumps(out, allow_nan=False))["spearman"]["d_info"] == pytest.approx(out["spearman"]["d_info"])
+
+
+def test_no_spread_of_the_deltas_gives_first_name_with_the_reason():
+    """Every setting leaves generation unchanged (the toy model, or strengths too small): the rule cannot be
+    read, the selector is first_name, the reason says no spread, and the JSON holds null, never NaN."""
+    effects = {s: 1.0 - 0.1 * i for i, s in enumerate(SETTINGS)}
+    flat = proxy.proxy_table("r", "q", _papers({s: 0.0 for s in SETTINGS}, papers=("a",)), KEPT, _s2(effects))
+    out = proxy.proxy_outcome(flat, None)
+    assert out["spread"] == 0.0 and out["reason"] == "no spread" and out["selector"] == {"mode": "first_name", "metric": "any_true_first"}
+    assert not out["s2_is_selector"] and not out["top_condition"] and not out["correlation_ok"]
+    assert all(v is None for v in out["spearman"].values()) and "no setting changed generation" in out["line"]
+    text = json.dumps(out, allow_nan=False)                                   # strict JSON: null, no NaN
+    assert "NaN" not in text and json.loads(text)["spearman"]["d_info"] is None
+    tiny = proxy.proxy_table("r", "q", _papers({s: 1e-9 * i for i, s in enumerate(SETTINGS)}, papers=("a",)), KEPT, _s2(effects))
+    assert proxy.proxy_outcome(tiny, None)["reason"] == "no spread"             # near-zero spread counts as none

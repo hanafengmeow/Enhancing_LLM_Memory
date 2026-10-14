@@ -1,9 +1,9 @@
 """What a label run leaves for the later stages (the split first): its file names, their columns and
-the loaders; plus the small loaders of the filter and gap files it reads.
+the loaders; plus the small loaders of the filter files it reads. The gap run is read through the gap
+stage's own loader (``stages/gap/results.load_candidate_logp``, re-exported here with the candidate
+constants it owns), so the file is parsed in one place.
 
 The filter and gap files follow the contracts of docs/discussions/caa/plan_v3_code.md section 3.
-Their loaders live here only until those stages publish their own ``load_*`` functions; the file
-names come from the owning stage where they already exist (filter).
 """
 
 from __future__ import annotations
@@ -16,6 +16,9 @@ import yaml
 from ...common.files import read_jsonl
 from ...common.runs import UpstreamError, resolve_run
 from ..filter.results import MC_FILE, OPEN_FILE
+from ..gap.results import (  # noqa: F401  (re-exported: the gap stage owns the candidate file and its indexes)
+    AUTHOR_FIRST_KIND, CANDIDATE_LOGP_FILE, OWN_FIRST_CANDIDATE, TRUE_CANDIDATE, load_candidate_logp,
+)
 from ..prepare.results import N_ORDERS
 
 STAGE = "label"
@@ -55,11 +58,8 @@ WRITTEN_COLUMNS = {LABELS_FILE: LABEL_COLUMNS, BINS_FILE: BIN_COLUMNS}
 # ── the upstream files (plan_v3_code.md section 3) ──────────────────────────
 MC_KIND_TEAM = "team"                        # the multiple-choice kind every label uses
 MC_KIND_TEAM_B = "team_b"                    # the second draw of the false lists (the sampled papers; the agreement check)
-CANDIDATE_LOGP_FILE = "candidate_logp.jsonl"  # the gap run's per-candidate log p (one row per candidate)
-TRUE_CANDIDATE = 0                           # candidate_index of the true list
-OWN_FIRST_CANDIDATE = -1                     # candidate_index of the model's own first name
-AUTHOR_FIRST_KIND = "author_first"           # rows with kind == this: one true author alone as the first name
-N_FALSE_CANDIDATES = 19                      # candidate_index 1..19 = real teams of other papers
+N_FALSE_CANDIDATES = 19                      # candidate_index 1..19 = real teams of other papers (the margins' false mean)
+# CANDIDATE_LOGP_FILE, TRUE_CANDIDATE (0), OWN_FIRST_CANDIDATE (-1), AUTHOR_FIRST_KIND: from stages/gap/results.py above.
 
 
 def load_labels(run: str | Path) -> pd.DataFrame:
@@ -84,7 +84,7 @@ def papers_in_groups(run: str | Path, groups=None) -> pd.DataFrame:
     return df[df["group"].isin(keep)]
 
 
-# ── the filter and gap files ────────────────────────────────────────────────
+# ── the filter files ─────────────────────────────────────────────────────────
 
 def load_open_rows(filter_run: str | Path) -> pd.DataFrame:
     """open_results.jsonl of a filter run, one row per paper (the last row wins if a paper repeats)."""
@@ -105,11 +105,3 @@ def load_mc_rows(filter_run: str | Path, kind: str = MC_KIND_TEAM) -> pd.DataFra
                                 f"not 'kind'; {len(without)} of {len(rows)} rows): not usable for labels")
         raise UpstreamError(f"filter run {filter_run}: {len(without)} of {len(rows)} rows of {MC_FILE} have no 'kind'")
     return pd.DataFrame([r for r in rows if r["kind"] == kind])
-
-
-def load_candidate_logp(gap_run: str | Path) -> dict[str, list[dict]]:
-    """``{paper_id: [candidate rows]}`` of a gap run's candidate_logp.jsonl (per_name_logp per candidate)."""
-    out: dict[str, list[dict]] = {}
-    for r in read_jsonl(resolve_run(gap_run) / CANDIDATE_LOGP_FILE):
-        out.setdefault(r["paper_id"], []).append(r)
-    return out

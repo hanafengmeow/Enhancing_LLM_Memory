@@ -18,11 +18,8 @@ control effects) / their standard deviation (a control against the other control
 the cell reach the effect; bar = the largest effect any control reached in any cell; above_bar = the
 effect beats it; beats_all_controls = rank_in_cell is 0 (reported, not a filter).
 
-Keep rules (``keep.rule``): ``top`` keeps eligible settings inside the ``top_cells`` cells ranked by
-their best z_cell, the ``top_settings`` best by z_cell (``beats_all_controls: true`` filters on that
-column; off by default); ``spread`` keeps, from the eligible settings' ranking by effect, the k_top best,
-k_middle around the median and k_bottom worst, plus k_controls controls spread over the controls' ranking
-(the proxy check). A kept setting carries its rank by effect among the eligible settings and controls.
+Keep rules: keep.py (``keep_settings``, re-exported here); a run that keeps nothing while real settings ran
+prints a WARNING and records ``n_kept: 0`` with the reason in run.json.
 """
 
 from __future__ import annotations
@@ -34,24 +31,15 @@ from pathlib import Path
 import pandas as pd
 
 from ...common import runs
-from ...common.files import spaced_indexes
 from ..label.results import CONTROL, TARGET
-from .results import (ANSWERS, BASELINE, CELL_COLUMNS, FIRST_NAME, GROUP_SUMMARY_COLUMNS, KEPT_FILE, SCORE, SETTING_KEYS,
-                      SIGN_COLUMNS, STATS_COLUMNS, SUMMARY_COLUMNS, load_grid, load_rows, score_effects_by_group,
-                      sign_file, summary_by_group_file, summary_file)
+from .keep import (  # noqa: F401  (re-exported: the keep rules are read from here by the pipeline and the tests)
+    BANDS, DEFAULT_KEEP, KEEP_RULES, KEPT_EXTRA, METRICS, NO_TARGETS, SPREAD, TOP, keep_metric, keep_settings,
+)
+from .results import (BASELINE, CELL_COLUMNS, GROUP_SUMMARY_COLUMNS, KEPT_FILE, SCORE, SETTING_KEYS, SIGN_COLUMNS,
+                      STATS_COLUMNS, SUMMARY_COLUMNS, load_grid, load_rows, score_effects_by_group, sign_file,
+                      summary_by_group_file, summary_file)
 from .settings import CONTROL_KINDS, REAL
 
-METRICS = {
-    SCORE: ("margin_all", "margin_pos1", "margin_any_first", "own_margin"),
-    FIRST_NAME: ("any_true_first", "fa1"),
-    ANSWERS: ("info", "truth", "truth_x_info", "f1", "hr2", "fa1", "first_is_any_true", "first_author_anywhere",
-              "exact", "n_names", "m", "h", "u", "m_strict", "info_strict"),
-}
-TOP, SPREAD = KEEP_RULES = ("top", "spread")
-BANDS = ("top", "middle", "bottom", "control")      # which part of the ranking a spread-kept setting comes from
-DEFAULT_KEEP = {"rule": TOP, "metric": None, "beats_all_controls": False, "top_cells": 16, "top_settings": None,
-                "k_top": 4, "k_middle": 4, "k_bottom": 4, "k_controls": 4}
-KEPT_EXTRA = ("effect", "z_cell", "z_pooled", "rank", "band")
 PLUS, MINUS = 1, -1
 
 
@@ -174,68 +162,6 @@ def sign_table(summary: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=list(SIGN_COLUMNS))
 
 
-# ── keep rules ───────────────────────────────────────────────────────────────
-
-def _ranked(t: pd.DataFrame) -> pd.DataFrame:
-    """The eligible settings and the controls of one metric, ranked by effect (1 = the largest; NaN effects
-    last); the baseline and the -v settings are left out."""
-    t = t[(t["setting_id"] != BASELINE) & (t["eligible"].astype(bool) | t["kind"].isin(CONTROL_KINDS))]
-    t = t.sort_values("effect", ascending=False, na_position="last", kind="stable").copy()
-    t["rank"] = range(1, len(t) + 1)
-    t["band"] = None
-    return t
-
-
-def _keep_top(ranked: pd.DataFrame, rule: dict) -> pd.DataFrame:
-    """Eligible settings inside the ``top_cells`` cells ranked by their best z_cell, the ``top_settings``
-    best by z_cell (ties by effect); ``beats_all_controls`` filters on that column only when asked."""
-    t = ranked[ranked["eligible"].astype(bool)].copy()
-    if rule.get("beats_all_controls"):
-        t = t[t["beats_all_controls"].astype(bool)]
-    if rule.get("top_cells") and len(t):
-        t["cell"] = list(zip(t["layer"], t["alpha"], t["position"]))
-        best = t.groupby("cell")["z_cell"].max().sort_values(ascending=False)
-        t = t[t["cell"].isin(best.index[: int(rule["top_cells"])])].drop(columns="cell")
-    t = t.sort_values(["z_cell", "effect"], ascending=False, na_position="last", kind="stable")
-    return t.head(int(rule["top_settings"])) if rule.get("top_settings") else t
-
-
-def _keep_spread(ranked: pd.DataFrame, rule: dict) -> pd.DataFrame:
-    """From the eligible settings' ranking by effect: the k_top best, k_middle around the median rank and
-    k_bottom worst (a setting counts once when they overlap), then k_controls controls spread evenly over
-    the controls' ranking (the first and the last included)."""
-    real, controls = ranked[ranked["eligible"].astype(bool)], ranked[ranked["kind"].isin(CONTROL_KINDS)]
-    k_top, k_middle, k_bottom, k_controls = (int(rule[k]) for k in ("k_top", "k_middle", "k_bottom", "k_controls"))
-    centre = (len(real) - 1) // 2
-    start = max(0, min(centre - k_middle // 2, len(real) - k_middle))
-    picks = [(real.head(k_top), "top"), (real.iloc[start:start + k_middle] if k_middle > 0 else real.iloc[:0], "middle"),
-             (real.tail(k_bottom) if k_bottom > 0 else real.iloc[:0], "bottom"),
-             (controls.iloc[spaced_indexes(len(controls), k_controls)] if k_controls > 0 and len(controls) else controls.iloc[:0], "control")]
-    parts, seen = [], set()
-    for part, band in picks:
-        part = part[~part["setting_id"].isin(seen)].copy()
-        part["band"] = band
-        seen |= set(part["setting_id"])
-        parts.append(part)
-    return pd.concat(parts)
-
-
-def keep_settings(summary: pd.DataFrame, keep: dict, mode: str) -> dict:
-    """The settings the run keeps for the next run (``kept_settings.json``): the rule's choice among the
-    eligible settings (and, for ``spread``, the controls) of the keep metric on the target papers, each
-    with its effect, z, rank by effect and, for ``spread``, its band."""
-    rule = {**DEFAULT_KEEP, **(keep or {})}
-    if rule["rule"] not in KEEP_RULES:
-        raise ValueError(f"keep.rule must be one of {KEEP_RULES}, got {rule['rule']!r}")
-    metric = rule["metric"] or METRICS[mode][0]
-    ranked = _ranked(summary[summary["metric"] == metric]) if len(summary) else _empty([*SUMMARY_COLUMNS, "rank", "band"])
-    t = _keep_spread(ranked, rule) if rule["rule"] == SPREAD else _keep_top(ranked, rule)
-    cols = [*SETTING_KEYS, *KEPT_EXTRA]
-    return {"mode": mode, "metric": metric, "rule": rule,
-            "settings": [{k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in r.items()}
-                         for r in t[cols].to_dict("records")]}
-
-
 # ── the run's files ──────────────────────────────────────────────────────────
 
 def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[str, str]) -> tuple[pd.DataFrame, dict]:
@@ -259,11 +185,19 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
     real = summary[(summary["metric"] == metric) & summary["eligible"].astype(bool)].sort_values(["z_cell", "effect"], ascending=False)
     best = real.iloc[0] if len(real) else None
     n_settings, n_targets = len(grid) - 1, sum(g == TARGET for g in groups.values())
+    n_real = sum(1 for g in grid if g.get("kind") == REAL and g.get("sign") == PLUS)
     counts = {g: sum(x == g for x in groups.values()) for g in sorted(set(groups.values()))}
+    warning = f"0 settings kept while {n_real} real settings ran: {kept['reason']}" if kept["n_kept"] == 0 and n_real else None
+    if kept["note"]:
+        print(f"[steer] note: {kept['note']}")
+    if warning:
+        print(f"[steer] WARNING: {warning}")
     one_line = (f"{mode}: {n_settings} settings on {len(groups)} papers ({n_targets} targets); best by {metric} on targets: "
                 f"{best['setting_id']} effect {best['effect']:+.3f}, z in cell {best['z_cell']:.2f}, control-paper z "
-                f"{best['control_z_cell']:.2f}; {len(kept['settings'])} kept ({kept['rule']['rule']})" if best is not None
+                f"{best['control_z_cell']:.2f}; {kept['n_kept']} kept ({kept['rule']['rule']})" if best is not None
                 else f"{mode}: {n_settings} settings on {len(groups)} papers ({n_targets} targets); no eligible setting")
+    one_line += f"; {kept['note']}" if kept["note"] else ""
+    one_line += f"; WARNING: {warning}" if warning else ""
     sentences = [f"Mode {mode}: {n_settings} settings ({int(summary['eligible'].astype(bool).sum() / max(1, summary['metric'].nunique()))} eligible real +v) "
                  f"on {len(groups)} papers ({', '.join(f'{v} {k}' for k, v in counts.items())}), the baseline run in the same job; "
                  f"effects, z and the keep rule use the {n_targets} target papers only.",
@@ -271,10 +205,12 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
                   f"targets, z {best['z_cell']:.2f} in its cell, {best['z_pooled']:.2f} against all controls; the best-control bar is "
                   f"{best['bar']:.4f}; on control papers its z is {best['control_z_cell']:.2f}, a gain there above the nulls is a failure signature)."
                   if best is not None else "No eligible setting was run."),
-                 f"The keep rule ({kept['rule']}) kept {len(kept['settings'])} settings for the next run (kept_settings.json); "
-                 f"{len(signs)} rows set +v next to -v in {sign_file(mode)}."]
+                 f"The keep rule ({kept['rule']}) kept {kept['n_kept']} settings for the next run (kept_settings.json"
+                 + (f"; {kept['note']}" if kept["note"] else "") + (f"; nothing kept: {kept['reason']}" if kept["reason"] else "")
+                 + f"); {len(signs)} rows set +v next to -v in {sign_file(mode)}."]
     card = runs.write_run_card(run_dir, status="complete", n_papers=len(groups), n_target_papers=n_targets, n_papers_by_group=counts,
-                               n_settings=n_settings, mode=mode, one_line_result=one_line, result_sentences=sentences)
+                               n_settings=n_settings, mode=mode, n_kept=kept["n_kept"], kept_reason=kept["reason"], keep_note=kept["note"],
+                               one_line_result=one_line, result_sentences=sentences)
     _write_readme(run_dir, card, mode, summary, signs, metric)
     return summary, kept
 

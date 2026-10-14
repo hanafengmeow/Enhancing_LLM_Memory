@@ -1,6 +1,8 @@
 """Writing an evaluate run: tests.csv, groups.csv, bins.csv, papers.csv, with a proxy check proxy.csv and
-proxy_rule.json, run.json (with the sha256 of the pre-registration file and the proxy outcome; it also
-rebuilds data/INDEX.md) and README.md."""
+proxy_rule.json (strict JSON), run.json (with the sha256 of the pre-registration file and the setting it
+names, and the proxy outcome; it also rebuilds data/INDEX.md) and README.md. The headline names the
+pre-registered setting when the file names one that was tested, else the +v setting with the largest
+Info effect on targets; -v is never tested as a setting (pipeline.tests_table), so it is never the headline."""
 
 from __future__ import annotations
 
@@ -12,7 +14,8 @@ import pandas as pd
 from ...common import runs
 from ..label.results import TARGET
 from ..vectors.results import REAL
-from .proxy import DELTA_NAMES
+from .prereg import load_prereg
+from .proxy import DELTA_NAMES, NO_SPREAD
 from .results import (BASELINE_COMPARISON, BINS_FILE, GROUPS_FILE, PAPERS_FILE, PROXY_DELTAS, PROXY_FILE, PROXY_RULE_FILE,
                       TESTS_FILE)
 
@@ -23,26 +26,34 @@ PROXY_README_COLUMNS = ("setting_id", "kind", "band", "rank", "s2_effect", "n_pa
 
 
 def prereg_entry(prereg: str | Path | None) -> dict:
-    """``{"prereg": {"file", "sha256"}}`` when a pre-registration file is named (it must exist), else {}."""
-    if not prereg:
-        return {}
-    p = Path(prereg)
-    p = p if p.is_absolute() or p.exists() else runs.ROOT / p
-    if not p.exists():
-        raise runs.UpstreamError(f"the pre-registration file {prereg} does not exist")
-    return {"prereg": runs.file_entry(p)}
+    """``{"prereg": {"file", "sha256", "setting_id"}}`` when a pre-registration file is named (it must
+    exist and hold no TODO, prereg.load_prereg), else {}."""
+    return {"prereg": load_prereg(prereg)} if prereg else {}
+
+
+def headline_row(main: pd.DataFrame, prereg: dict | None):
+    """The row of the target-group Info test the headline is about: the pre-registered setting when it
+    was tested, else the setting with the largest effect; None without rows."""
+    if not len(main):
+        return None
+    wanted = (prereg or {}).get("setting_id")
+    named = main[main["setting_id"] == wanted] if wanted else main.iloc[:0]
+    return named.iloc[0] if len(named) else main.sort_values("statistic", ascending=False).iloc[0]
 
 
 def proxy_sentences(proxy: dict) -> list[str]:
     """The proxy check in words: the correlations, the top condition, the rule and the selector it gives."""
     r, corr = proxy["rule"], proxy["spearman"]
     name = DELTA_NAMES.get(r["delta"], r["delta"])
-    pairs = ", ".join(f"{DELTA_NAMES.get(d, d)} {c:.2f}" for d, c in corr.items())
+    pairs = ", ".join(f"{DELTA_NAMES.get(d, d)} {'n/a' if c is None else f'{c:.2f}'}" for d, c in corr.items())
     sel = proxy["selector"]
-    return [f"Spearman between the S2 effect and each delta over {proxy['n_settings']} settings: {pairs}.",
+    why = (f" (reason: {NO_SPREAD}, the range of {name} over the settings is {proxy['spread']:.3g}: no setting changed generation)"
+           if proxy.get("reason") == NO_SPREAD else "")
+    return [f"Spearman between the S2 effect and each delta over {proxy['n_settings']} settings ({proxy['n_real']} real): {pairs}.",
             proxy["line"] + ".",
-            f"Rule (pre-registered): correlation with {name} >= {r['min_correlation']} and the top condition -> the screens select on S2. "
-            f"Outcome: S2 {'is' if proxy['s2_is_selector'] else 'is not'} the selector; the screens select on mode {sel['mode']}, metric {sel['metric']}."]
+            f"Rule (pre-registered): correlation with {name} >= {r['min_correlation']} and the top condition (real settings only) -> the screens "
+            f"select on S2. Outcome: S2 {'is' if proxy['s2_is_selector'] else 'is not'} the selector{why}; the screens select on mode "
+            f"{sel['mode']}, metric {sel['metric']}."]
 
 
 def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: dict, model: str, upstream: list[str],
@@ -51,24 +62,26 @@ def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: di
     (status complete; the proxy outcome in it) and README.md. Returns the card."""
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
+    entry = prereg_entry(prereg)
     for key, name in FILES.items():
         if key in tables:
             tables[key].to_csv(run_dir / name, index=False, float_format="%.6g")
     if proxy:
-        (run_dir / PROXY_RULE_FILE).write_text(json.dumps(proxy, indent=2) + "\n", encoding="utf-8")
+        (run_dir / PROXY_RULE_FILE).write_text(json.dumps(proxy, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     tests, groups = tables["tests"], tables["groups"]
     main = tests[(tests["comparison"] == BASELINE_COMPARISON) & (tests["group"] == TARGET) & (tests["variant"] == variant)
                  & (tests["metric"] == KEY_METRIC)]
     n_papers = int(tables["papers"]["paper_id"].nunique())
-    if len(main):
-        best = main.sort_values("statistic", ascending=False).iloc[0]
-        one_line = (f"{n_papers} papers; {best['setting_id']} on targets: {KEY_METRIC} {best['statistic']:+.3f} vs baseline "
+    best = headline_row(main, entry.get("prereg"))
+    if best is not None:
+        which = "the pre-registered setting" if best["setting_id"] == (entry.get("prereg") or {}).get("setting_id") else "the best +v setting"
+        one_line = (f"{n_papers} papers; {best['setting_id']} ({which}) on targets: {KEY_METRIC} {best['statistic']:+.3f} vs baseline "
                     f"(p {best['p']:.3g}, CI [{best['ci_low']:+.3f}, {best['ci_high']:+.3f}], rank {int(best['rank'])} of "
-                    f"{int(best['n_controls'])} controls, helped {best['share_helped']:.0%}, hurt {best['share_hurt']:.0%})")
+                    f"{int(best['n_controls'])} controls of its cell {best['cell']}, helped {best['share_helped']:.0%}, hurt {best['share_hurt']:.0%})")
         sentences = [f"{len(tests)} tests over {n_papers} papers of {len(settings['steer_runs'])} steer run(s), variants all and no_leak.",
-                     f"On the target group, setting {best['setting_id']} changes {KEY_METRIC} by {best['statistic']:+.4f} against the baseline "
+                     f"On the target group, {which} {best['setting_id']} changes {KEY_METRIC} by {best['statistic']:+.4f} against the baseline "
                      f"(permutation p {best['p']:.3g}; {best['share_helped']:.0%} of papers helped, {best['share_hurt']:.0%} hurt).",
-                     f"Its effect ranks {int(best['rank'])} among {int(best['n_controls'])} controls (0 = beats them all); "
+                     f"Its effect ranks {int(best['rank'])} among the {int(best['n_controls'])} controls of its cell {best['cell']} (0 = beats them all); "
                      "the other metrics, groups, bins and the leakage variant are in the tables."]
     else:
         one_line = f"{n_papers} papers; no real setting on the target group"
@@ -78,7 +91,7 @@ def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: di
         sentences += proxy_sentences(proxy)
     card = runs.write_run_card(run_dir, date=runs.today(), step="evaluate", model=model, settings=settings, upstream_runs=upstream,
                                n_papers=n_papers, status="complete", one_line_result=one_line, result_sentences=sentences,
-                               **prereg_entry(prereg), **({"proxy": proxy} if proxy else {}))
+                               **entry, **({"proxy": proxy} if proxy else {}))
     _write_readme(run_dir, card, groups, main, variant, tables.get("proxy"), proxy)
     return card
 
@@ -94,8 +107,8 @@ def _write_readme(run_dir: Path, card: dict, groups: pd.DataFrame, main: pd.Data
              "## Result in 3 sentences", ""] + [f"{i}. {s}" for i, s in enumerate(card.get("result_sentences", []), 1)] + ["",
              f"## Metric means per condition and group (variant `{variant}`, real settings and the baseline)", "", "```",
              g[cols].round(3).to_string(index=False) if len(g) else "(nothing)", "```", "",
-             f"## Tests on the target group against the baseline (`{KEY_METRIC}`)", "", "```",
-             main[["run", "setting_id", "n", "statistic", "p", "ci_low", "ci_high", "rank", "n_controls", "share_helped", "share_hurt"]]
+             f"## Tests on the target group against the baseline (`{KEY_METRIC}`; rank among the controls of the setting's own cell)", "", "```",
+             main[["run", "setting_id", "cell", "n", "statistic", "p", "ci_low", "ci_high", "rank", "n_controls", "share_helped", "share_hurt"]]
              .round(4).to_string(index=False) if len(main) else "(nothing)", "```", ""]
     if proxy is not None and proxy_table is not None:
         lines += ["## Proxy check (does the fast score S2 rank settings the way full generation does?)", "", "```",

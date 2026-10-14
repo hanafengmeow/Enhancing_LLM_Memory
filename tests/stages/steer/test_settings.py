@@ -69,3 +69,21 @@ def test_expand_grid_continues_the_kept_settings():
     assert sum(s.kind == "random" for s in grid) == len(cells) and sum(s.kind == "shuffled" for s in grid) == 2 * len(cells)
     only = expand_grid({"settings": [base[1].setting_id], "signs": [1], "n_random_controls": 0}, 64, None, base)
     assert [s.setting_id for s in only] == [base[1].setting_id]
+
+
+def test_a_kept_setting_keeps_its_own_position_unless_the_grid_names_positions():
+    """Screen B keeps a setting at position ``all``; the tune run (no positions in its grid, signs [1, -1])
+    and the test run (one setting, signs [1, -1]) re-run it at ``all``, not at the default position."""
+    at_all = Setting("real", "c1", "wmean", 0, 0, 0.006, "all", 1)
+    at_p1 = Setting("real", "c2", "median", 0, 0, 0.0016, "p1_and_generated", 1)
+    control = Setting("random", "none", "none", 3, 0, 0.006, "all", 1)                     # a spread-kept control
+    tune = expand_grid({"signs": [1, -1], "n_random_controls": 1, "n_shuffled_controls": 1}, 64, None, [at_all, at_p1])
+    real = [s for s in tune if not s.is_control]
+    assert [(s.position, s.sign) for s in real] == [("all", 1), ("all", -1), ("p1_and_generated", 1), ("p1_and_generated", -1)]
+    assert {s.cell for s in tune if s.is_control} == {at_all.cell, at_p1.cell}             # the controls follow the cells
+    test = expand_grid({"settings": [at_all.setting_id], "signs": [1, -1], "n_random_controls": 0}, 64, None, [at_all, at_p1])
+    assert [(s.setting_id, s.position) for s in test] == [(at_all.setting_id, "all"), (at_all.setting_id.replace("plus", "minus"), "all")]
+    own = expand_grid({"n_random_controls": 0}, 64, None, [at_all, control])                 # no signs either: each as kept
+    assert [(s.position, s.sign, s.kind) for s in own] == [("all", 1, "real"), ("all", 1, "random")]
+    cross = expand_grid({"positions": ["p1_and_generated", "generated_only"], "n_random_controls": 0}, 64, None, [at_all])
+    assert [s.position for s in cross] == ["p1_and_generated", "generated_only"]            # positions named: the cross product

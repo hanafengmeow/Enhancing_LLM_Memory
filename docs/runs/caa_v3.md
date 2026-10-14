@@ -73,8 +73,8 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 | Configs | one pass: config/experiments/steer_v3_screen_a.yaml with `papers: all tune` and full controls; two rounds: steer_v3_screen_a.yaml (300 papers, 10 random per cell, keep 16 cells) then steer_v3_screen_b.yaml (`from_run` = screen A, full controls, -v, 4 position modes for the top 2, first-name mode). If segment 3b chose the first-name score: `grid.mode: first_name` and `keep.metric: any_true_first` in these files, and the chain length from the first-name speed |
 | Commands | `scripts/cluster/submit.sh --chain N --mail --name v3-screen-a scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml` (N from the speed test); then screen B the same way |
 | Outputs | data/runs/steer/<id>_v3-screen-a/ (score mode: scores/<layer>_<position>.jsonl shards, every paper x setting, with scores/index.json; first-name mode: first_names.jsonl; summary_*.csv; kept_settings.json), <id>_v3-screen-b/ (+ first_names.jsonl) |
-| Then on the laptop | the summary tables with the user (effects on the tune targets only): z within the cell, which settings beat all their controls (reported, not the filter), the best-control bar, the failure signatures (+v against -v in `summary_score_sign.csv`, `control_z_cell`); the 3 settings for segment 5 are those kept by screen B's rule |
-| Stop if | no real setting beats the best control over the grid: report the null and stop CAA |
+| Then on the laptop | the summary tables with the user (effects on the tune targets only): z within the cell, which settings beat all their controls (reported, not the filter), the best-control bar, the failure signatures (+v against -v in `summary_score_sign.csv`, `control_z_cell`); the 3 settings for segment 5 are those kept by screen B's rule (`require_above_bar: true`: only settings above the bar) |
+| Stop if | no real setting beats the best control over the grid (screen B keeps 0 settings, prints a WARNING and records `n_kept: 0` with the reason): report the null and stop CAA |
 
 ## Segment 5: tune generation (about 10-12 h, chain of 2)
 
@@ -84,16 +84,16 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 | Config | config/experiments/steer_v3_tune.yaml (`from_run` = screen B, mode answers, papers = tune parts of every group) |
 | Command | `scripts/cluster/submit.sh --chain 2 --mail --name v3-tune scripts/steer/run.py --exp config/experiments/steer_v3_tune.yaml` |
 | Output | data/runs/steer/<id>_v3-tune/answers.jsonl + summaries |
-| Then on the laptop | `scripts/evaluate/run.py --exp config/experiments/evaluate_v3_tune.yaml` -> data/runs/evaluate/<id>/ (every metric per condition and group); with the user: choose the one setting and the test rule; write docs/discussions/caa/prereg.md; commit |
+| Then on the laptop | `scripts/evaluate/run.py --exp config/experiments/evaluate_v3_tune.yaml` (the tune run alone, no prereg) -> data/runs/evaluate/<id>_v3_tune/ (every metric per condition and group; a setting's rank is against the controls of its own cell); with the user: choose the one setting and the test rule; fill every TODO of docs/discussions/caa/prereg.md (the template's sections: setting id, selector result, test rule, guards and tolerances, analysis order); copy the setting id into steer_v3_test.yaml; commit |
 
 ## Segment 6: test, once (about 10-12 h, chain of 2)
 
 | | |
 |---|---|
 | Purpose | the chosen setting on the test parts of every group, with -v, no push, 5 random and 5 shuffled controls |
-| Config | config/experiments/steer_v3_test.yaml (the setting copied from prereg.md; `prereg` named so its sha256 is recorded) |
+| Config | config/experiments/steer_v3_test.yaml (the setting copied from prereg.md, re-run at its own position mode and sign plus -v) |
 | Command | `scripts/cluster/submit.sh --chain 2 --mail --name v3-test scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml` |
-| Then on the laptop | `scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml`; the tables, curves over citation bins and the leakage variant go to the report |
+| Then on the laptop | `scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml` (the tune and the test run together, `prereg` named: refused while prereg.md holds a TODO; its sha256 and setting id go into run.json and that setting is the headline); the tables, curves over citation bins and the leakage variant go to the report |
 
 ## Rules that apply to every segment
 

@@ -21,12 +21,17 @@ is **frozen** once a run has used it; new settings get a new name (data.md). Onl
 person is never in build and in test. Key = surname + first initial + field (`wang_y|biology`;
 `blocks.py`, with the project's one author key, `authorship/names.author_key`, the matcher's rule: so
 "Wang, Yan", "Y. Wang" and "Yan Wang" in biology are one person, "Yan Wang" in chemistry another. A
-paper with several authors links all of them; the blocks are the connected components. Whole blocks
-are placed largest first (equal sizes in a seeded random order); a block goes only to a part allowed
-for every group in it (a target and a guard together: tune or test), and among those to the part
-whose deficit -- expected papers minus assigned, summed over the (bin, group) cells the block touches
--- is largest (`parts.py`). Single papers therefore hit the fractions almost exactly, while a block
-spanning two bins keeps all its papers in one part. The card records two leakage shares over the test
+paper with several authors links all of them; the blocks are the connected components. Every (bin,
+group) cell first gets integer quotas from its size and its group's fractions (`parts.quotas`, largest
+remainders: each part gets floor(size x fraction), the papers left over go one each to the parts with
+the largest fractional parts; then, when the cell has at least as many papers as parts, every part
+gets at least one paper, taken from the largest part -- so a cell of 4 targets gets build 2 / tune 1 /
+test 1, not tune 0). Whole blocks are placed largest first (equal sizes in a seeded random order); a
+block goes only to a part allowed for every group in it (a target and a guard together: tune or
+test), and among those to the part whose deficit -- quota minus assigned, summed over the cells the
+block touches -- is largest (`parts.py`). Single papers therefore meet the quotas exactly, while a
+block spanning two bins keeps all its papers in one part; the card records the shares that came out
+as `fractions_achieved`. The card records two leakage shares over the test
 papers: `leakage_share`, those whose authors share surname + first initial (any field) with an author
 of a build paper's true list -- after the blocks, only across fields; and `leakage_share_negatives`,
 those whose authors share a key with a name in the *false* lists of a build paper's team item
@@ -66,7 +71,7 @@ The upstream run is checked first (exists, complete; from a label run also `chec
 | File | Content |
 |---|---|
 | `split.csv` | One row per chosen paper. From a label run: `paper_id`, `citation_bin`, `group`, `block_id`, `part`. From a filter run: `paper_id`, `bin`, `split`. |
-| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `bins`, `block_key`, `allow_failed_checks`, `sizes` (per bin x group x part), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `leakage_share_negatives` (`null` without `mc_team.jsonl`), `n_excluded`; from a filter run `bins`, `group`, `n_unknown`. |
+| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `bins`, `block_key`, `allow_failed_checks`, `sizes` (per bin x group x part), `fractions_achieved` (per bin x group: the share of each part of the group's fractions, 0.0 when none), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `leakage_share_negatives` (`null` without `mc_team.jsonl`), `n_excluded`; from a filter run `bins`, `group`, `n_unknown`. |
 
 ## Metrics
 

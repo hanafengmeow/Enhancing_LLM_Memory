@@ -46,6 +46,17 @@ ROW_FILES = {SCORE: SCORES_DIR, FIRST_NAME: FIRST_NAMES_FILE, ANSWERS: ANSWERS_F
 POSITION_SHORT = {"p1_and_generated": "p1gen", "assistant_turn": "turn", "generated_only": "gen", "all": "all"}
 
 SETTING_KEYS = ("setting_id", "kind", "method", "aggregation", "seed", "layer", "alpha", "position", "sign")
+
+
+def alpha_label(alpha: float) -> str:
+    """An alpha as it is written in ids and cell names (4 significant digits)."""
+    return f"{float(alpha):.4g}"
+
+
+def cell_name(layer: int, alpha: float, position: str) -> str:
+    """``L28-a0.08-p1gen``: a cell (layer, alpha, position) as a short name, the tail of its settings' ids
+    (settings.py); the evaluate stage names a setting's cell with it (its controls are the cell's)."""
+    return f"L{int(layer)}-a{alpha_label(alpha)}-{POSITION_SHORT[position]}"
 SCORE_KEYS = ("paper_id", "setting_id", "logp_true_per_position", "margin_pos1", "margin_all", "margin_any_first",
               "own_margin", "candidate_logp", "author_first_logp", "own_logp", "n_fallback", "batch_id")
 INDEX_KEYS = ("shard", "file", "layer", "position", "n_rows", "bytes", "sha256")

@@ -68,6 +68,9 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     row = main.loc[(toy.v.setting_id, "target")]
     assert row["statistic"] == pytest.approx(7 / 8) and row["p"] < 0.05 and row["n"] == 8 and row["n_blocks"] == 8
     assert row["rank"] == 0 and row["n_controls"] == 2 and row["share_helped"] == pytest.approx(7 / 8) and row["share_hurt"] == 0
+    assert row["cell"] == "L4-a0.1-p1gen" and (tests["cell"] == "L4-a0.1-p1gen").all()           # the controls are of v's cell
+    card_line = runs.read_run_card(out)["one_line_result"]
+    assert toy.v.setting_id in card_line and "the best +v setting" in card_line and "-minus" not in card_line   # no prereg setting: the best +v
     assert row["ci_low"] <= 7 / 8 <= row["ci_high"]
     assert toy.minus.setting_id not in set(tests["setting_id"]) and main.loc[(toy.v.setting_id, "guard"), "statistic"] == 0
     vs = tests[(tests["setting_id"] == toy.v.setting_id) & (tests["group"] == "target") & (tests["variant"] == "all") & (tests["metric"] == "info")]
@@ -96,8 +99,9 @@ def test_proxy_check_against_the_score_run(toy):
     assert t.loc[toy.minus.setting_id, "d_n_names"] < 0 and t["score_run"].unique().tolist() == [str(toy.score.resolve())]
     # v leads on both S2 and delta Info, -v trails on both: a strong positive correlation, the top condition holds
     assert rule["rule"] == {"k_top": 2, "k_top_delta": 1, "min_correlation": 0.5, "delta": "d_info"} and rule["n_settings"] == 4
-    assert rule["spearman"]["d_info"] > 0.5 and rule["top_by_s2"] == [toy.v.setting_id, toy.controls[0].setting_id]
+    assert rule["spearman"]["d_info"] > 0.5 and rule["top_by_s2"] == [toy.v.setting_id, toy.minus.setting_id]   # real settings only
     assert rule["top_by_delta"] == [toy.v.setting_id] and rule["top_condition"] and rule["s2_is_selector"]
+    assert rule["reason"] == "rule" and rule["n_real"] == 2 and rule["spread"] > 0.5
     assert rule["selector"] == {"mode": "score", "metric": "margin_all"} and rule["line"] == "top-2 by S2 contains the top-1 by delta Info: yes"
     card = runs.read_run_card(out)
     assert card["proxy"]["s2_is_selector"] and card["settings"]["proxy"] == rule["rule"] and "proxy:" in card["one_line_result"]
@@ -122,3 +126,28 @@ def test_run_evaluate_checks_its_inputs(toy):
         pipeline.run_evaluate([str(empty)], str(toy.label), split_tag="toy", run_dir=toy.dir / "e2", grid=GRID)
     with pytest.raises(runs.UpstreamError, match="pre-registration file"):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", prereg=str(toy.dir / "none.md"), run_dir=toy.dir / "e3", grid=GRID)
+
+
+def test_the_test_config_is_refused_while_the_prereg_holds_a_todo_and_names_the_setting_once_filled(toy):
+    """The committed template (every placeholder TODO) stops the evaluation before any table is computed;
+    a filled file names the headline setting, even when another +v setting has a larger effect."""
+    template = toy.dir / "prereg_template.md"
+    template.write_text("# prereg\n\n- Setting id: `TODO`\n- Test rule: TODO\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="2 TODO placeholders"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", prereg=str(template), run_dir=toy.dir / "e4", grid=GRID)
+    assert not (toy.dir / "e4").exists()
+    # the other +v setting of the grid: a second real vector with a smaller effect, named by the prereg
+    other = toy.v.setting_id.replace("c1-mean", "c2-pca")
+    grid = [*toy.grid, {**toy.v.to_dict(), "setting_id": other, "method": "c2", "aggregation": "pca"}]
+    (toy.steer / "grid.json").write_text(json.dumps(grid), encoding="utf-8")
+    rows = [json.loads(l) for l in (toy.steer / "answers.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows += [{**r, "setting_id": other} for r in rows if r["setting_id"] == "baseline"]       # the same answers as the baseline: effect 0
+    (toy.steer / "answers.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    filled = toy.dir / "prereg_filled.md"
+    filled.write_text(f"# prereg\n\n- Setting id: `{other}`\n- Test rule: info on targets, p < 0.05\n", encoding="utf-8")
+    out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", prereg=str(filled), run_dir=toy.dir / "e5", grid=GRID)
+    card = runs.read_run_card(out)
+    assert card["prereg"]["setting_id"] == other and card["prereg"]["sha256"] == sha256_file(filled)
+    assert other in card["one_line_result"] and "the pre-registered setting" in card["one_line_result"]
+    assert toy.v.setting_id not in card["one_line_result"] and toy.minus.setting_id not in card["result_sentences"][1]
+    assert other in (out / "README.md").read_text(encoding="utf-8")

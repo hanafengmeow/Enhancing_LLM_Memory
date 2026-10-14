@@ -27,7 +27,7 @@ RESULT_KEYS = ("paper_id", "citation_bin", "logp_true_total", "logp_true_mean", 
                "logp_own_total", "logp_own_mean", "n_tokens_own", "margin")
 BIN_COLUMNS = ("bin", "n", "logp_true_total", "logp_true_mean", "logp_own_total", "logp_own_mean",
                "margin", "frac_true_more_likely")
-CANDIDATE_KEYS = ("paper_id", "kind", "candidate_index", "text", "n_names", "token_ids", "per_token_logp",
+CANDIDATE_KEYS = ("paper_id", "kind", "candidate_index", "text", "n_names", "truncated", "token_ids", "per_token_logp",
                   "token_offsets", "per_name_logp", "fallback_join")
 CANDIDATE_BIN_COLUMNS = ("bin", "n", "n_lists", "true_pos1_logp", "false_pos1_logp", "true_all_logp", "false_all_logp",
                          "true_best_%", "own_pos1_logp", "n_fallback")

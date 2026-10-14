@@ -18,7 +18,7 @@ from pathlib import Path
 from tqdm import tqdm
 
 from ....authorship.metrics.panel import panel
-from ....authorship.names import initial_surname, shown_names
+from ....authorship.names import cap_words, initial_surname, shown_names
 from ....authorship.papers import PAPERS_FILE, load_candidate_papers
 from ....authorship.questions import mc4, open as open_question
 from ....authorship.questions.mc4 import LETTERS4, mc4_text, mc_messages
@@ -128,14 +128,16 @@ def answer_open(model, tokenizer, path: Path, papers: list[dict], batch_size: in
 
 def open_row(paper: dict, answer, batch_id: int) -> dict:
     """One line of open_results.jsonl (MEASURE_OPEN_KEYS): the answer, how it stopped, the metric panel,
-    and the first name the model wrote in the shared format (None when it wrote no name)."""
+    and the first name the model wrote in the shared format (None when it wrote no name; the first parsed
+    name is cut to OWN_NAME_MAX_WORDS words first, ``names.cap_words``, so a sentence written before the
+    first ";" cannot become a long "name")."""
     s = panel(paper["authors"], answer.text, answer.finish_reason)
     names = s["names"]
     return {"paper_id": paper["paper_id"], "generated_text": answer.text, "finish_reason": answer.finish_reason,
             "n_tokens": answer.n_tokens, "parse_class": s["parse_class"], "names": names,
             "m": s["m"], "h": s["h"], "u": s["u"], "hr2": s["hr2"], "fa1": s["fa1"],
             "first_is_any_true": s["first_is_any_true"], "exact": s["exact"], "n_names": s["n_names"],
-            "own_first_name": initial_surname(names[0]) if names else None, "batch_id": batch_id}
+            "own_first_name": initial_surname(cap_words(names[0])) if names else None, "batch_id": batch_id}
 
 
 def rerun_open(model, tokenizer, out_dir: Path, papers: list[dict], n: int, batch_size: int, max_new_tokens: int,

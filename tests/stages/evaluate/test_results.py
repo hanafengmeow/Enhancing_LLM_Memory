@@ -13,6 +13,7 @@ def test_constants():
     assert set(results.WRITTEN_COLUMNS) == {"tests.csv", "groups.csv", "bins.csv", "papers.csv", "proxy.csv", "proxy_rule.json"}
     assert "leaks" in results.PAPER_COLUMNS and "rank" in results.TEST_COLUMNS and "bin" in results.BIN_COLUMNS
     assert results.PROXY_COLUMNS[-5:] == results.PROXY_DELTAS and "s2_effect" in results.PROXY_COLUMNS and "selector" in results.PROXY_RULE_KEYS
+    assert {"n_real", "spread", "reason"} <= set(results.PROXY_RULE_KEYS) and results.TEST_COLUMNS[2] == "cell"
 
 
 def test_loaders(tmp_dir):

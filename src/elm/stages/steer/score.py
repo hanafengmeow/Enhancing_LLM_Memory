@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 
-from ...authorship.names import LIST_CAP, first_name_text, format_list
+from ...authorship.names import first_name_text, format_list, scored_names
 from ...llm.scoring import CandidateScore, candidate_logprobs
 from .directions import Directions
 from .results import BASELINE
@@ -70,9 +70,10 @@ def margins_of(scores: list[CandidateScore], kinds: list[str], n_names: list[int
 
 
 def names_per_candidate(candidates: dict, own_first_name: str | None) -> list[int]:
-    """How many names each candidate text holds (at most LIST_CAP; the own name is one)."""
-    n = [min(len(names), LIST_CAP) for names in candidates["lists"]]
-    n += [min(len(names), LIST_CAP) for names in candidates.get("author_first") or []]
+    """How many names of each candidate text are scored (``names.scored_names``: at most LIST_CAP, a long
+    list's "et al." never; the own name is one), the gap stage's rule."""
+    n = [len(scored_names(names)) for names in candidates["lists"]]
+    n += [len(scored_names(names)) for names in candidates.get("author_first") or []]
     if own_first_name:
         n.append(1)
     return n

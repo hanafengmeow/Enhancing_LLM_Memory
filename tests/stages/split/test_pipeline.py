@@ -110,6 +110,10 @@ def test_make_split_from_labels_gives_parts_and_blocks(toy_label_run):
     assert info["sizes"]["0-2"]["guard"]["tune"] + info["sizes"]["0-2"]["guard"]["test"] == 20
     assert info["sizes"]["257-512"]["target"] == {p: int((s.loc[s["citation_bin"] == "257-512"].query("group == 'target'")["part"] == p).sum())
                                                  for p in ("build", "tune", "test")}
+    achieved = info["fractions_achieved"]["0-2"]["target"]                              # 40 targets: quotas 20 / 4 / 16
+    assert set(achieved) == {"build", "tune", "test"} and sum(achieved.values()) == pytest.approx(1)
+    assert achieved == pytest.approx({"build": 0.5, "tune": 0.1, "test": 0.4})
+    assert set(info["fractions_achieved"]["257-512"]["guard"]) == {"tune", "test"}       # every part of the group's fractions
     # the leakage share, recomputed by hand: test papers sharing surname + initial (any field) with a build paper
     from elm.stages.split.blocks import author_keys
     build = set().union(*(author_keys(t.authors[p], None) for p in s.index[s["part"] == "build"]))
@@ -142,6 +146,8 @@ def test_make_from_a_label_run_writes_the_split_and_its_card(toy_label_run, caps
     assert card["bins"] == "all" and card["seed"] == 42 and set(card["group_rule"]) == {"target", "guard", "control", "excluded"}
     assert card["counts"] == {p: int((df["part"] == p).sum()) for p in ("build", "tune", "test")}
     assert card["largest_block"]["size"] == 2 and 0 <= card["leakage_share"] <= 1 and len(card["split_sha256"]) == 64
+    assert card["fractions_achieved"]["0-2"]["target"] == pytest.approx({"build": 0.5, "tune": 0.1, "test": 0.4})
+    assert card["fractions_achieved"]["257-512"]["control"] == pytest.approx({"tune": 0.5, "test": 0.5})
     assert "largest block 2 papers" in capsys.readouterr().out
     with pytest.raises(UpstreamError, match="does not exist"):
         pipeline.make("v2bad", out_dir=t.dir / "v2bad", label_run=str(t.dir / "no_such_run"), authors=t.authors)

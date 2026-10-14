@@ -1,8 +1,9 @@
 """Step 2 (vectors): the steering vectors of ONE method from the build papers of a split (plan v3, step 4).
 
 1. Per build paper (the targets of the build part), its false lists (negatives.py: drawn from a pool of
-   build-part papers only, the default, or taken from its team item) -> build_false_lists.jsonl, and
-   the leakage share of the build texts over the tune and test papers.
+   build-part papers, topped up from the build + tune papers when that pool runs dry, the default; or
+   taken from its team item) -> build_false_lists.jsonl, and the leakage share of the build texts over
+   the tune and test papers.
 2. Per build paper, the method's difference (methods/, collected by diffs.py) -> diffs_<method>.pt
    (bf16, resumable); per tune paper (targets and a sample of controls), its contrast states on the
    measure items' lists -> states_tune.pt.
@@ -34,7 +35,7 @@ from .diffs import DIFF, NEG, POS, collect_diffs, collect_states, diffs_file
 from .methods import method_module, run_group
 from .methods.aggregation import aggregate, shuffled_vectors
 from .negatives import (DEFAULT_NEGATIVES, MEASURE_ITEMS, N_FALSE, NEGATIVES, build_records, items_from_records,
-                        leakage_share)
+                        leakage_share, lists_per_paper, n_from_dev_pool)
 from .norms import typical_norm_table
 from .report import finish, write_manifest, write_table
 from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, REAL, SHUFFLED, SHUFFLED_AGGREGATION, STAGE, TYPICAL_NORM_FILE,
@@ -97,14 +98,19 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     build = select_papers(split_df, BUILD, [TARGET], limit, papers)
     tune = (select_papers(split_df, TUNE, [TARGET], limit, papers)
             + select_papers(split_df, TUNE, [CONTROL], limit or vcfg["n_states_controls"], papers))
-    pool = select_papers(split_df, BUILD, groups, papers=papers)                 # every build-part paper: the only sources
-    held_out = select_papers(split_df, TUNE, groups, papers=papers) + select_papers(split_df, TEST, groups, papers=papers)
-    records = build_records(negatives, build, pool, items, cfg["prepare"]["bins"], int(cfg["seed"]))
+    pool = select_papers(split_df, BUILD, groups, papers=papers)                 # every build-part paper: the first sources
+    tune_all = select_papers(split_df, TUNE, groups, papers=papers)
+    dev = pool + tune_all                                                        # the fallback pool: build + tune, never test
+    held_out = tune_all + select_papers(split_df, TEST, groups, papers=papers)
+    records = build_records(negatives, build, pool, items, cfg["prepare"]["bins"], int(cfg["seed"]), dev_papers=dev)
     build_items = items_from_records(records, build)
     leakage = leakage_share(build_items, held_out)
+    per_paper, n_dev = lists_per_paper(records), n_from_dev_pool(records)
     typical_papers = [build[i] for i in spaced_indexes(len(build), limit or vcfg["n_typical_papers"])]
-    print(f"[vectors] method {method}: {len(build)} build targets ({len(build_items)} with false lists from "
-          f"{'their team items' if negatives == MEASURE_ITEMS else f'a pool of {len(pool)} build papers'}), "
+    origin = ("their team items" if negatives == MEASURE_ITEMS
+              else f"a pool of {len(pool)} build papers, then {len(dev)} build + tune papers")
+    print(f"[vectors] method {method}: {len(build)} build targets ({len(build_items)} with false lists from {origin}); "
+          f"lists per build paper: {', '.join(f'{k}: {v}' for k, v in per_paper.items())} ({n_dev} from the dev pool); "
           f"{len(tune)} tune papers for states, {len(typical_papers)} papers for the typical norm; "
           f"leakage share of the build texts over {len(held_out)} tune + test papers: {leakage:.3f}")
 
@@ -155,6 +161,7 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     finish(run_dir, method, manifest, typical, checks, diffs_file(run_dir, method).name, len(build), len(states["paper_ids"]),
            len(diffs["skipped"]), int(diffs["n_fallback"]) + int(states["n_fallback"]), wmean_info,
            negatives=negatives, leakage=leakage, n_held_out=len(held_out),
-           n_short_lists=sum(1 for r in records if 0 < len(r["lists"]) < N_FALSE))
+           n_short_lists=sum(1 for r in records if 0 < len(r["lists"]) < N_FALSE),
+           n_papers=len(diffs["paper_ids"]), n_pool_fallback=n_dev, lists_per_paper=per_paper)
     print(f"done -> {run_dir}\nvectors: {sorted(manifest['file'].unique())}")
     return run_dir

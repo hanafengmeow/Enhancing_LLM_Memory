@@ -37,4 +37,6 @@ grid:
   n_random_controls: 10
   n_shuffled_controls: 0
   batch_size: 32
-  keep: {rule: spread, metric: margin_all, k_top: 4, k_middle: 4, k_bottom: 4, k_controls: 4}
+  keep: {rule: spread, metric: margin_all, require_above_bar: true, k_top: 4, k_middle: 4, k_bottom: 4, k_controls: 4}
+  # require_above_bar: the top band holds only real settings whose effect beats every control of every cell (the
+  # plan's bar); the middle and bottom bands still span every real setting, so the proxy check keeps its range.

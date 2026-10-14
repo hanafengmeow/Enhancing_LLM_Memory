@@ -9,6 +9,7 @@ new code exists. References by step: docs/references/README.md.
 |---|---|
 | [plan_v3.md](plan_v3.md) | **the current proposal (revision 2)**: goal, exact definitions, pipeline, fast score, vectors, screens, metrics, what was dropped and why, six questions for the user |
 | [plan_v3_code.md](plan_v3_code.md) | the code, data and pipeline design behind plan v3: modules, file contracts, the setting grid, the hook, tests, GPU jobs, changes needing approval |
+| [prereg.md](prereg.md) | **template** (every TODO is a placeholder): the pre-registration of the test, filled with the user after the tune results and before the test runs; the evaluate stage refuses the test config while a TODO remains |
 | [plan_v2.md](plan_v2.md) | withdrawn: overview of plan v2 |
 | [plan_v2_measurement.md](plan_v2_measurement.md) | withdrawn: split v2, speed test, measure stage, label stage |
 | [plan_v2_steering.md](plan_v2_steering.md) | withdrawn: contrasts, aggregation, strength, positions, controls; vectors, screen, confirm, test |

@@ -32,7 +32,7 @@ from ..filter.results import load_paper_groups
 from ..label.results import CONTROL, EXCLUDED, GUARD, TARGET, load_labels
 from ..prepare.results import load_mc_team, mc_team_file
 from .blocks import KEY_NAME, author_keys, find_blocks, leakage_share
-from .parts import assign_parts
+from .parts import PARTS, assign_parts
 from .results import (ALREADY_RIGHT, CARD_FILE, COLUMNS, EXTRA, PART_COLUMNS, SPLIT_FILE, SPLITS, UNKNOWN,
                       split_dir, summary)
 
@@ -169,7 +169,8 @@ def check_label_run(label_run: str | Path, allow_failed_checks: bool = False) ->
 def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], fractions: dict[str, dict],
                            seed: int, bins=None, false_lists: dict[str, list[list[str]]] | None = None) -> tuple[pd.DataFrame, dict]:
     """The split table (paper_id, citation_bin, group, block_id, part; excluded papers left out) and
-    what the card records about it (sizes per bin x group x part, the largest block, the two leakage
+    what the card records about it (sizes per bin x group x part and the same as fractions achieved
+    -- every part of the group's fractions, 0.0 when none -- the largest block, the two leakage
     shares: test papers sharing surname + initial, any field, with the true list of a build paper, and
     with a false list of a build paper's team item -- ``false_lists``, None = unknown, recorded as null)."""
     df = _in_bins(labels[labels["group"] != EXCLUDED], bins)[["paper_id", "citation_bin", "field", "group"]].copy()
@@ -187,6 +188,8 @@ def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], 
     sizes: dict = {}
     for (b, g, p), n in out.groupby(["citation_bin", "group", "part"], sort=False).size().items():
         sizes.setdefault(b, {}).setdefault(g, {})[p] = int(n)
+    achieved = {b: {g: {p: parts.get(p, 0) / sum(parts.values()) for p in PARTS if p in fractions[g]}
+                    for g, parts in groups.items()} for b, groups in sizes.items()}
     counts = out["block_id"].value_counts()
     largest = int(counts[counts == counts.max()].index.min())      # the lowest id among the largest blocks
     plain = {p: author_keys(authors[p], None) for p in part_of}
@@ -196,7 +199,7 @@ def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], 
     else:
         leak_neg = leakage_share(part_of, plain, source_keys_of=lambda p: set().union(
             *(author_keys(names, None) for names in false_lists.get(p, []))))
-    info = {"sizes": sizes,
+    info = {"sizes": sizes, "fractions_achieved": achieved,
             "largest_block": {"block_id": largest, "size": int(counts.max()), "n_blocks": int(len(counts))},
             "leakage_share": None if math.isnan(leak) else leak,
             "leakage_share_negatives": None if math.isnan(leak_neg) else leak_neg,

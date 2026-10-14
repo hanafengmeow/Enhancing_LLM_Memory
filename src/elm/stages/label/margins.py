@@ -1,10 +1,13 @@
 """The fast-score margins of one paper from a gap run's candidate rows (plan_v3.md section 5):
-how much likelier the true names are than the names of 19 real teams, position by position."""
+how much likelier the true names are than the names of 19 real teams, position by position. The
+positions read are the scored names of a list (``names.scored_names``: the first LIST_CAP, never
+"et al."), the same rule the gap stage records and the steer score applies."""
 
 from __future__ import annotations
 
 import math
 
+from ...authorship.names import scored_names
 from .results import AUTHOR_FIRST_KIND, N_FALSE_CANDIDATES, OWN_FIRST_CANDIDATE, TRUE_CANDIDATE
 
 MARGIN_KEYS = ("margin_pos1", "margin_all", "margin_any_first", "own_margin")
@@ -12,7 +15,8 @@ NO_MARGINS = {k: math.nan for k in MARGIN_KEYS}
 
 
 def _logp(row: dict) -> list[float]:
-    return [float(x) for x in (row.get("per_name_logp") or [])]
+    """The per-name log p of the scored positions of a candidate row."""
+    return [float(x) for x in scored_names(row.get("per_name_logp") or [])]
 
 
 def _mean(xs: list[float]) -> float:

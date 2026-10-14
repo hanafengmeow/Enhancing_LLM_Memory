@@ -1,6 +1,6 @@
 """The vectors stage end to end on the tiny random model: a toy split from a toy label run, real team items,
-every file of a run, the manifest kinds, resume, the upstream checks, and the false lists of the build texts
-drawn from the build part only (elm.stages.vectors.pipeline)."""
+every file of a run, the manifest kinds, resume, the upstream checks, the false lists of the build texts
+drawn from the build part only, and the dev-pool fallback when that pool runs dry (elm.stages.vectors.pipeline)."""
 
 import pandas as pd
 import pytest
@@ -117,6 +117,32 @@ def test_build_false_lists_come_from_the_build_part_only(patched_pool, pool_runs
     assert all(v["n_papers"] == POOL_N_BUILD for v in load_vectors(out))
     text = (out / "README.md").read_text(encoding="utf-8")
     assert BUILD_FALSE_LISTS_FILE in text and "leakage share" in text and "build part only" in card["one_line_result"]
+
+
+def test_dev_pool_tops_up_a_build_pool_that_runs_dry(patched_pool, tmp_dir, pool_papers, monkeypatch, capsys):
+    """Split ``pool3``: 3 build targets (a build pool of 2 sources each), 3 tune targets, 1 tune control and 1
+    test target. The third list of every build paper comes from a tune paper, never from the test paper; the
+    run card counts the papers in the vectors, the lists per paper and the fallbacks; the progress line too."""
+    from .conftest import POOL_MARGINS, POOL_OUTCOMES, _runs
+    parts = [("build", "target")] * 3 + [("tune", "target")] * 3 + [("tune", "control"), ("test", "target")]
+    r = _runs(tmp_dir, monkeypatch, pool_papers, name="pool3", parts=parts, margins=POOL_MARGINS, outcomes=POOL_OUTCOMES)
+    out = pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(r.dir / "pool3"), split_tag="pool3", grid=POOL_GRID)
+    card = runs.read_run_card(out)
+    build_ids, dev_ids = [p["paper_id"] for p in pool_papers[:3]], {p["paper_id"] for p in pool_papers[3:7]}
+    recs = load_build_false_lists(out)
+    assert list(recs) == build_ids
+    for pid, rec in recs.items():
+        assert tuple(rec) == BUILD_LIST_KEYS and len(rec["lists"]) == 3 and rec["pool_fallback"] == "dev"
+        assert set(rec["sources"]) <= {p["paper_id"] for p in pool_papers[:7]} - {pid}     # build + tune, never itself
+        assert pool_papers[7]["paper_id"] not in rec["sources"]                               # never the test paper
+        assert set(rec["sources"][:2]) <= set(build_ids) and rec["sources"][2] in dev_ids     # the third from the dev pool
+    assert card["n_pool_fallback"] == 3 and card["n_papers"] == 3 and card["n_build_short_lists"] == 0
+    assert card["lists_per_paper"] == {"0": 0, "1": 0, "2": 0, "3": 3} and card["n_held_out_papers"] == 5
+    assert (load_manifest(out)["n_papers"] == 3).all() and all(v["n_papers"] == 3 for v in load_vectors(out))
+    assert load_collected(diffs_file(out, "c1"))["paper_ids"] == build_ids
+    assert "3 with a list from the build + tune pool" in card["one_line_result"]
+    printed = capsys.readouterr().out
+    assert "lists per build paper: 0: 0, 1: 0, 2: 0, 3: 3 (3 from the dev pool)" in printed
 
 
 def test_negatives_option_switches_to_the_team_items(patched_pool, pool_runs, pool_papers, pool_items):

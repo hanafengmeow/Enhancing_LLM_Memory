@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from ...llm.hooks import DEFAULT_MODE, mode_name
 from ..vectors.results import REAL, SHUFFLED
-from .results import BASELINE, POSITION_SHORT, SETTING_KEYS
+from .results import BASELINE, SETTING_KEYS, alpha_label, cell_name  # noqa: F401  (alpha_label: kept importable from here)
 
 RANDOM = "random"
 KINDS = (REAL, RANDOM, SHUFFLED)
@@ -26,10 +26,6 @@ NONE = "none"                      # method / aggregation of a random direction
 SIGNS = (1, -1)
 SIGN_WORD = {1: "plus", -1: "minus"}       # POSITION_SHORT (results.py) names the position in ids and shard files
 ALPHAS_FROM_NORM = "multiples"     # grid.alphas: this word, or a list of explicit alphas
-
-
-def alpha_label(alpha: float) -> str:
-    return f"{float(alpha):.4g}"
 
 
 @dataclass(frozen=True)
@@ -56,7 +52,7 @@ class Setting:
     @property
     def setting_id(self) -> str:
         """``real-c1-mean-L28-a0.08-p1gen-plus``, ``random-s7-L28-a0.08-p1gen-plus``, ``shuffled-c1-s3-L28-...``."""
-        tail = f"L{self.layer}-a{alpha_label(self.alpha)}-{POSITION_SHORT[self.position]}-{SIGN_WORD[self.sign]}"
+        tail = f"{self.cell_name}-{SIGN_WORD[self.sign]}"
         if self.kind == REAL:
             return f"{REAL}-{self.method}-{self.aggregation}-{tail}"
         if self.kind == RANDOM:
@@ -66,6 +62,11 @@ class Setting:
     @property
     def cell(self) -> tuple[int, float, str]:
         return (self.layer, self.alpha, self.position)
+
+    @property
+    def cell_name(self) -> str:
+        """The cell as a short name, ``L28-a0.08-p1gen`` (results.cell_name)."""
+        return cell_name(self.layer, self.alpha, self.position)
 
     @property
     def is_control(self) -> bool:
@@ -129,8 +130,10 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
     """The settings of a run from its ``grid`` (the experiment file's section; ``defaults`` = base.yaml ->
     steer): real vectors x layers x alphas x positions x signs, then the controls of every cell. With
     ``base`` (the settings kept by the run this one continues), the real settings are those settings
-    (optionally only the ids in ``grid.settings``) at the positions and signs of this grid; every other
-    position than the first applies only to the first ``positions_for_top`` of them."""
+    (optionally only the ids in ``grid.settings``), each at its OWN layer, alpha, position and sign (a
+    setting kept at position ``all`` is re-run at ``all``); only when this grid names ``positions`` (or
+    ``signs``) explicitly is the cross product with them run instead (screen B: every other position
+    than the first applies only to the first ``positions_for_top`` settings; -v for every real vector)."""
     d = defaults or {}
     positions = [mode_name(p) for p in (grid.get("positions") or [d.get("position", DEFAULT_MODE)])]
     signs = [int(s) for s in (grid.get("signs") or [1])]
@@ -139,9 +142,11 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
         wanted = grid.get("settings")
         chosen = [s for s in base if wanted is None or s.setting_id in wanted]
         top = grid.get("positions_for_top")
+        own_position, own_sign = not grid.get("positions"), not grid.get("signs")
         for i, s in enumerate(chosen):
-            for p in (positions if top is None or i < int(top) else positions[:1]):
-                for sg in signs:
+            at = [s.position] if own_position else (positions if top is None or i < int(top) else positions[:1])
+            for p in at:
+                for sg in ([s.sign] if own_sign else signs):
                     real.append(replace(s, position=p, sign=sg))
     else:
         layers = parse_layers(grid.get("layers", "all"), n_layers)

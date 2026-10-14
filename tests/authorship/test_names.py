@@ -3,8 +3,8 @@
 import pytest
 
 from elm.authorship.metrics.recall import Scorer
-from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, author_key, first_name_text, format_list, has_full_first_name,
-                                  initial_surname, valid_key)
+from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, OWN_NAME_MAX_WORDS, author_key, cap_words, first_name_text,
+                                  format_list, has_full_first_name, initial_surname, scored_names, valid_key)
 
 
 @pytest.mark.parametrize("name,expected", [
@@ -46,10 +46,25 @@ def test_format_list():
     assert FORMAT == "initial_surname" and LIST_CAP == 8
 
 
+def test_scored_names_are_the_first_eight_never_et_al():
+    nine = [f"N{i}" for i in range(9)]
+    assert scored_names(nine) == nine[:8] and scored_names(nine[:3]) == nine[:3] and scored_names([]) == []
+    assert scored_names([-1.0] * 9) == [-1.0] * 8                                  # the same rule on per-name values
+    assert ET_AL not in scored_names(format_list(nine).split("; ")) and len(scored_names(nine)) == LIST_CAP
+
+
 def test_first_name_text_ends_with_a_semicolon_only_for_a_list_of_several():
     assert first_name_text("S. Wu", ["S. Wu", "J. Park"]) == "S. Wu;"             # the first name of a longer list
     assert first_name_text("X. Own", ["S. Wu", "J. Park", "K. Lee"]) == "X. Own;"
     assert first_name_text("S. Wu", ["S. Wu"]) == "S. Wu"                          # a one-author paper: the whole answer
+
+
+def test_a_single_name_is_capped_at_six_words():
+    sentence = "The authors of this paper are not known to me"
+    assert cap_words(sentence) == "The authors of this paper are" and OWN_NAME_MAX_WORDS == 6
+    assert cap_words("  S.   Wu ") == "S. Wu" and cap_words("A. D. de Weck") == "A. D. de Weck" and cap_words("") == ""
+    assert first_name_text(sentence, ["S. Wu", "J. Park"]) == "The authors of this paper are;"
+    assert first_name_text(sentence, ["S. Wu"]) == "The authors of this paper are"
 
 
 def test_valid_key_rejects_a_key_without_letters():

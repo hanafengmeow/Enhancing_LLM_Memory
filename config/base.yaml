@@ -95,7 +95,9 @@ steer:                             # Step 3 (plan v3 steps 5-8): the grid comes 
   max_new_tokens_first_name: 10    # the first-name mode (S3): enough for one name
   # The default keep rule (report.py): effects on the TARGET papers only; cells ranked by their best z within the
   # cell (z_cell), the top 16 cells go on; "beats all controls of the cell" is reported, never a filter (plan v3 7).
-  keep: {metric: margin_all, beats_all_controls: false, top_cells: 16, top_settings: null}
+  # require_above_bar: false here (screen A keeps cells to look at); screen B and the proxy check set it to true,
+  # the plan's bar: a kept real setting must beat the largest effect any control reached in any cell of the run.
+  keep: {metric: margin_all, beats_all_controls: false, require_above_bar: false, top_cells: 16, top_settings: null}
 
 evaluate:                          # Step 4 (plan v3 step 9), CPU
   n_permutations: 10000            # paired permutation tests (sign flips over papers)

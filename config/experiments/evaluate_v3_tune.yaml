@@ -1,0 +1,18 @@
+# Plan v3 step 7, after the tune run (run sheet docs/runs/caa_v3.md, segment 5; CPU, minutes): every metric of
+# plan_v3.md section 8 per condition and group on the tune papers, read with the user to choose the one setting
+# and the test rule, which are then written into docs/discussions/caa/prereg.md. No prereg here: it does not
+# exist yet (evaluate_v3_test.yaml names it, and is refused while the file still holds a TODO).
+#   .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_tune.yaml
+description: >
+  Tests, group tables, bin curves, the leakage variant and the chance-corrected M for the tune steer run
+  (the 3 kept settings, their -v, the baseline and the controls of each cell), against the label run's
+  groups and split v2; the basis of prereg.md.
+stage: evaluate
+tag: v3_tune                      # -> data/runs/evaluate/<date>_<model>_v3_tune/ (the model is the steer run's)
+split: v2
+label_run: label/<run id>
+steer_runs: [steer/<tune run id>]
+grid:
+  n_permutations: 10000
+  n_bootstrap: 2000
+  n_null_teams: 10

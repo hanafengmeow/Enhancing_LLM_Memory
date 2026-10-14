@@ -76,6 +76,8 @@ def test_keep_rule_top_and_summarize(tmp_dir):
     assert [s["setting_id"] for s in both["settings"]] == [V.setting_id, W.setting_id]            # sorted by z_cell; -v never kept
     assert [s["rank"] for s in both["settings"]] == [1, 4]                                         # by effect among eligible + controls: 1.0, 0.5, 0.3, then W's 0.2 before the control's 0.2 (grid order)
     assert [s["setting_id"] for s in report.keep_settings(t, {"top_settings": 10}, SCORE)["settings"]] == [V.setting_id, W.setting_id]
+    assert both["bar"] == pytest.approx(0.5) and both["n_kept"] == 2 and both["reason"] is None and both["note"] is None
+    assert [s["above_bar"] for s in both["settings"]] == [True, False] and both["rule"]["require_above_bar"] is False
     with pytest.raises(ValueError, match="keep.rule"):
         report.keep_settings(t, {"rule": "best"}, SCORE)
     # the sign table: +v next to its -v
@@ -98,40 +100,46 @@ def test_keep_rule_top_and_summarize(tmp_dir):
     card = runs.read_run_card(tmp_dir)
     assert card["status"] == "complete" and card["n_settings"] == len(GRID) - 1 and V.setting_id in card["one_line_result"]
     assert card["n_papers"] == 3 and card["n_target_papers"] == 1 and card["n_papers_by_group"] == {"control": 1, "guard": 1, "target": 1}
+    assert card["n_kept"] == 1 and card["kept_reason"] is None and card["keep_note"] is None
     text = (tmp_dir / "README.md").read_text(encoding="utf-8")
     assert "## Top settings" in text and "TARGET papers only (1 of 3)" in text and "+v against -v" in text
-    # no target paper: an empty selection table, nothing kept, the run still completes
+    # no target paper: an empty selection table, nothing kept, a WARNING with the reason, the run still completes
     summary0, kept0 = report.summarize(tmp_dir, SCORE, None, {"a": "guard"})
     assert summary0.empty and kept0["settings"] == [] and runs.read_run_card(tmp_dir)["n_target_papers"] == 0
+    assert kept0["n_kept"] == 0 and kept0["reason"] == report.NO_TARGETS and runs.read_run_card(tmp_dir)["n_kept"] == 0
+    assert runs.read_run_card(tmp_dir)["kept_reason"] == report.NO_TARGETS and "WARNING" in runs.read_run_card(tmp_dir)["one_line_result"]
 
 
-# ── the spread rule on a toy ranking ─────────────────────────────────────────
+def test_first_name_run_with_the_score_metric_falls_back_and_an_empty_keep_warns(tmp_dir, capsys):
+    """Screen B's first-name run reuses the score config (keep metric margin_all): the mode has no such
+    metric, so any_true_first is used and the run says so; with the bar required and every real setting
+    below it, 0 settings are kept with a WARNING and the reason in run.json."""
+    rows = []
+    for i, pid in enumerate(("a", "b")):
+        rows.append({"paper_id": pid, "setting_id": BASELINE, "first_name": "x", "fa1": 0, "any_true_first": 0, "batch_id": "x"})
+        for sid, e in EFFECTS.items():
+            rows += [{"paper_id": pid, "setting_id": sid, "first_name": "x", "fa1": 0, "any_true_first": int(e > 0.25) * (1 if sid != V.setting_id else 0), "batch_id": "x"}]
+    (tmp_dir / "first_names.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    (tmp_dir / "grid.json").write_text(json.dumps(GRID), encoding="utf-8")
+    runs.write_run_card(tmp_dir, step="steer", model="tiny", status="started", settings={"mode": "first_name"})
+    summary, kept = report.summarize(tmp_dir, "first_name", {"metric": "margin_all", "require_above_bar": True, "top_settings": 3},
+                                     {"a": "target", "b": "target"})
+    out = capsys.readouterr().out
+    assert kept["metric"] == "any_true_first" and "does not exist in mode 'first_name'" in kept["note"] and "[steer] note:" in out
+    assert kept["n_kept"] == 0 and "above the bar" in kept["reason"] and "[steer] WARNING: 0 settings kept while 2 real settings ran" in out
+    card = runs.read_run_card(tmp_dir)
+    assert card["n_kept"] == 0 and card["kept_reason"] == kept["reason"] and card["keep_note"] == kept["note"]
+    assert "WARNING" in card["one_line_result"] and "nothing kept" in card["result_sentences"][2] and "used instead" in card["result_sentences"][2]
+    assert json.loads((tmp_dir / KEPT_FILE).read_text())["bar"] == pytest.approx(1.0)                   # the controls at 0.3 and 0.5 reach any_true_first 1
+
+
+# ── a toy ranking of 10 real settings and 6 controls (the spread rule: test_keep.py; the shards below) ──
 
 REAL10 = [Setting("real", "c1", "mean", 0, L, a, "p1_and_generated", 1) for L in (0, 4, 8, 12, 16) for a in (0.1, 0.2)]
 CTRL6 = [Setting("random", "none", "none", k, L, 0.1, "p1_and_generated", 1) for L in (0, 4) for k in (1, 2, 3)]
 GRID16 = [baseline_dict(), *[s.to_dict() for s in REAL10 + CTRL6]]
 EFFECTS16 = {**{s.setting_id: 1.0 - 0.1 * i for i, s in enumerate(REAL10)},                       # 1.0, 0.9, ..., 0.1
              **dict(zip([c.setting_id for c in CTRL6], [0.95, 0.55, 0.15, -0.5, 0.0, 0.35]))}
-
-
-def test_spread_rule_keeps_top_middle_bottom_and_spaced_controls():
-    t = report.effects_table(_rows(effects=EFFECTS16), GRID16, ["margin_all"])
-    kept = report.keep_settings(t, {"rule": "spread", "metric": "margin_all", "k_top": 2, "k_middle": 2, "k_bottom": 2, "k_controls": 3}, SCORE)
-    s = kept["settings"]
-    assert kept["rule"]["rule"] == "spread" and len(s) == 9
-    assert [x["band"] for x in s] == ["top", "top", "middle", "middle", "bottom", "bottom", "control", "control", "control"]
-    real_ids = [r.setting_id for r in REAL10]
-    assert [x["setting_id"] for x in s[:6]] == [real_ids[i] for i in (0, 1, 3, 4, 8, 9)]           # best two, around the median, worst two
-    assert [x["effect"] for x in s[:6]] == pytest.approx([1.0, 0.9, 0.7, 0.6, 0.2, 0.1])
-    assert [x["effect"] for x in s[6:]] == pytest.approx([0.95, 0.35, -0.5])                      # the controls' ranking: first, middle, last
-    assert [x["rank"] for x in s] == [1, 3, 5, 6, 12, 14, 2, 10, 16]                             # by effect among all 16 settings
-    assert all(x["kind"] == "random" for x in s[6:]) and all(x["kind"] == "real" for x in s[:6])
-    assert all(k in s[0] for k in ("layer", "alpha", "position", "z_cell", "z_pooled"))
-    # the defaults (4/4/4/4) and an overlap: a setting counts once, in the first band it falls in
-    d = report.keep_settings(t, {"rule": "spread"}, SCORE)["settings"]
-    assert len(d) == 10 + 4 and [x["band"] for x in d].count("middle") == 2                       # top 4 = ranks 1-4; middle 3-6 -> 5, 6
-    big = report.keep_settings(t, {"rule": "spread", "k_top": 20, "k_middle": 20, "k_bottom": 20, "k_controls": 20}, SCORE)["settings"]
-    assert len(big) == 16 and len({x["setting_id"] for x in big}) == 16
 
 
 def test_summary_from_shards_equals_one_table(tmp_dir):

@@ -1,5 +1,6 @@
 """Where the false lists of the build texts come from (elm.stages.vectors.negatives): the draw from a pool
-of build papers only, the team items' lists, the items the methods read, and the leakage share."""
+of build papers only, the dev-pool fallback when it runs dry, the team items' lists, the items the methods
+read, the counts, and the leakage share."""
 
 import math
 
@@ -34,6 +35,27 @@ def test_draw_from_build_pool_uses_only_build_papers(pool_papers, bins):
     assert records == negatives.draw_from_build_pool(build, build, bins, seed=42)   # deterministic
     wider = negatives.draw_from_build_pool(build, pool_papers, bins, seed=42)         # the tune papers in the pool: they may be drawn
     assert all(set(r["sources"]) <= {p["paper_id"] for p in pool_papers} for r in wider)
+
+
+def test_dev_pool_fills_the_lists_a_small_build_pool_cannot(pool_papers, bins):
+    """Three build papers drawn from themselves give 2 lists each; with the dev papers (them plus two tune
+    papers) the third list is a tune paper's team, the build draw unchanged, and the record says so."""
+    build, dev = pool_papers[:3], pool_papers[:5]
+    build_ids, dev_only = {p["paper_id"] for p in build}, {p["paper_id"] for p in pool_papers[3:5]}
+    records = negatives.draw_from_build_pool(build, build, bins, seed=42, dev_papers=dev)
+    short = negatives.draw_from_build_pool(build, build, bins, seed=42)
+    assert [r["paper_id"] for r in records] == [r["paper_id"] for r in short] == [p["paper_id"] for p in build]
+    for r, s in zip(records, short):
+        assert tuple(r) == BUILD_LIST_KEYS and len(r["lists"]) == 3 and r["pool_fallback"] == "dev"
+        assert set(r["sources"][:2]) <= build_ids - {r["paper_id"]} and r["sources"][2] in dev_only   # build first, then dev
+        assert r["paper_id"] not in r["sources"] and len({tuple(lst) for lst in r["lists"]}) == 3
+        assert r["bin_window"] in (0, 1, 2, 3) and isinstance(r["over_cap"], int) and isinstance(r["et_al_mismatch"], int)
+        assert len(s["lists"]) == 2 and s["pool_fallback"] is None and s["lists"] == r["lists"][:2]   # the build draw unchanged
+    assert records == negatives.draw_from_build_pool(build, build, bins, seed=42, dev_papers=dev)     # deterministic
+    assert negatives.build_records("build_pool", build, build, {}, bins, 42, dev_papers=dev) == records
+    assert negatives.build_records("build_pool", build, build, {}, bins, 42) == short
+    assert negatives.lists_per_paper(records) == {"0": 0, "1": 0, "2": 0, "3": 3} and negatives.n_from_dev_pool(records) == 3
+    assert negatives.lists_per_paper(short) == {"0": 0, "1": 0, "2": 3, "3": 0} and negatives.n_from_dev_pool(short) == 0
 
 
 def test_a_pool_without_fitting_sources_gives_no_lists(five_papers, bins):

@@ -15,7 +15,7 @@ section 7). `-v` (sign -1) is the **sign control** of its +v setting: reported n
 
 | Mode | File | Measures | Cost per paper (10/8 speeds) |
 |---|---|---|---|
-| `score` | scores/<shard>.jsonl | the fast score (plan v3 section 5): the per-name log p of the 20 candidate lists (index 0 the true list), each true author alone as a first name and the model's own first name (the single names with the gap stage's ";" rule, `names.first_name_text`), under every setting; from them the margins | about 0.1 s per setting |
+| `score` | scores/<shard>.jsonl | the fast score (plan v3 section 5): the per-name log p of the 20 candidate lists (index 0 the true list; the first 8 names of a list, `names.scored_names`, a long list's "et al." never), each true author alone as a first name and the model's own first name (the single names with the gap stage's ";" rule and 6-word cap, `names.first_name_text`), under every setting; from them the margins | about 0.1 s per setting |
 | `first_name` | first_names.jsonl | the first name generated (at most 10 tokens, greedy): FA@1 and "any true author first" (S3) | about 0.3 s per setting |
 | `answers` | answers.jsonl | the full greedy answer (96 tokens) with the metric panel of section 1.2; with `rerun_cut_off: 160` in the grid, the papers cut at 96 tokens are answered again under the same push with 160 and both answers are stored (`generated_text_160`, `cut_off_160`; plan v3 section 8: how much the budget hides) | about 1.9 s per setting |
 
@@ -28,7 +28,10 @@ alpha = 1 x r_L is the push the data suggests. Controls share the **cell** (laye
 the real settings: `random` directions (unit Gaussian drawn from the seed at run time, `directions.py`)
 and `shuffled` vectors (read from the vectors runs by kind); `sign` -1 is -v (`is_eligible` False:
 `is_control` stays random / shuffled). A continued run (`from_run`) takes the settings its predecessor
-kept (`kept_settings.json`) at the positions and signs of its own grid.
+kept (`kept_settings.json`), each at its own layer, alpha, position mode and sign (a setting kept at
+position `all` is re-run at `all`); only when the continuing grid names `positions` (or `signs`)
+explicitly is the cross product with them run instead -- screen B does (the four position modes for the
+top 2, -v for every real vector), the tune and test runs name `signs` only.
 
 Batching (`plan_v3_code.md` section 4): the score path runs, per paper, all settings of one layer and
 position in one push with a vector per row (candidates x settings rows, the prompt's cache built once);
@@ -51,9 +54,18 @@ settings by `z_cell` (ties by effect); `beats_all_controls` is a reported column
 (`keep.beats_all_controls: true` turns it into one; off by default: with 512 settings about 47 would beat
 10 controls by chance). `spread` (the proxy check) keeps, from the ranking of the eligible settings by
 effect, the `k_top` best, `k_middle` around the median and `k_bottom` worst, plus `k_controls` controls
-spread evenly over the controls' ranking (defaults 4/4/4/4). Every kept setting carries its `effect`,
-`z_cell`, `z_pooled`, `rank` (by effect among the eligible settings and controls of the run, 1 = the
-largest) and, for `spread`, its `band` (`top`, `middle`, `bottom`, `control`). `z_pooled` is reported only.
+spread evenly over the controls' ranking (defaults 4/4/4/4). **The bar** (plan v3 section 7): with
+`keep.require_above_bar: true` (screen B, the proxy check; `false` in base.yaml, so screen A keeps cells
+to look at) only eligible settings whose effect exceeds the largest effect any control reached in any
+cell of the run may be kept by `top`, or enter the top band of `spread` (the middle and bottom bands and
+the controls still span the whole range, which is what the proxy check needs). Every kept setting
+carries its `effect`, `z_cell`, `z_pooled`, `rank` (by effect among the eligible settings and controls of
+the run, 1 = the largest), `above_bar` and, for `spread`, its `band` (`top`, `middle`, `bottom`,
+`control`); `kept_settings.json` also records the `bar`, `n_kept`, the `reason` when nothing was kept
+and a `note` when the keep metric fell back. A keep metric the mode does not measure (`margin_all` asked
+of a `first_name` run) falls back to the mode's first metric (`any_true_first`) and the run says so; a
+run that keeps nothing while real settings ran prints a WARNING, and run.json records `n_kept: 0` with
+`kept_reason` (segment 4 of the run sheet: the null is the result). `z_pooled` is reported only.
 
 Worked example (score mode, one tune target with true list `S. Wu; J. Park`, setting
 `real-c1-mean-L28-a0.08-p1gen-plus`): the 20 candidate lists are scored under the push and without it;
@@ -93,8 +105,8 @@ only warns about another model).
 | `summary_<mode>.csv` | one setting and one metric, on the **target papers only**: the effect against the baseline, the comparison with the controls, the same setting's z on the control papers (the selection table) |
 | `summary_<mode>_by_group.csv` | the same per group (`target`, `guard`, `control`), one row per group, setting and metric |
 | `summary_<mode>_sign.csv` | one eligible (+v) setting whose -v was run, per metric: the effect of +v, of -v and their difference, on the target papers |
-| `kept_settings.json` | the keep rule of the run's config and the settings it kept (`mode`, `metric`, `rule`, `settings`: each setting with its `effect`, `z_cell`, `z_pooled`, `rank`, `band`); only eligible settings (and, with `spread`, controls) |
-| `run.json`, `README.md` | the run card (upstream runs, grid, papers, keep rule, `n_papers`, `n_target_papers`, `n_papers_by_group`) and the generated description |
+| `kept_settings.json` | the keep rule of the run's config and the settings it kept (`mode`, `metric`, `note`, `rule`, `bar`, `n_kept`, `reason`, `settings`: each setting with its `effect`, `z_cell`, `z_pooled`, `rank`, `band`, `above_bar`); only eligible settings (and, with `spread`, controls) |
+| `run.json`, `README.md` | the run card (upstream runs, grid, papers, keep rule, `n_papers`, `n_target_papers`, `n_papers_by_group`, `n_kept`, `kept_reason`, `keep_note`) and the generated description |
 
 ## Metrics
 
@@ -121,7 +133,7 @@ Shared metrics (answers.jsonl), defined in [`authorship/metrics/README.md`](../.
 | `margin_pos1` | scores/<shard>.jsonl | log p(true first author) - mean over the 19 real teams of log p(their first author). |
 | `margin_all` | scores/<shard>.jsonl | The same margin at every position of the true list, averaged (the selector of the screens). |
 | `margin_any_first` | scores/<shard>.jsonl | max over the true authors written alone as the first name, minus the false mean at position 1. |
-| `own_margin` | scores/<shard>.jsonl | log p(true first author) - log p(the model's own first name); empty without the own name. |
+| `own_margin` | scores/<shard>.jsonl | log p(true first author) - log p(the model's own first name, capped at 6 words so this is not a length comparison); empty without the own name. |
 | `candidate_logp` | scores/<shard>.jsonl | The per-name log p of each of the 20 candidate lists (index 0 the true list): every other rule can be recomputed from it. |
 | `author_first_logp` | scores/<shard>.jsonl | log p of each true author written alone as the first name. |
 | `own_logp` | scores/<shard>.jsonl | log p of the model's own first name written as the answer. |

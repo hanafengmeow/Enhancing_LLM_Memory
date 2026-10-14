@@ -49,12 +49,46 @@ def own_names(papers):
 def test_texts_of_one_paper():
     row = {"lists": [["A. One", "B. Two"], ["C. Three", "D. Four"]], "author_first": [["A. One"], ["B. Two"]]}
     assert candidates.candidate_texts(row, "X. Own") == [
-        (LIST_KIND, 0, "A. One; B. Two"), (LIST_KIND, 1, "C. Three; D. Four"), (LIST_KIND, -1, "X. Own;"),
-        (AUTHOR_FIRST_KIND, 0, "A. One;"), (AUTHOR_FIRST_KIND, 1, "B. Two;")]
+        (LIST_KIND, 0, "A. One; B. Two", 2), (LIST_KIND, 1, "C. Three; D. Four", 2), (LIST_KIND, -1, "X. Own;", 1),
+        (AUTHOR_FIRST_KIND, 0, "A. One;", 1), (AUTHOR_FIRST_KIND, 1, "B. Two;", 1)]
     assert candidates.candidate_texts({"lists": [["A. One"]], "author_first": [["A. One"]]}, None) == [
-        (LIST_KIND, 0, "A. One"), (AUTHOR_FIRST_KIND, 0, "A. One")]           # a one-author paper: no ";"
+        (LIST_KIND, 0, "A. One", 1), (AUTHOR_FIRST_KIND, 0, "A. One", 1)]           # a one-author paper: no ";"
     long = {"lists": [[f"N{i}" for i in range(9)]]}
-    assert candidates.candidate_texts(long, None) == [(LIST_KIND, 0, "; ".join(f"N{i}" for i in range(8)) + "; et al.")]
+    assert candidates.candidate_texts(long, None) == [(LIST_KIND, 0, "; ".join(f"N{i}" for i in range(8)) + "; et al.", 8)]
+    own = candidates.candidate_texts(row, "The authors of this paper are not known to me")[2]
+    assert own == (LIST_KIND, -1, "The authors of this paper are;", 1)                 # the own name is capped at 6 words
+
+
+LONG = {"paper_id": "long9", "title": "A paper with nine authors", "year": 2019, "field": "biology", "citation_bin": "0-2",
+        "authors": [f"{c}. Author{c}" for c in "ABCDEFGHI"]}
+
+
+def test_a_long_list_scores_its_first_eight_names_the_same_in_gap_label_and_steer(tiny_model, tokenizer, tmp_dir):
+    """Nine authors: the gap stage records 8 spans and truncated = 1 (the "et al." tokens stay in the row),
+    the label margins read those 8 positions, and the steer score's baseline gives the same margins."""
+    from elm.authorship.questions.open import open_messages
+    from elm.llm.chat import render_chat
+    from elm.stages.label.margins import paper_margins
+    from elm.stages.steer import score as steer_score
+
+    true = LONG["authors"]
+    lists = [true] + [[f"{chr(74 + k)}. Fake{j}" for j in range(9)] for k in range(N_LISTS - 1)]
+    cands = {"long9": {"paper_id": "long9", "lists": lists, "author_first": [[a] for a in true], "n_lists": N_LISTS}}
+    out = candidates.score_candidates(tiny_model, tokenizer, tmp_dir, [LONG], cands, {"long9": "O. Own"}, batch_size=8, model_id="tiny")
+    rows = load_candidate_logp(out)["long9"]
+    for r in rows:
+        if r["kind"] == LIST_KIND and r["candidate_index"] != OWN_FIRST_CANDIDATE:
+            assert r["n_names"] == 8 == len(r["per_name_logp"]) == len(r["token_offsets"]) and r["truncated"] == 1
+            assert r["text"].endswith("; et al.") and len(r["per_token_logp"]) > r["token_offsets"][-1][1]   # "et al." tokens kept, no span
+        else:
+            assert r["n_names"] == 1 and r["truncated"] == 0
+    label = paper_margins(rows)
+    prompt = render_chat(tokenizer, open_messages(LONG["title"], LONG["year"]))
+    assert steer_score.names_per_candidate(cands["long9"], "O. Own") == [8] * N_LISTS + [1] * 9 + [1]
+    steer = steer_score.score_paper(tiny_model, tokenizer, prompt, "long9", cands["long9"], "O. Own", [], None, batch_size=8)[0]
+    assert len(steer["logp_true_per_position"]) == 8 and all(len(c) == 8 for c in steer["candidate_logp"])
+    for key in ("margin_pos1", "margin_all", "margin_any_first", "own_margin"):
+        assert steer[key] == pytest.approx(label[key], abs=1e-4), key
 
 
 def test_rows_per_paper_offsets_and_summary(tiny_model, tokenizer, papers, tmp_dir):

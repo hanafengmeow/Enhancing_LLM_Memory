@@ -19,6 +19,9 @@ def test_upstream_loaders(toy):
     assert results.load_mc_rows(toy.filter_run, kind="coauthor").empty
     cands = results.load_candidate_logp(toy.gap_run)
     assert set(cands) == {"a01", "b1", "c3"} and len(cands["a01"]) == 8 and len(cands["c3"]) == 1
+    from elm.stages.gap import results as gap_results                   # one loader, the gap stage's (no copy here)
+    assert results.load_candidate_logp is gap_results.load_candidate_logp and results.CANDIDATE_LOGP_FILE == gap_results.CANDIDATE_LOGP_FILE
+    assert (results.TRUE_CANDIDATE, results.OWN_FIRST_CANDIDATE, results.AUTHOR_FIRST_KIND) == (0, -1, "author_first")
 
 
 def test_loaders_take_the_last_row_of_a_repeated_paper(toy):

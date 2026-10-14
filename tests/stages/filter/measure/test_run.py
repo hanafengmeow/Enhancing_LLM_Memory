@@ -10,7 +10,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from elm.authorship.metrics.panel import PARSE_CLASSES  # noqa: E402
-from elm.authorship.names import initial_surname  # noqa: E402
+from elm.authorship.names import cap_words, initial_surname  # noqa: E402
 from elm.authorship.papers import load_candidate_papers  # noqa: E402
 from elm.authorship.questions.mc4 import LETTERS4  # noqa: E402
 from elm.common import runs  # noqa: E402
@@ -48,7 +48,7 @@ def test_measure_writes_every_column_and_four_orders(tiny_model, tokenizer, tmp_
     for r in opens:
         assert r["finish_reason"] in ("stop", "length") and 0 <= r["n_tokens"] <= 6
         assert r["parse_class"] in PARSE_CLASSES and r["m"] + r["u"] >= 1 and 0 <= r["hr2"] <= 1
-        assert r["own_first_name"] == (initial_surname(r["names"][0]) if r["names"] else None)
+        assert r["own_first_name"] == (initial_surname(cap_words(r["names"][0])) if r["names"] else None)   # the 6-word cap
         assert r["n_names"] == len(r["names"]) and r["fa1"] in (0, 1) and r["exact"] in (0, 1)
     assert [r["batch_id"] for r in opens] == [0, 0, 1]                      # batches of 2
 

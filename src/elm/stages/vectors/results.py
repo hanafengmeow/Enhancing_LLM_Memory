@@ -36,7 +36,8 @@ SHUFFLED_AGGREGATION = "mean"       # a label-shuffled vector is always the mean
 MANIFEST_COLUMNS = ("file", "method", "aggregation", "kind", "seed", "n_papers", "layer", "natural_norm")
 TYPICAL_NORM_COLUMNS = ("layer", "typical_norm", "last_prompt", "generated", "n_papers", "n_positions")
 CHECK_COLUMNS = ("check", "method", "aggregation", "kind", "seed", "subset", "layer", "value", "n", "other")
-BUILD_LIST_KEYS = ("paper_id", "lists", "sources", "bin_window", "over_cap", "et_al_mismatch")   # one line of build_false_lists.jsonl
+BUILD_LIST_KEYS = ("paper_id", "lists", "sources", "bin_window", "over_cap", "et_al_mismatch",
+                   "pool_fallback")   # one line of build_false_lists.jsonl; pool_fallback: "dev" or None (negatives.py)
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {MANIFEST_FILE: MANIFEST_COLUMNS, TYPICAL_NORM_FILE: TYPICAL_NORM_COLUMNS,
                    CHECKS_FILE: CHECK_COLUMNS, BUILD_FALSE_LISTS_FILE: BUILD_LIST_KEYS}
@@ -149,6 +150,7 @@ def load_states(run: str | Path) -> dict:
 
 def load_build_false_lists(run: str | Path) -> dict[str, dict]:
     """``{paper_id: record}`` from build_false_lists.jsonl (BUILD_LIST_KEYS: the false lists of that build
-    paper's texts, their source papers, the bin window, the cap overruns, the "et al." mismatches); {}
-    while the file is not written."""
+    paper's texts, their source papers, the bin window, the cap overruns, the "et al." mismatches, and
+    ``pool_fallback`` = "dev" when a list came from the build + tune pool, else None); {} while the file
+    is not written."""
     return {r["paper_id"]: r for r in read_jsonl(resolve_run(run) / BUILD_FALSE_LISTS_FILE)}

@@ -7,10 +7,12 @@ with a build paper = the leakage variant) and the chance-corrected M (chance.py)
 values and effects against the baseline (papers.csv), and for every real +v setting the paired
 permutation tests (per paper) against the baseline, against each random or shuffled control and against
 its own -v (the sign control: the paired difference +v minus -v; -v is never tested as a setting of its
-own), with bootstrap intervals over author blocks, its rank among the controls, and the shares of
-papers helped and hurt (tests.csv; stats.py). With ``proxy`` in the grid, the one steer run must have
-continued a score run: proxy.csv and proxy_rule.json hold the proxy check (proxy.py). The sha256 of the
-pre-registration file is recorded in run.json. Output: data/runs/evaluate/<date>_<model>_<tag>/.
+own), with bootstrap intervals over author blocks, its rank among the controls of its own cell (same
+layer, alpha and position: a setting counts only against its own controls, plan v3 section 1.6), and
+the shares of papers helped and hurt (tests.csv; stats.py). With ``proxy`` in the grid, the one steer
+run must have continued a score run: proxy.csv and proxy_rule.json hold the proxy check (proxy.py). A
+pre-registration file named is read first (prereg.py): one with a TODO left is refused, else its sha256
+and the setting it names go into run.json. Output: data/runs/evaluate/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -28,10 +30,11 @@ from ...common import runs
 from ...common.config import ConfigError, load_config
 from ..label.results import TARGET, load_labels
 from ..split.results import BUILD, require_split
-from ..steer.results import (ANSWERS, BASELINE, SCORE, SETTING_KEYS, load_answers, load_from_run, load_grid,
+from ..steer.results import (ANSWERS, BASELINE, SCORE, SETTING_KEYS, cell_name, load_answers, load_from_run, load_grid,
                              load_kept_settings, run_mode, score_effects)
 from ..vectors.results import REAL
 from .chance import chance_corrected_m, null_pool, null_teams
+from .prereg import load_prereg
 from .proxy import S2_METRIC, proxy_outcome, proxy_table
 from .report import write_run
 from .results import (ALL, BASELINE_COMPARISON, BIN_COLUMNS, EFFECT_COLUMNS, FULL_NAME, GROUP_ALL, GROUP_COLUMNS,
@@ -50,6 +53,12 @@ def sign_partners(grid: list[dict]) -> dict[str, str]:
     minus = {tuple(g.get(k) for k in fields): g["setting_id"] for g in grid if g.get("kind") == REAL and g.get("sign") == MINUS}
     return {g["setting_id"]: minus[tuple(g.get(k) for k in fields)] for g in grid
             if g.get("kind") == REAL and g.get("sign") == PLUS and tuple(g.get(k) for k in fields) in minus}
+
+
+def cells_of(grid: list[dict]) -> dict[str, str]:
+    """``{setting id: its cell name}`` (``L4-a0.1-p1gen``: layer, alpha, position) for every setting of a
+    grid but the baseline; a setting's controls are the random and shuffled settings of its cell."""
+    return {g["setting_id"]: cell_name(g["layer"], g["alpha"], g["position"]) for g in grid if g["setting_id"] != BASELINE}
 
 
 def leaking_papers(split_df: pd.DataFrame, authors: dict[str, list[str]]) -> set[str]:
@@ -140,13 +149,15 @@ def _paired_row(d: pd.Series, blocks: pd.Series, n_perm: int, n_boot: int, seed:
 
 
 def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, seed: int,
-                partners: dict[str, str] | None = None) -> pd.DataFrame:
+                partners: dict[str, str] | None = None, cells: dict[str, str] | None = None) -> pd.DataFrame:
     """For every real +v setting, group and metric: the paired test against the baseline (with the rank
-    of its effect among the controls' effects and the helped / hurt shares), against each random or
-    shuffled control, and against its -v (``partners``: the sign control, comparison = the -v id). The
-    permutation test is per paper; the bootstrap interval resamples the papers' author blocks."""
+    of its effect among the effects of the controls of its own cell -- ``cells`` = setting -> cell name,
+    cells_of; without it every control of the run counts -- and the helped / hurt shares), against each
+    random or shuffled control of the run, and against its -v (``partners``: the sign control, comparison
+    = the -v id). The permutation test is per paper; the bootstrap interval resamples the papers' author
+    blocks. Every row names the tested setting's ``cell``."""
     rows = []
-    partners = partners or {}
+    partners, cells = partners or {}, cells or {}
     df = _with_groups(papers, variant)
     for run, by_run in df.groupby("run", sort=False):
         controls = sorted(by_run[~by_run["kind"].isin([REAL, BASELINE])]["setting_id"].unique())
@@ -155,11 +166,13 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
             tested = part[(part["kind"] == REAL) & (pd.to_numeric(part["sign"], errors="coerce") == PLUS)]
             for sid in sorted(tested["setting_id"].unique()):
                 v = effects[sid].drop_duplicates("paper_id").set_index("paper_id")
+                cell = cells.get(sid)
+                own = [c for c in controls if c in effects and (cell is None or cells.get(c) == cell)]
                 for m, col in zip(METRIC_COLUMNS, EFFECT_COLUMNS):
                     d = pd.to_numeric(v[col], errors="coerce")
-                    ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in controls if c in effects]
+                    ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in own]
                     base = _paired_row(d, v["block_id"], n_perm, n_boot, seed)
-                    rows.append({"run": run, "setting_id": sid, "group": g, "variant": variant, "metric": m,
+                    rows.append({"run": run, "setting_id": sid, "cell": cell, "group": g, "variant": variant, "metric": m,
                                  "comparison": BASELINE_COMPARISON, **base, "rank": rank_among(base["statistic"], ctrl),
                                  "n_controls": len(ctrl)})
                     for c in [*controls, *([partners[sid]] if sid in partners else [])]:
@@ -167,8 +180,8 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
                             continue
                         other = effects[c].drop_duplicates("paper_id").set_index("paper_id")
                         dc = (pd.to_numeric(v[m], errors="coerce") - pd.to_numeric(other[m], errors="coerce").reindex(v.index)).dropna()
-                        rows.append({"run": run, "setting_id": sid, "group": g, "variant": variant, "metric": m, "comparison": c,
-                                     **_paired_row(dc, v.loc[dc.index, "block_id"], n_perm, n_boot, seed),
+                        rows.append({"run": run, "setting_id": sid, "cell": cell, "group": g, "variant": variant, "metric": m,
+                                     "comparison": c, **_paired_row(dc, v.loc[dc.index, "block_id"], n_perm, n_boot, seed),
                                      "rank": math.nan, "n_controls": len(ctrl)})
     return pd.DataFrame(rows, columns=list(TEST_COLUMNS))
 
@@ -200,6 +213,8 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     proxy_rule = ecfg.get("proxy")
     if proxy_rule and len(steer_runs) != 1:
         raise ConfigError(f"the proxy check takes exactly one steer run (the proxy answers run), not {len(steer_runs)}")
+    if prereg:
+        load_prereg(prereg)                    # exists and holds no TODO: the test is not evaluated before the rule is written
     label_dir = runs.check_upstream(label_run, None)
     steer_dirs = [runs.check_upstream(r, None) for r in steer_runs]
     split_df, _ = require_split(split_tag)
@@ -210,19 +225,20 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()})
     model = str(runs.read_run_card(steer_dirs[0]).get("model") or runs.read_run_card(label_dir).get("model") or "")
 
-    tables, partners = [], {}
+    tables, partners, cells = [], {}, {}
     for ref, d in zip(steer_runs, steer_dirs):
         answers = load_answers(d)
         if answers.empty:
             raise runs.UpstreamError(f"steer run {ref} has no answers.jsonl (mode {ANSWERS!r} is needed)")
         grid = load_grid(d)
         partners.update(sign_partners(grid))
+        cells.update(cells_of(grid))
         tables.append(paper_table(runs.run_ref(d), answers, grid, labels, parts, leaks, papers, int(ecfg["n_null_teams"]),
                                   int(cfg["seed"]), blocks))
     paper_rows = pd.concat(tables, ignore_index=True)
     groups = pd.concat([group_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
     bins = pd.concat([bin_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
-    tests = pd.concat([tests_table(paper_rows, v, int(ecfg["n_permutations"]), int(ecfg["n_bootstrap"]), int(cfg["seed"]), partners)
+    tests = pd.concat([tests_table(paper_rows, v, int(ecfg["n_permutations"]), int(ecfg["n_bootstrap"]), int(cfg["seed"]), partners, cells)
                        for v in VARIANTS], ignore_index=True)
     tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests}
     outcome = None

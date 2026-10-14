@@ -12,9 +12,15 @@ leakage they cause. The option ``negatives`` of the vectors config:
 
 The tune papers' states (the separation check) always use the measure items' lists: they build no
 vector. Either way, build_false_lists.jsonl records every build paper's lists and their sources, so the
-texts can be rebuilt without the model. A build paper whose pool holds no fitting source gets no text
-(skipped and counted); one with fewer than N_FALSE keeps the lists found and its difference averages
-over fewer texts (on split v1, 432 of 472 build papers get all three from a build-only pool).
+texts can be rebuilt without the model.
+
+A build-only pool can run dry (on split v1, 432 of 472 build papers get all three lists from it; on a
+small split most do not). With ``build_pool`` a build paper that gets fewer than N_FALSE lists from the
+build pool takes the missing ones from a second pool, the split's build + tune papers of every group
+(the dev papers; NEVER a test paper), with the lists already found excluded, the same reuse counter and
+the same per-paper rng; its record says ``pool_fallback: "dev"``. A paper with no fitting source in
+either pool gets no text (skipped and counted); one with fewer than N_FALSE keeps the lists found and
+its difference averages over fewer texts.
 
 The leakage share (``leakage_share_build_texts`` in run.json): the share of the split's tune and test
 papers with an author key (names.author_key, surname + first initial, any field) among the names of any
@@ -37,6 +43,7 @@ NEGATIVES = ("build_pool", "measure_items")
 BUILD_POOL, MEASURE_ITEMS = NEGATIVES
 DEFAULT_NEGATIVES = BUILD_POOL
 N_FALSE = 3                        # false lists per build paper, as in its team item (plan v3, section 6.1)
+DEV_POOL = "dev"                   # the pool_fallback value of a record with a list from the build + tune pool
 
 
 def true_list(paper: dict) -> list[str]:
@@ -44,23 +51,37 @@ def true_list(paper: dict) -> list[str]:
     return [initial_surname(a) for a in paper["authors"]]
 
 
-def _record(paper_id: str, lists, sources, window, over_cap: int, et_al_mismatch: int) -> dict:
-    values = (paper_id, [list(lst) for lst in lists], list(sources), window, int(over_cap), int(et_al_mismatch))
+def _record(paper_id: str, lists, sources, window, over_cap: int, et_al_mismatch: int, pool_fallback: str | None = None) -> dict:
+    values = (paper_id, [list(lst) for lst in lists], list(sources), window, int(over_cap), int(et_al_mismatch), pool_fallback)
     return dict(zip(BUILD_LIST_KEYS, values))
 
 
-def draw_from_build_pool(build_papers: list[dict], pool_papers: list[dict], bins: list[str], seed: int) -> list[dict]:
+def draw_from_build_pool(build_papers: list[dict], pool_papers: list[dict], bins: list[str], seed: int,
+                         dev_papers: list[dict] | None = None) -> list[dict]:
     """One record per build paper, in order (results.BUILD_LIST_KEYS): N_FALSE false lists drawn by the
     real_team rule from ``pool_papers`` (the build part of the split), the paper's own list excluded; the
     reuse cap is counted over the build papers in their order and the tie-breaks are seeded per paper,
-    exactly as the team items are built."""
+    exactly as the team items are built. With ``dev_papers`` (the split's build + tune papers), a paper
+    that got fewer than N_FALSE lists draws the rest from them (the sources and lists already found
+    excluded, the same counter and rng); ``bin_window`` is the build draw's when it found a list, else the
+    dev draw's; ``over_cap`` and ``et_al_mismatch`` add up over both draws."""
     pool = make_pool(pool_papers, bins)
+    dev = make_pool(dev_papers, bins) if dev_papers is not None else None
     used: Counter = Counter()
     out = []
     for paper in build_papers:
         rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}")
         s = build(paper, pool, N_FALSE, rng, used=used, exclude_lists=[true_list(paper)])
-        out.append(_record(paper["paper_id"], s.lists, s.sources, s.window, s.over_cap, s.et_al_mismatch))
+        lists, sources, window, over_cap, et_al = list(s.lists), list(s.sources), s.window, s.over_cap, s.et_al_mismatch
+        fallback = None
+        if len(lists) < N_FALSE and dev is not None:
+            d = build(paper, dev, N_FALSE - len(lists), rng, used=used, exclude=set(sources),
+                      exclude_lists=[true_list(paper), *lists])
+            if d.lists:
+                fallback, window = DEV_POOL, (window if lists else d.window)
+                lists, sources = lists + d.lists, sources + d.sources
+                over_cap, et_al = over_cap + d.over_cap, et_al + d.et_al_mismatch
+        out.append(_record(paper["paper_id"], lists, sources, window, over_cap, et_al, fallback))
     return out
 
 
@@ -76,13 +97,26 @@ def from_measure_items(build_papers: list[dict], items: dict[str, dict]) -> list
 
 
 def build_records(negatives: str, build_papers: list[dict], pool_papers: list[dict], items: dict[str, dict],
-                  bins: list[str], seed: int) -> list[dict]:
-    """The records of build_false_lists.jsonl for the chosen ``negatives`` option."""
+                  bins: list[str], seed: int, dev_papers: list[dict] | None = None) -> list[dict]:
+    """The records of build_false_lists.jsonl for the chosen ``negatives`` option; ``dev_papers`` (the
+    fallback pool) matter for build_pool only."""
     if negatives == BUILD_POOL:
-        return draw_from_build_pool(build_papers, pool_papers, bins, seed)
+        return draw_from_build_pool(build_papers, pool_papers, bins, seed, dev_papers=dev_papers)
     if negatives == MEASURE_ITEMS:
         return from_measure_items(build_papers, items)
     raise ValueError(f"unknown negatives option {negatives!r}; choose from {NEGATIVES}")
+
+
+def lists_per_paper(records: list[dict]) -> dict[str, int]:
+    """``{"0": a, "1": b, "2": c, "3": d}``: how many build papers have that many false lists (string
+    keys, as run.json stores them)."""
+    counts = Counter(len(r["lists"]) for r in records)
+    return {str(k): int(counts.get(k, 0)) for k in range(N_FALSE + 1)}
+
+
+def n_from_dev_pool(records: list[dict]) -> int:
+    """How many build papers have a list from the build + tune pool (``pool_fallback`` = "dev")."""
+    return sum(1 for r in records if r.get("pool_fallback") == DEV_POOL)
 
 
 def items_from_records(records: list[dict], papers: list[dict]) -> dict[str, dict]:

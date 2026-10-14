@@ -1,10 +1,13 @@
-"""Greedy assignment of whole blocks to build / tune / test (elm.stages.split.parts)."""
+"""Integer quotas per cell and the greedy assignment of whole blocks to build / tune / test
+(elm.stages.split.parts)."""
+
+from collections import Counter
 
 import pandas as pd
 import pytest
 
 from elm.stages.split import blocks
-from elm.stages.split.parts import PARTS, assign_parts
+from elm.stages.split.parts import PARTS, assign_parts, quotas
 
 
 def _with_blocks(toy):
@@ -12,6 +15,29 @@ def _with_blocks(toy):
     keyed = {r.paper_id: blocks.author_keys(toy.authors[r.paper_id], r.field) for r in df.itertuples(index=False)}
     df["block_id"] = df["paper_id"].map(blocks.find_blocks(keyed))
     return df
+
+
+def test_quotas_use_largest_remainders_and_give_every_part_at_least_one():
+    t = {"build": 0.5, "tune": 0.1, "test": 0.4}
+    assert quotas(4, t) == {"build": 2, "tune": 1, "test": 1}        # n x fraction would starve tune (2 / 0 / 2)
+    assert quotas(3, t) == {"build": 1, "tune": 1, "test": 1}
+    assert quotas(6, t) == {"build": 3, "tune": 1, "test": 2}
+    assert quotas(40, t) == {"build": 20, "tune": 4, "test": 16}
+    o = {"tune": 0.5, "test": 0.5}
+    assert quotas(1, o) == {"tune": 1, "test": 0}                     # fewer papers than parts: no at-least-one rule
+    assert quotas(2, o) == {"tune": 1, "test": 1}
+    assert quotas(0, o) == {"tune": 0, "test": 0}
+    assert quotas(5, {"build": 0, "tune": 0.5, "test": 0.5}) == {"tune": 3, "test": 2}   # a 0 fraction gets no paper
+    assert quotas(5, {}) == {}
+    assert all(sum(quotas(n, t).values()) == n and sum(quotas(n, o).values()) == n for n in range(100))
+    with pytest.raises(ValueError, match="sum to 1"):
+        quotas(5, {"build": 0.5, "test": 0.6})
+
+
+def test_a_small_cell_still_gives_tune_a_paper():
+    df = pd.DataFrame([{"paper_id": f"p{i}", "citation_bin": "0-2", "group": "target", "block_id": i} for i in range(4)])
+    part = assign_parts(df, {"target": {"build": 0.5, "tune": 0.1, "test": 0.4}}, seed=1)
+    assert Counter(part.values()) == {"build": 2, "tune": 1, "test": 1}
 
 
 def test_singletons_approach_the_fractions_per_bin_and_group(toy_label_run):

@@ -34,7 +34,7 @@ def candidate_lists(papers: list[dict], items: dict[str, dict], candidates: dict
     its multiple-choice ``item`` (a WARNING: the time then measures 4 lists, not the real set)."""
     missing = [p["paper_id"] for p in papers if p["paper_id"] not in candidates]
     if candidates and not missing:
-        cands = [[t for _, _, t in candidate_texts(candidates[p["paper_id"]], stand_in_own_name(candidates[p["paper_id"]]))]
+        cands = [[t for _, _, t, _ in candidate_texts(candidates[p["paper_id"]], stand_in_own_name(candidates[p["paper_id"]]))]
                  for p in papers]
         n = sorted({len(c) for c in cands})
         return cands, (f"candidates: data/prepared/candidates.jsonl ({n[0] if len(n) == 1 else f'{n[0]}-{n[-1]}'} texts per paper: "

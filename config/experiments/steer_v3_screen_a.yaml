@@ -9,7 +9,7 @@
 # then screen B is not run and this file's keep rule picks the top 3 settings for the tune run):
 #   papers.groups: {target: null, guard: null, control: null}   # all tune papers
 #   grid.n_random_controls: 20, grid.n_shuffled_controls: 10, grid.signs: [1, -1]
-#   grid.keep: {metric: margin_all, top_cells: null, top_settings: 3}
+#   grid.keep: {metric: margin_all, require_above_bar: true, top_cells: null, top_settings: 3}   # screen B's bar applies
 description: >
   Screen A: {c1, c2} x {mean, wmean, median, pca} x every 4th layer x 4 strengths (0.5, 1, 2, 4 times the
   natural relative norm of the C1 mean vector at the layer) x +v, position p1_and_generated, on 200 tune
