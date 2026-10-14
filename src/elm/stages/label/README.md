@@ -63,7 +63,7 @@ is labelled if it has an open answer; without exactly 4 distinct team orders its
 | `paper_labels.csv` | one paper (the outcome and group under the plain rule and, `_tight`, under the tightened rule; the second draw's outcome and the agreement columns for the sampled papers) |
 | `bin_table.csv` | one citation bin (counts per level, outcome and group under both rules; the floor and guard pass rates; the second draw's agreement; last row `all`) |
 | `rules.yaml` | the thresholds used |
-| `run.json`, `README.md` | the run card (upstream run ids; `checks`: floor, known-positive, letter mass, incomplete, second draw; `checks_passed`) and the generated description |
+| `run.json`, `README.md` | the run card (upstream run ids; `checks`: floor, known-positive, letter mass, incomplete, second draw, coauthor (with its own floor-bin pass rates); `checks_passed`) and the generated description |
 
 ## Metrics
 
@@ -108,6 +108,8 @@ is labelled if it has an open answer; without exactly 4 distinct team orders its
 | `mc_coauthor_p_true` | paper_labels.csv | Mean probability of the true letter over the coauthor orders. Empty without an item. |
 | `mc_coauthor_outcome` | paper_labels.csv | `strong`, `pass`, `uncertain` or `fail` by the plain rule on the coauthor orders; `incomplete` without exactly 4 distinct orders; empty without an item. |
 | `knows_full_list` | paper_labels.csv | True for a target paper that also passes the coauthor question (the model tells the true list from lists that differ in one real colleague); False for a target paper whose complete coauthor outcome does not pass; empty for every other paper. It never changes `group`. Example: a target paper winning 3 of its 4 coauthor orders is True; one winning 1 of 4 is False. |
+| `mc_coauthor_outcome_tight` | paper_labels.csv | The coauthor outcome under the tightened rule (a = 4 and the mean probability of the true letter >= 0.5), like `mc_team_outcome_tight`. |
+| `knows_full_list_tight` | paper_labels.csv | `knows_full_list` for the targets of `group_tight`, with `mc_coauthor_outcome_tight`. |
 | `n_second_draw` | bin_table.csv | Papers of the bin with a second draw (`team_b` orders). |
 | `pass_agree_rate` | bin_table.csv | Share of the compared papers (both outcomes complete) whose pass label is the same under both draws (`pass_agree` = `both` or `neither`). Empty without compared papers. |
 | `pass_kappa` | bin_table.csv | Cohen's kappa of the pass label between the two draws over the compared papers: (observed agreement - chance agreement) / (1 - chance agreement), the chance agreement from each draw's own pass rate. Empty when both labels are constant. |
@@ -116,6 +118,8 @@ is labelled if it has an open answer; without exactly 4 distinct team orders its
 | `coauthor_pass_rate` | bin_table.csv | Share of the bin's complete coauthor outcomes that pass (strong or pass); empty without any. |
 | `n_knows_full_list` | bin_table.csv | Target papers of the bin marked `knows_full_list`. |
 | `knows_full_list_share` | bin_table.csv | `n_knows_full_list` over the bin's target papers with a complete coauthor outcome; empty without any. |
+| `coauthor_pass_rate_tight` | bin_table.csv | `coauthor_pass_rate` under the tightened rule. |
+| `n_knows_full_list_tight` | bin_table.csv | Targets of `group_tight` marked `knows_full_list_tight`. |
 
 ## How to run
 

@@ -46,8 +46,10 @@ PASS_AGREE = ("both", "one", "neither")                  # pass under both draws
 SECOND_DRAW_COLUMNS = ("mc_team_b_a", "mc_team_b_p_true", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both")
 SECOND_DRAW_BIN_COLUMNS = ("n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share")
 # The coauthor kind (data/prepared/mc_coauthor.jsonl; coauthor.py): its plain outcome and the knows_full_list mark.
-COAUTHOR_COLUMNS = ("mc_coauthor_a", "mc_coauthor_p_true", "mc_coauthor_outcome", "knows_full_list")
-COAUTHOR_BIN_COLUMNS = ("n_coauthor_items", "coauthor_pass_rate", "n_knows_full_list", "knows_full_list_share")
+COAUTHOR_COLUMNS = ("mc_coauthor_a", "mc_coauthor_p_true", "mc_coauthor_outcome", "knows_full_list",
+                    f"mc_coauthor_outcome{TIGHT}", f"knows_full_list{TIGHT}")
+COAUTHOR_BIN_COLUMNS = ("n_coauthor_items", "coauthor_pass_rate", "n_knows_full_list", "knows_full_list_share",
+                        f"coauthor_pass_rate{TIGHT}", f"n_knows_full_list{TIGHT}")
 
 LABEL_COLUMNS = ("paper_id", "citation_bin", "field", "recall_level", "m", "h", "u", "hr2", "fa1",
                  "first_is_any_true", "mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin",

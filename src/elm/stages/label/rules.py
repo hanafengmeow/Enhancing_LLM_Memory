@@ -270,7 +270,7 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     }
     df = second_draw_labels(df, rules)
     checks["second_draw"] = second_draw_stats(df)
-    from .coauthor import coauthor_labels, coauthor_stats   # coauthor.py builds on this module's functions
+    from .coauthor import coauthor_floor, coauthor_labels, coauthor_stats   # coauthor.py builds on this module
     df = coauthor_labels(df, rules)
-    checks["coauthor"] = coauthor_stats(df)
+    checks["coauthor"] = {**coauthor_stats(df), "floor": coauthor_floor(df, rules)}
     return df, checks

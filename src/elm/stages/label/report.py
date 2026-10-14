@@ -40,6 +40,7 @@ COLUMN_MEANINGS = {
     "mc_coauthor_a, mc_coauthor_p_true": "The coauthor multiple choice (the true list vs three lists that each replace the same author by a real co-author of the first author; empty without an item): orders won and mean probability of the true letter.",
     "mc_coauthor_outcome": "Plain rule on the coauthor orders (strong, pass, uncertain, fail; incomplete without exactly 4 distinct orders); empty without an item.",
     "knows_full_list": "True for a target paper that also passes the coauthor question, False for a target paper whose complete coauthor outcome does not pass; empty otherwise. It never changes the group.",
+    f"mc_coauthor_outcome{TIGHT}, knows_full_list{TIGHT}": "The same under the tightened rule (a = 4 and mean true-letter probability >= 0.5), the mark for the targets of group_tight.",
 }
 BIN_MEANINGS = {
     "bin, n": "Citation bin (last row `all`) and its papers.",
@@ -60,6 +61,7 @@ BIN_MEANINGS = {
     "coauthor_pass_rate": "Share of the complete coauthor outcomes that pass (strong or pass); empty without any.",
     "n_knows_full_list": "Target papers of the bin marked knows_full_list.",
     "knows_full_list_share": "That count over the target papers judged (with a complete coauthor outcome); empty without any.",
+    f"coauthor_pass_rate{TIGHT}, n_knows_full_list{TIGHT}": "The coauthor pass rate and the marked targets under the tightened rule.",
 }
 
 

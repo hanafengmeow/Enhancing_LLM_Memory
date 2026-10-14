@@ -5,7 +5,7 @@ import math
 
 import pandas as pd
 
-from elm.stages.label.coauthor import coauthor_labels, coauthor_stats, coauthor_summary
+from elm.stages.label.coauthor import coauthor_floor, coauthor_labels, coauthor_stats, coauthor_summary
 from elm.stages.label.results import COAUTHOR_COLUMNS
 from elm.stages.label.rules import load_rules
 
@@ -47,3 +47,21 @@ def test_a_table_without_coauthor_orders_gets_empty_columns():
     df = coauthor_labels(pd.DataFrame([{"group": "target"}]), RULES)
     assert all(pd.isna(df[c][0]) for c in COAUTHOR_COLUMNS)
     assert coauthor_stats(df)["n_coauthor_items"] == 0
+
+
+def test_both_rules_like_the_team_kind_and_the_floor_check():
+    rows = [{"group": "target", "group_tight": "target", "citation_bin": "0-2", **coauthor_summary(orders(4), 0.5)},
+            {"group": "target", "group_tight": "control", "citation_bin": "0-2", **coauthor_summary(orders(3), 0.5)},
+            {"group": "target", "group_tight": "target", "citation_bin": "0-2", **coauthor_summary(orders(1), 0.5)},
+            {"group": "guard", "group_tight": "guard", "citation_bin": "5-8", **coauthor_summary(orders(4), 0.5)}]
+    df = coauthor_labels(pd.DataFrame(rows), RULES)
+    # a = 4 with the true letter at 0.7 passes the tightened rule too; a = 3 is uncertain there (it needs a = 4)
+    assert list(df["mc_coauthor_outcome_tight"]) == ["strong", "uncertain", "fail", "strong"]
+    assert df["knows_full_list_tight"][0] is True and pd.isna(df["knows_full_list_tight"][1])   # not a tightened target
+    assert df["knows_full_list_tight"][2] is False and pd.isna(df["knows_full_list_tight"][3])
+    s = coauthor_stats(df)
+    assert s["n_knows_full_list"] == 2 and s["n_knows_full_list_tight"] == 1
+    assert s["coauthor_pass_rate"] == 0.75 and s["coauthor_pass_rate_tight"] == 0.5
+    floor = coauthor_floor(df, RULES)
+    assert floor["bin"] == RULES["floor_bin"] == "0-2" and floor["n"] == 3
+    assert floor["pass_rate"] == 2 / 3 and floor["pass_rate_tight"] == 1 / 3 and floor["exceeded"] is True
