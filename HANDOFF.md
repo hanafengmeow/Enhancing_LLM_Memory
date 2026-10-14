@@ -14,27 +14,6 @@
   first-name run has its own config, steer_v3_screen_b_names.yaml (`grid.top_cells: 8` = the 8 best cells of the screen B
   score run, 7 random + 3 shuffled per method and cell, tune targets, about 3-4 GPU h); names owned once (no default
   dicts for base.yaml); directions.py merged into steer/settings.py; plan v3 docs aligned with the code. pytest: 491 passed.
-- 2026-10-14, cross-check A (plan v3 end to end on a tiny model) found 17 defects, all fixed with tests, uncommitted:
-  one scored-names rule (first 8 names: gap = label = steer), own name capped at 6 words, dev-pool false lists, split
-  quotas by largest remainder, continued settings keep their position, `require_above_bar` (screen B), keep-metric
-  fallback + 0-kept WARNING, ranks within the cell, proxy no-spread rule, prereg.md template (a TODO is refused),
-  evaluate_v3_tune.yaml, CPU load without accelerate.
-- 2026-10-14, the external review of plan v3 was fact-checked (all data claims held): revision 4, review_2026-10-14.md.
-- 2026-10-14, code for plan v3 (nothing run on a GPU yet; stream 3 = filter/measure + gap/candidates, stream 5 =
-  vectors, steer, evaluate also committed):
-  - authorship: names.py (initial. surname format, author key), distractors/real_team.py (3 false lists or 19
-    candidates by one rule), metrics/panel.py (Info, Truth, F1, Truth x Info, FA@1, parse classes), stages/prepare/
-    team_items.py + scripts/prepare/build_team_items.py (mc_team.jsonl, candidates.jsonl; not yet run on the data).
-  - llm: local.py split into loading, batching, generation (batched greedy, finish reason), scoring (batched letter
-    probabilities; candidate log p with a prompt cache), states (layer outputs by hooks); hooks.py: four position modes.
-  - label stage (new, CPU): rules of plan v3 1.3-1.5 -> paper_labels.csv, bin_table.csv, rules.yaml; split v2 path
-    from a label run with author blocks (surname + initial + field) and parts for every group; v1 rebuilds byte for byte.
-  - clean-up: the old-style vector is gone; finished runs under data/runs/ cannot be rewritten (summarize.py
-    --rebuild-check compares instead); base.yaml default model qwen3-32b; the Colab notebook is gone.
-- Earlier (2026-10-08): the reorganisation; model names = keys of config/models.yaml; `--exp` on every GPU script;
-  upstream checks; splits only from scripts/split/make.py; run.json records torch, transformers, the GPU and the git
-  commit; data/INDEX.md from the run cards; installed with `.venv/bin/python -m pip install -e . --no-deps`.
-- 2026-10-13: private GitHub repo hanafengmeow/Enhancing_LLM_Memory; the 10/8 cluster runs were only a cluster test (user): not used; always-loaded rules research.md, working.md, communication.md.
 
 ## Stages
 | Stage | State | Where |
@@ -62,6 +41,9 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
 ## Open points
 - The generated README.md of the three finished filter runs still names the old scripts (`elm.step1_filter`); finished runs are never edited.
 - gap has not met a real model yet; expect small fixes at its first run.
+- Moving data between laptop and cluster (checked 2026-10-14): scripts/cluster/job.sh neither pulls nor pushes, although
+  docs/runs/caa_v3.md (step B, "Bring back") says it does; today both directions are rsync (docs/cluster.md a, e).
+  diffs_*.pt and states_tune.pt are git-ignored: the laptop copy is their only copy after the purge.
 - Doubts left by the first cross-check (2026-10-14), not settled by the second:
   - C1 mirrored pairs: in a small build pool, paper X's true list can be a false list of paper Y while Y's true
     list is a false list of X; their C1 differences then partly cancel. Nothing in vectors/negatives.py prevents
