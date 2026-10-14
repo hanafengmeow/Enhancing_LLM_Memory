@@ -19,9 +19,11 @@ cover the whole team; wherever the text is about Zhiqi's or Minyan's work, use t
 it; hana's parts follow the latest discussion (steering only, the research goal in docs/decisions.md 2026-10-13).
 State on 2026-10-13 (assistant): `sigconf.tex` = title and authors unchanged, a new Introduction (team scope,
 "Our contributions are ... (TBD)"), Related Work 2.1 rewritten by hana's rules, 2.2-2.5 copied byte for byte from the
-proposal (checked by SHA-256); 9 new references in `references.bib` (arXiv pages checked; venues from NeurIPS, ICML
-listing, ACL Anthology). Compiles with 0 errors; one open item: 2.5 (Minyan) still cites the deleted Section 3.3
-(`\ref{sec:recognition}`), shown as "Section ??".
+proposal (checked by SHA-256). 2.1 was then expanded with the papers from the later discussions
+(docs/references/README.md, docs/discussions/iti/, the literature reports): 24 new references in total in
+`references.bib` (each checked on its arXiv page; venues from NeurIPS, ICML listings, ACL Anthology; Adebayo 2018's
+venue from memory). Compiles with 0 errors; the text runs to about 2.6 pages. 2.5 (Minyan) still cites the deleted
+Section 3.3 (`\ref{sec:recognition}`, shown as "Section ??"); the user said to leave it (2026-10-13).
 
 Citations: the user said checking can wait (session C, 2026-10-12: "这个可以不那么急？先弄好也不是不行"); the assistant
 offered to check the few D3 citations by hand when needed. Warnings, mostly BibTeX "missing pages or publisher":
