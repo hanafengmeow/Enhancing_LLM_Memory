@@ -62,6 +62,16 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
 ## Open points
 - The generated README.md of the three finished filter runs still names the old scripts (`elm.step1_filter`); finished runs are never edited.
 - gap has not met a real model yet; expect small fixes at its first run.
+- Doubts left by the first cross-check (2026-10-14), not settled by the second:
+  - C1 mirrored pairs: in a small build pool, paper X's true list can be a false list of paper Y while Y's true
+    list is a false list of X; their C1 differences then partly cancel. Nothing in vectors/negatives.py prevents
+    it; count how often it happens in the first real vectors run.
+  - `checks_passed` when a label check cannot run (e.g. no guard papers): the code counts it as not passed, so
+    the split refuses the label run unless `allow_failed_checks` (label/report.py, split/pipeline.py). Whether
+    that is the right rule is still open.
+  - Stop tokens: generation stops at the ids of the model's generation_config plus the tokenizer's end-of-text
+    id (llm/generation.py, `stop_token_ids`); the tiny model cannot show that Qwen3-32B's config holds
+    `<|im_end|>`. Check it in the first GPU job (the speed test).
 
 ## Cluster (Explorer)
 - /scratch/feng.yi3 holds the environment, the models (Qwen3-0.6B, Qwen3-32B), the setup scripts and the logs; see its README.md.

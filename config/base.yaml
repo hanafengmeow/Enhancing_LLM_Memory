@@ -63,7 +63,7 @@ gap:                               # Step 1.5: log-probability of the TRUE autho
 
 label:                             # one label per paper from the filter and gap runs (docs/discussions/caa/plan_v3.md, sections 1.3-1.5)
   pass_min_orders: 3               # pass = the true list has the highest letter probability in at least this many of the 4 orders (a >= 3)
-  strong_orders: 4                 # strong pass (a = 4): the papers the vectors are built from
+  strong_orders: 4                 # strong pass (a = 4): reported, and a subset of the vector checks; the vectors are built from all passing build targets (a >= 3)
   uncertain_orders: 2              # uncertain (a = 2): excluded from every group
   tightened: {min_orders: 4, min_p_true: 0.5}   # the pass rule after a failed floor check: a = 4 AND the mean probability of the true letter >= 0.5
   floor_bin: "0-2"                 # floor check: the bin whose papers are almost never recalled, so its pass rate is what cues and chance produce
