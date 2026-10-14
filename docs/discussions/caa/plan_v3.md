@@ -448,6 +448,7 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 | Item | Why later | What it needs |
 |---|---|---|
 | Prompting baselines: reference-entry prompt ("Title: ... Year: ... Authors:"); few-shot with 3 solved examples; steering on top of the better prompt | user, 2026-10-13; AxBench found prompting beats steering, so reviewers will ask | one generation job |
+| Steering effects split by `knows_full_list` (targets that also pass the coauthor kind vs those that only pass the team kind): tests the rival explanation that steering only adds familiar names of the team | user, 2026-10-14: the answers are stored by step 1, the analysis code is written only when the comparison is needed | the evaluate stage reads the label column and adds two groups |
 | Real thinking mode as a baseline | needs sampling (the model card advises against greedy with thinking on) | sampled answers |
 | A gate that pushes only when a signal says it helps | only if per-paper effects split into helped and hurt | per-paper effects from step 7 |
 | ITI ("our ITI" on C3 data), BiPO | parked topics | their own pipelines |

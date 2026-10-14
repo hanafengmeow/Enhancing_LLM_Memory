@@ -1,9 +1,10 @@
 # Handoff (updated 2026-10-14)
 
 ## Waiting for the user
-- Cluster: the deploy key works (read and write) and the clone is at ~/Enhancing_LLM_Memory (2026-10-14). Next, each
-  shown first: the environment build and the Qwen3-32B copy from scratch (two CPU jobs, docs/cluster.md b, before
-  the 11/03 purge); then segment 1 (the speed test) needs the user's yes.
+- Cluster (2026-10-14): the deploy key works and the clone is at ~/Enhancing_LLM_Memory. Running (user's yes): job
+  11086112 builds envs/elm in the course folder; job 11086158 copies Qwen3-32B from scratch with rsync -aL (the
+  first copy, without -L, copied only links). Then check: env log "the installed versions are those of", the model
+  = 65.5 GB, `import torch, transformers, elm`. Next GPU jobs need the user's yes: speed test, Step 1 smoke test.
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
@@ -11,8 +12,7 @@
   candidates.jsonl (47 papers with fewer than 20 lists) and the new coauthor kind, mc_coauthor.jsonl (7,061 papers;
   distractors/coauthor.py, stages/prepare/coauthor_items.py, label/coauthor.py: the knows_full_list mark).
   filter_v3_measure.yaml now asks team, team_b and coauthor. pytest: 527 passed.
-- 2026-10-14, co-author fetch done (cloud, keyless; 98ee0f2): 8,935 papers have a co-author list. Git holds only the
-  compressed copies in data/prepared/: `gunzip -k coauthors.jsonl.gz` before use (the cache tars only to resume).
+- 2026-10-14, co-author fetch done (98ee0f2): 8,935 papers; git holds only coauthors.jsonl.gz (`gunzip -k` it).
 - 2026-10-14, cluster layout and git workflow (user): clone, key and logs in home; envs/elm and Qwen3-32B in the
   course folder; nothing on scratch; no 0.6B, smoke tests on 32B with --limit 5 and their own tag. submit.sh syncs
   and pins the job's code (ELM_COMMIT); job.sh checks it, then commits and pushes the job's finished runs
