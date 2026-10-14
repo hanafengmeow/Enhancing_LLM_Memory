@@ -25,6 +25,12 @@ python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.
 | `gap_run` | vectors | The gap run whose margins weight the `wmean` vectors, by run id (`gap/<run id>`). Optional. |
 | `vectors_run` | steer | The vectors run, by run id (`vectors/caa/<run id>`). |
 | `papers` | all | Which papers: `limit` (N papers evenly spaced, or N per split group; `null` = all) and, for gap and steer, `splits` (the split groups; exactly one for steer). |
+| `filter_run` | gap, label, steer | The filter run (open answers, multiple choice) by run id (`filter/<run id>`). |
+| `label_run` | split, evaluate | The label run by run id (`label/<run id>`). |
+| `vectors_runs` | steer | A list of vectors runs by run id (`vectors/caa/<run id>`, `vectors/open_answer/<run id>`); every stored vector carries its kind. |
+| `from_run` | steer | The screen run this run continues (its `kept_settings.json`), by run id. |
+| `steer_runs` | evaluate | The steer runs to evaluate, by run id. |
+| `prereg` | evaluate | The pre-registration file whose sha256 is recorded (docs/discussions/caa/prereg.md). |
 | `grid` | all | The stage's own settings for this run: `mc_modes`, `n_shuffles` (filter), `workers` (filter on OpenRouter), `batch_size` (gap), `variants` (vectors), `vectors`, `layers`, `alphas`, `positions` (steer). |
 
 ## Checks before a run
