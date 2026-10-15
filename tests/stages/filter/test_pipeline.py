@@ -1,7 +1,7 @@
 """The entry points of the filter scripts (elm.stages.filter.pipeline and scripts/filter/run_local.py), without
-a GPU or the network: the measure path is the default, the old path runs only with --old-path and each path
-refuses the other's options; and the refactor guard: the real Qwen3-32B run's summaries are rebuilt byte for
-byte (in a temporary folder; the run itself is never written)."""
+a GPU or the network: the measure path is the default, the old path runs only with --old-path, each path
+refuses the other's options and every experiment key it does not read; and the refactor guard: the real
+Qwen3-32B run's summaries are rebuilt byte for byte (in a temporary folder; the run itself is never written)."""
 
 import importlib.util
 import json
@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from elm.authorship.papers import load_candidate_papers
 from elm.common import config, runs
@@ -51,6 +52,13 @@ def run_script(name: str, monkeypatch, *argv):
     spec.loader.exec_module(module)
     monkeypatch.setattr(sys, "argv", [f"{name}.py", *argv])
     module.main()
+
+
+def write_experiment(folder: Path, name: str, **sections) -> str:
+    """A filter experiment file ``folder/<name>.yaml`` (stage filter, backend local unless given)."""
+    path = folder / f"{name}.yaml"
+    path.write_text(yaml.safe_dump({"stage": "filter", "backend": "local", **sections}), encoding="utf-8")
+    return str(path)
 
 
 def test_the_old_path_runs_with_old_path_and_a_models_yaml_name(loads, tmp_dir):
@@ -102,6 +110,50 @@ def test_the_script_runs_an_old_path_experiment_only_with_old_path(loads, monkey
     assert not measure["old_path"] and measure["kinds"] == ["team", "team_b", "coauthor"] and measure["n_orders"] == 4
     assert (measure["noise_rerun"], measure["noise_batch_size"], measure["mc_batch_size"]) == (400, 1, 32)
     assert (measure["tag"], measure["limit"], measure["modes"], measure["n_shuffles"]) == ("smoke-measure", 5, None, None)
+
+
+def test_an_experiment_key_the_path_does_not_read_is_refused_before_anything_is_loaded(loads, tmp_dir, monkeypatch):
+    """A misspelt key, or one of the other path or of another stage, used to be ignored (the option kept its
+    default, unnoticed): it is refused before the model is loaded or any network call (audit CFG-C1)."""
+    from elm.llm import openrouter
+    monkeypatch.setattr(openrouter, "list_models", lambda: pytest.fail("a network call before the keys were checked"))
+    cases = [({"grid": {"kinds": ["team"], "mc_batch_sise": 16}}, {}, r"grid of .*unknown keys \['mc_batch_sise'\]"),
+             ({"papers": {"limt": 5}}, {}, r"papers of .*unknown keys \['limt'\]"),
+             ({"filter_run": "filter/x"}, {}, r"filter stage\): unknown keys \['filter_run'\]"),
+             ({"grid": {"kinds": ["team"], "mc_modes": ["no_title"]}}, {}, r"unknown keys \['mc_modes'\]"),
+             ({"grid": {"mc_modes": ["no_title"], "n_shuffle": 2}}, {"old_path": True}, r"unknown keys \['n_shuffle'\]")]
+    for i, (sections, kw, msg) in enumerate(cases):
+        with pytest.raises(ConfigError, match=msg):
+            pipeline.run_local(model="qwen3-0.6b", limit=2, run_dir=str(tmp_dir / "run"),
+                               experiment=write_experiment(tmp_dir, f"e{i}", **sections), **kw)
+    exp = write_experiment(tmp_dir, "openrouter", backend="openrouter", grid={"worker": 4})
+    with pytest.raises(ConfigError, match=r"grid of .*unknown keys \['worker'\]"):
+        pipeline.run_openrouter(["qwen3-32b"], experiment=exp)
+    assert loads == [] and not (tmp_dir / "run").exists()
+
+
+def test_every_key_the_check_allows_is_read_by_the_scripts(tmp_dir, monkeypatch):
+    """The other half of the key check: each allowed key reaches the pipeline through the scripts' mapping, so
+    no allowed key is a silent no-op either."""
+    from elm.stages.filter.measure.run import OPTION_KEYS
+    asked = []
+    monkeypatch.setattr(pipeline, "run_local", lambda **kw: asked.append(kw))
+    monkeypatch.setattr(pipeline, "run_openrouter", lambda models, **kw: asked.append({"models": models, **kw}))
+    grid = {"kinds": ["team", "coauthor"], "orders": 3, **{k: 10 + i for i, k in enumerate(OPTION_KEYS)}}
+    exp = write_experiment(tmp_dir, "measure", grid=grid, papers={"limit": 7}, tag="t", model="qwen3-0.6b", description="d")
+    pipeline.check_experiment(exp, ("kinds", "orders", *OPTION_KEYS))                  # every key is allowed ...
+    run_script("run_local", monkeypatch, "--exp", exp)
+    assert {k: asked[0]["n_orders" if k == "orders" else k] for k in grid} == grid     # ... and read
+    assert (asked[0]["limit"], asked[0]["tag"], asked[0]["model"], asked[0]["old_path"]) == (7, "t", "qwen3-0.6b", False)
+    old = write_experiment(tmp_dir, "old", grid={"mc_modes": ["no_title"], "n_shuffles": 3})
+    pipeline.check_experiment(old, pipeline.OLD_GRID_KEYS)
+    run_script("run_local", monkeypatch, "--exp", old, "--old-path")
+    assert (asked[1]["modes"], asked[1]["n_shuffles"], asked[1]["old_path"]) == (["no_title"], 3, True)
+    hosted = write_experiment(tmp_dir, "hosted", backend="openrouter", model="qwen3-32b",
+                              grid={"mc_modes": ["no_title"], "n_shuffles": 3, "workers": 2})
+    pipeline.check_experiment(hosted, pipeline.OPENROUTER_GRID_KEYS)
+    run_script("run_openrouter", monkeypatch, "--exp", hosted)
+    assert (asked[2]["models"], asked[2]["modes"], asked[2]["n_shuffles"], asked[2]["workers"]) == (["qwen3-32b"], ["no_title"], 3, 2)
 
 
 def test_run_openrouter_refuses_models_without_an_openrouter_id():

@@ -4,7 +4,9 @@ measure/run.py, unless ``old_path`` asks for the one-question-at-a-time path of 
 which is kept only for their record: no plan-v3 stage accepts its output), ``run_openrouter`` (hosted models,
 paid; the old path), ``summarize`` (with ``rebuild_check``, the refactor check of a finished run) and
 ``compare_models`` (old-path runs side by side). ``summarize_run`` writes up a run of either path: a measure
-run with measure/report.py, an old-path run with old/report.py. Output: data/runs/filter/<date>_<model>_<tag>/.
+run with measure/report.py, an old-path run with old/report.py. Before anything is loaded, the keys of the
+experiment file are checked against those the chosen path reads (``check_experiment``). Output:
+data/runs/filter/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -15,11 +17,19 @@ import tempfile
 from pathlib import Path
 
 from ...common import runs
-from ...common.config import ConfigError, model_spec
-from .results import BINS_FILE, GROUPS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, is_measure_run, list_runs
+from ...common.config import ConfigError, check_keys, load_experiment, model_spec
+from .results import BINS_FILE, GROUPS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, is_measure_run, list_runs
 
 OLD_REBUILT_FILES = (GROUPS_FILE, BINS_FILE, "README.md")   # compared by rebuild_check; the summaries are the two CSVs
 MEASURE_REBUILT_FILES = (BINS_FILE, "README.md")            # a measure run has no paper_groups.csv
+
+# The keys of an experiment file this stage reads (config/experiments/README.md), per level; any other key is
+# refused before anything is loaded, so a misspelt key never falls back to a default unnoticed. The grid of
+# the measure path: kinds, orders and measure/run.py's OPTION_KEYS (read there, since that module needs torch).
+TOP_KEYS = ("description", "stage", "model", "tag", "backend", "papers", "grid")
+PAPERS_KEYS = ("limit",)
+OLD_GRID_KEYS = ("mc_modes", "n_shuffles")                  # the old path on a local model
+OPENROUTER_GRID_KEYS = (*OLD_GRID_KEYS, "workers")          # the old path on OpenRouter
 
 
 # ── entry points of the scripts ──────────────────────────────────────────────
@@ -39,7 +49,8 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
     folder that already holds a complete run (a later task of a cluster chain) is reported and returned
     without loading anything, so job.sh still cancels the waiting tasks and publishes. With ``old_path``
     the old path runs instead (old/runner.py: one question at a time, the MC modes of ``modes``). Each
-    path refuses the other's options (``check_path_options``)."""
+    path refuses the other's options (``check_path_options``) and the experiment keys it does not read
+    (``check_experiment``)."""
     from ...llm.local import load_model
 
     check_path_options(old_path,
@@ -53,13 +64,15 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
     if old_path:
         from .old.backends import LocalBackend
         from .old.runner import run_filter
+        check_experiment(experiment, OLD_GRID_KEYS)
         print(f"loading {hf_id} ...")
         m, tokenizer = load_model(hf_id)
         backend = LocalBackend(m, tokenizer, hf_id=hf_id)
         out_dir = run_filter(backend, run_dir=run_dir, limit=limit, resume=resume, modes=modes, tag=tag,
                              n_shuffles=n_shuffles, card_fields=card_fields)
     else:
-        from .measure.run import plan_measure, run_measure
+        from .measure.run import OPTION_KEYS, plan_measure, run_measure
+        check_experiment(experiment, ("kinds", "orders", *OPTION_KEYS))
         plan = plan_measure(hf_id, run_dir=run_dir, limit=limit, tag=tag, resume=resume, kinds=kinds,
                             n_orders=n_orders, batch_size=batch_size, mc_batch_size=mc_batch_size,
                             noise_rerun=noise_rerun, noise_batch_size=noise_batch_size,
@@ -90,6 +103,18 @@ def check_path_options(old_path: bool, measure: dict, old: dict) -> None:
                           "for the measure path")
 
 
+def check_experiment(experiment: str | Path | None, grid_keys) -> None:
+    """The experiment file (if any) holds only keys this entry point reads: TOP_KEYS at the top level,
+    PAPERS_KEYS in ``papers`` and ``grid_keys`` in ``grid`` (common.config.check_keys; ConfigError names the
+    unknown keys). Without it a typo such as ``mc_batch_sise`` would run with the base.yaml value unnoticed."""
+    if not experiment:
+        return
+    exp = load_experiment(experiment, STAGE)
+    check_keys(exp, TOP_KEYS, f"{experiment} (an experiment of the filter stage)")
+    check_keys(exp.get("papers"), PAPERS_KEYS, f"papers of {experiment}")
+    check_keys(exp.get("grid"), grid_keys, f"grid of {experiment}")
+
+
 def run_openrouter(models: list[str], limit: int | None = None, tag: str | None = None,
                    run_dir: str | None = None, workers: int = 8, resume: bool = True,
                    modes: list[str] | None = None, n_shuffles: int | None = None,
@@ -102,6 +127,7 @@ def run_openrouter(models: list[str], limit: int | None = None, tag: str | None 
     from .old.compare import compare_runs
     from .old.runner import run_filter
 
+    check_experiment(experiment, OPENROUTER_GRID_KEYS)              # before the first network call
     if not models:
         raise ConfigError("name at least one model: --models qwen3-32b (or model: in the experiment file)")
     specs = [model_spec(m) for m in models]

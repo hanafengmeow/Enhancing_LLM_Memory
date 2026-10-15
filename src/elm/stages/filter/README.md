@@ -214,6 +214,13 @@ Without `--old-path`, `--mc-modes`, `--n-shuffles` and an experiment file with `
 refused (they belong to the old path); with it, the measure options are refused. Models are named by
 their key in `config/models.yaml`; flags override the experiment file.
 
+Before anything is loaded (and before any OpenRouter request), every key of the experiment file is checked
+against the keys the chosen path reads (`pipeline.check_experiment`): at the top level `description`,
+`stage`, `model`, `tag`, `backend`, `papers`, `grid`; in `papers` only `limit`; in `grid` the measure
+path's `kinds`, `orders` and the six options above, or the old path's `mc_modes`, `n_shuffles` (and
+`workers` on OpenRouter). Any other key, for example the typo `mc_batch_sise: 16`, is refused with its
+name instead of leaving `mc_batch_size` at its base.yaml value unnoticed.
+
 Both paths write one line per answer and can be resumed: run the same command again and it skips
 what is done. The run is summarised at the end (`scripts/filter/summarize.py` does that alone for a
 run still in progress). A finished run (`run.json` says complete) is never rewritten, not even by
