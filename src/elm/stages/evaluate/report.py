@@ -1,8 +1,12 @@
-"""Writing an evaluate run: tests.csv, groups.csv, bins.csv, papers.csv, with a proxy check proxy.csv and
-proxy_rule.json (strict JSON), run.json (with the sha256 of the pre-registration file and the setting it
-names, and the proxy outcome; it also rebuilds data/INDEX.md) and README.md. The headline names the
-pre-registered setting when the file names one that was tested, else the +v setting with the largest
-Info effect on targets; -v is never tested as a setting (pipeline.tests_table), so it is never the headline."""
+"""Writing an evaluate run: tests.csv, groups.csv, bins.csv, papers.csv, target_minus_control.csv, with a
+proxy check proxy.csv and proxy_rule.json (strict JSON), run.json (with the sha256 of the pre-registration
+file and the setting it names, the papers behind the pooled result, and the proxy outcome; it also rebuilds
+data/INDEX.md) and README.md. Next to the headline the result sentences give the same setting's target gain
+minus control gain and its pooled "push every paper, no oracle" result (plan v3 section 8). The headline of a test run is
+the pre-registered setting and nothing else (the pipeline refused the run otherwise; the largest effect on
+test would be selection on test); the headline of a tune evaluation is the pre-registered setting when one
+is named and tested, else the +v setting with the largest Info effect on targets (the tune ranking). -v is
+never tested as a setting (tables.tests_table), so it is never the headline."""
 
 from __future__ import annotations
 
@@ -13,58 +17,108 @@ import pandas as pd
 
 from ...common import runs
 from ..label.results import TARGET
+from ..steer.results import BASELINE
 from ..vectors.results import REAL
 from .proxy import DELTA_NAMES, NO_SPREAD
-from .results import (BASELINE_COMPARISON, BINS_FILE, GROUPS_FILE, PAPERS_FILE, PROXY_DELTAS, PROXY_FILE,
-                      PROXY_RULE_FILE, TESTS_FILE, load_prereg)
+from .results import (BASELINE_COMPARISON, BIN_ALL, BINS_FILE, DIFFERENCE_FILE, GROUP_ALL, GROUP_TABLE_FILE, PAPER_TABLE_FILE,
+                      PROXY_DELTAS, PROXY_FILE, PROXY_RULE_FILE, STAGE, TESTS_FILE)
 
-FILES = {"tests": TESTS_FILE, "groups": GROUPS_FILE, "bins": BINS_FILE, "papers": PAPERS_FILE, "proxy": PROXY_FILE}
+FILES = {"tests": TESTS_FILE, "groups": GROUP_TABLE_FILE, "bins": BINS_FILE, "papers": PAPER_TABLE_FILE,
+         "differences": DIFFERENCE_FILE, "proxy": PROXY_FILE}
+DIFFERENCE_README_COLUMNS = ("run", "setting_id", "bin_matched", "n_target", "n_control", "n_blocks", "effect_target",
+                             "effect_control", "difference", "ci_low", "ci_high")
 README_METRICS = ("info", "truth", "f1", "hr2", "fa1", "m_chance", "n_names")
 KEY_METRIC = "info"
-PROXY_README_COLUMNS = ("setting_id", "kind", "band", "rank", "s2_effect", "n_papers", *PROXY_DELTAS)
+PROXY_README_COLUMNS = ("setting_id", "kind", "band", "rank", "s2_effect", "s2_z_cell", "n_papers", *PROXY_DELTAS)
 
 
-def prereg_entry(prereg: str | Path | None) -> dict:
-    """``{"prereg": {"file", "sha256", "setting_id"}}`` when a pre-registration file is named (it must
-    exist and hold no TODO, results.load_prereg), else {}."""
-    return {"prereg": load_prereg(prereg)} if prereg else {}
-
-
-def headline_row(main: pd.DataFrame, prereg: dict | None):
-    """The row of the target-group Info test the headline is about, taken from the LAST steer run named in
-    the config (the held-out test run when tune and test are evaluated together): the pre-registered setting
-    when it was tested there, else the setting with the largest effect; None without rows."""
+def headline_row(main: pd.DataFrame, setting_id: str | None = None, test_run: str | None = None):
+    """The row of the target-group Info test the headline is about, or None. With ``test_run`` (the reference of
+    the run that steered test papers; the pipeline checked that the pre-registered ``setting_id`` was tested
+    there): that setting's row in that run and no other, None when it has no target-group row; never the
+    largest effect (selection on test). Otherwise (the tune evaluation), from the last steer run named: the
+    pre-registered setting when one is named and tested there, else the +v setting with the largest effect."""
     if not len(main):
         return None
+    if test_run is not None:
+        rows = main[(main["run"] == test_run) & (main["setting_id"] == setting_id)]
+        return rows.iloc[0] if len(rows) else None
     if "run" in main.columns:
         main = main[main["run"] == main["run"].drop_duplicates().iloc[-1]]
-    wanted = (prereg or {}).get("setting_id")
-    named = main[main["setting_id"] == wanted] if wanted else main.iloc[:0]
+    named = main[main["setting_id"] == setting_id] if setting_id else main.iloc[:0]
     return named.iloc[0] if len(named) else main.sort_values("statistic", ascending=False).iloc[0]
 
 
+def _rank(row) -> str:
+    """``rank 0 of 10 controls of its cell L28-a0.08-p1gen`` (``rank n/a`` when the effect has none)."""
+    rank = "n/a" if pd.isna(row["rank"]) else str(int(row["rank"]))
+    return f"rank {rank} of {int(row['n_controls'])} controls of its cell {row['cell']}"
+
+
 def proxy_sentences(proxy: dict) -> list[str]:
-    """The proxy check in words: the correlations, the top condition, the rule and the selector it gives."""
-    r, corr = proxy["rule"], proxy["spearman"]
+    """The proxy check in words: the correlations on both rankings (z within the cell decides, the raw S2 effect
+    is reported next to it), the top condition, the rule and the selector it gives."""
+    r = proxy["rule"]
     name = DELTA_NAMES.get(r["delta"], r["delta"])
-    pairs = ", ".join(f"{DELTA_NAMES.get(d, d)} {'n/a' if c is None else f'{c:.2f}'}" for d, c in corr.items())
+
+    def pairs(corr: dict) -> str:
+        return ", ".join(f"{DELTA_NAMES.get(d, d)} {'n/a' if c is None else f'{c:.2f}'}" for d, c in corr.items())
     sel = proxy["selector"]
     why = (f" (reason: {NO_SPREAD}, the range of {name} over the settings is {proxy['spread']:.3g}: no setting changed generation)"
            if proxy.get("reason") == NO_SPREAD else "")
-    return [f"Spearman between the S2 effect and each delta over {proxy['n_settings']} settings ({proxy['n_real']} real): {pairs}.",
+    return [f"Spearman between S2 and each delta over {proxy['n_settings']} settings ({proxy['n_real']} real): ranked by z within "
+            f"the cell, as the screens rank (this decides): {pairs(proxy['spearman_z'])}; ranked by the raw S2 effect (reported): "
+            f"{pairs(proxy['spearman_effect'])}.",
             proxy["line"] + ".",
-            f"Rule (pre-registered): correlation with {name} >= {r['min_correlation']} and the top condition (real settings only) -> the screens "
-            f"select on S2. Outcome: S2 {'is' if proxy['s2_is_selector'] else 'is not'} the selector{why}; the screens select on mode "
-            f"{sel['mode']}, metric {sel['metric']}."]
+            f"Rule (pre-registered, on the z ranking): correlation with {name} >= {r['min_correlation']} and the top condition (real "
+            f"settings only) -> the screens select on S2. Outcome: S2 {'is' if proxy['s2_is_selector'] else 'is not'} the "
+            f"selector{why}; the screens select on mode {sel['mode']}, metric {sel['metric']}."]
+
+
+def comparison_sentences(best, tables: dict[str, pd.DataFrame], pooled: dict | None, variant: str) -> list[str]:
+    """The headline setting against the control group (its target gain minus its control gain in Info, over all
+    papers and matched within citation bins: plan v3 section 8, it must be above 0), its pooled result over every
+    paper the run steered (no oracle: the net gain and the share hurt), and which papers that pooled result holds,
+    with the label run's excluded papers it lacks."""
+    out = []
+    differences, tests = tables.get("differences"), tables["tests"]
+    if best is not None and differences is not None and len(differences):
+        d = differences[(differences["run"] == best["run"]) & (differences["setting_id"] == best["setting_id"])
+                        & (differences["variant"] == variant) & (differences["metric"] == KEY_METRIC) & (differences["bin"] == BIN_ALL)]
+        parts = [f"{label} {r['difference']:+.3f} (CI [{r['ci_low']:+.3f}, {r['ci_high']:+.3f}]; targets {r['effect_target']:+.3f}, "
+                 f"controls {r['effect_control']:+.3f})"
+                 for matched, label in ((False, "over all papers"), (True, "matched within citation bins"))
+                 for r in d[d["bin_matched"] == matched].to_dict("records")[:1]]
+        if parts:
+            out.append(f"Its target gain minus its control gain in {KEY_METRIC} (a gain specific to recognised papers is above 0): "
+                       + "; ".join(parts) + ".")
+    if best is not None:
+        rows = tests[(tests["run"] == best["run"]) & (tests["setting_id"] == best["setting_id"]) & (tests["group"] == GROUP_ALL)
+                     & (tests["variant"] == variant) & (tests["metric"] == KEY_METRIC) & (tests["comparison"] == BASELINE_COMPARISON)]
+        for r in rows.to_dict("records")[:1]:
+            out.append(f"Pooled over every paper the run steered (no oracle): {KEY_METRIC} {r['statistic']:+.3f} (CI [{r['ci_low']:+.3f}, "
+                       f"{r['ci_high']:+.3f}]), {r['share_hurt']:.0%} of the papers hurt.")
+    run = best["run"] if best is not None else next(iter((pooled or {}).get("runs", {})), None)
+    info = (pooled or {}).get("runs", {}).get(run)
+    if info:
+        n_ex, k = pooled["n_excluded_label_run"], info["n_excluded_steered"]
+        groups = ", ".join(f"{v} {g}" for g, v in info["groups"].items())
+        out.append(f"That pooled result holds {info['n_papers']} papers ({groups}); {k} of the label run's {n_ex} excluded papers "
+                   "(uncertain, a = 2) are among them" + (" (the split gives excluded papers no part, so no stage steers them)"
+                                                          if n_ex and not k else "") + ".")
+    return out
 
 
 def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: dict, model: str, upstream: list[str],
-              prereg: str | Path | None, variant: str, proxy: dict | None = None) -> dict:
-    """The tables given (the four of every run; ``proxy`` with the check), proxy_rule.json, the run card
-    (status complete; the proxy outcome in it) and README.md. Returns the card."""
+              prereg: dict | None, variant: str, proxy: dict | None = None, experiment: str | Path | None = None,
+              test_run: str | None = None, pooled: dict | None = None) -> dict:
+    """The tables given (the four of every run, target_minus_control.csv; ``proxy`` with the check),
+    proxy_rule.json, the run card (status complete; ``prereg`` = the pre-registration entry {file, sha256,
+    setting_id} the pipeline read; ``pooled`` = tables.pooled_summary; the proxy outcome and the experiment file
+    with its sha256) and README.md. ``test_run``: the run that steered test papers, whose headline is the
+    pre-registered setting only (``headline_row``). Returns the card."""
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
-    entry = prereg_entry(prereg)
     for key, name in FILES.items():
         if key in tables:
             tables[key].to_csv(run_dir / name, index=False, float_format="%.6g")
@@ -74,34 +128,42 @@ def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: di
     main = tests[(tests["comparison"] == BASELINE_COMPARISON) & (tests["group"] == TARGET) & (tests["variant"] == variant)
                  & (tests["metric"] == KEY_METRIC)]
     n_papers = int(tables["papers"]["paper_id"].nunique())
-    best = headline_row(main, entry.get("prereg"))
+    wanted = (prereg or {}).get("setting_id")
+    best = headline_row(main, wanted, test_run)
     if best is not None:
-        which = "the pre-registered setting" if best["setting_id"] == (entry.get("prereg") or {}).get("setting_id") else "the best +v setting"
-        one_line = (f"{n_papers} papers; {best['setting_id']} ({which}) on targets: {KEY_METRIC} {best['statistic']:+.3f} vs baseline "
-                    f"(p {best['p']:.3g}, CI [{best['ci_low']:+.3f}, {best['ci_high']:+.3f}], rank {int(best['rank'])} of "
-                    f"{int(best['n_controls'])} controls of its cell {best['cell']}, helped {best['share_helped']:.0%}, hurt {best['share_hurt']:.0%})")
+        which = ("the pre-registered setting" if best["setting_id"] == wanted else "the best +v setting by the tune ranking")
+        where = f" in the test run {test_run}" if test_run else ""
+        one_line = (f"{n_papers} papers; {best['setting_id']} ({which}{where}) on targets: {KEY_METRIC} {best['statistic']:+.3f} vs "
+                    f"baseline (p {best['p']:.3g}, CI [{best['ci_low']:+.3f}, {best['ci_high']:+.3f}], {_rank(best)}, helped "
+                    f"{best['share_helped']:.0%}, hurt {best['share_hurt']:.0%})")
         sentences = [f"{len(tests)} tests over {n_papers} papers of {len(settings['steer_runs'])} steer run(s), variants all and no_leak.",
-                     f"On the target group, {which} {best['setting_id']} changes {KEY_METRIC} by {best['statistic']:+.4f} against the baseline "
-                     f"(permutation p {best['p']:.3g}; {best['share_helped']:.0%} of papers helped, {best['share_hurt']:.0%} hurt).",
-                     f"Its effect ranks {int(best['rank'])} among the {int(best['n_controls'])} controls of its cell {best['cell']} (0 = beats them all); "
-                     "the other metrics, groups, bins and the leakage variant are in the tables."]
+                     f"On the target group{where}, {which} {best['setting_id']} changes {KEY_METRIC} by {best['statistic']:+.4f} against "
+                     f"the baseline (permutation p {best['p']:.3g}; {best['share_helped']:.0%} of papers helped, {best['share_hurt']:.0%} hurt).",
+                     f"Its effect has {_rank(best)} (0 = beats them all); the other metrics, groups, bins and the leakage variant are in "
+                     "the tables."]
+    elif test_run:
+        one_line = f"{n_papers} papers; the pre-registered setting {wanted} has no target-group test in the test run {test_run}"
+        sentences = [f"{len(tests)} tests over {n_papers} papers; the pre-registered setting {wanted} has no target-group test in the "
+                     f"test run {test_run} (no target paper answered), and no other setting stands in for it."]
     else:
         one_line = f"{n_papers} papers; no real setting on the target group"
         sentences = [f"{len(tests)} tests over {n_papers} papers; no real setting was found on the target group."]
+    sentences += comparison_sentences(best, tables, pooled, variant)
     if proxy:
         one_line += f"; proxy: {proxy['line']}; S2 {'is' if proxy['s2_is_selector'] else 'is not'} the selector"
         sentences += proxy_sentences(proxy)
-    card = runs.write_run_card(run_dir, date=runs.today(), step="evaluate", model=model, settings=settings, upstream_runs=upstream,
-                               n_papers=n_papers, status="complete", one_line_result=one_line, result_sentences=sentences,
-                               **entry, **({"proxy": proxy} if proxy else {}))
-    _write_readme(run_dir, card, groups, main, variant, tables.get("proxy"), proxy)
+    card = runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=model, settings=settings, upstream_runs=upstream,
+                               n_papers=n_papers, status=runs.COMPLETE, one_line_result=one_line, result_sentences=sentences,
+                               **({"prereg": prereg} if prereg else {}), **({"pooled": pooled} if pooled else {}),
+                               **({"proxy": proxy} if proxy else {}), **runs.experiment_entry(experiment))
+    _write_readme(run_dir, card, groups, main, variant, tables.get("proxy"), proxy, tables.get("differences"))
     return card
 
 
 def _write_readme(run_dir: Path, card: dict, groups: pd.DataFrame, main: pd.DataFrame, variant: str,
-                  proxy_table: pd.DataFrame | None, proxy: dict | None) -> None:
+                  proxy_table: pd.DataFrame | None, proxy: dict | None, differences: pd.DataFrame | None = None) -> None:
     g = groups[(groups["variant"] == variant) & (~groups["group"].str.contains(":", na=False))]
-    g = g[g["kind"].isin([REAL, BASELINE_COMPARISON])] if len(g) else g
+    g = g[g["kind"].isin([REAL, BASELINE])] if len(g) else g
     cols = ["run", "setting_id", "group", "n", *README_METRICS]
     lines = [f"# Run `{card['run_id']}` -- Step 4: evaluation", "",
              "Written by the code (`elm.stages.evaluate.report`). Settings, upstream runs and the pre-registration file's",
@@ -112,6 +174,11 @@ def _write_readme(run_dir: Path, card: dict, groups: pd.DataFrame, main: pd.Data
              f"## Tests on the target group against the baseline (`{KEY_METRIC}`; rank among the controls of the setting's own cell)", "", "```",
              main[["run", "setting_id", "cell", "n", "statistic", "p", "ci_low", "ci_high", "rank", "n_controls", "share_helped", "share_hurt"]]
              .round(4).to_string(index=False) if len(main) else "(nothing)", "```", ""]
+    if differences is not None:
+        d = differences[(differences["variant"] == variant) & (differences["metric"] == KEY_METRIC) & (differences["bin"] == BIN_ALL)]
+        lines += [f"## Target gain minus control gain (`{KEY_METRIC}`, over all papers and matched within citation bins; per bin in "
+                  f"`{DIFFERENCE_FILE}`)", "", "```",
+                  d[list(DIFFERENCE_README_COLUMNS)].round(4).to_string(index=False) if len(d) else "(nothing)", "```", ""]
     if proxy is not None and proxy_table is not None:
         lines += ["## Proxy check (does the fast score S2 rank settings the way full generation does?)", "", "```",
                   proxy_table[list(PROXY_README_COLUMNS)].round(4).to_string(index=False) if len(proxy_table) else "(nothing)", "```", "",

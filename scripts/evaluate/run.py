@@ -32,7 +32,7 @@ def main() -> None:
         if not o["steer_runs"] or not o["label_run"]:
             raise SystemExit("name the steer runs and the label run (--steer-runs, --label-run, or the experiment file)")
         pipeline.run_evaluate(o["steer_runs"], o["label_run"], split_tag=o["split_tag"], prereg=o["prereg"], tag=o["tag"],
-                              run_dir=args.run_dir, grid=o["grid"])
+                              run_dir=args.run_dir, grid=o["grid"], experiment=o["experiment"])
 
 
 if __name__ == "__main__":
