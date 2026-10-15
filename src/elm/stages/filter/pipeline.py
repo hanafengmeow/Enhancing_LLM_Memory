@@ -45,9 +45,9 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
     then summarise the run. By default the measure path of plan v3 runs (measure/run.py: batched open
     answers with the metric panel, the multiple choice of ``kinds`` in its stored orders, the noise
     re-run; an option left as None takes its default from base.yaml filter.measure); every check that
-    needs no model runs before the model is loaded (``plan_measure``), and a
-    folder that already holds a complete run (a later task of a cluster chain) is reported and returned
-    without loading anything, so job.sh still cancels the waiting tasks and publishes. With ``old_path``
+    needs no model runs before the model is loaded (``plan_measure``), and a folder that already holds a
+    complete run (a later task of a cluster chain) is reported and returned without loading anything, so
+    job.sh still cancels the waiting tasks and publishes. With ``old_path``
     the old path runs instead (old/runner.py: one question at a time, the MC modes of ``modes``). Each
     path refuses the other's options (``check_path_options``) and the experiment keys it does not read
     (``check_experiment``)."""
