@@ -46,7 +46,7 @@ echo "elm: $ELM_FILE | model cache: $HUB_CACHE"
 git cat-file -e "${ELM_COMMIT}^{commit}" 2>/dev/null || stop "commit $ELM_COMMIT is not in this clone"
 git diff --quiet "$ELM_COMMIT" HEAD -- $ELM_CODE_PATHS \
   || stop "the code in $ELM_PROJECT is no longer that of commit ${ELM_COMMIT:0:7}, which this job was submitted from (new code was pulled while it waited): submit it again"
-CHANGED=$(git status --porcelain --untracked-files=all -- $ELM_CODE_PATHS)
+CHANGED=$(git status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)   # .nfs* = a file NFS keeps after a delete, not code
 [ -z "$CHANGED" ] || stop "code files differ from the commit in the clone (code is changed on the laptop and pulled): $CHANGED"
 export ELM_JOB_RUNS="$ELM_LOGS/runs_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-local}}.txt"   # filled by runs.write_run_card
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
