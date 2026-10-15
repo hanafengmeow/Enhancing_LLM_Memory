@@ -1,11 +1,13 @@
 """What Step 0 (prepare) leaves for the later stages in data/prepared/: the papers (papers_9108.csv,
 read with ``authorship.papers.load_candidate_papers``), the MC questions (mc_<mode>.jsonl), the "team"
 items, their second draw for a sample of papers, the "coauthor" items and the fast-score candidates of plan v3
-(mc_team.jsonl, mc_team_b.jsonl, mc_coauthor.jsonl, candidates.jsonl) and the co-authors of the first authors
+(mc_team.jsonl, mc_team_b.jsonl, mc_coauthor.jsonl, candidates.jsonl), their build card (team_items_card.json:
+the settings, the sha256 of every file and the code's commit) and the co-authors of the first authors
 (coauthors.jsonl)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from ...authorship.distractors.coauthors_s2 import SUMMARY_FILE, SUMMARY_KEYS
@@ -22,6 +24,7 @@ from .team_items import KIND as KIND_TEAM
 from .team_items import KIND_B as KIND_TEAM_B
 
 N_ORDERS = len(ORDERS)   # the orders every team item is asked in (4; a label needs all of them)
+BUILD_CARD_FILE = "team_items_card.json"   # how the plan-v3 item files were built (stages/prepare/pipeline.write_build_card)
 
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {
@@ -68,6 +71,20 @@ def candidates_file() -> Path:
 def coauthors_file() -> Path:
     """data/prepared/coauthors.jsonl"""
     return prepared_dir() / SUMMARY_FILE
+
+
+def build_card_file() -> Path:
+    """data/prepared/team_items_card.json"""
+    return prepared_dir() / BUILD_CARD_FILE
+
+
+def load_build_card(folder: str | Path | None = None) -> dict:
+    """The build card of the plan-v3 item files in data/prepared/ (or ``folder``): ``{kind: section}`` with
+    one section per builder (``team``: mc_team.jsonl, candidates.jsonl, mc_team_b.jsonl; ``coauthor``:
+    mc_coauthor.jsonl), each with ``built``, ``limit``, ``settings``, ``inputs``, ``outputs`` (sha256 and
+    number of lines per file), ``git_commit`` and ``code_warning``; {} while no card is written."""
+    file = Path(folder) / BUILD_CARD_FILE if folder else build_card_file()
+    return json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
 
 
 def load_mc_team() -> dict[str, dict]:

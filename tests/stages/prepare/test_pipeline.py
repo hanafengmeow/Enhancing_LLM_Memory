@@ -7,11 +7,11 @@ import json
 import pytest
 
 from elm.authorship.papers import load_candidate_papers
-from elm.common.config import load_config, path, prepared_dir
-from elm.common.files import read_jsonl
-from elm.stages.prepare import pipeline
+from elm.common.config import ConfigError, load_config, path, prepared_dir
+from elm.common.files import read_jsonl, sha256_file
+from elm.stages.prepare import coauthor_items, pipeline
 from elm.stages.prepare.coauthor_items import MC_COAUTHOR_FILE
-from elm.stages.prepare.results import coauthors_file, papers_file
+from elm.stages.prepare.results import BUILD_CARD_FILE, coauthors_file, load_build_card, papers_file
 from elm.stages.prepare.team_items import (CANDIDATE_KEYS, CANDIDATES_FILE, KIND_B, MC_TEAM_B_FILE, MC_TEAM_FILE,
                                            N_CANDIDATES, TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS)
 
@@ -70,20 +70,59 @@ def test_build_team_questions_on_five_real_papers(tmp_dir, capsys):
 
 @needs_papers
 def test_the_rebuild_check_compares_a_rebuild_with_the_kept_files_byte_for_byte(tmp_dir, capsys):
-    """The mechanism on five papers: a rebuild of the same code is byte-identical; a kept file changed by
-    one byte (or missing) is reported and ends the script; the kept files are never written."""
+    """The mechanism on five papers: a rebuild of the same code is byte-identical and the card describes the
+    kept files; a kept file changed by one byte (or missing) is reported, the card no longer describes it,
+    and the script ends; the kept files and the card are never written."""
     pipeline.build_team_questions(limit=5, out_dir=tmp_dir)
+    card = (tmp_dir / BUILD_CARD_FILE).read_bytes()
     assert pipeline.build_team_questions(limit=5, out_dir=tmp_dir, rebuild_check=True) == {f: True for f in TEAM_FILES}
-    assert "mc_team.jsonl: byte-identical" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "mc_team.jsonl: byte-identical" in out and "(team): records the sha256 of every kept file" in out
     kept = (tmp_dir / MC_TEAM_FILE).read_bytes()
     (tmp_dir / MC_TEAM_FILE).write_bytes(kept.replace(b'"kind": "team"', b'"kind": "teem"', 1))
-    with pytest.raises(SystemExit, match=r"rebuild check failed: mc_team.jsonl differ"):
+    with pytest.raises(SystemExit, match=r"rebuild check failed: mc_team.jsonl, the build card's mc_team.jsonl differ"):
         pipeline.build_team_questions(limit=5, out_dir=tmp_dir, rebuild_check=True)
-    assert (tmp_dir / MC_TEAM_FILE).read_bytes() != kept                       # the kept file was not rewritten
+    assert "(team): DOES NOT DESCRIBE mc_team.jsonl" in capsys.readouterr().out
+    assert (tmp_dir / MC_TEAM_FILE).read_bytes() != kept and (tmp_dir / BUILD_CARD_FILE).read_bytes() == card   # untouched
+    (tmp_dir / MC_TEAM_FILE).write_bytes(kept)
     (tmp_dir / CANDIDATES_FILE).unlink()
-    with pytest.raises(SystemExit, match="mc_team.jsonl, candidates.jsonl differ"):
+    with pytest.raises(SystemExit, match="candidates.jsonl, the build card's candidates.jsonl differ"):
         pipeline.build_team_questions(limit=5, out_dir=tmp_dir, rebuild_check=True)
     assert "candidates.jsonl: DIFFERENT (rebuilt" in capsys.readouterr().out
+    (tmp_dir / BUILD_CARD_FILE).unlink()                                         # no card: reported, not refused
+    with pytest.raises(SystemExit, match=r"failed: candidates.jsonl differ"):
+        pipeline.build_team_questions(limit=5, out_dir=tmp_dir, rebuild_check=True)
+    assert "(team): missing" in capsys.readouterr().out
+
+
+@needs_papers
+def test_the_build_card_records_the_settings_the_files_and_the_commit(tmp_dir):
+    written = pipeline.build_team_questions(limit=5, out_dir=tmp_dir)
+    card = load_build_card(tmp_dir)
+    assert set(card) == {"team"}
+    team = card["team"]
+    assert team["limit"] == 5 and team["settings"] == {
+        "seed": 42, "bins": load_config()["prepare"]["bins"], "list_cap": 8, "reuse_cap": 3, "bin_windows": [0, 1, 2, "any"],
+        "n_false": 3, "n_false_lists": 19, "second_draw": {"n_papers": 500, "seed": 42}}
+    assert team["outputs"] == {p.name: {"sha256": sha256_file(p), "n_lines": 5} for p in written}
+    assert team["inputs"] == {"papers_9108.csv": sha256_file(papers_file())}
+    assert {"built", "git_commit", "code_warning"} <= set(team) and len(team["git_commit"] or "x" * 40) == 40
+    # the coauthor builder adds its own section and keeps the team's
+    pipeline.write_build_card(tmp_dir, "coauthor", coauthor_items.card_settings(42), [papers_file()], written[:1], None)
+    again = load_build_card(tmp_dir)
+    assert again["team"] == team and again["coauthor"]["settings"] == {"seed": 42, "list_cap": 8, "n_false": 3}
+
+
+def test_a_misspelt_prepare_key_is_refused(monkeypatch):
+    """A typo such as ``second_draws`` would have left mc_team_b.jsonl out without a word."""
+    from elm.common import config
+    base = config.load_config()
+    monkeypatch.setattr(pipeline, "load_config", lambda: {**base, "prepare": {**base["prepare"], "second_draws": {}}})
+    with pytest.raises(ConfigError, match=r"prepare: unknown keys \['second_draws'\]"):
+        pipeline.prepare_settings()
+    monkeypatch.setattr(pipeline, "load_config", lambda: {**base, "prepare": {**base["prepare"], "second_draw": {"n_paper": 5}}})
+    with pytest.raises(ConfigError, match=r"second_draw: unknown keys \['n_paper'\]"):
+        pipeline.prepare_settings()
 
 
 @needs_papers

@@ -3,6 +3,7 @@
 import pytest
 
 from elm.authorship.metrics.recall import Scorer
+from elm.common.config import load_config
 from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, OWN_NAME_MAX_WORDS, SEPARATOR, author_key, cap_words,
                                   first_name_text, format_list, has_full_first_name, initial_surname, initial_surnames,
                                   scored_names, shown_names, valid_key)
@@ -41,6 +42,11 @@ def test_initial_surnames_formats_a_whole_list_in_order_and_uncapped():
     authors = ["Shelley Wu", "A. D. de Weck", "Arndt"] + [f"Ann Name{i}" for i in range(LIST_CAP)]
     assert initial_surnames(authors) == ["S. Wu", "A. de Weck", "Arndt"] + [f"A. Name{i}" for i in range(LIST_CAP)]
     assert initial_surnames([]) == []
+
+
+def test_the_two_caps_come_from_base_yaml():
+    cfg = load_config()
+    assert LIST_CAP == cfg["prepare"]["list_cap"] == 8 and OWN_NAME_MAX_WORDS == cfg["filter"]["own_name_max_words"] == 6
 
 
 def test_format_list():

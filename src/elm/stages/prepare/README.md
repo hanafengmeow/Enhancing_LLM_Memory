@@ -107,9 +107,11 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
 | `mc_same_field_swap.jsonl`    | 9,108 | complete |
 | `mc_no_title.jsonl`           | 9,108 | complete |
 | `mc_collaborator_swap.jsonl`  | 286   | **partial sample**: only papers whose first author has been fetched from Semantic Scholar so far |
-| `mc_team.jsonl`               | 9,108 | **not built yet** (plan v3; `build_team_items.py`, run when the user decides to rebuild data/prepared/) |
-| `candidates.jsonl`            | 9,108 | **not built yet** (the same script) |
-| `mc_team_b.jsonl`             | 500   | **not built yet** (the same script): the second draw of the false lists for the sampled papers (`prepare.second_draw`) |
+| `mc_team.jsonl`               | 9,108 | complete (plan v3; `build_team_items.py`) |
+| `candidates.jsonl`            | 9,108 | complete (the same script) |
+| `mc_team_b.jsonl`             | 500   | complete (the same script): the second draw of the false lists for the sampled papers (`prepare.second_draw`) |
+| `mc_coauthor.jsonl`           | 7,060 | complete (plan v3; `build_coauthor_items.py`): the papers that can have a coauthor item |
+| `team_items_card.json`        | 1     | the build card of the four plan-v3 files above (see below), rewritten by each build |
 | `collaborators_cache/`        | 279 files | **partial**: one file per fetched first author (8,929 when complete) |
 | `collaborators_fetch.log`     |       | progress log of the last fetch (git-ignored) |
 | `coauthors_cache/`            | 1 file per paper + 1 per first author | the keyless fetch (`fetch_coauthors.py`): `papers/<paper_id>.json` (the batch answer) and `authors/<author_id>.json` (the author's papers with their authors) |
@@ -133,6 +135,22 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
   `papers_9108.csv`). A co-author never stands in when it is an author of the paper by surname + first
   initial, written either way round: Semantic Scholar's "Qiang Xiao" is the stored "X. Qiang" (read
   as first word = surname, initial of the last word; `coauthor.reversed_key`).
+- `team_items_card.json`: **how the plan-v3 files were built**, one section per builder, keyed by the
+  kind (`team`: mc_team.jsonl, candidates.jsonl, mc_team_b.jsonl; `coauthor`: mc_coauthor.jsonl; a
+  build rewrites its own section and keeps the other). Each section holds `built` (the date), `limit`
+  (null = every paper), `settings` (team: `seed`, `bins`, `list_cap`, `reuse_cap`, `bin_windows`,
+  `n_false`, `n_false_lists`, `second_draw`; coauthor: `seed`, `list_cap`, `n_false`), `inputs` (the
+  sha256 of papers_9108.csv, and of coauthors.jsonl for the coauthor items), `outputs` (per file its
+  `sha256` and `n_lines`), `git_commit` and `code_warning` (common/provenance.git_info: the last commit
+  that changed code, and a note when code was changed but not committed). Read with
+  `results.load_build_card()`; `--rebuild-check` refuses a card that does not record the kept files.
+
+The rule values are settings, read from `config/base.yaml` (`prepare.list_cap: 8`, `prepare.team:
+{reuse_cap: 3, bin_windows: [0, 1, 2, any]}`, `prepare.candidates.n_false_lists: 19`,
+`prepare.second_draw: {n_papers: 500, seed: 42}`, `seed: 42`), each by the one module that owns it
+(`names.LIST_CAP`, `real_team.REUSE_CAP` / `WINDOWS`, `team_items.N_CANDIDATES`); a misspelt key of the
+`prepare` section is refused. The 3 false lists of a question stay in code (`real_team.N_FALSE`: the
+question has four options).
 - `collaborators_cache/`: **one small JSON file = one first author** (the file name is a hash of the
   name), made by the old team's `CollaboratorIndex`. Keys: `query` (the name searched), `author_id`
   (Semantic Scholar id of the top hit, `null` if none), `collaborators` (that author's co-authors,

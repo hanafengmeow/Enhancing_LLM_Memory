@@ -15,6 +15,11 @@ The name parts come from the same parser as the matcher (nameparser's HumanName 
 "W.M." -> "W. M." spacing), so the formatted name is one the matcher grades as the same person. Names
 the parser cannot split keep their text: a single token ("Arndt"), a bare surname with a lower-case
 particle ("van Oudenaarden"), a name whose first word the parser reads as a title ("MD Rausher").
+
+The two caps are settings (config/base.yaml, read once here; this module is their one owner, so every
+importer of LIST_CAP or OWN_NAME_MAX_WORDS gets the base.yaml value): ``prepare.list_cap`` (8) and
+``filter.own_name_max_words`` (6). The build card of the plan-v3 items (data/prepared/team_items_card.json)
+records the list cap that built them.
 """
 
 from __future__ import annotations
@@ -23,13 +28,14 @@ import re
 
 from nameparser import HumanName
 
+from ..common.config import load_config
 from ..vendor.matcher import NameMatcher
 
 FORMAT = "initial_surname"   # the value of the ``format`` column of mc_team.jsonl and candidates.jsonl
-LIST_CAP = 8                 # names shown of a list; a longer list ends with ET_AL; only these names are scored
+LIST_CAP = int(load_config()["prepare"]["list_cap"])   # names shown of a list; a longer list ends with ET_AL; only these names are scored
 ET_AL = "et al."
 SEPARATOR = "; "             # the open question asks for a semicolon-separated list
-OWN_NAME_MAX_WORDS = 6       # a single name written as a candidate keeps at most this many words (the own first name)
+OWN_NAME_MAX_WORDS = int(load_config()["filter"]["own_name_max_words"])   # a single name written as a candidate keeps at most this many words (the own first name)
 
 _matcher = NameMatcher()     # the key follows this parser's reading of a name, nothing else
 _JOINED_INITIALS = re.compile(r"([A-Z])\.([A-Z])")   # the matcher's preprocessing: "W.M." -> "W. M."

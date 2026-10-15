@@ -25,6 +25,10 @@ finds its neighbours' teams used up. A caller that builds many papers therefore 
 seeded random order (``draw_order``), never in an order sorted by bin, so no bin is served last, and
 gives each paper its own seeded generator (``paper_rng``) for the tie-breaks. ``draw_all`` is that loop,
 the one every caller uses (the team items and their second draw, the vectors stage's build texts).
+
+The reuse cap and the widening steps are settings (config/base.yaml ``prepare.team``: ``reuse_cap: 3``,
+``bin_windows: [0, 1, 2, any]``), read once here; REUSE_CAP, WINDOWS and ANY_BIN are their one owner in
+code. N_FALSE (3) stays a constant: the question has four options.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
+from ...common.config import ConfigError, check_keys, load_config
 from ..names import LIST_CAP, author_key, initial_surnames, valid_key
 
 NAME = "real_team"
@@ -41,10 +46,36 @@ NAME = "real_team"
 # NAME: the items of data/prepared/ were drawn with it, so renaming the method never changes them.
 SEED_TEXT = "real_team"
 N_FALSE = 3                   # false lists in a question (the "team" item), and in a build text of the vectors stage
-REUSE_CAP = 3                 # a paper is a false list of the question at most this many times (soft)
-ANY_BIN = 3                   # the last widening step: bins no longer matter
-WINDOWS = (0, 1, 2, ANY_BIN)  # same bin; one bin each way; two bins each way; any bin
-WINDOW_NAMES = {0: "the same bin", 1: "one bin each way", 2: "two bins each way", ANY_BIN: "any bin"}
+ANY = "any"                   # the last step of prepare.team.bin_windows in base.yaml: bins no longer matter
+
+
+def _windows(steps: list) -> tuple[int, ...]:
+    """The widening steps of base.yaml ``prepare.team.bin_windows`` as ``build`` reads them: the bin
+    distances in order, then ANY_BIN for "any", one more than the widest distance ([0, 1, 2, any] ->
+    (0, 1, 2, 3), the values of the ``bin_window`` column). Refused unless the steps start at the same bin
+    (0), widen strictly and end with "any", so every draw ends with a selection."""
+    steps = list(steps or [])
+    numbers = steps[:-1]
+    if (not numbers or steps[-1] != ANY or numbers[0] != 0 or any(type(w) is not int for w in numbers)
+            or any(b <= a for a, b in zip(numbers, numbers[1:]))):
+        raise ConfigError(f"config/base.yaml prepare.team.bin_windows must be bin distances widening from 0, "
+                          f"then {ANY!r}; got {steps}")
+    return (*numbers, numbers[-1] + 1)
+
+
+def _window_name(w: int) -> str:
+    """How the report names a widening step: "the same bin", "one bin each way", "two bins each way", "any bin"."""
+    if w == ANY_BIN:
+        return "any bin"
+    words = {1: "one bin", 2: "two bins", 3: "three bins", 4: "four bins"}
+    return "the same bin" if w == 0 else f"{words.get(w, f'{w} bins')} each way"
+
+
+_TEAM = check_keys(load_config()["prepare"]["team"], ("reuse_cap", "bin_windows"), "config/base.yaml prepare.team")
+REUSE_CAP = int(_TEAM["reuse_cap"])   # a paper is a false list of the question at most this many times (soft)
+WINDOWS = _windows(_TEAM["bin_windows"])   # (0, 1, 2, 3): same bin; one bin each way; two bins each way; any bin
+ANY_BIN = WINDOWS[-1]                 # the last widening step: bins no longer matter
+WINDOW_NAMES = {w: _window_name(w) for w in WINDOWS}
 
 
 @dataclass(frozen=True)

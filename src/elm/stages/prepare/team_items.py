@@ -34,9 +34,11 @@ from __future__ import annotations
 import random
 from collections import Counter
 
-from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, draw_all, make_pool
+from ...authorship.distractors.real_team import (ANY, N_FALSE, REUSE_CAP, WINDOW_NAMES, WINDOWS, build, draw_all,
+                                                 make_pool)
 from ...authorship.names import FORMAT, LIST_CAP, format_list, initial_surnames, scored_names
 from ...authorship.papers import mc_file_name
+from ...common.config import check_keys, load_config
 
 KIND = "team"
 KIND_B = "team_b"                      # the second, independent draw of the false lists (a seeded sample of papers)
@@ -44,7 +46,10 @@ MC_TEAM_FILE = mc_file_name(KIND)      # mc_team.jsonl
 MC_TEAM_B_FILE = mc_file_name(KIND_B)  # mc_team_b.jsonl
 CANDIDATES_FILE = "candidates.jsonl"
 # N_FALSE (3, the false lists in the question) is the distractor's (authorship/distractors/real_team.py).
-N_CANDIDATES = 19                      # false lists among the candidates; the first N_FALSE are the question's
+# False lists among the candidates (19; the first N_FALSE are the question's): base.yaml prepare.candidates.n_false_lists.
+N_CANDIDATES = int(check_keys(load_config()["prepare"]["candidates"], ("n_false_lists",),
+                              "config/base.yaml prepare.candidates")["n_false_lists"])
+SECOND_DRAW_KEYS = ("n_papers", "seed")   # base.yaml prepare.second_draw (the sample of the kind team_b)
 # The four Williams orders over the canonical options 0 (true), 1, 2, 3: ABDC, BCAD, CDBA, DACB.
 # ORDERS[k][i] is the canonical option shown at letter i (A, B, C, D) in order k.
 ORDERS = ((0, 1, 3, 2), (1, 2, 0, 3), (2, 3, 1, 0), (3, 0, 2, 1))
@@ -55,6 +60,17 @@ TEAM_ITEM_KEYS = ("paper_id", "kind", "options", "correct_index", "false_sources
 CANDIDATE_KEYS = ("paper_id", "lists", "sources", "author_first", "format", "n_lists", "bin_window",
                   "et_al_mismatch")
 TEAM_B_ITEM_KEYS = (*TEAM_ITEM_KEYS, "first_draw_sources")   # mc_team_b.jsonl: the same, plus the first draw's sources
+
+
+def card_settings(prepare: dict, seed: int) -> dict:
+    """The values that decide the team items, the candidates and the second draw, as the build card records
+    them (``prepare``: base.yaml's prepare section): the seed and the citation bins (their order sets the bin
+    distances), the list cap, the reuse cap, the widening steps, the false lists per question and per
+    candidate row, and the second draw's sample (null without one)."""
+    second = prepare.get("second_draw")
+    return {"seed": int(seed), "bins": list(prepare["bins"]), "list_cap": LIST_CAP, "reuse_cap": REUSE_CAP,
+            "bin_windows": [*WINDOWS[:-1], ANY], "n_false": N_FALSE, "n_false_lists": N_CANDIDATES,
+            "second_draw": {k: int(second[k]) for k in SECOND_DRAW_KEYS} if second else None}
 
 
 def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str],

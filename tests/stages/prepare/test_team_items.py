@@ -7,9 +7,10 @@ from collections import Counter
 
 from elm.authorship.distractors.real_team import REUSE_CAP
 from elm.authorship.names import FORMAT
+from elm.common.config import load_config
 from elm.stages.prepare.team_items import (
-    CANDIDATE_KEYS, KIND, KIND_B, N_FALSE, ORDERS, TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS, build_team_b_items,
-    build_team_items, second_draw_sample,
+    CANDIDATE_KEYS, KIND, KIND_B, N_CANDIDATES, N_FALSE, ORDERS, SECOND_DRAW_KEYS, TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS,
+    build_team_b_items, build_team_items, second_draw_sample,
 )
 
 BINS = ["b0", "b1", "b2"]
@@ -20,6 +21,11 @@ def paper(i: int, k: int = 2, bin="b1", year=2000):
     team = chr(65 + i)
     return {"paper_id": f"p{i}", "title": f"T{i}", "field": "f", "citation_bin": bin, "year": year,
             "authors": [f"{GIVEN[j % len(GIVEN)]} {team}{chr(97 + j)}" for j in range(k)]}
+
+
+def test_the_number_of_candidates_comes_from_base_yaml():
+    assert N_CANDIDATES == load_config()["prepare"]["candidates"]["n_false_lists"] == 19 and N_FALSE == 3
+    assert SECOND_DRAW_KEYS == tuple(load_config()["prepare"]["second_draw"])
 
 
 def test_orders_are_a_williams_square():

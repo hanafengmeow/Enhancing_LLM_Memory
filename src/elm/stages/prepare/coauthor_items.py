@@ -16,7 +16,8 @@ from collections import Counter
 
 from ...authorship.distractors import COAUTHOR
 from ...authorship.distractors.coauthor import build
-from ...authorship.names import FORMAT, format_list
+from ...authorship.distractors.real_team import N_FALSE
+from ...authorship.names import FORMAT, LIST_CAP, format_list
 from ...authorship.papers import mc_file_name
 from .team_items import ORDERS
 
@@ -25,6 +26,12 @@ MC_COAUTHOR_FILE = mc_file_name(KIND)     # mc_coauthor.jsonl
 # Keys of one line of mc_coauthor.jsonl (explained in README.md, "Metrics").
 COAUTHOR_ITEM_KEYS = ("paper_id", "kind", "options", "correct_index", "orders", "format", "swap_position",
                       "swapped_out", "swapped_in", "swapped_in_ids", "swapped_in_shared_papers", "n_stand_ins")
+
+
+def card_settings(seed: int) -> dict:
+    """The values that decide the coauthor items, as the build card records them: the seed, the list cap (the
+    replaced position is among the shown names) and the number of wrong options."""
+    return {"seed": int(seed), "list_cap": LIST_CAP, "n_false": N_FALSE}
 
 
 def build_coauthor_items(papers: list[dict], coauthors: dict[str, dict], seed: int) -> tuple[list[dict], Counter]:

@@ -3,9 +3,12 @@
 import random
 from collections import Counter
 
-from elm.authorship.distractors.real_team import (ANY_BIN, REUSE_CAP, SEED_TEXT, WINDOWS, build, draw_all, draw_order,
-                                                  make_pool, paper_rng)
+import pytest
+
+from elm.authorship.distractors.real_team import (ANY_BIN, REUSE_CAP, SEED_TEXT, WINDOW_NAMES, WINDOWS, _windows, build,
+                                                  draw_all, draw_order, make_pool, paper_rng)
 from elm.authorship.names import LIST_CAP
+from elm.common.config import ConfigError, load_config
 
 BINS = ["b0", "b1", "b2", "b3", "b4"]
 GIVEN = ["Ann", "Bob", "Cy", "Dee", "Eve", "Fay", "Gus", "Hal", "Ian", "Jo", "Kim", "Lou"]
@@ -86,6 +89,20 @@ def test_draw_order_is_seeded_and_ignores_the_order_the_papers_come_in():
     assert order == draw_order(list(reversed(papers)), 42) and order != draw_order(papers, 43)
     assert [p["citation_bin"] for p in order] != sorted(p["citation_bin"] for p in order)   # not by bin
     assert {p["citation_bin"] for p in order[:10]} != {"b0"}
+
+
+def test_the_reuse_cap_and_the_widening_steps_come_from_base_yaml():
+    team = load_config()["prepare"]["team"]
+    assert team == {"reuse_cap": 3, "bin_windows": [0, 1, 2, "any"]}
+    assert REUSE_CAP == 3 and WINDOWS == (0, 1, 2, 3) and ANY_BIN == 3      # the bin_window values of the items
+    assert WINDOW_NAMES == {0: "the same bin", 1: "one bin each way", 2: "two bins each way", 3: "any bin"}
+
+
+def test_bin_windows_must_widen_from_the_same_bin_and_end_with_any():
+    assert _windows([0, 2, "any"]) == (0, 2, 3) and _windows([0, "any"]) == (0, 1)   # "any" is one past the widest
+    for bad in ([0, 1, 2], [1, 2, "any"], [0, 2, 1, "any"], [0, 0, "any"], ["any"], [], [0, "1", "any"], [0, True, "any"]):
+        with pytest.raises(ConfigError, match="bin_windows"):
+            _windows(bad)
 
 
 def test_paper_rng_is_seeded_by_the_seed_the_paper_and_a_fixed_text():
