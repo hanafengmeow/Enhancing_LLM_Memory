@@ -22,10 +22,12 @@ rewritten: ``check_settings`` and ``write_run_card`` refuse with ``FinishedRunEr
 its files outside data/runs/ (a test folder, the ``--rebuild-check`` of scripts/filter/summarize.py)
 can be rebuilt freely, so the code can be checked against the stored result.
 
-A run is continued only by the code that started it: ``check_settings`` refuses a folder whose
-run.json records another code commit (provenance ``git_commit``). ``write_run_card`` keeps a
-``segments`` list (code commit, torch and transformers versions, GPU, time), with a new entry
-whenever one of them changes, so run.json holds the history of every segment, not only the last.
+A run is continued only by code that writes the same rows: ``check_code_commit`` refuses when a file that
+can change them (provenance.output_changes) differs from the code commit run.json records; any other commit
+starts a new segment: ``write_run_card`` keeps a ``segments`` list (code commit, torch and transformers
+versions, GPU, time), with a new entry whenever one of them changes. One process writes a run at a time:
+``check_settings`` and ``write_run_card`` hold a claim on it (common/claims.py) and refuse with
+``RunClaimedError`` while another live process holds one.
 """
 
 from __future__ import annotations
@@ -35,9 +37,11 @@ import json
 import os
 from pathlib import Path
 
+from . import claims
 from .config import ROOT, ConfigError, path, runs_dir
 from .files import sha256_file, write_text_atomic
-from .provenance import SEGMENT_KEYS, environment_info, git_info
+from .git_cli import tracked_files
+from .provenance import COMMIT_ENV, SEGMENT_KEYS, environment_info, git_info, output_changes
 
 RUN_CARD = "run.json"
 INDEX_FILE = "INDEX.md"
@@ -46,10 +50,13 @@ NOT_IN_GIT_HEADER = ("# Files of this run that are not in git (GitHub refuses fi
                      "# cluster's clone; runs.check_upstream refuses this run wherever one of them is missing.\n")
 RUN_DATE_ENV = "ELM_RUN_DATE"   # set by scripts/cluster/submit.sh: every task of a job array continues the same run
 JOB_RUNS_ENV = "ELM_JOB_RUNS"   # set by scripts/cluster/job.sh: a file listing the runs the job wrote (common/publish.py)
+CLAIMS_FOLDER = ("cache", "claims")   # under data/: the claims on runs being written (git-ignored, never a result)
 INDEX_HEADER = ("# Index of runs\n\n"
                 "One row per run, oldest first. The run folder holds `run.json` (all settings) and a\n"
                 "`README.md` that explains every file and column. Rebuilt in full from the run.json files\n"
-                "by `src/elm/common/runs.py` whenever a run card is written; never edit it by hand.\n\n"
+                "by `src/elm/common/runs.py` whenever a run card is written; never edit it by hand.\n"
+                "A run folder without a link is not in git: a run is committed only once it is complete,\n"
+                "so it is still being written or waits in the clone that wrote it.\n\n"
                 "| Date | Stage | Run folder | Model | Papers | Result in one line |\n"
                 "|------|-------|------------|-------|--------|--------------------|\n")
 
@@ -64,6 +71,10 @@ class UpstreamError(RuntimeError):
 
 class FinishedRunError(RuntimeError):
     """The run folder holds a complete run: finished runs are never rewritten (data.md)."""
+
+
+class RunClaimedError(RunConfigError):
+    """Another live process is writing the run folder (common/claims.py)."""
 
 
 # ── names ────────────────────────────────────────────────────────────────────
@@ -222,36 +233,66 @@ def check_not_finished(run_dir: str | Path) -> None:
 
 
 def check_settings(run_dir: str | Path, settings: dict, ignore=()) -> None:
-    """Refuse to continue a run folder that is finished, whose stored settings differ (keys in ``ignore``
-    are not compared: e.g. the batch sizes of a run that has no result row yet, or the model identity
-    before the model is loaded), or that was started by another code commit (``check_code_commit``)."""
+    """Refuse to start or continue a run folder that is finished, whose stored settings differ (keys in
+    ``ignore`` are not compared: e.g. the batch sizes of a run that has no result row yet, or the model
+    identity before the model is loaded), whose code changed in a way that can change its rows
+    (``check_code_commit``), or that another live process is writing (``claim_run``); then hold its claim."""
     check_not_finished(run_dir)
-    card = read_run_card(run_dir)
-    if not card:
-        return
+    card = read_run_card(run_dir) or {}
     check_code_commit(run_dir, card)
-    if "settings" not in card:
-        return
-    diff = settings_diff(card["settings"], settings, ignore)
+    diff = settings_diff(card["settings"], settings, ignore) if "settings" in card else {}
     if diff:
         lines = "\n".join(f"  {k}: this folder has {a!r}, you asked for {b!r}" for k, (a, b) in diff.items())
         raise RunConfigError(
             f"{run_dir} already holds a run with different settings:\n{lines}\n"
             "A run folder is never overwritten by another configuration. "
             "Use a new --tag (a new folder) for the new settings.")
+    claim_run(run_dir)
 
 
 def check_code_commit(run_dir: str | Path, card: dict | None = None) -> None:
-    """Refuse (RunConfigError) to continue a run whose run.json records another code commit than the
-    current one (provenance ``git_commit``: the last commit that changed code): the rows of one run come
-    from one version of the code. Unknown on either side (not a git repository): allowed."""
-    card = read_run_card(run_dir) if card is None else card
-    old, now = (card or {}).get("git_commit"), git_info().get("git_commit")
-    if old and now and old != now:
-        raise RunConfigError(
-            f"{run_ref(run_dir)} was started by the code of commit {old[:9]}, but the code is now at commit "
-            f"{now[:9]}: a run is continued only by the code that started it (run.json records one code version). "
-            f"Use a new --tag for a run with this code, or continue this run from a checkout of {old[:9]}.")
+    """Refuse (RunConfigError) to continue a run when a file that can change its rows (provenance
+    ``output_changes``: Python under src/ and scripts/ but not scripts/cluster/, base.yaml, models.yaml, the
+    prompts, the run's experiment file) differs between a commit its run.json records (``git_commit``, each
+    segment's) and the current one; any other change is allowed. A commit git cannot compare is refused; an
+    unknown current commit is refused inside a cluster job (ELM_COMMIT set: git failed there), else allowed."""
+    card = (read_run_card(run_dir) if card is None else card) or {}
+    info = git_info()
+    now = info.get("git_commit")
+    if not now:
+        if os.environ.get(COMMIT_ENV):
+            raise RunConfigError(f"the code version cannot be read ({info.get('code_warning')}), so {run_ref(run_dir)} "
+                                 "is not written: inside a cluster job a run is written only by a known code version. "
+                                 "Submit the job again.")
+        return
+    recorded = [*(s.get("git_commit") for s in card.get("segments") or []), card.get("git_commit")]   # oldest first
+    experiment = (card.get("experiment") or {}).get("file")
+    for old in dict.fromkeys(c for c in recorded if c and c != now):
+        start = f"{run_ref(run_dir)} was written by the code of commit {old[:9]}, but the code is now at commit {now[:9]}"
+        try:
+            changed = output_changes(old, now, experiment)
+        except RuntimeError as e:
+            raise RunConfigError(f"{start}, and git cannot compare the two ({e}). Use a new --tag for a run with "
+                                 f"this code, or continue this run from a checkout of {old[:9]}.") from None
+        if changed:
+            raise RunConfigError(
+                f"{start}, and files that can change its rows differ: {', '.join(changed[:10])}"
+                f"{' ...' if len(changed) > 10 else ''}. A run is continued only by code that writes the same rows "
+                f"(run.json records each code version). Use a new --tag for a run with this code, or continue this "
+                f"run from a checkout of {old[:9]}.")
+
+
+def claim_run(run_dir: str | Path) -> None:
+    """Hold this process's claim on a run under data/runs/ (common/claims.py: the file
+    data/cache/claims/<ref>.claim.json, released when the process exits); RunClaimedError while another live
+    process holds it. A folder outside data/runs/ (a test folder, a rebuild check) needs none."""
+    if not is_real_run(run_dir):
+        return
+    ref = run_ref(run_dir)
+    try:
+        claims.claim(path("data").joinpath(*CLAIMS_FOLDER, ref + claims.SUFFIX), ref)
+    except claims.ClaimError as e:
+        raise RunClaimedError(str(e)) from None
 
 
 def settings_diff(old: dict, new: dict, ignore=()) -> dict:
@@ -263,9 +304,11 @@ def write_run_card(run_dir: str | Path, **fields) -> dict:
     """Create or update ``run.json``. Fields given here replace stored ones;
     everything else already in the file is kept. ``created`` is set once. The provenance (code
     commit, versions, GPU) is the current process's; ``segments`` keeps one entry per change of it.
-    A finished run under data/runs/ is refused (``check_not_finished``)."""
+    A finished run under data/runs/ is refused (``check_not_finished``), and so is a run another live
+    process writes (``claim_run``: this process holds the claim from here on)."""
     run_dir = Path(run_dir)
     check_not_finished(run_dir)
+    claim_run(run_dir)
     card = read_run_card(run_dir) or {}
     now = _dt.datetime.now().isoformat(timespec="seconds")
     card.setdefault("run_id", run_dir.name)
@@ -313,8 +356,12 @@ def note_job_run(run_dir: str | Path) -> None:
 
 def rebuild_index() -> Path:
     """Write data/INDEX.md from every run.json under data/runs/: one row per run, sorted by date,
-    stage and run id. Nothing is appended; the file is always rebuilt in full."""
+    stage and run id. Nothing is appended; the file is always rebuilt in full. A run whose run.json is not
+    in git's index (being written, or finished and not committed yet) gets no link, since its folder is not
+    on GitHub, and says so with its status; publish stages a run before it rebuilds the index, so the
+    committed copy links every run it holds. Outside a git repository every run is linked."""
     data, root = path("data"), runs_root()
+    tracked = tracked_files(data, root.relative_to(data).as_posix()) if root.is_dir() else None
     rows = []
     for card_file in sorted(root.rglob(RUN_CARD)) if root.is_dir() else []:
         run_dir = card_file.parent
@@ -323,8 +370,10 @@ def rebuild_index() -> Path:
         rel = run_dir.relative_to(data).as_posix()
         result = str(card.get("one_line_result") or "(not summarised yet)").replace("|", "/")
         n_papers = card.get("n_papers")
+        in_git = tracked is None or card_file.relative_to(data).as_posix() in tracked
+        folder = f"[{run_dir.name}]({rel}/)" if in_git else f"{run_dir.name} (not in git; status {card.get('status')})"
         rows.append((str(card.get("date", "")), stage, run_dir.name,
-                     f"| {card.get('date', '')} | {stage} | [{run_dir.name}]({rel}/) | {card.get('model', '')} | "
+                     f"| {card.get('date', '')} | {stage} | {folder} | {card.get('model', '')} | "
                      f"{'' if n_papers is None else n_papers} | {result} |"))
     index = data / INDEX_FILE
     write_text_atomic(index, INDEX_HEADER + "".join(r[-1] + "\n" for r in sorted(rows)))
