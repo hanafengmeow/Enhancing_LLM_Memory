@@ -64,6 +64,8 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
 (ITI, retrieve-vs-fabricate, BiPO, literature, writing incl. D3 due Wed 10/14 23:59, research skills, admin).
 
 ## Open points
+- push_results.py --sync is killed on the login node (exit 137, three times on 2026-10-15): too heavy for the login-node
+  limits (it imports the package); until it is made light or run as a CPU job, pull with plain git and submit with --no-sync.
 - The generated README.md of the three finished filter runs still names the old scripts (`elm.step1_filter`); finished runs are never edited.
 - gap has not met a real model yet; expect small fixes at its first run.
 - Co-authors: 4 first authors (big physics collaborations, e.g. Semantic Scholar id 10303357) are not fetched: a page
