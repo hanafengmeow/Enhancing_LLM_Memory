@@ -13,6 +13,7 @@ setting of the run: the real vector, -v, the baseline, the random and shuffled c
 | `bins.csv` | the same per citation bin (the curves over citations; groups without the `:` subgroups) |
 | `papers.csv` | one row per paper and condition: the panel (its strict variant included), the chance-corrected M, the labels, the paper's part and author block of the split, and the effect `d_<metric>` against the baseline of the same paper |
 | `tests.csv` | for every real **+v** setting, group, variant and metric: the paired permutation test against the baseline (statistic = the mean paired difference; p from random sign flips of whole **author blocks**, the unit of the split: the papers of one block keep their signs together, the observed statistic counted so p is never 0; a percentile bootstrap interval that resamples the same author blocks: the papers of one block are drawn together, so papers sharing an author are not counted as independent, plan v3 section 8), the rank of its effect among the effects of **the controls of its own cell** (same layer, alpha and position, named in `cell`: a setting counts only against its own controls, plan v3 section 1.6), the shares of papers helped and hurt; the same paired test against each random or shuffled control of the run; and against its own **-v** (the sign control: the paired difference +v minus -v, `comparison` = the -v id). -v is never tested as a setting of its own; it stays a condition of the other tables, and is never the headline |
+| `target_minus_control.csv` | for every real **+v** setting, variant and metric: the effect on the target papers minus the effect on the control papers (plan v3 section 8: a target gain must exceed the control gain), with a percentile interval over author-block resamples; over all papers, **matched within citation bins** (the controls weighted to the targets' bin mix, so a difference that only follows fame cancels), and within each bin (`stats.group_difference`, `tables.difference_table`) |
 | `proxy.csv`, `proxy_rule.json` | the proxy check (`proxy.py`; only with `proxy` in the grid): per setting the steer score run kept, the fast score's effect, its z within the cell and its rank against the generation deltas; the correlations and the pre-registered rule's outcome, on the z ranking (which decides) and on the raw effect |
 
 **The proxy check** (plan v3 sections 5 and 7; run sheet segment 3b): the screens rank thousands of settings
@@ -50,6 +51,21 @@ is refused (`proxy.check_same_papers`; so is a score run that kept its settings 
 changed generation at all, run sheet segment 3b: the strengths are too small), the rule cannot be read:
 `selector` is `first_name`, `reason` is `no spread`, and every correlation that cannot be computed is
 `null` (strict JSON, never NaN).
+
+**Target minus control** (plan v3 section 8; audit STE-F5): the control group is the one the multiple
+choice did not predict to gain, so a push that only makes the model name more people, or favours famous
+papers, gains there as well. Worked example: targets gain 0.30 Info in bin 4097+ and 0.10 in bin 0-2,
+controls 0.25 and 0.05; 90 of the 100 targets are in 4097+, 90 of the 100 controls in 0-2. Over all papers
+the difference is 0.28 - 0.07 = +0.21, mostly fame; matched within bins (the targets' 90:10 mix applied to
+the controls) it is 0.28 - 0.23 = +0.05. Both rows are written, and one per bin; a bin without controls (or
+without targets) has no difference (empty), and is left out of the matched row.
+
+**The pooled result** (plan v3 section 8: "push every paper, no oracle", the net gain and the share of papers
+hurt): the group `all` of groups.csv and tests.csv, every paper a run steered whatever its label. run.json
+(`pooled`) says, per steer run, how many papers of each group it holds and how many of the label run's
+excluded papers (uncertain, a = 2, under the split's rule) were steered. The split gives excluded papers no
+part, so no steer run steers them today and the pooled result lacks them; the result sentences say so. A paper
+the split leaves out because the label run excluded it is reported in the group `excluded` if a run answered it.
 
 **The pre-registration file** (`prereg:`, docs/discussions/caa/prereg.md; `results.load_prereg`, also read by
 the steer stage's test guard): read before anything else. A file that still holds a `TODO` placeholder (the
@@ -107,9 +123,11 @@ run folder that is finished or holds other settings is refused before any table 
 ## Writes
 
 `data/runs/evaluate/<date>_<model>_<tag>/` (the model is the steer runs'): `tests.csv`, `groups.csv`,
-`bins.csv`, `papers.csv`, `run.json` (settings with `test_run`, the run that steered test papers or null;
-upstream runs, the proxy's score run included; the experiment file and its sha256; `prereg` file, sha256
-and `setting_id`; the proxy outcome), `README.md`; with the proxy check also `proxy.csv` and `proxy_rule.json`.
+`bins.csv`, `papers.csv`, `target_minus_control.csv`, `run.json` (settings with `test_run`, the run that
+steered test papers or null; upstream runs, the proxy's score run included; the experiment file and its
+sha256; `prereg` file, sha256 and `setting_id`; `pooled`: per steer run `n_papers`, `groups` and
+`n_excluded_steered`, and `n_excluded_label_run`; the proxy outcome), `README.md`; with the proxy check also
+`proxy.csv` and `proxy_rule.json`.
 
 ## Metrics
 
@@ -122,26 +140,30 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 |---|---|---|
 | `run` | all | The steer run (its reference, `steer/<run id>`). |
 | `setting_id` | all | The condition (a setting id of the steer run, or `baseline`). |
-| `cell` | tests.csv | The tested setting's cell, `L<layer>-a<alpha>-<position short name>` (`L28-a0.08-p1gen`, `stages/steer/results.cell_name`): `rank` and `n_controls` count the controls of this cell only. |
+| `cell` | tests.csv, target_minus_control.csv | The tested setting's cell, `L<layer>-a<alpha>-<position short name>` (`L28-a0.08-p1gen`, `stages/steer/results.cell_name`): `rank` and `n_controls` count the controls of this cell only. |
 | `kind` | groups, bins, papers | `real`, `random`, `shuffled` or `baseline` (from the run's grid). |
 | `sign` | papers.csv | +1 for v, -1 for -v (from the run's grid; 0 for the baseline). Only sign +1 settings are tested; -v is the sign control. |
-| `group` | all | `all`, `target`, `guard`, `control`, `target:<outcome>`, `target:<recall level>` (the paper's group from the split, the one it was steered by), `<group>:full_name` (the papers of the group whose first author is stored with a full first name: where the strict Info is meaningful). |
+| `group` | tests, groups, bins, papers | `all` (every paper the run steered: the pooled result), `target`, `guard`, `control`, `excluded` (a paper the split leaves out because the label run excluded it, if a run answered it), `target:<outcome>`, `target:<recall level>` (the paper's group from the split, the one it was steered by), `<group>:full_name` (the papers of the group whose first author is stored with a full first name: where the strict Info is meaningful). |
 | `variant` | all | `all` papers, or `no_leak` (without the papers that share an author key with a build paper). |
 | `n` | tests, groups, bins | Papers behind the row (tests: the paired differences). |
-| `n_blocks` | tests.csv | Author blocks behind the paired differences (the units the sign flips and the bootstrap use; a paper without a block id is a block of its own). |
+| `n_blocks` | tests.csv, target_minus_control.csv | Author blocks behind the paired differences (the units the sign flips and the bootstrap use; a paper without a block id is a block of its own); target_minus_control.csv: the blocks of the row's target and control papers (a block may hold both). |
 | `block_id` | papers.csv | The paper's author block in the split (papers whose authors share surname + first initial + field). |
 | `m_chance` | groups, bins, papers | M minus the mean M of the same answer against `n_null_teams` null teams of the same field and bin. |
 | `refusal_share`, `preamble_share`, `cut_off_share` | groups.csv | Shares of answers whose `parse_class` is refusal, preamble, cut_off. |
-| `bin` | bins.csv | Citation bin. |
+| `bin` | bins.csv, target_minus_control.csv | Citation bin; in target_minus_control.csv `all` for the rows over every bin. |
+| `bin_matched` | target_minus_control.csv | True on the row matched within citation bins (only bins holding both groups, weighted by their target papers); false on the plain row and the per-bin rows. |
+| `n_target`, `n_control` | target_minus_control.csv | Target and control papers behind the row (the matched row: in the bins holding both groups). |
+| `effect_target`, `effect_control` | target_minus_control.csv | The mean effect `d_<metric>` (under the setting minus under the baseline) over the row's target papers and over its control papers (the matched row: their bin-weighted means). |
+| `difference` | target_minus_control.csv | `effect_target - effect_control`: above 0 when the gain is specific to the papers the model recognises; empty when one group is missing. |
 | `paper_id` | papers.csv | The paper. |
 | `citation_bin`, `part`, `recall_level`, `mc_team_outcome` | papers.csv | The paper's bin, split part, recall level and multiple-choice outcome (label run; the tightened outcome when the split's `group_column` is `group_tight`). |
 | `leaks` | papers.csv | True if the paper shares surname + first initial (any field) with a build paper. |
 | `d_info`, `d_truth`, `d_truth_x_info`, `d_f1`, `d_hr2`, `d_fa1`, `d_first_is_any_true`, `d_first_author_anywhere`, `d_exact`, `d_n_names`, `d_m`, `d_h`, `d_u`, `d_m_strict`, `d_info_strict`, `d_m_chance` | papers.csv | The metric under the condition minus under the baseline for the same paper (empty on baseline rows). |
-| `metric` | tests.csv | The metric tested (one of the panel metrics, the strict ones included, or `m_chance`). |
+| `metric` | tests.csv, target_minus_control.csv | The metric tested (one of the panel metrics, the strict ones included, or `m_chance`). |
 | `comparison` | tests.csv | `baseline`, the setting id of the random or shuffled control the +v setting is compared with, or the id of its own -v (the sign control: statistic = the mean of +v minus -v per paper). |
 | `statistic` | tests.csv | The mean over papers of (metric under the setting - under the comparison), paired. |
 | `p` | tests.csv | Two-sided permutation p of the statistic: the signs of whole author blocks (`block_id`) are flipped at random, so a push that favours one common name across a block counts once (`(hits + 1) / (n_permutations + 1)`). |
-| `ci_low`, `ci_high` | tests.csv | Percentile bootstrap interval of the statistic at `ci_level` (base.yaml evaluate, 0.95: from 2.5% to 97.5%), resampling author blocks (`block_id`), not papers. |
+| `ci_low`, `ci_high` | tests.csv, target_minus_control.csv | Percentile bootstrap interval of the statistic (target_minus_control.csv: of the difference) at `ci_level` (base.yaml evaluate, 0.95: from 2.5% to 97.5%), resampling author blocks (`block_id`), not papers; a resample in which a group is missing is left out. |
 | `rank` | tests.csv, proxy.csv | tests.csv, on the baseline rows: how many of the effects (against the baseline) of the controls of the setting's own `cell` reach the setting's (0 = beats them all); empty on control rows. proxy.csv: the setting's rank by effect among the eligible real settings and the controls of the score run (its `kept_settings.json`; 1 = the largest). |
 | `n_controls` | tests.csv | Controls of the setting's own `cell` in that group (0 when the run holds none there, e.g. the proxy answers run: then `rank` is 0 by default and says nothing). |
 | `share_helped`, `share_hurt` | tests.csv | Shares of papers whose paired difference is above / below 0. |

@@ -9,7 +9,10 @@ that made the split's groups) and the chance-corrected M (chance.py). Then, per 
 group: the metric means (groups.csv), the same per citation bin (bins.csv), the per-paper values and
 effects against the baseline (papers.csv), and for every real +v setting the paired permutation tests
 against the baseline, against each random or shuffled control and against its own -v, signs flipped and
-intervals bootstrapped over author blocks, with its rank among the controls of its own cell (tests.csv).
+intervals bootstrapped over author blocks, with its rank among the controls of its own cell (tests.csv), and
+its effect on targets minus its effect on controls, overall, matched within citation bins and per bin
+(target_minus_control.csv). run.json says which groups the pooled result (group ``all``) holds and how many
+of the label run's excluded papers it lacks (``pooled``).
 With ``proxy`` in the grid, the one steer run must have continued a score run: proxy.csv and
 proxy_rule.json hold the proxy check.
 
@@ -32,7 +35,7 @@ from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_keys, load_config, load_experiment
 from ...common.files import sha256_file
-from ..label.results import GROUP_COLUMN, TARGET, load_labels
+from ..label.results import EXCLUDED, GROUP_COLUMN, TARGET, load_labels
 from ..split.results import TEST, require_split, split_file
 from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings, run_mode,
                              score_effects)
@@ -40,7 +43,8 @@ from ..vectors.results import REAL
 from .proxy import S2_METRIC, check_same_papers, proxy_outcome, proxy_table, read_rule
 from .report import write_run
 from .results import ALL, STAGE, VARIANTS, load_prereg
-from .tables import bin_table, cells_of, group_table, leaking_papers, paper_table, sign_partners, split_labels, tests_table
+from .tables import (bin_table, cells_of, difference_table, group_table, leaking_papers, paper_table, pooled_summary, sign_partners,
+                     split_labels, tests_table)
 
 # The keys this stage reads (config/experiments/README.md), per level; any other is refused before anything is
 # read, so a misspelt key never falls back to a default unnoticed (code.md). STATS_KEYS are base.yaml's evaluate
@@ -192,7 +196,9 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     entry = prereg_for(prereg, test_runs)
     test_run = next(iter(test_runs), None)
     group_column = (split_card or {}).get("group_column") or GROUP_COLUMN
-    labels = split_labels(load_labels(label_dir), split_df, group_column)
+    label_rows = load_labels(label_dir)
+    labels = split_labels(label_rows, split_df, group_column)
+    excluded = set(label_rows.loc[label_rows[group_column] == EXCLUDED, "paper_id"])
     papers = {p["paper_id"]: p for p in load_candidate_papers()}
     blocks = dict(zip(split_df["paper_id"], split_df["block_id"])) if "block_id" in split_df.columns else {}
     leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()})
@@ -213,13 +219,15 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     bins = pd.concat([bin_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
     tests = pd.concat([tests_table(paper_rows, v, ecfg["n_permutations"], ecfg["n_bootstrap"], int(cfg["seed"]), ecfg["ci_level"],
                                    partners, cells) for v in VARIANTS], ignore_index=True)
-    tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests}
+    differences = pd.concat([difference_table(paper_rows, v, ecfg["n_bootstrap"], int(cfg["seed"]), ecfg["ci_level"], cells)
+                             for v in VARIANTS], ignore_index=True)
+    tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests, "differences": differences}
     outcome = None
     if proxy_rule:
         tables["proxy"], outcome = proxy_check(steer_dirs[0], score_dir, paper_rows, proxy_rule)
     upstream_refs = [runs.run_ref(label_dir), *settings["steer_runs"], *([runs.run_ref(score_dir)] if score_dir else [])]
     write_run(run_dir, tables, settings, model, upstream_refs, entry, variant=ALL, proxy=outcome, experiment=experiment,
-              test_run=test_run)
+              test_run=test_run, pooled=pooled_summary(paper_rows, excluded))
     print(f"[evaluate] {paper_rows['paper_id'].nunique()} papers, {len(tests)} tests" + (f"; proxy: {outcome['line']}" if outcome else "")
           + f" -> {run_dir}")
     return run_dir

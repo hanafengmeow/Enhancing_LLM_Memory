@@ -13,8 +13,9 @@ from elm.common import runs
 from elm.common.config import ConfigError
 from elm.common.files import sha256_file
 from elm.stages.evaluate import pipeline
-from elm.stages.evaluate.results import (BIN_COLUMNS, GROUP_TABLE_COLUMNS, PROXY_COLUMNS, PROXY_FILE, PROXY_RULE_FILE,
-                                         TEST_COLUMNS, load_bins, load_groups, load_papers, load_proxy, load_proxy_rule, load_tests)
+from elm.stages.evaluate.results import (BIN_COLUMNS, DIFFERENCE_COLUMNS, GROUP_TABLE_COLUMNS, PROXY_COLUMNS, PROXY_FILE,
+                                         PROXY_RULE_FILE, TEST_COLUMNS, load_bins, load_differences, load_groups, load_papers,
+                                         load_proxy, load_proxy_rule, load_tests)
 from elm.stages.steer.results import BASELINE
 
 GRID = {"n_permutations": 300, "n_bootstrap": 100, "n_null_teams": 3}
@@ -60,6 +61,14 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     assert set(papers["setting_id"]) == {s["setting_id"] for s in toy.grid} and len(papers) == toy.n_steered * 5
     assert (out / "README.md").exists() and toy.v.setting_id in (out / "README.md").read_text(encoding="utf-8")
     assert not (out / PROXY_FILE).exists() and runs.read_run_card(out)["settings"]["proxy"] is None
+    # STE-F5 and F15: the target gain against the control gain, and the pooled result with the papers behind it
+    differences = load_differences(out)
+    assert tuple(differences.columns) == DIFFERENCE_COLUMNS and set(differences["variant"]) == {"all", "no_leak"}
+    sentences = " ".join(card["result_sentences"])
+    assert "target gain minus its control gain in info" in sentences and "over all papers -0.125" in sentences
+    assert "Pooled over every paper the run steered (no oracle): info" in sentences and "0 of the label run's 0 excluded papers" in sentences
+    assert card["pooled"]["runs"][str(toy.steer.resolve())]["groups"] == {"target": 8, "guard": 2, "control": 2}
+    assert "## Target gain minus control gain" in (out / "README.md").read_text(encoding="utf-8")
     with pytest.raises(runs.RunConfigError, match="different settings"):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "eval", grid={**GRID, "n_null_teams": 2})
 
@@ -220,7 +229,8 @@ def test_steer_runs_of_another_split_or_label_run_are_refused(toy):
 def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(toy, monkeypatch):
     """A split made with --group-column group_tight: the vectors and steer stages read its groups, so evaluate
     must too. Under the tightened rule the toy's 'pass' targets are uncertain (excluded: not in the split), the
-    'strong' ones stay targets with the tightened outcome."""
+    'strong' ones stay targets with the tightened outcome. A paper the split leaves out because the label run
+    excluded it is reported as `excluded` (here the toy steer run answered them: the pooled result names them)."""
     import pandas as pd
     from elm.stages.label.results import LABELS_FILE
     labels = pd.read_csv(toy.label / LABELS_FILE, dtype={"paper_id": str})
@@ -239,12 +249,15 @@ def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(t
     papers = load_papers(out).drop_duplicates("paper_id").set_index("paper_id")
     in_split = dict(zip(split_tight["paper_id"], split_tight["group"]))
     for pid, row in papers.iterrows():
-        assert (row["group"] if isinstance(row["group"], str) else None) == in_split.get(pid), pid    # the split's group, never the label's
+        assert row["group"] == in_split.get(pid, "excluded"), pid      # the split's group, never the label's; else excluded
         assert row["mc_team_outcome"] == by_id.loc[pid, "mc_team_outcome_tight"]
-    assert papers.loc["p03", "mc_team_outcome"] == "uncertain" and not isinstance(papers.loc["p03", "group"], str)   # a plain target, tight: not steered as one
+    assert papers.loc["p03", ["mc_team_outcome", "group"]].tolist() == ["uncertain", "excluded"]   # a plain target, tight: excluded
+    pooled = runs.read_run_card(out)["pooled"]
+    assert pooled["n_excluded_label_run"] == 5 and pooled["runs"][str(toy.steer.resolve())]["n_excluded_steered"] == 4   # p01: build
     g = load_groups(out)
     g = g[(g["variant"] == "all") & (g["setting_id"] == toy.v.setting_id)].set_index("group")
     assert g.loc["target", "n"] == 4 and g.loc["target:strong", "n"] == 4 and "target:pass" not in g.index
+    assert g.loc["excluded", "n"] == 4 and g.loc["all", "n"] == 12                    # the pooled result counts them
     # a split made from another label run is refused: its groups describe other labels
     monkeypatch.setattr(pipeline, "require_split", lambda name, *a, **k: (split_tight, {**card, "label_run": str(toy.dir / "label_other")}))
     with pytest.raises(runs.UpstreamError, match="was made from label run"):

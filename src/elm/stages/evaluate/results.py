@@ -3,8 +3,10 @@
 tests.csv holds every comparison (a real +v setting against the baseline, against each control and
 against its own -v, per group, variant and metric; its rank among the controls of its own cell, which
 the ``cell`` column names); groups.csv and bins.csv the metric means per condition; papers.csv the
-per-paper values and effects, with the paper's author block (the unit the bootstrap resamples). The
-metrics are the answer panel (its strict variant included) plus the chance-corrected M. A proxy check
+per-paper values and effects, with the paper's author block (the unit the bootstrap resamples);
+target_minus_control.csv the effect on targets minus the effect on controls per setting and metric (overall,
+matched within citation bins, and per bin). The metrics are the answer panel (its strict variant included)
+plus the chance-corrected M. A proxy check
 (proxy.py) adds proxy.csv (per kept setting: the fast score's effect and rank against the generation
 deltas) and proxy_rule.json (the correlations and the pre-registered rule's outcome, strict JSON: a
 correlation that cannot be computed is null, never NaN).
@@ -36,13 +38,15 @@ TESTS_FILE = "tests.csv"
 GROUP_TABLE_FILE = "groups.csv"
 BINS_FILE = "bins.csv"
 PAPER_TABLE_FILE = "papers.csv"
+DIFFERENCE_FILE = "target_minus_control.csv"
 PROXY_FILE = "proxy.csv"
 PROXY_RULE_FILE = "proxy_rule.json"
 
 VARIANTS = ("all", "no_leak")           # every paper, or without the test papers that share an author key with a build paper
 ALL, NO_LEAK = VARIANTS
 BASELINE_COMPARISON = "baseline"        # the value of ``comparison`` for the test against the baseline
-GROUP_ALL = "all"                       # the group label of every paper together
+GROUP_ALL = "all"                       # the group label of every paper together (the pooled "push every paper, no oracle" result)
+BIN_ALL = "all"                         # target_minus_control.csv -> bin: the rows over every citation bin
 
 M_CHANCE = "m_chance"                   # this stage's own metric: M minus its mean against the null teams (chance.py)
 METRIC_COLUMNS = (*PANEL_METRICS, M_CHANCE)   # the panel's measures (authorship/metrics/panel.py) plus m_chance
@@ -58,6 +62,8 @@ BIN_COLUMNS = (*CONDITION, "group", "variant", "bin", "n", *METRIC_COLUMNS)
 PAPER_TABLE_COLUMNS = ("run", "paper_id", "setting_id", "kind", "sign", "group", "citation_bin", "part", "block_id",
                        "recall_level", "mc_team_outcome", "first_author_full_name", "leaks", "parse_class", *METRIC_COLUMNS,
                        *EFFECT_COLUMNS)
+DIFFERENCE_COLUMNS = ("run", "setting_id", "cell", "variant", "metric", "bin", "bin_matched", "n_target", "n_control", "n_blocks",
+                      "effect_target", "effect_control", "difference", "ci_low", "ci_high")
 PROXY_DELTAS = ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")      # the generation deltas the proxy is held against
 PROXY_COLUMNS = ("run", "score_run", "setting_id", "kind", "band", "rank", "s2_effect", "s2_z_cell", "n_papers", *PROXY_DELTAS)
 # The rule is read on the z ranking (``_z``: it decides, as the screens rank by z within the cell) and, next to it,
@@ -68,7 +74,8 @@ PROXY_RULE_KEYS = ("rule", "n_settings", "n_real", "spread", "top_by_delta",
                    "s2_is_selector", "selector", "reason", "line")
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {TESTS_FILE: TEST_COLUMNS, GROUP_TABLE_FILE: GROUP_TABLE_COLUMNS, BINS_FILE: BIN_COLUMNS,
-                   PAPER_TABLE_FILE: PAPER_TABLE_COLUMNS, PROXY_FILE: PROXY_COLUMNS, PROXY_RULE_FILE: PROXY_RULE_KEYS}
+                   PAPER_TABLE_FILE: PAPER_TABLE_COLUMNS, DIFFERENCE_FILE: DIFFERENCE_COLUMNS, PROXY_FILE: PROXY_COLUMNS,
+                   PROXY_RULE_FILE: PROXY_RULE_KEYS}
 
 
 def _read(run: str | Path, name: str) -> pd.DataFrame:
@@ -98,6 +105,11 @@ def load_bins(run: str | Path) -> pd.DataFrame:
 
 def load_papers(run: str | Path) -> pd.DataFrame:
     return _read(run, PAPER_TABLE_FILE)
+
+
+def load_differences(run: str | Path) -> pd.DataFrame:
+    """target_minus_control.csv (DIFFERENCE_COLUMNS)."""
+    return _read(run, DIFFERENCE_FILE)
 
 
 # ── the pre-registration file ────────────────────────────────────────────────

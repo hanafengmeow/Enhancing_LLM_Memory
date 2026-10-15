@@ -100,3 +100,30 @@ def test_spearman_ranks_with_ties_and_nans():
     rng = np.random.default_rng(0)
     x = rng.normal(size=200)
     assert abs(stats.spearman(x, rng.normal(size=200))) < 0.2 and stats.spearman(x, x ** 3) == pytest.approx(1.0)
+
+
+def test_target_minus_control_overall_and_matched_within_bins():
+    """Plan v3 section 8 (audit STE-F5): a target gain must exceed the control gain. Worked example: targets gain
+    0.30 in bin 4097+ and 0.10 in bin 0-2, controls 0.25 and 0.05; 90 of the 100 targets are in 4097+, 90 of the
+    100 controls in 0-2. Over all papers the difference is 0.28 - 0.07 = +0.21, mostly fame; matched within bins
+    (the controls weighted to the targets' 90:10 mix) it is 0.28 - 0.23 = +0.05, the same in every resample."""
+    d = np.array([0.30] * 90 + [0.10] * 10 + [0.25] * 10 + [0.05] * 90)
+    first = np.array([True] * 100 + [False] * 100)
+    bins = np.array(["4097+"] * 90 + ["0-2"] * 10 + ["4097+"] * 10 + ["0-2"] * 90, dtype=object)
+    plain = stats.group_difference(d, first, 500, 1, LEVEL)
+    assert plain["difference"] == pytest.approx(0.21) and plain["effect_first"] == pytest.approx(0.28) and plain["effect_other"] == pytest.approx(0.07)
+    assert plain["n_first"] == plain["n_other"] == 100 and plain["n_blocks"] == 200 and plain["ci_low"] < 0.21 < plain["ci_high"]
+    matched = stats.group_difference(d, first, 500, 1, LEVEL, strata=bins)
+    assert matched["difference"] == pytest.approx(0.05) and matched["effect_other"] == pytest.approx(0.23)
+    assert matched["ci_low"] == pytest.approx(0.05) and matched["ci_high"] == pytest.approx(0.05)
+    # the 90 high-bin targets in one author block: they are drawn together, so the interval is far wider
+    one = stats.group_difference(d, first, 500, 1, LEVEL, blocks=[0] * 90 + list(range(1, 111)))
+    assert one["n_blocks"] == 111 and (one["ci_high"] - one["ci_low"]) > 4 * (plain["ci_high"] - plain["ci_low"])
+    # a stratum without controls is left out of the matched difference; without controls at all it is NaN
+    part = stats.group_difference(d[:110], first[:110], 100, 1, LEVEL, strata=bins[:110])
+    assert part["n_first"] == 90 and part["n_other"] == 10 and part["difference"] == pytest.approx(0.05)
+    alone = stats.group_difference(d[:100], first[:100], 100, 1, LEVEL)
+    assert alone["effect_first"] == pytest.approx(0.28) and math.isnan(alone["difference"]) and alone["n_other"] == 0
+    assert math.isnan(alone["ci_low"]) and math.isnan(stats.group_difference([], [], 10, 1, LEVEL, strata=[])["difference"])
+    with pytest.raises(ValueError, match="group flags"):
+        stats.group_difference([1.0, 2.0], [True], 10, 1, LEVEL)
