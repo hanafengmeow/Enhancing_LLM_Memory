@@ -23,15 +23,12 @@ pushed (pytest 742 passed, no architecture warning):
 | rules, decisions, plan and run-sheet text | 28e38f9, b6b63f5, d89e210, 2883407, a061b55, d0f253f, 6b2e71e |
 
 Not done, and why:
-- LAB-M10 (the ";" before "et al." at position 8 of 29 papers): the fix decides what the last scored name holds (its
-  separator or the end-of-turn token), which changes every margin; a question for the user (plan_v3.md section 12).
-- STE-F15 (the pooled result lacks the excluded papers): they have no part in the split, so no steer run pushes them;
-  plan 1.5 says they are not used; a question for the user (plan section 12); evaluate records the gap in `pooled`.
-- Screen B's bar now counts only a setting's own controls (plan 1.6), section 7 says "any control": to be confirmed.
+- LAB-M10 (the ";" before "et al." at position 8 of 29 papers): left as it is (user, 2026-10-15; decisions.md).
+- STE-F15 (the pooled result lacks the excluded papers): kept so (user, 2026-10-15); evaluate records it in `pooled`.
+- Screen B's bar counts only a setting's own controls (plan 1.6): confirmed by the user, 2026-10-15.
 - STE-F9 (DIFF_SCALE 2), STE-F11 (the PCA sign), STE-F16 (Truth for refusals): not decided by the user, unchanged.
 - CFG-I2 (default split name): "not now" (user, plan_v3_code 12 #3).
-- The move of git_cli.py and publish.py into common/publishing/ (src/elm/common has 11 files): proposed, waits for
-  the user's OK; the architecture test records the reason meanwhile.
+- git_cli.py and publish.py moved into common/git/ (user, 2026-10-15), so src/elm/common is back under 10 files.
 
 Classes: **A** = fix (a bug, or the code does not do what the plan already decided; no file moved);
 **B** = needs the user's OK (deletes or moves files); **C** = needs the user's decision (changes the design);

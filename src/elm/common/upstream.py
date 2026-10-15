@@ -1,6 +1,6 @@
 """The runs a stage reads: ``check_upstream`` finds an earlier run by its reference and checks it before it is used
 (it exists, it is complete, its files too big for git came with it, it used the same model), and a run's
-not_in_git.txt (the files GitHub refuses, written by common/publish.py) is kept here, where it is read."""
+not_in_git.txt (the files GitHub refuses, written by common/git/publish.py) is kept here, where it is read."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from .files import write_text_atomic
 from .runs import COMPLETE, UpstreamError, model_slug, read_run_card, resolve_run
 
 SPLIT_SHA_SETTING = "split_sha256"   # every run made on a split records the sha256 of its split.csv under this setting
-NOT_IN_GIT_FILE = "not_in_git.txt"   # a run's files too big for git (common/publish.py writes it, check_upstream reads it)
+NOT_IN_GIT_FILE = "not_in_git.txt"   # a run's files too big for git (common/git/publish.py writes it, check_upstream reads it)
 NOT_IN_GIT_HEADER = ("# Files of this run that are not in git (GitHub refuses files over 100 MB). They are in the\n"
                      "# cluster's clone; upstream.check_upstream refuses this run wherever one of them is missing.\n")
 

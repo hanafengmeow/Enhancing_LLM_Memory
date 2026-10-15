@@ -1,13 +1,14 @@
-"""Run results reach GitHub through git (elm.common.publish), on throwaway repositories: a bare "GitHub"
+"""Run results reach GitHub through git (elm.common.git.publish), on throwaway repositories: a bare "GitHub"
 remote, a "laptop" clone that pushes code and its own runs, and a "cluster" clone where jobs write runs."""
 
 import subprocess
 
 import pytest
 
-from elm.common import git_cli, publish, upstream
+from elm.common import upstream
+from elm.common.git import git_cli, publish
 
-from .conftest import index_of, remote_files, sh, write_run
+from ..conftest import index_of, remote_files, sh, write_run
 
 
 def no_jobs(repo):

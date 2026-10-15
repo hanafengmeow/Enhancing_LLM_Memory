@@ -44,11 +44,7 @@ SOFT_LINES, HARD_LINES, SOFT_FILES = 300, 1000, 10
 # Files allowed past the hard limit, with the reason. Empty: no file is that long.
 LONG_FILES_ALLOWED: dict[str, str] = {}
 # Folders allowed past the soft file limit, with the reason (done.md: a new warning is split away or explained here).
-BIG_FOLDERS_ALLOWED = {
-    "src/elm/common": "11 files since runs.py was split into runs, upstream and index (2026-10-14); moving git_cli.py and "
-                      "publish.py (the cluster's git workflow) into common/publishing/ waits for the user's OK",
-    "tests/common": "the mirror of src/elm/common, plus conftest.py",
-}
+BIG_FOLDERS_ALLOWED: dict[str, str] = {}
 FORBIDDEN_NAMES = {"utils.py", "helpers.py", "misc.py", "common2.py"}
 NUMBERED = re.compile(r"(^\d)|(step\d)", re.IGNORECASE)
 

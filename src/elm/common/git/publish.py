@@ -27,8 +27,8 @@ from pathlib import Path
 
 from .git_cli import (BRANCH, PUSH_PART_BYTES, REMOTE, GitError, check_clone_state, commit, git, git_paths,
                       is_pushed, operation_in_progress, push_in_parts, repo_lock, tracked_changes)
-from .runs import RUN_CARD, is_finished, read_run_card
-from .upstream import NOT_IN_GIT_FILE, write_not_in_git
+from ..runs import RUN_CARD, is_finished, read_run_card
+from ..upstream import NOT_IN_GIT_FILE, write_not_in_git
 
 PublishError = GitError   # a git step failed or the clone cannot be published as it is; nothing was pushed
 

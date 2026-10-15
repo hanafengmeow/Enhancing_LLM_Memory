@@ -42,6 +42,7 @@ Enhancing_LLM_Memory/
 ├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
 │   ├── common/              settings and paths, run folders, file helpers
+│   │   └── git/             the git side of the runs: the git command line and how finished runs reach GitHub
 │   ├── llm/                 talking to a model: loading, batched generation and scoring, hidden states, steering hook, chat template, OpenRouter
 │   ├── authorship/          the task: papers, questions/, distractors/, metrics/
 │   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer, evaluate

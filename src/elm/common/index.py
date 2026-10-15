@@ -1,5 +1,5 @@
 """data/INDEX.md: one row per run, rebuilt in full from every run.json under data/runs/ whenever a run card is
-written (runs.write_run_card) and when common/publish.py merges two clones' runs. Never edited by hand."""
+written (runs.write_run_card) and when common/git/publish.py merges two clones' runs. Never edited by hand."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from .files import write_text_atomic
-from .git_cli import tracked_files
+from .git.git_cli import tracked_files
 from .runs import RUN_CARD, runs_root
 
 INDEX_FILE = "INDEX.md"

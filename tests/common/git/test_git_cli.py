@@ -1,4 +1,4 @@
-"""The git command line for publishing (elm.common.git_cli): the lock, commits of given paths, the
+"""The git command line for publishing (elm.common.git.git_cli): the lock, commits of given paths, the
 fast-forward check and the unfinished-operation check, on a throwaway repository."""
 
 import os
@@ -7,9 +7,9 @@ import time
 
 import pytest
 
-from elm.common import git_cli
+from elm.common.git import git_cli
 
-from .conftest import sh
+from ..conftest import sh
 
 
 @pytest.fixture()

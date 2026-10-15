@@ -1,4 +1,4 @@
-"""Commit and push run results from the cluster clone (src/elm/common/publish.py; docs/cluster.md e).
+"""Commit and push run results from the cluster clone (src/elm/common/git/publish.py; docs/cluster.md e).
 
     python scripts/cluster/push_results.py --job [--label TEXT]   the end of job.sh: the runs listed in $ELM_JOB_RUNS
     python scripts/cluster/push_results.py --sync                 a login node with no job of ours queued or
@@ -15,7 +15,8 @@ import os
 import signal
 import sys
 
-from elm.common import index, publish, runs
+from elm.common import index, runs
+from elm.common.git import publish
 from elm.common.config import ROOT
 
 
@@ -33,7 +34,7 @@ def main() -> int:
             print(f"{ref}: {why}")
         return 0
     # A time limit, scancel or job.sh's timeout sends SIGTERM: leave through SystemExit, so the lock in .git/ is
-    # released and an unfinished rebase is aborted (the finally and except blocks of common/publish.py run).
+    # released and an unfinished rebase is aborted (the finally and except blocks of common/git/publish.py run).
     signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     try:
         if a.job:

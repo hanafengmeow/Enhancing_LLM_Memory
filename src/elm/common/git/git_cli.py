@@ -1,4 +1,4 @@
-"""The git command line, for publishing results from a clone (common/publish.py): every call without a
+"""The git command line, for publishing results from a clone (common/git/publish.py): every call without a
 prompt (GIT_TERMINAL_PROMPT=0, GIT_EDITOR=true, so nothing waits in a batch job), a lock folder in .git/
 that keeps two jobs from running git at once, a refusal while the clone is in the middle of something (an
 unfinished rebase, a left index.lock), a commit of exactly the given paths, fast-forward pushes of at most

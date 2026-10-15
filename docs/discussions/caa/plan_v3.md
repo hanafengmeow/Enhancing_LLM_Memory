@@ -510,8 +510,9 @@ tolerances of base.yaml `batching` (the speed test, docs/runs/caa_v3.md).
 Decided on 2026-10-15 (user): screen B's bar, like every cell statistic, counts only the controls a setting counts
 against (every random direction and the shuffled vectors of its own method, section 1.6); the excluded papers (a = 2)
 get no test part, and the pooled result says which papers it covers (section 8).
-Still open (2026-10-15): what the last scored name of a list holds (the ";" before "et al." or the end-of-turn token:
-position 8 of 29 papers compares different tokens, audit LAB-M10).
+Also decided on 2026-10-15 (user): the last scored name of a list keeps what follows it (the ";" before "et al." or
+the end-of-turn token), although position 8 of 29 papers then compares different tokens (audit LAB-M10): changing it
+would change every margin for a small effect on margin_all, the mean over 8 positions.
 Still open: the tolerance values for the guards (prereg.md, after tuning); the proxy-check thresholds (0.5, top 4
 / top 2) if the user wants other numbers.
 

@@ -39,7 +39,7 @@ RUN_CARD = "run.json"
 # The values of run.json ``status``: started (being written), partial (stopped short), complete (never rewritten).
 STARTED, PARTIAL, COMPLETE = "started", "partial", "complete"
 RUN_DATE_ENV = "ELM_RUN_DATE"   # set by scripts/cluster/submit.sh: every task of a job array continues the same run
-JOB_RUNS_ENV = "ELM_JOB_RUNS"   # set by scripts/cluster/job.sh: a file listing the runs the job wrote (common/publish.py)
+JOB_RUNS_ENV = "ELM_JOB_RUNS"   # set by scripts/cluster/job.sh: a file listing the runs the job wrote (common/git/publish.py)
 CLAIMS_FOLDER = ("cache", "claims")   # under data/: the claims on runs being written (git-ignored, never a result)
 
 
@@ -288,7 +288,7 @@ def segments_with(card: dict, prov: dict, now: str) -> list[dict]:
 
 def note_job_run(run_dir: str | Path) -> None:
     """Inside a cluster job ($ELM_JOB_RUNS set by job.sh): add the run's reference to that file, once, so
-    the job commits exactly the runs it wrote (common/publish.py)."""
+    the job commits exactly the runs it wrote (common/git/publish.py)."""
     target = os.environ.get(JOB_RUNS_ENV)
     if not target:
         return
