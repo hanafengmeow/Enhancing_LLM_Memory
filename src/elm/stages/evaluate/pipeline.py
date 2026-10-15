@@ -33,7 +33,7 @@ import pandas as pd
 
 from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
-from ...common.config import ConfigError, check_keys, load_config, load_experiment
+from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config
 from ...common.files import sha256_file
 from ..label.results import EXCLUDED, GROUP_COLUMN, TARGET, load_labels
 from ..split.results import TEST, require_split, split_file
@@ -59,12 +59,9 @@ def check_experiment(experiment: str | Path | None) -> None:
     ``grid`` and the proxy rule's keys in ``grid.proxy`` (common.config.check_keys and proxy.read_rule;
     ConfigError names the unknown or missing keys). Without it a typo such as ``n_bootstraps`` would run with
     the base.yaml value unnoticed."""
-    if not experiment:
-        return
-    exp = load_experiment(experiment, STAGE)
-    check_keys(exp, TOP_KEYS, f"{experiment} (an experiment of the evaluate stage)")
-    grid = check_keys(exp.get("grid"), GRID_KEYS, f"grid of {experiment}")
-    read_rule(grid.get("proxy"), f"grid.proxy of {experiment}")
+    exp = check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "grid": GRID_KEYS})
+    if exp:
+        read_rule((exp.get("grid") or {}).get("proxy"), f"grid.proxy of {experiment}")
 
 
 def stats_settings(grid: dict | None) -> tuple[dict, dict | None]:
@@ -94,8 +91,8 @@ def check_same_split(run_dirs: list[Path], split_tag: str, split_sha256: str, la
         if name != split_tag:
             raise runs.UpstreamError(f"steer run {ref} was made on split {name!r}, not {split_tag!r}: its papers' parts and groups "
                                      "are another split's")
-        if s.get("split_sha256") != split_sha256:
-            raise runs.UpstreamError(f"steer run {ref} records split {split_tag!r} with sha256 {str(s.get('split_sha256'))[:12]}, but its "
+        if upstream.split_sha256_of(d) != split_sha256:
+            raise runs.UpstreamError(f"steer run {ref} records split {split_tag!r} with sha256 {str(upstream.split_sha256_of(d))[:12]}, but its "
                                      f"split.csv now has {split_sha256[:12]}: the run read another split file")
         label = s.get("label_run")
         if label and runs.run_ref(runs.resolve_run(label)) != label_ref:

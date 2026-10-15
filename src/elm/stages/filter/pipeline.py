@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 
 from ...common import runs
-from ...common.config import ConfigError, check_keys, load_experiment, model_spec
+from ...common.config import ConfigError, check_experiment as check_experiment_file, model_spec
 from .results import BINS_FILE, GROUPS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, is_measure_run, list_runs
 
 OLD_REBUILT_FILES = (GROUPS_FILE, BINS_FILE, "README.md")   # compared by rebuild_check; the summaries are the two CSVs
@@ -107,12 +107,7 @@ def check_experiment(experiment: str | Path | None, grid_keys) -> None:
     """The experiment file (if any) holds only keys this entry point reads: TOP_KEYS at the top level,
     PAPERS_KEYS in ``papers`` and ``grid_keys`` in ``grid`` (common.config.check_keys; ConfigError names the
     unknown keys). Without it a typo such as ``mc_batch_sise`` would run with the base.yaml value unnoticed."""
-    if not experiment:
-        return
-    exp = load_experiment(experiment, STAGE)
-    check_keys(exp, TOP_KEYS, f"{experiment} (an experiment of the filter stage)")
-    check_keys(exp.get("papers"), PAPERS_KEYS, f"papers of {experiment}")
-    check_keys(exp.get("grid"), grid_keys, f"grid of {experiment}")
+    check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "papers": PAPERS_KEYS, "grid": grid_keys})
 
 
 def run_openrouter(models: list[str], limit: int | None = None, tag: str | None = None,

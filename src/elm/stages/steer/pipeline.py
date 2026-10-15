@@ -36,7 +36,7 @@ from tqdm import tqdm
 
 from ...authorship.questions.open import open_messages
 from ...common import runs, upstream
-from ...common.config import ConfigError, check_keys, load_config, load_experiment, model_spec
+from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config, model_spec
 from ...common.files import iter_jsonl_resume, jsonl_line, sha256_file
 from ...llm.chat import render_chat
 from ..evaluate.results import load_prereg
@@ -44,12 +44,11 @@ from ..filter.results import is_measure_run, load_own_first_names
 from ..label.results import TARGET
 from ..prepare.results import load_candidates
 from ..split.results import TEST, TUNE, papers_of, require_split, split_file
-from ..vectors import results as vector_runs
 from .generate import answer_rows, first_name_rows, rerun_budget
 from .keep import TOP, check_keep, keep_rule, keep_settings
 from .report import summarize
 from .results import (ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, load_kept_settings,
-                      load_split_sha256, load_summary, load_vectors_runs)
+                      load_summary, load_vectors_runs)
 from .score import score_paper
 from .settings import Directions, Setting, baseline_dict, expand_grid, load_directions, merge_grid, steer_defaults
 from .shards import ScoreStore
@@ -61,8 +60,7 @@ PAPERS_KEYS = ("parts", "groups", "limit")
 
 def check_experiment(experiment: str | Path | None) -> None:
     """The experiment file (if any) holds only TOP_KEYS (its sections are checked where they are read)."""
-    if experiment:
-        check_keys(load_experiment(experiment, STAGE), TOP_KEYS, f"{experiment} (an experiment of the steer stage)")
+    check_experiment_file(experiment, STAGE, {None: TOP_KEYS})
 
 
 def own_first_names(filter_run: str | Path | None) -> dict[str, str]:
@@ -96,10 +94,10 @@ def check_chain(split_sha: str, vectors_runs: list[str], from_dir: Path | None) 
     continued took its papers from the same split and pushed the same vectors runs; else UpstreamError (a setting
     id of another chain would name another vector, its build papers could be this run's tune or test papers)."""
     for ref in vectors_runs:
-        if vector_runs.load_split_sha256(ref) != split_sha:
+        if upstream.split_sha256_of(ref) != split_sha:
             raise runs.UpstreamError(f"vectors run {ref} was built from another split than this run's papers (split_sha256 differs)")
     if from_dir is not None:
-        if load_split_sha256(from_dir) != split_sha:
+        if upstream.split_sha256_of(from_dir) != split_sha:
             raise runs.UpstreamError(f"the run continued, {runs.run_ref(from_dir)}, took its papers from another split")
         if _refs(load_vectors_runs(from_dir)) != _refs(vectors_runs):
             raise runs.UpstreamError(f"the run continued, {runs.run_ref(from_dir)}, pushed the vectors runs "
@@ -195,7 +193,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     kept settings, ``base_settings``); ``from_run``: the steer run this run continues; ``filter_run``: the filter
     run with the model's own first names (score mode); ``prereg``: the pre-registration file (the test part).
     Every check that needs no model comes before the model is loaded."""
-    from ...llm.loading import load_model, model_identity
+    from ...llm.loading import IDENTITY_KEYS, load_model, model_identity
 
     check_experiment(experiment)
     scfg, cfg = steer_defaults(), load_config()
@@ -242,7 +240,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     settings_card = {"step": STAGE, "mode": mode, "model": hf_id, "split_tag": split_tag, "vectors_runs": vectors_runs,
                      "from_run": from_run, "filter_run": filter_run, "grid": grid, "papers": papers, "parts": parts, "limit": limit,
                      "keep": rule, "defaults": scfg, "split_sha256": split_sha, "prereg": prereg_entry}
-    runs.check_settings(run_dir, settings_card, ignore=tuple(model_identity(None, None)))   # the identity: once loaded
+    runs.check_settings(run_dir, settings_card, ignore=IDENTITY_KEYS)   # the identity: once loaded
     print(f"[steer] mode {mode}: {len(settings)} settings ({sum(not s.is_control for s in settings)} real) x {len(chosen)} papers "
           f"-> {len(settings) * len(chosen)} measurements, plus the baseline")
 

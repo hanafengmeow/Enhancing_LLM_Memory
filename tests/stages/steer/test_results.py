@@ -72,8 +72,8 @@ def test_loaders(tmp_dir):
     assert tuple(results.load_summary(tmp_dir, "score").columns) == results.SUMMARY_COLUMNS
     assert results.load_kept_settings(tmp_dir)["settings"][0]["kind"] == "real" and results.run_mode(tmp_dir) == "score"
     assert results.load_from_run(tmp_dir) == "steer/earlier" and results.load_from_run(tmp_dir / "nowhere") is None
-    assert results.load_vectors_runs(tmp_dir) == ["vectors/caa/a"] and results.load_split_sha256(tmp_dir) == "abc"
-    assert results.load_vectors_runs(tmp_dir / "nowhere") == [] and results.load_split_sha256(tmp_dir / "nowhere") is None
+    assert results.load_vectors_runs(tmp_dir) == ["vectors/caa/a"]
+    assert results.load_vectors_runs(tmp_dir / "nowhere") == []
     assert results.list_shards(tmp_dir / "nowhere") == [] and results.load_scores(tmp_dir / "nowhere").empty
 
 

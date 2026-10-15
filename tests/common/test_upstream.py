@@ -37,3 +37,13 @@ def test_check_upstream_refuses_a_run_whose_big_files_did_not_come_with_it(tmp, 
         (run / name).write_text("{}\n", encoding="utf-8")                # copied from the cluster
     assert upstream.check_upstream(run, "qwen3-32b") == run
     assert not list(run.glob(".*.tmp")) and not list(tmp.glob(".*.tmp"))   # atomic writes leave nothing behind
+
+
+def test_the_split_a_run_was_made_on(tmp_path):
+    """The one reader of a run's split.csv sha256 (settings.split_sha256), behind the vectors, steer and evaluate
+    stages' refusal of an upstream run made on another split."""
+    import json
+    assert upstream.split_sha256_of(tmp_path) is None
+    (tmp_path / "run.json").write_text(json.dumps({"settings": {"split_sha256": "abc"}}), encoding="utf-8")
+    assert upstream.split_sha256_of(tmp_path) == "abc"
+

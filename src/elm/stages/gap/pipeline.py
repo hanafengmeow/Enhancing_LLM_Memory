@@ -16,10 +16,11 @@ from pathlib import Path
 
 from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
-from ...common.config import ConfigError, check_keys, load_experiment, model_spec
+from ...common.config import ConfigError, check_experiment as check_experiment_file, model_spec
 from ..filter.results import load_own_first_names
 from ..prepare.results import load_candidates
-from .candidates import IDENTITY_KEYS, batch_size_of, candidates_settings, check_run, input_hashes, score_candidates
+from ...llm.loading import IDENTITY_KEYS
+from .candidates import batch_size_of, candidates_settings, check_run, input_hashes, score_candidates
 from .results import STAGE
 
 # The keys of an experiment file this stage reads (config/experiments/README.md), per level; any other key is
@@ -34,12 +35,7 @@ def check_experiment(experiment: str | Path | None) -> None:
     in ``papers`` and GRID_KEYS in ``grid`` (common.config.check_keys; ConfigError names the unknown keys).
     Without it, a typo such as ``batch_sise`` would run with the base.yaml value unnoticed, and a key of the
     old path (``split``, ``answers_run``) would be silently ignored."""
-    if not experiment:
-        return
-    exp = load_experiment(experiment, STAGE)
-    check_keys(exp, TOP_KEYS, f"{experiment} (an experiment of the gap stage)")
-    check_keys(exp.get("papers"), PAPERS_KEYS, f"papers of {experiment}")
-    check_keys(exp.get("grid"), GRID_KEYS, f"grid of {experiment}")
+    check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "papers": PAPERS_KEYS, "grid": GRID_KEYS})
 
 
 def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | None = None,

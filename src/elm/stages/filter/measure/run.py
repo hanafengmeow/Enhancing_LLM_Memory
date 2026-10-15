@@ -35,7 +35,7 @@ from ....common.config import ConfigError, check_keys, load_config, prompt_path
 from ....common.files import jsonl_line, read_jsonl, read_jsonl_resume, sha256_file, spaced_indexes
 from ....llm.chat import render_chat, thinking_of
 from ....llm.generation import generate_batch
-from ....llm.loading import model_identity
+from ....llm.loading import IDENTITY_KEYS, model_identity
 from ...prepare.results import (KIND_COAUTHOR, KIND_TEAM, KIND_TEAM_B, load_mc_coauthor, load_mc_team, load_mc_team_b,
                                 mc_coauthor_file, mc_team_b_file, mc_team_file, papers_file)
 from ..results import MC_FILE, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
@@ -50,7 +50,6 @@ RESULT_FILES = (OPEN_FILE, MC_FILE, NOISE_FILE)
 # The batch sizes change no answer the run keeps (batched = unbatched is tested), so they may change while
 # every result file is still empty (a crash before the first row, e.g. out of GPU memory); never afterwards.
 BATCH_KEYS = ("batch_size", "mc_batch_size", "noise_batch_size")
-IDENTITY_KEYS = ("model_revision", "chat_template_sha256")    # llm/loading.model_identity: known once loaded
 
 # The multiple-choice kinds: the loader and the file of their items in data/prepared/. A kind is asked for the
 # papers that have an item (team: every paper; team_b: the second draw's sample; coauthor: the papers that can

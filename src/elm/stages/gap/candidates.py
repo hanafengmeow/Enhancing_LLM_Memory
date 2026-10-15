@@ -28,7 +28,7 @@ from ...common import runs
 from ...common.config import ConfigError, load_config, prompt_path
 from ...common.files import iter_jsonl_resume, jsonl_line, sha256_file
 from ...llm.chat import render_chat
-from ...llm.loading import model_identity
+from ...llm.loading import IDENTITY_KEYS, model_identity
 from ...llm.scoring import candidate_logprobs
 from ..prepare.results import candidates_file, papers_file
 from .report import summarize_candidates
@@ -36,7 +36,6 @@ from .results import CANDIDATE_LOGP_FILE, CANDIDATES_MODE, STAGE, candidate_text
 
 # The settings only a loaded model can fill (weights revision, chat-template hash): the keys of the owner,
 # llm/loading.model_identity, which a model built in memory (None) gives without loading anything.
-IDENTITY_KEYS = tuple(model_identity(None, None))
 
 
 def batch_size_of(value: int | None) -> int:

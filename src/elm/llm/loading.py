@@ -112,6 +112,9 @@ def weights_revision(name_or_path: str | None) -> str | None:
     raise ModelIdentityError(f"{folder} holds neither {' nor '.join(REVISION_FILES)}: which weights were loaded is unknown")
 
 
+IDENTITY_KEYS = ("model_revision", "chat_template_sha256")   # the keys of model_identity: known only once the model is loaded
+
+
 def model_identity(model, tokenizer) -> dict:
     """What says exactly which weights and which chat template a run used (plan_v3_code.md section 1,
     principle 4): ``model_revision`` (``weights_revision`` of the name the model was loaded by: the commit
@@ -122,5 +125,5 @@ def model_identity(model, tokenizer) -> dict:
     template = getattr(tokenizer, "chat_template", None)
     if isinstance(template, dict):                       # several named templates: hash them in a fixed order
         template = "\n".join(f"{k}\n{v}" for k, v in sorted(template.items()))
-    return {"model_revision": weights_revision(getattr(model, "name_or_path", None)),
-            "chat_template_sha256": hashlib.sha256(template.encode("utf-8")).hexdigest() if template else None}
+    revision = weights_revision(getattr(model, "name_or_path", None))
+    return dict(zip(IDENTITY_KEYS, (revision, hashlib.sha256(template.encode("utf-8")).hexdigest() if template else None)))

@@ -9,6 +9,7 @@ from pathlib import Path
 from .files import write_text_atomic
 from .runs import COMPLETE, UpstreamError, model_slug, read_run_card, resolve_run
 
+SPLIT_SHA_SETTING = "split_sha256"   # every run made on a split records the sha256 of its split.csv under this setting
 NOT_IN_GIT_FILE = "not_in_git.txt"   # a run's files too big for git (common/publish.py writes it, check_upstream reads it)
 NOT_IN_GIT_HEADER = ("# Files of this run that are not in git (GitHub refuses files over 100 MB). They are in the\n"
                      "# cluster's clone; upstream.check_upstream refuses this run wherever one of them is missing.\n")
@@ -57,3 +58,9 @@ def write_not_in_git(run_dir: str | Path, entries: list[tuple[str, int]]) -> Pat
     known = {**files_not_in_git(run_dir), **{name: str(n) for name, n in entries}}
     write_text_atomic(f, NOT_IN_GIT_HEADER + "".join(f"{k}\t{v}\n" for k, v in sorted(known.items())))
     return f
+
+
+def split_sha256_of(run: str | Path) -> str | None:
+    """The sha256 of the split.csv a run took its papers from (its run.json settings), or None: the one reader behind
+    every stage's refusal of an upstream run made on another split (data.md: upstream runs agree with each other)."""
+    return ((read_run_card(resolve_run(run)) or {}).get("settings") or {}).get(SPLIT_SHA_SETTING)

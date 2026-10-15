@@ -64,12 +64,6 @@ def test_build_false_lists_and_the_papers_of_the_build_texts(tmp_path):
     assert results.load_build_text_papers(tmp_path) == {"p1", "p2", "t9"}
 
 
-def test_the_split_a_run_was_built_from(tmp_path):
-    assert results.load_split_sha256(tmp_path) is None
-    (tmp_path / "run.json").write_text(json.dumps({"settings": {"split_sha256": "abc"}}), encoding="utf-8")
-    assert results.load_split_sha256(tmp_path) == "abc"
-
-
 def test_the_tables_load_without_torch():
     """Audit STR-S11: the evaluate stage runs on a laptop without torch and reads this module's tables, so the
     module imports torch only inside the functions that read or write a tensor file."""

@@ -21,7 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from ...common.files import read_jsonl
-from ...common.runs import read_run_card, resolve_run
+from ...common.runs import resolve_run
 
 STAGE = "vectors"
 
@@ -161,7 +161,3 @@ def load_build_text_papers(run: str | Path) -> set[str]:
     return {r["paper_id"] for r in records if r["lists"]} | {s for r in records for s in r["sources"]}
 
 
-def load_split_sha256(run: str | Path) -> str | None:
-    """The sha256 of the split.csv the run was built from (its run.json settings), or None: the steer stage
-    refuses vectors runs of another split."""
-    return ((read_run_card(resolve_run(run)) or {}).get("settings") or {}).get("split_sha256")

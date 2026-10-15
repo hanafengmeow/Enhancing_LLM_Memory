@@ -31,7 +31,7 @@ from pathlib import Path
 
 from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
-from ...common.config import ConfigError, check_keys, load_config, load_experiment, model_spec
+from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config, model_spec
 from ...common.files import sha256_file, spaced_indexes, write_jsonl
 from ..label.results import CONTROL, STRONG, TARGET, load_labels
 from ..prepare.results import load_mc_team
@@ -45,7 +45,7 @@ from .negatives import (MEASURE_ITEMS, N_FALSE, NEGATIVES, bin_distance_summary,
 from .norms import typical_norm_table
 from .report import finish, write_manifest, write_table
 from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, REAL, SHUFFLED, SHUFFLED_AGGREGATION, STAGE, TYPICAL_NORM_FILE,
-                      load_split_sha256, load_vectors, manifest_rows, save_vector)
+                      load_vectors, manifest_rows, save_vector)
 
 # The keys a vectors experiment file may hold (common/config.check_keys; load_experiment checks only the global list).
 TOP_KEYS = ("description", "stage", "model", "tag", "split", "label_run", "vectors_runs", "papers", "grid")
@@ -58,12 +58,7 @@ VECTOR_KEYS = ("method", "negatives", "aggregations", "wmean_taus", "wmean_min_s
 def check_experiment(experiment: str | Path | None) -> None:
     """The experiment file (if any) holds only keys this stage reads: TOP_KEYS at the top level, PAPERS_KEYS in
     ``papers`` and VECTOR_KEYS in ``grid`` (ConfigError names the unknown keys)."""
-    if not experiment:
-        return
-    exp = load_experiment(experiment, STAGE)
-    check_keys(exp, TOP_KEYS, f"{experiment} (an experiment of the vectors stage)")
-    check_keys(exp.get("papers"), PAPERS_KEYS, f"papers of {experiment}")
-    check_keys(exp.get("grid"), VECTOR_KEYS, f"grid of {experiment}")
+    check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "papers": PAPERS_KEYS, "grid": VECTOR_KEYS})
 
 
 def run_settings_of(grid: dict | None) -> dict:
@@ -97,7 +92,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
     run (the default); ``compare_runs``: other vectors runs of the same split whose vectors are compared with
     this run's (cosines between methods); ``grid``: the experiment's grid, this run's values for base.yaml ->
     vectors. Everything that needs no model is checked before the model is loaded."""
-    from ...llm.loading import load_model, model_identity
+    from ...llm.loading import IDENTITY_KEYS, load_model, model_identity
 
     check_experiment(experiment)
     cfg = load_config()
@@ -116,7 +111,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
     others = []
     for ref in compare_runs or []:
         other_dir = upstream.check_upstream(ref, spec["name"], smoke)
-        if load_split_sha256(other_dir) != split_sha:
+        if upstream.split_sha256_of(other_dir) != split_sha:
             raise runs.UpstreamError(f"vectors run {ref} was built from another split than {split_tag!r} (split_sha256 differs): "
                                      "its vectors cannot be compared with this run's")
         others.append((ref, load_vectors(other_dir)))
@@ -154,7 +149,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
     settings = {"step": STAGE, "model": hf_id, "method": method, "split_tag": split_tag, "label_run": runs.run_ref(label_dir),
                 "limit": limit, "split_sha256": split_sha, "position": module.POSITION, "seed": int(cfg["seed"]),
                 **{k: vcfg[k] for k in VECTOR_KEYS if k != "method"}}
-    identity_keys = tuple(model_identity(None, None))      # the settings only the loaded model can give
+    identity_keys = IDENTITY_KEYS                          # the settings only the loaded model can give
     runs.check_settings(run_dir, settings, ignore=identity_keys)
 
     print(f"loading {hf_id} ...")

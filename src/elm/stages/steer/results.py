@@ -170,9 +170,6 @@ def load_vectors_runs(run: str | Path) -> list[str]:
     return list(_setting(run, "vectors_runs") or [])
 
 
-def load_split_sha256(run: str | Path) -> str | None:
-    """The sha256 of the split.csv the run took its papers from (its settings), or None."""
-    return _setting(run, "split_sha256")
 
 
 def run_mode(run: str | Path) -> str:

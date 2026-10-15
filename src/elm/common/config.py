@@ -92,6 +92,20 @@ def check_keys(section: dict | None, allowed, where: str) -> dict:
     return section
 
 
+def check_experiment(experiment: str | Path | None, stage: str, sections: dict) -> dict:
+    """The experiment file (if any), loaded for ``stage`` and checked level by level before anything else runs:
+    ``sections`` maps a section (None = the top level, "papers", "grid", ...) to the keys the stage reads there
+    (check_keys; ConfigError names the unknown keys). The one check behind every stage's experiment file, so a
+    typo such as ``mc_batch_sise`` never runs with the base.yaml value unnoticed. {} without a file."""
+    if not experiment:
+        return {}
+    exp = load_experiment(experiment, stage)
+    for section, keys in sections.items():
+        where = f"{experiment} (an experiment of the {stage} stage)" if section is None else f"{section} of {experiment}"
+        check_keys(exp if section is None else exp.get(section), keys, where)
+    return exp
+
+
 def path(key: str) -> Path:
     """A path from base.yaml -> paths, resolved against the project root."""
     p = Path(load_config()["paths"][key])
