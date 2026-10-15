@@ -13,6 +13,7 @@ import torch
 
 PAD_SIDES = ("left", "right")
 TURN_START_TOKEN = "<|im_start|>"     # opens every turn of the Qwen chat template; the assistant's is the last one
+TURN_END_TOKEN = "<|im_end|>"         # closes every turn: an answer that ends as the template asks stops at it
 
 
 def token_ids(tokenizer, text: str) -> list[int]:
