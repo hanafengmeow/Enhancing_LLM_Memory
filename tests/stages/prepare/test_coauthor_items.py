@@ -1,15 +1,10 @@
 """The coauthor items (elm.stages.prepare.coauthor_items): one item per paper that can have one, the Williams
-orders of the team kind, the true list first, the reasons for the papers left out; and the real papers with
---limit (skipped while data/prepared/coauthors.jsonl is not unpacked)."""
-
-import json
-
-import pytest
+orders of the team kind, the true list first, the reasons for the papers left out. The real papers (with
+--limit, against the lines of data/prepared/mc_coauthor.jsonl) are tested with the entry point,
+tests/stages/prepare/test_pipeline.py."""
 
 from elm.authorship.names import FORMAT
-from elm.stages.prepare.coauthor_items import (COAUTHOR_ITEM_KEYS, KIND, MC_COAUTHOR_FILE, build_coauthor_items,
-                                               write_coauthor_items)
-from elm.stages.prepare.results import coauthors_file
+from elm.stages.prepare.coauthor_items import COAUTHOR_ITEM_KEYS, KIND, build_coauthor_items
 from elm.stages.prepare.team_items import ORDERS
 
 
@@ -35,13 +30,3 @@ def test_items_and_the_reasons_for_the_rest():
     assert tuple(it) == COAUTHOR_ITEM_KEYS and it["kind"] == KIND == "coauthor" and it["format"] == FORMAT
     assert it["correct_index"] == 0 and it["options"][0] == ["A. One", "B. Two", "C. Three"]
     assert it["orders"] == [list(o) for o in ORDERS] and sorted(it["swapped_in"]) == ["X. Ex", "Y. Why", "Z. Zed"]
-
-
-@pytest.mark.skipif(not coauthors_file().exists(), reason="data/prepared/coauthors.jsonl is not unpacked")
-def test_real_papers_with_limit(tmp_dir):
-    path = write_coauthor_items(limit=60, out_dir=tmp_dir)
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-    assert path.name == MC_COAUTHOR_FILE and 0 < len(rows) <= 60
-    for r in rows:
-        pos = r["swap_position"] - 1
-        assert all(o[:pos] + o[pos + 1:] == r["options"][0][:pos] + r["options"][0][pos + 1:] for o in r["options"][1:])

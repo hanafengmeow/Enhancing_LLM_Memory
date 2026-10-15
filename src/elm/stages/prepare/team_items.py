@@ -33,14 +33,11 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from pathlib import Path
 
 from ...authorship.distractors import REAL_TEAM
 from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, draw_order, make_pool
 from ...authorship.names import FORMAT, LIST_CAP, initial_surname, scored_names
-from ...authorship.papers import load_candidate_papers, mc_file_name
-from ...common.config import load_config, prepared_dir
-from ...common.files import spaced_indexes, write_jsonl
+from ...authorship.papers import mc_file_name
 
 KIND = "team"
 KIND_B = "team_b"                      # the second, independent draw of the false lists (a seeded sample of papers)
@@ -159,34 +156,6 @@ def build_team_b_items(all_papers: list[dict], sample: list[dict], first_draw: d
         }
     items = [built[p["paper_id"]] for p in sample if built[p["paper_id"]] is not None]
     return items, [p["paper_id"] for p in sample if built[p["paper_id"]] is None]
-
-
-def write_team_items(limit: int | None = None, out_dir: str | Path | None = None) -> list[Path]:
-    """Build and write mc_team.jsonl and candidates.jsonl (data/prepared/, or ``out_dir``) for every
-    paper of papers_9108.csv, or for ``limit`` papers evenly spaced through it, and mc_team_b.jsonl for
-    the second draw's sample of them (base.yaml -> prepare.second_draw; left out without that key);
-    prints a report."""
-    cfg = load_config()
-    bins, seed = cfg["prepare"]["bins"], int(cfg["seed"])
-    papers = load_candidate_papers()
-    chosen = [papers[i] for i in spaced_indexes(len(papers), limit)]
-    items, candidates, skipped = build_team_items(papers, chosen, bins, seed)
-    out_dir = Path(out_dir) if out_dir else prepared_dir()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    written = [write_jsonl(out_dir / MC_TEAM_FILE, items), write_jsonl(out_dir / CANDIDATES_FILE, candidates)]
-    print_report(items, candidates, skipped, len(chosen))
-    second = cfg["prepare"].get("second_draw")
-    if second:
-        first_draw = {it["paper_id"]: it for it in items}
-        sample = second_draw_sample([p for p in chosen if p["paper_id"] in first_draw], bins,
-                                    int(second["n_papers"]), int(second["seed"]))
-        items_b, skipped_b = build_team_b_items(papers, sample, first_draw, bins, int(second["seed"]))
-        written.append(write_jsonl(out_dir / MC_TEAM_B_FILE, items_b))
-        print_report_b(items_b, skipped_b, sample, bins, second)
-    print("written:")
-    for p in written:
-        print(f"  {p}")
-    return written
 
 
 def print_report_b(items: list[dict], skipped: list[str], sample: list[dict], bins: list[str], second: dict) -> None:

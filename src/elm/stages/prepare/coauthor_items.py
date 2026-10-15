@@ -13,14 +13,11 @@ colleague of the first author). Missing items leave that mark empty; they never 
 from __future__ import annotations
 
 from collections import Counter
-from pathlib import Path
 
 from ...authorship.distractors import COAUTHOR
 from ...authorship.distractors.coauthor import build
 from ...authorship.names import FORMAT
-from ...authorship.papers import load_candidate_papers, mc_file_name
-from ...common.config import load_config, prepared_dir
-from ...common.files import spaced_indexes, write_jsonl
+from ...authorship.papers import mc_file_name
 from .team_items import ORDERS
 
 KIND = COAUTHOR                           # "coauthor"
@@ -43,25 +40,6 @@ def build_coauthor_items(papers: list[dict], coauthors: dict[str, dict], seed: i
                       "orders": [list(o) for o in ORDERS], "format": FORMAT,
                       **{k: fields[k] for k in COAUTHOR_ITEM_KEYS[6:]}})
     return items, skipped
-
-
-def write_coauthor_items(limit: int | None = None, out_dir: str | Path | None = None) -> Path:
-    """Build and write mc_coauthor.jsonl (data/prepared/, or ``out_dir``) for every paper of papers_9108.csv,
-    or for ``limit`` papers evenly spaced through it; prints a report. Needs data/prepared/coauthors.jsonl
-    (in git as coauthors.jsonl.gz: ``gunzip -k`` it first)."""
-    from .results import coauthors_file, load_coauthors   # results.py imports this module's names
-    if not coauthors_file().exists():
-        raise FileNotFoundError(f"{coauthors_file()} is missing: unpack it first (gunzip -k {coauthors_file()}.gz)")
-    cfg = load_config()
-    papers = load_candidate_papers()
-    chosen = [papers[i] for i in spaced_indexes(len(papers), limit)]
-    items, skipped = build_coauthor_items(chosen, load_coauthors(), int(cfg["seed"]))
-    out_dir = Path(out_dir) if out_dir else prepared_dir()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = write_jsonl(out_dir / MC_COAUTHOR_FILE, items)
-    print_report(items, skipped, chosen)
-    print(f"written:\n  {path}")
-    return path
 
 
 def print_report(items: list[dict], skipped: Counter, chosen: list[dict]) -> None:

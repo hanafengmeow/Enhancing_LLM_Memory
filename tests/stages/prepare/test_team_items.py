@@ -1,20 +1,15 @@
 """The "team" items, their second draw (kind team_b) and the fast-score candidates
 (elm.stages.prepare.team_items): the Williams orders, a toy build, the stratified seeded sample, the second
-draw's lists never equal to the first draw's, and the real papers with --limit (skipped while
-data/prepared/ is empty)."""
+draw's lists never equal to the first draw's. The real papers (with --limit, and the byte-for-byte rebuild
+of data/prepared/) are tested with the entry point, tests/stages/prepare/test_pipeline.py."""
 
-import json
 from collections import Counter
-
-import pytest
 
 from elm.authorship.distractors.real_team import REUSE_CAP
 from elm.authorship.names import FORMAT
-from elm.authorship.papers import PAPERS_FILE
-from elm.common.config import load_config, prepared_dir
 from elm.stages.prepare.team_items import (
-    CANDIDATE_KEYS, CANDIDATES_FILE, KIND, KIND_B, MC_TEAM_B_FILE, MC_TEAM_FILE, N_CANDIDATES, N_FALSE, ORDERS,
-    TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS, build_team_b_items, build_team_items, second_draw_sample, write_team_items,
+    CANDIDATE_KEYS, KIND, KIND_B, N_FALSE, ORDERS, TEAM_B_ITEM_KEYS, TEAM_ITEM_KEYS, build_team_b_items,
+    build_team_items, second_draw_sample,
 )
 
 BINS = ["b0", "b1", "b2"]
@@ -162,31 +157,3 @@ def test_second_draw_lists_never_equal_the_first_draw_lists():
     items, _, _ = build_team_items(few, few, BINS, seed=42)
     items_b, skipped_b = build_team_b_items(few, few, {it["paper_id"]: it for it in items}, BINS, seed=42)
     assert items_b == [] and skipped_b == [p["paper_id"] for p in few]
-
-
-@pytest.mark.skipif(not (prepared_dir() / PAPERS_FILE).exists(), reason="data/prepared is empty")
-def test_write_team_items_on_five_real_papers(tmp_dir, capsys):
-    written = write_team_items(limit=5, out_dir=tmp_dir)
-    assert [p.name for p in written] == [MC_TEAM_FILE, CANDIDATES_FILE, MC_TEAM_B_FILE]
-    items = [json.loads(line) for line in (tmp_dir / MC_TEAM_FILE).read_text(encoding="utf-8").splitlines()]
-    cands = [json.loads(line) for line in (tmp_dir / CANDIDATES_FILE).read_text(encoding="utf-8").splitlines()]
-    assert len(items) == len(cands) == 5
-    for it, c in zip(items, cands):
-        assert tuple(it) == TEAM_ITEM_KEYS and tuple(c) == CANDIDATE_KEYS and it["paper_id"] == c["paper_id"]
-        assert c["n_lists"] == len(c["lists"]) == 1 + N_CANDIDATES and c["lists"][:4] == it["options"]
-        assert all(len(o) == len(it["options"][0]) for o in it["options"] if len(it["options"][0]) <= 8)
-        assert all((len(o) > 8) == (len(it["options"][0]) > 8) for o in it["options"]) or it["et_al_mismatch"]
-        assert len({tuple(lst) for lst in c["lists"]}) == c["n_lists"]
-    # the second draw: all five are sampled (fewer than n_papers), with new sources and lists
-    second = load_config()["prepare"]["second_draw"]
-    assert second["n_papers"] == 500 and second["seed"] == 42
-    items_b = [json.loads(line) for line in (tmp_dir / MC_TEAM_B_FILE).read_text(encoding="utf-8").splitlines()]
-    first = {it["paper_id"]: it for it in items}
-    assert [it["paper_id"] for it in items_b] == [it["paper_id"] for it in items]
-    for it in items_b:
-        a = first[it["paper_id"]]
-        assert tuple(it) == TEAM_B_ITEM_KEYS and it["kind"] == KIND_B and it["first_draw_sources"] == a["false_sources"]
-        assert not set(it["false_sources"]) & set(a["false_sources"])
-        assert not {tuple(o) for o in it["options"][1:]} & {tuple(o) for o in a["options"]}
-    out = capsys.readouterr().out
-    assert "papers: 5 | items: 5" in out and "second draw (kind team_b; n_papers 500, seed 42): sample 5 papers" in out

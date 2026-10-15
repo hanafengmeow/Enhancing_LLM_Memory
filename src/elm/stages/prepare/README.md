@@ -210,15 +210,26 @@ On the laptop (CPU). The MC questions need the old team's repo at `config/base.y
 .venv/bin/python scripts/prepare/fetch_collaborators.py          # co-authors from Semantic Scholar (network, resumable)
 .venv/bin/python scripts/prepare/build_collaborator_questions.py # mc_collaborator_swap.jsonl from the fetched co-authors
 .venv/bin/python scripts/prepare/fetch_coauthors.py              # co-authors WITHOUT a key (network, resumable): coauthors_cache/, coauthors.jsonl
-.venv/bin/python scripts/prepare/build_team_items.py             # plan v3: mc_team.jsonl + candidates.jsonl + mc_team_b.jsonl (a few minutes; --limit N --out-dir DIR for a test)
+.venv/bin/python scripts/prepare/build_team_items.py             # plan v3: mc_team.jsonl + candidates.jsonl + mc_team_b.jsonl (seconds; --limit N --out-dir DIR for a test)
+gunzip -k data/prepared/coauthors.jsonl.gz                        # once: the co-author summary is in git only compressed
+.venv/bin/python scripts/prepare/build_coauthor_items.py         # plan v3: mc_coauthor.jsonl (about two minutes; --limit N --out-dir DIR for a test)
+.venv/bin/python scripts/prepare/build_team_items.py --rebuild-check      # the refactor check: nothing is written into data/prepared/
+.venv/bin/python scripts/prepare/build_coauthor_items.py --rebuild-check
 ```
 
 `build_team_items.py` needs no network and not the old team's repo; it reads `papers_9108.csv` and
 prints how far the bins had to widen, how many items took a source over the reuse cap, how many could
 not keep "et al." uniform (`et_al_mismatch`), how many papers have fewer than 20 candidates, and the
 same for the second draw (its sample per bin). With `--limit N` the second draw samples from those N
-papers (all of them when N is below `n_papers`). Not run on the full data yet: data/prepared/ is
-rebuilt only when the user decides.
+papers (all of them when N is below `n_papers`). data/prepared/ is rebuilt only when the user decides.
+
+`--rebuild-check` (both plan-v3 builders; the refactor check of `.claude/rules/done.md`) builds the files
+into a temporary folder and prints, per file, whether it is byte-identical (sha256) to the file in
+data/prepared/ (or `--out-dir`), which is not touched; a file that differs ends the script with exit
+code 1. Run it before and after every change of the code that builds the items: a refactor must print
+"byte-identical" for every file. `tests/stages/prepare/test_pipeline.py` runs the team check on every
+test run (a few seconds) and checks 60 coauthor items against their lines of `mc_coauthor.jsonl` (the
+coauthor items are drawn per paper, so a subset gives the same lines).
 
 It is already done; running `build_questions.py` again gives the same files. To use a random
 sample instead of every paper, set `prepare.per_bin` in `config/base.yaml` to a number.
