@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import socket
 import tarfile
 from pathlib import Path
 
@@ -68,17 +69,27 @@ def sha256_file(file: str | Path) -> str:
     return h.hexdigest()
 
 
+def temp_file_for(p: Path) -> Path:
+    """The temporary file of an atomic write of ``p``: ``.<name>.<host>.<pid>.tmp`` in the same folder (a rename
+    stays on one file system). The host keeps two jobs on two nodes with the same pid apart, and the leading dot
+    and the ``.tmp`` end make the ``data/**/.*.tmp`` rule of .gitignore keep a file left by a killed process out
+    of git."""
+    host = socket.gethostname().split(".")[0] or "host"
+    return p.with_name(f".{p.name}.{host}.{os.getpid()}.tmp")
+
+
 def write_text_atomic(p: Path, text: str) -> None:
     """Write through a hidden temporary file of this process and a rename, so another process (a second job
     in the same clone) never reads half a file and a crash never leaves one."""
-    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    tmp = temp_file_for(p)
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, p)
 
 
 def write_json_atomic(p: Path, data: dict) -> None:
-    """Write JSON to a temporary file first, then rename it, so a crash never leaves half a file."""
-    tmp = p.with_suffix(".tmp")
+    """Write JSON through a hidden temporary file of this process and a rename (``temp_file_for``), so a crash
+    never leaves half a file."""
+    tmp = temp_file_for(p)
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, p)
 
@@ -88,7 +99,8 @@ def pack_raw(out_dir: str | Path, files: list[Path], name: str = "raw.tar.gz") -
     and check the archive (every member present and readable as JSON). The files themselves are
     left where they are (a resume cache needs them)."""
     out_dir = Path(out_dir)
-    out, tmp = out_dir / name, out_dir / (name + ".tmp")
+    out = out_dir / name
+    tmp = temp_file_for(out)
     files = sorted(set(files))
     with tarfile.open(tmp, "w:gz") as tar:
         for f in files:
