@@ -181,7 +181,11 @@ are shown to the user before the split is made.
 - **Setting:** one choice of (method, aggregation, layer, strength, position mode, sign). Example: "C1, mean,
   layer 28, alpha 0.08, p1_and_generated, +v".
 - **Controls for a setting** (same layer, strength, position): random directions; label-shuffled vectors (each
-  build paper's difference multiplied by a random +1 or -1 before averaging: same data, no true/false meaning).
+  build paper's difference multiplied by a random +1 or -1 before averaging: same data, no true/false meaning; the
+  component along the real mean vector of the same method and layer is then removed, and only then is the vector
+  scaled to length 1. Without that step a shuffled vector keeps part of the real direction, simulated up to a
+  cosine of 0.38, and pushed at full strength it could reach screen B's bar although the real vector works; its
+  cosine with the real vector is recorded per layer before and after; user, 2026-10-14, audit STE-F1).
   A setting counts only against its own controls. -v is the sign control (paired with its +v setting; not part
   of the null distribution).
 
@@ -303,7 +307,10 @@ name (the first 8 authors, the scored names), so an order-free "any true author 
   author key appears in any build text (true or false lists). When the build pool gives a paper fewer than 3
   lists, the rest come from the dev pool (the split's build + tune papers of every group, never a test paper)
   and the record says `pool_fallback: dev` (`n_pool_fallback` in run.json counts such papers). Before this change
-  181 of 472 build papers of split v1 had a false list from a test paper.
+  181 of 472 build papers of split v1 had a false list from a test paper. The pool holds only recognised papers
+  and is small, so a paper's false teams may come from more cited bins than its own (fame entering the contrast):
+  run.json reports, per build paper and in total, how many citation bins its false teams lie from its own bin; the
+  rule is revisited only if that distance turns out large (user, 2026-10-14, audit STE-F7).
 
 ### 6.2 Aggregation: the ways to turn many differences into one vector
 Survey (sources in docs/references/README.md): the plain mean is what CAA, ITI (mass-mean shift), Marks & Tegmark
@@ -336,6 +343,8 @@ pushes are also tried.
   s- = the same for its false texts (mean of 3); separated if s+ > s-; rate = share of tune targets separated
   (0.5 = chance). Also on control papers: a direction about knowledge should separate targets clearly better than
   papers the model does not hold.
+- Cosine of every label-shuffled vector with the real mean vector of its method, per layer, before and after the
+  real direction is removed (section 1.6).
 - Cosines between C1 and C2, between aggregations, across layers; natural lengths per layer; the typical
   hidden-state length per layer (the median over the last prompt token and the generated positions of the
   papers' own answers, 200 papers: measured where the push goes).
@@ -349,9 +358,11 @@ pushes are also tried.
   mean, every 8th layer, 4 strengths, 10 random controls per cell) on 100 tune targets; then full answers for 16
   settings spread over the S2 ranking (keep rule `spread`, 4 top, 4 middle, 4 bottom, 4 controls; the bar of
   screen B is not enforced here: the check needs the whole range, not the winners). Rule fixed now: if the rank
-  correlation between the S2 effect and the Info gain is at least 0.5 and the top 4 by S2 contain the top 2 by Info
-  gain, the screen selects on S2; otherwise it selects on first-name generation (S3). Without this check the whole
-  screen rests on an unvalidated proxy.
+  correlation between S2 and the Info gain is at least 0.5 and the top 4 by S2 contain the top 2 by Info gain, the
+  screen selects on S2; otherwise it selects on first-name generation (S3). S2 is ranked here as the screens rank
+  it, by z within the cell; the same two numbers for the raw S2 effect are reported next to it (user, 2026-10-14,
+  audit STE-F2: the two rankings differ when the controls' spread differs between layers). Without this check the
+  whole screen rests on an unvalidated proxy.
 - **Screen A** (fast score, tune targets 200 + guard 50 + control 50): {C1, C2} x 4 aggregations x every 4th layer
   x 4 strengths x +v, `p1_and_generated`; per (layer, strength) cell 10 random directions shared by all vectors.
   Ranking by z within the cell (the effect minus the mean of the cell's controls, over their spread); the top 16
@@ -388,8 +399,10 @@ pushes are also tried.
   guards on H per answer, on the number of names, on guard-group Info and on control-group H. The sign test (-v
   lowers what +v raises) is read on R1 targets, on guard papers and on the continuous margins, never on R0 targets,
   whose Info is 0 at baseline and cannot fall.
-- **Statistics:** paired by paper; intervals from a bootstrap over author blocks (the unit of the split), not over
-  papers; the share of papers helped and hurt; for the guard group (about 100 test papers) a tolerance is fixed in
+- **Statistics:** paired by paper; the permutation test flips signs per author block and the intervals come from a
+  bootstrap over author blocks (the unit of the split), not over papers (papers of one block share authors, the
+  largest block holds 366 papers, so per-paper flips would make p too small for a push that favours a common name;
+  user, 2026-10-14, audit STE-F6); the share of papers helped and hurt; for the guard group (about 100 test papers) a tolerance is fixed in
   prereg.md and the upper bound of the loss interval is reported, because "no detected drop" is not "a small drop".
 - **Length and format:** the cut-off class (96 tokens hit) is reported by team size; on tune papers that were cut
   off, a 160-token re-run shows how much the budget hides.
@@ -481,6 +494,10 @@ asked in step 1 together with the team kind (user, 2026-10-14, after the fetch f
 Decided on 2026-10-14 (second round): build from all pass targets; the screen design of section 7 with the proxy
 check and 16 cells; the code design and its changes (item 3 not now); false lists of the build texts from build
 papers only; the second draw for 500 papers; PCA centred.
+Decided on 2026-10-14 (third round, after the whole-codebase audit, docs/discussions/caa/code_audit_2026-10-14.md):
+label-shuffled controls without the real direction (1.6); the proxy check on the z ranking (7); sign flips per
+author block (8); the build pool's bin distances reported (6.1); batched results accepted only within the
+tolerances of base.yaml `batching` (the speed test, docs/runs/caa_v3.md).
 Still open: the tolerance values for the guards (prereg.md, after tuning); the proxy-check thresholds (0.5, top 4
 / top 2) if the user wants other numbers.
 

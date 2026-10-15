@@ -84,7 +84,7 @@ Plain `.jsonl` everywhere (the resume code appends to plain files; common/files.
   (the 3 paper_ids), orders (the 4 permutations), format="initial_surname", bin_window (how far the citation bin
   was widened: 0 same bin, 1, 2, 3 any bin), over_cap (lists from a source over the soft reuse cap),
   et_al_mismatch (lists on the other side of the 8-name cap). `mc_team_b.jsonl` (the second draw, kind="team_b",
-  500 sampled papers): the same plus first_draw_sources. `mc_coauthor.jsonl` (kind coauthor, 7,061 papers): paper_id,
+  500 sampled papers): the same plus first_draw_sources. `mc_coauthor.jsonl` (kind coauthor, 7,060 papers): paper_id,
   kind, options, correct_index, orders, format, swap_position, swapped_out, swapped_in, swapped_in_ids,
   swapped_in_shared_papers, n_stand_ins (stages/prepare/README.md).
 - `candidates.jsonl`: paper_id, lists (20: index 0 = the true list, 1-3 = the multiple-choice false lists, 4-19
@@ -215,9 +215,9 @@ class Setting:
 | steer | scripts/steer/run.py | vectors_runs (list), mode (score / first_name / answers), layers, alphas, positions, signs, controls, papers (parts x groups, limits), from_run, keep rule |
 | evaluate | scripts/evaluate/run.py | steer runs, label run, split, prereg file |
 
-base.yaml changes: `model.default: qwen3-32b`; `split.default: v2` in the split section, read by every stage (the
-name is now hard-coded in six code places and cli.py); `label:` section with the thresholds; `model.fallback`
-removed. `docs/discussions/caa/prereg.md` holds the chosen setting and the test rules; its sha256 goes into the
+base.yaml changes: `model.default: qwen3-32b`; `label:` section with the thresholds; `model.fallback` removed. The
+default split name stays hard-coded for now (section 12 #3, user 2026-10-14: every v3 experiment file names
+`split: v2`, so no v3 run relies on a default; the old gap path's "v1" goes with that path). `docs/discussions/caa/prereg.md` holds the chosen setting and the test rules; its sha256 goes into the
 test run's run.json.
 
 ## 7. Tests
