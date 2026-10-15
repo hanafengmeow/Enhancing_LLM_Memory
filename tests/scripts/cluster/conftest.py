@@ -24,12 +24,14 @@ import os
 import signal
 import sys
 
-from elm.common import runs
+from elm.common import config, runs
 
 status, code = sys.argv[1], sys.argv[2]
 run = runs.new_run_dir("filter", "m", f"t-{status}")
 runs.check_settings(run, {"a": 1})
 runs.write_run_card(run, date=runs.today(), model="m", settings={"a": 1}, status=status)
+# where the code's config and prompts are read, and where the data is written (a job: the snapshot and the clone)
+print(f"stage: config {config.load_config()['model']['default']} from {config.CONFIG_DIR} | prompt {config.prompt_path('open_question.json')} | data {config.data_root()}")
 if code == "kill":
     os.kill(os.getpid(), signal.SIGTERM)
 sys.exit(int(code))

@@ -1,8 +1,11 @@
 """Merging the shards of a measure run (common/shards.py) into one run: the three row files are put together in
 the order an unsharded run writes them (open and noise rows by paper, multiple-choice rows by kind, paper and
 order), the expected counts are added up, and report.summarize_measure rebuilds bin_table.csv, run.json and
-README.md. The merged files equal an unsharded run's row for row except ``batch_id`` of the open and noise rows
-(the number of the batch inside the shard that answered the paper). The letter-mass check ran per shard.
+README.md. The merged files hold an unsharded run's rows in its order; the open and noise rows differ only in
+``batch_id`` (the number of the batch inside the shard that answered the paper), while a multiple-choice row's
+letter probabilities can differ within the batching noise (the shard's batch holds other prompts, so other
+padding; base.yaml ``batching`` bounds it on the real model, and the checked tiny model showed up to 0.05). The
+letter-mass check ran per shard.
 """
 
 from __future__ import annotations

@@ -36,6 +36,23 @@ def test_the_results_go_to_the_clone_and_the_snapshot_has_no_data(cluster):
     assert "filter/2026-10-16_m_t-partial" in (cluster.logs / "runs_1000.txt").read_text(encoding="utf-8")
 
 
+def test_config_and_prompts_come_from_the_snapshot_and_the_data_from_the_clone(cluster):
+    """A job reads base.yaml, models.yaml and the prompts from its snapshot (common/config.ROOT: the project the
+    package was imported from) and reads and writes data/ in the clone (ELM_DATA_ROOT, config.data_root); the
+    .env of the clone is not needed (none exists in the stand-in). The clone's config changing after submission
+    (a pull) does not reach the job."""
+    old = cluster.submitted()                                            # submitted with base.yaml's qwen3-32b
+    cluster.push_from_laptop("config/base.yaml", "model: {default: other-model}\n")   # pulled while the job waits
+    p = cluster.run("scripts/cluster/job.sh", STAGE, "partial", "0", slurm={**ARRAY, **old})   # partial: the snapshot stays
+    assert p.returncode == 0, p.stdout + p.stderr
+    snap = os.path.realpath(cluster.snapshot("1000"))
+    line = next(ln for ln in p.stdout.splitlines() if ln.startswith("stage: "))
+    assert line.startswith(f"stage: config qwen3-32b from {snap}/config | prompt {snap}/config/prompts/open_question.json")
+    assert line.endswith(f"| data {os.path.realpath(cluster.clone)}") and "old_clone" not in line
+    assert (cluster.jobs / "1000" / "config" / "prompts" / "open_question.json").is_file()
+    assert not (cluster.clone / ".env").exists() and not (cluster.jobs / "1000" / ".env").exists()
+
+
 def test_a_pull_after_submission_does_not_stop_the_job_and_it_runs_its_own_code(cluster):
     old = cluster.submitted()                                            # submit.sh recorded this commit
     cluster.push_from_laptop(STAGE, "import sys\nsys.exit(5)\n")         # new code arrives while the job waits
