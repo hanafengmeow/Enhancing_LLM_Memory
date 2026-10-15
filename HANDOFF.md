@@ -1,9 +1,13 @@
 # Handoff (updated 2026-10-15)
 
 ## Waiting for the user
-- The next GPU jobs need the user's yes (docs/runs/caa_v3.md): the speed test (segment 1; it now asks Step 1's own
-  prompts and checks batched = one at a time within base.yaml `batching`), then the Step 1 smoke test. The clone on
-  the cluster must pull first (submit.sh --sync does it).
+- 2026-10-15: the speed test (segment 1) is job 11097181 (bench, code cc275a7, log ~/elm_logs/bench_11097181.log);
+  read its RESULT line with the user, then the Step 1 smoke test needs the yes (docs/runs/caa_v3.md). Before it ran,
+  a third isolated end-to-end run on the tiny model at cc275a7 (after the audit's merges) passed every stage, Step 0
+  rebuilt byte for byte, and every refusal met was a check doing its job. One doubt for the speed test: base.yaml
+  `batching.logp_per_token_max_diff` 0.05 may trip on 4-token candidates from bf16 rounding alone (one ULP of a
+  logit near 64 is 0.03-0.06 per token): if the candidates path FAILs at batch 1, read the max difference and the
+  texts before touching llm/.
 - The duplicate model blobs: the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs (62 GB; snapshots/ holds
   the real files).
 - The audit's last questions were decided on 2026-10-15 (decisions.md): the bar counts own controls only; the
