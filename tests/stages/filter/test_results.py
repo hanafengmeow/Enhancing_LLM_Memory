@@ -14,12 +14,14 @@ needs_real = pytest.mark.skipif(not (runs_dir("filter") / "2026-10-05_qwen3-32b_
                                 reason="the Qwen3-32B filter run is not on this machine")
 
 
+@pytest.mark.real_data
 @needs_real
 def test_list_runs_finds_the_runs_with_both_answer_files():
     names = [p.name for p in results.list_runs()]
     assert "2026-10-05_qwen3-32b_full" in names and names == sorted(names)
 
 
+@pytest.mark.real_data
 @needs_real
 def test_load_groups_and_answers_by_run_id():
     groups = results.load_paper_groups(REAL)

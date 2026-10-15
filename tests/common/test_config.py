@@ -29,6 +29,7 @@ def test_models_yaml_keys_name_the_models():
     assert models["qwen3-32b"]["hf_id"] == "Qwen/Qwen3-32B" and models["qwen3-32b"]["openrouter_id"] == "qwen/qwen3-32b"
 
 
+@pytest.mark.real_data                      # the real layout; data/cache/filter exists already (a cache, data.md)
 def test_data_folders_follow_the_layout():
     data = config.ROOT / "data"
     assert config.prepared_dir() == data / "prepared"
@@ -37,9 +38,10 @@ def test_data_folders_follow_the_layout():
     assert config.cache_dir("filter") == data / "cache" / "filter" and config.cache_dir("filter").is_dir()
 
 
+@pytest.mark.real_data
 def test_the_data_root_is_the_project_unless_a_job_points_elsewhere(tmp_dir, monkeypatch):
     monkeypatch.delenv(config.DATA_ROOT_ENV, raising=False)
-    assert config.data_root() == config.ROOT and config.path("data") == config.ROOT / "data"   # the laptop, the tests
+    assert config.data_root() == config.ROOT and config.path("data") == config.ROOT / "data"   # the laptop (the tests: conftest)
     monkeypatch.setenv(config.DATA_ROOT_ENV, str(tmp_dir))              # a cluster job: the main clone
     data = tmp_dir.resolve() / "data"
     assert config.data_root() == tmp_dir.resolve() and config.runs_dir("filter") == data / "runs" / "filter"

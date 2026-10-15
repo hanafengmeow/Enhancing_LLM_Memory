@@ -125,6 +125,7 @@ def test_a_misspelt_prepare_key_is_refused(monkeypatch):
         pipeline.prepare_settings()
 
 
+@pytest.mark.real_data
 @needs_papers
 @pytest.mark.skipif(not all((prepared_dir() / f).exists() for f in TEAM_FILES), reason="the team items are not built")
 def test_the_team_files_of_data_prepared_are_what_the_code_builds():
@@ -134,6 +135,7 @@ def test_the_team_files_of_data_prepared_are_what_the_code_builds():
     assert pipeline.build_team_questions(rebuild_check=True) == {f: True for f in TEAM_FILES}
 
 
+@pytest.mark.real_data
 @needs_coauthors
 @pytest.mark.skipif(not (prepared_dir() / MC_COAUTHOR_FILE).exists(), reason="the coauthor items are not built")
 def test_coauthor_items_of_sixty_papers_equal_their_lines_in_data_prepared(tmp_dir):

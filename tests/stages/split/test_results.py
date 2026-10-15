@@ -33,6 +33,7 @@ def test_load_split_filters_parts_and_groups(tmp_dir, monkeypatch):
 needs_v1 = pytest.mark.skipif(not results.split_file("v1").exists(), reason="split v1 is not on this machine")
 
 
+@pytest.mark.real_data
 @needs_v1
 def test_split_v1_and_its_card_agree():
     df = results.load_split("v1")
@@ -45,6 +46,7 @@ def test_split_v1_and_its_card_agree():
     assert len(results.load_split("v1", splits=["build"])) == card["counts"]["build"]
 
 
+@pytest.mark.real_data
 @needs_v1
 def test_require_split_checks_the_split_and_its_source_run(capsys):
     df, card = results.require_split("v1", "qwen3-32b")                   # made from the Qwen3-32B filter run

@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.real_data          # checks the project as it is (code, READMEs); writes nothing
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "elm"
 

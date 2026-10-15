@@ -9,6 +9,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.real_data          # checks the project as it is (the code); writes nothing
+
 SRC = Path(__file__).resolve().parents[1] / "src" / "elm"
 
 

@@ -34,6 +34,25 @@ def test_new_run_dir_is_the_same_folder_for_the_same_name(tmp, monkeypatch):
     assert a == b and a.is_dir() and a.name == "2026-10-05_qwen3-32b_full" and c != a
 
 
+def test_a_run_without_run_dir_lands_in_the_tests_data_root(test_data_root):
+    """tests/conftest.py: a stage called without ``run_dir`` (the refusal tests of steer and the like) makes its
+    folder under the session's throwaway data root, never under the real data/runs/."""
+    run = runs.new_run_dir("steer", "qwen3-0.6b", "fixture-check", "2026-10-15")
+    assert run == test_data_root / "data" / "runs" / "steer" / "2026-10-15_qwen3-0.6b_fixture-check" and runs.is_real_run(run)
+    assert not (runs.ROOT / "data" / "runs" / "steer" / "2026-10-15_qwen3-0.6b_fixture-check").exists()
+    assert (test_data_root / "data" / "prepared").is_dir() and (test_data_root / "data" / "runs").is_dir()
+
+
+@pytest.mark.real_data
+def test_the_real_data_runs_holds_no_empty_folder():
+    """The real data/runs/ holds runs only: an empty folder there is a test artefact (2026-10-15: three empty steer
+    folders left by refusal tests run against the real data root), never a result."""
+    root = runs.runs_root()
+    assert root == runs.ROOT / "data" / "runs"
+    empty = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_dir() and not any(p.iterdir()))
+    assert empty == []
+
+
 def test_vector_runs_have_a_method_level_and_comparisons_are_runs_of_their_stage(tmp, monkeypatch):
     monkeypatch.setattr(runs, "runs_dir", lambda stage: tmp / "runs" / stage)
     v = runs.new_run_dir("vectors", "Qwen/Qwen3-32B", "full", "2026-10-12", method="caa")

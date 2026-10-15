@@ -206,6 +206,7 @@ def test_summarize_never_rewrites_a_finished_run(tmp_dir, monkeypatch, capsys):
     assert "not touched" in capsys.readouterr().out
 
 
+@pytest.mark.real_data
 @pytest.mark.skipif(not (REAL_RUN / MC_FILE).exists(), reason="the Qwen3-32B filter run is not on this machine")
 def test_rebuild_of_the_real_run_summary_is_byte_identical():
     before = {n: (REAL_RUN / n).stat().st_mtime_ns for n in OLD_REBUILT_FILES}

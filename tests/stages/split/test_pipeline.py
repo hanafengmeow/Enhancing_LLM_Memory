@@ -49,6 +49,7 @@ def test_make_split_uses_bins_and_groups():
                                             seed=42, group="knows_but_cant_say", n_unknown=5)["bin"])
 
 
+@pytest.mark.real_data
 def test_real_source_run_split_if_present():
     try:
         groups = pipeline.source_groups()
@@ -83,6 +84,7 @@ def test_make_never_overwrites_a_split(tmp_dir):
         pipeline.make("v9", out_dir=tmp_dir / "v9", label_run="label/x")
 
 
+@pytest.mark.real_data
 @pytest.mark.skipif(not results.split_file("v1").exists(), reason="split v1 is not on this machine")
 def test_split_v1_rebuilds_byte_for_byte_from_its_card(tmp_dir):
     card = results.load_card("v1")

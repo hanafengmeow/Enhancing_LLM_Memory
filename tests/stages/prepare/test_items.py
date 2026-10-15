@@ -34,6 +34,7 @@ def test_collaborator_items_and_fallback():
     assert tuple(ra) == MC_ITEM_KEYS + (FELL_BACK_KEY,)
 
 
+@pytest.mark.real_data
 @needs_old_repo
 @pytest.mark.skipif(not (prepared_dir() / "mc_random_field.jsonl").exists(), reason="data/prepared is empty")
 def test_items_rebuild_the_prepared_files_exactly():

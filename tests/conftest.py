@@ -4,6 +4,13 @@
 * ``tiny_model``: a tiny random model with the Qwen3 architecture (CPU)
 * ``tmp_dir``: a temporary folder INSIDE the project (tests/), removed after the test
 * ``polite_session``: a factory of ``common.polite_http.Session`` over a fake HTTP layer and a fake clock
+* ``test_data_root`` (autouse, every test): $ELM_DATA_ROOT points at a throwaway data root for the whole session
+  (tests/.tmp_data_*/, removed at the end), so a stage called without ``run_dir`` writes its run, its claim and
+  INDEX.md there and never under the real data/. Its data/prepared/ and data/external/ link entry by entry to
+  the real files (read only by data.md), so the toy builders see the real papers; runs/, splits/ and cache/ start
+  empty. A test marked ``@pytest.mark.real_data`` reads the real data/ instead (the byte-for-byte rebuilds of
+  finished runs and of the prepared files, the layout checks); such a test may not write there, and the session
+  fails at its end when the real data/runs/ gained an empty folder (``pytest_sessionfinish``).
 """
 
 import os
@@ -69,6 +76,82 @@ def tmp_dir(request):
     """A temporary folder next to the test file (inside the project), removed after the test."""
     with tempfile.TemporaryDirectory(dir=request.path.parent, prefix=".tmp_") as d:
         yield Path(d)
+
+
+# ── the data root of the tests: never the real data/ unless a test says so ─────
+
+REAL_DATA_MARK = "real_data"                 # @pytest.mark.real_data: this test reads the real data/ (writes nothing)
+LINKED_DATA_FOLDERS = ("prepared", "external")   # read-only inputs (data.md), linked into the throwaway root
+EMPTY_DATA_FOLDERS = ("runs", "splits", "cache")  # what the stages write: starts empty
+
+
+def _link_entries(real: Path, copy: Path) -> None:
+    """``copy`` with one symbolic link per entry of ``real`` (a new file lands in ``copy``, never in ``real``)."""
+    copy.mkdir(parents=True)
+    if real.is_dir():
+        for entry in sorted(real.iterdir()):
+            (copy / entry.name).symlink_to(entry)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def test_data_root():
+    """$ELM_DATA_ROOT for the session: tests/.tmp_data_*/, whose data/prepared and data/external link to the real
+    files and whose data/runs, splits and cache start empty. Set here, at session scope, so fixtures of every
+    scope see it; the per-test fixture below lifts it for a test marked ``real_data``."""
+    from elm.common.config import DATA_ROOT_ENV
+    before = os.environ.get(DATA_ROOT_ENV)
+    with tempfile.TemporaryDirectory(dir=ROOT / "tests", prefix=".tmp_data_") as d:
+        root = Path(d).resolve()
+        for folder in LINKED_DATA_FOLDERS:
+            _link_entries(ROOT / "data" / folder, root / "data" / folder)
+        for folder in EMPTY_DATA_FOLDERS:
+            (root / "data" / folder).mkdir(parents=True)
+        os.environ[DATA_ROOT_ENV] = str(root)
+        try:
+            yield root
+        finally:
+            if before is None:
+                os.environ.pop(DATA_ROOT_ENV, None)
+            else:
+                os.environ[DATA_ROOT_ENV] = before
+
+
+@pytest.fixture(autouse=True)
+def data_root_of_this_test(request, test_data_root, monkeypatch):
+    """A test marked ``real_data`` reads the real data/ (the project's own folder: $ELM_DATA_ROOT unset for its
+    duration); every other test keeps the throwaway root of ``test_data_root``."""
+    from elm.common.config import DATA_ROOT_ENV, data_root
+    if request.node.get_closest_marker(REAL_DATA_MARK):
+        monkeypatch.delenv(DATA_ROOT_ENV, raising=False)
+        assert data_root() == ROOT
+    else:
+        assert data_root() == test_data_root
+
+
+def _empty_run_folders(data: Path) -> set[str]:
+    runs = data / "runs"
+    return {p.relative_to(runs).as_posix() for p in runs.rglob("*") if p.is_dir() and not any(p.iterdir())} if runs.is_dir() else set()
+
+
+def pytest_sessionstart(session):
+    session.config._elm_empty_runs_before = _empty_run_folders(ROOT / "data")   # noqa: SLF001 - this file's own note
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """The suite leaves no run folder under the real data/runs/: a stage called without ``run_dir`` creates its
+    folder before it checks its inputs, so an empty folder there means a test ran against the real data root
+    (2026-10-15: three empty steer folders made by the steer refusal tests). The session then fails."""
+    before = getattr(session.config, "_elm_empty_runs_before", set())
+    new = sorted(_empty_run_folders(ROOT / "data") - before)
+    if new:
+        session.exitstatus = 1
+        print(f"\nERROR: the tests left empty folders under the real data/runs/: {', '.join(new)}. "
+              f"A test wrote to the real data root; see tests/conftest.py (test_data_root, @pytest.mark.{REAL_DATA_MARK}).")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", f"{REAL_DATA_MARK}: the test reads the real data/ (a byte-for-byte rebuild of "
+                                       "a finished run or of the prepared files, a layout check) and writes nothing there")
 
 
 # ── a polite HTTP session without network and without sleeping ───────────────
