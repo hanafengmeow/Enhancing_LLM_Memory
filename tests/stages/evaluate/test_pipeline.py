@@ -6,6 +6,7 @@ against the score run the answers run continued; the checks."""
 import json
 import math
 
+import pandas as pd
 import pytest
 
 from elm.common import runs
@@ -23,6 +24,14 @@ GRID = {"n_permutations": 300, "n_bootstrap": 100, "n_null_teams": 3}
 def test_leaking_papers_share_an_author_key_with_a_build_paper(toy):
     leaks = pipeline.leaking_papers(toy.split_df, {p["paper_id"]: p["authors"] for p in toy.papers})
     assert leaks == {"p00", "p01", "p12"}                       # the build papers themselves, and the control with "Y. Wang"
+
+
+def test_leaking_papers_compare_the_names_as_shown():
+    """DUP-C2: "Sanghyun (Hugh) Kim" is shown "S. Kim" (key kim_s; its stored text keys hugh_s): a test paper
+    with him shares an author with a build paper of "S. Kim", and not with one of "S. Hugh"."""
+    split_df = pd.DataFrame({"paper_id": ["b1", "b2", "t1", "t2"], "part": ["build", "build", "test", "test"]})
+    authors = {"b1": ["S. Kim"], "b2": ["Lou Lane"], "t1": ["Sanghyun (Hugh) Kim"], "t2": ["S. Hugh", "", " . "]}
+    assert pipeline.leaking_papers(split_df, authors) == {"b1", "b2", "t1"}
 
 
 def test_paper_table_joins_labels_effects_and_chance(toy):

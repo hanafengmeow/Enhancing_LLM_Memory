@@ -116,10 +116,10 @@ def test_make_split_from_labels_gives_parts_and_blocks(toy_label_run):
     assert achieved == pytest.approx({"build": 0.5, "tune": 0.1, "test": 0.4})
     assert set(info["fractions_achieved"]["257-512"]["guard"]) == {"tune", "test"}       # every part of the group's fractions
     # the leakage share, recomputed by hand: test papers sharing surname + initial (any field) with a build paper
-    from elm.stages.split.blocks import author_keys
-    build = set().union(*(author_keys(t.authors[p], None) for p in s.index[s["part"] == "build"]))
+    from elm.authorship.names import author_keys
+    build = set().union(*(author_keys(t.authors[p]) for p in s.index[s["part"] == "build"]))
     tests = s.index[s["part"] == "test"]
-    assert info["leakage_share"] == pytest.approx(sum(bool(author_keys(t.authors[p], None) & build) for p in tests) / len(tests))
+    assert info["leakage_share"] == pytest.approx(sum(bool(author_keys(t.authors[p]) & build) for p in tests) / len(tests))
     assert info["leakage_share_negatives"] is None                                  # no false lists given: unknown
     assert pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42)[0].equals(df)
     # with the false lists: the test papers whose authors are named in a build paper's false lists (c05, M. Costa)
@@ -132,6 +132,18 @@ def test_make_split_from_labels_gives_parts_and_blocks(toy_label_run):
     assert set(only["citation_bin"]) == {"0-2"}
     with pytest.raises(KeyError, match="no authors"):
         pipeline.make_split_from_labels(t.labels, {}, t.fractions, seed=42)
+
+
+def test_the_negatives_leakage_compares_the_names_as_shown(toy_label_run):
+    """DUP-C2: the test paper c02 stores "Mario (Max) Costa", shown "M. Costa" (key costa_m; its stored text
+    keys max_m). Every build paper's false lists show "M. Costa", so c02 leaks as a negative; the stored-text
+    key missed it. c05 gets a name of nobody, so c02 is the only leak and the blocks stay as they were."""
+    t = toy_label_run
+    authors = {**t.authors, "c05": ["Q. Uniqueown"], "c02": ["Mario (Max) Costa"]}
+    df, info = pipeline.make_split_from_labels(t.labels, authors, t.fractions, seed=42, false_lists=t.false_lists)
+    s = df.set_index("paper_id")
+    assert s.loc["c02", "part"] == "test"
+    assert info["leakage_share_negatives"] == pytest.approx(1 / int((s["part"] == "test").sum()))
 
 
 def test_make_from_a_label_run_writes_the_split_and_its_card(toy_label_run, capsys):

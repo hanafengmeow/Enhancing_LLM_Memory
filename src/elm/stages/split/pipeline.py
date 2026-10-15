@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from ...authorship.names import author_keys
 from ...authorship.papers import PAPERS_FILE
 from ...common.config import ConfigError, load_config, prepared_dir
 from ...common.files import sha256_file
@@ -32,7 +33,7 @@ from ...common.runs import UpstreamError, check_upstream, read_run_card, today
 from ..filter.results import load_paper_groups
 from ..label.results import CONTROL, EXCLUDED, GROUP_COLUMN, GROUP_COLUMNS, GUARD, TARGET, load_labels
 from ..prepare.results import load_mc_team, mc_team_file
-from .blocks import KEY_NAME, author_keys, find_blocks, leakage_share
+from .blocks import KEY_NAME, block_keys, find_blocks, leakage_share
 from .parts import PARTS, assign_parts
 from .results import (ALREADY_RIGHT, CARD_FILE, COLUMNS, EXTRA, PART_COLUMNS, SPLIT_FILE, SPLITS, UNKNOWN,
                       split_dir, summary)
@@ -188,7 +189,7 @@ def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], 
     missing = [p for p in df["paper_id"] if p not in authors]
     if missing:
         raise KeyError(f"{len(missing)} labelled papers have no authors (first: {missing[0]})")
-    keyed = {r.paper_id: author_keys(authors[r.paper_id], r.field) for r in df.itertuples(index=False)}
+    keyed = {r.paper_id: block_keys(authors[r.paper_id], r.field) for r in df.itertuples(index=False)}
     block_of = find_blocks(keyed)
     df["block_id"] = df["paper_id"].map(block_of)
     part_of = assign_parts(df, fractions, seed)
@@ -203,13 +204,13 @@ def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], 
                     for g, parts in groups.items()} for b, groups in sizes.items()}
     counts = out["block_id"].value_counts()
     largest = int(counts[counts == counts.max()].index.min())      # the lowest id among the largest blocks
-    plain = {p: author_keys(authors[p], None) for p in part_of}
+    plain = {p: author_keys(authors[p]) for p in part_of}
     leak = leakage_share(part_of, plain)
     if false_lists is None:
         leak_neg = math.nan
     else:
         leak_neg = leakage_share(part_of, plain, source_keys_of=lambda p: set().union(
-            *(author_keys(names, None) for names in false_lists.get(p, []))))
+            *(author_keys(names) for names in false_lists.get(p, []))))
     info = {"sizes": sizes, "fractions_achieved": achieved,
             "largest_block": {"block_id": largest, "size": int(counts.max()), "n_blocks": int(len(counts))},
             "leakage_share": None if math.isnan(leak) else leak,

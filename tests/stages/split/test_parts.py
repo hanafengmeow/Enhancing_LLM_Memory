@@ -12,7 +12,7 @@ from elm.stages.split.parts import PARTS, assign_parts, quotas
 
 def _with_blocks(toy):
     df = toy.labels[toy.labels["group"] != "excluded"].copy()
-    keyed = {r.paper_id: blocks.author_keys(toy.authors[r.paper_id], r.field) for r in df.itertuples(index=False)}
+    keyed = {r.paper_id: blocks.block_keys(toy.authors[r.paper_id], r.field) for r in df.itertuples(index=False)}
     df["block_id"] = df["paper_id"].map(blocks.find_blocks(keyed))
     return df
 

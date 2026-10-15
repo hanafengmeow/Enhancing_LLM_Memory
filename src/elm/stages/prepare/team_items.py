@@ -33,14 +33,12 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from pathlib import Path
 
-from ...authorship.distractors import REAL_TEAM
-from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, draw_order, make_pool
-from ...authorship.names import FORMAT, LIST_CAP, initial_surname, scored_names
-from ...authorship.papers import load_candidate_papers, mc_file_name
-from ...common.config import load_config, prepared_dir
-from ...common.files import spaced_indexes, write_jsonl
+from ...authorship.distractors.real_team import (ANY, N_FALSE, REUSE_CAP, WINDOW_NAMES, WINDOWS, build, draw_all,
+                                                 make_pool)
+from ...authorship.names import FORMAT, LIST_CAP, format_list, initial_surnames, scored_names
+from ...authorship.papers import mc_file_name
+from ...common.config import check_keys, load_config
 
 KIND = "team"
 KIND_B = "team_b"                      # the second, independent draw of the false lists (a seeded sample of papers)
@@ -48,7 +46,10 @@ MC_TEAM_FILE = mc_file_name(KIND)      # mc_team.jsonl
 MC_TEAM_B_FILE = mc_file_name(KIND_B)  # mc_team_b.jsonl
 CANDIDATES_FILE = "candidates.jsonl"
 # N_FALSE (3, the false lists in the question) is the distractor's (authorship/distractors/real_team.py).
-N_CANDIDATES = 19                      # false lists among the candidates; the first N_FALSE are the question's
+# False lists among the candidates (19; the first N_FALSE are the question's): base.yaml prepare.candidates.n_false_lists.
+N_CANDIDATES = int(check_keys(load_config()["prepare"]["candidates"], ("n_false_lists",),
+                              "config/base.yaml prepare.candidates")["n_false_lists"])
+SECOND_DRAW_KEYS = ("n_papers", "seed")   # base.yaml prepare.second_draw (the sample of the kind team_b)
 # The four Williams orders over the canonical options 0 (true), 1, 2, 3: ABDC, BCAD, CDBA, DACB.
 # ORDERS[k][i] is the canonical option shown at letter i (A, B, C, D) in order k.
 ORDERS = ((0, 1, 3, 2), (1, 2, 0, 3), (2, 3, 1, 0), (3, 0, 2, 1))
@@ -61,27 +62,35 @@ CANDIDATE_KEYS = ("paper_id", "lists", "sources", "author_first", "format", "n_l
 TEAM_B_ITEM_KEYS = (*TEAM_ITEM_KEYS, "first_draw_sources")   # mc_team_b.jsonl: the same, plus the first draw's sources
 
 
+def card_settings(prepare: dict, seed: int) -> dict:
+    """The values that decide the team items, the candidates and the second draw, as the build card records
+    them (``prepare``: base.yaml's prepare section): the seed and the citation bins (their order sets the bin
+    distances), the list cap, the reuse cap, the widening steps, the false lists per question and per
+    candidate row, and the second draw's sample (null without one)."""
+    second = prepare.get("second_draw")
+    return {"seed": int(seed), "bins": list(prepare["bins"]), "list_cap": LIST_CAP, "reuse_cap": REUSE_CAP,
+            "bin_windows": [*WINDOWS[:-1], ANY], "n_false": N_FALSE, "n_false_lists": N_CANDIDATES,
+            "second_draw": {k: int(second[k]) for k in SECOND_DRAW_KEYS} if second else None}
+
+
 def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str],
                      seed: int) -> tuple[list[dict], list[dict], list[str]]:
     """One item and one candidate row per chosen paper; the pool of sources is ``all_papers``.
 
     Returns (items, candidates, skipped), each in the order of ``chosen``: ``skipped`` holds the papers
     whose field and list size give fewer than N_FALSE sources even in any bin; they get no item and no
-    candidates. The reuse cap is counted over the chosen papers in a seeded random order
-    (``real_team.draw_order(chosen, seed)``), so no citation bin is drawn last; the random tie-breaks
-    are seeded per paper. The extra candidates exclude the question's sources by id and the question's
-    four lists by name.
+    candidates. The reuse cap is counted over the chosen papers in a seeded random order and the random
+    tie-breaks are seeded per paper (``real_team.draw_all``), so no citation bin is drawn last. The extra
+    candidates exclude the question's sources by id and the question's four lists by name.
     """
     pool = make_pool(all_papers, bins)
     used: Counter = Counter()
-    built: dict[str, tuple[dict, dict] | None] = {}
-    for paper in draw_order(chosen, seed):
-        rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}")
+
+    def draw(paper: dict, rng: random.Random) -> tuple[dict, dict] | None:
         question = build(paper, pool, N_FALSE, rng, used=used)
         if len(question.lists) < N_FALSE:
-            built[paper["paper_id"]] = None
-            continue
-        true = [initial_surname(a) for a in paper["authors"]]
+            return None
+        true = initial_surnames(paper["authors"])
         extra = build(paper, pool, N_CANDIDATES - N_FALSE, rng, exclude=set(question.sources),
                       exclude_lists=[true, *question.lists])
         item = {
@@ -92,15 +101,15 @@ def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str]
         }
         lists = [true, *question.lists, *extra.lists]
         assert len({tuple(lst) for lst in lists}) == len(lists), f"{paper['paper_id']}: candidate lists repeat"
-        built[paper["paper_id"]] = (item, {
+        return item, {
             "paper_id": paper["paper_id"], "lists": lists,
             "sources": [paper["paper_id"], *question.sources, *extra.sources],
             "author_first": [[a] for a in scored_names(true)], "format": FORMAT, "n_lists": len(lists),
             "bin_window": extra.window, "et_al_mismatch": question.et_al_mismatch + extra.et_al_mismatch,
-        })
+        }
+
     items, candidates, skipped = [], [], []
-    for paper in chosen:                                    # back to the order of ``chosen`` (file order)
-        row = built[paper["paper_id"]]
+    for paper, row in zip(chosen, draw_all(chosen, seed, draw)):   # in the order of ``chosen`` (file order)
         if row is None:
             skipped.append(paper["paper_id"])
         else:
@@ -133,60 +142,31 @@ def second_draw_sample(papers: list[dict], bins: list[str], n_papers: int, seed:
 def build_team_b_items(all_papers: list[dict], sample: list[dict], first_draw: dict[str, dict], bins: list[str],
                        seed: int) -> tuple[list[dict], list[str]]:
     """One team_b item per paper of ``sample``: three false lists by the same rule as the first draw
-    (``real_team.build``; tie-breaks seeded per paper with ``seed``), never one of the first draw's three
-    sources (``first_draw``: the team items by paper id, all of them) nor one of its four lists by name.
-    The reuse counter continues the first draw's final one (each first-draw source counted once per use,
-    exactly the counter the first draw ended with) and is updated over the sample in a seeded random
-    order (``real_team.draw_order(sample, seed)``). Returns (items, skipped) in the order of ``sample``:
-    a paper left with fewer than N_FALSE sources gets no item."""
+    (``real_team.build``; tie-breaks seeded per paper with ``seed`` and the salt KIND_B, an independent
+    generator), never one of the first draw's three sources (``first_draw``: the team items by paper id,
+    all of them) nor one of its four lists by name. The reuse counter continues the first draw's final one
+    (each first-draw source counted once per use, exactly the counter the first draw ended with) and is
+    updated over the sample in a seeded random order (``real_team.draw_all(sample, seed, ...)``). Returns
+    (items, skipped) in the order of ``sample``: a paper left with fewer than N_FALSE sources gets no item."""
     pool = make_pool(all_papers, bins)
     used: Counter = Counter(s for it in first_draw.values() for s in it["false_sources"])
-    built: dict[str, dict | None] = {}
-    for paper in draw_order(sample, seed):
+
+    def draw(paper: dict, rng: random.Random) -> dict | None:
         first = first_draw[paper["paper_id"]]
-        rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}-{KIND_B}")
         question = build(paper, pool, N_FALSE, rng, used=used, exclude=set(first["false_sources"]),
                          exclude_lists=first["options"])
         if len(question.lists) < N_FALSE:
-            built[paper["paper_id"]] = None
-            continue
+            return None
         assert not set(question.sources) & set(first["false_sources"]), f"{paper['paper_id']}: a source repeats"
-        built[paper["paper_id"]] = {
+        return {
             "paper_id": paper["paper_id"], "kind": KIND_B, "options": [first["options"][0], *question.lists],
             "correct_index": 0, "false_sources": question.sources, "orders": [list(o) for o in ORDERS],
             "format": FORMAT, "bin_window": question.window, "over_cap": question.over_cap,
             "et_al_mismatch": question.et_al_mismatch, "first_draw_sources": list(first["false_sources"]),
         }
-    items = [built[p["paper_id"]] for p in sample if built[p["paper_id"]] is not None]
-    return items, [p["paper_id"] for p in sample if built[p["paper_id"]] is None]
 
-
-def write_team_items(limit: int | None = None, out_dir: str | Path | None = None) -> list[Path]:
-    """Build and write mc_team.jsonl and candidates.jsonl (data/prepared/, or ``out_dir``) for every
-    paper of papers_9108.csv, or for ``limit`` papers evenly spaced through it, and mc_team_b.jsonl for
-    the second draw's sample of them (base.yaml -> prepare.second_draw; left out without that key);
-    prints a report."""
-    cfg = load_config()
-    bins, seed = cfg["prepare"]["bins"], int(cfg["seed"])
-    papers = load_candidate_papers()
-    chosen = [papers[i] for i in spaced_indexes(len(papers), limit)]
-    items, candidates, skipped = build_team_items(papers, chosen, bins, seed)
-    out_dir = Path(out_dir) if out_dir else prepared_dir()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    written = [write_jsonl(out_dir / MC_TEAM_FILE, items), write_jsonl(out_dir / CANDIDATES_FILE, candidates)]
-    print_report(items, candidates, skipped, len(chosen))
-    second = cfg["prepare"].get("second_draw")
-    if second:
-        first_draw = {it["paper_id"]: it for it in items}
-        sample = second_draw_sample([p for p in chosen if p["paper_id"] in first_draw], bins,
-                                    int(second["n_papers"]), int(second["seed"]))
-        items_b, skipped_b = build_team_b_items(papers, sample, first_draw, bins, int(second["seed"]))
-        written.append(write_jsonl(out_dir / MC_TEAM_B_FILE, items_b))
-        print_report_b(items_b, skipped_b, sample, bins, second)
-    print("written:")
-    for p in written:
-        print(f"  {p}")
-    return written
+    built = draw_all(sample, seed, draw, KIND_B)
+    return [it for it in built if it is not None], [p["paper_id"] for p, it in zip(sample, built) if it is None]
 
 
 def print_report_b(items: list[dict], skipped: list[str], sample: list[dict], bins: list[str], second: dict) -> None:
@@ -203,7 +183,8 @@ def print_report_b(items: list[dict], skipped: list[str], sample: list[dict], bi
 
 
 def print_report(items: list[dict], candidates: list[dict], skipped: list[str], n_chosen: int) -> None:
-    """How far the bins had to widen, the cap overruns, the "et al." mismatches, the short candidate rows, one example."""
+    """How far the bins had to widen, the cap overruns, the "et al." mismatches, the short candidate rows, one
+    example (its options as the question shows them: ``names.format_list``)."""
     print(f"papers: {n_chosen} | items: {len(items)} | without {N_FALSE} false lists (left out): {len(skipped)}")
     by_window = Counter(it["bin_window"] for it in items)
     print("the question's false lists found in: " + ", ".join(f"{WINDOW_NAMES[w]}: {by_window[w]}" for w in WINDOWS))
@@ -225,4 +206,4 @@ def print_report(items: list[dict], candidates: list[dict], skipped: list[str], 
         print(f"example {ex['paper_id']} (order 0 = ABDC):")
         for letter, index in zip("ABCD", ex["orders"][0]):
             mark = " <-- true" if index == ex["correct_index"] else ""
-            print(f"    {letter}: {'; '.join(ex['options'][index])}{mark}")
+            print(f"    {letter}: {format_list(ex['options'][index])}{mark}")

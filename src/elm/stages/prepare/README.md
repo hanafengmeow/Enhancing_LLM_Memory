@@ -25,8 +25,9 @@ more than 8 authors (shown as the first 8 and "et al.") gets false lists of more
 shorter one gets lists of its exact size, so "et al." never marks an option (a hard constraint of the
 pool; only when the pool has too few lists on that side, the other side fills in and `et_al_mismatch`
 counts those lists); same citation bin, widened step by step to the neighbouring bins (one bin each
-way, two, any bin) only until three qualify; no author in common (surname + first initial, the
-matcher's rule, `names.author_key`); among those, at every step the nearest bin first and then the
+way, two, any bin) only until three qualify; no author in common (surname + first initial of the
+names as the question shows them, `names.author_keys`: "Sanghyun (Hugh) Kim" is shown "S. Kim", so no
+false list may show an "S. Kim"); among those, at every step the nearest bin first and then the
 closest publication year (so even "any bin" goes outward bin by bin); reuse cap: at most 3 uses per
 paper, soft -- filled from the least-used sources when the pool runs out even in any bin, recorded in
 `over_cap`. The uses are counted with the papers built in a seeded random order
@@ -107,9 +108,11 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
 | `mc_same_field_swap.jsonl`    | 9,108 | complete |
 | `mc_no_title.jsonl`           | 9,108 | complete |
 | `mc_collaborator_swap.jsonl`  | 286   | **partial sample**: only papers whose first author has been fetched from Semantic Scholar so far |
-| `mc_team.jsonl`               | 9,108 | **not built yet** (plan v3; `build_team_items.py`, run when the user decides to rebuild data/prepared/) |
-| `candidates.jsonl`            | 9,108 | **not built yet** (the same script) |
-| `mc_team_b.jsonl`             | 500   | **not built yet** (the same script): the second draw of the false lists for the sampled papers (`prepare.second_draw`) |
+| `mc_team.jsonl`               | 9,108 | complete (plan v3; `build_team_items.py`) |
+| `candidates.jsonl`            | 9,108 | complete (the same script) |
+| `mc_team_b.jsonl`             | 500   | complete (the same script): the second draw of the false lists for the sampled papers (`prepare.second_draw`) |
+| `mc_coauthor.jsonl`           | 7,060 | complete (plan v3; `build_coauthor_items.py`): the papers that can have a coauthor item |
+| `team_items_card.json`        | 1     | the build card of the four plan-v3 files above (see below), rewritten by each build |
 | `collaborators_cache/`        | 279 files | **partial**: one file per fetched first author (8,929 when complete) |
 | `collaborators_fetch.log`     |       | progress log of the last fetch (git-ignored) |
 | `coauthors_cache/`            | 1 file per paper + 1 per first author | the keyless fetch (`fetch_coauthors.py`): `papers/<paper_id>.json` (the batch answer) and `authors/<author_id>.json` (the author's papers with their authors) |
@@ -131,8 +134,25 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
   paper left with fewer than 3 new sources has no line); read with `results.load_mc_team_b()`.
 - `mc_coauthor.jsonl`: **one line = one `coauthor` item for one paper** (same order as
   `papers_9108.csv`). A co-author never stands in when it is an author of the paper by surname + first
-  initial, written either way round: Semantic Scholar's "Qiang Xiao" is the stored "X. Qiang" (read
-  as first word = surname, initial of the last word; `coauthor.reversed_key`).
+  initial of the shown form (`names.author_keys`), written either way round: Semantic Scholar's
+  "Qiang Xiao" is the stored "X. Qiang" (read as first word = surname, initial of the last word;
+  `coauthor.reversed_key`), and "Sanghyun Kim" is the stored "Sanghyun (Hugh) Kim" (both shown "S. Kim").
+- `team_items_card.json`: **how the plan-v3 files were built**, one section per builder, keyed by the
+  kind (`team`: mc_team.jsonl, candidates.jsonl, mc_team_b.jsonl; `coauthor`: mc_coauthor.jsonl; a
+  build rewrites its own section and keeps the other). Each section holds `built` (the date), `limit`
+  (null = every paper), `settings` (team: `seed`, `bins`, `list_cap`, `reuse_cap`, `bin_windows`,
+  `n_false`, `n_false_lists`, `second_draw`; coauthor: `seed`, `list_cap`, `n_false`), `inputs` (the
+  sha256 of papers_9108.csv, and of coauthors.jsonl for the coauthor items), `outputs` (per file its
+  `sha256` and `n_lines`), `git_commit` and `code_warning` (common/provenance.git_info: the last commit
+  that changed code, and a note when code was changed but not committed). Read with
+  `results.load_build_card()`; `--rebuild-check` refuses a card that does not record the kept files.
+
+The rule values are settings, read from `config/base.yaml` (`prepare.list_cap: 8`, `prepare.team:
+{reuse_cap: 3, bin_windows: [0, 1, 2, any]}`, `prepare.candidates.n_false_lists: 19`,
+`prepare.second_draw: {n_papers: 500, seed: 42}`, `seed: 42`), each by the one module that owns it
+(`names.LIST_CAP`, `real_team.REUSE_CAP` / `WINDOWS`, `team_items.N_CANDIDATES`); a misspelt key of the
+`prepare` section is refused. The 3 false lists of a question stay in code (`real_team.N_FALSE`: the
+question has four options).
 - `collaborators_cache/`: **one small JSON file = one first author** (the file name is a hash of the
   name), made by the old team's `CollaboratorIndex`. Keys: `query` (the name searched), `author_id`
   (Semantic Scholar id of the top hit, `null` if none), `collaborators` (that author's co-authors,
@@ -191,7 +211,7 @@ This stage asks no model, so it has no metrics of its own; these are the columns
 | `n_lists` | candidates.jsonl | Length of `lists` (20 when the pool gave 19 distinct false lists; fewer when it was exhausted). |
 | `swap_position` | mc_coauthor.jsonl | The 1-based position replaced in all three wrong options: 2 to min(number of authors, 8), drawn per paper with a seeded generator; never the first author, always among the 8 names the question shows. |
 | `swapped_out` | mc_coauthor.jsonl | The true author at that position ("initial. surname"). |
-| `swapped_in` | mc_coauthor.jsonl | The three co-authors of the first author who replace it, one per wrong option (`options[1:4]`), "initial. surname": real colleagues who are not authors of this paper (compared by surname + first initial, the co-author's name read both ways round), written in Latin letters, drawn uniformly from those that can stand in. |
+| `swapped_in` | mc_coauthor.jsonl | The three co-authors of the first author who replace it, one per wrong option (`options[1:4]`), "initial. surname": real colleagues who are not authors of this paper (compared by surname + first initial of the shown form, `names.author_keys`, the co-author's name read both ways round), written in Latin letters, drawn uniformly from those that can stand in. |
 | `swapped_in_ids` | mc_coauthor.jsonl | Their Semantic Scholar author ids (from `coauthors.jsonl`). |
 | `swapped_in_shared_papers` | mc_coauthor.jsonl | How many papers each of them shares with the first author (kept, so a harder subset with the closest colleagues can be analysed). |
 | `n_stand_ins` | mc_coauthor.jsonl | How many co-authors could have been drawn for this paper. |
@@ -210,15 +230,26 @@ On the laptop (CPU). The MC questions need the old team's repo at `config/base.y
 .venv/bin/python scripts/prepare/fetch_collaborators.py          # co-authors from Semantic Scholar (network, resumable)
 .venv/bin/python scripts/prepare/build_collaborator_questions.py # mc_collaborator_swap.jsonl from the fetched co-authors
 .venv/bin/python scripts/prepare/fetch_coauthors.py              # co-authors WITHOUT a key (network, resumable): coauthors_cache/, coauthors.jsonl
-.venv/bin/python scripts/prepare/build_team_items.py             # plan v3: mc_team.jsonl + candidates.jsonl + mc_team_b.jsonl (a few minutes; --limit N --out-dir DIR for a test)
+.venv/bin/python scripts/prepare/build_team_items.py             # plan v3: mc_team.jsonl + candidates.jsonl + mc_team_b.jsonl (seconds; --limit N --out-dir DIR for a test)
+gunzip -k data/prepared/coauthors.jsonl.gz                        # once: the co-author summary is in git only compressed
+.venv/bin/python scripts/prepare/build_coauthor_items.py         # plan v3: mc_coauthor.jsonl (about two minutes; --limit N --out-dir DIR for a test)
+.venv/bin/python scripts/prepare/build_team_items.py --rebuild-check      # the refactor check: nothing is written into data/prepared/
+.venv/bin/python scripts/prepare/build_coauthor_items.py --rebuild-check
 ```
 
 `build_team_items.py` needs no network and not the old team's repo; it reads `papers_9108.csv` and
 prints how far the bins had to widen, how many items took a source over the reuse cap, how many could
 not keep "et al." uniform (`et_al_mismatch`), how many papers have fewer than 20 candidates, and the
 same for the second draw (its sample per bin). With `--limit N` the second draw samples from those N
-papers (all of them when N is below `n_papers`). Not run on the full data yet: data/prepared/ is
-rebuilt only when the user decides.
+papers (all of them when N is below `n_papers`). data/prepared/ is rebuilt only when the user decides.
+
+`--rebuild-check` (both plan-v3 builders; the refactor check of `.claude/rules/done.md`) builds the files
+into a temporary folder and prints, per file, whether it is byte-identical (sha256) to the file in
+data/prepared/ (or `--out-dir`), which is not touched; a file that differs ends the script with exit
+code 1. Run it before and after every change of the code that builds the items: a refactor must print
+"byte-identical" for every file. `tests/stages/prepare/test_pipeline.py` runs the team check on every
+test run (a few seconds) and checks 60 coauthor items against their lines of `mc_coauthor.jsonl` (the
+coauthor items are drawn per paper, so a subset gives the same lines).
 
 It is already done; running `build_questions.py` again gives the same files. To use a random
 sample instead of every paper, set `prepare.per_bin` in `config/base.yaml` to a number.

@@ -3,8 +3,12 @@
 import random
 from collections import Counter
 
-from elm.authorship.distractors.real_team import ANY_BIN, REUSE_CAP, WINDOWS, build, draw_order, make_pool
+import pytest
+
+from elm.authorship.distractors.real_team import (ANY_BIN, REUSE_CAP, SEED_TEXT, WINDOW_NAMES, WINDOWS, _windows, build,
+                                                  draw_all, draw_order, make_pool, paper_rng)
 from elm.authorship.names import LIST_CAP
+from elm.common.config import ConfigError, load_config
 
 BINS = ["b0", "b1", "b2", "b3", "b4"]
 GIVEN = ["Ann", "Bob", "Cy", "Dee", "Eve", "Fay", "Gus", "Hal", "Ian", "Jo", "Kim", "Lou"]
@@ -39,6 +43,18 @@ def test_same_field_same_size_no_shared_key_closest_year_first():
     assert s.sources == ["q3", "q1", "q2"]                   # years 2000, 1999, 2005; q4 (1990) is further
     assert s.lists == [["A. Sa", "B. Sb"], ["A. Qa", "B. Qb"], ["A. Ra", "B. Rb"]]
     assert s.window == 0 and s.over_cap == 0                 # the same bin sufficed: no widening
+
+
+def test_no_shared_author_is_judged_on_the_names_the_question_shows():
+    """The audit's worked example (DUP-C2): "Sanghyun (Hugh) Kim" is shown "S. Kim". Its stored text keys
+    hugh_s, so the old rule let a false list show the same "S. Kim"; the shown key kim_s excludes it, and a
+    list with "S. Hugh" (another person to the reader) is no longer excluded."""
+    me = paper("me", ["Sanghyun (Hugh) Kim", "Bob Brown"])
+    kim = paper("kim", ["Seo Kim", "Kim Kay"], year=2000)            # shows "S. Kim": the same name as the true list
+    hugh = paper("hugh", ["S. Hugh", "Lou Lane"], year=2001)         # shows "S. Hugh": not a name of the true list
+    s = build(me, make_pool([me, kim, hugh, *SAME_BIN], BINS), 3, rng())
+    assert "kim" not in s.sources and set(s.sources) == {"q3", "q1", "hugh"}   # 2000, then 1999 and 2001; kim (2000) is out
+    assert make_pool([me], BINS).teams["me"].keys == {"kim_s", "brown_b"}
 
 
 def test_bins_widen_step_by_step_only_until_enough_qualify():
@@ -85,6 +101,45 @@ def test_draw_order_is_seeded_and_ignores_the_order_the_papers_come_in():
     assert order == draw_order(list(reversed(papers)), 42) and order != draw_order(papers, 43)
     assert [p["citation_bin"] for p in order] != sorted(p["citation_bin"] for p in order)   # not by bin
     assert {p["citation_bin"] for p in order[:10]} != {"b0"}
+
+
+def test_the_reuse_cap_and_the_widening_steps_come_from_base_yaml():
+    team = load_config()["prepare"]["team"]
+    assert team == {"reuse_cap": 3, "bin_windows": [0, 1, 2, "any"]}
+    assert REUSE_CAP == 3 and WINDOWS == (0, 1, 2, 3) and ANY_BIN == 3      # the bin_window values of the items
+    assert WINDOW_NAMES == {0: "the same bin", 1: "one bin each way", 2: "two bins each way", 3: "any bin"}
+
+
+def test_bin_windows_must_widen_from_the_same_bin_and_end_with_any():
+    assert _windows([0, 2, "any"]) == (0, 2, 3) and _windows([0, "any"]) == (0, 1)   # "any" is one past the widest
+    for bad in ([0, 1, 2], [1, 2, "any"], [0, 2, 1, "any"], [0, 0, "any"], ["any"], [], [0, "1", "any"], [0, True, "any"]):
+        with pytest.raises(ConfigError, match="bin_windows"):
+            _windows(bad)
+
+
+def test_paper_rng_is_seeded_by_the_seed_the_paper_and_a_fixed_text():
+    # the seed strings with which data/prepared/ was drawn: "<seed>-<paper id>-real_team" (and "-team_b" for
+    # the second draw); the text is SEED_TEXT, not the registry name, so renaming the method changes no item
+    assert SEED_TEXT == "real_team"
+    assert paper_rng(42, "p1").random() == random.Random("42-p1-real_team").random()
+    assert paper_rng(42, "p1", "team_b").random() == random.Random("42-p1-real_team-team_b").random()
+    assert paper_rng(42, "p1").random() != paper_rng(42, "p2").random() != paper_rng(43, "p1").random()
+
+
+def test_draw_all_draws_in_the_seeded_order_and_returns_in_the_input_order():
+    papers = [paper(f"p{i:02d}", names(chr(65 + i), 2), bin=BINS[i % 5]) for i in range(12)]
+    calls = []
+
+    def draw(p, r):
+        calls.append(p["paper_id"])
+        return p["paper_id"], r.random()
+
+    out = draw_all(papers, 42, draw)
+    assert calls == [p["paper_id"] for p in draw_order(papers, 42)]                       # the counter's order
+    assert out == [(p["paper_id"], paper_rng(42, p["paper_id"]).random()) for p in papers]  # the input order, own rng
+    assert draw_all(list(reversed(papers)), 42, draw) == list(reversed(out))               # the order given does not matter
+    assert [r for _, r in draw_all(papers, 42, draw, "team_b")] == [paper_rng(42, p["paper_id"], "team_b").random()
+                                                                     for p in papers]
 
 
 def test_the_reuse_cap_counts_and_skips():

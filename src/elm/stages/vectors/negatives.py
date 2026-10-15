@@ -23,8 +23,8 @@ either pool gets no text (skipped and counted); one with fewer than N_FALSE keep
 its difference averages over fewer texts.
 
 The leakage share (``leakage_share_build_texts`` in run.json): the share of the split's tune and test
-papers with an author key (names.author_key, surname + first initial, any field) among the names of any
-build text, true or false lists.
+papers with an author key (names.author_keys, surname + first initial of the shown form, any field) among
+the names of any build text, true or false lists.
 """
 
 from __future__ import annotations
@@ -33,9 +33,8 @@ import math
 import random
 from collections import Counter
 
-from ...authorship.distractors import REAL_TEAM
-from ...authorship.distractors.real_team import N_FALSE, build, draw_order, make_pool
-from ...authorship.names import author_key, initial_surname, valid_key
+from ...authorship.distractors.real_team import N_FALSE, build, draw_all, make_pool
+from ...authorship.names import author_keys, initial_surnames
 from .methods.mc_contrast import false_lists
 from .results import BUILD_LIST_KEYS
 
@@ -47,8 +46,9 @@ DEV_POOL = "dev"                   # the pool_fallback value of a record with a 
 
 
 def true_list(paper: dict) -> list[str]:
-    """The paper's authors in the shared "initial. surname" format (the true option of its team item)."""
-    return [initial_surname(a) for a in paper["authors"]]
+    """The paper's authors in the shared "initial. surname" format (``names.initial_surnames``: the true
+    option of its team item)."""
+    return initial_surnames(paper["authors"])
 
 
 def _record(paper_id: str, lists, sources, window, over_cap: int, et_al_mismatch: int, pool_fallback: str | None = None) -> dict:
@@ -60,30 +60,30 @@ def draw_from_build_pool(build_papers: list[dict], pool_papers: list[dict], bins
                          dev_papers: list[dict] | None = None) -> list[dict]:
     """One record per build paper, in order (results.BUILD_LIST_KEYS): N_FALSE false lists drawn by the
     real_team rule from ``pool_papers`` (the build part of the split), the paper's own list excluded; the
-    reuse cap is counted over the build papers in real_team.draw_order (seeded, independent of the input
-    order, so no citation bin draws last) and the tie-breaks are seeded per paper, exactly as the team items
-    are built; the records come back in the build papers' order. With ``dev_papers`` (the split's build + tune papers), a paper
-    that got fewer than N_FALSE lists draws the rest from them (the sources and lists already found
-    excluded, the same counter and rng); ``bin_window`` is the build draw's when it found a list, else the
-    dev draw's; ``over_cap`` and ``et_al_mismatch`` add up over both draws."""
+    reuse cap is counted over the build papers in a seeded order independent of the input order, so no
+    citation bin draws last, and the tie-breaks are seeded per paper (``real_team.draw_all``, exactly as
+    the team items are built); the records come back in the build papers' order. With ``dev_papers`` (the
+    split's build + tune papers), a paper that got fewer than N_FALSE lists draws the rest from them (the
+    sources and lists already found excluded, the same counter and rng); ``bin_window`` is the build draw's
+    when it found a list, else the dev draw's; ``over_cap`` and ``et_al_mismatch`` add up over both draws."""
     pool = make_pool(pool_papers, bins)
     dev = make_pool(dev_papers, bins) if dev_papers is not None else None
     used: Counter = Counter()
-    out = {}
-    for paper in draw_order(build_papers, seed):
-        rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}")
-        s = build(paper, pool, N_FALSE, rng, used=used, exclude_lists=[true_list(paper)])
+
+    def draw(paper: dict, rng: random.Random) -> dict:
+        true = true_list(paper)
+        s = build(paper, pool, N_FALSE, rng, used=used, exclude_lists=[true])
         lists, sources, window, over_cap, et_al = list(s.lists), list(s.sources), s.window, s.over_cap, s.et_al_mismatch
         fallback = None
         if len(lists) < N_FALSE and dev is not None:
-            d = build(paper, dev, N_FALSE - len(lists), rng, used=used, exclude=set(sources),
-                      exclude_lists=[true_list(paper), *lists])
+            d = build(paper, dev, N_FALSE - len(lists), rng, used=used, exclude=set(sources), exclude_lists=[true, *lists])
             if d.lists:
                 fallback, window = DEV_POOL, (window if lists else d.window)
                 lists, sources = lists + d.lists, sources + d.sources
                 over_cap, et_al = over_cap + d.over_cap, et_al + d.et_al_mismatch
-        out[paper["paper_id"]] = _record(paper["paper_id"], lists, sources, window, over_cap, et_al, fallback)
-    return [out[p["paper_id"]] for p in build_papers]
+        return _record(paper["paper_id"], lists, sources, window, over_cap, et_al, fallback)
+
+    return draw_all(build_papers, seed, draw)
 
 
 def from_measure_items(build_papers: list[dict], items: dict[str, dict]) -> list[dict]:
@@ -130,15 +130,10 @@ def items_from_records(records: list[dict], papers: list[dict]) -> dict[str, dic
             for r in records if r["lists"]}
 
 
-def _keys(names) -> set[str]:
-    """The author keys of some names; a name without letters gives no key (``names.valid_key``, as the
-    split's blocks do)."""
-    return {k for k in map(author_key, names) if valid_key(k)}
-
-
 def text_keys(items: dict[str, dict]) -> set[str]:
-    """The author keys of every name in the build texts: the true and the false lists of every item."""
-    return set().union(*(_keys(names) for it in items.values() for names in it["options"])) if items else set()
+    """The author keys (``names.author_keys``) of every name in the build texts: the true and the false
+    lists of every item."""
+    return set().union(*(author_keys(names) for it in items.values() for names in it["options"])) if items else set()
 
 
 def leakage_share(items: dict[str, dict], papers: list[dict]) -> float:
@@ -147,4 +142,4 @@ def leakage_share(items: dict[str, dict], papers: list[dict]) -> float:
     if not papers:
         return math.nan
     keys = text_keys(items)
-    return sum(bool(_keys(p["authors"]) & keys) for p in papers) / len(papers)
+    return sum(bool(author_keys(p["authors"]) & keys) for p in papers) / len(papers)

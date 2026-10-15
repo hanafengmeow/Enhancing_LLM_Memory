@@ -25,7 +25,7 @@ import pandas as pd
 
 from ...authorship.metrics.panel import CUT_OFF, PREAMBLE, REFUSAL
 from ...authorship.metrics.recall import Scorer
-from ...authorship.names import author_key, valid_key
+from ...authorship.names import author_keys
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
 from ...common.config import ConfigError, load_config
@@ -68,10 +68,10 @@ def cells_of(grid: list[dict]) -> dict[str, str]:
 
 
 def leaking_papers(split_df: pd.DataFrame, authors: dict[str, list[str]]) -> set[str]:
-    """Papers that share surname + first initial (any field; a key without letters never counts,
-    ``names.valid_key``) with a build paper of the split."""
+    """Papers that share surname + first initial (``names.author_keys``: the shown form, any field; a name
+    without letters never counts) with a build paper of the split."""
     def keys(pid):
-        return {k for k in map(author_key, authors.get(pid, [])) if valid_key(k)}
+        return author_keys(authors.get(pid, []))
     build = {k for pid in split_df[split_df["part"] == BUILD]["paper_id"] for k in keys(pid)}
     return {pid for pid in split_df["paper_id"] if keys(pid) & build}
 

@@ -13,14 +13,12 @@ colleague of the first author). Missing items leave that mark empty; they never 
 from __future__ import annotations
 
 from collections import Counter
-from pathlib import Path
 
 from ...authorship.distractors import COAUTHOR
 from ...authorship.distractors.coauthor import build
-from ...authorship.names import FORMAT
-from ...authorship.papers import load_candidate_papers, mc_file_name
-from ...common.config import load_config, prepared_dir
-from ...common.files import spaced_indexes, write_jsonl
+from ...authorship.distractors.real_team import N_FALSE
+from ...authorship.names import FORMAT, LIST_CAP, format_list
+from ...authorship.papers import mc_file_name
 from .team_items import ORDERS
 
 KIND = COAUTHOR                           # "coauthor"
@@ -28,6 +26,12 @@ MC_COAUTHOR_FILE = mc_file_name(KIND)     # mc_coauthor.jsonl
 # Keys of one line of mc_coauthor.jsonl (explained in README.md, "Metrics").
 COAUTHOR_ITEM_KEYS = ("paper_id", "kind", "options", "correct_index", "orders", "format", "swap_position",
                       "swapped_out", "swapped_in", "swapped_in_ids", "swapped_in_shared_papers", "n_stand_ins")
+
+
+def card_settings(seed: int) -> dict:
+    """The values that decide the coauthor items, as the build card records them: the seed, the list cap (the
+    replaced position is among the shown names) and the number of wrong options."""
+    return {"seed": int(seed), "list_cap": LIST_CAP, "n_false": N_FALSE}
 
 
 def build_coauthor_items(papers: list[dict], coauthors: dict[str, dict], seed: int) -> tuple[list[dict], Counter]:
@@ -45,27 +49,9 @@ def build_coauthor_items(papers: list[dict], coauthors: dict[str, dict], seed: i
     return items, skipped
 
 
-def write_coauthor_items(limit: int | None = None, out_dir: str | Path | None = None) -> Path:
-    """Build and write mc_coauthor.jsonl (data/prepared/, or ``out_dir``) for every paper of papers_9108.csv,
-    or for ``limit`` papers evenly spaced through it; prints a report. Needs data/prepared/coauthors.jsonl
-    (in git as coauthors.jsonl.gz: ``gunzip -k`` it first)."""
-    from .results import coauthors_file, load_coauthors   # results.py imports this module's names
-    if not coauthors_file().exists():
-        raise FileNotFoundError(f"{coauthors_file()} is missing: unpack it first (gunzip -k {coauthors_file()}.gz)")
-    cfg = load_config()
-    papers = load_candidate_papers()
-    chosen = [papers[i] for i in spaced_indexes(len(papers), limit)]
-    items, skipped = build_coauthor_items(chosen, load_coauthors(), int(cfg["seed"]))
-    out_dir = Path(out_dir) if out_dir else prepared_dir()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = write_jsonl(out_dir / MC_COAUTHOR_FILE, items)
-    print_report(items, skipped, chosen)
-    print(f"written:\n  {path}")
-    return path
-
-
 def print_report(items: list[dict], skipped: Counter, chosen: list[dict]) -> None:
-    """Items per citation bin, the reasons for the papers without one, the positions and the stand-in pools."""
+    """Items per citation bin, the reasons for the papers without one, the positions and the stand-in pools,
+    one example (its options as the question shows them: ``names.format_list``)."""
     have = {it["paper_id"] for it in items}
     by_bin = Counter(p["citation_bin"] for p in chosen)
     with_item = Counter(p["citation_bin"] for p in chosen if p["paper_id"] in have)
@@ -81,4 +67,4 @@ def print_report(items: list[dict], skipped: Counter, chosen: list[dict]) -> Non
         ex = items[0]
         print(f"example {ex['paper_id']} (position {ex['swap_position']}: {ex['swapped_out']} -> {', '.join(ex['swapped_in'])}):")
         for i, o in enumerate(ex["options"]):
-            print(f"    {'true ' if i == 0 else 'false'}: {'; '.join(o[:8])}{' et al.' if len(o) > 8 else ''}")
+            print(f"    {'true ' if i == 0 else 'false'}: {format_list(o)}")

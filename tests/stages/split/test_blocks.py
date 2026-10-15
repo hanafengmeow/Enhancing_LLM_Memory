@@ -1,20 +1,24 @@
-"""Author keys, blocks (connected components) and the leakage shares (elm.stages.split.blocks)."""
+"""Block keys, blocks (connected components) and the leakage shares (elm.stages.split.blocks)."""
 
 import math
 
-from elm.authorship.names import author_key
+from elm.authorship.names import author_keys
 from elm.stages.split import blocks
 
 
-def test_author_keys_are_the_one_key_of_the_project_with_and_without_the_field():
-    assert blocks.author_keys(["Y. Wang", "Yan Wang", "K. Lee"], "biology") == {"wang_y|biology", "lee_k|biology"}
-    assert blocks.author_keys(["Y. Wang", "K. Lee"], None) == {"wang_y", "lee_k"}
-    assert blocks.author_keys([], "biology") == set()
-    # names.author_key, not a key of its own: "Wang, Yan" is Y. Wang (a last-word rule would say "yan_w"),
+def test_block_keys_are_the_one_identity_key_of_the_project_scoped_to_the_field():
+    assert blocks.block_keys(["Y. Wang", "Yan Wang", "K. Lee"], "biology") == {"wang_y|biology", "lee_k|biology"}
+    assert blocks.block_keys([], "biology") == set()
+    # names.author_keys, not a key of its own: "Wang, Yan" is Y. Wang (a last-word rule would say "yan_w"),
     # particles are stripped the matcher's way, a bare surname keeps its text, an empty name gives no key
-    assert blocks.author_keys(["Wang, Yan", "A. D. de Weck", "Plato", "", " . "], None) == {"wang_y", "weck_a", "plato_"}
+    assert blocks.block_keys(["Wang, Yan", "A. D. de Weck", "Plato", "", " . "], "f") == {"wang_y|f", "weck_a|f", "plato_|f"}
     for name in ["Wang, Yan", "A. van der Meyden", "M. García-Tasende,", "R. V. D. Wijngaard"]:
-        assert blocks.author_keys([name], None) == {author_key(name)}
+        assert blocks.block_keys([name], "f") == {f"{k}|f" for k in author_keys([name])}
+    # the shown form (DUP-C2): "Sanghyun (Hugh) Kim" is shown "S. Kim", so it shares a block with "S. Kim"
+    keys = {"a": blocks.block_keys(["Sanghyun (Hugh) Kim"], "bio"), "b": blocks.block_keys(["S. Kim"], "bio"),
+            "c": blocks.block_keys(["S. Hugh"], "bio")}
+    b = blocks.find_blocks(keys)
+    assert keys["a"] == {"kim_s|bio"} and b["a"] == b["b"] != b["c"]
 
 
 def test_find_blocks_links_papers_through_any_shared_author():
