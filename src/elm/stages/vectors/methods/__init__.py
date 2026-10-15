@@ -3,33 +3,31 @@
 A method gives, per paper, a *contrast*: the state in which the model is right (``pos``) and the state in
 which it is wrong (``neg``), each ``[n_layers, d]``, read at the positions the method names. Its
 difference ``diff = DIFF_SCALE * (pos - neg)`` is one paper's vote; ../diffs.py collects the votes
-of the build papers (resumably) and aggregation.py turns them into vectors. Every method module has
+of the build papers (resumably) and ../aggregation.py turns them into vectors. Every method module has
 ``NAME`` (the method's name in settings and manifests), ``GROUP`` (its folder under data/runs/vectors/),
 ``POSITION`` (which tokens are read, in words), ``DIFF_SCALE``, ``contrast(model, tokenizer, paper,
 item)`` and ``contrast_function(model, tokenizer, items)``. A new method is one new file plus one line
-below; a run holds one method.
+below; a run holds one method. C3 (states before true vs made-up names in the model's own answers, "our
+ITI") is parked with its topic (docs/discussions/iti/); its old file was deleted (git keeps it) because it
+could not run under this contract.
 """
 
 from __future__ import annotations
 
-from . import mc_contrast, open_answer, open_names
+from . import mc_contrast, open_answer
 
 # The methods of plan v3: C1 = CAA (the 2-option multiple-choice contrast), C2 = the open-answer contrast.
 METHODS = {
     mc_contrast.NAME: mc_contrast,     # c1 -> data/runs/vectors/caa/
     open_answer.NAME: open_answer,     # c2 -> data/runs/vectors/open_answer/
 }
-# C3 (states before true vs made-up names in the model's own answers, "contrast B" / "our ITI"): parked
-# (docs/discussions/iti/); importable, never default, built only when named on purpose.
-PARKED = {open_names.NAME: open_names}
-ALL_METHODS = {**METHODS, **PARKED}
 
 
 def method_module(name: str):
-    """The module of a method name (``c1``, ``c2``; the parked ``open_names`` only when named)."""
-    if name not in ALL_METHODS:
-        raise ValueError(f"unknown vector method {name!r}; choose from {tuple(METHODS)} (parked: {tuple(PARKED)})")
-    return ALL_METHODS[name]
+    """The module of a method name (``c1``, ``c2``)."""
+    if name not in METHODS:
+        raise ValueError(f"unknown vector method {name!r}; choose from {tuple(METHODS)}")
+    return METHODS[name]
 
 
 def run_group(name: str) -> str:

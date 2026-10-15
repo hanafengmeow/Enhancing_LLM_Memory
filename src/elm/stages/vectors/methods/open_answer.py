@@ -38,15 +38,18 @@ def end_token(tokenizer) -> str:
 
 
 def separator_positions(tokenizer, prompt_text: str, text: str) -> tuple[list[int], bool]:
-    """``(positions, fallback)`` of the text ``prompt + answer + end token``: the index of every ";" token
-    of the answer and of its last token (the end token). ``fallback`` says the prompt's own tokens changed
-    when the answer was joined to it (counted and reported; the positions are still right)."""
+    """``(positions, fallback)`` of the text ``prompt + answer + end token``: the index of every token of the
+    answer that ends with ";" and of its last token (the end token). A name that ends with a period merges
+    with the separator into one token (Qwen3: "S. Wu Jr.; J. Park" -> ..., " Jr", ".;", " J", ...), whose
+    state has read the ";" too (audit STE-F12: such a separator used to be missed). ``fallback`` says the
+    prompt's own tokens changed when the answer was joined to it (counted and reported; the positions are
+    still right)."""
     prompt_ids = token_ids(tokenizer, prompt_text)
     ids = token_ids(tokenizer, text)
     n = len(prompt_ids)
     fallback = ids[:n] != prompt_ids
     sep = SEPARATOR.strip()
-    positions = [i for i in range(n, len(ids) - 1) if tokenizer.decode([ids[i]]).strip() == sep]
+    positions = [i for i in range(n, len(ids) - 1) if tokenizer.decode([ids[i]]).strip().endswith(sep)]
     return positions + [len(ids) - 1], fallback
 
 
