@@ -4,8 +4,8 @@ import pytest
 
 from elm.authorship.metrics.recall import Scorer
 from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, OWN_NAME_MAX_WORDS, author_key, cap_words, first_name_text,
-                                  format_list, has_full_first_name, initial_surname, scored_names, shown_names,
-                                  valid_key)
+                                  format_list, has_full_first_name, initial_surname, initial_surnames, scored_names,
+                                  shown_names, valid_key)
 
 
 @pytest.mark.parametrize("name,expected", [
@@ -35,6 +35,12 @@ def test_initial_surname_is_deterministic_and_stable():
     for name in ["Shelley Wu", "A. D. de Weck", "Arndt", "Jean-Pierre Dupont"]:
         once = initial_surname(name)
         assert once == initial_surname(name) == initial_surname(once)
+
+
+def test_initial_surnames_formats_a_whole_list_in_order_and_uncapped():
+    authors = ["Shelley Wu", "A. D. de Weck", "Arndt"] + [f"Ann Name{i}" for i in range(LIST_CAP)]
+    assert initial_surnames(authors) == ["S. Wu", "A. de Weck", "Arndt"] + [f"A. Name{i}" for i in range(LIST_CAP)]
+    assert initial_surnames([]) == []
 
 
 def test_format_list():

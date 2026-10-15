@@ -3,7 +3,8 @@
 import random
 from collections import Counter
 
-from elm.authorship.distractors.real_team import ANY_BIN, REUSE_CAP, WINDOWS, build, draw_order, make_pool
+from elm.authorship.distractors.real_team import (ANY_BIN, REUSE_CAP, SEED_TEXT, WINDOWS, build, draw_all, draw_order,
+                                                  make_pool, paper_rng)
 from elm.authorship.names import LIST_CAP
 
 BINS = ["b0", "b1", "b2", "b3", "b4"]
@@ -85,6 +86,31 @@ def test_draw_order_is_seeded_and_ignores_the_order_the_papers_come_in():
     assert order == draw_order(list(reversed(papers)), 42) and order != draw_order(papers, 43)
     assert [p["citation_bin"] for p in order] != sorted(p["citation_bin"] for p in order)   # not by bin
     assert {p["citation_bin"] for p in order[:10]} != {"b0"}
+
+
+def test_paper_rng_is_seeded_by_the_seed_the_paper_and_a_fixed_text():
+    # the seed strings with which data/prepared/ was drawn: "<seed>-<paper id>-real_team" (and "-team_b" for
+    # the second draw); the text is SEED_TEXT, not the registry name, so renaming the method changes no item
+    assert SEED_TEXT == "real_team"
+    assert paper_rng(42, "p1").random() == random.Random("42-p1-real_team").random()
+    assert paper_rng(42, "p1", "team_b").random() == random.Random("42-p1-real_team-team_b").random()
+    assert paper_rng(42, "p1").random() != paper_rng(42, "p2").random() != paper_rng(43, "p1").random()
+
+
+def test_draw_all_draws_in_the_seeded_order_and_returns_in_the_input_order():
+    papers = [paper(f"p{i:02d}", names(chr(65 + i), 2), bin=BINS[i % 5]) for i in range(12)]
+    calls = []
+
+    def draw(p, r):
+        calls.append(p["paper_id"])
+        return p["paper_id"], r.random()
+
+    out = draw_all(papers, 42, draw)
+    assert calls == [p["paper_id"] for p in draw_order(papers, 42)]                       # the counter's order
+    assert out == [(p["paper_id"], paper_rng(42, p["paper_id"]).random()) for p in papers]  # the input order, own rng
+    assert draw_all(list(reversed(papers)), 42, draw) == list(reversed(out))               # the order given does not matter
+    assert [r for _, r in draw_all(papers, 42, draw, "team_b")] == [paper_rng(42, p["paper_id"], "team_b").random()
+                                                                     for p in papers]
 
 
 def test_the_reuse_cap_counts_and_skips():

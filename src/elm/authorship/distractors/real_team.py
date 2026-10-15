@@ -22,19 +22,24 @@ available ones are returned.
 
 The counter makes the result depend on the order in which the papers are built: a paper built late
 finds its neighbours' teams used up. A caller that builds many papers therefore builds them in a
-seeded random order (``draw_order``), never in an order sorted by bin, so no bin is served last.
+seeded random order (``draw_order``), never in an order sorted by bin, so no bin is served last, and
+gives each paper its own seeded generator (``paper_rng``) for the tie-breaks. ``draw_all`` is that loop,
+the one every caller uses (the team items and their second draw, the vectors stage's build texts).
 """
 
 from __future__ import annotations
 
 import random
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
-from ..names import LIST_CAP, author_key, initial_surname, valid_key
+from ..names import LIST_CAP, author_key, initial_surnames, valid_key
 
 NAME = "real_team"
+# The text in the seed of every draw by this rule (the order of the papers, each paper's generator). Fixed, not
+# NAME: the items of data/prepared/ were drawn with it, so renaming the method never changes them.
+SEED_TEXT = "real_team"
 N_FALSE = 3                   # false lists in a question (the "team" item), and in a build text of the vectors stage
 REUSE_CAP = 3                 # a paper is a false list of the question at most this many times (soft)
 ANY_BIN = 3                   # the last widening step: bins no longer matter
@@ -90,7 +95,7 @@ def _team(paper: dict, bin_index: dict[str, int]) -> Team:
     return Team(
         paper_id=paper["paper_id"], field=paper["field"], size=min(len(authors), LIST_CAP),
         long=len(authors) > LIST_CAP, bin_index=bin_index[paper["citation_bin"]], year=int(paper["year"]),
-        names=tuple(initial_surname(a) for a in authors), keys=frozenset(k for k in map(author_key, authors) if valid_key(k)),
+        names=tuple(initial_surnames(authors)), keys=frozenset(k for k in map(author_key, authors) if valid_key(k)),
     )
 
 
@@ -101,12 +106,30 @@ def make_pool(papers: list[dict], bins: list[str]) -> Pool:
 
 def draw_order(papers: list[dict], seed: int | str) -> list[dict]:
     """``papers`` in the order in which ``build`` draws for them under one reuse counter: sorted by
-    paper id, then shuffled by ``random.Random(f"{seed}-{NAME}-order")``, so the order depends on the
-    seed and the set of papers only, never on the order they came in. A file sorted by citation bin
-    would otherwise let the low bins use up the sources first and send the top bins far."""
+    paper id, then shuffled by ``random.Random(f"{seed}-real_team-order")`` (SEED_TEXT), so the order
+    depends on the seed and the set of papers only, never on the order they came in. A file sorted by
+    citation bin would otherwise let the low bins use up the sources first and send the top bins far."""
     order = sorted(papers, key=lambda p: p["paper_id"])
-    random.Random(f"{seed}-{NAME}-order").shuffle(order)
+    random.Random(f"{seed}-{SEED_TEXT}-order").shuffle(order)
     return order
+
+
+def paper_rng(seed: int | str, paper_id: str, *salt: str) -> random.Random:
+    """The generator of one paper's draw, ``random.Random("<seed>-<paper_id>-real_team")`` (SEED_TEXT), or
+    with ``salt`` a further independent draw of the same paper ("<seed>-<paper_id>-real_team-team_b" for
+    the second draw): the tie-breaks depend on the seed and the paper only, never on the papers drawn
+    before it."""
+    return random.Random("-".join((str(seed), paper_id, SEED_TEXT, *salt)))
+
+
+def draw_all(papers: list[dict], seed: int | str, draw: Callable[[dict, random.Random], object], *salt: str) -> list:
+    """``draw(paper, paper_rng(seed, paper_id, *salt))`` for every paper, called in ``draw_order(papers,
+    seed)`` and returned in the order of ``papers``: the loop of every caller that draws for many papers
+    under one reuse counter (stages/prepare/team_items.py: the team items and their second draw;
+    stages/vectors/negatives.py: the build texts). ``draw`` calls ``build`` with the caller's pool and
+    counter; the results depend on the seed and the set of papers, not on their order."""
+    results = {p["paper_id"]: draw(p, paper_rng(seed, p["paper_id"], *salt)) for p in draw_order(papers, seed)}
+    return [results[p["paper_id"]] for p in papers]
 
 
 def build(paper: dict, pool: Pool, n: int, rng: random.Random, used: Counter | None = None,

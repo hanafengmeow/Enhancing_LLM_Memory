@@ -30,10 +30,13 @@ from __future__ import annotations
 import random
 import unicodedata
 
-from ..names import LIST_CAP, author_key, initial_surname, valid_key
+from ..names import LIST_CAP, author_key, initial_surname, initial_surnames, valid_key
 from .real_team import N_FALSE      # wrong options in a question (3), owned by the team kind
 
 NAME = "coauthor"
+# The text in the seed of each paper's generator. Fixed, not NAME: the items of data/prepared/ were drawn with
+# it, so renaming the method never changes them.
+SEED_TEXT = "coauthor"
 NO_COAUTHORS = "no co-author list"   # the reasons a paper gets no item (counted in the build report)
 SINGLE_AUTHOR = "single author"
 TOO_FEW = "fewer than 3 co-authors who can stand in"
@@ -83,10 +86,10 @@ def build(paper_id: str, true_authors: list[str], coauthors: list[dict] | None, 
     pool = stand_ins(true_authors, coauthors)
     if len(pool) < N_FALSE:
         return None, TOO_FEW
-    rng = random.Random(f"{seed}:{NAME}:{paper_id}")
+    rng = random.Random(f"{seed}:{SEED_TEXT}:{paper_id}")
     position = rng.randrange(1, min(len(true_authors), LIST_CAP))          # 0-based; never 0 (the first author)
     picks = rng.sample(pool, N_FALSE)
-    true = [initial_surname(a) for a in true_authors]
+    true = initial_surnames(true_authors)
     options = [true] + [true[:position] + [p["shown"]] + true[position + 1:] for p in picks]
     return {"options": options, "swap_position": position + 1, "swapped_out": true[position],
             "swapped_in": [p["shown"] for p in picks], "swapped_in_ids": [p["author_id"] for p in picks],

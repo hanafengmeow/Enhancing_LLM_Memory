@@ -34,9 +34,8 @@ from __future__ import annotations
 import random
 from collections import Counter
 
-from ...authorship.distractors import REAL_TEAM
-from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, draw_order, make_pool
-from ...authorship.names import FORMAT, LIST_CAP, initial_surname, scored_names
+from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, draw_all, make_pool
+from ...authorship.names import FORMAT, LIST_CAP, initial_surnames, scored_names
 from ...authorship.papers import mc_file_name
 
 KIND = "team"
@@ -64,21 +63,18 @@ def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str]
 
     Returns (items, candidates, skipped), each in the order of ``chosen``: ``skipped`` holds the papers
     whose field and list size give fewer than N_FALSE sources even in any bin; they get no item and no
-    candidates. The reuse cap is counted over the chosen papers in a seeded random order
-    (``real_team.draw_order(chosen, seed)``), so no citation bin is drawn last; the random tie-breaks
-    are seeded per paper. The extra candidates exclude the question's sources by id and the question's
-    four lists by name.
+    candidates. The reuse cap is counted over the chosen papers in a seeded random order and the random
+    tie-breaks are seeded per paper (``real_team.draw_all``), so no citation bin is drawn last. The extra
+    candidates exclude the question's sources by id and the question's four lists by name.
     """
     pool = make_pool(all_papers, bins)
     used: Counter = Counter()
-    built: dict[str, tuple[dict, dict] | None] = {}
-    for paper in draw_order(chosen, seed):
-        rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}")
+
+    def draw(paper: dict, rng: random.Random) -> tuple[dict, dict] | None:
         question = build(paper, pool, N_FALSE, rng, used=used)
         if len(question.lists) < N_FALSE:
-            built[paper["paper_id"]] = None
-            continue
-        true = [initial_surname(a) for a in paper["authors"]]
+            return None
+        true = initial_surnames(paper["authors"])
         extra = build(paper, pool, N_CANDIDATES - N_FALSE, rng, exclude=set(question.sources),
                       exclude_lists=[true, *question.lists])
         item = {
@@ -89,15 +85,15 @@ def build_team_items(all_papers: list[dict], chosen: list[dict], bins: list[str]
         }
         lists = [true, *question.lists, *extra.lists]
         assert len({tuple(lst) for lst in lists}) == len(lists), f"{paper['paper_id']}: candidate lists repeat"
-        built[paper["paper_id"]] = (item, {
+        return item, {
             "paper_id": paper["paper_id"], "lists": lists,
             "sources": [paper["paper_id"], *question.sources, *extra.sources],
             "author_first": [[a] for a in scored_names(true)], "format": FORMAT, "n_lists": len(lists),
             "bin_window": extra.window, "et_al_mismatch": question.et_al_mismatch + extra.et_al_mismatch,
-        })
+        }
+
     items, candidates, skipped = [], [], []
-    for paper in chosen:                                    # back to the order of ``chosen`` (file order)
-        row = built[paper["paper_id"]]
+    for paper, row in zip(chosen, draw_all(chosen, seed, draw)):   # in the order of ``chosen`` (file order)
         if row is None:
             skipped.append(paper["paper_id"])
         else:
@@ -130,32 +126,31 @@ def second_draw_sample(papers: list[dict], bins: list[str], n_papers: int, seed:
 def build_team_b_items(all_papers: list[dict], sample: list[dict], first_draw: dict[str, dict], bins: list[str],
                        seed: int) -> tuple[list[dict], list[str]]:
     """One team_b item per paper of ``sample``: three false lists by the same rule as the first draw
-    (``real_team.build``; tie-breaks seeded per paper with ``seed``), never one of the first draw's three
-    sources (``first_draw``: the team items by paper id, all of them) nor one of its four lists by name.
-    The reuse counter continues the first draw's final one (each first-draw source counted once per use,
-    exactly the counter the first draw ended with) and is updated over the sample in a seeded random
-    order (``real_team.draw_order(sample, seed)``). Returns (items, skipped) in the order of ``sample``:
-    a paper left with fewer than N_FALSE sources gets no item."""
+    (``real_team.build``; tie-breaks seeded per paper with ``seed`` and the salt KIND_B, an independent
+    generator), never one of the first draw's three sources (``first_draw``: the team items by paper id,
+    all of them) nor one of its four lists by name. The reuse counter continues the first draw's final one
+    (each first-draw source counted once per use, exactly the counter the first draw ended with) and is
+    updated over the sample in a seeded random order (``real_team.draw_all(sample, seed, ...)``). Returns
+    (items, skipped) in the order of ``sample``: a paper left with fewer than N_FALSE sources gets no item."""
     pool = make_pool(all_papers, bins)
     used: Counter = Counter(s for it in first_draw.values() for s in it["false_sources"])
-    built: dict[str, dict | None] = {}
-    for paper in draw_order(sample, seed):
+
+    def draw(paper: dict, rng: random.Random) -> dict | None:
         first = first_draw[paper["paper_id"]]
-        rng = random.Random(f"{seed}-{paper['paper_id']}-{REAL_TEAM}-{KIND_B}")
         question = build(paper, pool, N_FALSE, rng, used=used, exclude=set(first["false_sources"]),
                          exclude_lists=first["options"])
         if len(question.lists) < N_FALSE:
-            built[paper["paper_id"]] = None
-            continue
+            return None
         assert not set(question.sources) & set(first["false_sources"]), f"{paper['paper_id']}: a source repeats"
-        built[paper["paper_id"]] = {
+        return {
             "paper_id": paper["paper_id"], "kind": KIND_B, "options": [first["options"][0], *question.lists],
             "correct_index": 0, "false_sources": question.sources, "orders": [list(o) for o in ORDERS],
             "format": FORMAT, "bin_window": question.window, "over_cap": question.over_cap,
             "et_al_mismatch": question.et_al_mismatch, "first_draw_sources": list(first["false_sources"]),
         }
-    items = [built[p["paper_id"]] for p in sample if built[p["paper_id"]] is not None]
-    return items, [p["paper_id"] for p in sample if built[p["paper_id"]] is None]
+
+    built = draw_all(sample, seed, draw, KIND_B)
+    return [it for it in built if it is not None], [p["paper_id"] for p, it in zip(sample, built) if it is None]
 
 
 def print_report_b(items: list[dict], skipped: list[str], sample: list[dict], bins: list[str], second: dict) -> None:

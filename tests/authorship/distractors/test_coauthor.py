@@ -2,8 +2,10 @@
 wrong lists, never the first author and always among the 8 shown names; stand-ins are real co-authors who
 are not authors of the paper (by surname + first initial), in Latin letters, distinct; seeded per paper."""
 
+import random
+
 from elm.authorship.distractors import COAUTHOR
-from elm.authorship.distractors.coauthor import (NO_COAUTHORS, SINGLE_AUTHOR, TOO_FEW, build, latin,
+from elm.authorship.distractors.coauthor import (NO_COAUTHORS, SEED_TEXT, SINGLE_AUTHOR, TOO_FEW, build, latin,
                                                  reversed_key, stand_ins)
 
 TRUE = ["S. Bree", "S. Snoek", "J. Vliet", "W. Jonge"]
@@ -50,6 +52,12 @@ def test_one_position_is_replaced_in_all_three_wrong_lists():
     assert fields["swapped_in_shared_papers"] == [{"G. Matteoli": 7, "A. Némethová": 6, "L. Costes": 4, "K. Lee": 1}[n]
                                                   for n in fields["swapped_in"]]
     assert build("p1", TRUE, COAUTHORS, seed=7) == (fields, "")              # seeded per paper: the same item again
+
+
+def test_the_generator_is_seeded_by_the_seed_a_fixed_text_and_the_paper():
+    # "<seed>:coauthor:<paper id>" drew data/prepared/mc_coauthor.jsonl; SEED_TEXT, not the registry name
+    position = random.Random("7:coauthor:p1").randrange(1, len(TRUE))
+    assert SEED_TEXT == "coauthor" and build("p1", TRUE, COAUTHORS, seed=7)[0]["swap_position"] == position + 1
 
 
 def test_the_position_stays_among_the_shown_names():

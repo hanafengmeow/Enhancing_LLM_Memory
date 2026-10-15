@@ -1,5 +1,6 @@
 """How an author name is written and keyed (plan v3, section 4): ``initial_surname`` ("Shelley Wu" ->
-"S. Wu", the shared format of every multiple-choice option and candidate list), ``format_list`` (a list as
+"S. Wu", the shared format of every multiple-choice option and candidate list; ``initial_surnames`` for a
+whole list), ``format_list`` (a list as
 answer text: at most LIST_CAP names, then "et al."), ``scored_names`` (the names of a list that are
 scored: the first LIST_CAP, never "et al."; the one rule of the gap stage, the label margins and the
 steer score), ``first_name_text`` (one name written as the first name of a list: the gap stage's and the
@@ -52,6 +53,13 @@ def initial_surname(name: str) -> str:
     if not initial or not last:
         return name
     return f"{initial.upper()}. {last}"
+
+
+def initial_surnames(names: list[str]) -> list[str]:
+    """Every name of a list in the shared format, in order and uncapped: ``["Shelley Wu", "Jae Park"]`` ->
+    ``["S. Wu", "J. Park"]``. The true option of a team or coauthor item and the true list of a vectors
+    build text (a question shows at most LIST_CAP of them, ``shown_names``)."""
+    return [initial_surname(n) for n in names]
 
 
 def shown_names(names: list[str], cap: int = LIST_CAP) -> list[str]:
