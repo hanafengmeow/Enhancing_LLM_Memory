@@ -1,18 +1,16 @@
 """One steering setting is data, not code (plan_v3_code.md section 4): a frozen record with a stable id, the
-grid of a run expanded from its experiment file, and the direction and absolute strength of every setting.
+grid of a run (the experiment file's ``grid`` with the command-line flags on top, its defaults in base.yaml ->
+steer, every key checked) expanded into settings, and the direction and absolute strength of every setting.
 
-A setting = (kind, method, aggregation, seed, layer, alpha, position, sign). ``alpha`` is a fraction of
-the typical hidden-state norm of the layer (the push is alpha x typical norm x the unit vector); the
-alphas of a layer are, unless the file lists them, multiples of the natural relative norm of the C1 mean
-vector at that layer (natural norm / typical norm), so alpha = 1 x r_L is "the push the data suggests".
-Controls share the cell (layer, alpha, position) of the real settings: ``random`` directions (drawn
-from the seed at run time) and ``shuffled`` vectors (read from the vectors runs by kind). ``sign`` -1
-is -v, the sign control of the same +v setting (``is_eligible`` is False: reported, never kept). The
-baseline (no push) has the id results.BASELINE.
+A setting = (kind, method, aggregation, seed, layer, alpha, position, sign). ``alpha`` is a fraction of the
+layer's typical hidden-state norm; unless the grid lists them, a layer's alphas are multiples of the natural
+relative norm of the C1 mean vector there, so alpha = 1 x r_L is "the push the data suggests". Controls share
+the cell (layer, alpha, position) of the real settings: ``random`` directions (drawn from the seed at run time)
+and ``shuffled`` vectors of the cell's own methods only (plan v3 section 1.6; results.own_controls). ``sign``
+-1 is -v, the sign control of its +v setting (``is_eligible`` False: reported, never kept).
 
-``Directions`` (the second half): every stored vector of the vectors runs, keyed by (kind, method,
-aggregation, seed), never by file name; random directions drawn from the seed (unit Gaussian per layer) at
-run time; alpha_abs = alpha x the typical hidden-state norm of the layer.
+``Directions``: every stored vector of the vectors runs by (kind, method, aggregation, seed), never by file name;
+random directions from the seed (unit Gaussian per layer); alpha_abs = alpha x the layer's typical norm.
 """
 
 from __future__ import annotations
@@ -24,16 +22,22 @@ from pathlib import Path
 import torch
 
 from ...common import runs, upstream
-from ...llm.hooks import DEFAULT_MODE, Steer, mode_name
-from ..vectors.results import REAL, SHUFFLED, load_vectors, natural_norms, typical_norms
-from .results import BASELINE, MINUS, PLUS, SETTING_KEYS, SIGNS, alpha_label, cell_name  # noqa: F401  (alpha_label: kept importable from here)
+from ...common.config import ConfigError, check_keys, load_config
+from ...llm.hooks import Steer, mode_name
+from ..vectors.results import REAL, SHUFFLED, SHUFFLED_AGGREGATION, load_vectors, natural_norms, typical_norms
+from .results import BASELINE, CONTROL_KINDS, KINDS, MINUS, PLUS, RANDOM, SETTING_KEYS, SIGNS, cell_name
 
-RANDOM = "random"
-KINDS = (REAL, RANDOM, SHUFFLED)
-CONTROL_KINDS = (RANDOM, SHUFFLED)
 NONE = "none"                      # method / aggregation of a random direction
 SIGN_WORD = {PLUS: "plus", MINUS: "minus"}   # POSITION_SHORT (results.py) names the position in ids and shard files
 ALPHAS_FROM_NORM = "multiples"     # grid.alphas: this word, or a list of explicit alphas
+# The keys of an experiment's grid (common/config.check_keys refuses any other: a misspelt n_shuffled_control would
+# have run screen B without shuffled controls; audit CFG-C1); grid.keep has keep.KEEP_KEYS.
+GRID_KEYS = ("mode", "methods", "aggregations", "layers", "alphas", "alpha_multiples", "positions", "positions_for_top",
+             "signs", "settings", "top_cells", "n_random_controls", "n_shuffled_controls", "batch_size", "rerun_cut_off", "keep")
+# base.yaml -> steer: the defaults of the grid and the stage's own settings (no second default in code).
+STEER_KEYS = ("mode", "position", "alphas", "alpha_multiples", "alpha_reference", "signs", "n_random_controls",
+              "n_shuffled_controls", "batch_size", "max_new_tokens_first_name", "rerun_cut_off", "keep")
+REFERENCE_KEYS = ("method", "aggregation")
 
 
 @dataclass(frozen=True)
@@ -102,10 +106,30 @@ def baseline_dict() -> dict:
             "alpha": 0.0, "position": NONE, "sign": 0}
 
 
-# ── layers and alphas ────────────────────────────────────────────────────────
+# ── the grid of a run ────────────────────────────────────────────────────────
+
+def steer_defaults() -> dict:
+    """base.yaml -> steer, checked (STEER_KEYS, and the reference vector's keys)."""
+    d = check_keys(load_config()["steer"], STEER_KEYS, "config/base.yaml steer")
+    check_keys(d["alpha_reference"], REFERENCE_KEYS, "config/base.yaml steer.alpha_reference")
+    return d
+
+
+def merge_grid(grid: dict | None, layers=None, alphas=None, positions=None) -> dict:
+    """The run's grid: the experiment's ``grid`` (checked: GRID_KEYS) with the command-line flags on top (a flag
+    given replaces the key: ``layers`` as typed, e.g. ``["every_4th"]`` or ``["0", "4"]``)."""
+    out = dict(check_keys(grid, GRID_KEYS, "grid of the steer experiment"))
+    for key, value in (("layers", layers), ("alphas", alphas), ("positions", positions)):
+        if value is not None:
+            out[key] = value
+    return out
+
 
 def parse_layers(spec, n_layers: int) -> list[int]:
-    """``"every_4th"`` -> 0, 4, 8, ...; ``"all"`` -> every layer; a list or a string of numbers -> itself."""
+    """``"every_4th"`` -> 0, 4, 8, ...; ``"all"`` -> every layer; a list or a string of numbers -> itself
+    (a list holding one word, as the command line gives it, is that word)."""
+    if isinstance(spec, (list, tuple)) and len(spec) == 1 and isinstance(spec[0], str) and not spec[0].strip().isdigit():
+        spec = spec[0]
     if isinstance(spec, int):
         spec = [spec]
     if isinstance(spec, str):
@@ -118,63 +142,66 @@ def parse_layers(spec, n_layers: int) -> list[int]:
     layers = [int(x) for x in spec]
     bad = [L for L in layers if not 0 <= L < n_layers]
     if bad:
-        raise ValueError(f"layers {bad} do not exist (the model has {n_layers})")
+        raise ConfigError(f"layers {bad} do not exist (the model has {n_layers})")
     return layers
 
 
 def layer_alphas(layers: list[int], alphas, multiples, relative_norm: dict[int, float] | None) -> dict[int, list[float]]:
     """``{layer: alphas}``: explicit alphas for every layer, or the multiples of the layer's relative norm."""
-    if alphas not in (None, ALPHAS_FROM_NORM):
+    if alphas != ALPHAS_FROM_NORM:
         return {L: [float(a) for a in alphas] for L in layers}
     if relative_norm is None:
-        raise ValueError("alphas as multiples need the natural relative norm per layer (from the vectors runs)")
+        raise ConfigError("alphas as multiples need the natural relative norm per layer (the reference vector's vectors run)")
     return {L: [float(m) * float(relative_norm[L]) for m in multiples] for L in layers}
 
 
-# ── the grid ─────────────────────────────────────────────────────────────────
-
 def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | None = None,
                 base: list[Setting] | None = None, defaults: dict | None = None) -> list[Setting]:
-    """The settings of a run from its ``grid`` (the experiment file's section; ``defaults`` = base.yaml ->
-    steer): real vectors x layers x alphas x positions x signs, then the controls of every cell. With
-    ``base`` (the settings of the run this one continues: those it kept, or with ``grid.top_cells`` every
-    eligible setting of its best cells, pipeline.base_settings), the real settings are those settings
-    (optionally only the ids in ``grid.settings``), each at its OWN layer, alpha, position and sign (a
-    setting kept at position ``all`` is re-run at ``all``); only when this grid names ``positions`` (or
-    ``signs``) explicitly is the cross product with them run instead (screen B: every other position
-    than the first applies only to the first ``positions_for_top`` settings; -v for every real vector)."""
-    d = defaults or {}
-    positions = [mode_name(p) for p in (grid.get("positions") or [d.get("position", DEFAULT_MODE)])]
-    signs = [int(s) for s in (grid.get("signs") or [PLUS])]
+    """The settings of a run from its ``grid`` (``defaults`` = base.yaml -> steer, read with no fallback):
+    real vectors x layers x alphas x positions x signs, then the controls of every cell. With ``base`` (the
+    settings of the run this one continues: those it kept, or with ``grid.top_cells`` every eligible setting of
+    its best cells, pipeline.base_settings), the settings are those (only the ids of ``grid.settings`` when it
+    names some; an id it does not hold is refused), each at its OWN layer, alpha, position and sign (a setting
+    kept at position ``all`` is re-run at ``all``); only when this grid names ``positions`` (or ``signs``)
+    explicitly is the cross product with them run instead (screen B: every other position than the first
+    applies only to the first ``positions_for_top`` settings; -v for every real vector). A fresh grid names its
+    methods, aggregations and layers. A cell's controls: ``n_random_controls`` random directions and
+    ``n_shuffled_controls`` shuffled vectors per method of the cell's real settings."""
+    d = defaults if defaults is not None else steer_defaults()
     real: list[Setting] = []
     if base is not None:
-        wanted = grid.get("settings")
+        wanted, known = grid.get("settings"), {s.setting_id for s in base}
+        unknown = [w for w in (wanted or []) if w not in known]
+        if unknown:
+            raise ConfigError(f"grid.settings names {unknown}, which the run continued does not hold (it holds {sorted(known)})")
         chosen = [s for s in base if wanted is None or s.setting_id in wanted]
-        top = grid.get("positions_for_top")
-        own_position, own_sign = not grid.get("positions"), not grid.get("signs")
+        top, positions = grid.get("positions_for_top"), [mode_name(p) for p in grid.get("positions") or []]
         for i, s in enumerate(chosen):
-            at = [s.position] if own_position else (positions if top is None or i < int(top) else positions[:1])
+            at = [s.position] if not positions else (positions if top is None or i < int(top) else positions[:1])
             for p in at:
-                for sg in ([s.sign] if own_sign else signs):
+                for sg in [s.sign] if not grid.get("signs") else [int(x) for x in grid["signs"]]:
                     real.append(replace(s, position=p, sign=sg))
     else:
-        layers = parse_layers(grid.get("layers", "all"), n_layers)
-        alphas = layer_alphas(layers, grid.get("alphas"), grid.get("alpha_multiples") or d.get("alpha_multiples", [1]), relative_norm)
-        for method in grid.get("methods", []):
-            for agg in grid.get("aggregations", []):
-                for L in layers:
-                    for a in alphas[L]:
-                        for p in positions:
-                            for sg in signs:
-                                real.append(Setting(REAL, method, agg, 0, L, a, p, sg))
-    cells = sorted({s.cell for s in real}, key=lambda c: (c[0], c[1], c[2]))
-    methods = sorted({s.method for s in real})
-    n_random = int(grid.get("n_random_controls", d.get("n_random_controls", 0)))
-    n_shuffled = int(grid.get("n_shuffled_controls", d.get("n_shuffled_controls", 0)))
+        if grid.get("settings"):
+            raise ConfigError("grid.settings names settings of the run this one continues: name that run (from_run)")
+        missing = [k for k in ("methods", "aggregations", "layers") if k not in grid]
+        if missing:
+            raise ConfigError(f"a grid that continues no run names its {', '.join(missing)} (no default: they choose what is pushed)")
+        layers = parse_layers(grid["layers"], n_layers)
+        alphas = layer_alphas(layers, grid.get("alphas", d["alphas"]), grid.get("alpha_multiples", d["alpha_multiples"]), relative_norm)
+        positions = [mode_name(p) for p in grid.get("positions") or [d["position"]]]
+        signs = [int(s) for s in grid.get("signs") or d["signs"]]
+        real = [Setting(REAL, method, agg, 0, L, a, p, sg) for method in grid["methods"] for agg in grid["aggregations"]
+                for L in layers for a in alphas[L] for p in positions for sg in signs]
+    cells: dict[tuple, set[str]] = {}
+    for s in real:
+        cells.setdefault(s.cell, set()).update([s.method] if s.kind == REAL else [])
+    n_random = int(grid.get("n_random_controls", d["n_random_controls"]))
+    n_shuffled = int(grid.get("n_shuffled_controls", d["n_shuffled_controls"]))
     controls: list[Setting] = []
-    for L, a, p in cells:
+    for (L, a, p), methods in sorted(cells.items()):
         controls += [Setting(RANDOM, NONE, NONE, k, L, a, p, PLUS) for k in range(1, n_random + 1)]
-        controls += [Setting(SHUFFLED, m, "mean", k, L, a, p, PLUS) for m in methods for k in range(1, n_shuffled + 1)]
+        controls += [Setting(SHUFFLED, m, SHUFFLED_AGGREGATION, k, L, a, p, PLUS) for m in sorted(methods) for k in range(1, n_shuffled + 1)]
     seen, out = set(), []
     for s in real + controls:
         if s.setting_id not in seen:
@@ -210,6 +237,12 @@ class Directions:
     def methods(self) -> list[str]:
         return sorted(self.runs_used)
 
+    def missing(self, settings: list[Setting]) -> list[str]:
+        """The ids of the settings whose stored vector the vectors runs do not hold (a random direction needs none):
+        checked before the model is loaded, so e.g. ``n_shuffled_controls`` above a run's ``n_shuffled`` stops the
+        run at once instead of in the middle."""
+        return [s.setting_id for s in settings if s.kind != RANDOM and (s.kind, s.method, s.aggregation, s.seed) not in self.vectors]
+
     def full_vector(self, s: Setting) -> torch.Tensor:
         """``[n_layers, d]`` of the setting's direction, before the sign and the layer are applied."""
         if s.kind == RANDOM:
@@ -238,13 +271,12 @@ class Directions:
         return Steer(layers.pop(), vectors, alphas, positions.pop())
 
 
-def load_directions(vectors_runs: list[str], model: str | None, smoke: bool, reference: dict | None = None) -> Directions:
+def load_directions(vectors_runs: list[str], model: str | None, smoke: bool, reference: dict) -> Directions:
     """The vectors of every run in ``vectors_runs`` (checked: exist, complete, same model), the typical norm
-    of the reference method's run (``reference`` = {method, aggregation}, default c1 mean) and the
-    relative norm natural / typical of the reference vector per layer (None when that run is absent)."""
+    of the reference method's run (``reference`` = base.yaml steer.alpha_reference: {method, aggregation}) and
+    the relative norm natural / typical of the reference vector per layer (None when that run is absent)."""
     if not vectors_runs:
         raise runs.UpstreamError("name at least one vectors run (vectors_runs: in the experiment, or --vectors-runs)")
-    ref = {"method": "c1", "aggregation": "mean", **(reference or {})}
     vectors: dict[tuple, torch.Tensor] = {}
     dirs: dict[str, Path] = {}
     for run in vectors_runs:
@@ -258,10 +290,10 @@ def load_directions(vectors_runs: list[str], model: str | None, smoke: bool, ref
             vectors[(v["kind"], v["method"], v["aggregation"], int(v["seed"]))] = v["vector"]
     if not vectors:
         raise runs.UpstreamError(f"no vectors_*.pt in {vectors_runs}")
-    typical_run = dirs.get(ref["method"]) or next(iter(dirs.values()))
+    typical_run = dirs.get(reference["method"]) or next(iter(dirs.values()))
     typical = typical_norms(typical_run)
     relative = None
-    if ref["method"] in dirs:
-        nat = natural_norms(dirs[ref["method"]], ref["aggregation"])
+    if reference["method"] in dirs:
+        nat = natural_norms(dirs[reference["method"]], reference["aggregation"])
         relative = {L: nat[L] / typical[L] for L in nat}
     return Directions(vectors, typical, relative, {m: runs.run_ref(d) for m, d in dirs.items()})

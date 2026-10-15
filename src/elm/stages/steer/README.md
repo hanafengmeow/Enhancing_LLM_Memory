@@ -15,9 +15,9 @@ section 7). `-v` (sign -1) is the **sign control** of its +v setting: reported n
 
 | Mode | File | Measures | Cost per paper (10/8 speeds) |
 |---|---|---|---|
-| `score` | scores/<shard>.jsonl | the fast score (plan v3 section 5): the per-name log p of the 20 candidate lists (index 0 the true list; the first 8 names of a list, `names.scored_names`, a long list's "et al." never), each true author alone as a first name and the model's own first name (the single names with the gap stage's ";" rule and 6-word cap, `names.first_name_text`), under every setting; from them the margins | about 0.1 s per setting |
-| `first_name` | first_names.jsonl | the first name generated (at most 10 tokens, greedy): FA@1 and "any true author first" (S3) | about 0.3 s per setting |
-| `answers` | answers.jsonl | the full greedy answer (96 tokens) with the metric panel of section 1.2; with `rerun_cut_off: 160` in the grid, the papers cut at 96 tokens are answered again under the same push with 160 and both answers are stored (`generated_text_160`, `cut_off_160`; plan v3 section 8: how much the budget hides) | about 1.9 s per setting |
+| `score` | scores/<shard>.jsonl | the fast score (plan v3 section 5): the per-name log p of the gap stage's candidates (`gap/results.candidate_texts`, their one owner: the 20 lists, index 0 the true list, the first 8 names of a list, a long list's "et al." never; the model's own first name; each true author alone as a first name) under every setting; from them the margins by the label stage's rule (`authorship/metrics/margins.margins`) | about 0.1 s per setting |
+| `first_name` | first_names.jsonl | the first name generated (at most 10 tokens, greedy): FA@1 and "the first name is any true author" (S3), under the panel's names `fa1` and `first_is_any_true` | about 0.3 s per setting |
+| `answers` | answers.jsonl | the full greedy answer (96 tokens) with the metric panel of section 1.2; with `grid.rerun_cut_off` = a budget (the tune file: 160; base.yaml: null, no re-run), the papers cut at 96 tokens are answered again under the same push with that budget, and the second answer fills the `_rerun` columns with its own panel (plan v3 section 8: how much the budget hides); `cut_off_by_team_size.csv` gives the cut-off share by team size | about 1.9 s per setting |
 
 **A setting is data** (`settings.py`): `(kind, method, aggregation, seed, layer, alpha, position, sign)` with
 a stable id such as `real-c1-mean-L28-a0.08-p1gen-plus`, `random-s7-L28-a0.08-p1gen-plus` or
@@ -26,16 +26,20 @@ a stable id such as `real-c1-mean-L28-a0.08-p1gen-plus`, `random-s7-L28-a0.08-p1
 `alpha_multiples` (0.5, 1, 2, 4) x the natural relative norm of the C1 mean vector at that layer, so
 alpha = 1 x r_L is the push the data suggests. Controls share the **cell** (layer, alpha, position) of
 the real settings: `random` directions (unit Gaussian drawn from the seed at run time, `settings.py`,
-`Directions`) and `shuffled` vectors (read from the vectors runs by kind); `sign` -1 is -v (`is_eligible`
-False: `is_control` stays random / shuffled). A continued run (`from_run`) takes the settings its
-predecessor kept (`kept_settings.json`), each at its own layer, alpha, position mode and sign (a setting
-kept at position `all` is re-run at `all`); only when the continuing grid names `positions` (or `signs`)
+`Directions`) and `shuffled` vectors (read from the vectors runs by kind; their real mean direction removed by
+the vectors stage) **of the methods of the cell's real settings only**. A setting counts only against its own
+controls (plan v3 section 1.6; `results.own_controls`, also the evaluate stage's rule): every random direction
+and the shuffled vectors of its own method; a c1 setting is never judged by c2's shuffled vectors, also when a c1
+and a c2 vector share a cell. `sign` -1 is -v (`is_eligible` False). A continued run (`from_run`) takes the
+settings its predecessor kept (`kept_settings.json`), each at its own layer, alpha, position mode and sign (a
+setting kept at position `all` is re-run at `all`); only when the continuing grid names `positions` (or `signs`)
 explicitly is the cross product with them run instead -- screen B does (the four position modes for the
-top 2, -v for every real vector), the tune and test runs name `signs` only. With `grid.top_cells: N` a
+top 2, -v for every real vector), the tune and test runs name `signs` only; `grid.settings` keeps only the
+ids it names, and an id the predecessor does not hold is refused. With `grid.top_cells: N` a
 continued run takes instead every eligible setting of the predecessor's N best cells (the `top` rule
 re-applied to its selection table, cells ranked by their best z within the cell, no bar): the first-name
 run of screen B (`steer_v3_screen_b_names.yaml`) reads the 8 best cells of the screen B score run, not
-only the 3 settings it kept.
+only the 3 settings it kept. A grid that continues no run names its `methods`, `aggregations` and `layers`.
 
 Batching (`plan_v3_code.md` section 4): the score path runs, per paper, all settings of one layer and
 position in one push with a vector per row (candidates x settings rows, the prompt's cache built once);
@@ -47,55 +51,66 @@ each with the per-candidate per-name log p (about 11 GB), and every raw measurem
 The rows are appended to one shard per layer and position (`scores/L28_p1gen.jsonl`; the unsteered rows
 to `scores/baseline.jsonl`), and `scores/index.json` lists every shard with its row count, bytes and
 sha256 when the run ends. A resume scans the shards for the pairs already written and cuts a torn last
-line (a job killed in the middle of a write) off its shard, so that row is redone. The summary and the
-evaluate stage read the shards one at a time (`results.score_effects`: per-setting aggregates, nothing
-else held). Plain JSON lines, not compressed: `common/files.py` has no gzip reader.
+line (a job killed in the middle of a write) off its shard (`common/files.iter_jsonl_resume`), so that row
+is redone. The summary and the evaluate stage read the shards one at a time (`results.accumulate_effects`,
+one accumulator for the shards and the rows files: per-setting aggregates, nothing else held). Plain JSON
+lines, not compressed: `common/files.py` has no gzip reader.
 
-**Keep rules** (`report.py`, the `keep` section of the grid; base.yaml gives the default): `top`
-(default) ranks the cells by the best `z_cell` of their eligible (real, +v) settings, keeps the
-`top_cells` best cells (16 by default, plan v3 section 7) and inside them the `top_settings` best
-settings by `z_cell` (ties by effect); `beats_all_controls` is a reported column, not a filter
-(`keep.beats_all_controls: true` turns it into one; off by default: with 512 settings about 47 would beat
-10 controls by chance). `spread` (the proxy check) keeps, from the ranking of the eligible settings by
-effect, the `k_top` best, `k_middle` around the median and `k_bottom` worst, plus `k_controls` controls
-spread evenly over the controls' ranking (defaults 4/4/4/4; the proxy check uses it plain, without the
-bar: it needs the whole range). **The bar** (plan v3 section 7): with `keep.require_above_bar: true`
-(screen B only; `false` in base.yaml, so screen A keeps cells to look at) only eligible settings whose
-effect exceeds the largest effect any control reached in any cell of the run may be kept by `top` (with
-`spread` they alone would enter the top band). Every kept setting carries its `effect`, `z_cell`,
-`z_pooled`, `rank` (by effect among the eligible settings and controls of the run, 1 = the largest),
-`above_bar` and, for `spread`, its `band` (`top`, `middle`, `bottom`, `control`); `kept_settings.json`
-also records the `bar`, `n_kept`, the `reason` when nothing was kept and a `note` when the keep metric
-fell back or a band of `spread` came out empty (no control ran; every setting already in an earlier
-band). A keep metric the mode does not measure (`margin_all` asked of a `first_name` run) falls back to
-the mode's first metric (`any_true_first`) and the run says so; a run that keeps nothing while real
-settings ran prints a WARNING, and run.json records `n_kept: 0` with `kept_reason` (segment 4 of the run
-sheet: the null is the result). `z_pooled` is reported only. The answers metrics of the summary are the
-panel's measures (`authorship/metrics/panel.PANEL_METRICS`).
+**Keep rules** (`keep.py`, the `keep` section of the grid on top of base.yaml `steer.keep`, which holds every
+key: one source of the defaults, a misspelt key refused): `top` (default) ranks the cells by the best `z_cell`
+of their eligible (real, +v) settings, keeps the `top_cells` best cells (16 by default, plan v3 section 7) and
+inside them the `top_settings` best settings by `z_cell` (ties by effect); `beats_all_controls` is a reported
+column, not a filter (`keep.beats_all_controls: true` turns it into one; off by default: with 512 settings about
+47 would beat 10 controls by chance). `spread` (the proxy check) keeps, from the ranking of the eligible settings
+by effect, the `k_top` best, `k_middle` around the median and `k_bottom` worst, plus `k_controls` controls
+spread evenly over the controls' ranking (base.yaml 4/4/4/4; the proxy check uses it plain, without the bar: it
+needs the whole range). **The bar** (plan v3 section 7): with `keep.require_above_bar: true` (screen B only;
+`false` in base.yaml, so screen A keeps cells to look at) only eligible settings whose effect exceeds the largest
+effect any of their own controls (random, and shuffled of their method) reached in any cell of the run may be
+kept by `top` (with `spread` they alone would enter the top band). Every kept setting carries its `effect`,
+`z_cell`, `z_pooled`, `rank` (by effect among the eligible settings and controls of the run, 1 = the largest),
+`bar`, `above_bar` and, for `spread`, its `band` (`top`, `middle`, `bottom`, `control`); `kept_settings.json` also
+records the `bar` per method, `n_kept`, the `reason` when nothing was kept and a `note` when a band of `spread`
+came out empty (no control ran; every setting already in an earlier band). **The keep metric must be one the
+run's mode measures** (`results.METRICS`: score `margin_pos1`, `margin_all`, `margin_any_first`, `own_margin`;
+first_name `first_is_any_true`, `fa1`; answers the panel's measures, `authorship/metrics/panel.PANEL_METRICS`):
+another, a typo or a metric of another mode, is refused before the model is loaded (it used to fall back to the
+mode's first metric). A run that keeps nothing while real settings ran prints a WARNING, and run.json records
+`n_kept: 0` with `kept_reason` (segment 4 of the run sheet: the null is the result). `z_pooled` is reported only.
+
+**Checks before the model is loaded** (a refusal costs no model load): the experiment file's keys (top level,
+`papers`, `grid`, `grid.keep`) and base.yaml `steer` (`common/config.check_keys`); the mode and its keep metric;
+`rerun_cut_off` (answers mode only, a number above `model.max_new_tokens`); the split; the vectors runs (exist,
+complete, same model; built from **this run's split**, `split_sha256`); the run continued (the same split and the
+same vectors runs: data.md, upstream runs agree); every setting's stored vector (e.g. `n_shuffled_controls` above
+a vectors run's `n_shuffled`); the papers; **the test guard** (plan v3 section 7, confirm once on test; a refusal
+in code, code.md): a run on the `test` part needs the experiment's `prereg` file filled (`evaluate/results.load_prereg`
+with `require_setting`: no TODO placeholder, a `Setting id:` line), `grid.settings` = exactly that one id, and no
+complete full test run (`limit` null) of the same split under data/runs/steer/ (its own smoke test does not count;
+a new test needs a new split); the run folder (finished, other settings, other code, another process writing it:
+`common/runs.check_settings`; the model identity is compared once the model is loaded).
 
 Worked example (score mode, one tune target with true list `S. Wu; J. Park`, setting
 `real-c1-mean-L28-a0.08-p1gen-plus`): the 20 candidate lists are scored under the push and without it;
 `margin_all` = mean over the two positions of (log p of the true name - mean over the 19 teams of their
 name's log p). If it is -1.2 without the push and -0.7 with it, the setting's effect on this paper is
-+0.5; the run's effect is the mean over the target papers, compared with the 10 random directions of the
-same cell (`z_cell`, `rank_in_cell`) and with the best effect any control reached in the run (the bar).
-If its -v was run with effect -0.3, the sign table shows +0.5, -0.3 and the difference +0.8; if the same
-push also raises the margin on the control papers (`control_z_cell` 2.5), the push is not recall.
++0.5; the run's effect is the mean over the target papers, compared with the 10 random directions (and the
+c1 shuffled vectors, never c2's) of the same cell (`z_cell`, `rank_in_cell`) and with the best effect any of
+those controls reached in the run (the bar). If its -v was run with effect -0.3, the sign table shows +0.5, -0.3
+and the difference +0.8; if the same push also raises the margin on the control papers (`control_z_cell` 2.5),
+the push is not recall.
 
 ## Reads
 
 | Input | What |
 |---|---|
-| vectors runs (`vectors_runs:` / `--vectors-runs`, one per method) | `vectors_*.pt` by kind, `manifest.csv` (natural norms), `typical_norm.csv`, through `stages/vectors/results.py`. |
-| `data/splits/<name>/split.csv` (`split:`, default `v2`) | The papers of `papers.parts` x `papers.groups` (with limits per group), through `stages/split/results.py`. |
-| `data/prepared/candidates.jsonl` (score mode) | The 20 candidate lists and `author_first` of every paper, through `stages/prepare/results.py`. |
-| the filter run's `open_results.jsonl` (`filter_run:`, optional, score mode) | The model's own first name (`own_first_name`), through `stages/label/results.py`. |
-| an earlier steer run (`from_run:`, optional) | Its `kept_settings.json`, or with `grid.top_cells` its `summary_<mode>.csv` (the selection table), through `stages/steer/results.py`. |
-| `config/base.yaml -> steer`, `model.max_new_tokens` | Defaults: position, alpha multiples, the reference vector, control counts, batch size, the first-name length, the keep rule (`top`, metric `margin_all`, 16 cells, no `beats_all_controls` filter). |
-| the experiment's `grid.rerun_cut_off` (answers mode, optional) | `160`: the cut-off answers are generated again with that budget (`generate.RERUN_MAX_NEW_TOKENS`; another number is refused, the columns carry it). |
-
-Every upstream run is checked before the model is loaded (exists, complete, same model; a smoke test
-only warns about another model).
+| vectors runs (`vectors_runs:` / `--vectors-runs`, one per method) | `vectors_*.pt` by kind, `manifest.csv` (natural norms), `typical_norm.csv`, the split they were built from, through `stages/vectors/results.py`. |
+| `data/splits/<name>/split.csv` (`split:`, default `v2`) | The papers of `papers.parts` x `papers.groups` (with limits per group; default the tune part, every group), through `stages/split/results.py` (`papers_of`). |
+| `data/prepared/candidates.jsonl` (score mode) | The 20 candidate lists and `author_first` of every paper, through `stages/prepare/results.py`; the texts through `stages/gap/results.candidate_texts`. |
+| the filter run's `open_results.jsonl` (`filter_run:`, optional, score mode) | The model's own first name (`own_first_name`), through `stages/filter/results.py`. |
+| an earlier steer run (`from_run:`, optional) | Its `kept_settings.json`, or with `grid.top_cells` its `summary_<mode>.csv` (the selection table), its split and vectors runs, through `stages/steer/results.py`. |
+| the pre-registration file (`prereg:`, the test part) | Through `stages/evaluate/results.load_prereg`; its path, sha256 and setting id go into run.json. |
+| `config/base.yaml -> steer`, `model.max_new_tokens` | The defaults (every key checked): `mode`, `position`, `alphas`, `alpha_multiples`, `alpha_reference`, `signs`, the control counts, `batch_size`, `max_new_tokens_first_name`, `rerun_cut_off`, the keep rule. |
 
 ## Writes
 
@@ -108,25 +123,27 @@ only warns about another model).
 | `scores/index.json` | the shards (`n_rows`, `n_shards`, `columns`, `shards`: one entry per shard with its rows, bytes and sha256), written when the run ends |
 | `first_names.jsonl` | one paper under one setting (first_name mode) |
 | `answers.jsonl` | one paper under one setting (answers mode) |
-| `summary_<mode>.csv` | one setting and one metric, on the **target papers only**: the effect against the baseline, the comparison with the controls, the same setting's z on the control papers (the selection table) |
+| `summary_<mode>.csv` | one setting and one metric, on the **target papers only**: the effect against the baseline, the comparison with the setting's own controls, the same setting's z on the control papers (the selection table) |
 | `summary_<mode>_by_group.csv` | the same per group (`target`, `guard`, `control`), one row per group, setting and metric |
 | `summary_<mode>_sign.csv` | one eligible (+v) setting whose -v was run, per metric: the effect of +v, of -v and their difference, on the target papers |
-| `kept_settings.json` | the keep rule of the run's config and the settings it kept (`mode`, `metric`, `note`, `rule`, `bar`, `n_kept`, `reason`, `settings`: each setting with its `effect`, `z_cell`, `z_pooled`, `rank`, `band`, `above_bar`); only eligible settings (and, with `spread`, controls) |
-| `run.json`, `README.md` | the run card (upstream runs, grid, papers, keep rule, `n_papers`, `n_target_papers`, `n_papers_by_group`, `n_kept`, `kept_reason`, `keep_note`) and the generated description |
+| `cut_off_by_team_size.csv` | answers mode: one setting, group and team size (plan v3 section 8) |
+| `kept_settings.json` | the keep rule as merged and the settings it kept (`mode`, `metric`, `note`, `rule`, `bar` per method, `n_kept`, `reason`, `settings`: each setting with its `effect`, `z_cell`, `z_pooled`, `rank`, `band`, `bar`, `above_bar`); only eligible settings (and, with `spread`, controls) |
+| `run.json`, `README.md` | the run card (settings: the grid, papers and parts, the merged keep rule, base.yaml's steer section as `defaults`, `split_sha256`, `prereg` (file, sha256, setting id; null off the test part), the model identity; upstream runs, `n_papers`, `n_target_papers`, `n_papers_by_group`, `n_settings`, `n_settings_tried`, `n_kept`, `kept_reason`, `keep_note`) and the generated description |
 
 ## Metrics
 
 Shared metrics (answers.jsonl), defined in [`authorship/metrics/README.md`](../../authorship/metrics/README.md):
 `parse_class`, `n_names`, `names`, `m`, `h`, `u`, `hr2`, `info`, `truth`, `truth_x_info`, `f1`, `fa1`,
 `first_is_any_true`, `first_author_anywhere`, `exact`, `m_strict`, `info_strict`, `first_author_full_name`,
-`m_raw`, `h_raw`, `u_raw`, `hr2_raw`. This stage's own:
+`m_raw`, `h_raw`, `u_raw`, `hr2_raw` (`fa1` and `first_is_any_true` also in first_names.jsonl, on the first name).
+This stage's own:
 
 | Column | File | Meaning |
 |---|---|---|
 | `setting_id` | all | The setting's id (`settings.py`); `baseline` = no push. |
 | `kind` | grid.json, summary | `real`, `random`, `shuffled`, or `baseline`. |
 | `eligible` | summary | True for a real +v setting: the only settings a keep rule may keep. False for -v (the sign control), the controls and the baseline. |
-| `group` | summary_<mode>_by_group.csv | The label-run group the row's papers belong to: `target`, `guard` or `control`. |
+| `group` | summary_<mode>_by_group.csv, cut_off_by_team_size.csv | The label-run group the row's papers belong to: `target`, `guard` or `control`. |
 | `method` | grid.json, summary | `c1`, `c2`, or `none` (a random direction, the baseline). |
 | `aggregation` | grid.json, summary | `mean`, `wmean`, `median`, `pca`, or `none`. |
 | `seed` | grid.json, summary | The draw of a random direction or the flip seed of a shuffled vector; 0 for a real vector. |
@@ -136,10 +153,10 @@ Shared metrics (answers.jsonl), defined in [`authorship/metrics/README.md`](../.
 | `sign` | grid.json, summary | +1 for v, -1 for -v. |
 | `paper_id` | rows files | The paper. |
 | `logp_true_per_position` | scores/<shard>.jsonl | log p of each true author given the true authors before it (the ";" after a name belongs to it), in list order. |
-| `margin_pos1` | scores/<shard>.jsonl | log p(true first author) - mean over the 19 real teams of log p(their first author). |
-| `margin_all` | scores/<shard>.jsonl | The same margin at every position of the true list, averaged (the selector of the screens). |
+| `margin_pos1` | scores/<shard>.jsonl | log p(true first author) - mean over the 19 real teams of log p(their first author) (`authorship/metrics/margins.py`, the label stage's rule; NaN without a false team). |
+| `margin_all` | scores/<shard>.jsonl | The same margin at every position of the true list where some team has a name, averaged (the selector of the screens). |
 | `margin_any_first` | scores/<shard>.jsonl | max over the true authors written alone as the first name, minus the false mean at position 1. |
-| `own_margin` | scores/<shard>.jsonl | log p(true first author) - log p(the model's own first name, capped at 6 words so this is not a length comparison); empty without the own name. |
+| `own_margin` | scores/<shard>.jsonl | log p(true first author) - log p(the model's own first name, capped at 6 words so this is not a length comparison); empty without the own name or a false team. |
 | `candidate_logp` | scores/<shard>.jsonl | The per-name log p of each of the 20 candidate lists (index 0 the true list): every other rule can be recomputed from it. |
 | `author_first_logp` | scores/<shard>.jsonl | log p of each true author written alone as the first name. |
 | `own_logp` | scores/<shard>.jsonl | log p of the model's own first name written as the answer. |
@@ -152,30 +169,34 @@ Shared metrics (answers.jsonl), defined in [`authorship/metrics/README.md`](../.
 | `generated_text` | answers.jsonl | The answer under the setting (greedy, the filter stage's prompt). |
 | `finish_reason` | answers.jsonl | `stop` (an end token) or `length` (cut at max_new_tokens). |
 | `n_tokens` | answers.jsonl | Tokens generated before the end token. |
-| `generated_text_160` | answers.jsonl | With `rerun_cut_off: 160`: the answer generated again with 160 tokens under the same push, for the papers whose `finish_reason` is `length`; empty otherwise. Its panel is recomputed from the text when needed (`metrics/panel.py` is a pure function). |
-| `cut_off_160` | answers.jsonl | 1 if that 160-token answer hit the limit too, 0 if it ended; empty without a re-run. |
-| `first_name` | first_names.jsonl | The text before the first ";" of a 10-token generation. |
-| `any_true_first` | first_names.jsonl | 1 if that first name matches any true author (`first_is_any_true` of the panel on it); `fa1` = it matches the first true author. |
+| `generated_text_rerun`, `finish_reason_rerun`, `n_tokens_rerun`, `parse_class_rerun`, `n_names_rerun`, `names_rerun`, `m_rerun`, `h_rerun`, `u_rerun`, `hr2_rerun`, `info_rerun`, `truth_rerun`, `truth_x_info_rerun`, `f1_rerun`, `fa1_rerun`, `first_is_any_true_rerun`, `first_author_anywhere_rerun`, `exact_rerun`, `m_strict_rerun`, `info_strict_rerun`, `first_author_full_name_rerun`, `m_raw_rerun`, `h_raw_rerun`, `u_raw_rerun`, `hr2_raw_rerun` | answers.jsonl | With `grid.rerun_cut_off` (a budget of new tokens, run.json `settings.grid`): for a paper whose `finish_reason` is `length`, the answer generated again under the same push with that budget and its panel, under the names of the first answer's columns plus `_rerun` (the evaluate stage reads them the same way); empty for the other papers and without a re-run. |
+| `first_name` | first_names.jsonl | The text before the first ";" of a 10-token generation; `first_is_any_true` and `fa1` are the panel's on it. |
+| `n_authors` | cut_off_by_team_size.csv | The team size: the paper's number of true authors. |
+| `n_cut_off` | cut_off_by_team_size.csv | Answers of the row (`n`) whose `finish_reason` is `length` (the cut-off class). |
+| `cut_off_share` | cut_off_by_team_size.csv | `n_cut_off` / `n`. |
+| `n_rerun` | cut_off_by_team_size.csv | Of those, the answers generated again with the re-run budget (0 without `rerun_cut_off`). |
+| `n_cut_off_rerun` | cut_off_by_team_size.csv | Of the re-run answers, those that hit the larger budget too. |
 | `batch_id` | rows files | The forward group the row came from: `<paper>:L<layer>:<position>` (score), `<setting>:<batch>` (generate). |
-| `metric` | summary | The metric the row is about (score: `margin_all`, `margin_pos1`, `margin_any_first`, `own_margin`; first_name: `any_true_first`, `fa1`; answers: the panel rates and counts). |
-| `n` | summary | Papers of the row's group (the selection table: targets) with the metric under both the setting and the baseline. |
+| `metric` | summary | The metric the row is about (score: `margin_all`, `margin_pos1`, `margin_any_first`, `own_margin`; first_name: `first_is_any_true`, `fa1`; answers: the panel rates and counts). |
+| `n` | summary, cut_off_by_team_size.csv | Papers of the row's group (the selection table: targets) with the metric under both the setting and the baseline; in the cut-off table, the answers of the row. |
 | `mean` | summary | Mean of the metric under the setting over those papers. |
 | `effect` | summary | Mean over those papers of (metric under the setting - under the baseline), paired. |
-| `z_cell` | summary | (effect - mean effect of the cell's controls, random and shuffled) / their standard deviation (a control against the other controls of its cell; -v is neither). The ranking of cells and of settings within cells. |
-| `z_pooled` | summary | The same against every control effect of the run. Reported only. |
-| `rank_in_cell` | summary | Controls of the cell whose effect reaches the setting's (0 = beats them all). |
-| `n_controls_in_cell` | summary | Controls in the cell. |
+| `z_cell` | summary | (effect - mean effect of the setting's own controls in the cell: the random directions and the shuffled vectors of its method) / their standard deviation (a control against the other controls of its cell that a setting of its method counts against; -v is neither). The ranking of cells and of settings within cells. |
+| `z_pooled` | summary | The same against the setting's own controls in every cell of the run. Reported only. |
+| `rank_in_cell` | summary | The setting's own controls in the cell whose effect reaches the setting's (0 = beats them all). |
+| `n_controls_in_cell` | summary | The setting's own controls in the cell. |
 | `beats_all_controls` | summary | `rank_in_cell` = 0 with at least one control. Reported, not a filter (plan v3 section 7). |
-| `bar` | summary | The largest effect any control reached in any cell of the run. |
+| `bar` | summary | The largest effect any of the setting's own controls reached in any cell of the run (empty for the baseline). |
 | `above_bar` | summary | The effect beats the bar. |
 | `control_z_cell` | summary_<mode>.csv | The same setting's `z_cell` on the control papers (from the by-group table); empty without control papers. A value well above 0 while the setting gains on targets: the push is not recall (a failure signature). |
 | `effect_plus`, `effect_minus` | summary_<mode>_sign.csv | The effect of the +v setting of the row and of its -v (same layer, strength, position), on the target papers. |
 | `difference` | summary_<mode>_sign.csv | `effect_plus` - `effect_minus`: a push that works lowers what its opposite raises; both rising together is a failure signature. |
 | `minus_setting_id` | summary_<mode>_sign.csv | The id of the -v setting. |
+| `n_settings_tried` | run.json | The distinct eligible (real +v) settings of this run and of every run it continued (`from_run`, followed back): how many settings the best one was chosen from (research.md: reported with every effect). |
 
 ## How to run
 
-GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test with the small model first; the
+GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test first, on Qwen3-32B with its own tag; the
 grids of plan v3 section 7 are the experiment files:
 
 ```bash
@@ -189,8 +210,8 @@ python scripts/steer/run.py --exp config/experiments/steer_v3_tune.yaml         
 python scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml                             # once, the setting of prereg.md
 ```
 
-`--score-only` is the old name of `--mode score`. Flags (`--mode`, `--layers`, `--alphas`, `--positions`,
-`--vectors-runs`, `--from-run`, `--filter-run`) override the experiment file. Resumable: the same command
-continues the run; the summary and the kept settings are rewritten at its end. The settings in run.json
-hold `model_revision` and `chat_template_sha256` (`llm/loading.model_identity`): a later segment loaded
-with other weights or another chat template is refused.
+Flags (`--mode`, `--layers`, `--alphas`, `--positions`, `--vectors-runs`, `--from-run`, `--filter-run`) override
+the experiment file (the script passes them on; `settings.merge_grid` applies them). Resumable: the same command
+continues the run; the summary and the kept settings are rewritten at its end. The settings in run.json hold
+`model_revision` and `chat_template_sha256` (`llm/loading.model_identity`): a later segment loaded with other
+weights or another chat template is refused.

@@ -8,12 +8,10 @@ written, cutting a torn last line off a shard, and the index streams each shard 
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 
-from ...common.files import nan_to_none, write_json_atomic
-from .results import (BASELINE, INDEX_KEYS, SCORE_KEYS, SCORES_DIR, SCORES_INDEX_FILE, SHARD_SUFFIX, iter_shard,
-                      list_shards, shard_name)
+from ...common.files import iter_jsonl_resume, jsonl_line, write_json_atomic
+from .results import BASELINE, INDEX_KEYS, SCORE_KEYS, SCORES_DIR, SCORES_INDEX_FILE, SHARD_SUFFIX, list_shards, shard_name
 from .settings import NONE, Setting
 
 
@@ -42,7 +40,7 @@ class ScoreStore:
         papers: dict[str, str] = {}
         out: set[tuple[str, str]] = set()
         for f in list_shards(self.run_dir):
-            for r in iter_shard(f, repair=True):
+            for r in iter_jsonl_resume(f, repair=True):
                 pid = papers.setdefault(r["paper_id"], r["paper_id"])
                 out.add((pid, ids.get(r["setting_id"], r["setting_id"])))
         return out
@@ -54,8 +52,7 @@ class ScoreStore:
             by_shard.setdefault(self.shard_of[r["setting_id"]], []).append(r)
         for shard, group in by_shard.items():
             with open(self.file(shard), "a", encoding="utf-8") as f:
-                for r in group:
-                    f.write(json.dumps(nan_to_none(r), ensure_ascii=False) + "\n")
+                f.writelines(jsonl_line(r) for r in group)
 
     def write_index(self) -> dict:
         """scores/index.json from the shards on disk (each streamed once for its row count and sha256)."""

@@ -2,8 +2,9 @@
 # the test papers of every group, with -v, no push, 5 random and 5 shuffled controls.
 #   scripts/cluster/submit.sh --chain 2 --name steer_v3_test scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml
 # Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
-# Fill grid.settings with the setting id written in docs/discussions/caa/prereg.md before the run; the
-# evaluate stage records the sha256 of that file next to the results.
+# Fill grid.settings with the setting id written in docs/discussions/caa/prereg.md before the run: the steer stage
+# refuses the test part while that file holds a TODO, names no setting or another one than grid.settings, and once a
+# complete test run of the split exists; run.json records the file's sha256 and setting id (so does the evaluate run).
 description: >
   Test: the chosen setting (from the tune run's settings, named below), its -v, the baseline, 5 random and
   5 shuffled controls, full answers on the test part of every group (targets, guards, controls). Run once.
@@ -13,6 +14,7 @@ tag: v3_test
 split: v2
 vectors_runs: [vectors/caa/<run id>, vectors/open_answer/<run id>]
 from_run: steer/<tune run id>
+prereg: docs/discussions/caa/prereg.md      # the pre-registration: filled with the user after tuning, before this run
 papers:
   parts: [test]
   groups: [target, guard, control]

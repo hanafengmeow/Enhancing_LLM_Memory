@@ -7,6 +7,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
+from elm.common.config import ConfigError  # noqa: E402
 from elm.common.runs import UpstreamError  # noqa: E402
 from elm.stages.steer import settings as st  # noqa: E402
 from elm.stages.steer.results import BASELINE  # noqa: E402
@@ -14,6 +15,7 @@ from elm.stages.steer.settings import Setting, expand_grid  # noqa: E402
 from elm.stages.vectors.results import load_vectors, natural_norms  # noqa: E402
 
 N_LAYERS, HIDDEN = 3, 32
+REFERENCE = {"method": "c1", "aggregation": "mean"}
 
 GRID = {"methods": ["c1", "c2"], "aggregations": ["mean", "wmean", "median", "pca"], "layers": "every_4th",
         "alphas": "multiples", "alpha_multiples": [0.5, 1, 2, 4], "positions": ["p1_and_generated"], "signs": [1],
@@ -36,13 +38,28 @@ def test_setting_ids_and_round_trip():
 def test_layers_and_alphas():
     assert st.parse_layers("every_4th", 10) == [0, 4, 8] and st.parse_layers("all", 3) == [0, 1, 2]
     assert st.parse_layers(["0", "2"], 3) == [0, 2] and st.parse_layers("1 2", 3) == [1, 2] and st.parse_layers(2, 3) == [2]
-    with pytest.raises(ValueError, match="do not exist"):
+    assert st.parse_layers(["every_4th"], 10) == [0, 4, 8] and st.parse_layers(["all"], 2) == [0, 1]       # as the command line gives it
+    with pytest.raises(ConfigError, match="do not exist"):
         st.parse_layers([5], 3)
     rel = {0: 0.1, 4: 0.2}
     assert st.layer_alphas([0, 4], "multiples", [0.5, 1, 2, 4], rel) == {0: [0.05, 0.1, 0.2, 0.4], 4: [0.1, 0.2, 0.4, 0.8]}
     assert st.layer_alphas([0, 4], [0.3], [1], None) == {0: [0.3], 4: [0.3]}                   # explicit alphas need no norm
-    with pytest.raises(ValueError, match="relative norm"):
-        st.layer_alphas([0], None, [1], None)
+    with pytest.raises(ConfigError, match="relative norm"):
+        st.layer_alphas([0], "multiples", [1], None)
+
+
+def test_the_grid_of_a_run_is_checked_and_takes_the_flags():
+    """Audit CFG-C1 and STR-S8: every key of the experiment's grid is one the stage reads (a misspelt one is refused,
+    never replaced by a default); the command-line flags replace their keys (the script holds no logic); base.yaml
+    steer holds the defaults and is checked too."""
+    g = st.merge_grid({"methods": ["c1"], "layers": "every_4th", "keep": {"metric": "margin_all"}}, layers=["0", "8"], positions=["all"])
+    assert g == {"methods": ["c1"], "layers": ["0", "8"], "keep": {"metric": "margin_all"}, "positions": ["all"]}
+    assert st.merge_grid(None) == {}
+    with pytest.raises(ConfigError, match=r"unknown keys \['n_shuffled_control'\]"):
+        st.merge_grid({"n_shuffled_control": 10})
+    d = st.steer_defaults()
+    assert set(d) == set(st.STEER_KEYS) and d["position"] == "p1_and_generated" and d["alpha_reference"] == REFERENCE
+    assert d["rerun_cut_off"] is None and d["signs"] == [1] and d["alphas"] == "multiples"
 
 
 def test_expand_grid_counts_and_controls():
@@ -62,6 +79,13 @@ def test_expand_grid_counts_and_controls():
     assert expand_grid({"methods": [], "aggregations": [], "layers": [0]}, 3, {0: 1.0}) == []
     with pytest.raises(ValueError, match="positions must be"):
         expand_grid({**GRID, "layers": [0], "positions": ["everywhere"]}, 64, rel)
+    for key in ("methods", "aggregations", "layers"):                                           # no default for what is pushed
+        with pytest.raises(ConfigError, match=key):
+            expand_grid({k: v for k, v in GRID.items() if k != key}, 64, rel)
+    with pytest.raises(ConfigError, match="from_run"):
+        expand_grid({**GRID, "settings": ["real-c1-mean-L0-a0.05-p1gen-plus"]}, 64, rel)
+    defaults = expand_grid({"methods": ["c1"], "aggregations": ["mean"], "layers": [0]}, 64, rel)   # base.yaml's alphas, position, sign, controls
+    assert len(defaults) == 4 + 4 * 10 and {s.position for s in defaults} == {"p1_and_generated"} and {s.sign for s in defaults} == {1}
 
 
 def test_expand_grid_continues_the_kept_settings():
@@ -74,9 +98,25 @@ def test_expand_grid_continues_the_kept_settings():
     assert {s.position for s in real if s.aggregation == "wmean"} == {"p1_and_generated"}
     assert {s.sign for s in real} == {1, -1} and {s.layer for s in real} == {8, 12}
     cells = {s.cell for s in real}
-    assert sum(s.kind == "random" for s in grid) == len(cells) and sum(s.kind == "shuffled" for s in grid) == 2 * len(cells)
+    assert sum(s.kind == "random" for s in grid) == len(cells)
+    shuffled = [s for s in grid if s.kind == "shuffled"]                                     # one per cell, of the cell's own method
+    assert len(shuffled) == len(cells) and {(s.layer, s.method) for s in shuffled} == {(8, "c1"), (12, "c2")}
     only = expand_grid({"settings": [base[1].setting_id], "signs": [1], "n_random_controls": 0}, 64, None, base)
     assert [s.setting_id for s in only] == [base[1].setting_id]
+    with pytest.raises(ConfigError, match="does not hold"):                                     # audit STE-F3: no silent empty grid
+        expand_grid({"settings": ["real-c1-mean-L9-a0.1-p1gen-plus"]}, 64, None, base)
+
+
+def test_a_cell_gets_the_shuffled_controls_of_its_own_methods_only():
+    """Plan v3 section 1.6 (audit STE-F8, CFG-M1): a cell with only c1 vectors gets c1's shuffled controls, a cell
+    with c1 and c2 vectors both methods'; the shuffled aggregation is the vectors stage's."""
+    from elm.stages.vectors.results import SHUFFLED_AGGREGATION
+    base = [Setting("real", "c1", "mean", 0, 4, 0.1, "all", 1), Setting("real", "c1", "pca", 0, 8, 0.2, "all", 1),
+            Setting("real", "c2", "mean", 0, 8, 0.2, "all", 1)]
+    grid = expand_grid({"n_random_controls": 2, "n_shuffled_controls": 3}, 64, None, base)
+    sh = [s for s in grid if s.kind == "shuffled"]
+    assert sorted((s.layer, s.method) for s in sh) == [(4, "c1")] * 3 + [(8, "c1")] * 3 + [(8, "c2")] * 3
+    assert {s.aggregation for s in sh} == {SHUFFLED_AGGREGATION} and sum(s.kind == "random" for s in grid) == 2 * 2
 
 
 def test_a_kept_setting_keeps_its_own_position_unless_the_grid_names_positions():
@@ -106,7 +146,7 @@ def test_random_directions_are_unit_and_seeded():
 
 
 def test_load_directions_reads_vectors_by_kind(toy):
-    dirs = st.load_directions([str(toy.vectors)], "qwen3-0.6b", smoke=True)
+    dirs = st.load_directions([str(toy.vectors)], "qwen3-0.6b", True, REFERENCE)
     assert dirs.n_layers == N_LAYERS and dirs.d == HIDDEN and dirs.methods == ["c1"]
     assert dirs.typical == {0: 4.0, 1: 8.0, 2: 16.0}
     nat = natural_norms(toy.vectors, "mean")
@@ -120,14 +160,16 @@ def test_load_directions_reads_vectors_by_kind(toy):
     assert torch.allclose(dirs.vector(random), st.random_direction(3, N_LAYERS, HIDDEN)[0])
     with pytest.raises(KeyError, match="no stored vector"):
         dirs.vector(Setting("real", "c2", "mean", 0, 0, 1.0, "all", 1))
+    wanted = [real, shuffled, random, Setting("shuffled", "c1", "mean", 3, 2, 0.25, "all", 1), Setting("real", "c2", "mean", 0, 0, 1.0, "all", 1)]
+    assert dirs.missing(wanted) == [wanted[3].setting_id, wanted[4].setting_id]               # seed 3 > the run's 2 shuffled; no c2 run
     with pytest.raises(UpstreamError, match="made with"):
-        st.load_directions([str(toy.vectors)], "qwen3-32b", smoke=False)
+        st.load_directions([str(toy.vectors)], "qwen3-32b", False, REFERENCE)
     with pytest.raises(UpstreamError, match="at least one"):
-        st.load_directions([], "qwen3-0.6b", smoke=True)
+        st.load_directions([], "qwen3-0.6b", True, REFERENCE)
 
 
 def test_one_push_for_a_batch_of_settings(toy):
-    dirs = st.load_directions([str(toy.vectors)], "qwen3-0.6b", smoke=True)
+    dirs = st.load_directions([str(toy.vectors)], "qwen3-0.6b", True, REFERENCE)
     a = Setting("real", "c1", "mean", 0, 1, 0.5, "p1_and_generated", 1)
     b = Setting("random", "none", "none", 1, 1, 2.0, "p1_and_generated", 1)
     steer = dirs.steer([a, b], repeats=3)

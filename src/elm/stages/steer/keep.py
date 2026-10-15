@@ -1,5 +1,6 @@
-"""The keep rules of a steer run (``keep`` of the grid; base.yaml gives the default): which settings go
-on to the next run, from the selection table (summary_<mode>.csv, the target papers) of report.py.
+"""The keep rules of a steer run (``grid.keep``, on top of base.yaml -> steer.keep: one source of the defaults,
+every key checked): which settings go on to the next run, from the selection table (summary_<mode>.csv, the
+target papers) of report.py.
 
 ``top`` keeps eligible settings (real, +v) inside the ``top_cells`` cells ranked by their best z_cell, the
 ``top_settings`` best by z_cell (``beats_all_controls: true`` filters on that column; off by default);
@@ -7,12 +8,13 @@ on to the next run, from the selection table (summary_<mode>.csv, the target pap
 median and k_bottom worst, plus k_controls controls spread over the controls' ranking (the proxy check;
 the bar is not enforced there, the check needs the whole range). ``require_above_bar: true`` (plan v3
 section 7, screen B only) enforces the bar: only eligible settings whose effect exceeds the largest effect
-any control reached in any cell may be kept by ``top`` (with ``spread`` they alone would enter the top
-band; the middle and bottom bands span every eligible setting). A kept setting carries its rank by effect
-among the eligible settings and controls and ``above_bar``; kept_settings.json records the bar. The ``note``
-says when a keep metric the mode does not have (``margin_all`` asked of a first_name run) fell back to the
-mode's first metric, and when a band of ``spread`` came out empty (no control ran; every setting already in
-an earlier band); when nothing is kept the ``reason`` says why (report.py prints the WARNING).
+any of their own controls (results.own_controls: random, and shuffled of their method) reached in any cell may
+be kept by ``top`` (with ``spread`` they alone would enter the top band; the middle and bottom bands span every
+eligible setting). A kept setting carries its rank by effect among the eligible settings and controls, its
+``bar`` and ``above_bar``; kept_settings.json records the bar per method. The keep metric must be one the
+run's mode measures (results.METRICS): another is refused before the model is loaded (``check_keep``). The
+``note`` says when a band of ``spread`` came out empty (no control ran; every setting already in an earlier
+band); when nothing is kept the ``reason`` says why (report.py prints the WARNING).
 """
 
 from __future__ import annotations
@@ -21,23 +23,35 @@ import math
 
 import pandas as pd
 
-from ...authorship.metrics.panel import PANEL_METRICS
+from ...common.config import ConfigError, check_keys, load_config
 from ...common.files import spaced_indexes
-from .results import ANSWERS, BASELINE, FIRST_NAME, SCORE, SETTING_KEYS, SUMMARY_COLUMNS
-from .settings import CONTROL_KINDS
+from .results import BASELINE, CONTROL_KINDS, METRICS, SETTING_KEYS, SUMMARY_COLUMNS
 
-METRICS = {
-    SCORE: ("margin_all", "margin_pos1", "margin_any_first", "own_margin"),
-    FIRST_NAME: ("any_true_first", "fa1"),
-    ANSWERS: PANEL_METRICS,            # the panel's measures (authorship/metrics/panel.py), Info first
-}
 TOP, SPREAD = KEEP_RULES = ("top", "spread")
+KEEP_KEYS = ("rule", "metric", "beats_all_controls", "require_above_bar", "top_cells", "top_settings", "k_top",
+             "k_middle", "k_bottom", "k_controls")   # base.yaml steer.keep holds every one: the defaults
 BANDS = ("top", "middle", "bottom", "control")      # which part of the ranking a spread-kept setting comes from
 BAND_SIZES = {"top": "k_top", "middle": "k_middle", "bottom": "k_bottom", "control": "k_controls"}   # the rule's key per band
-DEFAULT_KEEP = {"rule": TOP, "metric": None, "beats_all_controls": False, "require_above_bar": False, "top_cells": 16,
-                "top_settings": None, "k_top": 4, "k_middle": 4, "k_bottom": 4, "k_controls": 4}
-KEPT_EXTRA = ("effect", "z_cell", "z_pooled", "rank", "band", "above_bar")
+KEPT_EXTRA = ("effect", "z_cell", "z_pooled", "rank", "band", "bar", "above_bar")
 NO_TARGETS = "no target paper in the run: the selection table is empty"
+
+
+def keep_rule(keep: dict | None) -> dict:
+    """The run's keep rule: base.yaml steer.keep with the experiment's ``grid.keep`` on top, both checked
+    (KEEP_KEYS) and the rule's name known."""
+    base = check_keys(load_config()["steer"]["keep"], KEEP_KEYS, "config/base.yaml steer.keep")
+    rule = {**base, **check_keys(keep, KEEP_KEYS, "grid.keep of the steer experiment")}
+    if rule["rule"] not in KEEP_RULES:
+        raise ConfigError(f"keep.rule must be one of {KEEP_RULES}, got {rule['rule']!r}")
+    return rule
+
+
+def check_keep(rule: dict, mode: str) -> str:
+    """The keep metric of a merged rule, refused (ConfigError) unless the mode measures it (audit STE-F13: a typo,
+    or ``margin_all`` asked of a first_name run, used to be found after the model load or replaced silently)."""
+    if rule.get("metric") not in METRICS[mode]:
+        raise ConfigError(f"keep.metric {rule.get('metric')!r} is not measured in mode {mode!r}: name one of {METRICS[mode]}")
+    return rule["metric"]
 
 
 def _empty(columns) -> pd.DataFrame:
@@ -68,7 +82,7 @@ def _pool(ranked: pd.DataFrame, rule: dict) -> tuple[pd.DataFrame, str | None]:
         best, t = t.iloc[0], t[t["above_bar"].astype(bool)]
         if t.empty:
             bar = best["bar"]
-            against = f"the best control effect {bar:.4g}" if not math.isnan(bar) else "the bar (no control ran)"
+            against = f"the best effect of its own controls {bar:.4g}" if not math.isnan(bar) else "the bar (no control ran)"
             return t, f"no eligible setting is above the bar (keep.require_above_bar): the best real effect {best['effect']:+.4g} does not exceed {against}"
     return t, None
 
@@ -110,31 +124,27 @@ def _keep_spread(ranked: pd.DataFrame, pool: pd.DataFrame, rule: dict) -> tuple[
     return pd.concat(parts), notes
 
 
-def keep_metric(keep: dict | None, mode: str) -> tuple[str, str | None]:
-    """``(metric, note)``: the keep metric of the rule, or the mode's first metric when the rule names none
-    or names one the mode does not measure (then ``note`` says so)."""
-    asked = (keep or {}).get("metric") or METRICS[mode][0]
-    if asked in METRICS[mode]:
-        return asked, None
-    return METRICS[mode][0], f"keep metric {asked!r} does not exist in mode {mode!r}: {METRICS[mode][0]!r} used instead"
+def _bars(rows: pd.DataFrame) -> dict[str, float | None]:
+    """``{method: bar}`` of the eligible settings of a metric's rows (each method against its own controls)."""
+    if not len(rows):
+        return {}
+    eligible = rows[rows["eligible"].astype(bool)]
+    return {str(m): (None if pd.isna(g["bar"].iloc[0]) else float(g["bar"].iloc[0])) for m, g in eligible.groupby("method")}
 
 
 def keep_settings(summary: pd.DataFrame, keep: dict | None, mode: str) -> dict:
-    """The settings the run keeps for the next run (``kept_settings.json``): the rule's choice among the
-    eligible settings (and, for ``spread``, the controls) of the keep metric on the target papers, each
-    with its effect, z, rank by effect, ``above_bar`` and, for ``spread``, its band; plus the bar, the
-    count kept, the ``reason`` when nothing is kept and the ``note`` (the metric fell back; a band of
-    ``spread`` is empty; several notes joined by "; "; None without any)."""
-    rule = {**DEFAULT_KEEP, **(keep or {})}
-    if rule["rule"] not in KEEP_RULES:
-        raise ValueError(f"keep.rule must be one of {KEEP_RULES}, got {rule['rule']!r}")
-    metric, metric_note = keep_metric(rule, mode)
+    """The settings the run keeps for the next run (``kept_settings.json``): the rule's choice (``keep_rule``)
+    among the eligible settings (and, for ``spread``, the controls) of the keep metric on the target papers, each
+    with its effect, z, rank by effect, bar, ``above_bar`` and, for ``spread``, its band; plus the bar per method,
+    the count kept, the ``reason`` when nothing is kept and the ``note`` (a band of ``spread`` is empty; several
+    notes joined by "; "; None without any)."""
+    rule = keep_rule(keep)
+    metric = check_keep(rule, mode)
     rows = summary[summary["metric"] == metric] if len(summary) else summary
     ranked = _ranked(rows) if len(rows) else _empty([*SUMMARY_COLUMNS, "rank", "band"])
-    bar = float(rows["bar"].iloc[0]) if len(rows) and pd.notna(rows["bar"].iloc[0]) else None
     pool, reason = (_pool(ranked, rule) if len(rows) else
                     (ranked, NO_TARGETS if not len(summary) else f"no row of metric {metric!r} in the selection table"))
-    notes = [metric_note] if metric_note else []
+    notes = []
     if rule["rule"] == SPREAD:
         t, band_notes = _keep_spread(ranked, pool, rule)
         notes += band_notes
@@ -143,7 +153,7 @@ def keep_settings(summary: pd.DataFrame, keep: dict | None, mode: str) -> dict:
     if t.empty and reason is None:
         reason = "the rule kept nothing (top_settings or the band sizes are 0)"
     cols = [*SETTING_KEYS, *KEPT_EXTRA]
-    return {"mode": mode, "metric": metric, "note": "; ".join(notes) or None, "rule": rule, "bar": bar, "n_kept": int(len(t)),
-            "reason": reason if t.empty else None,
+    return {"mode": mode, "metric": metric, "note": "; ".join(notes) or None, "rule": rule, "bar": _bars(rows),
+            "n_kept": int(len(t)), "reason": reason if t.empty else None,
             "settings": [{k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in r.items()}
                          for r in t[cols].to_dict("records")]}
