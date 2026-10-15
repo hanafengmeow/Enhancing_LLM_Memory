@@ -170,3 +170,39 @@ def test_a_job_gets_the_clone_s_commit_and_works_outside_the_clone(cluster):
     head = cluster.git("rev-parse", "HEAD")
     assert f"ELM_HEAD={head}" in call and f"ELM_JOBS={cluster.jobs}" in call
     assert f"--chdir={cluster.jobs} " in call and cluster.jobs.is_dir()   # squeue shows it outside the clone
+
+
+def test_mem_goes_to_sbatch_and_the_default_stays_job_sh_s(cluster):
+    default = cluster.run("scripts/cluster/submit.sh", "--dry-run", STAGE, "complete", "0")
+    assert default.returncode == 0 and "--mem" not in default.stdout                   # job.sh's #SBATCH --mem=48G applies
+    big = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--mem", "64G", "--chain", "2", STAGE, "complete", "0")
+    assert big.returncode == 0, big.stdout + big.stderr
+    assert "--time=8:00:00 --mem=64G --job-name=" in big.stdout and "--array=1-2%1" in big.stdout
+    wrong = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--mem", "lots", STAGE, "complete", "0")
+    assert wrong.returncode == 2 and "such as 64G" in wrong.stderr and cluster.calls() == []
+    p = cluster.run("scripts/cluster/submit.sh", "--no-sync", "--mem", "96G", STAGE, "complete", "0")
+    assert p.returncode == 0 and "--mem=96G" in cluster.calls()[0] and "| mem: 96G |" in p.stdout
+
+
+def test_checks_job_submits_the_gpu_job_without_the_checks_and_a_dependent_cpu_job(cluster):
+    """--checks-job: the GPU job gets --no-checks, then a CPU job on partition short with --checks-only waits for it
+    (afterok); each has its own log name; --dry-run prints both; the flags are not given twice."""
+    dry = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--checks-job", "--gpu", "a100", "--mem", "64G", "--name", "v3-caa",
+                      STAGE, "complete", "0")
+    assert dry.returncode == 0, dry.stdout + dry.stderr
+    gpu, checks = [ln for ln in dry.stdout.splitlines() if ln.startswith("sbatch ")]
+    assert "--partition=gpu" in gpu and "--gres=gpu:a100:1" in gpu and "--mem=64G" in gpu and f"--output={cluster.logs}/%x_%j.log" in gpu
+    assert gpu.endswith(f"job.sh {STAGE} complete 0 --no-checks") and "--dependency" not in gpu
+    assert checks.startswith("sbatch --partition=short --time=02:00:00 --cpus-per-task=4 --mem=16G") and "--gres" not in checks
+    assert "ELM_GPU=none" in checks and "--dependency=afterok:dry" in checks and "--kill-on-invalid-dep=yes" in checks
+    assert f"--output={cluster.logs}/v3-caa_checks_%j.log" in checks and checks.endswith(f"job.sh {STAGE} complete 0 --checks-only")
+    assert all("--job-name=v3-caa" in ln and f"--chdir={cluster.jobs}" in ln for ln in (gpu, checks)) and cluster.calls() == []
+    p = cluster.run("scripts/cluster/submit.sh", "--no-sync", "--checks-job", "--chain", "2", "--name", "v3-caa", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    calls = cluster.calls()
+    assert len(calls) == 2 and "--array=1-2%1" in calls[0] and calls[0].endswith("--no-checks")
+    assert "--dependency=afterok:4243" in calls[1] and calls[1].endswith("--checks-only")
+    assert "gpu job: 4243" in p.stdout and "checks: 4244 after it" in p.stdout
+    for args, msg in ((["--checks-job", "--shards", "2"], "do not go together"), (["--checks-job", STAGE, "--no-checks"], "leave them out")):
+        p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, *([] if STAGE in args else [STAGE]), "complete", "0")
+        assert p.returncode == 2 and msg in p.stderr

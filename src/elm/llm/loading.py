@@ -4,11 +4,14 @@ model instead, tests/conftest.py), and say which weights and which chat template
 ``device_map="auto"`` (the weights spread over the available GPUs) needs the ``accelerate`` package. On a
 GPU with accelerate it is used; without a GPU, or when accelerate is not installed, the model is loaded
 plainly (one copy, on the CPU, or moved to ``device`` when one is given) and a note says so, so a laptop
-without accelerate still runs the tiny-model tests and smoke tests.
+without accelerate still runs the tiny-model tests and smoke tests. ``free_memory`` is the end of a stage's GPU
+work: once the caller has dropped its references to the model, it collects the garbage and hands the cached GPU
+memory back, so a CPU-only tail (the vectors checks) holds no GPU memory.
 """
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import importlib.util
 from pathlib import Path
@@ -61,6 +64,17 @@ def load_model(hf_id: str | None = None, dtype: str | torch.dtype | None = None,
         model = model.to(device)
     model.eval()
     return model, tokenizer
+
+
+def free_memory() -> str:
+    """After the caller dropped every reference to a model: collect the garbage and return the GPU memory torch
+    cached to the driver. Returns a line for the log: the GPU memory still allocated by this process (0 when
+    the model is gone), or "no GPU"."""
+    gc.collect()
+    if not torch.cuda.is_available():
+        return "no GPU"
+    torch.cuda.empty_cache()
+    return f"GPU memory still allocated by this process: {torch.cuda.memory_allocated() / 2 ** 30:.2f} GB"
 
 
 def weights_folder(name_or_path: str | None) -> Path | None:

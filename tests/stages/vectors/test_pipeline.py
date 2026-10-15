@@ -184,17 +184,58 @@ def test_negatives_option_switches_to_the_team_items(patched_pool, pool_runs, po
         pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(pool_runs.dir / "pool_measure"), split_tag="pool", grid=POOL_GRID)
 
 
-def test_run_vectors_resumes_and_compares_with_another_run(patched, toy_runs):
+def test_run_vectors_resumes_and_compares_with_another_run(patched, toy_runs, tiny_model, tokenizer, monkeypatch, capsys):
+    """A re-run whose differences, states and typical norm are stored loads no model (2026-10-15: the pilot job
+    killed in the checks is finished without a GPU), keeps its vector files, and only redoes the checks and the
+    report; one that lacks a file loads the model for that file alone."""
+    import elm.llm.loading
     first = pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(toy_runs.dir / "c1"), split_tag="toy", grid=GRID)
     before = load_collected(diffs_file(first, "c1"))["diff"].clone()
+    stamps = {f.name: f.stat().st_mtime_ns for f in first.glob("vectors_*.pt")}
+    (first / CHECKS_FILE).unlink()
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("nothing is left for the model: it must not be loaded"))
     again = pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(toy_runs.dir / "c1"), split_tag="toy", grid=GRID)
     assert torch.equal(load_collected(diffs_file(again, "c1"))["diff"], before)                # nothing recomputed
+    assert {f.name: f.stat().st_mtime_ns for f in again.glob("vectors_*.pt")} == stamps      # the vectors kept
+    assert (again / CHECKS_FILE).exists() and runs.read_run_card(again)["status"] == "complete"
+    out = capsys.readouterr().out
+    assert "nothing left for the model" in out and "no model is loaded" in out and "vector files and manifest.csv of this run are kept" in out
+    assert pipeline.model_work(again, "c1", [], []) == {}
+    (again / TYPICAL_NORM_FILE).unlink()                                                        # one file missing: the model, for it
+    assert pipeline.model_work(again, "c1", [], []) == {TYPICAL_NORM_FILE: 1}
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: (tiny_model, tokenizer))
+    pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(toy_runs.dir / "c1"), split_tag="toy", grid=GRID)
+    assert (again / TYPICAL_NORM_FILE).exists() and "for the model: typical_norm.csv: 1" in capsys.readouterr().out
     second = pipeline.run_vectors("c2", model="qwen3-0.6b", run_dir=str(toy_runs.dir / "c2"), split_tag="toy", grid=GRID,
                                   compare_runs=[str(first)])
     c = pd.read_csv(second / CHECKS_FILE)
     assert set(c[c["check"] == "cosine_methods"]["other"]) == {f"{first}:{a}" for a in ("mean", "wmean", "median", "pca")}
     with pytest.raises(runs.RunConfigError, match="different settings"):
         pipeline.run_vectors("c2", model="qwen3-0.6b", run_dir=str(toy_runs.dir / "c1"), split_tag="toy", grid=GRID)
+
+
+def test_no_checks_then_checks_only_split_a_run_between_two_jobs(patched, toy_runs, monkeypatch, capsys):
+    """submit.sh --checks-job: the GPU job runs with --no-checks (vectors and typical norm, run.json partial, no
+    checks.csv, no README), the CPU job with --checks-only (no model: refused while anything is left for it)."""
+    import elm.llm.loading
+    run_dir = toy_runs.dir / "two_jobs"
+    with pytest.raises(runs.RunConfigError, match=r"not ready for --checks-only \(build papers: 3, tune papers: 2, typical_norm.csv: 1, no run.json\)"):   # nothing computed yet
+        pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(run_dir), split_tag="toy", grid=GRID, checks_only=True)
+    out = pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(run_dir), split_tag="toy", grid=GRID, no_checks=True)
+    card = runs.read_run_card(out)
+    assert card["status"] == "partial" and "checks and the README are pending" in card["one_line_result"]
+    assert len(load_vectors(out)) == 6 and (out / TYPICAL_NORM_FILE).exists() and (out / "manifest.csv").exists()
+    assert not (out / CHECKS_FILE).exists() and not (out / "README.md").exists()
+    assert "model released before the CPU part" in capsys.readouterr().out
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("--checks-only never loads a model"))
+    done = pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(run_dir), split_tag="toy", grid=GRID, checks_only=True)
+    card = runs.read_run_card(done)
+    assert card["status"] == "complete" and card["n_papers"] == 3 and "pending" not in card["one_line_result"]
+    assert (done / CHECKS_FILE).exists() and (done / "README.md").exists()
+    assert "peak memory of this process" in capsys.readouterr().out
+    (done / "run.json").unlink()                                                                # the tensors without a card
+    with pytest.raises(runs.RunConfigError, match=r"not ready for --checks-only \(no run.json\)"):
+        pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(run_dir), split_tag="toy", grid=GRID, checks_only=True)
 
 
 def _complete_run(folder, settings: dict):
@@ -248,5 +289,6 @@ def test_the_model_identity_is_in_the_settings_and_another_one_is_refused(patche
     settings = runs.read_run_card(out)["settings"]
     assert {k: settings[k] for k in ("model_revision", "chat_template_sha256")} == elm.llm.loading.model_identity(tiny_model, tokenizer)
     monkeypatch.setattr(elm.llm.loading, "model_identity", lambda m, t: {"model_revision": None, "chat_template_sha256": "0" * 64})
+    (out / STATES_FILE).unlink()                                                   # something is left for the model
     with pytest.raises(runs.RunConfigError, match="chat_template_sha256"):
         pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(toy_runs.dir / "ident"), split_tag="toy", grid=GRID)

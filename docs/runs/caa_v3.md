@@ -53,7 +53,8 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 |---|---|
 | Purpose | C1 (CAA) and C2 (open-answer) differences on the build-part targets; four aggregations; label-shuffled controls; states of tune targets and controls for the checks; the typical hidden-state norm per layer |
 | Configs | config/experiments/vectors_v3_caa.yaml (split v2, method c1); vectors_v3_open_answer.yaml (method c2, `vectors_runs` = the C1 run, which must be complete: the run checks it before it starts); both name the label run (wmean weights) |
-| Commands | `scripts/cluster/submit.sh --hours 4 --mail --name v3-caa scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml`; when it is complete, write its run id into `vectors_runs` of vectors_v3_open_answer.yaml on the laptop, commit and push, then the same command with `--name v3-open-answer` and that config |
+| Commands | `scripts/cluster/submit.sh --hours 4 --checks-job --mail --name v3-caa scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml` (two jobs: the GPU job with `--no-checks`, then the CPU checks job with `--checks-only`, docs/cluster.md d); when the checks job is complete, write the run id into `vectors_runs` of vectors_v3_open_answer.yaml on the laptop, commit and push, then the same command with `--name v3-open-answer` and that config |
+| Memory | the GPU job keeps job.sh's default `--mem` (48 GB): after 2026-10-15 the CPU part reads the tensors one layer at a time, and its need is the stored tensors plus under 1 GB -- 2,840 build papers: diffs 1.86 GB + states 1 GB, measured peak 3.3 GB on the laptop (6.4 GB before the change); 5,000 build papers: diffs 3.3 GB + states 1 GB, about 5 GB (estimated from the same arithmetic, not run); the GPU part's RAM need is the model load (32 GB in the 2026-10-08 benchmark) plus the per-paper tensors (one stacked copy at each checkpoint, 2 x 3.3 GB for 5,000 papers), under 48 GB. The checks job asks for 16 GB. Raise `--mem` only if a log says the job was killed for memory; every checks log prints the process's peak |
 | Outputs | data/runs/vectors/caa/<id>/ and data/runs/vectors/open_answer/<id>/: vectors_<aggregation>.pt, vectors_shuffled<k>.pt, manifest.csv, typical_norm.csv, checks.csv, diffs_<method>.pt (bf16, kept) |
 | Then on the laptop | read checks.csv with the user: split-half cosine vs the shuffled null, separation rate on targets vs controls, C1-C2 cosine; the alpha grid per layer is derived from manifest.csv (multiples of the C1-mean natural norm) |
 | Stop if | no method is stable and specific (plan_v3.md 6.3): discuss before spending the screen's GPU hours |
@@ -62,7 +63,8 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 
 Five C1 vectors runs on split v2-pilot (from the label run without a gap run, label/2026-10-15_qwen3-32b_v3_pilot),
 one per vector source, each `scripts/vectors/build.py --exp config/experiments/vectors_v3_pilot_<source>.yaml` on an
-A100 80GB: `a` every target of the split's own column `group` (all bins), `b` every target under `group_tight` (a = 4
+A100 80GB (submitted with `--checks-job` since 2026-10-15: the GPU job stops before the checks, a CPU job finishes
+the run; a pilot run killed in the checks is finished by the same command, which loads no model): `a` every target of the split's own column `group` (all bins), `b` every target under `group_tight` (a = 4
 and p_true >= 0.5; all bins), `c_low`, `c_mid`, `c_high` the `group_tight` targets of the bins 0-2 to 17-32, 33-64 to
 257-512, 513-1024 to 4097+ (`papers.group_column`, `papers.bins`; the pool of false lists stays the whole build
 part). Then one steer run per vectors run with the one file steer_v3_pilot.yaml (the same 70 tune papers, layers 16 /

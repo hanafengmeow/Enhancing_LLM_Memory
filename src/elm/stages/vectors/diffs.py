@@ -39,6 +39,14 @@ def load_collected(file: str | Path) -> dict:
     return torch.load(file) if file.exists() else {}
 
 
+def pending(file: str | Path, papers: list[dict]) -> list[dict]:
+    """The papers of ``papers`` that ``file`` holds neither as done nor as skipped: what a resumed run still has
+    to compute, known before any model is loaded (a run with nothing pending loads none: pipeline.py)."""
+    data = load_collected(file)
+    done = set(data.get("paper_ids", [])) | set(data.get("skipped", []))
+    return [p for p in papers if p["paper_id"] not in done]
+
+
 def collect(model, tokenizer, papers: list[dict], method: str, items: dict[str, dict], file: str | Path,
             keep=(DIFF,), checkpoint_every: int = 25) -> dict:
     """Run the method's contrast on every paper not yet in ``file`` and store the tensors named in ``keep``
@@ -68,7 +76,7 @@ def collect(model, tokenizer, papers: list[dict], method: str, items: dict[str, 
         os.replace(tmp, file)
         return out
 
-    todo = [p for p in papers if p["paper_id"] not in done]
+    todo = [p for p in papers if p["paper_id"] not in done]       # the same rule as ``pending``
     print(f"[vectors] {method} {file.name}: {len(papers)} papers, {len(todo)} to do, {len(ids)} done, {len(skipped)} skipped")
     for i, p in enumerate(tqdm(todo, desc=f"{method} {file.stem}"), 1):
         c = fn(p)

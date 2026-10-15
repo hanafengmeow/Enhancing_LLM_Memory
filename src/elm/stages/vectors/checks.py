@@ -23,6 +23,13 @@ states and reported next to the screen results; they never filter anything.
                         (``other`` = that layer's number), for every stored vector, the shuffled ones as the
                         reference for how much any direction carries over between neighbouring layers
 Every row is one layer (results.CHECK_COLUMNS).
+
+Memory: the differences (bf16 ``[n_papers, n_layers, d]``: 1.86 GB for 2,840 papers of Qwen3-32B) and the states
+(1 GB for 766 tune papers) are read one layer at a time (aggregation.layer_of, a 58 MB float32 slice), never
+copied whole: before 2026-10-15 every check copied the tensor in bf16 (the halves, the strong subset, the
+sign-flipped differences) and the separation check cast the states to float32 at once (4 GB of transients on the
+laptop measurement; the 2,840-paper pilot job was killed for memory at this step). Each check loops over the
+layers itself and keeps only ``[n_layers, d]`` vectors, so the peak stays near the stored tensors' own size.
 """
 
 from __future__ import annotations
@@ -30,7 +37,8 @@ from __future__ import annotations
 import pandas as pd
 import torch
 
-from .aggregation import AGGREGATIONS, aggregate, flip_signs, mean_vector, signed_mean
+from .aggregation import (AGGREGATIONS, flip_signs, layer_of, layer_vector, mean_layer, normalised_weights,
+                          signed_mean_layer)
 from .results import CHECK_COLUMNS, REAL, SHUFFLED, SHUFFLED_AGGREGATION
 
 SUBSET_ALL, SUBSET_STRONG, SUBSET_TOP_BINS = "all", "strong", "top_bins"
@@ -39,13 +47,9 @@ STATE_GROUPS = {"target": "tune_target", "control": "tune_control"}
 COSINE_LAYERS = "cosine_layers"     # one row per layer and its next layer (``other``): report.py summarises them together
 
 
-def top_bins_cosine(diffs: torch.Tensor, bins: list[str], top_bins: list[str]) -> tuple[torch.Tensor, int]:
-    """``(cosine per layer, n)``: the mean vector of the build papers whose bin is in ``top_bins`` against
-    the mean vector of all of them; NaN and 0 when no build paper is in those bins."""
-    idx = [i for i, b in enumerate(bins) if b in set(top_bins)]
-    if not idx:
-        return torch.full((diffs.shape[1],), float("nan")), 0
-    return cosine(mean_vector(diffs[idx]), mean_vector(diffs)), len(idx)
+def unit(vector: torch.Tensor) -> torch.Tensor:
+    """A ``[n_layers, d]`` vector at unit length per layer (a zero layer stays zero)."""
+    return vector / vector.norm(dim=-1, keepdim=True).clamp_min(1e-12)
 
 
 def cosine(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
@@ -59,45 +63,97 @@ def layer_cosines(vector: torch.Tensor) -> torch.Tensor:
     return cosine(vector[:-1], vector[1:])
 
 
-def unit_vector(diffs: torch.Tensor, aggregation: str, margins: list[float] | None, taus=None,
-                min_share: float | None = None) -> torch.Tensor:
-    """The vector of one aggregation of ``diffs`` at unit length per layer (``taus``, ``min_share``: wmean's)."""
-    v = aggregate(diffs, which=[aggregation], margins=margins, taus=taus, min_share=min_share)[aggregation]["vector"]
-    return v / v.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+def rows_of(diffs: torch.Tensor, idx: list[int] | None) -> int:
+    """How many papers a check uses: all of ``diffs``, or the rows ``idx``."""
+    return diffs.shape[0] if idx is None else len(idx)
 
 
-def split_half(diffs: torch.Tensor, aggregation: str, margins: list[float] | None, n_repeats: int, seed: int,
-               shuffled: bool = False, taus=None, min_share: float | None = None) -> torch.Tensor:
-    """``[n_repeats, n_layers]`` cosines between the vectors of two random halves of the papers; with
-    ``shuffled`` the differences get random signs first (a new flip per repeat)."""
-    n = diffs.shape[0]
+def mean_of(diffs: torch.Tensor, idx: list[int] | None = None) -> torch.Tensor:
+    """``[n_layers, d]``: the mean vector of the differences (of the papers ``idx`` only when given), one layer
+    at a time (the same arithmetic as aggregation.mean_vector)."""
+    w = normalised_weights(rows_of(diffs, idx))
     out = []
-    for r in range(n_repeats):
-        g = torch.Generator().manual_seed(seed * 1000 + r)
-        x = diffs
-        if shuffled:
-            x = signed_mean_input(diffs, flip_signs(n, seed * 1000 + r))
-        perm = torch.randperm(n, generator=g)
-        a, b = perm[: n // 2], perm[n // 2:]
-        if len(a) == 0 or len(b) == 0:
-            out.append(torch.full((diffs.shape[1],), float("nan")))
-            continue
-        m = (lambda idx: [margins[i] for i in idx.tolist()]) if margins is not None else (lambda idx: None)
-        out.append(cosine(unit_vector(x[a], aggregation, m(a), taus, min_share),
-                          unit_vector(x[b], aggregation, m(b), taus, min_share)))
+    for L in range(diffs.shape[1]):
+        x = layer_of(diffs, L)
+        out.append(mean_layer(x if idx is None else x[idx], w))
     return torch.stack(out)
 
 
-def signed_mean_input(diffs: torch.Tensor, signs: torch.Tensor) -> torch.Tensor:
-    """The differences with paper i multiplied by ``signs[i]`` (kept in the stored dtype)."""
-    return diffs * signs.to(diffs.dtype)[:, None, None]
+def unit_vector(diffs: torch.Tensor, aggregation: str, margins: list[float] | None, taus=None,
+                min_share: float | None = None, idx: list[int] | None = None) -> torch.Tensor:
+    """The vector of one aggregation of ``diffs`` (of the papers ``idx`` only when given; ``margins`` then
+    belong to those papers) at unit length per layer (``taus``, ``min_share``: wmean's)."""
+    out = []
+    for L in range(diffs.shape[1]):
+        x = layer_of(diffs, L)
+        out.append(layer_vector(x if idx is None else x[idx], aggregation, margins, taus, min_share))
+    return unit(torch.stack(out))
 
 
-def separation_rate(pos: torch.Tensor, neg: torch.Tensor, vector: torch.Tensor) -> torch.Tensor:
+def top_bins_cosine(diffs: torch.Tensor, bins: list[str], top_bins: list[str]) -> tuple[torch.Tensor, int]:
+    """``(cosine per layer, n)``: the mean vector of the build papers whose bin is in ``top_bins`` against
+    the mean vector of all of them; NaN and 0 when no build paper is in those bins."""
+    idx = [i for i, b in enumerate(bins) if b in set(top_bins)]
+    if not idx:
+        return torch.full((diffs.shape[1],), float("nan")), 0
+    return cosine(mean_of(diffs, idx), mean_of(diffs)), len(idx)
+
+
+def split_half(diffs: torch.Tensor, aggregation: str, margins: list[float] | None, n_repeats: int, seed: int,
+               shuffled: bool = False, taus=None, min_share: float | None = None,
+               idx: list[int] | None = None) -> torch.Tensor:
+    """``[n_repeats, n_layers]`` cosines between the vectors of two random halves of the papers (of the papers
+    ``idx`` only when given, ``margins`` then theirs); with ``shuffled`` the differences get random signs
+    first (a new flip per repeat). Repeat r draws its halves (and signs) from seed ``seed * 1000 + r``; the
+    two half vectors are built one layer at a time and compared once every layer is there."""
+    n = rows_of(diffs, idx)
+    draws = []                                        # per repeat: (rows of half a, rows of half b, signs or None)
+    for r in range(n_repeats):
+        g = torch.Generator().manual_seed(seed * 1000 + r)
+        signs = flip_signs(n, seed * 1000 + r) if shuffled else None
+        perm = torch.randperm(n, generator=g)
+        draws.append((perm[: n // 2], perm[n // 2:], signs))
+    halves = [([], []) for _ in draws]                # per repeat and half: the vector of every layer so far
+    margin_of = (lambda rows: [margins[i] for i in rows.tolist()]) if margins is not None else (lambda rows: None)
+    for L in range(diffs.shape[1]):
+        x = layer_of(diffs, L)
+        if idx is not None:
+            x = x[idx]
+        for (a, b, signs), (va, vb) in zip(draws, halves):
+            if len(a) == 0 or len(b) == 0:
+                continue
+            xs = x if signs is None else x * signs[:, None]
+            va.append(layer_vector(xs[a], aggregation, margin_of(a), taus, min_share))
+            vb.append(layer_vector(xs[b], aggregation, margin_of(b), taus, min_share))
+    out = []
+    for (a, b, _), (va, vb) in zip(draws, halves):
+        if len(a) == 0 or len(b) == 0:
+            out.append(torch.full((diffs.shape[1],), float("nan")))
+        else:
+            out.append(cosine(unit(torch.stack(va)), unit(torch.stack(vb))))
+    return torch.stack(out)
+
+
+def separation_rates(pos: torch.Tensor, neg: torch.Tensor, vectors: list[torch.Tensor],
+                     idx: list[int] | None = None) -> list[torch.Tensor]:
+    """Per vector, per layer: the share of papers (all, or the rows ``idx``) whose contrast (pos - neg) has a
+    positive dot product with the vector; the states are read one layer at a time, once for every vector."""
+    rates = [[] for _ in vectors]
+    for L in range(pos.shape[1]):
+        p, q = layer_of(pos, L), layer_of(neg, L)
+        if idx is not None:
+            p, q = p[idx], q[idx]
+        contrast = p - q                                                  # [n_papers, d]
+        for v, out in zip(vectors, rates):
+            proj = (contrast * v[L].float()[None]).sum(dim=-1)           # [n_papers]
+            out.append((proj > 0).float().mean())
+    return [torch.stack(r) for r in rates]
+
+
+def separation_rate(pos: torch.Tensor, neg: torch.Tensor, vector: torch.Tensor,
+                    idx: list[int] | None = None) -> torch.Tensor:
     """Per layer, the share of papers whose contrast (pos - neg) has a positive dot product with the vector."""
-    v = vector.float()
-    proj = ((pos.float() - neg.float()) * v[None]).sum(dim=-1)        # [n_papers, n_layers]
-    return (proj > 0).float().mean(dim=0)
+    return separation_rates(pos, neg, [vector], idx)[0]
 
 
 def _rows(check: str, method: str, aggregation: str, kind: str, seed: int, subset: str, values: torch.Tensor,
@@ -111,12 +167,19 @@ def shuffled_real_rows(method: str, diffs: torch.Tensor, vectors: list[dict]) ->
     """``cosine_shuffled_real``: per stored shuffled vector and layer, its cosine with the real mean vector
     of ``diffs`` before (the flipped mean, from the stored ``signs``) and after (the stored vector) the real
     component was removed (aggregation.shuffled_vectors)."""
-    real, n, rows = mean_vector(diffs), diffs.shape[0], []
-    for v in vectors:
-        if v["kind"] != SHUFFLED:
-            continue
-        before = cosine(signed_mean(diffs, torch.as_tensor(v["signs"], dtype=torch.float32)), real)
-        rows += _rows("cosine_shuffled_real", method, SHUFFLED_AGGREGATION, SHUFFLED, v["seed"], BEFORE, before, n, "mean")
+    shuffled = [v for v in vectors if v["kind"] == SHUFFLED]
+    signs = [torch.as_tensor(v["signs"], dtype=torch.float32) for v in shuffled]
+    n, w = diffs.shape[0], normalised_weights(diffs.shape[0])
+    real, flipped = [], [[] for _ in shuffled]
+    for L in range(diffs.shape[1]):
+        x = layer_of(diffs, L)
+        real.append(mean_layer(x, w))
+        for s, out in zip(signs, flipped):
+            out.append(signed_mean_layer(x, s))
+    real, rows = torch.stack(real), []
+    for v, f in zip(shuffled, flipped):
+        rows += _rows("cosine_shuffled_real", method, SHUFFLED_AGGREGATION, SHUFFLED, v["seed"], BEFORE,
+                      cosine(torch.stack(f), real), n, "mean")
         rows += _rows("cosine_shuffled_real", method, SHUFFLED_AGGREGATION, SHUFFLED, v["seed"], AFTER,
                       cosine(v["vector"], real), n, "mean")
     return rows
@@ -150,23 +213,23 @@ def run_checks(method: str, diffs: torch.Tensor, margins: list[float] | None, st
                   split_half(diffs, "mean", None, n_repeats, seed, shuffled=True).nanmean(dim=0), n_repeats)
     strong_idx = [i for i, s in enumerate(strong or []) if s]
     if len(strong_idx) >= 2:
-        sd = diffs[strong_idx]
-        rows += _rows("split_half", method, "mean", REAL, 0, SUBSET_STRONG, split_half(sd, "mean", None, n_repeats, seed).nanmean(dim=0), n_repeats)
+        rows += _rows("split_half", method, "mean", REAL, 0, SUBSET_STRONG,
+                      split_half(diffs, "mean", None, n_repeats, seed, idx=strong_idx).nanmean(dim=0), n_repeats)
         rows += _rows("split_half", method, "mean", SHUFFLED, 0, SUBSET_STRONG,
-                      split_half(sd, "mean", None, n_repeats, seed, shuffled=True).nanmean(dim=0), n_repeats)
+                      split_half(diffs, "mean", None, n_repeats, seed, shuffled=True, idx=strong_idx).nanmean(dim=0), n_repeats)
     if states and len(states.get("paper_ids", [])):
         groups = states.get("groups") or [None] * len(states["paper_ids"])
+        strong_vector = unit_vector(diffs, "mean", None, idx=strong_idx) if len(strong_idx) >= 2 else None
+        tested = [v["vector"] for v in vectors] + ([strong_vector] if strong_vector is not None else [])
         for group, subset in STATE_GROUPS.items():
             idx = [i for i, g in enumerate(groups) if g == group]
             if not idx:
                 continue
-            pos, neg = states["pos"][idx], states["neg"][idx]
-            for v in vectors:
-                rows += _rows("separation", method, v["aggregation"], v["kind"], v["seed"], subset,
-                              separation_rate(pos, neg, v["vector"]), len(idx))
-            if len(strong_idx) >= 2:
-                sv = unit_vector(diffs[strong_idx], "mean", None)
-                rows += _rows("separation", method, "mean", REAL, 0, subset, separation_rate(pos, neg, sv), len(idx), SUBSET_STRONG)
+            rates = separation_rates(states["pos"], states["neg"], tested, idx)
+            for v, rate in zip(vectors, rates):
+                rows += _rows("separation", method, v["aggregation"], v["kind"], v["seed"], subset, rate, len(idx))
+            if strong_vector is not None:
+                rows += _rows("separation", method, "mean", REAL, 0, subset, rates[-1], len(idx), SUBSET_STRONG)
     real = {v["aggregation"]: v for v in vectors if v["kind"] == REAL}
     names = [a for a in aggregations if a in real]
     for i, a in enumerate(names):

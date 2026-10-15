@@ -17,11 +17,12 @@ torch is imported only by the functions that read or write a tensor file, so a s
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 
 import pandas as pd
 
-from ...common.files import read_jsonl
+from ...common.files import read_jsonl, temp_file_for
 from ...common.runs import resolve_run
 from ..split.results import ALL_BINS
 
@@ -74,10 +75,19 @@ def save_vector(run_dir: str | Path, vector, natural_norm, method: str, kind: st
     v = vector.float()
     norms = v.norm(dim=-1, keepdim=True).clamp_min(1e-12)
     f = vector_file(run_dir, name)
+    tmp = temp_file_for(f)                           # a killed process never leaves half a vector file
     torch.save({"name": name, "vector": (v / norms).contiguous(), "natural_norm": natural_norm.float().contiguous(),
                 "method": method, "kind": kind, "aggregation": aggregation, "seed": int(seed),
-                "n_papers": int(n_papers), **meta}, f)
+                "n_papers": int(n_papers), **meta}, tmp)
+    os.replace(tmp, f)
     return f
+
+
+def vector_files(run_dir: str | Path, aggregations, seeds) -> list[Path]:
+    """Every vector file a run with these aggregations and shuffled seeds writes (``vectors_<aggregation>.pt``
+    and ``vectors_shuffled<seed>.pt``)."""
+    return ([vector_file(run_dir, vector_name(REAL, a)) for a in aggregations]
+            + [vector_file(run_dir, vector_name(SHUFFLED, SHUFFLED_AGGREGATION, s)) for s in seeds])
 
 
 def load_vector(file: str | Path) -> dict:

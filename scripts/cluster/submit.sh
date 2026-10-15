@@ -1,6 +1,7 @@
 #!/bin/bash
 # Submit a GPU job on Explorer (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
-#   scripts/cluster/submit.sh [--hours H] [--chain N | --shards N] [--gpu h200|a100] [--name NAME] [--mail] [--no-sync] [--dry-run] <script.py> [args]
+#   scripts/cluster/submit.sh [--hours H] [--chain N | --shards N | --checks-job] [--gpu h200|a100] [--mem SIZE] [--name NAME]
+#                             [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #
 #   --hours H    time limit of each job, whole hours from 1 to 8 (default 8, the maximum of partition gpu)
 #   --chain N    a serial job array of N tasks (--array=1-N%1): each task starts when the one
@@ -12,8 +13,15 @@
 #                from the same commit: it merges the shard folders into the run <date>_<model>_<tag> and publishes
 #                it. Only the stages whose papers are independent take --shard (filter's measure path, gap, steer);
 #                --shards with --chain is refused. Logs: <name>_shard<K>_<jobid>.log and <name>_merge_<jobid>.log
+#   --checks-job the vectors stage in two jobs: the GPU job runs the command with --no-checks (differences, states,
+#                vectors, typical norm; run.json partial) and a CPU job on partition short (2 h, 4 CPUs, 16 GB) waits
+#                for it (afterok) and runs the same command with --checks-only (the checks and the README, no
+#                model, from the same commit). The checks are 20 minutes and more of CPU work on 2,840 papers,
+#                during which a GPU would sit idle (Research Computing cancels idle GPU jobs, 2026-10-15). Logs:
+#                <name>_<jobid>.log and <name>_checks_<jobid>.log. Only scripts/vectors/build.py takes the flags
 #   --gpu G      h200 (default: --gres=gpu:h200:1, 143 GB) or a100 (--gres=gpu:a100:1 --constraint=a100@80g:
 #                an A100 with 80 GB, which Qwen3-32B also fits); the job log names it
+#   --mem SIZE   RAM of the GPU job, sbatch --mem (e.g. 64G; default: job.sh's 48G). The checks job keeps 16G
 #   --name NAME  job name and log name (default: <stage>_<script>, e.g. filter_run_local)
 #   --mail       e-mail to $USER@northeastern.edu when the job ends or fails
 #   --no-sync    do not bring the clone up to date first: the job runs the clone's current commit
@@ -32,15 +40,17 @@
 # share the submission date as their run date, so they write into the same run folder. Logs:
 # ~/elm_logs/<name>_<jobid>.log (job arrays: <name>_<arrayid>_<task>.log).
 set -eo pipefail
-usage() { sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; }
 
-HOURS=8; CHAIN=1; SHARDS=0; GPU=h200; NAME=""; MAIL=0; DRY=0; SYNC=1
+HOURS=8; CHAIN=1; SHARDS=0; CHECKS=0; GPU=h200; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours) HOURS="$2"; shift 2 ;;
     --chain) CHAIN="$2"; shift 2 ;;
     --shards) SHARDS="$2"; shift 2 ;;
+    --checks-job) CHECKS=1; shift ;;
     --gpu) GPU="$2"; shift 2 ;;
+    --mem) MEM="$2"; shift 2 ;;
     --name) NAME="$2"; shift 2 ;;
     --mail) MAIL=1; shift ;;
     --no-sync) SYNC=0; shift ;;
@@ -56,6 +66,8 @@ SCRIPT="$1"; shift
 [[ "$CHAIN" =~ ^[0-9]+$ ]] && [ "$CHAIN" -ge 1 ] || { echo "submit.sh: --chain needs a number >= 1, got $CHAIN" >&2; exit 2; }
 [[ "$SHARDS" =~ ^[0-9]+$ ]] && { [ "$SHARDS" -eq 0 ] || [ "$SHARDS" -ge 2 ]; } || { echo "submit.sh: --shards needs a number >= 2, got $SHARDS" >&2; exit 2; }
 [ "$SHARDS" -eq 0 ] || [ "$CHAIN" -eq 1 ] || { echo "submit.sh: --shards and --chain do not go together: the shards run at the same time, each in one job; a shard that needs more than 8 hours is split into more shards" >&2; exit 2; }
+[ "$CHECKS" -eq 0 ] || [ "$SHARDS" -eq 0 ] || { echo "submit.sh: --checks-job and --shards do not go together: the vectors stage needs every paper in one job" >&2; exit 2; }
+[ -z "$MEM" ] || [[ "$MEM" =~ ^[0-9]+[KMGTkmgt]?$ ]] || { echo "submit.sh: --mem needs a size sbatch takes, such as 64G, got $MEM" >&2; exit 2; }
 # Over 8 hours Slurm accepts the job but keeps it pending for ever on partition gpu: refuse it here.
 [ "$HOURS" -le 8 ] || { echo "submit.sh: --hours $HOURS: partition gpu allows at most 8 hours per job; use --chain N for longer work" >&2; exit 2; }
 case "$GPU" in
@@ -67,6 +79,8 @@ for arg in "$@"; do
   case "$arg" in
     --shard|--shard=*|--merge-shards|--merge-shards=*)
       [ "$SHARDS" -eq 0 ] || { echo "submit.sh: --shards N adds --shard K/N and --merge-shards N itself: leave them out of the script's arguments" >&2; exit 2; } ;;
+    --no-checks|--checks-only)
+      [ "$CHECKS" -eq 0 ] || { echo "submit.sh: --checks-job adds --no-checks and --checks-only itself: leave them out of the script's arguments" >&2; exit 2; } ;;
   esac
 done
 
@@ -131,7 +145,9 @@ RUN_DATE=$(date +%F)
 EXPORT="ALL,ELM_PROJECT=$PROJECT,ELM_JOBS=$ELM_JOBS,ELM_RUN_DATE=$RUN_DATE,ELM_COMMIT=$COMMIT,ELM_HEAD=$HEAD_COMMIT"
 COMMON=(--job-name="$NAME" --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS")
 [ "$MAIL" = 0 ] || COMMON+=(--mail-type=END,FAIL --mail-user="$USER@northeastern.edu")
-GPU_JOB=(--partition=gpu "${GPU_ARGS[@]}" --time="$HOURS:00:00" "${COMMON[@]}" --export="$EXPORT,ELM_GPU=$GPU")
+GPU_JOB=(--partition=gpu "${GPU_ARGS[@]}" --time="$HOURS:00:00")
+[ -z "$MEM" ] || GPU_JOB+=(--mem="$MEM")        # else job.sh's own #SBATCH --mem=48G
+GPU_JOB+=("${COMMON[@]}" --export="$EXPORT,ELM_GPU=$GPU")
 
 # submit CMD...: run it, or print it with --dry-run; the job id Slurm answers goes to JOB_ID ("dry" without one).
 submit() {
@@ -171,5 +187,17 @@ if [ "$CHAIN" -gt 1 ]; then
 else
   ARGS+=(--output="$ELM_LOGS/%x_%j.log")
 fi
+if [ "$CHECKS" -eq 1 ]; then
+  # The GPU job stops before the checks; the CPU job (partition short, no GPU) waits for it to end well (afterok: a
+  # chain's last task) and finishes the run from the same code snapshot commit. A later task of a chain finds nothing
+  # left for the model and ends within a minute without loading one (vectors/pipeline.model_work).
+  submit sbatch "${ARGS[@]}" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --no-checks
+  GPU_ID=$JOB_ID
+  submit sbatch --partition=short --time=02:00:00 --cpus-per-task=4 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
+    --dependency="afterok:$GPU_ID" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_checks_%j.log" \
+    "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --checks-only
+  [ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU${MEM:+ | mem: $MEM} | gpu job: $GPU_ID (log $ELM_LOGS/${NAME}_$GPU_ID.log) | checks: $JOB_ID after it ($ELM_LOGS/${NAME}_checks_$JOB_ID.log) | results reach GitHub at the end of the checks job or with the next submit.sh"
+  exit 0
+fi
 submit sbatch "${ARGS[@]}" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@"
-[ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | log: $ELM_LOGS/${NAME}_<jobid>.log | results reach GitHub at the end of the job or with the next submit.sh"
+[ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU${MEM:+ | mem: $MEM} | log: $ELM_LOGS/${NAME}_<jobid>.log | results reach GitHub at the end of the job or with the next submit.sh"

@@ -44,6 +44,7 @@ def test_environment_info_names_the_versions_and_the_device():
     info = provenance.environment_info()
     assert info["transformers_version"] and info["torch_version"]       # both installed in .venv
     assert isinstance(info["gpu"], str)
+    assert 0.01 < provenance.peak_memory_gb() < 64                      # this process: tens of MB at least, in GB
 
 
 def test_the_code_commit_ignores_results_commits(tmp, monkeypatch):

@@ -51,6 +51,10 @@ BIG_FOLDERS_ALLOWED: dict[str, str] = {
     "src/elm/stages/steer": "one file per job (settings, score, generate, keep, the score shards, the merge of paper shards, "
                             "report, results, pipeline), none mixing two; the 11th, merge.py, came with sharding (2026-10-15)",
     "tests/stages/steer": "mirrors src/elm/stages/steer file for file",
+    "src/elm/stages/vectors": "one file per job (negatives, diffs, aggregation, norms, checks, report, results, pipeline), none "
+                              "mixing two; the 11th, assemble.py, is the CPU part after the model, which also runs as a job of "
+                              "its own (2026-10-15: the checks left the GPU job)",
+    "tests/stages/vectors": "mirrors src/elm/stages/vectors file for file",
 }
 FORBIDDEN_NAMES = {"utils.py", "helpers.py", "misc.py", "common2.py"}
 NUMBERED = re.compile(r"(^\d)|(step\d)", re.IGNORECASE)

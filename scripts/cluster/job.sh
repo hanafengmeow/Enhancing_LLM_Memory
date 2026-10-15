@@ -112,7 +112,7 @@ case "$RC" in
       cancel_waiting "the command finished and every run it wrote is complete"
       CHAIN_ENDS=1
     else
-      echo "job.sh: not complete (a waiting task of a chain continues it): $UNFINISHED"
+      echo "job.sh: not complete (a waiting task of a chain, or the checks job of submit.sh --checks-job, continues it): $UNFINISHED"
     fi ;;
   137|143)
     echo "job.sh: python was killed (exit $RC: the time limit, scancel or the memory limit); a waiting task of a chain resumes the run" ;;

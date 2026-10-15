@@ -34,7 +34,10 @@ import torch
 AGGREGATIONS = ("mean", "wmean", "median", "pca")
 
 
-def _layer(diffs: torch.Tensor, layer: int) -> torch.Tensor:
+def layer_of(diffs: torch.Tensor, layer: int) -> torch.Tensor:
+    """``[n_papers, d]`` float32: one layer of the stored bf16 differences (or states), the unit every
+    aggregation and every check works in (checks.py reads the tensors one layer at a time: a float32 copy of
+    the whole ``[n_papers, n_layers, d]`` tensor would take twice its bf16 size, 3.7 GB for 2,840 papers)."""
     return diffs[:, layer, :].float()
 
 
@@ -43,16 +46,79 @@ def norms(vector: torch.Tensor) -> torch.Tensor:
     return vector.float().norm(dim=-1)
 
 
+# ── one layer at a time ─────────────────────────────────────────────────────
+# The arithmetic of every aggregation on one layer ``x`` (``layer_of``: ``[n, d]`` float32). The functions below
+# them stack these over the layers; checks.py calls them on halves and subsets of the papers.
+
+def normalised_weights(n: int, weights: torch.Tensor | None = None) -> torch.Tensor:
+    """``[n]``: the weights of the papers scaled to sum 1 (equal weights without ``weights``)."""
+    w = (torch.ones(n) if weights is None else weights.float()).reshape(-1)
+    if w.numel() != n:
+        raise ValueError(f"{w.numel()} weights for {n} papers")
+    return w / w.sum()
+
+
+def mean_layer(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+    """``[d]``: the weighted sum of the rows of ``x`` (``w`` from ``normalised_weights``), accumulated in float32."""
+    return (x * w[:, None]).sum(dim=0)
+
+
+def median_layer(x: torch.Tensor) -> torch.Tensor:
+    """``[d]``: the per-coordinate median of the rows of ``x``, the true median for even counts."""
+    n = x.shape[0]
+    s = x.sort(dim=0).values
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+
+def pca_layer(x: torch.Tensor, mean: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """``(direction [d] at unit length, natural norm, a scalar)``: the first principal component of the centred
+    unit rows of ``x`` (``pca_vector``), its sign set to agree with ``mean`` (``[d]``, the layer's mean vector)."""
+    n = x.shape[0]
+    unit = x / x.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+    centred = unit - unit.mean(dim=0, keepdim=True)
+    if n < 2 or not torch.isfinite(centred).all() or centred.abs().max() == 0:
+        pc = mean / mean.norm().clamp_min(1e-12)
+    else:
+        _, _, vt = torch.linalg.svd(centred, full_matrices=False)
+        pc = vt[0]
+        if torch.dot(pc, mean) < 0:
+            pc = -pc
+    return pc, (x @ pc).abs().mean()
+
+
+def signed_mean_layer(x: torch.Tensor, signs: torch.Tensor) -> torch.Tensor:
+    """``[d]``: the mean of the rows of ``x`` after multiplying row i by ``signs[i]`` (+1 / -1)."""
+    return (x * signs.float()[:, None]).mean(dim=0)
+
+
+def layer_vector(x: torch.Tensor, aggregation: str, margins: list[float] | None = None, taus=None,
+                 min_share: float | None = None) -> torch.Tensor:
+    """``[d]``: the vector of one aggregation of the rows of ``x`` at its natural length, the same arithmetic
+    ``aggregate`` applies to that layer (``margins``, ``taus``, ``min_share``: wmean's rule; without margins
+    every paper weighs the same)."""
+    n = x.shape[0]
+    mean = mean_layer(x, normalised_weights(n))
+    if aggregation == "mean":
+        return mean
+    if aggregation == "wmean":
+        if taus is None or min_share is None:
+            raise ValueError("the wmean aggregation needs taus and min_share (base.yaml vectors.wmean_taus, vectors.wmean_min_share)")
+        w = torch.ones(n) if margins is None else wmean_weights(margins, taus, min_share)["weights"]
+        return mean_layer(x, normalised_weights(n, w))
+    if aggregation == "median":
+        return median_layer(x)
+    if aggregation == "pca":
+        pc, nat = pca_layer(x, mean)
+        return pc * nat
+    raise ValueError(f"unknown aggregation {aggregation!r}; choose from {AGGREGATIONS}")
+
+
 # ── the four aggregations ───────────────────────────────────────────────────
 
 def mean_vector(diffs: torch.Tensor, weights: torch.Tensor | None = None) -> torch.Tensor:
     """``[n_layers, d]``: the (weighted) mean of the differences, accumulated in float32 per layer."""
-    n, n_layers = diffs.shape[0], diffs.shape[1]
-    w = (torch.ones(n) if weights is None else weights.float()).reshape(-1)
-    if w.numel() != n:
-        raise ValueError(f"{w.numel()} weights for {n} papers")
-    w = w / w.sum()
-    return torch.stack([(_layer(diffs, L) * w[:, None]).sum(dim=0) for L in range(n_layers)])
+    w = normalised_weights(diffs.shape[0], weights)
+    return torch.stack([mean_layer(layer_of(diffs, L), w) for L in range(diffs.shape[1])])
 
 
 def effective_n(weights: torch.Tensor) -> float:
@@ -84,12 +150,7 @@ def wmean_weights(margins: list[float], taus, min_share: float) -> dict:
 
 def median_vector(diffs: torch.Tensor) -> torch.Tensor:
     """``[n_layers, d]``: the per-coordinate median, the true median for even counts."""
-    n, n_layers = diffs.shape[0], diffs.shape[1]
-    out = []
-    for L in range(n_layers):
-        s = _layer(diffs, L).sort(dim=0).values
-        out.append(s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2)
-    return torch.stack(out)
+    return torch.stack([median_layer(layer_of(diffs, L)) for L in range(diffs.shape[1])])
 
 
 def pca_vector(diffs: torch.Tensor, mean: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -101,21 +162,11 @@ def pca_vector(diffs: torch.Tensor, mean: torch.Tensor) -> tuple[torch.Tensor, t
     whether one dominant axis exists apart from the mean, not what the shared direction is. The natural
     norm = the mean absolute projection of the differences onto the direction. With fewer than two
     papers, or when every centred difference is zero, the direction is the mean's."""
-    n, n_layers = diffs.shape[0], diffs.shape[1]
     dirs, nat = [], []
-    for L in range(n_layers):
-        x = _layer(diffs, L)
-        unit = x / x.norm(dim=-1, keepdim=True).clamp_min(1e-12)
-        centred = unit - unit.mean(dim=0, keepdim=True)
-        if n < 2 or not torch.isfinite(centred).all() or centred.abs().max() == 0:
-            pc = mean[L] / mean[L].norm().clamp_min(1e-12)
-        else:
-            _, _, vt = torch.linalg.svd(centred, full_matrices=False)
-            pc = vt[0]
-            if torch.dot(pc, mean[L]) < 0:
-                pc = -pc
+    for L in range(diffs.shape[1]):
+        pc, n = pca_layer(layer_of(diffs, L), mean[L])
         dirs.append(pc)
-        nat.append((x @ pc).abs().mean())
+        nat.append(n)
     return torch.stack(dirs), torch.stack(nat)
 
 
@@ -129,8 +180,7 @@ def flip_signs(n: int, seed: int) -> torch.Tensor:
 
 def signed_mean(diffs: torch.Tensor, signs: torch.Tensor) -> torch.Tensor:
     """``[n_layers, d]``: the mean of the differences after multiplying paper i by ``signs[i]`` (+1 / -1)."""
-    n_layers = diffs.shape[1]
-    return torch.stack([(_layer(diffs, L) * signs.float()[:, None]).mean(dim=0) for L in range(n_layers)])
+    return torch.stack([signed_mean_layer(layer_of(diffs, L), signs) for L in range(diffs.shape[1])])
 
 
 def without_direction(vector: torch.Tensor, direction: torch.Tensor) -> torch.Tensor:

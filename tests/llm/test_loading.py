@@ -75,6 +75,15 @@ def test_without_accelerate_or_a_gpu_the_load_is_plain(fake_loaders, monkeypatch
     assert loading.device_map() == "auto"
 
 
+def test_free_memory_reports_the_gpu_memory_left(monkeypatch):
+    _gpu(monkeypatch, False, True)
+    assert loading.free_memory() == "no GPU"
+    _gpu(monkeypatch, True, True)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    monkeypatch.setattr(torch.cuda, "memory_allocated", lambda: 0)
+    assert loading.free_memory() == "GPU memory still allocated by this process: 0.00 GB"
+
+
 def _snapshot(hub, model, tokenizer, commit: str):
     """Save ``model`` and ``tokenizer`` as the repository x/y at ``commit`` of the Hugging Face cache ``hub``
     (models--x--y/snapshots/<commit>/ and refs/main naming it: the layout download_models.sh, or the copy

@@ -153,7 +153,13 @@ safe. The snapshot is removed when the job (or the whole chain) ended well, and 
 
 The GPU: `--gpu h200` (the default, `--gres=gpu:h200:1`, 143 GB) or `--gpu a100`
 (`--gres=gpu:a100:1 --constraint=a100@80g`: only the 80 GB A100, which holds Qwen3-32B; the 40 GB one does
-not). The job log's second line says which one was asked for, and `nvidia-smi` shows the one granted.
+not). The job log's second line says which one was asked for, and `nvidia-smi` shows the one granted. The RAM:
+`--mem SIZE` (sbatch `--mem`, e.g. `--mem 64G`; without it job.sh's own 48 GB apply). A vectors run goes in two
+jobs with `--checks-job`: the GPU job runs `scripts/vectors/build.py ... --no-checks` (differences, states,
+vectors, typical norm; run.json `partial`), and a CPU job on partition short (2 h, 4 CPUs, 16 GB; log
+`<name>_checks_<jobid>.log`) waits for it (`afterok`) and runs the same command with `--checks-only` (the checks
+and the README from the same commit, no model). The checks are 20 minutes and more of CPU work on 2,840 papers,
+and a GPU idle that long gets the job cancelled by Research Computing (warning of 2026-10-15 on job 11101909).
 
 A run is written by one process at a time: a stage holds a claim on its run folder
 (`data/cache/claims/<stage>/<run id>.claim.json`, git-ignored, removed when the process ends), and the same
@@ -347,10 +353,16 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
   start (no GPU work is done); cancel them with `scancel <arrayid>` if you prefer.
 - **A chain task fails with a Python error**: `job.sh` has cancelled the waiting tasks (section d); fix the
   cause on the laptop, push, and submit the chain again (it continues the same run on the same day).
-- **Loading Qwen3-32B is killed for memory**: `job.sh` asks for 48 GB of RAM (Qwen3-32B loaded with 32 GB in
-  the 2026-10-08 benchmark); raise `--mem` there and submit again. A memory kill (exit 137) cancels nothing,
-  like a time limit, so each waiting task of the chain loads the model and is killed the same way; cancel
-  them with `scancel <arrayid>` if you prefer.
+- **A job is killed for memory** (exit 137, or `sacct` state OUT_OF_MEMORY): `job.sh` asks for 48 GB of RAM
+  (Qwen3-32B loaded with 32 GB in the 2026-10-08 benchmark); submit again with `submit.sh --mem 64G` (or more).
+  A memory kill cancels nothing, like a time limit, so each waiting task of the chain loads the model and is
+  killed the same way; cancel them with `scancel <arrayid>` if you prefer. The vectors pilot jobs of 2026-10-15
+  (2,840 and 946 build papers) were killed in the checks after writing every vector: since then the checks read
+  the tensors one layer at a time, the log of the CPU part prints the process's peak memory, and the same
+  command finishes such a run without a GPU (nothing is left for the model, so none is loaded).
+- **"GPU idle for 15 min" mail from Research Computing**: a GPU job is in a CPU-only part (the vectors checks)
+  and will be cancelled if it stays idle. Submit vectors runs with `--checks-job` (section d), which moves the
+  checks into a CPU job; a run cancelled in the checks is finished by the same command (above).
 - **The H200 is busy**: wait, or submit with `--gpu a100` (the 80 GB A100 also holds Qwen3-32B); never V100,
   T4 or `courses-gpu`.
 - **A job ends at its time limit**: nothing is lost; the next job of the chain (or the same command

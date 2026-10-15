@@ -10,6 +10,8 @@
                         prompts, the run's own experiment file); runs.check_code_commit refuses to continue a run
                         across such a change and allows any other (a README, another experiment, a cluster script)
     environment_info()  torch_version, transformers_version and the GPU this process used
+    peak_memory_gb()    the most RAM this process has held so far (the figure Slurm's MaxRSS reports), for a job
+                        log to say what the memory limit must cover
     SEGMENT_KEYS        the fields of one segment in run.json's ``segments`` list (runs.write_run_card appends a
                         segment, with its time, whenever one of them changes: a run continued on another GPU or
                         with other versions keeps the history instead of only the last segment's values)
@@ -18,6 +20,7 @@
 from __future__ import annotations
 
 import os
+import resource
 import subprocess
 import sys
 from importlib import metadata
@@ -90,3 +93,10 @@ def environment_info() -> dict:
     torch = sys.modules.get("torch")          # only a process that loaded a model has imported torch
     gpu = torch.cuda.get_device_name(0) if torch is not None and torch.cuda.is_available() else "cpu"
     return {"torch_version": version("torch"), "transformers_version": version("transformers"), "gpu": gpu}
+
+
+def peak_memory_gb() -> float:
+    """The peak resident memory of this process so far, in GB (``ru_maxrss``: kilobytes on Linux, bytes on
+    macOS), the figure a job's log prints after a CPU-heavy step so the next ``--mem`` is chosen on a measurement."""
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / 2 ** 30 if sys.platform == "darwin" else peak / 2 ** 20

@@ -159,8 +159,22 @@ The steering pilot's five sources (`vectors_v3_pilot_a.yaml` every `group` targe
 target, `_c_low` / `_c_mid` / `_c_high` the `group_tight` targets of the bins 0-32 / 33-512 / 513+) differ only
 in `papers.group_column` and `papers.bins`; each is one run with its own tag.
 
-Resumable: the differences and states are saved every 25 papers and the same command continues. The
-aggregations, norms and checks are recomputed at the end of every run. The settings in run.json hold
+Resumable: the differences and states are saved every 25 papers and the same command continues, and the model
+is loaded only for what the folder lacks (`pipeline.model_work`: build papers without a difference, tune papers
+without states, a missing typical_norm.csv). A re-run whose tensors are complete loads no model: it keeps its
+vector files when all of them are there from the same papers (`assemble.stored_vectors`; else it rebuilds them
+all) and only redoes the checks and the README (`assemble.py`). Example: the 2,840-paper pilot job of 2026-10-15
+was killed for memory in the checks after writing every vector; the same command finishes it without a GPU.
+
+The CPU part after the model (the aggregations, then the checks) reads the stored tensors one layer at a time
+(`aggregation.layer_of`): on a synthetic 2,840 x 64 x 5,120 tensor with 766 tune papers the checks peak at 3.3 GB
+on the laptop against 6.4 GB before (whole-tensor copies of the halves, the strong subset, the sign-flipped
+differences and the float32 states), and they take about 55 s per split-half repeat (the pca singular vectors of
+64 layers x 2 halves), about 20 minutes for the 20 repeats, longer on the cluster's 4 CPUs. So on the cluster the
+checks leave the GPU job: `scripts/cluster/submit.sh --checks-job` runs `build.py ... --no-checks` on the GPU
+(differences, states, vectors, typical norm; the model is released before the aggregations; run.json status
+`partial`) and then `build.py ... --checks-only` as a CPU job on partition short (no model: a run that still needs
+one is refused). The log of the CPU part names the peak memory of the process. The settings in run.json hold
 `model_revision` and `chat_template_sha256` (`llm/loading.model_identity`): a later segment loaded with
 other weights or another chat template is refused. A refusal that needs no model (a misspelt key, a label
 run other than the split's, a compared run of another split, a finished run folder, other settings) comes

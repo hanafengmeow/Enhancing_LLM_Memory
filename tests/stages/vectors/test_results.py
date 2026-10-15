@@ -28,6 +28,9 @@ def test_vectors_are_stored_at_unit_length_with_their_natural_norm(tmp_path):
     assert [x["file"] for x in results.load_vectors(tmp_path)] == ["vectors_mean.pt", "vectors_shuffled3.pt"]
     assert [x["seed"] for x in results.load_vectors(tmp_path, kind=results.SHUFFLED)] == [3]
     assert results.vector_name(results.SHUFFLED, seed=2) == "shuffled2" and results.vector_name(results.REAL, "pca") == "pca"
+    assert not list(tmp_path.glob(".*.tmp"))                                                  # saved through a rename
+    assert [f.name for f in results.vector_files(tmp_path, ["mean", "pca"], range(1, 3))] == [
+        "vectors_mean.pt", "vectors_pca.pt", "vectors_shuffled1.pt", "vectors_shuffled2.pt"]
     with pytest.raises(ValueError):
         results.vector_name("other")
     with pytest.raises(ValueError):
