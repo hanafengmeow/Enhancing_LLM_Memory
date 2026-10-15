@@ -4,14 +4,15 @@
 # strongest setting half of the 70 answers were identical to the baseline (batching alone changes about 45% of
 # texts), every Info effect was within the controls' range, the guard papers' answers did not change at all. So
 # the pushes were inside the noise. This file sweeps 4, 8, 16 and 32 times the natural norm at layers 24 and 32
-# (about 24%, 47%, 94% and 190% of the typical norm at those layers), mean aggregation only, same 70 tune papers,
+# (about 24%, 47%, 94% and 190% of the typical norm at those layers), the mean and pca vectors (median is the mean's
+# direction: cosine 0.997-0.999 in the c_low and b runs; pca differs, cosine 0.73-0.95), same 70 tune papers,
 # same controls per cell. Exploratory; no later stage reads it. Run once per vectors run:
 #   scripts/cluster/submit.sh --no-sync --gpu a100 --hours 3 --mail --name v3-pilot-strength-<source> scripts/steer/run.py \
 #       --exp config/experiments/steer_v3_pilot_strength.yaml --vectors-runs vectors/caa/<run id> --tag v3_pilot_strength_<source>
-# Size: 2 layers x 4 strengths x (1 real + 4 random + 1 shuffled) = 48 settings + the baseline, x 70 papers = 3,430
+# Size: 2 layers x 4 strengths x (2 real + 4 random + 1 shuffled) = 56 settings + the baseline, x 70 papers = 3,990
 # answers; the first pilot took 24 minutes for the same count on an A100.
 description: >
-  Strength sweep of the steering pilot: the C1 mean vector at layers 24 and 32, pushed at 4, 8, 16 and 32 times
+  Strength sweep of the steering pilot: the C1 mean and pca vectors at layers 24 and 32, pushed at 4, 8, 16 and 32 times
   its natural norm at p1_and_generated, +v only; per cell 4 random directions of the same norm and 1 label-shuffled
   vector; the baseline. On the same 40 tune targets, 20 controls and 10 guards as steer_v3_pilot.yaml.
 stage: steer
@@ -26,7 +27,7 @@ papers:
 grid:
   mode: answers
   methods: [c1]
-  aggregations: [mean]
+  aggregations: [mean, pca]
   layers: [24, 32]
   alphas: multiples
   alpha_multiples: [4, 8, 16, 32]
