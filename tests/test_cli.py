@@ -21,6 +21,20 @@ def _args(*argv):
 def test_gpu_options_and_defaults():
     args = _args("--model", "qwen3-0.6b", "--limit", "5")
     assert (args.exp, args.model, args.tag, args.run_dir, args.split_tag, args.limit) == (None, "qwen3-0.6b", None, None, None, 5)
+    assert args.accept_code_change is None                                  # the refusal of runs.check_code_commit stays
+    args = _args("--run-dir", "x", "--accept-code-change", "the tensors are complete; only the tail is recomputed")
+    assert args.accept_code_change == "the tensors are complete; only the tail is recomputed"
+    with pytest.raises(SystemExit):                                          # a reason is required
+        _args("--accept-code-change")
+
+
+def test_every_gpu_script_takes_the_code_change_option():
+    """scripts/filter/run_local.py builds its own options (cli.add_code_change_option); the others take add_gpu_options."""
+    import subprocess
+    import sys
+    for script in ("scripts/filter/run_local.py", "scripts/gap/run.py", "scripts/vectors/build.py", "scripts/steer/run.py"):
+        out = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True, check=True).stdout
+        assert "--accept-code-change REASON" in out, script
 
 
 def test_flags_override_the_experiment_file():

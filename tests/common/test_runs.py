@@ -1,4 +1,5 @@
-"""Run folders, run cards, the finished-run guard, the code-commit and claim checks (elm.common.runs)."""
+"""Run folders, run cards, the finished-run guard and the claim check (elm.common.runs); the code-commit check:
+test_runs_code_commit.py."""
 
 import json
 import os
@@ -6,9 +7,7 @@ import subprocess
 
 import pytest
 
-from elm.common import claims, config, provenance, runs
-
-from .conftest import git_repo, sh
+from elm.common import claims, config, runs
 
 
 def test_run_id_and_model_slug():
@@ -171,25 +170,6 @@ def test_check_settings_can_leave_keys_out(tmp):
     assert runs.settings_diff({"a": 1, "b": 2}, {"a": 1, "c": 3}, ignore=("c",)) == {"b": (2, None)}
 
 
-def test_a_run_is_continued_only_by_the_code_commit_that_started_it(tmp, monkeypatch):
-    monkeypatch.delenv(provenance.COMMIT_ENV, raising=False)            # not a cluster job
-    runs.write_run_card(tmp, settings={"a": 1}, status="started")
-    runs.check_settings(tmp, {"a": 1})                                  # the same process: the same commit
-    runs.write_run_card(tmp, status="complete")                         # ... written and finished in one process
-    started = runs.read_run_card(tmp)["git_commit"]
-    if started is None:
-        pytest.skip("not a git checkout: no commit to compare")
-    other = "f" * 40 if started != "f" * 40 else "e" * 40
-    monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": other, "code_warning": None})
-    runs.write_run_card(tmp, status="started")                          # writing a card is not continuing
-    (tmp / runs.RUN_CARD).write_text(json.dumps({**runs.read_run_card(tmp), "git_commit": started}), encoding="utf-8")
-    with pytest.raises(runs.RunConfigError, match=f"written by the code of commit {started[:9]}.*now at commit "
-                                                 f"{other[:9]}, and git cannot compare the two"):
-        runs.check_settings(tmp, {"a": 1})                              # a commit this clone does not have
-    monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": None, "code_warning": "not a git repository"})
-    runs.check_settings(tmp, {"a": 1})                                  # unknown now: allowed
-
-
 def test_run_card_keeps_one_segment_per_change_of_provenance(tmp, monkeypatch):
     runs.write_run_card(tmp, model="m", status="started")
     card = runs.write_run_card(tmp, n_papers=3)                         # same process: still one segment
@@ -210,48 +190,6 @@ def test_run_card_keeps_one_segment_per_change_of_provenance(tmp, monkeypatch):
     assert segs[0] == {"git_commit": "a" * 40, "submitted_commit": None, "torch_version": "2.0",
                        "transformers_version": "4.0", "gpu": "A100", "time": "2026-10-01T00:00:00"}
     assert len(segs) == 2 and segs[1]["gpu"] == "NVIDIA H200"
-
-
-def commit_all(folder, message):
-    sh(folder, "add", "-A")
-    sh(folder, "commit", "-q", "-m", message)
-    return sh(folder, "rev-parse", "HEAD")
-
-
-def test_a_run_continues_across_commits_that_cannot_change_its_rows(tmp, monkeypatch):
-    project = git_repo(tmp / "project")                                # a throwaway project with each kind of file
-    for name in ("src/elm/stage.py", "src/elm/README.md", "scripts/cluster/job.sh", "config/experiments/mine.yaml",
-                 "config/experiments/other.yaml"):
-        (project / name).parent.mkdir(parents=True, exist_ok=True)
-        (project / name).write_text("first\n", encoding="utf-8")
-    start = commit_all(project, "start")
-    monkeypatch.setattr(provenance, "ROOT", project)
-    monkeypatch.delenv(provenance.COMMIT_ENV, raising=False)
-    run = tmp / "run"
-    run.mkdir()
-    runs.write_run_card(run, settings={"a": 1}, status="started",
-                        experiment={"file": "config/experiments/mine.yaml", "sha256": "x"})
-    for name in ("src/elm/README.md", "config/experiments/other.yaml", "scripts/cluster/job.sh"):
-        (project / name).write_text("changed\n", encoding="utf-8")
-    later = commit_all(project, "a README, another experiment, a cluster script")
-    runs.check_settings(run, {"a": 1})                                  # nothing that writes rows changed: continued
-    card = runs.write_run_card(run, status="partial")
-    assert [s["git_commit"] for s in card["segments"]] == [start, later]   # the new code version is a new segment
-    (project / "src/elm/stage.py").write_text("changed\n", encoding="utf-8")
-    (project / "config/experiments/mine.yaml").write_text("changed\n", encoding="utf-8")
-    newest = commit_all(project, "code and this run's own experiment")
-    with pytest.raises(runs.RunConfigError, match=f"written by the code of commit {start[:9]}.*now at commit "
-                                                 f"{newest[:9]}.*differ: config/experiments/mine.yaml, src/elm/stage.py"):
-        runs.check_settings(run, {"a": 1})
-
-
-def test_inside_a_job_an_unknown_code_version_is_refused(tmp, monkeypatch):
-    monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": None, "code_warning": "could not read git state: timed out"})
-    monkeypatch.setenv(provenance.COMMIT_ENV, "a" * 40)                 # a cluster job (submit.sh sets it)
-    with pytest.raises(runs.RunConfigError, match="cannot be read .*timed out.*inside a cluster job"):
-        runs.check_settings(tmp, {"a": 1})                              # a new run too: it would record no version
-    monkeypatch.delenv(provenance.COMMIT_ENV)
-    runs.check_settings(tmp, {"a": 1})                                  # the laptop without git: allowed
 
 
 def test_two_processes_never_write_one_run(tmp, monkeypatch):

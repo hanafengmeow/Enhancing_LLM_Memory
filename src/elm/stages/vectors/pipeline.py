@@ -150,7 +150,8 @@ def model_work(run_dir: str | Path, method: str, build: list[dict], tune: list[d
 def run_vectors(method: str | None = None, model: str | None = None, tag: str | None = None, run_dir: str | None = None,
                 split_tag: str = "v2", label_run: str | None = None, limit: int | None = None,
                 experiment: str | None = None, compare_runs: list[str] | None = None, grid: dict | None = None,
-                papers: dict | None = None, checks_only: bool = False, no_checks: bool = False) -> Path:
+                papers: dict | None = None, checks_only: bool = False, no_checks: bool = False,
+                accept_code_change: str | None = None) -> Path:
     """The entry point of scripts/vectors/build.py. ``method``: c1 or c2 (one per run; default the grid's,
     else base.yaml vectors.method); ``model``: a models.yaml name; ``label_run``: must be the split's label
     run (the default); ``compare_runs``: other vectors runs of the same split whose vectors are compared with
@@ -161,7 +162,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
     and typical norm are stored loads none and goes straight to the vectors, the checks and the report
     (assemble.py). ``no_checks``: stop after the vectors and the typical norm with the run card at status
     partial (the GPU job of submit.sh --checks-job); ``checks_only``: refuse to load a model (the CPU job that
-    follows it), so a run that still needs one is refused instead of started on a CPU node."""
+    follows it), so a run that still needs one is refused instead of started on a CPU node. ``accept_code_change``: the user's reason to continue this run across a code change that could change a run's rows in general (--accept-code-change; runs.check_settings records it in run.json)."""
     from ...llm.loading import IDENTITY_KEYS, free_memory, load_model, model_identity
 
     check_experiment(experiment)
@@ -227,7 +228,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
                 "split_sha256": split_sha, "position": module.POSITION, "seed": int(cfg["seed"]),
                 **{k: vcfg[k] for k in VECTOR_KEYS if k != "method"}}
     identity_keys = IDENTITY_KEYS                          # the settings only the loaded model can give
-    runs.check_settings(run_dir, settings, ignore=identity_keys)
+    runs.check_settings(run_dir, settings, ignore=identity_keys, accept_code_change=accept_code_change)
     write_jsonl(run_dir / BUILD_FALSE_LISTS_FILE, records)
 
     left = model_work(run_dir, method, build, tune)

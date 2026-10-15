@@ -16,9 +16,11 @@ its files outside data/runs/ (a test folder, the ``--rebuild-check`` of scripts/
 can be rebuilt freely, so the code can be checked against the stored result.
 
 A run is continued only by code that writes the same rows: ``check_code_commit`` refuses when a file that
-can change them (provenance.output_changes) differs from the code commit run.json records; any other commit
-starts a new segment: ``write_run_card`` keeps a ``segments`` list (code commit, torch and transformers
-versions, GPU, time), with a new entry whenever one of them changes. One process writes a run at a time:
+can change them (provenance.output_changes) differs from the code commit run.json records, unless the user
+accepts that change (``--accept-code-change REASON``, e.g. a CPU tail recomputed from complete tensors): recorded
+in run.json ``code_changes_accepted`` (provenance.acceptance), the pair of commits passes every later check. Any
+other commit starts a new segment: ``write_run_card`` keeps a ``segments`` list (code commit, torch and
+transformers versions, GPU, time), with a new entry whenever one of them changes. One process writes a run at a time:
 ``check_settings`` and ``write_run_card`` hold a claim on it (common/claims.py) and refuse with
 ``RunClaimedError`` while another live process holds one.
 """
@@ -33,7 +35,7 @@ from pathlib import Path
 from . import claims
 from .config import ROOT, ConfigError, data_root, path, runs_dir
 from .files import sha256_file, write_text_atomic
-from .provenance import COMMIT_ENV, SEGMENT_KEYS, environment_info, git_info, output_changes
+from .provenance import ACCEPTED_FIELD, COMMIT_ENV, acceptance, environment_info, git_info, is_accepted, output_changes, segments_with
 
 RUN_CARD = "run.json"
 # The values of run.json ``status``: started (being written), partial (stopped short), complete (never rewritten).
@@ -176,14 +178,15 @@ def check_not_finished(run_dir: str | Path) -> None:
             "scripts/filter/summarize.py --run-dir <folder> --rebuild-check).")
 
 
-def check_settings(run_dir: str | Path, settings: dict, ignore=()) -> None:
+def check_settings(run_dir: str | Path, settings: dict, ignore=(), accept_code_change: str | None = None) -> None:
     """Refuse to start or continue a run folder that is finished, whose stored settings differ (keys in
     ``ignore`` are not compared: e.g. the batch sizes of a run that has no result row yet, or the model
     identity before the model is loaded), whose code changed in a way that can change its rows
-    (``check_code_commit``), or that another live process is writing (``claim_run``); then hold its claim."""
+    (``check_code_commit``; ``accept_code_change``: the user's reason to continue anyway, recorded in run.json),
+    or that another live process is writing (``claim_run``); then hold its claim."""
     check_not_finished(run_dir)
     card = read_run_card(run_dir) or {}
-    check_code_commit(run_dir, card)
+    accepted = check_code_commit(run_dir, card, accept_code_change)
     diff = settings_diff(card["settings"], settings, ignore) if "settings" in card else {}
     if diff:
         lines = "\n".join(f"  {k}: this folder has {a!r}, you asked for {b!r}" for k, (a, b) in diff.items())
@@ -192,14 +195,21 @@ def check_settings(run_dir: str | Path, settings: dict, ignore=()) -> None:
             "A run folder is never overwritten by another configuration. "
             "Use a new --tag (a new folder) for the new settings.")
     claim_run(run_dir)
+    if accepted:                        # the user's decision is recorded before anything else is written
+        write_run_card(run_dir, **{ACCEPTED_FIELD: [*(card.get(ACCEPTED_FIELD) or []), *accepted]})
+        print("\n".join(f"[runs] {run_ref(run_dir)}: code change {a['from'][:9]} -> {a['to'][:9]} accepted ({', '.join(a['files'])}); "
+                        f"reason: {a['reason']} (run.json {ACCEPTED_FIELD})" for a in accepted))
 
 
-def check_code_commit(run_dir: str | Path, card: dict | None = None) -> None:
+def check_code_commit(run_dir: str | Path, card: dict | None = None, accept: str | None = None) -> list[dict]:
     """Refuse (RunConfigError) to continue a run when a file that can change its rows (provenance
     ``output_changes``: Python under src/ and scripts/ but not scripts/cluster/, base.yaml, models.yaml, the
     prompts, the run's experiment file) differs between a commit its run.json records (``git_commit``, each
-    segment's) and the current one; any other change is allowed. A commit git cannot compare is refused; an
-    unknown current commit is refused inside a cluster job (ELM_COMMIT set: git failed there), else allowed."""
+    segment's) and the current one; any other change is allowed, and so is one the card records as accepted
+    (provenance.is_accepted). With ``accept`` (the user's reason, ``--accept-code-change``) such a change is returned
+    as new acceptance entries (provenance.acceptance) for the caller to record instead; ``[]`` otherwise. A commit
+    git cannot compare is refused (its files are unknown, so no acceptance covers it); an unknown current commit
+    is refused inside a cluster job (ELM_COMMIT set: git failed there), else allowed."""
     card = (read_run_card(run_dir) if card is None else card) or {}
     info = git_info()
     now = info.get("git_commit")
@@ -208,22 +218,27 @@ def check_code_commit(run_dir: str | Path, card: dict | None = None) -> None:
             raise RunConfigError(f"the code version cannot be read ({info.get('code_warning')}), so {run_ref(run_dir)} "
                                  "is not written: inside a cluster job a run is written only by a known code version. "
                                  "Submit the job again.")
-        return
+        return []
     recorded = [*(s.get("git_commit") for s in card.get("segments") or []), card.get("git_commit")]   # oldest first
     experiment = (card.get("experiment") or {}).get("file")
-    for old in dict.fromkeys(c for c in recorded if c and c != now):
+    new = []
+    for old in dict.fromkeys(c for c in recorded if c and c != now and not is_accepted(card, c, now)):
         start = f"{run_ref(run_dir)} was written by the code of commit {old[:9]}, but the code is now at commit {now[:9]}"
         try:
             changed = output_changes(old, now, experiment)
         except RuntimeError as e:
             raise RunConfigError(f"{start}, and git cannot compare the two ({e}). Use a new --tag for a run with "
                                  f"this code, or continue this run from a checkout of {old[:9]}.") from None
-        if changed:
+        if changed and accept:
+            new.append(acceptance(old, now, changed, accept))
+        elif changed:
             raise RunConfigError(
                 f"{start}, and files that can change its rows differ: {', '.join(changed[:10])}"
                 f"{' ...' if len(changed) > 10 else ''}. A run is continued only by code that writes the same rows "
                 f"(run.json records each code version). Use a new --tag for a run with this code, or continue this "
-                f"run from a checkout of {old[:9]}.")
+                f"run from a checkout of {old[:9]}; or, when these files cannot change the rows this run holds (its GPU "
+                f"tensors complete, only a CPU tail recomputed), --accept-code-change REASON: recorded in run.json and the README.")
+    return new
 
 
 def claim_run(run_dir: str | Path) -> None:
@@ -269,18 +284,6 @@ def write_run_card(run_dir: str | Path, **fields) -> dict:
         rebuild_index()
         note_job_run(run_dir)
     return card
-
-
-def segments_with(card: dict, prov: dict, now: str) -> list[dict]:
-    """``card``'s ``segments`` plus the current provenance (SEGMENT_KEYS and ``time``) when it differs
-    from the last entry. A card written before segments existed starts with its stored provenance."""
-    segments = list(card.get("segments") or [])
-    if not segments and "git_commit" in card:
-        segments.append({**{k: card.get(k) for k in SEGMENT_KEYS}, "time": card.get("updated")})
-    current = {k: prov.get(k) for k in SEGMENT_KEYS}
-    if not segments or {k: segments[-1].get(k) for k in SEGMENT_KEYS} != current:
-        segments.append({**current, "time": now})
-    return segments
 
 
 def note_job_run(run_dir: str | Path) -> None:

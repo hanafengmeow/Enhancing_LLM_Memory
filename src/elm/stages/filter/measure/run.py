@@ -115,7 +115,7 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
                  noise_batch_size: int | None = None, max_new_tokens: int | None = None,
                  card_fields: dict | None = None, letter_mass_min: float | None = None,
                  mass_check_orders: int | None = None, top_tokens: int | None = None,
-                 shard: tuple[int, int] | None = None) -> MeasurePlan:
+                 shard: tuple[int, int] | None = None, accept_code_change: str | None = None) -> MeasurePlan:
     """Every check of a measure run that needs no model, before the model is loaded: the options (None:
     base.yaml filter.measure; a 0 is refused, never read as "default"), the items, the run folder (a
     complete run with the same settings gives ``finished=True`` and nothing else is checked; with other
@@ -125,7 +125,7 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
     mass of rows already written (a run stopped by LowLetterMassError stops again here, before loading).
     ``letter_mass_min``: default base.yaml label.letter_mass_min (the label stage's threshold, never set apart).
     ``shard``: (K, N) of common/shards.py, applied after ``limit``; without ``run_dir`` the folder's tag gets
-    the shard suffix."""
+    the shard suffix. ``accept_code_change``: the user's reason to continue this run across a code change that could change a run's rows in general (--accept-code-change; runs.check_settings records it in run.json)."""
     cfg = load_config()
     kinds = [KIND_TEAM] if kinds is None else list(kinds)
     if not kinds:
@@ -172,7 +172,8 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
             f"--no-resume needs a run folder without result rows, but {plan.out_dir} holds "
             f"{', '.join(f'{f} ({n} bytes)' for f, n in written.items())}: the rows would be written twice. "
             "Continue the run without --no-resume, or use a new --tag.")
-    runs.check_settings(plan.out_dir, plan.settings, ignore=IDENTITY_KEYS + (() if written else BATCH_KEYS))
+    runs.check_settings(plan.out_dir, plan.settings, ignore=IDENTITY_KEYS + (() if written else BATCH_KEYS),
+                        accept_code_change=accept_code_change)
     papers_ids = {p["paper_id"] for p in plan.papers}
     plan.expected = {"open": len(plan.papers), "noise": len(plan.noise),
                      "mc": {k: plan.n_orders * sum(pid in its for pid in papers_ids) for k, its in plan.items.items()}}

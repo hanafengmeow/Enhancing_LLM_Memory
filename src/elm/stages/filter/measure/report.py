@@ -18,6 +18,7 @@ from ....authorship.questions.mc4 import mc4_text
 from ....authorship.questions.open import open_messages
 from ....common import runs
 from ....common.config import prompt_path
+from ....common.provenance import code_changes_lines
 from ....common.files import read_jsonl
 from ...prepare.results import papers_file
 from ..results import BINS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, load_measure_mc, load_measure_open, load_noise_rows
@@ -236,6 +237,7 @@ def write_readme(run_dir: Path, card: dict, kinds: list[str]) -> Path:
           "Explained in the Metrics table of `src/elm/stages/filter/README.md`.", "",
           "## Sample prompts (complete, as sent to the model inside its chat template)", ""]
     L += sample_prompts(run_dir, kinds)
+    L += ["", *code_changes_lines(card)]
     out = run_dir / "README.md"
     out.write_text("\n".join(L).rstrip("\n") + "\n", encoding="utf-8")
     return out

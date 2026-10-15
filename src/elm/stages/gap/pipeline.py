@@ -44,7 +44,7 @@ def check_experiment(experiment: str | Path | None) -> None:
 def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | None = None,
             filter_run: str | None = None, limit: int | None = None, batch_size: int | None = None,
             experiment: str | None = None, shard: tuple[int, int] | None = None,
-            merge_shards: int | None = None) -> Path:
+            merge_shards: int | None = None, accept_code_change: str | None = None) -> Path:
     """The entry point of scripts/gap/run.py: every paper of data/prepared/candidates.jsonl (``limit``: N
     papers evenly spaced through the list; ``shard`` = (K, N): papers K, K+N, ... of those, into the shard
     folder ``<tag>.shard<K>of<N>``, common/shards.py), the own first names of ``filter_run`` (a measure run of
@@ -52,7 +52,7 @@ def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | Non
     one run folder. Every check that needs no model comes first (module docstring); a folder that already
     holds the complete run with these settings is returned without loading the model, and one with other
     settings is refused. ``merge_shards`` = N: no model is loaded, the N shard folders of this run are merged
-    into ``<date>_<model>_<tag>`` (or ``run_dir``) and summarised (merge.py). Returns the run folder."""
+    into ``<date>_<model>_<tag>`` (or ``run_dir``) and summarised (merge.py). Returns the run folder. ``accept_code_change``: the user's reason to continue this run across a code change that could change a run's rows in general (--accept-code-change; runs.check_settings records it in run.json)."""
     from ...llm.loading import load_model
 
     check_experiment(experiment)
@@ -84,7 +84,7 @@ def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | Non
                                       f"({', '.join(diff)}): a finished run is never rewritten; use a new --tag.")
         print(f"[gap] {runs.run_ref(run_dir)} is already complete: nothing to do, not rewritten")
         return run_dir
-    check_run(run_dir, settings, [filter_ref], ignore=IDENTITY_KEYS)
+    check_run(run_dir, settings, [filter_ref], ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)
 
     print(f"loading {spec['hf_id']} ...")
     m, tokenizer = load_model(spec["hf_id"])

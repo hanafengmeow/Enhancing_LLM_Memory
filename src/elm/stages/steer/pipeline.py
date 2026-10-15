@@ -193,7 +193,8 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
               run_dir: str | None = None, split_tag: str = "v2", papers: dict | None = None, grid: dict | None = None,
               from_run: str | None = None, filter_run: str | None = None, limit: int | None = None,
               experiment: str | None = None, prereg: str | None = None, layers=None, alphas=None, positions=None,
-              shard: tuple[int, int] | None = None, merge_shards: int | None = None) -> Path:
+              shard: tuple[int, int] | None = None, merge_shards: int | None = None,
+              accept_code_change: str | None = None) -> Path:
     """The entry point of scripts/steer/run.py. ``mode``: the --mode flag (else the grid's, else base.yaml
     steer.mode); ``papers``: ``{parts: [...], groups: [...] or {group: limit}, limit}`` (default: the tune part,
     every group); ``grid``: the experiment's grid, ``layers`` / ``alphas`` / ``positions`` the flags on top
@@ -203,7 +204,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     ``shard`` = (K, N): papers K, K+N, ... of the chosen papers, every setting, into the shard folder
     ``<tag>.shard<K>of<N>`` (common/shards.py); ``merge_shards`` = N: no model is loaded, the N shard folders of
     this run are merged into ``<date>_<model>_<tag>`` (or ``run_dir``) and summarised on all the papers (merge.py).
-    Every check that needs no model comes before the model is loaded."""
+    Every check that needs no model comes before the model is loaded. ``accept_code_change``: the user's reason to continue this run across a code change that could change a run's rows in general (--accept-code-change; runs.check_settings records it in run.json)."""
     from ...llm.loading import IDENTITY_KEYS, load_model, model_identity
 
     check_experiment(experiment)
@@ -265,7 +266,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
                                       f"({', '.join(diff)}): a finished run is never rewritten; use a new --tag.")
         print(f"[steer] {runs.run_ref(run_dir)} is already complete: nothing to do, not rewritten")
         return run_dir
-    runs.check_settings(run_dir, settings_card, ignore=IDENTITY_KEYS)   # the identity: once loaded
+    runs.check_settings(run_dir, settings_card, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)   # the identity: once loaded
     where = f"shard {shard[0]} of {shard[1]}: " if shard else ""
     print(f"[steer] mode {mode}: {where}{len(settings)} settings ({sum(not s.is_control for s in settings)} real) x {len(chosen)} papers "
           f"-> {len(settings) * len(chosen)} measurements, plus the baseline")

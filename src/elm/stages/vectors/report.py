@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from ...common import runs
+from ...common.provenance import code_changes_lines
 from .checks import COSINE_LAYERS
 from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, MANIFEST_COLUMNS, MANIFEST_FILE, REAL, STATES_FILE,
                       TYPICAL_NORM_FILE)
@@ -76,6 +77,7 @@ def write_readme(run_dir: str | Path, card: dict, manifest: pd.DataFrame, typica
              "## Checks (mean / min / max over layers)", "", "```", _check_summary(checks), "```", ""]
     if typical is not None and not typical.empty:
         lines += ["## Typical hidden-state norm per layer", "", "```", typical.round(3).to_string(index=False), "```", ""]
+    lines += code_changes_lines(card)
     out = Path(run_dir) / "README.md"
     out.write_text("\n".join(lines), encoding="utf-8")
     return out

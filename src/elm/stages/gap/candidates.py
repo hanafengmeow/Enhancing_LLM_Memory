@@ -67,12 +67,13 @@ def candidates_settings(model_id: str, batch_size: int, limit: int | None, filte
             "prompt_sha256": sha256_file(prompt_path(PROMPT_FILE)), **(inputs or {})}
 
 
-def check_run(run_dir: Path, settings: dict, upstream_runs: list[str] | None, ignore=()) -> None:
+def check_run(run_dir: Path, settings: dict, upstream_runs: list[str] | None, ignore=(), accept_code_change: str | None = None) -> None:
     """Refuse (``runs.check_settings``) a run folder that is finished, whose code changed, whose stored
     settings differ (keys in ``ignore`` not compared: the model identity before the model is loaded) or that
     another process writes; and a continued run whose recorded ``upstream_runs`` differ from ``upstream_runs``
-    (they are never replaced). Before loading the model and again after it."""
-    runs.check_settings(run_dir, settings, ignore=ignore)
+    (they are never replaced). Before loading the model and again after it (``accept_code_change``: the user's reason
+    to continue across a code change, runs.check_settings; recorded at the first check, so the second needs none)."""
+    runs.check_settings(run_dir, settings, ignore=ignore, accept_code_change=accept_code_change)
     card = runs.read_run_card(run_dir)
     if card and upstream_runs is not None and list(upstream_runs) != list(card.get("upstream_runs") or []):
         raise runs.RunConfigError(

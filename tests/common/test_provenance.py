@@ -153,3 +153,34 @@ def test_a_docs_commit_is_not_a_code_commit(tmp, monkeypatch):
     monkeypatch.setattr(provenance, "ROOT", tmp)
     info = provenance.git_info()
     assert info["git_commit"] == code_commit and info["code_warning"] is None
+
+
+def test_an_accepted_code_change_is_recorded_and_stated(monkeypatch):
+    """One entry per acceptance (from, to, files, reason, date); the README states them; an empty reason is refused."""
+    from elm.common.config import ConfigError
+    a = provenance.acceptance("a" * 40, "b" * 40, ["src/elm/stages/vectors/checks.py", "scripts/vectors/build.py"],
+                              "  the GPU tensors are complete; the tail recomputes the vectors and checks from them ")
+    assert a["from"] == "a" * 40 and a["to"] == "b" * 40 and a["files"] == ["src/elm/stages/vectors/checks.py", "scripts/vectors/build.py"]
+    assert a["reason"] == "the GPU tensors are complete; the tail recomputes the vectors and checks from them"
+    assert len(a["date"]) == 19 and a["date"][10] == "T"
+    with pytest.raises(ConfigError, match="needs a reason"):
+        provenance.acceptance("a" * 40, "b" * 40, ["x.py"], "   ")
+    card = {provenance.ACCEPTED_FIELD: [a]}
+    assert provenance.is_accepted(card, "a" * 40, "b" * 40)
+    assert not provenance.is_accepted(card, "a" * 40, "c" * 40) and not provenance.is_accepted({}, "a" * 40, "b" * 40)
+    assert provenance.code_changes_lines({}) == [] and provenance.code_changes_lines({provenance.ACCEPTED_FIELD: []}) == []
+    lines = provenance.code_changes_lines(card)
+    assert lines[0] == "## Code changes accepted" and lines[-1] == ""
+    assert lines[-2] == (f"- {a['date']}: commit `aaaaaaaaa` -> `bbbbbbbbb`, files `src/elm/stages/vectors/checks.py`, "
+                         "`scripts/vectors/build.py`; reason: the GPU tensors are complete; the tail recomputes the vectors and checks from them")
+
+
+def test_segments_with_adds_a_segment_only_when_the_provenance_changes():
+    prov = {"git_commit": "a" * 40, "submitted_commit": None, "torch_version": "2.0", "transformers_version": "4.0", "gpu": "cpu"}
+    segs = provenance.segments_with({}, prov, "t1")
+    assert segs == [{**prov, "time": "t1"}]
+    assert provenance.segments_with({"segments": segs}, prov, "t2") == segs                        # unchanged: no new entry
+    later = provenance.segments_with({"segments": segs}, {**prov, "gpu": "NVIDIA H200"}, "t3")
+    assert [s["gpu"] for s in later] == ["cpu", "NVIDIA H200"] and later[1]["time"] == "t3"
+    old = {**prov, "updated": "t0"}                                                                # a card from before segments
+    assert provenance.segments_with(old, prov, "t4") == [{**prov, "time": "t0"}]

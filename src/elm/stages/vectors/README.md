@@ -165,6 +165,12 @@ without states, a missing typical_norm.csv). A re-run whose tensors are complete
 vector files when all of them are there from the same papers (`assemble.stored_vectors`; else it rebuilds them
 all) and only redoes the checks and the README (`assemble.py`). Example: the 2,840-paper pilot job of 2026-10-15
 was killed for memory in the checks after writing every vector; the same command finishes it without a GPU.
+If the code moved on since the run was written and a file that can change a run's rows differs (`common/runs.check_code_commit`:
+Python under src/ or scripts/, base.yaml, models.yaml, the prompts, the run's experiment file), the run is refused; when
+those files cannot change the rows this run holds (its differences, states and typical norm are complete, the tail
+recomputes the vectors, the checks and the README from them), finish it with the same command plus
+`--accept-code-change "REASON"`: run.json records the decision (`code_changes_accepted`: the two commits, the files,
+the reason, the date) and the README states it; the claims, settings and upstream checks still apply.
 
 The CPU part after the model (the aggregations, then the checks) reads the stored tensors one layer at a time
 (`aggregation.layer_of`): on a synthetic 2,840 x 64 x 5,120 tensor with 766 tune papers the checks peak at 3.3 GB

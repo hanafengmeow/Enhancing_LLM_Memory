@@ -34,6 +34,7 @@ import pandas as pd
 from ...authorship.metrics.panel import CUT_OFF_REASON
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
+from ...common.provenance import code_changes_lines
 from ..label.results import CONTROL, TARGET
 from ..vectors.results import REAL
 from .keep import keep_settings
@@ -238,4 +239,5 @@ def _write_readme(run_dir: Path, card: dict, mode: str, summary: pd.DataFrame, s
         base["cut_off_share"] = base["n_cut_off"] / base["n"]
         lines += [f"## Cut-off share by team size, no push, every group (`{CUT_OFF_FILE}`: every setting and group)", "", "```",
                   base.round(3).to_string() if len(base) else "(no baseline answer)", "```", ""]
+    lines += code_changes_lines(card)
     (run_dir / "README.md").write_text("\n".join(lines), encoding="utf-8")

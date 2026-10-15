@@ -63,6 +63,7 @@ def main() -> None:
                     help="old path: only these MC modes (default: all of prepare.mc_modes in base.yaml)")
     ap.add_argument("--n-shuffles", type=int, default=None, help="old path: shuffles per MC question (default: base.yaml filter.n_shuffles)")
     cli.add_shard_options(ap)
+    cli.add_code_change_option(ap)
     args = ap.parse_args()
     with cli.clean_exit():
         o = cli.options(args, "filter", {"model": "model", "tag": "tag", "limit": "papers.limit",
@@ -78,7 +79,7 @@ def main() -> None:
                            mc_batch_size=o["mc_batch_size"], noise_rerun=o["noise_rerun"],
                            noise_batch_size=o["noise_batch_size"], mass_check_orders=o["mass_check_orders"],
                            top_tokens=o["top_tokens"], modes=o["mc_modes"], n_shuffles=o["n_shuffles"],
-                           shard=args.shard, merge_shards=args.merge_shards)
+                           shard=args.shard, merge_shards=args.merge_shards, accept_code_change=args.accept_code_change)
 
 
 if __name__ == "__main__":

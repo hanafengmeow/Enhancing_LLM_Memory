@@ -11,6 +11,7 @@ import pandas as pd
 
 from ...authorship.papers import bins_in_order, load_candidate_papers
 from ...common import runs
+from ...common.provenance import code_changes_lines
 from ...common.files import iter_jsonl_resume
 from .results import AUTHOR_FIRST_KIND, BINS_FILE, CANDIDATE_LOGP_FILE, LIST_KIND, OWN_FIRST_CANDIDATE, TRUE_CANDIDATE
 
@@ -114,5 +115,5 @@ def _write_readme(run_dir: Path, card: dict, table: pd.DataFrame) -> None:
              "| `per_name_logp` | `per_token_logp` summed over each name's span. |",
              "| `fallback_join` | 1 if joining the candidate to the prompt changed the prompt's own tokens, so the candidate was tokenised apart. |",
              "", f"### Columns of `{BINS_FILE}`", "", "Explained in the Metrics table of `src/elm/stages/gap/README.md`.", "",
-             "## Per-bin table", "", "```", table.round(3).to_string(), "```"]
+             "## Per-bin table", "", "```", table.round(3).to_string(), "```", "", *code_changes_lines(card)]
     (run_dir / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

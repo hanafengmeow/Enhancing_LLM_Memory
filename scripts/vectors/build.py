@@ -3,7 +3,7 @@
     python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml [--model qwen3-32b] [--tag TAG]
                                     [--run-dir DIR] [--split-tag v2] [--label-run label/<run id>]
                                     [--method c1|c2] [--compare-runs vectors/caa/<run id> ...] [--limit N]
-                                    [--no-checks | --checks-only]
+                                    [--no-checks | --checks-only] [--accept-code-change REASON]
 
 For every build target (the experiment's ``papers``: every target of the split's own group column, or
 ``group_column: group_tight`` for the tightened targets, and ``bins`` for some citation bins only), the method's difference (c1: the 2-option multiple choice on the team-kind false
@@ -44,7 +44,7 @@ def main() -> None:
         pipeline.run_vectors(args.method, model=o["model"], tag=o["tag"], run_dir=args.run_dir, split_tag=o["split_tag"],
                              label_run=o["label_run"], limit=o["limit"], experiment=o["experiment"],
                              compare_runs=o["compare_runs"], grid=o["grid"], papers=o["papers"],
-                             checks_only=args.checks_only, no_checks=args.no_checks)
+                             checks_only=args.checks_only, no_checks=args.no_checks, accept_code_change=args.accept_code_change)
 
 
 if __name__ == "__main__":

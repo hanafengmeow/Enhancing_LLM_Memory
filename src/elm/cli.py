@@ -21,11 +21,22 @@ def add_exp_option(ap: argparse.ArgumentParser) -> None:
                     help="an experiment file, config/experiments/<stage>_<what>.yaml; flags given here override it")
 
 
+def add_code_change_option(ap: argparse.ArgumentParser) -> None:
+    """--accept-code-change REASON: continue a run across a code change that could change its rows in general
+    (common/runs.check_code_commit refuses it otherwise); the reason is recorded in run.json and the README."""
+    ap.add_argument("--accept-code-change", default=None, metavar="REASON",
+                    help="continue the run although files that can change a run's rows differ from the code commit "
+                         "run.json records, because they cannot change the rows this run holds (e.g. its GPU tensors are "
+                         "complete and only the CPU tail is recomputed); REASON says why; recorded in run.json "
+                         "code_changes_accepted and in the README. No other check is bypassed.")
+
+
 def add_gpu_options(ap: argparse.ArgumentParser, tag_help: str, split: bool = True) -> None:
-    """--exp, --model, --tag, --run-dir, --split-tag (``split``: a stage that reads a split), --limit (the options
-    every GPU script has).
+    """--exp, --model, --tag, --run-dir, --split-tag (``split``: a stage that reads a split), --limit,
+    --accept-code-change (the options every GPU script has).
     Their defaults are None, so ``options`` can tell a flag that was given from one that was not."""
     add_exp_option(ap)
+    add_code_change_option(ap)
     ap.add_argument("--model", default=None,
                     help="a model name from config/models.yaml, e.g. qwen3-32b (default: base.yaml model.default, qwen3-32b, also for smoke tests)")
     ap.add_argument("--tag", default=None, help=f"run name; the folder is <today>_<model>_<tag> ({tag_help})")

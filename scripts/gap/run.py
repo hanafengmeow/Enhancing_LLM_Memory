@@ -37,7 +37,7 @@ def main() -> None:
                                       "batch_size": "grid.batch_size"})
         pipeline.run_gap(model=o["model"], tag=o["tag"], run_dir=args.run_dir, filter_run=o["filter_run"], limit=o["limit"],
                          batch_size=o["batch_size"], experiment=o["experiment"], shard=args.shard,
-                         merge_shards=args.merge_shards)
+                         merge_shards=args.merge_shards, accept_code_change=args.accept_code_change)
 
 
 if __name__ == "__main__":

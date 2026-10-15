@@ -49,7 +49,7 @@ def main() -> None:
                            split_tag=o["split_tag"], papers=o["papers"], grid=o["grid"], from_run=o["from_run"],
                            filter_run=o["filter_run"], limit=o["limit"], experiment=o["experiment"], prereg=o["prereg"],
                            layers=args.layers, alphas=args.alphas, positions=args.positions, shard=args.shard,
-                           merge_shards=args.merge_shards)
+                           merge_shards=args.merge_shards, accept_code_change=args.accept_code_change)
 
 
 if __name__ == "__main__":

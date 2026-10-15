@@ -55,6 +55,8 @@ BIG_FOLDERS_ALLOWED: dict[str, str] = {
                               "mixing two; the 11th, assemble.py, is the CPU part after the model, which also runs as a job of "
                               "its own (2026-10-15: the checks left the GPU job)",
     "tests/stages/vectors": "mirrors src/elm/stages/vectors file for file",
+    "tests/common": "mirrors src/elm/common file for file; the 11th, test_runs_code_commit.py, is the code-commit check of "
+                    "runs.py (continuation across commits, --accept-code-change), split from test_runs.py by job (2026-10-15)",
 }
 FORBIDDEN_NAMES = {"utils.py", "helpers.py", "misc.py", "common2.py"}
 NUMBERED = re.compile(r"(^\d)|(step\d)", re.IGNORECASE)

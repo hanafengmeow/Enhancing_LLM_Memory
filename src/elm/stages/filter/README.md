@@ -89,7 +89,9 @@ One folder per run: `data/runs/filter/<date>_<model>_<tag>/`, for example
   `chat_template_sha256`), so other weights or another chat template are refused too; the batch sizes
   alone may change while every result file is still empty (a crash before the first row); `--no-resume`
   is refused on a folder that already holds rows (they would be written twice); a run is continued only
-  by the code commit that started it (`run.json` keeps a `segments` list of commit, versions and GPU);
+  by the code commit that started it (`run.json` keeps a `segments` list of commit, versions and GPU; a later
+  commit whose differing files can change the rows is refused unless `--accept-code-change REASON` records
+  the user's decision in `run.json` `code_changes_accepted` and the README);
   the checks that need no model run before the model is loaded, and a folder that already holds a
   complete run is reported and left alone (a later task of a cluster chain ends without error).
 - **Shards** (measure path; `common/shards.py`). `--shard K/N` (N >= 2) answers papers K, K+N, K+2N, ... of

@@ -41,7 +41,7 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
               noise_batch_size: int | None = None, mass_check_orders: int | None = None,
               top_tokens: int | None = None, modes: list[str] | None = None,
               n_shuffles: int | None = None, shard: tuple[int, int] | None = None,
-              merge_shards: int | None = None) -> Path:
+              merge_shards: int | None = None, accept_code_change: str | None = None) -> Path:
     """Load the model (a models.yaml name; default base.yaml -> model.default), ask every question,
     then summarise the run. By default the measure path of plan v3 runs (measure/run.py: batched open
     answers with the metric panel, the multiple choice of ``kinds`` in its stored orders, the noise
@@ -54,14 +54,15 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
     summarised (measure/merge.py). With ``old_path``
     the old path runs instead (old/runner.py: one question at a time, the MC modes of ``modes``; it is
     not sharded). Each path refuses the other's options (``check_path_options``) and the experiment keys it
-    does not read (``check_experiment``)."""
+    does not read (``check_experiment``). ``accept_code_change``: the user's reason to continue this run across a code change that could change a run's rows in general (--accept-code-change; measure path only, plan_measure; runs.check_settings records it in run.json)."""
     from ...llm.loading import load_model
 
     check_path_options(old_path,
                        measure={"kinds": kinds, "orders": n_orders, "batch_size": batch_size,
                                 "mc_batch_size": mc_batch_size, "noise_rerun": noise_rerun,
                                 "noise_batch_size": noise_batch_size, "mass_check_orders": mass_check_orders,
-                                "top_tokens": top_tokens, "shard": shard, "merge_shards": merge_shards},
+                                "top_tokens": top_tokens, "shard": shard, "merge_shards": merge_shards,
+                                "accept_code_change": accept_code_change},
                        old={"mc_modes": modes, "n_shuffles": n_shuffles})
     hf_id = model_spec(model)["hf_id"]
     card_fields = runs.experiment_entry(experiment)
@@ -89,7 +90,7 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
                             n_orders=n_orders, batch_size=batch_size, mc_batch_size=mc_batch_size,
                             noise_rerun=noise_rerun, noise_batch_size=noise_batch_size,
                             mass_check_orders=mass_check_orders, top_tokens=top_tokens, card_fields=card_fields,
-                            shard=shard)
+                            shard=shard, accept_code_change=accept_code_change)
         if plan.finished:
             print(f"[filter] {runs.run_ref(plan.out_dir)} is already complete: nothing to do, not rewritten "
                   "(a later task of a chain; --rebuild-check of scripts/filter/summarize.py compares a rebuild)")
