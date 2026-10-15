@@ -11,6 +11,7 @@ import pandas as pd
 
 from ...authorship.papers import load_candidate_papers
 from ...common.config import splits_dir
+from ...common.files import spaced_indexes
 from ...common.runs import UpstreamError, check_upstream
 from ..filter.results import load_open_answers
 
@@ -57,6 +58,28 @@ def load_split(name: str, splits=None, groups=None) -> pd.DataFrame:
     if groups is not None and "group" in df.columns:
         df = df[df["group"].isin(list(groups))]
     return df
+
+
+def papers_of(split_df: pd.DataFrame, parts, groups, limit: int | None = None,
+              papers: list[dict] | None = None) -> list[dict]:
+    """The papers of some parts and groups of a split from a label run, as candidate-paper dicts with ``part``
+    and ``group`` added, in the order of papers_9108.csv: the one way every later stage selects papers (plan_v3_code
+    section 12 #6). ``groups``: group names, or ``{group: limit}`` (that many papers per group and part, evenly
+    spaced through the group's papers in split order; None = all); ``limit`` (a smoke test) caps every group too;
+    a group whose limit is 0 is left out. ``papers``: the candidate papers (loaded when not given). Example: the
+    build targets of a vectors run are ``papers_of(df, [BUILD], ["target"])``, 10 tune targets and 5 tune controls
+    of a smoke test ``papers_of(df, [TUNE], {"target": 10, "control": 5})``."""
+    if "part" not in split_df.columns or "group" not in split_df.columns:
+        raise UpstreamError("the split has no part and group columns: it is not a split from a label run (v2 or later)")
+    limits = dict(groups) if isinstance(groups, dict) else {g: None for g in groups}
+    rows = split_df[split_df["part"].isin(list(parts)) & split_df["group"].isin(list(limits))]
+    chosen: dict[str, dict] = {}
+    for (part, group), g in rows.groupby(["part", "group"], sort=False):
+        ids = g["paper_id"].tolist()
+        n = min(x for x in (limits[group], limit, len(ids)) if x is not None)
+        for i in spaced_indexes(len(ids), n) if n > 0 else ():
+            chosen[ids[i]] = {"part": part, "group": group}
+    return [{**p, **chosen[p["paper_id"]]} for p in (papers or load_candidate_papers()) if p["paper_id"] in chosen]
 
 
 def load_card(name: str) -> dict | None:

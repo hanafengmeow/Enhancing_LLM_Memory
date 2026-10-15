@@ -70,3 +70,24 @@ def test_require_split_checks_the_split_and_its_source_run(capsys):
     assert "smoke test: continuing" in capsys.readouterr().out
     with pytest.raises(UpstreamError, match="scripts/split/make.py --name v0"):
         results.require_split("v0")                                       # splits are never made on the fly
+
+
+def test_papers_of_selects_parts_and_groups_in_paper_order():
+    """The one paper selection of the later stages: parts x groups, a limit per group spaced through the group,
+    the order of papers_9108.csv, ``part`` and ``group`` added; a v1 split (no part, no group) is refused."""
+    from elm.authorship.papers import load_candidate_papers
+    papers = load_candidate_papers(12)
+    ids = [p["paper_id"] for p in papers]
+    parts = ["build"] * 6 + ["tune"] * 4 + ["test"] * 2
+    groups = ["target", "control"] * 6
+    df = pd.DataFrame({"paper_id": ids[::-1], "part": parts[::-1], "group": groups[::-1]})   # split order != paper order
+    got = results.papers_of(df, ["build"], ["target"], papers=papers)
+    want = [i for i, pa, g in zip(ids[::-1], parts[::-1], groups[::-1]) if pa == "build" and g == "target"]
+    assert [p["paper_id"] for p in got] == [i for i in ids if i in want]                     # paper order
+    assert all(p["part"] == "build" and p["group"] == "target" and "title" in p for p in got)
+    assert len(results.papers_of(df, ["build", "tune"], ["target", "control"], papers=papers)) == 10
+    assert len(results.papers_of(df, ["build"], ["target", "control"], limit=2, papers=papers)) == 4   # 2 per group
+    one = results.papers_of(df, ["build", "tune"], {"target": 1, "control": 0}, papers=papers)   # 0 = left out
+    assert sorted((p["part"], p["group"]) for p in one) == [("build", "target"), ("tune", "target")]
+    with pytest.raises(UpstreamError, match="not a split from a label run"):
+        results.papers_of(pd.DataFrame({"paper_id": ids, "bin": "0-2", "split": "build"}), ["build"], ["target"])
