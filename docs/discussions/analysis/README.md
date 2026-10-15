@@ -55,3 +55,11 @@ States: planned, done (output exists), concluded (conclusion written below).
 Planned when the first steer run exists (the pilot, config/experiments/steer_v3_pilot.yaml): per setting the
 change of M, H, Info and the number of names on target, control and guard papers, against the random and
 shuffled controls; the papers that changed most, with their answers before and after.
+
+## F. Open design questions for the main experiment (user, 2026-10-15; decided after the meeting)
+
+| Id | Question | What today's data says | Candidate |
+|---|---|---|---|
+| F1 | The recognition label: the 0-2 bin passes 38.6% under `group` (a >= 3) and 25.5% under `group_tight` (a = 4 and p_true >= 0.5), both far above the 10% floor of plan 1.4; a fixed team preference alone gives 25% strong passes | label/2026-10-15_qwen3-32b_v3_pilot (verified) | ask team_b for every paper (about 36,000 letter questions, about 1.5 h on an A100) and label "strong in both draws": on the 500 sampled papers it passes 7.7% of the 0-2 bin (3 of 39; chance under a team preference 1/16 = 6.3%) and 95% of the 4097+ bin (36 of 38) |
+| F2 | A looser label (a >= 2) as a vector source: by independent guessing 26% of unknown papers would pass it, so it was not used; a = 2 is "uncertain" | 0-2 bin: a = 2 in 17% of papers, a = 3 in 13%, a = 4 in 25.5% | a later vector-source variant, not in the pilot |
+| F3 | Vector sources as an experiment variable (the pilot of 2026-10-15): a. every target of `group`, b. every target of `group_tight`, c. `group_tight` targets per bin group (0-32, 33-512, 513+); every source tested on the same tune papers of all bins, reported per bin | configs vectors_v3_pilot_*.yaml, steer_v3_pilot_*.yaml | later: a >= 2 source (F2), a "strong in both draws" source (F1) |
