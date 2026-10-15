@@ -3,7 +3,35 @@
 Six read-only auditors (user's request, 2026-10-14: "the whole codebase, structure, files with two jobs, what belongs
 in config"): structure (STR), config (CFG), duplicated logic (DUP), label/split/gap (LAB), vectors/steer/evaluate
 (STE), infrastructure (INF). Each finding was checked against plan_v3.md, plan_v3_code.md and decisions.md before it
-was classed. Nothing here has been fixed yet unless a commit is named.
+was classed.
+
+## Status (2026-10-15)
+
+The user approved on 2026-10-14: every A fix, the five B moves, the recommendations for C1-C4 and C7-C9 (the
+numbering of the chat: shuffled controls without the real direction, the proxy on the z ranking, block-level sign
+flips, the build pool's bin distances reported, the batching tolerances, cancel a chain on a Python error, a narrower
+resume rule), group_both symmetric, fewer than 350 test targets printed only, and the rule changes. Done, merged and
+pushed (pytest 742 passed, no architecture warning):
+
+| Part | Commits |
+|---|---|
+| shared groundwork (base.yaml keys, check_keys, papers_of, margins, candidate_texts, bins_in_order, rank_among_controls, iter_jsonl_resume/jsonl_line, load_prereg) | c63816c, 0e71fb9, 373559e, 98f76d8, 8ddfbb1, 5e26551, 69a56b8 |
+| before the next GPU jobs: stream A (prepare, author keys, rebuild check), B (identity, eos, speed test, tolerances), C (cluster jobs, claims, pushes, resume rule), D (filter measure default, old path in filter/old/) | merges 4ebe112, d1ce157, bdda68f, 1ce5a75; bc6ba0d |
+| runs.py split (upstream.py, index.py), llm/local.py removed, fetchers to stages/prepare/fetch/ | adce57f, 0cd6561, 71b58a8 |
+| round 2: R2a (label, split, gap), R2b (vectors, steer), R2c (evaluate) | merges 7807ccc, e0215b1, 5157f53; 70f815f |
+| one owner for the experiment check, identity keys, split reader; group names; ownership patterns (tests/test_ownership.py) | a82032c, 9520bb3, d6a2638 |
+| rules, decisions, plan and run-sheet text | 28e38f9, b6b63f5, d89e210, 2883407, a061b55, d0f253f, 6b2e71e |
+
+Not done, and why:
+- LAB-M10 (the ";" before "et al." at position 8 of 29 papers): the fix decides what the last scored name holds (its
+  separator or the end-of-turn token), which changes every margin; a question for the user (plan_v3.md section 12).
+- STE-F15 (the pooled result lacks the excluded papers): they have no part in the split, so no steer run pushes them;
+  plan 1.5 says they are not used; a question for the user (plan section 12); evaluate records the gap in `pooled`.
+- Screen B's bar now counts only a setting's own controls (plan 1.6), section 7 says "any control": to be confirmed.
+- STE-F9 (DIFF_SCALE 2), STE-F11 (the PCA sign), STE-F16 (Truth for refusals): not decided by the user, unchanged.
+- CFG-I2 (default split name): "not now" (user, plan_v3_code 12 #3).
+- The move of git_cli.py and publish.py into common/publishing/ (src/elm/common has 11 files): proposed, waits for
+  the user's OK; the architecture test records the reason meanwhile.
 
 Classes: **A** = fix (a bug, or the code does not do what the plan already decided; no file moved);
 **B** = needs the user's OK (deletes or moves files); **C** = needs the user's decision (changes the design);
