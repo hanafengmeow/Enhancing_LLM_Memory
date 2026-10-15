@@ -206,7 +206,7 @@ class Setting:
 
 | Stage | Script | Config keys (config/experiments/; every new key is added to common/config.EXPERIMENT_KEYS) |
 |---|---|---|
-| prepare | scripts/prepare/build_items.py, build_candidates.py | kinds, n_candidates, pool rules (field, bin window, size, year, reuse cap), format |
+| prepare | scripts/prepare/build_team_items.py (team, team_b, candidates), build_coauthor_items.py; both with `--rebuild-check` (a byte-for-byte rebuild in a temporary folder) | base.yaml prepare.list_cap, prepare.team.{reuse_cap, bin_windows}, prepare.candidates.n_false_lists, prepare.second_draw, filter.own_name_max_words (every key checked); the build card data/prepared/team_items_card.json records the values, the input and output sha256 and the code commit |
 | filter | scripts/filter/run_local.py | kinds, orders, batch sizes, noise re-run, letter-mass check orders, top tokens (defaults base.yaml filter.measure), papers; every key checked; the old path of the 10/5 runs only with --old-path |
 | gap | scripts/gap/run.py | candidates file, filter run (own first name), batch sizes; no split |
 | label | scripts/label/make.py | filter run, gap run; thresholds from base.yaml `label:` (a, p_true, HR2 0.5) |

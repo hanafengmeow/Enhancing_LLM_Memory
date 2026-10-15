@@ -87,7 +87,8 @@ proposal uses the same threshold. Why keep it: comparability, and R1 vs R2 is a 
   many, `et_al_mismatch`); same citation bin, widened step by step (one neighbouring bin, two, any bin) only
   until enough papers qualify; among those, the nearest citation bin first, then publication year as close as
   possible (the bin distance counts at every step, "any bin" included); no author in common (surname + first
-  initial); each paper used as a false list at most 3 times (a soft cap: when the pool runs out even in any bin,
+  initial of the shown "initial. surname" form, names.author_keys: the model sees the shown names, and the shown
+  form also reads names such as "Sanghyun (Hugh) Kim" as S. Kim; 2026-10-14, audit DUP-C2); each paper used as a false list at most 3 times (a soft cap: when the pool runs out even in any bin,
   the least-used sources fill in and the item records it in `over_cap`). The papers are drawn in a seeded order
   that ignores their order in the file (real_team.draw_order), so no citation bin finds its neighbours used up
   (audit of 2026-10-14: with the file's low-to-high order and year-only ranking at "any bin", 4097+ took 120 of
@@ -209,7 +210,7 @@ are shown to the user before the split is made.
 - **Target papers** per bin: 50% build / 10% tune / 40% test (the 10/07 rule). **Guard and control papers:**
   half tune, half test (none are used to build).
 - **Blocks (decided by the user, 2026-10-14):** two papers whose authors share a key stay in one part. Key = surname + first initial + field
-  ("wang_y|biology"). Why this key: the matcher's rule (surname + first initial) is right for grading, but used alone
+  ("wang_y|biology"), taken from the shown "initial. surname" form like every author comparison (names.author_keys). Why this key: the matcher's rule (surname + first initial) is right for grading, but used alone
   for blocking it chains 3,043 papers (33.4%) into one block through common names; the same rule inside one field
   gives a largest block of 366 papers (4.0%), which can be split; exact full names give 228 (2.5%) but treat
   "Y. Wang" and "Yan Wang" as two people (verified 2026-10-13). So the field-scoped key keeps the generous notion of
