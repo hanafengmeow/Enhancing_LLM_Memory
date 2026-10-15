@@ -14,10 +14,11 @@ BASE_RULES = load_rules()   # the thresholds of config/base.yaml -> label
 
 
 def _labelled(toy, second_draw=True):
-    from elm.stages.label.results import MC_KIND_TEAM_B, load_candidate_logp, load_mc_rows, load_open_rows
+    from elm.stages.label.results import load_candidate_logp, load_mc_rows, load_open_rows
+    from elm.stages.prepare.results import KIND_TEAM_B
     return pipeline.build_labels(load_open_rows(toy.filter_run), load_mc_rows(toy.filter_run), toy.papers,
                                  load_candidate_logp(toy.gap_run), BASE_RULES,
-                                 mc_rows_b=load_mc_rows(toy.filter_run, MC_KIND_TEAM_B) if second_draw else None)
+                                 mc_rows_b=load_mc_rows(toy.filter_run, KIND_TEAM_B) if second_draw else None)
 
 
 def test_bin_table_counts_per_level_outcome_and_group(toy):

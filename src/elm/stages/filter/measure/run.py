@@ -20,7 +20,6 @@ is report.py; the multiple choice (the tasks per order, the asking, the rows, th
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -33,13 +32,13 @@ from ....authorship.questions import mc4, open as open_question
 from ....authorship.questions.open import open_messages
 from ....common import runs
 from ....common.config import ConfigError, check_keys, load_config, prompt_path
-from ....common.files import nan_to_none, read_jsonl, read_jsonl_resume, sha256_file, spaced_indexes
+from ....common.files import jsonl_line, read_jsonl, read_jsonl_resume, sha256_file, spaced_indexes
 from ....llm.chat import render_chat, thinking_of
 from ....llm.generation import generate_batch
 from ....llm.loading import model_identity
-from ...prepare.results import (load_mc_coauthor, load_mc_team, load_mc_team_b, mc_coauthor_file, mc_team_b_file,
-                                mc_team_file, papers_file)
-from ..results import MC_FILE, MC_KIND_COAUTHOR, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
+from ...prepare.results import (KIND_COAUTHOR, KIND_TEAM, KIND_TEAM_B, load_mc_coauthor, load_mc_team, load_mc_team_b,
+                                mc_coauthor_file, mc_team_b_file, mc_team_file, papers_file)
+from ..results import MC_FILE, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
 from .mc import ask_mc, check_letter_mass, letter_mass_floor, orders_to_ask
 
 PROMPT_FILES = (open_question.PROMPT_FILE, mc4.PROMPT_FILE)   # their sha256 is part of the settings
@@ -56,8 +55,8 @@ IDENTITY_KEYS = ("model_revision", "chat_template_sha256")    # llm/loading.mode
 # The multiple-choice kinds: the loader and the file of their items in data/prepared/. A kind is asked for the
 # papers that have an item (team: every paper; team_b: the second draw's sample; coauthor: the papers that can
 # have one, not single-author papers or those without enough co-authors).
-KINDS = {MC_KIND_TEAM: (load_mc_team, mc_team_file), MC_KIND_TEAM_B: (load_mc_team_b, mc_team_b_file),
-         MC_KIND_COAUTHOR: (load_mc_coauthor, mc_coauthor_file)}
+KINDS = {KIND_TEAM: (load_mc_team, mc_team_file), KIND_TEAM_B: (load_mc_team_b, mc_team_b_file),
+         KIND_COAUTHOR: (load_mc_coauthor, mc_coauthor_file)}
 
 
 @dataclass
@@ -125,7 +124,7 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
     mass of rows already written (a run stopped by LowLetterMassError stops again here, before loading).
     ``letter_mass_min``: default base.yaml label.letter_mass_min (the label stage's threshold, never set apart)."""
     cfg = load_config()
-    kinds = [MC_KIND_TEAM] if kinds is None else list(kinds)
+    kinds = [KIND_TEAM] if kinds is None else list(kinds)
     if not kinds:
         raise ConfigError("no multiple-choice kind named: give at least one (team, team_b, coauthor), or leave "
                           "the option out for team")
@@ -201,7 +200,7 @@ def run_measure(model, tokenizer, hf_id: str, plan: MeasurePlan | None = None, *
         runs.write_run_card(out_dir, settings=settings, **fields)
     else:
         runs.write_run_card(out_dir, date=runs.today(), step=STAGE, backend="local", model=hf_id, settings=settings,
-                            status="started", **fields)
+                            status=runs.STARTED, **fields)
     print(f"[filter] measure: {len(plan.papers)} papers; kinds {plan.kinds} x {plan.n_orders} orders; open batch "
           f"{plan.batch_size}, multiple-choice batch {plan.mc_batch_size}; noise re-run {plan.expected['noise']} papers "
           f"at batch {plan.noise_batch_size}; letter-mass check: a mean below {plan.letter_mass_min} over a kind's first "
@@ -240,7 +239,7 @@ def answer_open(model, tokenizer, path: Path, papers: list[dict], batch_size: in
                 row = open_row(p, g, batch_id)
                 if first is not None:
                     row["changed"] = int(g.text != first.get(p["paper_id"]))
-                f.write(json.dumps(nan_to_none(row), ensure_ascii=False) + "\n")
+                f.write(jsonl_line(row))
             f.flush()
             batch_id += 1
     return len(todo)

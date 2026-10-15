@@ -23,7 +23,7 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
     assert df.loc["a01", ["recall_level", "mc_team_outcome", "group"]].tolist() == ["R0", "strong", "target"]
     assert df.loc["a01", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["strong", "target"]
     assert df.loc["b1", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", "excluded"]   # a = 3: tight says no
-    # incomplete multiple choice (3 orders, a duplicate order, no order at all): no outcome, excluded; the R2 paper
+    # incomplete multiple choice (3 orders, 2 orders, no order at all): no outcome, excluded; the R2 paper
     # (d1) stays guard, since the open answer alone makes a guard
     for pid in ("d2", "d3"):
         assert df.loc[pid, ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", "excluded"] * 2
@@ -52,7 +52,7 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
     assert card["checks"]["floor"] == {"bin": "0-2", "n": 12, "pass_rate": pytest.approx(1 / 12), "max_pass_rate": 0.1,
                                        "exceeded": False, "pass_rate_tight": pytest.approx(1 / 12)}
     assert card["checks"]["known_positive"] == {"n_guard": 3, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
-    assert card["checks"]["letter_mass"] == {"n_orders": 92, "low_mass_share": pytest.approx(1 / 92), "max_share": 0.1, "passed": True}
+    assert card["checks"]["letter_mass"] == {"n_orders": 89, "low_mass_share": pytest.approx(1 / 89), "max_share": 0.1, "passed": True}
     assert card["checks"]["incomplete"] == {"n": 3} and card["checks_passed"] is True
     assert load_rules(out) == BASE_RULES
     for f in (LABELS_FILE, BINS_FILE, RULES_FILE, "run.json", "README.md"):

@@ -20,7 +20,7 @@ from ....common import runs
 from ....common.config import prompt_path
 from ....common.files import read_jsonl
 from ...prepare.results import papers_file
-from ..results import BINS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, load_measure_open, load_noise_rows
+from ..results import BINS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, load_measure_mc, load_measure_open, load_noise_rows
 from .run import KINDS, PROMPT_FILES
 
 
@@ -48,25 +48,19 @@ def summarize_measure(run_dir: str | Path, write: bool = True, verbose: bool = T
     return df, table
 
 
-def mc_rows(run_dir: Path) -> list[dict]:
-    """The multiple-choice rows of a measure run, one per (paper, kind, order_index): a key written twice
-    (which a run must not do; ``row_counts`` reports it) counts once, its last row wins."""
-    return list({(r["paper_id"], r["kind"], int(r["order_index"])): r for r in read_jsonl(run_dir / MC_FILE)}.values())
-
-
 def row_counts(run_dir: Path) -> dict:
-    """The rows written twice per file: raw lines minus distinct keys (papers for the open and noise
-    files, (paper, kind, order_index) for the multiple choice). All 0 in a sound run."""
-    raw_open, raw_mc, raw_noise = (read_jsonl(run_dir / f) for f in (OPEN_FILE, MC_FILE, NOISE_FILE))
+    """The rows written twice in the open and the noise file: raw lines minus distinct papers (their loader keeps
+    the last row of a paper). All 0 in a sound run. An order written twice in the multiple-choice file is not
+    counted here: its loader refuses the file (results.load_measure_mc), so such a run is never summarised."""
+    raw_open, raw_noise = (read_jsonl(run_dir / f) for f in (OPEN_FILE, NOISE_FILE))
     return {"open": len(raw_open) - len({r["paper_id"] for r in raw_open}),
-            "mc": len(raw_mc) - len(mc_rows(run_dir)),
             "noise": len(raw_noise) - len({r["paper_id"] for r in raw_noise})}
 
 
 def paper_table(run_dir: Path) -> pd.DataFrame:
-    """One row per paper with an open answer: its bin, the panel's scores, per kind the distinct orders
-    asked and won and the mean letter mass (NaN without rows), and ``noise_changed`` (NaN if not
-    re-answered)."""
+    """One row per paper with an open answer: its bin, the panel's scores, per kind the orders asked and
+    won and the mean letter mass (NaN without rows), and ``noise_changed`` (NaN if not re-answered). The
+    multiple-choice rows come through results.load_measure_mc, which refuses an order written twice."""
     opens = load_measure_open(run_dir)
     if not opens:
         return pd.DataFrame()
@@ -74,7 +68,7 @@ def paper_table(run_dir: Path) -> pd.DataFrame:
     rows = {o["paper_id"]: {"paper_id": o["paper_id"], "citation_bin": bins.get(o["paper_id"]),
                             **{k: o.get(k) for k in ("parse_class", "m", "h", "u", "hr2", "fa1", "first_is_any_true",
                                                      "exact", "n_names")}} for o in opens}
-    for r in mc_rows(run_dir):
+    for r in load_measure_mc(run_dir, kind=None):
         row = rows.get(r["paper_id"])
         if row is None:
             continue
@@ -123,8 +117,8 @@ def bin_table(df: pd.DataFrame, kinds: list[str]) -> pd.DataFrame:
 
 def is_complete(counts: dict, expected: dict, duplicates: dict) -> bool:
     """True when the distinct rows equal the runner's ``expected`` counts exactly (papers of the open and
-    noise files; per kind, paper x order) and no row was written twice. Without ``expected`` (no runner
-    card) nothing can be checked: False."""
+    noise files; per kind, paper x order) and no open or noise row was written twice (``duplicates``, from
+    ``row_counts``). Without ``expected`` (no runner card) nothing can be checked: False."""
     if not expected or any(duplicates.values()):
         return False
     exp_mc = expected.get("mc") or {}
@@ -135,8 +129,8 @@ def is_complete(counts: dict, expected: dict, duplicates: dict) -> bool:
 
 def refresh_card(run_dir: Path, df: pd.DataFrame, table: pd.DataFrame, kinds: list[str]) -> dict:
     """run.json: the distinct counts against the runner's ``expected`` (status complete only when they are
-    equal and no row is duplicated, ``is_complete``), the inputs and prompts with their sha256, and the
-    result in one line and three sentences."""
+    equal and no open or noise row is duplicated, ``is_complete``), the inputs and prompts with their sha256,
+    and the result in one line and three sentences."""
     card = runs.read_run_card(run_dir) or {}
     settings, expected = card.get("settings", {}), card.get("expected") or {}
     n_mc = {k: int(df[f"{k}_n_orders"].sum()) for k in kinds}
@@ -144,7 +138,7 @@ def refresh_card(run_dir: Path, df: pd.DataFrame, table: pd.DataFrame, kinds: li
     counts = {"open": len(df), "mc": n_mc, "noise": n_noise}
     duplicates = row_counts(run_dir)
     if any(duplicates.values()):
-        print(f"[filter] WARNING: rows written twice in {run_dir.name}: {duplicates} (the last row of a key is "
+        print(f"[filter] WARNING: rows written twice in {run_dir.name}: {duplicates} (the last row of a paper is "
               "used); the run stays partial")
     ok = is_complete(counts, expected, duplicates)
     a = table.loc["all"]
@@ -161,7 +155,7 @@ def refresh_card(run_dir: Path, df: pd.DataFrame, table: pd.DataFrame, kinds: li
         "n_papers": len(df), "requests": {"ok": counts, "expected": expected, "duplicate_rows": duplicates},
         "inputs": inputs,
         "prompts": [runs.file_entry(prompt_path(f)) for f in PROMPT_FILES],
-        "status": "complete" if ok else "partial",
+        "status": runs.COMPLETE if ok else runs.PARTIAL,
         "one_line_result": (f"open exact {a['exact_%']:.1f}%, mean HR2 {a['mean_hr2']:.2f}, FA@1 {a['fa1_%']:.1f}%; {mc_text}; "
                             f"noise changed {a['noise_changed_%']:.1f}% of {n_noise}" if n_noise else
                             f"open exact {a['exact_%']:.1f}%, mean HR2 {a['mean_hr2']:.2f}, FA@1 {a['fa1_%']:.1f}%; {mc_text}"),
@@ -257,7 +251,7 @@ def sample_prompts(run_dir: Path, kinds: list[str]) -> list[str]:
     if paper is None:
         return []
     L = [f"Paper: `{paper['paper_id']}` -- true authors: {', '.join(paper['authors'])}", ""]
-    mc = [r for r in read_jsonl(run_dir / MC_FILE) if r["paper_id"] == paper["paper_id"] and r["order_index"] == 0]
+    mc = [r for r in load_measure_mc(run_dir, kind=None) if r["paper_id"] == paper["paper_id"] and r["order_index"] == 0]
     for kind in kinds:
         rec = next((r for r in mc if r["kind"] == kind), None)
         item = KINDS[kind][0]().get(paper["paper_id"]) if kind in KINDS else None

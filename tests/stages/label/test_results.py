@@ -7,14 +7,15 @@ import pytest
 from elm.common.runs import UpstreamError
 from elm.stages.filter.results import MC_FILE, OPEN_FILE
 from elm.stages.label import results
+from elm.stages.prepare.results import KIND_TEAM_B
 
 
 def test_upstream_loaders(toy):
     opens = results.load_open_rows(toy.filter_run)
     assert len(opens) == 24 and opens["paper_id"].is_unique and {"m", "hr2", "fa1"} <= set(opens.columns)
     mc = results.load_mc_rows(toy.filter_run)
-    assert len(mc) == 21 * 4 + 3 + 5 and set(mc["kind"]) == {"team"}
-    mc_b = results.load_mc_rows(toy.filter_run, kind=results.MC_KIND_TEAM_B)
+    assert len(mc) == 21 * 4 + 3 + 2 and set(mc["kind"]) == {"team"}
+    mc_b = results.load_mc_rows(toy.filter_run, kind=KIND_TEAM_B)
     assert len(mc_b) == 7 * 4 + 3 and set(mc_b["kind"]) == {"team_b"} and mc_b["paper_id"].nunique() == 8
     assert results.load_mc_rows(toy.filter_run, kind="coauthor").empty
     cands = results.load_candidate_logp(toy.gap_run)
@@ -24,12 +25,20 @@ def test_upstream_loaders(toy):
     assert (results.TRUE_CANDIDATE, results.OWN_FIRST_CANDIDATE, results.AUTHOR_FIRST_KIND) == (0, -1, "author_first")
 
 
-def test_loaders_take_the_last_row_of_a_repeated_paper(toy):
+def test_a_repeated_open_row_keeps_its_last_row_a_repeated_order_is_refused(toy):
+    """A paper's open row written twice: the last one counts (the measure report keeps such a run partial). An
+    order written twice (same paper, kind and order_index) is refused, whichever kind is read: no row can be
+    preferred (it used to make the paper incomplete here and kept the last row in the measure report)."""
     rows = [{"paper_id": "p", "m": 0}, {"paper_id": "p", "m": 2}]
     mcs = [{"paper_id": "p", "kind": "team", "order_index": 0, "probs": None}]
     run = toy.write_run(toy.dir / "dup", {OPEN_FILE: rows, MC_FILE: mcs})
     assert results.load_open_rows(run)["m"].tolist() == [2]
     assert len(results.load_mc_rows(run)) == 1
+    twice = toy.mc_rows("p", [0.9] * 4, [0.05] * 4) + toy.mc_rows("q", [0.9] * 4, [0.05] * 4, kind="coauthor")[1:2] * 2
+    run = toy.write_run(toy.dir / "dup_order", {OPEN_FILE: rows, MC_FILE: twice})
+    for kind in ("team", "coauthor"):
+        with pytest.raises(UpstreamError, match=r"dup_order: 1 rows .* repeat an order already written.*'q', 'coauthor', 1"):
+            results.load_mc_rows(run, kind=kind)
     assert results.load_open_rows(toy.dir / "missing").empty and results.load_candidate_logp(toy.dir / "missing") == {}
     assert results.load_mc_rows(toy.dir / "missing").empty
 
@@ -64,5 +73,5 @@ def test_written_columns_and_constants():
     assert {"n_incomplete", "n_strong_tight", "n_excluded_tight", "pass_rate_tight", "guard_pass_rate_tight"} <= set(results.BIN_COLUMNS)
     assert results.BIN_COLUMNS[-10:-6] == results.SECOND_DRAW_BIN_COLUMNS == ("n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share")
     assert results.BIN_COLUMNS[-6:] == results.COAUTHOR_BIN_COLUMNS
-    assert results.PASS_AGREE == ("both", "one", "neither") and results.MC_KIND_TEAM_B == "team_b"
+    assert results.PASS_AGREE == ("both", "one", "neither")
     assert json.dumps(results.RECALL_LEVELS) == '["R0", "R1", "R2"]'

@@ -30,7 +30,8 @@ evaluation:
   # How an open answer is scored (shared by every stage; the old team's config.yaml -> evaluation).
   # A true author counts as matched only at match levels L1-L4 (last name + first initial).
   match_level_threshold: 4
-  recall_failure_threshold: 0.5    # HR2 above this = "can't say"
+  # "HR2 above the threshold = recall fails" is label.recall_failure_threshold (one key, read by the label stage
+  # and by the old filter path's cant_say).
 
 prepare:                           # Step 0
   # No sampling: every one of the 9,108 papers is a candidate, in all 13
@@ -62,7 +63,7 @@ prepare:                           # Step 0
 
 filter:                            # Step 1
   n_shuffles: 2                    # ask each MC question twice with shuffled options
-  knows_rule: all_correct          # "knows" = right in every shuffle
+  knows_rule: all_correct          # the old path's "knows" = random_field right in every shuffle; the one rule filter/old/groups.py applies (another value is refused)
   own_name_max_words: 6            # a single name written as a candidate keeps at most this many words (the own first name)
   measure:                         # the measure path (plan v3 step 1); an experiment file's grid overrides these
     batch_size: 8                  # open questions per forward pass
@@ -94,7 +95,7 @@ label:                             # one label per paper from the filter and gap
   letter_mass_min: 0.5             # an order whose four letter probabilities sum to less than this counts as not correct
   low_mass_max_share: 0.10         # letter-mass check: at most this share of orders may have a letter mass below letter_mass_min, else the model does not answer with a letter
   known_positive_min_pass_rate: 0.90   # at least this share of guard papers (recalled, R2) must pass, else the question or the letter reading is broken
-  recall_failure_threshold: 0.5    # HR2 above this = recall fails: R0 (M = 0), R1 (M >= 1 and HR2 > 0.5); R2 = HR2 <= 0.5 (guard)
+  recall_failure_threshold: 0.5    # HR2 above this = recall fails: R0 (M = 0), R1 (M >= 1 and HR2 > 0.5); R2 = HR2 <= 0.5 (guard); also the old filter path's cant_say
 
 vectors:                           # Step 2 (plan v3 step 4): one method per run (stages/vectors/methods/)
   #   c1  CAA: the 2-option multiple-choice contrast on the team-kind false lists -> data/runs/vectors/caa/

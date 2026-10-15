@@ -19,11 +19,12 @@ import pandas as pd
 from ...authorship.papers import PAPERS_FILE
 from ...common import runs, upstream
 from ...common.config import prepared_dir
+from ..prepare.results import KIND_COAUTHOR, KIND_TEAM_B
 from .coauthor import coauthor_summary
 from .margins import NO_MARGINS, paper_margins
 from .report import checks_passed, write_report
 from .results import (
-    CANDIDATE_LOGP_FILE, LABEL_COLUMNS, LABELS_FILE, MC_KIND_COAUTHOR, MC_KIND_TEAM_B, STAGE, load_candidate_logp,
+    CANDIDATE_LOGP_FILE, LABEL_COLUMNS, LABELS_FILE, STAGE, load_candidate_logp,
     load_mc_rows, load_open_rows,
 )
 from .rules import apply_rules, load_rules, mc_team_summary, recall_level, second_draw_summary
@@ -133,8 +134,8 @@ def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | N
         raise runs.UpstreamError(f"gap run {gap_run} has no candidate rows ({gap_dir / CANDIDATE_LOGP_FILE} is missing "
                                  "or empty); if it was too big for git, copy it from the cluster's clone (docs/cluster.md e)")
     df, checks = build_labels(load_open_rows(filter_dir), load_mc_rows(filter_dir), papers, candidates, rules,
-                              mc_rows_b=load_mc_rows(filter_dir, kind=MC_KIND_TEAM_B),
-                              mc_rows_c=load_mc_rows(filter_dir, kind=MC_KIND_COAUTHOR))
+                              mc_rows_b=load_mc_rows(filter_dir, kind=KIND_TEAM_B),
+                              mc_rows_c=load_mc_rows(filter_dir, kind=KIND_COAUTHOR))
     coverage = gap_coverage(df, candidates)
     if coverage is not None:
         if coverage["n_with_candidates"] == 0:

@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from elm.authorship.papers import load_candidate_papers
-from elm.common.config import prepared_dir
+from elm.common.config import ConfigError, prepared_dir
 from elm.stages.filter.old.compare import compare_runs
 from elm.stages.filter.old.groups import bin_table, paper_groups, verdict
 from elm.stages.filter.results import BIN_COLUMNS, GROUP_COLUMNS, MC_FILE, OPEN_FILE
@@ -54,6 +54,23 @@ def test_flags_from_hand_written_results(tmp_dir):
     assert cmp["mc_no_title_both_right_%"] == pytest.approx(100 / 3)   # 1 of the 3 papers that have it
     assert cmp["mc_collab_both_right_%"] == pytest.approx(50.0)        # 1 of 2
     assert cmp["n_kbcs_strict"] == 1 and cmp["n_knows_hard"] == 1
+
+
+def test_the_groups_read_knows_rule_and_the_label_threshold(tmp_dir, monkeypatch):
+    """CFG-I3/I4: base.yaml filter.knows_rule is read (the one rule applied is all_correct; another value is
+    refused instead of being ignored) and cant_say uses label.recall_failure_threshold, the one HR2 threshold
+    (evaluation.recall_failure_threshold is gone). Every hand-made answer has HR2 = 1: cant_say under 0.5,
+    and under a threshold of 1.0 nobody fails, so the three known papers become knows_and_says."""
+    from elm.stages.filter.old import groups
+    ids = _write_hand_made_run(tmp_dir)
+    full = groups.load_config()
+    assert "recall_failure_threshold" not in full["evaluation"] and full["filter"]["knows_rule"] == groups.KNOWS_RULE
+    monkeypatch.setattr(groups, "load_config", lambda: {**full, "label": {**full["label"], "recall_failure_threshold": 1.0}})
+    df = paper_groups(tmp_dir).set_index("paper_id")
+    assert list(df.loc[ids, "group"]) == ["knows_and_says", "knows_and_says", "does_not_know", "knows_and_says"]
+    monkeypatch.setattr(groups, "load_config", lambda: {**full, "filter": {**full["filter"], "knows_rule": "majority"}})
+    with pytest.raises(ConfigError, match="knows_rule is 'majority'"):
+        paper_groups(tmp_dir)
 
 
 def test_columns_are_the_documented_ones(tmp_dir):

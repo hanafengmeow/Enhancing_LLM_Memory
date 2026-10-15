@@ -44,7 +44,7 @@ def test_summary_table_card_and_readme(measured, capsys):
     card = runs.read_run_card(measured)
     assert card["status"] == "complete" and card["n_papers"] == N and card["mc_kinds"] == ["team"] and card["n_orders"] == 4
     assert card["requests"] == {"ok": {"open": N, "mc": {"team": N * 4}, "noise": 2}, "expected": card["expected"],
-                                "duplicate_rows": {"open": 0, "mc": 0, "noise": 0}}
+                                "duplicate_rows": {"open": 0, "noise": 0}}
     assert len(card["result_sentences"]) == 3 and "batching noise" in card["result_sentences"][2]
     inputs = [e["file"].split("/")[-1] for e in card["inputs"]]
     assert inputs[0] == "papers_9108.csv" and set(inputs) <= {"papers_9108.csv", "mc_team.jsonl", "mc_team_b.jsonl"}   # the item files are listed when they exist on disk
@@ -87,29 +87,31 @@ def test_status_is_partial_until_every_expected_row_is_there(measured):
     assert runs.read_run_card(measured)["status"] == "partial"
 
 
-def test_status_counts_distinct_rows_and_needs_the_exact_expected_counts(measured, capsys):
+def test_an_order_written_twice_is_refused_an_open_row_twice_keeps_the_run_partial(measured, capsys):
     """A row written twice (e.g. --no-resume appending to a full folder before that was refused) never makes
-    a run complete: the counts are of distinct papers and (paper, kind, order), and duplicates keep it partial."""
+    a run complete. An order written twice is refused by the loader (results.load_measure_mc, the one rule of
+    every reader; the report used to keep the last row), so the run is not summarised at all; an open row
+    written twice is counted (the last row of a paper is read) and keeps the run partial."""
     lines = (measured / MC_FILE).read_text(encoding="utf-8").splitlines(keepends=True)
     (measured / MC_FILE).write_text("".join(lines + lines[:1]), encoding="utf-8")       # one order written twice
-    summarize_measure(measured, verbose=False)
-    card = runs.read_run_card(measured)
-    assert card["status"] == "partial" and card["requests"]["duplicate_rows"] == {"open": 0, "mc": 1, "noise": 0}
-    assert card["requests"]["ok"]["mc"] == {"team": N * 4}                               # distinct: not N * 4 + 1
-    assert "written twice" in capsys.readouterr().out
+    with pytest.raises(runs.UpstreamError, match="repeat an order already written"):
+        summarize_measure(measured, verbose=False)
+    assert runs.read_run_card(measured)["status"] == runs.STARTED                         # not summarised
     (measured / MC_FILE).write_text("".join(lines), encoding="utf-8")
     opens = (measured / OPEN_FILE).read_text(encoding="utf-8").splitlines(keepends=True)
     (measured / OPEN_FILE).write_text("".join(opens + opens[-1:]), encoding="utf-8")   # an open row twice
     summarize_measure(measured, verbose=False)
-    assert runs.read_run_card(measured)["status"] == "partial"
+    card = runs.read_run_card(measured)
+    assert card["status"] == runs.PARTIAL and card["requests"]["duplicate_rows"] == {"open": 1, "noise": 0}
+    assert card["requests"]["ok"]["open"] == N and "written twice" in capsys.readouterr().out   # distinct: not N + 1
     (measured / OPEN_FILE).write_text("".join(opens), encoding="utf-8")
     summarize_measure(measured, verbose=False)
-    assert runs.read_run_card(measured)["status"] == "complete"
+    assert runs.read_run_card(measured)["status"] == runs.COMPLETE
 
 
 def test_is_complete_wants_exact_counts():
     exp = {"open": 3, "noise": 2, "mc": {"team": 12, "team_b": 0}}
-    none = {"open": 0, "mc": 0, "noise": 0}
+    none = {"open": 0, "noise": 0}
     assert is_complete({"open": 3, "noise": 2, "mc": {"team": 12}}, exp, none)
     assert not is_complete({"open": 4, "noise": 2, "mc": {"team": 12}}, exp, none)            # more than expected
     assert not is_complete({"open": 3, "noise": 2, "mc": {"team": 13}}, exp, none)

@@ -90,11 +90,12 @@ def toy_filter_files():
     # 4097+: c1 R2 -> guard; c2 R0 strong -> target; c3 R0 fail -> control
     opens += [open_row("c1", 2, 0, 0, fa1=1), open_row("c2", 0, 2, 2), open_row("c3", 0, 2, 2)]
     mcs += mc_rows("c1", HIGH, [0.1] * 4) + mc_rows("c2", HIGH, [0.1] * 4) + mc_rows("c3", LOW, [0.5] * 4)
-    # 3-4: incomplete multiple choice -> no outcome, excluded: d1 (R2!) has 3 orders, d2 has a duplicate
-    # order (5 rows, order 0 twice), d3 has an open answer and no team order at all
+    # 3-4: incomplete multiple choice -> no outcome, excluded: d1 (R2!) has 3 orders, d2 has 2 (an order written
+    # twice is refused by the filter loader before any label, test_results.py), d3 has an open answer and no team
+    # order at all
     opens += [open_row("d1", 3, 0, 0, fa1=1), open_row("d2", 0, 2, 2), open_row("d3", 0, 2, 2)]
     mcs += mc_rows("d1", HIGH, [0.1] * 4)[:3]
-    mcs += mc_rows("d2", HIGH, [0.1] * 4) + mc_rows("d2", HIGH, [0.1] * 4)[:1]
+    mcs += mc_rows("d2", HIGH, [0.1] * 4)[:2]
     # the second draw (kind team_b) for 8 papers: a01 passes under both; b1 (pass), b2 (guard, strong) and
     # c3 (fail) fail under it; b3 (uncertain) and b6 (fail) pass under it; c2 has only 3 team_b orders
     # (incomplete second draw); d1 has a complete second draw but an incomplete first one
