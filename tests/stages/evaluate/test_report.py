@@ -53,13 +53,16 @@ def test_write_run(tmp_dir):
 
 
 def test_proxy_sentences_say_null_correlations_and_the_no_spread_reason():
+    nulls = {d: None for d in ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")}
     proxy = {"rule": {"k_top": 4, "k_top_delta": 2, "min_correlation": 0.5, "delta": "d_info"}, "n_settings": 16, "n_real": 12,
-             "spread": 0.0, "spearman": {d: None for d in ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")},
-             "top_by_s2": [], "top_by_delta": [], "top_condition": False, "correlation_ok": False, "s2_is_selector": False,
-             "selector": {"mode": "first_name", "metric": "first_is_any_true"}, "reason": "no spread",
-             "line": "top-4 by S2 contains the top-2 by delta Info: no (no spread of delta Info: no setting changed generation)"}
+             "spread": 0.0, "top_by_delta": [], "spearman_z": nulls, "top_by_s2_z": [], "top_condition_z": False, "correlation_ok_z": False,
+             "spearman_effect": {**nulls, "d_info": 0.3}, "top_by_s2_effect": [], "top_condition_effect": False, "correlation_ok_effect": False,
+             "s2_is_selector": False, "selector": {"mode": "first_name", "metric": "first_is_any_true"}, "reason": "no spread",
+             "line": "top-4 by S2 (z within the cell) contains the top-2 by delta Info: no; by the raw S2 effect: no (no spread of delta Info: no "
+                     "setting changed generation)"}
     s = report.proxy_sentences(proxy)
     assert "delta Info n/a" in s[0] and "(12 real)" in s[0] and "reason: no spread" in s[2] and "mode first_name" in s[2]
+    assert "z within the cell" in s[0] and "raw S2 effect (reported): delta Info 0.30" in s[0] and "on the z ranking" in s[2]
 
 
 def test_headline_row_comes_from_the_last_steer_run_named():

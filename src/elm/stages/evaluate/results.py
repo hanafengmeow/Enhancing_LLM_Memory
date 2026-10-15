@@ -55,12 +55,17 @@ TEST_COLUMNS = ("run", "setting_id", "cell", "group", "variant", "metric", "comp
                 "ci_high", "rank", "n_controls", "share_helped", "share_hurt")
 GROUP_TABLE_COLUMNS = (*CONDITION, "group", "variant", "n", *METRIC_COLUMNS, *SHARE_COLUMNS)
 BIN_COLUMNS = (*CONDITION, "group", "variant", "bin", "n", *METRIC_COLUMNS)
-PAPER_TABLE_COLUMNS = ("run", "paper_id", "setting_id", "kind", "sign", "group", "citation_bin", "part", "block_id", "recall_level",
-                 "mc_team_outcome", "first_author_full_name", "leaks", "parse_class", *METRIC_COLUMNS, *EFFECT_COLUMNS)
+PAPER_TABLE_COLUMNS = ("run", "paper_id", "setting_id", "kind", "sign", "group", "citation_bin", "part", "block_id",
+                       "recall_level", "mc_team_outcome", "first_author_full_name", "leaks", "parse_class", *METRIC_COLUMNS,
+                       *EFFECT_COLUMNS)
 PROXY_DELTAS = ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")      # the generation deltas the proxy is held against
-PROXY_COLUMNS = ("run", "score_run", "setting_id", "kind", "band", "rank", "s2_effect", "n_papers", *PROXY_DELTAS)
-PROXY_RULE_KEYS = ("rule", "n_settings", "n_real", "spread", "spearman", "top_by_s2", "top_by_delta", "top_condition",
-                   "correlation_ok", "s2_is_selector", "selector", "reason", "line")
+PROXY_COLUMNS = ("run", "score_run", "setting_id", "kind", "band", "rank", "s2_effect", "s2_z_cell", "n_papers", *PROXY_DELTAS)
+# The rule is read on the z ranking (``_z``: it decides, as the screens rank by z within the cell) and, next to it,
+# on the raw S2 effect (``_effect``: reported only); plan v3 section 7, user 2026-10-14 (audit STE-F2).
+PROXY_RULE_KEYS = ("rule", "n_settings", "n_real", "spread", "top_by_delta",
+                   "spearman_z", "top_by_s2_z", "top_condition_z", "correlation_ok_z",
+                   "spearman_effect", "top_by_s2_effect", "top_condition_effect", "correlation_ok_effect",
+                   "s2_is_selector", "selector", "reason", "line")
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {TESTS_FILE: TEST_COLUMNS, GROUP_TABLE_FILE: GROUP_TABLE_COLUMNS, BINS_FILE: BIN_COLUMNS,
                    PAPER_TABLE_FILE: PAPER_TABLE_COLUMNS, PROXY_FILE: PROXY_COLUMNS, PROXY_RULE_FILE: PROXY_RULE_KEYS}

@@ -30,6 +30,7 @@ MINUS = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", -1)
 CONTROLS = [Setting("random", "none", "none", k, 4, 0.1, "p1_and_generated", 1) for k in (1, 2)]
 S2_EFFECTS = {V.setting_id: 2.0, MINUS.setting_id: -1.0, CONTROLS[0].setting_id: 0.5, CONTROLS[1].setting_id: 0.1}   # the fast score's effects
 BANDS = {V.setting_id: "top", MINUS.setting_id: "bottom", CONTROLS[0].setting_id: "control", CONTROLS[1].setting_id: "control"}
+Z_CELLS = {V.setting_id: 3.0, MINUS.setting_id: -2.0, CONTROLS[0].setting_id: 0.7, CONTROLS[1].setting_id: -0.7}   # their z within the cell
 
 
 def toy_papers() -> list[dict]:
@@ -81,7 +82,7 @@ def write_toy(folder):
     store.write_index()
     ranked = sorted(settings, key=lambda s: -S2_EFFECTS[s.setting_id])
     kept = {"mode": "score", "metric": "margin_all", "rule": {"rule": "spread"},
-            "settings": [{**s.to_dict(), "effect": S2_EFFECTS[s.setting_id], "z_cell": None, "z_pooled": None, "rank": ranked.index(s) + 1,
+            "settings": [{**s.to_dict(), "effect": S2_EFFECTS[s.setting_id], "z_cell": Z_CELLS[s.setting_id], "z_pooled": None, "rank": ranked.index(s) + 1,
                           "band": BANDS[s.setting_id]} for s in [V, MINUS, *CONTROLS]]}
     (score / KEPT_FILE).write_text(json.dumps(kept), encoding="utf-8")
     (score / "run.json").write_text(json.dumps({"run_id": score.name, "model": "Qwen/Qwen3-0.6B", "status": "complete", "mode": "score"}),
@@ -104,7 +105,7 @@ def write_toy(folder):
     prereg = folder / "prereg.md"
     prereg.write_text("# prereg\nthe rule: info on targets\n", encoding="utf-8")
     return SimpleNamespace(dir=folder, papers=papers, label=label, split_df=split_df, steer=steer, score=score, prereg=prereg, grid=grid,
-                           v=V, minus=MINUS, controls=CONTROLS, s2=S2_EFFECTS, n_test=sum(r[0] == "test" for r in ROLES))
+                           v=V, minus=MINUS, controls=CONTROLS, s2=S2_EFFECTS, z=Z_CELLS, n_test=sum(r[0] == "test" for r in ROLES))
 
 
 @pytest.fixture()

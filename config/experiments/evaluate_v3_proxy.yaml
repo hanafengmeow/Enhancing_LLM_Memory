@@ -2,12 +2,14 @@
 # score S2 rank settings the way full generation does? Reads the proxy answers run and, through its from_run,
 # the proxy score run's shards and kept settings.
 #   .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_proxy.yaml
-# Writes, besides the usual tables, proxy.csv (per kept setting: the S2 effect, its rank, delta Info, delta H,
-# delta n_names, delta FA@1, the first_is_any_true gain) and proxy_rule.json (the Spearman correlations between
-# S2 and each delta, "top-4 by S2 contains the top-2 by delta Info: yes/no", the selector).
-# Pre-registered rule (plan v3 section 7, src/elm/stages/evaluate/README.md): correlation with delta Info >= 0.5
-# and the top-4 condition true -> the screen (segment 4) selects on S2; otherwise on the first-name generation
-# score. Its four values are written here and nowhere else (no default in code or base.yaml): grid.proxy below.
+# Writes, besides the usual tables, proxy.csv (per kept setting: the S2 effect, its z within the cell, its rank,
+# delta Info, delta H, delta n_names, delta FA@1, the first_is_any_true gain) and proxy_rule.json (on the z ranking
+# and on the raw S2 effect: the Spearman correlations with each delta and "top-4 by S2 contains the top-2 by delta
+# Info: yes/no"; the selector).
+# Pre-registered rule (plan v3 section 7, src/elm/stages/evaluate/README.md), read on the z ranking as the screens
+# rank (user 2026-10-14): correlation with delta Info >= 0.5 and the top-4 condition true -> the screen (segment 4)
+# selects on S2; otherwise on the first-name generation score. Its four values are written here and nowhere else
+# (no default in code or base.yaml): grid.proxy below.
 description: >
   The proxy check: the fast score's effect and rank of the 16 kept settings against their full-generation
   deltas on the same 100 tune targets; Spearman correlations and the top-4 / top-2 condition decide whether

@@ -21,7 +21,7 @@ from .results import (BASELINE_COMPARISON, BINS_FILE, GROUP_TABLE_FILE, PAPER_TA
 FILES = {"tests": TESTS_FILE, "groups": GROUP_TABLE_FILE, "bins": BINS_FILE, "papers": PAPER_TABLE_FILE, "proxy": PROXY_FILE}
 README_METRICS = ("info", "truth", "f1", "hr2", "fa1", "m_chance", "n_names")
 KEY_METRIC = "info"
-PROXY_README_COLUMNS = ("setting_id", "kind", "band", "rank", "s2_effect", "n_papers", *PROXY_DELTAS)
+PROXY_README_COLUMNS = ("setting_id", "kind", "band", "rank", "s2_effect", "s2_z_cell", "n_papers", *PROXY_DELTAS)
 
 
 def prereg_entry(prereg: str | Path | None) -> dict:
@@ -44,18 +44,23 @@ def headline_row(main: pd.DataFrame, prereg: dict | None):
 
 
 def proxy_sentences(proxy: dict) -> list[str]:
-    """The proxy check in words: the correlations, the top condition, the rule and the selector it gives."""
-    r, corr = proxy["rule"], proxy["spearman"]
+    """The proxy check in words: the correlations on both rankings (z within the cell decides, the raw S2 effect
+    is reported next to it), the top condition, the rule and the selector it gives."""
+    r = proxy["rule"]
     name = DELTA_NAMES.get(r["delta"], r["delta"])
-    pairs = ", ".join(f"{DELTA_NAMES.get(d, d)} {'n/a' if c is None else f'{c:.2f}'}" for d, c in corr.items())
+
+    def pairs(corr: dict) -> str:
+        return ", ".join(f"{DELTA_NAMES.get(d, d)} {'n/a' if c is None else f'{c:.2f}'}" for d, c in corr.items())
     sel = proxy["selector"]
     why = (f" (reason: {NO_SPREAD}, the range of {name} over the settings is {proxy['spread']:.3g}: no setting changed generation)"
            if proxy.get("reason") == NO_SPREAD else "")
-    return [f"Spearman between the S2 effect and each delta over {proxy['n_settings']} settings ({proxy['n_real']} real): {pairs}.",
+    return [f"Spearman between S2 and each delta over {proxy['n_settings']} settings ({proxy['n_real']} real): ranked by z within "
+            f"the cell, as the screens rank (this decides): {pairs(proxy['spearman_z'])}; ranked by the raw S2 effect (reported): "
+            f"{pairs(proxy['spearman_effect'])}.",
             proxy["line"] + ".",
-            f"Rule (pre-registered): correlation with {name} >= {r['min_correlation']} and the top condition (real settings only) -> the screens "
-            f"select on S2. Outcome: S2 {'is' if proxy['s2_is_selector'] else 'is not'} the selector{why}; the screens select on mode "
-            f"{sel['mode']}, metric {sel['metric']}."]
+            f"Rule (pre-registered, on the z ranking): correlation with {name} >= {r['min_correlation']} and the top condition (real "
+            f"settings only) -> the screens select on S2. Outcome: S2 {'is' if proxy['s2_is_selector'] else 'is not'} the "
+            f"selector{why}; the screens select on mode {sel['mode']}, metric {sel['metric']}."]
 
 
 def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: dict, model: str, upstream: list[str],

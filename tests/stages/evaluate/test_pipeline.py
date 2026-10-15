@@ -71,21 +71,34 @@ def test_proxy_check_against_the_score_run(toy):
     assert tuple(table.columns) == PROXY_COLUMNS and table["setting_id"].tolist() == [s["setting_id"] for s in toy.grid[1:]]
     t = table.set_index("setting_id")
     assert t["s2_effect"].to_dict() == pytest.approx(toy.s2)                                   # recomputed from the shards
+    assert t["s2_z_cell"].to_dict() == pytest.approx(toy.z)                                    # the score run's z within the cell
     assert t["rank"].to_dict() == {toy.v.setting_id: 1, toy.minus.setting_id: 4, toy.controls[0].setting_id: 2, toy.controls[1].setting_id: 3}
-    assert t.loc[toy.v.setting_id, ["kind", "band"]].tolist() == ["real", "top"] and (t["n_papers"] == toy.n_test).all()
-    assert t.loc[toy.v.setting_id, "d_info"] == pytest.approx(9 / 12) and t.loc[toy.minus.setting_id, "d_info"] == pytest.approx(-2 / 12, abs=1e-5)
+    assert t.loc[toy.v.setting_id, ["kind", "band"]].tolist() == ["real", "top"] and (t["n_papers"] == 8).all()   # the 8 test targets only
+    assert t.loc[toy.v.setting_id, "d_info"] == pytest.approx(7 / 8) and t.loc[toy.minus.setting_id, "d_info"] == pytest.approx(0.0)
     assert t.loc[toy.minus.setting_id, "d_n_names"] < 0 and t["score_run"].unique().tolist() == [str(toy.score.resolve())]
-    # v leads on both S2 and delta Info, -v trails on both: a strong positive correlation, the top condition holds
+    # v leads on z, on S2 and on delta Info, -v trails: a strong positive correlation, the top condition holds
     assert rule["rule"] == {"k_top": 2, "k_top_delta": 1, "min_correlation": 0.5, "delta": "d_info"} and rule["n_settings"] == 4
-    assert rule["spearman"]["d_info"] > 0.5 and rule["top_by_s2"] == [toy.v.setting_id, toy.minus.setting_id]   # real settings only
-    assert rule["top_by_delta"] == [toy.v.setting_id] and rule["top_condition"] and rule["s2_is_selector"]
+    assert rule["spearman_z"]["d_info"] > 0.5 and rule["top_by_s2_z"] == [toy.v.setting_id, toy.minus.setting_id]   # real settings only
+    assert rule["top_by_delta"] == [toy.v.setting_id] and rule["top_condition_z"] and rule["s2_is_selector"] and rule["top_condition_effect"]
     assert rule["reason"] == "rule" and rule["n_real"] == 2 and rule["spread"] > 0.5
-    assert rule["selector"] == {"mode": "score", "metric": "margin_all"} and rule["line"] == "top-2 by S2 contains the top-1 by delta Info: yes"
+    assert rule["selector"] == {"mode": "score", "metric": "margin_all"}
+    assert rule["line"] == "top-2 by S2 (z within the cell) contains the top-1 by delta Info: yes; by the raw S2 effect: yes"
     card = runs.read_run_card(out)
     assert card["proxy"]["s2_is_selector"] and card["settings"]["proxy"] == rule["rule"] and "proxy:" in card["one_line_result"]
     text = (out / "README.md").read_text(encoding="utf-8")
-    assert "## Proxy check" in text and rule["line"] in text and "S2 is the selector" in text
-    assert (out / PROXY_RULE_FILE).exists() and all(not (isinstance(v, float) and math.isnan(v)) for v in rule["spearman"].values())
+    assert "## Proxy check" in text and rule["line"] in text and "S2 is the selector" in text and "s2_z_cell" in text
+    assert (out / PROXY_RULE_FILE).exists() and all(not (isinstance(v, float) and math.isnan(v)) for v in rule["spearman_z"].values())
+    # z comes from the score run's kept settings: a score run whose kept effects are not the ones recomputed on this run's
+    # targets (other papers) is refused, and so is one that kept its settings by another metric than S2
+    kept = json.loads((toy.score / "kept_settings.json").read_text(encoding="utf-8"))
+    other = {**kept, "settings": [{**s, "effect": s["effect"] + 0.25} for s in kept["settings"]]}
+    (toy.score / "kept_settings.json").write_text(json.dumps(other), encoding="utf-8")
+    with pytest.raises(runs.UpstreamError, match="not the score run's"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p0", grid={**GRID, "proxy": RULE})
+    (toy.score / "kept_settings.json").write_text(json.dumps({**kept, "metric": "margin_pos1"}), encoding="utf-8")
+    with pytest.raises(runs.UpstreamError, match="kept them by 'margin_pos1'"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p00", grid={**GRID, "proxy": RULE})
+    (toy.score / "kept_settings.json").write_text(json.dumps(kept), encoding="utf-8")
     # the rule is written out (no default in code): proxy: true is refused; two steer runs are refused; an answers run
     # without a score run is refused
     with pytest.raises(ConfigError, match="write the rule out"):

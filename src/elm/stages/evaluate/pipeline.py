@@ -26,11 +26,11 @@ import pandas as pd
 from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_keys, load_config, load_experiment
-from ..label.results import GROUP_COLUMN, load_labels
+from ..label.results import GROUP_COLUMN, TARGET, load_labels
 from ..split.results import require_split
 from ..steer.results import (ANSWERS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings, run_mode,
                              score_effects)
-from .proxy import S2_METRIC, proxy_outcome, proxy_table, read_rule
+from .proxy import S2_METRIC, check_same_papers, proxy_outcome, proxy_table, read_rule
 from .report import write_run
 from .results import ALL, STAGE, VARIANTS, load_prereg
 from .tables import bin_table, cells_of, group_table, leaking_papers, paper_table, sign_partners, split_labels, tests_table
@@ -71,17 +71,21 @@ def stats_settings(grid: dict | None) -> tuple[dict, dict | None]:
 
 def proxy_check(steer_dir: Path, paper_rows: pd.DataFrame, rule: dict) -> tuple[pd.DataFrame, dict]:
     """proxy.csv and the rule's outcome for an answers run that continued a score run (its ``from_run``):
-    the S2 effects of the settings that run kept are recomputed from its shards, streamed, on the papers of
-    the answers run, and set against the generation deltas of the same papers."""
+    the S2 effects of the settings that run kept are recomputed from its shards, streamed, on the target papers
+    of the answers run (the screens select on targets only), checked against the effects the score run kept
+    (the same papers, proxy.check_same_papers), and set with their z within the cell against the generation
+    deltas of the same papers."""
     ref, score_ref = runs.run_ref(steer_dir), load_from_run(steer_dir)
     if not score_ref:
         raise runs.UpstreamError(f"the proxy check needs a steer run that continued a score run (from_run); {ref} continued none")
     score_dir = upstream.check_upstream(score_ref, None)
     if run_mode(score_dir) != SCORE:
         raise runs.UpstreamError(f"the proxy check needs a score run; {score_ref} is of mode {run_mode(score_dir)!r}")
-    rows = paper_rows[paper_rows["run"] == ref]
+    rows = paper_rows[(paper_rows["run"] == ref) & (paper_rows["group"] == TARGET)]
+    kept = load_kept_settings(score_dir)
     s2 = score_effects(score_dir, [S2_METRIC], paper_ids=set(rows["paper_id"]))
-    table = proxy_table(ref, runs.run_ref(score_dir), rows, load_kept_settings(score_dir), s2)
+    table = proxy_table(ref, runs.run_ref(score_dir), rows, kept, s2)
+    check_same_papers(table, kept)
     return table, proxy_outcome(table, rule)
 
 
