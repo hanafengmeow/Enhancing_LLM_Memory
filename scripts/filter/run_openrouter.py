@@ -1,4 +1,5 @@
-"""Step 1 (filter) via OpenRouter (laptop, no GPU): the same filter on hosted models. Costs money.
+"""Step 1 (filter) via OpenRouter (laptop, no GPU): the old path (the MC modes of the 10/5 runs, one
+question at a time) on hosted models. Costs money; no plan-v3 stage accepts its output.
 
     python scripts/filter/run_openrouter.py --models qwen3-8b qwen3-14b qwen3-32b \
         [--exp config/experiments/<file>.yaml] [--limit N] [--tag TAG] [--run-dir DIR]

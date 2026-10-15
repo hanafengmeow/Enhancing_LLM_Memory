@@ -1,16 +1,16 @@
-"""The two ways the filter stage asks a model: a local model (GPU) or a hosted one (OpenRouter).
+"""The two ways the old filter path asks a model: a local model (GPU) or a hosted one (OpenRouter).
 
 Both answer one MC question (``mc``) or one open question (``open``) and say
-what defines their run (``settings``); the runner in pipeline.py does the rest.
+what defines their run (``settings``); the runner (runner.py, next to this file) does the rest.
 """
 
 from __future__ import annotations
 
-from ...authorship.questions.mc4 import LETTERS4, mc_messages, parse_choice, probs_from_logprobs
-from ...authorship.questions.open import open_messages
-from ...common.config import load_config, model_spec
-from ...llm.chat import render_chat, thinking_of
-from .results import cache_dir
+from ....authorship.questions.mc4 import LETTERS4, mc_messages, parse_choice, probs_from_logprobs
+from ....authorship.questions.open import open_messages
+from ....common.config import load_config, model_spec
+from ....llm.chat import render_chat, thinking_of
+from ..results import cache_dir
 
 
 class LocalBackend:
@@ -21,7 +21,7 @@ class LocalBackend:
 
     def __init__(self, model, tokenizer, hf_id: str | None = None,
                  max_new_tokens: int | None = None):
-        from ...llm.local import generate_greedy, letter_probs  # torch only needed here
+        from ....llm.local import generate_greedy, letter_probs  # torch only needed here
         self._letter_probs = letter_probs
         self._generate = generate_greedy
         self.model = model
@@ -61,7 +61,7 @@ class OpenRouterBackend:
 
     def __init__(self, model_slug: str, mc_max_tokens: int = 5,
                  open_max_tokens: int | None = None, timeout: float = 60):
-        from ...llm import openrouter  # requests only needed here
+        from ....llm import openrouter  # requests only needed here
         self._api = openrouter
         self.model = model_slug
         self.mc_max_tokens = mc_max_tokens
@@ -96,7 +96,7 @@ class OpenRouterBackend:
 
 def check_model_ids(models: list[str]) -> None:
     """Print the OpenRouter ids that look like each requested model; stop on a typo (before any paid call)."""
-    from ...llm import openrouter
+    from ....llm import openrouter
     all_ids = set(openrouter.list_models())
     bad = []
     for m in models:

@@ -1,4 +1,4 @@
-"""End-to-end test of the filter runner (elm.stages.filter.runner) with fake backends.
+"""End-to-end test of the old filter path's runner (elm.stages.filter.old.runner) with fake backends.
 
 No model and no network: a fake backend answers the questions, so we can
 check the shuffles, the jsonl files, resume, the scoring and the grouping.
@@ -13,8 +13,8 @@ import pytest
 
 from elm.authorship.papers import load_candidate_papers
 from elm.common.config import prepared_dir
-from elm.stages.filter.runner import run_filter
-from elm.stages.filter.report import summarize_run
+from elm.stages.filter.old.runner import run_filter
+from elm.stages.filter.old.report import summarize_old
 from elm.stages.filter.results import GROUPS_FILE, MC_FILE, MC_KEYS, OPEN_FILE, OPEN_KEYS
 
 N = 6  # papers used in the test
@@ -101,7 +101,7 @@ def test_oracle_run_resume_and_groups(out_dir):
     assert backend.calls == calls
     assert len(_lines(out_dir / MC_FILE)) == len(mc)
 
-    df, table = summarize_run(out_dir, verbose=False)
+    df, table = summarize_old(out_dir, verbose=False)
     assert (out_dir / GROUPS_FILE).exists()
     groups = dict(zip(df["paper_id"], df["group"]))
     for p in papers:
@@ -122,7 +122,7 @@ def test_always_a_never_knows(out_dir):
     # The correct letter moves between the two shuffles, so a model that
     # always says "A" can never be right both times.
     run_filter(AlwaysABackend(), out_dir, limit=N)
-    df, table = summarize_run(out_dir, verbose=False)
+    df, table = summarize_old(out_dir, verbose=False)
     assert set(df["group"]) == {"does_not_know"}
     assert table.loc["all", "n_knows_but_cant_say"] == 0
     for r in _lines(out_dir / OPEN_FILE):
@@ -176,7 +176,7 @@ def test_strict_split_when_title_is_needed(out_dir):
     papers = load_candidate_papers(limit=N)
     run_filter(TitleNeededBackend(papers, says=set()), out_dir, limit=N,
                modes=["random_field", "same_field_swap", "no_title"])
-    df, table = summarize_run(out_dir, verbose=False)
+    df, table = summarize_old(out_dir, verbose=False)
     assert df["knows"].all()
     # "always A" cannot be right in both shuffles, so the control fails: strict knows
     assert (df["knows_strict"] == True).all()                # noqa: E712
@@ -190,7 +190,7 @@ def test_strict_split_when_title_is_not_needed(out_dir):
     papers = load_candidate_papers(limit=N)
     run_filter(OracleBackend(papers, says=set()), out_dir, limit=N,
                modes=["random_field", "same_field_swap", "no_title"])
-    df, table = summarize_run(out_dir, verbose=False)
+    df, table = summarize_old(out_dir, verbose=False)
     assert df["knows"].all() and not (df["knows_strict"] == True).any()   # noqa: E712
     assert set(df["group"]) == {"knows_but_cant_say"}        # old split is unchanged
     assert set(df["group_strict"]) == {"does_not_know"}
@@ -221,6 +221,6 @@ def test_openrouter_style_answers_keep_provider_and_cache_key(out_dir):
     run_filter(WithProvider(), out_dir, limit=2, modes=["random_field"])
     assert all(r["provider"] == "SomeHost" and r["cache_key"] == "abc" for r in _lines(out_dir / MC_FILE))
     assert all(r["provider"] == "SomeHost" and r["cache_key"] == "def" for r in _lines(out_dir / OPEN_FILE))
-    summarize_run(out_dir, verbose=False)
+    summarize_old(out_dir, verbose=False)
     from elm.common import runs
     assert runs.read_run_card(out_dir)["providers"] == {"SomeHost": 2 * 2 + 2}

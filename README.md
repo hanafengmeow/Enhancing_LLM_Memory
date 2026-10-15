@@ -45,6 +45,7 @@ Enhancing_LLM_Memory/
 │   ├── llm/                 talking to a model: loading, batched generation and scoring, hidden states, steering hook, chat template, OpenRouter
 │   ├── authorship/          the task: papers, questions/, distractors/, metrics/
 │   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer, evaluate
+│   │   └── filter/old/      the old Step 1 path of the 10/5 runs (--old-path only; kept for their byte-for-byte rebuild and OpenRouter)
 │   └── vendor/              code copied from the old team's repo (MIT; never edited)
 └── tests/                   pytest tests, mirroring src/elm/ (no GPU, no paid calls)
 ```

@@ -1,4 +1,4 @@
-"""Paper groups and the per-bin table of a filter run (elm.stages.filter.groups)."""
+"""Paper groups and the per-bin table of an old-path filter run (elm.stages.filter.old.groups)."""
 
 import json
 import math
@@ -8,8 +8,8 @@ import pytest
 
 from elm.authorship.papers import load_candidate_papers
 from elm.common.config import prepared_dir
-from elm.stages.filter.compare import compare_runs
-from elm.stages.filter.groups import bin_table, paper_groups, verdict
+from elm.stages.filter.old.compare import compare_runs
+from elm.stages.filter.old.groups import bin_table, paper_groups, verdict
 from elm.stages.filter.results import BIN_COLUMNS, GROUP_COLUMNS, MC_FILE, OPEN_FILE
 
 pytestmark = pytest.mark.skipif(not (prepared_dir() / "papers_9108.csv").exists(),

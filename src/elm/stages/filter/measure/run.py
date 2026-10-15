@@ -11,9 +11,10 @@ stopped run continues where it was, per kind (a torn last line is dropped and re
 folder with rows, the letter mass of rows already written), so a wrong config fails before the 2-11
 minutes of loading; ``run_measure`` adds the model identity (weights revision, chat-template hash) to the
 settings and asks. A low letter mass stops the run (plan_v3_code.md section 5): the mean of each kind's
-first MASS_CHECK_ORDERS orders below base.yaml label.letter_mass_min raises LowLetterMassError. The old
-one-question-at-a-time runner stays in ../runner.py; the summary of a measure run is report.py next to
-this file; the multiple choice (the tasks per order, the asking, the rows, the early letter-mass check) is mc.py.
+first MASS_CHECK_ORDERS orders below base.yaml label.letter_mass_min raises LowLetterMassError. This is
+the stage's default path; the old one-question-at-a-time runner is ../old/runner.py (--old-path only); the
+summary of a measure run is report.py next to this file; the multiple choice (the tasks per order, the
+asking, the rows, the early letter-mass check) is mc.py.
 """
 
 from __future__ import annotations
@@ -96,7 +97,7 @@ def written_results(out_dir: Path) -> dict[str, int]:
 
 
 def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | None = None, tag: str | None = None,
-                 resume: bool = True, kinds=(MC_KIND_TEAM,), n_orders: int | None = None,
+                 resume: bool = True, kinds: list[str] | None = None, n_orders: int | None = None,
                  batch_size: int | None = None, mc_batch_size: int | None = None, noise_rerun: int | None = 0,
                  noise_batch_size: int | None = None, max_new_tokens: int | None = None,
                  card_fields: dict | None = None, letter_mass_min: float | None = None) -> MeasurePlan:
@@ -108,7 +109,10 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
     mass of rows already written (a run stopped by LowLetterMassError stops again here, before loading).
     ``letter_mass_min``: default base.yaml label.letter_mass_min."""
     cfg = load_config()
-    kinds = list(kinds or [MC_KIND_TEAM])
+    kinds = [MC_KIND_TEAM] if kinds is None else list(kinds)
+    if not kinds:
+        raise ConfigError("no multiple-choice kind named: give at least one (team, team_b, coauthor), or leave "
+                          "the option out for team")
     unknown = [k for k in kinds if k not in KINDS]
     if unknown:
         raise ConfigError(f"unknown multiple-choice kind(s) {unknown}; choose from {list(KINDS)}")
@@ -161,7 +165,7 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
 
 
 def run_measure(model, tokenizer, hf_id: str, run_dir: str | Path | None = None, limit: int | None = None,
-                tag: str | None = None, resume: bool = True, kinds=(MC_KIND_TEAM,), n_orders: int | None = None,
+                tag: str | None = None, resume: bool = True, kinds: list[str] | None = None, n_orders: int | None = None,
                 batch_size: int | None = None, mc_batch_size: int | None = None, noise_rerun: int | None = 0,
                 noise_batch_size: int | None = None, max_new_tokens: int | None = None,
                 card_fields: dict | None = None, letter_mass_min: float | None = None,

@@ -1,5 +1,5 @@
-"""Writing a filter run folder (elm.stages.filter.report) and the finished-run guard (the refactor
-guard, the byte-for-byte rebuild of the real Qwen3-32B run, is in test_pipeline.py)."""
+"""Writing an old-path filter run folder (elm.stages.filter.old.report) and the finished-run guard (the refactor
+guard, the byte-for-byte rebuild of the real Qwen3-32B run, is in ../test_pipeline.py)."""
 
 import tempfile
 from pathlib import Path
@@ -8,8 +8,8 @@ import pytest
 
 from elm.common import runs
 from elm.common.config import prepared_dir
-from elm.stages.filter.runner import run_filter
-from elm.stages.filter.report import summarize_run
+from elm.stages.filter.old.runner import run_filter
+from elm.stages.filter.old.report import summarize_old
 from elm.stages.filter.results import BINS_FILE, GROUPS_FILE
 
 pytestmark = pytest.mark.skipif(not (prepared_dir() / "papers_9108.csv").exists(),
@@ -38,7 +38,7 @@ def test_run_folder_gets_card_and_readme(out_dir):
     assert card["status"] == "started" and card["settings"]["limit"] == 4
     assert card["git_commit"] is None or isinstance(card["git_commit"], str)
 
-    summarize_run(out_dir, verbose=False)
+    summarize_old(out_dir, verbose=False)
     card = runs.read_run_card(out_dir)
     assert card["n_papers"] == 4 and card["mc_modes"] == ["random_field", "no_title"]
     assert card["requests"] == {"ok": 4 * 2 * 2 + 4, "failed_or_not_run": 0, "expected": 4 * 2 * 2 + 4}
@@ -58,12 +58,12 @@ def test_a_finished_run_under_data_runs_is_refused_before_anything_is_written(tm
     run = tmp_dir / "runs" / "filter" / "2026-10-14_fake-always-a_smoke2"
     run.mkdir(parents=True)
     run_filter(AlwaysABackend(), run, limit=2, modes=["random_field"])
-    summarize_run(run, verbose=False)                                       # finishes it: status complete
+    summarize_old(run, verbose=False)                                       # finishes it: status complete
     assert runs.read_run_card(run)["status"] == "complete"
     before = {n: (run / n).stat().st_mtime_ns for n in (GROUPS_FILE, BINS_FILE, runs.RUN_CARD)}
     with pytest.raises(runs.FinishedRunError, match="never rewritten"):
-        summarize_run(run, verbose=False)
+        summarize_old(run, verbose=False)
     with pytest.raises(runs.FinishedRunError):
         run_filter(AlwaysABackend(), run, limit=2, modes=["random_field", "no_title"])   # no new mode either
     assert {n: (run / n).stat().st_mtime_ns for n in before} == before
-    summarize_run(run, write=False, verbose=False)                          # reading it is fine
+    summarize_old(run, write=False, verbose=False)                          # reading it is fine

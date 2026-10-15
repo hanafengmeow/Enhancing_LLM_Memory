@@ -1,4 +1,4 @@
-"""Scoring a filter run: per-paper groups and the per-bin table (pandas only, no model).
+"""Scoring an old-path filter run: per-paper groups and the per-bin table (pandas only, no model).
 
 Reads a run folder's ``mc_results.jsonl`` and ``open_results.jsonl`` and joins
 them with the prepared paper list.
@@ -19,12 +19,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...authorship.distractors import COLLABORATOR_SWAP, RANDOM_FIELD, SAME_FIELD_SWAP
-from ...authorship.papers import PAPERS_FILE
-from ...authorship.questions.mc4_no_title import MODE as NO_TITLE
-from ...common.config import load_config, prepared_dir
-from ...common.files import read_jsonl
-from .results import MC_FILE, OPEN_FILE
+from ....authorship.distractors import COLLABORATOR_SWAP, RANDOM_FIELD, SAME_FIELD_SWAP
+from ....authorship.papers import PAPERS_FILE
+from ....authorship.questions.mc4_no_title import MODE as NO_TITLE
+from ....common.config import load_config, prepared_dir
+from ....common.files import read_jsonl
+from ..results import MC_FILE, OPEN_FILE
 
 # short tag used in column names -> mode
 MODE_TAGS = {"v1": RANDOM_FIELD, "v2": SAME_FIELD_SWAP, "no_title": NO_TITLE, "collab": COLLABORATOR_SWAP}

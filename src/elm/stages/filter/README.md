@@ -3,10 +3,14 @@
 ## What it does
 
 Two paths, one run folder format. **The measure path** (plan v3 step 1, `measure/run.py`, `measure/mc.py` (the multiple-choice orders and the letter-mass stop) and
-`measure/report.py`; chosen by `--kinds` or `grid.kinds` in the experiment file) is the one the
-label, gap and later stages read.
-**The old path** (`runner.py`, `backends.py`; no `--kinds`) is the Step 1 of the 10/5 runs and stays
-for comparison with them.
+`measure/report.py`) is the default and the one the label, gap and later stages read.
+**The old path** (the folder `old/`: `runner.py`, `backends.py`, `groups.py`, `report.py`,
+`compare.py`) is the Step 1 of the 10/5 runs. It runs only with `--old-path` (`run_openrouter.py` runs
+nothing else) and stays only so those runs' summaries still rebuild byte for byte and the OpenRouter
+runs can be repeated; no plan-v3 stage accepts its output (the label stage refuses its multiple-choice
+rows). Each path refuses the other's options, so an old-path experiment file never runs the measure path
+by mistake. `pipeline.py` holds the entry points of the scripts and picks the summary of a run by its
+run card.
 
 ### The measure path (plan v3)
 
@@ -50,7 +54,7 @@ order, shuffle 1 = a seeded order in which the correct letter moves; `no_title` 
 group: **knows_but_cant_say** (MC right in both shuffles, open answer mostly wrong, HR2 > 0.5),
 **knows_and_says**, **does_not_know**. "MC right" means `random_field`; the **strict** rule also
 needs the `no_title` control NOT right in both shuffles; `knows_hard` counts the papers that pass
-`collaborator_swap`. Two backends (backends.py): a **local** model (the letter is the argmax of the
+`collaborator_swap`. Two backends (old/backends.py): a **local** model (the letter is the argmax of the
 next-token probability of A/B/C/D) or a hosted model through **OpenRouter** (the letter is read from
 the text; letter probabilities from first-token logprobs when the provider returns them).
 
@@ -177,12 +181,13 @@ the true list as D, so `correct_label` = D; `probs` {A 0.05, B 0.10, C 0.15, D 0
 
 ## How to run
 
-**Measure path (GPU, plan v3; the results every later stage reuses, see experiments.md).**
+**Measure path (GPU, plan v3, the default; the results every later stage reuses, see experiments.md).**
 On the cluster through `scripts/cluster/submit.sh` (docs/cluster.md), or on any GPU machine:
 
 ```bash
 python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure   # smoke test (Qwen3-32B), own folder
 python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml                                # all 9,108 papers
+python scripts/filter/run_local.py --limit 5 --tag smoke-team                                                     # without an experiment file: kind team, base.yaml defaults
 ```
 
 The experiment file sets `grid.kinds` (`[team, team_b, coauthor]`), `grid.orders` (4), the batch sizes
@@ -191,15 +196,17 @@ and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); every one of t
 is refused, never read as "default"; `--noise-rerun 0` means no re-run). The smoke test prints the mean
 letter mass of each kind; a mean below 0.5 over a kind's first orders stops the run.
 
-**Old path, local model (GPU).**
+**Old path, local model (GPU; only for the record of the 10/5 runs, about 7.5 h for all papers).**
 
 ```bash
-python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter   # smoke test (Qwen3-32B), own folder
-python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml                                # all 9,108 papers (81,972 model calls)
-python scripts/filter/run_local.py --model qwen3-8b --mc-modes random_field no_title                                # without an experiment file
+python scripts/filter/run_local.py --old-path --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter   # smoke test (Qwen3-32B), own folder
+python scripts/filter/run_local.py --old-path --exp config/experiments/filter_cluster_full.yaml                                # all 9,108 papers (81,972 model calls)
+python scripts/filter/run_local.py --old-path --model qwen3-8b --mc-modes random_field no_title                                # without an experiment file
 ```
 
-Models are named by their key in `config/models.yaml`; flags override the experiment file.
+Without `--old-path`, `--mc-modes`, `--n-shuffles` and an experiment file with `grid.mc_modes` are
+refused (they belong to the old path); with it, the measure options are refused. Models are named by
+their key in `config/models.yaml`; flags override the experiment file.
 
 Both paths write one line per answer and can be resumed: run the same command again and it skips
 what is done. The run is summarised at the end (`scripts/filter/summarize.py` does that alone for a
@@ -236,4 +243,4 @@ requests; on rate limits (HTTP 429) the script waits and retries.
   do not trust such a run.
 
 **Compare old-path runs** (any time, CPU): `.venv/bin/python scripts/filter/compare_models.py [--name NAME]`
-(a measure run is left out of the comparison: it has no groups).
+(old/compare.py; a measure run is left out of the comparison: it has no groups).

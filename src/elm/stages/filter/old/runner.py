@@ -1,4 +1,5 @@
-"""The resumable runner of the filter stage: which questions to ask, asking them, one JSON line per answer.
+"""The resumable runner of the old filter path (the 10/5 runs; scripts/filter/run_local.py --old-path and
+run_openrouter.py): which questions to ask, asking them, one JSON line per answer.
 
 For every candidate paper (data/prepared/) the model gets
   * one 4-option MC question per MC mode, each ``filter.n_shuffles`` times
@@ -19,15 +20,15 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from ...authorship.metrics.recall import Scorer
-from ...authorship.papers import PAPERS_FILE, load_candidate_papers
-from ...authorship.questions import mc_question_text, mc4, mc4_no_title, open as open_question
-from ...authorship.questions.mc4 import LETTERS4, shuffle_order
-from ...common import runs
-from ...common.config import load_config, prepared_dir, prompt_path
-from ...common.files import nan_to_none, read_jsonl, sha256_file
-from ..prepare.results import load_mc_items
-from .results import MC_FILE, OPEN_FILE, STAGE
+from ....authorship.metrics.recall import Scorer
+from ....authorship.papers import PAPERS_FILE, load_candidate_papers
+from ....authorship.questions import mc_question_text, mc4, mc4_no_title, open as open_question
+from ....authorship.questions.mc4 import LETTERS4, shuffle_order
+from ....common import runs
+from ....common.config import load_config, prepared_dir, prompt_path
+from ....common.files import nan_to_none, read_jsonl, sha256_file
+from ...prepare.results import load_mc_items
+from ..results import MC_FILE, OPEN_FILE, STAGE
 
 # The prompt files that define a filter run (their sha256 is part of the settings).
 PROMPT_FILES = (open_question.PROMPT_FILE, mc4.PROMPT_FILE, mc4_no_title.PROMPT_FILE)
@@ -170,7 +171,7 @@ def run_filter(backend, run_dir: str | Path | None = None, limit: int | None = N
             for task in tqdm(tasks, desc=f"filter {backend.name}"):
                 handle(task, call(task), f_mc, f_open)
         elif tasks:
-            from ...llm.openrouter import run_many
+            from ....llm.openrouter import run_many
             # The first request runs alone: a wrong key, no credit or a wrong
             # model id stops the run here with one clear error.
             handle(tasks[0], call(tasks[0]), f_mc, f_open)
