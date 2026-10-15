@@ -1,0 +1,53 @@
+# Analysis plan: what we look at in each run, and what it showed
+
+Decided with the user on 2026-10-15. One entry per analysis: the question, why it matters (which decision or
+claim it informs), the runs it reads, how it is computed, where its output goes, its state and its conclusion.
+The conclusion is written here, under its entry, with numbers, the run id and the label verified (computed from
+a run) or inferred; a conclusion that changes a research decision also gets a line in docs/decisions.md.
+
+- Code: src/elm/stages/analysis/ (one file per category: open_answers.py, mc.py, later steering.py); it reads
+  other stages only through their results.py.
+- Command: `.venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_<name>.yaml`
+- Output: data/runs/analysis/<date>_<model>_<name>/ (one csv per entry id, examples.md with raw answers,
+  README.md, run.json with the runs read and their sha256).
+
+States: planned, done (output exists), concluded (conclusion written below).
+
+## A. The research goal: how much the model holds but cannot say
+
+| Id | Question | Why | Reads | How | State |
+|---|---|---|---|---|---|
+| A1 | Per citation bin: the share of papers with at least one true author named (M >= 1), and the shares of R0 (M = 0), R1 (M >= 1, HR2 > 0.5), R2 (HR2 <= 0.5); mean M, H, U, Info, Truth | the long-tail baseline of the original weights: the "cannot say" papers are the ones steering must help | Step 1 open answers | panel columns per paper, grouped by `citation_bin` and overall | planned |
+| A2 | The same papers answered through OpenRouter on 10/5 (data/runs/filter/2026-10-05_qwen3-32b_full/): the share with the same recall level, the share with identical text, the transition table R0/R1/R2 (10/5) x R0/R1/R2 (today) | whether the OpenRouter numbers (split v1, earlier team reports) can still be quoted; the 10/8 trial on 100 papers gave 11% identical text and 91% the same strict group | today's run and the 10/5 run | join on paper_id | planned |
+
+## B. What the model does when it does not know
+
+| Id | Question | Why | Reads | How | State |
+|---|---|---|---|---|---|
+| B1 | Refusals vs made-up names: the share of answers per `parse_class`; the mean number of names; per bin | the baseline for the rival explanation "steering only makes the model name more people" | Step 1 open answers | `parse_class`, `n_names` | planned |
+| B2 | The made-up names written most often across papers (e.g. 10/5, paper e7f41e22: "James A. Hamilton; Sarah L. Thompson; Michael R. Johnson" for a team of 11 Dutch authors) | default names are an artifact a steering vector could push toward | Step 1 open answers | count `hallucinated` names over papers; top 50 with the number of papers | planned |
+| B3 | Near misses: a made-up name whose surname is a true author's surname with another initial or first name | evidence of a stored but blurred memory, the phenomenon the project is about | Step 1 open answers | surname of each `hallucinated` name against the surnames of `unretrieved`; per bin | planned |
+| B4 | Where the true authors appear: the share whose first name is the first true author (`fa1`) vs any true author (`first_is_any_true`); the position of each matched name in the model's list and in the true list | whether recall starts from the first author (asked by the user, 2026-10-13) | Step 1 open answers | `fa1`, `first_is_any_true`, `names`, `matched` | planned |
+
+## C. Data quality of Step 1
+
+| Id | Question | Why | Reads | How | State |
+|---|---|---|---|---|---|
+| C1 | The share of answers cut at 96 tokens, per team size (1, 2-3, 4-8, 9-20 authors) | if large teams are cut, Info is underestimated for them and max_new_tokens should grow | Step 1 open answers | `finish_reason`, `n_tokens`, `n_authors` | planned |
+| C2 | The share of answers that end with the end-of-turn token | the open point "are the stop ids right" (HANDOFF) | Step 1 open answers | `finish_reason` | planned |
+| C3 | Batched vs one at a time: the share of the 400 re-answered papers whose text changed, and whether their recall level changed | whether batch 16 changes answers (the A100 run has the noise re-run; the H200 speed test checks the H200) | open_results_noise.jsonl | `changed`; recall level of both texts | planned |
+
+## D. Recognition (the multiple choice) and the groups
+
+| Id | Question | Why | Reads | How | State |
+|---|---|---|---|---|---|
+| D1 | Per bin: the share of papers passing the team question (a >= 3 of 4 orders, a = 4), and the mean probability of the true option | how much the model recognises in the long tail | Step 1 multiple choice | per paper over the 4 orders | planned |
+| D2 | Letter bias: the share of each chosen letter over all orders, and the accuracy per position of the true list | a model that prefers a letter passes some orders by chance | Step 1 multiple choice | `chosen`, `correct_label` | planned |
+| D3 | team vs team_b on the 500 sampled papers: agreement of pass/fail, kappa | how far "recognised" depends on the false lists drawn | Step 1 multiple choice | per paper, both kinds | planned |
+| D4 | The target group: papers that pass the multiple choice and cannot say the authors (R0 or R1), per bin, with examples | the size of the population steering works on | open answers and multiple choice | the label stage's rule (plan_v3.md 1.3-1.5) | planned |
+
+## E. Steering (later)
+
+Planned when the first steer run exists (the pilot, config/experiments/steer_v3_pilot.yaml): per setting the
+change of M, H, Info and the number of names on target, control and guard papers, against the random and
+shuffled controls; the papers that changed most, with their answers before and after.
