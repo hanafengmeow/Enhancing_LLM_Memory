@@ -25,10 +25,10 @@ def test_setting_ids_and_round_trip():
     assert s.setting_id == "real-c1-mean-L28-a0.08-p1gen-plus" and s.cell == (28, 0.08, "p1_and_generated") and not s.is_control
     assert Setting("random", "none", "none", 7, 28, 0.08, "p1_and_generated", 1).setting_id == "random-s7-L28-a0.08-p1gen-plus"
     assert Setting("shuffled", "c1", "mean", 3, 28, 0.08, "all", -1).setting_id == "shuffled-c1-s3-L28-a0.08-all-minus"
-    assert Setting("real", "c2", "pca", 0, 4, 0.1234567, "generated", 1).setting_id == "real-c2-pca-L4-a0.1235-gen-plus"   # the old name maps
+    assert Setting("real", "c2", "pca", 0, 4, 0.1234567, "generated_only", 1).setting_id == "real-c2-pca-L4-a0.1235-gen-plus"
     assert Setting.from_dict(s.to_dict()) == s and s.to_dict()["setting_id"] == s.setting_id
     assert st.baseline_dict()["setting_id"] == BASELINE and st.baseline_dict()["layer"] == -1
-    for bad in (dict(kind="other"), dict(sign=2), dict(position="everywhere")):
+    for bad in (dict(kind="other"), dict(sign=2), dict(position="everywhere"), dict(position="generated")):   # the pre-v3 name is refused
         with pytest.raises(ValueError):
             Setting(**{**dict(kind="real", method="c1", aggregation="mean", seed=0, layer=1, alpha=0.1, position="all", sign=1), **bad})
 

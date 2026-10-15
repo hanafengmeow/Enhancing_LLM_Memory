@@ -5,7 +5,8 @@ Positions are content positions: the index of a token among the real tokens of i
 ``position_ids`` every decoder layer receives (``generate`` derives them from the attention mask, so left
 padding does not shift them; llm/batching.py does the same for our own forward passes). The push is
 added where ``position_ids >= start``, so a prefill, a decode step, a teacher-forced pass and a cached
-suffix pass (llm/scoring.py) all steer exactly the same tokens. A layer call without ``position_ids``
+suffix pass (llm/scoring.py) all steer exactly the same tokens. The start is fixed when the hook is made,
+from the prompt lengths (and the assistant turn) of the batch's rows; a layer call without ``position_ids``
 (another transformers version) raises instead of guessing them.
 """
 
@@ -22,12 +23,10 @@ import torch
 #   all               every token, the question included
 POSITION_MODES = ("p1_and_generated", "assistant_turn", "generated_only", "all")
 DEFAULT_MODE = "p1_and_generated"
-LEGACY_MODES = {"generated": "generated_only"}     # the name the steer stage used before plan v3
 
 
 def mode_name(mode: str) -> str:
-    """A position mode checked (the old name "generated" is accepted and mapped)."""
-    mode = LEGACY_MODES.get(mode, mode)
+    """A position mode, checked: one of POSITION_MODES (ValueError otherwise)."""
     if mode not in POSITION_MODES:
         raise ValueError(f"positions must be one of {POSITION_MODES}, got {mode!r}")
     return mode
@@ -84,21 +83,14 @@ class Steer:
 
 class SteeringHook:
     """Add ``alpha_abs[i] * vectors[i]`` to row i of the output of ``model.model.layers[layer]`` at every
-    token whose content position is >= the start of ``mode`` (see ``start_positions``).
-
-    ``prompt_len`` (int or per row) fixes the start. Without it (the pre-v3 callers, which pass
-    ``positions=`` and ``alpha=``), the start is inferred from each pass that begins a sequence (a pass
-    that contains position 0: a prefill or a teacher-forced pass) and kept for the decode steps that
-    follow; a cached or continued pass then needs ``prompt_len``. Call ``.remove()`` when done, or use
-    it as a context manager.
+    token whose content position is >= the start of ``mode`` (see ``start_positions``): ``prompt_len`` (int
+    or per row) fixes it for every mode but ``all``, ``assistant_start`` for ``assistant_turn``; a mode
+    whose start cannot be fixed is refused when the hook is made. Call ``.remove()`` when done, or use it as
+    a context manager.
     """
 
     def __init__(self, model, layer: int, vectors: torch.Tensor, alpha_abs=1.0, mode: str = DEFAULT_MODE,
-                 prompt_len=None, assistant_start=None, *, positions: str | None = None, alpha=None):
-        if positions is not None:          # the old keyword for mode
-            mode = positions
-        if alpha is not None:              # the old keyword for alpha_abs (always the absolute multiplier)
-            alpha_abs = alpha
+                 prompt_len=None, assistant_start=None):
         self.mode = mode_name(mode)
         v = torch.as_tensor(vectors).detach().float()
         if v.dim() == 1:
@@ -109,9 +101,7 @@ class SteeringHook:
         if a.numel() not in (1, v.shape[0]) and v.shape[0] != 1:
             raise ValueError(f"alpha_abs has {a.numel()} values for {v.shape[0]} vectors")
         self.push = a[:, None] * v                                   # [B or 1, d] float32
-        fixed = self.mode == "all" or prompt_len is not None or assistant_start is not None
-        self.start = start_positions(self.mode, prompt_len, assistant_start).reshape(-1) if fixed else None
-        self._inferred: torch.Tensor | None = None
+        self.start = start_positions(self.mode, prompt_len, assistant_start).reshape(-1)
         self._push_on: dict[tuple, torch.Tensor] = {}
         self.handle = model.model.layers[layer].register_forward_hook(self._hook, with_kwargs=True)
 
@@ -120,7 +110,7 @@ class SteeringHook:
     def _hook(self, module, args, kwargs, output):
         hidden = output[0] if isinstance(output, tuple) else output     # [B, T, d]
         pos = self._content_positions(kwargs, hidden)                   # [B or 1, T]
-        start = self._start_for(pos).to(pos.device).reshape(-1, 1)      # [B or 1, 1]
+        start = self.start.to(pos.device).reshape(-1, 1)                # [B or 1, 1]
         push = self._push_for(hidden)                                   # [B or 1, 1, d]
         if push.shape[0] not in (1, hidden.shape[0]):
             raise ValueError(f"{push.shape[0]} vectors for a batch of {hidden.shape[0]} rows")
@@ -141,16 +131,6 @@ class SteeringHook:
                                f"layer kwargs {sorted(kwargs)}): the steering hook needs them to find each row's content "
                                "positions; pin a transformers version whose decoder layers take position_ids")
         return pos.to(hidden.device)
-
-    def _start_for(self, pos: torch.Tensor) -> torch.Tensor:
-        if self.start is not None:
-            return self.start
-        if bool((pos.min(dim=1).values == 0).all()):       # a pass that begins the sequence(s)
-            self._inferred = start_positions(self.mode, prompt_len=pos.max(dim=1).values + 1).reshape(-1)
-        elif self._inferred is None:
-            raise ValueError("the first pass under this hook must begin a sequence; give prompt_len for a "
-                             "cached or continued pass")
-        return self._inferred
 
     def _push_for(self, hidden: torch.Tensor) -> torch.Tensor:
         key = (hidden.device, hidden.dtype)
