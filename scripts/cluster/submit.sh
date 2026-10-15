@@ -16,13 +16,15 @@
 #                an A100 with 80 GB, which Qwen3-32B also fits); the job log names it
 #   --name NAME  job name and log name (default: <stage>_<script>, e.g. filter_run_local)
 #   --mail       e-mail to $USER@northeastern.edu when the job ends or fails
-#   --no-sync    do not bring the clone up to date first: the job runs the clone's current commit (needed while
-#                a job of the old kind, which runs the clone's own code, is queued or running: the sync refuses)
+#   --no-sync    do not bring the clone up to date first: the job runs the clone's current commit
 #   --dry-run    print the sbatch command(s) instead of submitting (no sync)
 #
-# First the clone is brought up to date (push_results.py --sync: results not on GitHub yet are committed and
-# pushed, the laptop's new commits are pulled; when only the push fails, the code is still GitHub's and the job is
-# submitted, and the next sync pushes the results). The job then runs exactly the clone's commit at this moment
+# First the clone is brought up to date with plain git only (a login node never runs our Python: user, 2026-10-15,
+# after the login node killed push_results.py --sync three times): git fetch; refuse while code files or complete
+# run folders are uncommitted (the Python publish that commits runs is job.sh's end, the laptop, or the CPU job
+# scripts/cluster/sync.sh); push the clone's own commits (results committed by jobs); pull GitHub's new commits as a
+# fast-forward. Refused when both sides have new commits (a rebase: sync.sh); when only the push fails, the code is
+# still GitHub's, the job is submitted and the results wait. The job then runs exactly the clone's commit at this moment
 # (ELM_HEAD; its last code commit is ELM_COMMIT): job.sh makes a snapshot of it, ~/elm_jobs/<job id> (a git
 # worktree without data/), runs python there and writes the results into this clone's data/, so later pulls
 # never change a queued or running job. <script.py> is relative to the project root, e.g.
@@ -75,19 +77,50 @@ source "$PROJECT/scripts/cluster/env.sh"
 mkdir -p "$ELM_LOGS"
 [ -n "$NAME" ] || NAME=$(echo "$SCRIPT" | sed -E 's#^(\./)?scripts/##; s#\.py$##; s#/#_#g')
 
-if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
-  # Exit 3 (NOT_PUSHED): the fetch and the rebase worked and only the push failed, so the clone holds GitHub's
-  # code and the job may run it; the results wait in the clone for the next sync. Anything else: stop.
-  SYNC_RC=0
-  python "$PROJECT/scripts/cluster/push_results.py" --sync || SYNC_RC=$?
-  case "$SYNC_RC" in
-    0) ;;
-    3) echo "submit.sh: the results are not on GitHub yet (above), but the clone has GitHub's code: submitting; the next sync pushes them" >&2 ;;
-    *) echo "submit.sh: the clone could not be brought up to date (above); nothing was submitted." >&2; exit 1 ;;
-  esac
-fi
 CHANGED=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)   # .nfs* = a file NFS keeps after a delete, not code
 [ -z "$CHANGED" ] || { echo "submit.sh: code files in $PROJECT differ from its commit (code is changed on the laptop and pulled): $CHANGED" >&2; exit 1; }
+if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
+  sync_results_sh="$PROJECT/scripts/cluster/sync.sh"
+  refuse() { echo "submit.sh: $*" >&2; echo "submit.sh: nothing was submitted." >&2; exit 1; }
+  git -C "$PROJECT" fetch -q origin main || refuse "git fetch origin main failed (above): GitHub's code could not reach the clone."
+  # data/INDEX.md is rebuilt from the run.json files by every publish (common/index.py); a running job rewrites it in
+  # the clone with each run card, and that copy would make the fast-forward refuse: put the committed one back.
+  if [ -n "$(git -C "$PROJECT" status --porcelain --untracked-files=no -- data/INDEX.md)" ]; then
+    git -C "$PROJECT" checkout -q -- data/INDEX.md
+    echo "submit.sh: data/INDEX.md was rewritten by a running job; the committed one is back (every publish rebuilds it)"
+  fi
+  # Uncommitted result files: a run a job is still writing (its run.json not "complete") is fine; a complete run that
+  # no job committed (its publish failed) needs the Python publish, which never runs here.
+  COMPLETE=(); WRITING=()
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    f=${line:3}; d=$(dirname "$f"); card=""
+    while [ "$d" != "data/runs" ] && [ "$d" != "." ] && [ "$d" != "/" ]; do
+      [ ! -f "$PROJECT/$d/run.json" ] || { card="$PROJECT/$d/run.json"; break; }
+      d=$(dirname "$d")
+    done
+    if [ -n "$card" ] && grep -q '"status": *"complete"' "$card"; then COMPLETE+=("$d"); else WRITING+=("${d#data/runs/}"); fi
+  done < <(git -C "$PROJECT" status --porcelain --untracked-files=all -- data/runs | grep -v '/\.nfs[0-9a-f]*$' || true)
+  unique() { printf '%s\n' "$@" | sort -u | tr '\n' ' '; }
+  [ "${#COMPLETE[@]}" -eq 0 ] || refuse "complete runs in $PROJECT are not committed: $(unique "${COMPLETE[@]}")(a job's publish failed). A login node never runs our Python, so submit.sh cannot commit them: run $sync_results_sh (a CPU job that commits every complete run, rebases onto GitHub and pushes; log in \$ELM_LOGS/sync_<jobid>.log), wait for it, then submit again."
+  [ "${#WRITING[@]}" -eq 0 ] || echo "submit.sh: runs still being written by jobs, not committed (fine): $(unique "${WRITING[@]}")"
+  AHEAD=$(git -C "$PROJECT" rev-list --count origin/main..HEAD)
+  BEHIND=$(git -C "$PROJECT" rev-list --count HEAD..origin/main)
+  if [ "$AHEAD" -gt 0 ]; then
+    # commits made by jobs here (results) and never pushed: a plain push, if a fast-forward
+    if git -C "$PROJECT" push -q origin main; then
+      echo "submit.sh: pushed $AHEAD commit(s) of this clone to GitHub"
+    elif [ "$BEHIND" -gt 0 ]; then
+      refuse "the clone has $AHEAD commit(s) that are not on GitHub (results committed by jobs) and GitHub has $BEHIND new commit(s): the push was rejected (above) and only a rebase joins them, which never runs on a login node: run $sync_results_sh (a CPU job: commit, rebase, push), wait for it, then submit again."
+    else
+      echo "submit.sh: NOT pushed (above): $AHEAD commit(s) of this clone wait for the next submit.sh or $sync_results_sh; the clone has GitHub's code: submitting" >&2
+    fi
+  fi
+  if [ "$BEHIND" -gt 0 ]; then
+    git -C "$PROJECT" pull -q --ff-only origin main || refuse "git pull --ff-only origin main failed (above): GitHub's $BEHIND new commit(s) could not be brought in."
+    echo "submit.sh: pulled $BEHIND commit(s) from GitHub; the clone is at $(git -C "$PROJECT" rev-parse --short HEAD)"
+  fi
+fi
 COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- $ELM_CODE_PATHS)   # the last code commit: on GitHub, never rebased
 HEAD_COMMIT=$(git -C "$PROJECT" rev-parse HEAD)   # what the job's snapshot holds: this code, and the docs as they are now
 mkdir -p "$ELM_JOBS"

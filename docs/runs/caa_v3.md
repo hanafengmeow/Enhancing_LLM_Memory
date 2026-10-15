@@ -117,7 +117,8 @@ runs, reported per bin. Each command is shown to the user before it is submitted
 
 - The config file is shown to the user before `submit.sh` (experiments.md); never cancel a running job.
 - Every run folder is written in the cluster's clone (home, never purged); the job commits and pushes it, or the
-  next submit.sh does (docs/cluster.md e). GitHub refuses files over 100 MB: push_results.py leaves files over
+  next submit.sh does with plain git, or scripts/cluster/sync.sh as a CPU job (docs/cluster.md e; a login node never
+  runs our Python). GitHub refuses files over 100 MB: push_results.py leaves files over
   95 MB out of the commit and lists them (they stay in the clone). The score shards of segment 4 can exceed that
   (HANDOFF open point): decide how they are stored before segment 4.
 - Each job runs its own snapshot of the commit it was submitted from (docs/cluster.md d), so a job can be submitted

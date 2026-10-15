@@ -74,20 +74,23 @@ class FakeCluster:
         return {"ELM_HEAD": sh(self.clone, "rev-parse", "HEAD"),
                 "ELM_COMMIT": sh(self.clone, "log", "-1", "--format=%H", "--", *CODE_PATHS.split())}
 
-    def push_from_laptop(self, path: str, text: str) -> str:
+    def push_from_laptop(self, path: str, text: str, pull: bool = True) -> str:
         """A laptop commits ``text`` into ``path`` and pushes it; the clone then pulls it (what submit.sh's sync
-        does). Returns the new commit."""
+        does; ``pull=False`` leaves that to the test). Returns the new commit."""
         laptop = self.root / "laptop"
         if not laptop.exists():
             subprocess.run(["git", "clone", "-q", str(self.remote), str(laptop)], check=True)
             sh(laptop, "config", "user.name", "Test User")
             sh(laptop, "config", "user.email", "test@example.com")
         sh(laptop, "pull", "-q", "--rebase", "origin", "main")
+        (laptop / path).parent.mkdir(parents=True, exist_ok=True)
         (laptop / path).write_text(text, encoding="utf-8")
-        sh(laptop, "commit", "-q", "-am", f"new code: {path}")
+        sh(laptop, "add", "--", path)
+        sh(laptop, "commit", "-q", "-m", f"new code: {path}")
         sh(laptop, "push", "-q", "origin", "main")
-        sh(self.clone, "pull", "-q", "--rebase", "origin", "main")
-        return sh(self.clone, "rev-parse", "HEAD")
+        if pull:
+            sh(self.clone, "pull", "-q", "--rebase", "origin", "main")
+        return sh(self.clone if pull else laptop, "rev-parse", "HEAD")
 
     def snapshot(self, key: str) -> Path:
         """The code snapshot of job (or array) ``key``."""
@@ -98,8 +101,14 @@ class FakeCluster:
         return subprocess.run([shutil.which("bash") or "bash", str(self.clone / script), *args], cwd=self.clone,
                               env=env, capture_output=True, text=True, timeout=300)
 
+    def python_records_calls(self) -> None:
+        """The environment's python becomes a stand-in that records its call in ``calls()`` and fails: for the
+        checks that a script runs no Python at all (submit.sh on a login node)."""
+        executable(self.store / "envs" / "elm" / "bin" / "python",
+                   '#!/bin/sh\necho "python $*" >> "$STUB_LOG"\nexit 1\n')
+
     def calls(self) -> list[str]:
-        """The calls of the stand-in scancel and sbatch, in order."""
+        """The calls of the stand-in scancel, sbatch and (python_records_calls) python, in order."""
         return self.stub_log.read_text(encoding="utf-8").splitlines() if self.stub_log.exists() else []
 
     def git(self, *args: str) -> str:

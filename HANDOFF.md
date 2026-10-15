@@ -19,6 +19,13 @@
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
+- 2026-10-15, a login node never runs our Python (user): push_results.py --sync was killed there three times (exit 137
+  within 40 s). On the laptop the sync is light (the Python process 25 MB; the whole sync peaks at 149 MB inside
+  git's push of a 216 MB + 81 MB run, 5 s; nothing to push: 0.45 s, 85 MB), so the kill is the login node's limit on
+  git's work over big result blobs, not an import. submit.sh now syncs with plain git only (fetch, refuse on
+  uncommitted code or complete runs nobody committed, push the clone's commits, fast-forward; refuse when both sides
+  have new commits); the Python publish runs in job.sh, on the laptop, or as a CPU job: scripts/cluster/sync.sh. The
+  publish lock names its holder (pid, host) and a dead holder's lock on the same host is taken over at once.
 - 2026-10-15, the steering pilot's vector sources are coded (not committed yet): the vectors stage takes
   `papers.group_column` (group = every build target of the split; group_tight = only those that are targets under
   the tightened rule in the split's own label run, a subset) and `papers.bins` (all, or a list of prepare.bins);
@@ -64,8 +71,6 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
 (ITI, retrieve-vs-fabricate, BiPO, literature, writing incl. D3 due Wed 10/14 23:59, research skills, admin).
 
 ## Open points
-- push_results.py --sync is killed on the login node (exit 137, three times on 2026-10-15): too heavy for the login-node
-  limits (it imports the package); until it is made light or run as a CPU job, pull with plain git and submit with --no-sync.
 - The generated README.md of the three finished filter runs still names the old scripts (`elm.step1_filter`); finished runs are never edited.
 - gap has not met a real model yet; expect small fixes at its first run.
 - Co-authors: 4 first authors (big physics collaborations, e.g. Semantic Scholar id 10303357) are not fetched: a page

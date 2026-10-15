@@ -19,7 +19,7 @@ The rules are in .claude/rules/cluster.md; read it first. This file is the proce
 - Avoid `du` on the model cache or the environment from the login node: on the network file system it can hang the terminal (2026-10-14). Sum the file sizes with `ls -lL ... | awk` instead.
 
 ## 3. Get the code there
-- Code goes laptop -> GitHub -> cluster. `submit.sh` pulls it (push_results.py --sync) before every submission; never edit code in the clone. Each job runs its own snapshot of the commit it was submitted from (~/elm_jobs/<job id>), so pulling or submitting while other jobs are queued or running is safe. Only a job of the old kind (submitted before 2026-10-15, its working folder is the clone in `squeue -o %Z`) makes the sync refuse; then wait or use `--no-sync`.
+- Code goes laptop -> GitHub -> cluster. `submit.sh` pulls it with plain git before every submission (a login node never runs our Python; it refuses when complete runs are not committed or when both sides have new commits: then `scripts/cluster/sync.sh`, a CPU job, commits, rebases and pushes); never edit code in the clone. Each job runs its own snapshot of the commit it was submitted from (~/elm_jobs/<job id>), so pulling or submitting while other jobs are queued or running is safe. Only a job of the old kind (submitted before 2026-10-15, its working folder is the clone in `squeue -o %Z`) makes the sync refuse; then wait or use `--no-sync`.
 
 ## 4. Submit
 1. Show the user the command and the config first, and wait for a yes (experiments.md).
@@ -31,7 +31,7 @@ The rules are in .claude/rules/cluster.md; read it first. This file is the proce
 - Check `squeue` and the log tail at sensible intervals. Never keep an interactive srun open just to wait.
 
 ## 6. Results
-- The end of the job's log says whether its runs were committed and pushed. "NOT pushed": run `python scripts/cluster/push_results.py --sync` on a login node (or let the next submit.sh do it).
+- The end of the job's log says whether its runs were committed and pushed. "NOT pushed": the next `submit.sh` pushes them with plain git; when GitHub has new commits meanwhile, run `scripts/cluster/sync.sh` on a login node (it submits `push_results.py --sync` as a CPU job on partition short; log `~/elm_logs/sync_<jobid>.log`). Never run `push_results.py` on a login node.
 - The log's last lines say whether the code snapshot was removed or kept (after a failure). Remove kept ones once looked at: `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>`.
 - On the laptop: `.venv/bin/python scripts/cluster/push_results.py --sync` (a plain `git pull` can refuse because runs rewrite data/INDEX.md; docs/cluster.md e); check the run folder (run.json status "complete"). Files over 95 MB and the git-ignored tensors stay in the clone: rsync them only when needed (docs/cluster.md e).
 

@@ -2,6 +2,7 @@
 remote, a "laptop" clone that pushes code and its own runs, and a "cluster" clone where jobs write runs."""
 
 import os
+import socket
 import subprocess
 import time
 
@@ -124,6 +125,12 @@ def test_sync_refuses_an_unfinished_rebase_and_takes_over_a_dead_lock(repos):
     write_run(cluster, "gap/2026-10-16_m_cand")
     assert publish.sync(cluster, index_of(cluster), jobs=no_jobs)["pushed"]
     assert not (cluster / ".git" / git_cli.LOCK_NAME).exists()
+    lock.mkdir()                                                          # left seconds ago by a sync the node killed
+    dead = subprocess.Popen(["true"]); dead.wait(); dead = dead.pid
+    (lock / git_cli.LOCK_OWNER).write_text(f"{dead} {socket.gethostname()}\n", encoding="utf-8")
+    write_run(cluster, "gap/2026-10-16_m_cand2")
+    assert publish.sync(cluster, index_of(cluster), jobs=no_jobs, lock=lambda repo: git_cli.repo_lock(repo, sleep=pytest.fail))["pushed"]
+    assert not lock.exists()
 
 
 def test_an_error_in_the_middle_of_a_rebase_restores_the_clone(repos):

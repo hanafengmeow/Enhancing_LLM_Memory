@@ -1,18 +1,33 @@
 """submit.sh on a stand-in cluster (conftest.py): more than 8 hours is refused (Slurm would keep the job pending for
 ever); --gpu picks the H200 or the 80 GB A100; the job gets the clone's commit for its snapshot and works in the
-snapshots' folder, not in the clone; a sync whose push failed after the fetch and the rebase worked lets the job go
-(the clone holds GitHub's code), while a sync that could not fetch stops the submission."""
+snapshots' folder, not in the clone. The sync before a submission is plain git only (a login node never runs our
+Python: user, 2026-10-15): fetch, refuse on uncommitted code or complete run folders, push the clone's own commits,
+fast-forward to GitHub; refuse when both sides have new commits (sync.sh rebases in a CPU job); a push that fails
+for another reason still lets the job go (the clone has GitHub's code), while a failed fetch stops the submission."""
 
 import json
 
 STAGE = "scripts/fake/run.py"
 
 
-def finished_run(cluster, ref="gap/2026-10-16_m_cand"):
+def finished_run(cluster, ref="gap/2026-10-16_m_cand", status="complete"):
     d = cluster.clone / "data" / "runs" / ref
     d.mkdir(parents=True)
-    (d / "run.json").write_text(json.dumps({"run_id": d.name, "status": "complete"}), encoding="utf-8")
+    (d / "run.json").write_text(json.dumps({"run_id": d.name, "status": status}), encoding="utf-8")
     (d / "results.jsonl").write_text("{}\n", encoding="utf-8")
+    return d
+
+
+def committed_run(cluster, ref="gap/2026-10-16_m_cand"):
+    """A run a job committed in the clone and could not push (what job.sh leaves behind)."""
+    finished_run(cluster, ref)
+    cluster.git("add", "-A", "--", "data/runs")
+    cluster.git("commit", "-q", "-m", f"Results: {ref}")
+    return cluster.git("rev-parse", "HEAD")
+
+
+def submit(cluster, *args):
+    return cluster.run("scripts/cluster/submit.sh", "--hours", "1", *args, STAGE, "complete", "0")
 
 
 def test_more_than_eight_hours_is_refused(cluster):
@@ -20,22 +35,82 @@ def test_more_than_eight_hours_is_refused(cluster):
     assert p.returncode == 2 and "at most 8 hours" in p.stderr and cluster.calls() == []
 
 
+def test_the_sync_fast_forwards_to_github_s_new_code_with_git_alone(cluster):
+    cluster.python_records_calls()                                       # any python call shows up in calls()
+    new = cluster.push_from_laptop("src/elm/new.py", "X = 1\n", pull=False)
+    assert cluster.git("rev-parse", "HEAD") != new
+    p = submit(cluster)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert cluster.git("rev-parse", "HEAD") == new and "pulled 1 commit(s)" in p.stdout
+    (call,) = cluster.calls()                                            # sbatch only: no python ran
+    assert call.startswith("sbatch --partition=gpu") and f"ELM_HEAD={new}" in call
+
+
+def test_the_sync_refuses_complete_runs_nobody_committed_and_ignores_runs_being_written(cluster):
+    cluster.python_records_calls()
+    finished_run(cluster, "steer/2026-10-16_m_screen", status="started")   # a job is writing it: fine
+    p = submit(cluster)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "still being written by jobs, not committed (fine): steer/2026-10-16_m_screen" in p.stdout
+    assert len(cluster.calls()) == 1
+    finished_run(cluster)                                                # complete, and its job's publish failed
+    p = submit(cluster)
+    assert p.returncode == 1 and "nothing was submitted" in p.stderr
+    assert "complete runs in" in p.stderr and "data/runs/gap/2026-10-16_m_cand" in p.stderr and "sync.sh" in p.stderr
+    assert len(cluster.calls()) == 1 and cluster.git("status", "--porcelain", "--untracked-files=no") == ""
+
+
+def test_the_sync_pushes_the_clone_s_own_commits(cluster):
+    cluster.python_records_calls()
+    head = committed_run(cluster)
+    p = submit(cluster)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "pushed 1 commit(s)" in p.stdout and cluster.git("rev-parse", "origin/main") == head
+    assert "data/runs/gap/2026-10-16_m_cand/run.json" in cluster.remote_files()
+    assert len(cluster.calls()) == 1 and cluster.calls()[0].startswith("sbatch ")
+
+
+def test_the_sync_refuses_when_both_sides_have_new_commits(cluster):
+    cluster.python_records_calls()
+    head = committed_run(cluster)
+    new = cluster.push_from_laptop("src/elm/new.py", "X = 1\n", pull=False)
+    p = submit(cluster)
+    assert p.returncode == 1 and "nothing was submitted" in p.stderr
+    assert "1 commit(s) that are not on GitHub" in p.stderr and "GitHub has 1 new commit(s)" in p.stderr
+    assert "rebase" in p.stderr and "sync.sh" in p.stderr
+    assert cluster.git("rev-parse", "HEAD") == head and cluster.git("rev-parse", "origin/main") == new   # untouched
+    assert cluster.calls() == []
+
+
 def test_a_sync_whose_push_failed_still_submits(cluster):
     hook = cluster.remote / "hooks" / "pre-receive"                     # GitHub refuses the push (too big, say)
     hook.write_text("#!/bin/sh\necho 'refused by the test hook' >&2\nexit 1\n", encoding="utf-8")
     hook.chmod(0o755)
-    finished_run(cluster)                                                # results waiting to be pushed
-    p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", STAGE, "complete", "0")
+    committed_run(cluster)                                               # results waiting to be pushed
+    p = submit(cluster)
     assert p.returncode == 0, p.stdout + p.stderr
-    assert "NOT pushed" in p.stdout and "clone has GitHub's code: submitting" in p.stderr
+    assert "refused by the test hook" in p.stderr and "NOT pushed" in p.stderr and "GitHub's code: submitting" in p.stderr
     assert len(cluster.calls()) == 1 and cluster.calls()[0].startswith("sbatch --partition=gpu")
     assert "gap/2026-10-16_m_cand" in cluster.git("log", "-1", "--format=%s")      # committed, waits for the next sync
 
 
 def test_a_sync_that_could_not_fetch_submits_nothing(cluster):
     cluster.git("remote", "set-url", "origin", str(cluster.root / "no_such_remote.git"))
-    p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", STAGE, "complete", "0")
+    p = submit(cluster)
     assert p.returncode == 1 and "nothing was submitted" in p.stderr and cluster.calls() == []
+
+
+def test_the_sync_puts_back_an_index_a_running_job_rewrote(cluster):
+    (cluster.clone / "data").mkdir(exist_ok=True)
+    (cluster.clone / "data" / "INDEX.md").write_text("# runs\n- the laptop's\n", encoding="utf-8")
+    cluster.git("add", "data/INDEX.md")
+    cluster.git("commit", "-q", "-m", "index")
+    cluster.git("push", "-q", "origin", "main")
+    new = cluster.push_from_laptop("data/INDEX.md", "# runs\n- the laptop's\n- another\n", pull=False)
+    (cluster.clone / "data" / "INDEX.md").write_text("# runs\n- a job's\n", encoding="utf-8")   # a job's run card rewrote it
+    p = submit(cluster)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "data/INDEX.md was rewritten by a running job" in p.stdout and cluster.git("rev-parse", "HEAD") == new
 
 
 def test_the_gpu_option_builds_the_sbatch_arguments(cluster):

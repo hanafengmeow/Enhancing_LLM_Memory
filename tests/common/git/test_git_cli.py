@@ -2,6 +2,7 @@
 fast-forward check and the unfinished-operation check, on a throwaway repository."""
 
 import os
+import socket
 import subprocess
 import time
 
@@ -41,6 +42,37 @@ def test_the_lock_waits_for_another_holder_and_takes_over_a_stale_one(repo):
     with git_cli.repo_lock(repo, wait_s=0, stale_s=0):                    # sync: any lock is a dead one's
         pass
     assert not lock.exists()
+
+
+def test_the_lock_names_its_holder_and_a_dead_holder_on_this_host_is_taken_over_at_once(repo):
+    lock = repo / ".git" / git_cli.LOCK_NAME
+    host = socket.gethostname()
+    with git_cli.repo_lock(repo):
+        assert git_cli.lock_owner(lock) == (os.getpid(), host)            # pid and host inside the lock
+    assert not lock.exists()
+    dead = subprocess.Popen(["true"]); dead.wait(); dead = dead.pid                                   # a process that has ended: its lock is stale
+    lock.mkdir()
+    (lock / git_cli.LOCK_OWNER).write_text(f"{dead} {host}\n", encoding="utf-8")
+    slept = []
+    with git_cli.repo_lock(repo, sleep=slept.append):                      # fresh (seconds old), but its holder is gone
+        assert git_cli.lock_owner(lock) == (os.getpid(), host)
+    assert slept == [] and not lock.exists()
+    lock.mkdir()                                                          # a live holder on this host: waited for
+    (lock / git_cli.LOCK_OWNER).write_text(f"{os.getpid()} {host}\n", encoding="utf-8")
+    with pytest.raises(git_cli.GitError, match=f"pid {os.getpid()} on {host}.*rm -r"):
+        with git_cli.repo_lock(repo, wait_s=10, step_s=5, sleep=slept.append):
+            pass
+    assert slept == [5, 5] and lock.is_dir()
+    (lock / git_cli.LOCK_OWNER).write_text(f"{dead} another-node\n", encoding="utf-8")   # another host: cannot be checked
+    with pytest.raises(git_cli.GitError, match="on another-node"):
+        with git_cli.repo_lock(repo, wait_s=5, step_s=5, sleep=slept.append, alive=lambda pid: False):
+            pass
+    assert slept == [5, 5, 5] and lock.is_dir()                           # waited; taken over only by age (stale_s)
+    old = time.time() - 2 * git_cli.LOCK_STALE_S
+    os.utime(lock, (old, old))
+    with git_cli.repo_lock(repo, sleep=slept.append):
+        pass
+    assert slept == [5, 5, 5] and not lock.exists()
 
 
 def test_a_commit_holds_exactly_the_given_paths(repo):

@@ -1,0 +1,37 @@
+#!/bin/bash
+# Publish the clone's results from a CPU job (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
+#   scripts/cluster/sync.sh [--dry-run]
+#
+# A login node never runs our Python (user, 2026-10-15: the login node killed push_results.py --sync three times),
+# so the Python publish, python scripts/cluster/push_results.py --sync, runs here as a batch job on partition short
+# (no GPU; 30 minutes, 2 CPUs, 8 GB): it commits every complete run folder not committed yet, rebuilds data/INDEX.md,
+# rebases onto GitHub's main and pushes. Needed when submit.sh refuses (complete runs not committed, or both the
+# clone and GitHub have new commits) and when a job's end says "NOT pushed". Log: ~/elm_logs/sync_<jobid>.log; its
+# last lines say what was committed and whether it is on GitHub. Jobs may be queued or running meanwhile (a run they
+# are still writing is not complete, so it is not committed). --dry-run prints the sbatch command.
+set -eo pipefail
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+DRY=0
+case "${1:-}" in
+  "") ;;
+  --dry-run) DRY=1 ;;
+  -h|--help) usage; exit 0 ;;
+  *) echo "sync.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
+esac
+PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
+export ELM_PROJECT="$PROJECT"
+source "$PROJECT/scripts/cluster/env.sh"
+mkdir -p "$ELM_LOGS" "$ELM_JOBS"
+# --chdir is the snapshots' folder, not the clone: a job whose working folder is the clone would count as a job of
+# the old kind that runs the clone's code, and the sync would refuse itself (common/git/publish.py our_jobs).
+CMD=(sbatch --partition=short --account="$ELM_ACCOUNT" --time=00:30:00 --cpus-per-task=2 --mem=8G --job-name=elm_sync
+     --chdir="$ELM_JOBS" --output="$ELM_LOGS/sync_%j.log" --export="ALL,ELM_PROJECT=$PROJECT"
+     --wrap "cd \"$PROJECT\" && source scripts/cluster/env.sh && python scripts/cluster/push_results.py --sync")
+if [ "$DRY" = 1 ]; then
+  shown=$(printf '%q ' "${CMD[@]}"); echo "${shown% }"
+  exit 0
+fi
+OUT=$("${CMD[@]}") || { echo "sync.sh: sbatch failed (above)" >&2; exit 1; }
+echo "$OUT"
+JOB_ID=$(echo "$OUT" | sed -nE 's/.*Submitted batch job ([0-9]+).*/\1/p')
+echo "log: $ELM_LOGS/sync_${JOB_ID:-<jobid>}.log (its last lines say what was committed and whether it is on GitHub); then submit.sh goes ahead"

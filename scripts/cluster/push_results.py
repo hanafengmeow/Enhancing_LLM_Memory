@@ -1,9 +1,10 @@
 """Commit and push run results from the cluster clone (src/elm/common/git/publish.py; docs/cluster.md e).
 
     python scripts/cluster/push_results.py --job [--label TEXT]   the end of job.sh: the runs listed in $ELM_JOB_RUNS
-    python scripts/cluster/push_results.py --sync                 a login node (submit.sh runs it first; jobs that run
-                                                                  from their snapshots may be queued or running), or
-                                                                  the laptop
+    python scripts/cluster/push_results.py --sync                 the laptop, or on the cluster a CPU job
+                                                                  (scripts/cluster/sync.sh submits it); never a login
+                                                                  node, which kills our Python (2026-10-15): submit.sh
+                                                                  uses plain git there. Jobs may be queued or running
     python scripts/cluster/push_results.py --unfinished           job.sh: print the runs listed in $ELM_JOB_RUNS
                                                                   that are not complete, one per line (none: all are)
 
@@ -11,8 +12,12 @@ The clone is the one whose data/ the runs are in (config.data_root(): $ELM_DATA_
 from its snapshot ~/elm_jobs/<job id>; else this project).
 
 Exit status: 0 pushed (or nothing to push; --unfinished: always), 3 committed in this clone but not pushed (the
-next --sync pushes it; after --sync the clone is rebased onto GitHub's main, so its code is GitHub's and
-submit.sh goes ahead), 1 error (nothing was pushed; the message says why).
+next submit.sh pushes it with plain git, or sync.sh; after --sync the clone is rebased onto GitHub's main, so its
+code is GitHub's), 1 error (nothing was pushed; the message says why).
+
+Light on purpose: it imports only common/ (settings, run cards, git through subprocess), never torch, transformers
+or pandas (tests/scripts/cluster/test_push_results.py checks it), and data/INDEX.md is rebuilt from the run.json
+files alone.
 """
 import argparse
 import os

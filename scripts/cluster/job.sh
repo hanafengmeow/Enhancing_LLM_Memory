@@ -123,7 +123,7 @@ case "$RC" in
 esac
 
 timeout 600 python scripts/cluster/push_results.py --job --label "${SLURM_JOB_NAME:-job} ${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-}}" \
-  || echo "job.sh: the results are not on GitHub yet (above). They are safe in $ELM_PROJECT; the next submit.sh (or push_results.py --sync on a login node) pushes them."
+  || echo "job.sh: the results are not on GitHub yet (above). They are safe in $ELM_PROJECT; the next submit.sh pushes them (plain git), or scripts/cluster/sync.sh (a CPU job) when GitHub has new commits meanwhile."
 # Whether this node reaches GitHub, also for a job that wrote no run (it pushes nothing, so the lines above
 # cannot show it): a read-only query of the remote's branches.
 if REMOTE_OUT=$(timeout 60 git -C "$ELM_PROJECT" ls-remote --heads origin 2>&1); then

@@ -11,6 +11,7 @@ paths:
 
 ## Login nodes
 - Login nodes are for light work only: editing files, submitting jobs, short checks. Run heavy commands (pip install/uninstall, mass deletes, downloads, loading models) inside a batch job. (RC policy: jobs on login nodes get terminated; 2026-10-08: our pip runs there were killed silently.)
+- A login node never runs our Python, not even push_results.py: on a login node only git (submit.sh's sync is plain git). The Python publish runs at the end of every job (job.sh), on the laptop, or on the cluster as a CPU job: scripts/cluster/sync.sh. (2026-10-15: user; the login node killed push_results.py --sync three times, exit 137, within 40 s.)
 
 ## Where things live (docs/cluster.md, "Where things live"; user, 2026-10-14)
 - Home: the git clone ~/Enhancing_LLM_Memory (code, data/, every run folder), the deploy key ~/.ssh/elm_deploy, the logs ~/elm_logs, the jobs' code snapshots ~/elm_jobs/<job id>. Nothing is installed in home.
@@ -20,8 +21,8 @@ paths:
 - Never run a bare `pip install`; never install into ~/.local. The environment changes only through scripts/cluster/setup_env.sh, which installs the versions of scripts/cluster/elm.lock.txt (in git). (2026-10-08: a job put 15 packages into ~/.local by mistake.)
 
 ## Code and results move through git
-- Code is changed on the laptop and pushed; never edit code in the clone or in a snapshot. submit.sh pulls it (push_results.py --sync), refuses while the clone has uncommitted code, and gives the job the clone's commit; job.sh runs that commit from the job's own snapshot (a git worktree in ~/elm_jobs/<job id>, without data/) and writes the results into the clone's data/ (ELM_DATA_ROOT).
-- A job commits the complete run folders it wrote and pushes them when that is a fast-forward; the next submit.sh (or push_results.py --sync on a login node) pushes the rest. Syncing and submitting are allowed while jobs of ours are queued or running: a pull never changes their code (2026-10-15: user; this replaced "never sync while a job is queued or running"). Only a job of the old kind (submitted before 2026-10-15, working in the clone) still blocks a sync, which then refuses; a job next to it uses --no-sync.
+- Code is changed on the laptop and pushed; never edit code in the clone or in a snapshot. submit.sh brings it in with plain git (fetch, push the clone's own commits, fast-forward), refuses while the clone has uncommitted code or complete run folders nobody committed, or when both the clone and GitHub have new commits (then scripts/cluster/sync.sh rebases in a CPU job), and gives the job the clone's commit; job.sh runs that commit from the job's own snapshot (a git worktree in ~/elm_jobs/<job id>, without data/) and writes the results into the clone's data/ (ELM_DATA_ROOT).
+- A job commits the complete run folders it wrote and pushes them when that is a fast-forward; the next submit.sh pushes the rest (plain git), or scripts/cluster/sync.sh when GitHub has new commits meanwhile. Syncing and submitting are allowed while jobs of ours are queued or running: a pull never changes their code (2026-10-15: user; this replaced "never sync while a job is queued or running"). Only a job of the old kind (submitted before 2026-10-15, working in the clone) still blocks a sync, which then refuses; a job next to it uses --no-sync.
 - A snapshot is removed when its job or chain ends well and kept after a failure; remove kept ones with `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>` (docs/cluster.md f).
 - Files over 95 MB and the git-ignored per-paper tensors stay in the clone; rsync them to the laptop when they are needed.
 

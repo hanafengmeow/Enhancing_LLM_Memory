@@ -1,6 +1,7 @@
 """The git command line, for publishing results from a clone (common/git/publish.py): every call without a
 prompt (GIT_TERMINAL_PROMPT=0, GIT_EDITOR=true, so nothing waits in a batch job), a lock folder in .git/
-that keeps two jobs from running git at once, a refusal while the clone is in the middle of something (an
+that keeps two jobs from running git at once (it names its holder, pid and host, so a lock left by a killed
+publish on the same host is taken over at once), a refusal while the clone is in the middle of something (an
 unfinished rebase, a left index.lock), a commit of exactly the given paths, fast-forward pushes of at most
 PUSH_PART_BYTES each (GitHub refuses a push over 2 GB), and the files git tracks (for data/INDEX.md).
 """
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import socket
 import subprocess
 import time
 from collections.abc import Callable
@@ -16,6 +18,7 @@ from pathlib import Path
 
 REMOTE, BRANCH = "origin", "main"
 LOCK_NAME = "elm-publish.lock"               # a folder in .git/: mkdir is atomic, also on NFS
+LOCK_OWNER = "owner"                         # the file inside it: "<pid> <host>" of the process that holds it
 LOCK_WAIT_S, LOCK_STALE_S, LOCK_STEP_S = 300.0, 3600.0, 5.0   # the wait stays below job.sh's 600 s timeout
 PUSH_PART_BYTES = 1_500_000_000              # GitHub refuses a push over 2 GB; every push stays below this
 INDEX_LOCK, INDEX_LOCK_WAIT_S = "index.lock", 10.0   # git's own lock of its index, in .git/, and how long a
@@ -45,36 +48,71 @@ def git_dir(repo: Path) -> Path:
     return Path(git(repo, "rev-parse", "--absolute-git-dir").stdout.strip())
 
 
+def lock_owner(lock: Path) -> tuple[int, str] | None:
+    """``(pid, host)`` written inside the lock folder by its holder; None for a lock without it (being taken
+    this moment, or left by the code before 2026-10-15)."""
+    try:
+        pid, host = (lock / LOCK_OWNER).read_text(encoding="utf-8").split()[:2]
+        return int(pid), host
+    except (OSError, ValueError):
+        return None
+
+
+def process_alive(pid: int) -> bool:
+    """Whether a process with this pid runs on this host (signal 0; one of another user counts as alive)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def release_lock(lock: Path) -> None:
+    with contextlib.suppress(OSError):
+        (lock / LOCK_OWNER).unlink()
+    with contextlib.suppress(OSError):
+        lock.rmdir()
+
+
 @contextlib.contextmanager
 def repo_lock(repo: str | Path, wait_s: float = LOCK_WAIT_S, stale_s: float = LOCK_STALE_S,
-              step_s: float = LOCK_STEP_S, sleep: Callable[[float], None] = time.sleep):
-    """Hold .git/elm-publish.lock while the block runs. Waits up to ``wait_s`` for another holder; a lock
-    older than ``stale_s`` belongs to a process that died and is taken over."""
+              step_s: float = LOCK_STEP_S, sleep: Callable[[float], None] = time.sleep,
+              alive: Callable[[int], bool] = process_alive):
+    """Hold .git/elm-publish.lock while the block runs, with this process's pid and host written inside it.
+    Another holder: its lock is taken over at once when it was taken on this host by a process that no longer
+    runs (a publish killed by the node or by Slurm; SIGKILL leaves the folder behind); a holder on another host
+    (a job on another node) cannot be checked, so its lock is waited for up to ``wait_s`` and taken over only
+    when older than ``stale_s``, as is a lock without an owner."""
     lock = git_dir(Path(repo)) / LOCK_NAME
+    host = socket.gethostname()
     waited = 0.0
     while True:
         try:
             lock.mkdir()
             break
         except FileExistsError:
+            owner = lock_owner(lock)
             try:
                 age = time.time() - lock.stat().st_mtime
             except FileNotFoundError:
                 continue                                         # released in the meantime
-            if age >= stale_s:
-                with contextlib.suppress(OSError):
-                    lock.rmdir()
+            dead_here = owner is not None and owner[1] == host and not alive(owner[0])
+            if dead_here or age >= stale_s:
+                release_lock(lock)
                 continue
             if waited >= wait_s:
-                raise GitError(f"{lock} has been held for {age:.0f} s by another job; if no job of ours is "
-                                   "publishing, remove that empty folder and run again") from None
+                holder = f"pid {owner[0]} on {owner[1]}" if owner else "another job"
+                raise GitError(f"{lock} has been held for {age:.0f} s by {holder}; if no job of ours is "
+                               f"publishing, remove that folder (rm -r {lock}) and run again") from None
             sleep(step_s)
             waited += step_s
     try:
+        (lock / LOCK_OWNER).write_text(f"{os.getpid()} {host}\n", encoding="utf-8")
         yield
     finally:
-        with contextlib.suppress(OSError):
-            lock.rmdir()
+        release_lock(lock)
 
 
 def tracked_changes(repo: Path) -> list[str]:

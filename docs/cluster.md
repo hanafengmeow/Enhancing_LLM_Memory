@@ -46,9 +46,10 @@ git), and the course folder holds nothing secret.
 | `download_models.sh` | Batch job: download model weights into the course folder's `hf_cache` (default Qwen/Qwen3-32B). |
 | `check_gpu.py` | Short check of the environment, the GPU and the model cache (default `qwen3-32b`). |
 | `bench_model.py` | The speed test of plan_v3_code.md section 9: seconds per letter question, open answer and candidate scoring, batched = unbatched check, on 50 real papers. |
-| `submit.sh` | Bring the clone up to date, then submit a GPU job (or a chain of them) that runs one of our scripts, on an H200 or an 80 GB A100 (`--gpu`). |
+| `submit.sh` | Bring the clone up to date with plain git (section d), then submit a GPU job (or a chain of them) that runs one of our scripts, on an H200 or an 80 GB A100 (`--gpu`). |
+| `sync.sh` | Submit `push_results.py --sync` as a CPU job on partition short (section e): the Python publish never runs on a login node. |
 | `job.sh` | The body of every job that `submit.sh` submits (not called by hand): makes (or, in a chain, reuses) the job's code snapshot, checks the code and where python imports it from, runs, cancels a chain's waiting tasks when that is decided (section d), commits and pushes the results, checks that GitHub is reachable, removes the snapshot when the job ended well. |
-| `push_results.py` | Commit and push run results (`--job` at the end of a job, `--sync` on a login node or the laptop; `--unfinished` lists a job's runs that are not complete, for job.sh). |
+| `push_results.py` | Commit and push run results (`--job` at the end of a job, `--sync` on the laptop or in the CPU job of `sync.sh`, never on a login node; `--unfinished` lists a job's runs that are not complete, for job.sh). |
 
 ## a. Once: the deploy key and the clone
 
@@ -130,10 +131,15 @@ The log shows the GPU, the load time and a short answer about "Attention Is All 
 
 Every run is a batch job through `submit.sh` (`--help` lists the options; `--hours` is 1 to 8, more is
 refused because Slurm would keep the job pending for ever). Before submitting, it brings the clone up to
-date (`push_results.py --sync`: results not on GitHub yet are pushed, the laptop's new commits are pulled)
-and gives the job that commit. When only the push failed (the fetch and the rebase worked), the clone has
-GitHub's code, so the job is still submitted and the results wait for the next sync. Code is changed on the
-laptop and pushed, never in the clone.
+date with plain git only, since a login node never runs our Python (user, 2026-10-15: the login node killed
+`push_results.py --sync` three times): `git fetch`; refuse while code files are uncommitted or while a complete
+run folder is not committed (a job's publish failed: `sync.sh`, section e); put back `data/INDEX.md` when a
+running job rewrote it (every publish rebuilds it); `git push` the clone's own commits (results committed by
+jobs); `git pull --ff-only` GitHub's new commits; then give the job that commit. When both the clone and GitHub
+have new commits, the push is rejected and it refuses: only a rebase joins them, and that is `sync.sh`'s CPU
+job. When the push fails for another reason (the key, the network), the clone still has GitHub's code, so the
+job is submitted and the results wait for the next `submit.sh` or `sync.sh`. Code is changed on the laptop and
+pushed, never in the clone.
 
 Each job runs its own snapshot of that commit (since 2026-10-15). When the job starts, `job.sh` makes a git
 worktree of the clone at the submitted commit in `~/elm_jobs/<job id>` (a chain: one per array, reused by
@@ -230,12 +236,23 @@ The other stages run the same way (`scripts/gap/run.py`, `scripts/vectors/build.
    pulled yet prevents the push; the commit then waits in the clone, and the next `submit.sh` (or a sync by
    hand) rebases and pushes it. GitHub refuses a push over 2 GB, so commits and pushes
    carry at most 1.5 GB of files each (`Results: <run> (part 2 of 3)`); a run's `run.json` is in its last
-   commit, so on GitHub a run folder becomes a run only when all its files are there. By hand, on a login
-   node (jobs may be running; a run they are still writing is not complete, so it is not committed):
+   commit, so on GitHub a run folder becomes a run only when all its files are there. By hand on the cluster,
+   the publish is a CPU job, never a login-node command (the login node kills our Python: 2026-10-15, exit 137
+   three times); jobs may be queued or running meanwhile (a run they are still writing is not complete, so it
+   is not committed). From a login node:
 
    ```bash
-   cd ~/Enhancing_LLM_Memory && source scripts/cluster/env.sh && python scripts/cluster/push_results.py --sync
+   cd ~/Enhancing_LLM_Memory && scripts/cluster/sync.sh      # log: ~/elm_logs/sync_<jobid>.log
    ```
+
+   It submits `sbatch --partition=short --account=cs7980.202710 --time=00:30:00 --cpus-per-task=2 --mem=8G
+   --job-name=elm_sync --chdir=$ELM_JOBS --output=$ELM_LOGS/sync_%j.log --wrap 'cd ~/Enhancing_LLM_Memory &&
+   source scripts/cluster/env.sh && python scripts/cluster/push_results.py --sync'`: the job commits every
+   complete run folder not committed yet, rebuilds `data/INDEX.md`, rebases onto GitHub's `main` and pushes;
+   the log's last lines say what was committed and whether it is on GitHub. It is needed when `submit.sh`
+   refuses (complete runs not committed; both sides with new commits) and after a job's "NOT pushed" when
+   GitHub has new commits meanwhile. On a login node, git alone: `git pull --ff-only origin main`, `git push
+   origin main` (what `submit.sh` does).
 
 3. On the laptop, commit your own work first, then bring the results in with the same command:
    `.venv/bin/python scripts/cluster/push_results.py --sync`. It commits the laptop's own finished runs,
@@ -283,12 +300,20 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
   `setup_env.sh` again from this clone (section b). The line `elm: ... | model cache: ...` of every job log
   shows both places.
 - **A model is missing**: jobs never download (`HF_HUB_OFFLINE=1`); run `download_models.sh` (section b).
-- **"NOT pushed" at the end of a job**: the results are committed in the clone; the next `submit.sh` or
-  `push_results.py --sync` pushes them. If the key is refused, check the deploy key on GitHub (section a).
+- **"NOT pushed" at the end of a job**: the results are committed in the clone; the next `submit.sh` pushes
+  them with plain git, or `sync.sh` (a CPU job) when GitHub has new commits meanwhile. If the key is refused,
+  check the deploy key on GitHub (section a).
   A job that wrote no run (a check, the speed test) pushes nothing; its last line says whether the node
   reaches GitHub ("GitHub: reachable" or "NOT reachable").
-- **"NOT pushed" during `submit.sh`**: the fetch and the rebase worked, so the job is submitted with GitHub's
-  code; the results wait in the clone. If it repeats, read the push error (a refused deploy key: section a).
+- **"NOT pushed" during `submit.sh`**: the push failed for a reason other than new commits on GitHub (the
+  clone has GitHub's code), so the job is submitted; the results wait in the clone. If it repeats, read the
+  push error (a refused deploy key: section a).
+- **`submit.sh` refuses: "complete runs ... are not committed"**: a job's publish failed after the run was
+  complete. A login node never runs our Python, so run `scripts/cluster/sync.sh` (section e), wait for its
+  log to end with "on GitHub", then submit again. Runs that jobs are still writing never block a submission.
+- **`submit.sh` refuses: "the clone has N commit(s) that are not on GitHub ... and GitHub has M new
+  commit(s)"**: jobs committed results here while the laptop pushed code; only a rebase joins the two, and
+  that is `sync.sh`'s CPU job (section e). Then submit again.
 - **A run "is being written by Slurm job ... pid ..."**: another job (or process) writes that run folder.
   Wait for it to end, or use another `--tag`. A claim whose job has ended is taken over without asking; one
   that cannot be checked (squeue failed, another host) is refused: if no process writes the run any more,
@@ -300,7 +325,7 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
   segment in its run.json).
 - **`push_results: a rebase is unfinished in ...`**: a sync was killed in the middle of its rebase.
   `git -C ~/Enhancing_LLM_Memory rebase --abort` puts the clone back where it was (the results commits are
-  kept); then run the sync again.
+  kept); then run the sync again (`sync.sh` on the cluster).
 - **`push_results: .../.git/index.lock exists`**: a git command runs in the clone, or one was killed while
   it ran. If none runs (`ps -u $USER -o pid,etime,args | grep '[g]it '` shows nothing), delete it
   (`rm ~/Enhancing_LLM_Memory/.git/index.lock`) and run the sync again.
@@ -309,9 +334,12 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
 - **`submit.sh` refuses because "jobs of the old kind ... are queued or running from this clone"**: a job
   submitted before 2026-10-15 works in the clone and runs its code, so the sync must not change it. Wait for
   it, or add `--no-sync` (the new job then runs the clone's current commit).
-- **`.git/elm-publish.lock` is held**: a job is publishing. A job and a sync both wait up to 5 minutes for
-  it. A killed publish releases it (push_results.py turns SIGTERM into a normal exit); otherwise it is taken
-  over after an hour.
+- **`.git/elm-publish.lock` is held**: a job is publishing. The lock folder holds a file `owner` with the
+  pid and host of the process that took it. A job and a sync both wait up to 5 minutes for it. A killed
+  publish releases it (push_results.py turns SIGTERM into a normal exit); a lock whose owner no longer runs on
+  the same host (SIGKILL, exit 137, leaves it behind) is taken over at once; a lock from another host (a job on
+  another node) cannot be checked and is taken over after an hour. The message names the owner; if no job of
+  ours publishes, `rm -r ~/Enhancing_LLM_Memory/.git/elm-publish.lock` and run again.
 - **A sync stops with "rebase onto origin/main stopped on error: Your local changes ... would be
   overwritten"**: a running job wrote a run card (and so `data/INDEX.md`) during the rebase. The clone is
   back where it was and nothing is lost; run the sync again.

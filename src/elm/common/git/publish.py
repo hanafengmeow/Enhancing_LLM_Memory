@@ -2,19 +2,19 @@
 lives in the home folder; every job writes its run folders there and runs its code from its own snapshot
 (~/elm_jobs/<job id>, scripts/cluster/job.sh). Two calls (scripts/cluster/push_results.py):
 
-  publish_job(repo, refs)  end of a job (job.sh): commit the complete run folders the job wrote (``refs``, read
-                           from the $ELM_JOB_RUNS file that runs.write_run_card fills) and data/INDEX.md on top of
-                           what the clone holds now (a sync may have pulled meanwhile), then push only if that is a
-                           fast-forward (else the next sync does). It never fetches, merges or rebases.
-  sync(repo)               a login node (submit.sh runs it first) or the laptop: commit every complete run not
-                           committed yet, rebase onto origin/main (a conflict in data/INDEX.md is solved by
-                           rebuilding it), push; if only the push failed: "not pushed".
+  publish_job(repo, refs)  end of a job (job.sh): commit the complete run folders the job wrote (``refs``, read from
+                           the $ELM_JOB_RUNS file that runs.write_run_card fills) and data/INDEX.md on top of what the
+                           clone holds now (a sync may have pulled meanwhile), then push only if that is a fast-forward
+                           (else the next submit.sh or sync does); it never fetches, merges or rebases.
+  sync(repo)               the laptop, or a CPU job on the cluster (scripts/cluster/sync.sh; never a login node, where
+                           submit.sh syncs with plain git): commit every complete run not committed yet, rebase onto
+                           origin/main (a conflict in data/INDEX.md: rebuild it), push; if only the push failed: "not pushed".
 
 A run that is not complete is never committed (``unfinished`` lists them for job.sh). A file over MAX_FILE_BYTES
 never goes to git (GitHub refuses files over 100 MB): the run's not_in_git.txt lists it, and upstream.check_upstream
 refuses the run where it is missing. Commits and pushes stay under PUSH_PART_BYTES each (GitHub refuses a push over
-2 GB), every run.json in the last commit. A lock folder in .git/ keeps two jobs from running git at once; an
-unfinished rebase or a left .git/index.lock is refused. git never prompts (GIT_TERMINAL_PROMPT=0, GIT_EDITOR=true).
+2 GB), every run.json in the last commit. A lock folder in .git/ keeps two jobs from running git at once (it names its
+holder: git_cli.repo_lock); an unfinished rebase or a left .git/index.lock is refused. git never prompts.
 """
 
 from __future__ import annotations
@@ -243,20 +243,20 @@ def describe(out: dict) -> str:
               f"in its run's not_in_git.txt): {p} ({n / 1e6:.0f} MB)" for p, n in out["too_big"]]
     lines += [f"large file committed (over {WARN_FILE_BYTES / 1e6:.0f} MB): {p}" for p in out["large"]]
     lines.append(("on GitHub: " + (out["push_message"] or "pushed")) if out["pushed"] else
-                 f"NOT pushed: {out['push_message'] or 'refused'}; the next sync (submit.sh, or push_results.py --sync "
-                 "on a login node) pushes it")
+                 f"NOT pushed: {out['push_message'] or 'refused'}; the next submit.sh pushes it (plain git), or "
+                 "scripts/cluster/sync.sh (a CPU job) when GitHub has new commits meanwhile")
     return "\n".join(lines)
 
 
 def sync(repo: str | Path, rebuild_index: Callable[[], object], max_bytes: int = MAX_FILE_BYTES,
          lock=repo_lock, attempts: int = SYNC_ATTEMPTS, jobs: Callable[[Path], list[str]] = our_jobs,
          part_bytes: int = PUSH_PART_BYTES) -> dict:
-    """Commit every complete run folder not committed yet (and data/INDEX.md), rebase onto origin/main,
-    push. Refuses, before changing anything, while a job of the old kind runs its code from this clone (``our_jobs``;
-    jobs running from snapshots are fine: their unfinished runs are not committed), while the clone is in the middle
-    of something (check_clone_state), and while tracked files other than results differ from the last commit. A
-    failed fetch or rebase raises; when only the push failed (``attempts`` times) the report says "not pushed"
-    (push_results.py exits NOT_PUSHED): the code is then origin's, the results wait for the next sync."""
+    """Commit every complete run folder not committed yet (and data/INDEX.md), rebase onto origin/main, push; on
+    the laptop or in a CPU job (sync.sh), never on a login node. Refuses, before changing anything, while a job of
+    the old kind runs its code from this clone (``our_jobs``; jobs running from snapshots are fine: their unfinished
+    runs are not committed), while the clone is in the middle of something (check_clone_state), and while tracked
+    files other than results differ from the last commit. A failed fetch or rebase raises; when only the push failed
+    (``attempts`` times): "not pushed" (push_results.py exits NOT_PUSHED), the code is origin's, the results wait."""
     repo = Path(repo).resolve()
     running = jobs(repo)
     if running:
