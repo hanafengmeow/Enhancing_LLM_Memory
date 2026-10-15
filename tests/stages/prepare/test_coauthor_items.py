@@ -3,8 +3,8 @@ orders of the team kind, the true list first, the reasons for the papers left ou
 --limit, against the lines of data/prepared/mc_coauthor.jsonl) are tested with the entry point,
 tests/stages/prepare/test_pipeline.py."""
 
-from elm.authorship.names import FORMAT
-from elm.stages.prepare.coauthor_items import COAUTHOR_ITEM_KEYS, KIND, build_coauthor_items
+from elm.authorship.names import FORMAT, format_list
+from elm.stages.prepare.coauthor_items import COAUTHOR_ITEM_KEYS, KIND, build_coauthor_items, print_report
 from elm.stages.prepare.team_items import ORDERS
 
 
@@ -30,3 +30,14 @@ def test_items_and_the_reasons_for_the_rest():
     assert tuple(it) == COAUTHOR_ITEM_KEYS and it["kind"] == KIND == "coauthor" and it["format"] == FORMAT
     assert it["correct_index"] == 0 and it["options"][0] == ["A. One", "B. Two", "C. Three"]
     assert it["orders"] == [list(o) for o in ORDERS] and sorted(it["swapped_in"]) == ["X. Ex", "Y. Why", "Z. Zed"]
+
+
+def test_the_report_shows_the_example_as_the_question_does(capsys):
+    """The example's options are printed by names.format_list: at most 8 names, then "; et al."."""
+    long_ = {"paper_id": "p9", "authors": [f"A. Name{i}" for i in range(10)], "citation_bin": "0-2"}
+    items, skipped = build_coauthor_items([long_, *PAPERS], {**COAUTHORS, "p9": COAUTHORS["p1"]}, seed=1)
+    print_report(items, skipped, [long_, *PAPERS])
+    out = capsys.readouterr().out
+    assert "papers: 5 | items: 2 | without an item: 3" in out
+    assert f"    true : {format_list(items[0]['options'][0])}\n" in out and format_list(items[0]["options"][0]).endswith(
+        "A. Name7; et al.")

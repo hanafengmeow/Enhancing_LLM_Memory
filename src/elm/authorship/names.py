@@ -63,8 +63,9 @@ def initial_surnames(names: list[str]) -> list[str]:
 
 
 def shown_names(names: list[str], cap: int = LIST_CAP) -> list[str]:
-    """The names a multiple-choice option shows, as a list: at most ``cap`` names, then "et al." (the question
-    joins them with ", "). The same rule as format_list, which joins with "; " for answer text."""
+    """The names a list shows, as a list: at most ``cap`` names, then "et al." when it is longer. The one
+    owner of the cap: a multiple-choice option joins them with ", " (the question), ``format_list`` with
+    "; " (answer text)."""
     shown = list(names[:cap])
     if len(names) > cap:
         shown.append(ET_AL)
@@ -72,11 +73,9 @@ def shown_names(names: list[str], cap: int = LIST_CAP) -> list[str]:
 
 
 def format_list(names: list[str], cap: int = LIST_CAP) -> str:
-    """The list as answer text, "S. Wu; J. Park": at most ``cap`` names, then "; et al." when it is longer."""
-    shown = list(names[:cap])
-    if len(names) > cap:
-        shown.append(ET_AL)
-    return SEPARATOR.join(shown)
+    """The list as answer text, "S. Wu; J. Park": ``shown_names`` joined with SEPARATOR, so a longer list
+    ends with "; et al."."""
+    return SEPARATOR.join(shown_names(names, cap))
 
 
 def scored_names(items: list) -> list:

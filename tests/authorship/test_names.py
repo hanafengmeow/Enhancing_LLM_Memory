@@ -3,9 +3,9 @@
 import pytest
 
 from elm.authorship.metrics.recall import Scorer
-from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, OWN_NAME_MAX_WORDS, author_key, cap_words, first_name_text,
-                                  format_list, has_full_first_name, initial_surname, initial_surnames, scored_names,
-                                  shown_names, valid_key)
+from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, OWN_NAME_MAX_WORDS, SEPARATOR, author_key, cap_words,
+                                  first_name_text, format_list, has_full_first_name, initial_surname, initial_surnames,
+                                  scored_names, shown_names, valid_key)
 
 
 @pytest.mark.parametrize("name,expected", [
@@ -113,3 +113,9 @@ def test_author_key_agrees_with_the_matcher_at_level_4(a, b, same):
 def test_shown_names_caps_at_8_and_adds_et_al():
     assert shown_names([f"N{i}" for i in range(8)]) == [f"N{i}" for i in range(8)]
     assert shown_names([f"N{i}" for i in range(9)]) == [f"N{i}" for i in range(8)] + [ET_AL]
+
+
+def test_format_list_is_shown_names_joined_one_owner_of_the_cap():
+    for names in ([], ["S. Wu"], [f"N{i}" for i in range(LIST_CAP)], [f"N{i}" for i in range(LIST_CAP + 3)]):
+        for cap in (1, 2, LIST_CAP):
+            assert format_list(names, cap) == SEPARATOR.join(shown_names(names, cap))

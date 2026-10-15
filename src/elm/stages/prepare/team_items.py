@@ -35,7 +35,7 @@ import random
 from collections import Counter
 
 from ...authorship.distractors.real_team import N_FALSE, WINDOW_NAMES, WINDOWS, build, draw_all, make_pool
-from ...authorship.names import FORMAT, LIST_CAP, initial_surnames, scored_names
+from ...authorship.names import FORMAT, LIST_CAP, format_list, initial_surnames, scored_names
 from ...authorship.papers import mc_file_name
 
 KIND = "team"
@@ -167,7 +167,8 @@ def print_report_b(items: list[dict], skipped: list[str], sample: list[dict], bi
 
 
 def print_report(items: list[dict], candidates: list[dict], skipped: list[str], n_chosen: int) -> None:
-    """How far the bins had to widen, the cap overruns, the "et al." mismatches, the short candidate rows, one example."""
+    """How far the bins had to widen, the cap overruns, the "et al." mismatches, the short candidate rows, one
+    example (its options as the question shows them: ``names.format_list``)."""
     print(f"papers: {n_chosen} | items: {len(items)} | without {N_FALSE} false lists (left out): {len(skipped)}")
     by_window = Counter(it["bin_window"] for it in items)
     print("the question's false lists found in: " + ", ".join(f"{WINDOW_NAMES[w]}: {by_window[w]}" for w in WINDOWS))
@@ -189,4 +190,4 @@ def print_report(items: list[dict], candidates: list[dict], skipped: list[str], 
         print(f"example {ex['paper_id']} (order 0 = ABDC):")
         for letter, index in zip("ABCD", ex["orders"][0]):
             mark = " <-- true" if index == ex["correct_index"] else ""
-            print(f"    {letter}: {'; '.join(ex['options'][index])}{mark}")
+            print(f"    {letter}: {format_list(ex['options'][index])}{mark}")

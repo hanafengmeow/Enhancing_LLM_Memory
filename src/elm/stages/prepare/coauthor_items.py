@@ -16,7 +16,7 @@ from collections import Counter
 
 from ...authorship.distractors import COAUTHOR
 from ...authorship.distractors.coauthor import build
-from ...authorship.names import FORMAT
+from ...authorship.names import FORMAT, format_list
 from ...authorship.papers import mc_file_name
 from .team_items import ORDERS
 
@@ -43,7 +43,8 @@ def build_coauthor_items(papers: list[dict], coauthors: dict[str, dict], seed: i
 
 
 def print_report(items: list[dict], skipped: Counter, chosen: list[dict]) -> None:
-    """Items per citation bin, the reasons for the papers without one, the positions and the stand-in pools."""
+    """Items per citation bin, the reasons for the papers without one, the positions and the stand-in pools,
+    one example (its options as the question shows them: ``names.format_list``)."""
     have = {it["paper_id"] for it in items}
     by_bin = Counter(p["citation_bin"] for p in chosen)
     with_item = Counter(p["citation_bin"] for p in chosen if p["paper_id"] in have)
@@ -59,4 +60,4 @@ def print_report(items: list[dict], skipped: Counter, chosen: list[dict]) -> Non
         ex = items[0]
         print(f"example {ex['paper_id']} (position {ex['swap_position']}: {ex['swapped_out']} -> {', '.join(ex['swapped_in'])}):")
         for i, o in enumerate(ex["options"]):
-            print(f"    {'true ' if i == 0 else 'false'}: {'; '.join(o[:8])}{' et al.' if len(o) > 8 else ''}")
+            print(f"    {'true ' if i == 0 else 'false'}: {format_list(o)}")
