@@ -32,7 +32,7 @@ The rules are in .claude/rules/cluster.md; read it first. This file is the proce
 
 ## 6. Results
 - The end of the job's log says whether its runs were committed and pushed. "NOT pushed": run `python scripts/cluster/push_results.py --sync` on a login node once no job of ours is queued or running (or let the next submit.sh do it).
-- On the laptop: `git pull`; check the run folder (run.json status "complete"). Files over 95 MB and the git-ignored tensors stay in the clone: rsync them only when needed (docs/cluster.md e).
+- On the laptop: `.venv/bin/python scripts/cluster/push_results.py --sync` (a plain `git pull` can refuse because runs rewrite data/INDEX.md; docs/cluster.md e); check the run folder (run.json status "complete"). Files over 95 MB and the git-ignored tensors stay in the clone: rsync them only when needed (docs/cluster.md e).
 
 ## 7. Report
 - What ran (job ids, hours used), what finished, where the results are, what failed and why.
