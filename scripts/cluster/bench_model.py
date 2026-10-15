@@ -9,7 +9,7 @@ real prompts); the batch sizes to use and the estimate for the full Step 1. No r
 The three paths, each built by the stage code that runs it (no prompt is written here):
   letters     the multiple choice of Step 1: the kinds and orders of the experiment file (team, team_b,
               coauthor x 4 orders) through stages/filter/measure/mc.py mc_tasks, read as Step 1 stores it
-              (llm/scoring.letter_readout_batch, the top tokens of base.yaml filter.measure.top_tokens);
+              (llm/scoring.letter_readout_batch, the top tokens Step 1 keeps: measure/run.option_defaults);
   answers     the open question as stages/filter/measure/run.py asks it (greedy, base.yaml model.max_new_tokens);
   candidates  the texts the gap stage scores (stages/gap/candidates.candidate_texts of data/prepared/candidates.jsonl,
               with the first name the model wrote in its answer here, measure/run.open_row), with the prompt
@@ -101,11 +101,12 @@ def run_bench(model, tok, inputs: dict, batch_sizes, loaded=None) -> dict:
     from elm.llm.generation import generate_batch
     from elm.llm.scoring import candidate_logprobs, letter_readout_batch
     from elm.stages.filter.measure.mc import letter_mass_floor, mc_tasks
-    from elm.stages.filter.measure.run import open_row
+    from elm.stages.filter.measure.run import open_row, option_defaults
     from elm.stages.gap.candidates import candidate_texts
 
-    cfg = load_config()
-    top_k, max_new = int(cfg["filter"]["measure"]["top_tokens"]), int(cfg["model"]["max_new_tokens"])
+    cfg, measure = load_config(), option_defaults()          # Step 1's own defaults (checked), the grid on top
+    top_k = int(inputs["grid"].get("top_tokens") or measure["top_tokens"])
+    max_new = int(cfg["model"]["max_new_tokens"])
     tolerances = batching_tolerances()            # read before any GPU work: a broken base.yaml stops here
     papers = inputs["papers"]
     print_setup(model, tok, loaded)
@@ -150,7 +151,7 @@ def run_bench(model, tok, inputs: dict, batch_sizes, loaded=None) -> dict:
     recommended = {path: bench.batch_size for path, bench in benches.items()}
     per_item = {LETTERS: benches[LETTERS].per_item(n_orders), ANSWERS: benches[ANSWERS].per_item(len(papers)),
                 CANDIDATES: benches[CANDIDATES].per_item(len(sets))}
-    print_estimate(inputs, per_item, recommended, cfg["filter"]["measure"], loaded)
+    print_estimate(inputs, per_item, recommended, measure, loaded)
     checks = {path: bench.checks for path, bench in benches.items()}
     print_result(checks)
     return {"recommended": recommended, "checks": checks}
