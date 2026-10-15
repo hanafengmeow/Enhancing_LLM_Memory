@@ -1,8 +1,10 @@
 """The measure path of the filter stage (elm.stages.filter.measure.run) on the tiny random model: every
 column of the three files, the four orders with their letter mass, resume after a torn last line, the
-noise re-run, the refusals. The team items are hand-built for the papers (data/prepared/mc_team.jsonl is
-not needed, see ../conftest.py); the papers come from data/prepared/papers_9108.csv."""
+noise re-run, the refusals, the options' defaults from base.yaml filter.measure. The team items are
+hand-built for the papers (data/prepared/mc_team.jsonl is not needed, see ../conftest.py); the papers come
+from data/prepared/papers_9108.csv."""
 
+import copy
 import json
 
 import pytest
@@ -14,7 +16,7 @@ from elm.authorship.names import cap_words, initial_surname  # noqa: E402
 from elm.authorship.papers import load_candidate_papers  # noqa: E402
 from elm.authorship.questions.mc4 import LETTERS4  # noqa: E402
 from elm.common import runs  # noqa: E402
-from elm.common.config import ConfigError, load_experiment, prepared_dir  # noqa: E402
+from elm.common.config import ConfigError, load_config, load_experiment, prepared_dir  # noqa: E402
 from elm.common.files import read_jsonl  # noqa: E402
 from elm.llm.generation import Generated  # noqa: E402
 from elm.stages.filter.measure import run as measure  # noqa: E402
@@ -68,7 +70,7 @@ def test_measure_writes_every_column_and_four_orders(tiny_model, tokenizer, tmp_
             assert set(r["letter_token_probs"]) == {v for L in LETTERS4 for v in (L, " " + L)}
             for L in LETTERS4:
                 assert r["letter_token_probs"][L] + r["letter_token_probs"][" " + L] == pytest.approx(r["probs"][L], rel=1e-4)
-            assert len(r["top_tokens"]) == measure.TOP_TOKENS
+            assert len(r["top_tokens"]) == load_config()["filter"]["measure"]["top_tokens"]
             assert all(isinstance(i, int) and isinstance(t, str) and 0 < q < 1 for i, t, q in r["top_tokens"])
             assert [q for _, _, q in r["top_tokens"]] == sorted((q for _, _, q in r["top_tokens"]), reverse=True)
 
@@ -81,7 +83,10 @@ def test_measure_writes_every_column_and_four_orders(tiny_model, tokenizer, tmp_
     assert card["settings"]["mode"] == "measure" and card["settings"]["kinds"] == ["team"] and card["status"] == "started"
     assert card["expected"] == {"open": N, "noise": 2, "mc": {"team": N * 4}}
     assert card["settings"]["model_revision"] is None                      # a model built in memory has no revision
-    assert len(card["settings"]["chat_template_sha256"]) == 64 and card["settings"]["mc_top_tokens"] == 5
+    defaults = load_config()["filter"]["measure"]                          # base.yaml: top_tokens 5, mass_check_orders 256
+    assert len(card["settings"]["chat_template_sha256"]) == 64 and card["settings"]["mc_top_tokens"] == defaults["top_tokens"]
+    assert card["settings"]["mass_check_orders"] == defaults["mass_check_orders"]
+    assert card["settings"]["letter_mass_min"] == 0.0                      # the threshold of the tests (../conftest.py)
 
 
 def test_resume_survives_a_torn_last_line_and_redoes_only_that_row(tiny_model, tokenizer, tmp_dir, items, capsys):
@@ -213,11 +218,35 @@ def test_options_of_zero_are_refused_not_read_as_defaults(items):
     for kw, msg in (({"limit": 0}, "--limit must be at least 1"), ({"n_orders": 0}, "between 1 and 4.*got 0"),
                     ({"batch_size": 0}, "batch_size must be at least 1"), ({"mc_batch_size": 0}, "mc_batch_size"),
                     ({"noise_batch_size": 0}, "noise_batch_size"), ({"max_new_tokens": 0}, "max_new_tokens"),
-                    ({"noise_rerun": -1}, "noise_rerun must be at least 0")):
+                    ({"noise_rerun": -1}, "noise_rerun must be at least 0"),
+                    ({"mass_check_orders": 0}, "mass_check_orders must be at least 1"),
+                    ({"top_tokens": 0}, "top_tokens must be at least 1")):
         with pytest.raises(ConfigError, match=msg):
             plan(**kw)
     with pytest.raises(ConfigError, match="--limit must be at least 1"):
         runs.default_tag(0)
+
+
+def test_the_options_default_to_base_yaml_filter_measure(items, tmp_dir, monkeypatch):
+    """The batch sizes, the noise re-run, the letter-mass check and the top tokens come from base.yaml
+    filter.measure, never from a second default in code (audit CFG-I7); a value given overrides them, and a
+    misspelt or missing key in that section is refused."""
+    cfg = copy.deepcopy(load_config())
+    cfg["filter"]["measure"] = mine = {"batch_size": 3, "mc_batch_size": 7, "noise_batch_size": 2, "noise_rerun": 1,
+                                       "mass_check_orders": 9, "top_tokens": 4}
+    monkeypatch.setattr(measure, "load_config", lambda: cfg)
+    plan = measure.plan_measure("tiny/random", run_dir=tmp_dir, limit=N)
+    assert {k: getattr(plan, k) for k in measure.OPTION_KEYS} == mine
+    recorded = {**{k: plan.settings[k] for k in measure.OPTION_KEYS if k != "top_tokens"}, "top_tokens": plan.settings["mc_top_tokens"]}
+    assert recorded == mine and plan.expected["noise"] == 1                # every option is a setting of the run
+    assert measure.plan_measure("tiny/random", run_dir=tmp_dir / "b", limit=N, mc_batch_size=32).mc_batch_size == 32
+    for section, msg in (({**mine, "mc_bach_size": 32}, r"base.yaml filter.measure: unknown keys \['mc_bach_size'\]"),
+                         ({k: v for k, v in mine.items() if k != "top_tokens"}, r"lacks \['top_tokens'\]"),
+                         ({**mine, "batch_size": 0}, "batch_size must be at least 1")):
+        cfg["filter"]["measure"] = section
+        with pytest.raises(ConfigError, match=msg):
+            measure.plan_measure("tiny/random", run_dir=tmp_dir / "c", limit=N)
+    assert not (tmp_dir / "c").exists()                                    # refused before the run folder is made
 
 
 def test_batch_sizes_may_change_only_while_no_row_is_written(tiny_model, tokenizer, tmp_dir, items, monkeypatch):

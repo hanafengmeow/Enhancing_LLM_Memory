@@ -13,7 +13,7 @@ from elm.common.config import prepared_dir  # noqa: E402
 from elm.stages.filter import pipeline  # noqa: E402
 from elm.stages.filter.measure import run as measure  # noqa: E402
 from elm.stages.filter.measure.report import is_complete, summarize_measure  # noqa: E402
-from elm.stages.filter.report import summarize_run  # noqa: E402
+from elm.stages.filter.pipeline import summarize_run  # noqa: E402
 from elm.stages.filter.results import (  # noqa: E402
     BINS_FILE, MC_FILE, MEASURE_BIN_COLUMNS, NOISE_FILE, OPEN_FILE, is_measure_run, load_measure_mc, load_measure_open, load_noise_rows,
     load_own_first_names,
@@ -35,7 +35,7 @@ def measured(tiny_model, tokenizer, tmp_dir, serve_team_items):
 
 def test_summary_table_card_and_readme(measured, capsys):
     assert is_measure_run(measured)
-    df, table = summarize_run(measured)                                    # report.py hands a measure run over
+    df, table = summarize_run(measured)                                    # the pipeline picks the measure report
     assert len(df) == N and tuple(pd.read_csv(measured / BINS_FILE).columns) == MEASURE_BIN_COLUMNS
     assert list(table.index)[-1] == "all" and table.loc["all", "n"] == N
     assert table.loc["all", "team_n"] == N and 0 <= table.loc["all", "team_acc"] <= 1

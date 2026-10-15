@@ -3,10 +3,14 @@
 ## What it does
 
 Two paths, one run folder format. **The measure path** (plan v3 step 1, `measure/run.py`, `measure/mc.py` (the multiple-choice orders and the letter-mass stop) and
-`measure/report.py`; chosen by `--kinds` or `grid.kinds` in the experiment file) is the one the
-label, gap and later stages read.
-**The old path** (`runner.py`, `backends.py`; no `--kinds`) is the Step 1 of the 10/5 runs and stays
-for comparison with them.
+`measure/report.py`) is the default and the one the label, gap and later stages read.
+**The old path** (the folder `old/`: `runner.py`, `backends.py`, `groups.py`, `report.py`,
+`compare.py`) is the Step 1 of the 10/5 runs. It runs only with `--old-path` (`run_openrouter.py` runs
+nothing else) and stays only so those runs' summaries still rebuild byte for byte and the OpenRouter
+runs can be repeated; no plan-v3 stage accepts its output (the label stage refuses its multiple-choice
+rows). Each path refuses the other's options, so an old-path experiment file never runs the measure path
+by mistake. `pipeline.py` holds the entry points of the scripts and picks the summary of a run by its
+run card.
 
 ### The measure path (plan v3)
 
@@ -21,12 +25,15 @@ For every candidate paper, in batches on a GPU:
   most 8 names then "et al."), asked in its four stored orders (ABDC, BCAD, CDBA, DACB over true,
   false 1, false 2, false 3: the true list sits once in each position), `mc_batch_size` prompts per
   forward pass; per order the probabilities of the letters A-D at the answer position are stored, with
-  their sum (the letter mass), the argmax letter, each letter token alone ("A" and " A") and the five
-  most probable next tokens (so a low mass can be explained without a new GPU run). A low mass stops
-  the run: once a kind's first 256 orders are written (all of them for a smaller kind), a mean mass
-  below `label.letter_mass_min` of base.yaml (0.5) raises `LowLetterMassError` (the model does not
+  their sum (the letter mass), the argmax letter, each letter token alone ("A" and " A") and the
+  `top_tokens` most probable next tokens (base.yaml `filter.measure`: 5; so a low mass can be explained
+  without a new GPU run). A low mass stops the run: once a kind's first `mass_check_orders` orders
+  (base.yaml `filter.measure`: 256, 8 batches of 32) are written (all of them for a smaller kind), a mean
+  mass below `label.letter_mass_min` of base.yaml (0.5) raises `LowLetterMassError` (the model does not
   answer with a letter), and the mean of the whole kind is printed at its end, a WARNING below the
-  threshold. A NaN or infinite probability raises at once (it is never scored as an answer); with kind `team_b` in `grid.kinds`, the
+  threshold. The threshold, the number of orders checked and `top_tokens` are settings of the run
+  (`letter_mass_min`, `mass_check_orders`, `mc_top_tokens` in run.json), so a later segment of a chain
+  with other values is refused. A NaN or infinite probability raises at once (it is never scored as an answer); with kind `team_b` in `grid.kinds`, the
   **second draw** (`data/prepared/mc_team_b.jsonl`: three other real teams for a seeded sample of 500
   papers, never the first draw's sources or lists) is asked the same way for the papers that have an
   item, its rows marked `kind: team_b`, so the label stage can say how far the pass label depends on
@@ -50,7 +57,7 @@ order, shuffle 1 = a seeded order in which the correct letter moves; `no_title` 
 group: **knows_but_cant_say** (MC right in both shuffles, open answer mostly wrong, HR2 > 0.5),
 **knows_and_says**, **does_not_know**. "MC right" means `random_field`; the **strict** rule also
 needs the `no_title` control NOT right in both shuffles; `knows_hard` counts the papers that pass
-`collaborator_swap`. Two backends (backends.py): a **local** model (the letter is the argmax of the
+`collaborator_swap`. Two backends (old/backends.py): a **local** model (the letter is the argmax of the
 next-token probability of A/B/C/D) or a hosted model through **OpenRouter** (the letter is read from
 the text; letter probabilities from first-token logprobs when the provider returns them).
 
@@ -122,7 +129,7 @@ This stage's own columns:
 | `order_index` | mc_results.jsonl (measure) | Which stored order was shown: 0-3 = ABDC, BCAD, CDBA, DACB over the canonical options (true, false 1, false 2, false 3). |
 | `mass` | mc_results.jsonl (measure) | The four letter probabilities summed. Close to 1 = the model answers with a letter; the label stage counts an order below 0.5 as not correct. |
 | `letter_token_probs` | mc_results.jsonl (measure) | Each letter token alone, keyed by its text: `{"A": .., " A": .., "B": .., ...}` (`probs` is the sum per letter), 6 significant digits. Says whether the model writes the letter with or without a leading space. |
-| `top_tokens` | mc_results.jsonl (measure) | The 5 most probable next tokens at the answer position, `[token id, text, probability]` (6 significant digits), e.g. `[[32, "A", 0.61], [33, "B", 0.2], [151667, "<think>", 0.05], ...]`: what the model wants to write instead when the mass is low. |
+| `top_tokens` | mc_results.jsonl (measure) | The `mc_top_tokens` (run.json; base.yaml `filter.measure.top_tokens`: 5) most probable next tokens at the answer position, `[token id, text, probability]` (6 significant digits), e.g. `[[32, "A", 0.61], [33, "B", 0.2], [151667, "<think>", 0.05], ...]`: what the model wants to write instead when the mass is low. |
 | `mode` | mc_results.jsonl (old) | Which MC construction: `random_field`, `same_field_swap`, `no_title` or `collaborator_swap`. |
 | `shuffle` | mc_results.jsonl (old) | 0 = options in the stored order; 1 = shuffled so the correct letter moves. |
 | `order` | mc_results.jsonl | The original (old) or canonical (measure) option indexes in the order shown. `[1, 2, 0, 3]` means stored option 1 was shown as A; in the measure path 0 is the true list. |
@@ -177,29 +184,42 @@ the true list as D, so `correct_label` = D; `probs` {A 0.05, B 0.10, C 0.15, D 0
 
 ## How to run
 
-**Measure path (GPU, plan v3; the results every later stage reuses, see experiments.md).**
+**Measure path (GPU, plan v3, the default; the results every later stage reuses, see experiments.md).**
 On the cluster through `scripts/cluster/submit.sh` (docs/cluster.md), or on any GPU machine:
 
 ```bash
 python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure   # smoke test (Qwen3-32B), own folder
 python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml                                # all 9,108 papers
+python scripts/filter/run_local.py --limit 5 --tag smoke-team                                                     # without an experiment file: kind team, base.yaml defaults
 ```
 
 The experiment file sets `grid.kinds` (`[team, team_b, coauthor]`), `grid.orders` (4), the batch sizes
-and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); every one of them is also a flag
-(`--kinds`, `--orders`, `--batch-size`, `--mc-batch-size`, `--noise-rerun`, `--noise-batch-size`; a 0
-is refused, never read as "default"; `--noise-rerun 0` means no re-run). The smoke test prints the mean
-letter mass of each kind; a mean below 0.5 over a kind's first orders stops the run.
+and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); `grid.mass_check_orders` and
+`grid.top_tokens` may be set too. Every one of them is also a flag (`--kinds`, `--orders`,
+`--batch-size`, `--mc-batch-size`, `--noise-rerun`, `--noise-batch-size`, `--mass-check-orders`,
+`--top-tokens`; a 0 is refused, never read as "default"; `--noise-rerun 0` means no re-run). Without the
+file and the flag, these six options take their values from base.yaml `filter.measure` (the code holds
+no second default); the kinds default to `team` and the orders to all four. The smoke test prints the
+mean letter mass of each kind; a mean below 0.5 over a kind's first orders stops the run.
 
-**Old path, local model (GPU).**
+**Old path, local model (GPU; only for the record of the 10/5 runs, about 7.5 h for all papers).**
 
 ```bash
-python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter   # smoke test (Qwen3-32B), own folder
-python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml                                # all 9,108 papers (81,972 model calls)
-python scripts/filter/run_local.py --model qwen3-8b --mc-modes random_field no_title                                # without an experiment file
+python scripts/filter/run_local.py --old-path --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter   # smoke test (Qwen3-32B), own folder
+python scripts/filter/run_local.py --old-path --exp config/experiments/filter_cluster_full.yaml                                # all 9,108 papers (81,972 model calls)
+python scripts/filter/run_local.py --old-path --model qwen3-8b --mc-modes random_field no_title                                # without an experiment file
 ```
 
-Models are named by their key in `config/models.yaml`; flags override the experiment file.
+Without `--old-path`, `--mc-modes`, `--n-shuffles` and an experiment file with `grid.mc_modes` are
+refused (they belong to the old path); with it, the measure options are refused. Models are named by
+their key in `config/models.yaml`; flags override the experiment file.
+
+Before anything is loaded (and before any OpenRouter request), every key of the experiment file is checked
+against the keys the chosen path reads (`pipeline.check_experiment`): at the top level `description`,
+`stage`, `model`, `tag`, `backend`, `papers`, `grid`; in `papers` only `limit`; in `grid` the measure
+path's `kinds`, `orders` and the six options above, or the old path's `mc_modes`, `n_shuffles` (and
+`workers` on OpenRouter). Any other key, for example the typo `mc_batch_sise: 16`, is refused with its
+name instead of leaving `mc_batch_size` at its base.yaml value unnoticed.
 
 Both paths write one line per answer and can be resumed: run the same command again and it skips
 what is done. The run is summarised at the end (`scripts/filter/summarize.py` does that alone for a
@@ -236,4 +256,4 @@ requests; on rate limits (HTTP 429) the script waits and retries.
   do not trust such a run.
 
 **Compare old-path runs** (any time, CPU): `.venv/bin/python scripts/filter/compare_models.py [--name NAME]`
-(a measure run is left out of the comparison: it has no groups).
+(old/compare.py; a measure run is left out of the comparison: it has no groups).

@@ -1,4 +1,4 @@
-"""Comparing filter runs (elm.stages.filter.compare); a saved comparison is a run of the stage."""
+"""Comparing old-path filter runs (elm.stages.filter.old.compare); a saved comparison is a run of the stage."""
 
 import json
 
@@ -7,7 +7,7 @@ import pytest
 
 from elm.common import runs
 from elm.common.config import prepared_dir
-from elm.stages.filter import compare
+from elm.stages.filter.old import compare
 from elm.stages.filter.results import COMPARISON_COLUMNS, COMPARISON_FILE
 
 pytestmark = pytest.mark.skipif(not (prepared_dir() / "papers_9108.csv").exists(),

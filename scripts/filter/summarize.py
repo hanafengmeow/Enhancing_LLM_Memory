@@ -1,9 +1,9 @@
-"""Step 1 (filter; CPU): group the papers of a run and print the per-bin table.
+"""Step 1 (filter; CPU): summarise a run and print the per-bin table.
 
     python scripts/filter/summarize.py [--run-dir DIR] [--rebuild-check]
 
 Without --run-dir every run folder in data/runs/filter/ is summarised.
-Writes paper_groups.csv and bin_table.csv into the run folder and refreshes
+Writes bin_table.csv (an old-path run: also paper_groups.csv) into the run folder and refreshes
 its run.json, its README.md and its row in data/INDEX.md -- for a run that is
 still in progress. A finished run (run.json says complete) is never rewritten:
 it is skipped (all runs) or refused (--run-dir). --rebuild-check writes

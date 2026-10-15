@@ -1,4 +1,4 @@
-"""The two backends of the filter stage (elm.stages.filter.backends)."""
+"""The two backends of the old filter path (elm.stages.filter.old.backends)."""
 
 import json
 import tempfile
@@ -7,14 +7,14 @@ from pathlib import Path
 import pytest
 
 from elm.common.config import prepared_dir
-from elm.stages.filter import backends
+from elm.stages.filter.old import backends
 from elm.stages.filter.results import MC_FILE, OPEN_FILE, cache_dir
 
 
 def test_local_backend_runs_the_filter_end_to_end(tiny_model, tokenizer):
     pytest.importorskip("torch")
-    from elm.stages.filter.runner import run_filter
-    from elm.stages.filter.report import summarize_run
+    from elm.stages.filter.old.runner import run_filter
+    from elm.stages.filter.old.report import summarize_old
 
     if not (prepared_dir() / "papers_9108.csv").exists():
         pytest.skip("data/prepared is empty: run scripts/prepare/build_questions.py first")
@@ -38,7 +38,7 @@ def test_local_backend_runs_the_filter_end_to_end(tiny_model, tokenizer):
             assert isinstance(r["generated_text"], str)
             assert r["m"] + r["u"] >= 1                    # every true author is matched or missed
 
-        df, table = summarize_run(d, verbose=False)
+        df, table = summarize_old(d, verbose=False)
         assert len(df) == 2 and table.loc["all", "n"] == 2
 
 

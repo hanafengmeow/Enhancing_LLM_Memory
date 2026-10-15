@@ -1,9 +1,12 @@
 """Step 1 (filter): which papers does the model KNOW, and which can it SAY? The entry points of the
-scripts in scripts/filter/: ``run_local`` (the original weights on a GPU: the old one-question-at-a-time
-path of runner.py, or, with ``kinds``, the batched measure path of plan v3 in measure/run.py),
-``run_openrouter`` (hosted models, paid) and ``summarize`` (with ``rebuild_check``, the refactor check
-of a finished run). The papers of an old-mode run are grouped by groups.py and written up by
-report.py; a measure run is written up by measure/report.py. Output: data/runs/filter/<date>_<model>_<tag>/.
+scripts in scripts/filter/: ``run_local`` (the original weights on a GPU: the batched measure path of plan v3,
+measure/run.py, unless ``old_path`` asks for the one-question-at-a-time path of the 10/5 runs, old/runner.py,
+which is kept only for their record: no plan-v3 stage accepts its output), ``run_openrouter`` (hosted models,
+paid; the old path), ``summarize`` (with ``rebuild_check``, the refactor check of a finished run) and
+``compare_models`` (old-path runs side by side). ``summarize_run`` writes up a run of either path: a measure
+run with measure/report.py, an old-path run with old/report.py. Before anything is loaded, the keys of the
+experiment file are checked against those the chosen path reads (``check_experiment``). Output:
+data/runs/filter/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -14,39 +17,66 @@ import tempfile
 from pathlib import Path
 
 from ...common import runs
-from ...common.config import ConfigError, model_spec
-from .results import BINS_FILE, GROUPS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, is_measure_run, list_runs
-from .runner import run_filter
+from ...common.config import ConfigError, check_keys, load_experiment, model_spec
+from .results import BINS_FILE, GROUPS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, is_measure_run, list_runs
 
-REBUILT_FILES = (GROUPS_FILE, BINS_FILE, "README.md")   # compared by rebuild_check; the summaries are the two CSVs
-MEASURE_REBUILT_FILES = (BINS_FILE, "README.md")        # a measure run has no paper_groups.csv
+OLD_REBUILT_FILES = (GROUPS_FILE, BINS_FILE, "README.md")   # compared by rebuild_check; the summaries are the two CSVs
+MEASURE_REBUILT_FILES = (BINS_FILE, "README.md")            # a measure run has no paper_groups.csv
+
+# The keys of an experiment file this stage reads (config/experiments/README.md), per level; any other key is
+# refused before anything is loaded, so a misspelt key never falls back to a default unnoticed. The grid of
+# the measure path: kinds, orders and measure/run.py's OPTION_KEYS (read there, since that module needs torch).
+TOP_KEYS = ("description", "stage", "model", "tag", "backend", "papers", "grid")
+PAPERS_KEYS = ("limit",)
+OLD_GRID_KEYS = ("mc_modes", "n_shuffles")                  # the old path on a local model
+OPENROUTER_GRID_KEYS = (*OLD_GRID_KEYS, "workers")          # the old path on OpenRouter
 
 
 # ── entry points of the scripts ──────────────────────────────────────────────
 
 def run_local(model: str | None = None, limit: int | None = None, tag: str | None = None,
-              run_dir: str | None = None, resume: bool = True, modes: list[str] | None = None,
-              n_shuffles: int | None = None, experiment: str | None = None, kinds: list[str] | None = None,
-              n_orders: int | None = None, batch_size: int | None = None, mc_batch_size: int | None = None,
-              noise_rerun: int | None = None, noise_batch_size: int | None = None) -> Path:
+              run_dir: str | None = None, resume: bool = True, experiment: str | None = None,
+              old_path: bool = False, kinds: list[str] | None = None, n_orders: int | None = None,
+              batch_size: int | None = None, mc_batch_size: int | None = None, noise_rerun: int | None = None,
+              noise_batch_size: int | None = None, mass_check_orders: int | None = None,
+              top_tokens: int | None = None, modes: list[str] | None = None,
+              n_shuffles: int | None = None) -> Path:
     """Load the model (a models.yaml name; default base.yaml -> model.default), ask every question,
-    then summarise the run. With ``kinds`` (the experiment's ``grid.kinds``, e.g. ``[team, team_b,
-    coauthor]``) the measure path of plan v3 runs (measure/run.py: batched open answers with the metric
-    panel, the multiple choice in its stored orders, the noise re-run); without it the old path (runner.py:
-    one question at a time, the MC modes of ``modes``). On the measure path every check that needs no
-    model runs before the model is loaded (``plan_measure``); a folder that already holds a complete run
-    (a later task of a cluster chain) is reported and returned without loading anything, so job.sh still
-    cancels the waiting tasks and publishes."""
+    then summarise the run. By default the measure path of plan v3 runs (measure/run.py: batched open
+    answers with the metric panel, the multiple choice of ``kinds`` in its stored orders, the noise
+    re-run; an option left as None takes its default from base.yaml filter.measure); every check that
+    needs no model runs before the model is loaded (``plan_measure``), and a folder that already holds a
+    complete run (a later task of a cluster chain) is reported and returned without loading anything, so
+    job.sh still cancels the waiting tasks and publishes. With ``old_path``
+    the old path runs instead (old/runner.py: one question at a time, the MC modes of ``modes``). Each
+    path refuses the other's options (``check_path_options``) and the experiment keys it does not read
+    (``check_experiment``)."""
     from ...llm.local import load_model
-    from .report import summarize_run
 
+    check_path_options(old_path,
+                       measure={"kinds": kinds, "orders": n_orders, "batch_size": batch_size,
+                                "mc_batch_size": mc_batch_size, "noise_rerun": noise_rerun,
+                                "noise_batch_size": noise_batch_size, "mass_check_orders": mass_check_orders,
+                                "top_tokens": top_tokens},
+                       old={"mc_modes": modes, "n_shuffles": n_shuffles})
     hf_id = model_spec(model)["hf_id"]
     card_fields = runs.experiment_entry(experiment)
-    if kinds:
-        from .measure.run import plan_measure, run_measure
+    if old_path:
+        from .old.backends import LocalBackend
+        from .old.runner import run_filter
+        check_experiment(experiment, OLD_GRID_KEYS)
+        print(f"loading {hf_id} ...")
+        m, tokenizer = load_model(hf_id)
+        backend = LocalBackend(m, tokenizer, hf_id=hf_id)
+        out_dir = run_filter(backend, run_dir=run_dir, limit=limit, resume=resume, modes=modes, tag=tag,
+                             n_shuffles=n_shuffles, card_fields=card_fields)
+    else:
+        from .measure.run import OPTION_KEYS, plan_measure, run_measure
+        check_experiment(experiment, ("kinds", "orders", *OPTION_KEYS))
         plan = plan_measure(hf_id, run_dir=run_dir, limit=limit, tag=tag, resume=resume, kinds=kinds,
                             n_orders=n_orders, batch_size=batch_size, mc_batch_size=mc_batch_size,
-                            noise_rerun=noise_rerun, noise_batch_size=noise_batch_size, card_fields=card_fields)
+                            noise_rerun=noise_rerun, noise_batch_size=noise_batch_size,
+                            mass_check_orders=mass_check_orders, top_tokens=top_tokens, card_fields=card_fields)
         if plan.finished:
             print(f"[filter] {runs.run_ref(plan.out_dir)} is already complete: nothing to do, not rewritten "
                   "(a later task of a chain; --rebuild-check of scripts/filter/summarize.py compares a rebuild)")
@@ -54,30 +84,50 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
         print(f"loading {hf_id} ...")
         m, tokenizer = load_model(hf_id)
         out_dir = run_measure(m, tokenizer, hf_id, plan=plan)
-    else:
-        from .backends import LocalBackend
-        print(f"loading {hf_id} ...")
-        m, tokenizer = load_model(hf_id)
-        backend = LocalBackend(m, tokenizer, hf_id=hf_id)
-        out_dir = run_filter(backend, run_dir=run_dir, limit=limit, resume=resume, modes=modes, tag=tag,
-                             n_shuffles=n_shuffles, card_fields=card_fields)
     summarize_run(out_dir)
     print(f"done -> {out_dir}")
     return out_dir
+
+
+def check_path_options(old_path: bool, measure: dict, old: dict) -> None:
+    """Each path refuses the options of the other (``measure`` and ``old``: {option name: value}, None =
+    not given): an old-path experiment file (grid.mc_modes) never runs the measure path with its defaults
+    unnoticed, and a measure option is never silently dropped by the old path (ConfigError)."""
+    given = [name for name, value in (measure if old_path else old).items() if value is not None]
+    if given and old_path:
+        raise ConfigError(f"{', '.join(given)}: options of the measure path, which --old-path does not run; "
+                          "leave out --old-path (the measure path is the default)")
+    if given:
+        raise ConfigError(f"{', '.join(given)}: options of the old path (one question at a time, the record of the "
+                          "10/5 runs; no plan-v3 stage accepts its output): add --old-path to run it, or leave them out "
+                          "for the measure path")
+
+
+def check_experiment(experiment: str | Path | None, grid_keys) -> None:
+    """The experiment file (if any) holds only keys this entry point reads: TOP_KEYS at the top level,
+    PAPERS_KEYS in ``papers`` and ``grid_keys`` in ``grid`` (common.config.check_keys; ConfigError names the
+    unknown keys). Without it a typo such as ``mc_batch_sise`` would run with the base.yaml value unnoticed."""
+    if not experiment:
+        return
+    exp = load_experiment(experiment, STAGE)
+    check_keys(exp, TOP_KEYS, f"{experiment} (an experiment of the filter stage)")
+    check_keys(exp.get("papers"), PAPERS_KEYS, f"papers of {experiment}")
+    check_keys(exp.get("grid"), grid_keys, f"grid of {experiment}")
 
 
 def run_openrouter(models: list[str], limit: int | None = None, tag: str | None = None,
                    run_dir: str | None = None, workers: int = 8, resume: bool = True,
                    modes: list[str] | None = None, n_shuffles: int | None = None,
                    experiment: str | None = None) -> list[Path]:
-    """The same filter on hosted models (models.yaml names; needs the OpenRouter key; costs money). One
+    """The old path on hosted models (models.yaml names; needs the OpenRouter key; costs money). One
     run folder per model; the raw responses of each run are packed into raw.tar.gz; a comparison
     table is printed at the end."""
     from ...llm import openrouter
-    from .backends import OpenRouterBackend, check_model_ids
-    from .compare import compare_runs
-    from .report import summarize_run
+    from .old.backends import OpenRouterBackend, check_model_ids
+    from .old.compare import compare_runs
+    from .old.runner import run_filter
 
+    check_experiment(experiment, OPENROUTER_GRID_KEYS)              # before the first network call
     if not models:
         raise ConfigError("name at least one model: --models qwen3-32b (or model: in the experiment file)")
     specs = [model_spec(m) for m in models]
@@ -108,19 +158,39 @@ def run_openrouter(models: list[str], limit: int | None = None, tag: str | None 
     return out_dirs
 
 
+def compare_models(name: str | None = None):
+    """Every old-path run of data/runs/filter/ in one table (old/compare.py: one row per run with its group
+    counts; a measure run has no groups and is left out); with ``name`` it is also saved as a comparison run."""
+    from .old.compare import compare_models as compare_old_runs
+    return compare_old_runs(name)
+
+
+# ── summaries ────────────────────────────────────────────────────────────────
+
+def summarize_run(run_dir: str | Path, write: bool = True, verbose: bool = True, pack_raw: bool = False):
+    """Write up one run of either path, chosen by its run card (``results.is_measure_run``): a measure run
+    with measure/report.summarize_measure (bin_table.csv, run.json, README.md), an old-path run with
+    old/report.summarize_old (also paper_groups.csv; ``pack_raw``: the raw OpenRouter responses into
+    raw.tar.gz). Returns the per-paper and the per-bin table. A finished run under data/runs/ is refused
+    before anything is written."""
+    if is_measure_run(run_dir):
+        from .measure.report import summarize_measure
+        return summarize_measure(run_dir, write=write, verbose=verbose)
+    from .old.report import summarize_old
+    return summarize_old(run_dir, write=write, verbose=verbose, pack_raw=pack_raw)
+
+
 def rebuilt_files(run_dir: str | Path) -> tuple[str, ...]:
-    """The files ``rebuild_check`` compares: the summaries and the README of an old-mode run
-    (``REBUILT_FILES``) or of a measure run (``MEASURE_REBUILT_FILES``)."""
-    return MEASURE_REBUILT_FILES if is_measure_run(run_dir) else REBUILT_FILES
+    """The files ``rebuild_check`` compares: the summaries and the README of an old-path run
+    (``OLD_REBUILT_FILES``) or of a measure run (``MEASURE_REBUILT_FILES``)."""
+    return MEASURE_REBUILT_FILES if is_measure_run(run_dir) else OLD_REBUILT_FILES
 
 
 def rebuild_check(run_dir: str | Path) -> dict[str, bool]:
-    """The refactor check of done.md: the summaries of a run (``paper_groups.csv``, ``bin_table.csv``)
-    and its ``README.md`` are rebuilt from its answer files and run.json in a temporary folder and
-    compared byte for byte with the files in the run folder, which is not touched. Returns
+    """The refactor check of done.md: the summaries of a run (``bin_table.csv``, and ``paper_groups.csv``
+    of an old-path run) and its ``README.md`` are rebuilt from its answer files and run.json in a temporary
+    folder and compared byte for byte with the files in the run folder, which is not touched. Returns
     ``{file: identical}`` for ``rebuilt_files(run_dir)`` (a file the run lacks counts as not identical)."""
-    from .report import summarize_run
-
     run_dir = Path(run_dir)
     with tempfile.TemporaryDirectory(prefix="elm_rebuild_") as tmp:
         copy = Path(tmp) / run_dir.name
@@ -134,12 +204,10 @@ def rebuild_check(run_dir: str | Path) -> dict[str, bool]:
 
 
 def summarize(run_dir: str | None = None, compare_rebuild: bool = False) -> list[Path]:
-    """Group the papers of one run (default: every run in data/runs/filter/) and print the per-bin table.
+    """Summarise one run (default: every run in data/runs/filter/) and print the per-bin table.
     A finished run is never rewritten: it is skipped when every run is summarised and refused when named
     with ``run_dir``. With ``compare_rebuild`` (--rebuild-check) nothing is written: ``rebuild_check``
     rebuilds the summaries in a temporary folder and compares them byte for byte with the run's files."""
-    from .report import summarize_run
-
     run_dirs = [Path(run_dir)] if run_dir else list_runs()
     if not run_dirs:
         print("no filter runs found in data/runs/filter/")

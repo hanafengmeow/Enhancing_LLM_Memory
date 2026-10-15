@@ -13,12 +13,13 @@ import pandas as pd
 
 from ....authorship.metrics.panel import CUT_OFF, REFUSAL
 from ....authorship.names import shown_names
-from ....authorship.papers import PAPERS_FILE, load_candidate_papers
+from ....authorship.papers import load_candidate_papers
 from ....authorship.questions.mc4 import mc4_text
 from ....authorship.questions.open import open_messages
 from ....common import runs
-from ....common.config import load_config, prepared_dir, prompt_path
+from ....common.config import load_config, prompt_path
 from ....common.files import read_jsonl
+from ...prepare.results import papers_file
 from ..results import BINS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, load_measure_open, load_noise_rows
 from .run import KINDS, PROMPT_FILES
 
@@ -148,7 +149,7 @@ def refresh_card(run_dir: Path, df: pd.DataFrame, table: pd.DataFrame, kinds: li
               "used); the run stays partial")
     ok = is_complete(counts, expected, duplicates)
     a = table.loc["all"]
-    inputs = [runs.file_entry(prepared_dir() / PAPERS_FILE)] if (prepared_dir() / PAPERS_FILE).exists() else []
+    inputs = [runs.file_entry(papers_file())] if papers_file().exists() else []
     inputs += [runs.file_entry(KINDS[k][1]()) for k in kinds if KINDS[k][1]().exists()]
     mc_text = "; ".join(f"{k}: all {int(settings.get('n_orders', 0))} orders right for {a[f'{k}_all_orders_%']:.1f}% "
                         f"(mean letter mass {a[f'{k}_mass_mean']:.2f})" for k in kinds) or "no multiple choice"
@@ -201,7 +202,7 @@ _MC_COLUMNS = """| Key | Meaning |
 | `chosen` | The letter with the highest probability. |
 | `correct` | 1 if `chosen` is `correct_label`. |
 | `letter_token_probs` | Each letter token alone, keyed by its text (`"A"`, `" A"`, ...), 6 significant digits. |
-| `top_tokens` | The 5 most probable next tokens, `[token id, text, probability]` (6 significant digits): what the model writes instead when the mass is low. |
+| `top_tokens` | The {top_tokens} most probable next tokens (`mc_top_tokens` in run.json), `[token id, text, probability]` (6 significant digits): what the model writes instead when the mass is low. |
 """
 
 
@@ -209,6 +210,7 @@ def write_readme(run_dir: Path, card: dict, kinds: list[str]) -> Path:
     """README.md: the question, the result, the numbers, every file and column, one sample prompt per kind
     (order 0) and the open question, all for the first paper."""
     req = card.get("requests", {})
+    mc_columns = _MC_COLUMNS.replace("{top_tokens}", str((card.get("settings") or {}).get("mc_top_tokens")))
     L = [f"# Run `{card.get('run_id', run_dir.name)}` -- filter, measure path (plan v3 step 1)", "",
          "This file is written by the code (`elm.stages.filter.measure.report.write_readme`). Do not edit it by hand; "
          "all settings are in `run.json`.", "",
@@ -236,7 +238,7 @@ def write_readme(run_dir: Path, card: dict, kinds: list[str]) -> Path:
     if (run_dir / "run.log").exists():
         L.append("| `run.log` | What the script printed while running. | |")
     L += ["", f"### Columns of `{OPEN_FILE}` (and of `{NOISE_FILE}`, plus `changed`)", "", _OPEN_COLUMNS,
-          f"### Columns of `{MC_FILE}`", "", _MC_COLUMNS,
+          f"### Columns of `{MC_FILE}`", "", mc_columns,
           f"### Columns of `{BINS_FILE}`", "",
           "Explained in the Metrics table of `src/elm/stages/filter/README.md`.", "",
           "## Sample prompts (complete, as sent to the model inside its chat template)", ""]

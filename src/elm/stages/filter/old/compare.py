@@ -1,8 +1,8 @@
-"""Comparing filter runs (local, OpenRouter): one row per run with the group counts.
+"""Comparing old-path filter runs (local, OpenRouter): one row per run with the group counts (a measure
+run has no groups and is left out).
 
-``compare_models`` prints the table; with a name it also saves it as a run of
-this stage, data/runs/filter/<date>_compare-<name>/ (comparison.csv, run.json,
-README.md).
+``compare_models`` (called by ``pipeline.compare_models``) prints the table; with a name it also saves
+it as a run of this stage, data/runs/filter/<date>_compare-<name>/ (comparison.csv, run.json, README.md).
 """
 
 from __future__ import annotations
@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...common import runs
+from ....common import runs
 from .groups import paper_groups
-from .results import COMPARISON_COLUMNS, COMPARISON_FILE, STAGE, list_runs
+from ..results import COMPARISON_COLUMNS, COMPARISON_FILE, STAGE, list_runs
 
 
 def compare_runs(run_dirs: list[Path] | None = None) -> pd.DataFrame:
@@ -66,7 +66,7 @@ def save_comparison(table: pd.DataFrame, run_dirs: list[Path], name: str) -> Pat
                                upstream_runs=[runs.run_ref(d) for d in run_dirs], status="complete",
                                one_line_result=one_line)
     lines = [f"# Run `{card['run_id']}` -- comparison of filter runs", "",
-             "Written by the code (`elm.stages.filter.compare`). The runs compared are listed in "
+             "Written by the code (`elm.stages.filter.old.compare`). The runs compared are listed in "
              "`run.json -> upstream_runs`.", "",
              "## Files", "", "| File | One row is |", "|------|------------|",
              f"| `{COMPARISON_FILE}` | one filter run |", "",

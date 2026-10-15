@@ -1,11 +1,10 @@
-"""Writing a filter run folder: summary printout, paper_groups.csv, bin_table.csv, run.json
+"""Writing an old-path run folder: summary printout, paper_groups.csv, bin_table.csv, run.json
 (which also rebuilds data/INDEX.md), README.md and the raw-response archive.
 
-``summarize_run`` is the entry point used by the scripts: it groups the
-papers (groups.py), writes the CSV files, then refreshes the run card and
-the generated README. A measure run of plan v3 (``results.is_measure_run``) is
-handed to measure/report.py instead. A finished run is never rewritten (``pipeline.rebuild_check``
-rebuilds its summaries in a temporary folder and compares them byte for byte).
+``summarize_old`` groups the papers (groups.py), writes the CSV files, then refreshes the run card
+and the generated README; the stage's ``pipeline.summarize_run`` calls it for a run of the old path
+(a measure run of plan v3 goes to ../measure/report.py). A finished run is never rewritten
+(``pipeline.rebuild_check`` rebuilds its summaries in a temporary folder and compares them byte for byte).
 """
 
 from __future__ import annotations
@@ -15,30 +14,26 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...authorship.papers import PAPERS_FILE, load_candidate_papers
-from ...authorship.questions import mc_question_text
-from ...authorship.questions.open import open_messages
-from ...common import runs
-from ...common.config import load_config, prepared_dir, prompt_path
-from ...common.files import pack_raw as pack_raw_files
-from ...common.files import read_jsonl
-from ..prepare.results import load_mc_items, mc_file
+from ....authorship.papers import load_candidate_papers
+from ....authorship.questions import mc_question_text
+from ....authorship.questions.open import open_messages
+from ....common import runs
+from ....common.config import load_config, prompt_path
+from ....common.files import pack_raw as pack_raw_files
+from ....common.files import read_jsonl
+from ...prepare.results import load_mc_items, mc_file, papers_file
 from .groups import bin_table, paper_groups, verdict
 from .runner import PROMPT_FILES
-from .results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, STAGE, cache_dir, is_measure_run
+from ..results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, STAGE, cache_dir
 
 
-def summarize_run(out_dir: str | Path, write: bool = True, verbose: bool = True, pack_raw: bool = False):
-    """Group the papers, write ``paper_groups.csv`` and ``bin_table.csv``,
+def summarize_old(out_dir: str | Path, write: bool = True, verbose: bool = True, pack_raw: bool = False):
+    """Group the papers of an old-path run, write ``paper_groups.csv`` and ``bin_table.csv``,
     refresh ``run.json`` / ``README.md`` / the index, and print the per-bin table.
     Returns ``(groups_df, bin_table_df)``. A finished run under data/runs/ is refused
     before anything is written (``runs.check_not_finished``); an in-progress run is
-    refreshed as before. ``pack_raw``: also pack the raw OpenRouter responses (``refresh_run``).
-    A measure run (plan v3) returns ``(papers_df, bin_table_df)`` from measure/report.summarize_measure."""
+    refreshed as before. ``pack_raw``: also pack the raw OpenRouter responses (``refresh_run``)."""
     out_dir = Path(out_dir)
-    if is_measure_run(out_dir):
-        from .measure.report import summarize_measure
-        return summarize_measure(out_dir, write=write, verbose=verbose)
     if write:
         runs.check_not_finished(out_dir)
     df = paper_groups(out_dir)
@@ -113,7 +108,7 @@ def refresh_run(run_dir: str | Path, df: pd.DataFrame | None = None, pack_raw: b
     expected = len(papers) + sum(n_shuffles for p in papers for m in modes if p["paper_id"] in items.get(m, {}))
     n_ok = len(mc) + len(op)
 
-    inputs = [runs.file_entry(prepared_dir() / PAPERS_FILE)] + [
+    inputs = [runs.file_entry(papers_file())] + [
         runs.file_entry(mc_file(m)) for m in modes if mc_file(m).exists()]
     fields = {
         "date": card.get("date", runs.today()), "step": STAGE,
@@ -227,7 +222,7 @@ def write_run_readme(run_dir: str | Path, card: dict | None = None) -> Path:
     card = card or runs.read_run_card(run_dir) or {}
     mc, op = read_jsonl(run_dir / MC_FILE), read_jsonl(run_dir / OPEN_FILE)
     L = [f"# Run `{card.get('run_id', run_dir.name)}`", "",
-         "This file is written by the code (`elm.stages.filter.report.write_run_readme`). Do not edit it by hand: "
+         "This file is written by the code (`elm.stages.filter.old.report.write_run_readme`). Do not edit it by hand: "
          "it is rebuilt by `scripts/filter/summarize.py`. All settings are in `run.json`.", "",
          "## The question this run answers", "",
          f"For the model **{card.get('model')}** (through {card.get('backend')}): which of the candidate papers does it "
