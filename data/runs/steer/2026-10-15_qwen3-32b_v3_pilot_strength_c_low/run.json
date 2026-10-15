@@ -1,0 +1,166 @@
+{
+  "run_id": "2026-10-15_qwen3-32b_v3_pilot_strength_c_low",
+  "created": "2026-10-15T16:58:07",
+  "date": "2026-10-15",
+  "step": "steer",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "steer",
+    "mode": "answers",
+    "model": "Qwen/Qwen3-32B",
+    "split_tag": "v2-pilot",
+    "vectors_runs": [
+      "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low"
+    ],
+    "from_run": null,
+    "filter_run": null,
+    "grid": {
+      "mode": "answers",
+      "methods": [
+        "c1"
+      ],
+      "aggregations": [
+        "mean",
+        "pca"
+      ],
+      "layers": [
+        24,
+        32
+      ],
+      "alphas": "multiples",
+      "alpha_multiples": [
+        4,
+        8,
+        16,
+        32
+      ],
+      "positions": [
+        "p1_and_generated"
+      ],
+      "signs": [
+        1
+      ],
+      "n_random_controls": 4,
+      "n_shuffled_controls": 1,
+      "batch_size": 16,
+      "keep": {
+        "metric": "info",
+        "top_cells": null,
+        "top_settings": null
+      }
+    },
+    "papers": {
+      "parts": [
+        "tune"
+      ],
+      "groups": {
+        "target": 40,
+        "control": 20,
+        "guard": 10
+      },
+      "limit": null
+    },
+    "parts": [
+      "tune"
+    ],
+    "limit": null,
+    "shard": null,
+    "keep": {
+      "rule": "top",
+      "metric": "info",
+      "beats_all_controls": false,
+      "require_above_bar": false,
+      "top_cells": null,
+      "top_settings": null,
+      "k_top": 4,
+      "k_middle": 4,
+      "k_bottom": 4,
+      "k_controls": 4
+    },
+    "defaults": {
+      "mode": "score",
+      "position": "p1_and_generated",
+      "alphas": "multiples",
+      "alpha_multiples": [
+        0.5,
+        1,
+        2,
+        4
+      ],
+      "alpha_reference": {
+        "method": "c1",
+        "aggregation": "mean"
+      },
+      "signs": [
+        1
+      ],
+      "n_random_controls": 10,
+      "n_shuffled_controls": 0,
+      "batch_size": 32,
+      "max_new_tokens_first_name": 10,
+      "rerun_cut_off": null,
+      "keep": {
+        "rule": "top",
+        "metric": "margin_all",
+        "beats_all_controls": false,
+        "require_above_bar": false,
+        "top_cells": 16,
+        "top_settings": null,
+        "k_top": 4,
+        "k_middle": 4,
+        "k_bottom": 4,
+        "k_controls": 4
+      }
+    },
+    "split_sha256": "033973c6f2dd9828b8de589c902373fdfb353909d81667bc4389f6dc7d0aea56",
+    "prereg": null,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "status": "complete",
+  "upstream_runs": [
+    "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low"
+  ],
+  "split_name": "v2-pilot",
+  "experiment": {
+    "file": "config/experiments/steer_v3_pilot_strength.yaml",
+    "sha256": "b79a67841583ac929adb2eb35fbfc2d63dea9549efae0f97bc42c5627feb217e"
+  },
+  "shard": null,
+  "segments": [
+    {
+      "git_commit": "a1582ae5b21c8e134844a72bb5f826867bab5168",
+      "submitted_commit": "a1582ae5b21c8e134844a72bb5f826867bab5168",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "time": "2026-10-15T16:58:07"
+    }
+  ],
+  "git_commit": "a1582ae5b21c8e134844a72bb5f826867bab5168",
+  "submitted_commit": "a1582ae5b21c8e134844a72bb5f826867bab5168",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "updated": "2026-10-15T17:27:32",
+  "n_papers": 70,
+  "n_target_papers": 40,
+  "n_papers_by_group": {
+    "control": 20,
+    "guard": 10,
+    "target": 40
+  },
+  "n_settings": 56,
+  "n_settings_tried": 16,
+  "mode": "answers",
+  "n_kept": 16,
+  "kept_reason": null,
+  "keep_note": null,
+  "one_line_result": "answers: 56 settings on 70 papers (40 targets); best by info on targets: real-c1-pca-L24-a1.881-p1gen-plus effect +0.010, z in cell 6.26, control-paper z nan; 16 kept (top); 16 settings tried",
+  "result_sentences": [
+    "Mode answers: 56 settings (16 eligible real +v; 16 eligible settings tried over this run and the runs it continued) on 70 papers (20 control, 10 guard, 40 target), the baseline run in the same job; effects, z and the keep rule use the 40 target papers only.",
+    "The best eligible setting by info is real-c1-pca-L24-a1.881-p1gen-plus (effect +0.0103 against the baseline on targets, z 6.26 against its own controls in its cell, 1.25 against them in every cell; its bar is 0.0214; on control papers its z is nan, a gain there above the nulls is a failure signature).",
+    "The keep rule ({'rule': 'top', 'metric': 'info', 'beats_all_controls': False, 'require_above_bar': False, 'top_cells': None, 'top_settings': None, 'k_top': 4, 'k_middle': 4, 'k_bottom': 4, 'k_controls': 4}) kept 16 settings for the next run (kept_settings.json); 0 rows set +v next to -v in summary_answers_sign.csv."
+  ]
+}
