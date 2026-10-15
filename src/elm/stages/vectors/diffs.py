@@ -4,16 +4,20 @@ A method (methods/) gives for one paper ``pos`` and ``neg`` (``[n_layers, d]`` f
 of tokenisation fallbacks. For the build papers the file keeps ``diff = DIFF_SCALE * (pos - neg)``
 (diffs_<method>.pt); for the tune papers it keeps ``pos`` and ``neg`` themselves (states_tune.pt, the
 separation check). Tensors are stored in bf16 (the aggregation accumulates in float32); the file is
-re-saved every ``checkpoint_every`` papers and the same call continues where it stopped.
+re-saved every ``checkpoint_every`` papers (through a hidden temporary file of this process and a rename,
+common/files.temp_file_for, so a killed job never leaves half a file) and the same call continues where
+it stopped.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import torch
 from tqdm import tqdm
 
+from ...common.files import temp_file_for
 from .methods import method_module
 from .results import STATES_FILE
 
@@ -59,9 +63,9 @@ def collect(model, tokenizer, papers: list[dict], method: str, items: dict[str, 
                "position": module.POSITION, "keep": list(keep)}
         for k, ts in tensors.items():
             out[k] = torch.stack(ts).to(STORED_DTYPE) if ts else torch.empty(0, dtype=STORED_DTYPE)
-        tmp = file.with_suffix(".pt.tmp")
+        tmp = temp_file_for(file)
         torch.save(out, tmp)
-        tmp.replace(file)
+        os.replace(tmp, file)
         return out
 
     todo = [p for p in papers if p["paper_id"] not in done]

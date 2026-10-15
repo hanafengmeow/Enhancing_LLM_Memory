@@ -1,13 +1,13 @@
 """From the per-paper differences of one method to one vector per aggregation (plan v3, section 6.2),
-and the label-shuffled differences behind the shuffled controls.
+and the label-shuffled controls (plan v3, section 1.6).
 
 The differences come in as ``[n_papers, n_layers, d]`` (bf16 on disk); every aggregation works layer by
 layer in float32 (fp32 accumulation; a bf16 sum of hundreds of papers would lose digits).
   mean     the plain mean (CAA, ITI, Marks & Tegmark, Arditi et al.)
   wmean    weights exp(c / tau), c = the paper's unsteered margin over all positions (label run,
-           ``margin_all``), tau = the smallest of the candidates that keeps the effective number of
-           papers (sum w)^2 / sum w^2 at or above half the papers; a paper without a margin gets the
-           median margin (counted and reported)
+           ``margin_all``), tau = the smallest of base.yaml ``vectors.wmean_taus`` that keeps the effective
+           number of papers (sum w)^2 / sum w^2 at or above ``vectors.wmean_min_share`` of the papers (half);
+           a paper without a margin gets the median margin (counted and reported)
   median   the per-coordinate median (the true median: the mean of the two middle values when n is even)
   pca      centred: every difference scaled to unit length, the mean of those unit differences subtracted,
            the first right singular vector, its sign set to agree with the mean. It is the axis along
@@ -17,7 +17,12 @@ layer in float32 (fp32 accumulation; a bf16 sum of hundreds of papers would lose
            centring the first component is only the mean again. Its natural norm (a direction has none)
            is recorded as the mean absolute projection of the differences onto it
   shuffled each paper's difference times a random +1 or -1 (seeded), then the mean: the same data with
-           no true / false meaning (the label-shuffled control; the sign flips belong here)
+           no true / false meaning; then the component along the real mean vector of the same differences
+           is removed at every layer (user, 2026-10-14, audit STE-F1). Without that step the shuffled mean
+           keeps (sum of the signs / n) times the real mean: in a simulation with a per-paper cosine of 0.45
+           a shuffled vector reached a cosine of 0.38 with the real vector, and pushed at unit length it
+           could pass screen B's bar although the real vector works. Its natural norm is its length after
+           the removal; checks.py records its cosine with the real vector before and after.
 Every vector is returned at its natural length together with that length per layer; results.save_vector
 stores it at unit length and keeps the natural norm.
 """
@@ -27,8 +32,6 @@ from __future__ import annotations
 import torch
 
 AGGREGATIONS = ("mean", "wmean", "median", "pca")
-WMEAN_TAUS = (0.5, 1.0, 2.0)          # tried in this order; the smallest that keeps n_eff >= half wins
-MIN_EFFECTIVE_SHARE = 0.5
 
 
 def _layer(diffs: torch.Tensor, layer: int) -> torch.Tensor:
@@ -58,10 +61,11 @@ def effective_n(weights: torch.Tensor) -> float:
     return float(w.sum() ** 2 / (w ** 2).sum())
 
 
-def wmean_weights(margins: list[float], taus=WMEAN_TAUS, min_share: float = MIN_EFFECTIVE_SHARE) -> dict:
+def wmean_weights(margins: list[float], taus, min_share: float) -> dict:
     """``{"weights", "tau", "n_eff", "n_missing"}`` for the ``wmean`` vector from the papers' unsteered
-    margins (NaN or None = missing: replaced by the median of the known ones). The largest tau is
-    used when none keeps the effective number of papers at or above ``min_share`` of them."""
+    margins (NaN or None = missing: replaced by the median of the known ones). ``taus`` are tried in order
+    (base.yaml ``vectors.wmean_taus``); the first that keeps the effective number of papers at or above
+    ``min_share`` of them wins (``vectors.wmean_min_share``), the largest when none does."""
     c = torch.tensor([float("nan") if m is None else float(m) for m in margins], dtype=torch.float32)
     known = c[~torch.isnan(c)]
     n_missing = int(torch.isnan(c).sum())
@@ -73,7 +77,7 @@ def wmean_weights(margins: list[float], taus=WMEAN_TAUS, min_share: float = MIN_
     for tau in taus:
         w = torch.exp(c / float(tau))
         chosen = float(tau)
-        if effective_n(w) >= min_share * c.numel():
+        if effective_n(w) >= float(min_share) * c.numel():
             break
     return {"weights": w, "tau": chosen, "n_eff": effective_n(w), "n_missing": n_missing}
 
@@ -129,16 +133,43 @@ def signed_mean(diffs: torch.Tensor, signs: torch.Tensor) -> torch.Tensor:
     return torch.stack([(_layer(diffs, L) * signs.float()[:, None]).mean(dim=0) for L in range(n_layers)])
 
 
+def without_direction(vector: torch.Tensor, direction: torch.Tensor) -> torch.Tensor:
+    """``[n_layers, d]``: ``vector`` minus its component along ``direction``, layer by layer, so its cosine with
+    ``direction`` is 0 at every layer (a layer where ``direction`` is zero keeps ``vector`` as it is)."""
+    v = vector.float()
+    unit = direction.float() / direction.float().norm(dim=-1, keepdim=True).clamp_min(1e-12)
+    return v - (v * unit).sum(dim=-1, keepdim=True) * unit
+
+
+def shuffled_vectors(diffs: torch.Tensor, seeds, real_mean: torch.Tensor) -> dict[int, dict]:
+    """``{seed: {"vector", "natural_norm", "signs"}}``: one label-shuffled vector per seed, the mean of the
+    sign-flipped differences with the component along ``real_mean`` (the real mean vector of the same
+    differences, ``[n_layers, d]``) removed at every layer; ``natural_norm`` is its length after the removal.
+    With one paper the flipped mean is plus or minus the real mean itself, so nothing is left (length 0)."""
+    out = {}
+    for seed in seeds:
+        signs = flip_signs(diffs.shape[0], seed)
+        v = without_direction(signed_mean(diffs, signs), real_mean)
+        out[int(seed)] = {"vector": v, "natural_norm": norms(v), "signs": signs}
+    return out
+
+
 # ── all at once ─────────────────────────────────────────────────────────────
 
-def aggregate(diffs: torch.Tensor, which=AGGREGATIONS, margins: list[float] | None = None,
-              taus=WMEAN_TAUS) -> dict[str, dict]:
+def aggregate(diffs: torch.Tensor, which=AGGREGATIONS, margins: list[float] | None = None, taus=None,
+              min_share: float | None = None) -> dict[str, dict]:
     """``{aggregation: {"vector": [n_layers, d] at its natural length, "natural_norm": [n_layers], ...info}}``.
     ``margins`` (one per paper, the label run's ``margin_all``) are needed for ``wmean``; without them
-    every paper weighs the same and the info says so. Nothing here is random: the sign flips belong to
-    the shuffled controls (``shuffled_vectors``)."""
+    every paper weighs the same and the info says so. ``wmean`` also needs ``taus`` and ``min_share``
+    (base.yaml ``vectors.wmean_taus``, ``vectors.wmean_min_share``). Nothing here is random: the sign flips
+    belong to the shuffled controls (``shuffled_vectors``)."""
     if diffs.dim() != 3 or diffs.shape[0] == 0:
         raise ValueError(f"diffs must be [n_papers, n_layers, d] with at least one paper, got {tuple(diffs.shape)}")
+    unknown = [a for a in which if a not in AGGREGATIONS]
+    if unknown:
+        raise ValueError(f"unknown aggregations {unknown}; choose from {AGGREGATIONS}")
+    if "wmean" in which and (taus is None or min_share is None):
+        raise ValueError("the wmean aggregation needs taus and min_share (base.yaml vectors.wmean_taus, vectors.wmean_min_share)")
     out: dict[str, dict] = {}
     mean = mean_vector(diffs)
     if "mean" in which:
@@ -147,7 +178,7 @@ def aggregate(diffs: torch.Tensor, which=AGGREGATIONS, margins: list[float] | No
         if margins is None:
             w = {"weights": torch.ones(diffs.shape[0]), "tau": None, "n_eff": float(diffs.shape[0]), "n_missing": diffs.shape[0]}
         else:
-            w = wmean_weights(margins, taus)
+            w = wmean_weights(margins, taus, min_share)
         v = mean_vector(diffs, w["weights"])
         out["wmean"] = {"vector": v, "natural_norm": norms(v), "tau": w["tau"], "n_eff": w["n_eff"], "n_missing": w["n_missing"]}
     if "median" in which:
@@ -156,17 +187,4 @@ def aggregate(diffs: torch.Tensor, which=AGGREGATIONS, margins: list[float] | No
     if "pca" in which:
         direction, nat = pca_vector(diffs, mean)
         out["pca"] = {"vector": direction * nat[:, None], "natural_norm": nat, "centred": True}
-    unknown = [a for a in which if a not in AGGREGATIONS]
-    if unknown:
-        raise ValueError(f"unknown aggregations {unknown}; choose from {AGGREGATIONS}")
-    return out
-
-
-def shuffled_vectors(diffs: torch.Tensor, seeds) -> dict[int, dict]:
-    """``{seed: {"vector", "natural_norm", "signs"}}``: one label-shuffled vector per seed."""
-    out = {}
-    for seed in seeds:
-        signs = flip_signs(diffs.shape[0], seed)
-        v = signed_mean(diffs, signs)
-        out[int(seed)] = {"vector": v, "natural_norm": norms(v), "signs": signs}
     return out

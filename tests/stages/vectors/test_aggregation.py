@@ -1,4 +1,4 @@
-"""The four aggregations and the shuffled option (elm.stages.vectors.methods.aggregation) on toy differences."""
+"""The four aggregations and the label-shuffled controls (elm.stages.vectors.aggregation) on toy differences."""
 
 import math
 
@@ -6,7 +6,10 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from elm.stages.vectors.methods import aggregation as agg  # noqa: E402
+from elm.common.config import load_config  # noqa: E402
+from elm.stages.vectors import aggregation as agg  # noqa: E402
+
+WMEAN = {"taus": load_config()["vectors"]["wmean_taus"], "min_share": load_config()["vectors"]["wmean_min_share"]}
 
 
 @pytest.fixture()
@@ -16,8 +19,12 @@ def diffs():
     return (base[None] + 0.1 * torch.randn(20, 2, 8, generator=g)).to(torch.bfloat16)   # 20 papers, stored dtype
 
 
+def _cos(a, b):
+    return float(torch.dot(a, b) / (a.norm() * b.norm()))
+
+
 def test_aggregate_gives_every_vector_with_its_natural_norm(diffs):
-    out = agg.aggregate(diffs, margins=[-1.0] * 20)
+    out = agg.aggregate(diffs, margins=[-1.0] * 20, **WMEAN)
     assert list(out) == ["mean", "wmean", "median", "pca"]
     for a in out.values():
         assert a["vector"].shape == (2, 8) and a["natural_norm"].shape == (2,) and a["vector"].dtype == torch.float32
@@ -27,17 +34,22 @@ def test_aggregate_gives_every_vector_with_its_natural_norm(diffs):
     assert out["wmean"]["tau"] == 0.5 and out["wmean"]["n_eff"] == pytest.approx(20) and out["wmean"]["n_missing"] == 0
     with pytest.raises(ValueError, match="unknown"):
         agg.aggregate(diffs, which=["mode"])
+    with pytest.raises(ValueError, match="wmean_taus"):                                    # no code default: base.yaml's rule
+        agg.aggregate(diffs, which=["wmean"], margins=[-1.0] * 20)
+    assert list(agg.aggregate(diffs, which=["mean"])) == ["mean"]                           # the others need no rule
 
 
 def test_wmean_weights_choose_the_smallest_tau_keeping_half_the_papers():
-    w = agg.wmean_weights([0.0, -2.0, -2.0, -2.0], taus=[0.5, 1, 2])
+    assert WMEAN == {"taus": [0.5, 1, 2], "min_share": 0.5}                                 # plan v3 section 6.2, from base.yaml
+    w = agg.wmean_weights([0.0, -2.0, -2.0, -2.0], **WMEAN)
     assert w["tau"] == 2.0 and w["weights"][0] == pytest.approx(1.0) and w["n_eff"] >= 2    # 0.5 and 1 leave too few
-    w = agg.wmean_weights([0.0, -4.0, -4.0, -4.0], taus=[0.5, 1, 2])
+    w = agg.wmean_weights([0.0, -4.0, -4.0, -4.0], **WMEAN)
     assert w["tau"] == 2.0 and w["n_eff"] < 2                                                # none keeps half: the largest tau
-    w = agg.wmean_weights([0.0, -0.1, None, float("nan")], taus=[0.5, 1, 2])
+    w = agg.wmean_weights([0.0, -0.1, None, float("nan")], **WMEAN)
     assert w["tau"] == 0.5 and w["n_missing"] == 2 and w["weights"][2] == pytest.approx(w["weights"][3])   # the median margin
-    assert agg.wmean_weights([None, None], taus=[0.5])["tau"] is None                     # no margin at all: equal weights
-    out = agg.aggregate(torch.randn(4, 1, 3), which=["wmean"], margins=None)
+    assert agg.wmean_weights([None, None], taus=[0.5], min_share=0.5)["tau"] is None      # no margin at all: equal weights
+    assert agg.wmean_weights([0.0, -2.0, -2.0, -2.0], taus=[0.5, 1, 2], min_share=0.3)["tau"] == 1.0    # the share is the setting
+    out = agg.aggregate(torch.randn(4, 1, 3), which=["wmean"], margins=None, **WMEAN)
     assert out["wmean"]["n_missing"] == 4
 
 
@@ -45,10 +57,6 @@ def test_median_is_the_true_median_for_even_counts():
     x = torch.tensor([[[1.0, 10.0]], [[2.0, 20.0]], [[3.0, 30.0]], [[4.0, 40.0]]])          # 4 papers, 1 layer, d = 2
     assert torch.equal(agg.median_vector(x), torch.tensor([[2.5, 25.0]]))
     assert torch.equal(agg.median_vector(x[:3]), torch.tensor([[2.0, 20.0]]))
-
-
-def _cos(a, b):
-    return float(torch.dot(a, b) / (a.norm() * b.norm()))
 
 
 def test_pca_is_centred_and_finds_the_axis_of_variation_not_the_shared_mean():
@@ -73,12 +81,46 @@ def test_pca_is_centred_and_finds_the_axis_of_variation_not_the_shared_mean():
     assert _cos(one[0], x[0, 0]) == pytest.approx(1.0, abs=1e-5)
 
 
+def test_shuffled_controls_lose_the_real_direction():
+    """Plan v3 section 1.6 (user, 2026-10-14, audit STE-F1): every build paper's difference shares the real
+    direction (per-paper cosine with it about 0.45 here, the audit's simulation), so a sign-flipped mean
+    keeps (sum of the signs / n) times the real mean and points partly along it; the stored control has
+    that component removed: its cosine with the real mean vector is 0 at every layer, the rest unchanged."""
+    g = torch.Generator().manual_seed(3)
+    shared = torch.randn(2, 64, generator=g)
+    noise = torch.randn(30, 2, 64, generator=g) * shared.norm(dim=-1, keepdim=True) / 8 * 1.98   # per-paper cosine ~ 0.45
+    diffs = (shared[None] + noise).to(torch.bfloat16)
+    per_paper = torch.nn.functional.cosine_similarity(diffs.float(), shared[None].expand_as(diffs.float()), dim=-1)
+    assert 0.35 < float(per_paper.mean()) < 0.55
+    real = agg.mean_vector(diffs)
+    sh = agg.shuffled_vectors(diffs, range(1, 21), real)
+    before = []
+    for seed, s in sh.items():
+        raw = agg.signed_mean(diffs, s["signs"])
+        unit = real / real.norm(dim=-1, keepdim=True)
+        assert torch.allclose(s["vector"], raw - (raw * unit).sum(-1, keepdim=True) * unit, atol=1e-6)
+        assert torch.allclose(s["natural_norm"], s["vector"].norm(dim=-1)) and torch.equal(s["signs"], agg.flip_signs(30, seed))
+        for L in range(2):
+            before.append(abs(_cos(raw[L], real[L])))
+            assert abs(_cos(s["vector"][L], real[L])) < 1e-5                            # after the removal: orthogonal
+    assert max(before) > 0.3                                                            # what the removal takes away
+    assert torch.equal(agg.shuffled_vectors(diffs, [5], real)[5]["vector"], sh[5]["vector"])   # seeded
+    one = agg.shuffled_vectors(diffs[:1], [1], agg.mean_vector(diffs[:1]))[1]           # one paper: nothing is left
+    assert float(one["natural_norm"].max()) < 1e-4
+
+
+def test_without_direction_keeps_a_layer_with_no_direction():
+    v = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
+    d = torch.tensor([[1.0, 0.0], [0.0, 0.0]])
+    out = agg.without_direction(v, d)
+    assert torch.equal(out, torch.tensor([[0.0, 2.0], [3.0, 4.0]]))
+
+
 def test_shuffled_vectors_flip_signs_with_the_seed(diffs):
     signs = agg.flip_signs(20, seed=7)
     assert set(signs.tolist()) <= {-1.0, 1.0} and torch.equal(signs, agg.flip_signs(20, seed=7))
     assert not torch.equal(signs, agg.flip_signs(20, seed=8))
-    sh = agg.shuffled_vectors(diffs, [1, 2])
+    sh = agg.shuffled_vectors(diffs, [1, 2], agg.mean_vector(diffs))
     assert list(sh) == [1, 2] and sh[1]["vector"].shape == (2, 8)
-    assert torch.allclose(sh[1]["vector"], agg.signed_mean(diffs, sh[1]["signs"]))
     assert sh[1]["natural_norm"][0] < agg.norms(agg.mean_vector(diffs))[0]                  # no shared direction: shorter
     assert math.isfinite(float(sh[2]["natural_norm"].sum()))

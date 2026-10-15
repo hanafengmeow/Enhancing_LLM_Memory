@@ -106,3 +106,19 @@ def test_the_build_draw_ignores_the_order_of_the_build_papers():
     second = draw_from_build_pool(list(reversed(papers)), papers, ["b0", "b1"], seed=3)
     assert [r["paper_id"] for r in first] == [p["paper_id"] for p in papers]           # records in the input order
     assert {r["paper_id"]: r["sources"] for r in first} == {r["paper_id"]: r["sources"] for r in second}
+
+
+def test_bin_distances_of_the_false_lists(bins):
+    """run.json ``false_list_bin_distance`` (plan v3 6.1, audit STE-F7): the worked example of negatives.py -- a
+    paper in 33-64 whose lists come from papers in 33-64, 65-128 and 9-16 lies 0, 1 and 2 bins from them; a paper
+    whose bin is unknown gives None and is counted apart."""
+    papers = [{"paper_id": "me", "citation_bin": "33-64"}, {"paper_id": "same", "citation_bin": "33-64"},
+              {"paper_id": "up", "citation_bin": "65-128"}, {"paper_id": "down", "citation_bin": "9-16"},
+              {"paper_id": "odd", "citation_bin": None}]
+    records = [{"paper_id": "me", "sources": ["same", "up", "down"]}, {"paper_id": "odd", "sources": ["up"]},
+               {"paper_id": "none", "sources": []}]
+    d = negatives.bin_distances(records, papers, bins)
+    assert d == {"me": [0, 1, 2], "odd": [None], "none": []}
+    s = negatives.bin_distance_summary(d)
+    assert s == {"per_paper": d, "counts": {"0": 1, "1": 1, "2": 1}, "mean": 1.0, "max": 2, "n_unknown": 1}
+    assert negatives.bin_distance_summary({}) == {"per_paper": {}, "counts": {}, "mean": None, "max": None, "n_unknown": 0}
