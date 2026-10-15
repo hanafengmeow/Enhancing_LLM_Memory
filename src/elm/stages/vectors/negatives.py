@@ -23,8 +23,8 @@ either pool gets no text (skipped and counted); one with fewer than N_FALSE keep
 its difference averages over fewer texts.
 
 The leakage share (``leakage_share_build_texts`` in run.json): the share of the split's tune and test
-papers with an author key (names.author_key, surname + first initial, any field) among the names of any
-build text, true or false lists.
+papers with an author key (names.author_keys, surname + first initial of the shown form, any field) among
+the names of any build text, true or false lists.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ import random
 from collections import Counter
 
 from ...authorship.distractors.real_team import N_FALSE, build, draw_all, make_pool
-from ...authorship.names import author_key, initial_surnames, valid_key
+from ...authorship.names import author_keys, initial_surnames
 from .methods.mc_contrast import false_lists
 from .results import BUILD_LIST_KEYS
 
@@ -130,15 +130,10 @@ def items_from_records(records: list[dict], papers: list[dict]) -> dict[str, dic
             for r in records if r["lists"]}
 
 
-def _keys(names) -> set[str]:
-    """The author keys of some names; a name without letters gives no key (``names.valid_key``, as the
-    split's blocks do)."""
-    return {k for k in map(author_key, names) if valid_key(k)}
-
-
 def text_keys(items: dict[str, dict]) -> set[str]:
-    """The author keys of every name in the build texts: the true and the false lists of every item."""
-    return set().union(*(_keys(names) for it in items.values() for names in it["options"])) if items else set()
+    """The author keys (``names.author_keys``) of every name in the build texts: the true and the false
+    lists of every item."""
+    return set().union(*(author_keys(names) for it in items.values() for names in it["options"])) if items else set()
 
 
 def leakage_share(items: dict[str, dict], papers: list[dict]) -> float:
@@ -147,4 +142,4 @@ def leakage_share(items: dict[str, dict], papers: list[dict]) -> float:
     if not papers:
         return math.nan
     keys = text_keys(items)
-    return sum(bool(_keys(p["authors"]) & keys) for p in papers) / len(papers)
+    return sum(bool(author_keys(p["authors"]) & keys) for p in papers) / len(papers)

@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from elm.authorship.names import author_key
+from elm.authorship.names import author_keys
 from elm.common.config import load_config
 from elm.stages.vectors import negatives
 from elm.stages.vectors.results import BUILD_LIST_KEYS
@@ -28,8 +28,8 @@ def test_draw_from_build_pool_uses_only_build_papers(pool_papers, bins):
         assert tuple(r) == BUILD_LIST_KEYS and len(r["lists"]) == negatives.N_FALSE == 3
         assert set(r["sources"]) <= set(by) - {r["paper_id"]}                          # build papers only, never itself
         assert r["lists"] == [negatives.true_list(by[s]) for s in r["sources"]]        # the lists are those papers' teams
-        mine = {author_key(a) for a in by[r["paper_id"]]["authors"]}
-        assert not any(mine & {author_key(n) for n in lst} for lst in r["lists"])     # no shared author key
+        mine = author_keys(by[r["paper_id"]]["authors"])
+        assert not any(mine & author_keys(lst) for lst in r["lists"])                  # no shared author key
         assert len({tuple(lst) for lst in r["lists"]}) == 3 and r["bin_window"] in (0, 1, 2, 3)
         assert isinstance(r["over_cap"], int) and r["et_al_mismatch"] == 0
     assert records == negatives.draw_from_build_pool(build, build, bins, seed=42)   # deterministic
@@ -91,6 +91,11 @@ def test_leakage_share_counts_papers_whose_key_is_in_any_build_text():
     assert negatives.leakage_share(items, papers) == pytest.approx(2 / 3)
     assert math.isnan(negatives.leakage_share(items, []))
     assert negatives.leakage_share({}, papers) == 0.0
+    # DUP-C2: the held-out paper stores "Sanghyun (Hugh) Kim", shown "S. Kim" as in the build text: it leaks
+    # (its stored text keys hugh_s, which the text keys never held)
+    shown_kim = {"a": {"options": [["S. Kim", "J. Park"], ["A. One", "B. Two"]], "correct_index": 0}}
+    assert negatives.leakage_share(shown_kim, [{"authors": ["Sanghyun (Hugh) Kim"]}]) == 1.0
+    assert negatives.leakage_share(shown_kim, [{"authors": ["S. Hugh"]}]) == 0.0
 
 
 def test_the_build_draw_ignores_the_order_of_the_build_papers():

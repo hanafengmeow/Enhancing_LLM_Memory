@@ -45,6 +45,18 @@ def test_same_field_same_size_no_shared_key_closest_year_first():
     assert s.window == 0 and s.over_cap == 0                 # the same bin sufficed: no widening
 
 
+def test_no_shared_author_is_judged_on_the_names_the_question_shows():
+    """The audit's worked example (DUP-C2): "Sanghyun (Hugh) Kim" is shown "S. Kim". Its stored text keys
+    hugh_s, so the old rule let a false list show the same "S. Kim"; the shown key kim_s excludes it, and a
+    list with "S. Hugh" (another person to the reader) is no longer excluded."""
+    me = paper("me", ["Sanghyun (Hugh) Kim", "Bob Brown"])
+    kim = paper("kim", ["Seo Kim", "Kim Kay"], year=2000)            # shows "S. Kim": the same name as the true list
+    hugh = paper("hugh", ["S. Hugh", "Lou Lane"], year=2001)         # shows "S. Hugh": not a name of the true list
+    s = build(me, make_pool([me, kim, hugh, *SAME_BIN], BINS), 3, rng())
+    assert "kim" not in s.sources and set(s.sources) == {"q3", "q1", "hugh"}   # 2000, then 1999 and 2001; kim (2000) is out
+    assert make_pool([me], BINS).teams["me"].keys == {"kim_s", "brown_b"}
+
+
 def test_bins_widen_step_by_step_only_until_enough_qualify():
     pool = make_pool([ME, *SAME_BIN, *NEAR, *FAR], BINS)
     used = Counter({p["paper_id"]: REUSE_CAP for p in SAME_BIN})   # the same bin is used up

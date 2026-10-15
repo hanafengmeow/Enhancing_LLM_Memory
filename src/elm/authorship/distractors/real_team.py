@@ -5,7 +5,8 @@ A source for a paper is another paper of the same field, with the same list size
 capped at names.LIST_CAP) and on the same side of the cap (a list longer than LIST_CAP is shown as the
 first LIST_CAP names and "et al.": a long true list gets long false lists, a short one short ones, so
 "et al." never marks an option; a hard constraint of the pool, not a preference), whose authors share
-no key with the true list (names.author_key), in the same citation bin, widened step by step to the
+no key with the true list (names.author_keys: surname + first initial of the shown names, so no false
+list shows an "S. Kim" that the true list shows too), in the same citation bin, widened step by step to the
 neighbouring bins (one bin each way, two, any bin) only until at least ``n`` such sources are under the
 reuse cap (``used``, a counter passed in and updated). Among those, at every step: the nearest citation
 bin first (so a wider step never takes a far bin while a nearer one has a free source, and "any bin"
@@ -39,7 +40,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from ...common.config import ConfigError, check_keys, load_config
-from ..names import LIST_CAP, author_key, initial_surnames, valid_key
+from ..names import LIST_CAP, author_keys, initial_surnames
 
 NAME = "real_team"
 # The text in the seed of every draw by this rule (the order of the papers, each paper's generator). Fixed, not
@@ -88,7 +89,7 @@ class Team:
     bin_index: int
     year: int
     names: tuple[str, ...]    # every author, "initial. surname"
-    keys: frozenset[str]      # author_key of every author with letters (names.valid_key)
+    keys: frozenset[str]      # names.author_keys of the shown names (a name without letters has none)
 
 
 @dataclass
@@ -123,10 +124,11 @@ class Pool:
 
 def _team(paper: dict, bin_index: dict[str, int]) -> Team:
     authors = list(paper["authors"])
+    names = initial_surnames(authors)
     return Team(
         paper_id=paper["paper_id"], field=paper["field"], size=min(len(authors), LIST_CAP),
         long=len(authors) > LIST_CAP, bin_index=bin_index[paper["citation_bin"]], year=int(paper["year"]),
-        names=tuple(initial_surnames(authors)), keys=frozenset(k for k in map(author_key, authors) if valid_key(k)),
+        names=tuple(names), keys=frozenset(author_keys(names)),
     )
 
 

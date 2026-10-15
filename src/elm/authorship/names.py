@@ -6,10 +6,20 @@ scored: the first LIST_CAP, never "et al."; the one rule of the gap stage, the l
 steer score), ``first_name_text`` (one name written as the first name of a list: the gap stage's and the
 steer score's rule; a single name is capped at OWN_NAME_MAX_WORDS words, ``cap_words``, so the model's
 own first name -- the first thing it wrote, which may be a sentence -- cannot make ``own_margin`` a
-length comparison), ``author_key`` (surname + first initial, the matcher's level-4 rule; used for "no
-shared author" between option lists and for the split blocks), ``valid_key`` (the one filter for a key
+length comparison), ``author_key`` (surname + first initial, the matcher's level-4 rule on one name as
+written), ``shown_key`` and ``author_keys`` (the key of a name's SHOWN form, "initial. surname": the one
+key of every comparison of authors' identity, see below), ``valid_key`` (the one filter for a key
 without letters) and ``has_full_first_name`` (is the first name stored in full, not as an initial: the
 papers on which a strict match is meaningful).
+
+Identity is compared on the shown form (audit DUP-C2, 2026-10-14): the "no shared author" rule of the
+team items, the coauthor stand-ins, the split blocks and leakage shares, the vectors build texts and
+evaluate's leakage variant all use ``author_keys``. The model sees "initial. surname", so two names are
+the same person for these rules when their shown forms key the same. Keying the stored text instead gave
+5 of the 31,756 stored authors a second key: "Sanghyun (Hugh) Kim" is shown "S. Kim" (kim_s) but its stored
+text keys hugh_s, so a false list could show the same "S. Kim" as the true list; the others are
+"J. F. S. Júnior" (s_j, shown junior_j), "Ph.D V. Daniel Castracane" (castracane_v, shown castracane_p),
+"邓晓斌 Deng Xiaobin" and "FR Ins. Astron. e Geof.".
 
 The name parts come from the same parser as the matcher (nameparser's HumanName after the matcher's
 "W.M." -> "W. M." spacing), so the formatted name is one the matcher grades as the same person. Names
@@ -123,7 +133,8 @@ def author_key(name: str) -> str:
     """Surname + first initial as the matcher compares two names at level 4: "Yan Wang" and "Y. Wang" ->
     "wang_y"; "A. D. de Weck" -> "weck_a" (unidecoded, letters only, lower case, surname particles
     removed). A name in which the parser finds no first name or no surname ("Arndt", "MD Rausher") keeps
-    its whole text and an empty initial ("arndt_"): the matcher matches such a name only as a whole."""
+    its whole text and an empty initial ("arndt_"): the matcher matches such a name only as a whole.
+    This keys the name as written; to compare authors' identity use ``author_keys`` (the shown form)."""
     parsed = _matcher._parse_single_name(name)
     parts = parsed["parsed_alpha"]
     last = parts["last_stripped"] or parts["last"]
@@ -132,8 +143,24 @@ def author_key(name: str) -> str:
     return f"{last}_{parts['first'][0]}"
 
 
+def shown_key(name: str) -> str:
+    """The key of a name as the model sees it: ``author_key(initial_surname(name))``. "Sanghyun (Hugh) Kim"
+    -> "S. Kim" -> "kim_s" (``author_key`` of the stored text: "hugh_s"); "Yan Wang" and "Y. Wang" ->
+    "wang_y". The same for a stored name and for its shown form (checked on all 31,756 stored authors,
+    2026-10-14), so a caller may pass either."""
+    return author_key(initial_surname(name))
+
+
+def author_keys(names) -> set[str]:
+    """The identity keys of some names, the one rule of every comparison of authors (the team items' "no
+    shared author", the coauthor stand-ins, the split blocks and leakage shares, the vectors build texts,
+    evaluate's leakage variant): ``shown_key`` of each name, names as stored or as shown, without the key of
+    a name without letters (``valid_key``). ``["Sanghyun (Hugh) Kim", "", "Y. Wang"]`` -> {"kim_s", "wang_y"}."""
+    return {k for k in map(shown_key, names) if valid_key(k)}
+
+
 def valid_key(key: str) -> bool:
     """False for the key of a name without letters ("" or "_": an empty or punctuation-only name), which
-    would link every such paper to every other. The one filter of the split blocks, the leakage checks,
-    the build-text keys and the real_team rule."""
+    would link every such paper to every other. The one filter of such keys (``author_keys``, the coauthor
+    stand-ins)."""
     return bool(key) and key != "_"

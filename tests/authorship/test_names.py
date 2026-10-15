@@ -4,9 +4,9 @@ import pytest
 
 from elm.authorship.metrics.recall import Scorer
 from elm.common.config import load_config
-from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, OWN_NAME_MAX_WORDS, SEPARATOR, author_key, cap_words,
-                                  first_name_text, format_list, has_full_first_name, initial_surname, initial_surnames,
-                                  scored_names, shown_names, valid_key)
+from elm.authorship.names import (ET_AL, FORMAT, LIST_CAP, OWN_NAME_MAX_WORDS, SEPARATOR, author_key, author_keys,
+                                  cap_words, first_name_text, format_list, has_full_first_name, initial_surname,
+                                  initial_surnames, scored_names, shown_key, shown_names, valid_key)
 
 
 @pytest.mark.parametrize("name,expected", [
@@ -102,6 +102,28 @@ def test_author_key_is_surname_plus_first_initial():
     assert author_key("Jean-Pierre Dupont") == "dupont_j"
     assert author_key("Li Wang") != author_key("Yan Wang")
     assert author_key("Arndt") == "arndt_"                         # no first name: the whole text, no initial
+
+
+@pytest.mark.parametrize("stored,shown,raw_key,key", [
+    # the five stored authors (of 31,756) whose stored text keys differently from the name the model sees
+    ("Sanghyun (Hugh) Kim", "S. Kim", "hugh_s", "kim_s"),
+    ("J. F. S. Júnior", "J. Júnior", "s_j", "junior_j"),
+    ("Ph.D V. Daniel Castracane", "P. Castracane", "castracane_v", "castracane_p"),
+    ("邓晓斌 Deng Xiaobin", "邓. Xiaobin", "bin deng xiaobin_d", "xiaobin_d"),
+    ("FR Ins. Astron. e Geof.", "I. Astron. e Geof.", "astron e geof_i", "geof_i"),
+])
+def test_identity_keys_are_the_keys_of_the_shown_form(stored, shown, raw_key, key):
+    assert initial_surname(stored) == shown and author_key(stored) == raw_key
+    assert shown_key(stored) == shown_key(shown) == key            # stored or shown: the same key
+    assert author_keys([stored]) == author_keys([shown]) == {key}
+
+
+def test_author_keys_of_a_list_drop_names_without_letters():
+    assert author_keys(["Sanghyun (Hugh) Kim", "", " . ", "Y. Wang", "Yan Wang", "Arndt"]) == {"kim_s", "wang_y", "arndt_"}
+    assert author_keys([]) == set() and author_keys(iter(["S. Kim"])) == {"kim_s"}
+    # a false list showing "S. Kim" now shares a key with a true list holding "Sanghyun (Hugh) Kim"
+    assert author_keys(["Sanghyun (Hugh) Kim"]) & author_keys(["Seo Kim"]) == {"kim_s"}
+    assert not author_keys(["Sanghyun (Hugh) Kim"]) & author_keys(["S. Hugh"])
 
 
 @pytest.mark.parametrize("a,b,same", [

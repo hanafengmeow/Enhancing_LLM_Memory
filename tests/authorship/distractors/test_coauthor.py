@@ -28,6 +28,16 @@ def test_stand_ins_are_colleagues_who_are_not_authors_and_look_like_the_stored_n
     assert latin("A. Némethová") and not latin("Т. Вашека") and COAUTHOR == "coauthor"
 
 
+def test_a_stand_in_is_compared_by_the_name_the_question_shows():
+    """DUP-C2: the stored "Sanghyun (Hugh) Kim" is shown "S. Kim" (key kim_s; its stored text keys hugh_s).
+    A co-author "Sanghyun Kim" would show the same "S. Kim" in a wrong option, so it never stands in; a
+    co-author "Hugh Sanders" ("H. Sanders") is someone else to the reader and may."""
+    pool = stand_ins(["Sanghyun (Hugh) Kim", "B. Lee"], [co("Sanghyun Kim", "1"), co("Hugh Sanders", "2"),
+                                                         co("Kim Sanghyun", "3")])
+    assert [c["shown"] for c in pool] == ["H. Sanders"]            # "Kim Sanghyun" read the other way round is kim_s too
+    assert reversed_key("Kim Sanghyun") == "kim_s"
+
+
 def test_a_paper_author_written_the_other_way_round_never_stands_in():
     # Semantic Scholar writes the stored "X. Qiang" (surname Qiang) as "Qiang Xiao": its key "xiao_q"
     # differs, but read the other way round (first word = surname, last word's initial) it is "qiang_x"

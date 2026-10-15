@@ -25,8 +25,9 @@ more than 8 authors (shown as the first 8 and "et al.") gets false lists of more
 shorter one gets lists of its exact size, so "et al." never marks an option (a hard constraint of the
 pool; only when the pool has too few lists on that side, the other side fills in and `et_al_mismatch`
 counts those lists); same citation bin, widened step by step to the neighbouring bins (one bin each
-way, two, any bin) only until three qualify; no author in common (surname + first initial, the
-matcher's rule, `names.author_key`); among those, at every step the nearest bin first and then the
+way, two, any bin) only until three qualify; no author in common (surname + first initial of the
+names as the question shows them, `names.author_keys`: "Sanghyun (Hugh) Kim" is shown "S. Kim", so no
+false list may show an "S. Kim"); among those, at every step the nearest bin first and then the
 closest publication year (so even "any bin" goes outward bin by bin); reuse cap: at most 3 uses per
 paper, soft -- filled from the least-used sources when the pool runs out even in any bin, recorded in
 `over_cap`. The uses are counted with the papers built in a seeded random order
@@ -133,8 +134,9 @@ Everything goes to `data/prepared/` (rebuilt only on purpose; every later stage 
   paper left with fewer than 3 new sources has no line); read with `results.load_mc_team_b()`.
 - `mc_coauthor.jsonl`: **one line = one `coauthor` item for one paper** (same order as
   `papers_9108.csv`). A co-author never stands in when it is an author of the paper by surname + first
-  initial, written either way round: Semantic Scholar's "Qiang Xiao" is the stored "X. Qiang" (read
-  as first word = surname, initial of the last word; `coauthor.reversed_key`).
+  initial of the shown form (`names.author_keys`), written either way round: Semantic Scholar's
+  "Qiang Xiao" is the stored "X. Qiang" (read as first word = surname, initial of the last word;
+  `coauthor.reversed_key`), and "Sanghyun Kim" is the stored "Sanghyun (Hugh) Kim" (both shown "S. Kim").
 - `team_items_card.json`: **how the plan-v3 files were built**, one section per builder, keyed by the
   kind (`team`: mc_team.jsonl, candidates.jsonl, mc_team_b.jsonl; `coauthor`: mc_coauthor.jsonl; a
   build rewrites its own section and keeps the other). Each section holds `built` (the date), `limit`
@@ -209,7 +211,7 @@ This stage asks no model, so it has no metrics of its own; these are the columns
 | `n_lists` | candidates.jsonl | Length of `lists` (20 when the pool gave 19 distinct false lists; fewer when it was exhausted). |
 | `swap_position` | mc_coauthor.jsonl | The 1-based position replaced in all three wrong options: 2 to min(number of authors, 8), drawn per paper with a seeded generator; never the first author, always among the 8 names the question shows. |
 | `swapped_out` | mc_coauthor.jsonl | The true author at that position ("initial. surname"). |
-| `swapped_in` | mc_coauthor.jsonl | The three co-authors of the first author who replace it, one per wrong option (`options[1:4]`), "initial. surname": real colleagues who are not authors of this paper (compared by surname + first initial, the co-author's name read both ways round), written in Latin letters, drawn uniformly from those that can stand in. |
+| `swapped_in` | mc_coauthor.jsonl | The three co-authors of the first author who replace it, one per wrong option (`options[1:4]`), "initial. surname": real colleagues who are not authors of this paper (compared by surname + first initial of the shown form, `names.author_keys`, the co-author's name read both ways round), written in Latin letters, drawn uniformly from those that can stand in. |
 | `swapped_in_ids` | mc_coauthor.jsonl | Their Semantic Scholar author ids (from `coauthors.jsonl`). |
 | `swapped_in_shared_papers` | mc_coauthor.jsonl | How many papers each of them shares with the first author (kept, so a harder subset with the closest colleagues can be analysed). |
 | `n_stand_ins` | mc_coauthor.jsonl | How many co-authors could have been drawn for this paper. |

@@ -9,8 +9,9 @@ Scholar, coauthors_s2.py):
 - the position is drawn from 2..min(n authors, 8) (1-based): never the first author, and always among the
   8 names the question shows (names.LIST_CAP), so the change is visible; a single-author paper gets no item;
 - a co-author can stand in when its name has a first name and a surname (names.valid_key), it is not an
-  author of this paper (names.author_key: surname + first initial, particles and accents removed, so
-  "J. A. van der Vliet" is the stored "J. Vliet"; nor read the other way round, first word as the surname and
+  author of this paper (names.author_keys: surname + first initial of the shown form, particles and accents
+  removed, so "J. A. van der Vliet" is the stored "J. Vliet" and "Sanghyun Kim" the stored "Sanghyun (Hugh)
+  Kim", both shown "S. Kim"; nor read the other way round, first word as the surname and
   the last word's initial, ``reversed_key``, so "Qiang Xiao" is the stored "X. Qiang": names in the
   surname-first order of Chinese, Japanese and Korean are written both ways round), its "initial. surname"
   is written in Latin letters like the stored names (a Cyrillic or Chinese spelling would mark the wrong options by their script), and its key
@@ -30,7 +31,7 @@ from __future__ import annotations
 import random
 import unicodedata
 
-from ..names import LIST_CAP, author_key, initial_surname, initial_surnames, valid_key
+from ..names import LIST_CAP, author_keys, initial_surname, initial_surnames, shown_key, valid_key
 from .real_team import N_FALSE      # wrong options in a question (3), owned by the team kind
 
 NAME = "coauthor"
@@ -50,21 +51,23 @@ def latin(text: str) -> bool:
 def reversed_key(name: str) -> str | None:
     """The author key of ``name`` read the other way round: its first word as the surname and the initial
     of its last word ("Qiang Xiao" -> "qiang_x", the key of the stored "X. Qiang"; "Hai-Na Lei" ->
-    "haina_l", the key of "Lei Haina"); None for a name of one word. Normalised like names.author_key."""
+    "haina_l", the key of "Lei Haina"); None for a name of one word. The shown form's key
+    (``names.shown_key``), like every key it is compared with."""
     words = name.split()
-    return author_key(f"{words[-1]} {words[0]}") if len(words) >= 2 else None
+    return shown_key(f"{words[-1]} {words[0]}") if len(words) >= 2 else None
 
 
 def stand_ins(true_authors: list[str], coauthors: list[dict]) -> list[dict]:
     """The co-authors that can replace a true author, in the order given (most shared papers first),
     each once by key, with its shown name ``shown``. A co-author whose key, or whose ``reversed_key``,
-    is the key of an author of the paper is left out."""
-    authors = {author_key(a) for a in true_authors}
+    is the key of an author of the paper is left out. Every key is the shown form's (``names.author_keys``,
+    ``names.shown_key``): the model compares the names it sees."""
+    authors = author_keys(true_authors)
     taken = set(authors)
     out = []
     for c in coauthors:
         name = c.get("name") or ""
-        key, shown = author_key(name), initial_surname(name)
+        key, shown = shown_key(name), initial_surname(name)
         if (not valid_key(key) or key.endswith("_") or key in taken or reversed_key(name) in authors
                 or not latin(shown)):
             continue

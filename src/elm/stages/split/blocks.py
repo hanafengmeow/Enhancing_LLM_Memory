@@ -1,23 +1,23 @@
 """Blocks: papers whose authors share a key stay in one part of the split, so the same person never
-sits in build and in test. Key = ``names.author_key`` (surname + first initial, the matcher's rule; the
-one key of the project) + field ("wang_y|biology"; plan_v3.md section 3, decided by the user on
-2026-10-14). The leakage checks use the key without the field."""
+sits in build and in test. Key = ``names.author_keys`` (surname + first initial of the name as the model
+sees it, "initial. surname"; the one identity key of the project) + field ("wang_y|biology"; plan_v3.md
+section 3, decided by the user on 2026-10-14). The leakage checks use ``names.author_keys`` without the
+field."""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable
 
-from ...authorship.names import author_key, valid_key
+from ...authorship.names import author_keys
 
 KEY_NAME = "surname_initial_field"
 
 
-def author_keys(authors: list[str], field: str | None) -> set[str]:
-    """The ``author_key`` of a paper's authors, scoped to its field (``"wang_y|biology"``); ``field=None``
-    leaves the field out (the leakage checks). A name without letters gives no key (``names.valid_key``)."""
-    keys = {k for k in map(author_key, authors) if valid_key(k)}
-    return {f"{k}|{field}" for k in keys} if field is not None else keys
+def block_keys(authors: list[str], field: str) -> set[str]:
+    """The ``names.author_keys`` of a paper's authors, scoped to its field (``"wang_y|biology"``); a name
+    without letters gives no key."""
+    return {f"{k}|{field}" for k in author_keys(authors)}
 
 
 def find_blocks(keys_of: dict[str, set[str]]) -> dict[str, int]:
@@ -54,10 +54,10 @@ def find_blocks(keys_of: dict[str, set[str]]) -> dict[str, int]:
 
 def leakage_share(part_of: dict[str, str], keys_of: dict[str, set[str]], source: str = "build",
                   target: str = "test", source_keys_of: Callable[[str], set[str]] | None = None) -> float:
-    """The share of ``target`` papers whose authors (``keys_of``, surname + initial, any field when it
-    was built without the field) share a key with a ``source`` paper. The source papers' keys are their
-    authors too (``keys_of``), or whatever ``source_keys_of(paper_id)`` returns: the names of their
-    false lists for the negatives share (plan_v3.md section 3). NaN without target papers."""
+    """The share of ``target`` papers whose authors (``keys_of``, ``names.author_keys``: surname + initial,
+    any field) share a key with a ``source`` paper. The source papers' keys are their authors too
+    (``keys_of``), or whatever ``source_keys_of(paper_id)`` returns: the names of their false lists for the
+    negatives share (plan_v3.md section 3). NaN without target papers."""
     get = source_keys_of or keys_of.__getitem__
     source_keys = set().union(*(get(p) for p, part in part_of.items() if part == source)) if part_of else set()
     targets = [p for p, part in part_of.items() if part == target]
