@@ -12,8 +12,8 @@ from elm.stages.vectors.results import (CHECKS_FILE, MANIFEST_COLUMNS, MANIFEST_
 
 
 def test_manifest_tables_and_readme(tmp_dir):
-    rows = manifest_rows("vectors_mean.pt", "c1", REAL, "mean", 0, 12, torch.tensor([1.5, 2.0]))
-    rows += manifest_rows("vectors_shuffled1.pt", "c1", SHUFFLED, "mean", 1, 12, torch.tensor([0.5, 0.6]))
+    rows = manifest_rows("vectors_mean.pt", "c1", REAL, "mean", 0, 12, torch.tensor([1.5, 2.0]), "group", None)
+    rows += manifest_rows("vectors_shuffled1.pt", "c1", SHUFFLED, "mean", 1, 12, torch.tensor([0.5, 0.6]), "group", None)
     m = report.write_manifest(tmp_dir, rows)
     assert tuple(pd.read_csv(tmp_dir / MANIFEST_FILE).columns) == MANIFEST_COLUMNS and len(m) == 4
     typical = pd.DataFrame({"layer": [0, 1], "typical_norm": [10.0, 20.0], "last_prompt": [9.0, 19.0], "generated": [11.0, 21.0],

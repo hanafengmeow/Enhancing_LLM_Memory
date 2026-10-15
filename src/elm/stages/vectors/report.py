@@ -13,7 +13,7 @@ from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, MANIFEST_COLUMNS, MAN
                       TYPICAL_NORM_FILE)
 
 COLUMN_MEANINGS = {
-    MANIFEST_FILE: "one vector file and one layer: `file`, `method`, `aggregation`, `kind` (real / shuffled), `seed`, `n_papers`, `layer`, `natural_norm` (the vector's length at that layer before it was scaled to 1; a shuffled vector's after its real component was removed)",
+    MANIFEST_FILE: "one vector file and one layer: `file`, `method`, `aggregation`, `kind` (real / shuffled), `seed`, `n_papers`, `group_column` and `bins` (the build targets the vector came from: the split column whose targets they are, and `all` or the citation bins), `layer`, `natural_norm` (the vector's length at that layer before it was scaled to 1; a shuffled vector's after its real component was removed)",
     TYPICAL_NORM_FILE: "one layer: `typical_norm` (median hidden-state norm at the last prompt token and the generated positions, pooled: the unit of alpha), `last_prompt`, `generated`, `n_papers`, `n_positions`",
     CHECKS_FILE: "one check at one layer: `check` (split_half / separation / cosine_aggregations / cosine_methods / cosine_top_bins / cosine_shuffled_real / cosine_layers), `method`, `aggregation`, `kind`, `seed`, `subset`, `layer`, `value`, `n`, `other`",
     BUILD_FALSE_LISTS_FILE: "one build paper: `paper_id`, `lists` (the false lists of its texts, shared format), `sources` (the papers they are the teams of), `bin_window`, `over_cap`, `et_al_mismatch` (how the real_team rule had to stretch), `pool_fallback` (`dev` when a list came from the build + tune pool because the build pool ran dry; see `run.json` -> `settings.negatives` for where the lists come from)",
@@ -54,8 +54,9 @@ def _check_summary(checks: pd.DataFrame) -> str:
 
 def write_readme(run_dir: str | Path, card: dict, manifest: pd.DataFrame, typical: pd.DataFrame | None,
                  checks: pd.DataFrame | None, method: str, diffs_file: str, n_build: int, n_tune: int,
-                 n_papers: int | None = None) -> Path:
-    """``n_build``: the build targets; ``n_papers``: those with at least one false list (in the vectors)."""
+                 n_papers: int | None = None, selection: str = "targets of the build part") -> Path:
+    """``n_build``: the build targets; ``n_papers``: those with at least one false list (in the vectors);
+    ``selection``: which build targets, in words (``finish``)."""
     files = [f"| `{f}` | {m} |" for f, m in COLUMN_MEANINGS.items()]
     vectors = sorted(manifest["file"].unique()) if not manifest.empty else []
     lines = [f"# Run `{card['run_id']}` -- Step 2: steering vectors of method `{method}`", "",
@@ -67,8 +68,10 @@ def write_readme(run_dir: str | Path, card: dict, manifest: pd.DataFrame, typica
              f"| `{diffs_file}` | the build papers' differences, bf16 `[n_papers, n_layers, d]` with `paper_ids`, `skipped`, `n_fallback` (git-ignored) |",
              f"| `{STATES_FILE}` | the tune papers' `pos` and `neg` states (bf16) with `paper_ids` and `groups`, for the separation check |",
              *[f"| `{v}` | `vector` float32 `[n_layers, d]` at unit length per layer, `natural_norm` `[n_layers]`, and its manifest fields |" for v in vectors],
-             "", f"Build papers: {n_build} (targets of the build part), {n_build if n_papers is None else n_papers} of them with "
-             f"false lists and so in the vectors; tune papers with states: {n_tune}.", "",
+             "", f"Build papers: {n_build} ({selection}), {n_build if n_papers is None else n_papers} of them with "
+             f"false lists and so in the vectors; tune papers with states: {n_tune}. The pool the false lists are drawn from "
+             "is the whole build part of the split (every group and bin), whatever the selection, so every false list "
+             "keeps its bin match.", "",
              "## Natural norm per layer", "", "```", _norm_table(manifest), "```", "",
              "## Checks (mean / min / max over layers)", "", "```", _check_summary(checks), "```", ""]
     if typical is not None and not typical.empty:
@@ -82,14 +85,16 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
            diffs_file: str, n_build: int, n_tune: int, n_skipped: int, n_fallback: int, wmean_info: dict | None,
            negatives: str = "", leakage: float = float("nan"), n_held_out: int = 0, n_short_lists: int = 0,
            n_papers: int | None = None, n_pool_fallback: int = 0, lists_per_paper: dict[str, int] | None = None,
-           bin_distance: dict | None = None) -> dict:
+           bin_distance: dict | None = None, group_column: str = "group", bins: str = "all") -> dict:
     """The run card (status complete, the counts, where the false lists came from (``negatives``), the
     leakage share of the build texts over the ``n_held_out`` tune and test papers, the build papers with
     fewer false lists than usual, three sentences) and README.md. ``n_build``: the build targets;
     ``n_papers``: those with at least one false list, the papers behind every vector (default: the
     manifest's `n_papers`, or ``n_build`` without a vector); ``n_pool_fallback``: build papers with a list
     from the build + tune pool; ``lists_per_paper``: how many build papers have 0, 1, 2, 3 false lists;
-    ``bin_distance``: negatives.bin_distance_summary (run.json ``false_list_bin_distance``)."""
+    ``bin_distance``: negatives.bin_distance_summary (run.json ``false_list_bin_distance``); ``group_column`` and
+    ``bins`` (as ``results.bins_label`` names them): which build targets the vectors were built from, named in
+    the sentences and the README (run.json holds them in ``settings``)."""
     if n_papers is None:
         n_papers = int(manifest["n_papers"].max()) if not manifest.empty else n_build
     n_papers = int(n_papers)
@@ -108,10 +113,11 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
     distance = bin_distance or {}
     far = (f" The false lists lie on average {distance['mean']:.2f} citation bins from their paper's own bin (at most "
            f"{distance['max']}; lists per distance {distance['counts']})." if distance.get("mean") is not None else "")
+    selection = f"targets under `{group_column}` in bins {bins} of the build part"
     one_line = (f"method {method}: {len(real)} aggregations + {n_shuffled} shuffled from {n_papers} of {n_build} build papers"
-                f" ({n_skipped} without false lists, {dev}; {source}; {leak}); mean natural norm {mean_norm.mean():.2f}.{sh}"
-                if len(mean_norm) else f"method {method}: no vectors ({n_build} build papers)")
-    sentences = [f"Vectors of method `{method}` were built from {n_papers} of {n_build} build papers ({n_skipped} skipped without "
+                f" ({selection}; {n_skipped} without false lists, {dev}; {source}; {leak}); mean natural norm {mean_norm.mean():.2f}.{sh}"
+                if len(mean_norm) else f"method {method}: no vectors ({n_build} build papers, {selection})")
+    sentences = [f"Vectors of method `{method}` were built from {n_papers} of {n_build} build papers ({selection}; {n_skipped} skipped without "
                  f"false lists, {n_short_lists} with fewer than usual, {dev}, {n_fallback} tokenisation fallbacks): aggregations "
                  f"{real} plus {n_shuffled} label-shuffled controls, every vector stored at unit length with its natural norm in manifest.csv.",
                  f"The {source} ({negatives}) are recorded in {BUILD_FALSE_LISTS_FILE}; {leak}.{far} "
@@ -123,5 +129,5 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
                                n_build_short_lists=int(n_short_lists), n_pool_fallback=int(n_pool_fallback),
                                lists_per_paper={str(k): int(v) for k, v in (lists_per_paper or {}).items()},
                                false_list_bin_distance=distance or None, one_line_result=one_line, result_sentences=sentences)
-    write_readme(run_dir, card, manifest, typical, checks, method, diffs_file, n_build, n_tune, n_papers)
+    write_readme(run_dir, card, manifest, typical, checks, method, diffs_file, n_build, n_tune, n_papers, selection)
     return card

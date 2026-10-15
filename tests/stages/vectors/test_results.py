@@ -35,9 +35,10 @@ def test_vectors_are_stored_at_unit_length_with_their_natural_norm(tmp_path):
 
 
 def test_manifest_and_norm_loaders(tmp_path):
-    rows = results.manifest_rows("vectors_mean.pt", "c1", results.REAL, "mean", 0, 5, torch.tensor([2.0, 4.0]))
+    rows = results.manifest_rows("vectors_mean.pt", "c1", results.REAL, "mean", 0, 5, torch.tensor([2.0, 4.0]), "group_tight", ["0-2", "3-4"])
     assert rows[1] == {"file": "vectors_mean.pt", "method": "c1", "aggregation": "mean", "kind": "real", "seed": 0, "n_papers": 5,
-                       "layer": 1, "natural_norm": 4.0}
+                       "group_column": "group_tight", "bins": "0-2,3-4", "layer": 1, "natural_norm": 4.0}
+    assert results.bins_label(None) == results.bins_label("all") == "all" and results.bins_label(["4097+"]) == "4097+"
     pd.DataFrame(rows, columns=list(results.MANIFEST_COLUMNS)).to_csv(tmp_path / results.MANIFEST_FILE, index=False)
     assert results.natural_norms(tmp_path, "mean") == {0: 2.0, 1: 4.0}
     with pytest.raises(KeyError):

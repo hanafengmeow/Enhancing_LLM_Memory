@@ -22,7 +22,7 @@ python scripts/filter/run_local.py --old-path --exp config/experiments/filter_cl
 | `tag` | all | The run's tag: the run folder is `data/runs/<stage>/<date>_<model>_<tag>/`. |
 | `backend` | filter | `local` (the original weights on a GPU) or `openrouter` (hosted, costs money). |
 | `split` | vectors, steer, evaluate | The split's name (`v2`): `data/splits/<name>/`. |
-| `papers` | all | Which papers: `limit` (N papers evenly spaced, or N per split group; `null` = all); for steer, `parts` (e.g. `[tune]`) and `groups` (a list, or `{group: limit}` for that many papers per group, evenly spaced through the group). |
+| `papers` | all | Which papers: `limit` (N papers evenly spaced, or N per split group; `null` = all); for steer, `parts` (e.g. `[tune]`) and `groups` (a list, or `{group: limit}` for that many papers per group, evenly spaced through the group); for vectors, `group_column` (`group`, every build target of the split, the default, or `group_tight`, only those that are targets under the tightened rule in the label run's `group_tight` column, a subset) and `bins` (`all`, or a list of base.yaml `prepare.bins`: the build targets of those bins only; an unknown bin is refused). The pilot's five vectors files (`vectors_v3_pilot_a.yaml`: `group`, all; `_b`: `group_tight`, all; `_c_low`, `_c_mid`, `_c_high`: `group_tight` in the bins 0-32, 33-512, 513+) differ only here. |
 | `filter_run` | gap, steer, analysis | The filter run (open answers, multiple choice) by run id (`filter/<run id>`). |
 | `compare_run` | analysis | A second filter run the analysis compares with (entry A2: the same papers answered by another run), by run id. |
 | `label_run` | vectors, evaluate | The label run by run id (`label/<run id>`). |

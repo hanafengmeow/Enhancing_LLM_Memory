@@ -78,3 +78,23 @@ def test_papers_of_selects_parts_and_groups_in_paper_order():
     assert sorted((p["part"], p["group"]) for p in one) == [("build", "target"), ("tune", "target")]
     with pytest.raises(UpstreamError, match="not a split from a label run"):
         results.papers_of(pd.DataFrame({"paper_id": ids, "bin": "0-2", "split": "build"}), ["build"], ["target"])
+
+
+def test_papers_of_keeps_some_bins_and_some_ids_before_the_limits():
+    """The vector sources of the pilot (user, 2026-10-15): ``bins`` keeps only those citation bins, ``only`` the
+    papers whose ids are allowed (the vectors stage passes the label run's tightened targets), both before a
+    limit spaces its papers. Toy split: 6 build targets, bins 0-2 / 3-4 alternating."""
+    from elm.authorship.papers import load_candidate_papers
+    papers = load_candidate_papers(6)
+    ids = [p["paper_id"] for p in papers]
+    df = pd.DataFrame({"paper_id": ids, "citation_bin": ["0-2", "3-4"] * 3, "group": "target", "block_id": range(6), "part": "build"})
+    assert [p["paper_id"] for p in results.papers_of(df, ["build"], ["target"], papers=papers, bins="all")] == ids
+    low = results.papers_of(df, ["build"], ["target"], papers=papers, bins=["0-2"])
+    assert [p["paper_id"] for p in low] == [ids[0], ids[2], ids[4]]                      # the split's bin column decides
+    assert results.papers_of(df, ["build"], ["target"], papers=papers, bins=["4097+"]) == []
+    tight = results.papers_of(df, ["build"], ["target"], papers=papers, only={ids[1], ids[3], "nope"})
+    assert [p["paper_id"] for p in tight] == [ids[1], ids[3]]
+    assert results.papers_of(df, ["build"], ["target"], papers=papers, only=set()) == []
+    both = results.papers_of(df, ["build"], ["target"], papers=papers, bins=["3-4"], only={ids[1], ids[2]})
+    assert [p["paper_id"] for p in both] == [ids[1]]
+    assert [p["paper_id"] for p in results.papers_of(df, ["build"], ["target"], limit=2, papers=papers, bins=["0-2"])] == [ids[0], ids[4]]

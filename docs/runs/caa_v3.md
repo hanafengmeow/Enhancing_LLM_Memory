@@ -58,6 +58,18 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
 | Then on the laptop | read checks.csv with the user: split-half cosine vs the shuffled null, separation rate on targets vs controls, C1-C2 cosine; the alpha grid per layer is derived from manifest.csv (multiples of the C1-mean natural norm) |
 | Stop if | no method is stable and specific (plan_v3.md 6.3): discuss before spending the screen's GPU hours |
 
+### The steering pilot before segment 3 (user, 2026-10-15; exploratory, no later step reads it)
+
+Five C1 vectors runs on split v2-pilot (from the label run without a gap run, label/2026-10-15_qwen3-32b_v3_pilot),
+one per vector source, each `scripts/vectors/build.py --exp config/experiments/vectors_v3_pilot_<source>.yaml` on an
+A100 80GB: `a` every target of the split's own column `group` (all bins), `b` every target under `group_tight` (a = 4
+and p_true >= 0.5; all bins), `c_low`, `c_mid`, `c_high` the `group_tight` targets of the bins 0-2 to 17-32, 33-64 to
+257-512, 513-1024 to 4097+ (`papers.group_column`, `papers.bins`; the pool of false lists stays the whole build
+part). Then one steer run per vectors run with the one file steer_v3_pilot.yaml (the same 70 tune papers, layers 16 /
+24 / 32, strengths 1 and 2): `scripts/steer/run.py --exp config/experiments/steer_v3_pilot.yaml --vectors-runs
+vectors/caa/<id> --tag v3_pilot_<source>`; evaluated on the laptop with a copy of evaluate_v3_tune.yaml naming the five
+runs, reported per bin. Each command is shown to the user before it is submitted.
+
 ## Segment 3b: proxy check (about 2 h GPU in two jobs, then minutes on the laptop)
 
 | | |

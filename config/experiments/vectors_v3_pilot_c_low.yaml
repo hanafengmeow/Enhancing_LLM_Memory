@@ -1,0 +1,38 @@
+# Plan v3, the time-boxed first look (user, 2026-10-15): C1 (CAA) vectors for the steering pilot (steer_v3_pilot.yaml,
+# run once per vectors run), before the gap run exists. Exploratory only: no later step reads this run.
+#   submit with --gres=gpu:a100:1 --constraint=a100@80g (the submit.sh --dry-run command, docs/runs/gpu_log.md):
+#   scripts/vectors/build.py --exp config/experiments/vectors_v3_pilot_c_low.yaml
+# Needs: split v2-pilot (made from label/2026-10-15_qwen3-32b_v3_pilot, the label run without a gap run, with
+# scripts/split/make.py --name v2-pilot). The groups and the split do not read the gap margins, so v2-pilot holds the
+# same papers in the same parts as the later v2; it is named apart because a vectors run must use its split's own
+# label run, and v2 must come from the label run WITH the gap margins (wmean needs them).
+# Vector sources of the pilot (one file each; docs/discussions/analysis/README.md F3): the same split, the same tune
+# papers in the steer run, only the build targets differ:
+#   a  vectors_v3_pilot_a.yaml      every build target of the split (label column `group`, a >= 3), all bins
+#   b  vectors_v3_pilot_b.yaml      the build targets that are targets under the label run's `group_tight` too (a = 4 and p_true >= 0.5), all bins
+#   c  vectors_v3_pilot_c_low/mid/high.yaml   `group_tight` targets of one bin group: 0-32 / 33-512 / 513+
+# The pool the false lists are drawn from stays the whole build part (every group and bin) in every file, so every
+# false list keeps its bin match. Differences from vectors_v3_caa.yaml: split v2-pilot, the label run without
+# margins, aggregations without wmean (its weights are the gap margins).
+# THIS FILE: source c (low) = `group_tight` targets of the bins 0-2 to 17-32.
+description: >
+  Pilot C1 vectors from the `group_tight` targets of the build part of split v2-pilot in the five lowest citation bins (0-2 to 17-32): per paper 12 texts (3 false lists x 4), the state at the answer letter; mean,
+  median and pca aggregations, 10 label-shuffled controls, the typical hidden-state norm per layer and the CPU checks.
+stage: vectors
+model: qwen3-32b
+tag: v3_pilot_c_low                     # -> data/runs/vectors/caa/<date>_qwen3-32b_v3_pilot_c_low/
+split: v2-pilot
+label_run: label/2026-10-15_qwen3-32b_v3_pilot   # the label run without a gap run that split v2-pilot is made from
+papers:
+  limit: null
+  group_column: group_tight       # group = every build target of the split; group_tight = only the label run's tightened targets
+  bins: ["0-2", "3-4", "5-8", "9-16", "17-32"]        # all, or a list of base.yaml prepare.bins
+grid:
+  method: c1
+  negatives: build_pool
+  aggregations: [mean, median, pca]
+  wmean_taus: [0.5, 1, 2]
+  n_shuffled: 10
+  n_typical_papers: 200
+  n_states_controls: 200
+  split_half_repeats: 20

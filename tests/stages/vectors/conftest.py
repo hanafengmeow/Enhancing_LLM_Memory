@@ -78,17 +78,21 @@ def toy_split_df(papers, parts=PARTS) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=list(PART_COLUMNS))
 
 
-def toy_labels_df(papers, parts=PARTS, margins=MARGINS, outcomes=OUTCOMES) -> pd.DataFrame:
+def toy_labels_df(papers, parts=PARTS, margins=MARGINS, outcomes=OUTCOMES, tight=None) -> pd.DataFrame:
+    """``tight``: each paper's group under the tightened rule (the label run's ``group_tight``); None = the same as
+    its group."""
+    tight = [g for _, g in parts] if tight is None else list(tight)
     return pd.DataFrame([{"paper_id": p["paper_id"], "citation_bin": p["citation_bin"], "field": p["field"],
-                          "recall_level": "R0", "mc_team_outcome": o, "group": g, "margin_all": m}
-                         for p, (_, g), m, o in zip(papers, parts, margins, outcomes)])
+                          "recall_level": "R0", "mc_team_outcome": o, "group": g, "group_tight": t, "margin_all": m}
+                         for p, (_, g), m, o, t in zip(papers, parts, margins, outcomes, tight)])
 
 
-def write_toy_runs(folder, papers, model="Qwen/Qwen3-0.6B", name="toy", parts=PARTS, margins=MARGINS, outcomes=OUTCOMES):
+def write_toy_runs(folder, papers, model="Qwen/Qwen3-0.6B", name="toy", parts=PARTS, margins=MARGINS, outcomes=OUTCOMES,
+                   tight=None):
     """A complete toy label run and the split ``name`` made from it, under ``folder``; returns their paths."""
     label = folder / f"label_{name}"
     label.mkdir(parents=True, exist_ok=True)
-    toy_labels_df(papers, parts, margins, outcomes).to_csv(label / LABELS_FILE, index=False)
+    toy_labels_df(papers, parts, margins, outcomes, tight).to_csv(label / LABELS_FILE, index=False)
     (label / "run.json").write_text(json.dumps({"run_id": label.name, "model": model, "status": "complete"}), encoding="utf-8")
     split = folder / name
     split.mkdir(parents=True, exist_ok=True)
@@ -103,7 +107,8 @@ def _runs(tmp_dir, monkeypatch, papers, **kw):
     label, split = write_toy_runs(tmp_dir, papers, **kw)
     monkeypatch.setattr(split_results, "splits_dir", lambda: tmp_dir)
     return SimpleNamespace(dir=tmp_dir, label=label, split=split, split_df=toy_split_df(papers, kw.get("parts", PARTS)),
-                           labels=toy_labels_df(papers, kw.get("parts", PARTS), kw.get("margins", MARGINS), kw.get("outcomes", OUTCOMES)))
+                           labels=toy_labels_df(papers, kw.get("parts", PARTS), kw.get("margins", MARGINS), kw.get("outcomes", OUTCOMES),
+                                                kw.get("tight")))
 
 
 @pytest.fixture()

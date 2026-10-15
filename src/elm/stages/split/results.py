@@ -27,6 +27,7 @@ BUILD, TUNE, TEST = PARTS
 ALREADY_RIGHT = "already_right"      # v1 only: knows_and_says papers; steering must not break them
 UNKNOWN = "unknown"                  # v1 only: a sample of does_not_know papers (the old-style vector)
 EXTRA = (ALREADY_RIGHT, UNKNOWN)
+ALL_BINS = "all"                    # the ``bins`` value of papers_of (and of an experiment's papers.bins) that keeps every bin
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {SPLIT_FILE: (*COLUMNS, *PART_COLUMNS[1:])}
 
@@ -62,18 +63,26 @@ def load_split(name: str, splits=None, groups=None) -> pd.DataFrame:
 
 
 def papers_of(split_df: pd.DataFrame, parts, groups, limit: int | None = None,
-              papers: list[dict] | None = None) -> list[dict]:
+              papers: list[dict] | None = None, bins=None, only=None) -> list[dict]:
     """The papers of some parts and groups of a split from a label run, as candidate-paper dicts with ``part``
     and ``group`` added, in the order of papers_9108.csv: the one way every later stage selects papers (plan_v3_code
     section 12 #6). ``groups``: group names, or ``{group: limit}`` (that many papers per group and part, evenly
     spaced through the group's papers in split order; None = all); ``limit`` (a smoke test) caps every group too;
-    a group whose limit is 0 is left out. ``papers``: the candidate papers (loaded when not given). Example: the
-    build targets of a vectors run are ``papers_of(df, [BUILD], ["target"])``, 10 tune targets and 5 tune controls
-    of a smoke test ``papers_of(df, [TUNE], {"target": 10, "control": 5})``."""
+    a group whose limit is 0 is left out. ``bins``: None or "all" = every citation bin, else only the papers of
+    these bins (the caller checks them against prepare.bins); ``only``: None, or the paper ids allowed (a set:
+    e.g. the targets under the label run's tightened rule); both are applied before the limits, so a limit
+    still spaces its papers through the ones kept. ``papers``: the candidate papers (loaded when not given).
+    Example: the build targets of a vectors run are ``papers_of(df, [BUILD], ["target"])``, those of the two lowest
+    bins ``papers_of(df, [BUILD], ["target"], bins=["0-2", "3-4"])``, 10 tune targets and 5 tune controls of a
+    smoke test ``papers_of(df, [TUNE], {"target": 10, "control": 5})``."""
     if "part" not in split_df.columns or "group" not in split_df.columns:
         raise UpstreamError("the split has no part and group columns: it is not a split from a label run (v2 or later)")
     limits = dict(groups) if isinstance(groups, dict) else {g: None for g in groups}
     rows = split_df[split_df["part"].isin(list(parts)) & split_df["group"].isin(list(limits))]
+    if bins is not None and not (isinstance(bins, str) and bins.lower() == ALL_BINS):
+        rows = rows[rows[bin_column(rows)].isin(list(bins))]
+    if only is not None:
+        rows = rows[rows["paper_id"].isin(set(only))]
     chosen: dict[str, dict] = {}
     for (part, group), g in rows.groupby(["part", "group"], sort=False):
         ids = g["paper_id"].tolist()

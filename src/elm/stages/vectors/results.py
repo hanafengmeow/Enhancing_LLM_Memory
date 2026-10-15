@@ -1,5 +1,6 @@
 """What a vectors run (Step 2) leaves for the later stages: the vector files, manifest.csv (every vector
-with its kind, seed and natural norm per layer), typical_norm.csv (the typical hidden-state norm per
+with its kind, seed, the build targets it came from -- the split column and the citation bins -- and its
+natural norm per layer), typical_norm.csv (the typical hidden-state norm per
 layer, the unit of the steer stage's alpha), checks.csv, states_tune.pt, build_false_lists.jsonl (the
 false lists of every build paper's texts and where they came from), and their loaders.
 
@@ -22,6 +23,7 @@ import pandas as pd
 
 from ...common.files import read_jsonl
 from ...common.runs import resolve_run
+from ..split.results import ALL_BINS
 
 STAGE = "vectors"
 
@@ -35,7 +37,7 @@ KINDS = ("real", "shuffled")        # what a stored vector is: built from the la
 REAL, SHUFFLED = KINDS
 SHUFFLED_AGGREGATION = "mean"       # a label-shuffled vector is always the mean of the flipped diffs
 
-MANIFEST_COLUMNS = ("file", "method", "aggregation", "kind", "seed", "n_papers", "layer", "natural_norm")
+MANIFEST_COLUMNS = ("file", "method", "aggregation", "kind", "seed", "n_papers", "group_column", "bins", "layer", "natural_norm")
 TYPICAL_NORM_COLUMNS = ("layer", "typical_norm", "last_prompt", "generated", "n_papers", "n_positions")
 CHECK_COLUMNS = ("check", "method", "aggregation", "kind", "seed", "subset", "layer", "value", "n", "other")
 BUILD_LIST_KEYS = ("paper_id", "lists", "sources", "bin_window", "over_cap", "et_al_mismatch",
@@ -100,11 +102,21 @@ def load_vectors(run: str | Path, kind: str | None = None) -> list[dict]:
     return out
 
 
+def bins_label(bins) -> str:
+    """How manifest.csv and run.json name the citation bins the build targets were taken from: ``all`` (None or
+    "all") or the bins joined with "," (``0-2,3-4``)."""
+    return ALL_BINS if bins is None or (isinstance(bins, str) and bins.lower() == ALL_BINS) else ",".join(bins)
+
+
 def manifest_rows(file: str, method: str, kind: str, aggregation: str, seed: int, n_papers: int,
-                  natural_norm) -> list[dict]:
-    """One manifest row per layer of one vector file (``natural_norm``: a ``[n_layers]`` tensor)."""
+                  natural_norm, group_column: str, bins) -> list[dict]:
+    """One manifest row per layer of one vector file (``natural_norm``: a ``[n_layers]`` tensor; ``group_column``
+    and ``bins``: which build targets the vector was built from, the split column and the citation bins, see
+    ``bins_label``)."""
+    label = bins_label(bins)
     return [{"file": file, "method": method, "aggregation": aggregation, "kind": kind, "seed": int(seed),
-             "n_papers": int(n_papers), "layer": L, "natural_norm": float(x)} for L, x in enumerate(natural_norm.tolist())]
+             "n_papers": int(n_papers), "group_column": group_column, "bins": label, "layer": L, "natural_norm": float(x)}
+            for L, x in enumerate(natural_norm.tolist())]
 
 
 # ── tables ───────────────────────────────────────────────────────────────────

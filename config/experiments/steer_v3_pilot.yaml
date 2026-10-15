@@ -1,9 +1,14 @@
 # Plan v3, a time-boxed first look (user, 2026-10-15): full answers with the C1 mean, median and pca vectors at
 # three hand-picked layers and two strengths, before the screens and before the gap run (no wmean). Exploratory only: the layers and strengths are not selected by a
 # screen, the papers are 70 tune papers, there is no test confirmation, and no later step reads this run.
-#   scripts/cluster/submit.sh --hours 3 --name steer_v3_pilot scripts/steer/run.py --exp config/experiments/steer_v3_pilot.yaml
-# Needs: split v2-pilot and the pilot C1 vectors run (vectors_v3_pilot.yaml); submitted on an A100 80GB. Then, on the laptop, evaluate it with a copy of
-# evaluate_v3_tune.yaml whose steer_runs names this run.
+# One file, run ONCE PER VECTORS RUN of the pilot (the five sources a, b, c_low, c_mid, c_high of
+# vectors_v3_pilot_<source>.yaml): `vectors_runs` and `tag` are given on the command line, the vectors run as
+# vectors/caa/<its run id> and the tag as v3_pilot_<source>, so the papers, layers and strengths are the same for every
+# source and only the vectors differ (docs/discussions/analysis/README.md F3):
+#   scripts/cluster/submit.sh --hours 3 --name steer_v3_pilot_a scripts/steer/run.py --exp config/experiments/steer_v3_pilot.yaml \
+#       --vectors-runs vectors/caa/<the v3_pilot_a run id> --tag v3_pilot_a
+# Needs: split v2-pilot and that pilot C1 vectors run; submitted on an A100 80GB. Then, on the laptop, evaluate the five
+# runs with a copy of evaluate_v3_tune.yaml whose steer_runs names them.
 # Layers: Qwen3-32B has 64; CAA worked best at about 40% of the depth on Llama 2 (Rimsky et al. 2024), so 16, 24
 # and 32 bracket it. Strengths: 1 and 2 times the natural relative norm of the C1 mean vector at the layer.
 # Size: 3 layers x 2 strengths x (3 real + 4 random + 1 shuffled) = 48 settings + the baseline, x 70 papers =
@@ -15,9 +20,9 @@ description: >
   20 tune controls and 10 tune guards, evenly spaced through each group.
 stage: steer
 model: qwen3-32b
-tag: v3_pilot                       # -> data/runs/steer/<date>_qwen3-32b_v3_pilot/
+tag: v3_pilot                       # overridden on the command line: --tag v3_pilot_<source> -> data/runs/steer/<date>_qwen3-32b_v3_pilot_<source>/
 split: v2-pilot
-vectors_runs: [vectors/caa/<pilot run id>]
+vectors_runs: [vectors/caa/<pilot run id>]   # overridden on the command line: --vectors-runs vectors/caa/<the source's run id>
 papers:
   parts: [tune]
   groups: {target: 40, control: 20, guard: 10}

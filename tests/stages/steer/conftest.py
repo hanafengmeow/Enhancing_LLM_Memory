@@ -53,7 +53,7 @@ def write_vectors_run(folder, method="c1", model="Qwen/Qwen3-0.6B", seed=0, spli
         v = torch.randn(N_LAYERS, HIDDEN, generator=g)
         nat = v.norm(dim=-1) * scale
         f = save_vector(folder, v, nat, method, kind, agg, s, 10)
-        rows += manifest_rows(f.name, method, kind, agg, s, 10, nat)
+        rows += manifest_rows(f.name, method, kind, agg, s, 10, nat, "group", None)
     pd.DataFrame(rows, columns=list(MANIFEST_COLUMNS)).to_csv(folder / MANIFEST_FILE, index=False)
     pd.DataFrame([{"layer": L, "typical_norm": t, "last_prompt": t, "generated": t, "n_papers": 2, "n_positions": 6}
                   for L, t in enumerate(TYPICAL)], columns=list(TYPICAL_NORM_COLUMNS)).to_csv(folder / TYPICAL_NORM_FILE, index=False)
