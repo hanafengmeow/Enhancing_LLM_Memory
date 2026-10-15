@@ -33,20 +33,21 @@ git), and the course folder holds nothing secret.
 - 2026-10-08: the environment works on an H200 and python exits normally in a batch job.
 - Every job is charged to the account `cs7980.202710` (`ELM_ACCOUNT` in `scripts/cluster/env.sh`).
 - 2026-10-14: GitHub is reachable from the login node and from a CPU compute node of partition `short`
-  (SSH port 22 directly; HTTPS through the proxy 10.99.0.130:3128). A GPU node is not tested yet: the end
-  of the first job shows whether its push worked.
+  (SSH port 22 directly; HTTPS through the proxy 10.99.0.130:3128). A GPU node is not tested yet: every
+  job's log ends with "GitHub: reachable" or "GitHub: NOT reachable" (a read-only `git ls-remote origin`),
+  also a job that wrote no run.
 
 | File in scripts/cluster/ | What it does |
 |---|---|
 | `env.sh` | Enter the environment: `source scripts/cluster/env.sh` (every job and every shell starts with it); defines the places above. |
-| `setup_env.sh` | Batch job: build the environment with the exact versions of `elm.lock.txt`, install this project into it, check the versions. |
+| `setup_env.sh` | Batch job: build the environment with the exact versions of `elm.lock.txt`, install this project into it, check that every package has all its files, `pip check` and the versions. |
 | `elm.lock.txt` | The environment's exact package versions (copied from the 2026-10-08 environment). |
 | `download_models.sh` | Batch job: download model weights into the course folder's `hf_cache` (default Qwen/Qwen3-32B). |
 | `check_gpu.py` | Short check of the environment, the GPU and the model cache (default `qwen3-32b`). |
 | `bench_model.py` | The speed test of plan_v3_code.md section 9: seconds per letter question, open answer and candidate scoring, batched = unbatched check, on 50 real papers. |
 | `submit.sh` | Bring the clone up to date, then submit a GPU job (or a chain of them) that runs one of our scripts. |
-| `job.sh` | The body of every job that `submit.sh` submits (not called by hand): checks the code, runs, commits and pushes the results. |
-| `push_results.py` | Commit and push run results (`--job` at the end of a job, `--sync` on a login node or the laptop). |
+| `job.sh` | The body of every job that `submit.sh` submits (not called by hand): checks the code and where python imports it from, runs, cancels a chain's waiting tasks when that is decided (section d), commits and pushes the results, checks that GitHub is reachable. |
+| `push_results.py` | Commit and push run results (`--job` at the end of a job, `--sync` on a login node or the laptop; `--unfinished` lists a job's runs that are not complete, for job.sh). |
 
 ## a. Once: the deploy key and the clone
 
@@ -103,7 +104,11 @@ sbatch scripts/cluster/download_models.sh Qwen/Qwen3-8B         # another model
 ```
 
 The environment's log (`~/elm_logs/env_<jobid>.log`) must end with "the installed versions are those of
-.../elm.lock.txt" and "done". The model is complete when its files add up to 65.5 GB:
+.../elm.lock.txt" and "done". The job is safe to run again after a time limit: it creates an environment
+again whose python has no pip (a conda create cut off), and installs again every package that misses a
+file of its RECORD (a pip install cut off). It stops with "ERROR" and exit status 1 when files are still
+missing, when `pip check` finds a requirement that is not met, or when the versions differ from the lock
+file. The model is complete when its files add up to 65.5 GB:
 
 ```bash
 ls -lL /courses/CS7980.202710/students/$USER/hf_cache/hub/models--Qwen--Qwen3-32B/snapshots/*/ | awk '{s+=$5} END {printf "%.1f GB\n", s/1e9}'
@@ -122,10 +127,16 @@ The log shows the GPU, the load time and a short answer about "Attention Is All 
 
 ## d. Run a stage
 
-Every run is a batch job through `submit.sh` (`--help` lists the options). Before submitting, it brings
-the clone up to date (`push_results.py --sync`: results not on GitHub yet are pushed, the laptop's new
-commits are pulled) and gives the job that commit; the job stops if the clone's code changed before it
-started. Code is changed on the laptop and pushed, never in the clone.
+Every run is a batch job through `submit.sh` (`--help` lists the options; `--hours` is 1 to 8, more is
+refused because Slurm would keep the job pending for ever). Before submitting, it brings the clone up to
+date (`push_results.py --sync`: results not on GitHub yet are pushed, the laptop's new commits are pulled)
+and gives the job that commit; the job stops if the clone's code changed before it started. When only the
+push failed (the fetch and the rebase worked), the clone has GitHub's code, so the job is still submitted
+and the results wait for the next sync. Code is changed on the laptop and pushed, never in the clone.
+
+A run is written by one process at a time: a stage holds a claim on its run folder
+(`data/cache/claims/<stage>/<run id>.claim.json`, git-ignored, removed when the process ends), and the same
+command started a second time stops with "is being written by" until the first one ends.
 
 The smoke test first, on the real model with 5 papers and its own tag (about 15 GPU minutes, most of it
 loading Qwen3-32B; it checks that the stage runs end to end and that the answers parse):
@@ -141,10 +152,22 @@ head -n 3 data/runs/filter/*_qwen3-32b_smoke-measure/open_results.jsonl
 ```
 
 Then the real run. Work longer than 8 hours runs as a chain: `--chain N` submits N jobs that run one
-after another, each continuing the same run folder (the stages skip what is done); when the run is
-complete, the jobs still waiting are cancelled. Choose N = estimated hours / 8, rounded up, plus one.
-`--mail` sends an e-mail when a job ends or fails. A second job next to one that is queued or running is
-submitted with `--no-sync`: it then runs the same code, and the clone does not change under the first one.
+after another, each continuing the same run folder (the stages skip what is done). Choose N = estimated
+hours / 8, rounded up, plus one. What `job.sh` does with the jobs still waiting depends on how the
+command of a task ended:
+
+| The command | Example | The waiting tasks |
+|---|---|---|
+| ended normally, every run the chain wrote complete (run.json status), or it wrote none | the measure run finished in task 1 | cancelled: nothing is left to do |
+| ended normally, a run partial or started | a stage that stops with status partial | kept: the next task continues the run |
+| was killed (exit 143 SIGTERM, 137 SIGKILL) | the 8-hour limit, `scancel`, the memory limit | kept: the next task resumes the run |
+| failed with any other exit status | a Python error, a refused run (other settings, another writer) | cancelled: each would load the model and fail the same way; the job ends FAILED |
+
+A `job.sh: STOP` before the command (no environment, code changed) cancels nothing: each waiting task
+stops the same way within seconds. A Python error caused by one bad node (a CUDA error) also cancels the
+chain: submit it again. `--mail` sends an e-mail when a job ends or fails. A second job next to one that is
+queued or running is submitted with `--no-sync`: it then runs the same code, and the clone does not
+change under the first one.
 
 ```bash
 scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
@@ -169,8 +192,10 @@ The other stages run the same way (`scripts/gap/run.py`, `scripts/vectors/build.
 2. At the end of a job, `job.sh` commits the complete run folders that job wrote, with `data/INDEX.md`, and
    pushes them if that is a fast-forward of GitHub's `main`. Only a push from the laptop in the meantime
    prevents that (two jobs share the clone, so their commits follow each other); the commit then waits in
-   the clone, and the next `submit.sh` pushes it. By hand, on a login node with no job of ours queued or
-   running:
+   the clone, and the next `submit.sh` pushes it. GitHub refuses a push over 2 GB, so commits and pushes
+   carry at most 1.5 GB of files each (`Results: <run> (part 2 of 3)`); a run's `run.json` is in its last
+   commit, so on GitHub a run folder becomes a run only when all its files are there. By hand, on a login
+   node with no job of ours queued or running:
 
    ```bash
    cd ~/Enhancing_LLM_Memory && source scripts/cluster/env.sh && python scripts/cluster/push_results.py --sync
@@ -192,8 +217,9 @@ The other stages run the same way (`scripts/gap/run.py`, `scripts/vectors/build.
      /Users/hanafeng/Desktop/NEU/Capstone/Enhancing_LLM_Memory/data/runs/gap/<run id>/
    ```
 
-A run that is not complete is never committed; a chain's last task commits the whole run. Every commit
-holds only the paths it publishes, and its `run.json` names the last commit that changed code
+A run that is not complete is never committed; a chain's last task commits the whole run. In
+`data/INDEX.md` such a run has no link and says "not in git; status partial" (its folder is not on GitHub).
+Every commit holds only the paths it publishes, and its `run.json` names the last commit that changed code
 (`git_commit`), which is on GitHub and never rewritten by a later sync.
 
 ## f. If something goes wrong
@@ -203,10 +229,31 @@ holds only the paths it publishes, and its `run.json` names the last commit that
 - **`job.sh: STOP: code files differ from the commit`**: someone edited code in the clone. Restore the
   files (`git restore <file>`); code changes are made on the laptop.
 - **`job.sh: STOP: no environment`**: build it (section b).
+- **`job.sh: STOP: python imports elm from ..., not from .../src`**: the environment's editable install
+  points at another copy of the code (an old clone), or a PYTHONPATH survived: run `setup_env.sh` again from
+  this clone (section b). The line `elm: ... | model cache: ...` of every job log shows both places.
 - **A model is missing**: jobs never download (`HF_HUB_OFFLINE=1`); run `download_models.sh` (section b).
 - **"NOT pushed" at the end of a job**: the results are committed in the clone; the next `submit.sh` or
   `push_results.py --sync` pushes them. If the key is refused, check the deploy key on GitHub (section a).
-  A job that wrote no run (a check, the speed test) pushes nothing.
+  A job that wrote no run (a check, the speed test) pushes nothing; its last line says whether the node
+  reaches GitHub ("GitHub: reachable" or "NOT reachable").
+- **"NOT pushed" during `submit.sh`**: the fetch and the rebase worked, so the job is submitted with GitHub's
+  code; the results wait in the clone. If it repeats, read the push error (a refused deploy key: section a).
+- **A run "is being written by Slurm job ... pid ..."**: another job (or process) writes that run folder.
+  Wait for it to end, or use another `--tag`. A claim whose job has ended is taken over without asking; one
+  that cannot be checked (squeue failed, another host) is refused: if no process writes the run any more,
+  delete the claim file the message names.
+- **A run refuses to continue: "was written by the code of commit X, ... files that can change its rows
+  differ"**: Python under `src/` or `scripts/` (not `scripts/cluster/`), `base.yaml`, `models.yaml`, a
+  prompt or the run's own experiment file changed since the run started. Use a new `--tag`. A commit
+  that only changes a README, another experiment file or a cluster script lets the run continue (a new
+  segment in its run.json).
+- **`push_results: a rebase is unfinished in ...`**: a sync was killed in the middle of its rebase.
+  `git -C ~/Enhancing_LLM_Memory rebase --abort` puts the clone back where it was (the results commits are
+  kept); then run the sync again.
+- **`push_results: .../.git/index.lock exists`**: a git command runs in the clone, or one was killed while
+  it ran. If none runs (`ps -u $USER -o pid,etime,args | grep '[g]it '` shows nothing), delete it
+  (`rm ~/Enhancing_LLM_Memory/.git/index.lock`) and run the sync again.
 - **A stage stops because a run "has files that are not in git"**: copy the listed file from the cluster's
   clone (section e, point 4).
 - **`submit.sh` refuses because jobs of ours are queued or running**: wait for them, or add `--no-sync`
@@ -216,8 +263,12 @@ holds only the paths it publishes, and its `run.json` names the last commit that
   releases it (push_results.py turns SIGTERM into a normal exit); otherwise it is taken over after an hour.
 - **A chain's first task stops with `STOP`**: its waiting tasks stop the same way within seconds when they
   start (no GPU work is done); cancel them with `scancel <arrayid>` if you prefer.
+- **A chain task fails with a Python error**: `job.sh` has cancelled the waiting tasks (section d); fix the
+  cause on the laptop, push, and submit the chain again (it continues the same run on the same day).
 - **Loading Qwen3-32B is killed for memory**: `job.sh` asks for 48 GB of RAM (Qwen3-32B loaded with 32 GB in
-  the 2026-10-08 benchmark); raise `--mem` there.
+  the 2026-10-08 benchmark); raise `--mem` there and submit again. A memory kill (exit 137) cancels nothing,
+  like a time limit, so each waiting task of the chain loads the model and is killed the same way; cancel
+  them with `scancel <arrayid>` if you prefer.
 - **The H200 is busy**: wait; an A100 (`--gres=gpu:a100:1`) also fits 8B and 14B, never V100, T4 or `courses-gpu`.
 - **A job ends at its time limit**: nothing is lost; the next job of the chain (or the same command
   submitted again on the same day) continues. On a later day, pass the run folder with `--run-dir`.

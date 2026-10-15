@@ -239,6 +239,80 @@ def test_our_jobs_are_the_ones_working_in_this_clone(repos, monkeypatch):
     assert publish.our_jobs(cluster) == ["11 v3-measure RUNNING"]
 
 
+def test_nothing_is_published_into_a_clone_in_the_middle_of_something(repos, monkeypatch):
+    _, _, cluster = repos
+    write_run(cluster, "gap/2026-10-16_m_cand")
+    head = sh(cluster, "rev-parse", "HEAD")
+    (cluster / ".git" / "rebase-merge").mkdir()                          # a sync killed during its rebase
+    with pytest.raises(publish.PublishError, match="a rebase is unfinished.*rebase --abort"):
+        publish.publish_job(cluster, ["gap/2026-10-16_m_cand"], index_of(cluster))
+    (cluster / ".git" / "rebase-merge").rmdir()
+    (cluster / ".git" / git_cli.INDEX_LOCK).write_text("", encoding="utf-8")   # a git command killed in the middle
+    monkeypatch.setattr(git_cli.time, "sleep", lambda s: None)          # the wait for a running command, skipped
+    with pytest.raises(publish.PublishError, match="index.lock exists"):
+        publish.publish_job(cluster, ["gap/2026-10-16_m_cand"], index_of(cluster))
+    with pytest.raises(publish.PublishError, match="index.lock exists"):
+        publish.sync(cluster, index_of(cluster), jobs=no_jobs)
+    assert sh(cluster, "rev-parse", "HEAD") == head                      # nothing was committed
+    (cluster / ".git" / git_cli.INDEX_LOCK).unlink()                     # docs/cluster.md f: removed by hand
+    assert publish.publish_job(cluster, ["gap/2026-10-16_m_cand"], index_of(cluster))["pushed"]
+
+
+def test_a_big_publish_goes_in_parts_with_the_run_card_last(repos):
+    remote, _, cluster = repos
+    write_run(cluster, "steer/2026-10-16_m_screen", files={f"scores_{i}.jsonl": "x" * 400 for i in range(5)})
+    out = publish.publish_job(cluster, ["steer/2026-10-16_m_screen"], index_of(cluster), part_bytes=1000)
+    assert out["committed"] and out["pushed"] and "3 parts" in out["push_message"]
+    subjects = sh(remote, "log", "-3", "--format=%s", "main").splitlines()
+    assert subjects == [f"Results: steer/2026-10-16_m_screen (part {i} of 3)" for i in (3, 2, 1)]
+    run = "data/runs/steer/2026-10-16_m_screen"
+    assert sh(remote, "show", "--name-only", "--format=", "main~2").splitlines() == [f"{run}/scores_0.jsonl", f"{run}/scores_1.jsonl"]
+    assert sh(remote, "show", "--name-only", "--format=", "main").splitlines() == ["data/INDEX.md", f"{run}/run.json",
+                                                                                  f"{run}/scores_4.jsonl"]
+    # a run folder on GitHub has its run.json only once all its files are there: parts 1 and 2 are not yet a run
+
+
+def test_sync_goes_on_when_only_the_push_fails(repos, monkeypatch):
+    remote, laptop, cluster = repos
+    (laptop / "src" / "code.py").write_text("VERSION = 2\n", encoding="utf-8")
+    sh(laptop, "commit", "-q", "-am", "new code")
+    sh(laptop, "push", "-q", "origin", "main")
+    hook = remote / "hooks" / "pre-receive"                              # GitHub refuses every push from now on
+    hook.write_text("#!/bin/sh\necho 'refused by the test hook' >&2\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    write_run(cluster, "gap/2026-10-16_m_cand")
+    out = publish.sync(cluster, index_of(cluster), jobs=no_jobs)
+    assert out["committed"] and not out["pushed"] and "refused by the test hook" in out["push_message"]
+    assert (cluster / "src" / "code.py").read_text(encoding="utf-8") == "VERSION = 2\n"   # the code is GitHub's
+    assert "NOT pushed" in publish.describe(out) and "code is GitHub's" in publish.describe(out)
+    assert "gap/2026-10-16_m_cand" in sh(cluster, "log", "-1", "--format=%s")       # committed, waiting in the clone
+    fetches, real = [], publish.git
+
+    def second_fetch_fails(repo, *args, **kw):
+        if args[:1] == ("fetch",):
+            fetches.append(args)
+            if len(fetches) > 1:
+                raise publish.PublishError("git fetch: network is unreachable")
+        return real(repo, *args, **kw)
+    monkeypatch.setattr(publish, "git", second_fetch_fails)             # the first attempt fetched and rebased
+    out = publish.sync(cluster, index_of(cluster), jobs=no_jobs)
+    assert not out["pushed"] and "then the fetch failed: git fetch: network" in out["push_message"]
+    monkeypatch.setattr(publish, "git", real)
+    sh(cluster, "remote", "set-url", "origin", str(remote.parent / "no_such_remote"))
+    with pytest.raises(publish.PublishError, match="fetch"):
+        publish.sync(cluster, index_of(cluster), jobs=no_jobs)           # GitHub's code never arrived: an error
+
+
+def test_unfinished_names_the_runs_of_a_job_that_are_not_complete(repos):
+    _, _, cluster = repos
+    write_run(cluster, "gap/2026-10-16_m_cand")
+    write_run(cluster, "steer/2026-10-16_m_screen", status="partial")
+    refs = ["gap/2026-10-16_m_cand", "steer/2026-10-16_m_screen", "filter/no_such_run"]
+    assert publish.unfinished(cluster, refs) == [("steer/2026-10-16_m_screen", "not complete (status 'partial')"),
+                                                 ("filter/no_such_run", "no such run folder under data/runs/")]
+    assert publish.unfinished(cluster, []) == []                         # a job that wrote no run
+
+
 def test_job_refs_reads_the_job_s_list(tmp_dir):
     f = tmp_dir / "runs_9.txt"
     assert publish.job_refs(f) == [] and publish.job_refs(None) == []

@@ -9,6 +9,10 @@
 # Nothing lives on /scratch, which is wiped on the first Tuesday of every month.
 # Never run a bare `pip install`: the login shell's python is the shared miniconda,
 # and pip would fall back to ~/.local in the home folder.
+# submit.sh hands the login shell's variables to every job (--export=ALL). These would make python import another
+# copy of the code (PYTHONPATH) or read another model cache than $HF_HOME/hub below (the cache variables override
+# HF_HOME), while every git check passes; job.sh then checks where elm comes from and prints the model cache.
+unset PYTHONPATH HF_HUB_CACHE TRANSFORMERS_CACHE HUGGINGFACE_HUB_CACHE
 export ELM_PROJECT=${ELM_PROJECT:-$HOME/Enhancing_LLM_Memory}
 export ELM_STORE=${ELM_STORE:-/courses/CS7980.202710/students/$USER}
 export ELM_LOGS=${ELM_LOGS:-$HOME/elm_logs}

@@ -80,6 +80,58 @@ def test_the_code_paths_are_the_same_for_python_and_the_cluster_scripts():
     assert tuple(listed) == provenance.CODE_PATHS
 
 
+MINE = "config/experiments/filter_v3_measure.yaml"
+
+
+@pytest.mark.parametrize("file, experiment, changes", [
+    ("src/elm/common/runs.py", None, True),
+    ("src/elm/vendor/dreaming_up_authors.py", None, True),
+    ("scripts/filter/run_local.py", None, True),
+    ("config/base.yaml", None, True),
+    ("config/models.yaml", None, True),
+    ("config/prompts/open_question.json", None, True),
+    (MINE, MINE, True),                                       # the run's own experiment file
+    ("config/experiments/steer_v3_test.yaml", MINE, False),   # another experiment
+    (MINE, None, False),                                      # a run started from flags names no experiment file
+    ("src/elm/stages/filter/README.md", None, False),
+    ("scripts/cluster/job.sh", None, False),                  # the cluster scripts submit, check and publish
+    ("scripts/cluster/bench_model.py", None, False),
+    ("pyproject.toml", None, False),
+    ("requirements.txt", None, False),
+    ("tests/common/test_runs.py", None, False),
+    ("HANDOFF.md", None, False),
+])
+def test_what_can_change_the_rows_of_a_run(file, experiment, changes):
+    assert provenance.changes_outputs(file, experiment) is changes
+
+
+def test_output_changes_between_two_commits(tmp, monkeypatch):
+    import subprocess
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(tmp), *args], check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "T")
+    git("config", "user.email", "t@example.com")
+    for name in ("src/elm/a.py", "src/elm/old.py", "src/elm/README.md", "config/base.yaml", MINE):
+        (tmp / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / name).write_text("1\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "first")
+    first = git("rev-parse", "HEAD")
+    (tmp / "src/elm/README.md").write_text("2\n", encoding="utf-8")
+    (tmp / "config/base.yaml").write_text("2\n", encoding="utf-8")
+    git("mv", "src/elm/old.py", "src/elm/new.py")                     # a rename counts under both names
+    git("add", "-A")
+    git("commit", "-q", "-m", "second")
+    second = git("rev-parse", "HEAD")
+    monkeypatch.setattr(provenance, "ROOT", tmp)
+    assert provenance.output_changes(first, second, MINE) == ["config/base.yaml", "src/elm/new.py", "src/elm/old.py"]
+    assert provenance.output_changes(second, second, MINE) == []
+    with pytest.raises(RuntimeError):
+        provenance.output_changes("f" * 40, second)                     # a commit this clone does not have
+
+
 def test_a_docs_commit_is_not_a_code_commit(tmp, monkeypatch):
     import subprocess
 

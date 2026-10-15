@@ -64,6 +64,51 @@ def test_tracked_changes_and_unfinished_operations(repo):
     assert git_cli.operation_in_progress(repo)
 
 
+def test_a_clone_in_the_middle_of_something_is_refused_with_the_way_out(repo):
+    git_cli.check_clone_state(repo)                                       # a clean clone: fine
+    (repo / ".git" / "rebase-merge").mkdir()                              # a sync killed during its rebase
+    with pytest.raises(git_cli.GitError, match="a rebase is unfinished.*rebase --abort"):
+        git_cli.check_clone_state(repo)
+    (repo / ".git" / "rebase-merge").rmdir()
+    lock = repo / ".git" / git_cli.INDEX_LOCK
+    lock.write_text("", encoding="utf-8")                                 # a git command killed in the middle
+    slept = []
+    with pytest.raises(git_cli.GitError, match="index.lock exists.*rm "):
+        git_cli.check_clone_state(repo, wait_s=3, step_s=1, sleep=slept.append)
+    assert slept == [1, 1, 1]                                             # a running command would have released it
+    git_cli.check_clone_state(repo, wait_s=3, step_s=1, sleep=lambda s: lock.unlink())   # released while waiting: fine
+
+
+def test_tracked_files_are_those_in_git_s_index(repo, tmp_dir):
+    (repo / "runs").mkdir()
+    for name in ("a.json", "b.json"):
+        (repo / "runs" / name).write_text("{}\n", encoding="utf-8")
+    sh(repo, "add", "runs/a.json")                                        # staged counts: publish stages a run first
+    assert git_cli.tracked_files(repo, "runs") == {"runs/a.json"}
+    assert git_cli.tracked_files(repo / "runs", ".") == {"a.json"}       # relative to the folder asked from
+    assert git_cli.tracked_files(tmp_dir / "no_such_folder", ".") is None
+
+
+def test_pushes_are_cut_into_parts_below_the_limit(repo, tmp_dir, monkeypatch):
+    remote = tmp_dir / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+    sh(repo, "remote", "add", "origin", str(remote))
+    assert git_cli.push(repo) == (True, "")
+    for i in range(4):                                                    # four commits of about 3.3 kB of objects
+        (repo / f"f{i}.bin").write_bytes(os.urandom(3000))
+        sh(repo, "add", f"f{i}.bin")
+        sh(repo, "commit", "-q", "-m", f"c{i}")
+    commits = sh(repo, "rev-list", "--reverse", "origin/main..HEAD").split()
+    assert 3000 < git_cli.objects_bytes(repo, commits[0], "origin/main") < 3600
+    assert git_cli.push_parts(repo, max_bytes=7500) == [commits[1], commits[3]]   # two commits per push
+    assert git_cli.push_parts(repo, max_bytes=10**9) == [commits[3]]               # everything in one push
+    pushed, real = [], git_cli.push
+    monkeypatch.setattr(git_cli, "push", lambda r, rev="HEAD": pushed.append(rev) or real(r, rev))
+    ok, message = git_cli.push_in_parts(repo, max_bytes=7500)
+    assert ok and pushed == [commits[1], commits[3]] and "2 parts" in message
+    assert sh(remote, "rev-parse", "main") == commits[3] and git_cli.is_pushed(repo)
+
+
 def test_is_pushed_follows_the_remote_tracking_branch(repo, tmp_dir):
     remote = tmp_dir / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)

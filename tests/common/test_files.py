@@ -73,6 +73,28 @@ def test_pack_raw_writes_a_checked_archive(tmp_dir):
     assert all(f.exists() for f in raw)                      # the cache is not touched
 
 
+def test_a_killed_atomic_write_leaves_a_hidden_file_of_its_host_and_pid_that_git_ignores(tmp_dir, monkeypatch):
+    import os
+    import socket
+    import subprocess
+    from pathlib import Path
+    host, pid = socket.gethostname().split(".")[0], os.getpid()
+    assert files.temp_file_for(tmp_dir / "run.json") == tmp_dir / f".run.json.{host}.{pid}.tmp"   # two nodes, one pid: apart
+
+    def killed(src, dst):
+        raise OSError("killed before the rename")
+    monkeypatch.setattr(files.os, "replace", killed)
+    with pytest.raises(OSError, match="killed"):
+        files.write_text_atomic(tmp_dir / "INDEX.md", "x")
+    with pytest.raises(OSError, match="killed"):
+        files.write_json_atomic(tmp_dir / "run.json", {"a": 1})
+    left = sorted(p.name for p in tmp_dir.iterdir())
+    assert left == [f".INDEX.md.{host}.{pid}.tmp", f".run.json.{host}.{pid}.tmp"]     # no half-written target
+    root = Path(__file__).resolve().parents[2]
+    ignored = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "--no-index", f"data/runs/filter/x/{left[1]}"])
+    assert ignored.returncode == 0                       # the data/**/.*.tmp rule keeps the leftover out of every commit
+
+
 def test_write_text_atomic_replaces_the_file_through_a_temporary_one(tmp_dir):
     from elm.common.files import write_text_atomic
     f = tmp_dir / "INDEX.md"

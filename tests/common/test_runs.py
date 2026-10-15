@@ -1,12 +1,14 @@
 """Run folders, run cards, the finished-run guard and the index (elm.common.runs)."""
 
 import json
+import os
+import subprocess
 import tempfile
 from pathlib import Path
 
 import pytest
 
-from elm.common import runs
+from elm.common import claims, provenance, runs
 
 
 @pytest.fixture()
@@ -87,25 +89,45 @@ def test_check_settings(tmp):
     assert "b:" in str(e.value)
 
 
+def sh(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def git_repo(folder):
+    """A throwaway repository with an identity (no global configuration needed)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    sh(folder, "init", "-q", "-b", "main")
+    sh(folder, "config", "user.name", "T")
+    sh(folder, "config", "user.email", "t@example.com")
+    return folder
+
+
 def test_index_is_rebuilt_from_every_run_card(tmp, monkeypatch):
     monkeypatch.setattr(runs, "path", lambda key: tmp)
+    git_repo(tmp)                                                      # which runs git tracks decides their links
     r1 = tmp / "runs" / "filter" / "2026-10-05_m_full"
     r2 = tmp / "runs" / "filter" / "2026-10-04_m_smoke5"
     r3 = tmp / "runs" / "vectors" / "caa" / "2026-10-06_m_full"
     for r in (r1, r2, r3):
         r.mkdir(parents=True)
-    runs.write_run_card(r1, date="2026-10-05", model="m", n_papers=10, one_line_result="first")
-    runs.write_run_card(r2, date="2026-10-04", model="m", n_papers=5, one_line_result="a | b")
+    runs.write_run_card(r1, date="2026-10-05", model="m", n_papers=10, one_line_result="first", status="complete")
+    runs.write_run_card(r2, date="2026-10-04", model="m", n_papers=5, one_line_result="a | b", status="started")
     runs.write_run_card(r3, date="2026-10-06", model="m")               # not summarised yet
-    runs.write_run_card(r1, one_line_result="second")                  # every card write rebuilds the index
+    sh(tmp, "add", "runs/filter/2026-10-05_m_full/run.json", "runs/vectors/caa/2026-10-06_m_full/run.json")
+    runs.write_run_card(r3, one_line_result=None)                      # every card write rebuilds the index
     index = tmp / runs.INDEX_FILE
     rows = [ln for ln in index.read_text(encoding="utf-8").splitlines() if ln.startswith("| 20")]
-    assert len(rows) == 3 and rows[0].startswith("| 2026-10-04 | filter") and "second" in rows[1] and "first" not in rows[1]
+    assert len(rows) == 3 and rows[0].startswith("| 2026-10-04 | filter") and "first" in rows[1]
     assert "[2026-10-05_m_full](runs/filter/2026-10-05_m_full/)" in rows[1]
     assert "| vectors | [2026-10-06_m_full](runs/vectors/caa/2026-10-06_m_full/)" in rows[2]
+    assert "| filter | 2026-10-04_m_smoke5 (not in git; status started) |" in rows[0]   # no link to a folder GitHub lacks
     assert "(not summarised yet)" in rows[2] and "a / b" in rows[0]   # a "|" would break the table
+    assert "without a link is not in git" in index.read_text(encoding="utf-8")
     (tmp / runs.INDEX_FILE).write_text("edited by hand", encoding="utf-8")
-    assert runs.rebuild_index().read_text(encoding="utf-8").count("| 20") == 3     # rebuilt in full, never appended
+    lines = runs.rebuild_index().read_text(encoding="utf-8").splitlines()
+    assert sum(ln.startswith("| 20") for ln in lines) == 3 and "edited by hand" not in lines   # rebuilt in full
+    monkeypatch.setattr(runs, "tracked_files", lambda *a: None)       # not a git repository: every run is linked
+    assert "[2026-10-04_m_smoke5](runs/filter/2026-10-04_m_smoke5/)" in runs.rebuild_index().read_text(encoding="utf-8")
 
 
 def test_a_finished_run_under_data_runs_is_never_rewritten(tmp, monkeypatch):
@@ -205,6 +227,7 @@ def test_check_settings_can_leave_keys_out(tmp):
 
 
 def test_a_run_is_continued_only_by_the_code_commit_that_started_it(tmp, monkeypatch):
+    monkeypatch.delenv(provenance.COMMIT_ENV, raising=False)            # not a cluster job
     runs.write_run_card(tmp, settings={"a": 1}, status="started")
     runs.check_settings(tmp, {"a": 1})                                  # the same process: the same commit
     runs.write_run_card(tmp, status="complete")                         # ... written and finished in one process
@@ -215,8 +238,9 @@ def test_a_run_is_continued_only_by_the_code_commit_that_started_it(tmp, monkeyp
     monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": other, "code_warning": None})
     runs.write_run_card(tmp, status="started")                          # writing a card is not continuing
     (tmp / runs.RUN_CARD).write_text(json.dumps({**runs.read_run_card(tmp), "git_commit": started}), encoding="utf-8")
-    with pytest.raises(runs.RunConfigError, match=f"started by the code of commit {started[:9]}.*now at commit {other[:9]}"):
-        runs.check_settings(tmp, {"a": 1})
+    with pytest.raises(runs.RunConfigError, match=f"written by the code of commit {started[:9]}.*now at commit "
+                                                 f"{other[:9]}, and git cannot compare the two"):
+        runs.check_settings(tmp, {"a": 1})                              # a commit this clone does not have
     monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": None, "code_warning": "not a git repository"})
     runs.check_settings(tmp, {"a": 1})                                  # unknown now: allowed
 
@@ -241,3 +265,70 @@ def test_run_card_keeps_one_segment_per_change_of_provenance(tmp, monkeypatch):
     assert segs[0] == {"git_commit": "a" * 40, "submitted_commit": None, "torch_version": "2.0",
                        "transformers_version": "4.0", "gpu": "A100", "time": "2026-10-01T00:00:00"}
     assert len(segs) == 2 and segs[1]["gpu"] == "NVIDIA H200"
+
+
+def commit_all(folder, message):
+    sh(folder, "add", "-A")
+    sh(folder, "commit", "-q", "-m", message)
+    return sh(folder, "rev-parse", "HEAD")
+
+
+def test_a_run_continues_across_commits_that_cannot_change_its_rows(tmp, monkeypatch):
+    project = git_repo(tmp / "project")                                # a throwaway project with each kind of file
+    for name in ("src/elm/stage.py", "src/elm/README.md", "scripts/cluster/job.sh", "config/experiments/mine.yaml",
+                 "config/experiments/other.yaml"):
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text("first\n", encoding="utf-8")
+    start = commit_all(project, "start")
+    monkeypatch.setattr(provenance, "ROOT", project)
+    monkeypatch.delenv(provenance.COMMIT_ENV, raising=False)
+    run = tmp / "run"
+    run.mkdir()
+    runs.write_run_card(run, settings={"a": 1}, status="started",
+                        experiment={"file": "config/experiments/mine.yaml", "sha256": "x"})
+    for name in ("src/elm/README.md", "config/experiments/other.yaml", "scripts/cluster/job.sh"):
+        (project / name).write_text("changed\n", encoding="utf-8")
+    later = commit_all(project, "a README, another experiment, a cluster script")
+    runs.check_settings(run, {"a": 1})                                  # nothing that writes rows changed: continued
+    card = runs.write_run_card(run, status="partial")
+    assert [s["git_commit"] for s in card["segments"]] == [start, later]   # the new code version is a new segment
+    (project / "src/elm/stage.py").write_text("changed\n", encoding="utf-8")
+    (project / "config/experiments/mine.yaml").write_text("changed\n", encoding="utf-8")
+    newest = commit_all(project, "code and this run's own experiment")
+    with pytest.raises(runs.RunConfigError, match=f"written by the code of commit {start[:9]}.*now at commit "
+                                                 f"{newest[:9]}.*differ: config/experiments/mine.yaml, src/elm/stage.py"):
+        runs.check_settings(run, {"a": 1})
+
+
+def test_inside_a_job_an_unknown_code_version_is_refused(tmp, monkeypatch):
+    monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": None, "code_warning": "could not read git state: timed out"})
+    monkeypatch.setenv(provenance.COMMIT_ENV, "a" * 40)                 # a cluster job (submit.sh sets it)
+    with pytest.raises(runs.RunConfigError, match="cannot be read .*timed out.*inside a cluster job"):
+        runs.check_settings(tmp, {"a": 1})                              # a new run too: it would record no version
+    monkeypatch.delenv(provenance.COMMIT_ENV)
+    runs.check_settings(tmp, {"a": 1})                                  # the laptop without git: allowed
+
+
+def test_two_processes_never_write_one_run(tmp, monkeypatch):
+    import socket
+    monkeypatch.setattr(runs, "path", lambda key: tmp)
+    for key in ("SLURM_JOB_ID", "SLURM_ARRAY_JOB_ID", "SLURM_ARRAY_TASK_ID"):
+        monkeypatch.delenv(key, raising=False)
+    run = tmp / "runs" / "filter" / "2026-10-16_m_full"
+    run.mkdir(parents=True)
+    runs.check_settings(run, {"a": 1})                                  # a new run: this process claims it
+    claim = tmp / "cache" / "claims" / "filter" / ("2026-10-16_m_full" + claims.SUFFIX)
+    assert claims.read(claim)["pid"] == os.getpid() and not list(run.iterdir())   # outside the run folder
+    runs.write_run_card(run, settings={"a": 1}, status="started")       # the same process: fine
+    claims.release(claim)
+    claim.write_text(json.dumps({"host": socket.gethostname(), "pid": os.getppid(), "slurm_job_id": None}),
+                     encoding="utf-8")                                  # the same command started a second time
+    with pytest.raises(runs.RunClaimedError, match="being written by") as e:
+        runs.check_settings(run, {"a": 1})
+    assert isinstance(e.value, runs.RunConfigError)                      # scripts turn it into a short message
+    with pytest.raises(runs.RunClaimedError):
+        runs.write_run_card(run, status="partial")
+    assert runs.read_run_card(run)["status"] == "started"               # nothing was written
+    ignored = subprocess.run(["git", "-C", str(runs.ROOT), "check-ignore", "-q", "--no-index",
+                              "data/cache/claims/filter/2026-10-16_m_full.claim.json"])
+    assert ignored.returncode == 0                                      # .gitignore keeps the claims out of git
