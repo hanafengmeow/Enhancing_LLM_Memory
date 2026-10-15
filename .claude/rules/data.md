@@ -19,7 +19,7 @@ paths:
 ## Run folders
 - run_id = <date>_<model>_<tag>, e.g. 2026-10-12_qwen3-32b_cluster-open. A comparison run: <date>_compare-<name>.
 - Every run folder has run.json (settings, upstream run ids, input sha256, the git commit of the code, torch and transformers versions), a generated README.md (every file and column explained) and its own figures/.
-- Upstream results are referenced by run id, never by path. Before running, the code checks that each one exists, is complete and used the same model.
+- Upstream results are referenced by run id, never by path. Before running, the code checks that each one exists, is complete, used the same model identity, and agrees with the other upstream runs (the same split, the same label run, the same input sha256); otherwise the run is refused. (2026-10-14: audit: vectors accepted a label run other than the split's, steer did not compare its vectors runs' split, the gap run had no input hashes)
 - Splits are created only by scripts/split/make.py. No stage creates a split by itself.
 - When files move, update the paths inside run.json in place and add nothing else.
 - A GPU stage writes every raw measurement it computes (per paper, per setting, per candidate, per token: probabilities, log p, hidden-state differences, answers), never only summaries, so a later change of a rule or a metric is recomputed from the stored data without a new GPU run. (2026-10-14: user, "All the complete data of the earlier steps must be kept safe")

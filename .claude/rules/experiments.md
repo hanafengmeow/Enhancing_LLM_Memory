@@ -13,7 +13,7 @@ paths:
 - Results that later stages reuse (answers, groups, splits) must come from the same model setup as those stages: the cluster's original weights, not OpenRouter. (2026-10-08: only 10.6% of OpenRouter answers matched a local run word for word.)
 
 ## While a run is going
-- Never cancel a running or queued experiment; to try other settings, queue another run and compare. Only exception: submit.sh cancels the waiting tasks of a chain that has finished. (2026-10-08: every result is informative.)
+- Never cancel a running or queued experiment; to try other settings, queue another run and compare. Only exceptions, both done by job.sh: the waiting tasks of a chain are cancelled once every run of the chain is complete, and when a task ends with a Python error (each waiting task would load the model and fail the same way); a task stopped by the time limit cancels nothing. (2026-10-08: every result is informative; 2026-10-14: user, cancel on an error)
 
 ## Where to run
 - GPU work runs on the Explorer cluster; its rules are in cluster.md and the procedure is the cluster skill.

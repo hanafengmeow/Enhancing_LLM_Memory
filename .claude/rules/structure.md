@@ -18,6 +18,7 @@ Ask "what is it?", then use this table. If nothing fits, stop and ask the user; 
 | A metric used by several stages | src/elm/authorship/metrics/ + its README.md | HR2, perfect |
 | A metric used by one stage | that stage's code + the "Metrics" table in its README.md | gap margin → stages/gap/ |
 | Plumbing that knows nothing about models or the task | src/elm/common/ | read or write a new file format |
+| Talks to an outside data service (Semantic Scholar, any API) | src/elm/stages/<stage>/fetch/<service>.py, in the stage that uses the data | coauthors_s2.py → stages/prepare/fetch/ (2026-10-14: the fetchers sat among the wrong-option methods in distractors/) |
 | Logic used by one stage only | src/elm/stages/<stage>/ | |
 | A new pipeline stage | src/elm/stages/<name>/ + scripts/<name>/ + tests/stages/<name>/ (use the new-stage skill) | |
 | A way to build a steering vector | src/elm/stages/vectors/methods/<method>.py + one registry line | BiPO → methods/bipo.py |
