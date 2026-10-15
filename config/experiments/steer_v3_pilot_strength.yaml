@@ -1,0 +1,38 @@
+# Plan v3, the steering pilot, second step (user, 2026-10-15): a strength sweep after the first pilot found no change.
+# The first pilot (steer_v3_pilot.yaml, source c_low) pushed at 1 and 2 times the C1 mean vector's natural norm,
+# which is 0.0008 (layer 16), 0.059 (layer 24) and 0.057 (layer 32) of the typical hidden-state norm: at the
+# strongest setting half of the 70 answers were identical to the baseline (batching alone changes about 45% of
+# texts), every Info effect was within the controls' range, the guard papers' answers did not change at all. So
+# the pushes were inside the noise. This file sweeps 4, 8, 16 and 32 times the natural norm at layers 24 and 32
+# (about 24%, 47%, 94% and 190% of the typical norm at those layers), mean aggregation only, same 70 tune papers,
+# same controls per cell. Exploratory; no later stage reads it. Run once per vectors run:
+#   scripts/cluster/submit.sh --no-sync --gpu a100 --hours 3 --mail --name v3-pilot-strength-<source> scripts/steer/run.py \
+#       --exp config/experiments/steer_v3_pilot_strength.yaml --vectors-runs vectors/caa/<run id> --tag v3_pilot_strength_<source>
+# Size: 2 layers x 4 strengths x (1 real + 4 random + 1 shuffled) = 48 settings + the baseline, x 70 papers = 3,430
+# answers; the first pilot took 24 minutes for the same count on an A100.
+description: >
+  Strength sweep of the steering pilot: the C1 mean vector at layers 24 and 32, pushed at 4, 8, 16 and 32 times
+  its natural norm at p1_and_generated, +v only; per cell 4 random directions of the same norm and 1 label-shuffled
+  vector; the baseline. On the same 40 tune targets, 20 controls and 10 guards as steer_v3_pilot.yaml.
+stage: steer
+model: qwen3-32b
+tag: v3_pilot_strength
+split: v2-pilot
+vectors_runs: [vectors/caa/<pilot run id>]
+papers:
+  parts: [tune]
+  groups: {target: 40, control: 20, guard: 10}
+  limit: null
+grid:
+  mode: answers
+  methods: [c1]
+  aggregations: [mean]
+  layers: [24, 32]
+  alphas: multiples
+  alpha_multiples: [4, 8, 16, 32]
+  positions: [p1_and_generated]
+  signs: [1]
+  n_random_controls: 4
+  n_shuffled_controls: 1
+  batch_size: 16
+  keep: {metric: info, top_cells: null, top_settings: null}

@@ -50,7 +50,11 @@ States: planned, done (output exists), concluded (conclusion written below).
 | D3 | team vs team_b on the 500 sampled papers: agreement of pass/fail, kappa | how far "recognised" depends on the false lists drawn | Step 1 multiple choice | per paper, both kinds | planned |
 | D4 | The target group: papers that pass the multiple choice and cannot say the authors (R0 or R1), per bin, with examples | the size of the population steering works on | open answers and multiple choice | the label stage's rule (plan_v3.md 1.3-1.5) | planned |
 
-## E. Steering (later)
+## E. Steering
+
+| Id | Question | Result | State |
+|---|---|---|---|
+| E1 | The first pilot, source c_low (steer/2026-10-15_qwen3-32b_v3_pilot_c_low; 48 settings = mean/median/pca x layers 16/24/32 x 1 and 2 times the natural norm, 70 tune papers): does any setting raise Info on the 40 targets beyond the controls? | No. Baseline on the targets: Info 0.027, M 0.10, H 4.25, 4.35 names. No real setting raised Info or M; the largest changes were drops of 0.012 Info at the strongest settings, within the controls' range; the 10 guard papers' answers did not change at all (Info 0.914 before and after). The pushes were inside the noise: the natural norm of the C1 mean vector is 0.0008 (L16), 0.059 (L24), 0.057 (L32) of the typical hidden-state norm, and at the strongest setting half of the answers were identical to the baseline, while batching alone changes 45% of texts (C3). (verified, 2026-10-15) | concluded: the strength grid of the pilot was too weak; next the strength sweep (steer_v3_pilot_strength.yaml: 4-32 times the natural norm at layers 24 and 32) |
 
 Planned when the first steer run exists (the pilot, config/experiments/steer_v3_pilot.yaml): per setting the
 change of M, H, Info and the number of names on target, control and guard papers, against the random and
