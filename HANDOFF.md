@@ -3,7 +3,9 @@
 ## Waiting for the user
 - 2026-10-15: the speed test (segment 1) is job 11097181 (bench, code cc275a7, log ~/elm_logs/bench_11097181.log);
   read its RESULT line with the user. Step 1 is job 11097586 (chain of 2; team + team_b, no coauthor, no noise
-  re-run, no smoke test: user); every GPU job is logged in docs/runs/gpu_log.md. Before it ran,
+  re-run, no smoke test: user); every GPU job is logged in docs/runs/gpu_log.md.
+  The same Step 1 also queues on an A100 80GB (11097988, tag v3-measure-a100, with the noise re-run): the first to finish
+  is used. submit.sh still hard-codes the H200: add a GPU option once no job is queued (a sync would stop queued jobs). Before it ran,
   a third isolated end-to-end run on the tiny model at cc275a7 (after the audit's merges) passed every stage, Step 0
   rebuilt byte for byte, and every refusal met was a check doing its job. One doubt for the speed test: base.yaml
   `batching.logp_per_token_max_diff` 0.05 may trip on 4-token candidates from bf16 rounding alone (one ULP of a
