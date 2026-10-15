@@ -17,6 +17,7 @@ paths:
 | Project overview, how to run, folder map (folders only, not files) | README.md |
 | Cluster layout (where the clone, the environment, the models and the logs live) | docs/cluster.md |
 | How one experiment runs on the cluster, segment by segment (configs, commands, outputs, what to check before the next segment) | docs/runs/<experiment>.md (2026-10-14: user) |
+| Every GPU job: what ran (script, config, overrides, commit), what was left out and why, its state and result | docs/runs/gpu_log.md, one row per job, written when it is submitted and updated when it ends (2026-10-15: user) |
 
 - Change a doc in the same change as the code it describes.
 - Never copy the same information into two places; link instead.
