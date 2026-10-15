@@ -68,7 +68,7 @@ stages/        prepare/  mc_team.jsonl, mc_team_b.jsonl, candidates.jsonl       
                steer/    settings.py (Setting, grid, the directions and strengths), score.py, generate.py,
                          shards.py (the score store), keep.py (keep rules), pipeline.py, report.py, results.py
                evaluate/ Step 4 of the pipeline line: statistics on tune and test runs, proxy.py (the proxy
-                         check), chance.py, stats.py, prereg.py (new stage)
+                         check), chance.py, stats.py; the prereg reader in results.py (new stage)
 vendor/        the old team's matcher and metrics                                exists
 ```
 scripts/<stage>/<verb>.py stays one thin entry point per stage; config/experiments/<stage>_<what>.yaml per run.

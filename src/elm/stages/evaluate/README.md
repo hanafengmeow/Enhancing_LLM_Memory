@@ -36,7 +36,7 @@ the range of delta Info over the settings is below 1e-6 (no setting changed gene
 segment 3b: the strengths are too small), the rule cannot be read: `selector` is `first_name`, `reason`
 is `no spread`, and every correlation that cannot be computed is `null` (strict JSON, never NaN).
 
-**The pre-registration file** (`prereg:`, docs/discussions/caa/prereg.md; `prereg.py`): read before
+**The pre-registration file** (`prereg:`, docs/discussions/caa/prereg.md; `results.load_prereg`, also read by the steer stage's test guard): read before
 anything else. A file that still holds a `TODO` placeholder (the template) is refused, so the test is
 not evaluated before the rule is written with the user; otherwise its sha256 and the setting id of its
 "Setting id:" line go into run.json, and the headline (`one_line_result`, the README) is that setting

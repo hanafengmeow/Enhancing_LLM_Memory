@@ -12,7 +12,7 @@ own), with bootstrap intervals over author blocks, its rank among the controls o
 layer, alpha and position: a setting counts only against its own controls, plan v3 section 1.6), and
 the shares of papers helped and hurt (tests.csv; stats.py). With ``proxy`` in the grid, the one steer
 run must have continued a score run: proxy.csv and proxy_rule.json hold the proxy check (proxy.py). A
-pre-registration file named is read first (prereg.py): one with a TODO left is refused, else its sha256
+pre-registration file named is read first (results.load_prereg): one with a TODO left is refused, else its sha256
 and the setting it names go into run.json. Output: data/runs/evaluate/<date>_<model>_<tag>/.
 """
 
@@ -37,11 +37,10 @@ from ..steer.results import (ANSWERS, BASELINE, MINUS, PLUS, SCORE, SETTING_KEYS
                              score_effects)
 from ..vectors.results import REAL
 from .chance import chance_corrected_m, null_pool, null_teams
-from .prereg import load_prereg
 from .proxy import S2_METRIC, proxy_outcome, proxy_table
 from .report import write_run
 from .results import (ALL, BASELINE_COMPARISON, BIN_COLUMNS, EFFECT_COLUMNS, FULL_NAME, GROUP_ALL, GROUP_COLUMNS,
-                      METRIC_COLUMNS, NO_LEAK, PAPER_COLUMNS, STAGE, TEST_COLUMNS, VARIANTS)
+                      METRIC_COLUMNS, NO_LEAK, PAPER_COLUMNS, STAGE, TEST_COLUMNS, VARIANTS, load_prereg)
 from .stats import block_sums, bootstrap_ci, helped_hurt, paired_permutation
 
 LABEL_COLUMNS = ("citation_bin", "group", "recall_level", "mc_team_outcome")

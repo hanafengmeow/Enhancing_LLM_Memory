@@ -8,17 +8,24 @@ metrics are the answer panel (its strict variant included) plus the chance-corre
 (proxy.py) adds proxy.csv (per kept setting: the fast score's effect and rank against the generation
 deltas) and proxy_rule.json (the correlations and the pre-registered rule's outcome, strict JSON: a
 correlation that cannot be computed is null, never NaN).
+
+The pre-registration of the test (docs/discussions/caa/prereg.md; plan v3 section 7), written with the user after
+the tune results are read and before the test runs, is read here (``load_prereg``) because two stages need it: the
+steer stage refuses the test part unless the file names the one setting it runs, and the evaluate stage records
+the file's sha256 and makes that setting the headline.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
 
 from ...authorship.metrics.panel import PANEL_METRICS
-from ...common.runs import resolve_run
+from ...common.config import ConfigError
+from ...common.runs import ROOT, UpstreamError, file_entry, resolve_run
 
 STAGE = "evaluate"
 
@@ -83,3 +90,43 @@ def load_bins(run: str | Path) -> pd.DataFrame:
 
 def load_papers(run: str | Path) -> pd.DataFrame:
     return _read(run, PAPERS_FILE)
+
+
+# ── the pre-registration file ────────────────────────────────────────────────
+
+PREREG_TODO = "TODO"                                              # the placeholder mark of the template
+# A placeholder is a TODO given as a value ("- Metric: TODO", "Setting id: `TODO`"); the template's own sentence
+# "Every `TODO` below is a placeholder" is not one, so a fully written file is never refused for it.
+PLACEHOLDER = re.compile(r":\s*`?TODO\b")
+SETTING_LINE = re.compile(r"setting id:\s*`?([A-Za-z][\w.+-]*)`?", re.IGNORECASE)   # "Setting id: `real-c1-mean-L28-a0.08-p1gen-plus`"
+
+
+def prereg_path(prereg: str | Path) -> Path:
+    """The file, relative to the project root unless absolute or existing; it must exist (UpstreamError)."""
+    p = Path(prereg)
+    p = p if p.is_absolute() or p.exists() else ROOT / p
+    if not p.exists():
+        raise UpstreamError(f"the pre-registration file {prereg} does not exist")
+    return p
+
+
+def setting_id_of(text: str) -> str | None:
+    """The setting id the file names (the first ``Setting id:`` line), or None."""
+    m = SETTING_LINE.search(text)
+    return m.group(1) if m else None
+
+
+def load_prereg(prereg: str | Path, require_setting: bool = False) -> dict:
+    """``{"file", "sha256", "setting_id"}`` of the pre-registration file. A file that still holds a placeholder is
+    refused (ConfigError): fill it with the user before the test runs or is evaluated. With ``require_setting``
+    (the test), a file without a ``Setting id:`` line is refused too."""
+    p = prereg_path(prereg)
+    text = p.read_text(encoding="utf-8")
+    n = len(PLACEHOLDER.findall(text))
+    if n:
+        raise ConfigError(f"{p} still holds {n} {PREREG_TODO} placeholder{'s' if n > 1 else ''}: the pre-registration is not "
+                          "written, so the test is neither run nor evaluated (fill docs/discussions/caa/prereg.md with the user first)")
+    setting = setting_id_of(text)
+    if require_setting and setting is None:
+        raise ConfigError(f"{p} names no setting (a line 'Setting id: `<id>`'): the test runs exactly one pre-registered setting")
+    return {**file_entry(p), "setting_id": setting}

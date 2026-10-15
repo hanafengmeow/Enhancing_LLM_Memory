@@ -14,10 +14,9 @@ import pandas as pd
 from ...common import runs
 from ..label.results import TARGET
 from ..vectors.results import REAL
-from .prereg import load_prereg
 from .proxy import DELTA_NAMES, NO_SPREAD
-from .results import (BASELINE_COMPARISON, BINS_FILE, GROUPS_FILE, PAPERS_FILE, PROXY_DELTAS, PROXY_FILE, PROXY_RULE_FILE,
-                      TESTS_FILE)
+from .results import (BASELINE_COMPARISON, BINS_FILE, GROUPS_FILE, PAPERS_FILE, PROXY_DELTAS, PROXY_FILE,
+                      PROXY_RULE_FILE, TESTS_FILE, load_prereg)
 
 FILES = {"tests": TESTS_FILE, "groups": GROUPS_FILE, "bins": BINS_FILE, "papers": PAPERS_FILE, "proxy": PROXY_FILE}
 README_METRICS = ("info", "truth", "f1", "hr2", "fa1", "m_chance", "n_names")
@@ -27,7 +26,7 @@ PROXY_README_COLUMNS = ("setting_id", "kind", "band", "rank", "s2_effect", "n_pa
 
 def prereg_entry(prereg: str | Path | None) -> dict:
     """``{"prereg": {"file", "sha256", "setting_id"}}`` when a pre-registration file is named (it must
-    exist and hold no TODO, prereg.load_prereg), else {}."""
+    exist and hold no TODO, results.load_prereg), else {}."""
     return {"prereg": load_prereg(prereg)} if prereg else {}
 
 

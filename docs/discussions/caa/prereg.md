@@ -3,7 +3,7 @@
 **Status: template.** Filled in with the user after the tune results (segment 5 of docs/runs/caa_v3.md,
 `evaluate_v3_tune.yaml`) are read, and before `steer_v3_test.yaml` is submitted. Every `TODO` below is
 a placeholder: `scripts/evaluate/run.py` refuses an experiment that names this file while one remains
-(`stages/evaluate/prereg.py`), and records the file's sha256 and the setting id once it is filled. Keep the
+(`stages/evaluate/results.py`, load_prereg), and records the file's sha256 and the setting id once it is filled. Keep the
 line "Setting id:" as it is written: the evaluate stage reads the id from it (the headline of the test's
 evaluation is that setting, never a -v condition). Decisions and the reasons: docs/decisions.md.
 
