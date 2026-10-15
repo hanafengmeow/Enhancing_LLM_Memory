@@ -1,30 +1,33 @@
-# Handoff (updated 2026-10-14)
+# Handoff (updated 2026-10-15)
 
 ## Waiting for the user
-- Cluster ready (2026-10-14): env job 11086112 timed out in pip (2 h); 11088059 (8 h limit, ea3ff13) finished: versions
-  = elm.lock.txt, torch 2.11.0+cu128, transformers 5.18.0, `elm` imports from the clone. The model copy stored blobs/
-  twice (62 GB each; snapshots/ holds real files): the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs.
-  Next GPU jobs need the user's yes: speed test, Step 1 smoke test (fix the audit's pre-GPU items first).
-- Whole-codebase audit (2026-10-14): docs/discussions/caa/code_audit_2026-10-14.md; nothing fixed yet. Waiting for
-  the user: start class A, the moves of class B, the decisions of class C, the rule changes.
+- The next GPU jobs need the user's yes (docs/runs/caa_v3.md): the speed test (segment 1; it now asks Step 1's own
+  prompts and checks batched = one at a time within base.yaml `batching`), then the Step 1 smoke test. The clone on
+  the cluster must pull first (submit.sh --sync does it).
+- The duplicate model blobs: the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs (62 GB; snapshots/ holds
+  the real files).
+- Questions the audit's fixes left (plan_v3.md section 12): screen B's bar over a setting's own controls only (the
+  code does so) or every control; a test part for the excluded papers (a = 2); what the last scored name holds
+  (audit LAB-M10); the move of git_cli.py and publish.py into common/publishing/ (common/ has 11 files).
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
-- 2026-10-14, Step 0 complete for plan v3 (all on the laptop): mc_team.jsonl (every paper), mc_team_b.jsonl (500),
-  candidates.jsonl (47 papers with fewer than 20 lists) and the new coauthor kind, mc_coauthor.jsonl (7,060 papers;
-  distractors/coauthor.py, stages/prepare/coauthor_items.py, label/coauthor.py: the knows_full_list mark).
-  filter_v3_measure.yaml now asks team, team_b and coauthor. Co-authors (98ee0f2): 8,935 papers; git holds only
-  coauthors.jsonl.gz (`gunzip -k` it).
-- 2026-10-14, Step 1 audit (four auditors; each finding checked against the decisions of session c133bf88 before
-  fixing; f9221a3, 90cae65): team false lists nearest citation bin first, in one shared draw order (team_b and the
-  C1 build pool continue it); coauthor reversed names; --no-resume refuses; NaN or low letter mass stops the run;
-  top 5 tokens kept; code = src scripts config pyproject requirements (a docs commit never stops a job). Not fixed,
-  on purpose: 0.9% of team items with a form cue, prepare constants in code, the S2 fetchers in distractors/ (a
-  move needs a plan), chain jobs not cancelled on STOP, the old runner's --no-resume. pytest: 585 passed.
-- 2026-10-14, cluster layout and git workflow (user): clone, key, logs in home; envs/elm and Qwen3-32B in the course
-  folder; no 0.6B (smoke tests on 32B, --limit 5, own tag). submit.sh syncs and pins the code (ELM_COMMIT); job.sh
-  checks it, then commits and pushes the job's finished runs (common/publish.py, scripts/cluster/push_results.py);
-  env versions in elm.lock.txt. Tested on throwaway repositories only; no job of ours has pushed yet.
+- 2026-10-15, the whole-codebase audit is fixed, merged and pushed (docs/discussions/caa/code_audit_2026-10-14.md,
+  section Status: every part with its commits, what is not done and why). Rules changed the same day (code.md,
+  done.md, working.md, structure.md, data.md, experiments.md); the user's decisions are in decisions.md. pytest:
+  742 passed, 0 failed, no architecture warning; names owned once are checked by tests/test_ownership.py.
+- What changed for the runs: Step 1's measure path is the default (the old path only with --old-path, in
+  stages/filter/old/); every experiment key at every level is checked (config.check_experiment); runs are claimed
+  against a second writer; job.sh cancels a chain on a Python error or once its runs are complete; a run continues
+  across commits that cannot change its rows; pushes go in parts of 1.5 GB; the model revision is recorded;
+  mc_team, mc_team_b and candidates unchanged byte for byte, 141 coauthor items rebuilt (author identity on the
+  shown "initial. surname" form, names.author_keys); shuffled controls without the real direction; the split refuses
+  a failed floor check unless overridden; evaluate flips signs per author block and ranks the proxy by z.
+- 2026-10-14, Step 0 complete for plan v3: mc_team.jsonl (every paper), mc_team_b.jsonl (500), candidates.jsonl,
+  mc_coauthor.jsonl (7,060), the build card team_items_card.json; `--rebuild-check` of both build scripts compares
+  byte for byte. Co-authors (98ee0f2): git holds coauthors.jsonl.gz (`gunzip -k` it).
+- 2026-10-14, cluster (user): clone, key, logs in home; envs/elm (job 11088059: versions = elm.lock.txt) and
+  Qwen3-32B in the course folder; no 0.6B. No job of ours has pushed yet.
 
 ## Stages
 | Stage | State | Where |
@@ -53,25 +56,22 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
 - Co-authors: 4 first authors (big physics collaborations, e.g. Semantic Scholar id 10303357) are not fetched: a page
   of 1,000 papers gives HTTP 500, a page of 100 works (checked 2026-10-14); a smaller-page fallback is not written yet.
   Semantic Scholar seems to list at most 500 authors per paper, so 309 first authors have incomplete co-author lists.
-- Big files vs GitHub (estimates from the row formats, not measured): the gap run's candidate_logp.jsonl about
-  160 MB; a one-pass screen about 230 MB per layer shard, 3.7 GB in all (GitHub: 100 MB per file, 2 GB per push).
-  Files over 95 MB stay in the cluster clone and are listed in not_in_git.txt (copy them by rsync). Decide before
+- Big files (estimates, not measured): candidate_logp.jsonl about 160 MB; screen shards about 230 MB each, 3.7 GB
+  in all. Pushes now go in parts of 1.5 GB; files over 95 MB stay in the clone (not_in_git.txt). Decide before
   segment 4: compress the shards, cap their size, or keep scores out of git.
-- The push from a GPU node is untested (CPU node: GitHub reachable); the first job's log shows it.
+- The push from a GPU node is untested: every job log now ends with "GitHub: reachable" or "NOT reachable".
 - Doubts left by the first cross-check (2026-10-14), not settled by the second:
-  - C1 mirrored pairs: X's true list can be a false list of Y while Y's is a false list of X; their C1 differences
-    then partly cancel (vectors/negatives.py allows it): count them in the first real vectors run.
+  - C1 mirrored pairs (X's true list a false list of Y and back) partly cancel: count them in the first vectors run.
   - `checks_passed` when a label check cannot run (e.g. no guard papers) counts as not passed, so the split refuses
     the label run unless `allow_failed_checks` (label/report.py, split/pipeline.py): still open.
-  - Stop tokens: check in the speed test that Qwen3-32B's generation_config holds `<|im_end|>` (see the audit, INF-I3).
+  - Stop tokens: generate now gets the stop ids itself; the speed test prints them and how answers end.
 
 ## Cluster (Explorer)
 - Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/.ssh/elm_deploy, ~/elm_logs; the course folder
   /courses/CS7980.202710/students/feng.yi3 (envs/elm 7.1 GB, hf_cache: Qwen3-32B 65.5 GB). Home holds 75 GB.
 - 2026-10-14: the old scratch copy is renamed old_Enhancing_LLM_Memory_2026-10-08 (the user deletes it); the old
   environment and models stay on scratch until the 11/03 purge (the model is copied from there).
-- 2026-10-08 speed, Qwen3-32B on one H200, one question at a time: 61 GB GPU memory, 0.16 s per MC question, about
-  3 s per paper in the 100-paper trial; loading took 152 s to 11 min. The batched v3 speed is segment 1's job.
+- 2026-10-08 speed, one question at a time: 61 GB, 0.16 s per MC question, loading 152 s to 11 min (segment 1 redoes it).
 
 ## Links
 - Team plan from before the proposal (Lark): https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g
