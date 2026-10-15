@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 
 from ....authorship.distractors import COLLABORATOR_SWAP, RANDOM_FIELD, SAME_FIELD_SWAP
-from ....authorship.papers import load_candidate_papers
+from ....authorship.papers import bins_in_order, load_candidate_papers
 from ....authorship.questions.mc4_no_title import MODE as NO_TITLE
 from ....common.config import load_config
 from ....common.files import read_jsonl
@@ -90,7 +90,7 @@ def paper_groups(out_dir: str | Path) -> pd.DataFrame:
 
 def bin_table(df: pd.DataFrame) -> pd.DataFrame:
     """Per-citation-bin summary (plus an 'all' row), in config bin order."""
-    bins = [b for b in load_config()["prepare"]["bins"] if b in set(df["citation_bin"])]
+    bins = bins_in_order(df["citation_bin"])
     rows = []
     for b in bins + ["all"]:
         g = df if b == "all" else df[df["citation_bin"] == b]

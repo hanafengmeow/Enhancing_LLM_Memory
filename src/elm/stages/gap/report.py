@@ -10,17 +10,15 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...authorship.papers import load_candidate_papers
+from ...authorship.papers import bins_in_order, load_candidate_papers
 from ...common import runs
-from ...common.config import load_config
 from ...common.files import read_jsonl
 from .results import (AUTHOR_FIRST_KIND, BINS_FILE, CANDIDATE_LOGP_FILE, LIST_KIND, OWN_FIRST_CANDIDATE, RESULTS_FILE,
                       TRUE_CANDIDATE)
 
 
 def _bins_of(df: pd.DataFrame) -> list[str]:
-    bins = [b for b in load_config()["prepare"]["bins"] if b in set(df["citation_bin"])]
-    return bins + sorted(b for b in set(df["citation_bin"].dropna()) - set(bins))
+    return bins_in_order(df["citation_bin"])
 
 
 # ── the old run: true list vs own answer ─────────────────────────────────────

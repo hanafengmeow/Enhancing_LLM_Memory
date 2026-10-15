@@ -9,8 +9,8 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from ...authorship.papers import bins_in_order
 from ...common import runs
-from ...common.config import load_config
 from .results import (
     BINS_FILE, COAUTHOR_BIN_COLUMNS, EXCLUDED, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE,
     SECOND_DRAW_BIN_COLUMNS, STAGE, TIGHT,
@@ -67,8 +67,7 @@ BIN_MEANINGS = {
 
 def bin_table(df: pd.DataFrame) -> pd.DataFrame:
     """Counts per citation bin (plus an 'all' row), in config bin order, under both rules; index ``bin``."""
-    bins = [b for b in load_config()["prepare"]["bins"] if b in set(df["citation_bin"])]
-    bins += sorted(set(df["citation_bin"]) - set(bins))
+    bins = bins_in_order(df["citation_bin"])
     rows = []
     for b in bins + ["all"]:
         g = df if b == "all" else df[df["citation_bin"] == b]

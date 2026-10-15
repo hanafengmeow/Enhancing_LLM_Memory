@@ -13,11 +13,11 @@ import pandas as pd
 
 from ....authorship.metrics.panel import CUT_OFF, REFUSAL
 from ....authorship.names import shown_names
-from ....authorship.papers import load_candidate_papers
+from ....authorship.papers import bins_in_order, load_candidate_papers
 from ....authorship.questions.mc4 import mc4_text
 from ....authorship.questions.open import open_messages
 from ....common import runs
-from ....common.config import load_config, prompt_path
+from ....common.config import prompt_path
 from ....common.files import read_jsonl
 from ...prepare.results import papers_file
 from ..results import BINS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, load_measure_open, load_noise_rows
@@ -98,8 +98,7 @@ def bin_table(df: pd.DataFrame, kinds: list[str]) -> pd.DataFrame:
     """Per citation bin (plus ``all``): the open answers' rates and, per kind, the papers asked, the share
     of orders won, the share of papers right in every order and the mean letter mass; the noise re-run's
     papers and changed share. MEASURE_BIN_COLUMNS, with ``team_*`` repeated for every kind."""
-    bins = [b for b in load_config()["prepare"]["bins"] if b in set(df["citation_bin"])]
-    bins += sorted(b for b in set(df["citation_bin"].dropna()) - set(bins))
+    bins = bins_in_order(df["citation_bin"])
     pct = lambda s: 100 * s.mean() if s.notna().any() else math.nan  # noqa: E731
     rows = []
     for b in bins + ["all"]:

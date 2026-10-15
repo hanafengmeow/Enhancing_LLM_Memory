@@ -51,3 +51,9 @@ def test_load_candidate_papers_limit_is_evenly_spaced(papers):
     assert len(every) == 9108 and len(five) == 5
     assert five[0] == every[0] and five[-1] == every[-1]               # lowest and highest citation bin
     assert set(five[0]) == {"paper_id", "title", "year", "field", "citations", "citation_bin", "authors"}
+
+
+def test_bins_in_order_follows_base_yaml_and_keeps_an_unknown_bin_at_the_end():
+    from elm.authorship.papers import bins_in_order
+    assert bins_in_order(["4097+", "0-2", "0-2", "129-256", None, float("nan")]) == ["0-2", "129-256", "4097+"]
+    assert bins_in_order(["odd", "3-4", "a-odd"]) == ["3-4", "a-odd", "odd"]      # unknown bins sorted, at the end

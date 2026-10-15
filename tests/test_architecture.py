@@ -273,6 +273,7 @@ OWNED_ONCE = {
     r"^(MC_KIND_\w+|KIND(_B)?)\s*=\s*\"": {"stages/prepare/team_items.py"},   # the kind names: prepare owns them
     r"^\w*CANDIDATES\s*=\s*\d": {"stages/prepare/team_items.py"},           # the 19 false candidate lists
     r"^OWN_FIRST_NAME\s*=": set(),           # the filter column: filter/results.load_own_first_names reads it
+    r'\["prepare"\]\["bins"\] if b in': {"authorship/papers.py"},   # the bin order of every per-bin table: bins_in_order
 }
 
 

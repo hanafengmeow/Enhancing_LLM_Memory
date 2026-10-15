@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..common.config import path, prepared_dir
+from ..common.config import load_config, path, prepared_dir
 from ..common.files import spaced_indexes, write_jsonl
 
 EVAL_SAMPLE_FILE = "eval_sample_9108.csv.gz"
@@ -26,6 +26,15 @@ PAPER_COLUMNS = [
     "paper_id", "title", "year", "field", "citations", "citation_bin",
     "n_authors", "authors_json",
 ]
+
+
+def bins_in_order(present) -> list[str]:
+    """The citation bins of ``present`` (any iterable of bin names; NaN and None are skipped) in the order of
+    base.yaml prepare.bins, then any other bin found there, sorted: the one rule every per-bin table follows,
+    so an unexpected bin is shown at the end instead of dropped (the old filter table dropped it)."""
+    found = {b for b in present if isinstance(b, str)}
+    known = [b for b in load_config()["prepare"]["bins"] if b in found]
+    return known + sorted(found - set(known))
 
 
 def mc_file_name(mode: str) -> str:
