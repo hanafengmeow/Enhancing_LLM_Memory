@@ -146,6 +146,22 @@ def answer_names(text: str | None, finish_reason: str | None = None) -> list[str
     return _scored(text, classify(text, finish_reason))[0]
 
 
+# What ``answer_matches`` returns for one answer (README.md next to this file).
+MATCH_KEYS = ("names", "pairs", "hallucinated", "unretrieved")
+
+
+def answer_matches(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> dict:
+    """Who is behind the panel's counts of one answer (keys: MATCH_KEYS), cleaned exactly as ``panel`` cleans it:
+    ``names`` (the panel's ``names``), ``pairs`` ([(the model's name, the true author)], the ``m`` matches),
+    ``hallucinated`` (the ``h`` names) and ``unretrieved`` (the ``u`` true authors). A filter run stores the counts
+    only; a reader that needs the names (the most frequent made-up names, near misses, the position of a match)
+    computes them here instead of matching names a second way."""
+    names, cleaned = _scored(text, classify(text, finish_reason))
+    scored = _scorer().score(list(true_authors), cleaned)
+    return {"names": names, "pairs": _scorer().match_pairs(list(true_authors), cleaned),
+            "hallucinated": scored["hallucinated"], "unretrieved": scored["unretrieved"]}
+
+
 def panel(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> dict:
     """The panel of one answer against the true author list (keys: PANEL_KEYS). ``finish_reason`` is the
     generation's ("length" = the token limit was hit: parse class cut_off, and the last, possibly half-written

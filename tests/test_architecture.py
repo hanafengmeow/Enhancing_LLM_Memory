@@ -22,8 +22,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "elm"
 
-# The pipeline stages, in order. A new stage is added here (see the new-stage skill).
-STAGES = ("prepare", "filter", "label", "split", "gap", "vectors", "steer", "evaluate")
+# The pipeline stages, in order, then the side stages (not steps: analysis reads any finished run). A new stage is
+# added here (see the new-stage skill).
+STAGES = ("prepare", "filter", "label", "split", "gap", "vectors", "steer", "evaluate", "analysis")
 
 # Top-level entries allowed in src/elm/. A new one needs the user's approval.
 TOP_LEVEL = {"__init__.py", "cli.py", "common", "llm", "authorship", "stages", "vendor"}

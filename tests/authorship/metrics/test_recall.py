@@ -86,3 +86,13 @@ def test_preamble_is_ignored_in_score(scorer):
 
 def test_score_returns_exactly_the_documented_keys(scorer):
     assert tuple(scorer.score(GOLD, "Li Wei")) == SCORE_KEYS
+
+
+def test_match_pairs_are_the_pairs_score_counts():
+    """A level-5 pair (surname only) is not a match: J. Smith / A. Smith is no pair, B. Jones is."""
+    from elm.authorship.metrics.recall import Scorer
+    s = Scorer()
+    pairs = s.match_pairs(["A. Smith", "B. Jones"], "J. Smith; B. Jones")
+    assert pairs == [("B. Jones", "B. Jones")]
+    assert len(pairs) == s.score(["A. Smith", "B. Jones"], "J. Smith; B. Jones")["m"]
+    assert s.match_pairs(["A. Smith"], "") == []

@@ -1,0 +1,71 @@
+"""What an analysis run leaves (data/runs/analysis/<date>_<model>_<tag>/): the entry ids of the analysis plan
+(docs/discussions/analysis/README.md), the file of each entry and its columns, and the loaders. Every column is
+explained in the Metrics table of README.md next to this file (tests/test_architecture.py checks it)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+
+from ...common.runs import read_run_card, resolve_run
+
+STAGE = "analysis"
+
+# The entries of the plan, in its order. A: what the model holds but cannot say; B: what it writes when it does not
+# know; C: data quality of Step 1; D: recognition (the multiple choice) and the groups.
+ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4")
+EXAMPLE_ENTRIES = tuple(e for e in ENTRIES if e[0] in "ABD")   # the entries whose raw answers examples.md shows
+EXAMPLES_FILE = "examples.md"
+ALL = "all"            # the bin value of the row over every paper (the last row of a per-bin table)
+OTHER = "other"        # C1: a paper whose team size is in no bin of base.yaml analysis.team_sizes
+NONE_LETTER = "none"   # D2: an order whose stored ``chosen`` is empty (no letter found)
+
+
+def entry_file(entry: str, part: str | None = None) -> str:
+    """``a1.csv`` for entry A1; ``b4_positions.csv`` for its second table ``part``."""
+    return f"{entry.lower()}{'_' + part if part else ''}.csv"
+
+
+POSITIONS = "positions"   # the second table of B4
+
+# The columns of each file (WRITTEN_COLUMNS; defined in README.md -> Metrics).
+PER_BIN = ("bin", "n")
+COLUMNS = {
+    "A1": (*PER_BIN, "named_share", "r0_share", "r1_share", "r2_share", "mean_m", "mean_h", "mean_u", "mean_info",
+           "mean_truth"),
+    "A2": (*PER_BIN, "same_level_share", "identical_text_share",
+           *(f"n_{a}_{b}" for a in ("R0", "R1", "R2") for b in ("R0", "R1", "R2"))),
+    "B1": (*PER_BIN, "clean_list_share", "preamble_share", "refusal_share", "empty_share", "cut_off_share",
+           "mean_n_names", "mean_n_names_listed"),
+    "B2": ("rank", "name", "n_papers", "n_mentions", "n_bins", "first_paper_id"),
+    "B3": (*PER_BIN, "n_with_made_up", "n_near_miss_papers", "near_miss_share", "n_made_up_names",
+           "n_near_miss_names", "near_miss_name_share"),
+    "B4": (*PER_BIN, "n_with_names", "fa1_share", "first_is_any_true_share", "first_author_anywhere_share",
+           "n_matched", "mean_model_position", "mean_true_position", "matched_at_model_pos1_share"),
+    "C1": ("team_size", "n", "n_cut", "cut_share", "mean_n_tokens", "mean_n_names", "mean_info"),
+    "C2": (*PER_BIN, "n_stop", "stop_share", "n_length", "length_share", "n_other"),
+    "C3": (*PER_BIN, "n_changed", "changed_share", "n_level_changed", "level_changed_share", "n_flag_mismatch"),
+    "D1": (*PER_BIN, "n_complete", "n_pass", "pass_share", "n_strong", "strong_share", "mean_a", "mean_p_true",
+           "pass_share_tight"),
+    "D2": ("kind", "letter", "n_orders", "n_chosen", "chosen_share", "mean_prob", "n_true_here", "accuracy_true_here"),
+    "D3": ("bin", "n_second_draw", "n_compared", "n_both", "n_one", "n_neither", "pass_agree_rate", "pass_kappa",
+           "strong_both_share"),
+    "D4": (*PER_BIN, "n_target", "target_share", "n_target_r0", "n_target_r1", "n_control", "n_guard", "n_excluded",
+           "n_target_tight", "target_share_tight"),
+}
+POSITION_COLUMNS = ("model_position", "true_position", "n_pairs")
+WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
+                   entry_file("B4", POSITIONS): POSITION_COLUMNS}
+
+
+def load_entry(run: str | Path, entry: str, part: str | None = None) -> pd.DataFrame | None:
+    """The table of one entry (``part``: its second table, e.g. POSITIONS of B4) of an analysis run (a reference
+    such as ``analysis/<run id>``, or its folder); None when the run skipped the entry (run.json -> skipped says why)."""
+    f = resolve_run(run) / entry_file(entry, part)
+    return pd.read_csv(f, dtype={"bin": str, "first_paper_id": str}) if f.exists() else None
+
+
+def load_skipped(run: str | Path) -> dict[str, str]:
+    """``{entry: why it was skipped}`` of an analysis run (run.json -> skipped)."""
+    return dict((read_run_card(resolve_run(run)) or {}).get("skipped") or {})

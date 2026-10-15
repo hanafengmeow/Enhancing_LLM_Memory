@@ -30,7 +30,9 @@ MODELS_FILE = "models.yaml"
 # (cli.options) or by load_experiment itself (description, stage).
 EXPERIMENT_KEYS = ("description", "stage", "model", "tag", "backend", "split", "papers", "grid",
                    # plan v3 (2026-10-14): runs named by id, lists of vectors runs, continued screens
-                   "filter_run", "label_run", "vectors_runs", "from_run", "steer_runs", "prereg")
+                   "filter_run", "label_run", "vectors_runs", "from_run", "steer_runs", "prereg",
+                   # the analysis stage (2026-10-15): a second filter run compared with filter_run
+                   "compare_run")
 
 
 class ConfigError(ValueError):

@@ -102,6 +102,22 @@ class Scorer:
         # Swap in the semicolon-aware splitter (see SemicolonNameSplitter).
         self.matcher.splitter = SemicolonNameSplitter()
 
+    def _pairs(self, gold: list[str], answer_text: str) -> tuple[dict, list[dict], list[dict]]:
+        """(the matcher's result, the strong pairs, the weak pairs) of an answer: strong pairs count as
+        matches; weak pairs (L5) are demoted on both sides."""
+        cleaned = clean_generated_text(answer_text)
+        raw = self.matcher.find_matches(list(gold), cleaned)
+        strong, weak = [], []
+        for pair in raw["matches"]:
+            bucket = strong if match_level_value(pair["match_level"]) <= self.threshold else weak
+            bucket.append(pair)
+        return raw, strong, weak
+
+    def match_pairs(self, gold: list[str], answer_text: str) -> list[tuple[str, str]]:
+        """The matched pairs behind ``m``: ``[(the model's name, the true author)]``, the same pairs ``score``
+        counts (levels up to the threshold), so the position of a matched name in the answer can be read."""
+        return [(p["llm_author"], p["gt_author"]) for p in self._pairs(gold, answer_text)[1]]
+
     def score(self, gold: list[str], answer_text: str) -> dict:
         """Compare the model's answer with the true author list.
 
@@ -109,14 +125,7 @@ class Scorer:
         perfect), ``n_names`` (how many names the model gave) and the three
         name lists (matched, hallucinated, unretrieved).
         """
-        cleaned = clean_generated_text(answer_text)
-        raw = self.matcher.find_matches(list(gold), cleaned)
-
-        # Strong pairs count as matches; weak pairs (L5) are demoted on both sides.
-        strong, weak = [], []
-        for pair in raw["matches"]:
-            bucket = strong if match_level_value(pair["match_level"]) <= self.threshold else weak
-            bucket.append(pair)
+        raw, strong, weak = self._pairs(gold, answer_text)
 
         matched = [p["gt_author"] for p in strong]
         hallucinated = list(raw["hallucinated_llm"]) + [p["llm_author"] for p in weak]

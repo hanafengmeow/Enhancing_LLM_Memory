@@ -14,7 +14,8 @@ Progress and next steps: @HANDOFF.md
 - Never install anything into the cluster home folder (~/.local), and never type the cluster password; see cluster.md.
 
 ## Pipeline (same names in src/, scripts/, tests/ and data/)
-Step 0 prepare → Step 1 filter → label → split → Step 1.5 gap → Step 2 vectors → Step 3 steer → Step 4 evaluate
+Step 0 prepare → Step 1 filter → label → split → Step 1.5 gap → Step 2 vectors → Step 3 steer → Step 4 evaluate;
+side stage: analysis (reads any finished run; not a step)
 
 ## Rules by topic (.claude/rules/; each file loads by itself for the paths shown)
 | Before you…                                   | Read           | Loads by itself for                     |

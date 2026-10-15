@@ -61,6 +61,13 @@ OWNED_ONCE = {
     r'endswith\(b"\\n"\)': {"common/files.py"},                                          # the torn-tail reader
     r"json\.dumps\(nan_to_none\(": {"common/files.py"},                                    # files.jsonl_line
     r'"(started|partial|complete)"': {"common/runs.py"},                                     # runs.STARTED / PARTIAL / COMPLETE
+    # The analysis stage (2026-10-15): the names behind the panel's counts, the label rules for a reader that writes no
+    # label run, the entry ids, and the finish reasons.
+    r"^def answer_matches\(": {"authorship/metrics/panel.py"},
+    r"^\s+def match_pairs\(": {"authorship/metrics/recall.py"},
+    r"^def (recall_levels|label_papers|pass_agreement)\(": {"stages/label/results.py"},
+    r"^ENTRIES\s*=": {"stages/analysis/results.py"},
+    r'^\w*REASONS?\s*=\s*\(?"(stop|length)"': {"llm/generation.py", "authorship/metrics/panel.py"},   # FINISH_REASONS, CUT_OFF_REASON
 }
 
 

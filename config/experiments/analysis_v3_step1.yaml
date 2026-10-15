@@ -1,0 +1,14 @@
+# The analysis plan (docs/discussions/analysis/README.md, user 2026-10-15) on Step 1 of plan v3: the A100 measure run,
+# compared with the OpenRouter run of 10/5 for A2. CPU, laptop, a few minutes:
+#   .venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_v3_step1.yaml
+# For a first look while the filter run is still being written: add --allow-partial (the README then says partial).
+description: >
+  Every entry of the analysis plan (A1-A2, B1-B4, C1-C3, D1-D4) on the Step 1 measure run of plan v3 (Qwen3-32B,
+  A100, all 9,108 papers, with the noise re-run), A2 against the 10/5 OpenRouter run of the same model.
+stage: analysis
+tag: v3-step1                       # -> data/runs/analysis/<date>_qwen3-32b_v3-step1/
+filter_run: filter/2026-10-15_qwen3-32b_v3-measure-a100
+compare_run: filter/2026-10-05_qwen3-32b_full
+grid:
+  entries: [A1, A2, B1, B2, B3, B4, C1, C2, C3, D1, D2, D3, D4]
+  allow_partial: false

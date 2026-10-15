@@ -5,8 +5,10 @@ claim it informs), the runs it reads, how it is computed, where its output goes,
 The conclusion is written here, under its entry, with numbers, the run id and the label verified (computed from
 a run) or inferred; a conclusion that changes a research decision also gets a line in docs/decisions.md.
 
-- Code: src/elm/stages/analysis/ (one file per category: open_answers.py, mc.py, later steering.py); it reads
-  other stages only through their results.py.
+- Code: src/elm/stages/analysis/ (open_answers.py: A-C; mc.py: D; later steering.py), written 2026-10-15; it reads
+  other stages only through their results.py and re-scores every open answer with today's panel (the filter files
+  store only m, h, u; run.json counts the answers that score differently from what is stored).
+- Config of the first run: config/experiments/analysis_v3_step1.yaml (the A100 Step 1 run, A2 against the 10/5 run).
 - Command: `.venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_<name>.yaml`
 - Output: data/runs/analysis/<date>_<model>_<name>/ (one csv per entry id, examples.md with raw answers,
   README.md, run.json with the runs read and their sha256).

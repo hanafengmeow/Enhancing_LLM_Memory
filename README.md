@@ -23,6 +23,7 @@ The team's step names and the folder names used in `src/elm/stages/`, `scripts/`
 | Step 2    | `vectors`  | One method's steering vectors (C1 = CAA on the team-kind false lists, C2 = the open-answer contrast) from the build targets: four aggregations, label-shuffled controls, the typical hidden-state norm, CPU checks (plan v3 section 6). | cluster GPU | plan v3 code and tests only; no run yet |
 | Step 3    | `steer`    | Every setting of a grid (vector, layer, strength, position, sign; random and shuffled controls) while the model answers the open question: the fast score, the first name, or full answers; the baseline in the same job (plan v3 section 7). | cluster GPU | plan v3 code and tests only; no run yet |
 | Step 4    | `evaluate` | Statistics of the tune and test runs: panel means per condition and group, paired permutation tests against the baseline and the controls, ranks, helped / hurt shares, bin curves, the leakage variant, the chance-corrected M (plan v3 section 8). | laptop, CPU | code and tests only; no run yet |
+| --        | `analysis` | Side stage (reads any finished run; not a step): the tables of the analysis plan (docs/discussions/analysis/README.md) from a filter run: the long-tail baseline, refusals and made-up names, near misses, cut answers, batching noise, recognition per bin, letter bias, the target group; raw example answers. | laptop, CPU | code and tests only; no run yet |
 
 What each stage reads, writes and measures (every file and column) is in its README: `src/elm/stages/<stage>/README.md`.
 The shared scores (M, H, U, HR2, perfect, ...) are defined in [src/elm/authorship/metrics/README.md](src/elm/authorship/metrics/README.md).
@@ -45,7 +46,7 @@ Enhancing_LLM_Memory/
 │   │   └── git/             the git side of the runs: the git command line and how finished runs reach GitHub
 │   ├── llm/                 talking to a model: loading, batched generation and scoring, hidden states, steering hook, chat template, OpenRouter
 │   ├── authorship/          the task: papers, questions/, distractors/, metrics/
-│   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer, evaluate
+│   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer, evaluate; side stage analysis
 │   │   ├── prepare/fetch/   the fetchers of outside data (Semantic Scholar co-authors; network, resumable caches)
 │   │   └── filter/old/      the old Step 1 path of the 10/5 runs (--old-path only; kept for their byte-for-byte rebuild and OpenRouter)
 │   └── vendor/              code copied from the old team's repo (MIT; never edited)
@@ -127,6 +128,12 @@ file each in `config/experiments/` and is described in the vectors and steer REA
 
 ```bash
 .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml
+```
+
+### Analysis (laptop, CPU; not a step)
+
+```bash
+.venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_v3_step1.yaml   # --allow-partial for a run still being written
 ```
 
 ### Tests

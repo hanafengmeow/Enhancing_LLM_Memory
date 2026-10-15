@@ -95,3 +95,37 @@ def load_mc_rows(filter_run: str | Path, kind: str = KIND_TEAM) -> pd.DataFrame:
     the filter stage's loader, which refuses old-format multiple choice, rows without a ``kind`` and an order
     written twice."""
     return pd.DataFrame(load_measure_mc(filter_run, kind))
+
+
+# ── the label rules for a reader that writes no label run ────────────────────
+# Another stage that describes a filter run with the labels' own rules (the analysis stage: recognition per bin, the
+# second draw, the target group) calls these, never a copy of rules.py. The imports are inside the functions because
+# rules.py and pipeline.py import this module.
+
+def recall_levels(m, hr2) -> list[str]:
+    """The recall level (R0 / R1 / R2, rules.recall_level with base.yaml label.recall_failure_threshold) of each
+    answer, from two sequences of the same length: its ``m`` and its ``hr2``. ValueError for an answer that names
+    true authors without a finite HR2 (a broken row)."""
+    from .rules import load_rules, recall_level
+    threshold = load_rules()["recall_failure_threshold"]
+    return [recall_level(a, b, threshold) for a, b in zip(m, hr2)]
+
+
+def label_papers(open_rows: pd.DataFrame, mc_rows: pd.DataFrame, papers: pd.DataFrame,
+                 mc_rows_b: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
+    """The labels of a filter run's rows without writing a label run: pipeline.build_labels with the rules of base.yaml
+    -> label and no gap run (the margins stay NaN). ``open_rows`` and ``mc_rows`` (team kind) as load_open_rows and
+    load_mc_rows give them, ``papers`` with paper_id, citation_bin and field, ``mc_rows_b`` the team_b orders (or
+    None). Returns the paper table (LABEL_COLUMNS: recall_level, mc_team_a, mc_team_p_true, mc_team_outcome, group,
+    the tightened labels, the second-draw columns) and the checks block, as a label run would write them."""
+    from .pipeline import build_labels
+    from .rules import load_rules
+    return build_labels(open_rows, mc_rows, papers, None, load_rules(), mc_rows_b=mc_rows_b)
+
+
+def pass_agreement(labels: pd.DataFrame) -> dict:
+    """The agreement of the pass label between the two draws of the false lists over the papers of ``labels`` (a
+    table from ``label_papers``): second_draw.second_draw_stats (n_second_draw, n_compared, n_both, n_one, n_neither,
+    pass_agree_rate, pass_kappa, strong_both_share)."""
+    from .second_draw import second_draw_stats
+    return second_draw_stats(labels)

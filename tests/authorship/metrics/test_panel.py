@@ -209,3 +209,18 @@ def test_ordinary_answers_score_as_before(answer, names, mhu, parse_class):
         before = Scorer().score(TRUE, strip_preamble(answer))
         assert (p["m"], p["h"], p["u"], p["n_names"]) == (before["m"], before["h"], before["u"], before["n_names"])
         assert p["m_strict"] == Scorer(threshold=3).score(TRUE, strip_preamble(answer))["m"]
+
+
+def test_answer_matches_names_behind_the_counts():
+    """The near miss of the analysis plan: true "A. Smith; B. Jones", answer "J. Smith; B. Jones"."""
+    from elm.authorship.metrics.panel import MATCH_KEYS, answer_matches
+    mm = answer_matches(["A. Smith", "B. Jones"], "J. Smith; B. Jones")
+    assert set(mm) == set(MATCH_KEYS)
+    assert mm["pairs"] == [("B. Jones", "B. Jones")] and mm["hallucinated"] == ["J. Smith"] and mm["unretrieved"] == ["A. Smith"]
+    p = panel(["A. Smith", "B. Jones"], "J. Smith; B. Jones")
+    assert (len(mm["pairs"]), len(mm["hallucinated"]), len(mm["unretrieved"])) == (p["m"], p["h"], p["u"])
+    # cleaned like the panel: the preamble goes, the half-written last name of a cut answer is not scored
+    cut = answer_matches(TRUE, "The authors are: Bob Brown; Ann Adams; Cy Cl", "length")
+    assert cut["names"] == ["Bob Brown", "Ann Adams"] and cut["hallucinated"] == [] and cut["unretrieved"] == ["Cy Clark"]
+    assert answer_matches(TRUE, "I cannot provide the authors.") == {"names": [], "pairs": [], "hallucinated": [],
+                                                                     "unretrieved": TRUE}

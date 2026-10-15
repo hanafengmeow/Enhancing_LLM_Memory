@@ -76,3 +76,28 @@ def test_written_columns_and_constants():
     assert results.BIN_COLUMNS[-6:] == results.COAUTHOR_BIN_COLUMNS
     assert results.PASS_AGREE == ("both", "one", "neither")
     assert json.dumps(results.RECALL_LEVELS) == '["R0", "R1", "R2"]'
+
+
+def test_the_label_rules_for_a_reader_that_writes_no_run():
+    """The analysis stage reads the label rules through these, never a copy: the recall level of each answer, the
+    labels of a filter run's rows (no gap run: the margins stay NaN), and the agreement of the two draws."""
+    import math
+
+    import pandas as pd
+
+    from elm.stages.label.results import label_papers, pass_agreement, recall_levels
+
+    from .conftest import mc_rows, open_row, toy_papers
+    assert recall_levels([0, 1, 2, float("nan")], [1.0, 0.8, 0.2, float("nan")]) == ["R0", "R1", "R2", "R0"]
+    with pytest.raises(ValueError, match="HR2"):
+        recall_levels([1], [float("nan")])
+    opens = pd.DataFrame([open_row("b1", 1, 2, 4), open_row("c2", 0, 2, 2)])
+    team = pd.DataFrame(mc_rows("b1", [0.7, 0.6, 0.3, 0.9], [0.2, 0.3, 0.5, 0.05]) + mc_rows("c2", [0.7] * 4, [0.1] * 4))
+    team_b = pd.DataFrame(mc_rows("b1", [0.1] * 4, [0.6] * 4, kind="team_b"))
+    df, checks = label_papers(opens, team, toy_papers(), team_b)
+    lab = df.set_index("paper_id")
+    assert (lab.loc["b1", "mc_team_a"], lab.loc["b1", "mc_team_outcome"], lab.loc["b1", "group"]) == (3, "pass", "target")
+    assert lab.loc["c2", "mc_team_outcome"] == "strong" and math.isnan(lab.loc["b1", "margin_all"])
+    assert lab.loc["b1", "pass_agree"] == "one" and "floor" in checks
+    agree = pass_agreement(df)
+    assert (agree["n_second_draw"], agree["n_compared"], agree["n_one"]) == (1, 1, 1)

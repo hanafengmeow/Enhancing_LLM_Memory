@@ -1,0 +1,183 @@
+"""analysis (CPU; a side stage, not a step): the entries of docs/discussions/analysis/README.md computed from one
+filter run (a measure run of plan v3) and, for A2, a second filter run to compare with. Output:
+data/runs/analysis/<date>_<model>_<tag>/ with one csv per entry (a1.csv, ...), examples.md, README.md and run.json
+(the runs read, every input file with its sha256, the skipped entries and why).
+
+Refusals before anything is read (code.md, data.md): the experiment file's keys at every level; base.yaml -> analysis
+(every key, no other); an unknown entry id; a filter run that does not exist, is not a measure run, read another
+papers file than data/prepared/ holds, or is not complete (unless ``allow_partial``: a first look at a run still
+being written; the README then says partial: N papers). Anything an entry needs that is missing (no multiple-choice rows yet,
+no noise file, no compare run, a compare run of another model or papers file) skips that entry with a note, never
+the run."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+
+from ...authorship.papers import load_candidate_papers
+from ...common import runs, upstream
+from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config
+from ...common.files import sha256_file
+from ..filter.results import (MC_FILE, NOISE_FILE, OPEN_FILE, is_measure_run, load_measure_mc, load_measure_open,
+                              load_noise_rows, load_open_answers)
+from ..prepare.results import papers_file
+from . import mc, open_answers
+from .inputs import COMPARE, MC, NOISE, OPEN, Inputs, SkipEntry, score_compare, score_open
+from .report import write_run
+from .results import ENTRIES, STAGE
+
+TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "grid")
+GRID_KEYS = ("entries", "allow_partial")
+SETTING_KEYS = ("n_examples", "top_names", "team_sizes")   # base.yaml -> analysis
+ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS}
+
+
+def check_experiment(experiment: str | Path | None) -> None:
+    """The experiment file (if any) holds only keys this stage reads: TOP_KEYS at the top level and GRID_KEYS in
+    ``grid`` (common.config.check_keys; ConfigError names the unknown keys)."""
+    check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "grid": GRID_KEYS})
+
+
+def analysis_settings() -> dict:
+    """base.yaml -> analysis: every key of SETTING_KEYS and no other (ConfigError otherwise)."""
+    own = check_keys(load_config().get("analysis"), SETTING_KEYS, "config/base.yaml -> analysis")
+    missing = [k for k in SETTING_KEYS if k not in own]
+    if missing:
+        raise ConfigError(f"config/base.yaml -> analysis lacks {missing}")
+    return dict(own)
+
+
+def check_entries(entries) -> list[str]:
+    """The entry ids asked, in the plan's order (upper case); every one must be in ENTRIES (ConfigError)."""
+    asked = [str(e).upper() for e in entries]
+    unknown = [e for e in asked if e not in ENTRIES]
+    if unknown or not asked:
+        raise ConfigError(f"unknown or no entries {unknown or asked}; the entries are {', '.join(ENTRIES)}")
+    return [e for e in ENTRIES if e in asked]
+
+
+def check_filter_run(ref: str, allow_partial: bool, papers_sha: str) -> tuple[Path, dict, bool]:
+    """(folder, run card, partial) of the filter run: it exists, is a measure run, read the papers file that
+    data/prepared/ holds now (settings.papers_sha256), and is complete (upstream.check_upstream), or, with
+    ``allow_partial``, still being written (partial = True). UpstreamError otherwise."""
+    run_dir = runs.resolve_run(ref)
+    card = runs.read_run_card(run_dir)
+    if card is None:
+        raise runs.UpstreamError(f"filter run {ref} does not exist ({run_dir})")
+    if not is_measure_run(run_dir):
+        raise runs.UpstreamError(f"filter run {ref} is not a measure run of plan v3 (settings.mode): the analysis reads its "
+                                 "metric panel, finish reasons, multiple-choice orders and noise re-run")
+    recorded = (card.get("settings") or {}).get("papers_sha256")
+    if recorded != papers_sha:
+        raise runs.UpstreamError(f"filter run {ref} read a papers file with sha256 {str(recorded)[:12]}, data/prepared/ holds "
+                                 f"{papers_sha[:12]}: its answers would be scored against other true authors")
+    if card.get("status") == runs.COMPLETE:
+        return upstream.check_upstream(ref, None), card, False
+    if not allow_partial:
+        raise runs.UpstreamError(f"filter run {ref} is not complete (status {card.get('status')!r}); for a first look at a run "
+                                 "still being written set allow_partial: true (the README then says partial)")
+    print(f"[analysis] filter run {ref} is not complete (status {card.get('status')!r}): partial analysis")
+    return run_dir, card, True
+
+
+def check_compare_run(ref: str | None, model: str, papers_sha: str) -> tuple[Path | None, str | None]:
+    """(folder, None) of the compare run when it can be read (exists, complete, the same model, the same papers
+    file), else (None, why not): A2 is then skipped."""
+    if not ref:
+        return None, "no compare_run named"
+    try:
+        run_dir = upstream.check_upstream(ref, model or None)
+    except runs.UpstreamError as e:
+        return None, str(e)
+    recorded = ((runs.read_run_card(run_dir) or {}).get("settings") or {}).get("papers_sha256")
+    if recorded != papers_sha:
+        return None, f"compare run {ref} read a papers file with sha256 {str(recorded)[:12]}, not today's {papers_sha[:12]}"
+    return run_dir, None
+
+
+def load_inputs(filter_dir: Path, compare_dir: Path | None, compare_problem: str | None, papers: list[dict],
+                settings: dict) -> tuple[Inputs, dict]:
+    """The Inputs of every entry, each input loaded through its owner (filter/results.py); an input that is
+    missing or refused goes to ``missing`` with the reason. Returns the inputs and the scoring counts of the open
+    answers (score_open)."""
+    by_id = {p["paper_id"]: p for p in papers}
+    inp, counts = Inputs(settings=settings, papers=by_id), {}
+    try:
+        rows = load_measure_open(filter_dir)
+        if not rows:
+            inp.missing[OPEN] = f"{OPEN_FILE} is missing or empty"
+        else:
+            inp.open, counts = score_open(rows, by_id)
+    except (ValueError, runs.UpstreamError) as e:
+        inp.missing[OPEN] = str(e)
+    try:
+        rows = pd.DataFrame(load_measure_mc(filter_dir, kind=None))
+        if rows.empty:
+            inp.missing[MC] = f"{MC_FILE} is missing or empty"
+        else:
+            inp.mc = {k: g.reset_index(drop=True) for k, g in rows.groupby("kind", sort=False)}
+    except (ValueError, runs.UpstreamError) as e:
+        inp.missing[MC] = str(e)
+    try:
+        noise = load_noise_rows(filter_dir)
+        if noise:
+            inp.noise = pd.DataFrame(noise)
+        else:
+            inp.missing[NOISE] = f"{NOISE_FILE} is missing or empty (the run had no noise re-run, or it is not written yet)"
+    except ValueError as e:
+        inp.missing[NOISE] = str(e)
+    if compare_dir is None:
+        inp.missing[COMPARE] = compare_problem or "no compare run"
+    else:
+        try:
+            inp.compare = score_compare(load_open_answers(compare_dir), by_id)
+        except (ValueError, KeyError) as e:
+            inp.missing[COMPARE] = f"its open answers cannot be read: {e}"
+    return inp, counts
+
+
+def run_analysis(filter_run: str | None = None, compare_run: str | None = None, entries=None,
+                 allow_partial: bool | None = None, tag: str | None = None, run_dir: str | Path | None = None,
+                 experiment: str | Path | None = None, papers: list[dict] | None = None) -> Path:
+    """The entry point of scripts/analysis/run.py: the entries asked (default all of ENTRIES) on ``filter_run`` (and
+    ``compare_run`` for A2), written to data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another folder).
+    ``papers`` (tests only) replaces the content of data/prepared/papers_9108.csv; the filter run must still record
+    that file's sha256. A finished run under data/runs/ is never rewritten. Returns the run folder."""
+    check_experiment(experiment)
+    settings_cfg = analysis_settings()
+    entries = check_entries(entries if entries is not None else ENTRIES)
+    allow_partial = bool(allow_partial)
+    if not filter_run:
+        raise ConfigError("name the filter run: --filter-run filter/<run id> (or filter_run: in the experiment file)")
+    papers_sha = sha256_file(papers_file())
+    filter_dir, card, partial = check_filter_run(filter_run, allow_partial, papers_sha)
+    model = str(card.get("model") or "unknown-model")
+    compare_dir, compare_problem = (check_compare_run(compare_run, model, papers_sha) if "A2" in entries
+                                    else (None, "A2 not asked"))
+    filter_ref = runs.run_ref(filter_dir)
+    settings = {"step": STAGE, "filter_run": filter_ref, "compare_run": runs.run_ref(compare_dir) if compare_dir else compare_run,
+                "entries": entries, "allow_partial": allow_partial, **settings_cfg, "papers_sha256": papers_sha}
+    out = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model, tag or "full")
+    runs.check_settings(out, settings)          # a finished run or other settings in the folder: refused before any table
+
+    inp, counts = load_inputs(filter_dir, compare_dir, compare_problem, papers or load_candidate_papers(), settings_cfg)
+    results, skipped = {}, {}
+    for e in entries:
+        try:
+            results[e] = ENTRY_FUNCTIONS[e](inp)
+        except SkipEntry as why:
+            skipped[e] = str(why)
+    files = {"papers": papers_file(), "open": filter_dir / OPEN_FILE, "mc": filter_dir / MC_FILE, "noise": filter_dir / NOISE_FILE,
+             **({"compare_open": compare_dir / OPEN_FILE} if compare_dir else {})}
+    inputs = {k: runs.file_entry(f) for k, f in files.items() if f.exists()}
+    n_open = 0 if inp.open is None else len(inp.open)
+    partial_info = {"filter_status": card.get("status"), "n_papers": n_open} if partial else None
+    write_run(out, inp, results, skipped, settings, model=model,
+              upstream_runs=[filter_ref, *([runs.run_ref(compare_dir)] if compare_dir else [])], inputs=inputs,
+              checks={"open_answers": counts, **{e: r.checks for e, r in results.items() if r.checks}},
+              partial=partial_info, missing=inp.missing, experiment=experiment)
+    print(f"[analysis] {len(results)} entries, {len(skipped)} skipped, {n_open} papers"
+          + (" (partial)" if partial else "") + f" -> {out}")
+    return out
