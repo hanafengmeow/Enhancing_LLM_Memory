@@ -17,3 +17,4 @@ paths:
 
 ## Where to run
 - GPU work runs on the Explorer cluster; its rules are in cluster.md and the procedure is the cluster skill.
+- When a GPU run is designed, ask whether its items are independent (one paper's result does not depend on another's); if they are and the run takes more than about an hour, it is split into shards that run as parallel jobs and are merged into the one run the later stages read, and the design says so (today: Step 1 measure, gap and steer shard; vectors needs every paper together and stays one job; CPU stages are not worth it). (2026-10-15: user; the A100 Step 1 took about 3 h on one card while the account may use 4)
