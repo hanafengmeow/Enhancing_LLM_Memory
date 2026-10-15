@@ -1,0 +1,4873 @@
+{
+  "run_id": "2026-10-15_qwen3-32b_v3_pilot_c_mid",
+  "created": "2026-10-15T10:39:58",
+  "date": "2026-10-15",
+  "step": "vectors",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "vectors",
+    "model": "Qwen/Qwen3-32B",
+    "method": "c1",
+    "split_tag": "v2-pilot",
+    "label_run": "label/2026-10-15_qwen3-32b_v3_pilot",
+    "limit": null,
+    "group_column": "group_tight",
+    "bins": [
+      "33-64",
+      "65-128",
+      "129-256",
+      "257-512"
+    ],
+    "split_sha256": "033973c6f2dd9828b8de589c902373fdfb353909d81667bc4389f6dc7d0aea56",
+    "position": "the answer letter (the last token), at every layer",
+    "seed": 42,
+    "negatives": "build_pool",
+    "aggregations": [
+      "mean",
+      "median",
+      "pca"
+    ],
+    "wmean_taus": [
+      0.5,
+      1,
+      2
+    ],
+    "wmean_min_share": 0.5,
+    "n_shuffled": 10,
+    "n_typical_papers": 200,
+    "n_states_controls": 200,
+    "split_half_repeats": 20,
+    "n_top_bins": 4,
+    "norms_batch_size": 8,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "status": "complete",
+  "upstream_runs": [
+    "label/2026-10-15_qwen3-32b_v3_pilot"
+  ],
+  "split_name": "v2-pilot",
+  "experiment": {
+    "file": "config/experiments/vectors_v3_pilot_c_mid.yaml",
+    "sha256": "8e6eb00a757c37f27024522d45159668863e092bef871fc1c615e2d62b0b2b87"
+  },
+  "segments": [
+    {
+      "git_commit": "51da00da48ec11d975f1add98148147a1b5de592",
+      "submitted_commit": "51da00da48ec11d975f1add98148147a1b5de592",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "time": "2026-10-15T10:39:58"
+    },
+    {
+      "git_commit": "cd3bd10c9709bfefb3dc060fc05cad454f768542",
+      "submitted_commit": "cd3bd10c9709bfefb3dc060fc05cad454f768542",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-15T12:33:10"
+    }
+  ],
+  "git_commit": "cd3bd10c9709bfefb3dc060fc05cad454f768542",
+  "submitted_commit": "cd3bd10c9709bfefb3dc060fc05cad454f768542",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-15T12:46:35",
+  "code_changes_accepted": [
+    {
+      "from": "51da00da48ec11d975f1add98148147a1b5de592",
+      "to": "cd3bd10c9709bfefb3dc060fc05cad454f768542",
+      "files": [
+        "scripts/filter/run_local.py",
+        "scripts/gap/run.py",
+        "scripts/steer/run.py",
+        "scripts/vectors/build.py",
+        "src/elm/cli.py",
+        "src/elm/common/git/__init__.py",
+        "src/elm/common/git/git_cli.py",
+        "src/elm/common/git/publish.py",
+        "src/elm/common/provenance.py",
+        "src/elm/common/runs.py",
+        "src/elm/llm/loading.py",
+        "src/elm/stages/filter/measure/report.py",
+        "src/elm/stages/filter/measure/run.py",
+        "src/elm/stages/filter/pipeline.py",
+        "src/elm/stages/gap/candidates.py",
+        "src/elm/stages/gap/pipeline.py",
+        "src/elm/stages/gap/report.py",
+        "src/elm/stages/steer/pipeline.py",
+        "src/elm/stages/steer/report.py",
+        "src/elm/stages/vectors/aggregation.py",
+        "src/elm/stages/vectors/assemble.py",
+        "src/elm/stages/vectors/checks.py",
+        "src/elm/stages/vectors/diffs.py",
+        "src/elm/stages/vectors/pipeline.py",
+        "src/elm/stages/vectors/report.py",
+        "src/elm/stages/vectors/results.py"
+      ],
+      "reason": "the GPU rows (diffs, states) were complete when the tail was OOM-killed at 51da00d; the tail is recomputed at the current code",
+      "date": "2026-10-15T12:33:10"
+    }
+  ],
+  "n_papers": 945,
+  "n_vectors": 13,
+  "leakage_share_build_texts": 0.15984072810011377,
+  "n_held_out_papers": 5274,
+  "n_build_short_lists": 0,
+  "n_pool_fallback": 0,
+  "lists_per_paper": {
+    "0": 1,
+    "1": 0,
+    "2": 0,
+    "3": 945
+  },
+  "false_list_bin_distance": {
+    "per_paper": {
+      "788ede3aff00b21cc562c4f3666e9cece3fa44ca": [
+        0,
+        0,
+        1
+      ],
+      "798c3e2319b49c0fb98ada3193304ed2e14738af": [
+        0,
+        0,
+        0
+      ],
+      "635954a79926181df9331e57c7335b087f76c9c0": [
+        0,
+        0,
+        0
+      ],
+      "2fbc6f50f2559d351bbfcb444f049bffea9ed673": [
+        0,
+        0,
+        0
+      ],
+      "81a9e6a3cb7f6f9736fb6e502be0a21118e522b8": [
+        0,
+        0,
+        0
+      ],
+      "2f826dd41875a24a794ebc88cf66e0174f34c6ab": [
+        0,
+        0,
+        0
+      ],
+      "d004c086882c1bdc0c54762a4a60c975a35ff50d": [
+        0,
+        1,
+        1
+      ],
+      "cf60158611719d4b5bdc162d0e8d4f2d7fa1beca": [
+        0,
+        0,
+        0
+      ],
+      "817c521ba7278d2ac0ca635bbb9dc314a3aecf8b": [
+        0,
+        0,
+        0
+      ],
+      "4d6471382d19899283c905ce93b33946a25fe265": [
+        0,
+        0,
+        0
+      ],
+      "0d2c5ef0c7e662cc0acde6ab54e24b832ac24086": [
+        0,
+        1,
+        1
+      ],
+      "03b48b6e54f36766c0d4a6ae98d1950eba11876c": [
+        0,
+        0,
+        0
+      ],
+      "498fdad392e66b5597f72b7e453c62e09eb37bc0": [
+        0,
+        0,
+        1
+      ],
+      "a7cbce5753f51c21dc1b54b1700229392bf2699f": [
+        0,
+        1,
+        1
+      ],
+      "ea3fec186d3676c08e5f5a7892c8787ff8040ae6": [
+        1,
+        1,
+        1
+      ],
+      "53a6f75e4be566ffd3fbabe0d200fbf88ad39d47": [
+        0,
+        0,
+        0
+      ],
+      "edc4d3f7c930184b4189d0341702191f5d0d2237": [
+        0,
+        0,
+        0
+      ],
+      "20d7cc8f623ccf69ff66457e20332b8973465064": [
+        0,
+        0,
+        0
+      ],
+      "982e19a238750e6af791fce40133d5cb73e6725f": [
+        0,
+        0,
+        0
+      ],
+      "b7cb57fe48512a64b2d6fcae138d2df297c499e4": [
+        0,
+        0,
+        1
+      ],
+      "26e5da08d49e2f239907da5ef04435f800362a9a": [
+        0,
+        0,
+        0
+      ],
+      "6555afe461f9a7a85504a75ffc0eb761e5150d53": [
+        0,
+        0,
+        1
+      ],
+      "2808acc6e60363066ea77da0376cb09748df03f6": [
+        0,
+        1,
+        1
+      ],
+      "a4dace22e164d7f9fcd5f05e79dc22525ffec6e0": [
+        0,
+        0,
+        1
+      ],
+      "bb10f776aa6ed85798140d4b363f6f2fdebfa436": [
+        0,
+        1,
+        1
+      ],
+      "473dac3fde2c07d29260c60376a4963bb17eedeb": [
+        1,
+        1,
+        2
+      ],
+      "e3f25d28a3be5c3cbb054ac3dfeaa9890c4b2a91": [
+        0,
+        0,
+        2
+      ],
+      "2bd7f50151e3ed60145b9df2e842946bd4255344": [
+        0,
+        0,
+        0
+      ],
+      "544aa76aa8e1a680c528485cf4b92b9d72de117c": [
+        0,
+        1,
+        1
+      ],
+      "673d9967fa6ac02d43a2dc88914ce831e8619c97": [
+        0,
+        0,
+        0
+      ],
+      "8629fbbdbdcf4bdc55321caa5a12030be51fff0e": [
+        0,
+        1,
+        1
+      ],
+      "535a61980d2445bd160a47d1cb381662df2baa9f": [
+        0,
+        0,
+        0
+      ],
+      "299088d537d75602e05cc05c0c889fe8c13ff3a8": [
+        0,
+        0,
+        0
+      ],
+      "10b62ccd95b3de6f47840cefc36a18238b6cf823": [
+        0,
+        0,
+        0
+      ],
+      "9f7208007978ba1defcb17555583883e44e51b63": [
+        0,
+        0,
+        0
+      ],
+      "4277d473802a448b0d510068619c6a2fb1b82fff": [
+        0,
+        0,
+        0
+      ],
+      "aff0e30c05d0cd429cddd5892626828050dcb900": [
+        0,
+        0,
+        0
+      ],
+      "74fd8c1850f5b1d91ff5d5172dda6b0f8e4efdcd": [
+        0,
+        0,
+        1
+      ],
+      "001f1dbe6f48df2856957341218520581255c5ca": [
+        0,
+        0,
+        1
+      ],
+      "10322854844bb6773a45a26f17885a9da349bcb7": [
+        0,
+        1,
+        1
+      ],
+      "429a9312470a4497be882c5a5e6df5af87983d6a": [
+        0,
+        1,
+        1
+      ],
+      "e4dbdfedd1a94d145f3973df2680b657f95f08b9": [
+        0,
+        0,
+        0
+      ],
+      "b13d3b0da1eafe4335d9d4e02abe6e5bde4fba32": [
+        1,
+        1,
+        1
+      ],
+      "7e27a655a0410ef78f9e99da21df83ecc79b07c5": [
+        0,
+        0,
+        0
+      ],
+      "6643da647a5a8a19432996ada14172dfa654cc01": [
+        0,
+        0,
+        1
+      ],
+      "de8372f742651c21dd7d0d3f1bf76d1e346834c7": [
+        0,
+        1,
+        1
+      ],
+      "013974a98c2ba26576bf98409a72f17acfb92ea3": [
+        0,
+        0,
+        0
+      ],
+      "610bc9e73dada4ed8e099d1a039a7742c95b0084": [
+        0,
+        1,
+        1
+      ],
+      "a13f3d6b9d1d836d222ddd75e5c4ff70cbd73638": [
+        0,
+        0,
+        1
+      ],
+      "edcbc1d0fc73ac6a6add48b0ede65f619e57c96b": [
+        1,
+        1,
+        2
+      ],
+      "93941fdf7ef8741c053c4f6e120e06ba913e4b4e": [
+        0,
+        0,
+        0
+      ],
+      "b538856ef9f2fb371735e8fa07f120a135935f90": [
+        0,
+        0,
+        0
+      ],
+      "5e449157c155a49797abb3b59fade861bfef4842": [
+        0,
+        0,
+        1
+      ],
+      "53d6febb62270a0beff28b5ca67b5d2e2e38e750": [
+        0,
+        0,
+        0
+      ],
+      "5144daa80c19fae825ad08ebad21415225328f95": [
+        0,
+        1,
+        2
+      ],
+      "b56e2b64c24cc16d75de11549909cb92343fc365": [
+        0,
+        0,
+        0
+      ],
+      "3ef4a7bb8fc3263d7ee13fec3877e5027db06b65": [
+        0,
+        0,
+        0
+      ],
+      "4e155b0402b87c0539250e84c012aa79e3df8ebb": [
+        0,
+        0,
+        0
+      ],
+      "ee077ca803c8ab8aa36c2a5534c6105f0558f04e": [
+        1,
+        1,
+        1
+      ],
+      "bdd0a26d2981e33ac7fe5672d975e5d9ad22dd85": [
+        0,
+        0,
+        0
+      ],
+      "68359adfee366bbed9f3a0b3ec2757df565fa357": [
+        0,
+        0,
+        0
+      ],
+      "a9811345ac52f194051abf3a876895a90dc1da15": [
+        0,
+        0,
+        0
+      ],
+      "f4692dcb6e659fef832920a55b8d75c052d17a19": [
+        0,
+        0,
+        0
+      ],
+      "e4aef5fd5ff36d473314f512314a782ec9182916": [
+        0,
+        0,
+        0
+      ],
+      "3047228b310a8c63bcc9b492d4e04b20f40dd9bb": [
+        0,
+        0,
+        0
+      ],
+      "3beffe3661016ed4a896de732d4f7a7edce6eb70": [
+        0,
+        0,
+        0
+      ],
+      "af550a5416b06961d4ef62ca479a9b8b8b9831f3": [
+        0,
+        2,
+        2
+      ],
+      "1587323019bd09d47f95ab8a6f33e7c8ba669d62": [
+        0,
+        0,
+        0
+      ],
+      "011111eef9b8a972089784d2fdd045b1cbad7b30": [
+        0,
+        0,
+        0
+      ],
+      "31f66f8894594ad02f499faf545f06c37a95e1e1": [
+        0,
+        0,
+        1
+      ],
+      "6a878e4b4e92d213a376a381957ee23adb379163": [
+        0,
+        0,
+        0
+      ],
+      "f716c1792bbbfdfa316eec2afd32aa5cb24db75b": [
+        0,
+        0,
+        0
+      ],
+      "64c93a960756e04aaea8979823946e51d17c28c3": [
+        0,
+        0,
+        0
+      ],
+      "708b48d9045d997019a9cf18f405251a87e7e4f8": [
+        0,
+        1,
+        1
+      ],
+      "4335fc15da3403b7811904376f8ed251fd59659b": [
+        0,
+        0,
+        0
+      ],
+      "97337ce226ea49d93ec76f4f17651f16b334af01": [
+        0,
+        0,
+        1
+      ],
+      "1b3859d401a4044637aa016c7caa4df659db08ff": [
+        1,
+        1,
+        2
+      ],
+      "3612b1a58a6828888162f86df22969d3385aa297": [
+        0,
+        0,
+        0
+      ],
+      "a27151c0974622fe705f299f3ddd392844c56777": [
+        0,
+        0,
+        1
+      ],
+      "6130f327b724240b55cbf57d237fb96b4a47f33a": [
+        0,
+        0,
+        0
+      ],
+      "fd125810259e7844cea6d25c471e904d5abc3d85": [
+        0,
+        0,
+        0
+      ],
+      "b0635f0a98f91667dd364763fc6343f086081a32": [
+        0,
+        0,
+        0
+      ],
+      "aecc00d804a9cdcab79dbe85190cca80a1468199": [
+        0,
+        0,
+        1
+      ],
+      "d91d8bdb4e22a170eb56115cb4f1cf6e320f639a": [
+        0,
+        0,
+        0
+      ],
+      "cbb2de8a5f467859931615a544fa1ff52b7eccb0": [
+        0,
+        0,
+        1
+      ],
+      "7bb4d1f1f3ab099e6a4535cb354fcb29c165237a": [
+        0,
+        0,
+        0
+      ],
+      "9e86dd6953c67206bf1dc48879e1f77bfcfb9a2e": [
+        0,
+        0,
+        0
+      ],
+      "4d4d34910955799087090cc8670f948d6cb19ab2": [
+        0,
+        0,
+        0
+      ],
+      "0a26c10d0405b406600ba6fe0cd1e5436d85a42a": [
+        0,
+        0,
+        0
+      ],
+      "cd241e927007255511d0c9b134944d1d068ed25d": [
+        0,
+        0,
+        0
+      ],
+      "2856c1bfbdb1cd33fe3b3c7695dedaca27150d46": [
+        0,
+        0,
+        0
+      ],
+      "cb02205d9847fdb415a1475a6492ebabcc05a009": [
+        0,
+        0,
+        0
+      ],
+      "fec012a40ad60aca15cc85f6be8df357b00ec538": [
+        0,
+        0,
+        2
+      ],
+      "bc047743b8d67848d6c8c35155104f7c20e46ca7": [
+        0,
+        0,
+        0
+      ],
+      "c6e859c0a3f218713ce832aadea7710a9fc7c880": [
+        0,
+        0,
+        0
+      ],
+      "280c7f510848ec532f41af25395a6d5a860d4bd2": [
+        0,
+        0,
+        0
+      ],
+      "cd1af470ba31cfd88bb3515bfe866bb2f5e2ac0a": [
+        0,
+        0,
+        0
+      ],
+      "872391ba67fd6558293ec415feb97ff13e624019": [
+        3,
+        5,
+        5
+      ],
+      "e540a368e10f18b32c3811e4b673d287fcb25962": [
+        0,
+        1,
+        1
+      ],
+      "a3266eb3ee168f966a448afb1a91978a0f6ffc0d": [
+        0,
+        0,
+        0
+      ],
+      "c91de3703653ed34085cba7fbb7df957c24aeac2": [
+        0,
+        0,
+        0
+      ],
+      "a7990f05aa289c4a682eac3d4a32146c74c19f74": [
+        0,
+        0,
+        0
+      ],
+      "08235ebb47d8f3c8318488fd2d4216fc74c3226e": [
+        0,
+        0,
+        0
+      ],
+      "45eec72bddd855191cec8b95e444ce46bbc4f3a1": [
+        0,
+        0,
+        1
+      ],
+      "329a8e362878eab9e747a1a4aed00b9bd56dcf3b": [
+        0,
+        0,
+        0
+      ],
+      "390cb0144f363552f50dc3713fd78ac2a5afaf7e": [
+        0,
+        0,
+        2
+      ],
+      "830de6e048b976e1143ec95b77aad0d146c9eabe": [
+        0,
+        0,
+        0
+      ],
+      "f94eab2bf0676fdab288b15619a4ab4634dc0f24": [
+        0,
+        0,
+        0
+      ],
+      "1e56274f522e1fba6b3c03e5ae40205668d4d719": [
+        0,
+        1,
+        3
+      ],
+      "a9fa1f3eab2703080e54596522168c0f16434f4e": [
+        0,
+        2,
+        2
+      ],
+      "7483052f3a74ee25bb5945b9e8eccdbe854f54e7": [
+        0,
+        0,
+        0
+      ],
+      "a8987c6017ac822f067a57928fea08649460b510": [
+        0,
+        0,
+        0
+      ],
+      "02ca48aad14610c360defcb12892d02994a4b83c": [
+        0,
+        0,
+        0
+      ],
+      "50a7d9bfb7a1413d8a46b1d24b171c5c4d50a234": [
+        0,
+        0,
+        0
+      ],
+      "097c99caf3f1ce51277d694c02b928b6cc1d4d63": [
+        0,
+        0,
+        0
+      ],
+      "27ac603e517a78950794124195af9f050b1ce90b": [
+        0,
+        1,
+        1
+      ],
+      "223a823d77399f018589501b21e7623c0461e78f": [
+        0,
+        0,
+        0
+      ],
+      "7f25360aa63dc1f00b77130f17c275603d1fcf74": [
+        0,
+        0,
+        0
+      ],
+      "8b554574723b975421de525407e48b2cdafa05ab": [
+        0,
+        0,
+        0
+      ],
+      "1193d5a8921ab2128a875c4b079d4eb6e5d53cb0": [
+        0,
+        0,
+        0
+      ],
+      "2fbccc9029395ab081a5b9f2e4421244d3d8af19": [
+        3,
+        5,
+        5
+      ],
+      "85742fd1b1eaf61f24629a3eccac790d38de5226": [
+        0,
+        0,
+        0
+      ],
+      "61f85e4396beb6f7e1fe1014075f5622eff42346": [
+        0,
+        0,
+        0
+      ],
+      "f6098b7071a05f3226ba130600461b1bbdf477b8": [
+        0,
+        0,
+        0
+      ],
+      "8f40279ae750499128eb55048d5dcd4b94612656": [
+        0,
+        0,
+        0
+      ],
+      "96b1f6d01caca9ba7a2e6a3237c8b554aee05a15": [
+        0,
+        1,
+        1
+      ],
+      "e63c04da8d62818d2eafa485202517697fbfac16": [
+        0,
+        0,
+        2
+      ],
+      "5b930ed510ca60157aa443f18d34e2d146b9d9df": [
+        0,
+        0,
+        0
+      ],
+      "5845a0494d80a993bb891a2bdd21ab7539e96760": [
+        0,
+        0,
+        0
+      ],
+      "c87e7c76ca34d09ebe489db087b41b2db1e89c02": [
+        0,
+        0,
+        0
+      ],
+      "b4bf12d68a6d15bfe1f6fbd26f1addfcf424f3d4": [
+        0,
+        0,
+        0
+      ],
+      "f0bb8b3440cb646c2c8a251c42debf08711600d6": [
+        0,
+        0,
+        0
+      ],
+      "168635d961d171fc30c5ffd290a3d240c926542d": [
+        0,
+        0,
+        0
+      ],
+      "f4c09b87cb68e3d904ef32c65cc5089f5440a870": [
+        0,
+        0,
+        0
+      ],
+      "c59c72e8d10b7b565a7e2de1e8db85169c4296d7": [
+        0,
+        0,
+        0
+      ],
+      "ab82c218f111a27d06aaf0533b40599bad67bd1e": [
+        0,
+        0,
+        0
+      ],
+      "4eea721349453b721d9a0f31b394e38f579cfe8a": [
+        0,
+        0,
+        0
+      ],
+      "bbac29ebbab55a172ff52b4c7a5620f7c7c5bdb0": [
+        0,
+        0,
+        0
+      ],
+      "9a75c8ee35bb56d1dfd89560fcbda639efb5e2bd": [
+        0,
+        1,
+        1
+      ],
+      "95b27a1eb463244b664effa3758c172ae7e264ff": [
+        1,
+        2,
+        2
+      ],
+      "1f7ec9d8d203bf5329ac11d6e3a102f609eee2cc": [
+        0,
+        0,
+        0
+      ],
+      "e0877b6bafcaa24d73bb9c1cf209b02aeb64c836": [
+        0,
+        0,
+        0
+      ],
+      "977684639cbeba6fb276e0af7aa00e54491c8a71": [
+        0,
+        0,
+        1
+      ],
+      "8e13e92d7c85f04a9473d01f0e6c5b2fcaf254a5": [
+        0,
+        0,
+        0
+      ],
+      "cf07e12f579c3ec25209fa1ba75233232154cb37": [
+        0,
+        0,
+        1
+      ],
+      "ab25234dab9f2bc4c500a08f65366229864f3fc0": [
+        0,
+        0,
+        0
+      ],
+      "f25ebe5e3dd931599e4b64ae411d6e2fbb96fee3": [
+        0,
+        1,
+        1
+      ],
+      "5cb0f8a3bbbe1ebbb25524142310c1631f009ae8": [
+        0,
+        0,
+        0
+      ],
+      "341b30aef8d30da7f030e5f7b6e4df430cdda4db": [
+        0,
+        0,
+        0
+      ],
+      "2d58ad72d9df81fe1f6f8fcef1005398349e3445": [
+        0,
+        0,
+        0
+      ],
+      "224a0e889ef083a8701ed60286a095fce364b2c9": [
+        0,
+        0,
+        0
+      ],
+      "86f57ec210fa143af1bc1092419e8ba9389ad98a": [
+        0,
+        1,
+        1
+      ],
+      "b52e8077b3dd3056bfbe51652f175d1cb3ca5156": [
+        0,
+        0,
+        0
+      ],
+      "4c961187aedffe0f8d7c1a4fbb533438d2907e4c": [
+        0,
+        1,
+        1
+      ],
+      "d3aa67e2f8ef69a3e3ad04c85d097353b5aab69c": [
+        0,
+        0,
+        0
+      ],
+      "c4b7a759c38dfb84ad3f5868025a6687548eaa3a": [
+        0,
+        0,
+        0
+      ],
+      "cef4d2c1e024f2051dc76de0ad51db0b340a070d": [
+        0,
+        0,
+        0
+      ],
+      "7d957ca1fc743ba76bb28d2f5ca852080816e0e5": [
+        0,
+        0,
+        2
+      ],
+      "1eae80ef9960291eb39ab6f9b98ab1fc97f9edd5": [
+        0,
+        0,
+        0
+      ],
+      "29ed8761f5497efd58fb289d10d8683c6ff868de": [
+        0,
+        0,
+        1
+      ],
+      "3020234bfc896393ab8022c85b11651695790a91": [
+        0,
+        0,
+        1
+      ],
+      "f6d7543147390c6e90bf41f49684309eee57ca62": [
+        0,
+        0,
+        0
+      ],
+      "1f52bfb9bd13c3ac20a90ab036dedc4ad2111c07": [
+        0,
+        0,
+        0
+      ],
+      "fdf8b496341fd6172f964b30e46698644735e8e3": [
+        0,
+        0,
+        0
+      ],
+      "0456098b8e94f6054dfbc1c93fa128e2e48acceb": [
+        0,
+        0,
+        0
+      ],
+      "bfde3330bbaf8f479b4d39412e2136784c1b9e65": [
+        0,
+        0,
+        1
+      ],
+      "f35439d2b0748fa727cd5366726a793ba2432b57": [
+        0,
+        0,
+        0
+      ],
+      "d964155f9739c56d20472313752417ba5dfb477f": [
+        0,
+        1,
+        1
+      ],
+      "bbffbcd652de6cf7c64977627456db42122c0347": [
+        0,
+        0,
+        0
+      ],
+      "bc145e5ae486a6539fc242d701728779c643d989": [
+        0,
+        0,
+        0
+      ],
+      "cd23020b293acacfbc207f6db3cf619172120654": [
+        0,
+        0,
+        0
+      ],
+      "1066d9575b33bb49481da33f430a3619641b8c25": [
+        0,
+        0,
+        0
+      ],
+      "bd3b4cbef73c977baca2844ade784d494e9c5e32": [
+        0,
+        0,
+        0
+      ],
+      "9d3676cefa7a895e1496ef8527f403c3f6e7dff1": [
+        0,
+        2,
+        3
+      ],
+      "e6457ab43a3f22edc853f13b25e96ebe30781093": [
+        0,
+        0,
+        0
+      ],
+      "cbccf2a62aafe8b6364fc548689b3e80db5b374f": [
+        0,
+        0,
+        0
+      ],
+      "a9e273e6260cbb14f7d14536e63f5fe0948efe19": [
+        0,
+        0,
+        0
+      ],
+      "4fbfc32439d3e45e5be216c6da87e2f09d6b1f41": [
+        0,
+        0,
+        0
+      ],
+      "e2777de1fbf3cac24abbd066aa2e53e2af8c494c": [
+        0,
+        0,
+        0
+      ],
+      "123223991d7839961049f11d332c3a6e3b6d6454": [
+        0,
+        0,
+        0
+      ],
+      "2563c89e6ec24dd365ecb7eba9ad762a79e6b9ee": [
+        0,
+        0,
+        0
+      ],
+      "ff3b7838bdf98c7441f71e46f78ae960dd3c696f": [
+        0,
+        0,
+        0
+      ],
+      "fe682fc5e0668f4a5cd2b6ed248f4f7ba34c33a8": [
+        0,
+        1,
+        1
+      ],
+      "b0973d7331090d4f9441f24d7abcab96ab3639bf": [
+        0,
+        0,
+        0
+      ],
+      "33d13831f08244b49b46e429458f0d6f33ff18c8": [
+        0,
+        0,
+        0
+      ],
+      "292f57b7ddb7158e4d7208784d41af51e94e67bb": [
+        0,
+        0,
+        0
+      ],
+      "3f5a7ecf529ee97ca01fdfe8fef643c50901d476": [
+        0,
+        0,
+        0
+      ],
+      "f843dbc207fbbf647df62858ee1fe0dbc631db50": [
+        0,
+        0,
+        0
+      ],
+      "60e3b0d26c63693f0a143eddbf670bbd17f0c2c8": [
+        0,
+        0,
+        0
+      ],
+      "781326595eee5a85cc2ccdd6a468789fe9b6946a": [
+        0,
+        0,
+        0
+      ],
+      "9aca9249500b0f111d63e2928446dde0537b76c3": [
+        0,
+        0,
+        0
+      ],
+      "44c1fd075ee365c799f4c06b99a94dee434a4835": [
+        0,
+        0,
+        0
+      ],
+      "97a7296c00b8d363f6f95184ca5092d01fe22390": [
+        0,
+        0,
+        0
+      ],
+      "29c90f8c80a35cc4c262df71b86ccce3515bbd97": [
+        0,
+        0,
+        0
+      ],
+      "6e79001ed4c07e5e00995f84149a379dd6815e3e": [
+        0,
+        0,
+        1
+      ],
+      "fef750a9679af2bc00de2a11f7abce9a9f809725": [
+        0,
+        0,
+        0
+      ],
+      "3ccfb29446c9f0c6af7b80180248a5fe3fc03238": [
+        0,
+        0,
+        0
+      ],
+      "ab1e54158656d373d4ace124267868fd0da22ffe": [
+        0,
+        0,
+        0
+      ],
+      "10dc8bd5daf066cf408075bd233b67ae275d4c49": [
+        0,
+        0,
+        0
+      ],
+      "2c99e2abeb6f3505fb832d8f199f675c441033ff": [
+        0,
+        0,
+        0
+      ],
+      "b32da68628933799a6675803d241766fb3427a1c": [
+        0,
+        0,
+        0
+      ],
+      "737baf96a7e6d79b622f07e65c65a68cf625124e": [
+        0,
+        0,
+        0
+      ],
+      "cd65489e507fe013496cef9db97063d0519548fb": [
+        0,
+        0,
+        0
+      ],
+      "fcadf7be44a5056d87e953d8e32f28b7205ab0f6": [
+        0,
+        0,
+        0
+      ],
+      "686e872a41ba1774a7a54a96e54a19f60aae9b3e": [
+        0,
+        0,
+        0
+      ],
+      "d40b35150629708fdbd973fe1ef6c75ec4d2e714": [
+        0,
+        0,
+        0
+      ],
+      "956c5710e308bcc095e2722b85da8c300a2b16b6": [
+        0,
+        0,
+        0
+      ],
+      "5798dc7bcc48b7f16de4abb1b215e7d7825150dd": [
+        0,
+        0,
+        0
+      ],
+      "cba6272fd2a950144c44cddb72d328a77e4822c0": [
+        0,
+        0,
+        1
+      ],
+      "0ff811979d15df8f2dbbb73e938ee9c0567231c7": [
+        0,
+        0,
+        0
+      ],
+      "54cd80c148af1b255fd11b88f170323d92de707f": [
+        0,
+        0,
+        0
+      ],
+      "57ea3bd7a78e49f0b18af9b9764718b8558994cb": [
+        0,
+        0,
+        0
+      ],
+      "95cd07446228b977882445dbec8b92c34bc41680": [
+        0,
+        0,
+        0
+      ],
+      "386ce1564c8edd0618ff903a70f9107922f42723": [
+        0,
+        0,
+        0
+      ],
+      "9477f08d12d5ab7b36df199f45d846482564da53": [
+        0,
+        0,
+        0
+      ],
+      "90f103358e56d8769ef88cfc6b89c921d64ce87c": [
+        0,
+        0,
+        0
+      ],
+      "3b83270af85e699165123cf356626af7ea5fbe91": [
+        0,
+        0,
+        0
+      ],
+      "d412f79b6e2cdf199375317f1458840bd56eec89": [
+        0,
+        0,
+        0
+      ],
+      "e6ea3d7dc7e583a834de29960d964ed478650528": [
+        0,
+        0,
+        0
+      ],
+      "c46eadbba87245c45194255a3614a47768e06cf4": [
+        0,
+        0,
+        0
+      ],
+      "46df1cf3c0f755bed5d3e95125f71e8de970e0ce": [
+        0,
+        0,
+        0
+      ],
+      "ebec0564c93c04cc272e2b72f742cc16827d87f1": [
+        0,
+        0,
+        2
+      ],
+      "d1ac2ec0677539fa9b24e354aaaa70d064b45eab": [
+        0,
+        0,
+        0
+      ],
+      "5c03273cdef77c6b2e9cb4c3fbddba0a4149ac7c": [
+        0,
+        0,
+        0
+      ],
+      "14c40a0d732b5adceb26088b390ff58e3bc3ccdd": [
+        0,
+        0,
+        1
+      ],
+      "b4d57d6c35056f6e48c84996bcc872249e77b6b1": [
+        0,
+        0,
+        0
+      ],
+      "7ca2a0b28765c784bc52eae7731d4482b9ec3c3f": [
+        1,
+        1,
+        1
+      ],
+      "7f13326a234e61f3c051edf3316a78240895d14a": [
+        0,
+        0,
+        0
+      ],
+      "5190dfac23f1c92d32d11fb751bda1be7d9e6289": [
+        0,
+        0,
+        0
+      ],
+      "fe218a27a8716393c262e2a1dfbd3e154fd12259": [
+        0,
+        0,
+        0
+      ],
+      "065a0c154d6df1d577577ab9519da7a1da979f85": [
+        0,
+        1,
+        1
+      ],
+      "62c586f88f1b1b7f6e6961b93289532dfc1d5ea6": [
+        0,
+        0,
+        0
+      ],
+      "49bb40c561e55e5b65842d7268c6fc72cb682c7a": [
+        0,
+        0,
+        0
+      ],
+      "cea391306cd24ed3f3c6c5ab9aa9f4da2a3722a8": [
+        0,
+        0,
+        0
+      ],
+      "1b74ea159eb79d95fe6db36a24a1edf94fbb44ee": [
+        1,
+        1,
+        1
+      ],
+      "45f32f9921dcd7dbf8d6ff1d6224010906af14bd": [
+        0,
+        0,
+        2
+      ],
+      "87e1797d3f3babc8e2b67ae2f4e70167783a6f2f": [
+        0,
+        0,
+        0
+      ],
+      "786c0790fb0037b350c40b63cbca41f257292dfa": [
+        0,
+        0,
+        0
+      ],
+      "2435fa968fbe9a4915c0a14e88519f5027b30ca2": [
+        0,
+        0,
+        0
+      ],
+      "634edc4aee8c756f266cd2ccdcd39c82628b838b": [
+        0,
+        0,
+        0
+      ],
+      "3c1629902c70b41774d9686af4f1ee3d6b1f1011": [
+        0,
+        0,
+        1
+      ],
+      "fddff9515ea50d57ce12b7a54587fab8fe5cd9d6": [
+        0,
+        1,
+        1
+      ],
+      "e83a093e2dcedbc6f6655b6814875ad7cca7f8ca": [
+        0,
+        0,
+        1
+      ],
+      "978872c82b00dc635e846e31f875daf1ce861ca6": [
+        0,
+        0,
+        0
+      ],
+      "4657c8ce8cd7f2594770e0e05b55facb31cd2c1f": [
+        0,
+        0,
+        0
+      ],
+      "e8393ac34e5263f8134bcf3d3eaabe7736e5c906": [
+        0,
+        0,
+        0
+      ],
+      "68a8e3b95656aec25f7e03e486cb6369cfdfc60e": [
+        0,
+        0,
+        0
+      ],
+      "1a405255a4a8910673e725504766ec28aaa3c6ab": [
+        0,
+        0,
+        0
+      ],
+      "8935f2055e885e9632d4ce1546ecfdcb276b7378": [
+        0,
+        0,
+        0
+      ],
+      "3c181e3fe1f9cb4c2fde3af4e37692d9508f243c": [
+        0,
+        0,
+        0
+      ],
+      "f453fa1bdbf6752cb88132f9e310dac542fb7779": [
+        0,
+        0,
+        0
+      ],
+      "ffc6ded5cb836a08ddbcc85908f89173539a61f7": [
+        0,
+        0,
+        0
+      ],
+      "0eaca5257c59339f4a45e3e332f654922da6af20": [
+        0,
+        0,
+        0
+      ],
+      "708b72efe888bd286159b678c7d0d9af5d2ff4fb": [
+        0,
+        0,
+        1
+      ],
+      "4e38bcc3d03760e8773c1fd065e0f8e055b77a56": [
+        0,
+        0,
+        2
+      ],
+      "0c99b96bed16c0e8d4c1505bb770374a5be4948c": [
+        0,
+        0,
+        0
+      ],
+      "12b1ebc7ff7f9b68ca5514e6b4cdab0a924a7b4d": [
+        0,
+        0,
+        0
+      ],
+      "cb538fab25aeec98933d7d797e3f113c312ab00e": [
+        0,
+        0,
+        1
+      ],
+      "1a52699bbca7f2a95448b332d682a22b7291dfc6": [
+        0,
+        2,
+        2
+      ],
+      "4747aee8885149c3273f170f355a5e3f9211ff66": [
+        0,
+        0,
+        0
+      ],
+      "16b7d1675af82de7525169a4d5e0847dabdab3b7": [
+        0,
+        0,
+        0
+      ],
+      "db69e8ca322c01627354cf0266a3363c686a6b6f": [
+        0,
+        0,
+        1
+      ],
+      "301629c2cedd1b52ef3d036ed3cfee61f28330a8": [
+        0,
+        0,
+        0
+      ],
+      "3f1b6a48adca1441af0595ecc7434127db6c11bf": [
+        0,
+        0,
+        0
+      ],
+      "add3784133155abd5e43017a68f4a829d9edc17d": [
+        0,
+        0,
+        0
+      ],
+      "e1636f68a76259123a35ce391c448ca39762b265": [
+        0,
+        0,
+        0
+      ],
+      "652b8c0e3b78619d7bd6da14bb3db395f10eb08b": [
+        0,
+        0,
+        0
+      ],
+      "461a16113c13194b56029ee47136e8825f451307": [
+        0,
+        0,
+        0
+      ],
+      "b6229935ad640c93fdc81a6ee4d7fc3c7eb79ac3": [
+        0,
+        0,
+        0
+      ],
+      "81ec66a0f648e099cfff5f6eb86768b00266a0d0": [
+        0,
+        1,
+        1
+      ],
+      "732a518366f6df1cbee15083b1fbb1392233fc51": [
+        0,
+        0,
+        0
+      ],
+      "8de0fe405600d88c803e9c6c199fbddbaa481715": [
+        0,
+        0,
+        0
+      ],
+      "287f3d80fe5f2ac2a74f551d07b721a3a45b510d": [
+        0,
+        0,
+        0
+      ],
+      "5f40b03b7edba26f1f3ff3757a87b8952974677f": [
+        0,
+        0,
+        0
+      ],
+      "56f18fc10b7489b7f79e87ec922bb8062f1c10d0": [
+        0,
+        0,
+        0
+      ],
+      "10338a05c8d825411c1145b26868521beb5e473b": [
+        0,
+        1,
+        1
+      ],
+      "2f51b6bf1855c8635e2ce5a2f847c1f772aaba1e": [
+        0,
+        0,
+        1
+      ],
+      "e3672a1c7ad45a1d4960b8cedbc12d180bfb55ae": [
+        0,
+        0,
+        1
+      ],
+      "d3104dd7d65c1a235d779df87f30a94fcbdf2746": [
+        0,
+        0,
+        0
+      ],
+      "070a0d8007aa411fe44f56bd0224681afe7cce79": [
+        0,
+        0,
+        0
+      ],
+      "1fad09c0e7899c8705cb0e2d1dde99004f67ccf8": [
+        0,
+        0,
+        0
+      ],
+      "a895b91ed1cb9a8eb0e776c3f220c0f193ccf9cd": [
+        0,
+        0,
+        0
+      ],
+      "4af9ff1271d0685bc125c71ada2d1e1645f3e661": [
+        0,
+        0,
+        0
+      ],
+      "f8bd9f5f75b519b3e1476c89db8f1fe2a7491ef2": [
+        0,
+        0,
+        0
+      ],
+      "1e5b29d08eaaf5a53e7c3414369b4da9ab7a2fe2": [
+        0,
+        0,
+        0
+      ],
+      "286ad348ba4445433ce9b62d13b80fbfb490928c": [
+        0,
+        0,
+        0
+      ],
+      "5ef8ccd6470c825d6fa442723d2ccea53e2f470d": [
+        1,
+        1,
+        1
+      ],
+      "0c6fcbc259e2389baf56d31c0d42dc77bbf110c9": [
+        0,
+        0,
+        0
+      ],
+      "e6bb4853ef22d5d25eec8975080452b0c12aba42": [
+        0,
+        0,
+        0
+      ],
+      "d5b95a5ee2b892650bc4f69cf943eb4480f86c73": [
+        0,
+        0,
+        1
+      ],
+      "81993ece5ce639d50246c20fc20e46b6d44f205e": [
+        0,
+        0,
+        0
+      ],
+      "5055ba4b0165edcf848fca5edffe52b5b97dd27c": [
+        0,
+        0,
+        0
+      ],
+      "6c0efd2802d1aa637eb231453679aaae2440635b": [
+        0,
+        0,
+        0
+      ],
+      "e80d37aecc670a9bb5621aa2c2c0f5f7757b7e2f": [
+        0,
+        0,
+        0
+      ],
+      "22360715a23e05b18556025e5ecec3d015767ae8": [
+        1,
+        1,
+        2
+      ],
+      "aea0b9dc16f05549803e063123f12c0ef5431ae8": [
+        0,
+        0,
+        0
+      ],
+      "f41d364d0f320918533147b44b32e73095051677": [
+        0,
+        0,
+        0
+      ],
+      "5b1fb5a93c81fe839c320ff90fbe8842082ef548": [
+        0,
+        0,
+        1
+      ],
+      "61096114f5306a32373244480d8b8713e463be07": [
+        0,
+        0,
+        0
+      ],
+      "1eb6a6ae2664a60a987cdcd3d04d1fcafe9e6d8a": [
+        0,
+        0,
+        0
+      ],
+      "56788db941aadab842936a80ab50db7e00e68225": [
+        0,
+        0,
+        0
+      ],
+      "d2f93408868d23bb926a0e4f9b584b09e5e3fefd": [
+        0,
+        0,
+        0
+      ],
+      "730c9eb224b87a0b428e034a6c37c6cf18e6659d": [
+        0,
+        0,
+        0
+      ],
+      "a95a92ed2f76d4e7795795ad0b48e6bfb1d20ebf": [
+        0,
+        0,
+        0
+      ],
+      "dd4512483f7e1681d1a7e373f3dee54fa0612d51": [
+        0,
+        0,
+        0
+      ],
+      "3b0d0adf608c20ccc443829b13fb19f8127406b4": [
+        0,
+        0,
+        0
+      ],
+      "e0fb9a1edf03c20cbc33a4d3b1d543064afbd7f7": [
+        0,
+        0,
+        0
+      ],
+      "0cf99c79a36bf18f2ff892bd9260b52b3a15bb6c": [
+        1,
+        1,
+        1
+      ],
+      "52d640881f1e49e508126ac00c737123143f1a37": [
+        1,
+        1,
+        1
+      ],
+      "5e99e145b8d91781d06e8115ed985824c8d07374": [
+        0,
+        0,
+        1
+      ],
+      "3af35c14b0e6a59c780d20e363c1b9d32795fc17": [
+        0,
+        1,
+        1
+      ],
+      "a4b99e8c45fc105850422b9130843ef8b658f41b": [
+        0,
+        0,
+        0
+      ],
+      "71fd8cd8db27446385703441d96c62d291f26db4": [
+        0,
+        0,
+        0
+      ],
+      "1d6ae10098636c0a1ffd424d4f6e05c391fdc914": [
+        0,
+        0,
+        0
+      ],
+      "a64e8173f9ab1beb2657d527887817ea746ee8ae": [
+        0,
+        0,
+        0
+      ],
+      "437122b60072b8223999231ea7c6a3243628f1cd": [
+        0,
+        1,
+        1
+      ],
+      "e91fb134c320ef32e883e7594c59f40a597cb95b": [
+        0,
+        1,
+        1
+      ],
+      "76045b6abd354dcfd19f8c17b3d4f7cd6f637969": [
+        0,
+        0,
+        0
+      ],
+      "21f2c8bf9b8db66a82b3a3bc938f1c5e5af9ba2e": [
+        0,
+        1,
+        1
+      ],
+      "2895b1527b25fff7a71c793fbeb41ab9de9a3977": [
+        0,
+        0,
+        0
+      ],
+      "c101de612de9b7e5779d702b94a1f3cb13648695": [
+        0,
+        0,
+        0
+      ],
+      "9441931e06970ba7a49ebaa408e8fdbc721bfec9": [
+        0,
+        0,
+        0
+      ],
+      "54dda03c2bb4b25e80a443f5cdd86786cfc5bb9c": [
+        0,
+        1,
+        1
+      ],
+      "3868326d0a1286157aa63574aa79927bd637dbab": [
+        0,
+        0,
+        0
+      ],
+      "384ca9c774b5be88bdc0c1d9a89786a787b1333c": [
+        0,
+        0,
+        0
+      ],
+      "27985e86b1011f11f727a06139ab448d80a6a2f8": [
+        0,
+        0,
+        0
+      ],
+      "7aebae727b9f78bf95075fc10a23c6980eb90e81": [
+        0,
+        0,
+        0
+      ],
+      "3b4b749b5b4430f29b841e0cff936be31aae36b4": [
+        0,
+        0,
+        0
+      ],
+      "9350141f1a9a1a638c3ea21231d8f83601afe9e9": [
+        0,
+        0,
+        0
+      ],
+      "5fb8d146d4278d59a695bdf3b814da4b49962dc6": [
+        0,
+        0,
+        0
+      ],
+      "077b975d03d1fe807d3ebc5d06758123b60ce787": [
+        0,
+        0,
+        0
+      ],
+      "eda20c1b0f4cb34baaba002f1611772d3361318d": [
+        0,
+        0,
+        0
+      ],
+      "d2b78b0f5c282d1c81385d6e608b68dcabd9dc74": [
+        0,
+        0,
+        0
+      ],
+      "eeccc9f4965613cd45bd8c8696e7de9c6d3e6bb2": [
+        0,
+        0,
+        0
+      ],
+      "1744ee266c8e660faabf1a36ca1ffff1dc5b68ce": [
+        0,
+        0,
+        1
+      ],
+      "99ec6788b79462737d0436125d003723092ba505": [
+        0,
+        0,
+        1
+      ],
+      "86211347afe3abe859e62b9a30b3882301400c81": [
+        0,
+        0,
+        0
+      ],
+      "ad1832de65e9b50ba1c2dbe0d21d2c3482f68f43": [
+        0,
+        0,
+        0
+      ],
+      "732bd352b6648d2abab84d7ee99510a979a9fd6e": [
+        0,
+        0,
+        0
+      ],
+      "64c2cd5fedb8e63bf9c8e7f3b7357cf1fbc8a8e5": [
+        0,
+        0,
+        0
+      ],
+      "28578a60d8116010f736203c6a48b0b7c52a0f0b": [
+        0,
+        0,
+        0
+      ],
+      "b61dd06fffcdae48be923194fdf67e9184232bc0": [
+        0,
+        0,
+        0
+      ],
+      "b38aeb38a3538e3d73c2934ae441fd79c4da95d4": [
+        0,
+        0,
+        0
+      ],
+      "87d1098b49a8f0d8f07903dc373ba58487c30f51": [
+        0,
+        0,
+        1
+      ],
+      "7179944f7ae24b0b8d0f3990b1d3b6ac8c4ce245": [
+        0,
+        0,
+        0
+      ],
+      "0db00ea612186fb0ce87517388a064434b37d2de": [
+        0,
+        0,
+        1
+      ],
+      "ed3314b66d339ad47a9a38e58d83891c72ac16d9": [
+        0,
+        0,
+        0
+      ],
+      "c2e2a078ca4cd0f28822ae4e256370737c8b4091": [
+        0,
+        0,
+        0
+      ],
+      "861a553fcce17b885d824a91b9238dcdbe2fa843": [
+        0,
+        0,
+        1
+      ],
+      "d2f8ac8812629ea126202f5730eebdcd5f99318a": [
+        0,
+        0,
+        0
+      ],
+      "8e8653a53692e5ebeab940d40e9fb0ee4db87327": [
+        0,
+        0,
+        0
+      ],
+      "0767a86afd814c7d13b93d9c749d97d3370134b5": [
+        0,
+        1,
+        1
+      ],
+      "ad7f0431f6a74c0ced9264748d4d01f32536db55": [
+        0,
+        0,
+        0
+      ],
+      "1fd0395f97fec88d7fd268e3b3e2f0ec4e56ff79": [
+        0,
+        0,
+        0
+      ],
+      "73754069e7e55823b8ac0c972aac97a44e15c7f9": [
+        0,
+        0,
+        0
+      ],
+      "debd096c268a46844ae421abbcd707ea30d9f37f": [
+        0,
+        0,
+        0
+      ],
+      "48b4032a0de32aedd89ade32e2e09f59e116e447": [
+        0,
+        0,
+        0
+      ],
+      "e3e55791a237f14af8f961542b84fa0cb3d65b51": [
+        1,
+        1,
+        1
+      ],
+      "a9070f372d4926feb18d1a7955deae85d1bf5eda": [
+        0,
+        0,
+        0
+      ],
+      "0355fb0d60c083135c3c7f7738063ed041f6bbd8": [
+        0,
+        0,
+        0
+      ],
+      "e12eb5dc69e10ce59a2ab1708ed3321058e79079": [
+        1,
+        1,
+        3
+      ],
+      "58928562a815b32e050358bce5aa23af398920fe": [
+        0,
+        0,
+        0
+      ],
+      "8bb60807bc11e73b629deca27ef1cac18d47a748": [
+        0,
+        0,
+        0
+      ],
+      "11705b64df7c0e04fbfc172ce46a9123017bfc81": [
+        0,
+        0,
+        0
+      ],
+      "2df5ba22af267c6c6fd59f47a82924c59c3b0e91": [
+        0,
+        0,
+        0
+      ],
+      "94e5b43ffb2857fb8637466a48995e1bb9322e33": [
+        0,
+        0,
+        0
+      ],
+      "80b80f4dfd8016592335ac2d9bacb3f37f957ee2": [
+        0,
+        0,
+        0
+      ],
+      "af21db02d025e69445ff9afee7224c3de5c1f748": [
+        0,
+        0,
+        0
+      ],
+      "b93c018621024e19dfa7446ae719782b8385e59e": [
+        0,
+        0,
+        0
+      ],
+      "96a752e960310e9e8a9f7008f40ded1e4e1bae73": [
+        0,
+        0,
+        0
+      ],
+      "bb6735496cddb40e31e97b06845b1c490385f870": [
+        0,
+        0,
+        0
+      ],
+      "b8559bb2577c55063eeec1132e1470fef0ba083e": [
+        0,
+        1,
+        1
+      ],
+      "bfcfdac16108fa9e7d34c1201136f833f9851f85": [
+        0,
+        0,
+        0
+      ],
+      "634e3ed61365aa1d85eea985e894373f80dfc7e8": [
+        0,
+        0,
+        0
+      ],
+      "0438370b20fe5666f058fcbf66f407a4f36f73d3": [
+        0,
+        0,
+        0
+      ],
+      "d16913d05b4c196a9a42a712c3003d0cd7844886": [
+        0,
+        0,
+        0
+      ],
+      "5d642a2251943a5498bed69ca5bafecc54bfcc5d": [
+        0,
+        0,
+        0
+      ],
+      "b60e737165ba5f2cabf99bf8a7ce5534172a3251": [
+        0,
+        0,
+        0
+      ],
+      "e4953ef8c01bdc49b6ac123850d25b209d098b39": [
+        0,
+        2,
+        2
+      ],
+      "40ca0907f414a79e80f7192b085a3a12fe5a3b83": [
+        0,
+        0,
+        1
+      ],
+      "e79f2840ea639ece1fa7b5ec26795ee75170dec3": [
+        1,
+        1,
+        1
+      ],
+      "a525be5efaa229dbb8d91e8442fd1d5d6672e164": [
+        0,
+        0,
+        0
+      ],
+      "a7063753e8b4eeb3ce4c521036099b72f25babad": [
+        0,
+        0,
+        0
+      ],
+      "4d00aef3fc2c468687221e9fefbafc9e7934f008": [
+        0,
+        1,
+        1
+      ],
+      "8bf15f0fe3db115b0011ee604e8a9b42e60ab970": [
+        0,
+        0,
+        0
+      ],
+      "474060b4bde9b25f946c37586bae07d962d77bf2": [
+        0,
+        0,
+        0
+      ],
+      "07bed86cda15d61999e44d6d4167a90d48fa51a5": [
+        0,
+        0,
+        1
+      ],
+      "b0fbe5798cf4458e48de415464eadecaec482a3e": [
+        0,
+        0,
+        0
+      ],
+      "4c0a6cd07e51601e3e1d5419b68a6c95eb2389a3": [
+        0,
+        0,
+        0
+      ],
+      "fbdadd52c603b93db7f9734a4c59ebbb52768b8c": [
+        0,
+        0,
+        0
+      ],
+      "390f5986d1c943a061374ba26f07de23c7b99566": [
+        0,
+        1,
+        1
+      ],
+      "1ec10a1a305faf7ceb3131d5a1a3010c6d8d4f2e": [
+        0,
+        0,
+        0
+      ],
+      "ba8d7b20a0f2c22ff8e581a2285fec231c2211b3": [
+        0,
+        1,
+        1
+      ],
+      "676b97892fe6537248060432f98bf98aedbd6590": [
+        0,
+        0,
+        0
+      ],
+      "d66f0a4717822e73a86b3d04484fc055c350c67c": [
+        0,
+        0,
+        0
+      ],
+      "ef47961c0cb3e8ee825356cbb88a9d3991625fff": [
+        0,
+        0,
+        0
+      ],
+      "0550ffceafe1ecd02cb68cdf90507221fd415586": [
+        0,
+        0,
+        0
+      ],
+      "03d0395b9027b6a5f08500849aff77fb3b946978": [
+        0,
+        1,
+        1
+      ],
+      "7e9286f50742405001c6ee6b1f449a50a478d861": [
+        0,
+        0,
+        0
+      ],
+      "a3191208a106a49e9eaaecaf7b5ce0e2551cb0e9": [
+        0,
+        0,
+        0
+      ],
+      "bd484035307a97c673c2dce9a201eb93c2c21e7d": [
+        0,
+        0,
+        0
+      ],
+      "59916b710a738ec3afd1e3c9b0bb7682e889b392": [
+        0,
+        0,
+        0
+      ],
+      "17b4ce6895f6f1db3dc7cc8cd87439131911749c": [
+        0,
+        0,
+        0
+      ],
+      "2efdfe2cd67d434ab8d4e66f10a1e224cda5b320": [
+        0,
+        0,
+        0
+      ],
+      "d5a093d943979ab0cb4ad8bff70b7727b7922616": [
+        0,
+        0,
+        0
+      ],
+      "308fcd158669e6eedbb5e2715a83b2ac2a1d2b94": [
+        0,
+        0,
+        0
+      ],
+      "a1ac3496e3934de240915a8fe4f1f69b56d21cef": [
+        0,
+        0,
+        0
+      ],
+      "4c98b9967764158f21417e75c378b58641bc71a7": [
+        0,
+        0,
+        0
+      ],
+      "43e6c1ef81496a517382837f30fd657f5e60cf75": [
+        0,
+        0,
+        0
+      ],
+      "d36ddd53462274bd3e5920362b81b77892558657": [
+        0,
+        0,
+        0
+      ],
+      "aad79618ed96fdc4f02984c7c8a9ee2407ac58ad": [
+        0,
+        0,
+        0
+      ],
+      "12f499c4286d158a3d57ea3ce13dc63204de5525": [
+        0,
+        0,
+        0
+      ],
+      "19b7015890a8344044eb80eca71b970c633ba5d7": [
+        0,
+        0,
+        1
+      ],
+      "de0c7b068cb6d3749bacc4ddec9b6e49064dd68e": [
+        0,
+        0,
+        0
+      ],
+      "f83cc6cd425441a30605e2d1daab2c57af3c5054": [
+        0,
+        0,
+        0
+      ],
+      "eb13856b5455b9879f112555c40a7309c9a690f6": [
+        0,
+        0,
+        0
+      ],
+      "17192a1dd6f8e1a974e54fdc80f1b72700ba570b": [
+        0,
+        0,
+        0
+      ],
+      "6f3491ff9aaf7e3056b69188f6e913442c734597": [
+        0,
+        0,
+        0
+      ],
+      "323b2218f144e989b30c857287cc5a1a6db82991": [
+        0,
+        0,
+        0
+      ],
+      "6fdadc63a094d125b93c926a00c048d69a85230d": [
+        0,
+        0,
+        0
+      ],
+      "fd991bccc64d11b386f5a80b163f896144981534": [
+        0,
+        0,
+        0
+      ],
+      "601838acc201b7bedb50d1871ecfcc2c224b7cbc": [
+        0,
+        0,
+        0
+      ],
+      "2681b8e52ab620b0829ed0df378aea4efde0d439": [
+        0,
+        0,
+        0
+      ],
+      "e1fe002199f9c42ac203d996ba95432860eef7e8": [
+        0,
+        0,
+        0
+      ],
+      "71a8b97c7b498bf9a7ef5d67440f28e0de880e8b": [
+        0,
+        0,
+        0
+      ],
+      "299a2cdf6993a5761dc80abbda3d81ec959fa76c": [
+        0,
+        0,
+        0
+      ],
+      "6fe94f61d11e7d5f6d9cb8c8cd071adc72180c1f": [
+        0,
+        0,
+        0
+      ],
+      "00dbeae57fe60d65fe498d45fdcc511dcee8e01c": [
+        0,
+        0,
+        0
+      ],
+      "479af64b17ac3d2754a1c660d009c8798d05df09": [
+        0,
+        0,
+        0
+      ],
+      "174b6a4db5fab08df27aa9c46421f5af9f5ad933": [
+        0,
+        0,
+        0
+      ],
+      "af301471958d1cdb9089d2cb72cf90fc83b78ac7": [
+        0,
+        0,
+        0
+      ],
+      "1f45419de62f30ddba7a31a77bd7a86d8d8fee57": [
+        0,
+        0,
+        0
+      ],
+      "f15c9aaed386c4c4e8a26ce822a05a92e33bcfcd": [
+        0,
+        0,
+        0
+      ],
+      "3144e18d14148553f83614892ac51e5a76291ed2": [
+        0,
+        0,
+        0
+      ],
+      "bafd636f4511e463bffbbaa144bcfe104f4f959e": [
+        0,
+        0,
+        0
+      ],
+      "82862ea986666e1749cb883cae6c98512b6ad885": [
+        0,
+        0,
+        0
+      ],
+      "593b69cf5ce19ee5fc09a7cd46a005047642c79b": [
+        1,
+        1,
+        2
+      ],
+      "d61e3ed4317f7ae86bd9d5ab4744d0b5dde3e30e": [
+        0,
+        0,
+        0
+      ],
+      "f02d6f302968c849e74bf3d92a75342e5b6b359a": [
+        0,
+        0,
+        0
+      ],
+      "7b0f367312fcfa44c54149118f15b80e9063fc44": [
+        0,
+        0,
+        0
+      ],
+      "9c55577b3b0f90981b0fb43ca8861fe9dfac05c0": [
+        0,
+        0,
+        1
+      ],
+      "e7a05efbc19cf53d05a99eaeb0b15d6a151d50f3": [
+        0,
+        0,
+        0
+      ],
+      "3c00542fd28530bdd9aa74a017ff4a7e1a258e8f": [
+        0,
+        0,
+        0
+      ],
+      "826c5dec58f0b94d0d3f27944a1cc789d151b44f": [
+        0,
+        0,
+        0
+      ],
+      "9cbd03550ac162a606b6b6c2aca1698fd6701a52": [
+        0,
+        1,
+        1
+      ],
+      "9d90fe213e2cb7b510ef689d666ba810dcb138b7": [
+        0,
+        0,
+        0
+      ],
+      "fe0f078701de38a792b9291e86fdbc63e2aca52a": [
+        0,
+        0,
+        0
+      ],
+      "07f4500f148255beef6540a45b7105fc9ad58f49": [
+        0,
+        0,
+        0
+      ],
+      "bd86adfc5cb944419ffb2f1e5f85abd1edef3f18": [
+        0,
+        0,
+        0
+      ],
+      "3a5ae83f7770caebb1d6972e8bc0dc62ad5daa35": [
+        0,
+        0,
+        0
+      ],
+      "c33fb226f1f91c1b8e8c405e6bfb2b306152af34": [
+        0,
+        0,
+        0
+      ],
+      "134a016cc08c8ab20316ff6e60953dce9b1f0b59": [
+        0,
+        0,
+        0
+      ],
+      "8a0be3d2511b90bad7fc080299d48b3e24624486": [
+        1,
+        1,
+        1
+      ],
+      "faad919432ea754113a588e206e1ac3b31177fc9": [
+        0,
+        0,
+        0
+      ],
+      "216866bd695d7d89cf464541fd5eb055d282da52": [
+        0,
+        0,
+        0
+      ],
+      "d0943aac2f2887752c4e1b117a732eba50b5cc6d": [
+        0,
+        0,
+        0
+      ],
+      "20b09be1dd27d8eb2119db88920c1abb5c39e684": [
+        0,
+        0,
+        0
+      ],
+      "1527593079b259018b4e900b2d618c7ae2aaa494": [
+        0,
+        0,
+        1
+      ],
+      "7550f1800b862ea4a8439122789315a1f997b168": [
+        0,
+        0,
+        0
+      ],
+      "4ee387b24bb99b8b36896142b4445e071e8987b4": [
+        0,
+        1,
+        2
+      ],
+      "1c81a5af3e0c438b5a2633bec68d2d2f641d219a": [
+        0,
+        0,
+        1
+      ],
+      "d7a7ffa48fe3380dc169299f7545a6e02ce2d528": [
+        0,
+        0,
+        1
+      ],
+      "d050954a7be93d42baff859dc5ccafeea2d8f98a": [
+        0,
+        0,
+        0
+      ],
+      "69df63cb6e45fb2719454b32bcfd8b6043a53744": [
+        0,
+        0,
+        0
+      ],
+      "d050db18e8d5aff1e3005e5d695af56aa64c8d1b": [
+        0,
+        0,
+        0
+      ],
+      "8b47633f91bc76c0f140eca44ea19a7a95e17b72": [
+        0,
+        0,
+        0
+      ],
+      "b17f4818dc334c0d5172c955c6a6fe994a7820e7": [
+        0,
+        0,
+        0
+      ],
+      "c1960dc66ab92a8882381a44dc208c48e7ee2cd7": [
+        0,
+        0,
+        0
+      ],
+      "173974bba52a48f59bde1912c6b565ad1a3ba1e5": [
+        0,
+        0,
+        0
+      ],
+      "7c345fcfe1e005f004d64cc8f21873ec5dd57688": [
+        0,
+        0,
+        0
+      ],
+      "732206d455aa3956249487aa57f4b1af3f0578ea": [
+        0,
+        0,
+        0
+      ],
+      "ac83f8c1e2871416b80a24020ca4c7576de10d44": [
+        0,
+        0,
+        1
+      ],
+      "a944778566b9aba225442f7f2f6d5e8e97f0ee97": [
+        0,
+        1,
+        1
+      ],
+      "d1cc8529dbb0374625b887a7df2134b0f73dc57a": [
+        0,
+        0,
+        0
+      ],
+      "cba3082fe202042948dfa734a27791b2d7aedf6b": [
+        0,
+        0,
+        0
+      ],
+      "8274be3b69845870a05fcfc56719954bc7d5b309": [
+        0,
+        0,
+        0
+      ],
+      "873784855aa729bb870bf6cd7baea9da8dda919f": [
+        0,
+        0,
+        0
+      ],
+      "ff8169e3daee7cb99a8e795f970e6053375d48d7": [
+        0,
+        0,
+        0
+      ],
+      "afc340f709efe871f89ac75e22690d0902a1c0c7": [
+        0,
+        0,
+        0
+      ],
+      "1d70ac0c6bf51f939c3da09eddff932998d6a5a1": [
+        0,
+        0,
+        0
+      ],
+      "fb32e1178500715a2a1feb413afffa62c787dd7d": [
+        0,
+        0,
+        0
+      ],
+      "83ecdcaeb0a85ebee47c94a62129df7331e86689": [
+        0,
+        0,
+        0
+      ],
+      "cb944e75bf6202159a0b104744ecf800f7049f75": [
+        0,
+        1,
+        1
+      ],
+      "3aa78dc7d984963daebbeaeaef64168464825f80": [
+        0,
+        1,
+        1
+      ],
+      "c4ef6e41609e0a710d8d3f17eff782ff72fcc7cf": [
+        0,
+        0,
+        0
+      ],
+      "ed397f41ccffd9a2b9faba617c0cd429c67d72cb": [
+        0,
+        0,
+        0
+      ],
+      "fb6e61cc7d10f4d86282e58864c4770cf1bf8f1b": [
+        0,
+        0,
+        0
+      ],
+      "85b731de145ce6ee50726d101e317bc1972c08db": [
+        0,
+        0,
+        0
+      ],
+      "df78c4653315f9902fd5030546d1da8ecffa8cc6": [
+        0,
+        0,
+        0
+      ],
+      "ee2694f33cef5c1fc93cfaa8f48335026205ee6a": [
+        0,
+        0,
+        0
+      ],
+      "42f04e92a7985d4f11e9059f1880573027703bbe": [
+        0,
+        0,
+        0
+      ],
+      "a36ddb26b449b5caf9c275bb8e11322e1572619a": [
+        0,
+        0,
+        0
+      ],
+      "73e96958d61b7b93b9af4bc2617b196b2e965914": [
+        0,
+        0,
+        0
+      ],
+      "c99a2f2e081094cdb633163130588dff987f4411": [
+        0,
+        0,
+        0
+      ],
+      "01f7c8420e20e79e107e5a45962278d03db0a1b7": [
+        0,
+        0,
+        0
+      ],
+      "23bd91be2f250688fe7502fd9520e6b2ca300a30": [
+        0,
+        0,
+        0
+      ],
+      "b370b7b98b1ac34da6016d23db26353521b173cf": [
+        0,
+        0,
+        0
+      ],
+      "e4f8782ff14ec473e2d5f3593ad7056653d26615": [
+        0,
+        0,
+        0
+      ],
+      "310258097422eae46e82606d96171165b1a53d38": [
+        0,
+        0,
+        0
+      ],
+      "d8046c7043f66389111819f1e26d6d0daa752154": [
+        0,
+        0,
+        0
+      ],
+      "918a8307535f053fd63cc45d14a10fcac53b1ad8": [
+        0,
+        0,
+        0
+      ],
+      "62253504b424cc3cc3d1301390d5661f3578e35b": [
+        0,
+        0,
+        1
+      ],
+      "db61e2a9047f1ca3b4cf0b979c5948014b090d94": [
+        0,
+        1,
+        1
+      ],
+      "98eca92a1ba751cab92737ac7137471474c1d2a2": [
+        0,
+        0,
+        0
+      ],
+      "fe1906f0290b0b36f1a802cffeb6d3e2b71dd27e": [
+        0,
+        0,
+        0
+      ],
+      "a17faf77ddbefcd4e30bce9f80bde1e9ef1e4dbc": [
+        0,
+        0,
+        0
+      ],
+      "03404500b31ed87848b7d37f39a5c0b2141ecbf3": [
+        0,
+        0,
+        0
+      ],
+      "815284539e575a74424c232f9baff01fae0bf6da": [
+        0,
+        0,
+        0
+      ],
+      "dbd1dadb3c13be1c45bbdf743993fdf34c38bc77": [
+        0,
+        0,
+        0
+      ],
+      "0a270991b40bf26b06b2a448f046a77f80ee67ea": [
+        0,
+        0,
+        0
+      ],
+      "e88ee5c3944e694845d5ffecba813ad3730e36da": [
+        0,
+        0,
+        1
+      ],
+      "3d655671c5d0c6b1866e44dd6bdcabe92a17b033": [
+        0,
+        0,
+        0
+      ],
+      "968a28f9d3e317f41e37ba5d36137c62f0d3e99b": [
+        0,
+        0,
+        1
+      ],
+      "cdfb844a0bf8851e262383e208140dab65577f6b": [
+        0,
+        0,
+        0
+      ],
+      "5371be5afc6ad5370a9e1cd1d8710d9f9dc5a3b7": [
+        0,
+        0,
+        0
+      ],
+      "107e680e9d26f08aa1391da514e11b92dc3bd5af": [
+        0,
+        0,
+        0
+      ],
+      "be4d0d3ff16e6f94bd97fd39a12ef7f36f3aefd2": [
+        0,
+        0,
+        0
+      ],
+      "3c4443957a5825811c156b9e2dfab56fe94e953c": [
+        0,
+        0,
+        0
+      ],
+      "1fc461bff10190a1fd3f42a561b367a1a42cd8a1": [
+        0,
+        0,
+        0
+      ],
+      "795288ebf2d961dd2346adb80f5fd40ea5b949b0": [
+        0,
+        0,
+        0
+      ],
+      "05b510c659d85c8f341ee7f71ba2d6319cacd894": [
+        0,
+        0,
+        0
+      ],
+      "1efd8e85a0e7ac714d8bf4256f6cddc0c90a55df": [
+        0,
+        0,
+        0
+      ],
+      "1f69f816c2ecf6ed93f023690b29768be32d8001": [
+        0,
+        0,
+        0
+      ],
+      "eed79e5cfc10364cfcf1445ec40b21b4443f6043": [
+        0,
+        0,
+        0
+      ],
+      "866e645c97c0084c83f2f80e2e6d8d304ab1914b": [
+        0,
+        0,
+        0
+      ],
+      "eff0c01b6e5808e228fd0b1e0333afe2ab2ac69d": [
+        0,
+        0,
+        0
+      ],
+      "3437811f81c6fe056f98af86180bf995f02667ce": [
+        0,
+        0,
+        0
+      ],
+      "a74e254ea109aa418e4ab2ff2eea4cbc94e1bb98": [
+        0,
+        0,
+        1
+      ],
+      "8758535259d85e6b46e18972a8ff2ad31b6b1693": [
+        0,
+        0,
+        0
+      ],
+      "49692f838a9ed40907602124e331b788ccdf2a4a": [
+        0,
+        0,
+        1
+      ],
+      "32801a51bb60e424bcf4869e0e982ea615ae5dd6": [
+        0,
+        0,
+        0
+      ],
+      "729b01852290e73e4d16e5cd24a96b3333ae0f10": [
+        0,
+        0,
+        0
+      ],
+      "5f5db7cba6387aab865dc4cc62e2e45f1ba01427": [
+        0,
+        0,
+        0
+      ],
+      "d14c7f208f23e78be673fad17cdaa032ff1dae6b": [
+        0,
+        0,
+        0
+      ],
+      "670c12639dc55ec8ab355475dbc5cc4c5a9d5ef5": [
+        0,
+        0,
+        0
+      ],
+      "1ac7a182ea3769220746a8d7c1dfc54ade22e884": [
+        0,
+        0,
+        0
+      ],
+      "0f7548cf86e328b8d94774314d7a55944cfccd90": [
+        0,
+        0,
+        1
+      ],
+      "cafa25b238001b38b15a045e0fc2a231308e51d8": [
+        0,
+        0,
+        0
+      ],
+      "f5dae422a3c243050474175d80912b112bc6ed4d": [
+        0,
+        1,
+        1
+      ],
+      "505a82115e0d661705d6c022e23f8beee3070702": [
+        0,
+        0,
+        0
+      ],
+      "97c85d743bd2d85289d3213dd2a6e8a90228cac8": [
+        0,
+        1,
+        2
+      ],
+      "01087514bb707f9f360074fcb386e4db3c8a98dd": [
+        0,
+        0,
+        0
+      ],
+      "a012483cd54edabc27f8770c5101da839ddf7e2b": [
+        0,
+        0,
+        0
+      ],
+      "617bc1a81ee53b0e1e092d6511858c8a0f4691f5": [
+        0,
+        0,
+        0
+      ],
+      "3c5e93f2338fa776b5b9f16b8238ed049d11057b": [
+        0,
+        0,
+        0
+      ],
+      "3406953ab20e5058c60eded6a91be86e69c5af89": [
+        0,
+        0,
+        0
+      ],
+      "b411efa41ca92c880cdaeaba5723bb75b39ceaba": [
+        0,
+        0,
+        0
+      ],
+      "4dd0bf2679242ef5c0e478e4a62b50db7255ce8d": [
+        0,
+        0,
+        0
+      ],
+      "43d0b94b6d157fc962d36a8d06f27ee3df374b44": [
+        0,
+        0,
+        1
+      ],
+      "991c228f09192081d90ad3e2bb2cd1b011769b23": [
+        0,
+        0,
+        0
+      ],
+      "fd49424612e9099b01a1d041e11f9ee1a25ce6c1": [
+        0,
+        0,
+        0
+      ],
+      "2bbba2713b1e1543b02ca18468c49fae83a0ee0d": [
+        0,
+        0,
+        0
+      ],
+      "6d3b4875851e6c20ca29ae3a1cf7c8c5ff69a0ae": [
+        0,
+        0,
+        0
+      ],
+      "49fd4765893a02ca412e13c15869ddca2be1d92c": [
+        0,
+        1,
+        1
+      ],
+      "f410e5f02b556b7f5854cf8f5952629610b099f2": [
+        0,
+        0,
+        0
+      ],
+      "6eefac3516966e97cc398d7e12e70de34828779c": [
+        0,
+        0,
+        0
+      ],
+      "ffa9b3b680e6a5090b293b6cedbb6842faa64db7": [
+        0,
+        0,
+        0
+      ],
+      "090f085a976c7f1efc26c1b96e66d346f3ba4ea3": [
+        0,
+        0,
+        0
+      ],
+      "b9bbdf322e151988eb6663edeb0dca2d918c196d": [
+        0,
+        0,
+        0
+      ],
+      "aefe5766c91e255ce7a5fdce1623e9898c37b199": [
+        0,
+        0,
+        0
+      ],
+      "437ee9b1013952a488abf1355cdb9f1c70b3fd3b": [
+        0,
+        0,
+        0
+      ],
+      "068d1794c9e7f4daf0ae676fa467657f48f44059": [
+        0,
+        0,
+        0
+      ],
+      "0b7a7c9c8ecd7160ffcbcc3f03fba2fa77e63491": [
+        0,
+        0,
+        0
+      ],
+      "2e3a2d170bda0caeb3f87c7c2a0b901c832a29c9": [
+        0,
+        0,
+        0
+      ],
+      "e21904b00fcf67343716208dc9687a5c05ec2c1f": [
+        0,
+        0,
+        0
+      ],
+      "1f3675dbf926e698716fa24eb6ad987725fdacdc": [
+        0,
+        0,
+        0
+      ],
+      "d7c8c7e86f341d3abcddafbeab54453901af7c01": [
+        0,
+        1,
+        1
+      ],
+      "576ba9a4d53bd0b81fa5f7429ddaf851223356c4": [
+        0,
+        0,
+        0
+      ],
+      "8971a3da4528fb9b7bd24d96f2b285e371706332": [
+        0,
+        0,
+        0
+      ],
+      "ff086a0a32e265c48dd24bb3da166f09ce80673d": [
+        0,
+        0,
+        0
+      ],
+      "6f6c03721a301dd4d9e1b0d8f78c80e2110cddf2": [
+        0,
+        0,
+        0
+      ],
+      "5fb8d40813e913e8b35f905666d46f87665cdc2c": [
+        0,
+        1,
+        1
+      ],
+      "b77b49ee6db0ba04d37400c6d988e3547cfbaaf9": [
+        0,
+        0,
+        1
+      ],
+      "37b4f9a596820224369efeb01ed64220e1250d5b": [
+        1,
+        1,
+        1
+      ],
+      "d0e8456e4f31ed52f4b017fe5bde15d17a2cd3b3": [
+        0,
+        0,
+        0
+      ],
+      "2855fdab338a09d35d4dc26b52573625c384c504": [
+        0,
+        0,
+        0
+      ],
+      "a39dc59ff1e588d540f7af5eb1afbe6078547e3a": [
+        0,
+        0,
+        0
+      ],
+      "622da32b6a5f7ee1be770d09f80d92b0cbd3dcc5": [
+        0,
+        0,
+        0
+      ],
+      "be08980cba88fbdff1e27bbda49a3ef0c530c406": [
+        0,
+        0,
+        0
+      ],
+      "1a16a7a0e575473acc4b867ebef1da2d3afdaa97": [
+        0,
+        0,
+        0
+      ],
+      "e3cd01f0fb11721a86952f2f3ea406c23c6781dc": [
+        0,
+        0,
+        0
+      ],
+      "b5b3d3a7f94d0987602c935448e14b7c35b9fba8": [
+        0,
+        2,
+        3
+      ],
+      "e7ba0ff0dcb8d9433a8e8f98325b4e871ab7701f": [
+        0,
+        0,
+        0
+      ],
+      "c63739066fa43698eb0accd7630b6a729d8018e7": [
+        0,
+        0,
+        0
+      ],
+      "2dad7350e4353d38d148faa7cea20b8fcf73fceb": [
+        0,
+        0,
+        0
+      ],
+      "0ce06eb76a22d9d8a6a2ed9772815d4950cc0d17": [
+        0,
+        0,
+        0
+      ],
+      "ede0ad106475330a11c6dc908d71ff95aab5a5a6": [
+        1,
+        1,
+        1
+      ],
+      "3d741e36571eb0f776bd8ec4fc76a2411664b6c1": [
+        0,
+        0,
+        0
+      ],
+      "abb88b92c287ce740eb83785fc759e3d4e90cade": [
+        0,
+        0,
+        1
+      ],
+      "9f5f2141bae27e8b81fc1976ff88ae559f06ca98": [
+        0,
+        0,
+        0
+      ],
+      "f77f4ea00cb23e1f86cf2f4d9701c668c923f716": [
+        0,
+        0,
+        0
+      ],
+      "1c9189179d1f447d7d9b4847b3e1f9960f2b4c27": [
+        0,
+        0,
+        0
+      ],
+      "831081ca4dd60243fa11431849c487e6cc75074e": [
+        0,
+        0,
+        1
+      ],
+      "b3727ac5f106ede50058204b8686d2cc16e9d851": [
+        0,
+        0,
+        0
+      ],
+      "97293cf28c10ccca91ea5e1ed08e5d5ed8464ba0": [
+        0,
+        1,
+        1
+      ],
+      "258fecd9bfadf55beffe81b6e977b617d9b4232e": [
+        0,
+        0,
+        0
+      ],
+      "e0bc856b3821b28d236e598c82e34219438cb7b6": [
+        0,
+        0,
+        0
+      ],
+      "128bf4ae072cd774aba94c8046f36c92e0d6cf1c": [
+        0,
+        0,
+        0
+      ],
+      "4b64b4581a8e025ff75e67f5923625b214b7b99d": [
+        0,
+        0,
+        0
+      ],
+      "35fa0d874676e3d0b19e5f439718cbd4c1b1dffb": [
+        0,
+        0,
+        0
+      ],
+      "8efb01758810a6a1a79df5e7b8d3edc1646b6c83": [
+        0,
+        0,
+        0
+      ],
+      "ce4c26274831584d56d6114334678ca644c98a6c": [
+        0,
+        0,
+        0
+      ],
+      "e2a4f5be08b1809c4033834876a0fbaa27706c96": [
+        0,
+        0,
+        0
+      ],
+      "e6ed88f45bc58a33569685c0c436442789b0ef09": [
+        0,
+        0,
+        0
+      ],
+      "9ebdf0850fdca538d633f78d5340f33cbf142617": [
+        0,
+        0,
+        0
+      ],
+      "8543047bcad1162fa976fbacfee131f44cc578eb": [
+        0,
+        0,
+        0
+      ],
+      "590d58e3b9df471acf513aa83363ac098ce0abdd": [
+        0,
+        0,
+        0
+      ],
+      "d8f3d38241f33736066731a85d3aae9ad982ad9b": [
+        0,
+        0,
+        0
+      ],
+      "370fd7c613b0a91fdbf3313152b2d322bfc1f382": [
+        0,
+        0,
+        0
+      ],
+      "e9ea5fb058e8020477faa0a0bc28afb14239a083": [
+        0,
+        0,
+        1
+      ],
+      "f1ae781dfe425c8026a20dbb474770b696cfb172": [
+        0,
+        0,
+        0
+      ],
+      "075614e228bf8afb208c94a14590bbdabb271013": [
+        0,
+        0,
+        1
+      ],
+      "dcb8d7432141e79a9c07562259baa129be5fce89": [
+        0,
+        0,
+        0
+      ],
+      "98024b18f7e78d9a3568b67336d9aa81321a7c42": [
+        0,
+        0,
+        0
+      ],
+      "8832249e57bdb8db8949f1e81ea2bbb62e54fafd": [
+        0,
+        0,
+        0
+      ],
+      "f32c5f76dc7b86c212f53f383720d3afe312826b": [
+        0,
+        0,
+        0
+      ],
+      "6a5f2254dd005897d54760bed0222ac6c002a99a": [
+        1,
+        2,
+        2
+      ],
+      "0e81586868eeb3bb49a9c16e3a64ae646ac5fd94": [
+        0,
+        0,
+        0
+      ],
+      "173ee00228f95478d0fb0ab1408c9e3577a88b11": [
+        0,
+        0,
+        0
+      ],
+      "1710ff615ba232dc599179c128840f77880363b4": [
+        0,
+        0,
+        1
+      ],
+      "d62c21b6e92a0fb1a29106db8340d5c50eb3b77f": [
+        0,
+        0,
+        0
+      ],
+      "faa9832bffcee930512a3121831503cbda7a064c": [
+        0,
+        0,
+        0
+      ],
+      "10e3709e0d4dd7732f9571f5510049a8c3ac1c9b": [
+        0,
+        0,
+        0
+      ],
+      "860d9de84e73285cccb3a65b9bcfc42f58f1803e": [
+        0,
+        0,
+        0
+      ],
+      "1dedeb4ec3711d3e72668e4454a880a62351eb1d": [
+        0,
+        2,
+        2
+      ],
+      "b273f47f97fc3f1ed922c3effda9ab88c52a1680": [
+        0,
+        0,
+        0
+      ],
+      "5520a3c989e5bbd1ad9530a5b446c7e13bf3543a": [
+        0,
+        0,
+        0
+      ],
+      "c77596c1240ce559e0d9915ed7871dbc55dd392a": [
+        0,
+        0,
+        1
+      ],
+      "e6eca1f0416748a27de971848e640e68096b7ca6": [
+        0,
+        0,
+        0
+      ],
+      "f377585a6d4b99f029d1c8dc27d896031987424c": [
+        0,
+        0,
+        0
+      ],
+      "846fa59a8e84360c7a8987c7a33d546b42c50582": [
+        0,
+        0,
+        0
+      ],
+      "d75482f7ca7a4ccce917a14502f0647930c01008": [
+        0,
+        0,
+        0
+      ],
+      "df493edc3a7668de0b38f8615fff7a66290aa299": [
+        0,
+        0,
+        0
+      ],
+      "3caf22a29c1b06b416a5266f3d03d13372b6a3ec": [
+        0,
+        0,
+        0
+      ],
+      "c09c8387882c7d86d87ead5e51ab6ab345ddb8ed": [
+        0,
+        0,
+        0
+      ],
+      "e8f13354fe9a970c454d7e67ddf23e956358eec9": [
+        0,
+        0,
+        0
+      ],
+      "e7d68c9283fdf9e38aaaafb1a273d1bd020e7e1a": [
+        0,
+        0,
+        0
+      ],
+      "f45f22ca151ab3453ad33bae20ce3fd57d5ff6ba": [
+        0,
+        0,
+        0
+      ],
+      "f2bd6555020a8ef5a9a13fe22f482181b450a4bb": [
+        0,
+        0,
+        0
+      ],
+      "e20c5aadae0bde71b9573110f654cc0e489788b4": [
+        0,
+        0,
+        0
+      ],
+      "4786de12aeb0d80538aaff96ebd19d27135d2e39": [
+        1,
+        1,
+        2
+      ],
+      "fb4553b5527246999d53699d75d37e0dc05991f9": [
+        0,
+        0,
+        1
+      ],
+      "5da198eab75842c3c00e80b6ebde651b507b0a89": [
+        0,
+        0,
+        0
+      ],
+      "c4cbdc911bb21ef54659c9d9a8629614b1bd97da": [
+        0,
+        0,
+        0
+      ],
+      "f9734866f1e0e74391bc1d397843822726529874": [
+        0,
+        0,
+        0
+      ],
+      "0226b61883a45eb5b5c7dae941a6e1296082aa64": [
+        0,
+        0,
+        0
+      ],
+      "3b1dde60059ac84f21e867a9a3970d3c9b58c6e2": [
+        0,
+        0,
+        0
+      ],
+      "058b813173705da69062574ec565f7112cddba9a": [
+        0,
+        0,
+        0
+      ],
+      "bfd58fafffa9641ed0f1cae648f4475e8393eeea": [
+        0,
+        0,
+        0
+      ],
+      "d8ad1e906c34a403e6507ace9427bc2bcd53d734": [
+        0,
+        0,
+        0
+      ],
+      "b5161cc2c5a3700a6d7125830c4d8672ce73551b": [
+        0,
+        1,
+        1
+      ],
+      "200b6a0e678c861646e700edd7fd3d93e27a14fe": [
+        0,
+        0,
+        0
+      ],
+      "873bf153365e0051ca4af4568bebd70fc5d707d4": [
+        0,
+        0,
+        0
+      ],
+      "773b5b6041f4cb03a519f1d1328e05c012cc7d79": [
+        0,
+        1,
+        1
+      ],
+      "d9c510ed09c2a3efb5d853144032b496ba5c4925": [
+        0,
+        0,
+        0
+      ],
+      "87cfb588aa7840ff913819f14e5a54bc05010db6": [
+        0,
+        1,
+        1
+      ],
+      "ad81af0b9dfc712af985d4ce6f12b6044d909a85": [
+        0,
+        0,
+        0
+      ],
+      "1d8b709548e307629bb6a7873556f2dd42565a85": [
+        0,
+        0,
+        0
+      ],
+      "07c73587dae5f1a7a99987572915c9cc55708b7c": [
+        0,
+        0,
+        0
+      ],
+      "2401c8cf1e721d1f56b6f3b9beeba99f4883e56d": [
+        0,
+        0,
+        0
+      ],
+      "4cd3d1cba6bf5b7238f2716479d65e69767768c8": [
+        0,
+        1,
+        1
+      ],
+      "c7c2cfe46b2fb60bdf0ee0eb756b3e29ff76e564": [
+        0,
+        0,
+        0
+      ],
+      "05da181799210a90bc56874389629fd7dcfed981": [
+        0,
+        0,
+        0
+      ],
+      "c2aabe232ab28f088919aba2ad7eeb038b9abaca": [
+        0,
+        3,
+        5
+      ],
+      "555dc020d0e66458162e394a1a5d11d5a8a3b640": [
+        0,
+        0,
+        0
+      ],
+      "086327e0c4a3268c1c3394d3be8bc877c631bb84": [
+        0,
+        0,
+        0
+      ],
+      "582b87ac7c6405e221dc12ef395881209abb9551": [
+        0,
+        0,
+        0
+      ],
+      "07e199619f1e7aecec4e586df66ae86bc922fe0b": [
+        0,
+        0,
+        1
+      ],
+      "cc467ed8d64d8c118920977151d03d900c29ba33": [
+        0,
+        0,
+        0
+      ],
+      "d89c5b43340a9a4a274bfd385d2f40500d8c8a0a": [
+        0,
+        0,
+        0
+      ],
+      "a6d23ca92f7c328e0cc2d2993117a99b1d449e4a": [
+        0,
+        0,
+        0
+      ],
+      "6bd01d843ffb33792b3d10ebff93e263c0db25b1": [
+        0,
+        0,
+        0
+      ],
+      "7c2911e701ce7b164cceaf6630c46e4bc6ef5d9e": [
+        0,
+        3,
+        5
+      ],
+      "16e8e65d16e7041c30ed349f98a572e8d490e2b0": [
+        0,
+        0,
+        0
+      ],
+      "7efc21563c3fc1bbd5ebe82ed876f03effb76ee7": [
+        0,
+        0,
+        1
+      ],
+      "ca9a35d81e4f5a574a2fec2fee96a899594beaf6": [
+        0,
+        0,
+        0
+      ],
+      "34ba6d15d1cbc678d896f6a8b052607dd65984d5": [
+        0,
+        0,
+        0
+      ],
+      "23018016a0ae06966a3a6b872be29a4bc841a5f9": [
+        0,
+        0,
+        1
+      ],
+      "c16e598710d00940be1b06fe260b2d87022ba7c7": [
+        0,
+        0,
+        0
+      ],
+      "c91fb6601bb763feaf02cb128fb9918462546357": [
+        0,
+        0,
+        1
+      ],
+      "e6ed48c30e594a680dd4bf473a2c611a9e6d7783": [
+        0,
+        0,
+        0
+      ],
+      "bc0a637f3fce02fbde1f345081a528ce158cd886": [
+        0,
+        1,
+        1
+      ],
+      "512e27e08825412111977b975d37f8ee58c8e001": [
+        0,
+        0,
+        1
+      ],
+      "bf6836a4420caa76886dba4f28dc4a2d8a2c8f9f": [
+        0,
+        0,
+        0
+      ],
+      "6f04312679dc2b6c0116eec54968b58b34b6197e": [
+        0,
+        0,
+        0
+      ],
+      "5feabea5d24d598a76da386499015d2005aac034": [
+        0,
+        0,
+        0
+      ],
+      "d40c7ff7d5a3b5c35c6a35bdf9ad39a922a04c71": [
+        0,
+        0,
+        0
+      ],
+      "de6cfe277a1040e74f189cee5f454555afc35702": [
+        0,
+        0,
+        0
+      ],
+      "2d72a6718b59c1c9197053eb7728194102122fc3": [
+        0,
+        1,
+        1
+      ],
+      "ec26e7c7d361e43ea443df429de1210386218b20": [
+        0,
+        0,
+        0
+      ],
+      "8dad12159ef1d50339d846596b2da56a8a84a9c8": [
+        0,
+        0,
+        0
+      ],
+      "1b23c628b8e2374176c9495ebc290831ded71fb0": [
+        0,
+        0,
+        0
+      ],
+      "08ddf7c0f7186b462d783da82bb7b750e97a07dd": [
+        0,
+        0,
+        0
+      ],
+      "7efc61e78a4495bf961697645fc9dd78a7aa5c4a": [
+        0,
+        0,
+        0
+      ],
+      "7e633ee51880f316d85657710f178f597def00ef": [
+        0,
+        0,
+        0
+      ],
+      "64b9b236dcf91efcc2c93096750daa02ad6e1639": [
+        0,
+        1,
+        1
+      ],
+      "86b28aa484625e78a6f300cbbf47d8a2dc256969": [
+        0,
+        0,
+        0
+      ],
+      "530fc931d7988f4c90f4faa0ea390c2807a3562a": [
+        0,
+        0,
+        0
+      ],
+      "b3697b86581dbcf66c8247a2d903a24da48701b6": [
+        0,
+        0,
+        0
+      ],
+      "4f230cfdd3c660e8973a05f3c3ab9675c6694f94": [
+        0,
+        0,
+        0
+      ],
+      "67b40559ffb9d0ff6f2cad7fa3f4368a6278970f": [
+        0,
+        0,
+        0
+      ],
+      "989c21243d0f1bca8a81a28ae7ed041e597302c4": [
+        0,
+        0,
+        0
+      ],
+      "c142ac7507ca75c67e487ca712b697a36c6b9604": [
+        0,
+        0,
+        0
+      ],
+      "e99f3451c184ff729bc80702325ace57ae53908c": [
+        0,
+        0,
+        0
+      ],
+      "6b91f334464d4cb397c58737a73043d08b5169d6": [
+        0,
+        1,
+        1
+      ],
+      "689883ae485245c7394002662bc754d08cf81104": [
+        0,
+        0,
+        0
+      ],
+      "07297f941c09cfc317c3534a98e0ffc27a36d145": [
+        0,
+        0,
+        0
+      ],
+      "6d1be1e8fc110cb23b6443beec8c456466c5e780": [
+        0,
+        0,
+        0
+      ],
+      "4765b5205cbb14ffc314d69fcfc5e195736eaf1d": [
+        0,
+        0,
+        0
+      ],
+      "e9b6b767a2d8a78e59d0e6705dcd0575a837ff17": [
+        0,
+        1,
+        1
+      ],
+      "a6061db2d16a521e8499b719e935451ea617e271": [
+        0,
+        0,
+        0
+      ],
+      "f726d702f189c743792a2075761c6994569f06f4": [
+        0,
+        0,
+        0
+      ],
+      "08a9a2a2b5a507a93ab9fbdecbd7fc9f11e97dd4": [
+        0,
+        0,
+        0
+      ],
+      "858ba6e85d44e4147cbd54059730071929fae875": [
+        0,
+        0,
+        0
+      ],
+      "66aacd6fd71acce1089597ff1ac0aae3e4065455": [
+        0,
+        0,
+        0
+      ],
+      "2be2f67d0369ea1b6b924ff499d84f7d7c10640d": [
+        0,
+        0,
+        0
+      ],
+      "91691266da8ddf4fc1a5fe2fbd154015430146d0": [
+        0,
+        0,
+        0
+      ],
+      "9ea250d6cd85978cf4171d2097fcb69db69e2afe": [
+        0,
+        0,
+        0
+      ],
+      "97d51e9cd15a329ebfe5abb38c31a2cfa4ccfd0c": [
+        0,
+        0,
+        0
+      ],
+      "99099e45fae40f6d3cfa6605ad7f31e085556092": [
+        0,
+        0,
+        0
+      ],
+      "f98eaa700700fc3bf0b51891f3b6c3254d65598c": [
+        0,
+        0,
+        1
+      ],
+      "df306854b25c7e11301a253f9e05fe57bb3aab15": [
+        0,
+        0,
+        1
+      ],
+      "dcbe11f168a2b45ea435132b85f5d8f332e55fb7": [
+        0,
+        0,
+        1
+      ],
+      "54100ac1fb264afd0e48e7464e4f6e97ef4e59f5": [
+        1,
+        1,
+        1
+      ],
+      "0e166db6c29d9df840c016a40595a167b6cebe44": [
+        0,
+        0,
+        1
+      ],
+      "aa64d35db1055859370ccae29505f979688e07e0": [
+        0,
+        0,
+        0
+      ],
+      "26c37ab44b515273101d3f968f64b9bdd1bb50f6": [
+        0,
+        0,
+        0
+      ],
+      "3c4b86bbfd1b492187804b735e7d209560d61378": [
+        0,
+        0,
+        0
+      ],
+      "8266748a0f079ed35c4b423deecb0483052598ea": [
+        0,
+        0,
+        0
+      ],
+      "5d516386770e6cd3001f81ae2454f921345d6250": [
+        1,
+        1,
+        1
+      ],
+      "7180715399a25c1f5e7a302e92031706083fce09": [
+        0,
+        0,
+        0
+      ],
+      "b0780d5f196e86bbe4a5f1f0da6b3213f28fde8b": [
+        0,
+        0,
+        0
+      ],
+      "3c40a7b8c8247d375e1474d6b2fece25492687b5": [
+        0,
+        0,
+        0
+      ],
+      "cf51b96fe0d41cf9d5ced56dde6f74936efd994e": [
+        0,
+        0,
+        0
+      ],
+      "e8f22650bc515bfbd7758ad33181b271c061182d": [
+        0,
+        0,
+        0
+      ],
+      "31ba261e5380a81e5ee43fb8dd68f141e05944dc": [
+        0,
+        0,
+        0
+      ],
+      "429c01716133028169cc3c4f238b7dea4850bbba": [
+        0,
+        0,
+        0
+      ],
+      "acad4fea65f460f418110a3a36954ffcb0a05ee8": [
+        0,
+        0,
+        0
+      ],
+      "3e1d9ae37ff683cae8d54df521e7c9690279f787": [
+        0,
+        0,
+        0
+      ],
+      "6123995064289e53b3354ad8d368d5750c4d752a": [
+        0,
+        0,
+        0
+      ],
+      "16d5a9b87ebe78b2ec320c763853687f461f28f8": [
+        0,
+        0,
+        0
+      ],
+      "ac3f02f8915a3060710dfacddef49cd04aaa58a6": [
+        0,
+        1,
+        2
+      ],
+      "2546129079713daea3248bc1ec5b9f2e71ad1487": [
+        0,
+        0,
+        0
+      ],
+      "b5a192fc59ef26c4d4334ac35c5258db69e5493f": [
+        0,
+        0,
+        0
+      ],
+      "65811c6c54f0bff0ce8d3eed463201ecff698fdc": [
+        0,
+        0,
+        0
+      ],
+      "7e34e768110eb07711f09e24243a9eacec1f0216": [
+        0,
+        0,
+        1
+      ],
+      "152bbc4a19e8e90cac66adc7f72058cd1e1e8a31": [
+        0,
+        1,
+        1
+      ],
+      "7a01d1f5108a699cca93ded3e982ca781e020ae1": [
+        0,
+        0,
+        1
+      ],
+      "d34973607044f49c969f3bc121335642716484bc": [
+        0,
+        0,
+        0
+      ],
+      "555af0087ce6786ef1d950b3d7a0007081cb2ef7": [
+        0,
+        0,
+        0
+      ],
+      "6ac8050d9e9b02a1ca4b4566e0f013ae3b151744": [
+        0,
+        0,
+        0
+      ],
+      "2ca5bccfdeaa32a6d710c34c1ee1ac01833b1a59": [
+        0,
+        0,
+        0
+      ],
+      "d138e1e04db3f673dcd10535d19085426c36f239": [
+        0,
+        0,
+        0
+      ],
+      "c03a2624c315a7cdcd8dc09e6b796e842a8c568a": [
+        0,
+        0,
+        0
+      ],
+      "630c1263469ec056014f48258c957d0b90f5799e": [
+        0,
+        0,
+        0
+      ],
+      "f2aaec3a4ff122fb35e3d08cd75b62f745a2eb1a": [
+        0,
+        0,
+        0
+      ],
+      "60b3e37a7004d2e0744cd6273612b1c3ba5d6890": [
+        0,
+        0,
+        0
+      ],
+      "43c5fd7bb481c7e2a65ce15f97bf52761380f2b2": [
+        0,
+        0,
+        1
+      ],
+      "99d0c9789c5f5b3781576816f5f6b3042f980149": [
+        0,
+        0,
+        0
+      ],
+      "aeae103b88a18a63402525aed8db46f5fd57f679": [
+        0,
+        0,
+        0
+      ],
+      "ae0bca1ba14293169b47a0c7b5b5c821f2e2a826": [
+        0,
+        0,
+        0
+      ],
+      "ca067988063d732530bd383ea0565f6578430d13": [
+        0,
+        0,
+        0
+      ],
+      "e7b766b333169247923ee989f58af7606ae577de": [
+        0,
+        0,
+        0
+      ],
+      "698754e32d8c104aeee4853963d08986cfba266d": [
+        0,
+        0,
+        0
+      ],
+      "b31b46463ac231e15aae5f8a5711f3d850324a77": [
+        0,
+        0,
+        0
+      ],
+      "465c0e9b6bcc5f84a9189e42305b678921816089": [
+        0,
+        0,
+        0
+      ],
+      "fa1f0a92cb6137ecfeff156268db286a811ed165": [
+        0,
+        0,
+        0
+      ],
+      "132554e6b055986ecf73f5491aa64d49ad479c3f": [
+        0,
+        0,
+        0
+      ],
+      "6d503634c9676e6f2602c0a7a6865f7747b13eea": [
+        0,
+        0,
+        0
+      ],
+      "99d7911726c145830716c47129d54ef7f0af83f9": [
+        0,
+        0,
+        0
+      ],
+      "75d2bd6edee943bcd418455dd7efbd4462c3c87f": [
+        0,
+        0,
+        0
+      ],
+      "b819791af05d9bf135d2f892635c0eae6d33a026": [
+        0,
+        0,
+        0
+      ],
+      "ec550b76436cecf267bd7ed7d7afec5dbd366946": [
+        0,
+        0,
+        1
+      ],
+      "2af25042932d325f87483f9531f53e1fbb048d9c": [
+        0,
+        0,
+        0
+      ],
+      "40386e387d3f83fde8634a5a3b28b6e428f90ab8": [
+        0,
+        0,
+        0
+      ],
+      "4d2b46fbb6f32f70a0954c83b789f85dc1ede090": [
+        0,
+        0,
+        0
+      ],
+      "cd86499186c3a4daa6e66081ed272b5067f7b829": [
+        0,
+        0,
+        0
+      ],
+      "ba3b8c17f6ceb827d02a9063ee1fb8316243e087": [
+        0,
+        0,
+        0
+      ],
+      "caeec3f93c5f548345619497de61e0673d0b11c8": [
+        0,
+        1,
+        1
+      ],
+      "deff8e8d613737f25deb9e45229f2264414e655e": [
+        0,
+        0,
+        0
+      ],
+      "ba28ee6dc8705eb9239426ab6a6d03a7f2a42f7e": [
+        0,
+        0,
+        0
+      ],
+      "3e98a94b7019774c24e161b1f5c05e363ea5caee": [
+        0,
+        0,
+        0
+      ],
+      "c4c51f4af8e40957fb46ece89708542e33977c4c": [
+        0,
+        0,
+        0
+      ],
+      "21980d2924ead5240bd7996a29680d2129cfee32": [
+        0,
+        0,
+        0
+      ],
+      "dbb09c8974148f8dff7269ea5c6d3c9a45803d4d": [
+        0,
+        1,
+        1
+      ],
+      "4b371a075ce88f2dce937be9c252f941c04fa5cf": [
+        0,
+        0,
+        0
+      ],
+      "618e5389d65c77b0d15c56af84fa589ec3fb6289": [
+        0,
+        0,
+        0
+      ],
+      "fe7989fb94e00377608c82f75c222c2885fe8533": [
+        0,
+        0,
+        0
+      ],
+      "4953a41fbbe42de0c4b75e9b6fc002715b525bd4": [
+        0,
+        0,
+        0
+      ],
+      "923c95da747e600204b180d30c246afa9a89cac3": [
+        0,
+        0,
+        0
+      ],
+      "6253a85dd8b6b274a0957b1c9b57237103440860": [
+        0,
+        0,
+        0
+      ],
+      "a3a35dcac168e7170676ec99e9e50b32ab1c0b8c": [
+        0,
+        0,
+        1
+      ],
+      "93988e35981911410c3a79f766f1e07db5e7a3bb": [
+        0,
+        0,
+        0
+      ],
+      "46b92a6986537195cd8f7fe83049425977574920": [
+        0,
+        0,
+        0
+      ],
+      "dde60882877db6d3ca8056e93baf2b3cfc1c8b39": [
+        1,
+        1,
+        1
+      ],
+      "74d2cf77d0cb4c31b56fd6c73e97b0a5df83aec6": [
+        0,
+        0,
+        0
+      ],
+      "9cd7b7831cfd587c3e1bcebe39b035e78b49fa91": [
+        0,
+        1,
+        1
+      ],
+      "67970b0512a456034b6e19c3587802dace3c0794": [
+        0,
+        1,
+        1
+      ],
+      "a37e47b0ef5fdf101af696d337a9b41984199065": [
+        0,
+        0,
+        0
+      ],
+      "29de64b4851b540aa1a7dd7be67b0746ccb0ee39": [
+        0,
+        0,
+        0
+      ],
+      "d2d4671c2d3c824c575b35ea044e557428c457bd": [
+        0,
+        0,
+        0
+      ],
+      "9291b7fa5b197d12433abea96ff8e39bf93ca27c": [
+        0,
+        1,
+        1
+      ],
+      "d9a75a830147264f44ffaafccb8349073c8e0898": [
+        0,
+        0,
+        0
+      ],
+      "a42def600350ab73d130abf02aeb15620905e7c6": [
+        0,
+        1,
+        1
+      ],
+      "1531feb1ea8a00e3be0484a4405c7d5ec9bb9e07": [
+        0,
+        0,
+        1
+      ],
+      "da5833e1384ecc55e4cc908e7f2a899c4b9baea3": [
+        0,
+        1,
+        1
+      ],
+      "038f4e4eb72d778768f0f48bda270714c1091600": [
+        0,
+        0,
+        0
+      ],
+      "59d348f0dca292c433735fb22a3c39815fa5d71d": [
+        0,
+        0,
+        0
+      ],
+      "a2c5a539cad70d89ac1a302c31fac5f617d463e1": [
+        0,
+        0,
+        0
+      ],
+      "a604f30882b3daa2d1e83c386432ceebbf58376e": [
+        0,
+        0,
+        0
+      ],
+      "f56c994f85fa0252d7f0e9a91074f616f812621e": [
+        0,
+        0,
+        0
+      ],
+      "cab781c742c07fd2e2e282d7e5f94d4c396ed469": [
+        0,
+        0,
+        0
+      ],
+      "a792ba016275f21a8c1176d7c9cd181169d1fccb": [
+        0,
+        0,
+        0
+      ],
+      "d734c5c8835e05d66a28ec681f41119d923b4946": [
+        0,
+        0,
+        1
+      ],
+      "64297495abddf3b636fe23b23705fef696785032": [
+        0,
+        0,
+        0
+      ],
+      "b88f02229686734e113f617ab7630bfe1e5cdf7d": [
+        0,
+        0,
+        0
+      ],
+      "b04fad3f252d295e81555a5d3ca5aae5b4aac911": [
+        0,
+        1,
+        1
+      ],
+      "6d32fc04e1c8f2a7f024b53fb2a6e386d26f9ad4": [
+        0,
+        0,
+        0
+      ],
+      "293d1e25e69886bf03832351ac7e7dbb3724a37e": [
+        0,
+        0,
+        0
+      ],
+      "7fb62b4129287d9b4d3cfdeecf6d0c91c42006b9": [
+        0,
+        0,
+        0
+      ],
+      "954585fbb0f981f7a35a78725b9fb810ae67d712": [
+        0,
+        0,
+        0
+      ],
+      "09eb8454fe5b1db43a94ac24f6ba02dd023394c8": [
+        0,
+        0,
+        0
+      ],
+      "006dd22308762b99d18dbcda7c3db27db775ae65": [
+        0,
+        0,
+        0
+      ],
+      "090202239e617412e9effa092497617b3e255e6d": [
+        0,
+        1,
+        1
+      ],
+      "fca00dd8be6662525d2735f26dc8affd7479e012": [
+        0,
+        0,
+        0
+      ],
+      "1e95e95218b2d7c74cd2577321bd2748716a1c8a": [
+        0,
+        1,
+        1
+      ],
+      "d84b4cd731eca7435a0fa6ef128fac640f7a2fb4": [
+        0,
+        0,
+        0
+      ],
+      "55723ddf67f3e54dada185a8cffcc434f26edb29": [
+        0,
+        0,
+        0
+      ],
+      "fb6de24ea649951985bb1e5fc2b550bf33e2c28f": [
+        0,
+        0,
+        0
+      ],
+      "bbc0440c194737bffe23e89f7a21df5227134283": [
+        0,
+        0,
+        0
+      ],
+      "345146dbee2b52055b99e609c8a9bb1ced02ca3b": [
+        0,
+        0,
+        0
+      ],
+      "100a08f5997c72772a95c1c666e5247c6f2f376b": [
+        0,
+        1,
+        1
+      ],
+      "dcb4b8f27d73833bd7a62d0a87764fead1ad06e8": [
+        0,
+        0,
+        0
+      ],
+      "d8cd52a20ccf174e466fb0c6491dfcd0e295c26e": [
+        0,
+        0,
+        1
+      ],
+      "8e8c95d1c62cbd82d32cf1d8cb679f9ac1cace72": [
+        0,
+        0,
+        0
+      ],
+      "ec269782ef324495ddbb63dcbe5ac7c94ae8def8": [
+        0,
+        0,
+        0
+      ],
+      "b92c3d00109a34c17b7a1d65242ce0a09453db01": [
+        0,
+        0,
+        0
+      ],
+      "2eb38c3dfcfc1279cc7a0607d11c5cb807008096": [
+        1,
+        1,
+        1
+      ],
+      "941360ac5635b06255caefbe1b433ae07bc3e27f": [
+        0,
+        0,
+        0
+      ],
+      "f23da0fe387ec9dbe3734c0320f5cd97a041acbc": [
+        0,
+        0,
+        0
+      ],
+      "c2b3ac2e1368360ed6623151689ca865a76e9d0d": [
+        0,
+        0,
+        0
+      ],
+      "34b43d7ae634783566ef84b15e9b37586f38c66c": [
+        0,
+        0,
+        0
+      ],
+      "71df4b737c35fb3d05f44036419e78b5330b580f": [
+        0,
+        0,
+        0
+      ],
+      "9b6e1e10607bc7204d0b2738266cf4ed8fd760f4": [],
+      "abc55e0b1ba8847aeb368d0be9cb8812828b1637": [
+        0,
+        0,
+        0
+      ],
+      "f4cf18b31992b6fb91dde8135252ce0f2b259990": [
+        0,
+        0,
+        0
+      ],
+      "e2c56043b5e6f9c588850f1c6a79a347a1db2c3f": [
+        1,
+        1,
+        1
+      ],
+      "11f48d8c6c32e04de885b3de7b63fa20e7de2809": [
+        0,
+        0,
+        0
+      ],
+      "bb9a58643b43a0b19530b380a43316803cc37013": [
+        0,
+        0,
+        0
+      ],
+      "09a169c853e24b3a5196eefeab4c94eaac744cda": [
+        0,
+        0,
+        0
+      ],
+      "81519519d6cfebbc09e72d157be833d8b2151355": [
+        0,
+        0,
+        0
+      ],
+      "d5105787be6b828a80967dacae86382e9289f592": [
+        0,
+        0,
+        0
+      ],
+      "634cb71056decdf8c9d9b192d18d49d36edbcfa0": [
+        0,
+        0,
+        0
+      ],
+      "d4d1d912704b09a699f8af9b5c2507f1958f4e1e": [
+        0,
+        0,
+        0
+      ],
+      "075c950b5b1c52b5e68540d50d019609218b1477": [
+        0,
+        0,
+        0
+      ],
+      "959710e97dacde90a6695be375290fd621dd0474": [
+        0,
+        0,
+        0
+      ],
+      "723394981251b09590ad6b7bf039fabaeedf8050": [
+        0,
+        0,
+        1
+      ],
+      "742f0db3802112908a6a801187bd6b93c39d6db2": [
+        0,
+        0,
+        0
+      ],
+      "120fee2328ab1af8a46126cda12995ea20dcc2be": [
+        0,
+        0,
+        1
+      ],
+      "69f22fae3b2aa2f7584cf66b5cba29e45cd48d05": [
+        0,
+        0,
+        0
+      ],
+      "01e196b8586fd0d8abf7de903e9f2989b9dcb406": [
+        0,
+        0,
+        0
+      ],
+      "aa54940d011d45df122b5546b91496e6be16ee1c": [
+        0,
+        0,
+        0
+      ],
+      "dca05083b2f5a533fbd0d545e330a83ebd2f2404": [
+        0,
+        0,
+        0
+      ],
+      "fbba5c93f3021b12aceb676e18290375e5eb20c2": [
+        0,
+        0,
+        0
+      ],
+      "a11cde62a4dd521bd693a1a7d982db3398fab028": [
+        0,
+        0,
+        1
+      ],
+      "7caa4ebef43a12402e41e99c8a20c5417a53867e": [
+        0,
+        0,
+        1
+      ],
+      "1de88133e8342dc00f1057df6cc0283b87724209": [
+        0,
+        0,
+        0
+      ],
+      "ce1d5efcd691b06d245a3edbeafc104317068733": [
+        0,
+        0,
+        0
+      ],
+      "e3bc2cb553e884178552c6eca6aad0cfd78a1260": [
+        0,
+        0,
+        0
+      ],
+      "e8abac80ac8b94d274a2fafde19a6bd88a88c2cb": [
+        0,
+        0,
+        0
+      ],
+      "de08693ff78a13522269e156d485a38cfa2c58f4": [
+        0,
+        0,
+        1
+      ],
+      "c4b1500d505aa35a123586d2db7c68bc447898fe": [
+        0,
+        0,
+        0
+      ],
+      "dcd3ba4231075fedb951e2535645f251ad00214a": [
+        0,
+        0,
+        0
+      ],
+      "c4c741e2413df53a3b3071b5e3395b90b47afd76": [
+        1,
+        1,
+        2
+      ],
+      "46aed5cc23d2db05dec6f425a0e0c4c654d27dfa": [
+        0,
+        1,
+        1
+      ],
+      "25b82c512c76d6366c24b203b04eb1d2a0f50f6f": [
+        0,
+        0,
+        0
+      ],
+      "8a39cfe8ab52cd41d08ae39bf754eec29078cea6": [
+        0,
+        0,
+        0
+      ],
+      "f60556dd2e9239fba5b097281a7caed9519bc230": [
+        0,
+        1,
+        1
+      ],
+      "1e556b698dd6295be49cd787cd427385ee3d4c2b": [
+        0,
+        0,
+        0
+      ],
+      "c72541d15c6ceccaa045844e2b616907511a385d": [
+        0,
+        0,
+        0
+      ],
+      "de622a9341173a0c29ac29128f501ca78a3fbf98": [
+        0,
+        0,
+        0
+      ],
+      "c860fe250ac80342b5c2de1cbc90ef4de78ecfea": [
+        0,
+        0,
+        0
+      ],
+      "5b96d9d71c45feaf362f1a29ae942934c37026a2": [
+        0,
+        0,
+        0
+      ],
+      "55f9ef36c9b82fb8254cffb5d81453ec8283e5d1": [
+        0,
+        0,
+        0
+      ],
+      "af4011995ae6845d7d472bfb4c539ea7de733331": [
+        0,
+        0,
+        0
+      ],
+      "b4fcabcaeb31f4a3e3abb5eed369433e873e4a71": [
+        0,
+        0,
+        0
+      ],
+      "2d59636310ce6691e1570efbcf51450818c91779": [
+        0,
+        0,
+        0
+      ],
+      "77a28a3f85f6aaf6f0788dbf200e5ec6e18cd4e1": [
+        0,
+        0,
+        0
+      ],
+      "f9d29adcc14c7158982f31a51f849238f267f109": [
+        0,
+        0,
+        0
+      ],
+      "83612ebc8c4c64a18296c0dee2f369aa5428f5f8": [
+        0,
+        0,
+        0
+      ],
+      "b77a727db76d7196d29815ea7ddd31e554cc033c": [
+        0,
+        0,
+        1
+      ],
+      "3cd723c72a8601ea40bf8389bd6a1802541517e1": [
+        0,
+        0,
+        0
+      ],
+      "57b743ee86f19df9b634cc6a8f0488ba7b86a3d3": [
+        0,
+        0,
+        0
+      ],
+      "de425ed869760a17e81ac8256e883422b454311c": [
+        0,
+        0,
+        0
+      ],
+      "71948bb5514e893be1e70f64e0cf1ece6046b344": [
+        0,
+        0,
+        0
+      ],
+      "4b9bab5813c7c5f7d6e39b34c1db3676005d2c8a": [
+        0,
+        0,
+        0
+      ],
+      "526e3d52f6243e5d76bb44ab9006c94cf209ac5c": [
+        0,
+        0,
+        0
+      ],
+      "c4b2902da299995ed9cc83ec5d051bcc929b5590": [
+        0,
+        0,
+        0
+      ],
+      "b5e76ea848ab0be765c066a15f2f8c948bfc9137": [
+        0,
+        0,
+        0
+      ],
+      "eb9321dfc9082316a4ebf3f7fba40e12d0955487": [
+        0,
+        0,
+        0
+      ],
+      "01cdd138307082a54d9ec7be91d4172edd0014ba": [
+        0,
+        0,
+        0
+      ],
+      "00fbedc1cc3db8bfc0d7a3cec1e658d7a313c30c": [
+        0,
+        1,
+        1
+      ],
+      "ecf8c8901de06544ba53e4d49cfd420456ff325d": [
+        0,
+        0,
+        0
+      ],
+      "664ec493ec1f9e336f1a88da22b871592ce3879f": [
+        0,
+        0,
+        1
+      ],
+      "4798162287fb2b56c0ff25c91e8b4da9a90d4ce7": [
+        0,
+        0,
+        1
+      ],
+      "1eaf60201f80e0291ae198391a01632bb6bfe501": [
+        0,
+        0,
+        0
+      ],
+      "ffb55ae4799600595ece1cc7e35c8afe2ab12a7a": [
+        0,
+        0,
+        0
+      ],
+      "049b8836305a3967b60921eca872d847706eda97": [
+        0,
+        0,
+        0
+      ],
+      "906c3bb853b75e881cfe10d496c82d7991a53aea": [
+        0,
+        0,
+        0
+      ],
+      "d7560c0e150e455551276d62246875e0405e59d0": [
+        0,
+        1,
+        1
+      ],
+      "459bfcfd62dc54426a9afa7499f3a680d49c5b24": [
+        0,
+        1,
+        1
+      ],
+      "63e8dadc10837c836421559b279a4fea357a80e6": [
+        0,
+        0,
+        0
+      ],
+      "569286456ee9ea201dcbaa3a81b4d60c0b9a1aeb": [
+        0,
+        0,
+        0
+      ],
+      "8782b4962291eb43f1a468dfa5fd9d34bb1d5c84": [
+        1,
+        1,
+        1
+      ],
+      "2eb13925cd8aba80fd9ab5612a99d4c1044a13d8": [
+        0,
+        0,
+        0
+      ],
+      "9559b5ab77360341066ef12072c5ada7ea6937b6": [
+        0,
+        0,
+        0
+      ],
+      "0f426e5d17c8c5d9917315e4c7cac42f8f10baaf": [
+        0,
+        0,
+        0
+      ],
+      "c96053634d9feee8fc7415ccf3f4e8a610657d88": [
+        0,
+        0,
+        0
+      ],
+      "91a978640a71ece21d348ec3611d58575ba71d0f": [
+        0,
+        0,
+        0
+      ],
+      "6e0438551d652ddd663f5b1cceab7f4d3806f2fd": [
+        0,
+        0,
+        0
+      ],
+      "545881ba832709c0baac95660f369fea164c2e68": [
+        0,
+        0,
+        0
+      ],
+      "33c7ffd87ddd226144685f0af24dde0ccd348a3e": [
+        0,
+        0,
+        0
+      ],
+      "56db0a7050bd08b7353e43cf38750fa0d253b42e": [
+        0,
+        0,
+        0
+      ],
+      "e063fc9f11d66fe1089281d94dd4e129eb7a8565": [
+        1,
+        1,
+        2
+      ],
+      "affb44c017f8eb0c98863b8488e31f56929b063e": [
+        0,
+        1,
+        1
+      ],
+      "529d0ab39973d4a847e8ca94ea9f3eeb6eb2a40c": [
+        0,
+        0,
+        0
+      ],
+      "eb5ce2327ba06a0f29a80c1301c07e1cbf2961da": [
+        0,
+        0,
+        0
+      ],
+      "4841b1a9abe09d1e68f7b79b8d722b946d17d3b3": [
+        0,
+        0,
+        0
+      ],
+      "a3da72dacca650b621cc22cb6b2b7ac19f6d563e": [
+        0,
+        0,
+        0
+      ],
+      "cae27d55ee8bb2f31f532b2a996fc22516d0239b": [
+        0,
+        0,
+        0
+      ],
+      "5e797cd4816e1ad998e77454eb7becd830b5144c": [
+        0,
+        0,
+        0
+      ],
+      "1ebeb1b31d9ec8644d54c76bba40f62fe7124330": [
+        0,
+        0,
+        0
+      ],
+      "0e8bbd6bd3720a98bdb9e099c1f47262fbed8d55": [
+        0,
+        0,
+        0
+      ],
+      "94985301c330feda6055230ffe3c514cb61ab151": [
+        0,
+        0,
+        0
+      ],
+      "7dcbe99ca6ddd3909739e535a062312fe4dd094f": [
+        0,
+        0,
+        0
+      ],
+      "c429995c09299296458cc316a0c1afd7b84e96ee": [
+        0,
+        0,
+        0
+      ],
+      "65cb7b0ed220348479616c0384ad491d22c4b446": [
+        0,
+        0,
+        0
+      ],
+      "370babd6d667457992601f9e71535d1e45a57a67": [
+        0,
+        0,
+        0
+      ],
+      "4c12f9acfeed19ba07297ae66df963bbf1011021": [
+        0,
+        1,
+        1
+      ],
+      "d7e25659f8b83bb40ff20290c715445eaea9d5a1": [
+        0,
+        0,
+        0
+      ],
+      "3c5d850947ff529ad3b0e1b72389009dd5fd3c8d": [
+        0,
+        0,
+        0
+      ],
+      "d26768e3715eb320c177cd448fbe529a92a2c1a9": [
+        0,
+        0,
+        0
+      ],
+      "303048334f6f153932dca05241de6265aea67389": [
+        0,
+        0,
+        0
+      ],
+      "d0ece718452caa4b8b7ad83927060810aa6c1002": [
+        0,
+        0,
+        0
+      ],
+      "3f35b697a119f626a5923115cd9bed44f72eab60": [
+        0,
+        0,
+        0
+      ],
+      "b8508ab771a9f8297198d17d3d29005c191700d9": [
+        0,
+        0,
+        0
+      ]
+    },
+    "counts": {
+      "0": 2468,
+      "1": 317,
+      "2": 36,
+      "3": 8,
+      "5": 6
+    },
+    "mean": 0.1562610229276896,
+    "max": 5,
+    "n_unknown": 0
+  },
+  "one_line_result": "method c1: 3 aggregations + 10 shuffled from 945 of 946 build papers (targets under `group_tight` in bins 33-64,65-128,129-256,257-512 of the build part; 1 without false lists, 0 with a list from the build + tune pool; false lists drawn from the build part only; leakage share of the build texts over the 5274 tune + test papers 0.160); mean natural norm 145.93. Split-half cosine of the mean vector: real 0.60, shuffled 0.00.",
+  "result_sentences": [
+    "Vectors of method `c1` were built from 945 of 946 build papers (targets under `group_tight` in bins 33-64,65-128,129-256,257-512 of the build part; 1 skipped without false lists, 0 with fewer than usual, 0 with a list from the build + tune pool, 0 tokenisation fallbacks): aggregations ['mean', 'median', 'pca'] plus 10 label-shuffled controls, every vector stored at unit length with its natural norm in manifest.csv.",
+    "The false lists drawn from the build part only (build_pool) are recorded in build_false_lists.jsonl; leakage share of the build texts over the 5274 tune + test papers 0.160. The false lists lie on average 0.16 citation bins from their paper's own bin (at most 5; lists per distance {'0': 2468, '1': 317, '2': 36, '3': 8, '5': 6}). No wmean vector was built.",
+    "States of 766 tune papers (on their team items' lists) were kept for the separation check. Split-half cosine of the mean vector: real 0.60, shuffled 0.00."
+  ]
+}
