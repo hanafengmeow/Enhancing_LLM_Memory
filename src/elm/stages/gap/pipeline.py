@@ -23,7 +23,7 @@ from tqdm import tqdm
 
 from ...authorship.papers import load_candidate_papers
 from ...authorship.questions.open import open_messages, true_list_text
-from ...common import runs
+from ...common import runs, upstream
 from ...common.config import ConfigError, load_config, model_spec, prompt_path
 from ...common.files import nan_to_none, read_jsonl, sha256_file
 from ...llm.chat import render_chat
@@ -53,7 +53,7 @@ def run_candidates(model: str | None = None, tag: str | None = None, run_dir: st
         raise ConfigError("the candidates path needs the filter run whose open answers give the model's own first "
                           "name: --filter-run filter/<run id> (or filter_run: in the experiment file)")
     spec, smoke = model_spec(model), limit is not None
-    filter_dir = runs.check_upstream(filter_run, spec["name"], smoke)
+    filter_dir = upstream.check_upstream(filter_run, spec["name"], smoke)
     own = load_own_first_names(filter_dir)
     candidates = load_candidates()
     if not candidates:
@@ -138,7 +138,7 @@ def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | Non
     spec, smoke = model_spec(model), limit is not None
     split_df, card = require_split(split_tag, spec["name"], smoke)
     answers_run = answers_run or card["source_run"]
-    answers_dir = runs.check_upstream(answers_run, spec["name"], smoke)
+    answers_dir = upstream.check_upstream(answers_run, spec["name"], smoke)
     print(f"using split {split_tag}:\n{summary(split_df)}")
     papers, answers = papers_for(split_df[split_df["split"].isin(list(splits))], answers_run)
     papers = limit_per_split(papers, limit)

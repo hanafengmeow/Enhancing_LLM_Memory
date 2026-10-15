@@ -23,7 +23,7 @@ from pathlib import Path
 
 import torch
 
-from ...common import runs
+from ...common import runs, upstream
 from ...llm.hooks import DEFAULT_MODE, Steer, mode_name
 from ..vectors.results import REAL, SHUFFLED, load_vectors, natural_norms, typical_norms
 from .results import BASELINE, MINUS, PLUS, SETTING_KEYS, SIGNS, alpha_label, cell_name  # noqa: F401  (alpha_label: kept importable from here)
@@ -248,7 +248,7 @@ def load_directions(vectors_runs: list[str], model: str | None, smoke: bool, ref
     vectors: dict[tuple, torch.Tensor] = {}
     dirs: dict[str, Path] = {}
     for run in vectors_runs:
-        run_dir = runs.check_upstream(run, model, smoke)
+        run_dir = upstream.check_upstream(run, model, smoke)
         for v in load_vectors(run_dir):
             if v["kind"] not in (REAL, SHUFFLED):
                 continue

@@ -27,7 +27,7 @@ from ...authorship.metrics.panel import CUT_OFF, PREAMBLE, REFUSAL
 from ...authorship.metrics.recall import Scorer
 from ...authorship.names import author_keys
 from ...authorship.papers import load_candidate_papers
-from ...common import runs
+from ...common import runs, upstream
 from ...common.config import ConfigError, load_config
 from ..label.results import GROUP_COLUMN, TARGET, TIGHT, load_labels
 from ..label.results import GROUP_COLUMNS as LABEL_GROUP_COLUMNS
@@ -219,7 +219,7 @@ def proxy_check(steer_dir: Path, paper_rows: pd.DataFrame, rule: dict | None) ->
     ref, score_ref = runs.run_ref(steer_dir), load_from_run(steer_dir)
     if not score_ref:
         raise runs.UpstreamError(f"the proxy check needs a steer run that continued a score run (from_run); {ref} continued none")
-    score_dir = runs.check_upstream(score_ref, None)
+    score_dir = upstream.check_upstream(score_ref, None)
     if run_mode(score_dir) != SCORE:
         raise runs.UpstreamError(f"the proxy check needs a score run; {score_ref} is of mode {run_mode(score_dir)!r}")
     rows = paper_rows[paper_rows["run"] == ref]
@@ -241,8 +241,8 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
         raise ConfigError(f"the proxy check takes exactly one steer run (the proxy answers run), not {len(steer_runs)}")
     if prereg:
         load_prereg(prereg)                    # exists and holds no TODO: the test is not evaluated before the rule is written
-    label_dir = runs.check_upstream(label_run, None)
-    steer_dirs = [runs.check_upstream(r, None) for r in steer_runs]
+    label_dir = upstream.check_upstream(label_run, None)
+    steer_dirs = [upstream.check_upstream(r, None) for r in steer_runs]
     split_df, split_card = require_split(split_tag)
     split_label = (split_card or {}).get("label_run")
     if split_label and runs.run_ref(runs.resolve_run(split_label)) != runs.run_ref(label_dir):

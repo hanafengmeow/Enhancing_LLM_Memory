@@ -29,7 +29,8 @@ from ...authorship.names import author_keys
 from ...authorship.papers import PAPERS_FILE
 from ...common.config import ConfigError, load_config, prepared_dir
 from ...common.files import sha256_file
-from ...common.runs import UpstreamError, check_upstream, read_run_card, today
+from ...common.runs import UpstreamError, read_run_card, today
+from ...common.upstream import check_upstream
 from ..filter.results import load_paper_groups
 from ..label.results import CONTROL, EXCLUDED, GROUP_COLUMN, GROUP_COLUMNS, GUARD, TARGET, load_labels
 from ..prepare.results import load_mc_team, mc_team_file

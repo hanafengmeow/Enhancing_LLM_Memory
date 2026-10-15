@@ -14,7 +14,7 @@ paths:
 | data/runs/<stage>/<run_id>/ | every result | written once, never edited; new settings → new run |
 | data/runs/vectors/<method>/<run_id>/ | vector runs, grouped by method | same |
 | data/cache/ | resume caches | deletable; never a result |
-| data/INDEX.md | one line per run | rebuilt in full from the run.json files by common/runs.py; never edited by hand |
+| data/INDEX.md | one line per run | rebuilt in full from the run.json files by common/index.py; never edited by hand |
 
 ## Run folders
 - run_id = <date>_<model>_<tag>, e.g. 2026-10-12_qwen3-32b_cluster-open. A comparison run: <date>_compare-<name>.

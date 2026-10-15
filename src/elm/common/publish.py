@@ -10,7 +10,7 @@ lives in the home folder; every job writes its run folders there. Two calls (scr
                            in data/INDEX.md is solved by rebuilding it), push; if only the push failed: "not pushed".
 
 A run that is not complete is never committed (``unfinished`` lists them for job.sh). A file over MAX_FILE_BYTES
-never goes to git (GitHub refuses files over 100 MB): the run's not_in_git.txt lists it, and runs.check_upstream
+never goes to git (GitHub refuses files over 100 MB): the run's not_in_git.txt lists it, and upstream.check_upstream
 refuses the run where it is missing. Commits and pushes stay under PUSH_PART_BYTES each (GitHub refuses a push over
 2 GB), every run.json in the last commit. A lock folder in .git/ keeps two jobs from running git at once; an
 unfinished rebase or a left .git/index.lock is refused. git never prompts (GIT_TERMINAL_PROMPT=0, GIT_EDITOR=true).
@@ -27,12 +27,13 @@ from pathlib import Path
 
 from .git_cli import (BRANCH, PUSH_PART_BYTES, REMOTE, GitError, check_clone_state, commit, git, git_paths,
                       is_pushed, operation_in_progress, push_in_parts, repo_lock, tracked_changes)
-from .runs import NOT_IN_GIT_FILE, RUN_CARD, read_run_card, write_not_in_git
+from .runs import RUN_CARD, is_finished, read_run_card
+from .upstream import NOT_IN_GIT_FILE, write_not_in_git
 
 PublishError = GitError   # a git step failed or the clone cannot be published as it is; nothing was pushed
 
 RUNS_PATH = "data/runs"                      # where run folders live, relative to the repository
-INDEX_PATH = "data/INDEX.md"                 # rebuilt in full from the run cards (runs.rebuild_index)
+INDEX_PATH = "data/INDEX.md"                 # rebuilt in full from the run cards (index.rebuild_index)
 MAX_FILE_BYTES = 95_000_000                  # GitHub refuses files over 100 MB
 WARN_FILE_BYTES = 50_000_000                 # ... and warns about files over 50 MB
 SYNC_ATTEMPTS = 3                            # fetch, rebase, push; again when someone pushed in between
@@ -52,11 +53,6 @@ def run_dir_of(repo: Path, rel: str) -> Path | None:
     return None
 
 
-def is_complete(run_dir: Path) -> bool:
-    card = read_run_card(run_dir)
-    return bool(card) and card.get("status") == "complete"
-
-
 def job_run_dirs(repo: Path, refs: Iterable[str]) -> tuple[list[Path], list[tuple[str, str]]]:
     """The complete run folders among ``refs`` and, for the others, ``(ref, why it is left out)``."""
     root = (repo / RUNS_PATH).resolve()
@@ -65,7 +61,7 @@ def job_run_dirs(repo: Path, refs: Iterable[str]) -> tuple[list[Path], list[tupl
         d = (root / ref).resolve()
         if root not in d.parents or not d.is_dir():
             skipped.append((ref, "no such run folder under data/runs/"))
-        elif not is_complete(d):
+        elif not is_finished(d):
             skipped.append((ref, f"not complete (status {(read_run_card(d) or {}).get('status')!r})"))
         else:
             run_dirs.append(d)
@@ -271,7 +267,7 @@ def sync(repo: str | Path, rebuild_index: Callable[[], object], max_bytes: int =
                                + (" ..." if len(code) > 10 else "") + ". Nothing was changed. On the laptop, commit or "
                                "stash them first; on the cluster code is never edited: git restore <file>")
         changed = changed_run_dirs(repo)
-        run_dirs = [d for d in changed if is_complete(d)]
+        run_dirs = [d for d in changed if is_finished(d)]
         root = (repo / RUNS_PATH).resolve()
         skipped = [(d.relative_to(root).as_posix(), "not complete") for d in changed if d not in run_dirs]
         added, too_big = stage(repo, run_dirs, max_bytes)

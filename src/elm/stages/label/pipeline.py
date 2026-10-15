@@ -17,7 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 from ...authorship.papers import PAPERS_FILE
-from ...common import runs
+from ...common import runs, upstream
 from ...common.config import prepared_dir
 from .coauthor import coauthor_summary
 from .margins import NO_MARGINS, paper_margins
@@ -116,9 +116,9 @@ def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | N
     A gap run that covers none of the labelled papers stops the run; the coverage is recorded in
     ``checks.gap_coverage``. ``papers`` and ``rules`` default to the prepared papers and base.yaml -> label.
     Returns the run folder."""
-    filter_dir = runs.check_upstream(filter_run, None)
+    filter_dir = upstream.check_upstream(filter_run, None)
     model = str(runs.read_run_card(filter_dir).get("model") or "")
-    gap_dir = runs.check_upstream(gap_run, model or None) if gap_run else None
+    gap_dir = upstream.check_upstream(gap_run, model or None) if gap_run else None
     if gap_dir is not None:
         check_gap_filter_run(gap_dir, filter_dir)
     rules = rules or load_rules()
@@ -146,8 +146,8 @@ def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | N
     checks["gap_coverage"] = coverage
     run_dir.mkdir(parents=True, exist_ok=True)
     df[list(LABEL_COLUMNS)].to_csv(run_dir / LABELS_FILE, index=False)
-    upstream = [runs.run_ref(filter_dir)] + ([runs.run_ref(gap_dir)] if gap_dir else [])
-    settings = {"step": STAGE, "filter_run": upstream[0], "gap_run": upstream[1] if gap_dir else None, "rules": rules}
-    write_report(run_dir, df, checks, rules, model=model, upstream_runs=upstream, settings=settings)
+    upstream_refs = [runs.run_ref(filter_dir)] + ([runs.run_ref(gap_dir)] if gap_dir else [])
+    settings = {"step": STAGE, "filter_run": upstream_refs[0], "gap_run": upstream_refs[1] if gap_dir else None, "rules": rules}
+    write_report(run_dir, df, checks, rules, model=model, upstream_runs=upstream_refs, settings=settings)
     print(f"[label] {len(df)} papers -> {run_dir}; checks_passed = {checks_passed(checks)}")
     return run_dir

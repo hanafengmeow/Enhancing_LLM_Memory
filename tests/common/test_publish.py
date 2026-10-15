@@ -1,63 +1,13 @@
 """Run results reach GitHub through git (elm.common.publish), on throwaway repositories: a bare "GitHub"
 remote, a "laptop" clone that pushes code and its own runs, and a "cluster" clone where jobs write runs."""
 
-import json
 import subprocess
 
 import pytest
 
-from elm.common import git_cli, publish, runs
+from elm.common import git_cli, publish, upstream
 
-
-def sh(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
-
-
-def identity(repo):
-    sh(repo, "config", "user.name", "Test User")
-    sh(repo, "config", "user.email", "test@example.com")
-
-
-def write_run(repo, ref, status="complete", files=None):
-    d = repo / "data" / "runs" / ref
-    d.mkdir(parents=True, exist_ok=True)
-    (d / "run.json").write_text(json.dumps({"run_id": d.name, "status": status}), encoding="utf-8")
-    for name, text in (files or {"results.jsonl": f"{ref}\n"}).items():
-        (d / name).write_text(text, encoding="utf-8")
-    return d
-
-
-def index_of(repo):
-    """The stand-in for runs.rebuild_index: one line per run folder of THIS clone."""
-    def rebuild():
-        root = repo / "data" / "runs"
-        rows = sorted(p.parent.relative_to(root).as_posix() for p in root.rglob("run.json")) if root.is_dir() else []
-        (repo / "data" / "INDEX.md").write_text("# runs\n" + "".join(f"- {r}\n" for r in rows), encoding="utf-8")
-    return rebuild
-
-
-@pytest.fixture()
-def repos(tmp_dir):
-    remote, laptop, cluster = tmp_dir / "github.git", tmp_dir / "laptop", tmp_dir / "cluster"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
-    subprocess.run(["git", "init", "-q", "-b", "main", str(laptop)], check=True)
-    identity(laptop)
-    (laptop / "src").mkdir()
-    (laptop / "src" / "code.py").write_text("VERSION = 1\n", encoding="utf-8")
-    (laptop / ".gitignore").write_text("data/runs/**/diffs_*.pt\n", encoding="utf-8")
-    write_run(laptop, "filter/2026-10-05_m_full")
-    index_of(laptop)()
-    sh(laptop, "add", "-A")
-    sh(laptop, "commit", "-q", "-m", "start")
-    sh(laptop, "remote", "add", "origin", str(remote))
-    sh(laptop, "push", "-q", "origin", "main")
-    subprocess.run(["git", "clone", "-q", str(remote), str(cluster)], check=True)
-    identity(cluster)
-    return remote, laptop, cluster
-
-
-def remote_files(remote):
-    return set(sh(remote, "ls-tree", "-r", "--name-only", "main").splitlines())
+from .conftest import index_of, remote_files, sh, write_run
 
 
 def no_jobs(repo):
@@ -214,7 +164,7 @@ def test_files_over_the_limit_never_reach_git_and_are_listed(repos):
     assert "data/runs/steer/2026-10-16_m_screen/scores.jsonl" not in files
     blob = sh(cluster, "hash-object", str(run / "scores.jsonl"))
     assert subprocess.run(["git", "-C", str(cluster), "cat-file", "-e", blob]).returncode != 0   # git kept no copy
-    assert runs.files_not_in_git(run) == {"scores.jsonl": "200"}
+    assert upstream.files_not_in_git(run) == {"scores.jsonl": "200"}
     assert "NOT IN GIT" in publish.describe(out) and "Not in git" in sh(remote, "log", "-1", "--format=%b", "main")
 
 

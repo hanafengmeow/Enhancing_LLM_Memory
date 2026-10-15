@@ -1,11 +1,4 @@
-"""Run folders: one folder per run, the same way for every stage.
-
-Layout (see data/README.md):
-
-    data/runs/<stage>/<run id>/             one run: run.json, README.md, result files
-    data/runs/vectors/<method>/<run id>/    vector runs, grouped by method
-    data/runs/<stage>/<date>_compare-<name>/   a comparison of several runs of one stage
-    data/INDEX.md                           one row per run
+"""Run folders: one folder per run, the same way for every stage (the layout: common/config.py and .claude/rules/data.md).
 
 Run id = ``<date>_<model>_<tag>``, for example ``2026-10-05_qwen3-32b_full``.
 The same date, model and tag give the same folder, so running the same
@@ -14,8 +7,8 @@ configuration: ``check_settings`` refuses, and the user picks a new tag.
 
 A run is named elsewhere by its reference ``<stage>/<run id>`` (vectors:
 ``vectors/<method>/<run id>``), never by a path; ``resolve_run`` finds the folder
-and ``check_upstream`` checks it before a stage uses it. data/INDEX.md is rebuilt
-in full from every run.json whenever a run card is written.
+and upstream.check_upstream checks it before a stage uses it. data/INDEX.md is rebuilt
+in full from every run.json whenever a run card is written (index.py).
 
 A finished run (``status: complete`` in the run.json of a folder under data/runs/) is never
 rewritten: ``check_settings`` and ``write_run_card`` refuse with ``FinishedRunError``. A copy of
@@ -40,25 +33,14 @@ from pathlib import Path
 from . import claims
 from .config import ROOT, ConfigError, path, runs_dir
 from .files import sha256_file, write_text_atomic
-from .git_cli import tracked_files
 from .provenance import COMMIT_ENV, SEGMENT_KEYS, environment_info, git_info, output_changes
 
 RUN_CARD = "run.json"
-INDEX_FILE = "INDEX.md"
-NOT_IN_GIT_FILE = "not_in_git.txt"   # a run's files too big for git (common/publish.py writes it, check_upstream reads it)
-NOT_IN_GIT_HEADER = ("# Files of this run that are not in git (GitHub refuses files over 100 MB). They are in the\n"
-                     "# cluster's clone; runs.check_upstream refuses this run wherever one of them is missing.\n")
+# The values of run.json ``status``: started (being written), partial (stopped short), complete (never rewritten).
+STARTED, PARTIAL, COMPLETE = "started", "partial", "complete"
 RUN_DATE_ENV = "ELM_RUN_DATE"   # set by scripts/cluster/submit.sh: every task of a job array continues the same run
 JOB_RUNS_ENV = "ELM_JOB_RUNS"   # set by scripts/cluster/job.sh: a file listing the runs the job wrote (common/publish.py)
 CLAIMS_FOLDER = ("cache", "claims")   # under data/: the claims on runs being written (git-ignored, never a result)
-INDEX_HEADER = ("# Index of runs\n\n"
-                "One row per run, oldest first. The run folder holds `run.json` (all settings) and a\n"
-                "`README.md` that explains every file and column. Rebuilt in full from the run.json files\n"
-                "by `src/elm/common/runs.py` whenever a run card is written; never edit it by hand.\n"
-                "A run folder without a link is not in git: a run is committed only once it is complete,\n"
-                "so it is still being written or waits in the clone that wrote it.\n\n"
-                "| Date | Stage | Run folder | Model | Papers | Result in one line |\n"
-                "|------|-------|------------|-------|--------|--------------------|\n")
 
 
 class RunConfigError(RuntimeError):
@@ -100,11 +82,6 @@ def experiment_entry(experiment: str | Path | None) -> dict:
 def model_slug(model: str) -> str:
     """``"qwen/qwen3-32b"`` or ``"Qwen/Qwen3-32B"`` -> ``"qwen3-32b"``."""
     return model.split("/")[-1].lower().replace("_", "-")
-
-
-def slug(model_id: str) -> str:
-    """``"qwen/qwen3-8b"`` -> ``"qwen__qwen3-8b"`` (a folder-safe model id)."""
-    return model_id.replace("/", "__")
 
 
 def today() -> str:
@@ -178,36 +155,6 @@ def is_real_run(run_dir: str | Path) -> bool:
     return runs_root().resolve() in Path(run_dir).resolve().parents
 
 
-def check_upstream(ref: str | Path, model: str | None, smoke: bool = False) -> Path:
-    """The folder of an earlier run this run reads, after checking that it exists, is complete
-    (``status: complete`` in its run.json) and was made with the same model (``model``: a models.yaml
-    key; compared by model name, e.g. ``qwen/qwen3-32b`` and ``Qwen/Qwen3-32B`` are both qwen3-32b;
-    None: any model). A smoke test (``smoke=True``) only warns about another model. Raises
-    UpstreamError otherwise."""
-    run_dir = resolve_run(ref)
-    card = read_run_card(run_dir)
-    problem = None
-    if not run_dir.is_dir() or card is None:
-        problem = f"upstream run {ref} does not exist ({run_dir})"
-    elif card.get("status") != "complete":
-        problem = f"upstream run {ref} is not complete (status: {card.get('status')!r})"
-    elif missing := [f for f in files_not_in_git(run_dir) if not (run_dir / f).exists()]:
-        problem = (f"upstream run {ref} has files that are not in git (too big for GitHub) and are missing here: "
-                   f"{', '.join(missing)}; copy them from the cluster's clone (docs/cluster.md e)")
-    elif model is not None and model_slug(str(card.get("model", ""))) != model_slug(model):
-        msg = f"upstream run {ref} was made with {card.get('model')!r}, this run uses {model!r}"
-        if not smoke:
-            problem = msg
-        else:
-            print(f"WARNING: {msg} (smoke test: continuing)")
-    if problem:
-        print(f"WARNING: {problem}. Stopping.")
-        raise UpstreamError(problem)
-    if card.get("backend") == "openrouter":
-        print(f"WARNING: upstream run {ref} comes from OpenRouter, not the original weights (see experiments.md)")
-    return run_dir
-
-
 # ── run card (run.json) ──────────────────────────────────────────────────────
 
 def read_run_card(run_dir: str | Path) -> dict | None:
@@ -218,7 +165,7 @@ def read_run_card(run_dir: str | Path) -> dict | None:
 def is_finished(run_dir: str | Path) -> bool:
     """True when the folder's run.json says ``status: complete``."""
     card = read_run_card(run_dir)
-    return bool(card) and card.get("status") == "complete"
+    return bool(card) and card.get("status") == COMPLETE
 
 
 def check_not_finished(run_dir: str | Path) -> None:
@@ -321,6 +268,7 @@ def write_run_card(run_dir: str | Path, **fields) -> dict:
     card["updated"] = now
     write_text_atomic(run_dir / RUN_CARD, json.dumps(card, indent=2, ensure_ascii=False) + "\n")
     if is_real_run(run_dir):
+        from .index import rebuild_index   # index.py reads the run cards through this module
         rebuild_index()
         note_job_run(run_dir)
     return card
@@ -350,46 +298,3 @@ def note_job_run(run_dir: str | Path) -> None:
         f.parent.mkdir(parents=True, exist_ok=True)
         with open(f, "a", encoding="utf-8") as out:
             out.write(ref + "\n")
-
-
-# ── data/INDEX.md ────────────────────────────────────────────────────────────
-
-def rebuild_index() -> Path:
-    """Write data/INDEX.md from every run.json under data/runs/: one row per run, sorted by date,
-    stage and run id. Nothing is appended; the file is always rebuilt in full. A run whose run.json is not
-    in git's index (being written, or finished and not committed yet) gets no link, since its folder is not
-    on GitHub, and says so with its status; publish stages a run before it rebuilds the index, so the
-    committed copy links every run it holds. Outside a git repository every run is linked."""
-    data, root = path("data"), runs_root()
-    tracked = tracked_files(data, root.relative_to(data).as_posix()) if root.is_dir() else None
-    rows = []
-    for card_file in sorted(root.rglob(RUN_CARD)) if root.is_dir() else []:
-        run_dir = card_file.parent
-        card = json.loads(card_file.read_text(encoding="utf-8"))
-        stage = run_dir.relative_to(root).parts[0]
-        rel = run_dir.relative_to(data).as_posix()
-        result = str(card.get("one_line_result") or "(not summarised yet)").replace("|", "/")
-        n_papers = card.get("n_papers")
-        in_git = tracked is None or card_file.relative_to(data).as_posix() in tracked
-        folder = f"[{run_dir.name}]({rel}/)" if in_git else f"{run_dir.name} (not in git; status {card.get('status')})"
-        rows.append((str(card.get("date", "")), stage, run_dir.name,
-                     f"| {card.get('date', '')} | {stage} | {folder} | {card.get('model', '')} | "
-                     f"{'' if n_papers is None else n_papers} | {result} |"))
-    index = data / INDEX_FILE
-    write_text_atomic(index, INDEX_HEADER + "".join(r[-1] + "\n" for r in sorted(rows)))
-    return index
-
-
-def files_not_in_git(run_dir: str | Path) -> dict[str, str]:
-    """``{file relative to the run folder: bytes}`` of the run's not_in_git.txt (empty without one)."""
-    f = Path(run_dir) / NOT_IN_GIT_FILE
-    lines = f.read_text(encoding="utf-8").splitlines() if f.exists() else []
-    return dict((ln.split("\t") + [""])[:2] for ln in lines if ln.strip() and not ln.startswith("#"))
-
-
-def write_not_in_git(run_dir: str | Path, entries: list[tuple[str, int]]) -> Path:
-    """Add (file relative to the run folder, bytes) entries to the run's not_in_git.txt; returns the file."""
-    f = Path(run_dir) / NOT_IN_GIT_FILE
-    known = {**files_not_in_git(run_dir), **{name: str(n) for name, n in entries}}
-    write_text_atomic(f, NOT_IN_GIT_HEADER + "".join(f"{k}\t{v}\n" for k, v in sorted(known.items())))
-    return f

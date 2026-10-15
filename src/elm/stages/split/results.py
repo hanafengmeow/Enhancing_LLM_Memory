@@ -12,7 +12,8 @@ import pandas as pd
 from ...authorship.papers import load_candidate_papers
 from ...common.config import splits_dir
 from ...common.files import spaced_indexes
-from ...common.runs import UpstreamError, check_upstream
+from ...common.runs import UpstreamError
+from ...common.upstream import check_upstream
 from ..filter.results import load_open_answers
 
 SPLIT_FILE = "split.csv"

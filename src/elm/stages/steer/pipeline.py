@@ -28,7 +28,7 @@ from tqdm import tqdm
 
 from ...authorship.papers import load_candidate_papers
 from ...authorship.questions.open import open_messages
-from ...common import runs
+from ...common import runs, upstream
 from ...common.config import ConfigError, load_config, model_spec
 from ...common.files import nan_to_none, read_jsonl_resume, sha256_file, spaced_indexes
 from ...llm.chat import render_chat
@@ -78,7 +78,7 @@ def base_settings(from_run: str | Path | None, model: str | None, smoke: bool, t
     their best z within the cell, no bar, no cap on settings: the first-name run of screen B)."""
     if not from_run:
         return None
-    run_dir = runs.check_upstream(from_run, model, smoke)
+    run_dir = upstream.check_upstream(from_run, model, smoke)
     kept = load_kept_settings(run_dir)
     if top_cells:
         rule = {"rule": TOP, "metric": kept["metric"], "top_cells": int(top_cells), "top_settings": None,
@@ -171,7 +171,7 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
     candidates = load_candidates() if mode == SCORE else None
     if mode == SCORE and not candidates:
         raise runs.UpstreamError("data/prepared/candidates.jsonl is empty: build the team items first")
-    own = own_first_names(runs.check_upstream(filter_run, spec["name"], smoke) if filter_run else None)
+    own = own_first_names(upstream.check_upstream(filter_run, spec["name"], smoke) if filter_run else None)
     print(f"[steer] mode {mode}: {len(settings)} settings ({sum(not s.is_control for s in settings)} real) x {len(chosen)} papers "
           f"-> {len(settings) * len(chosen)} measurements, plus the baseline")
 
@@ -187,9 +187,9 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
                      "keep": keep, "split_sha256": sha256_file(split_file(split_tag))}
     runs.check_settings(run_dir, settings_card)
     if not runs.read_run_card(run_dir):
-        upstream = [*directions.runs_used.values(), *([from_run] if from_run else []), *([filter_run] if filter_run else [])]
+        upstream_refs = [*directions.runs_used.values(), *([from_run] if from_run else []), *([filter_run] if filter_run else [])]
         runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings_card, status="started",
-                            upstream_runs=upstream, split_name=split_tag, **runs.experiment_entry(experiment))
+                            upstream_runs=upstream_refs, split_name=split_tag, **runs.experiment_entry(experiment))
     (run_dir / GRID_FILE).write_text(json.dumps([baseline_dict(), *[s.to_dict() for s in settings]], indent=1), encoding="utf-8")
 
     max_new = int(scfg["max_new_tokens_first_name"]) if mode == FIRST_NAME else int(cfg["model"]["max_new_tokens"])

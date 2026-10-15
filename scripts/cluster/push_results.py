@@ -15,7 +15,7 @@ import os
 import signal
 import sys
 
-from elm.common import publish, runs
+from elm.common import index, publish, runs
 from elm.common.config import ROOT
 
 
@@ -37,9 +37,9 @@ def main() -> int:
     signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     try:
         if a.job:
-            out = publish.publish_job(ROOT, publish.job_refs(a.runs_file), runs.rebuild_index, label=a.label)
+            out = publish.publish_job(ROOT, publish.job_refs(a.runs_file), index.rebuild_index, label=a.label)
         else:
-            out = publish.sync(ROOT, runs.rebuild_index)
+            out = publish.sync(ROOT, index.rebuild_index)
     except publish.PublishError as e:
         print(f"push_results: {e}", file=sys.stderr)
         return 1

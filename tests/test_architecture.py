@@ -44,6 +44,12 @@ ALLOWED = {
 SOFT_LINES, HARD_LINES, SOFT_FILES = 300, 1000, 10
 # Files allowed past the hard limit, with the reason. Empty: no file is that long.
 LONG_FILES_ALLOWED: dict[str, str] = {}
+# Folders allowed past the soft file limit, with the reason (done.md: a new warning is split away or explained here).
+BIG_FOLDERS_ALLOWED = {
+    "src/elm/common": "11 files since runs.py was split into runs, upstream and index (2026-10-14); moving git_cli.py and "
+                      "publish.py (the cluster's git workflow) into common/publishing/ waits for the user's OK",
+    "tests/common": "the mirror of src/elm/common, plus conftest.py",
+}
 FORBIDDEN_NAMES = {"utils.py", "helpers.py", "misc.py", "common2.py"}
 NUMBERED = re.compile(r"(^\d)|(step\d)", re.IGNORECASE)
 
@@ -198,7 +204,7 @@ def test_file_and_folder_sizes():
             if not d.is_dir() or "__pycache__" in d.parts or any(part.startswith(".") for part in d.relative_to(root).parts):
                 continue
             n = sum(1 for p in d.iterdir() if p.is_file() and p.suffix != ".pyc")
-            if n > SOFT_FILES:
+            if n > SOFT_FILES and d.relative_to(ROOT).as_posix() not in BIG_FOLDERS_ALLOWED:
                 soft.append(f"{d.relative_to(ROOT)}/: {n} files (soft limit {SOFT_FILES})")
     for msg in soft:
         warnings.warn(msg, ArchitectureWarning)

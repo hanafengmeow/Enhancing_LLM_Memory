@@ -1,0 +1,39 @@
+"""The runs a stage reads, and the files of a run that are not in git (elm.common.upstream)."""
+
+import pytest
+
+from elm.common import runs, upstream
+
+
+def test_check_upstream(tmp, monkeypatch, capsys):
+    monkeypatch.setattr(runs, "path", lambda key: tmp)
+    run = tmp / "runs" / "filter" / "2026-10-05_qwen3-32b_full"
+    run.mkdir(parents=True)
+    with pytest.raises(runs.UpstreamError, match="does not exist"):
+        upstream.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-32b")     # no run.json yet
+    (run / runs.RUN_CARD).write_text('{"model": "qwen/qwen3-32b", "status": "partial", "backend": "openrouter"}')
+    with pytest.raises(runs.UpstreamError, match="not complete"):
+        upstream.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-32b")
+    (run / runs.RUN_CARD).write_text('{"model": "qwen/qwen3-32b", "status": "complete", "backend": "openrouter"}')
+    assert upstream.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-32b") == run
+    assert "comes from OpenRouter" in capsys.readouterr().out
+    with pytest.raises(runs.UpstreamError, match="made with"):
+        upstream.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-8b")
+    assert upstream.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-0.6b", smoke=True) == run
+    assert "smoke test: continuing" in capsys.readouterr().out
+
+
+def test_check_upstream_refuses_a_run_whose_big_files_did_not_come_with_it(tmp, monkeypatch):
+    monkeypatch.setattr(runs, "path", lambda key: tmp)
+    run = tmp / "runs" / "gap" / "2026-10-16_m_cand"
+    run.mkdir(parents=True)
+    runs.write_run_card(run, model="Qwen/Qwen3-32B", status="complete")
+    upstream.write_not_in_git(run, [("candidate_logp.jsonl", 160_000_000)])
+    upstream.write_not_in_git(run, [("extra.jsonl", 120_000_000)])          # entries are merged, not replaced
+    assert upstream.files_not_in_git(run) == {"candidate_logp.jsonl": "160000000", "extra.jsonl": "120000000"}
+    with pytest.raises(runs.UpstreamError, match="not in git.*candidate_logp.jsonl"):
+        upstream.check_upstream(run, "qwen3-32b")                            # the laptop after git pull
+    for name in ("candidate_logp.jsonl", "extra.jsonl"):
+        (run / name).write_text("{}\n", encoding="utf-8")                # copied from the cluster
+    assert upstream.check_upstream(run, "qwen3-32b") == run
+    assert not list(run.glob(".*.tmp")) and not list(tmp.glob(".*.tmp"))   # atomic writes leave nothing behind

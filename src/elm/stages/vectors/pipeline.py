@@ -24,7 +24,7 @@ from pathlib import Path
 import pandas as pd
 
 from ...authorship.papers import load_candidate_papers
-from ...common import runs
+from ...common import runs, upstream
 from ...common.config import load_config, model_spec
 from ...common.files import sha256_file, spaced_indexes, write_jsonl
 from ..label.results import CONTROL, STRONG, TARGET, load_labels
@@ -86,8 +86,8 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     if "part" not in split_df.columns:
         raise runs.UpstreamError(f"split {split_tag!r} is not a split from a label run (no part column); plan v3 needs one")
     label_run = label_run or card.get("label_run") or card["source_run"]
-    label_dir = runs.check_upstream(label_run, spec["name"], smoke)
-    others = [(ref, load_vectors(runs.check_upstream(ref, spec["name"], smoke))) for ref in (compare_runs or [])]
+    label_dir = upstream.check_upstream(label_run, spec["name"], smoke)
+    others = [(ref, load_vectors(upstream.check_upstream(ref, spec["name"], smoke))) for ref in (compare_runs or [])]
     items = load_mc_team()
     if not items:
         raise runs.UpstreamError("data/prepared/mc_team.jsonl is empty: build the team items first (scripts/prepare/build_team_items.py)")

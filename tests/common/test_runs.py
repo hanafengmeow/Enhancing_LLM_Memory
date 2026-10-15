@@ -1,20 +1,14 @@
-"""Run folders, run cards, the finished-run guard and the index (elm.common.runs)."""
+"""Run folders, run cards, the finished-run guard, the code-commit and claim checks (elm.common.runs)."""
 
 import json
 import os
 import subprocess
-import tempfile
-from pathlib import Path
 
 import pytest
 
 from elm.common import claims, provenance, runs
 
-
-@pytest.fixture()
-def tmp():
-    with tempfile.TemporaryDirectory(dir=Path(__file__).parent, prefix=".tmp_runs_") as d:
-        yield Path(d)
+from .conftest import git_repo, sh
 
 
 def test_run_id_and_model_slug():
@@ -30,11 +24,6 @@ def test_default_tag():
     for bad in (0, -1):                                                 # 0 never means "every paper"
         with pytest.raises(ConfigError, match="at least 1"):
             runs.default_tag(bad)
-
-
-def test_slug():
-    assert runs.slug("qwen/qwen3-8b") == "qwen__qwen3-8b"
-    assert runs.slug("Qwen/Qwen3-8B") == "Qwen__Qwen3-8B"
 
 
 def test_new_run_dir_is_the_same_folder_for_the_same_name(tmp, monkeypatch):
@@ -89,47 +78,6 @@ def test_check_settings(tmp):
     assert "b:" in str(e.value)
 
 
-def sh(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
-
-
-def git_repo(folder):
-    """A throwaway repository with an identity (no global configuration needed)."""
-    folder.mkdir(parents=True, exist_ok=True)
-    sh(folder, "init", "-q", "-b", "main")
-    sh(folder, "config", "user.name", "T")
-    sh(folder, "config", "user.email", "t@example.com")
-    return folder
-
-
-def test_index_is_rebuilt_from_every_run_card(tmp, monkeypatch):
-    monkeypatch.setattr(runs, "path", lambda key: tmp)
-    git_repo(tmp)                                                      # which runs git tracks decides their links
-    r1 = tmp / "runs" / "filter" / "2026-10-05_m_full"
-    r2 = tmp / "runs" / "filter" / "2026-10-04_m_smoke5"
-    r3 = tmp / "runs" / "vectors" / "caa" / "2026-10-06_m_full"
-    for r in (r1, r2, r3):
-        r.mkdir(parents=True)
-    runs.write_run_card(r1, date="2026-10-05", model="m", n_papers=10, one_line_result="first", status="complete")
-    runs.write_run_card(r2, date="2026-10-04", model="m", n_papers=5, one_line_result="a | b", status="started")
-    runs.write_run_card(r3, date="2026-10-06", model="m")               # not summarised yet
-    sh(tmp, "add", "runs/filter/2026-10-05_m_full/run.json", "runs/vectors/caa/2026-10-06_m_full/run.json")
-    runs.write_run_card(r3, one_line_result=None)                      # every card write rebuilds the index
-    index = tmp / runs.INDEX_FILE
-    rows = [ln for ln in index.read_text(encoding="utf-8").splitlines() if ln.startswith("| 20")]
-    assert len(rows) == 3 and rows[0].startswith("| 2026-10-04 | filter") and "first" in rows[1]
-    assert "[2026-10-05_m_full](runs/filter/2026-10-05_m_full/)" in rows[1]
-    assert "| vectors | [2026-10-06_m_full](runs/vectors/caa/2026-10-06_m_full/)" in rows[2]
-    assert "| filter | 2026-10-04_m_smoke5 (not in git; status started) |" in rows[0]   # no link to a folder GitHub lacks
-    assert "(not summarised yet)" in rows[2] and "a / b" in rows[0]   # a "|" would break the table
-    assert "without a link is not in git" in index.read_text(encoding="utf-8")
-    (tmp / runs.INDEX_FILE).write_text("edited by hand", encoding="utf-8")
-    lines = runs.rebuild_index().read_text(encoding="utf-8").splitlines()
-    assert sum(ln.startswith("| 20") for ln in lines) == 3 and "edited by hand" not in lines   # rebuilt in full
-    monkeypatch.setattr(runs, "tracked_files", lambda *a: None)       # not a git repository: every run is linked
-    assert "[2026-10-04_m_smoke5](runs/filter/2026-10-04_m_smoke5/)" in runs.rebuild_index().read_text(encoding="utf-8")
-
-
 def test_a_finished_run_under_data_runs_is_never_rewritten(tmp, monkeypatch):
     import shutil
     monkeypatch.setattr(runs, "path", lambda key: tmp)
@@ -153,34 +101,10 @@ def test_a_finished_run_under_data_runs_is_never_rewritten(tmp, monkeypatch):
     assert runs.write_run_card(copy, n_papers=1)["n_papers"] == 1
 
 
-def test_cards_outside_data_runs_leave_the_index_alone(tmp, monkeypatch):
-    monkeypatch.setattr(runs, "path", lambda key: tmp / "data")
-    runs.write_run_card(tmp, model="m")                                # a test folder, not under data/runs/
-    assert not (tmp / "data" / runs.INDEX_FILE).exists()
-
-
 def test_run_card_records_the_environment(tmp):
     card = runs.write_run_card(tmp, model="m")
     assert card["transformers_version"] and card["torch_version"]       # both installed in .venv
     assert card["gpu"] == "cpu" or isinstance(card["gpu"], str)
-
-
-def test_check_upstream(tmp, monkeypatch, capsys):
-    monkeypatch.setattr(runs, "path", lambda key: tmp)
-    run = tmp / "runs" / "filter" / "2026-10-05_qwen3-32b_full"
-    run.mkdir(parents=True)
-    with pytest.raises(runs.UpstreamError, match="does not exist"):
-        runs.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-32b")     # no run.json yet
-    (run / runs.RUN_CARD).write_text('{"model": "qwen/qwen3-32b", "status": "partial", "backend": "openrouter"}')
-    with pytest.raises(runs.UpstreamError, match="not complete"):
-        runs.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-32b")
-    (run / runs.RUN_CARD).write_text('{"model": "qwen/qwen3-32b", "status": "complete", "backend": "openrouter"}')
-    assert runs.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-32b") == run
-    assert "comes from OpenRouter" in capsys.readouterr().out
-    with pytest.raises(runs.UpstreamError, match="made with"):
-        runs.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-8b")
-    assert runs.check_upstream("filter/2026-10-05_qwen3-32b_full", "qwen3-0.6b", smoke=True) == run
-    assert "smoke test: continuing" in capsys.readouterr().out
 
 
 def test_a_cluster_job_lists_each_run_it_writes_once(tmp, monkeypatch):
@@ -200,22 +124,6 @@ def test_a_cluster_job_lists_each_run_it_writes_once(tmp, monkeypatch):
     runs.write_run_card(other, model="m")                              # the laptop: no listing
     assert listing.read_text(encoding="utf-8") == "vectors/caa/2026-10-16_m_c1\n"
 
-
-
-def test_check_upstream_refuses_a_run_whose_big_files_did_not_come_with_it(tmp, monkeypatch):
-    monkeypatch.setattr(runs, "path", lambda key: tmp)
-    run = tmp / "runs" / "gap" / "2026-10-16_m_cand"
-    run.mkdir(parents=True)
-    runs.write_run_card(run, model="Qwen/Qwen3-32B", status="complete")
-    runs.write_not_in_git(run, [("candidate_logp.jsonl", 160_000_000)])
-    runs.write_not_in_git(run, [("extra.jsonl", 120_000_000)])          # entries are merged, not replaced
-    assert runs.files_not_in_git(run) == {"candidate_logp.jsonl": "160000000", "extra.jsonl": "120000000"}
-    with pytest.raises(runs.UpstreamError, match="not in git.*candidate_logp.jsonl"):
-        runs.check_upstream(run, "qwen3-32b")                            # the laptop after git pull
-    for name in ("candidate_logp.jsonl", "extra.jsonl"):
-        (run / name).write_text("{}\n", encoding="utf-8")                # copied from the cluster
-    assert runs.check_upstream(run, "qwen3-32b") == run
-    assert not list(run.glob(".*.tmp")) and not list(tmp.glob(".*.tmp"))   # atomic writes leave nothing behind
 
 
 def test_check_settings_can_leave_keys_out(tmp):

@@ -9,9 +9,7 @@ import pytest
 
 from elm.common import git_cli
 
-
-def sh(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+from .conftest import sh
 
 
 @pytest.fixture()
