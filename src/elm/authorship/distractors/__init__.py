@@ -13,5 +13,5 @@ COAUTHOR = coauthor.NAME     # plan v3's "coauthor" kind: one position, three re
 
 # Methods the old team's sampler builds from the field pools alone (no outside data).
 SAMPLED = {m.NAME: m for m in (random_field, same_field_swap)}
-# Every method of the old team's builder; collaborator_swap also needs the fetched co-authors (collaborators.py).
+# Every method of the old team's builder; collaborator_swap also needs the fetched co-authors (stages/prepare/fetch/collaborators_s2.py).
 METHODS = {**SAMPLED, COLLABORATOR_SWAP: collaborator_swap}

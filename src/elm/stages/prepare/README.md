@@ -164,7 +164,7 @@ on Semantic Scholar **by name only** and the top hit is used. For a common name 
 the co-authors can belong to a different person with the same name. The options are still real
 people, but not always this author's own colleagues.
 
-- `coauthors_cache/` and `coauthors.jsonl` (the keyless fetch, `authorship/distractors/coauthors_s2.py`)
+- `coauthors_cache/` and `coauthors.jsonl` (the keyless fetch, `stages/prepare/fetch/coauthors_s2.py`)
   avoid that caveat: the paper is looked up **by its Semantic Scholar id** (`paper_id`), so the first
   author is the one Semantic Scholar lists on this very paper, and the co-authors are the union of the
   other authors over all of that author's papers. `papers/<paper_id>.json` holds `paper_id`, `paper`

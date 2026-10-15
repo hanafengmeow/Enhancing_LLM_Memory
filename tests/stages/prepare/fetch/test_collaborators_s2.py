@@ -1,11 +1,11 @@
-"""Fetching co-authors from Semantic Scholar (elm.authorship.distractors.collaborators), with a fake API."""
+"""Fetching co-authors from Semantic Scholar (elm.stages.prepare.fetch.collaborators_s2), with a fake API."""
 
 import tempfile
 from pathlib import Path
 
 import pytest
 
-from elm.authorship.distractors.collaborators import first_authors, make_collaborator_index
+from elm.stages.prepare.fetch.collaborators_s2 import first_authors, make_collaborator_index
 from elm.authorship.distractors.old_team import import_old_team
 from elm.common.config import path
 

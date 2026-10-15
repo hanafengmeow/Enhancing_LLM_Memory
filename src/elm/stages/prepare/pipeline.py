@@ -13,7 +13,7 @@ files are built into a temporary folder and compared by sha256 with the files of
 ``out_dir``), which are not touched; a file that differs ends the script with exit code 1.
 
 The sixth script, scripts/prepare/fetch_coauthors.py (co-authors WITHOUT an API key: coauthors_cache/
-and coauthors.jsonl), calls ``authorship.distractors.coauthors_s2.run`` directly instead of a function
+and coauthors.jsonl), calls ``stages/prepare/fetch/coauthors_s2.run`` directly instead of a function
 here, so that it runs on a machine with only ``requests`` (this module needs pandas and pyyaml).
 
 Everything is written to data/prepared/. Running them again gives the same files.
@@ -30,7 +30,7 @@ from pathlib import Path
 
 from ...authorship.distractors import COLLABORATOR_SWAP
 from ...authorship.distractors.collaborator_swap import MIN_COLLABORATORS
-from ...authorship.distractors.collaborators import (
+from .fetch.collaborators_s2 import (
     collaborators_cache_dir, first_authors, load_s2_key, make_collaborator_index,
 )
 from ...authorship.papers import (

@@ -28,8 +28,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from ...common.files import write_json_atomic, write_jsonl
-from ...common.polite_http import ApiRefused, Session
+from ....common.files import write_json_atomic, write_jsonl
+from ....common.polite_http import ApiRefused, Session
 
 API = "https://api.semanticscholar.org/graph/v1"
 BATCH_SIZE = 500                      # the paper batch endpoint takes at most 500 ids per call

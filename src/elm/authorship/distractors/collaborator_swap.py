@@ -2,7 +2,7 @@
 ONE name replaced by a real co-author of the paper's first author (the first author itself is never
 replaced, unless the paper has a single author). Every option is a plausible team.
 
-The co-authors come from Semantic Scholar (collaborators.py). With fewer than
+The co-authors come from Semantic Scholar (stages/prepare/fetch/collaborators_s2.py). With fewer than
 ``MIN_COLLABORATORS`` usable co-authors the old team's code falls back to
 same_field_swap; the item then says ``fell_back``.
 """

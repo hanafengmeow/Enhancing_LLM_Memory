@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ...authorship.distractors.coauthors_s2 import SUMMARY_FILE, SUMMARY_KEYS
+from .fetch.coauthors_s2 import SUMMARY_FILE, SUMMARY_KEYS
 from ...authorship.papers import PAPER_COLUMNS, PAPERS_FILE, mc_file_name
 from ...common.config import prepared_dir
 from ...common.files import read_jsonl

@@ -261,7 +261,7 @@ About 40-50 GPU hours in 8-hour jobs; every job is shown to the user before subm
 
 ## 10. Co-author data (the keyless Semantic Scholar fetch code is being written; user, 2026-10-14)
 
-Files: `src/elm/authorship/distractors/coauthors_s2.py`, `scripts/prepare/fetch_coauthors.py`, cache in
+Files: `src/elm/stages/prepare/fetch/coauthors_s2.py`, `scripts/prepare/fetch_coauthors.py`, cache in
 `data/prepared/coauthors_cache/`, summary `data/prepared/coauthors.jsonl` (one row per paper: first author id and
 name, number of papers, co-authors with shared-paper counts). Facts behind it:
 

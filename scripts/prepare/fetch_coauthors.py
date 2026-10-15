@@ -28,7 +28,7 @@ data/prepared/ on the laptop (the cache is the only copy of the fetch; keep it).
 import argparse
 from pathlib import Path
 
-from elm.authorship.distractors import coauthors_s2
+from elm.stages.prepare.fetch import coauthors_s2
 
 PREPARED = Path(__file__).resolve().parents[2] / "data" / "prepared"   # config/base.yaml -> paths.prepared
 PAPERS = "papers_9108.csv"            # authorship.papers.PAPERS_FILE (not imported: that module needs pandas)

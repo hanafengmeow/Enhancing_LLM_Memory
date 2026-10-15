@@ -5,7 +5,7 @@ different co-author, so every option shares all the other names and none of them
 the only option sharing names with all three: 88.0% of their multi-author items, checked 2026-10-13).
 
 Rule, for one paper (its author list as stored, and the first author's co-authors fetched from Semantic
-Scholar, coauthors_s2.py):
+Scholar, stages/prepare/fetch/coauthors_s2.py):
 - the position is drawn from 2..min(n authors, 8) (1-based): never the first author, and always among the
   8 names the question shows (names.LIST_CAP), so the change is visible; a single-author paper gets no item;
 - a co-author can stand in when its name has a first name and a surname (names.valid_key), it is not an

@@ -11,8 +11,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from ...common.config import ROOT, prepared_dir
-from .old_team import import_old_team
+from ....common.config import ROOT, prepared_dir
+from ....authorship.distractors.old_team import import_old_team
 
 CACHE_DIR_NAME = "collaborators_cache"
 

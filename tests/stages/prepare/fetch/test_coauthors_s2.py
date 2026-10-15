@@ -1,10 +1,10 @@
-"""Co-authors from Semantic Scholar without a key (elm.authorship.distractors.coauthors_s2): canned JSON
+"""Co-authors from Semantic Scholar without a key (elm.stages.prepare.fetch.coauthors_s2): canned JSON
 through the ``polite_session`` fixture (tests/conftest.py), so nothing touches the network or sleeps."""
 
 import json
 
-from elm.authorship.distractors import coauthors_s2 as s2
-from elm.authorship.distractors.coauthors_s2 import (
+from elm.stages.prepare.fetch import coauthors_s2 as s2
+from elm.stages.prepare.fetch.coauthors_s2 import (
     API, BATCH_SIZE, LOG_FILE, SUMMARY_KEYS, author_cache_file, coauthors_of, fetch_all, fetch_author_papers,
     first_author, first_author_ids, paper_cache_file, read_paper_ids, run, summary_row, write_summary,
 )
