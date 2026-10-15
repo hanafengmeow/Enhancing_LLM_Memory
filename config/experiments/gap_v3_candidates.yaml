@@ -15,7 +15,7 @@ description: >
 stage: gap
 model: qwen3-32b                 # config/models.yaml
 tag: v3-candidates               # -> data/runs/gap/<date>_qwen3-32b_v3-candidates/
-filter_run: filter/<to-be-filled-with-the-finished-v3-measure-run-id>   # its open answers give the own first names
+filter_run: filter/2026-10-15_qwen3-32b_v3-measure-a100   # the A100 Step 1 run (2026-10-15): its open answers give the own first names
 papers:
   limit: null                    # all papers that have a candidates row
 grid:
