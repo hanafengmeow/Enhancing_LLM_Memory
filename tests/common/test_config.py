@@ -37,6 +37,18 @@ def test_data_folders_follow_the_layout():
     assert config.cache_dir("filter") == data / "cache" / "filter" and config.cache_dir("filter").is_dir()
 
 
+def test_the_data_root_is_the_project_unless_a_job_points_elsewhere(tmp_dir, monkeypatch):
+    monkeypatch.delenv(config.DATA_ROOT_ENV, raising=False)
+    assert config.data_root() == config.ROOT and config.path("data") == config.ROOT / "data"   # the laptop, the tests
+    monkeypatch.setenv(config.DATA_ROOT_ENV, str(tmp_dir))              # a cluster job: the main clone
+    data = tmp_dir.resolve() / "data"
+    assert config.data_root() == tmp_dir.resolve() and config.runs_dir("filter") == data / "runs" / "filter"
+    assert config.prepared_dir() == data / "prepared" and config.splits_dir() == data / "splits"
+    assert config.path("external") == data / "external" and config.cache_dir("gap") == data / "cache" / "gap"
+    assert config.prompt_path("mc_2option.txt") == config.ROOT / "config" / "prompts" / "mc_2option.txt"   # code:
+    assert config.CONFIG_DIR == config.ROOT / "config"                  # read from the job's snapshot
+
+
 def test_prompts_are_read_from_config_prompts():
     assert config.prompt_path("mc_recognition.txt") == config.ROOT / "config" / "prompts" / "mc_recognition.txt"
     assert config.read_prompt("mc_2option.txt").rstrip().endswith("Answer:")

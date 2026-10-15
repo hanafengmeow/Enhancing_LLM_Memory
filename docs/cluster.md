@@ -14,6 +14,7 @@ Why the cluster: its H200 GPU has 143 GB of memory, so even Qwen3-32B fits witho
 | The git clone of this repository: code, `data/`, every run folder the jobs write | `~/Enhancing_LLM_Memory` (`/home/feng.yi3`) | only you | never (home is not purged) |
 | The deploy key that lets the clone push to GitHub | `~/.ssh/elm_deploy` | only you | never |
 | Job logs, and each job's list of the runs it wrote (`runs_<jobid>.txt`) | `~/elm_logs` | only you | never |
+| Each job's code snapshot: a git worktree of the clone at the commit the job was submitted from, without `data/` (a few MB) | `~/elm_jobs/<job id>` (a chain: its array id) | only you | by `job.sh` when the job or chain ends well; kept after a failure until you remove it (section f) |
 | The Python environment `envs/elm`, the model cache `hf_cache`, conda's package cache `conda_pkgs` | `/courses/CS7980.202710/students/feng.yi3` (the course folder) | you, the course staff, RC staff | when the course closes (after the final grades) |
 | Nothing | `/scratch/feng.yi3` | only you | the first Tuesday of every month |
 
@@ -45,8 +46,8 @@ git), and the course folder holds nothing secret.
 | `download_models.sh` | Batch job: download model weights into the course folder's `hf_cache` (default Qwen/Qwen3-32B). |
 | `check_gpu.py` | Short check of the environment, the GPU and the model cache (default `qwen3-32b`). |
 | `bench_model.py` | The speed test of plan_v3_code.md section 9: seconds per letter question, open answer and candidate scoring, batched = unbatched check, on 50 real papers. |
-| `submit.sh` | Bring the clone up to date, then submit a GPU job (or a chain of them) that runs one of our scripts. |
-| `job.sh` | The body of every job that `submit.sh` submits (not called by hand): checks the code and where python imports it from, runs, cancels a chain's waiting tasks when that is decided (section d), commits and pushes the results, checks that GitHub is reachable. |
+| `submit.sh` | Bring the clone up to date, then submit a GPU job (or a chain of them) that runs one of our scripts, on an H200 or an 80 GB A100 (`--gpu`). |
+| `job.sh` | The body of every job that `submit.sh` submits (not called by hand): makes (or, in a chain, reuses) the job's code snapshot, checks the code and where python imports it from, runs, cancels a chain's waiting tasks when that is decided (section d), commits and pushes the results, checks that GitHub is reachable, removes the snapshot when the job ended well. |
 | `push_results.py` | Commit and push run results (`--job` at the end of a job, `--sync` on a login node or the laptop; `--unfinished` lists a job's runs that are not complete, for job.sh). |
 
 ## a. Once: the deploy key and the clone
@@ -130,9 +131,23 @@ The log shows the GPU, the load time and a short answer about "Attention Is All 
 Every run is a batch job through `submit.sh` (`--help` lists the options; `--hours` is 1 to 8, more is
 refused because Slurm would keep the job pending for ever). Before submitting, it brings the clone up to
 date (`push_results.py --sync`: results not on GitHub yet are pushed, the laptop's new commits are pulled)
-and gives the job that commit; the job stops if the clone's code changed before it started. When only the
-push failed (the fetch and the rebase worked), the clone has GitHub's code, so the job is still submitted
-and the results wait for the next sync. Code is changed on the laptop and pushed, never in the clone.
+and gives the job that commit. When only the push failed (the fetch and the rebase worked), the clone has
+GitHub's code, so the job is still submitted and the results wait for the next sync. Code is changed on the
+laptop and pushed, never in the clone.
+
+Each job runs its own snapshot of that commit (since 2026-10-15). When the job starts, `job.sh` makes a git
+worktree of the clone at the submitted commit in `~/elm_jobs/<job id>` (a chain: one per array, reused by
+every task), without `data/`; python runs there and imports `elm` from the snapshot's `src/`, while every
+run folder, split and `data/INDEX.md` is read and written in the clone (`ELM_DATA_ROOT`, read by
+`common/config.data_root()`). Example: job A is submitted at commit `3d63b6c` and waits in the queue; you
+push new code from the laptop and submit job B, whose sync pulls it into the clone; job A still runs
+`3d63b6c` from `~/elm_jobs/<A>`, job B runs the new commit, and both write into
+`~/Enhancing_LLM_Memory/data/runs/`. So syncing and submitting while other jobs are queued or running is
+safe. The snapshot is removed when the job (or the whole chain) ended well, and kept after a failure.
+
+The GPU: `--gpu h200` (the default, `--gres=gpu:h200:1`, 143 GB) or `--gpu a100`
+(`--gres=gpu:a100:1 --constraint=a100@80g`: only the 80 GB A100, which holds Qwen3-32B; the 40 GB one does
+not). The job log's second line says which one was asked for, and `nvidia-smi` shows the one granted.
 
 A run is written by one process at a time: a stage holds a claim on its run folder
 (`data/cache/claims/<stage>/<run id>.claim.json`, git-ignored, removed when the process ends), and the same
@@ -166,8 +181,7 @@ command of a task ended:
 A `job.sh: STOP` before the command (no environment, code changed) cancels nothing: each waiting task
 stops the same way within seconds. A Python error caused by one bad node (a CUDA error) also cancels the
 chain: submit it again. `--mail` sends an e-mail when a job ends or fails. A second job next to one that is
-queued or running is submitted with `--no-sync`: it then runs the same code, and the clone does not
-change under the first one.
+queued or running is submitted like any other: each runs its own snapshot.
 
 ```bash
 scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
@@ -190,12 +204,13 @@ The other stages run the same way (`scripts/gap/run.py`, `scripts/vectors/build.
 
 1. Every run folder is written in the clone, in the home folder, which is never purged.
 2. At the end of a job, `job.sh` commits the complete run folders that job wrote, with `data/INDEX.md`, and
-   pushes them if that is a fast-forward of GitHub's `main`. Only a push from the laptop in the meantime
-   prevents that (two jobs share the clone, so their commits follow each other); the commit then waits in
-   the clone, and the next `submit.sh` pushes it. GitHub refuses a push over 2 GB, so commits and pushes
+   pushes them if that is a fast-forward of GitHub's `main`. It commits on top of whatever the clone holds
+   then, including commits a sync pulled while the job ran. Only a push from the laptop that the clone has not
+   pulled yet prevents the push; the commit then waits in the clone, and the next `submit.sh` (or a sync by
+   hand) rebases and pushes it. GitHub refuses a push over 2 GB, so commits and pushes
    carry at most 1.5 GB of files each (`Results: <run> (part 2 of 3)`); a run's `run.json` is in its last
    commit, so on GitHub a run folder becomes a run only when all its files are there. By hand, on a login
-   node with no job of ours queued or running:
+   node (jobs may be running; a run they are still writing is not complete, so it is not committed):
 
    ```bash
    cd ~/Enhancing_LLM_Memory && source scripts/cluster/env.sh && python scripts/cluster/push_results.py --sync
@@ -224,14 +239,25 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
 
 ## f. If something goes wrong
 
-- **`job.sh: STOP: the code ... is no longer that of commit ...`**: new code was pulled while the job
-  waited in the queue. Submit it again (it then runs the new code).
-- **`job.sh: STOP: code files differ from the commit`**: someone edited code in the clone. Restore the
-  files (`git restore <file>`); code changes are made on the laptop.
+- **`job.sh: STOP: ... is not set: submit jobs with scripts/cluster/submit.sh`**: the job was submitted with
+  a bare `sbatch`, or by the submit.sh of before 2026-10-15. Submit it with today's `submit.sh`.
+- **`job.sh: STOP: ~/elm_jobs/<id> holds commit X, not Y`** or **`... is not a git worktree`**: a folder of
+  that name is left from something else. Remove it (below) and submit again.
+- **`job.sh: STOP: code files in the snapshot ... differ from its commit`**: someone edited code in a kept
+  snapshot between two tasks of a chain. Remove the snapshot and submit again; code changes are made on the
+  laptop.
+- **`submit.sh: code files in ... differ from its commit`**: someone edited code in the clone. Restore the
+  files (`git restore <file>`).
+- **Kept snapshots** (a failed job keeps its `~/elm_jobs/<id>` for a look; a job killed by `scancel` or the
+  last time limit keeps it too): list them with `git -C ~/Enhancing_LLM_Memory worktree list` and remove each
+  one, once no job of that id is queued or running, with
+  `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>`. A snapshot folder deleted by hand
+  (`rm -rf`) leaves a note in `.git/worktrees/`; `git -C ~/Enhancing_LLM_Memory worktree prune` clears it.
 - **`job.sh: STOP: no environment`**: build it (section b).
-- **`job.sh: STOP: python imports elm from ..., not from .../src`**: the environment's editable install
-  points at another copy of the code (an old clone), or a PYTHONPATH survived: run `setup_env.sh` again from
-  this clone (section b). The line `elm: ... | model cache: ...` of every job log shows both places.
+- **`job.sh: STOP: python imports elm from ..., not from the snapshot .../src`**: something in the
+  environment puts another copy of the code before the job's PYTHONPATH (the snapshot's `src/`): run
+  `setup_env.sh` again from this clone (section b). The line `elm: ... | model cache: ...` of every job log
+  shows both places.
 - **A model is missing**: jobs never download (`HF_HUB_OFFLINE=1`); run `download_models.sh` (section b).
 - **"NOT pushed" at the end of a job**: the results are committed in the clone; the next `submit.sh` or
   `push_results.py --sync` pushes them. If the key is refused, check the deploy key on GitHub (section a).
@@ -256,11 +282,15 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
   (`rm ~/Enhancing_LLM_Memory/.git/index.lock`) and run the sync again.
 - **A stage stops because a run "has files that are not in git"**: copy the listed file from the cluster's
   clone (section e, point 4).
-- **`submit.sh` refuses because jobs of ours are queued or running**: wait for them, or add `--no-sync`
-  to run the code they use.
-- **`.git/elm-publish.lock` is held**: a job is publishing. A job waits up to 5 minutes for it; a sync,
-  which runs only when no job of ours is queued or running, takes it over at once. A killed publish
-  releases it (push_results.py turns SIGTERM into a normal exit); otherwise it is taken over after an hour.
+- **`submit.sh` refuses because "jobs of the old kind ... are queued or running from this clone"**: a job
+  submitted before 2026-10-15 works in the clone and runs its code, so the sync must not change it. Wait for
+  it, or add `--no-sync` (the new job then runs the clone's current commit).
+- **`.git/elm-publish.lock` is held**: a job is publishing. A job and a sync both wait up to 5 minutes for
+  it. A killed publish releases it (push_results.py turns SIGTERM into a normal exit); otherwise it is taken
+  over after an hour.
+- **A sync stops with "rebase onto origin/main stopped on error: Your local changes ... would be
+  overwritten"**: a running job wrote a run card (and so `data/INDEX.md`) during the rebase. The clone is
+  back where it was and nothing is lost; run the sync again.
 - **A chain's first task stops with `STOP`**: its waiting tasks stop the same way within seconds when they
   start (no GPU work is done); cancel them with `scancel <arrayid>` if you prefer.
 - **A chain task fails with a Python error**: `job.sh` has cancelled the waiting tasks (section d); fix the
@@ -269,6 +299,7 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
   the 2026-10-08 benchmark); raise `--mem` there and submit again. A memory kill (exit 137) cancels nothing,
   like a time limit, so each waiting task of the chain loads the model and is killed the same way; cancel
   them with `scancel <arrayid>` if you prefer.
-- **The H200 is busy**: wait; an A100 (`--gres=gpu:a100:1`) also fits 8B and 14B, never V100, T4 or `courses-gpu`.
+- **The H200 is busy**: wait, or submit with `--gpu a100` (the 80 GB A100 also holds Qwen3-32B); never V100,
+  T4 or `courses-gpu`.
 - **A job ends at its time limit**: nothing is lost; the next job of the chain (or the same command
   submitted again on the same day) continues. On a later day, pass the run folder with `--run-dir`.

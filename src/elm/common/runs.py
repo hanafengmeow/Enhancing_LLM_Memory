@@ -31,7 +31,7 @@ import os
 from pathlib import Path
 
 from . import claims
-from .config import ROOT, ConfigError, path, runs_dir
+from .config import ROOT, ConfigError, data_root, path, runs_dir
 from .files import sha256_file, write_text_atomic
 from .provenance import COMMIT_ENV, SEGMENT_KEYS, environment_info, git_info, output_changes
 
@@ -62,13 +62,10 @@ class RunClaimedError(RunConfigError):
 # ── names ────────────────────────────────────────────────────────────────────
 
 def file_entry(file: str | Path) -> dict:
-    """``{"file": path relative to the project, "sha256": ...}`` for run.json."""
+    """``{"file": path relative to the project, "sha256": ...}`` for run.json (data: to data_root(); code: to ROOT)."""
     file = Path(file)
-    try:
-        rel = str(file.resolve().relative_to(ROOT))
-    except ValueError:
-        rel = str(file)
-    return {"file": rel, "sha256": sha256_file(file)}
+    base = next((b for b in (data_root(), ROOT) if b in file.resolve().parents), None)
+    return {"file": str(file.resolve().relative_to(base)) if base else str(file), "sha256": sha256_file(file)}
 
 
 def experiment_entry(experiment: str | Path | None) -> dict:
@@ -139,7 +136,7 @@ def resolve_run(ref: str | Path) -> Path:
     if p.is_absolute():
         return p
     under_runs = runs_root() / p
-    for candidate in (under_runs, p.resolve(), ROOT / p):
+    for candidate in (under_runs, p.resolve(), data_root() / p):
         if candidate.is_dir():
             return candidate
     return under_runs

@@ -4,6 +4,13 @@ Settings come from config/base.yaml (one section per stage) and config/models.ya
 model). Every path is relative to the project root (the folder that holds config/, data/ and src/),
 so the same code runs on the laptop and on the cluster.
 
+Code and data can live in two folders. The code (src/, config/, the prompts, the experiment files) is always
+read from ROOT, the project this package was imported from. The data (every path of base.yaml -> paths:
+data/, its runs, splits, prepared files, external files and INDEX.md) is read and written under
+``data_root()``: $ELM_DATA_ROOT when set, else ROOT. On the laptop and in the tests both are the same folder;
+a cluster job runs its code from a snapshot of its commit (~/elm_jobs/<job id>, scripts/cluster/job.sh) and sets
+ELM_DATA_ROOT to the main clone, so its results land there and a later pull never changes the job's code.
+
 Data layout (see data/README.md):
 
     data/external/                  the old team's release files (read only)
@@ -16,13 +23,15 @@ Data layout (see data/README.md):
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[3]       # the project of this code: config/ and the prompts are read here
 CONFIG_DIR = ROOT / "config"
+DATA_ROOT_ENV = "ELM_DATA_ROOT"                  # set by scripts/cluster/job.sh: the main clone, whose data/ a job writes
 BASE_FILE = "base.yaml"
 MODELS_FILE = "models.yaml"
 
@@ -108,10 +117,20 @@ def check_experiment(experiment: str | Path | None, stage: str, sections: dict) 
     return exp
 
 
+def data_root() -> Path:
+    """The project folder whose data/ is read and written: $ELM_DATA_ROOT when set (a cluster job: the main clone,
+    while the job's code runs from its snapshot), else ROOT. The one place that decides where the data is; every
+    reader and writer of data/ goes through it (``path``, ``runs.file_entry``, ``runs.resolve_run``,
+    push_results.py)."""
+    env = os.environ.get(DATA_ROOT_ENV)
+    return Path(env).resolve() if env else ROOT
+
+
 def path(key: str) -> Path:
-    """A path from base.yaml -> paths, resolved against the project root."""
+    """A path from base.yaml -> paths (all of them are data: data/, prepared, external, the old team's repo),
+    resolved against ``data_root()``."""
     p = Path(load_config()["paths"][key])
-    return p if p.is_absolute() else ROOT / p
+    return p if p.is_absolute() else data_root() / p
 
 
 def prompt_path(name: str) -> Path:

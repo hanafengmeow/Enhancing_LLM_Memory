@@ -1,7 +1,9 @@
 """Run results reach GitHub through git (elm.common.git.publish), on throwaway repositories: a bare "GitHub"
 remote, a "laptop" clone that pushes code and its own runs, and a "cluster" clone where jobs write runs."""
 
+import os
 import subprocess
+import time
 
 import pytest
 
@@ -115,7 +117,10 @@ def test_sync_refuses_an_unfinished_rebase_and_takes_over_a_dead_lock(repos):
     with pytest.raises(publish.PublishError, match="unfinished"):
         publish.sync(cluster, index_of(cluster), jobs=no_jobs)
     (cluster / ".git" / "rebase-merge").rmdir()
-    (cluster / ".git" / git_cli.LOCK_NAME).mkdir()                       # left by a killed job a moment ago
+    lock = cluster / ".git" / git_cli.LOCK_NAME                           # left by a job killed over an hour ago
+    lock.mkdir()
+    old = time.time() - git_cli.LOCK_STALE_S - 60
+    os.utime(lock, (old, old))
     write_run(cluster, "gap/2026-10-16_m_cand")
     assert publish.sync(cluster, index_of(cluster), jobs=no_jobs)["pushed"]
     assert not (cluster / ".git" / git_cli.LOCK_NAME).exists()
@@ -184,7 +189,8 @@ def test_our_jobs_are_the_ones_working_in_this_clone(repos, monkeypatch):
     monkeypatch.setattr(publish.shutil, "which", lambda name: None)
     assert publish.our_jobs(cluster) == []                                        # the laptop: no Slurm
     monkeypatch.setattr(publish.shutil, "which", lambda name: "/usr/bin/squeue")
-    rows = f"11|v3-measure|RUNNING|{cluster}\n12|grading|PENDING|/home/someone/else\n"
+    rows = (f"11|v3-measure|RUNNING|{cluster}\n12|grading|PENDING|/home/someone/else\n"
+            f"13|v3-snapshot|RUNNING|{cluster.parent / 'elm_jobs'}\n")   # today's jobs work in ~/elm_jobs: not listed
     monkeypatch.setattr(publish.subprocess, "run",
                         lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=rows, stderr=""))
     assert publish.our_jobs(cluster) == ["11 v3-measure RUNNING"]

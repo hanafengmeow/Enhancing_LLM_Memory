@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from elm.common import claims, provenance, runs
+from elm.common import claims, config, provenance, runs
 
 from .conftest import git_repo, sh
 
@@ -51,6 +51,24 @@ def test_run_ref_and_resolve_run(tmp, monkeypatch):
     assert runs.resolve_run("filter/2026-10-05_m_full") == run           # a run id
     assert runs.resolve_run(run) == run                                  # a folder
     assert runs.resolve_run("filter/not_there") == tmp / "runs" / "filter" / "not_there"
+
+
+def test_a_job_writes_its_runs_and_the_index_into_the_data_root_and_names_files_from_it(tmp, monkeypatch):
+    monkeypatch.setenv(config.DATA_ROOT_ENV, str(tmp))                  # job.sh: the main clone; the code is elsewhere
+    data = tmp.resolve() / "data"
+    run = runs.new_run_dir("filter", "m", "dataroot", "2026-10-16")
+    assert run == data / "runs" / "filter" / "2026-10-16_m_dataroot" and runs.is_real_run(run)
+    assert runs.run_ref(run) == "filter/2026-10-16_m_dataroot"
+    assert runs.resolve_run("filter/2026-10-16_m_dataroot") == run
+    assert runs.resolve_run("data/runs/filter/2026-10-16_m_dataroot") == run   # a path relative to the clone
+    runs.write_run_card(run, model="m", settings={})
+    assert (data / "INDEX.md").is_file() and "2026-10-16_m_dataroot" in (data / "INDEX.md").read_text(encoding="utf-8")
+    assert (data / "cache" / "claims" / "filter" / ("2026-10-16_m_dataroot" + claims.SUFFIX)).is_file()
+    prepared = data / "prepared" / "papers.csv"
+    prepared.parent.mkdir(parents=True)
+    prepared.write_text("a\n", encoding="utf-8")
+    assert runs.file_entry(prepared)["file"] == "data/prepared/papers.csv"                # data: from the data root
+    assert runs.file_entry(config.CONFIG_DIR / "base.yaml")["file"] == "config/base.yaml"   # code: from ROOT
 
 
 def test_today_honours_the_run_date_of_a_chained_job(monkeypatch):

@@ -68,6 +68,11 @@ OWNED_ONCE = {
     r"^def (recall_levels|label_papers|pass_agreement)\(": {"stages/label/results.py"},
     r"^ENTRIES\s*=": {"stages/analysis/results.py"},
     r'^\w*REASONS?\s*=\s*\(?"(stop|length)"': {"llm/generation.py", "authorship/metrics/panel.py"},   # FINISH_REASONS, CUT_OFF_REASON
+    # Job snapshots (2026-10-15): data is found by config.data_root() alone ($ELM_DATA_ROOT in a cluster job); ROOT
+    # joins only code read from the project (config/, experiment files, prereg.md, the code's git) and the laptop's .env.
+    r"ELM_DATA_ROOT": {"common/config.py"},
+    r"\bROOT\s*/": {"common/config.py", "common/runs.py", "common/provenance.py", "stages/evaluate/results.py",
+                    "llm/openrouter.py", "stages/prepare/fetch/collaborators_s2.py"},
 }
 
 

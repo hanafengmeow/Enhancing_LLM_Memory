@@ -1,6 +1,7 @@
 """submit.sh on a stand-in cluster (conftest.py): more than 8 hours is refused (Slurm would keep the job pending for
-ever, and a pending job blocks every sync); a sync whose push failed after the fetch and the rebase worked lets the
-job go (the clone holds GitHub's code), while a sync that could not fetch stops the submission."""
+ever); --gpu picks the H200 or the 80 GB A100; the job gets the clone's commit for its snapshot and works in the
+snapshots' folder, not in the clone; a sync whose push failed after the fetch and the rebase worked lets the job go
+(the clone holds GitHub's code), while a sync that could not fetch stops the submission."""
 
 import json
 
@@ -35,3 +36,23 @@ def test_a_sync_that_could_not_fetch_submits_nothing(cluster):
     cluster.git("remote", "set-url", "origin", str(cluster.root / "no_such_remote.git"))
     p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", STAGE, "complete", "0")
     assert p.returncode == 1 and "nothing was submitted" in p.stderr and cluster.calls() == []
+
+
+def test_the_gpu_option_builds_the_sbatch_arguments(cluster):
+    a100 = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "a100", STAGE, "complete", "0")
+    assert a100.returncode == 0, a100.stdout + a100.stderr
+    assert "--gres=gpu:a100:1 --constraint=a100@80g " in a100.stdout and "ELM_GPU=a100" in a100.stdout
+    default = cluster.run("scripts/cluster/submit.sh", "--dry-run", STAGE, "complete", "0")
+    assert "--gres=gpu:h200:1 " in default.stdout and "ELM_GPU=h200" in default.stdout
+    assert "constraint" not in default.stdout
+    wrong = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "v100", STAGE, "complete", "0")
+    assert wrong.returncode == 2 and "h200 or a100" in wrong.stderr and cluster.calls() == []
+
+
+def test_a_job_gets_the_clone_s_commit_and_works_outside_the_clone(cluster):
+    p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", "--no-sync", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    (call,) = cluster.calls()
+    head = cluster.git("rev-parse", "HEAD")
+    assert f"ELM_HEAD={head}" in call and f"ELM_JOBS={cluster.jobs}" in call
+    assert f"--chdir={cluster.jobs} " in call and cluster.jobs.is_dir()   # squeue shows it outside the clone

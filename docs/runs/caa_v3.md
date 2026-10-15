@@ -108,8 +108,9 @@ scripts/cluster/submit.sh --hours 1 --name smoke-<segment> <script> --exp <confi
   next submit.sh does (docs/cluster.md e). GitHub refuses files over 100 MB: push_results.py leaves files over
   95 MB out of the commit and lists them (they stay in the clone). The score shards of segment 4 can exceed that
   (HANDOFF open point): decide how they are stored before segment 4.
-- Jobs run one after another; a job submitted next to one that is queued or running needs `--no-sync` (it then
-  runs the same code, and the clone does not change under the first).
+- Each job runs its own snapshot of the commit it was submitted from (docs/cluster.md d), so a job can be submitted
+  next to one that is queued or running, and pulling new code never changes a waiting job; `--gpu a100` asks for
+  the 80 GB A100 instead of the H200.
 - Nothing lives on /scratch any more, so the monthly purge does not stop a chain; the course folder is deleted only
   when the course closes.
 - Each segment's results are read with the user before the next config is written: the alpha grid (segment 3),

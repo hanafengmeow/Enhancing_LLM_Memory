@@ -1,13 +1,14 @@
 """Run results reach GitHub through git (the cluster workflow, docs/cluster.md section e). The cluster clone
-lives in the home folder; every job writes its run folders there. Two calls (scripts/cluster/push_results.py):
+lives in the home folder; every job writes its run folders there and runs its code from its own snapshot
+(~/elm_jobs/<job id>, scripts/cluster/job.sh). Two calls (scripts/cluster/push_results.py):
 
   publish_job(repo, refs)  end of a job (job.sh): commit the complete run folders the job wrote (``refs``, read
-                           from the $ELM_JOB_RUNS file that runs.write_run_card fills) and data/INDEX.md, then
-                           push only if that is a fast-forward. It never fetches, merges or rebases, so the code
-                           never changes under another job still running in the same clone.
-  sync(repo)               a login node with no job of ours queued or running (submit.sh runs it first), or the
-                           laptop: commit every complete run not committed yet, rebase onto origin/main (a conflict
-                           in data/INDEX.md is solved by rebuilding it), push; if only the push failed: "not pushed".
+                           from the $ELM_JOB_RUNS file that runs.write_run_card fills) and data/INDEX.md on top of
+                           what the clone holds now (a sync may have pulled meanwhile), then push only if that is a
+                           fast-forward (else the next sync does). It never fetches, merges or rebases.
+  sync(repo)               a login node (submit.sh runs it first) or the laptop: commit every complete run not
+                           committed yet, rebase onto origin/main (a conflict in data/INDEX.md is solved by
+                           rebuilding it), push; if only the push failed: "not pushed".
 
 A run that is not complete is never committed (``unfinished`` lists them for job.sh). A file over MAX_FILE_BYTES
 never goes to git (GitHub refuses files over 100 MB): the run's not_in_git.txt lists it, and upstream.check_upstream
@@ -200,8 +201,9 @@ def rebase_onto(repo: Path, upstream: str, rebuild_index: Callable[[], object], 
             if conflicted == [INDEX_PATH]:
                 stage_index(repo, rebuild_index)
                 p = git(repo, "rebase", "--continue", check=False)
-            elif not conflicted and operation_in_progress(repo) and git(repo, "diff", "--cached", "--quiet", check=False).returncode == 0:
-                p = git(repo, "rebase", "--skip", check=False)   # the commit became empty: its change is upstream
+            elif not conflicted and operation_in_progress(repo) and not tracked_changes(repo):
+                # empty (its change is upstream): skip; a pick stopped by a job's new data/INDEX.md is dirty, not empty
+                p = git(repo, "rebase", "--skip", check=False)
             else:
                 raise PublishError(f"rebase onto {upstream} stopped on {conflicted or (p.stderr or p.stdout).strip()}; "
                                    "the clone is back where it was and nothing was pushed")
@@ -213,8 +215,9 @@ def rebase_onto(repo: Path, upstream: str, rebuild_index: Callable[[], object], 
 
 
 def our_jobs(repo: str | Path) -> list[str]:
-    """This user's Slurm jobs (queued or running) whose working folder is the clone, as
-    "<id> <name> <state>"; none where Slurm is missing (the laptop)."""
+    """This user's Slurm jobs (queued or running) whose working folder is the clone, as "<id> <name> <state>"; none
+    where Slurm is missing (the laptop). Only jobs of the old kind (before 2026-10-15) run the clone's own code there;
+    a job from today's submit.sh works in ~/elm_jobs from its snapshot and never blocks a sync."""
     if shutil.which("squeue") is None:
         return []
     p = subprocess.run(["squeue", "-h", "-u", os.environ.get("USER", ""), "-o", "%i|%j|%T|%Z"],
@@ -249,17 +252,18 @@ def sync(repo: str | Path, rebuild_index: Callable[[], object], max_bytes: int =
          lock=repo_lock, attempts: int = SYNC_ATTEMPTS, jobs: Callable[[Path], list[str]] = our_jobs,
          part_bytes: int = PUSH_PART_BYTES) -> dict:
     """Commit every complete run folder not committed yet (and data/INDEX.md), rebase onto origin/main,
-    push. Refuses, before changing anything, while a job of ours is queued or running from this clone
-    (the rebase would change the code under it), while the clone is in the middle of something
-    (check_clone_state), and while tracked files other than results differ from the last commit. A failed
-    fetch or rebase raises; when only the push failed (``attempts`` times) the report says "not pushed"
+    push. Refuses, before changing anything, while a job of the old kind runs its code from this clone (``our_jobs``;
+    jobs running from snapshots are fine: their unfinished runs are not committed), while the clone is in the middle
+    of something (check_clone_state), and while tracked files other than results differ from the last commit. A
+    failed fetch or rebase raises; when only the push failed (``attempts`` times) the report says "not pushed"
     (push_results.py exits NOT_PUSHED): the code is then origin's, the results wait for the next sync."""
     repo = Path(repo).resolve()
     running = jobs(repo)
     if running:
-        raise PublishError("jobs of ours are queued or running from this clone, so its code must not change now: "
-                           + "; ".join(running) + ". Wait for them, or submit next to them with submit.sh --no-sync")
-    with lock(repo, wait_s=0.0, stale_s=0.0):                    # no job of ours runs: any lock is a dead one's
+        raise PublishError("jobs of the old kind (submitted before job snapshots) are queued or running from this "
+                           "clone and run its code, so it must not change now: " + "; ".join(running)
+                           + ". Wait for them, or submit next to them with submit.sh --no-sync")
+    with lock(repo):                     # a job running from its snapshot may be publishing: wait as a job does
         check_clone_state(repo)
         code = [p for p in tracked_changes(repo) if p != INDEX_PATH and not p.startswith(RUNS_PATH + "/")]
         if code:

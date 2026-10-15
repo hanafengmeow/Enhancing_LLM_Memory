@@ -1,7 +1,8 @@
 """A throwaway stand-in for the cluster, for the tests of the shell scripts in scripts/cluster/ (no Slurm, no GPU,
 no network): a bare "GitHub" remote, a clone that holds this project's package, config and cluster scripts plus a
-stand-in stage, an environment whose python imports elm from that clone, and stand-ins for scancel, sbatch and
-timeout that record how they were called."""
+stand-in stage, a "laptop" clone that pushes new code, an environment whose python imports elm from the clone (the
+editable install; a job's PYTHONPATH, its snapshot's src, comes first), the folder of the jobs' code snapshots,
+and stand-ins for scancel, sbatch and timeout that record how they were called."""
 
 import os
 import shlex
@@ -53,16 +54,42 @@ class FakeCluster:
     clone: Path
     store: Path
     logs: Path
+    jobs: Path
     stub_log: Path
     env: dict = field(default_factory=dict)
 
-    def python_imports_elm_from(self, src: Path | None) -> None:
+    def python_imports_elm_from(self, src: Path, first: bool = False) -> None:
         """The environment's python ($ELM_STORE/envs/elm/bin/python): this interpreter with ``src`` appended to
-        PYTHONPATH, standing in for the editable install (a PYTHONPATH left set comes first, as it would on the
-        cluster). None: nothing added, so it imports the elm installed in this interpreter, another copy."""
-        path = f'PYTHONPATH="${{PYTHONPATH:+$PYTHONPATH:}}"{shlex.quote(str(src))} ' if src else ""
+        PYTHONPATH, standing in for the editable install (a PYTHONPATH set by job.sh comes first, as it does on
+        the cluster). ``first``: ``src`` goes before PYTHONPATH, an install that would shadow the job's snapshot."""
+        q = shlex.quote(str(src))
+        path = f'PYTHONPATH={q}"${{PYTHONPATH:+:$PYTHONPATH}}" ' if first else f'PYTHONPATH="${{PYTHONPATH:+$PYTHONPATH:}}"{q} '
         executable(self.store / "envs" / "elm" / "bin" / "python",
                    f"#!/bin/sh\n{path}PYTHONDONTWRITEBYTECODE=1 exec {shlex.quote(sys.executable)} \"$@\"\n")
+
+    def submitted(self) -> dict:
+        """The variables submit.sh hands a job submitted now: the clone's commit (ELM_HEAD) and last code commit."""
+        return {"ELM_HEAD": sh(self.clone, "rev-parse", "HEAD"),
+                "ELM_COMMIT": sh(self.clone, "log", "-1", "--format=%H", "--", *CODE_PATHS.split())}
+
+    def push_from_laptop(self, path: str, text: str) -> str:
+        """A laptop commits ``text`` into ``path`` and pushes it; the clone then pulls it (what submit.sh's sync
+        does). Returns the new commit."""
+        laptop = self.root / "laptop"
+        if not laptop.exists():
+            subprocess.run(["git", "clone", "-q", str(self.remote), str(laptop)], check=True)
+            sh(laptop, "config", "user.name", "Test User")
+            sh(laptop, "config", "user.email", "test@example.com")
+        sh(laptop, "pull", "-q", "--rebase", "origin", "main")
+        (laptop / path).write_text(text, encoding="utf-8")
+        sh(laptop, "commit", "-q", "-am", f"new code: {path}")
+        sh(laptop, "push", "-q", "origin", "main")
+        sh(self.clone, "pull", "-q", "--rebase", "origin", "main")
+        return sh(self.clone, "rev-parse", "HEAD")
+
+    def snapshot(self, key: str) -> Path:
+        """The code snapshot of job (or array) ``key``."""
+        return self.jobs / key
 
     def run(self, script: str, *args: str, slurm: dict | None = None) -> subprocess.CompletedProcess:
         env = {**self.env, **(slurm or {})}
@@ -110,7 +137,7 @@ def cluster(project_template, tmp_dir):
     bin_dir, home = tmp_dir / "bin", tmp_dir / "home"
     home.mkdir()
     c = FakeCluster(root=tmp_dir, remote=remote, clone=clone, store=tmp_dir / "store", logs=tmp_dir / "logs",
-                    stub_log=tmp_dir / "calls.txt")
+                    jobs=home / "elm_jobs", stub_log=tmp_dir / "calls.txt")
     for name in ("scancel", "sbatch"):
         executable(bin_dir / name, f'#!/bin/sh\necho "{name} $*" >> "$STUB_LOG"\n'
                                    + ('echo "Submitted batch job 4242"\n' if name == "sbatch" else ""))
@@ -120,9 +147,8 @@ def cluster(project_template, tmp_dir):
     (decoy / "elm").mkdir(parents=True)
     (decoy / "elm" / "__init__.py").write_text('"""An old copy."""\n', encoding="utf-8")
     keep = {k: v for k, v in os.environ.items() if not k.startswith(("SLURM_", "ELM_", "PYTHON", "GIT_", "HF_"))}
-    commit = sh(clone, "log", "-1", "--format=%H", "--", *CODE_PATHS.split())
     c.env = {**keep, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "HOME": str(home), "USER": "tester",
-             "ELM_PROJECT": str(clone), "ELM_STORE": str(c.store), "ELM_LOGS": str(c.logs), "STUB_LOG": str(c.stub_log),
-             "ELM_RUN_DATE": "2026-10-16", "ELM_COMMIT": commit, "GIT_CONFIG_NOSYSTEM": "1",
+             "ELM_PROJECT": str(clone), "ELM_STORE": str(c.store), "ELM_LOGS": str(c.logs), "ELM_JOBS": str(c.jobs),
+             "STUB_LOG": str(c.stub_log), "ELM_RUN_DATE": "2026-10-16", **c.submitted(), "GIT_CONFIG_NOSYSTEM": "1",
              "PYTHONPATH": str(decoy), "HF_HUB_CACHE": str(tmp_dir / "another_cache")}   # --export=ALL brings these
     return c

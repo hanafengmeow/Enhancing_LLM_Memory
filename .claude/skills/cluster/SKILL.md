@@ -13,25 +13,26 @@ The rules are in .claude/rules/cluster.md; read it first. This file is the proce
 3. If the login is refused: tell the user, wait a while, and try once more. If it keeps failing, use OOD Active Jobs and Files to watch jobs and read logs, and offer an OOD interactive app (Desktop or JupyterLab on a compute node) as a temporary terminal.
 
 ## 2. Check the state (light commands only; the layout is in docs/cluster.md, "Where things live")
-- `squeue -u feng.yi3`, `ls ~/Enhancing_LLM_Memory ~/elm_logs`, `tail -n 20 ~/elm_logs/<log>`, `git -C ~/Enhancing_LLM_Memory status --short`.
+- `squeue -u feng.yi3`, `ls ~/Enhancing_LLM_Memory ~/elm_logs ~/elm_jobs`, `tail -n 20 ~/elm_logs/<log>`, `git -C ~/Enhancing_LLM_Memory status --short`, `git -C ~/Enhancing_LLM_Memory worktree list` (the jobs' code snapshots).
 - No clone or no deploy key yet: docs/cluster.md section a (the user adds the key on GitHub; never ask for a password or a token).
 - The environment or the model missing in /courses/CS7980.202710/students/feng.yi3 (`envs/elm`, `hf_cache`): docs/cluster.md section b (`setup_env.sh`; copy or `download_models.sh`), and wait for the logs to end with "done".
 - Avoid `du` on the model cache or the environment from the login node: on the network file system it can hang the terminal (2026-10-14). Sum the file sizes with `ls -lL ... | awk` instead.
 
 ## 3. Get the code there
-- Code goes laptop -> GitHub -> cluster. `submit.sh` pulls it (push_results.py --sync) before every submission; never edit code in the clone.
+- Code goes laptop -> GitHub -> cluster. `submit.sh` pulls it (push_results.py --sync) before every submission; never edit code in the clone. Each job runs its own snapshot of the commit it was submitted from (~/elm_jobs/<job id>), so pulling or submitting while other jobs are queued or running is safe. Only a job of the old kind (submitted before 2026-10-15, its working folder is the clone in `squeue -o %Z`) makes the sync refuse; then wait or use `--no-sync`.
 
 ## 4. Submit
 1. Show the user the command and the config first, and wait for a yes (experiments.md).
 2. Smoke test first, on the real model: `scripts/cluster/submit.sh --hours 1 --name smoke-<name> <script> --exp <config> --limit 5 --tag smoke-<name>` (about 15 GPU minutes).
-3. Real run: `scripts/cluster/submit.sh --chain N --name <name> <script> --exp config/experiments/<file>.yaml`, with N = estimated hours / 8, rounded up, plus one. A second job next to a queued or running one: add `--no-sync`.
+3. Real run: `scripts/cluster/submit.sh --chain N --name <name> <script> --exp config/experiments/<file>.yaml`, with N = estimated hours / 8, rounded up, plus one. On an 80 GB A100 instead of the H200: add `--gpu a100`.
 4. Tell the user the job id, the log path, and how to watch it in OOD Active Jobs.
 
 ## 5. Watch
 - Check `squeue` and the log tail at sensible intervals. Never keep an interactive srun open just to wait.
 
 ## 6. Results
-- The end of the job's log says whether its runs were committed and pushed. "NOT pushed": run `python scripts/cluster/push_results.py --sync` on a login node once no job of ours is queued or running (or let the next submit.sh do it).
+- The end of the job's log says whether its runs were committed and pushed. "NOT pushed": run `python scripts/cluster/push_results.py --sync` on a login node (or let the next submit.sh do it).
+- The log's last lines say whether the code snapshot was removed or kept (after a failure). Remove kept ones once looked at: `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>`.
 - On the laptop: `.venv/bin/python scripts/cluster/push_results.py --sync` (a plain `git pull` can refuse because runs rewrite data/INDEX.md; docs/cluster.md e); check the run folder (run.json status "complete"). Files over 95 MB and the git-ignored tensors stay in the clone: rsync them only when needed (docs/cluster.md e).
 
 ## 7. Report
