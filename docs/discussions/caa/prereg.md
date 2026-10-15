@@ -5,7 +5,9 @@
 a placeholder: `scripts/evaluate/run.py` refuses an experiment that names this file while one remains
 (`stages/evaluate/results.py`, load_prereg), and records the file's sha256 and the setting id once it is filled. Keep the
 line "Setting id:" as it is written: the evaluate stage reads the id from it (the headline of the test's
-evaluation is that setting, never a -v condition). Decisions and the reasons: docs/decisions.md.
+evaluation is that setting, never a -v condition). The steer stage refuses to run the test part unless this file
+names exactly the one setting of `steer_v3_test.yaml`, and the evaluate stage refuses a test run that did not
+test it. Decisions and the reasons: docs/decisions.md.
 
 ## 1. Setting id
 

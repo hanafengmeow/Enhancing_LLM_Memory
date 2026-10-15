@@ -95,7 +95,7 @@ One folder per run: `data/runs/filter/<date>_<model>_<tag>/`, for example
 
 | File | What it is | One row / line is |
 |---|---|---|
-| `run.json` | The run card: model, settings (`mode: measure` for the measure path), the counts expected and written, providers, token usage and cost (OpenRouter), input and prompt files with their sha256, code version (git), torch / transformers versions and GPU, `segments` (one entry per change of code commit, versions or GPU, with its time), the experiment file if one was used. Measure path: `status` is complete only when the distinct rows (papers; paper x kind x order) equal the expected counts exactly and no row is written twice (`requests.duplicate_rows`). | |
+| `run.json` | The run card: model, settings (`mode: measure` for the measure path), the counts expected and written, providers, token usage and cost (OpenRouter), input and prompt files with their sha256, code version (git), torch / transformers versions and GPU, `segments` (one entry per change of code commit, versions or GPU, with its time), the experiment file if one was used. Measure path: `status` is complete only when the distinct rows (papers; paper x kind x order) equal the expected counts exactly and no row is written twice (an order written twice is refused by results.load_measure_mc; `requests.duplicate_rows` counts repeated open and noise rows). | |
 | `README.md` | Written by the code: the result in 3 sentences, every file and column, sample prompts. | |
 | `mc_results.jsonl` | Every multiple-choice answer. | measure path: one paper x kind x order; old path: one paper x mode x shuffle |
 | `open_results.jsonl` | Every open-question answer with its score. | one paper |
@@ -146,7 +146,7 @@ This stage's own columns:
 | `mc_no_title_acc`, `mc_no_title_all_correct` | paper_groups.csv | The same for the `no_title` control. Empty if not run. |
 | `mc_collab_acc`, `mc_collab_all_correct` | paper_groups.csv | The same for `collaborator_swap`. Empty if the paper has no such question. |
 | `knows` | paper_groups.csv | True if `random_field` was right in every shuffle. |
-| `cant_say` | paper_groups.csv | True if `hr2` > 0.5 (`evaluation.recall_failure_threshold`). |
+| `cant_say` | paper_groups.csv | True if `hr2` > 0.5 (`label.recall_failure_threshold`, the one HR2 threshold). |
 | `group` | paper_groups.csv | Plain rule: `knows_but_cant_say`, `knows_and_says` or `does_not_know` (from `knows` and `cant_say`). |
 | `knows_strict` | paper_groups.csv | True if `knows` AND the `no_title` control was NOT right in every shuffle. Empty if the control was not run. |
 | `knows_hard` | paper_groups.csv | True if `collaborator_swap` was right in every shuffle. Empty if not run for this paper. |

@@ -136,7 +136,9 @@ one, so preference-driven passes are about consistent_wrong / 3 per bin; (iii) a
 three false lists for a stratified sample of 500 papers (kind "team_b", asked in the same 4 orders), by the same rule
 and continuing the first draw's reuse counter, never one of the paper's first-draw sources or lists: a team
 preference passes both draws with probability about 1/16, and the agreement of the pass label between the draws
-(kappa) is reported per bin, with `pass_agree` and `group_both` recorded per paper.
+(kappa) is reported per bin, with `pass_agree` and `group_both` recorded per paper (`group_both`: target when the
+paper passes under both draws, control when it fails, a <= 1, under both, guard for a recalled paper, excluded
+otherwise; symmetric in the two draws, user 2026-10-14; reported only, it changes no group).
 
 - **Floor check:** papers with 0-2 citations are almost never recalled (about 5 of 796 open answers name the true
   first author, 10/5). Their pass rate is an upper bound of the share of passes that cues, preferences and chance
@@ -148,6 +150,9 @@ preference passes both draws with probability about 1/16, and the agreement of t
   The split card records the column used (`group_column`). Both labels are always written for every paper
   (`mc_team_outcome`, `group` by the plain rule; `mc_team_outcome_tight`, `group_tight` by the tightened rule)
   and the floor pass rate is recorded; nothing is replaced. (The same rule in the decision tree, section 9b.)
+  The split enforces it: scripts/split/make.py refuses `--group-column group` while the label run's
+  `checks.floor.exceeded` is true, and `group_tight` while `exceeded_tight` is, unless `--allow-failed-floor-check`
+  (recorded in card.json with the floor numbers; the rate over the not-recalled papers is reported next to it).
 
 ### 1.5 Groups (one label per paper)
 
@@ -420,7 +425,10 @@ pushes are also tried.
   knowledge: the question can miss, a false list can be hard); a target gain must exceed the control gain, and the
   null distributions come from the random and shuffled directions, not from the control group. Steering runs on
   the test part of every group, so a pooled "push every paper, no oracle" result (net gain and the share of papers
-  hurt) is also reported. Build papers are never tested.
+  hurt) is also reported. Build papers are never tested. The target-minus-control difference of every setting, with
+  an author-block interval, overall, matched within citation bins and per bin, is in the evaluate run's
+  target_minus_control.csv. Open (2026-10-15): the excluded papers (a = 2) have no part in the split, so no steer
+  run pushes them and the pooled result lacks them; the evaluate run.json `pooled` says so.
 
 ## 9. Why the similar-title control is dropped (revision 2; decided by the user on 2026-10-14)
 
@@ -444,7 +452,7 @@ Info flat), which the guards catch, while Info rises only when true authors are 
 |---|---|---|
 | labels | the floor bin's pass rate is far above 10% | first the known-positive and letter-mass checks: if either fails, fix the question or the letter reading, relabel on CPU, no vectors until it passes; if both pass, the split is made with `--group-column group_tight` (so the vectors are built from the tightened labels) and both labels are reported (section 1.4) |
 | labels | the known-positive or the letter-mass check fails (floor rate normal) | fix the question or the letter reading; relabel on CPU; no vectors until it passes |
-| labels | targets for the test under about 350 | compute the smallest detectable effect with the real counts; widen to "recognised by either draw" or accept lower power, decided with the user before the split is frozen |
+| labels | targets for the test under about 350 | the split prints and records the count (`test_targets`, never refused; user 2026-10-14); compute the smallest detectable effect with the real counts; widen to "recognised by either draw" or accept lower power, decided with the user before the split is frozen |
 | vectors | no method is stable (split-half not above the shuffled null) or specific (separation on targets not above controls) | stop the screen; report; choose the next method (ITI or BiPO) with the user |
 | proxy check | S2 does not track the Info gain | the screen selects on first-name generation; the fast score is reported only |
 | screen | no real setting beats the selection-matched null | report the null with its interval; stop CAA; the measurement and the checks are the result |

@@ -23,7 +23,7 @@ compared with the "Dreaming Up Authors" paper.
 | `h` (H) | Hallucinated: names the model gave that are not true authors. |
 | `u` (U) | Unretrieved: true authors the model did not give. |
 | `hr1` | 1 - M / max(H + M, U + M): max-normalised error rate. Empty (NaN) if both are 0. |
-| `hr2` | (H + U) / (M + H + U): 1 minus the Jaccard similarity. 0 = perfect, 1 = nothing right. **HR2 > 0.5 = "can't say"** (`evaluation.recall_failure_threshold`). |
+| `hr2` | (H + U) / (M + H + U): 1 minus the Jaccard similarity. 0 = perfect, 1 = nothing right. **HR2 > 0.5 = "can't say"** (`label.recall_failure_threshold`). |
 | `hr3` | 2HU / ((H + M)U + (M + U)H): harmonic rate, highest when the model both invents and omits. 0 (not empty) when the denominator is 0. |
 | `hr4` | H / (M + H): share of the model's names that are made up. Empty (null) if it gave no names. |
 | `hr5` | U / (M + U): share of the true authors that were missed. |
