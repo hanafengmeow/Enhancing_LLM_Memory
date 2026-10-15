@@ -1,0 +1,140 @@
+{
+  "run_id": "2026-10-15_qwen3-32b_v3-measure-a100",
+  "created": "2026-10-15T05:55:08",
+  "date": "2026-10-15",
+  "step": "filter",
+  "backend": "local",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "backend": "local",
+    "model": "Qwen/Qwen3-32B",
+    "mode": "measure",
+    "decoding": {
+      "method": "greedy",
+      "max_new_tokens": 96,
+      "mc_answer": "argmax of the next-token probability of A/B/C/D",
+      "enable_thinking": false,
+      "dtype": "bfloat16"
+    },
+    "mc_top_tokens": 5,
+    "limit": null,
+    "kinds": [
+      "team",
+      "team_b"
+    ],
+    "n_orders": 4,
+    "batch_size": 16,
+    "mc_batch_size": 32,
+    "noise_rerun": 400,
+    "noise_batch_size": 1,
+    "letter_mass_min": 0.5,
+    "mass_check_orders": 256,
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "items_sha256": {
+      "team": "a37090d2bd9573d231a1ac42ec2ed130ea59600aac9a38445cf424e84ea233f5",
+      "team_b": "b9b50ab049e2a159fda4d7449e8c9d9ec87420c321b3ad090e3ef9c1b631f1ce"
+    },
+    "prompts_sha256": {
+      "open_question.json": "611c755bd69f014ed1a24427e0cf789c81577ec20149c12eb058778a34df1a61",
+      "mc_recognition.txt": "cafdb9d841a79b1ea551aa34ea2c0c31591febfad7e1f3dc3c2bc242257b7ca0"
+    },
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "status": "complete",
+  "experiment": {
+    "file": "config/experiments/filter_v3_measure.yaml",
+    "sha256": "8475bb0e78a4351d53770094904325f384f3387f06d0ea840a24320efa975744"
+  },
+  "expected": {
+    "open": 9108,
+    "noise": 400,
+    "mc": {
+      "team": 36432,
+      "team_b": 2000
+    }
+  },
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "cc275a7d56b077b7c0d2f877a6d277fb0d13301f",
+      "submitted_commit": "cc275a7d56b077b7c0d2f877a6d277fb0d13301f",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "time": "2026-10-15T05:55:08"
+    }
+  ],
+  "git_commit": "cc275a7d56b077b7c0d2f877a6d277fb0d13301f",
+  "submitted_commit": "cc275a7d56b077b7c0d2f877a6d277fb0d13301f",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "updated": "2026-10-15T08:50:58",
+  "decoding": {
+    "method": "greedy",
+    "max_new_tokens": 96,
+    "mc_answer": "argmax of the next-token probability of A/B/C/D",
+    "enable_thinking": false,
+    "dtype": "bfloat16"
+  },
+  "mc_kinds": [
+    "team",
+    "team_b"
+  ],
+  "n_orders": 4,
+  "n_papers": 9108,
+  "requests": {
+    "ok": {
+      "open": 9108,
+      "mc": {
+        "team": 36432,
+        "team_b": 2000
+      },
+      "noise": 400
+    },
+    "expected": {
+      "open": 9108,
+      "noise": 400,
+      "mc": {
+        "team": 36432,
+        "team_b": 2000
+      }
+    },
+    "duplicate_rows": {
+      "open": 0,
+      "noise": 0
+    }
+  },
+  "inputs": [
+    {
+      "file": "data/prepared/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    {
+      "file": "data/prepared/mc_team.jsonl",
+      "sha256": "a37090d2bd9573d231a1ac42ec2ed130ea59600aac9a38445cf424e84ea233f5"
+    },
+    {
+      "file": "data/prepared/mc_team_b.jsonl",
+      "sha256": "b9b50ab049e2a159fda4d7449e8c9d9ec87420c321b3ad090e3ef9c1b631f1ce"
+    }
+  ],
+  "prompts": [
+    {
+      "file": "config/prompts/open_question.json",
+      "sha256": "611c755bd69f014ed1a24427e0cf789c81577ec20149c12eb058778a34df1a61"
+    },
+    {
+      "file": "config/prompts/mc_recognition.txt",
+      "sha256": "cafdb9d841a79b1ea551aa34ea2c0c31591febfad7e1f3dc3c2bc242257b7ca0"
+    }
+  ],
+  "one_line_result": "open exact 1.4%, mean HR2 0.97, FA@1 3.4%; team: all 4 orders right for 53.2% (mean letter mass 1.00); team_b: all 4 orders right for 57.6% (mean letter mass 1.00); noise changed 45.5% of 400",
+  "result_sentences": [
+    "Open question: the model gave the exact author list for 1.4% of the 9108 papers (mean HR2 0.97); its first name was the first true author for 3.4% and any true author for 5.1%; 0.5% refusals, 8.2% cut off.",
+    "Multiple choice (team: all 4 orders right for 53.2% (mean letter mass 1.00); team_b: all 4 orders right for 57.6% (mean letter mass 1.00)).",
+    "Of the 400 papers answered again at batch size 1, 45.5% gave another text (batching noise)."
+  ]
+}
