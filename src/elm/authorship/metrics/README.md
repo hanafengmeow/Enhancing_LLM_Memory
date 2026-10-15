@@ -106,6 +106,23 @@ columns and `recall.py` (the old team's scoring) are kept as they are. On the 27
 When none of the rules applies, the stripped text is scored exactly as before (the regression test
 `test_ordinary_answers_score_as_before`: `A. Adams; B. Brown`, `Authors: A. Adams; B. Brown`, ...).
 
+## The fast-score margins (`margins.py`; plan v3, section 5)
+
+Not a score of an answer: the log p of candidate lists written as the answer (teacher forcing), read per name
+over the scored positions (at most 8 names, never "et al."). The label stage computes them unsteered from a gap
+run, the steer stage under every setting; both call `margins()`.
+
+| Metric | Meaning |
+|---|---|
+| `margin_pos1` | log p of the true first author minus the mean log p of the false teams' first authors. |
+| `margin_all` | The same difference at every position of the true list where some false team has a name, averaged (the selector of the screens). |
+| `margin_any_first` | The best true author written alone as the first name, minus the false mean at position 1. NaN without such candidates. |
+| `own_margin` | log p of the true first author minus log p of the model's own first name. NaN without it. |
+
+Every margin is NaN when the true list or the false teams are missing. Worked example (the module docstring):
+true [-1, -2], false teams [-3, -4] and [-5], author alone -0.5, own name -2 give margin_pos1 = 3,
+margin_all = 2.5, margin_any_first = 3.5, own_margin = 1.
+
 ## Our scorer reproduces the old team's scores
 
 The old team's open-question results for Qwen3-32B and Mistral-Small-24B are in
