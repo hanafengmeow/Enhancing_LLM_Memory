@@ -3,9 +3,12 @@
 # of scripts/cluster/elm.lock.txt, install this project into it (editable), and check the installed versions:
 #   mkdir -p ~/elm_logs && sbatch scripts/cluster/setup_env.sh        (from the clone, ~/Enhancing_LLM_Memory)
 # Without the lock file it installs the newest versions and writes the lock file: commit it.
+# Safe to re-run after a timeout: pip keeps the packages it finished (they have a dist-info folder) and installs
+# again the one it was writing. 8 h: on 2026-10-14 the install into the course folder took over 1.5 h and the
+# 2 h limit cut it off inside torch (job 11086112).
 #SBATCH -p short
 #SBATCH -A cs7980.202710
-#SBATCH --time=02:00:00
+#SBATCH --time=08:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH -J elm_env
