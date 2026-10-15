@@ -1,0 +1,140 @@
+{
+  "run_id": "2026-10-15_qwen3-32b_v3-step1",
+  "created": "2026-10-15T06:01:27",
+  "date": "2026-10-15",
+  "step": "analysis",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "analysis",
+    "filter_run": "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "compare_run": "filter/2026-10-05_qwen3-32b_full",
+    "entries": [
+      "A1",
+      "A2",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "C1",
+      "C2",
+      "C3",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "allow_partial": false,
+    "n_examples": 3,
+    "top_names": 50,
+    "team_sizes": [
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        8
+      ],
+      [
+        9,
+        20
+      ]
+    ],
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+  },
+  "upstream_runs": [
+    "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "filter/2026-10-05_qwen3-32b_full"
+  ],
+  "inputs": {
+    "papers": {
+      "file": "data/prepared/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    "open": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/open_results.jsonl",
+      "sha256": "2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04"
+    },
+    "mc": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/mc_results.jsonl",
+      "sha256": "f0a28062ae9bc055d550d604079253819fb2fcc4596ae976d9ca7698b525d9b0"
+    },
+    "noise": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/open_results_noise.jsonl",
+      "sha256": "8ed1dc231aa589fe3c1e52bad659678bf8712fa49e4ecf80bbbef62b709ea490"
+    },
+    "compare_open": {
+      "file": "data/runs/filter/2026-10-05_qwen3-32b_full/open_results.jsonl",
+      "sha256": "02350868bcd291f8f05057160a667e03cfaa2e82c14fb3bf2ca7f122838d2944"
+    }
+  },
+  "status": "complete",
+  "one_line_result": "13 entries (A1, A2, B1, B2, B3, B4, C1, C2, C3, D1, D2, D3, D4), 0 skipped",
+  "entries_done": [
+    "A1",
+    "A2",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "C1",
+    "C2",
+    "C3",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+  ],
+  "skipped": {},
+  "missing_inputs": {},
+  "partial": null,
+  "checks": {
+    "open_answers": {
+      "n_rows": 9108,
+      "n_without_paper": 0,
+      "n_rescore_mismatch": 0,
+      "noise": {
+        "n_rows": 400,
+        "n_without_paper": 0,
+        "n_rescore_mismatch": 0
+      }
+    },
+    "A2": {
+      "n_papers_both": 9108
+    },
+    "B2": {
+      "n_distinct_made_up_names": 32423
+    },
+    "B4": {
+      "n_pairs_not_in_names": 0
+    },
+    "C3": {
+      "n_noise_rows": 400,
+      "n_compared": 400
+    }
+  },
+  "experiment": {
+    "file": "config/experiments/analysis_v3_step1.yaml",
+    "sha256": "c566d48fc9bd351a9b0f20f57332faec6871549605fcc6241e0598d91b9458a5"
+  },
+  "segments": [
+    {
+      "git_commit": "6397f3b8a314d150bb80c7344a5a2820c3cc390d",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-15T06:01:27"
+    }
+  ],
+  "git_commit": "6397f3b8a314d150bb80c7344a5a2820c3cc390d",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-15T06:01:27"
+}
