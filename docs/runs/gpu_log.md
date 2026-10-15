@@ -42,3 +42,6 @@ Next (user, 2026-10-15), after the A100 Step 1 run: label without gap (done: lab
 
 Rule drawn from the day (user): a GPU job does GPU work only; everything after it (aggregation, checks, reports, merges, publishing) runs on CPU nodes as a dependent job. Written into experiments.md once the code lands.
 | 10-15 | 11104365 | steering pilot, source c_low: scripts/steer/run.py --exp config/experiments/steer_v3_pilot.yaml --vectors-runs vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low --tag v3_pilot_c_low (A100, --no-sync) | -- | running since 11:46 on d1029 (48 settings x 70 papers, code snapshot d913859) | data/runs/steer/2026-10-15_qwen3-32b_v3_pilot_c_low/ |
+| 10-15 | 11105047 / 11105051 | the CPU tails of vectors a and c_mid (checks + README; no model, no GPU): the same build.py commands on partition short, 32 GB, 8 CPUs, ELM_GPU=none (code 96c820d: memory-light checks) | -- | running 12:01 | the a and c_mid run folders |
+| 10-15 | 11105079 | steering pilot, source b: as 11104365 with vectors/caa/2026-10-15_qwen3-32b_v3_pilot_b, tag v3_pilot_b | -- | queued 12:04 | data/runs/steer/2026-10-15_qwen3-32b_v3_pilot_b/ |
+
