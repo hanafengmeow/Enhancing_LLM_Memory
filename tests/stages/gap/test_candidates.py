@@ -56,6 +56,7 @@ def test_a_long_list_scores_its_first_eight_names_the_same_in_gap_label_and_stee
     from elm.authorship.questions.open import open_messages
     from elm.llm.chat import render_chat
     from elm.stages.label.margins import paper_margins
+    from elm.stages.gap.results import candidate_texts
     from elm.stages.steer import score as steer_score
 
     true = LONG["authors"]
@@ -71,7 +72,7 @@ def test_a_long_list_scores_its_first_eight_names_the_same_in_gap_label_and_stee
             assert r["n_names"] == 1 and r["truncated"] == 0
     label = paper_margins(rows)
     prompt = render_chat(tokenizer, open_messages(LONG["title"], LONG["year"]))
-    assert steer_score.names_per_candidate(cands["long9"], "O. Own") == [8] * N_LISTS + [1] * 9 + [1]
+    assert [n for *_, n in candidate_texts(cands["long9"], "O. Own")] == [8] * N_LISTS + [1] + [1] * 9   # the lists, own, authors
     steer = steer_score.score_paper(tiny_model, tokenizer, prompt, "long9", cands["long9"], "O. Own", [], None, batch_size=8)[0]
     assert len(steer["logp_true_per_position"]) == 8 and all(len(c) == 8 for c in steer["candidate_logp"])
     for key in ("margin_pos1", "margin_all", "margin_any_first", "own_margin"):

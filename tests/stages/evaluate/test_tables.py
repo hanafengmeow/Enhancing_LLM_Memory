@@ -113,3 +113,23 @@ def test_the_pooled_result_names_its_groups_and_the_excluded_papers_it_lacks(toy
     run = pooled["runs"]["steer/x"]
     assert pooled["n_excluded_label_run"] == 3 and run["n_papers"] == 12 and run["n_excluded_steered"] == 1
     assert run["groups"] == {"target": 8, "guard": 2, "control": 2}
+
+
+def test_a_setting_counts_only_against_the_controls_of_its_own_method():
+    """Plan v3 1.6: every random direction counts, and the label-shuffled vectors of the setting's own method only."""
+    from elm.stages.evaluate.tables import controls_of
+    grid = [{"setting_id": "real-c1", "kind": "real", "method": "c1"}, {"setting_id": "real-c2", "kind": "real", "method": "c2"},
+            {"setting_id": "random-1", "kind": "random", "method": None},
+            {"setting_id": "shuf-c1", "kind": "shuffled", "method": "c1"}, {"setting_id": "shuf-c2", "kind": "shuffled", "method": "c2"}]
+    assert controls_of(grid) == {"real-c1": {"random-1", "shuf-c1"}, "real-c2": {"random-1", "shuf-c2"}}
+
+
+def test_the_leakage_variant_leaves_out_the_authors_of_the_build_texts():
+    """A held-out paper sharing an author with a false list's source paper (vectors' build texts) leaks too."""
+    import pandas as pd
+
+    from elm.stages.evaluate.tables import leaking_papers
+    split = pd.DataFrame({"paper_id": ["b1", "t1", "t2"], "part": ["build", "test", "test"]})
+    authors = {"b1": ["A. Smith"], "t1": ["B. Jones"], "t2": ["C. Lee"], "src": ["B. Jones"]}
+    assert leaking_papers(split, authors) == {"b1"}
+    assert leaking_papers(split, authors, text_papers={"src"}) == {"b1", "t1"}

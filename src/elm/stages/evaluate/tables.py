@@ -21,7 +21,7 @@ from ...common import runs
 from ...common.config import ConfigError
 from ..label.results import CONTROL, EXCLUDED, GROUP_COLUMN, GROUP_COLUMNS, TARGET, TIGHT
 from ..split.results import BUILD
-from ..steer.results import BASELINE, MINUS, PLUS, SETTING_KEYS, cell_name, rank_among_controls
+from ..steer.results import BASELINE, CONTROL_KINDS, MINUS, PLUS, SETTING_KEYS, cell_name, own_controls, rank_among_controls
 from ..vectors.results import REAL
 from .chance import chance_corrected_m, null_pool, null_teams
 from .results import (BASELINE_COMPARISON, BIN_ALL, BIN_COLUMNS, DIFFERENCE_COLUMNS, EFFECT_COLUMNS, FULL_NAME, GROUP_ALL,
@@ -45,18 +45,32 @@ def sign_partners(grid: list[dict]) -> dict[str, str]:
             if g.get("kind") == REAL and g.get("sign") == PLUS and tuple(g.get(k) for k in fields) in minus}
 
 
+def controls_of(grid: list[dict]) -> dict[str, set[str]]:
+    """``{real setting id: the control ids of the grid it counts against}`` (plan v3 section 1.6; steer/results.own_controls:
+    every random direction and the label-shuffled vectors of its own method, never another method's)."""
+    table = pd.DataFrame(grid)
+    if table.empty or "method" not in table:
+        return {}
+    controls = table[table["kind"].isin(CONTROL_KINDS)]
+    return {g["setting_id"]: set(controls.loc[own_controls(controls, g["method"]), "setting_id"])
+            for g in grid if g.get("kind") == REAL}
+
+
 def cells_of(grid: list[dict]) -> dict[str, str]:
     """``{setting id: its cell name}`` (``L4-a0.1-p1gen``: layer, alpha, position) for every setting of a
     grid but the baseline; a setting's controls are the random and shuffled settings of its cell."""
     return {g["setting_id"]: cell_name(g["layer"], g["alpha"], g["position"]) for g in grid if g["setting_id"] != BASELINE}
 
 
-def leaking_papers(split_df: pd.DataFrame, authors: dict[str, list[str]]) -> set[str]:
+def leaking_papers(split_df: pd.DataFrame, authors: dict[str, list[str]], text_papers=()) -> set[str]:
     """Papers that share surname + first initial (``names.author_keys``: the shown form, any field; a name
-    without letters never counts) with a build paper of the split."""
+    without letters never counts) with a build paper of the split or with a paper whose list was written in a
+    build text of the vectors pushed (``text_papers``: vectors/results.load_build_text_papers, the false lists'
+    sources included, also those of the dev-pool fallback)."""
     def keys(pid):
         return author_keys(authors.get(pid, []))
-    build = {k for pid in split_df[split_df["part"] == BUILD]["paper_id"] for k in keys(pid)}
+    sources = set(split_df[split_df["part"] == BUILD]["paper_id"]) | set(text_papers)
+    build = {k for pid in sources for k in keys(pid)}
     return {pid for pid in split_df["paper_id"] if keys(pid) & build}
 
 
@@ -163,15 +177,16 @@ def _paired_row(d: pd.Series, blocks: pd.Series, n_perm: int, n_boot: int, seed:
 
 
 def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, seed: int, level: float,
-                partners: dict[str, str] | None = None, cells: dict[str, str] | None = None) -> pd.DataFrame:
+                partners: dict[str, str] | None = None, cells: dict[str, str] | None = None,
+                own: dict[str, set[str]] | None = None) -> pd.DataFrame:
     """For every real +v setting, group and metric: the paired test against the baseline (with the rank
     of its effect among the effects of the controls of its own cell -- ``cells`` = setting -> cell name,
-    cells_of; without it every control of the run counts -- and the helped / hurt shares), against each
-    random or shuffled control of the run, and against its -v (``partners``: the sign control, comparison
+    cells_of; without it every control of the run counts; with ``own`` (controls_of) only the controls of its own
+    method -- and the helped / hurt shares), against each of those controls, and against its -v (``partners``: the sign control, comparison
     = the -v id). The permutation test flips the signs of whole author blocks and the bootstrap interval
     (at ``level``) resamples them (plan v3 section 8). Every row names the tested setting's ``cell``."""
     rows = []
-    partners, cells = partners or {}, cells or {}
+    partners, cells, own = partners or {}, cells or {}, own or {}
     df = _with_groups(papers, variant)
     for run, by_run in df.groupby("run", sort=False):
         controls = sorted(by_run[~by_run["kind"].isin([REAL, BASELINE])]["setting_id"].unique())
@@ -181,15 +196,16 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
             for sid in sorted(tested["setting_id"].unique()):
                 v = effects[sid].drop_duplicates("paper_id").set_index("paper_id")
                 cell = cells.get(sid)
-                own = [c for c in controls if c in effects and (cell is None or cells.get(c) == cell)]
+                mine = [c for c in controls if c in effects and (sid not in own or c in own[sid])]
+                cell_controls = [c for c in mine if cell is None or cells.get(c) == cell]
                 for m, col in zip(METRIC_COLUMNS, EFFECT_COLUMNS):
                     d = pd.to_numeric(v[col], errors="coerce")
-                    ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in own]
+                    ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in cell_controls]
                     base = _paired_row(d, v["block_id"], n_perm, n_boot, seed, level)
                     rows.append({"run": run, "setting_id": sid, "cell": cell, "group": g, "variant": variant, "metric": m,
                                  "comparison": BASELINE_COMPARISON, **base, "rank": rank_among_controls(base["statistic"], ctrl),
                                  "n_controls": len(ctrl)})
-                    for c in [*controls, *([partners[sid]] if sid in partners else [])]:
+                    for c in [*mine, *([partners[sid]] if sid in partners else [])]:
                         if c not in effects:
                             continue
                         other = effects[c].drop_duplicates("paper_id").set_index("paper_id")

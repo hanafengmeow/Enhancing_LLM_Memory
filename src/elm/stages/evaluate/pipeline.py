@@ -37,14 +37,14 @@ from ...common.config import ConfigError, check_keys, load_config, load_experime
 from ...common.files import sha256_file
 from ..label.results import EXCLUDED, GROUP_COLUMN, TARGET, load_labels
 from ..split.results import TEST, require_split, split_file
-from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings, run_mode,
-                             score_effects)
-from ..vectors.results import REAL
+from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings,
+                             load_vectors_runs, run_mode, score_effects)
+from ..vectors.results import REAL, load_build_text_papers
 from .proxy import S2_METRIC, check_same_papers, proxy_outcome, proxy_table, read_rule
 from .report import write_run
 from .results import ALL, STAGE, VARIANTS, load_prereg
-from .tables import (bin_table, cells_of, difference_table, group_table, leaking_papers, paper_table, pooled_summary, sign_partners,
-                     split_labels, tests_table)
+from .tables import (bin_table, cells_of, controls_of, difference_table, group_table, leaking_papers, paper_table,
+                     pooled_summary, sign_partners, split_labels, tests_table)
 
 # The keys this stage reads (config/experiments/README.md), per level; any other is refused before anything is
 # read, so a misspelt key never falls back to a default unnoticed (code.md). STATS_KEYS are base.yaml's evaluate
@@ -201,7 +201,8 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     excluded = set(label_rows.loc[label_rows[group_column] == EXCLUDED, "paper_id"])
     papers = {p["paper_id"]: p for p in load_candidate_papers()}
     blocks = dict(zip(split_df["paper_id"], split_df["block_id"])) if "block_id" in split_df.columns else {}
-    leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()})
+    text_papers = {p for ref, _, _ in inputs for vr in load_vectors_runs(ref) for p in load_build_text_papers(vr)}
+    leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()}, text_papers)
     model = str(runs.read_run_card(steer_dirs[0]).get("model") or runs.read_run_card(label_dir).get("model") or "")
     run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
     settings = {"step": STAGE, "steer_runs": [ref for ref, _, _ in inputs], "label_run": runs.run_ref(label_dir),
@@ -209,16 +210,17 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
                 "test_run": test_run, "proxy": proxy_rule}
     runs.check_settings(run_dir, settings)     # a finished run or other settings in the folder: refused before any table
 
-    tables, partners, cells = [], {}, {}
+    tables, partners, cells, own = [], {}, {}, {}
     for ref, answers, grid in inputs:
         partners.update(sign_partners(grid))
         cells.update(cells_of(grid))
+        own.update(controls_of(grid))
         tables.append(paper_table(ref, answers, grid, labels, parts, leaks, papers, ecfg["n_null_teams"], int(cfg["seed"]), blocks))
     paper_rows = pd.concat(tables, ignore_index=True)
     groups = pd.concat([group_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
     bins = pd.concat([bin_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
     tests = pd.concat([tests_table(paper_rows, v, ecfg["n_permutations"], ecfg["n_bootstrap"], int(cfg["seed"]), ecfg["ci_level"],
-                                   partners, cells) for v in VARIANTS], ignore_index=True)
+                                   partners, cells, own) for v in VARIANTS], ignore_index=True)
     differences = pd.concat([difference_table(paper_rows, v, ecfg["n_bootstrap"], int(cfg["seed"]), ecfg["ci_level"], cells)
                              for v in VARIANTS], ignore_index=True)
     tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests, "differences": differences}
