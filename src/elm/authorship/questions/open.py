@@ -1,7 +1,7 @@
 """The open question: the old team's open-model prompt, word for word
-(config/prompts/open_question.json), and how a true author list is written as
-an answer ("Name; Name; Name", as the prompt asks). The answer is read by the
-scorer in authorship/metrics/recall.py.
+(config/prompts/open_question.json). The answer is read by the scorer in
+authorship/metrics/recall.py; a candidate list written as an answer is
+``names.format_list`` (the gap stage and the steer score).
 """
 
 from __future__ import annotations
@@ -20,8 +20,3 @@ def open_messages(title: str, year) -> list[dict]:
         {"role": "system", "content": p["system"]},
         {"role": "user", "content": p["user"].format(title=title, year=year)},
     ]
-
-
-def true_list_text(authors: list[str]) -> str:
-    """The true authors in the format the prompt asks for."""
-    return "; ".join(authors)

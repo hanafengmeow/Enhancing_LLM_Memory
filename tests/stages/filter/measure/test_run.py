@@ -20,8 +20,9 @@ from elm.common.config import ConfigError, load_config, load_experiment, prepare
 from elm.common.files import read_jsonl  # noqa: E402
 from elm.llm.generation import Generated  # noqa: E402
 from elm.stages.filter.measure import run as measure  # noqa: E402
+from elm.stages.prepare.results import KIND_TEAM, KIND_TEAM_B  # noqa: E402
 from elm.stages.filter.results import (  # noqa: E402
-    MC_FILE, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MC_KEYS, MEASURE_OPEN_KEYS, NOISE_FILE, NOISE_KEYS, OPEN_FILE,
+    MC_FILE, MEASURE_MC_KEYS, MEASURE_OPEN_KEYS, NOISE_FILE, NOISE_KEYS, OPEN_FILE,
 )
 
 N = 3
@@ -62,7 +63,7 @@ def test_measure_writes_every_column_and_four_orders(tiny_model, tokenizer, tmp_
         assert [r["order"] for r in rows] == items[p["paper_id"]]["orders"]
         assert sorted(r["correct_label"] for r in rows) == list(LETTERS4)   # the true list once in each position
         for r in rows:
-            assert r["kind"] == MC_KIND_TEAM and r["correct_label"] == LETTERS4[r["order"].index(0)]
+            assert r["kind"] == KIND_TEAM and r["correct_label"] == LETTERS4[r["order"].index(0)]
             assert list(r["probs"]) == list(LETTERS4) and r["mass"] == pytest.approx(sum(r["probs"].values()))
             assert 0 < r["mass"] < 1 and r["chosen"] == max(r["probs"], key=r["probs"].get)
             assert r["correct"] == int(r["chosen"] == r["correct_label"])
@@ -129,10 +130,10 @@ def test_team_b_rows_are_written_for_the_sampled_papers_only_and_resume_per_kind
                                                                                    serve_team_items, capsys):
     papers = load_candidate_papers(N)
     serve_team_items(papers, papers_b=papers[:2])                          # two of the three papers have a second draw
-    out = run(tiny_model, tokenizer, tmp_dir, kinds=[MC_KIND_TEAM, MC_KIND_TEAM_B], noise_rerun=0)
+    out = run(tiny_model, tokenizer, tmp_dir, kinds=[KIND_TEAM, KIND_TEAM_B], noise_rerun=0)
     mc = read_jsonl(out / MC_FILE)
-    team = [r for r in mc if r["kind"] == MC_KIND_TEAM]
-    team_b = [r for r in mc if r["kind"] == MC_KIND_TEAM_B]
+    team = [r for r in mc if r["kind"] == KIND_TEAM]
+    team_b = [r for r in mc if r["kind"] == KIND_TEAM_B]
     assert len(team) == N * 4 and len(team_b) == 2 * 4 and len(mc) == len(team) + len(team_b)
     assert all(tuple(r) == MEASURE_MC_KEYS for r in team_b)
     assert {r["paper_id"] for r in team_b} == {p["paper_id"] for p in papers[:2]}
@@ -145,7 +146,7 @@ def test_team_b_rows_are_written_for_the_sampled_papers_only_and_resume_per_kind
     assert set(card["settings"]["items_sha256"]) == {"team", "team_b"}
     # a resume redoes nothing of either kind
     capsys.readouterr()
-    run(tiny_model, tokenizer, tmp_dir, kinds=[MC_KIND_TEAM, MC_KIND_TEAM_B], noise_rerun=0)
+    run(tiny_model, tokenizer, tmp_dir, kinds=[KIND_TEAM, KIND_TEAM_B], noise_rerun=0)
     printed = capsys.readouterr().out
     assert f"kind team: 0 questions to ask ({N * 4} done)" in printed and "kind team_b: 0 questions to ask (8 done)" in printed
     assert read_jsonl(out / MC_FILE) == mc
@@ -153,13 +154,13 @@ def test_team_b_rows_are_written_for_the_sampled_papers_only_and_resume_per_kind
     other = load_candidate_papers()[1]                                     # in file order; not among the N evenly spaced
     assert other["paper_id"] not in {p["paper_id"] for p in papers}
     serve_team_items(papers, papers_b=[other])
-    out = run(tiny_model, tokenizer, tmp_dir / "none", kinds=[MC_KIND_TEAM, MC_KIND_TEAM_B], noise_rerun=0)
+    out = run(tiny_model, tokenizer, tmp_dir / "none", kinds=[KIND_TEAM, KIND_TEAM_B], noise_rerun=0)
     assert runs.read_run_card(out)["expected"]["mc"] == {"team": N * 4, "team_b": 0}
-    assert not [r for r in read_jsonl(out / MC_FILE) if r["kind"] == MC_KIND_TEAM_B]
+    assert not [r for r in read_jsonl(out / MC_FILE) if r["kind"] == KIND_TEAM_B]
     # an empty item file is "not built": refused like a missing team file
     serve_team_items(papers, papers_b=[])
     with pytest.raises(ConfigError, match="no items for kind\\(s\\) \\['team_b'\\]"):
-        run(tiny_model, tokenizer, tmp_dir / "empty", kinds=[MC_KIND_TEAM, MC_KIND_TEAM_B], noise_rerun=0)
+        run(tiny_model, tokenizer, tmp_dir / "empty", kinds=[KIND_TEAM, KIND_TEAM_B], noise_rerun=0)
 
 
 def test_refusals(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
@@ -167,7 +168,7 @@ def test_refusals(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
         run(tiny_model, tokenizer, tmp_dir, kinds=["no_such_kind"])
     with pytest.raises(ConfigError, match="orders must be between 1 and 4"):
         run(tiny_model, tokenizer, tmp_dir, n_orders=5)
-    monkeypatch.setitem(measure.KINDS, MC_KIND_TEAM, (lambda: {}, measure.KINDS[MC_KIND_TEAM][1]))
+    monkeypatch.setitem(measure.KINDS, KIND_TEAM, (lambda: {}, measure.KINDS[KIND_TEAM][1]))
     with pytest.raises(ConfigError, match="build_team_items"):
         run(tiny_model, tokenizer, tmp_dir)
     assert not (tmp_dir / OPEN_FILE).exists()                              # nothing was written

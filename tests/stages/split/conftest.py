@@ -6,7 +6,9 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
+from elm.common.files import sha256_file
 from elm.stages.label.results import LABELS_FILE
+from elm.stages.prepare.results import papers_file
 
 
 def toy_labels():
@@ -45,15 +47,29 @@ def toy_labels():
     return pd.DataFrame(rows), authors
 
 
+FLOOR_OK = {"bin": "0-2", "n": 120, "pass_rate": 0.05, "max_pass_rate": 0.1, "exceeded": False, "pass_rate_tight": 0.02,
+            "exceeded_tight": False, "n_not_recalled": 118, "pass_rate_not_recalled": 0.05, "pass_rate_not_recalled_tight": 0.02}
+
+
+def write_card(run, **changed):
+    """The toy label run's run.json: complete, checks passed, a floor check that allows both group columns, and the
+    sha256 of today's papers_9108.csv (the split compares it with the file whose authors give the blocks)."""
+    card = {"run_id": run.name, "model": "qwen/qwen3-32b", "status": "complete", "checks_passed": True,
+            "checks": {"floor": FLOOR_OK}, "settings": {"papers_sha256": sha256_file(papers_file())}, **changed}
+    (run / "run.json").write_text(json.dumps(card), encoding="utf-8")
+    return card
+
+
 @pytest.fixture()
 def toy_label_run(tmp_dir):
     """The toy labels written as a complete label run into ``tmp_dir``, plus the authors."""
+    if not papers_file().exists():
+        pytest.skip("data/prepared/papers_9108.csv is not built")
     labels, authors = toy_labels()
     run = tmp_dir / "label_toy"
     run.mkdir()
     labels.to_csv(run / LABELS_FILE, index=False)
-    (run / "run.json").write_text(json.dumps({"run_id": run.name, "model": "qwen/qwen3-32b", "status": "complete",
-                                              "checks_passed": True}), encoding="utf-8")
+    write_card(run)
     fractions = {"target": {"build": 0.5, "tune": 0.1, "test": 0.4}, "guard": {"tune": 0.5, "test": 0.5},
                  "control": {"tune": 0.5, "test": 0.5}}
     # the false lists of every paper's team item: three one-name lists of nobody, except that every
@@ -61,5 +77,5 @@ def toy_label_run(tmp_dir):
     # negative wherever it lands if any build paper exists)
     authors["c05"] = ["M. Costa"]
     false_lists = {pid: [["M. Costa"], ["N. Nobody"], ["O. Nobody"]] for pid in authors}
-    return SimpleNamespace(run=run, labels=labels, authors=authors, fractions=fractions, false_lists=false_lists,
+    return SimpleNamespace(run=run, labels=labels, authors=authors, fractions=fractions, false_lists=false_lists, write_card=write_card,
                            dir=tmp_dir)

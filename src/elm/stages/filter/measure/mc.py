@@ -8,7 +8,6 @@ The thresholds and the number of top tokens kept come from the run's plan (run.p
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from tqdm import tqdm
@@ -16,7 +15,7 @@ from tqdm import tqdm
 from ....authorship.names import shown_names
 from ....authorship.questions.mc4 import LETTERS4, mc4_text, mc_messages
 from ....common.config import ConfigError, load_config
-from ....common.files import read_jsonl_resume
+from ....common.files import jsonl_line, read_jsonl_resume
 from ....llm.chat import render_chat
 from ....llm.scoring import letter_readout_batch
 from ..results import MC_FILE
@@ -88,7 +87,7 @@ def ask_mc(model, tokenizer, path: Path, papers: list[dict], kind: str, items: d
             for t, r in zip(part, res):
                 row = mc_row(kind, t, r)
                 rows.append(row)
-                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                f.write(jsonl_line(row))
             f.flush()
             if not checked:
                 checked = check_letter_mass(kind, rows, n_total, letter_mass_min, mass_check_orders)

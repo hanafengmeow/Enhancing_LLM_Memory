@@ -21,13 +21,10 @@ python scripts/filter/run_local.py --old-path --exp config/experiments/filter_cl
 | `model` | all | A key of `config/models.yaml` (`qwen3-32b`), never a Hugging Face id. |
 | `tag` | all | The run's tag: the run folder is `data/runs/<stage>/<date>_<model>_<tag>/`. |
 | `backend` | filter | `local` (the original weights on a GPU) or `openrouter` (hosted, costs money). |
-| `answers_run` | gap, vectors | The filter run whose open answers are used, by run id (`filter/2026-10-05_qwen3-32b_full`). Default: the source run of the split. |
-| `split` | gap, vectors, steer | The split's name (`v1`): `data/splits/<name>/`. |
-| `gap_run` | vectors | The gap run whose margins weight the `wmean` vectors, by run id (`gap/<run id>`). Optional. |
-| `vectors_run` | steer | The vectors run, by run id (`vectors/caa/<run id>`). |
-| `papers` | all | Which papers: `limit` (N papers evenly spaced, or N per split group; `null` = all); for gap, `splits` (the split groups); for steer, `parts` (e.g. `[tune]`) and `groups` (a list, or `{group: limit}` for that many papers per group, evenly spaced through the group). |
-| `filter_run` | gap, label, steer | The filter run (open answers, multiple choice) by run id (`filter/<run id>`). |
-| `label_run` | split, evaluate | The label run by run id (`label/<run id>`). |
+| `split` | vectors, steer, evaluate | The split's name (`v2`): `data/splits/<name>/`. |
+| `papers` | all | Which papers: `limit` (N papers evenly spaced, or N per split group; `null` = all); for steer, `parts` (e.g. `[tune]`) and `groups` (a list, or `{group: limit}` for that many papers per group, evenly spaced through the group). |
+| `filter_run` | gap, steer | The filter run (open answers, multiple choice) by run id (`filter/<run id>`). |
+| `label_run` | vectors, evaluate | The label run by run id (`label/<run id>`). |
 | `vectors_runs` | steer, vectors | A list of vectors runs by run id (`vectors/caa/<run id>`, `vectors/open_answer/<run id>`); every stored vector carries its kind. For a vectors run: the runs whose vectors are compared with this run's (cosines between methods). |
 | `from_run` | steer | The screen run this run continues, by run id: its `kept_settings.json`, or with `grid.top_cells` every eligible setting of its N best cells (from its selection table). |
 | `steer_runs` | evaluate | The steer runs to evaluate, by run id. |
@@ -38,7 +35,7 @@ python scripts/filter/run_local.py --old-path --exp config/experiments/filter_cl
 
 Every key at every level of the file is checked against the keys the script reads (common/config.check_keys):
 a misspelt key, for example `mc_batch_sise` in `grid`, stops the run before anything is loaded instead of
-falling back to a default (the filter stage now; the other stages follow, docs/discussions/caa/code_audit_2026-10-14.md).
+falling back to a default (the filter and gap stages now; the other stages follow, docs/discussions/caa/code_audit_2026-10-14.md).
 
 Upstream results are named by run id, never by path. Before anything is loaded, the script checks
 that each upstream run (and the split's source run) exists, is complete (`status: complete` in its

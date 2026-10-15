@@ -1,17 +1,19 @@
-"""The fast-score margins of one paper from a gap run's candidate rows (plan_v3.md section 5):
-how much likelier the true names are than the names of 19 real teams, position by position. The
-positions read are the scored names of a list (``names.scored_names``: the first LIST_CAP, never
-"et al."), the same rule the gap stage records and the steer score applies."""
+"""The fast-score margins of one paper from a gap run's candidate rows (plan_v3.md section 5): how much likelier
+the true names are than the names of the real teams of other papers, position by position. The formula is
+authorship/metrics/margins.margins (one owner, shared with the steer score); this module only reads the rows:
+the scored positions of each list (``names.scored_names``: the first LIST_CAP, never "et al.", the rule the gap
+stage records), the false teams (every list after the true one, in index order) and the own first name."""
 
 from __future__ import annotations
 
 import math
 
+from ...authorship.metrics.margins import margins
 from ...authorship.names import scored_names
-from .results import AUTHOR_FIRST_KIND, N_FALSE_CANDIDATES, OWN_FIRST_CANDIDATE, TRUE_CANDIDATE
+from ..gap.results import AUTHOR_FIRST_KIND, LIST_KIND, OWN_FIRST_CANDIDATE, TRUE_CANDIDATE
+from .results import MARGIN_COLUMNS
 
-MARGIN_KEYS = ("margin_pos1", "margin_all", "margin_any_first", "own_margin")
-NO_MARGINS = {k: math.nan for k in MARGIN_KEYS}
+NO_MARGINS = {k: math.nan for k in MARGIN_COLUMNS}   # a label run without a gap run
 
 
 def _logp(row: dict) -> list[float]:
@@ -19,30 +21,20 @@ def _logp(row: dict) -> list[float]:
     return [float(x) for x in scored_names(row.get("per_name_logp") or [])]
 
 
-def _mean(xs: list[float]) -> float:
-    return sum(xs) / len(xs) if xs else math.nan
-
-
 def paper_margins(rows: list[dict]) -> dict:
-    """``margin_pos1``: log p of the true first author minus the mean over the false teams of their
-    first author's log p. ``margin_all``: the same at every position of the true list, averaged.
-    ``margin_any_first``: the best true author written alone as the first name (rows of kind
-    ``author_first``), minus the same false mean; NaN without such rows. ``own_margin``: log p of the
-    true first author minus log p of the model's own first name (candidate -1); NaN without it.
-    Everything is NaN when the true list or the false teams are missing."""
-    kinds = {}
+    """MARGIN_COLUMNS of one paper: the margins of ``margins`` from its rows (kind ``list``: index 0 the true
+    list, 1-19 the false teams, -1 the model's own first name; kind ``author_first``: each true author alone as
+    the first name; a row without a kind is a list), every margin NaN when the true list or every false team is
+    missing; and ``n_false_lists``, the false teams with at least one scored name that the margins average over
+    (fewer than 19 for the papers whose pool was short; 0 when the gap run has no row of the paper)."""
+    lists, firsts = {}, []
     for r in rows:
-        kinds.setdefault(r.get("kind") or "list", []).append(r)
-    lists = {int(r["candidate_index"]): _logp(r) for r in kinds.get("list", [])}
-    true = lists.get(TRUE_CANDIDATE)
-    false = [lists[i] for i in range(1, N_FALSE_CANDIDATES + 1) if lists.get(i)]
-    if not true or not false:
-        return dict(NO_MARGINS)
-    false_mean = [_mean([f[k] for f in false if len(f) > k]) for k in range(len(true))]
-    per_position = [true[k] - false_mean[k] for k in range(len(true)) if not math.isnan(false_mean[k])]
-    out = {"margin_pos1": per_position[0] if per_position else math.nan, "margin_all": _mean(per_position)}
-    firsts = [_logp(r)[0] for r in kinds.get(AUTHOR_FIRST_KIND, []) if _logp(r)]
-    out["margin_any_first"] = max(firsts) - false_mean[0] if firsts and not math.isnan(false_mean[0]) else math.nan
+        kind = r.get("kind") or LIST_KIND
+        if kind == LIST_KIND:
+            lists[int(r["candidate_index"])] = _logp(r)
+        elif kind == AUTHOR_FIRST_KIND and _logp(r):
+            firsts.append(_logp(r)[0])
+    false = [lists[i] for i in sorted(lists) if i > TRUE_CANDIDATE and lists[i]]
     own = lists.get(OWN_FIRST_CANDIDATE)
-    out["own_margin"] = true[0] - own[0] if own else math.nan
-    return out
+    return {**margins(lists.get(TRUE_CANDIDATE) or [], false, firsts, own[0] if own else None),
+            "n_false_lists": len(false)}

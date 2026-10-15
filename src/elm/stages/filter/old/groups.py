@@ -4,8 +4,8 @@ Reads a run folder's ``mc_results.jsonl`` and ``open_results.jsonl`` and joins
 them with the prepared paper list.
 
 Paper groups:
-  knows               = MC random_field right in EVERY shuffle
-  cant_say            = HR2 > evaluation.recall_failure_threshold
+  knows               = MC random_field right in EVERY shuffle (filter.knows_rule: all_correct, the one rule here)
+  cant_say            = HR2 > label.recall_failure_threshold (the one threshold, shared with the label stage)
   knows_but_cant_say  = knows and cant_say      <- the papers we want to steer
   knows_and_says      = knows and not cant_say
   does_not_know       = not knows
@@ -22,12 +22,13 @@ import pandas as pd
 from ....authorship.distractors import COLLABORATOR_SWAP, RANDOM_FIELD, SAME_FIELD_SWAP
 from ....authorship.papers import bins_in_order, load_candidate_papers
 from ....authorship.questions.mc4_no_title import MODE as NO_TITLE
-from ....common.config import load_config
+from ....common.config import ConfigError, load_config
 from ....common.files import read_jsonl
 from ..results import MC_FILE, OPEN_FILE
 
 # short tag used in column names -> mode
 MODE_TAGS = {"v1": RANDOM_FIELD, "v2": SAME_FIELD_SWAP, "no_title": NO_TITLE, "collab": COLLABORATOR_SWAP}
+KNOWS_RULE = "all_correct"   # the one value of base.yaml filter.knows_rule this module applies; another is refused
 
 
 def paper_groups(out_dir: str | Path) -> pd.DataFrame:
@@ -48,7 +49,10 @@ def paper_groups(out_dir: str | Path) -> pd.DataFrame:
     """
     cfg = load_config()
     n_shuffles = int(cfg["filter"]["n_shuffles"])
-    thr = float(cfg["evaluation"]["recall_failure_threshold"])
+    if cfg["filter"]["knows_rule"] != KNOWS_RULE:
+        raise ConfigError(f"base.yaml filter.knows_rule is {cfg['filter']['knows_rule']!r}: the old path applies only "
+                          f"{KNOWS_RULE!r} (knows = random_field right in every shuffle)")
+    thr = float(cfg["label"]["recall_failure_threshold"])
     out_dir = Path(out_dir)
 
     mc = pd.DataFrame(read_jsonl(out_dir / MC_FILE))

@@ -15,7 +15,8 @@ from elm.common.files import read_jsonl  # noqa: E402
 from elm.llm.scoring import LetterReadout, NonFiniteProbabilityError  # noqa: E402
 from elm.stages.filter.measure import mc  # noqa: E402
 from elm.stages.filter.measure import run as measure  # noqa: E402
-from elm.stages.filter.results import MC_FILE, MC_KIND_TEAM  # noqa: E402
+from elm.stages.filter.results import MC_FILE  # noqa: E402
+from elm.stages.prepare.results import KIND_TEAM  # noqa: E402
 
 N = 3
 
@@ -48,7 +49,7 @@ class NanModel:
 def test_nan_letter_probabilities_stop_the_run_and_write_no_row(tokenizer, tmp_dir, items):
     papers = load_candidate_papers(N)
     with pytest.raises(NonFiniteProbabilityError, match="not finite"):
-        mc.ask_mc(NanModel(len(tokenizer)), tokenizer, tmp_dir / MC_FILE, papers, MC_KIND_TEAM, items, 4, 4,
+        mc.ask_mc(NanModel(len(tokenizer)), tokenizer, tmp_dir / MC_FILE, papers, KIND_TEAM, items, 4, 4,
                   letter_mass_min=0.0, mass_check_orders=256, top_tokens=5)
     assert (tmp_dir / MC_FILE).read_text(encoding="utf-8") == ""                     # max() never picked "A"
 

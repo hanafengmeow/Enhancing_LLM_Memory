@@ -1,12 +1,14 @@
-"""The label rules of plan v3 (docs/discussions/caa/plan_v3.md 1.3-1.5): recall level from the open
-answer, multiple-choice outcome from the four orders (a paper without exactly N_ORDERS distinct team
-orders is ``incomplete`` and, unless it is recalled (R2 = guard), excluded), the groups, and the three checks: the floor check (the plain
-and the tightened rule both label every paper; the floor bin's pass rate says which to prefer), the
-known-positive check and the letter-mass check. The second draw (1.4 (iii)): for the papers that also
-have the team_b orders, the plain outcome under the other three false lists and the agreement of the
-pass label between the draws (``pass_agree``, ``strong_both``, ``group_both``; Cohen's kappa in the
-``second_draw`` check). Thresholds: config/base.yaml -> label (every key of RULE_KEYS; a missing one stops
-the run)."""
+"""The label rules of plan v3 (docs/discussions/caa/plan_v3.md 1.3-1.5) for the team kind: the recall level from
+the open answer, the multiple-choice outcome from the four orders (a paper without exactly N_ORDERS distinct team
+orders is ``incomplete`` and, unless it is recalled (R2 = guard), excluded), the groups under the plain and the
+tightened rule, and the checks of run.json: the floor check, the known-positive check, the letter-mass check (and
+the letter mass of the other kinds, reported only) and the incomplete papers. The second draw (second_draw.py)
+and the coauthor kind (coauthor.py) build on ``kind_summary`` and ``outcome`` here. Thresholds: config/base.yaml ->
+label (every key of RULE_KEYS; a missing or unknown one stops the run).
+
+The readers of model output here take nothing on trust: a letter probability, a letter mass or an order index
+that is missing or not finite never counts (``_finite``), and a tie of the highest letter probability is no choice
+(it neither wins an order for the true list nor names a false team for ``consistent_wrong``)."""
 
 from __future__ import annotations
 
@@ -16,99 +18,148 @@ from collections import Counter
 import pandas as pd
 
 from ...authorship.questions.mc4 import LETTERS4
-from ...common.config import ConfigError, load_config
+from ...common.config import ConfigError, check_keys, load_config
+from ..prepare.results import KIND_COAUTHOR, KIND_TEAM_B, N_ORDERS
 from .results import (
-    CONTROL, EXCLUDED, FAIL, GUARD, INCOMPLETE, N_ORDERS, PASS, PASS_AGREE, PASSING, SECOND_DRAW_COLUMNS, STRONG, TARGET,
-    TIGHT, UNCERTAIN,
+    CONTROL, EXCLUDED, FAIL, GUARD, INCOMPLETE, PASS, PASSING, R0, R1, R2, STRONG, TARGET, TIGHT, UNCERTAIN,
 )
 
 # The thresholds base.yaml -> label must hold (plan v3 1.3-1.5); ``tightened`` is a block of TIGHTENED_KEYS.
 RULE_KEYS = ("pass_min_orders", "strong_orders", "uncertain_orders", "tightened", "floor_bin", "floor_max_pass_rate",
              "letter_mass_min", "low_mass_max_share", "known_positive_min_pass_rate", "recall_failure_threshold")
 TIGHTENED_KEYS = ("min_orders", "min_p_true")
-
-MC_SUMMARY_KEYS = ("mc_team_a", "mc_team_p_true", "mc_team_p_min", "mc_team_margin", "mc_team_consistent_wrong",
-                   "mc_team_mass_min", "mc_n_orders", "mc_n_low_mass", "mc_orders_complete")
-# What build_labels keeps of the second draw's orders (NaN / 0 / False without them): its a, p_true,
-# number of orders, of orders below letter_mass_min, and completeness; apply_rules turns them into
-# SECOND_DRAW_COLUMNS (and the low-mass count into checks.letter_mass_other_kinds).
-SECOND_DRAW_INPUTS = ("mc_team_b_a", "mc_team_b_p_true", "mc_team_b_n_orders", "mc_team_b_n_low_mass", "mc_team_b_complete")
+# What another kind keeps of ``mc_team_summary`` (``kind_summary``, under its own column names): a, p_true, the
+# number of orders, of orders below letter_mass_min, and completeness.
+KIND_SUMMARY_KEYS = ("mc_team_a", "mc_team_p_true", "mc_n_orders", "mc_n_low_mass", "mc_orders_complete")
 # The letter-mass share of the other kinds asked (reported only; checks_passed reads the team kind's alone):
-# kind -> (its column of orders, its column of low-mass orders), both filled by build_labels.
-OTHER_KIND_MASS = {"team_b": ("mc_team_b_n_orders", "mc_team_b_n_low_mass"),
-                   "coauthor": ("mc_coauthor_n_orders", "mc_coauthor_n_low_mass")}
+# kind -> (its column of orders, its column of low-mass orders), both filled by kind_summary.
+OTHER_KIND_MASS = {KIND_TEAM_B: ("mc_team_b_n_orders", "mc_team_b_n_low_mass"),
+                   KIND_COAUTHOR: ("mc_coauthor_n_orders", "mc_coauthor_n_low_mass")}
 
 
 def load_rules() -> dict:
-    """The thresholds of base.yaml -> label (RULE_KEYS, ``tightened`` with TIGHTENED_KEYS); a missing
-    section or key is a ConfigError, never a silent default."""
-    own = load_config().get("label")
+    """The thresholds of base.yaml -> label (RULE_KEYS, ``tightened`` with TIGHTENED_KEYS); a missing section or
+    key, an unknown key (a misspelt one would be ignored) and a ``floor_bin`` that is not a citation bin of
+    prepare.bins (the floor check would find no paper and never fail) are a ConfigError, never a silent default."""
+    cfg = load_config()
+    own = cfg.get("label")
     if not isinstance(own, dict):
         raise ConfigError("config/base.yaml has no 'label' section (the thresholds of plan v3 sections 1.3-1.5)")
+    check_keys(own, RULE_KEYS, "config/base.yaml -> label")
+    check_keys(own.get("tightened"), TIGHTENED_KEYS, "config/base.yaml -> label.tightened")
     missing = [k for k in RULE_KEYS if k not in own]
     missing += [f"tightened.{k}" for k in TIGHTENED_KEYS if k not in (own.get("tightened") or {})]
     if missing:
         raise ConfigError(f"config/base.yaml -> label lacks {missing}")
+    if own["floor_bin"] not in cfg["prepare"]["bins"]:
+        raise ConfigError(f"config/base.yaml -> label.floor_bin {own['floor_bin']!r} is not a citation bin of "
+                          f"prepare.bins {cfg['prepare']['bins']}: the floor check would find no paper")
     return {k: (dict(own[k]) if k == "tightened" else own[k]) for k in RULE_KEYS}
+
+
+def _finite(x) -> float | None:
+    """``x`` as a float when it is a finite number; None for None, NaN, an infinity or anything else."""
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def _none_if_nan(x: float):
+    return None if math.isnan(x) else x
 
 
 # ── recall level (1.3) ──────────────────────────────────────────────────────
 
-def recall_level(m, hr2, threshold: float = 0.5) -> str:
-    """R0: no true author named; R1: some, but HR2 above the threshold; R2: HR2 at or below it."""
-    if m is None or (isinstance(m, float) and math.isnan(m)) or int(m) == 0:
-        return "R0"
-    return "R1" if float(hr2) > threshold else "R2"
+def recall_level(m, hr2, threshold: float) -> str:
+    """R0: no true author named (m = 0, or no m); R1: some, but HR2 above ``threshold``; R2: HR2 at or below it.
+    An answer that names true authors (m >= 1) without a finite HR2 is refused (ValueError): HR2 = (h + u) /
+    (m + h + u) always exists then, so the row is broken, and comparing NaN with the threshold would make it R2."""
+    named = _finite(m)
+    if named is None or int(named) == 0:
+        return R0
+    h = _finite(hr2)
+    if h is None:
+        raise ValueError(f"the open answer names {m} true authors but its HR2 is {hr2!r}: a recall level needs both")
+    return R1 if h > threshold else R2
 
 
 # ── multiple choice (1.4) ───────────────────────────────────────────────────
 
 def _probs(row: dict) -> dict[str, float] | None:
+    """The four letters' probabilities of one order (a dict by letter, or a list in A-D order); None when the
+    row has none, or when one of the four is missing or not finite: such an order is no answer."""
     p = row.get("probs")
-    if p is None:
-        return None
     if isinstance(p, dict):
-        return {k: float(v) for k, v in p.items() if k in LETTERS4}
-    return dict(zip(LETTERS4, map(float, p)))         # a list in A-D order
+        values = {k: _finite(p.get(k)) for k in LETTERS4}
+    elif isinstance(p, (list, tuple)) and len(p) == len(LETTERS4):
+        values = {k: _finite(v) for k, v in zip(LETTERS4, p)}
+    else:
+        return None
+    return None if None in values.values() else values
 
 
 def orders_complete(rows: list[dict]) -> bool:
-    """True if the rows are exactly N_ORDERS orders with N_ORDERS distinct ``order_index`` values (fewer,
-    more, a duplicate or a missing index: the paper gets no outcome)."""
-    idx = [r.get("order_index") for r in rows]
+    """True if the rows are exactly N_ORDERS orders with N_ORDERS distinct, finite ``order_index`` values (fewer,
+    more, a repeated, a missing or a NaN index: the paper gets no outcome)."""
+    idx = [_finite(r.get("order_index")) for r in rows]
     return len(idx) == N_ORDERS and None not in idx and len(set(idx)) == N_ORDERS
 
 
 def mc_team_summary(rows: list[dict], letter_mass_min: float) -> dict:
-    """The four orders of one paper -> a (orders won with enough letter mass), p_true, p_min, margin,
-    consistent_wrong (the same false team chosen in at least 3 orders), mass_min, the counts of
-    orders and of orders whose letter mass is below the minimum, and whether the orders are complete
-    (``orders_complete``). An order without probabilities counts as not won and is left out of the means."""
-    a, p_true, margins, masses, chosen_false, n_low = 0, [], [], [], Counter(), 0
+    """The orders of one paper -> a (orders won: the true letter's probability above every false letter's AND
+    the order's letter mass at least ``letter_mass_min``), p_true, p_min, margin, consistent_wrong (the same false
+    team chosen in at least 3 orders), mass_min, the orders whose highest probability is tied (``mc_team_n_ties``),
+    the number of orders, of orders below the letter mass, and completeness (``orders_complete``).
+
+    Every reading is checked: an order without four finite probabilities (or without a true letter A-D) is no
+    answer (not won, left out of
+    the means and of mass_min, counted as a low-mass order); a missing or NaN letter mass never counts as
+    enough (the order is not won, counts as low mass and is left out of mass_min); a tie of the highest
+    probability is no choice: the true letter tied with a false one is not won (like any tie in ``a``), and a
+    tied order names no false team for consistent_wrong (bf16 letter probabilities can be exactly equal, and
+    taking the first letter, as the stored ``chosen`` does, would add a letter-order bias)."""
+    a, n_low, n_ties = 0, 0, 0
+    p_true, margins, masses, chosen_false = [], [], [], Counter()
     for r in rows:
-        p = _probs(r)
-        if not p:
-            continue
-        true = r["correct_label"]
-        mass = float(r["mass"]) if r.get("mass") is not None else sum(p.values())
-        best_false = max(v for k, v in p.items() if k != true)
-        low = mass < letter_mass_min
+        p = _probs(r) if r.get("correct_label") in LETTERS4 else None     # no true letter: no answer either
+        mass = _finite(r.get("mass")) if p is not None else None
+        low = mass is None or mass < letter_mass_min
         n_low += int(low)
+        if p is None:
+            continue
+        if mass is not None:
+            masses.append(mass)
+        true = r["correct_label"]
+        best_false = max(v for k, v in p.items() if k != true)
         a += int(p[true] > best_false and not low)
         p_true.append(p[true])
         margins.append(p[true] - best_false)
-        masses.append(mass)
-        chosen, order = r.get("chosen"), r.get("order")
-        if chosen in LETTERS4 and order:
-            team = order[LETTERS4.index(chosen)]          # the stored option shown as that letter
+        top = max(p.values())
+        leaders = [k for k, v in p.items() if v == top]
+        n_ties += int(len(leaders) > 1)
+        order = r.get("order")
+        if len(leaders) == 1 and isinstance(order, (list, tuple)) and len(order) == len(LETTERS4):
+            team = order[LETTERS4.index(leaders[0])]          # the stored option shown as that letter
             if team != 0:
                 chosen_false[team] += 1
     mean = lambda xs: float(sum(xs) / len(xs)) if xs else math.nan  # noqa: E731
     return {"mc_team_a": a, "mc_team_p_true": mean(p_true), "mc_team_p_min": min(p_true) if p_true else math.nan,
             "mc_team_margin": mean(margins),
             "mc_team_consistent_wrong": bool(chosen_false and max(chosen_false.values()) >= 3),
-            "mc_team_mass_min": min(masses) if masses else math.nan,
+            "mc_team_mass_min": min(masses) if masses else math.nan, "mc_team_n_ties": n_ties,
             "mc_n_orders": len(rows), "mc_n_low_mass": n_low, "mc_orders_complete": orders_complete(rows)}
+
+
+def kind_summary(rows: list[dict], letter_mass_min: float, names: tuple) -> dict:
+    """What another kind (the second draw, the coauthor kind) keeps of its orders' ``mc_team_summary``
+    (KIND_SUMMARY_KEYS), under that kind's column ``names``: NaN a and p_true, 0 orders (0 low-mass) and not
+    complete when the paper has no orders of the kind."""
+    if not rows:
+        return dict(zip(names, (math.nan, math.nan, 0, 0, False)))
+    s = mc_team_summary(rows, letter_mass_min)
+    return dict(zip(names, (s[k] for k in KIND_SUMMARY_KEYS)))
 
 
 def outcome(a: int, p_true: float, rules: dict, tightened: bool = False, complete: bool = True) -> str:
@@ -116,7 +167,7 @@ def outcome(a: int, p_true: float, rules: dict, tightened: bool = False, complet
     when the paper's orders are not complete, whatever a is.
 
     Plain rule: strong a = 4, pass a >= 3, uncertain a = 2, fail a <= 1. Tightened rule (the second
-    label of every paper; preferred when the floor check fails): a pass needs a >= tightened.min_orders
+    label of every paper; the split takes it when the floor check fails): a pass needs a >= tightened.min_orders
     and p_true >= tightened.min_p_true (so every pass is strong); a = 2 or 3, or a = 4 with a low
     p_true, is uncertain; fail stays a <= 1."""
     if not complete:
@@ -134,7 +185,7 @@ def group(level: str, mc_outcome: str) -> str:
     """guard = R2 (the open answer alone decides it: a guard paper needs no multiple choice, so an
     incomplete one is still guard); target = R0/R1 and pass; control = R0/R1 and fail; excluded = R0/R1
     and uncertain or incomplete."""
-    if level == "R2":
+    if level == R2:
         return GUARD
     if mc_outcome == INCOMPLETE:
         return EXCLUDED
@@ -150,21 +201,28 @@ def pass_rate(outcomes: pd.Series) -> float:
     return float(complete.isin(PASSING).mean()) if len(complete) else math.nan
 
 
-def _none_if_nan(x: float):
-    return None if math.isnan(x) else x
+# ── checks ──────────────────────────────────────────────────────────────────
 
+def floor_check(df: pd.DataFrame, rules: dict) -> dict:
+    """The floor check (plan v3 1.4 and 9b) of a labelled table: the pass rate of the floor bin's papers under the
+    plain and the tightened rule, and whether each is above ``floor_max_pass_rate`` (``exceeded``,
+    ``exceeded_tight``; None without complete floor papers). The split reads them: with ``exceeded`` it refuses
+    ``--group-column group`` and with ``exceeded_tight`` ``--group-column group_tight``, unless told otherwise.
+    Also the same two rates over the floor bin's R0/R1 papers only (``pass_rate_not_recalled``; a recalled R2 paper
+    passes for a reason, its memory, so it can only inflate the rate that bounds the passes of cues and chance);
+    reported, ``exceeded`` stays the plan's rate over every floor paper."""
+    floor = df[df["citation_bin"] == rules["floor_bin"]]
+    unrecalled = floor[floor["recall_level"].isin([R0, R1])]
 
-# ── the second draw (1.4 (iii)) ─────────────────────────────────────────────
-
-def second_draw_summary(rows: list[dict], letter_mass_min: float) -> dict:
-    """SECOND_DRAW_INPUTS of one paper from its team_b orders (``mc_team_summary`` on them): a and p_true
-    NaN, 0 orders (0 low-mass) and not complete when the paper has no second draw."""
-    if not rows:
-        return {"mc_team_b_a": math.nan, "mc_team_b_p_true": math.nan, "mc_team_b_n_orders": 0, "mc_team_b_n_low_mass": 0,
-                "mc_team_b_complete": False}
-    s = mc_team_summary(rows, letter_mass_min)
-    return {"mc_team_b_a": s["mc_team_a"], "mc_team_b_p_true": s["mc_team_p_true"], "mc_team_b_n_orders": s["mc_n_orders"],
-            "mc_team_b_n_low_mass": s["mc_n_low_mass"], "mc_team_b_complete": s["mc_orders_complete"]}
+    def above(rate: float):
+        return None if math.isnan(rate) else bool(rate > rules["floor_max_pass_rate"])
+    rate, rate_t = pass_rate(floor["mc_team_outcome"]), pass_rate(floor[f"mc_team_outcome{TIGHT}"])
+    return {"bin": rules["floor_bin"], "n": int(len(floor)), "pass_rate": _none_if_nan(rate),
+            "max_pass_rate": rules["floor_max_pass_rate"], "exceeded": above(rate),
+            "pass_rate_tight": _none_if_nan(rate_t), "exceeded_tight": above(rate_t),
+            "n_not_recalled": int(len(unrecalled)),
+            "pass_rate_not_recalled": _none_if_nan(pass_rate(unrecalled["mc_team_outcome"])),
+            "pass_rate_not_recalled_tight": _none_if_nan(pass_rate(unrecalled[f"mc_team_outcome{TIGHT}"]))}
 
 
 def other_kinds_mass(df: pd.DataFrame, rules: dict) -> dict:
@@ -181,85 +239,19 @@ def other_kinds_mass(df: pd.DataFrame, rules: dict) -> dict:
     return out
 
 
-def cohen_kappa(a: list[bool], b: list[bool]) -> float:
-    """Cohen's kappa of two binary labels of the same papers: (observed agreement - chance agreement) /
-    (1 - chance agreement), the chance agreement from each label's own rate. NaN without papers, or when
-    both labels are constant (chance agreement 1)."""
-    n = len(a)
-    if n == 0:
-        return math.nan
-    po = sum(bool(x) == bool(y) for x, y in zip(a, b)) / n
-    pa, pb = sum(map(bool, a)) / n, sum(map(bool, b)) / n
-    pe = pa * pb + (1 - pa) * (1 - pb)
-    return math.nan if pe == 1 else (po - pe) / (1 - pe)
-
-
-def second_draw_labels(df: pd.DataFrame, rules: dict) -> pd.DataFrame:
-    """SECOND_DRAW_COLUMNS for a table with the plain labels (mc_team_outcome, group, recall_level) and
-    SECOND_DRAW_INPUTS (all NaN without them): ``mc_team_b_outcome`` by the plain rule on the second
-    draw's a and p_true (``incomplete`` without its four orders; NaN without a second draw);
-    ``pass_agree`` = both / one / neither (pass under both draws, under one, under neither) where both
-    outcomes are complete, else NaN; ``strong_both`` = a = 4 under both draws (strong under both), NaN
-    likewise; ``group_both`` = the plain group when the draws agree on the pass (both or neither), guard
-    for a recalled paper whatever the draws say, excluded when the draws disagree, NaN without a
-    comparison. The group of a paper stays the first draw's."""
-    df = df.copy()
-    if "mc_team_b_a" not in df:
-        for c in SECOND_DRAW_COLUMNS:
-            df[c] = math.nan
-        return df
-    has = df["mc_team_b_a"].notna()
-    complete_b = df["mc_team_b_complete"].astype(bool) if "mc_team_b_complete" in df else has
-    df["mc_team_b_a"] = df["mc_team_b_a"].astype("Int64")
-    df["mc_team_b_outcome"] = [outcome(int(a), float(p), rules, complete=bool(c)) if h else math.nan
-                               for a, p, c, h in zip(df["mc_team_b_a"], df["mc_team_b_p_true"], complete_b, has)]
-    compared = has & complete_b & (df["mc_team_outcome"] != INCOMPLETE)
-    pass_a, pass_b = df["mc_team_outcome"].isin(PASSING), df["mc_team_b_outcome"].isin(PASSING)
-    both, neither = PASS_AGREE[0], PASS_AGREE[2]
-    df["pass_agree"] = [(both if a and b else neither if not a and not b else PASS_AGREE[1]) if c else math.nan
-                        for a, b, c in zip(pass_a, pass_b, compared)]
-    df["strong_both"] = [bool(a == STRONG and b == STRONG) if c else math.nan
-                         for a, b, c in zip(df["mc_team_outcome"], df["mc_team_b_outcome"], compared)]
-    df["group_both"] = [(g if ag != PASS_AGREE[1] else GUARD if lv == "R2" else EXCLUDED) if c else math.nan
-                        for g, ag, lv, c in zip(df["group"], df["pass_agree"], df["recall_level"], compared)]
-    return df
-
-
-def second_draw_stats(df: pd.DataFrame) -> dict:
-    """The agreement of the pass label between the draws over the papers of ``df`` (the ``second_draw``
-    check of run.json; per bin in bin_table.csv): papers with a second draw, papers compared (both
-    outcomes complete), the counts per ``pass_agree`` value, the share that agree (both or neither),
-    Cohen's kappa of the pass label, and the share strong under both. Rates are None without papers."""
-    has = df["mc_team_b_a"].notna() if "mc_team_b_a" in df else pd.Series(False, index=df.index)
-    agree = df["pass_agree"] if "pass_agree" in df else pd.Series(math.nan, index=df.index)
-    c = df[agree.notna()]
-    counts = {f"n_{v}": int((c["pass_agree"] == v).sum()) for v in PASS_AGREE}
-    pass_a, pass_b = c["mc_team_outcome"].isin(PASSING), c["mc_team_b_outcome"].isin(PASSING)
-    n = len(c)
-    return {"n_second_draw": int(has.sum()), "n_compared": n, **counts,
-            "pass_agree_rate": (counts["n_both"] + counts["n_neither"]) / n if n else None,
-            "pass_kappa": _none_if_nan(cohen_kappa(list(pass_a), list(pass_b))),
-            "strong_both_share": float(c["strong_both"].astype(bool).mean()) if n else None}
-
-
 def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
-    """Outcome and group for a table with recall_level, citation_bin, mc_team_a, mc_team_p_true,
+    """Outcome and group of the team kind for a table with recall_level, citation_bin, mc_team_a, mc_team_p_true,
     mc_orders_complete, mc_n_orders and mc_n_low_mass.
 
     Every paper gets both labels: ``mc_team_outcome`` and ``group`` by the plain rule, and
-    ``mc_team_outcome_tight`` and ``group_tight`` by the tightened rule; nothing is relabelled. Floor
-    check: the pass rate of the floor bin (papers almost never recalled) is recorded, and ``exceeded``
-    says whether it is above ``floor_max_pass_rate`` (then the tightened labels are the ones to prefer).
-    Known-positive check: the share of guard papers (R2, complete) that pass under the plain rule must
-    reach ``known_positive_min_pass_rate``. Letter-mass check: the share of orders whose letter mass is
-    below ``letter_mass_min`` must stay at or below ``low_mass_max_share``. A failed check is reported
-    (the question or the letter reading is suspect), the run still completes, and run.json's
-    ``checks_passed`` (report.py) is false. Second draw: with SECOND_DRAW_INPUTS in the table, the
-    SECOND_DRAW_COLUMNS are added (``second_draw_labels``) and ``checks.second_draw`` holds the overall
-    agreement (``second_draw_stats``; no threshold, reported only). Coauthor kind: the COAUTHOR_COLUMNS and
-    ``checks.coauthor`` (coauthor.py; reported only). The letter-mass share of the team_b and coauthor
-    orders: ``checks.letter_mass_other_kinds`` (``other_kinds_mass``; reported only). Returns the table (the
-    label columns added) and the ``checks`` block of run.json."""
+    ``mc_team_outcome_tight`` and ``group_tight`` by the tightened rule; nothing is relabelled. The checks:
+    the floor check (``floor_check``); the known-positive check (the share of guard papers, R2 and complete,
+    that pass under the plain rule must reach ``known_positive_min_pass_rate``); the letter-mass check (the
+    share of orders whose letter mass is below ``letter_mass_min`` must stay at or below ``low_mass_max_share``);
+    the incomplete papers; the letter mass of the other kinds (``other_kinds_mass``, reported only). A failed
+    check is reported (the question or the letter reading is suspect), the run still completes, and run.json's
+    ``checks_passed`` (report.py) is false. The second draw and the coauthor kind are added by the pipeline
+    (second_draw.py, coauthor.py). Returns the table (the label columns added) and the ``checks`` block."""
     df = df.copy()
     complete = df["mc_orders_complete"].astype(bool) if "mc_orders_complete" in df else pd.Series(True, index=df.index)
 
@@ -270,17 +262,12 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     for suffix, tightened in (("", False), (TIGHT, True)):
         df[f"mc_team_outcome{suffix}"] = label(tightened)
         df[f"group{suffix}"] = [group(lv, oc) for lv, oc in zip(df["recall_level"], df[f"mc_team_outcome{suffix}"])]
-    floor = df[df["citation_bin"] == rules["floor_bin"]]
-    floor_rate = pass_rate(floor["mc_team_outcome"])
-    guard = df[(df["recall_level"] == "R2") & complete]
+    guard = df[(df["recall_level"] == R2) & complete]
     kp_rate = pass_rate(guard["mc_team_outcome"])
     n_orders = int(df["mc_n_orders"].sum()) if "mc_n_orders" in df else 0
     low_share = float(df["mc_n_low_mass"].sum() / n_orders) if n_orders else math.nan
     checks = {
-        "floor": {"bin": rules["floor_bin"], "n": int(len(floor)), "pass_rate": _none_if_nan(floor_rate),
-                  "max_pass_rate": rules["floor_max_pass_rate"],
-                  "exceeded": None if math.isnan(floor_rate) else bool(floor_rate > rules["floor_max_pass_rate"]),
-                  "pass_rate_tight": _none_if_nan(pass_rate(floor[f"mc_team_outcome{TIGHT}"]))},
+        "floor": floor_check(df, rules),
         "known_positive": {"n_guard": int(len(guard)), "pass_rate": _none_if_nan(kp_rate),
                            "min_pass_rate": rules["known_positive_min_pass_rate"],
                            "passed": None if math.isnan(kp_rate) else bool(kp_rate >= rules["known_positive_min_pass_rate"])},
@@ -290,9 +277,4 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
         "incomplete": {"n": int((~complete).sum())},
         "letter_mass_other_kinds": other_kinds_mass(df, rules),
     }
-    df = second_draw_labels(df, rules)
-    checks["second_draw"] = second_draw_stats(df)
-    from .coauthor import coauthor_floor, coauthor_labels, coauthor_stats   # coauthor.py builds on this module
-    df = coauthor_labels(df, rules)
-    checks["coauthor"] = {**coauthor_stats(df), "floor": coauthor_floor(df, rules)}
     return df, checks

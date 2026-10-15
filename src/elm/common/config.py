@@ -26,9 +26,9 @@ CONFIG_DIR = ROOT / "config"
 BASE_FILE = "base.yaml"
 MODELS_FILE = "models.yaml"
 
-# The keys an experiment file may have (config/experiments/README.md explains them).
-EXPERIMENT_KEYS = ("description", "stage", "model", "tag", "backend", "answers_run", "split", "gap_run",
-                   "vectors_run", "papers", "grid",
+# The keys an experiment file may have (config/experiments/README.md explains them); each is read by a script
+# (cli.options) or by load_experiment itself (description, stage).
+EXPERIMENT_KEYS = ("description", "stage", "model", "tag", "backend", "split", "papers", "grid",
                    # plan v3 (2026-10-14): runs named by id, lists of vectors runs, continued screens
                    "filter_run", "label_run", "vectors_runs", "from_run", "steer_runs", "prereg")
 

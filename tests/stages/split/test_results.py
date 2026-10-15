@@ -46,21 +46,6 @@ def test_split_v1_and_its_card_agree():
 
 
 @needs_v1
-def test_papers_for_joins_the_papers_and_the_filter_answers():
-    df = results.load_split("v1", splits=["tune"]).head(4)
-    papers, answers = results.papers_for(df, source_run="filter/2026-10-05_qwen3-32b_full")
-    assert {p["paper_id"] for p in papers} == set(df["paper_id"])
-    assert all(p["split"] == "tune" for p in papers) and set(answers) == set(df["paper_id"])
-
-
-def test_limit_per_split_keeps_every_group():
-    papers = [{"paper_id": str(i), "split": s} for i, s in enumerate(["build"] * 5 + ["tune"] * 3 + ["already_right"])]
-    out = results.limit_per_split(papers, 2)
-    assert [p["split"] for p in out] == ["build", "build", "tune", "tune", "already_right"]
-    assert results.limit_per_split(papers, None) == papers
-
-
-@needs_v1
 def test_require_split_checks_the_split_and_its_source_run(capsys):
     df, card = results.require_split("v1", "qwen3-32b")                   # made from the Qwen3-32B filter run
     assert len(df) == sum(card["counts"].values())

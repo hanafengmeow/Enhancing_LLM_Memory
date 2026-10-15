@@ -1,6 +1,8 @@
 """What a filter run (Step 1) leaves for the later stages: its file names, their columns, and the
 loaders (paper groups, the model's open answers; for a measure run of plan v3: the open rows with
-the metric panel, the multiple-choice rows per kind and order, the model's own first names)."""
+the metric panel, the multiple-choice rows per kind and order, the model's own first names). The
+multiple-choice kinds (team, team_b, coauthor) are named by the prepare stage that builds their items
+(stages/prepare/results.py KIND_TEAM, KIND_TEAM_B, KIND_COAUTHOR)."""
 
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ import pandas as pd
 from ...common import config
 from ...common.files import read_jsonl
 from ...common.runs import UpstreamError, read_run_card, resolve_run
-from ..prepare.results import KIND_COAUTHOR, KIND_TEAM, KIND_TEAM_B
+from ..prepare.results import KIND_TEAM
 
 STAGE = "filter"
 
@@ -23,9 +25,12 @@ BINS_FILE = "bin_table.csv"
 COMPARISON_FILE = "comparison.csv"      # written by compare.py into a <date>_compare-<name> run
 
 MEASURE_MODE = "measure"                # settings.mode of a plan v3 measure run (the old runs have no mode)
-# The multiple-choice kinds, named by the prepare stage that builds their items (plan v3, section 1.4): team (every
-# label uses it), team_b (the second draw, the sampled papers only), coauthor (the papers with a coauthor item).
-MC_KIND_TEAM, MC_KIND_TEAM_B, MC_KIND_COAUTHOR = KIND_TEAM, KIND_TEAM_B, KIND_COAUTHOR
+
+# The paper groups of an old-path run (paper_groups.csv, columns group and group_strict; split v1 is cut from
+# them): known (random_field right in every shuffle) and not said (HR2 above the threshold) = the papers to
+# steer; known and said; not known; and, in group_strict only, not measured (the no-title control not asked).
+KNOWS_BUT_CANT_SAY, KNOWS_AND_SAYS, DOES_NOT_KNOW, NOT_MEASURED = (
+    "knows_but_cant_say", "knows_and_says", "does_not_know", "not_measured")
 
 # The columns of each file (checked against README.md by tests/test_architecture.py).
 MC_KEYS = ("paper_id", "mode", "shuffle", "order", "correct_label", "probs", "chosen", "correct",
@@ -99,11 +104,14 @@ def load_measure_open(run: str | Path) -> list[dict]:
     return list(rows.values())
 
 
-def load_measure_mc(run: str | Path, kind: str = MC_KIND_TEAM) -> list[dict]:
-    """The multiple-choice rows of one kind of a measure run (MEASURE_MC_KEYS), one per paper and order. Every row
-    must say its ``kind``: a run whose rows carry ``mode`` instead (the 10/5 runs: shuffled 4-option items of the
-    old modes, no orders) is old-format multiple choice and refused, and so is a row without either
-    (UpstreamError); nothing is ever taken as team by default."""
+def load_measure_mc(run: str | Path, kind: str | None = KIND_TEAM) -> list[dict]:
+    """The multiple-choice rows of a measure run (MEASURE_MC_KEYS), one per paper, kind and order, in file order:
+    those of ``kind`` (None: every kind). Refused (UpstreamError), the one rule for every reader of the file:
+    a run whose rows carry ``mode`` instead of ``kind`` (the 10/5 runs: shuffled 4-option items of the old modes,
+    no orders) is old-format multiple choice; a row without either is refused too (nothing is ever taken as team
+    by default); and an order written twice (the same paper, kind and ``order_index`` on two rows, in any kind):
+    a run asks each order once, so such a file is broken and neither row can be preferred (the measure report
+    and the label stage used to keep the last row or call the paper incomplete)."""
     rows = read_jsonl(resolve_run(run) / MC_FILE)
     without = [r for r in rows if "kind" not in r]
     if without:
@@ -111,7 +119,17 @@ def load_measure_mc(run: str | Path, kind: str = MC_KIND_TEAM) -> list[dict]:
             raise UpstreamError(f"filter run {run} holds old-format multiple choice (rows carry 'mode', "
                                 f"not 'kind'; {len(without)} of {len(rows)} rows): not usable for labels")
         raise UpstreamError(f"filter run {run}: {len(without)} of {len(rows)} rows of {MC_FILE} have no 'kind'")
-    return [r for r in rows if r["kind"] == kind]
+    seen, repeated = set(), []
+    for r in rows:
+        key = (r["paper_id"], r["kind"], r.get("order_index"))
+        if key in seen:
+            repeated.append(key)
+        seen.add(key)
+    if repeated:
+        raise UpstreamError(f"filter run {run}: {len(repeated)} rows of {MC_FILE} repeat an order already written "
+                            f"(paper, kind, order_index), the first {repeated[0]}: a run asks each order once, so the "
+                            "file is not usable (neither row can be preferred)")
+    return [r for r in rows if kind is None or r["kind"] == kind]
 
 
 def load_noise_rows(run: str | Path) -> list[dict]:

@@ -11,12 +11,13 @@ import yaml
 
 from ...authorship.papers import bins_in_order
 from ...common import runs
+from .coauthor import coauthor_stats
 from .results import (
-    BINS_FILE, COAUTHOR_BIN_COLUMNS, EXCLUDED, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, RECALL_LEVELS, RULED, RULES_FILE,
+    BINS_FILE, COAUTHOR_BIN_COLUMNS, EXCLUDED, GROUPS, INCOMPLETE, LABELS_FILE, OUTCOMES, R2, RECALL_LEVELS, RULED, RULES_FILE,
     SECOND_DRAW_BIN_COLUMNS, STAGE, TIGHT,
 )
-from .coauthor import coauthor_stats
-from .rules import pass_rate, second_draw_stats
+from .rules import pass_rate
+from .second_draw import second_draw_stats
 
 COLUMN_MEANINGS = {
     "paper_id, citation_bin, field": "The paper (from data/prepared/papers_9108.csv).",
@@ -27,16 +28,19 @@ COLUMN_MEANINGS = {
     "mc_team_p_true, mc_team_p_min": "Mean and lowest probability of the true letter over the orders.",
     "mc_team_margin": "Mean over orders of (true letter's probability - the best false option's).",
     "mc_team_consistent_wrong": "True if the same false team was chosen in at least 3 orders.",
-    "mc_team_mass_min": "Lowest sum of the four letters' probabilities over the orders.",
+    "mc_team_mass_min": "Lowest sum of the four letters' probabilities over the orders (a missing or NaN mass is left out and never counts as enough).",
+    "mc_team_n_ties": "Orders whose highest letter probability is shared by two letters: no choice (not won, and no false team chosen for consistent_wrong).",
+    "mc_n_orders, mc_n_low_mass, mc_orders_complete": "The team orders read, those whose letter mass is below letter_mass_min (or unknown), and whether exactly 4 distinct orders are there.",
     "mc_team_outcome": "Plain rule: strong (a = 4), pass (a >= 3), uncertain (a = 2) or fail (a <= 1); incomplete when the paper does not have exactly 4 distinct team orders (no outcome).",
     "margin_pos1, margin_all, margin_any_first, own_margin": "From the gap run (empty without one): log p of the true first author minus the mean over 19 real teams of their first author's; the same averaged over every position; the best single true author as first name; true first author minus the model's own first name.",
+    "n_false_lists": "The real teams the margins average over (19 unless the paper's pool was short; 0 without candidate rows; empty without a gap run).",
     "group": "Plain rule: guard = R2; target = R0/R1 and a pass; control = R0/R1 and fail; excluded = uncertain or incomplete.",
     f"mc_team_outcome{TIGHT}, group{TIGHT}": "The same two labels under the tightened rule (a pass needs a = 4 and p_true >= tightened.min_p_true; a = 2 or 3 is uncertain). Always written; preferred when the floor check is exceeded (run.json -> checks.floor).",
     "mc_team_b_a, mc_team_b_p_true": "The second draw of the false lists (kind team_b, the sampled papers; empty without one): orders won and mean probability of the true letter.",
     "mc_team_b_outcome": "Plain rule on the second draw; incomplete without its 4 orders; empty without a second draw.",
     "pass_agree": "both / one / neither: the paper passes under both draws, under one of them, under neither (empty unless both outcomes are complete).",
     "strong_both": "True if a = 4 under both draws (strong under both); empty like pass_agree.",
-    "group_both": "The plain group when the draws agree on the pass (both or neither); guard for a recalled paper whatever the draws say; excluded when the draws disagree; empty without a comparison. The group of a paper stays the first draw's.",
+    "group_both": "The same verdict under both draws: target when both pass, control when both fail (a <= 1), guard for a recalled paper (R2) whatever the draws say, excluded otherwise; empty without a comparison. The group of a paper stays the first draw's.",
     "mc_coauthor_a, mc_coauthor_p_true": "The coauthor multiple choice (the true list vs three lists that each replace the same author by a real co-author of the first author; empty without an item): orders won and mean probability of the true letter.",
     "mc_coauthor_outcome": "Plain rule on the coauthor orders (strong, pass, uncertain, fail; incomplete without exactly 4 distinct orders); empty without an item.",
     "knows_full_list": "True for a target paper that also passes the coauthor question, False for a target paper whose complete coauthor outcome does not pass; empty otherwise. It never changes the group.",
@@ -71,7 +75,7 @@ def bin_table(df: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for b in bins + ["all"]:
         g = df if b == "all" else df[df["citation_bin"] == b]
-        guard = g[g["recall_level"] == "R2"]
+        guard = g[g["recall_level"] == R2]
         n_orders = int(g["mc_n_orders"].sum()) if "mc_n_orders" in g else 0
         row = {"bin": b, "n": len(g), **{f"n_{lv}": int((g["recall_level"] == lv).sum()) for lv in RECALL_LEVELS},
                **{f"n_{oc}": int((g["mc_team_outcome"] == oc).sum()) for oc in OUTCOMES},
@@ -97,6 +101,19 @@ def checks_passed(checks: dict) -> bool:
     return checks["known_positive"]["passed"] is True and checks["letter_mass"]["passed"] is True
 
 
+def floor_verdict(floor: dict) -> str:
+    """What the floor check (``checks.floor``) means for the split, in words: the plain labels hold; or the
+    split refuses ``--group-column group`` and takes the tightened labels; or it refuses both columns (the
+    tightened rate is above the maximum too); or no floor paper was labelled."""
+    if floor["exceeded"] is None:
+        return "no complete floor paper, not checked (the split refuses it unless --allow-failed-floor-check)"
+    if not floor["exceeded"]:
+        return "the plain labels hold"
+    if floor.get("exceeded_tight"):
+        return "even the tightened labels exceed it (the split refuses both group columns unless --allow-failed-floor-check)"
+    return "the tightened labels are the ones to use (the split refuses --group-column group unless --allow-failed-floor-check)"
+
+
 def _pct(x) -> str:
     return "n/a" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{100 * x:.1f}%"
 
@@ -115,7 +132,7 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
     ca = checks.get("coauthor") or {"n_coauthor_items": 0}
     passed = checks_passed(checks)
     counts = ", ".join(f"{gr} {int(a[f'n_{gr}'])}" for gr in GROUPS)
-    prefer = "the tightened labels are the ones to prefer" if floor["exceeded"] else "the plain labels hold" if floor["exceeded"] is False else "no floor papers, not checked"
+    prefer = floor_verdict(floor)
     kappa = "n/a" if sd.get("pass_kappa") is None else f"{sd['pass_kappa']:.2f}"
     # the incomplete papers among the excluded ones (an incomplete R2 paper is a guard, not excluded)
     n_excl_incomplete = int(((df["group"] == EXCLUDED) & (df["mc_team_outcome"] == INCOMPLETE)).sum())
@@ -145,7 +162,8 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
         f"{int(a[f'n_target{TIGHT}'])} targets, {int(a[f'n_control{TIGHT}'])} controls, {int(a[f'n_excluded{TIGHT}'])} excluded."
         + coverage,
         f"The floor bin {floor['bin']} ({floor['n']} papers) has a pass rate of {_pct(floor['pass_rate'])} against a maximum of "
-        f"{_pct(floor['max_pass_rate'])} ({_pct(floor['pass_rate_tight'])} under the tightened rule): {prefer}; both labels are written.",
+        f"{_pct(floor['max_pass_rate'])} ({_pct(floor['pass_rate_tight'])} under the tightened rule; over its {floor['n_not_recalled']} "
+        f"R0/R1 papers {_pct(floor['pass_rate_not_recalled'])}): {prefer}; both labels are written.",
         f"{_pct(kp['pass_rate'])} of the {kp['n_guard']} guard papers pass the multiple choice (minimum {_pct(kp['min_pass_rate'])}): "
         f"{kp_text}; {_pct(lm['low_mass_share'])} of the {lm['n_orders']} orders have a letter mass below "
         f"{rules['letter_mass_min']} (maximum {_pct(lm['max_share'])}): {lm_text}; checks_passed = {str(passed).lower()}."
@@ -154,7 +172,7 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
     if not passed:
         print(f"WARNING: {sentences[2]}")
     card = runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=model, settings=settings,
-                               upstream_runs=upstream_runs, n_papers=len(df), status="complete",
+                               upstream_runs=upstream_runs, n_papers=len(df), status=runs.COMPLETE,
                                one_line_result=one_line, result_sentences=sentences, checks=checks, checks_passed=passed)
     _write_readme(run_dir, card, table)
     return card

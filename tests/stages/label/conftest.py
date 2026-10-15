@@ -1,13 +1,18 @@
-"""Toy filter and gap runs for the label tests, written into a temporary folder (no real run is read)."""
+"""Toy filter and gap runs for the label tests, written into a temporary folder (no real run is read). Their run
+cards record the sha256 of the prepared files data/prepared/ holds (papers, team items, candidates), as the real
+runs do, so the label stage's input checks pass; the tests of those checks change them."""
 
 import json
+from functools import lru_cache
 from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
 from elm.stages.filter.results import MC_FILE, OPEN_FILE
-from elm.stages.label.results import CANDIDATE_LOGP_FILE
+from elm.stages.gap.results import CANDIDATE_LOGP_FILE
+from elm.stages.label.inputs import input_hashes
+from elm.stages.prepare.results import KIND_TEAM
 
 LETTERS = "ABCD"
 # The four orders of plan v3 (ABDC, BCAD, CDBA, DACB): the stored option shown as A, B, C, D (0 = the true list).
@@ -47,12 +52,32 @@ def gap_rows(pid, true, false, own=None, author_first=()):
     return rows
 
 
-def write_run(folder, files, model="qwen/qwen3-32b", status="complete", **card):
+@lru_cache(maxsize=1)
+def hashes() -> dict:
+    """The sha256 of the prepared files (label/inputs.input_hashes), computed once."""
+    return input_hashes()
+
+
+def filter_settings(**changed) -> dict:
+    """The settings of a measure run that read today's papers file and team items (``changed`` replaces some)."""
+    return {"mode": "measure", "papers_sha256": hashes()["papers_sha256"],
+            "items_sha256": {KIND_TEAM: hashes()["mc_team_sha256"]}, **changed}
+
+
+def gap_settings(filter_run, **changed) -> dict:
+    """The settings of a gap run that scored ``filter_run``'s own first names with today's prepared files."""
+    return {"mode": "candidates", "filter_run": str(filter_run.resolve()), "papers_sha256": hashes()["papers_sha256"],
+            "candidates_sha256": hashes()["candidates_sha256"], **changed}
+
+
+def write_run(folder, files, model="qwen/qwen3-32b", status="complete", settings=None, **card):
+    """A run folder with ``files`` ({name: rows}) and a run card; the settings default to a filter run's."""
     folder.mkdir(parents=True, exist_ok=True)
     for name, rows in files.items():
         (folder / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "model": model, "status": status, **card}),
-                                     encoding="utf-8")
+    card = {"run_id": folder.name, "model": model, "status": status,
+            "settings": filter_settings() if settings is None else settings, **card}
+    (folder / "run.json").write_text(json.dumps(card), encoding="utf-8")
     return folder
 
 
@@ -76,7 +101,7 @@ def toy_filter_files():
     # floor bin: a01 passes (a = 4), the others fail (a = 0 or 1)
     for i in range(1, 13):
         pid = "a%02d" % i
-        opens.append(open_row(pid, 0, 3, 3, names=["X. One", "Y. Two"], hallucinated=["X. One", "Y. Two"]))
+        opens.append(open_row(pid, 0, 3, 3, first_is_any_true=0, names=["X. One", "Y. Two"], hallucinated=["X. One", "Y. Two"]))
         mcs += mc_rows(pid, HIGH if i == 1 else ([0.6, 0.1, 0.1, 0.1] if i == 2 else LOW),
                        [0.2, 0.5, 0.5, 0.5] if i == 2 else ([0.2] * 4 if i == 1 else [0.5] * 4))
     # 257-512: b1 R1 pass (a = 3) -> target; b2 R2 strong -> guard; b3 R0 a = 2 -> excluded; b4 R0 a = 3 but one
@@ -90,11 +115,12 @@ def toy_filter_files():
     # 4097+: c1 R2 -> guard; c2 R0 strong -> target; c3 R0 fail -> control
     opens += [open_row("c1", 2, 0, 0, fa1=1), open_row("c2", 0, 2, 2), open_row("c3", 0, 2, 2)]
     mcs += mc_rows("c1", HIGH, [0.1] * 4) + mc_rows("c2", HIGH, [0.1] * 4) + mc_rows("c3", LOW, [0.5] * 4)
-    # 3-4: incomplete multiple choice -> no outcome, excluded: d1 (R2!) has 3 orders, d2 has a duplicate
-    # order (5 rows, order 0 twice), d3 has an open answer and no team order at all
+    # 3-4: incomplete multiple choice -> no outcome, excluded: d1 (R2!) has 3 orders, d2 has 2 (an order written
+    # twice is refused by the filter loader before any label, test_results.py), d3 has an open answer and no team
+    # order at all
     opens += [open_row("d1", 3, 0, 0, fa1=1), open_row("d2", 0, 2, 2), open_row("d3", 0, 2, 2)]
     mcs += mc_rows("d1", HIGH, [0.1] * 4)[:3]
-    mcs += mc_rows("d2", HIGH, [0.1] * 4) + mc_rows("d2", HIGH, [0.1] * 4)[:1]
+    mcs += mc_rows("d2", HIGH, [0.1] * 4)[:2]
     # the second draw (kind team_b) for 8 papers: a01 passes under both; b1 (pass), b2 (guard, strong) and
     # c3 (fail) fail under it; b3 (uncertain) and b6 (fail) pass under it; c2 has only 3 team_b orders
     # (incomplete second draw); d1 has a complete second draw but an incomplete first one
@@ -117,8 +143,10 @@ def toy_gap_files():
 @pytest.fixture()
 def toy(tmp_dir):
     """The builders plus a toy filter run and a toy gap run already written into ``tmp_dir``."""
+    if None in hashes().values():
+        pytest.skip("data/prepared lacks papers_9108.csv, mc_team.jsonl or candidates.jsonl")
     filter_run = write_run(tmp_dir / "filter_toy", toy_filter_files())
-    gap_run = write_run(tmp_dir / "gap_toy", toy_gap_files(),                  # scored the toy filter run's own names
-                        settings={"mode": "candidates", "filter_run": str(filter_run.resolve())})
+    gap_run = write_run(tmp_dir / "gap_toy", toy_gap_files(), settings=gap_settings(filter_run))   # scored its own names
     return SimpleNamespace(mc_rows=mc_rows, open_row=open_row, gap_rows=gap_rows, write_run=write_run,
+                           filter_settings=filter_settings, gap_settings=gap_settings, hashes=hashes(),
                            papers=toy_papers(), filter_run=filter_run, gap_run=gap_run, dir=tmp_dir)

@@ -1,15 +1,9 @@
-"""What a gap run leaves for the vectors stage: the margins (elm.stages.gap.results)."""
+"""What a gap run leaves for the label stage (elm.stages.gap.results): the candidate texts and the loader."""
 
 import json
 
-from elm.stages.gap.results import AUTHOR_FIRST_KIND, LIST_KIND, RESULTS_FILE, candidate_texts, load_margins
-
-
-def test_load_margins_skips_papers_without_one(tmp_dir):
-    rows = [{"paper_id": "a", "margin": -1.5}, {"paper_id": "b", "margin": None}, {"paper_id": "c", "margin": 0}]
-    (tmp_dir / RESULTS_FILE).write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
-    assert load_margins(tmp_dir) == {"a": -1.5, "c": 0.0}
-    assert load_margins(tmp_dir / "missing") == {}
+from elm.stages.gap.results import (AUTHOR_FIRST_KIND, CANDIDATE_LOGP_FILE, LIST_KIND, WRITTEN_COLUMNS, candidate_texts,
+                                    load_candidate_logp)
 
 
 def test_texts_of_one_paper():
@@ -23,3 +17,13 @@ def test_texts_of_one_paper():
     assert candidate_texts(long, None) == [(LIST_KIND, 0, "; ".join(f"N{i}" for i in range(8)) + "; et al.", 8)]
     own = candidate_texts(row, "The authors of this paper are not known to me")[2]
     assert own == (LIST_KIND, -1, "The authors of this paper are;", 1)                 # the own name is capped at 6 words
+
+
+def test_the_loader_groups_the_rows_by_paper_in_file_order(tmp_dir):
+    rows = [{"paper_id": "a", "kind": LIST_KIND, "candidate_index": 0}, {"paper_id": "b", "kind": LIST_KIND, "candidate_index": 0},
+            {"paper_id": "a", "kind": LIST_KIND, "candidate_index": 1}, {"paper_id": "a", "kind": AUTHOR_FIRST_KIND, "candidate_index": 0}]
+    (tmp_dir / CANDIDATE_LOGP_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    got = load_candidate_logp(tmp_dir)
+    assert list(got) == ["a", "b"] and [r["candidate_index"] for r in got["a"]] == [0, 1, 0]
+    assert load_candidate_logp(tmp_dir / "missing") == {}
+    assert set(WRITTEN_COLUMNS) == {CANDIDATE_LOGP_FILE, "bin_table.csv"}               # the old path's logprobs.jsonl is gone
