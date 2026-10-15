@@ -19,7 +19,8 @@ def orders(wins: int):
         true = "ABCD"[k]
         probs = {c: 0.1 for c in "ABCD"}
         probs[true if k < wins else "ABCD"[(k + 1) % 4]] = 0.7
-        rows.append({"paper_id": "p", "kind": "coauthor", "order_index": k, "correct_label": true, "probs": probs})
+        rows.append({"paper_id": "p", "kind": "coauthor", "order_index": k, "correct_label": true, "probs": probs,
+                     "mass": sum(probs.values())})
     return rows
 
 

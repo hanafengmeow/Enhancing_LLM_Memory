@@ -3,7 +3,7 @@ coauthor question (three wrong lists that each differ from the true list in one 
 author, data/prepared/mc_coauthor.jsonl) is marked ``knows_full_list``: the model tells the true list from
 lists that differ in one real colleague, not only from other teams. The mark never changes a group.
 
-    coauthor_summary(rows)  COAUTHOR_INPUTS of one paper from its coauthor orders (rules.mc_team_summary)
+    coauthor_summary(rows)  COAUTHOR_INPUTS of one paper from its coauthor orders (rules.kind_summary)
     coauthor_labels(df)     COAUTHOR_COLUMNS: the outcome and the mark under both rules (plain and tightened)
     coauthor_stats(df)      the counts and rates of the ``coauthor`` check and of bin_table.csv
     coauthor_floor(df)      the floor bin's coauthor pass rates (reported like the team kind's floor check)
@@ -22,23 +22,19 @@ import math
 import pandas as pd
 
 from .results import COAUTHOR_COLUMNS, INCOMPLETE, PASSING, TARGET, TIGHT
-from .rules import mc_team_summary, outcome, pass_rate
+from .rules import kind_summary, outcome, pass_rate
 
+# What the pipeline keeps of a paper's coauthor orders (rules.kind_summary): a, p_true, the number of orders, the
+# number below letter_mass_min (rules.other_kinds_mass), completeness.
 COAUTHOR_INPUTS = ("mc_coauthor_a", "mc_coauthor_p_true", "mc_coauthor_n_orders", "mc_coauthor_n_low_mass",
                    "mc_coauthor_complete")
 
 
 def coauthor_summary(rows: list[dict], letter_mass_min: float) -> dict:
     """COAUTHOR_INPUTS of one paper: a (orders won with enough letter mass) and p_true of its coauthor orders,
-    their number, the number below letter_mass_min (rules.other_kinds_mass) and completeness; NaN, 0 orders and
-    not complete when the paper has no coauthor item."""
-    if not rows:
-        return {"mc_coauthor_a": math.nan, "mc_coauthor_p_true": math.nan, "mc_coauthor_n_orders": 0,
-                "mc_coauthor_n_low_mass": 0, "mc_coauthor_complete": False}
-    s = mc_team_summary(rows, letter_mass_min)
-    return {"mc_coauthor_a": s["mc_team_a"], "mc_coauthor_p_true": s["mc_team_p_true"],
-            "mc_coauthor_n_orders": s["mc_n_orders"], "mc_coauthor_n_low_mass": s["mc_n_low_mass"],
-            "mc_coauthor_complete": s["mc_orders_complete"]}
+    their number, the number below letter_mass_min and completeness; NaN, 0 orders and not complete when the
+    paper has no coauthor item."""
+    return kind_summary(rows, letter_mass_min, COAUTHOR_INPUTS)
 
 
 def coauthor_labels(df: pd.DataFrame, rules: dict) -> pd.DataFrame:

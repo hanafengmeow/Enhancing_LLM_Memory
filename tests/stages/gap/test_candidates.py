@@ -270,7 +270,8 @@ def test_label_stage_reads_a_measure_run_and_a_candidates_run(tiny_model, tokeni
     summarize_measure(f, verbose=False)                                # status complete
     own = load_own_first_names(f)
     g = candidates.score_candidates(tiny_model, tokenizer, tmp_dir / "gap", papers, fake_candidates(papers), own,
-                                    batch_size=8, model_id="Qwen/Qwen3-0.6B", limit=N, filter_run=runs.run_ref(f))
+                                    batch_size=8, model_id="Qwen/Qwen3-0.6B", limit=N, filter_run=runs.run_ref(f),
+                                    inputs=candidates.input_hashes())    # the hashes the label stage checks (LAB-I2)
     out = label.make(f, gap_run=g, out_dir=tmp_dir / "label")
     df = load_labels(out).set_index("paper_id")
     assert sorted(df.index) == sorted(p["paper_id"] for p in papers)

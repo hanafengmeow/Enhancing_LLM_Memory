@@ -14,7 +14,8 @@ BASE_RULES = load_rules()   # the thresholds of config/base.yaml -> label
 
 
 def _labelled(toy, second_draw=True):
-    from elm.stages.label.results import load_candidate_logp, load_mc_rows, load_open_rows
+    from elm.stages.gap.results import load_candidate_logp
+    from elm.stages.label.results import load_mc_rows, load_open_rows
     from elm.stages.prepare.results import KIND_TEAM_B
     return pipeline.build_labels(load_open_rows(toy.filter_run), load_mc_rows(toy.filter_run), toy.papers,
                                  load_candidate_logp(toy.gap_run), BASE_RULES,
@@ -54,6 +55,14 @@ def test_bin_table_counts_per_level_outcome_and_group(toy):
     df0, _ = _labelled(toy, second_draw=False)
     t0 = report.bin_table(df0)
     assert (t0.index.name, *t0.columns) == BIN_COLUMNS and (t0["n_second_draw"] == 0).all() and t0[sd[1:]].isna().all().all()
+
+
+def test_the_floor_verdict_says_what_the_split_will_do():
+    floor = {"exceeded": False, "exceeded_tight": False}
+    assert report.floor_verdict(floor) == "the plain labels hold"
+    assert "refuses --group-column group unless" in report.floor_verdict({**floor, "exceeded": True})
+    assert "refuses both group columns" in report.floor_verdict({"exceeded": True, "exceeded_tight": True})
+    assert "not checked" in report.floor_verdict({"exceeded": None, "exceeded_tight": None})
 
 
 def test_write_report_writes_table_rules_card_and_readme(toy):
