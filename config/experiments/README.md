@@ -7,8 +7,9 @@ run can be repeated and reviewed before it starts. Show the file to the user bef
 Every GPU script takes it with `--exp`; a flag given on the command line overrides the file:
 
 ```bash
-python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml
-python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.yaml --limit 5 --tag smoke-filter   # smoke test (Qwen3-32B)
+python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
+python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure   # smoke test (Qwen3-32B)
+python scripts/filter/run_local.py --old-path --exp config/experiments/filter_cluster_full.yaml                   # the old path of the 10/5 runs
 ```
 
 ## Keys
@@ -31,9 +32,13 @@ python scripts/filter/run_local.py --exp config/experiments/filter_cluster_full.
 | `from_run` | steer | The screen run this run continues, by run id: its `kept_settings.json`, or with `grid.top_cells` every eligible setting of its N best cells (from its selection table). |
 | `steer_runs` | evaluate | The steer runs to evaluate, by run id. |
 | `prereg` | evaluate | The pre-registration file whose sha256 is recorded (docs/discussions/caa/prereg.md). |
-| `grid` | all | The stage's own settings for this run: `mc_modes`, `n_shuffles` (filter, old path), `kinds`, `orders`, `batch_size`, `mc_batch_size`, `noise_rerun`, `noise_batch_size` (filter, measure path of plan v3), `workers` (filter on OpenRouter), `batch_size` (gap), `method`, `aggregations`, `wmean_taus`, `n_shuffled`, `n_typical_papers`, `n_states_controls`, `split_half_repeats` (vectors); `mode`, `methods`, `aggregations`, `layers`, `alphas` (`multiples` or a list), `alpha_multiples`, `positions`, `positions_for_top`, `signs`, `settings`, `top_cells` (a continued run: the N best cells of `from_run` instead of its kept settings), `n_random_controls`, `n_shuffled_controls`, `batch_size`, `rerun_cut_off` (answers mode: `160`, the papers cut at 96 tokens are answered again with that budget), `keep` (steer; see its README); `n_permutations`, `n_bootstrap`, `n_null_teams`, `proxy` (evaluate). |
+| `grid` | all | The stage's own settings for this run: `mc_modes`, `n_shuffles` (filter, old path), `kinds`, `orders`, `batch_size`, `mc_batch_size`, `noise_rerun`, `noise_batch_size`, `mass_check_orders`, `top_tokens` (filter, measure path of plan v3; the defaults are base.yaml `filter.measure`), `workers` (filter on OpenRouter), `batch_size` (gap), `method`, `aggregations`, `wmean_taus`, `n_shuffled`, `n_typical_papers`, `n_states_controls`, `split_half_repeats` (vectors); `mode`, `methods`, `aggregations`, `layers`, `alphas` (`multiples` or a list), `alpha_multiples`, `positions`, `positions_for_top`, `signs`, `settings`, `top_cells` (a continued run: the N best cells of `from_run` instead of its kept settings), `n_random_controls`, `n_shuffled_controls`, `batch_size`, `rerun_cut_off` (answers mode: `160`, the papers cut at 96 tokens are answered again with that budget), `keep` (steer; see its README); `n_permutations`, `n_bootstrap`, `n_null_teams`, `proxy` (evaluate). |
 
 ## Checks before a run
+
+Every key at every level of the file is checked against the keys the script reads (common/config.check_keys):
+a misspelt key, for example `mc_batch_sise` in `grid`, stops the run before anything is loaded instead of
+falling back to a default (the filter stage now; the other stages follow, docs/discussions/caa/code_audit_2026-10-14.md).
 
 Upstream results are named by run id, never by path. Before anything is loaded, the script checks
 that each upstream run (and the split's source run) exists, is complete (`status: complete` in its

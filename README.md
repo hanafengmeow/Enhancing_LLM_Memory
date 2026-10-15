@@ -16,7 +16,7 @@ The team's step names and the folder names used in `src/elm/stages/`, `scripts/`
 | Team name | Stage (folder) | What | Where | Status |
 |-----------|----------------|------|-------|--------|
 | Step 0    | `prepare`  | All 9,108 papers (13 citation bins, no sampling) and their multiple-choice (MC) questions. | laptop, CPU | done; `collaborator_swap` only 286 items |
-| Step 1    | `filter`   | Ask each MC question twice (shuffled) and the open question once; group the papers (knows but can't say / knows and says / does not know). | cluster GPU (or OpenRouter) | done via OpenRouter, Qwen3-32B; to redo on the cluster |
+| Step 1    | `filter`   | The measure path of plan v3: the open question once, the multiple choice (kinds team, team_b, coauthor) in 4 orders with letter probabilities; the label stage turns them into groups. The old path of the 10/5 runs (--old-path) asked each MC question twice and grouped the papers itself. | cluster GPU (old path also OpenRouter) | old path done via OpenRouter (10/5, Qwen3-32B); measure path coded, not run |
 | --        | `label`    | One label per paper from a filter run (and a gap run): recall level R0/R1/R2, multiple-choice outcome, group guard / target / control / excluded (plan v3). | laptop, CPU | code and tests only; no run yet |
 | --        | `split`    | Choose the papers to steer once: build / tune / test, plus the already_right and unknown sets. | laptop, CPU | split `v1` |
 | Step 1.5  | `gap`      | Log-probability of the true author list vs the model's own answer: how far each paper is from being said. | cluster GPU | tested on a tiny model only; not run on a GPU |

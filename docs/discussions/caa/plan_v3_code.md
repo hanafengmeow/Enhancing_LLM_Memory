@@ -207,7 +207,7 @@ class Setting:
 | Stage | Script | Config keys (config/experiments/; every new key is added to common/config.EXPERIMENT_KEYS) |
 |---|---|---|
 | prepare | scripts/prepare/build_items.py, build_candidates.py | kinds, n_candidates, pool rules (field, bin window, size, year, reuse cap), format |
-| filter | scripts/filter/run_local.py | kinds, orders, batch sizes, papers |
+| filter | scripts/filter/run_local.py | kinds, orders, batch sizes, noise re-run, letter-mass check orders, top tokens (defaults base.yaml filter.measure), papers; every key checked; the old path of the 10/5 runs only with --old-path |
 | gap | scripts/gap/run.py | candidates file, filter run (own first name), batch sizes; no split |
 | label | scripts/label/make.py | filter run, gap run; thresholds from base.yaml `label:` (a, p_true, HR2 0.5) |
 | split | scripts/split/make.py | label run, `--group-column` (group or group_tight), fractions, block key, seed, name |
@@ -301,7 +301,7 @@ Changing data/prepared/ needs the user's decision (data.md).
 | 2 | `scripts/filter/summarize.py` and `write_run_card` refuse to rewrite a complete run (with `--rebuild-check`) | data.md: finished runs are never edited |
 | 3 | (not now, user 2026-10-14) the hard-coded default split name "v1" stays; every v3 experiment file names its split explicitly (`split: v2`), so the default is never relied on | a convenience only |
 | 4 | base.yaml default model qwen3-32b; the steer docstring; the README folder map | stale |
-| 5 | split `llm/local.py`, `steer/pipeline.py`, `filter/runner.py` by job | they will pass 300 lines |
+| 5 | split `llm/local.py`, `steer/pipeline.py`, `filter/runner.py` (now filter/old/runner.py) by job | they will pass 300 lines |
 | 6 | one loader of papers by part and group (label stage), used by every later stage | one group definition |
 | 7 | the new kinds (real_team, coauthor) get their own files and their own item builder (stages/prepare/team_items.py; coauthor later), separate from the old option builders (random_field, same_field_swap, prepare/items.py), which stay untouched for the record of the 10/5 run; the kind is a field of the item; the candidates come from the real_team builder with n = 19 | user, 2026-10-14: keep the new option building apart from the old |
 | 8 | vectors carry a kind in manifest.csv; steer selects by kind; position modes and the baseline id owned once | controls never enter a method grid by accident; names owned once |
