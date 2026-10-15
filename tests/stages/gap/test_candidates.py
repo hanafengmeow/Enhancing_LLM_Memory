@@ -1,7 +1,7 @@
-"""The candidates path of the gap stage (elm.stages.gap.candidates) on the tiny random model: 20 lists +
+"""Scoring the candidates of the gap stage (elm.stages.gap.candidates) on the tiny random model: 20 lists +
 the author_first rows + the own first name per paper, offsets that decode back to the names, resume after
-a torn last line, the summary, and the entry point with its upstream check. The candidate lists are
-hand-built for the papers (data/prepared/candidates.jsonl is not needed)."""
+a torn last line, the summary, and the entry point with its upstream check and the input files' hashes. The
+candidate lists are hand-built for the papers (served instead of data/prepared/candidates.jsonl)."""
 
 import json
 
@@ -17,8 +17,8 @@ from elm.common.files import read_jsonl  # noqa: E402
 from elm.stages.filter.results import OPEN_FILE  # noqa: E402
 from elm.stages.gap import candidates, pipeline  # noqa: E402
 from elm.stages.gap.results import (  # noqa: E402
-    AUTHOR_FIRST_KIND, BINS_FILE, CANDIDATE_KEYS, CANDIDATE_LOGP_FILE, LIST_KIND, OWN_FIRST_CANDIDATE,
-    is_candidates_run, load_candidate_logp,
+    AUTHOR_FIRST_KIND, BINS_FILE, CANDIDATE_KEYS, CANDIDATE_LOGP_FILE, CANDIDATES_MODE, LIST_KIND, OWN_FIRST_CANDIDATE,
+    load_candidate_logp,
 )
 
 N = 3
@@ -110,9 +110,9 @@ def test_rows_per_paper_offsets_and_summary(tiny_model, tokenizer, papers, tmp_d
             o = lists[-1]
             assert o["text"] == own[p["paper_id"]] + ";" and o["n_names"] == 1
     # the summary
-    assert is_candidates_run(out) and (out / BINS_FILE).exists() and (out / "README.md").exists()
+    assert (out / BINS_FILE).exists() and (out / "README.md").exists()
     card = runs.read_run_card(out)
-    assert card["status"] == "complete" and card["n_papers"] == N and card["settings"]["mode"] == "candidates"
+    assert card["status"] == "complete" and card["n_papers"] == N and card["settings"]["mode"] == CANDIDATES_MODE
     assert card["requests"]["ok"] == card["expected"] == {"papers": N, "rows": len(read_jsonl(out / CANDIDATE_LOGP_FILE))}
     assert len(card["result_sentences"]) == 3 and "true_pos1_logp" in (out / "README.md").read_text(encoding="utf-8")
 
@@ -143,20 +143,22 @@ def write_filter_run(folder, papers, own, model="Qwen/Qwen3-0.6B", status="compl
     return folder
 
 
-def test_run_candidates_entry_point_checks_the_filter_run_first(tiny_model, tokenizer, tmp_dir, monkeypatch):
+def test_run_gap_entry_point_checks_the_filter_run_first_and_records_the_input_files(tiny_model, tokenizer, tmp_dir, monkeypatch):
     import elm.llm.loading
+    from elm.common.files import sha256_file
+    from elm.stages.prepare.results import candidates_file, papers_file
     papers = load_candidate_papers(N)
     own = own_names(papers)
     monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("the model must not be loaded"))
     monkeypatch.setattr(pipeline, "load_candidates", lambda: fake_candidates(papers))
     with pytest.raises(ConfigError, match="filter-run"):
-        pipeline.run_candidates(model="qwen3-0.6b", run_dir=str(tmp_dir / "x"), limit=N, filter_run=None)
+        pipeline.run_gap(model="qwen3-0.6b", run_dir=str(tmp_dir / "x"), limit=N, filter_run=None)
     started = write_filter_run(tmp_dir / "filter_started", papers, own, status="started")
     with pytest.raises(runs.UpstreamError, match="not complete"):
-        pipeline.run_candidates(model="qwen3-0.6b", run_dir=str(tmp_dir / "x"), filter_run=str(started), limit=N)
+        pipeline.run_gap(model="qwen3-0.6b", run_dir=str(tmp_dir / "x"), filter_run=str(started), limit=N)
     other = write_filter_run(tmp_dir / "filter_other", papers, own, model="Qwen/Qwen3-8B")
     with pytest.raises(runs.UpstreamError, match="made with"):
-        pipeline.run_candidates(model="qwen3-0.6b", run_dir=str(tmp_dir / "x"), filter_run=str(other))   # no --limit: no smoke test
+        pipeline.run_gap(model="qwen3-0.6b", run_dir=str(tmp_dir / "x"), filter_run=str(other))   # no --limit: no smoke test
 
     monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: (tiny_model, tokenizer))
     done = write_filter_run(tmp_dir / "filter_done", papers, own)
@@ -167,6 +169,8 @@ def test_run_candidates_entry_point_checks_the_filter_run_first(tiny_model, toke
     assert card["status"] == "complete" and card["model"] == "Qwen/Qwen3-0.6B" and card["n_papers"] == N
     assert card["upstream_runs"] == [str(done.resolve())] and card["experiment"]["file"] == exp
     assert card["settings"]["limit"] == N and card["settings"]["filter_run"] == str(done.resolve())
+    assert card["settings"]["candidates_sha256"] == sha256_file(candidates_file())        # the files the label stage checks
+    assert card["settings"]["papers_sha256"] == sha256_file(papers_file())
     by_paper = load_candidate_logp(out)
     assert len(by_paper) == N and len(by_paper[papers[0]["paper_id"]]) == N_LISTS + len(papers[0]["authors"])   # no own name
     assert len(by_paper[papers[1]["paper_id"]]) == N_LISTS + 1 + len(papers[1]["authors"])

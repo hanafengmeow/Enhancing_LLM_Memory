@@ -1,6 +1,7 @@
-"""What a split leaves for the later stages: data/splits/<name>/split.csv (+ card.json), and the papers
-of each part with the model's filter-stage answers. Two formats: a split from a filter run (v1:
-paper_id, bin, split) and a split from a label run (paper_id, citation_bin, group, block_id, part)."""
+"""What a split leaves for the later stages: data/splits/<name>/split.csv (+ card.json) and the papers of
+some parts and groups (``papers_of``, the one selection every later stage uses). Two formats: a split from a
+filter run (v1: paper_id, bin, split) and a split from a label run (paper_id, citation_bin, group, block_id,
+part)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,6 @@ from ...common.config import splits_dir
 from ...common.files import spaced_indexes
 from ...common.runs import UpstreamError
 from ...common.upstream import check_upstream
-from ..filter.results import load_open_answers
 
 SPLIT_FILE = "split.csv"
 CARD_FILE = "card.json"
@@ -107,25 +107,3 @@ def require_split(name: str, model: str | None = None, smoke: bool = False) -> t
 def summary(df: pd.DataFrame) -> pd.DataFrame:
     """Papers per bin and part (what the split file contains)."""
     return df.pivot_table(index=bin_column(df), columns=part_column(df), values="paper_id", aggfunc="count", fill_value=0)
-
-
-def papers_for(split_df: pd.DataFrame, source_run: str | Path) -> tuple[list[dict], dict[str, str]]:
-    """The papers of a split table as dicts (paper_id, title, year, field, citation_bin, authors,
-    split = the part) plus ``{paper_id: generated_text}`` of the filter run ``source_run`` (the
-    split's source run for v1; for a split from a label run, the label run's filter run)."""
-    want = dict(zip(split_df["paper_id"], split_df[part_column(split_df)]))
-    papers = [{**p, "split": want[p["paper_id"]]} for p in load_candidate_papers() if p["paper_id"] in want]
-    return papers, load_open_answers(source_run, paper_ids=want)
-
-
-def limit_per_split(papers: list[dict], limit: int | None) -> list[dict]:
-    """At most ``limit`` papers per part (keeps every part represented; smoke tests)."""
-    if not limit:
-        return papers
-    out, seen = [], {}
-    for p in papers:
-        s = p.get("split", "")
-        if seen.get(s, 0) < limit:
-            out.append(p)
-            seen[s] = seen.get(s, 0) + 1
-    return out
