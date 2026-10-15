@@ -1,9 +1,9 @@
 """The statistics of a paired comparison over papers: the mean difference, its two-sided permutation p
-(random sign flips of the per-paper differences; the observed statistic counts, so p is never 0), a
-percentile bootstrap interval of the mean that resamples author blocks (the unit of the split: the
-papers of one block move together, so papers that share an author are not counted as independent),
-the rank of a value among controls, the shares of papers helped and hurt, and the Spearman rank
-correlation of two paired series (the proxy check). Everything is seeded and runs in numpy.
+(random sign flips per author block, the unit of the split: the papers of one block keep their signs
+together, so papers that share an author are not counted as independent; the observed statistic counts,
+so p is never 0), a percentile bootstrap interval of the mean that resamples the same author blocks, the
+shares of papers helped and hurt, and the Spearman rank correlation of two paired series (the proxy
+check). Everything is seeded and runs in numpy.
 """
 
 from __future__ import annotations
@@ -20,24 +20,33 @@ def _clean(d) -> np.ndarray:
     return x[~np.isnan(x)]
 
 
-def paired_permutation(d, n_perm: int, seed: int) -> tuple[float, float]:
-    """``(mean difference, p)``: the share of sign-flipped resamples whose |mean| reaches the observed
-    |mean|, with the observed one counted (``(hits + 1) / (n_perm + 1)``). NaN differences are left out;
-    NaN, NaN without any; mean, 1.0 when every difference is 0."""
-    x = _clean(d)
-    if x.size == 0:
+def paired_permutation(d, n_perm: int, seed: int, blocks=None) -> tuple[float, float]:
+    """``(mean difference, p)``. The null is "the push is as likely to help as to hurt each author block":
+    every resample flips the sign of whole blocks (``blocks`` = one id per difference; the papers of a block
+    keep their signs together, plan v3 section 8), so a push that favours one common name across a block of
+    366 papers counts once, not 366 times. Without blocks every paper is its own block (the per-paper test).
+    p = the share of the ``n_perm`` resamples whose |mean| reaches the observed |mean|, the observed one
+    counted (``(hits + 1) / (n_perm + 1)``). NaN differences are left out; NaN, NaN without any; the mean
+    and 1.0 when every block sums to 0.
+
+    Worked example: 30 papers of one block each gain 1 and 10 singletons gain 0. Per paper, almost no flip
+    reaches the mean of 0.75 (p about 1 / (n_perm + 1)); per block, every flip gives |mean| = 0.75 (the
+    singletons add 0), so p = 1: the evidence is one block, not 30 papers."""
+    sums, counts = block_sums(d, blocks)
+    if sums.size == 0:
         return math.nan, math.nan
-    stat = float(x.mean())
-    if np.all(x == 0):
+    n = float(counts.sum())
+    stat = float(sums.sum() / n)
+    if np.all(sums == 0):
         return stat, 1.0
     rng = np.random.default_rng(seed)
     hits = 0
-    chunk = max(1, min(n_perm, int(2_000_000 // max(1, x.size))))
+    chunk = max(1, min(n_perm, int(2_000_000 // max(1, sums.size))))
     done = 0
     while done < n_perm:
         k = min(chunk, n_perm - done)
-        signs = rng.choice(np.array([-1.0, 1.0]), size=(k, x.size))
-        hits += int((np.abs(signs @ x / x.size) >= abs(stat) - 1e-12).sum())
+        signs = rng.choice(np.array([-1.0, 1.0]), size=(k, sums.size))
+        hits += int((np.abs(signs @ sums / n) >= abs(stat) - 1e-12).sum())
         done += k
     return stat, (hits + 1) / (n_perm + 1)
 

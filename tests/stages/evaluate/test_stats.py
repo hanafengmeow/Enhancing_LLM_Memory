@@ -16,6 +16,33 @@ def test_shuffled_labels_give_a_uniform_p():
     assert 0.15 <= (ps < 0.25).mean() <= 0.35
 
 
+def test_signs_flip_per_author_block():
+    """Plan v3 section 8 (audit STE-F6, user 2026-10-14). Worked example: 30 papers of one author block (a
+    common name, say "wang_y|biology") each gain 1 under the push, 10 papers of their own blocks gain 0. Per
+    paper the gain looks certain (p at its floor, 1 / (n + 1)); per block it is one unit of evidence, and
+    every flip of it gives the same |mean| of 0.75, so p = 1."""
+    d = np.array([1.0] * 30 + [0.0] * 10)
+    blocks = [7] * 30 + list(range(100, 110))
+    stat, p_paper = stats.paired_permutation(d, 999, seed=0)
+    stat_b, p_block = stats.paired_permutation(d, 999, seed=0, blocks=blocks)
+    assert stat == stat_b == pytest.approx(0.75)
+    assert p_paper == pytest.approx(1 / 1000) and p_block == 1.0
+    assert stats.paired_permutation(d, 999, seed=0, blocks=list(range(40))) == (stat, p_paper)   # one paper per block = per paper
+    # the same gain spread over 10 blocks of 3 papers: now 10 units of evidence, p near 2 / 2^10
+    _, p_ten = stats.paired_permutation(d, 9999, seed=1, blocks=np.repeat(np.arange(10), 3).tolist() + list(range(100, 110)))
+    assert 0.0005 < p_ten < 0.006
+    # a NaN block id (a paper the split does not hold) is a block of its own; a NaN difference is left out
+    assert stats.paired_permutation([1.0, 1.0, math.nan], 99, 0, blocks=[3.0, math.nan, 3.0])[0] == 1.0
+    with pytest.raises(ValueError, match="block ids"):
+        stats.paired_permutation([1.0, 2.0], 10, 0, blocks=[0])
+
+
+def test_block_flips_give_a_uniform_p_under_the_null():
+    rng = np.random.default_rng(5)
+    ps = np.array([stats.paired_permutation(rng.normal(0, 1, 40), 300, seed, blocks=rng.integers(0, 12, 40))[1] for seed in range(300)])
+    assert 0.02 <= (ps < 0.05).mean() <= 0.09 and 0.4 <= ps.mean() <= 0.6
+
+
 def test_a_known_effect_is_found_and_bounded():
     rng = np.random.default_rng(1)
     d = rng.normal(0.8, 1.0, 40)

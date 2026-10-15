@@ -124,7 +124,7 @@ steer:                             # Step 3 (plan v3 steps 5-8): the grid comes 
   keep: {metric: margin_all, beats_all_controls: false, require_above_bar: false, top_cells: 16, top_settings: null}
 
 evaluate:                          # Step 4 (plan v3 step 9), CPU
-  n_permutations: 10000            # paired permutation tests (sign flips over papers)
+  n_permutations: 10000            # paired permutation tests (signs flipped per author block, plan v3 section 8)
   n_bootstrap: 2000                # bootstrap resamples for the confidence intervals
   n_null_teams: 10                 # null teams per paper for the chance-corrected M (same field and bin)
   # The metrics tested are the answer panel plus m_chance (stages/evaluate/results.py METRIC_COLUMNS).

@@ -6,9 +6,9 @@ the leakage variant), the label run (recall level, bin, and the multiple-choice 
 that made the split's groups: split_labels) and the chance-corrected M (chance.py). Then, per condition
 (setting) and group: the metric means (groups.csv), the same per citation bin (bins.csv), the per-paper
 values and effects against the baseline (papers.csv), and for every real +v setting the paired
-permutation tests (per paper) against the baseline, against each random or shuffled control and against
-its own -v (the sign control: the paired difference +v minus -v; -v is never tested as a setting of its
-own), with bootstrap intervals over author blocks, its rank among the controls of its own cell (same
+permutation tests against the baseline, against each random or shuffled control and against its own -v
+(the sign control: the paired difference +v minus -v; -v is never tested as a setting of its own), signs
+flipped and intervals bootstrapped over author blocks (the unit of the split), its rank among the controls of its own cell (same
 layer, alpha and position: a setting counts only against its own controls, plan v3 section 1.6), and
 the shares of papers helped and hurt (tests.csv; stats.py). With ``proxy`` in the grid, the one steer
 run must have continued a score run: proxy.csv and proxy_rule.json hold the proxy check (proxy.py). A
@@ -164,9 +164,9 @@ def bin_table(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
 
 
 def _paired_row(d: pd.Series, blocks: pd.Series, n_perm: int, n_boot: int, seed: int) -> dict:
-    """The statistics of one paired difference series: the permutation test per paper, the bootstrap
-    interval over author blocks, the shares helped and hurt."""
-    stat, p = paired_permutation(d, n_perm, seed)
+    """The statistics of one paired difference series: the permutation test and the bootstrap interval,
+    both over the papers' author blocks (plan v3 section 8), the shares helped and hurt."""
+    stat, p = paired_permutation(d, n_perm, seed, blocks=blocks)
     lo, hi = bootstrap_ci(d, n_boot, seed, blocks=blocks)
     helped, hurt = helped_hurt(d)
     return {"n": int(d.notna().sum()), "n_blocks": int(block_sums(d, blocks)[0].size), "statistic": stat, "p": p,
@@ -179,8 +179,8 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
     of its effect among the effects of the controls of its own cell -- ``cells`` = setting -> cell name,
     cells_of; without it every control of the run counts -- and the helped / hurt shares), against each
     random or shuffled control of the run, and against its -v (``partners``: the sign control, comparison
-    = the -v id). The permutation test is per paper; the bootstrap interval resamples the papers' author
-    blocks. Every row names the tested setting's ``cell``."""
+    = the -v id). The permutation test flips the signs of whole author blocks and the bootstrap interval
+    resamples them (plan v3 section 8). Every row names the tested setting's ``cell``."""
     rows = []
     partners, cells = partners or {}, cells or {}
     df = _with_groups(papers, variant)
