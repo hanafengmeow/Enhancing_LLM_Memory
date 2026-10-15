@@ -1,8 +1,10 @@
 """The inputs every entry reads, loaded once (``Inputs``): the papers (title, bin, true authors), the filter run's open
-answers with what the stored row lacks (the panel's Info, Truth and first_author_anywhere, and the names behind the
-counts: authorship/metrics/panel.answer_matches), its multiple-choice rows per kind, its noise re-run, and the
-compare run's open answers scored by the same panel. An input that is missing or unreadable is recorded in
-``missing`` and every entry that needs it is skipped (``SkipEntry``), never a crash.
+answers scored again by today's panel (every panel column the row stores is replaced by the panel's value, the stored
+m, h, u, hr2 are compared and a difference counted: ``rescore_mismatch``; plus what the stored row lacks: Info, Truth,
+first_author_anywhere and the names behind the counts, authorship/metrics/panel.answer_matches), its multiple-choice
+rows per kind, its noise re-run (scored the same way), and the compare run's open answers scored by the same panel.
+An input that is missing or unreadable is recorded in ``missing`` and every entry that needs it is skipped
+(``SkipEntry``), never a crash.
 
 Also the two rules every table here follows: ``per_bin`` (one row per citation bin in base.yaml order, then the row
 ``all``) and ``pick``, ``pick_each`` (the example papers: evenly spaced through a list, no randomness)."""
@@ -14,15 +16,25 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from ...authorship.metrics.panel import answer_matches, panel
+from ...authorship.metrics.panel import PANEL_KEYS, answer_matches, panel
 from ...authorship.papers import bins_in_order
 from ...common.files import spaced_indexes
+from ..filter.results import MEASURE_OPEN_KEYS
 from ..label.results import label_papers, recall_levels
 from .results import ALL
 
 OPEN, MC, NOISE, COMPARE = "open answers", "multiple choice", "noise re-run", "compare run"   # the inputs, as notes name them
+# The panel's columns a stored open row holds (parse_class, names, m, h, u, hr2, fa1, first_is_any_true, exact,
+# n_names): the table carries today's panel's values, so every entry reads one scorer; the stored COMPARED ones are
+# checked against them (``rescore_mismatch``: another scorer than the run's, or a broken row).
+STORED_PANEL = tuple(k for k in MEASURE_OPEN_KEYS if k in PANEL_KEYS)
+COMPARED = ("m", "h", "u", "hr2")
 # The panel's columns a stored open row lacks; computed here for every answer (answer_matches adds the name lists).
 RESCORED = ("info", "truth", "first_author_anywhere")
+# The columns of the scored table that every entry may rely on (score_open), even when no row has a paper.
+SCORED_COLUMNS = ("paper_id", "generated_text", "finish_reason", "title", "citation_bin", "field", "n_authors",
+                  *STORED_PANEL, *RESCORED, "scored_names", "pairs", "hallucinated", "unretrieved", "rescore_mismatch",
+                  "recall_level")
 
 
 @dataclass
@@ -79,13 +91,25 @@ class Inputs:
         return self._labels[0]
 
 
+def differs(stored, new) -> bool:
+    """True when a stored count or rate is not the panel's: missing, not a number, NaN, or another value."""
+    try:
+        s = float(stored)
+    except (TypeError, ValueError):
+        return True
+    return not (math.isfinite(s) and math.isclose(s, float(new), rel_tol=1e-9, abs_tol=1e-12))
+
+
 def score_open(rows: list[dict], papers: dict[str, dict]) -> tuple[pd.DataFrame, dict]:
-    """The stored open rows of the papers in ``papers``, with the paper (title, citation_bin, field, n_authors),
-    the recall level (the label rule, label/results.recall_levels), the panel's RESCORED columns and the names of
-    answer_matches (``scored_names``, ``pairs``, ``hallucinated``, ``unretrieved``). The text is scored again with
-    the stored finish_reason; ``rescore_mismatch`` = 1 where the stored m, h, u differ from the new ones (another
-    scorer than the run's). Returns the table and the counts {n_rows, n_without_paper, n_rescore_mismatch}.
-    ValueError (from recall_levels) for an answer that names true authors without an HR2."""
+    """The stored open rows of the papers in ``papers`` (SCORED_COLUMNS and the row's other columns), with the paper
+    (title, citation_bin, field, n_authors). The text is scored again by today's panel with the stored finish_reason:
+    the table carries the panel's values of every panel column the row stores (STORED_PANEL) and the RESCORED ones,
+    the recall level (the label rule, label/results.recall_levels) on the panel's m and hr2, and the names of
+    answer_matches (``scored_names``, ``pairs``, ``hallucinated``, ``unretrieved``). ``rescore_mismatch`` = 1 where a
+    stored COMPARED value (m, h, u, hr2) differs from the panel's (``differs``: another scorer than the run's, or a
+    broken row such as an HR2 of NaN); the panel's values are used either way, so every table reads one scorer, and
+    run.json's count says how far a label run built from the stored counts would differ. Returns the table and the
+    counts {n_rows, n_without_paper, n_rescore_mismatch}."""
     out, without = [], 0
     for r in rows:
         p = papers.get(r["paper_id"])
@@ -95,16 +119,14 @@ def score_open(rows: list[dict], papers: dict[str, dict]) -> tuple[pd.DataFrame,
         text, reason = r.get("generated_text"), r.get("finish_reason")
         pan = panel(p["authors"], text, reason)
         mm = answer_matches(p["authors"], text, reason)
-        mismatch = int((pan["m"], pan["h"], pan["u"]) != (r.get("m"), r.get("h"), r.get("u")))
-        out.append({**r, "title": p["title"], "citation_bin": p["citation_bin"], "field": p["field"],
-                    "n_authors": len(p["authors"]), **{k: pan[k] for k in RESCORED}, "scored_names": mm["names"],
-                    "pairs": mm["pairs"], "hallucinated": mm["hallucinated"], "unretrieved": mm["unretrieved"],
-                    "rescore_mismatch": mismatch})
-    df = pd.DataFrame(out)
-    if len(df):
-        df["recall_level"] = recall_levels(df["m"], df["hr2"])
-    return df, {"n_rows": len(rows), "n_without_paper": without,
-                "n_rescore_mismatch": int(df["rescore_mismatch"].sum()) if len(df) else 0}
+        mismatch = int(any(differs(r.get(k), pan[k]) for k in COMPARED))
+        out.append({**r, **{k: pan[k] for k in STORED_PANEL}, "title": p["title"], "citation_bin": p["citation_bin"],
+                    "field": p["field"], "n_authors": len(p["authors"]), **{k: pan[k] for k in RESCORED},
+                    "scored_names": mm["names"], "pairs": mm["pairs"], "hallucinated": mm["hallucinated"],
+                    "unretrieved": mm["unretrieved"], "rescore_mismatch": mismatch,
+                    "recall_level": recall_levels([pan["m"]], [pan["hr2"]])[0]})
+    df = pd.DataFrame(out, columns=[*SCORED_COLUMNS, *(k for k in dict.fromkeys(k for r in out for k in r) if k not in SCORED_COLUMNS)])
+    return df, {"n_rows": len(rows), "n_without_paper": without, "n_rescore_mismatch": int(df["rescore_mismatch"].sum())}
 
 
 def score_compare(answers: dict[str, str], papers: dict[str, dict]) -> pd.DataFrame:

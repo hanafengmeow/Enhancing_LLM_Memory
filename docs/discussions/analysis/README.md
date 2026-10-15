@@ -6,8 +6,10 @@ The conclusion is written here, under its entry, with numbers, the run id and th
 a run) or inferred; a conclusion that changes a research decision also gets a line in docs/decisions.md.
 
 - Code: src/elm/stages/analysis/ (open_answers.py: A-C; mc.py: D; later steering.py), written 2026-10-15; it reads
-  other stages only through their results.py and re-scores every open answer with today's panel (the filter files
-  store only m, h, u; run.json counts the answers that score differently from what is stored).
+  other stages only through their results.py and re-scores every open answer with today's panel, whose values every
+  table uses (the filter files store the counts but not the names behind them; run.json counts the answers whose
+  stored m, h, u, hr2 differ from today's panel: 0 unless the scorer changed since the run, and then a label run
+  built from the stored counts would differ from D4 by about that many papers).
 - Config of the first run: config/experiments/analysis_v3_step1.yaml (the A100 Step 1 run, A2 against the 10/5 run).
 - Command: `.venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_<name>.yaml`
 - Output: data/runs/analysis/<date>_<model>_<name>/ (one csv per entry id, examples.md with raw answers,

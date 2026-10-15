@@ -41,12 +41,30 @@ def check_experiment(experiment: str | Path | None) -> None:
 
 
 def analysis_settings() -> dict:
-    """base.yaml -> analysis: every key of SETTING_KEYS and no other (ConfigError otherwise)."""
+    """base.yaml -> analysis: every key of SETTING_KEYS and no other (ConfigError otherwise); ``team_sizes`` is a
+    list of [low, high] integer bins, low <= high, in rising order and disjoint (``check_team_sizes``: a team size in
+    two bins would be counted under the first one only)."""
     own = check_keys(load_config().get("analysis"), SETTING_KEYS, "config/base.yaml -> analysis")
     missing = [k for k in SETTING_KEYS if k not in own]
     if missing:
         raise ConfigError(f"config/base.yaml -> analysis lacks {missing}")
+    check_team_sizes(own["team_sizes"])
     return dict(own)
+
+
+def check_team_sizes(sizes) -> None:
+    """ConfigError unless ``sizes`` is [[low, high], ...] of integers with low <= high, each bin above the one before
+    (so the bins are disjoint and in order; a gap between them is allowed: C1 reports such a team size as OTHER)."""
+    where = "config/base.yaml -> analysis.team_sizes"
+    if not isinstance(sizes, list) or not sizes or not all(isinstance(b, list) and len(b) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in b) for b in sizes):
+        raise ConfigError(f"{where} must be a list of [low, high] integer bins, not {sizes!r}")
+    last = None
+    for low, high in sizes:
+        if low > high or low < 1:
+            raise ConfigError(f"{where}: bin {[low, high]} is not low <= high with low >= 1")
+        if last is not None and low <= last:
+            raise ConfigError(f"{where}: bin {[low, high]} overlaps or is not above the bin ending at {last}")
+        last = high
 
 
 def check_entries(entries) -> list[str]:
@@ -110,6 +128,9 @@ def load_inputs(filter_dir: Path, compare_dir: Path | None, compare_problem: str
             inp.missing[OPEN] = f"{OPEN_FILE} is missing or empty"
         else:
             inp.open, counts = score_open(rows, by_id)
+            if inp.open.empty:
+                inp.open = None
+                inp.missing[OPEN] = f"no row of {OPEN_FILE} belongs to a paper of the papers file ({len(rows)} rows read)"
     except (ValueError, runs.UpstreamError) as e:
         inp.missing[OPEN] = str(e)
     try:
@@ -123,7 +144,7 @@ def load_inputs(filter_dir: Path, compare_dir: Path | None, compare_problem: str
     try:
         noise = load_noise_rows(filter_dir)
         if noise:
-            inp.noise = pd.DataFrame(noise)
+            inp.noise, counts["noise"] = score_open(noise, by_id)   # scored by the same panel as the first answers
         else:
             inp.missing[NOISE] = f"{NOISE_FILE} is missing or empty (the run had no noise re-run, or it is not written yet)"
     except ValueError as e:

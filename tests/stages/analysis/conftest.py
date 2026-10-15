@@ -116,4 +116,4 @@ def toy_inputs():
     compare = score_compare({"p_refuse": "C. Wu; D. Park; E. Lee", "p_near": " J. Smith; B. Jones "}, papers)
     return Inputs(settings=analysis_settings(), papers=papers, open=opened,
                   mc={k: g.reset_index(drop=True) for k, g in mc.groupby("kind", sort=False)},
-                  noise=pd.DataFrame(files[NOISE_FILE]), compare=compare)
+                  noise=score_open(files[NOISE_FILE], papers)[0], compare=compare)

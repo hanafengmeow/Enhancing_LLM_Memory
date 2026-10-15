@@ -130,6 +130,39 @@ def test_base_yaml_settings_are_complete():
     s = pipeline.analysis_settings()
     assert set(s) == set(pipeline.SETTING_KEYS)
     assert s["team_sizes"] == [[1, 1], [2, 3], [4, 8], [9, 20]]
+    # the bins cover every team size of papers_9108.csv (1 to 20 authors) without a gap or an overlap
+    covered = [n for low, high in s["team_sizes"] for n in range(low, high + 1)]
+    assert covered == list(range(1, 21))
+
+
+def test_team_size_bins_are_checked():
+    pipeline.check_team_sizes([[1, 1], [2, 3], [5, 8]])            # a gap is allowed (C1 reports "other")
+    for bad in ([[1, 3], [3, 8]], [[2, 3], [1, 1]], [[3, 2]], [[0, 1]], [[1, 2, 3]], [], "1-20", [[1, True]]):
+        with pytest.raises(ConfigError, match="team_sizes"):
+            pipeline.check_team_sizes(bad)
+
+
+def test_rows_of_unknown_papers_only_skip_the_open_entries(tmp_dir):
+    files = toy_files(noise=False, mc=False)
+    files[OPEN_FILE] = [{**r, "paper_id": "not_a_paper_" + r["paper_id"]} for r in files[OPEN_FILE]]
+    out = _run(tmp_dir, files=files, compare=False)
+    skipped = load_skipped(out)
+    assert set(skipped) == set(ENTRIES) and "belongs to a paper" in skipped["A1"]
+    card = json.loads((out / "run.json").read_text())
+    assert card["checks"]["open_answers"]["n_without_paper"] == 8 and "belongs to a paper" in card["missing_inputs"]["open answers"]
+    assert "(no paper shows it)" not in (out / EXAMPLES_FILE).read_text()   # no entry: no example section at all
+
+
+def test_a_stored_count_from_another_scorer_is_counted_and_replaced(tmp_dir):
+    """A row whose stored m, h, u say the model named both authors of p_near (R2) is counted in run.json and scored
+    as the panel scores it (R1): the tables of the run use one scorer."""
+    files = toy_files(noise=False, mc=False)
+    files[OPEN_FILE] = [dict(r, m=2, h=0, u=0, hr2=0.0) if r["paper_id"] == "p_near" else r for r in files[OPEN_FILE]]
+    out = _run(tmp_dir, files=files, compare=False)
+    card = json.loads((out / "run.json").read_text())
+    assert card["checks"]["open_answers"]["n_rescore_mismatch"] == 1
+    a1 = load_entry(out, "A1")
+    assert a1[a1["bin"] == "0-2"]["r2_share"].iloc[0] == 0 and a1[a1["bin"] == "0-2"]["r1_share"].iloc[0] == pytest.approx(1 / 3)
 
 
 def test_the_table_columns_are_the_documented_ones(tmp_dir):

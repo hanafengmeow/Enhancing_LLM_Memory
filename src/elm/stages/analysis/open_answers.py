@@ -5,8 +5,9 @@ papers examples.md shows and a note per paper) or raises SkipEntry.
 
 Worked example (B3, a near miss): true authors "A. Smith; B. Jones", answer "J. Smith; B. Jones". The panel matches
 B. Jones (M = 1); "J. Smith" is made up (H = 1) and "A. Smith" is not named (U = 1). The made-up name's surname key
-("smith", authorship/names.author_key without its initial) is the surname of a true author not named, so the paper
-has a near miss: the model holds the surname and blurs the first name."""
+("smith": authorship/names.shown_key, the project's one identity key, without its initial) is the surname of a true
+author not named, so the paper has a near miss: the model holds the surname and blurs the first name. A made-up name
+with the surname of a true author who IS named ("J. Jones" here) is no near miss: that surname was recalled."""
 
 from __future__ import annotations
 
@@ -15,9 +16,9 @@ from collections import defaultdict
 import pandas as pd
 
 from ...authorship.metrics.panel import CLEAN_LIST, CUT_OFF, CUT_OFF_REASON, EMPTY, PARSE_CLASSES, PREAMBLE, REFUSAL
-from ...authorship.names import author_key
+from ...authorship.names import shown_key, valid_key
 from ...llm.generation import FINISH_REASONS
-from ..label.results import RECALL_LEVELS, recall_levels
+from ..label.results import RECALL_LEVELS
 from .inputs import COMPARE, NOISE, OPEN, EntryResult, Inputs, SkipEntry, mean, per_bin, pick, pick_each, share
 from .results import ALL, OTHER, POSITIONS, entry_file
 
@@ -125,14 +126,17 @@ def b2(inp: Inputs) -> EntryResult:
 
 
 def surname(name: str) -> str:
-    """The surname part of authorship/names.author_key ("J. Smith" -> "smith"; a name without a first name keeps
-    its whole key)."""
-    return author_key(name).rsplit("_", 1)[0]
+    """The surname part of the project's identity key (authorship/names.shown_key: the key of the name's shown form
+    "initial. surname", the one rule of every comparison of authors): "J. Smith" -> "smith", "P. van Gelderen" ->
+    "gelderen", "Sanghyun (Hugh) Kim" -> "kim"; a name without a first name keeps its whole key ("Arndt" -> "arndt");
+    "" for a name without letters (names.valid_key)."""
+    key = shown_key(name)
+    return key.rsplit("_", 1)[0] if valid_key(key) else ""
 
 
 def near_misses(hallucinated: list[str], unretrieved: list[str]) -> list[tuple[str, str]]:
     """[(made-up name, true author not named)] whose surnames are the same (``surname``); an empty surname never
-    counts."""
+    counts, and a made-up name counts at most once (with the first such true author)."""
     by_surname = defaultdict(list)
     for t in unretrieved:
         if surname(t):
@@ -243,21 +247,19 @@ def c2(inp: Inputs) -> EntryResult:
 def c3(inp: Inputs) -> EntryResult:
     """The papers answered again in the noise re-run (another batch size): per bin the share whose text changed (the
     text compared again; ``n_flag_mismatch`` counts rows whose stored ``changed`` says otherwise) and the share whose
-    recall level changed (the label rule on both rows' m and hr2)."""
+    recall level changed (the label rule on both answers' m and hr2, both scored by today's panel: inputs.score_open)."""
     inp.need(NOISE)
-    if inp.noise is None or inp.noise.empty:
-        raise SkipEntry("the filter run has no noise re-run rows")
+    if inp.noise is None or inp.noise.empty or "recall_level" not in inp.noise:
+        raise SkipEntry("the filter run has no noise re-run rows for the papers of papers_9108.csv")
     df = _open(inp, "generated_text", "m", "hr2")
-    noise = inp.noise.drop_duplicates("paper_id", keep="last")
+    noise = inp.noise.drop_duplicates("paper_id", keep="last")[["paper_id", "generated_text", "recall_level",
+                                                                *(["changed"] if "changed" in inp.noise else [])]]
     both = noise.merge(df[["paper_id", "citation_bin", "generated_text", "recall_level"]], on="paper_id",
                        suffixes=("_noise", ""))
     if both.empty:
         raise SkipEntry("no paper of the noise re-run has an open answer")
-    try:
-        both["level_noise"] = recall_levels(both["m"], both["hr2"])
-    except ValueError as e:
-        raise SkipEntry(f"a noise row is broken: {e}") from None
-    both["text_changed"] = both["generated_text_noise"] != both["generated_text"]
+    both["level_noise"] = both["recall_level_noise"]
+    both["text_changed"] = [a != b for a, b in zip(both["generated_text_noise"], both["generated_text"])]   # the filter's rule
     both["level_changed"] = both["level_noise"] != both["recall_level"]
     flag = pd.to_numeric(both.get("changed"), errors="coerce") if "changed" in both else pd.Series(float("nan"), index=both.index)
     both["flag_mismatch"] = flag.notna() & (flag.astype("float64") != both["text_changed"].astype(float))

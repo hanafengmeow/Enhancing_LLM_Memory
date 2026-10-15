@@ -76,6 +76,33 @@ def test_d3_team_and_team_b_disagree(toy_inputs):
     assert r.examples == ["p_near"] and "second draw: a = 1" in r.notes["p_near"][1]
 
 
+def test_d3_all_row_is_the_label_stages_pass_agreement(toy_inputs):
+    from elm.stages.label.results import pass_agreement
+    labels = toy_inputs.labels()
+    expected = pass_agreement(labels[labels["mc_team_b_a"].notna()])
+    a = _row(mc.d3(toy_inputs).tables[entry_file("D3")], ALL).to_dict()
+    assert {k: a[k] for k in expected} == expected
+
+
+def test_d4_groups_equal_a_label_run_of_the_same_filter_run(tmp_dir):
+    """The target, control, guard and excluded counts of D4 are those a label run (scripts/label/make.py on the same
+    filter run, no gap run) writes in paper_labels.csv."""
+    from elm.stages.label import pipeline as label_pipeline
+    from .conftest import toy_files, toy_papers, write_run
+    flt = write_run(tmp_dir / "filter", toy_files())
+    out = label_pipeline.make(str(flt), out_dir=tmp_dir / "label",
+                              papers=pd.DataFrame(toy_papers())[["paper_id", "citation_bin", "field"]])
+    labels = pd.read_csv(out / "paper_labels.csv", dtype={"paper_id": str})
+    from elm.stages.analysis import pipeline
+    run = pipeline.run_analysis(filter_run=str(flt), papers=toy_papers(), run_dir=tmp_dir / "out", entries=["D4"])
+    d4 = pd.read_csv(run / entry_file("D4"), dtype={"bin": str}).set_index("bin")
+    for b, g in labels.groupby("citation_bin"):
+        counts = g["group"].value_counts()
+        assert (d4.loc[b, "n_target"], d4.loc[b, "n_control"], d4.loc[b, "n_guard"], d4.loc[b, "n_excluded"]) == tuple(
+            int(counts.get(k, 0)) for k in ("target", "control", "guard", "excluded")), b
+    assert d4.loc[ALL, "n_target"] == int((labels["group"] == "target").sum()) == 2
+
+
 def test_d3_is_skipped_without_team_b(toy_inputs):
     del toy_inputs.mc["team_b"]
     with pytest.raises(SkipEntry, match="team_b"):

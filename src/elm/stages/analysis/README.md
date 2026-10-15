@@ -34,12 +34,16 @@ skipped: its reason is in README.md and run.json (`skipped`), and the other entr
 not complete is refused unless `allow_partial: true` (a first look at a run still being written); the run's README
 then says "partial: N papers" and every share is over the papers answered so far.
 
-**Scored again.** A filter run stores the counts (M, H, U) but not the names behind them, nor Info and Truth. The
-stage scores every stored answer again with the panel and its stored finish reason (`answer_matches` for the names),
-and counts in run.json (`checks.open_answers.n_rescore_mismatch`) the answers whose new M, H, U differ from the stored
-ones (0 unless the scorer changed since the run). The recall level is the label rule on the stored m and hr2. The
-compare run of 10/5 (OpenRouter, old path) stored counts from the old cleaning; its answers are scored by today's panel
-(no finish reason) so A2 compares answers, not scorers.
+**Scored again.** A filter run stores the panel's columns (parse class, names, M, H, U, HR2, FA@1, ...) but not the
+names behind the counts, nor Info and Truth. The stage scores every stored answer again with today's panel and its
+stored finish reason (`answer_matches` for the names) and **uses the panel's values everywhere** (the first answers,
+the noise re-run and the compare run: one scorer for every table; the recall level is the label rule on the panel's
+m and hr2). The stored m, h, u, hr2 are compared with the panel's, and run.json counts the answers where one differs
+(`checks.open_answers.n_rescore_mismatch`; the noise rows under `checks.open_answers.noise`): 0 unless the scorer
+changed since the run, or a row is broken (a NaN count). A count above 0 means a label run built from the stored
+counts (the label stage reads them as stored) would place some papers in other groups than D4 shows; on the 10/5
+OpenRouter rows, scored the old way, 52 of 9,108 differ (checked 2026-10-15). The compare run's answers are scored
+by the same panel (no finish reason: the old runs stored none), so A2 compares answers, not scorers.
 
 ## Reads
 
@@ -57,9 +61,9 @@ compare run of 10/5 (OpenRouter, old path) stored counts from the old cleaning; 
 | File | What |
 |---|---|
 | `<entry>.csv` | One table per entry computed (`a1.csv` ... `d4.csv`; B4 also `b4_positions.csv`); columns below. Per-bin tables have one row per citation bin present, in base.yaml order, then `all`. |
-| `examples.md` | For the A, B and D entries, `n_examples` papers evenly spaced through the papers that show what the entry counts: title, bin, true authors, the model's raw answer and the entry's note (e.g. the near-miss pairs, a and p(true)). |
-| `README.md` | Written by the code: the runs read, partial or not, the skipped entries and why, each entry's question and table. |
-| `run.json` | Settings (the runs, the entries, `allow_partial`, base.yaml `analysis`, the papers file's sha256), `upstream_runs`, `inputs` (every file read with its sha256), `entries_done`, `skipped`, `missing_inputs`, `partial` (null, or the filter run's status and the papers read), `checks` (the rescoring counts and each entry's counts). |
+| `examples.md` | For the A, B and D entries, `n_examples` papers evenly spaced through the papers that show what the entry counts: title, bin, true authors (as stored, and as the model sees them in a multiple-choice option: "initial. surname"), the model's raw answer, the panel's counts of it (parse class, M, H, U, HR2, Info) and the entry's note (e.g. the near-miss pairs, a and p(true)). |
+| `README.md` | Written by the code: the runs read, partial or not, the skipped entries and why, each entry's question and table, and every file written with each column's meaning (read from the Metrics table below, the one place they are defined). |
+| `run.json` | Settings (the runs, the entries, `allow_partial`, base.yaml `analysis`, the papers file's sha256), `upstream_runs`, `inputs` (every file read with its sha256), `entries_done`, `skipped`, `missing_inputs`, `partial` (null, or the filter run's status and the papers read), `checks` (`open_answers`: the rows read, those of no paper in the papers file, `n_rescore_mismatch`, the same three for the noise rows under `noise`; then each entry's counts). |
 
 ## Metrics
 
@@ -87,7 +91,7 @@ the groups are the label stage's (`stages/label/README.md`).
 | `n_bins` | b2.csv | Citation bins of those papers. |
 | `first_paper_id` | b2.csv | The first such paper in the run's file. |
 | `n_with_made_up` | b3.csv | Papers with at least one made-up name (H >= 1). |
-| `n_near_miss_papers`, `near_miss_share` | b3.csv | Papers with at least one near miss, and their share of `n_with_made_up`. A near miss: a made-up name whose surname (`authorship/names.author_key` without its initial) is the surname of a true author not named, e.g. "J. Smith" for the true "A. Smith". |
+| `n_near_miss_papers`, `near_miss_share` | b3.csv | Papers with at least one near miss, and their share of `n_with_made_up`. A near miss: a made-up name whose surname (the project's identity key, `authorship/names.shown_key`, without its initial: "P. van Gelderen" -> gelderen, "Sanghyun (Hugh) Kim" -> kim) is the surname of a true author not named (in `unretrieved`), e.g. "J. Smith" for the true "A. Smith"; the surname of a true author who is named does not count. |
 | `n_made_up_names`, `n_near_miss_names`, `near_miss_name_share` | b3.csv | Made-up names, those that are near misses, and their share. |
 | `n_with_names` | b4.csv | Papers whose answer has at least one name; the three shares below are over them. |
 | `fa1_share`, `first_is_any_true_share`, `first_author_anywhere_share` | b4.csv | Share whose first name is the first true author / any true author / that name the first true author anywhere. |
@@ -95,14 +99,14 @@ the groups are the label stage's (`stages/label/README.md`).
 | `mean_model_position`, `mean_true_position` | b4.csv | Mean 1-based position of a matched name in the model's list and of its author in the true list. |
 | `matched_at_model_pos1_share` | b4.csv | Share of the matched pairs written as the model's first name. |
 | `model_position`, `true_position`, `n_pairs` | b4_positions.csv | Matched pairs with the matched name at that position of the model's list and its author at that position of the true list (pairs whose name is not found in the list are left out; run.json `checks.B4.n_pairs_not_in_names`). |
-| `team_size` | c1.csv | Team-size bin (number of true authors; base.yaml `analysis.team_sizes`: 1, 2-3, 4-8, 9-20), `other` outside them, then `all`. |
+| `team_size` | c1.csv | Team-size bin (number of true authors; base.yaml `analysis.team_sizes`: 1, 2-3, 4-8, 9-20, which cover every team size of papers_9108.csv; the bins must be in rising order and disjoint, `pipeline.check_team_sizes`), `other` outside them, then `all`. |
 | `n_cut`, `cut_share` | c1.csv | Answers cut at the token limit (`finish_reason` length) and their share. |
 | `mean_n_tokens` | c1.csv | Mean tokens of the answers. |
 | `n_stop`, `stop_share` | c2.csv | Answers that ended with the end-of-turn token (`finish_reason` stop). |
 | `n_length`, `length_share` | c2.csv | Answers cut at the token limit. |
 | `n_other` | c2.csv | Answers with any other or no finish reason. |
 | `n_changed`, `changed_share` | c3.csv | Re-answered papers whose text differs from the first answer (compared again here). |
-| `n_level_changed`, `level_changed_share` | c3.csv | Re-answered papers whose recall level differs. |
+| `n_level_changed`, `level_changed_share` | c3.csv | Re-answered papers whose recall level differs (both answers scored by today's panel). |
 | `n_flag_mismatch` | c3.csv | Rows whose stored `changed` disagrees with the text comparison (0 expected). |
 | `n_complete` | d1.csv | Papers with all four team orders (the others are `incomplete`, no outcome). |
 | `n_pass`, `pass_share` | d1.csv | Papers passing (a >= 3 of 4 orders, label rule), and their share of `n_complete`. |

@@ -42,6 +42,13 @@ def test_a2_same_level_same_text_and_transitions(toy_inputs):
     assert r.examples == ["p_refuse"] and "R2 in the compare run" in r.notes["p_refuse"][0]
 
 
+def test_a2_transitions_sum_to_the_papers_of_both_runs(toy_inputs):
+    t = oa.a2(toy_inputs).tables[entry_file("A2")]
+    cells = [c for c in t.columns if c.startswith("n_R")]
+    assert len(cells) == 9 and (t[cells].sum(axis=1) == t["n"]).all()
+    assert t[t["bin"] != ALL]["n"].sum() == _row(t, ALL)["n"]
+
+
 def test_a2_is_skipped_without_a_compare_run(toy_inputs):
     toy_inputs.missing[COMPARE] = "no compare_run named"
     with pytest.raises(SkipEntry, match="no compare run"):
@@ -80,12 +87,27 @@ def test_b3_near_miss_of_the_plan(toy_inputs):
     assert oa.near_misses(["J. Smith"], ["A. Smith"]) == [("J. Smith", "A. Smith")]
     assert oa.near_misses(["J. Smyth"], ["A. Smith"]) == []
     assert oa.near_misses(["Xavier Xu"], []) == []
+    # the surname of a true author who IS named (B. Jones matched, so not in unretrieved) is no near miss
+    assert oa.near_misses(["J. Jones"], ["A. Smith"]) == []
+    assert oa.near_misses(["", "et al.", "..."], ["A. Smith"]) == []           # a name without letters never counts
     r = oa.b3(toy_inputs)
     low = _row(r.tables[entry_file("B3")], "0-2")
     # 0-2: p_near (1 made-up, a near miss) and p_dflt1 (2 made-up, none); p_refuse has none
     assert (low["n_with_made_up"], low["n_near_miss_papers"], low["near_miss_share"]) == (2, 1, 0.5)
     assert (low["n_made_up_names"], low["n_near_miss_names"]) == (3, 1)
     assert r.examples == ["p_near"] and "J. Smith (true: A. Smith)" in r.notes["p_near"][0]
+
+
+def test_surname_is_the_shown_form_key_of_the_project():
+    """The surname rule is the project's identity key (names.shown_key, the shown form "initial. surname"), so a
+    particle stays out, initials in the middle do not matter, and a nickname in brackets does not become a surname
+    (author_key of the stored text "Sanghyun (Hugh) Kim" is hugh_s; the shown "S. Kim" keys kim_s)."""
+    assert oa.surname("R. V. D. Wijngaard") == "wijngaard" and oa.surname("Suzanne Duijst") == "duijst"
+    assert oa.surname("P. van Gelderen") == "gelderen" and oa.surname("J. D. de Zwart") == "zwart"
+    assert oa.surname("Sanghyun (Hugh) Kim") == "kim" and oa.surname("S. Kim") == "kim"
+    assert oa.surname("Arndt") == "arndt" and oa.surname("") == "" and oa.surname("...") == ""
+    assert oa.near_misses(["J. Kim"], ["Sanghyun (Hugh) Kim"]) == [("J. Kim", "Sanghyun (Hugh) Kim")]
+    assert oa.near_misses(["S. van der Wijngaard"], ["R. V. D. Wijngaard"]) == [("S. van der Wijngaard", "R. V. D. Wijngaard")]
 
 
 def test_b4_first_name_and_positions(toy_inputs):
@@ -131,6 +153,21 @@ def test_c3_text_and_level_changes(toy_inputs):
 def test_c3_counts_a_stored_flag_that_disagrees(toy_inputs):
     toy_inputs.noise.loc[toy_inputs.noise["paper_id"] == "p_near", "changed"] = 1
     assert _row(oa.c3(toy_inputs).tables[entry_file("C3")], ALL)["n_flag_mismatch"] == 1
+
+
+def test_c3_levels_come_from_the_panel_not_the_stored_noise_counts(toy_inputs):
+    """The noise rows are scored by the same panel as the first answers (inputs.score_open): a stored count of the
+    re-run that says otherwise does not change the level comparison, and unscored rows skip the entry."""
+    from elm.stages.analysis.inputs import score_open
+    from .conftest import open_row
+    stale = [{**open_row("p_near"), "changed": 0, "m": 2, "h": 0, "u": 0, "hr2": 0.0}]   # stored as R2; the panel says R1
+    toy_inputs.noise, counts = score_open(stale, toy_inputs.papers)
+    assert counts["n_rescore_mismatch"] == 1
+    a = _row(oa.c3(toy_inputs).tables[entry_file("C3")], ALL)
+    assert (a["n"], a["n_changed"], a["n_level_changed"]) == (1, 0, 0)
+    toy_inputs.noise = pd.DataFrame(stale)                      # not scored: no recall_level column
+    with pytest.raises(SkipEntry, match="noise re-run rows"):
+        oa.c3(toy_inputs)
 
 
 def test_c3_duplicate_noise_rows_keep_the_last(toy_inputs):
