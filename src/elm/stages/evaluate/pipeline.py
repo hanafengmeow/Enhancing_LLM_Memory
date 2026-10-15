@@ -11,10 +11,15 @@ effects against the baseline (papers.csv), and for every real +v setting the pai
 against the baseline, against each random or shuffled control and against its own -v, signs flipped and
 intervals bootstrapped over author blocks, with its rank among the controls of its own cell (tests.csv).
 With ``proxy`` in the grid, the one steer run must have continued a score run: proxy.csv and
-proxy_rule.json hold the proxy check. Before anything is read, the experiment file's keys are checked at
-every level (``check_experiment``), and a pre-registration file named is read (results.load_prereg): one
-with a TODO left is refused, else its sha256 and the setting it names go into run.json. Output:
-data/runs/evaluate/<date>_<model>_<tag>/.
+proxy_rule.json hold the proxy check.
+
+Refusals before any table (code.md, data.md): the experiment file's keys at every level
+(``check_experiment``); a pre-registration file with a TODO left (results.load_prereg); a steer run of
+another split or label run (``check_same_split``: the split's name and the sha256 of its split.csv in the
+run's run.json); and the test rules (``prereg_for``, plan v3 section 7): a steer run that steered papers of
+the split's test part is evaluated only against a filled pre-registration that names a setting the run
+tested, and its headline is that setting, never the largest effect (that would be selection on test). The
+sha256 of the file and the setting it names go into run.json. Output: data/runs/evaluate/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -26,10 +31,12 @@ import pandas as pd
 from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_keys, load_config, load_experiment
+from ...common.files import sha256_file
 from ..label.results import GROUP_COLUMN, TARGET, load_labels
-from ..split.results import require_split
-from ..steer.results import (ANSWERS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings, run_mode,
+from ..split.results import TEST, require_split, split_file
+from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings, run_mode,
                              score_effects)
+from ..vectors.results import REAL
 from .proxy import S2_METRIC, check_same_papers, proxy_outcome, proxy_table, read_rule
 from .report import write_run
 from .results import ALL, STAGE, VARIANTS, load_prereg
@@ -69,18 +76,78 @@ def stats_settings(grid: dict | None) -> tuple[dict, dict | None]:
              "n_null_teams": int(ecfg["n_null_teams"]), "ci_level": float(ecfg["ci_level"])}, read_rule(grid.get("proxy")))
 
 
-def proxy_check(steer_dir: Path, paper_rows: pd.DataFrame, rule: dict) -> tuple[pd.DataFrame, dict]:
-    """proxy.csv and the rule's outcome for an answers run that continued a score run (its ``from_run``):
-    the S2 effects of the settings that run kept are recomputed from its shards, streamed, on the target papers
-    of the answers run (the screens select on targets only), checked against the effects the score run kept
-    (the same papers, proxy.check_same_papers), and set with their z within the cell against the generation
-    deltas of the same papers."""
+def check_same_split(run_dirs: list[Path], split_tag: str, split_sha256: str, label_dir: Path) -> None:
+    """Every steer run read (the runs named, and the score run a proxy answers run continued) was made on the split
+    named: its run.json records that split's name (settings.split_tag) and the sha256 of its split.csv
+    (settings.split_sha256), which must equal the file's now; and on the label run named, when it records one
+    (otherwise it is the split's, checked against the split card). Refused otherwise (UpstreamError: data.md, the
+    upstream runs agree with each other), since another split's parts and groups would describe other papers."""
+    label_ref = runs.run_ref(label_dir)
+    for d in run_dirs:
+        card = runs.read_run_card(d) or {}
+        s, ref = card.get("settings") or {}, runs.run_ref(d)
+        name = s.get("split_tag") or card.get("split_name")
+        if name != split_tag:
+            raise runs.UpstreamError(f"steer run {ref} was made on split {name!r}, not {split_tag!r}: its papers' parts and groups "
+                                     "are another split's")
+        if s.get("split_sha256") != split_sha256:
+            raise runs.UpstreamError(f"steer run {ref} records split {split_tag!r} with sha256 {str(s.get('split_sha256'))[:12]}, but its "
+                                     f"split.csv now has {split_sha256[:12]}: the run read another split file")
+        label = s.get("label_run")
+        if label and runs.run_ref(runs.resolve_run(label)) != label_ref:
+            raise runs.UpstreamError(f"steer run {ref} was made from label run {label}, not {label_ref}")
+
+
+def score_run_of(steer_dir: Path) -> Path:
+    """The score run a proxy answers run continued (its ``from_run``), checked: it exists, is complete and is of
+    mode score."""
     ref, score_ref = runs.run_ref(steer_dir), load_from_run(steer_dir)
     if not score_ref:
         raise runs.UpstreamError(f"the proxy check needs a steer run that continued a score run (from_run); {ref} continued none")
     score_dir = upstream.check_upstream(score_ref, None)
     if run_mode(score_dir) != SCORE:
         raise runs.UpstreamError(f"the proxy check needs a score run; {score_ref} is of mode {run_mode(score_dir)!r}")
+    return score_dir
+
+
+def tested_settings(answers: pd.DataFrame, grid: list[dict]) -> set[str]:
+    """The real +v settings a steer run answered (the settings tests.csv tests)."""
+    plus = {g["setting_id"] for g in grid if g.get("kind") == REAL and g.get("sign") == PLUS}
+    return plus & set(answers["setting_id"])
+
+
+def prereg_for(prereg: str | Path | None, test_runs: dict[str, set[str]]) -> dict | None:
+    """The pre-registration entry the run reports ({"file", "sha256", "setting_id"}, results.load_prereg), after the
+    test rules (plan v3 section 7: the test confirms once, with the setting fixed in prereg.md beforehand; code.md:
+    a research rule a run could break is a refusal in code). ``test_runs`` = {reference of a steer run that steered
+    papers of the split's test part: the real +v settings it answered}. With such a run: at most one per evaluation;
+    the file must be named and name a setting (``require_setting``), and the run must have tested that setting.
+    Without one (the tune evaluation) the file is optional. ConfigError otherwise."""
+    if not test_runs:
+        return load_prereg(prereg) if prereg else None
+    if len(test_runs) > 1:
+        raise ConfigError(f"{len(test_runs)} steer runs steered test papers ({', '.join(sorted(test_runs))}): the test runs once, "
+                          "and an evaluation reads one test run")
+    (ref, tested), = test_runs.items()
+    if not prereg:
+        raise ConfigError(f"steer run {ref} steered papers of the test part: it is evaluated only against the pre-registration "
+                          "(prereg: docs/discussions/caa/prereg.md, written with the user after tuning), never by its best setting")
+    entry = load_prereg(prereg, require_setting=True)
+    if entry["setting_id"] not in tested:
+        raise ConfigError(f"{entry['file']} names setting {entry['setting_id']!r}, which test run {ref} did not answer as a real +v "
+                          f"setting (it answered {sorted(tested) or 'none'}): the test confirms the pre-registered setting, no other")
+    if tested - {entry["setting_id"]}:
+        print(f"[evaluate] WARNING: test run {ref} also holds the real +v settings {sorted(tested - {entry['setting_id']})}; "
+              f"the headline is the pre-registered {entry['setting_id']} only")
+    return entry
+
+
+def proxy_check(steer_dir: Path, score_dir: Path, paper_rows: pd.DataFrame, rule: dict) -> tuple[pd.DataFrame, dict]:
+    """proxy.csv and the rule's outcome for an answers run that continued the score run ``score_dir``: the S2 effects
+    of the settings that run kept are recomputed from its shards, streamed, on the target papers of the answers run
+    (the screens select on targets only), checked against the effects the score run kept (the same papers,
+    proxy.check_same_papers), and set with their z within the cell against the generation deltas of the same papers."""
+    ref = runs.run_ref(steer_dir)
     rows = paper_rows[(paper_rows["run"] == ref) & (paper_rows["group"] == TARGET)]
     kept = load_kept_settings(score_dir)
     s2 = score_effects(score_dir, [S2_METRIC], paper_ids=set(rows["paper_id"]))
@@ -106,34 +173,41 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
         load_prereg(prereg)                    # exists and holds no TODO: the test is not evaluated before the rule is written
     label_dir = upstream.check_upstream(label_run, None)
     steer_dirs = [upstream.check_upstream(r, None) for r in steer_runs]
+    score_dir = score_run_of(steer_dirs[0]) if proxy_rule else None
     split_df, split_card = require_split(split_tag)
     split_label = (split_card or {}).get("label_run")
     if split_label and runs.run_ref(runs.resolve_run(split_label)) != runs.run_ref(label_dir):
         raise runs.UpstreamError(f"split {split_tag!r} was made from label run {split_label}, not {runs.run_ref(label_dir)}: "
                                  "the groups would describe other papers than the ones steered")
-    group_column = (split_card or {}).get("group_column") or GROUP_COLUMN
-    labels = split_labels(load_labels(label_dir), split_df, group_column)
-    papers = {p["paper_id"]: p for p in load_candidate_papers()}
+    check_same_split([*steer_dirs, *([score_dir] if score_dir else [])], split_tag, sha256_file(split_file(split_tag)), label_dir)
     parts = dict(zip(split_df["paper_id"], split_df["part"]))
-    blocks = dict(zip(split_df["paper_id"], split_df["block_id"])) if "block_id" in split_df.columns else {}
-    leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()})
-    model = str(runs.read_run_card(steer_dirs[0]).get("model") or runs.read_run_card(label_dir).get("model") or "")
-    run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
-    settings = {"step": STAGE, "steer_runs": [runs.run_ref(d) for d in steer_dirs], "label_run": runs.run_ref(label_dir),
-                "split_tag": split_tag, "group_column": group_column, **ecfg, "prereg": str(prereg) if prereg else None,
-                "proxy": proxy_rule}
-    runs.check_settings(run_dir, settings)     # a finished run or other settings in the folder: refused before any table
-
-    tables, partners, cells = [], {}, {}
+    inputs = []
     for ref, d in zip(steer_runs, steer_dirs):
         answers = load_answers(d)
         if answers.empty:
             raise runs.UpstreamError(f"steer run {ref} has no answers.jsonl (mode {ANSWERS!r} is needed)")
-        grid = load_grid(d)
+        inputs.append((runs.run_ref(d), answers, load_grid(d)))
+    test_runs = {ref: tested_settings(answers, grid) for ref, answers, grid in inputs
+                 if any(parts.get(pid) == TEST for pid in answers["paper_id"])}
+    entry = prereg_for(prereg, test_runs)
+    test_run = next(iter(test_runs), None)
+    group_column = (split_card or {}).get("group_column") or GROUP_COLUMN
+    labels = split_labels(load_labels(label_dir), split_df, group_column)
+    papers = {p["paper_id"]: p for p in load_candidate_papers()}
+    blocks = dict(zip(split_df["paper_id"], split_df["block_id"])) if "block_id" in split_df.columns else {}
+    leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()})
+    model = str(runs.read_run_card(steer_dirs[0]).get("model") or runs.read_run_card(label_dir).get("model") or "")
+    run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
+    settings = {"step": STAGE, "steer_runs": [ref for ref, _, _ in inputs], "label_run": runs.run_ref(label_dir),
+                "split_tag": split_tag, "group_column": group_column, **ecfg, "prereg": str(prereg) if prereg else None,
+                "test_run": test_run, "proxy": proxy_rule}
+    runs.check_settings(run_dir, settings)     # a finished run or other settings in the folder: refused before any table
+
+    tables, partners, cells = [], {}, {}
+    for ref, answers, grid in inputs:
         partners.update(sign_partners(grid))
         cells.update(cells_of(grid))
-        tables.append(paper_table(runs.run_ref(d), answers, grid, labels, parts, leaks, papers, ecfg["n_null_teams"],
-                                  int(cfg["seed"]), blocks))
+        tables.append(paper_table(ref, answers, grid, labels, parts, leaks, papers, ecfg["n_null_teams"], int(cfg["seed"]), blocks))
     paper_rows = pd.concat(tables, ignore_index=True)
     groups = pd.concat([group_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
     bins = pd.concat([bin_table(paper_rows, v) for v in VARIANTS], ignore_index=True)
@@ -142,9 +216,10 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests}
     outcome = None
     if proxy_rule:
-        tables["proxy"], outcome = proxy_check(steer_dirs[0], paper_rows, proxy_rule)
-    write_run(run_dir, tables, settings, model, [runs.run_ref(label_dir), *settings["steer_runs"]], prereg, variant=ALL, proxy=outcome,
-              experiment=experiment)
+        tables["proxy"], outcome = proxy_check(steer_dirs[0], score_dir, paper_rows, proxy_rule)
+    upstream_refs = [runs.run_ref(label_dir), *settings["steer_runs"], *([runs.run_ref(score_dir)] if score_dir else [])]
+    write_run(run_dir, tables, settings, model, upstream_refs, entry, variant=ALL, proxy=outcome, experiment=experiment,
+              test_run=test_run)
     print(f"[evaluate] {paper_rows['paper_id'].nunique()} papers, {len(tests)} tests" + (f"; proxy: {outcome['line']}" if outcome else "")
           + f" -> {run_dir}")
     return run_dir

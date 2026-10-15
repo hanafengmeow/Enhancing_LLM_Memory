@@ -40,9 +40,9 @@ def test_leaking_papers_compare_the_names_as_shown():
 def test_paper_table_joins_labels_effects_and_chance(toy):
     t = _paper_table(toy)
     assert tables.sign_partners(load_grid(toy.steer)) == {toy.v.setting_id: toy.minus.setting_id}
-    assert tuple(t.columns) == PAPER_TABLE_COLUMNS and len(t) == toy.n_test * 5 and set(t["kind"]) == {"baseline", "real", "random"}
+    assert tuple(t.columns) == PAPER_TABLE_COLUMNS and len(t) == toy.n_steered * 5 and set(t["kind"]) == {"baseline", "real", "random"}
     v = t[t["setting_id"] == toy.v.setting_id].set_index("paper_id")
-    assert v.loc["p02", ["group", "part", "recall_level", "mc_team_outcome", "leaks"]].tolist() == ["target", "test", "R0", "strong", False]
+    assert v.loc["p02", ["group", "part", "recall_level", "mc_team_outcome", "leaks"]].tolist() == ["target", "tune", "R0", "strong", False]
     assert v.loc["p02", ["sign", "block_id", "first_author_full_name"]].tolist() == [1, 2, 1]      # the split's block; "Yan Park" is a full name
     assert v.loc["p02", "info_strict"] == 1.0 and v.loc["p02", "m_strict"] == 2 and v.loc["p02", "d_info_strict"] == pytest.approx(1.0)
     assert t[t["setting_id"] == toy.minus.setting_id]["sign"].eq(-1).all() and t[t["setting_id"] == BASELINE]["sign"].eq(0).all()

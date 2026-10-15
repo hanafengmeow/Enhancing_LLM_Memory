@@ -51,12 +51,20 @@ changed generation at all, run sheet segment 3b: the strengths are too small), t
 `selector` is `first_name`, `reason` is `no spread`, and every correlation that cannot be computed is
 `null` (strict JSON, never NaN).
 
-**The pre-registration file** (`prereg:`, docs/discussions/caa/prereg.md; `results.load_prereg`, also read by the steer stage's test guard): read before
-anything else. A file that still holds a `TODO` placeholder (the template) is refused, so the test is
-not evaluated before the rule is written with the user; otherwise its sha256 and the setting id of its
-"Setting id:" line go into run.json, and the headline (`one_line_result`, the README) is that setting
-when it was tested, else the +v setting with the largest Info effect on targets (never a -v condition:
-only +v settings are tested).
+**The pre-registration file** (`prereg:`, docs/discussions/caa/prereg.md; `results.load_prereg`, also read by
+the steer stage's test guard): read before anything else. A file that still holds a `TODO` placeholder (the
+template) is refused, so the test is not evaluated before the rule is written with the user; otherwise its
+sha256 and the setting id of its "Setting id:" line go into run.json. **The test run** (plan v3 section 7:
+select on tune, confirm once on test; `pipeline.prereg_for`): a steer run that steered papers of the split's
+test part is evaluated only with the file named, the file must name a setting, and the run must have
+tested that setting as a real +v setting; at most one test run per evaluation (it is recorded as
+`test_run` in run.json's settings). Its headline (`one_line_result`, the README) is that setting and nothing
+else, even when another setting of the run has a larger effect: picking the largest effect on test would be
+selection on test. The tune evaluation (no test papers) keeps its own ranking: the headline is the
+pre-registered setting when a file names one that was tested, else the +v setting with the largest Info
+effect on targets. -v is never the headline: only +v settings are tested. Example: the test run holds v
+(the pre-registered setting, Info +0.03) and, by mistake, a second vector w (+0.06); the headline is v at
++0.03, and a file naming w, or no setting, or no file at all, is refused.
 
 **Variants:** `all` = every paper; `no_leak` = without the papers that share surname + first initial
 (any field; `authorship/names.author_key`, a key without letters never counts) with a build paper of the
@@ -82,7 +90,7 @@ group says what recalled papers lost; `m_chance` says whether the gain survives 
 
 | Input | What |
 |---|---|
-| steer runs (`steer_runs:`, by run id) | `answers.jsonl` and `grid.json` (the kind of every setting), through `stages/steer/results.py`. |
+| steer runs (`steer_runs:`, by run id) | `answers.jsonl` and `grid.json` (the kind of every setting), through `stages/steer/results.py`; from `run.json` the split it read (`settings.split_tag`, or `split_name`, and `settings.split_sha256`) and, if recorded, `settings.label_run`: a run of another split, of another version of its split.csv or of another label run is refused (`pipeline.check_same_split`; the proxy's score run too). |
 | the score run the answers run continued (proxy check: its `from_run`) | `kept_settings.json` (`metric`; per setting `kind`, `rank`, `band`, `effect`, `z_cell`) and the `scores/` shards, streamed one at a time (`score_effects`), through `stages/steer/results.py`. |
 | `data/runs/label/<run id>/paper_labels.csv` (`label_run:`) | `recall_level`, `citation_bin` and the multiple-choice outcome under the rule that made the split's groups (`mc_team_outcome` for a split made from `group`, `mc_team_outcome_tight` for one made from `group_tight`), through `stages/label/results.py`. Never the group: see the split. |
 | `data/splits/<name>/split.csv` and `card.json` (`split:`) | `group` (the group the vectors and steer stages took the papers by: for a split made with `--group-column group_tight` the tightened group; a paper left out of the split has none), `part` and `block_id` (the author block whose signs the permutation test flips together and which the bootstrap resamples) of every paper and the build papers (leakage); the card's `group_column` (recorded in this run's settings) and `label_run`, through `stages/split/results.py`. A split made from another label run than `label_run:` is refused. |
@@ -99,8 +107,9 @@ run folder that is finished or holds other settings is refused before any table 
 ## Writes
 
 `data/runs/evaluate/<date>_<model>_<tag>/` (the model is the steer runs'): `tests.csv`, `groups.csv`,
-`bins.csv`, `papers.csv`, `run.json` (settings, upstream runs, `prereg` file, sha256 and `setting_id`; the
-proxy outcome), `README.md`; with the proxy check also `proxy.csv` and `proxy_rule.json`.
+`bins.csv`, `papers.csv`, `run.json` (settings with `test_run`, the run that steered test papers or null;
+upstream runs, the proxy's score run included; the experiment file and its sha256; `prereg` file, sha256
+and `setting_id`; the proxy outcome), `README.md`; with the proxy check also `proxy.csv` and `proxy_rule.json`.
 
 ## Metrics
 
@@ -162,7 +171,7 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 ```bash
 .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_proxy.yaml     # the proxy check (segment 3b)
 .venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_tune.yaml      # the tune run alone (segment 5): the basis of prereg.md
-.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml      # tune + test with prereg.md (segment 6; refused while a TODO remains)
+.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml      # tune + test with prereg.md (segment 6; refused while a TODO remains or when its setting was not tested)
 .venv/bin/python scripts/evaluate/run.py --steer-runs steer/<test run id> --label-run label/<run id> --split-tag v2 --prereg docs/discussions/caa/prereg.md
 ```
 

@@ -1,8 +1,9 @@
-"""Toy inputs of the evaluate tests: fourteen papers (two fields, two bins; one test control shares an author
-with a build paper), a toy label run, a toy split, a toy steer run of mode score (the fast score of v, -v
-and the controls in shards, kept with the spread rule) and a toy steer run of mode answers that continued
-it, whose real setting v names the true authors (a known effect) while the baseline and the random
-controls name made-up ones."""
+"""Toy inputs of the evaluate tests: fourteen papers (two fields, two bins; one tune control shares an author
+with a build paper), a toy label run, a toy split (2 build papers, 12 tune papers), a toy steer run of mode
+score (the fast score of v, -v and the controls in shards, kept with the spread rule) and a toy steer run of
+mode answers that continued it, whose real setting v names the true authors (a known effect) while the
+baseline and the random controls name made-up ones. Both steer runs record the split they read (its name and
+sha256, as the steer stage does); ``toy.use_split`` makes another split the toy's (a test part, other groups)."""
 
 import json
 from types import SimpleNamespace
@@ -11,6 +12,7 @@ import pandas as pd
 import pytest
 
 from elm.authorship.metrics.panel import panel
+from elm.common.files import sha256_file
 from elm.stages.label.results import LABELS_FILE
 from elm.stages.split.results import PART_COLUMNS
 from elm.stages.steer.results import ANSWERS_FILE, BASELINE, GRID_FILE, KEPT_FILE
@@ -20,10 +22,10 @@ from elm.stages.steer.shards import ScoreStore
 SURNAMES = ["Wang", "Costa", "Park", "Novak", "Okafor", "Lind", "Ibarra", "Kato", "Moreau", "Singh", "Fischer", "Haddad", "Reyes", "Tanaka"]
 #              part,   group,     outcome,  level
 ROLES = [("build", "target", "strong", "R0"), ("build", "target", "pass", "R0"),
-         ("test", "target", "strong", "R0"), ("test", "target", "pass", "R1"), ("test", "target", "strong", "R1"), ("test", "target", "pass", "R0"),
-         ("test", "target", "strong", "R0"), ("test", "target", "pass", "R0"), ("test", "target", "strong", "R1"), ("test", "target", "pass", "R1"),
-         ("test", "guard", "strong", "R2"), ("test", "guard", "strong", "R2"),
-         ("test", "control", "fail", "R0"), ("test", "control", "fail", "R0")]
+         ("tune", "target", "strong", "R0"), ("tune", "target", "pass", "R1"), ("tune", "target", "strong", "R1"), ("tune", "target", "pass", "R0"),
+         ("tune", "target", "strong", "R0"), ("tune", "target", "pass", "R0"), ("tune", "target", "strong", "R1"), ("tune", "target", "pass", "R1"),
+         ("tune", "guard", "strong", "R2"), ("tune", "guard", "strong", "R2"),
+         ("tune", "control", "fail", "R0"), ("tune", "control", "fail", "R0")]
 GUARDS, LEAKING_CONTROL, V_MISSES = (10, 11), 12, 5
 V = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", 1)
 MINUS = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", -1)
@@ -39,7 +41,7 @@ def toy_papers() -> list[dict]:
         papers.append({"paper_id": f"p{i:02d}", "title": f"Paper {i}", "year": 2000 + i, "field": "biology" if i % 2 == 0 else "chemistry",
                        "citations": 10 * i, "citation_bin": "0-2" if i < 7 else "257-512",
                        "authors": [f"Yan {s}", f"Bo {s}sen"]})
-    papers[LEAKING_CONTROL]["authors"][1] = "Y. Wang"            # the test control shares "wang_y" with the build target p00
+    papers[LEAKING_CONTROL]["authors"][1] = "Y. Wang"            # the tune control shares "wang_y" with the build target p00
     return papers
 
 
@@ -69,13 +71,13 @@ def write_toy(folder):
                              for i, (p, (part, g, _, _)) in enumerate(zip(papers, ROLES))], columns=list(PART_COLUMNS))
     grid = [baseline_dict(), V.to_dict(), MINUS.to_dict(), *[c.to_dict() for c in CONTROLS]]
     settings = [V, MINUS, *CONTROLS]
-    test_papers = [p for i, p in enumerate(papers) if ROLES[i][0] != "build"]
+    steered = [p for i, p in enumerate(papers) if ROLES[i][0] != "build"]
     # the score run: margin_all = a paper offset + the setting's effect, in shards; kept with the spread rule
     score = folder / "score_toy"
     score.mkdir()
     (score / GRID_FILE).write_text(json.dumps(grid), encoding="utf-8")
     store = ScoreStore(score, settings)
-    for i, p in enumerate(test_papers):
+    for i, p in enumerate(steered):
         store.append([{"paper_id": p["paper_id"], "setting_id": BASELINE, "margin_all": -1.0 - i, "margin_pos1": 0.0, "batch_id": "x"}])
         store.append([{"paper_id": p["paper_id"], "setting_id": s.setting_id, "margin_all": -1.0 - i + S2_EFFECTS[s.setting_id], "margin_pos1": 0.0,
                        "batch_id": "x"} for s in settings])
@@ -105,14 +107,33 @@ def write_toy(folder):
     prereg = folder / "prereg.md"
     prereg.write_text("# prereg\nthe rule: info on targets\n", encoding="utf-8")
     return SimpleNamespace(dir=folder, papers=papers, label=label, split_df=split_df, steer=steer, score=score, prereg=prereg, grid=grid,
-                           v=V, minus=MINUS, controls=CONTROLS, s2=S2_EFFECTS, z=Z_CELLS, n_test=sum(r[0] == "test" for r in ROLES))
+                           v=V, minus=MINUS, controls=CONTROLS, s2=S2_EFFECTS, z=Z_CELLS, n_steered=len(steered))
+
+
+def use_split(t, monkeypatch, name: str, split_df: pd.DataFrame, card: dict | None = None):
+    """Make ``split_df`` the toy's split ``name``: written as <folder>/splits/<name>/split.csv (the pipeline's
+    split_file finds it there and require_split returns it with ``card``), and recorded (name and sha256 of the
+    file) in the run.json of the toy steer and score runs, as the steer stage records the split it read."""
+    from elm.stages.evaluate import pipeline
+    f = t.dir / "splits" / name / "split.csv"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    split_df.to_csv(f, index=False)
+    monkeypatch.setattr(pipeline, "require_split", lambda n, *a, **k: (split_df, card or {"name": n}))
+    monkeypatch.setattr(pipeline, "split_file", lambda n: t.dir / "splits" / n / "split.csv")
+    for run in (t.steer, t.score):
+        c = json.loads((run / "run.json").read_text(encoding="utf-8"))
+        c["settings"] = {**c.get("settings", {}), "split_tag": name, "split_sha256": sha256_file(f)}
+        (run / "run.json").write_text(json.dumps(c), encoding="utf-8")
+    return f
 
 
 @pytest.fixture()
 def toy(tmp_dir, monkeypatch):
-    """The toy runs written into ``tmp_dir``; the pipeline reads the toy papers and split instead of the real ones."""
+    """The toy runs written into ``tmp_dir``; the pipeline reads the toy papers and split ("toy") instead of the
+    real ones."""
     from elm.stages.evaluate import pipeline
     t = write_toy(tmp_dir)
     monkeypatch.setattr(pipeline, "load_candidate_papers", lambda: t.papers)
-    monkeypatch.setattr(pipeline, "require_split", lambda name, *a, **k: (t.split_df, {"name": name}))
+    use_split(t, monkeypatch, "toy", t.split_df)
+    t.use_split = lambda name, split_df, card=None: use_split(t, monkeypatch, name, split_df, card)
     return t

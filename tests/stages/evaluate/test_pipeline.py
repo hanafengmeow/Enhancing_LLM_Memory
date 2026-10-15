@@ -25,7 +25,7 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", prereg=str(toy.prereg),
                                 run_dir=toy.dir / "eval", grid=GRID)
     card = runs.read_run_card(out)
-    assert card["status"] == "complete" and card["prereg"]["sha256"] == sha256_file(toy.prereg) and card["n_papers"] == toy.n_test
+    assert card["status"] == "complete" and card["prereg"]["sha256"] == sha256_file(toy.prereg) and card["n_papers"] == toy.n_steered
     assert card["upstream_runs"] == [str(toy.label.resolve()), str(toy.steer.resolve())] and card["settings"]["n_permutations"] == 300
     assert card["settings"]["ci_level"] == 0.95                                                     # base.yaml evaluate.ci_level, recorded
     groups, bins, papers, tests = load_groups(out), load_bins(out), load_papers(out), load_tests(out)
@@ -57,7 +57,7 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     sign = vs[vs["comparison"] == toy.minus.setting_id].iloc[0]
     assert sign["statistic"] == pytest.approx(7 / 8) and sign["n"] == 8 and sign["p"] < 0.05           # -v refuses: info 0 everywhere
     assert set(groups[groups["kind"] == "real"]["setting_id"]) == {toy.v.setting_id, toy.minus.setting_id}   # -v stays a condition of the tables
-    assert set(papers["setting_id"]) == {s["setting_id"] for s in toy.grid} and len(papers) == toy.n_test * 5
+    assert set(papers["setting_id"]) == {s["setting_id"] for s in toy.grid} and len(papers) == toy.n_steered * 5
     assert (out / "README.md").exists() and toy.v.setting_id in (out / "README.md").read_text(encoding="utf-8")
     assert not (out / PROXY_FILE).exists() and runs.read_run_card(out)["settings"]["proxy"] is None
     with pytest.raises(runs.RunConfigError, match="different settings"):
@@ -85,6 +85,7 @@ def test_proxy_check_against_the_score_run(toy):
     assert rule["line"] == "top-2 by S2 (z within the cell) contains the top-1 by delta Info: yes; by the raw S2 effect: yes"
     card = runs.read_run_card(out)
     assert card["proxy"]["s2_is_selector"] and card["settings"]["proxy"] == rule["rule"] and "proxy:" in card["one_line_result"]
+    assert card["upstream_runs"] == [str(toy.label.resolve()), str(toy.steer.resolve()), str(toy.score.resolve())]
     text = (out / "README.md").read_text(encoding="utf-8")
     assert "## Proxy check" in text and rule["line"] in text and "S2 is the selector" in text and "s2_z_cell" in text
     assert (out / PROXY_RULE_FILE).exists() and all(not (isinstance(v, float) and math.isnan(v)) for v in rule["spearman_z"].values())
@@ -107,7 +108,9 @@ def test_proxy_check_against_the_score_run(toy):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p1", grid={**GRID, "proxy": {"k_top": 4}})
     with pytest.raises(ConfigError, match="exactly one steer run"):
         pipeline.run_evaluate([str(toy.steer), str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p2", grid={**GRID, "proxy": RULE})
-    (toy.steer / "run.json").write_text(json.dumps({**runs.read_run_card(toy.steer), "settings": {}}), encoding="utf-8")
+    card = runs.read_run_card(toy.steer)
+    (toy.steer / "run.json").write_text(json.dumps({**card, "settings": {k: v for k, v in card["settings"].items() if k != "from_run"}}),
+                                        encoding="utf-8")
     with pytest.raises(runs.UpstreamError, match="continued none"):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p3", grid={**GRID, "proxy": RULE})
 
@@ -117,28 +120,35 @@ def test_run_evaluate_checks_its_inputs(toy):
         pipeline.run_evaluate([str(toy.dir / "nope")], str(toy.label), split_tag="toy", run_dir=toy.dir / "e1", grid=GRID)
     empty = toy.dir / "steer_empty"
     empty.mkdir()
-    (empty / "run.json").write_text(json.dumps({"run_id": "steer_empty", "model": "x", "status": "complete"}), encoding="utf-8")
+    (empty / "run.json").write_text(json.dumps({"run_id": "steer_empty", "model": "x", "status": "complete",
+                                                "settings": runs.read_run_card(toy.steer)["settings"]}), encoding="utf-8")
     with pytest.raises(runs.UpstreamError, match="no answers.jsonl"):
         pipeline.run_evaluate([str(empty)], str(toy.label), split_tag="toy", run_dir=toy.dir / "e2", grid=GRID)
     with pytest.raises(runs.UpstreamError, match="pre-registration file"):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", prereg=str(toy.dir / "none.md"), run_dir=toy.dir / "e3", grid=GRID)
 
 
-def test_the_test_config_is_refused_while_the_prereg_holds_a_todo_and_names_the_setting_once_filled(toy):
-    """The committed template (every placeholder TODO) stops the evaluation before any table is computed;
-    a filled file names the headline setting, even when another +v setting has a larger effect."""
+def _add_second_setting(toy) -> str:
+    """A second real +v setting in the toy steer run, answering like the baseline (effect 0); returns its id."""
+    other = toy.v.setting_id.replace("c1-mean", "c2-pca")
+    grid = [*toy.grid, {**toy.v.to_dict(), "setting_id": other, "method": "c2", "aggregation": "pca"}]
+    (toy.steer / "grid.json").write_text(json.dumps(grid), encoding="utf-8")
+    rows = [json.loads(line) for line in (toy.steer / "answers.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows += [{**r, "setting_id": other} for r in rows if r["setting_id"] == "baseline"]
+    (toy.steer / "answers.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return other
+
+
+def test_the_tune_evaluation_refuses_a_todo_and_heads_with_a_named_setting(toy):
+    """The committed template (every placeholder TODO) stops the evaluation before any table is computed; on a
+    tune run a filled file names the headline setting, even when another +v setting has a larger effect."""
     template = toy.dir / "prereg_template.md"
     template.write_text("# prereg\n\n- Setting id: `TODO`\n- Test rule: TODO\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="2 TODO placeholders"):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", prereg=str(template), run_dir=toy.dir / "e4", grid=GRID)
     assert not (toy.dir / "e4").exists()
     # the other +v setting of the grid: a second real vector with a smaller effect, named by the prereg
-    other = toy.v.setting_id.replace("c1-mean", "c2-pca")
-    grid = [*toy.grid, {**toy.v.to_dict(), "setting_id": other, "method": "c2", "aggregation": "pca"}]
-    (toy.steer / "grid.json").write_text(json.dumps(grid), encoding="utf-8")
-    rows = [json.loads(l) for l in (toy.steer / "answers.jsonl").read_text(encoding="utf-8").splitlines()]
-    rows += [{**r, "setting_id": other} for r in rows if r["setting_id"] == "baseline"]       # the same answers as the baseline: effect 0
-    (toy.steer / "answers.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    other = _add_second_setting(toy)
     filled = toy.dir / "prereg_filled.md"
     filled.write_text(f"# prereg\n\n- Setting id: `{other}`\n- Test rule: info on targets, p < 0.05\n", encoding="utf-8")
     out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", prereg=str(filled), run_dir=toy.dir / "e5", grid=GRID)
@@ -146,7 +156,65 @@ def test_the_test_config_is_refused_while_the_prereg_holds_a_todo_and_names_the_
     assert card["prereg"]["setting_id"] == other and card["prereg"]["sha256"] == sha256_file(filled)
     assert other in card["one_line_result"] and "the pre-registered setting" in card["one_line_result"]
     assert toy.v.setting_id not in card["one_line_result"] and toy.minus.setting_id not in card["result_sentences"][1]
-    assert other in (out / "README.md").read_text(encoding="utf-8")
+    assert other in (out / "README.md").read_text(encoding="utf-8") and card["settings"]["test_run"] is None
+    # a tune run without a named setting: the headline is the tune ranking's best +v setting (selection on tune is allowed)
+    out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "e6", grid=GRID)
+    assert toy.v.setting_id in runs.read_run_card(out)["one_line_result"] and "the best +v setting" in runs.read_run_card(out)["one_line_result"]
+
+
+def test_a_test_run_is_evaluated_only_against_its_pre_registered_setting(toy):
+    """STE-F3 (plan v3 section 7; code.md: a research rule a run could break is a refusal in code). A steer run that
+    steered papers of the split's test part needs the filled pre-registration, the file must name a setting, the run
+    must have tested that setting, and the headline is that setting even when another +v setting has a larger
+    effect: picking the largest effect on test is selection on test. One test run per evaluation."""
+    toy.use_split("toy_test", toy.split_df.assign(part=toy.split_df["part"].replace({"tune": "test"})))
+    other = _add_second_setting(toy)                      # effect 0, while v gains 7/8 on targets
+    def run(prereg, name, steer=None):
+        return pipeline.run_evaluate(steer or [str(toy.steer)], str(toy.label), split_tag="toy_test", prereg=prereg,
+                                     run_dir=toy.dir / name, grid=GRID)
+    with pytest.raises(ConfigError, match="evaluated only against the pre-registration"):
+        run(None, "t1")
+    with pytest.raises(ConfigError, match="names no setting"):
+        run(str(toy.prereg), "t2")                                              # filled, but no "Setting id:" line
+    unknown = toy.dir / "prereg_unknown.md"
+    unknown.write_text(f"- Setting id: `{toy.minus.setting_id}`\n- Test rule: info\n", encoding="utf-8")   # -v is never a tested setting
+    with pytest.raises(ConfigError, match="did not answer as a real"):
+        run(str(unknown), "t3")
+    assert not any((toy.dir / n).exists() for n in ("t1", "t2", "t3"))
+    filled = toy.dir / "prereg_other.md"
+    filled.write_text(f"- Setting id: `{other}`\n- Test rule: info on targets, p < 0.05\n", encoding="utf-8")
+    out = run(str(filled), "t4")
+    card = runs.read_run_card(out)
+    assert card["settings"]["test_run"] == str(toy.steer.resolve()) and card["prereg"]["setting_id"] == other
+    assert f"{other} (the pre-registered setting in the test run" in card["one_line_result"] and toy.v.setting_id not in card["one_line_result"]
+    # two test runs in one evaluation: refused (the test runs once)
+    import shutil
+    second = toy.dir / "steer_toy_2"
+    shutil.copytree(toy.steer, second)
+    with pytest.raises(ConfigError, match="the test runs once"):
+        run(str(filled), "t5", [str(toy.steer), str(second)])
+
+
+def test_steer_runs_of_another_split_or_label_run_are_refused(toy):
+    """STE-F4 (data.md: upstream runs agree with each other): every steer run read was made on the split named (its
+    run.json records the split's name and the sha256 of its split.csv) and on the label run named; the score run a
+    proxy answers run continued too."""
+    card = runs.read_run_card(toy.steer)
+    def with_settings(run, **changes):
+        c = runs.read_run_card(run)
+        (run / "run.json").write_text(json.dumps({**c, "settings": {**c["settings"], **changes}}), encoding="utf-8")
+    for changes, msg in [({"split_tag": "v9"}, "made on split 'v9', not 'toy'"), ({"split_sha256": "0" * 64}, "now has"),
+                         ({"label_run": str(toy.dir / "label_other")}, "made from label run")]:
+        with_settings(toy.steer, **changes)
+        with pytest.raises(runs.UpstreamError, match=msg):
+            pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "c1", grid=GRID)
+        (toy.steer / "run.json").write_text(json.dumps(card), encoding="utf-8")
+    with_settings(toy.score, split_tag="v9")
+    with pytest.raises(runs.UpstreamError, match="steer run .*score_toy was made on split 'v9'"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "c2", grid={**GRID, "proxy": RULE})
+    assert not (toy.dir / "c1").exists() and not (toy.dir / "c2").exists()
+    out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "c3", grid=GRID)   # no proxy: fine
+    assert runs.read_run_card(out)["status"] == "complete"
 
 
 def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(toy, monkeypatch):
@@ -165,7 +233,7 @@ def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(t
     split_tight = toy.split_df.assign(group=toy.split_df["paper_id"].map(by_id["group_tight"]))
     split_tight = split_tight[split_tight["group"] != "excluded"].reset_index(drop=True)
     card = {"name": "toy_tight", "group_column": "group_tight", "label_run": str(toy.label)}
-    monkeypatch.setattr(pipeline, "require_split", lambda name, *a, **k: (split_tight, card))
+    toy.use_split("toy_tight", split_tight, card)
     out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy_tight", run_dir=toy.dir / "eval_tight", grid=GRID)
     assert runs.read_run_card(out)["settings"]["group_column"] == "group_tight"
     papers = load_papers(out).drop_duplicates("paper_id").set_index("paper_id")
