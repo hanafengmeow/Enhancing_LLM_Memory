@@ -14,14 +14,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from ....authorship.papers import PAPERS_FILE, load_candidate_papers
+from ....authorship.papers import load_candidate_papers
 from ....authorship.questions import mc_question_text
 from ....authorship.questions.open import open_messages
 from ....common import runs
-from ....common.config import load_config, prepared_dir, prompt_path
+from ....common.config import load_config, prompt_path
 from ....common.files import pack_raw as pack_raw_files
 from ....common.files import read_jsonl
-from ...prepare.results import load_mc_items, mc_file
+from ...prepare.results import load_mc_items, mc_file, papers_file
 from .groups import bin_table, paper_groups, verdict
 from .runner import PROMPT_FILES
 from ..results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, STAGE, cache_dir
@@ -108,7 +108,7 @@ def refresh_run(run_dir: str | Path, df: pd.DataFrame | None = None, pack_raw: b
     expected = len(papers) + sum(n_shuffles for p in papers for m in modes if p["paper_id"] in items.get(m, {}))
     n_ok = len(mc) + len(op)
 
-    inputs = [runs.file_entry(prepared_dir() / PAPERS_FILE)] + [
+    inputs = [runs.file_entry(papers_file())] + [
         runs.file_entry(mc_file(m)) for m in modes if mc_file(m).exists()]
     fields = {
         "date": card.get("date", runs.today()), "step": STAGE,

@@ -27,17 +27,17 @@ from tqdm import tqdm
 
 from ....authorship.metrics.panel import panel
 from ....authorship.names import cap_words, initial_surname
-from ....authorship.papers import PAPERS_FILE, load_candidate_papers
+from ....authorship.papers import load_candidate_papers
 from ....authorship.questions import mc4, open as open_question
 from ....authorship.questions.open import open_messages
 from ....common import runs
-from ....common.config import ConfigError, load_config, prepared_dir, prompt_path
+from ....common.config import ConfigError, load_config, prompt_path
 from ....common.files import nan_to_none, read_jsonl, read_jsonl_resume, sha256_file, spaced_indexes
 from ....llm.chat import render_chat, thinking_of
 from ....llm.generation import generate_batch
 from ....llm.loading import model_identity
 from ...prepare.results import (load_mc_coauthor, load_mc_team, load_mc_team_b, mc_coauthor_file, mc_team_b_file,
-                                mc_team_file)
+                                mc_team_file, papers_file)
 from ..results import MC_FILE, MC_KIND_COAUTHOR, MC_KIND_TEAM, MC_KIND_TEAM_B, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
 from .mc import (  # noqa: F401  (the multiple choice lives in mc.py; these names are this module's interface too)
     MASS_CHECK_ORDERS, TOP_TOKENS, LowLetterMassError, ask_mc, check_letter_mass, letter_mass_floor, mc_row, mc_tasks,
@@ -266,7 +266,7 @@ def measure_settings(hf_id: str, limit: int | None, kinds: list[str], n_orders: 
     """What defines one measure run (two runs with different settings never share a folder). Without the
     model identity (IDENTITY_KEYS), which run_measure adds once the model is loaded."""
     cfg = load_config()
-    papers_file = prepared_dir() / PAPERS_FILE
+    papers = papers_file()
     return {
         "backend": "local", "model": hf_id, "mode": MEASURE_MODE,
         "decoding": {"method": "greedy", "max_new_tokens": max_new_tokens,
@@ -275,7 +275,7 @@ def measure_settings(hf_id: str, limit: int | None, kinds: list[str], n_orders: 
         "mc_top_tokens": TOP_TOKENS,
         "limit": limit, "kinds": kinds, "n_orders": n_orders, "batch_size": batch_size, "mc_batch_size": mc_batch_size,
         "noise_rerun": noise_rerun, "noise_batch_size": noise_batch_size,
-        "papers_sha256": sha256_file(papers_file) if papers_file.exists() else None,
+        "papers_sha256": sha256_file(papers) if papers.exists() else None,
         "items_sha256": {k: sha256_file(KINDS[k][1]()) if KINDS[k][1]().exists() else None for k in kinds},
         "prompts_sha256": {f: sha256_file(prompt_path(f)) for f in PROMPT_FILES},
     }

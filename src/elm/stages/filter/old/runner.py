@@ -21,13 +21,13 @@ from pathlib import Path
 from tqdm import tqdm
 
 from ....authorship.metrics.recall import Scorer
-from ....authorship.papers import PAPERS_FILE, load_candidate_papers
+from ....authorship.papers import load_candidate_papers
 from ....authorship.questions import mc_question_text, mc4, mc4_no_title, open as open_question
 from ....authorship.questions.mc4 import LETTERS4, shuffle_order
 from ....common import runs
-from ....common.config import load_config, prepared_dir, prompt_path
+from ....common.config import load_config, prompt_path
 from ....common.files import nan_to_none, read_jsonl, sha256_file
-from ...prepare.results import load_mc_items
+from ...prepare.results import load_mc_items, papers_file
 from ..results import MC_FILE, OPEN_FILE, STAGE
 
 # The prompt files that define a filter run (their sha256 is part of the settings).
@@ -207,12 +207,12 @@ def filter_settings(backend, limit: int | None, n_shuffles: int | None = None) -
     a mode can be added to a run later.)"""
     cfg = load_config()
     base = backend.settings() if hasattr(backend, "settings") else {"backend": backend.name, "model": backend.name}
-    papers_file = prepared_dir() / PAPERS_FILE
+    papers = papers_file()
     return {
         **base,
         "limit": limit,
         "n_shuffles": int(n_shuffles or cfg["filter"]["n_shuffles"]),
         "seed": cfg["seed"],
-        "papers_sha256": sha256_file(papers_file) if papers_file.exists() else None,
+        "papers_sha256": sha256_file(papers) if papers.exists() else None,
         "prompts_sha256": {f: sha256_file(prompt_path(f)) for f in PROMPT_FILES},
     }

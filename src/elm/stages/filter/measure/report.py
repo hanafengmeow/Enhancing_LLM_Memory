@@ -13,12 +13,13 @@ import pandas as pd
 
 from ....authorship.metrics.panel import CUT_OFF, REFUSAL
 from ....authorship.names import shown_names
-from ....authorship.papers import PAPERS_FILE, load_candidate_papers
+from ....authorship.papers import load_candidate_papers
 from ....authorship.questions.mc4 import mc4_text
 from ....authorship.questions.open import open_messages
 from ....common import runs
-from ....common.config import load_config, prepared_dir, prompt_path
+from ....common.config import load_config, prompt_path
 from ....common.files import read_jsonl
+from ...prepare.results import papers_file
 from ..results import BINS_FILE, MC_FILE, NOISE_FILE, OPEN_FILE, STAGE, load_measure_open, load_noise_rows
 from .run import KINDS, PROMPT_FILES
 
@@ -148,7 +149,7 @@ def refresh_card(run_dir: Path, df: pd.DataFrame, table: pd.DataFrame, kinds: li
               "used); the run stays partial")
     ok = is_complete(counts, expected, duplicates)
     a = table.loc["all"]
-    inputs = [runs.file_entry(prepared_dir() / PAPERS_FILE)] if (prepared_dir() / PAPERS_FILE).exists() else []
+    inputs = [runs.file_entry(papers_file())] if papers_file().exists() else []
     inputs += [runs.file_entry(KINDS[k][1]()) for k in kinds if KINDS[k][1]().exists()]
     mc_text = "; ".join(f"{k}: all {int(settings.get('n_orders', 0))} orders right for {a[f'{k}_all_orders_%']:.1f}% "
                         f"(mean letter mass {a[f'{k}_mass_mean']:.2f})" for k in kinds) or "no multiple choice"

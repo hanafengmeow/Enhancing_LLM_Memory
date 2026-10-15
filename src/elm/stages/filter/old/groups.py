@@ -20,9 +20,9 @@ from pathlib import Path
 import pandas as pd
 
 from ....authorship.distractors import COLLABORATOR_SWAP, RANDOM_FIELD, SAME_FIELD_SWAP
-from ....authorship.papers import PAPERS_FILE
+from ....authorship.papers import load_candidate_papers
 from ....authorship.questions.mc4_no_title import MODE as NO_TITLE
-from ....common.config import load_config, prepared_dir
+from ....common.config import load_config
 from ....common.files import read_jsonl
 from ..results import MC_FILE, OPEN_FILE
 
@@ -53,9 +53,10 @@ def paper_groups(out_dir: str | Path) -> pd.DataFrame:
 
     mc = pd.DataFrame(read_jsonl(out_dir / MC_FILE))
     op = pd.DataFrame(read_jsonl(out_dir / OPEN_FILE))
-    cand = pd.read_csv(prepared_dir() / PAPERS_FILE, dtype={"paper_id": str})
     if mc.empty or op.empty or "mode" not in mc.columns:     # no rows, or a measure run (kinds, not modes)
         return pd.DataFrame()
+    cand = pd.DataFrame(load_candidate_papers())             # papers_9108.csv through its owner, authorship/papers.py
+    cand["n_authors"] = cand["authors"].map(len)             # the file's n_authors column: written as len(authors)
 
     per = (mc.groupby(["paper_id", "mode"])["correct"]
              .agg(acc="mean", all_correct="min", n="size").reset_index())
