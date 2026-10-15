@@ -25,12 +25,15 @@ For every candidate paper, in batches on a GPU:
   most 8 names then "et al."), asked in its four stored orders (ABDC, BCAD, CDBA, DACB over true,
   false 1, false 2, false 3: the true list sits once in each position), `mc_batch_size` prompts per
   forward pass; per order the probabilities of the letters A-D at the answer position are stored, with
-  their sum (the letter mass), the argmax letter, each letter token alone ("A" and " A") and the five
-  most probable next tokens (so a low mass can be explained without a new GPU run). A low mass stops
-  the run: once a kind's first 256 orders are written (all of them for a smaller kind), a mean mass
-  below `label.letter_mass_min` of base.yaml (0.5) raises `LowLetterMassError` (the model does not
+  their sum (the letter mass), the argmax letter, each letter token alone ("A" and " A") and the
+  `top_tokens` most probable next tokens (base.yaml `filter.measure`: 5; so a low mass can be explained
+  without a new GPU run). A low mass stops the run: once a kind's first `mass_check_orders` orders
+  (base.yaml `filter.measure`: 256, 8 batches of 32) are written (all of them for a smaller kind), a mean
+  mass below `label.letter_mass_min` of base.yaml (0.5) raises `LowLetterMassError` (the model does not
   answer with a letter), and the mean of the whole kind is printed at its end, a WARNING below the
-  threshold. A NaN or infinite probability raises at once (it is never scored as an answer); with kind `team_b` in `grid.kinds`, the
+  threshold. The threshold, the number of orders checked and `top_tokens` are settings of the run
+  (`letter_mass_min`, `mass_check_orders`, `mc_top_tokens` in run.json), so a later segment of a chain
+  with other values is refused. A NaN or infinite probability raises at once (it is never scored as an answer); with kind `team_b` in `grid.kinds`, the
   **second draw** (`data/prepared/mc_team_b.jsonl`: three other real teams for a seeded sample of 500
   papers, never the first draw's sources or lists) is asked the same way for the papers that have an
   item, its rows marked `kind: team_b`, so the label stage can say how far the pass label depends on
@@ -126,7 +129,7 @@ This stage's own columns:
 | `order_index` | mc_results.jsonl (measure) | Which stored order was shown: 0-3 = ABDC, BCAD, CDBA, DACB over the canonical options (true, false 1, false 2, false 3). |
 | `mass` | mc_results.jsonl (measure) | The four letter probabilities summed. Close to 1 = the model answers with a letter; the label stage counts an order below 0.5 as not correct. |
 | `letter_token_probs` | mc_results.jsonl (measure) | Each letter token alone, keyed by its text: `{"A": .., " A": .., "B": .., ...}` (`probs` is the sum per letter), 6 significant digits. Says whether the model writes the letter with or without a leading space. |
-| `top_tokens` | mc_results.jsonl (measure) | The 5 most probable next tokens at the answer position, `[token id, text, probability]` (6 significant digits), e.g. `[[32, "A", 0.61], [33, "B", 0.2], [151667, "<think>", 0.05], ...]`: what the model wants to write instead when the mass is low. |
+| `top_tokens` | mc_results.jsonl (measure) | The `mc_top_tokens` (run.json; base.yaml `filter.measure.top_tokens`: 5) most probable next tokens at the answer position, `[token id, text, probability]` (6 significant digits), e.g. `[[32, "A", 0.61], [33, "B", 0.2], [151667, "<think>", 0.05], ...]`: what the model wants to write instead when the mass is low. |
 | `mode` | mc_results.jsonl (old) | Which MC construction: `random_field`, `same_field_swap`, `no_title` or `collaborator_swap`. |
 | `shuffle` | mc_results.jsonl (old) | 0 = options in the stored order; 1 = shuffled so the correct letter moves. |
 | `order` | mc_results.jsonl | The original (old) or canonical (measure) option indexes in the order shown. `[1, 2, 0, 3]` means stored option 1 was shown as A; in the measure path 0 is the true list. |
@@ -191,10 +194,13 @@ python scripts/filter/run_local.py --limit 5 --tag smoke-team                   
 ```
 
 The experiment file sets `grid.kinds` (`[team, team_b, coauthor]`), `grid.orders` (4), the batch sizes
-and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); every one of them is also a flag
-(`--kinds`, `--orders`, `--batch-size`, `--mc-batch-size`, `--noise-rerun`, `--noise-batch-size`; a 0
-is refused, never read as "default"; `--noise-rerun 0` means no re-run). The smoke test prints the mean
-letter mass of each kind; a mean below 0.5 over a kind's first orders stops the run.
+and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); `grid.mass_check_orders` and
+`grid.top_tokens` may be set too. Every one of them is also a flag (`--kinds`, `--orders`,
+`--batch-size`, `--mc-batch-size`, `--noise-rerun`, `--noise-batch-size`, `--mass-check-orders`,
+`--top-tokens`; a 0 is refused, never read as "default"; `--noise-rerun 0` means no re-run). Without the
+file and the flag, these six options take their values from base.yaml `filter.measure` (the code holds
+no second default); the kinds default to `team` and the orders to all four. The smoke test prints the
+mean letter mass of each kind; a mean below 0.5 over a kind's first orders stops the run.
 
 **Old path, local model (GPU; only for the record of the 10/5 runs, about 7.5 h for all papers).**
 

@@ -2,8 +2,9 @@
 item (the options as the question shows them, the correct letter), asked in batches with one forward pass per
 order (llm/scoring.letter_readout_batch: the four letters' probabilities, each letter's token variants, the top
 next tokens), one JSON line per order appended as soon as its batch is done, a stopped run continued where it
-was. A low letter mass stops the run: the mean of a kind's first MASS_CHECK_ORDERS orders below base.yaml
-label.letter_mass_min raises LowLetterMassError (plan_v3_code.md section 5)."""
+was. A low letter mass stops the run: the mean of a kind's first ``mass_check_orders`` orders (base.yaml
+filter.measure) below base.yaml label.letter_mass_min raises LowLetterMassError (plan_v3_code.md section 5).
+The thresholds and the number of top tokens kept come from the run's plan (run.py), never from a default here."""
 
 from __future__ import annotations
 
@@ -19,12 +20,6 @@ from ....common.files import read_jsonl_resume
 from ....llm.chat import render_chat
 from ....llm.scoring import letter_readout_batch
 from ..results import MC_FILE
-
-# The early letter-mass check: the mean mass of a kind's first 256 orders (all of them when the kind has
-# fewer) below base.yaml label.letter_mass_min stops the run. 256 orders = 8 batches of 32, about a minute
-# on an H200: enough for a stable mean, early enough that a template or prompt fault costs little GPU time.
-MASS_CHECK_ORDERS = 256
-TOP_TOKENS = 5   # per multiple-choice row: the 5 most probable next tokens (why the mass is low, if it is)
 
 
 def letter_mass_floor() -> float:
@@ -70,34 +65,33 @@ def mc_tasks(tokenizer, papers: list[dict], kind: str, items: dict[str, dict], n
 
 
 def ask_mc(model, tokenizer, path: Path, papers: list[dict], kind: str, items: dict[str, dict], n_orders: int,
-           batch_size: int, resume: bool = True, letter_mass_min: float | None = None) -> float:
+           batch_size: int, resume: bool = True, *, letter_mass_min: float, mass_check_orders: int,
+           top_tokens: int) -> float:
     """The letter probabilities of every (paper, order) of ``kind`` not yet in ``path``, ``batch_size``
-    prompts per forward pass, one line per order after each batch (``mc_row``). Once the kind's first
-    MASS_CHECK_ORDERS orders are written (all of them for a smaller kind), their mean letter mass is
-    checked (``check_letter_mass``: below ``letter_mass_min``, default base.yaml label.letter_mass_min,
-    the run stops). At the end the mean mass of the kind is printed, a WARNING below the threshold.
-    Returns that mean."""
-    if letter_mass_min is None:
-        letter_mass_min = letter_mass_floor()
+    prompts per forward pass, one line per order after each batch (``mc_row``, with the ``top_tokens``
+    most probable next tokens). Once the kind's first ``mass_check_orders`` orders are written (all of
+    them for a smaller kind), their mean letter mass is checked (``check_letter_mass``: below
+    ``letter_mass_min`` the run stops). At the end the mean mass of the kind is printed, a WARNING below
+    the threshold. Returns that mean."""
     done = read_jsonl_resume(path) if resume else []
     have = {(r["paper_id"], r["kind"], int(r["order_index"])) for r in done}
     tasks = mc_tasks(tokenizer, papers, kind, items, n_orders, have)
     rows = [r for r in done if r["kind"] == kind]
     n_total = len(rows) + len(tasks)
     print(f"[filter] {path.name}: kind {kind}: {len(tasks)} questions to ask ({len(rows)} done)")
-    checked = check_letter_mass(kind, rows, n_total, letter_mass_min)
+    checked = check_letter_mass(kind, rows, n_total, letter_mass_min, mass_check_orders)
     with open(path, "a", encoding="utf-8") as f:
         for b in tqdm(range(0, len(tasks), batch_size), desc=f"multiple choice ({kind})", unit="batch"):
             part = tasks[b:b + batch_size]
             res = letter_readout_batch(model, tokenizer, [t["prompt"] for t in part], LETTERS4, batch_size=batch_size,
-                                       top_k=TOP_TOKENS)
+                                       top_k=top_tokens)
             for t, r in zip(part, res):
                 row = mc_row(kind, t, r)
                 rows.append(row)
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
             if not checked:
-                checked = check_letter_mass(kind, rows, n_total, letter_mass_min)
+                checked = check_letter_mass(kind, rows, n_total, letter_mass_min, mass_check_orders)
     masses = [float(r["mass"]) for r in rows]
     mean = sum(masses) / len(masses) if masses else float("nan")
     print(f"[filter] kind {kind}: mean probability mass on the four letters = {mean:.3f} over {len(masses)} orders")
@@ -116,12 +110,14 @@ def mc_row(kind: str, task: dict, r) -> dict:
             "top_tokens": r.top_tokens}
 
 
-def check_letter_mass(kind: str, rows: list[dict], n_total: int, letter_mass_min: float) -> bool:
+def check_letter_mass(kind: str, rows: list[dict], n_total: int, letter_mass_min: float, mass_check_orders: int) -> bool:
     """The early check of the letter mass: once ``rows`` (of one kind, in file order) hold the first
-    ``min(MASS_CHECK_ORDERS, n_total)`` orders of the kind, their mean mass below ``letter_mass_min``
+    ``min(mass_check_orders, n_total)`` orders of the kind, their mean mass below ``letter_mass_min``
     raises LowLetterMassError, naming the next tokens the model prefers (``top_tokens``). Returns True
-    when the check was made (passed), False while too few rows are written."""
-    n_check = min(MASS_CHECK_ORDERS, n_total)
+    when the check was made (passed), False while too few rows are written. Why base.yaml's 256 orders:
+    8 batches of 32, about a minute on an H200, enough for a stable mean and early enough that a template
+    or prompt fault costs little GPU time."""
+    n_check = min(mass_check_orders, n_total)
     if n_check == 0 or len(rows) < n_check:
         return False
     first = rows[:n_check]

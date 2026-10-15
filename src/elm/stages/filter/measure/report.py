@@ -202,7 +202,7 @@ _MC_COLUMNS = """| Key | Meaning |
 | `chosen` | The letter with the highest probability. |
 | `correct` | 1 if `chosen` is `correct_label`. |
 | `letter_token_probs` | Each letter token alone, keyed by its text (`"A"`, `" A"`, ...), 6 significant digits. |
-| `top_tokens` | The 5 most probable next tokens, `[token id, text, probability]` (6 significant digits): what the model writes instead when the mass is low. |
+| `top_tokens` | The {top_tokens} most probable next tokens (`mc_top_tokens` in run.json), `[token id, text, probability]` (6 significant digits): what the model writes instead when the mass is low. |
 """
 
 
@@ -210,6 +210,7 @@ def write_readme(run_dir: Path, card: dict, kinds: list[str]) -> Path:
     """README.md: the question, the result, the numbers, every file and column, one sample prompt per kind
     (order 0) and the open question, all for the first paper."""
     req = card.get("requests", {})
+    mc_columns = _MC_COLUMNS.replace("{top_tokens}", str((card.get("settings") or {}).get("mc_top_tokens")))
     L = [f"# Run `{card.get('run_id', run_dir.name)}` -- filter, measure path (plan v3 step 1)", "",
          "This file is written by the code (`elm.stages.filter.measure.report.write_readme`). Do not edit it by hand; "
          "all settings are in `run.json`.", "",
@@ -237,7 +238,7 @@ def write_readme(run_dir: Path, card: dict, kinds: list[str]) -> Path:
     if (run_dir / "run.log").exists():
         L.append("| `run.log` | What the script printed while running. | |")
     L += ["", f"### Columns of `{OPEN_FILE}` (and of `{NOISE_FILE}`, plus `changed`)", "", _OPEN_COLUMNS,
-          f"### Columns of `{MC_FILE}`", "", _MC_COLUMNS,
+          f"### Columns of `{MC_FILE}`", "", mc_columns,
           f"### Columns of `{BINS_FILE}`", "",
           "Explained in the Metrics table of `src/elm/stages/filter/README.md`.", "",
           "## Sample prompts (complete, as sent to the model inside its chat template)", ""]

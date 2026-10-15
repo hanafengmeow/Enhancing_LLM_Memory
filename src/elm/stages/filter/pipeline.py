@@ -28,12 +28,14 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
               run_dir: str | None = None, resume: bool = True, experiment: str | None = None,
               old_path: bool = False, kinds: list[str] | None = None, n_orders: int | None = None,
               batch_size: int | None = None, mc_batch_size: int | None = None, noise_rerun: int | None = None,
-              noise_batch_size: int | None = None, modes: list[str] | None = None,
+              noise_batch_size: int | None = None, mass_check_orders: int | None = None,
+              top_tokens: int | None = None, modes: list[str] | None = None,
               n_shuffles: int | None = None) -> Path:
     """Load the model (a models.yaml name; default base.yaml -> model.default), ask every question,
     then summarise the run. By default the measure path of plan v3 runs (measure/run.py: batched open
     answers with the metric panel, the multiple choice of ``kinds`` in its stored orders, the noise
-    re-run); every check that needs no model runs before the model is loaded (``plan_measure``), and a
+    re-run; an option left as None takes its default from base.yaml filter.measure); every check that
+    needs no model runs before the model is loaded (``plan_measure``), and a
     folder that already holds a complete run (a later task of a cluster chain) is reported and returned
     without loading anything, so job.sh still cancels the waiting tasks and publishes. With ``old_path``
     the old path runs instead (old/runner.py: one question at a time, the MC modes of ``modes``). Each
@@ -43,7 +45,8 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
     check_path_options(old_path,
                        measure={"kinds": kinds, "orders": n_orders, "batch_size": batch_size,
                                 "mc_batch_size": mc_batch_size, "noise_rerun": noise_rerun,
-                                "noise_batch_size": noise_batch_size},
+                                "noise_batch_size": noise_batch_size, "mass_check_orders": mass_check_orders,
+                                "top_tokens": top_tokens},
                        old={"mc_modes": modes, "n_shuffles": n_shuffles})
     hf_id = model_spec(model)["hf_id"]
     card_fields = runs.experiment_entry(experiment)
@@ -59,7 +62,8 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
         from .measure.run import plan_measure, run_measure
         plan = plan_measure(hf_id, run_dir=run_dir, limit=limit, tag=tag, resume=resume, kinds=kinds,
                             n_orders=n_orders, batch_size=batch_size, mc_batch_size=mc_batch_size,
-                            noise_rerun=noise_rerun, noise_batch_size=noise_batch_size, card_fields=card_fields)
+                            noise_rerun=noise_rerun, noise_batch_size=noise_batch_size,
+                            mass_check_orders=mass_check_orders, top_tokens=top_tokens, card_fields=card_fields)
         if plan.finished:
             print(f"[filter] {runs.run_ref(plan.out_dir)} is already complete: nothing to do, not rewritten "
                   "(a later task of a chain; --rebuild-check of scripts/filter/summarize.py compares a rebuild)")
