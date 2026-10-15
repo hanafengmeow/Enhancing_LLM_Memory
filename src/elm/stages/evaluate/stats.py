@@ -78,12 +78,6 @@ def bootstrap_ci(d, n_boot: int, seed: int, level: float = CI_LEVEL, blocks=None
     return float(lo), float(hi)
 
 
-def rank_among(value: float, others) -> int:
-    """How many of ``others`` reach ``value`` (0 = the value beats them all); NaNs are left out."""
-    o = _clean(others)
-    return int((o >= value).sum()) if not math.isnan(value) else len(o)
-
-
 def helped_hurt(d) -> tuple[float, float]:
     """The shares of papers whose difference is above 0 and below 0 (NaN without papers)."""
     x = _clean(d)

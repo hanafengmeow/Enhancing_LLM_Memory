@@ -32,8 +32,9 @@ from ...common.config import ConfigError, load_config
 from ..label.results import GROUP_COLUMN, TARGET, TIGHT, load_labels
 from ..label.results import GROUP_COLUMNS as LABEL_GROUP_COLUMNS
 from ..split.results import BUILD, require_split
-from ..steer.results import (ANSWERS, BASELINE, MINUS, PLUS, SCORE, SETTING_KEYS, cell_name, load_answers, load_from_run,
-                             load_grid, load_kept_settings, run_mode, score_effects)
+from ..steer.results import (ANSWERS, BASELINE, MINUS, PLUS, SCORE, SETTING_KEYS, cell_name, load_answers,
+                             load_from_run, load_grid, load_kept_settings, rank_among_controls, run_mode,
+                             score_effects)
 from ..vectors.results import REAL
 from .chance import chance_corrected_m, null_pool, null_teams
 from .prereg import load_prereg
@@ -41,7 +42,7 @@ from .proxy import S2_METRIC, proxy_outcome, proxy_table
 from .report import write_run
 from .results import (ALL, BASELINE_COMPARISON, BIN_COLUMNS, EFFECT_COLUMNS, FULL_NAME, GROUP_ALL, GROUP_COLUMNS,
                       METRIC_COLUMNS, NO_LEAK, PAPER_COLUMNS, STAGE, TEST_COLUMNS, VARIANTS)
-from .stats import block_sums, bootstrap_ci, helped_hurt, paired_permutation, rank_among
+from .stats import block_sums, bootstrap_ci, helped_hurt, paired_permutation
 
 LABEL_COLUMNS = ("citation_bin", "group", "recall_level", "mc_team_outcome")
 # The label column of the multiple-choice outcome under the rule that made a split's groups (its card's
@@ -198,7 +199,7 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
                     ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in own]
                     base = _paired_row(d, v["block_id"], n_perm, n_boot, seed)
                     rows.append({"run": run, "setting_id": sid, "cell": cell, "group": g, "variant": variant, "metric": m,
-                                 "comparison": BASELINE_COMPARISON, **base, "rank": rank_among(base["statistic"], ctrl),
+                                 "comparison": BASELINE_COMPARISON, **base, "rank": rank_among_controls(base["statistic"], ctrl),
                                  "n_controls": len(ctrl)})
                     for c in [*controls, *([partners[sid]] if sid in partners else [])]:
                         if c not in effects:

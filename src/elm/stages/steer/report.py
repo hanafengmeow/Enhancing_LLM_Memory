@@ -36,8 +36,8 @@ from .keep import (  # noqa: F401  (re-exported: the keep rules are read from he
     BANDS, DEFAULT_KEEP, KEEP_RULES, KEPT_EXTRA, METRICS, NO_TARGETS, SPREAD, TOP, keep_metric, keep_settings,
 )
 from .results import (BASELINE, CELL_COLUMNS, GROUP_SUMMARY_COLUMNS, KEPT_FILE, MINUS, PLUS, SCORE, SETTING_KEYS,
-                      SIGN_COLUMNS, STATS_COLUMNS, SUMMARY_COLUMNS, load_grid, load_rows, score_effects_by_group, sign_file,
-                      summary_by_group_file, summary_file)
+                      SIGN_COLUMNS, STATS_COLUMNS, SUMMARY_COLUMNS, load_grid, load_rows, rank_among_controls,
+                      score_effects_by_group, sign_file, summary_by_group_file, summary_file)
 from .settings import CONTROL_KINDS, REAL
 
 
@@ -114,7 +114,7 @@ def summary_from_stats(stats: pd.DataFrame, grid: list[dict]) -> pd.DataFrame:
             e = t.at[i, "effect"]
             t.at[i, "z_cell"] = _z(e, cell_controls)
             t.at[i, "z_pooled"] = _z(e, pooled[pooled.index != i])
-            t.at[i, "rank_in_cell"] = int((cell_controls.dropna() >= e).sum()) if not math.isnan(e) else math.nan
+            t.at[i, "rank_in_cell"] = rank_among_controls(e, cell_controls.tolist())
             t.at[i, "n_controls_in_cell"] = int(cell_controls.notna().sum())
             t.at[i, "beats_all_controls"] = bool(t.at[i, "n_controls_in_cell"] > 0 and t.at[i, "rank_in_cell"] == 0)
             t.at[i, "bar"] = bar

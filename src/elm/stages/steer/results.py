@@ -50,6 +50,15 @@ SIGNS = (1, -1)                       # the values of ``sign``: +v, and -v (the 
 PLUS, MINUS = SIGNS
 
 
+def rank_among_controls(effect: float, controls) -> float:
+    """How many of ``controls`` (their effects; NaN left out) reach ``effect``: 0 = it beats them all. NaN when the
+    effect itself is NaN (a setting without papers has no rank, rather than the worst one). The one rank of the
+    steer summaries (``rank_in_cell``) and of the evaluate tables (``rank``)."""
+    if effect is None or (isinstance(effect, float) and math.isnan(effect)):
+        return math.nan
+    return float(sum(1 for c in controls if c is not None and not (isinstance(c, float) and math.isnan(c)) and c >= effect))
+
+
 def alpha_label(alpha: float) -> str:
     """An alpha as it is written in ids and cell names (4 significant digits)."""
     return f"{float(alpha):.4g}"

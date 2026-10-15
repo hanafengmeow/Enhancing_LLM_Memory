@@ -78,3 +78,13 @@ def test_score_effects_from_shards(tmp_dir):
     only_a = results.score_effects(tmp_dir, ["margin_all"], paper_ids={"a"}).set_index(["setting_id", "metric"])
     assert only_a.loc[("baseline", "margin_all"), "n"] == 1 and only_a.loc[("v", "margin_all"), "effect"] == pytest.approx(0.5)
     assert results.score_effects(tmp_dir / "nowhere", ["margin_all"]).empty
+
+
+def test_rank_among_controls_is_nan_for_a_nan_effect():
+    """The one rank of the steer summaries and the evaluate tables: 0 = beats every control; NaN controls are
+    left out; a NaN effect has no rank (the evaluate copy used to give it the worst rank)."""
+    import math
+
+    from elm.stages.steer.results import rank_among_controls
+    assert rank_among_controls(0.5, [0.1, 0.6, 0.5, math.nan]) == 2 and rank_among_controls(1.0, [0.1, 0.2]) == 0
+    assert math.isnan(rank_among_controls(math.nan, [0.1, 0.2])) and rank_among_controls(0.0, []) == 0
