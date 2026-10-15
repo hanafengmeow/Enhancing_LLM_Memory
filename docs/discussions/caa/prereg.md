@@ -17,7 +17,7 @@ evaluation is that setting, never a -v condition). Decisions and the reasons: do
 ## 2. Selector result (what chose it)
 
 - Proxy check outcome (data/runs/evaluate/<proxy run>/proxy_rule.json: selector, correlation, top condition, reason): TODO
-- Screen selector used (mode score / `margin_all`, or mode first_name / `any_true_first`) and the screen run ids: TODO
+- Screen selector used (mode score / `margin_all`, or mode first_name / `first_is_any_true`) and the screen run ids: TODO
 - Screen B keep rule as applied (require_above_bar, the bar value, the 3 settings kept): TODO
 
 ## 3. Test rule (the success criterion, fixed before the test runs)

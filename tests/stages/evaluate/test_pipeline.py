@@ -1,7 +1,7 @@
-"""The evaluate stage on toy tables (elm.stages.evaluate.pipeline): the per-paper table with the labels, the
-leakage flag and the chance-corrected M; the group and bin tables; the tests (a known effect is found, the
-rank among controls, helped / hurt); the run folder with the pre-registration sha256; the proxy check
-against the score run the answers run continued; the checks."""
+"""The evaluate stage on toy runs (elm.stages.evaluate.pipeline): the run folder with its tables, the tests (a
+known effect is found, the rank among controls, helped / hurt) and the pre-registration sha256; the proxy check
+against the score run the answers run continued; the checks of the experiment file and of the inputs. The
+tables themselves are tested in test_tables.py."""
 
 import json
 import math
@@ -13,44 +13,12 @@ from elm.common import runs
 from elm.common.config import ConfigError
 from elm.common.files import sha256_file
 from elm.stages.evaluate import pipeline
-from elm.stages.evaluate.results import (BIN_COLUMNS, GROUP_COLUMNS, PAPER_COLUMNS, PROXY_COLUMNS, PROXY_FILE, PROXY_RULE_FILE,
+from elm.stages.evaluate.results import (BIN_COLUMNS, GROUP_TABLE_COLUMNS, PROXY_COLUMNS, PROXY_FILE, PROXY_RULE_FILE,
                                          TEST_COLUMNS, load_bins, load_groups, load_papers, load_proxy, load_proxy_rule, load_tests)
-from elm.stages.label.results import load_labels
-from elm.stages.steer.results import BASELINE, load_answers, load_grid
+from elm.stages.steer.results import BASELINE
 
 GRID = {"n_permutations": 300, "n_bootstrap": 100, "n_null_teams": 3}
-
-
-def test_leaking_papers_share_an_author_key_with_a_build_paper(toy):
-    leaks = pipeline.leaking_papers(toy.split_df, {p["paper_id"]: p["authors"] for p in toy.papers})
-    assert leaks == {"p00", "p01", "p12"}                       # the build papers themselves, and the control with "Y. Wang"
-
-
-def test_leaking_papers_compare_the_names_as_shown():
-    """DUP-C2: "Sanghyun (Hugh) Kim" is shown "S. Kim" (key kim_s; its stored text keys hugh_s): a test paper
-    with him shares an author with a build paper of "S. Kim", and not with one of "S. Hugh"."""
-    split_df = pd.DataFrame({"paper_id": ["b1", "b2", "t1", "t2"], "part": ["build", "build", "test", "test"]})
-    authors = {"b1": ["S. Kim"], "b2": ["Lou Lane"], "t1": ["Sanghyun (Hugh) Kim"], "t2": ["S. Hugh", "", " . "]}
-    assert pipeline.leaking_papers(split_df, authors) == {"b1", "b2", "t1"}
-
-
-def test_paper_table_joins_labels_effects_and_chance(toy):
-    papers = {p["paper_id"]: p for p in toy.papers}
-    leaks = pipeline.leaking_papers(toy.split_df, {k: p["authors"] for k, p in papers.items()})
-    t = pipeline.paper_table("steer/x", load_answers(toy.steer), load_grid(toy.steer), load_labels(toy.label),
-                             dict(zip(toy.split_df["paper_id"], toy.split_df["part"])), leaks, papers, 3, 42,
-                             dict(zip(toy.split_df["paper_id"], toy.split_df["block_id"])))
-    assert pipeline.sign_partners(load_grid(toy.steer)) == {toy.v.setting_id: toy.minus.setting_id}
-    assert tuple(t.columns) == PAPER_COLUMNS and len(t) == toy.n_test * 5 and set(t["kind"]) == {"baseline", "real", "random"}
-    v = t[t["setting_id"] == toy.v.setting_id].set_index("paper_id")
-    assert v.loc["p02", ["group", "part", "recall_level", "mc_team_outcome", "leaks"]].tolist() == ["target", "test", "R0", "strong", False]
-    assert v.loc["p02", ["sign", "block_id", "first_author_full_name"]].tolist() == [1, 2, 1]      # the split's block; "Yan Park" is a full name
-    assert v.loc["p02", "info_strict"] == 1.0 and v.loc["p02", "m_strict"] == 2 and v.loc["p02", "d_info_strict"] == pytest.approx(1.0)
-    assert t[t["setting_id"] == toy.minus.setting_id]["sign"].eq(-1).all() and t[t["setting_id"] == BASELINE]["sign"].eq(0).all()
-    assert bool(v.loc["p12", "leaks"]) and v.loc["p02", "info"] == 1.0 and v.loc["p02", "d_info"] == pytest.approx(1.0)
-    assert v.loc["p10", "d_info"] == pytest.approx(0.0)                                          # a guard: right under both
-    assert t[t["setting_id"] == BASELINE]["d_info"].isna().all()
-    assert v.loc["p02", "m_chance"] == pytest.approx(2.0) and v.loc["p02", "d_m_chance"] == pytest.approx(2.0)   # no null team shares a name
+RULE = {"k_top": 2, "k_top_delta": 1, "min_correlation": 0.5, "delta": "d_info"}
 
 
 def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
@@ -59,8 +27,9 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     card = runs.read_run_card(out)
     assert card["status"] == "complete" and card["prereg"]["sha256"] == sha256_file(toy.prereg) and card["n_papers"] == toy.n_test
     assert card["upstream_runs"] == [str(toy.label.resolve()), str(toy.steer.resolve())] and card["settings"]["n_permutations"] == 300
+    assert card["settings"]["ci_level"] == 0.95                                                     # base.yaml evaluate.ci_level, recorded
     groups, bins, papers, tests = load_groups(out), load_bins(out), load_papers(out), load_tests(out)
-    assert tuple(groups.columns) == GROUP_COLUMNS and tuple(bins.columns) == BIN_COLUMNS and tuple(tests.columns) == TEST_COLUMNS
+    assert tuple(groups.columns) == GROUP_TABLE_COLUMNS and tuple(bins.columns) == BIN_COLUMNS and tuple(tests.columns) == TEST_COLUMNS
     g = groups[(groups["variant"] == "all")].set_index(["setting_id", "group"])
     assert set(groups["group"]) == {"all", "target", "guard", "control", "target:strong", "target:pass", "target:R0", "target:R1",
                                     "target:full_name", "guard:full_name", "control:full_name"}      # every toy first author is a full name
@@ -97,7 +66,7 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
 
 def test_proxy_check_against_the_score_run(toy):
     out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "proxy",
-                                grid={**GRID, "proxy": {"k_top": 2, "k_top_delta": 1}})
+                                grid={**GRID, "proxy": RULE})
     table, rule = load_proxy(out), load_proxy_rule(out)
     assert tuple(table.columns) == PROXY_COLUMNS and table["setting_id"].tolist() == [s["setting_id"] for s in toy.grid[1:]]
     t = table.set_index("setting_id")
@@ -117,12 +86,17 @@ def test_proxy_check_against_the_score_run(toy):
     text = (out / "README.md").read_text(encoding="utf-8")
     assert "## Proxy check" in text and rule["line"] in text and "S2 is the selector" in text
     assert (out / PROXY_RULE_FILE).exists() and all(not (isinstance(v, float) and math.isnan(v)) for v in rule["spearman"].values())
-    # proxy: true takes the default rule; two steer runs are refused; an answers run without a score run is refused
+    # the rule is written out (no default in code): proxy: true is refused; two steer runs are refused; an answers run
+    # without a score run is refused
+    with pytest.raises(ConfigError, match="write the rule out"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p1", grid={**GRID, "proxy": True})
+    with pytest.raises(ConfigError, match="lacks"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p1", grid={**GRID, "proxy": {"k_top": 4}})
     with pytest.raises(ConfigError, match="exactly one steer run"):
-        pipeline.run_evaluate([str(toy.steer), str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p2", grid={**GRID, "proxy": True})
+        pipeline.run_evaluate([str(toy.steer), str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p2", grid={**GRID, "proxy": RULE})
     (toy.steer / "run.json").write_text(json.dumps({**runs.read_run_card(toy.steer), "settings": {}}), encoding="utf-8")
     with pytest.raises(runs.UpstreamError, match="continued none"):
-        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p3", grid={**GRID, "proxy": True})
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "p3", grid={**GRID, "proxy": RULE})
 
 
 def test_run_evaluate_checks_its_inputs(toy):
@@ -196,12 +170,29 @@ def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(t
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy_tight", run_dir=toy.dir / "eval_other", grid=GRID)
 
 
-def test_split_labels_takes_the_plain_outcome_for_a_plain_split(toy):
-    labels = load_labels(toy.label)
-    split = toy.split_df.assign(group="control")                 # whatever the split says wins
-    t = pipeline.split_labels(labels, split).set_index("paper_id")
-    assert (t["group"] == "control").all() and (t["mc_team_outcome"] == labels.set_index("paper_id")["mc_team_outcome"]).all()
-    with pytest.raises(runs.UpstreamError, match="mc_team_outcome_tight"):
-        pipeline.split_labels(labels, split, "group_tight")      # the toy label run has no tightened columns
-    with pytest.raises(ConfigError, match="group_column"):
-        pipeline.split_labels(labels, split, "group_both")
+def test_every_key_of_the_experiment_file_is_checked_before_anything_is_read(toy, tmp_dir):
+    """CFG-C1: a misspelt key at any level (top, grid, grid.proxy) is refused before the upstream runs are read,
+    instead of falling back to a default; so is a grid key the stage does not read, and a misspelt base.yaml key."""
+    def exp(text):
+        f = tmp_dir / "evaluate_x.yaml"
+        f.write_text("stage: evaluate\nsteer_runs: [steer/x]\nlabel_run: label/x\n" + text, encoding="utf-8")
+        return f
+    pipeline.check_experiment(exp("grid:\n  n_bootstrap: 10\n  ci_level: 0.9\n  proxy: {k_top: 4, k_top_delta: 2, min_correlation: 0.5, delta: d_info}\n"))
+    for text, where in [("papers: {limit: 3}\n", "an experiment of the evaluate stage"), ("grid: {n_bootstraps: 10}\n", "grid of"),
+                        ("grid:\n  proxy: {k_top: 4, k_top_delta: 2, min_corelation: 0.5, delta: d_info}\n", "grid.proxy of"),
+                        ("grid:\n  proxy: {k_top: 4, k_top_delta: 2, min_correlation: 0.5, delta: d_infos}\n", "delta must be one of")]:
+        with pytest.raises(ConfigError, match=where):
+            pipeline.check_experiment(exp(text))
+        with pytest.raises(ConfigError, match=where):        # through the entry point, before any upstream run is read
+            pipeline.run_evaluate(["steer/none"], "label/none", split_tag="toy", run_dir=toy.dir / "never", grid=GRID, experiment=exp(text))
+    assert not (toy.dir / "never").exists()
+    with pytest.raises(ConfigError, match="the evaluate grid"):
+        pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "never", grid={"n_permutation": 10})
+    settings, rule = pipeline.stats_settings({"n_bootstrap": 7})
+    assert settings == {"n_permutations": 10000, "n_bootstrap": 7, "n_null_teams": 10, "ci_level": 0.95} and rule is None
+
+
+def test_the_experiment_files_of_the_stage_pass_their_own_check():
+    from elm.common.config import ROOT
+    for f in sorted((ROOT / "config" / "experiments").glob("evaluate_*.yaml")):
+        pipeline.check_experiment(f)

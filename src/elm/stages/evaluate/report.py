@@ -15,10 +15,10 @@ from ...common import runs
 from ..label.results import TARGET
 from ..vectors.results import REAL
 from .proxy import DELTA_NAMES, NO_SPREAD
-from .results import (BASELINE_COMPARISON, BINS_FILE, GROUPS_FILE, PAPERS_FILE, PROXY_DELTAS, PROXY_FILE,
-                      PROXY_RULE_FILE, TESTS_FILE, load_prereg)
+from .results import (BASELINE_COMPARISON, BINS_FILE, GROUP_TABLE_FILE, PAPER_TABLE_FILE, PROXY_DELTAS, PROXY_FILE,
+                      PROXY_RULE_FILE, STAGE, TESTS_FILE, load_prereg)
 
-FILES = {"tests": TESTS_FILE, "groups": GROUPS_FILE, "bins": BINS_FILE, "papers": PAPERS_FILE, "proxy": PROXY_FILE}
+FILES = {"tests": TESTS_FILE, "groups": GROUP_TABLE_FILE, "bins": BINS_FILE, "papers": PAPER_TABLE_FILE, "proxy": PROXY_FILE}
 README_METRICS = ("info", "truth", "f1", "hr2", "fa1", "m_chance", "n_names")
 KEY_METRIC = "info"
 PROXY_README_COLUMNS = ("setting_id", "kind", "band", "rank", "s2_effect", "n_papers", *PROXY_DELTAS)
@@ -59,9 +59,10 @@ def proxy_sentences(proxy: dict) -> list[str]:
 
 
 def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: dict, model: str, upstream: list[str],
-              prereg: str | Path | None, variant: str, proxy: dict | None = None) -> dict:
+              prereg: str | Path | None, variant: str, proxy: dict | None = None, experiment: str | Path | None = None) -> dict:
     """The tables given (the four of every run; ``proxy`` with the check), proxy_rule.json, the run card
-    (status complete; the proxy outcome in it) and README.md. Returns the card."""
+    (status complete; the proxy outcome and the experiment file with its sha256 in it) and README.md.
+    Returns the card."""
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     entry = prereg_entry(prereg)
@@ -91,9 +92,9 @@ def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: di
     if proxy:
         one_line += f"; proxy: {proxy['line']}; S2 {'is' if proxy['s2_is_selector'] else 'is not'} the selector"
         sentences += proxy_sentences(proxy)
-    card = runs.write_run_card(run_dir, date=runs.today(), step="evaluate", model=model, settings=settings, upstream_runs=upstream,
-                               n_papers=n_papers, status="complete", one_line_result=one_line, result_sentences=sentences,
-                               **entry, **({"proxy": proxy} if proxy else {}))
+    card = runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=model, settings=settings, upstream_runs=upstream,
+                               n_papers=n_papers, status=runs.COMPLETE, one_line_result=one_line, result_sentences=sentences,
+                               **entry, **({"proxy": proxy} if proxy else {}), **runs.experiment_entry(experiment))
     _write_readme(run_dir, card, groups, main, variant, tables.get("proxy"), proxy)
     return card
 

@@ -29,10 +29,13 @@ from ...common.runs import ROOT, UpstreamError, file_entry, resolve_run
 
 STAGE = "evaluate"
 
+# The tables' names. GROUP_TABLE_* and PAPER_TABLE_* are named apart from authorship/papers.PAPERS_FILE and
+# PAPER_COLUMNS (the dataset's papers_9108.csv), label/results.GROUP_COLUMNS (the label columns a split may take
+# its groups from) and filter/results.GROUPS_FILE (its per-paper groups): the same name meant another thing.
 TESTS_FILE = "tests.csv"
-GROUPS_FILE = "groups.csv"
+GROUP_TABLE_FILE = "groups.csv"
 BINS_FILE = "bins.csv"
-PAPERS_FILE = "papers.csv"
+PAPER_TABLE_FILE = "papers.csv"
 PROXY_FILE = "proxy.csv"
 PROXY_RULE_FILE = "proxy_rule.json"
 
@@ -50,21 +53,21 @@ FULL_NAME = "full_name"                 # the subgroup "<group>:full_name": pape
 
 TEST_COLUMNS = ("run", "setting_id", "cell", "group", "variant", "metric", "comparison", "n", "n_blocks", "statistic", "p", "ci_low",
                 "ci_high", "rank", "n_controls", "share_helped", "share_hurt")
-GROUP_COLUMNS = (*CONDITION, "group", "variant", "n", *METRIC_COLUMNS, *SHARE_COLUMNS)
+GROUP_TABLE_COLUMNS = (*CONDITION, "group", "variant", "n", *METRIC_COLUMNS, *SHARE_COLUMNS)
 BIN_COLUMNS = (*CONDITION, "group", "variant", "bin", "n", *METRIC_COLUMNS)
-PAPER_COLUMNS = ("run", "paper_id", "setting_id", "kind", "sign", "group", "citation_bin", "part", "block_id", "recall_level",
+PAPER_TABLE_COLUMNS = ("run", "paper_id", "setting_id", "kind", "sign", "group", "citation_bin", "part", "block_id", "recall_level",
                  "mc_team_outcome", "first_author_full_name", "leaks", "parse_class", *METRIC_COLUMNS, *EFFECT_COLUMNS)
 PROXY_DELTAS = ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")      # the generation deltas the proxy is held against
 PROXY_COLUMNS = ("run", "score_run", "setting_id", "kind", "band", "rank", "s2_effect", "n_papers", *PROXY_DELTAS)
 PROXY_RULE_KEYS = ("rule", "n_settings", "n_real", "spread", "spearman", "top_by_s2", "top_by_delta", "top_condition",
                    "correlation_ok", "s2_is_selector", "selector", "reason", "line")
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
-WRITTEN_COLUMNS = {TESTS_FILE: TEST_COLUMNS, GROUPS_FILE: GROUP_COLUMNS, BINS_FILE: BIN_COLUMNS, PAPERS_FILE: PAPER_COLUMNS,
-                   PROXY_FILE: PROXY_COLUMNS, PROXY_RULE_FILE: PROXY_RULE_KEYS}
+WRITTEN_COLUMNS = {TESTS_FILE: TEST_COLUMNS, GROUP_TABLE_FILE: GROUP_TABLE_COLUMNS, BINS_FILE: BIN_COLUMNS,
+                   PAPER_TABLE_FILE: PAPER_TABLE_COLUMNS, PROXY_FILE: PROXY_COLUMNS, PROXY_RULE_FILE: PROXY_RULE_KEYS}
 
 
 def _read(run: str | Path, name: str) -> pd.DataFrame:
-    return pd.read_csv(resolve_run(run) / name, dtype={"paper_id": str} if name == PAPERS_FILE else None)
+    return pd.read_csv(resolve_run(run) / name, dtype={"paper_id": str} if name == PAPER_TABLE_FILE else None)
 
 
 def load_proxy(run: str | Path) -> pd.DataFrame:
@@ -81,7 +84,7 @@ def load_tests(run: str | Path) -> pd.DataFrame:
 
 
 def load_groups(run: str | Path) -> pd.DataFrame:
-    return _read(run, GROUPS_FILE)
+    return _read(run, GROUP_TABLE_FILE)
 
 
 def load_bins(run: str | Path) -> pd.DataFrame:
@@ -89,7 +92,7 @@ def load_bins(run: str | Path) -> pd.DataFrame:
 
 
 def load_papers(run: str | Path) -> pd.DataFrame:
-    return _read(run, PAPERS_FILE)
+    return _read(run, PAPER_TABLE_FILE)
 
 
 # ── the pre-registration file ────────────────────────────────────────────────

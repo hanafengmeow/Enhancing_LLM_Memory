@@ -30,8 +30,10 @@ question is which real vectors the screen would pick), and the line "top-4 by S2
 delta Info: yes/no". **Pre-registered rule (2026-10-14):** the correlation with delta Info is at least
 0.5 **and** the top-4 by S2 contain the top-2 by delta Info -> the screen selects on S2 (mode `score`,
 metric `margin_all`); otherwise the screen selects on the first-name generation score (mode `first_name`,
-metric `any_true_first`). The thresholds (`k_top` 4, `k_top_delta` 2, `min_correlation` 0.5, `delta`
-`d_info`) are in config/experiments/evaluate_v3_proxy.yaml and recorded in run.json. **No spread:** when
+metric `first_is_any_true`, the panel's name). The rule's four values (`k_top` 4, `k_top_delta` 2,
+`min_correlation` 0.5, `delta` `d_info`) are written in config/experiments/evaluate_v3_proxy.yaml and nowhere
+else (no default in code or base.yaml: `proxy: true` without them is refused, `proxy.read_rule`), and
+recorded in run.json. **No spread:** when
 the range of delta Info over the settings is below 1e-6 (no setting changed generation at all, run sheet
 segment 3b: the strengths are too small), the rule cannot be read: `selector` is `first_name`, `reason`
 is `no spread`, and every correlation that cannot be computed is `null` (strict JSON, never NaN).
@@ -72,11 +74,14 @@ group says what recalled papers lost; `m_chance` says whether the gain survives 
 | `data/runs/label/<run id>/paper_labels.csv` (`label_run:`) | `recall_level`, `citation_bin` and the multiple-choice outcome under the rule that made the split's groups (`mc_team_outcome` for a split made from `group`, `mc_team_outcome_tight` for one made from `group_tight`), through `stages/label/results.py`. Never the group: see the split. |
 | `data/splits/<name>/split.csv` and `card.json` (`split:`) | `group` (the group the vectors and steer stages took the papers by: for a split made with `--group-column group_tight` the tightened group; a paper left out of the split has none), `part` and `block_id` (the author block whose signs the permutation test flips together and which the bootstrap resamples) of every paper and the build papers (leakage); the card's `group_column` (recorded in this run's settings) and `label_run`, through `stages/split/results.py`. A split made from another label run than `label_run:` is refused. |
 | `data/prepared/papers_9108.csv` | Authors (the leakage keys and the null teams), field and bin. |
-| `prereg:` (docs/discussions/caa/prereg.md) | The pre-registration file whose sha256 and setting id go into `run.json`; refused while it holds a `TODO` (`prereg.py`). |
-| `config/base.yaml -> evaluate`, `seed` | `n_permutations`, `n_bootstrap`, `n_null_teams`. |
-| the experiment's `grid.proxy` | `true` or the rule (`k_top`, `k_top_delta`, `min_correlation`, `delta`): run the proxy check on the one steer run named. |
+| `prereg:` (docs/discussions/caa/prereg.md) | The pre-registration file whose sha256 and setting id go into `run.json`; refused while it holds a `TODO` (`results.load_prereg`). |
+| `config/base.yaml -> evaluate`, `seed` | `n_permutations`, `n_bootstrap`, `n_null_teams`, `ci_level` (the level of every bootstrap interval); an experiment's `grid` may override each. |
+| the experiment's `grid.proxy` | The proxy rule, every key written out (`k_top`, `k_top_delta`, `min_correlation`, `delta`; `true` alone is refused): run the proxy check on the one steer run named. |
 
-The label run and every steer run are checked first (exist, complete).
+Before anything is read, the experiment file's keys are checked at every level (`pipeline.check_experiment`:
+the top level, `grid` and `grid.proxy`; a misspelt key such as `n_bootstraps` is refused instead of falling
+back to the base.yaml value). Then the label run and every steer run are checked (exist, complete), and a
+run folder that is finished or holds other settings is refused before any table is computed.
 
 ## Writes
 
@@ -114,7 +119,7 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 | `comparison` | tests.csv | `baseline`, the setting id of the random or shuffled control the +v setting is compared with, or the id of its own -v (the sign control: statistic = the mean of +v minus -v per paper). |
 | `statistic` | tests.csv | The mean over papers of (metric under the setting - under the comparison), paired. |
 | `p` | tests.csv | Two-sided permutation p of the statistic: the signs of whole author blocks (`block_id`) are flipped at random, so a push that favours one common name across a block counts once (`(hits + 1) / (n_permutations + 1)`). |
-| `ci_low`, `ci_high` | tests.csv | 95% percentile bootstrap interval of the statistic, resampling author blocks (`block_id`), not papers. |
+| `ci_low`, `ci_high` | tests.csv | Percentile bootstrap interval of the statistic at `ci_level` (base.yaml evaluate, 0.95: from 2.5% to 97.5%), resampling author blocks (`block_id`), not papers. |
 | `rank` | tests.csv, proxy.csv | tests.csv, on the baseline rows: how many of the effects (against the baseline) of the controls of the setting's own `cell` reach the setting's (0 = beats them all); empty on control rows. proxy.csv: the setting's rank by effect among the eligible real settings and the controls of the score run (its `kept_settings.json`; 1 = the largest). |
 | `n_controls` | tests.csv | Controls of the setting's own `cell` in that group (0 when the run holds none there, e.g. the proxy answers run: then `rank` is 0 by default and says nothing). |
 | `share_helped`, `share_hurt` | tests.csv | Shares of papers whose paired difference is above / below 0. |
@@ -133,7 +138,7 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 | `top_condition` | proxy_rule.json | True when every id of `top_by_delta` is in `top_by_s2` (and the deltas have spread). |
 | `correlation_ok` | proxy_rule.json | True when the correlation with the rule's delta reaches `min_correlation` (and the deltas have spread). |
 | `s2_is_selector` | proxy_rule.json | `top_condition` and `correlation_ok`: the screen selects on S2. |
-| `selector` | proxy_rule.json | `{mode, metric}` the screen selects on: `score` / `margin_all`, or `first_name` / `any_true_first`. |
+| `selector` | proxy_rule.json | `{mode, metric}` the screen selects on: `score` / `margin_all`, or `first_name` / `first_is_any_true`. |
 | `reason` | proxy_rule.json | `rule` (the selector follows the rule) or `no spread` (the deltas' range is below 1e-6: the selector is `first_name` whatever the rule says). |
 | `line` | proxy_rule.json | "top-4 by S2 contains the top-2 by delta Info: yes/no", with the no-spread note when it applies. |
 

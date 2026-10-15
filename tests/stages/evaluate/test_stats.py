@@ -6,7 +6,10 @@ import math
 import numpy as np
 import pytest
 
+from elm.common.config import load_config
 from elm.stages.evaluate import stats
+
+LEVEL = load_config()["evaluate"]["ci_level"]          # 0.95: the level every interval of the stage uses (base.yaml)
 
 
 def test_shuffled_labels_give_a_uniform_p():
@@ -48,7 +51,7 @@ def test_a_known_effect_is_found_and_bounded():
     d = rng.normal(0.8, 1.0, 40)
     stat, p = stats.paired_permutation(d, 2000, seed=3)
     assert stat == pytest.approx(d.mean()) and p < 0.01 and p >= 1 / 2001
-    lo, hi = stats.bootstrap_ci(d, 500, seed=3)
+    lo, hi = stats.bootstrap_ci(d, 500, 3, LEVEL)
     assert lo < d.mean() < hi and 0.3 < lo and hi < 1.4
     assert stats.paired_permutation(d, 2000, seed=3) == stats.paired_permutation(d, 2000, seed=3)      # seeded
 
@@ -62,25 +65,25 @@ def test_bootstrap_resamples_author_blocks_not_papers():
     assert sums.tolist() == [30.0, -30.0] and counts.tolist() == [30.0, 30.0]
     assert stats.block_sums([1.0, math.nan, 2.0], [5, 5, 7])[0].tolist() == [1.0, 2.0]       # NaN left out; ids need not be 0..n
     assert stats.block_sums([1.0, 2.0, 3.0], [1.0, math.nan, math.nan])[1].tolist() == [1.0, 1.0, 1.0]   # a missing id: its own block
-    assert stats.bootstrap_ci(d, 200, seed=0, blocks=[0] * 60) == (0.0, 0.0)                # one block: nothing to resample
-    lo, hi = stats.bootstrap_ci(d, 200, seed=0, blocks=two)
+    assert stats.bootstrap_ci(d, 200, 0, LEVEL, blocks=[0] * 60) == (0.0, 0.0)                # one block: nothing to resample
+    lo, hi = stats.bootstrap_ci(d, 200, 0, LEVEL, blocks=two)
     assert lo == -1.0 and hi == 1.0                                                          # only the three block mixes exist
-    lo_p, hi_p = stats.bootstrap_ci(d, 200, seed=0)
+    lo_p, hi_p = stats.bootstrap_ci(d, 200, 0, LEVEL)
     assert -0.5 < lo_p < 0 < hi_p < 0.5                                                      # papers resampled: far narrower
-    assert stats.bootstrap_ci(d, 200, seed=0, blocks=list(range(60))) == (lo_p, hi_p)        # one paper per block = per paper
+    assert stats.bootstrap_ci(d, 200, 0, LEVEL, blocks=list(range(60))) == (lo_p, hi_p)        # one paper per block = per paper
     rng = np.random.default_rng(2)
     x = rng.normal(0.5, 1.0, 60)
     blocks = np.repeat(np.arange(6), 10)
-    lo_b, hi_b = stats.bootstrap_ci(x, 500, seed=1, blocks=blocks)
+    lo_b, hi_b = stats.bootstrap_ci(x, 500, 1, LEVEL, blocks=blocks)
     assert lo_b < x.mean() < hi_b
     with pytest.raises(ValueError, match="block ids"):
-        stats.bootstrap_ci(d, 10, 0, blocks=[0, 1])
+        stats.bootstrap_ci(d, 10, 0, LEVEL, blocks=[0, 1])
 
 
 def test_edge_cases_rank_and_shares():
     assert all(math.isnan(x) for x in stats.paired_permutation([math.nan, math.nan], 10, 0))
     assert stats.paired_permutation([0.0, 0.0, 0.0], 10, 0) == (0.0, 1.0)
-    assert all(math.isnan(x) for x in stats.bootstrap_ci([], 10, 0))
+    assert all(math.isnan(x) for x in stats.bootstrap_ci([], 10, 0, LEVEL))
     assert stats.helped_hurt([1.0, -1.0, 0.0, 2.0, math.nan]) == (0.5, 0.25)
     assert all(math.isnan(x) for x in stats.helped_hurt([]))
 

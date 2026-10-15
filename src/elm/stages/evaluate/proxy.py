@@ -8,11 +8,13 @@ is any true author) as means over those papers. Over the settings: the Spearman 
 the S2 effect and each delta (every setting, controls included: they widen the range), and whether the
 top ``k_top`` REAL settings by S2 hold the top ``k_top_delta`` real settings by delta Info (controls are
 excluded from the top condition: the question is which real vectors the screen would pick). The
-pre-registered rule (README): the correlation with delta Info is at least ``min_correlation`` and the
-top condition holds -> the screens select on S2; otherwise on the first-name generation score (mode
-first_name, any_true_first). When the deltas have (near-)zero spread no setting changed generation at
-all: the rule cannot be read, the selector is first_name with ``reason`` "no spread", and a correlation
-that cannot be computed is null (strict JSON, never NaN).
+pre-registered rule (README; its values ``k_top``, ``k_top_delta``, ``min_correlation`` and ``delta`` are
+written in config/experiments/evaluate_v3_proxy.yaml and nowhere else, ``read_rule``): the correlation with
+delta Info is at least ``min_correlation`` and the top condition holds -> the screens select on S2;
+otherwise on the first-name generation score (mode first_name, first_is_any_true). When the deltas have
+(near-)zero spread no setting changed generation at all: the rule cannot be read, the selector is
+first_name with ``reason`` "no spread", and a correlation that cannot be computed is null (strict JSON,
+never NaN).
 """
 
 from __future__ import annotations
@@ -21,14 +23,20 @@ import math
 
 import pandas as pd
 
+from ...authorship.metrics.margins import MARGIN_KEYS
+from ...authorship.metrics.panel import PANEL_METRICS
+from ...common.config import ConfigError, check_keys
 from ..steer.results import BASELINE, FIRST_NAME, SCORE
 from ..vectors.results import REAL
 from .results import PROXY_COLUMNS, PROXY_DELTAS
 from .stats import spearman
 
-S2_METRIC = "margin_all"                   # the fast score the screens would select on
-S3_METRIC = "any_true_first"               # the first-name generation score they select on otherwise
-DEFAULT_RULE = {"k_top": 4, "k_top_delta": 2, "min_correlation": 0.5, "delta": "d_info"}
+# The two selectors as their owners name them (``.index`` fails at import if an owner drops the name): S2, the
+# fast score's margin over all positions (authorship/metrics/margins.py), and S3, "the first name written is any
+# true author" (the answer panel, authorship/metrics/panel.py; the steer stage's first_name mode writes it).
+S2_METRIC = MARGIN_KEYS[MARGIN_KEYS.index("margin_all")]
+S3_METRIC = PANEL_METRICS[PANEL_METRICS.index("first_is_any_true")]
+PROXY_KEYS = ("k_top", "k_top_delta", "min_correlation", "delta")    # the rule of grid.proxy, every key written out
 SELECTORS = {True: {"mode": SCORE, "metric": S2_METRIC}, False: {"mode": FIRST_NAME, "metric": S3_METRIC}}
 DELTA_NAMES = {"d_info": "delta Info", "d_h": "delta H", "d_n_names": "delta n_names", "d_fa1": "delta FA@1",
                "d_first_is_any_true": "first_is_any_true gain"}
@@ -62,14 +70,42 @@ def proxy_table(run: str, score_run: str, papers: pd.DataFrame, kept: dict, s2: 
     return pd.DataFrame(rows, columns=list(PROXY_COLUMNS))
 
 
-def proxy_outcome(table: pd.DataFrame, rule: dict | None) -> dict:
+def read_rule(value, where: str = "grid.proxy") -> dict | None:
+    """The proxy rule of an experiment's ``grid.proxy``: every key of PROXY_KEYS and no other (common.config.check_keys),
+    ``delta`` one of PROXY_DELTAS, ``k_top`` and ``k_top_delta`` whole numbers of at least 1, ``min_correlation``
+    a number in [-1, 1]; or None when no proxy check is asked (absent, null or false). The values are written in
+    the experiment file only (evaluate_v3_proxy.yaml; plan v3 section 7: the rule was fixed before the check), so
+    ``true`` without them is refused (ConfigError) rather than filled from a default in code."""
+    if value is None or value is False:
+        return None
+    if not isinstance(value, dict):
+        raise ConfigError(f"{where}: write the rule out, {{{', '.join(f'{k}: ...' for k in PROXY_KEYS)}}} "
+                          f"(config/experiments/evaluate_v3_proxy.yaml), not {value!r}")
+    rule = check_keys(value, PROXY_KEYS, where)
+    missing = [k for k in PROXY_KEYS if k not in rule]
+    if missing:
+        raise ConfigError(f"{where}: the rule lacks {missing}; every key of {PROXY_KEYS} is written out")
+    if rule["delta"] not in PROXY_DELTAS:
+        raise ConfigError(f"{where}: delta must be one of {PROXY_DELTAS}, got {rule['delta']!r}")
+    for k in ("k_top", "k_top_delta"):
+        if isinstance(rule[k], bool) or not isinstance(rule[k], int) or rule[k] < 1:
+            raise ConfigError(f"{where}: {k} must be a whole number of at least 1, got {rule[k]!r}")
+    c = rule["min_correlation"]
+    if isinstance(c, bool) or not isinstance(c, (int, float)) or not -1 <= c <= 1:
+        raise ConfigError(f"{where}: min_correlation must be a number in [-1, 1], got {c!r}")
+    return {k: rule[k] for k in PROXY_KEYS}
+
+
+def proxy_outcome(table: pd.DataFrame, rule: dict) -> dict:
     """The rule on the table (PROXY_RULE_KEYS): the Spearman correlation between the S2 effect and every
     delta (every setting), the top ``k_top`` real settings by S2 and the top ``k_top_delta`` real settings
     by the rule's delta (``d_info``), whether the second set lies inside the first, whether the
     correlation reaches ``min_correlation``, the spread (range) of the rule's delta, the selector the
     screens use (SELECTORS) and the reason (``rule``, or ``no spread`` when the deltas' range is below
     SPREAD_TOLERANCE: then the selector is first_name whatever the rule says)."""
-    r = {**DEFAULT_RULE, **(rule if isinstance(rule, dict) else {})}
+    r = read_rule(rule, "the proxy rule")
+    if r is None:
+        raise ConfigError("the proxy check needs its rule (grid.proxy)")
     k, kd, delta = int(r["k_top"]), int(r["k_top_delta"]), str(r["delta"])
     corr = {d: _finite(spearman(table["s2_effect"], table[d])) if len(table) else None for d in PROXY_DELTAS}
     values = pd.to_numeric(table[delta], errors="coerce").dropna() if len(table) else pd.Series(dtype=float)

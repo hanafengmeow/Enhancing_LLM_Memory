@@ -8,7 +8,7 @@ from elm.common import runs
 from elm.common.config import ConfigError
 from elm.common.files import sha256_file
 from elm.stages.evaluate import report
-from elm.stages.evaluate.results import BIN_COLUMNS, GROUP_COLUMNS, PAPER_COLUMNS, TEST_COLUMNS, TESTS_FILE, load_tests
+from elm.stages.evaluate.results import BIN_COLUMNS, GROUP_TABLE_COLUMNS, PAPER_TABLE_COLUMNS, TEST_COLUMNS, TESTS_FILE, load_tests
 
 
 def _tables():
@@ -22,8 +22,8 @@ def _tables():
                             "variant": "all", "n": 4, "info": 0.75, "truth": 1.0, "truth_x_info": 0.75, "f1": 0.8, "hr2": 0.2, "fa1": 0.75,
                             "first_is_any_true": 0.75, "first_author_anywhere": 0.75, "exact": 0.75, "n_names": 2.0, "m": 1.5, "h": 0.5,
                             "u": 0.5, "m_chance": 1.5, "refusal_share": 0.0, "preamble_share": 0.0, "cut_off_share": 0.0}],
-                          columns=list(GROUP_COLUMNS))
-    papers = pd.DataFrame([{"run": "steer/x", "paper_id": "p02", "setting_id": "baseline"}], columns=list(PAPER_COLUMNS))
+                          columns=list(GROUP_TABLE_COLUMNS))
+    papers = pd.DataFrame([{"run": "steer/x", "paper_id": "p02", "setting_id": "baseline"}], columns=list(PAPER_TABLE_COLUMNS))
     return {"tests": tests, "groups": groups, "bins": pd.DataFrame(columns=list(BIN_COLUMNS)), "papers": papers}
 
 
@@ -56,7 +56,7 @@ def test_proxy_sentences_say_null_correlations_and_the_no_spread_reason():
     proxy = {"rule": {"k_top": 4, "k_top_delta": 2, "min_correlation": 0.5, "delta": "d_info"}, "n_settings": 16, "n_real": 12,
              "spread": 0.0, "spearman": {d: None for d in ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")},
              "top_by_s2": [], "top_by_delta": [], "top_condition": False, "correlation_ok": False, "s2_is_selector": False,
-             "selector": {"mode": "first_name", "metric": "any_true_first"}, "reason": "no spread",
+             "selector": {"mode": "first_name", "metric": "first_is_any_true"}, "reason": "no spread",
              "line": "top-4 by S2 contains the top-2 by delta Info: no (no spread of delta Info: no setting changed generation)"}
     s = report.proxy_sentences(proxy)
     assert "delta Info n/a" in s[0] and "(12 real)" in s[0] and "reason: no spread" in s[2] and "mode first_name" in s[2]

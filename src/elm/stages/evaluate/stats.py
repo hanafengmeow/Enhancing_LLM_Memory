@@ -3,7 +3,8 @@
 together, so papers that share an author are not counted as independent; the observed statistic counts,
 so p is never 0), a percentile bootstrap interval of the mean that resamples the same author blocks, the
 shares of papers helped and hurt, and the Spearman rank correlation of two paired series (the proxy
-check). Everything is seeded and runs in numpy.
+check). Everything is seeded and runs in numpy; the interval level comes from base.yaml evaluate.ci_level
+(no default here).
 """
 
 from __future__ import annotations
@@ -11,8 +12,6 @@ from __future__ import annotations
 import math
 
 import numpy as np
-
-CI_LEVEL = 0.95
 
 
 def _clean(d) -> np.ndarray:
@@ -67,24 +66,37 @@ def block_sums(d, blocks=None) -> tuple[np.ndarray, np.ndarray]:
     return np.bincount(inverse, weights=x, minlength=n), np.bincount(inverse, minlength=n).astype(float)
 
 
-def bootstrap_ci(d, n_boot: int, seed: int, level: float = CI_LEVEL, blocks=None) -> tuple[float, float]:
-    """The percentile interval of the mean difference over ``n_boot`` resamples of the blocks (the author
-    blocks of the split, ``blocks`` = one id per difference; the papers of a block are drawn together,
-    the mean is over the papers drawn). Without blocks the papers are resampled."""
-    sums, counts = block_sums(d, blocks)
-    if sums.size == 0:
-        return math.nan, math.nan
+def _resamples(n_units: int, n_boot: int, seed: int):
+    """The bootstrap draws in chunks of about 2 million indexes: arrays [k, n_units] of unit indexes drawn
+    with replacement (seeded: the same draws for the same seed and number of units)."""
     rng = np.random.default_rng(seed)
-    means = np.empty(n_boot)
-    chunk = max(1, min(n_boot, int(2_000_000 // max(1, sums.size))))
+    chunk = max(1, min(n_boot, int(2_000_000 // max(1, n_units))))
     done = 0
     while done < n_boot:
         k = min(chunk, n_boot - done)
-        idx = rng.integers(0, sums.size, size=(k, sums.size))
-        means[done:done + k] = sums[idx].sum(axis=1) / counts[idx].sum(axis=1)
+        yield rng.integers(0, n_units, size=(k, n_units))
         done += k
-    lo, hi = np.quantile(means, [(1 - level) / 2, 1 - (1 - level) / 2])
+
+
+def _interval(values: list[np.ndarray], level: float) -> tuple[float, float]:
+    """The two-sided percentile interval at ``level`` of the resampled values (NaN left out; NaN, NaN
+    without any)."""
+    x = np.concatenate(values) if values else np.empty(0)
+    x = x[~np.isnan(x)]
+    if x.size == 0:
+        return math.nan, math.nan
+    lo, hi = np.quantile(x, [(1 - level) / 2, 1 - (1 - level) / 2])
     return float(lo), float(hi)
+
+
+def bootstrap_ci(d, n_boot: int, seed: int, level: float, blocks=None) -> tuple[float, float]:
+    """The percentile interval at ``level`` of the mean difference over ``n_boot`` resamples of the blocks
+    (the author blocks of the split, ``blocks`` = one id per difference; the papers of a block are drawn
+    together, the mean is over the papers drawn). Without blocks the papers are resampled."""
+    sums, counts = block_sums(d, blocks)
+    if sums.size == 0:
+        return math.nan, math.nan
+    return _interval([sums[idx].sum(axis=1) / counts[idx].sum(axis=1) for idx in _resamples(sums.size, n_boot, seed)], level)
 
 
 def helped_hurt(d) -> tuple[float, float]:
