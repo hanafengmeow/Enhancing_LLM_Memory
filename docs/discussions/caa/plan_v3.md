@@ -376,7 +376,7 @@ pushes are also tried.
   10 controls by chance, and the smallest empirical p with 10 controls is 1/11.
 - **Screen B** (all tune papers): the top 16 cells with 20 random + 10 label-shuffled controls per method, -v for
   every real vector; the 4 position modes for the top 2 settings. The best real setting's effect must also exceed
-  the largest effect any control reached in any cell of screen B (the same random seeds in every cell, so the
+  the largest effect any of its own controls (section 1.6) reached in any cell of screen B (the same random seeds in every cell, so the
   per-seed maximum over cells is a selection-matched null; `require_above_bar`, enforced in screen B only);
   failure signatures (fixed now, each a reason to look, not an automatic rejection): +v does not exceed -v
   and the random controls; the true candidates rise no more than the false ones (relative change); gains on
@@ -427,8 +427,8 @@ pushes are also tried.
   the test part of every group, so a pooled "push every paper, no oracle" result (net gain and the share of papers
   hurt) is also reported. Build papers are never tested. The target-minus-control difference of every setting, with
   an author-block interval, overall, matched within citation bins and per bin, is in the evaluate run's
-  target_minus_control.csv. Open (2026-10-15): the excluded papers (a = 2) have no part in the split, so no steer
-  run pushes them and the pooled result lacks them; the evaluate run.json `pooled` says so.
+  target_minus_control.csv. The excluded papers (a = 2) have no part in the split, so no steer run pushes them
+  and the pooled result lacks them (user, 2026-10-15: kept so, plan 1.5); the evaluate run.json `pooled` says so.
 
 ## 9. Why the similar-title control is dropped (revision 2; decided by the user on 2026-10-14)
 
@@ -507,11 +507,11 @@ Decided on 2026-10-14 (third round, after the whole-codebase audit, docs/discuss
 label-shuffled controls without the real direction (1.6); the proxy check on the z ranking (7); sign flips per
 author block (8); the build pool's bin distances reported (6.1); batched results accepted only within the
 tolerances of base.yaml `batching` (the speed test, docs/runs/caa_v3.md).
-Still open (2026-10-15, from the audit's fixes): whether screen B's bar, like every cell statistic, counts only the
-controls a setting counts against (plan 1.6: every random direction and the shuffled vectors of its own method;
-the code does so now) or every control of the run (section 7's wording); whether the excluded papers (a = 2) get a
-test part so that the pooled result covers every paper (section 8); what the last scored name of a list holds (the
-";" before "et al." or the end-of-turn token: position 8 of 29 papers compares different tokens, audit LAB-M10).
+Decided on 2026-10-15 (user): screen B's bar, like every cell statistic, counts only the controls a setting counts
+against (every random direction and the shuffled vectors of its own method, section 1.6); the excluded papers (a = 2)
+get no test part, and the pooled result says which papers it covers (section 8).
+Still open (2026-10-15): what the last scored name of a list holds (the ";" before "et al." or the end-of-turn token:
+position 8 of 29 papers compares different tokens, audit LAB-M10).
 Still open: the tolerance values for the guards (prereg.md, after tuning); the proxy-check thresholds (0.5, top 4
 / top 2) if the user wants other numbers.
 

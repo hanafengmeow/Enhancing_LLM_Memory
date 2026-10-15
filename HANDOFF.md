@@ -6,9 +6,9 @@
   the cluster must pull first (submit.sh --sync does it).
 - The duplicate model blobs: the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs (62 GB; snapshots/ holds
   the real files).
-- Questions the audit's fixes left (plan_v3.md section 12): screen B's bar over a setting's own controls only (the
-  code does so) or every control; a test part for the excluded papers (a = 2); what the last scored name holds
-  (audit LAB-M10); the move of git_cli.py and publish.py into common/publishing/ (common/ has 11 files).
+- Open after the audit: what the last scored name holds (audit LAB-M10, plan_v3.md section 12); where git_cli.py and
+  publish.py go (common/ has 11 files; the user asked why not a cluster folder, 2026-10-15). Decided 2026-10-15: the
+  bar counts own controls only; the excluded papers get no test part (decisions.md).
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
