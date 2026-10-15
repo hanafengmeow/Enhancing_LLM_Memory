@@ -11,7 +11,7 @@ The three paths, each built by the stage code that runs it (no prompt is written
               coauthor x 4 orders) through stages/filter/measure/mc.py mc_tasks, read as Step 1 stores it
               (llm/scoring.letter_readout_batch, the top tokens Step 1 keeps: measure/run.option_defaults);
   answers     the open question as stages/filter/measure/run.py asks it (greedy, base.yaml model.max_new_tokens);
-  candidates  the texts the gap stage scores (stages/gap/candidates.candidate_texts of data/prepared/candidates.jsonl,
+  candidates  the texts the gap stage scores (stages/gap/results.candidate_texts of data/prepared/candidates.jsonl,
               with the first name the model wrote in its answer here, measure/run.open_row), with the prompt
               cache as the gap stage scores them, against the plain path (no cache, one text per pass).
 Batch 1 is the reference of letters and answers. Every other run passes or fails the checks of base.yaml batching;
@@ -102,7 +102,7 @@ def run_bench(model, tok, inputs: dict, batch_sizes, loaded=None) -> dict:
     from elm.llm.scoring import candidate_logprobs, letter_readout_batch
     from elm.stages.filter.measure.mc import letter_mass_floor, mc_tasks
     from elm.stages.filter.measure.run import open_row, option_defaults
-    from elm.stages.gap.candidates import candidate_texts
+    from elm.stages.gap.results import candidate_texts
 
     cfg, measure = load_config(), option_defaults()          # Step 1's own defaults (checked), the grid on top
     top_k = int(inputs["grid"].get("top_tokens") or measure["top_tokens"])

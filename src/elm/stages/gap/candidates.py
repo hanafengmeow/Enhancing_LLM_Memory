@@ -18,7 +18,7 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from ...authorship.names import FORMAT, LIST_CAP, first_name_text, format_list, scored_names
+from ...authorship.names import FORMAT, LIST_CAP
 from ...authorship.questions.open import PROMPT_FILE, open_messages
 from ...common import runs
 from ...common.config import load_config, prompt_path
@@ -26,23 +26,7 @@ from ...common.files import nan_to_none, read_jsonl_resume, sha256_file
 from ...llm.chat import render_chat
 from ...llm.loading import model_identity
 from ...llm.scoring import candidate_logprobs
-from .results import AUTHOR_FIRST_KIND, CANDIDATE_LOGP_FILE, CANDIDATES_MODE, LIST_KIND, OWN_FIRST_CANDIDATE, STAGE, TRUE_CANDIDATE
-
-
-def candidate_texts(row: dict, own_first_name: str | None) -> list[tuple[str, int, str, int]]:
-    """``(kind, candidate_index, text, n_scored)`` of every candidate of one paper: the lists in stored
-    order (the shared format, at most LIST_CAP names then "et al."; ``n_scored`` = the names that get a
-    span, ``names.scored_names``), the model's own first name (index -1) when it wrote one, then each
-    true author alone (kind ``author_first``, index = its position); the single names end with ";" when
-    the true list has more than one name (``names.first_name_text``, which also caps a name's words)."""
-    lists = row["lists"]
-    true = lists[TRUE_CANDIDATE]
-    out = [(LIST_KIND, i, format_list(names), len(scored_names(names))) for i, names in enumerate(lists)]
-    if own_first_name:
-        out.append((LIST_KIND, OWN_FIRST_CANDIDATE, first_name_text(own_first_name, true), 1))
-    out += [(AUTHOR_FIRST_KIND, j, first_name_text(format_list(names), true), 1)
-            for j, names in enumerate(row.get("author_first") or [])]
-    return out
+from .results import CANDIDATE_LOGP_FILE, CANDIDATES_MODE, STAGE, candidate_texts
 
 
 def candidate_row(paper_id: str, kind: str, index: int, text: str, score, n_scored: int) -> dict:

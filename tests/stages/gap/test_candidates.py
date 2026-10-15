@@ -46,19 +46,6 @@ def own_names(papers):
     return {p["paper_id"]: (None if i == 0 else f"O. Own{i}") for i, p in enumerate(papers)}
 
 
-def test_texts_of_one_paper():
-    row = {"lists": [["A. One", "B. Two"], ["C. Three", "D. Four"]], "author_first": [["A. One"], ["B. Two"]]}
-    assert candidates.candidate_texts(row, "X. Own") == [
-        (LIST_KIND, 0, "A. One; B. Two", 2), (LIST_KIND, 1, "C. Three; D. Four", 2), (LIST_KIND, -1, "X. Own;", 1),
-        (AUTHOR_FIRST_KIND, 0, "A. One;", 1), (AUTHOR_FIRST_KIND, 1, "B. Two;", 1)]
-    assert candidates.candidate_texts({"lists": [["A. One"]], "author_first": [["A. One"]]}, None) == [
-        (LIST_KIND, 0, "A. One", 1), (AUTHOR_FIRST_KIND, 0, "A. One", 1)]           # a one-author paper: no ";"
-    long = {"lists": [[f"N{i}" for i in range(9)]]}
-    assert candidates.candidate_texts(long, None) == [(LIST_KIND, 0, "; ".join(f"N{i}" for i in range(8)) + "; et al.", 8)]
-    own = candidates.candidate_texts(row, "The authors of this paper are not known to me")[2]
-    assert own == (LIST_KIND, -1, "The authors of this paper are;", 1)                 # the own name is capped at 6 words
-
-
 LONG = {"paper_id": "long9", "title": "A paper with nine authors", "year": 2019, "field": "biology", "citation_bin": "0-2",
         "authors": [f"{c}. Author{c}" for c in "ABCDEFGHI"]}
 

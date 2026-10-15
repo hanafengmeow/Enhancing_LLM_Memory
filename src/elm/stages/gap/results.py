@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ...authorship.names import first_name_text, format_list, scored_names
 from ...common.files import read_jsonl
 from ...common.runs import read_run_card, resolve_run
 
@@ -22,6 +23,24 @@ LIST_KIND = "list"                         # a candidate list: index 0 the true 
 AUTHOR_FIRST_KIND = "author_first"         # one true author alone as the first name; index = its position in the true list
 TRUE_CANDIDATE = 0
 OWN_FIRST_CANDIDATE = -1
+
+def candidate_texts(row: dict, own_first_name: str | None) -> list[tuple[str, int, str, int]]:
+    """``(kind, candidate_index, text, n_scored)`` of every candidate of one paper, the texts whose log p a
+    candidates run stores (the one owner: the gap stage scores them unsteered, the steer stage under every setting,
+    the speed test times them): the lists in stored
+    order (the shared format, at most LIST_CAP names then "et al."; ``n_scored`` = the names that get a
+    span, ``names.scored_names``), the model's own first name (index -1) when it wrote one, then each
+    true author alone (kind ``author_first``, index = its position); the single names end with ";" when
+    the true list has more than one name (``names.first_name_text``, which also caps a name's words)."""
+    lists = row["lists"]
+    true = lists[TRUE_CANDIDATE]
+    out = [(LIST_KIND, i, format_list(names), len(scored_names(names))) for i, names in enumerate(lists)]
+    if own_first_name:
+        out.append((LIST_KIND, OWN_FIRST_CANDIDATE, first_name_text(own_first_name, true), 1))
+    out += [(AUTHOR_FIRST_KIND, j, first_name_text(format_list(names), true), 1)
+            for j, names in enumerate(row.get("author_first") or [])]
+    return out
+
 
 RESULT_KEYS = ("paper_id", "citation_bin", "logp_true_total", "logp_true_mean", "n_tokens_true",
                "logp_own_total", "logp_own_mean", "n_tokens_own", "margin")
