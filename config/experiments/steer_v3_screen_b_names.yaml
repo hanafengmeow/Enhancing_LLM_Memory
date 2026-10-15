@@ -7,13 +7,13 @@
 # Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Size: 8 cells x (8 real + 13 controls) = 168 settings x about 250 tune targets x 0.3 s (10/8 speed) = about
 # 3.5 h plus the model load: about 3-4 GPU hours, instead of about 30 for the whole screen B grid on all tune papers.
-# Its summary ranks the settings by any_true_first (the S3 ranking, read next to S2's); nothing continues this run.
+# Its summary ranks the settings by first_is_any_true (the S3 ranking, read next to S2's); nothing continues this run.
 description: >
   Screen B, first-name generation: the first name generated (10 tokens, greedy) under every eligible setting of
   the 8 best cells of the screen B score run (grid.top_cells; cells ranked by their best z within the cell, no
   bar), each at its own position, plus 7 random directions per cell and 3 label-shuffled vectors per cell and
   method, on the tune targets; the effects, z and the keep rule (every eligible setting, ranked by
-  any_true_first) on those targets.
+  first_is_any_true) on those targets.
 stage: steer
 model: qwen3-32b
 tag: v3_screen_b_names            # -> data/runs/steer/<date>_qwen3-32b_v3_screen_b_names/
@@ -30,4 +30,4 @@ grid:
   n_random_controls: 7
   n_shuffled_controls: 3
   batch_size: 32
-  keep: {metric: any_true_first, top_cells: null, top_settings: null}   # every eligible setting, ranked by any_true_first: the S3 ranking
+  keep: {metric: first_is_any_true, top_cells: null, top_settings: null}   # every eligible setting, ranked by first_is_any_true: the S3 ranking

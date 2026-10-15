@@ -1,37 +1,34 @@
-"""What a steer run (Step 3; plan v3 steps 5-8) leaves for the later stages: its modes, file names, columns,
-the baseline setting id (owned here and nowhere else) and the loaders.
-
-A run has one mode: ``score`` (the fast score: candidate log p under every setting, written in shards
-``scores/<shard>.jsonl``, one per layer and position plus ``baseline.jsonl``, with ``scores/index.json``),
-``first_name`` (the first name generated, first_names.jsonl) or ``answers`` (full answers with the metric
-panel, answers.jsonl). grid.json lists every setting of the run (settings.py); summary_<mode>.csv the
-effects per setting on the TARGET papers (the selection table), summary_<mode>_by_group.csv the same per
-group (target, guard, control), summary_<mode>_sign.csv every +v setting next to its -v, and
-kept_settings.json what the run's keep rule kept for the next run.
-
-A screen writes millions of score rows (about 11 GB), so the score loaders stream shard by shard:
-``iter_scores`` yields the rows, ``score_effects`` / ``score_effects_by_group`` the per-setting
-aggregates without holding the rows.
+"""What a steer run (Step 3; plan v3 steps 5-8) leaves for the later stages: its modes, files, columns, the
+kinds of settings, the rule of a setting's own controls, the baseline setting id (owned here only), the loaders.
+A run has one mode: ``score`` (candidate log p under every setting, in shards ``scores/<shard>.jsonl`` with
+``scores/index.json``), ``first_name`` (first_names.jsonl) or ``answers`` (answers.jsonl, a re-run of the cut-off
+answers in its ``_rerun`` columns). The per-setting aggregates of any mode stream file by file without holding
+the rows (one accumulator, ``accumulate_effects``: a screen writes about 11 GB). No torch here: the evaluate stage
+reads these tables on a laptop. The README of the stage explains every file and column.
 """
 
 from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import pandas as pd
 
-from ...authorship.metrics.panel import PANEL_KEYS
-from ...common.files import read_jsonl
+from ...authorship.metrics.margins import MARGIN_KEYS
+from ...authorship.metrics.panel import PANEL_KEYS, PANEL_METRICS
+from ...common.files import iter_jsonl_resume
 from ...common.runs import read_run_card, resolve_run
+from ..vectors.results import REAL, SHUFFLED
 
 STAGE = "steer"
 BASELINE = "baseline"                 # the setting_id of the unsteered condition, run inside every job
 
 MODES = ("score", "first_name", "answers")
 SCORE, FIRST_NAME, ANSWERS = MODES
+FIRST_NAME_METRICS = ("first_is_any_true", "fa1")     # the panel's names (authorship/metrics/panel.py) for a first name
+METRICS = {SCORE: MARGIN_KEYS, FIRST_NAME: FIRST_NAME_METRICS, ANSWERS: PANEL_METRICS}   # what each mode measures
 
 GRID_FILE = "grid.json"
 SCORES_DIR = "scores"                 # the score path: scores/<shard>.jsonl, one shard per layer and position
@@ -42,12 +39,25 @@ SCORES_INDEX = f"{SCORES_DIR}/{SCORES_INDEX_FILE}"
 FIRST_NAMES_FILE = "first_names.jsonl"
 ANSWERS_FILE = "answers.jsonl"
 KEPT_FILE = "kept_settings.json"
+CUT_OFF_FILE = "cut_off_by_team_size.csv"
 ROW_FILES = {SCORE: SCORES_DIR, FIRST_NAME: FIRST_NAMES_FILE, ANSWERS: ANSWERS_FILE}
+# The short name of each position mode of llm/hooks.POSITION_MODES (the same keys: tests/stages/steer/test_results.py;
+# imported from there it would bring torch into this module).
 POSITION_SHORT = {"p1_and_generated": "p1gen", "assistant_turn": "turn", "generated_only": "gen", "all": "all"}
 
+RANDOM = "random"                     # a control drawn from its seed at run time (settings.random_direction)
+KINDS = (REAL, RANDOM, SHUFFLED)      # what a setting pushes: a real vector, a random direction, a label-shuffled vector
+CONTROL_KINDS = (RANDOM, SHUFFLED)
 SETTING_KEYS = ("setting_id", "kind", "method", "aggregation", "seed", "layer", "alpha", "position", "sign")
 SIGNS = (1, -1)                       # the values of ``sign``: +v, and -v (the sign control of the same +v setting)
 PLUS, MINUS = SIGNS
+
+
+def own_controls(settings: pd.DataFrame, method: str) -> pd.Series:
+    """The rows of ``settings`` (a table with ``kind`` and ``method``: grid.json, a summary) a setting of ``method``
+    counts against (plan v3 section 1.6): every random direction and the label-shuffled vectors of its own method
+    only (never c2's for c1). The caller narrows them to the cell (``cell_name``) or takes the run (the bar)."""
+    return settings["kind"].eq(RANDOM) | (settings["kind"].eq(SHUFFLED) & settings["method"].eq(method))
 
 
 def rank_among_controls(effect: float, controls) -> float:
@@ -68,37 +78,39 @@ def cell_name(layer: int, alpha: float, position: str) -> str:
     """``L28-a0.08-p1gen``: a cell (layer, alpha, position) as a short name, the tail of its settings' ids
     (settings.py); the evaluate stage names a setting's cell with it (its controls are the cell's)."""
     return f"L{int(layer)}-a{alpha_label(alpha)}-{POSITION_SHORT[position]}"
-SCORE_KEYS = ("paper_id", "setting_id", "logp_true_per_position", "margin_pos1", "margin_all", "margin_any_first",
-              "own_margin", "candidate_logp", "author_first_logp", "own_logp", "n_fallback", "batch_id")
+
+
+RERUN_SUFFIX = "_rerun"               # the re-run of an answer cut at the token limit (grid.rerun_cut_off: its budget)
+SCORE_KEYS = ("paper_id", "setting_id", "logp_true_per_position", *MARGIN_KEYS, "candidate_logp", "author_first_logp",
+              "own_logp", "n_fallback", "batch_id")
 INDEX_KEYS = ("shard", "file", "layer", "position", "n_rows", "bytes", "sha256")
-RERUN_KEYS = ("generated_text_160", "cut_off_160")      # the 160-token re-run of a cut-off answer (generate.py)
-ANSWER_KEYS = ("paper_id", "setting_id", "generated_text", "finish_reason", "n_tokens", *RERUN_KEYS, *PANEL_KEYS, "batch_id")
-FIRST_NAME_KEYS = ("paper_id", "setting_id", "first_name", "fa1", "any_true_first", "batch_id")
-STATS_COLUMNS = ("setting_id", "metric", "n", "mean", "effect")      # the per-setting aggregates of score_effects
+ANSWER_TEXT_KEYS = ("generated_text", "finish_reason", "n_tokens")
+RERUN_KEYS = tuple(f"{k}{RERUN_SUFFIX}" for k in (*ANSWER_TEXT_KEYS, *PANEL_KEYS))   # the re-run's answer and panel
+ANSWER_KEYS = ("paper_id", "setting_id", *ANSWER_TEXT_KEYS, *PANEL_KEYS, *RERUN_KEYS, "batch_id")
+FIRST_NAME_KEYS = ("paper_id", "setting_id", "first_name", *FIRST_NAME_METRICS, "batch_id")
+STATS_COLUMNS = ("setting_id", "metric", "n", "mean", "effect")      # the per-setting aggregates of accumulate_effects
 CELL_COLUMNS = ("z_cell", "z_pooled", "rank_in_cell", "n_controls_in_cell", "beats_all_controls", "bar", "above_bar")
 SUMMARY_COLUMNS = (*SETTING_KEYS, "eligible", "metric", "n", "mean", "effect", *CELL_COLUMNS, "control_z_cell")
 GROUP_SUMMARY_COLUMNS = ("group", *SETTING_KEYS, "eligible", "metric", "n", "mean", "effect", *CELL_COLUMNS)
 SIGN_COLUMNS = (*SETTING_KEYS, "metric", "n", "effect_plus", "effect_minus", "difference", "minus_setting_id")
+CUT_OFF_COLUMNS = ("setting_id", "group", "n_authors", "n", "n_cut_off", "cut_off_share", "n_rerun", "n_cut_off_rerun")
 
 
 def summary_file(mode: str) -> str:
-    """The selection table: effects on the target papers."""
-    return f"summary_{mode}.csv"
+    return f"summary_{mode}.csv"                # the selection table: effects on the target papers
 
 
 def summary_by_group_file(mode: str) -> str:
-    """The same per group (target, guard, control)."""
-    return f"summary_{mode}_by_group.csv"
+    return f"summary_{mode}_by_group.csv"       # the same per group (target, guard, control)
 
 
 def sign_file(mode: str) -> str:
-    """Every +v setting next to its -v (the sign control), on the target papers."""
-    return f"summary_{mode}_sign.csv"
+    return f"summary_{mode}_sign.csv"           # every +v setting next to its -v (the sign control), on targets
 
 
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
 WRITTEN_COLUMNS = {GRID_FILE: SETTING_KEYS, SCORES_SHARD: SCORE_KEYS, SCORES_INDEX: INDEX_KEYS, FIRST_NAMES_FILE: FIRST_NAME_KEYS,
-                   ANSWERS_FILE: ANSWER_KEYS, summary_file("<mode>"): SUMMARY_COLUMNS,
+                   ANSWERS_FILE: ANSWER_KEYS, summary_file("<mode>"): SUMMARY_COLUMNS, CUT_OFF_FILE: CUT_OFF_COLUMNS,
                    summary_by_group_file("<mode>"): GROUP_SUMMARY_COLUMNS, sign_file("<mode>"): SIGN_COLUMNS}
 
 
@@ -110,9 +122,7 @@ def load_grid(run: str | Path) -> list[dict]:
 def load_rows(run: str | Path, mode: str) -> pd.DataFrame:
     """The rows of a mode as a table (one row per paper and setting); empty when nothing was written.
     Score mode reads every shard: only for small runs (a smoke test); a screen uses the streaming loaders."""
-    if mode == SCORE:
-        return load_scores(run)
-    rows = read_jsonl(resolve_run(run) / ROW_FILES[mode])
+    rows = list(iter_scores(run)) if mode == SCORE else list(iter_jsonl_resume(resolve_run(run) / ROW_FILES[mode]))
     return pd.DataFrame(rows) if rows else pd.DataFrame()
 
 
@@ -136,16 +146,33 @@ def load_sign_table(run: str | Path, mode: str) -> pd.DataFrame:
     return pd.read_csv(resolve_run(run) / sign_file(mode))
 
 
+def load_cut_offs(run: str | Path) -> pd.DataFrame:
+    """cut_off_by_team_size.csv of an answers run (CUT_OFF_COLUMNS)."""
+    return pd.read_csv(resolve_run(run) / CUT_OFF_FILE)
+
+
 def load_kept_settings(run: str | Path) -> dict:
-    """kept_settings.json: ``{"mode", "metric", "rule", "settings": [setting dicts + rank, effect, band]}``
-    (written by report.py)."""
+    """kept_settings.json (keep.keep_settings): ``mode``, ``metric``, ``rule``, ``bar`` (per method), ``settings``."""
     return json.loads((resolve_run(run) / KEPT_FILE).read_text(encoding="utf-8"))
+
+
+def _setting(run: str | Path, key: str):
+    return ((read_run_card(resolve_run(run)) or {}).get("settings") or {}).get(key)
 
 
 def load_from_run(run: str | Path) -> str | None:
     """The run this one continued (the ``from_run`` of its settings: the screen whose kept settings it took), or None."""
-    card = read_run_card(resolve_run(run)) or {}
-    return (card.get("settings") or {}).get("from_run") or None
+    return _setting(run, "from_run") or None
+
+
+def load_vectors_runs(run: str | Path) -> list[str]:
+    """The vectors runs whose vectors the run pushed (its settings' ``vectors_runs``, as named)."""
+    return list(_setting(run, "vectors_runs") or [])
+
+
+def load_split_sha256(run: str | Path) -> str | None:
+    """The sha256 of the split.csv the run took its papers from (its settings), or None."""
+    return _setting(run, "split_sha256")
 
 
 def run_mode(run: str | Path) -> str:
@@ -181,49 +208,23 @@ def list_shards(run: str | Path) -> list[Path]:
     return sorted(d.glob(f"*{SHARD_SUFFIX}"), key=lambda p: (p.stem != BASELINE, p.name))
 
 
-def iter_shard(path: str | Path, repair: bool = False) -> Iterator[dict]:
-    """The rows of one shard, streamed. A torn last line (the run was killed in the middle of a write: no
-    newline) is left out with a note; with ``repair`` it is also cut off the file, so the next append starts
-    on a clean line and that row is redone (the writer's resume; a finished run is never repaired). A broken
-    line elsewhere is corruption and raises."""
-    path = Path(path)
-    if not path.exists():
-        return
-    keep = 0
-    with open(path, "rb") as f:
-        for line in f:
-            if not line.endswith(b"\n"):
-                break                                   # the torn tail
-            keep += len(line)
-            if line.strip():
-                try:
-                    yield json.loads(line)
-                except json.JSONDecodeError as e:
-                    raise ValueError(f"{path}: a line is not valid JSON: {e}") from None
-    size = path.stat().st_size
-    if keep < size:
-        print(f"[scores] {path.name}: a torn last line ({size - keep} bytes) is left out" + ("; cut off the file" if repair else ""))
-        if repair:
-            with open(path, "r+b") as f:
-                f.truncate(keep)
-
-
 def iter_scores(run: str | Path) -> Iterator[dict]:
-    """Every score row of a run, shard by shard (the baseline shard first)."""
+    """Every score row of a run, shard by shard (the baseline shard first; a torn last line left out)."""
     for shard in list_shards(run):
-        yield from iter_shard(shard)
+        yield from iter_jsonl_resume(shard)
 
 
 def load_scores(run: str | Path) -> pd.DataFrame:
     """All score rows as one table: only for small runs; a screen streams (iter_scores, score_effects)."""
-    rows = list(iter_scores(run))
-    return pd.DataFrame(rows) if rows else pd.DataFrame()
+    return load_rows(run, SCORE)
 
 
 def load_scores_index(run: str | Path) -> dict:
     """scores/index.json: ``{"n_rows", "n_shards", "columns", "shards": [INDEX_KEYS dicts]}``."""
     return json.loads((scores_dir(run) / SCORES_INDEX_FILE).read_text(encoding="utf-8"))
 
+
+# ── the per-setting aggregates ───────────────────────────────────────────────
 
 def _num(v) -> float:
     if v is None or isinstance(v, bool):
@@ -234,20 +235,23 @@ def _num(v) -> float:
         return math.nan
 
 
-def _accumulate(run: str | Path, metrics, group_of: dict[str, str] | None) -> dict[str, pd.DataFrame]:
-    """``{group: STATS_COLUMNS table}`` from the shards in one pass (``group_of`` = paper -> group; None =
-    every paper in the group ``""``). See ``score_effects`` for the numbers."""
+def accumulate_effects(baseline: Iterable[dict], parts: Iterable[Iterable[dict]], metrics,
+                       group_of: dict[str, str] | None = None) -> dict[str, pd.DataFrame]:
+    """``{group: STATS_COLUMNS}`` in one pass: ``baseline`` = the unsteered rows, ``parts`` = all rows (a score
+    shard each, or one rows file; a (paper, setting) repeated in a part counts once), ``group_of`` = paper -> group
+    (None: one group ``""``). ``n`` = papers with the metric under the setting and the baseline, ``mean`` = its mean
+    under the setting, ``effect`` = the paired mean difference (0 for the baseline); only the sums are held."""
     metrics = list(metrics)
     base: dict[str, dict[str, float]] = {}
-    for r in iter_shard(shard_file(run, BASELINE)):
+    for r in baseline:
         pid = r["paper_id"]
         if (group_of is None or pid in group_of) and pid not in base:
             base[pid] = {m: _num(r.get(m)) for m in metrics}
     acc: dict[tuple[str, str, str], list] = {}        # (group, setting, metric) -> [sum of differences, n pairs, sum, n]
     present: set[str] = set()
-    for shard in list_shards(run):
+    for part in parts:
         seen: set[tuple[str, str]] = set()
-        for r in iter_shard(shard):
+        for r in part:
             pid, sid = r["paper_id"], r["setting_id"]
             if (group_of is not None and pid not in group_of) or (pid, sid) in seen:
                 continue
@@ -263,9 +267,7 @@ def _accumulate(run: str | Path, metrics, group_of: dict[str, str] | None) -> di
                     continue
                 a[2] += v
                 a[3] += 1
-                if sid == BASELINE:
-                    continue
-                b = base.get(pid, {}).get(m, math.nan)
+                b = base.get(pid, {}).get(m, math.nan) if sid != BASELINE else math.nan
                 if not math.isnan(b):
                     a[0] += v - b
                     a[1] += 1
@@ -278,18 +280,21 @@ def _accumulate(run: str | Path, metrics, group_of: dict[str, str] | None) -> di
     return {g: pd.DataFrame(rows, columns=list(STATS_COLUMNS)) for g, rows in out.items()}
 
 
+def effects_by_group(run: str | Path, mode: str, metrics, groups: dict[str, str]) -> dict[str, pd.DataFrame]:
+    """``accumulate_effects`` of a run's rows for the papers of ``groups`` (paper -> group): the score shards one
+    at a time (the baseline shard read first), or the mode's rows file twice (its baseline rows, then all)."""
+    if mode == SCORE:
+        return accumulate_effects(iter_jsonl_resume(shard_file(run, BASELINE)), (iter_jsonl_resume(f) for f in list_shards(run)),
+                                  metrics, dict(groups))
+    f = resolve_run(run) / ROW_FILES[mode]
+    return accumulate_effects((r for r in iter_jsonl_resume(f) if r["setting_id"] == BASELINE), [iter_jsonl_resume(f)],
+                              metrics, dict(groups))
+
+
 def score_effects(run: str | Path, metrics, paper_ids=None) -> pd.DataFrame:
-    """Per setting and metric (STATS_COLUMNS) from the shards, one shard at a time, nothing else held:
-    ``n`` = papers with the metric under both the setting and the baseline (the baseline row: papers with
-    the metric), ``mean`` = the metric's mean under the setting, ``effect`` = the mean over papers of
-    (under the setting - under the baseline), paired (0 for the baseline, NaN without a pair). Only the
-    papers in ``paper_ids`` when given; a paper repeated under a setting counts once; a metric no row
-    carries is left out. The same numbers as report.stats_from_rows on one table."""
+    """Per setting and metric (STATS_COLUMNS) of a score run, streamed (``accumulate_effects``); only the papers
+    in ``paper_ids`` when given (the proxy check reads the score run on the papers of its answers run)."""
     group_of = None if paper_ids is None else {pid: "" for pid in paper_ids}
-    return _accumulate(run, metrics, group_of).get("", pd.DataFrame(columns=list(STATS_COLUMNS)))
-
-
-def score_effects_by_group(run: str | Path, metrics, groups: dict[str, str]) -> dict[str, pd.DataFrame]:
-    """``{group: STATS_COLUMNS table}`` for the papers of ``groups`` (paper -> group), the same numbers as
-    ``score_effects`` on each group's papers, from one pass over the shards."""
-    return _accumulate(run, metrics, dict(groups))
+    parts = (iter_jsonl_resume(f) for f in list_shards(run))
+    return accumulate_effects(iter_jsonl_resume(shard_file(run, BASELINE)), parts, metrics, group_of).get(
+        "", pd.DataFrame(columns=list(STATS_COLUMNS)))

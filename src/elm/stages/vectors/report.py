@@ -8,13 +8,14 @@ from pathlib import Path
 import pandas as pd
 
 from ...common import runs
+from .checks import COSINE_LAYERS
 from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, MANIFEST_COLUMNS, MANIFEST_FILE, REAL, STATES_FILE,
                       TYPICAL_NORM_FILE)
 
 COLUMN_MEANINGS = {
-    MANIFEST_FILE: "one vector file and one layer: `file`, `method`, `aggregation`, `kind` (real / shuffled), `seed`, `n_papers`, `layer`, `natural_norm` (the vector's length at that layer before it was scaled to 1)",
+    MANIFEST_FILE: "one vector file and one layer: `file`, `method`, `aggregation`, `kind` (real / shuffled), `seed`, `n_papers`, `layer`, `natural_norm` (the vector's length at that layer before it was scaled to 1; a shuffled vector's after its real component was removed)",
     TYPICAL_NORM_FILE: "one layer: `typical_norm` (median hidden-state norm at the last prompt token and the generated positions, pooled: the unit of alpha), `last_prompt`, `generated`, `n_papers`, `n_positions`",
-    CHECKS_FILE: "one check at one layer: `check` (split_half / separation / cosine_aggregations / cosine_methods), `method`, `aggregation`, `kind`, `seed`, `subset`, `layer`, `value`, `n`, `other`",
+    CHECKS_FILE: "one check at one layer: `check` (split_half / separation / cosine_aggregations / cosine_methods / cosine_top_bins / cosine_shuffled_real / cosine_layers), `method`, `aggregation`, `kind`, `seed`, `subset`, `layer`, `value`, `n`, `other`",
     BUILD_FALSE_LISTS_FILE: "one build paper: `paper_id`, `lists` (the false lists of its texts, shared format), `sources` (the papers they are the teams of), `bin_window`, `over_cap`, `et_al_mismatch` (how the real_team rule had to stretch), `pool_fallback` (`dev` when a list came from the build + tune pool because the build pool ran dry; see `run.json` -> `settings.negatives` for where the lists come from)",
 }
 
@@ -42,9 +43,12 @@ def _norm_table(manifest: pd.DataFrame) -> str:
 
 
 def _check_summary(checks: pd.DataFrame) -> str:
+    """Mean / min / max over layers (and seeds) per check; the cross-layer cosines in one line per vector kind."""
     if checks is None or checks.empty:
         return "(no checks)"
-    g = checks.groupby(["check", "aggregation", "kind", "subset", "other"], dropna=False)["value"].agg(["mean", "min", "max"])
+    t = checks.copy()
+    t["other"] = t["other"].where(t["check"] != COSINE_LAYERS, "next layer")
+    g = t.groupby(["check", "aggregation", "kind", "subset", "other"], dropna=False)["value"].agg(["mean", "min", "max"])
     return g.round(3).to_string()
 
 
@@ -56,7 +60,7 @@ def write_readme(run_dir: str | Path, card: dict, manifest: pd.DataFrame, typica
     vectors = sorted(manifest["file"].unique()) if not manifest.empty else []
     lines = [f"# Run `{card['run_id']}` -- Step 2: steering vectors of method `{method}`", "",
              "Written by the code (`elm.stages.vectors.report`). Settings and upstream runs are in `run.json`; how the",
-             "method reads its states: `src/elm/stages/vectors/methods/`; the aggregations: `methods/aggregation.py`;",
+             "method reads its states: `src/elm/stages/vectors/methods/`; the aggregations and the shuffled controls: `aggregation.py`;",
              "the checks: `checks.py`. Every column is defined in `src/elm/stages/vectors/README.md` (Metrics).", "",
              "## Result in 3 sentences", ""] + [f"{i}. {s}" for i, s in enumerate(card.get("result_sentences", []), 1)] + ["",
              "## Files", "", "| File | One row is |", "|------|------------|", *files,
@@ -77,13 +81,15 @@ def write_readme(run_dir: str | Path, card: dict, manifest: pd.DataFrame, typica
 def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd.DataFrame | None, checks: pd.DataFrame | None,
            diffs_file: str, n_build: int, n_tune: int, n_skipped: int, n_fallback: int, wmean_info: dict | None,
            negatives: str = "", leakage: float = float("nan"), n_held_out: int = 0, n_short_lists: int = 0,
-           n_papers: int | None = None, n_pool_fallback: int = 0, lists_per_paper: dict[str, int] | None = None) -> dict:
+           n_papers: int | None = None, n_pool_fallback: int = 0, lists_per_paper: dict[str, int] | None = None,
+           bin_distance: dict | None = None) -> dict:
     """The run card (status complete, the counts, where the false lists came from (``negatives``), the
     leakage share of the build texts over the ``n_held_out`` tune and test papers, the build papers with
     fewer false lists than usual, three sentences) and README.md. ``n_build``: the build targets;
     ``n_papers``: those with at least one false list, the papers behind every vector (default: the
     manifest's `n_papers`, or ``n_build`` without a vector); ``n_pool_fallback``: build papers with a list
-    from the build + tune pool; ``lists_per_paper``: how many build papers have 0, 1, 2, 3 false lists."""
+    from the build + tune pool; ``lists_per_paper``: how many build papers have 0, 1, 2, 3 false lists;
+    ``bin_distance``: negatives.bin_distance_summary (run.json ``false_list_bin_distance``)."""
     if n_papers is None:
         n_papers = int(manifest["n_papers"].max()) if not manifest.empty else n_build
     n_papers = int(n_papers)
@@ -99,13 +105,16 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
             if leakage == leakage else "leakage share of the build texts unknown (no tune or test papers)")
     source = {"build_pool": "false lists drawn from the build part only", "measure_items": "false lists of the team items"}.get(negatives, negatives)
     dev = f"{n_pool_fallback} with a list from the build + tune pool"
+    distance = bin_distance or {}
+    far = (f" The false lists lie on average {distance['mean']:.2f} citation bins from their paper's own bin (at most "
+           f"{distance['max']}; lists per distance {distance['counts']})." if distance.get("mean") is not None else "")
     one_line = (f"method {method}: {len(real)} aggregations + {n_shuffled} shuffled from {n_papers} of {n_build} build papers"
                 f" ({n_skipped} without false lists, {dev}; {source}; {leak}); mean natural norm {mean_norm.mean():.2f}.{sh}"
                 if len(mean_norm) else f"method {method}: no vectors ({n_build} build papers)")
     sentences = [f"Vectors of method `{method}` were built from {n_papers} of {n_build} build papers ({n_skipped} skipped without "
                  f"false lists, {n_short_lists} with fewer than usual, {dev}, {n_fallback} tokenisation fallbacks): aggregations "
                  f"{real} plus {n_shuffled} label-shuffled controls, every vector stored at unit length with its natural norm in manifest.csv.",
-                 f"The {source} ({negatives}) are recorded in {BUILD_FALSE_LISTS_FILE}; {leak}. "
+                 f"The {source} ({negatives}) are recorded in {BUILD_FALSE_LISTS_FILE}; {leak}.{far} "
                  + (f"wmean used tau {wmean_info.get('tau')} (effective papers {wmean_info.get('n_eff', float('nan')):.1f}, "
                     f"{wmean_info.get('n_missing')} without a margin)." if wmean_info else "No wmean vector was built."),
                  f"States of {n_tune} tune papers (on their team items' lists) were kept for the separation check.{sh}"]
@@ -113,6 +122,6 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
                                leakage_share_build_texts=None if leakage != leakage else float(leakage), n_held_out_papers=int(n_held_out),
                                n_build_short_lists=int(n_short_lists), n_pool_fallback=int(n_pool_fallback),
                                lists_per_paper={str(k): int(v) for k, v in (lists_per_paper or {}).items()},
-                               one_line_result=one_line, result_sentences=sentences)
+                               false_list_bin_distance=distance or None, one_line_result=one_line, result_sentences=sentences)
     write_readme(run_dir, card, manifest, typical, checks, method, diffs_file, n_build, n_tune, n_papers)
     return card

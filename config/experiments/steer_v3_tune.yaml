@@ -9,7 +9,7 @@
 description: >
   Tune: full greedy answers (96 tokens) with the metric panel for the 3 settings kept by screen B, their -v,
   the baseline, 5 random directions and 5 label-shuffled vectors per cell, on all tune targets, guards and
-  controls; the papers cut at 96 tokens are answered again with 160 (generated_text_160, cut_off_160).
+  controls; the papers cut at 96 tokens are answered again with 160 (the _rerun columns of answers.jsonl).
 stage: steer
 model: qwen3-32b
 tag: v3_tune
@@ -26,5 +26,5 @@ grid:
   n_random_controls: 5
   n_shuffled_controls: 5
   batch_size: 16
-  rerun_cut_off: 160                  # the cut-off answers again with this budget (plan v3 section 8)
+  rerun_cut_off: 160                  # the cut-off answers again with this budget of new tokens (plan v3 section 8; base.yaml: null)
   keep: {metric: info, top_cells: null, top_settings: null}

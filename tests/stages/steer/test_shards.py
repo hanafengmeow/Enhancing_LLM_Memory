@@ -3,8 +3,8 @@ with row counts and sha256, and the resume: the pairs already written, a torn la
 
 import json
 
-from elm.common.files import sha256_file
-from elm.stages.steer.results import BASELINE, SCORES_INDEX_FILE, iter_shard, list_shards, load_scores_index, scores_dir
+from elm.common.files import iter_jsonl_resume, sha256_file
+from elm.stages.steer.results import BASELINE, SCORES_INDEX_FILE, list_shards, load_scores_index, scores_dir
 from elm.stages.steer.settings import Setting
 from elm.stages.steer.shards import ScoreStore
 
@@ -24,8 +24,8 @@ def test_rows_go_to_the_shard_of_their_layer_and_position(tmp_dir):
     assert store.meta["baseline"] == (-1, "none") and store.meta["L2_all"] == (2, "all")
     store.append([_row("p", BASELINE), _row("p", A.setting_id), _row("p", B.setting_id), _row("p", C.setting_id, float("nan"))])
     assert [p.name for p in list_shards(tmp_dir)] == ["baseline.jsonl", "L2_all.jsonl", "L2_p1gen.jsonl"]
-    assert [r["setting_id"] for r in iter_shard(scores_dir(tmp_dir) / "L2_p1gen.jsonl")] == [A.setting_id, B.setting_id]
-    assert next(iter_shard(scores_dir(tmp_dir) / "L2_all.jsonl"))["margin_all"] is None          # NaN written as null
+    assert [r["setting_id"] for r in iter_jsonl_resume(scores_dir(tmp_dir) / "L2_p1gen.jsonl")] == [A.setting_id, B.setting_id]
+    assert next(iter_jsonl_resume(scores_dir(tmp_dir) / "L2_all.jsonl"))["margin_all"] is None          # NaN written as null
     assert store.done() == {("p", BASELINE), ("p", A.setting_id), ("p", B.setting_id), ("p", C.setting_id)}
     assert ScoreStore(tmp_dir, []).done() == {("p", BASELINE), ("p", A.setting_id), ("p", B.setting_id), ("p", C.setting_id)}
 
@@ -57,5 +57,5 @@ def test_resume_after_a_torn_last_line(tmp_dir, capsys):
     assert ("r", A.setting_id) not in done and ("q", A.setting_id) in done and len(done) == 4
     assert shard.read_bytes() == clean and "torn last line" in capsys.readouterr().out
     store.append([_row("r", A.setting_id)])                                                      # the redone row lands on a clean line
-    assert [r["paper_id"] for r in iter_shard(shard)] == ["p", "q", "r"] and ("r", A.setting_id) in store.done()
+    assert [r["paper_id"] for r in iter_jsonl_resume(shard)] == ["p", "q", "r"] and ("r", A.setting_id) in store.done()
     assert store.write_index()["n_rows"] == 5

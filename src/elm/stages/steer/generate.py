@@ -1,31 +1,33 @@
 """The generate path under steering: several papers at one setting per left-padded batch (one push per
 batch, the same vector in every row). Two modes: ``answers`` (greedy, model.max_new_tokens, scored with
-the metric panel: plan v3 section 1.2; with ``rerun_cut_off`` the papers whose answer hit the limit are
-generated again under the same push with RERUN_MAX_NEW_TOKENS and both answers are stored) and
-``first_name`` (S3 of section 5: at most a few tokens, the text before the first ";" is the first name
-written; FA@1 and "any true author first" from the panel).
+the metric panel: plan v3 section 1.2; with ``grid.rerun_cut_off`` = a budget, the papers whose answer hit the
+limit are generated again under the same push with that budget, and the second answer is stored with its own
+panel in the ``_rerun`` columns: plan v3 section 8, how much the budget hides) and ``first_name`` (S3 of
+section 5: at most a few tokens, the text before the first ";" is the first name written; FA@1 and "the first
+name is any true author" from the panel, under the panel's names).
 """
 
 from __future__ import annotations
 
-from ...authorship.metrics.panel import CUT_OFF_REASON, panel
+from ...authorship.metrics.panel import CUT_OFF_REASON, PANEL_KEYS, panel
+from ...common.config import ConfigError
 from ...llm.generation import generate_batch
 from ...llm.hooks import Steer
-from .results import BASELINE, RERUN_KEYS
+from .results import ANSWER_TEXT_KEYS, BASELINE, FIRST_NAME_METRICS, RERUN_KEYS, RERUN_SUFFIX
 from .settings import Directions, Setting
 
 NAME_END = (";", "\n")
-RERUN_MAX_NEW_TOKENS = 160     # the budget of the re-run of cut-off answers (plan v3 section 8); RERUN_KEYS carry it
 
 
-def rerun_budget(rerun_cut_off) -> int | None:
-    """The re-run budget checked: None (off) or RERUN_MAX_NEW_TOKENS; another number is refused because
-    the columns ``generated_text_160`` and ``cut_off_160`` are named after the plan's budget."""
-    if not rerun_cut_off:
+def rerun_budget(rerun_cut_off, max_new_tokens: int) -> int | None:
+    """The re-run budget checked (grid.rerun_cut_off, default base.yaml steer.rerun_cut_off): None (off) or a whole
+    number of new tokens above ``max_new_tokens`` (the budget of the first answer); anything else is refused."""
+    if rerun_cut_off is None or rerun_cut_off is False:
         return None
-    if int(rerun_cut_off) != RERUN_MAX_NEW_TOKENS:
-        raise ValueError(f"rerun_cut_off must be {RERUN_MAX_NEW_TOKENS} (the columns {RERUN_KEYS} carry that budget), got {rerun_cut_off}")
-    return RERUN_MAX_NEW_TOKENS
+    if isinstance(rerun_cut_off, bool) or not isinstance(rerun_cut_off, int) or rerun_cut_off <= int(max_new_tokens):
+        raise ConfigError(f"rerun_cut_off must be a number of new tokens above model.max_new_tokens ({max_new_tokens}), "
+                          f"or null for no re-run; got {rerun_cut_off!r}")
+    return int(rerun_cut_off)
 
 
 def first_name_of(text: str) -> str:
@@ -45,42 +47,49 @@ def steer_for(setting: Setting | None, directions: Directions | None) -> Steer |
     return Steer(setting.layer, directions.vector(setting), directions.alpha_abs(setting), setting.position)
 
 
+def _rerun_fields(authors: list[str], g) -> dict:
+    """The ``_rerun`` columns of one answer: the re-run's text, finish reason, token count and panel (all None
+    without a re-run)."""
+    if g is None:
+        return dict.fromkeys(RERUN_KEYS)
+    values = {"generated_text": g.text, "finish_reason": g.finish_reason, "n_tokens": g.n_tokens,
+              **panel(authors, g.text, g.finish_reason)}
+    return {f"{k}{RERUN_SUFFIX}": values[k] for k in (*ANSWER_TEXT_KEYS, *PANEL_KEYS)}
+
+
 def answer_rows(model, tokenizer, papers: list[dict], prompts: list[str], setting: Setting | None,
                 directions: Directions | None, max_new_tokens: int, batch_size: int,
                 rerun_cut_off: int | None = None) -> list[dict]:
-    """One answers.jsonl row per paper under one setting (None = the baseline). With ``rerun_cut_off``
-    (RERUN_MAX_NEW_TOKENS), the papers whose answer was cut at ``max_new_tokens`` are generated again
-    under the same push with that budget: ``generated_text_160`` holds the longer answer and
-    ``cut_off_160`` whether it hit the limit too (both empty for the other papers)."""
+    """One answers.jsonl row per paper under one setting (None = the baseline). With ``rerun_cut_off`` (a
+    budget checked by ``rerun_budget``), the papers whose answer was cut at ``max_new_tokens`` are generated
+    again under the same push with that budget, and the second answer fills the ``_rerun`` columns (its text,
+    finish reason, token count and panel; empty for the other papers)."""
     setting_id = setting.setting_id if setting else BASELINE
     steer = steer_for(setting, directions)
     gens = generate_batch(model, tokenizer, prompts, max_new_tokens, steer=steer, batch_size=batch_size)
     again: dict[int, object] = {}
-    budget = rerun_budget(rerun_cut_off)
-    cut = [i for i, g in enumerate(gens) if g.finish_reason == CUT_OFF_REASON] if budget else []
+    cut = [i for i, g in enumerate(gens) if g.finish_reason == CUT_OFF_REASON] if rerun_cut_off else []
     if cut:
-        longer = generate_batch(model, tokenizer, [prompts[i] for i in cut], budget, steer=steer, batch_size=batch_size)
+        longer = generate_batch(model, tokenizer, [prompts[i] for i in cut], rerun_cut_off, steer=steer, batch_size=batch_size)
         again = dict(zip(cut, longer))
     rows = []
     for i, (p, g) in enumerate(zip(papers, gens)):
         rows.append({"paper_id": p["paper_id"], "setting_id": setting_id, "generated_text": g.text,
-                     "finish_reason": g.finish_reason, "n_tokens": g.n_tokens,
-                     RERUN_KEYS[0]: again[i].text if i in again else None,
-                     RERUN_KEYS[1]: int(again[i].finish_reason == CUT_OFF_REASON) if i in again else None,
-                     **panel(p["authors"], g.text, g.finish_reason), "batch_id": f"{setting_id}:{i // batch_size}"})
+                     "finish_reason": g.finish_reason, "n_tokens": g.n_tokens, **panel(p["authors"], g.text, g.finish_reason),
+                     **_rerun_fields(p["authors"], again.get(i)), "batch_id": f"{setting_id}:{i // batch_size}"})
     return rows
 
 
 def first_name_rows(model, tokenizer, papers: list[dict], prompts: list[str], setting: Setting | None,
                     directions: Directions | None, max_new_tokens: int, batch_size: int) -> list[dict]:
-    """One first_names.jsonl row per paper under one setting: the first name written, whether it is the
-    first true author (``fa1``) and whether it is any true author (``any_true_first``)."""
+    """One first_names.jsonl row per paper under one setting: the first name written and the panel's
+    FIRST_NAME_METRICS on it (``first_is_any_true``: it is any true author; ``fa1``: the first true author)."""
     setting_id = setting.setting_id if setting else BASELINE
     gens = generate_batch(model, tokenizer, prompts, max_new_tokens, steer=steer_for(setting, directions), batch_size=batch_size)
     rows = []
     for i, (p, g) in enumerate(zip(papers, gens)):
         name = first_name_of(g.text)
         scored = panel(p["authors"], name)
-        rows.append({"paper_id": p["paper_id"], "setting_id": setting_id, "first_name": name, "fa1": scored["fa1"],
-                     "any_true_first": scored["first_is_any_true"], "batch_id": f"{setting_id}:{i // batch_size}"})
+        rows.append({"paper_id": p["paper_id"], "setting_id": setting_id, "first_name": name,
+                     **{m: scored[m] for m in FIRST_NAME_METRICS}, "batch_id": f"{setting_id}:{i // batch_size}"})
     return rows

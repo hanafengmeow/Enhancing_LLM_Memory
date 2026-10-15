@@ -38,11 +38,12 @@ def joined_ids(tokenizer, prompt: str, answer: str) -> tuple[list[int], bool]:
 
 @torch.no_grad()
 def position_norms(model, tokenizer, prompts: list[str], answers: list[str],
-                   batch_size: int = 8) -> tuple[torch.Tensor, torch.Tensor, int]:
+                   batch_size: int) -> tuple[torch.Tensor, torch.Tensor, int]:
     """``(last_prompt [n_papers, n_layers], generated [n_generated_positions, n_layers], n_fallback)``: the
     norm of the hidden state at the last prompt token of every prompt, and at every token of the answer
     written after it (generated positions = the answer's tokens), on ids joined by ``joined_ids`` so the
-    prompt's tokens are the ones the model saw; ``n_fallback`` = answers tokenised apart."""
+    prompt's tokens are the ones the model saw; ``n_fallback`` = answers tokenised apart. ``batch_size``:
+    base.yaml ``vectors.norms_batch_size``."""
     last, gen, n_fallback = [], [], 0
     for b in range(0, len(prompts), batch_size):
         rows, positions = [], []
@@ -60,11 +61,12 @@ def position_norms(model, tokenizer, prompts: list[str], answers: list[str],
 
 
 @torch.no_grad()
-def typical_norm_table(model, tokenizer, papers: list[dict], max_new_tokens: int, batch_size: int = 8) -> pd.DataFrame:
+def typical_norm_table(model, tokenizer, papers: list[dict], max_new_tokens: int, batch_size: int) -> pd.DataFrame:
     """One row per layer (TYPICAL_NORM_COLUMNS): ``typical_norm`` = the median norm over the last prompt
     token and the generated positions pooled, ``last_prompt`` and ``generated`` = the medians of each
     alone, ``n_papers``, ``n_positions`` (last prompt tokens + generated positions). The answers are the
-    model's own greedy answers to the open question, generated here without a push."""
+    model's own greedy answers to the open question, generated here without a push, ``batch_size`` prompts
+    at a time (base.yaml ``vectors.norms_batch_size``)."""
     prompts = open_prompts(tokenizer, papers)
     answers = [g.text for g in generate_batch(model, tokenizer, prompts, max_new_tokens, batch_size=batch_size)]
     last, gen, n_fallback = position_norms(model, tokenizer, prompts, answers, batch_size)

@@ -7,15 +7,15 @@ pytest.importorskip("torch")
 from elm.stages.vectors import methods  # noqa: E402
 
 
-def test_the_plan_v3_methods_and_the_parked_one():
+def test_the_plan_v3_methods():
     from elm.common.config import load_config
-    assert list(methods.METHODS) == ["c1", "c2"] and list(methods.PARKED) == ["open_names"]
+    assert list(methods.METHODS) == ["c1", "c2"]
     assert methods.run_group("c1") == "caa" and methods.run_group("c2") == "open_answer"
     assert load_config()["vectors"]["method"] == "c1"
-    assert methods.method_module("open_names").NAME == "open_names"             # importable, never default
-    with pytest.raises(ValueError, match="unknown"):
-        methods.method_module("one_swap")                                        # the old distractor variants are gone
-    assert not hasattr(methods, "CAA_METHODS") and not hasattr(methods, "CONTROLS")
+    for gone in ("open_names", "one_swap"):                                     # C3 is parked with its topic; the old variants are gone
+        with pytest.raises(ValueError, match="unknown"):
+            methods.method_module(gone)
+    assert not hasattr(methods, "PARKED") and not hasattr(methods, "CAA_METHODS") and not hasattr(methods, "CONTROLS")
 
 
 @pytest.mark.parametrize("name", ["c1", "c2"])

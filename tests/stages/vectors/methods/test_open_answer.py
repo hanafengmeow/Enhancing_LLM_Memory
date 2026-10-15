@@ -30,6 +30,17 @@ def test_texts_and_positions_are_the_separators_and_the_end_token(tokenizer, fiv
     assert open_answer.separator_positions(tokenizer, "Hello wor", "Hello world; x<|im_end|>")[1]     # a changed prompt is flagged
 
 
+def test_a_separator_merged_with_a_period_is_still_read(tokenizer, five_papers):
+    """Audit STE-F12: after a name that ends with a period the tokenizer writes ".;" as one token; its state has
+    read the ";", so it is a read position like a plain ";" (it used to be missed)."""
+    p = five_papers[0]
+    prompt = render_chat(tokenizer, open_messages(p["title"], p["year"]))
+    text = prompt + open_answer.answer_text(["S. Wu Jr.", "J. Park", "K. Lee"]) + "<|im_end|>"
+    pos, fallback = open_answer.separator_positions(tokenizer, prompt, text)
+    ids = token_ids(tokenizer, text)
+    assert [tokenizer.decode([ids[i]]) for i in pos[:-1]] == [".;", ";"] and pos[-1] == len(ids) - 1 and not fallback
+
+
 def test_contrast_equals_single_runs(tiny_model, tokenizer, five_papers, team_items):
     p = five_papers[1]
     item = team_items[0][p["paper_id"]]

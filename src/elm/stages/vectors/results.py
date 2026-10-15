@@ -8,6 +8,9 @@ C2; decision 2026-10-08). A vector file ``vectors_<aggregation>.pt`` (kind real)
 ``vectors_shuffled<seed>.pt`` (kind shuffled) holds ``vector`` = float32 ``[n_layers, d_model]`` at unit
 length per layer, ``natural_norm`` = float32 ``[n_layers]`` (its length before scaling) and its manifest
 row. The steer stage selects vectors by kind, method, aggregation and seed, never by file name.
+
+torch is imported only by the functions that read or write a tensor file, so a stage that reads the tables
+(the evaluate stage on a laptop without torch) can import this module.
 """
 
 from __future__ import annotations
@@ -16,10 +19,9 @@ import math
 from pathlib import Path
 
 import pandas as pd
-import torch
 
 from ...common.files import read_jsonl
-from ...common.runs import resolve_run
+from ...common.runs import read_run_card, resolve_run
 
 STAGE = "vectors"
 
@@ -60,10 +62,12 @@ def vector_file(run_dir: str | Path, name: str) -> Path:
     return Path(run_dir) / f"vectors_{name}.pt"
 
 
-def save_vector(run_dir: str | Path, vector: torch.Tensor, natural_norm: torch.Tensor, method: str, kind: str,
-                aggregation: str, seed: int, n_papers: int, **meta) -> Path:
-    """Write ``vectors_<name>.pt``: the vector at unit length per layer, its natural norm per layer and its
-    manifest fields (``meta``: anything else worth keeping, e.g. the wmean tau)."""
+def save_vector(run_dir: str | Path, vector, natural_norm, method: str, kind: str, aggregation: str, seed: int,
+                n_papers: int, **meta) -> Path:
+    """Write ``vectors_<name>.pt``: the vector (a ``[n_layers, d]`` tensor) at unit length per layer, its natural
+    norm per layer and its manifest fields (``meta``: anything else worth keeping, e.g. the wmean tau)."""
+    import torch
+
     name = vector_name(kind, aggregation, seed)
     v = vector.float()
     norms = v.norm(dim=-1, keepdim=True).clamp_min(1e-12)
@@ -77,6 +81,8 @@ def save_vector(run_dir: str | Path, vector: torch.Tensor, natural_norm: torch.T
 def load_vector(file: str | Path) -> dict:
     """The stored dict of one vector file (``vector`` float32 ``[n_layers, d]`` at unit length, ``natural_norm``
     ``[n_layers]``, ``method``, ``kind``, ``aggregation``, ``seed``, ``n_papers``, ...)."""
+    import torch
+
     d = torch.load(Path(file))
     d["vector"] = d["vector"].float()
     d["natural_norm"] = torch.as_tensor(d["natural_norm"]).float()
@@ -95,8 +101,8 @@ def load_vectors(run: str | Path, kind: str | None = None) -> list[dict]:
 
 
 def manifest_rows(file: str, method: str, kind: str, aggregation: str, seed: int, n_papers: int,
-                  natural_norm: torch.Tensor) -> list[dict]:
-    """One manifest row per layer of one vector file."""
+                  natural_norm) -> list[dict]:
+    """One manifest row per layer of one vector file (``natural_norm``: a ``[n_layers]`` tensor)."""
     return [{"file": file, "method": method, "aggregation": aggregation, "kind": kind, "seed": int(seed),
              "n_papers": int(n_papers), "layer": L, "natural_norm": float(x)} for L, x in enumerate(natural_norm.tolist())]
 
@@ -106,14 +112,6 @@ def manifest_rows(file: str, method: str, kind: str, aggregation: str, seed: int
 def load_manifest(run: str | Path) -> pd.DataFrame:
     """manifest.csv: one row per vector file and layer (MANIFEST_COLUMNS)."""
     return pd.read_csv(resolve_run(run) / MANIFEST_FILE)
-
-
-def run_method(run: str | Path) -> str:
-    """The method of a vectors run (``c1`` or ``c2``), read from its manifest."""
-    methods = set(load_manifest(run)["method"])
-    if len(methods) != 1:
-        raise ValueError(f"a vectors run holds one method, {run} has {sorted(methods)}")
-    return methods.pop()
 
 
 def natural_norms(run: str | Path, aggregation: str, kind: str = REAL, seed: int = 0) -> dict[int, float]:
@@ -138,12 +136,10 @@ def typical_norms(run: str | Path) -> dict[int, float]:
     return out
 
 
-def load_checks(run: str | Path) -> pd.DataFrame:
-    return pd.read_csv(resolve_run(run) / CHECKS_FILE)
-
-
 def load_states(run: str | Path) -> dict:
     """states_tune.pt: ``paper_ids``, ``groups``, ``pos`` and ``neg`` (bf16 ``[n, n_layers, d]``), ``position``."""
+    import torch
+
     f = resolve_run(run) / STATES_FILE
     return torch.load(f) if f.exists() else {}
 
@@ -154,3 +150,18 @@ def load_build_false_lists(run: str | Path) -> dict[str, dict]:
     ``pool_fallback`` = "dev" when a list came from the build + tune pool, else None); {} while the file
     is not written."""
     return {r["paper_id"]: r for r in read_jsonl(resolve_run(run) / BUILD_FALSE_LISTS_FILE)}
+
+
+def load_build_text_papers(run: str | Path) -> set[str]:
+    """Every paper whose author list is written in a build text of the run: the build papers in the vectors
+    (a record with at least one false list) and the source of every false list (build-part papers, and with
+    ``pool_fallback: dev`` tune papers too). A held-out paper that shares an author key with one of them has
+    had its authors in the texts the vectors were built from (the evaluate stage's ``no_leak`` variant)."""
+    records = load_build_false_lists(run).values()
+    return {r["paper_id"] for r in records if r["lists"]} | {s for r in records for s in r["sources"]}
+
+
+def load_split_sha256(run: str | Path) -> str | None:
+    """The sha256 of the split.csv the run was built from (its run.json settings), or None: the steer stage
+    refuses vectors runs of another split."""
+    return ((read_run_card(resolve_run(run)) or {}).get("settings") or {}).get("split_sha256")

@@ -7,15 +7,24 @@ question, measured by one of three modes, the baseline (no push) run in the same
   first_name  the first name generated (generate.py): several papers per batch at one setting
   answers     full greedy answers with the metric panel (generate.py)
 
+Before the model is loaded (a refused run costs no model load; audit INF-I11): the experiment file's keys and
+the grid's, keep's and papers' (common/config.check_keys; base.yaml -> steer too); the mode and its keep metric;
+the split; the vectors runs and the run continued (``from_run``), which must come from the same split, the
+continued run from the same vectors runs (data.md: upstream runs agree); every setting's stored vector; the
+papers; the test guard (plan v3 section 7, confirm once on test: a run on the test part needs the filled
+pre-registration, exactly its one setting, and no other complete test run of the split); the run folder
+(finished, other settings, other code, another process writing it: common/runs.check_settings; the model
+identity once the model is loaded).
+
 The settings come from the experiment's grid (settings.py) or from an earlier run (``from_run``: the
 settings it kept, kept_settings.json; or with ``grid.top_cells`` every eligible setting of its best cells,
 from its selection table); the vectors from the vectors runs by kind (settings.Directions); the
-papers from the split's parts and groups with limits (their label-run group travels with them: the
-summary selects on the target papers only). Score rows go to shards (shards.py: scores/<layer and
-position>.jsonl plus scores/index.json); the generate modes to one file. Resumable: a (paper, setting)
-already written is not run again (a torn last line is dropped and redone). At the end report.py writes
-summary_<mode>.csv (targets), summary_<mode>_by_group.csv, summary_<mode>_sign.csv, kept_settings.json,
-run.json and README.md. Output: data/runs/steer/<date>_<model>_<tag>/.
+papers from the split's parts and groups with limits (split/results.papers_of; their label-run group travels
+with them: the summary selects on the target papers only). Score rows go to shards (shards.py:
+scores/<layer and position>.jsonl plus scores/index.json); the generate modes to one file. Resumable: a
+(paper, setting) already written is not run again (a torn last line is dropped and redone). At the end
+report.py writes the summaries, kept_settings.json, run.json and README.md. Output:
+data/runs/steer/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -23,45 +32,37 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pandas as pd
 from tqdm import tqdm
 
-from ...authorship.papers import load_candidate_papers
 from ...authorship.questions.open import open_messages
 from ...common import runs, upstream
-from ...common.config import ConfigError, load_config, model_spec
-from ...common.files import nan_to_none, read_jsonl_resume, sha256_file, spaced_indexes
+from ...common.config import ConfigError, check_keys, load_config, load_experiment, model_spec
+from ...common.files import iter_jsonl_resume, jsonl_line, sha256_file
 from ...llm.chat import render_chat
+from ..evaluate.results import load_prereg
 from ..filter.results import is_measure_run, load_own_first_names
 from ..label.results import TARGET
 from ..prepare.results import load_candidates
-from ..split.results import TUNE, require_split, split_file
+from ..split.results import TEST, TUNE, papers_of, require_split, split_file
+from ..vectors import results as vector_runs
 from .generate import answer_rows, first_name_rows, rerun_budget
-from .keep import TOP, keep_settings
+from .keep import TOP, check_keep, keep_rule, keep_settings
 from .report import summarize
 from .results import (ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, load_kept_settings,
-                      load_summary)
+                      load_split_sha256, load_summary, load_vectors_runs)
 from .score import score_paper
-from .settings import Directions, Setting, baseline_dict, expand_grid, load_directions
+from .settings import Directions, Setting, baseline_dict, expand_grid, load_directions, merge_grid, steer_defaults
 from .shards import ScoreStore
 
+# The keys a steer experiment file may hold (common/config.check_keys; load_experiment checks only the global list).
+TOP_KEYS = ("description", "stage", "model", "tag", "split", "vectors_runs", "from_run", "filter_run", "papers", "grid", "prereg")
+PAPERS_KEYS = ("parts", "groups", "limit")
 
 
-def select_papers(split_df: pd.DataFrame, parts, groups, limit: int | None = None) -> list[dict]:
-    """The papers of some parts and groups of a split from a label run, with ``part`` and ``group``.
-    ``groups``: a list of group names, or ``{group: limit}`` (that many papers per group, evenly spaced
-    through the group's papers in split order; null = all); ``limit`` (a smoke test) caps every group."""
-    limits = dict(groups) if isinstance(groups, dict) else {g: None for g in groups}
-    rows = split_df[(split_df["part"].isin(list(parts))) & (split_df["group"].isin(list(limits)))]
-    chosen: dict[str, dict] = {}
-    for (part, group), g in rows.groupby(["part", "group"], sort=False):
-        ids = g["paper_id"].tolist()
-        n = min(x for x in (limits[group], limit, len(ids)) if x is not None)
-        if n <= 0:
-            continue
-        for i in spaced_indexes(len(ids), n):
-            chosen[ids[i]] = {"part": part, "group": group}
-    return [{**p, **chosen[p["paper_id"]]} for p in load_candidate_papers() if p["paper_id"] in chosen]
+def check_experiment(experiment: str | Path | None) -> None:
+    """The experiment file (if any) holds only TOP_KEYS (its sections are checked where they are read)."""
+    if experiment:
+        check_keys(load_experiment(experiment, STAGE), TOP_KEYS, f"{experiment} (an experiment of the steer stage)")
 
 
 def own_first_names(filter_run: str | Path | None) -> dict[str, str]:
@@ -71,26 +72,73 @@ def own_first_names(filter_run: str | Path | None) -> dict[str, str]:
     return {pid: name for pid, name in load_own_first_names(filter_run).items() if isinstance(name, str) and name}
 
 
-def base_settings(from_run: str | Path | None, model: str | None, smoke: bool, top_cells: int | None = None) -> list[Setting] | None:
-    """The settings of the run this one continues (checked: exists, complete, same model), or None: the
-    settings it kept (kept_settings.json), or with ``top_cells`` every eligible setting of its ``top_cells``
-    best cells, the ``top`` keep rule re-applied to its selection table on its keep metric (cells ranked by
-    their best z within the cell, no bar, no cap on settings: the first-name run of screen B)."""
-    if not from_run:
+def base_settings(from_dir: str | Path | None, top_cells: int | None = None) -> list[Setting] | None:
+    """The settings of the run this one continues (an upstream run already checked), or None: the settings it
+    kept (kept_settings.json), or with ``top_cells`` every eligible setting of its ``top_cells`` best cells, the
+    ``top`` keep rule re-applied to its selection table on its keep metric (cells ranked by their best z within
+    the cell, no bar, no cap on settings: the first-name run of screen B)."""
+    if not from_dir:
         return None
-    run_dir = upstream.check_upstream(from_run, model, smoke)
-    kept = load_kept_settings(run_dir)
+    kept = load_kept_settings(from_dir)
     if top_cells:
         rule = {"rule": TOP, "metric": kept["metric"], "top_cells": int(top_cells), "top_settings": None,
                 "beats_all_controls": False, "require_above_bar": False}
-        kept = keep_settings(load_summary(run_dir, kept["mode"]), rule, kept["mode"])
+        kept = keep_settings(load_summary(from_dir, kept["mode"]), rule, kept["mode"])
     return [Setting.from_dict(s) for s in kept["settings"]]
 
 
-def _append(file: Path, rows: list[dict]) -> None:
-    with open(file, "a", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps(nan_to_none(r), ensure_ascii=False) + "\n")
+def _refs(names) -> set[str]:
+    return {runs.run_ref(runs.resolve_run(n)) for n in names}
+
+
+def check_chain(split_sha: str, vectors_runs: list[str], from_dir: Path | None) -> None:
+    """data.md, audit STE-F4: every vectors run was built from this run's split (split_sha256), and the run
+    continued took its papers from the same split and pushed the same vectors runs; else UpstreamError (a setting
+    id of another chain would name another vector, its build papers could be this run's tune or test papers)."""
+    for ref in vectors_runs:
+        if vector_runs.load_split_sha256(ref) != split_sha:
+            raise runs.UpstreamError(f"vectors run {ref} was built from another split than this run's papers (split_sha256 differs)")
+    if from_dir is not None:
+        if load_split_sha256(from_dir) != split_sha:
+            raise runs.UpstreamError(f"the run continued, {runs.run_ref(from_dir)}, took its papers from another split")
+        if _refs(load_vectors_runs(from_dir)) != _refs(vectors_runs):
+            raise runs.UpstreamError(f"the run continued, {runs.run_ref(from_dir)}, pushed the vectors runs "
+                                     f"{sorted(load_vectors_runs(from_dir))}, this run names {sorted(vectors_runs)}")
+
+
+def finished_test_runs(split_sha: str) -> list[str]:
+    """The complete steer runs under data/runs/steer/ on the test part of the split with this sha256 (smoke tests,
+    ``limit`` set, left out: they come before the test)."""
+    root = runs.runs_root() / STAGE
+    out = []
+    for card_file in sorted(root.glob(f"*/{runs.RUN_CARD}")) if root.is_dir() else []:
+        card = runs.read_run_card(card_file.parent) or {}
+        s = card.get("settings") or {}
+        if (card.get("status") == runs.COMPLETE and TEST in (s.get("parts") or []) and s.get("split_sha256") == split_sha
+                and s.get("limit") is None):
+            out.append(runs.run_ref(card_file.parent))
+    return out
+
+
+def check_test_part(parts, grid: dict, prereg: str | Path | None, split_sha: str) -> dict | None:
+    """Plan v3 section 7 as a refusal (code.md; audit STE-F3): a run on the test part needs the experiment's
+    ``prereg`` file filled (evaluate/results.load_prereg: no TODO left, a ``Setting id:`` line), ``grid.settings``
+    = exactly that one setting id, and no complete full test run of the same split before it (the test is run
+    once; its own smoke test does not count). Returns the file entry for run.json (None off the test part)."""
+    if TEST not in parts:
+        return None
+    if not prereg:
+        raise ConfigError("a run on the test part needs the experiment's prereg (docs/discussions/caa/prereg.md): the "
+                          "setting and the test rule are fixed there before the test runs")
+    entry = load_prereg(prereg, require_setting=True)
+    named = list(grid.get("settings") or [])
+    if named != [entry["setting_id"]]:
+        raise ConfigError(f"the test runs the one setting of {entry['file']} ({entry['setting_id']}); grid.settings names {named}")
+    done = finished_test_runs(split_sha)
+    if done:
+        raise runs.RunConfigError(f"the test part of this split was already run ({', '.join(done)}): the test is run once "
+                                  "(plan v3 section 7); a new test needs a new split")
+    return entry
 
 
 def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict], settings: list[Setting],
@@ -122,7 +170,7 @@ def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict],
         store.write_index()
         return n
     out = run_dir / ROW_FILES[mode]
-    done = {(r["paper_id"], r["setting_id"]) for r in read_jsonl_resume(out)}
+    done = {(r["paper_id"], r["setting_id"]) for r in iter_jsonl_resume(out, repair=True)}
     for s in tqdm([None, *settings], desc=mode):
         sid = s.setting_id if s else BASELINE
         todo = [p for p in papers if (p["paper_id"], sid) not in done]
@@ -130,61 +178,79 @@ def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict],
             continue
         args = (model, tokenizer, todo, [prompts[p["paper_id"]] for p in todo], s, directions, max_new_tokens, batch_size)
         rows = answer_rows(*args, rerun_cut_off=rerun_cut_off) if mode == ANSWERS else first_name_rows(*args)
-        _append(out, rows)
+        with open(out, "a", encoding="utf-8") as f:
+            f.writelines(jsonl_line(r) for r in rows)
         n += len(rows)
     return n
 
 
-def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = None, tag: str | None = None,
+def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | None = None, tag: str | None = None,
               run_dir: str | None = None, split_tag: str = "v2", papers: dict | None = None, grid: dict | None = None,
-              keep: dict | None = None, from_run: str | None = None, filter_run: str | None = None,
-              limit: int | None = None, experiment: str | None = None) -> Path:
-    """The entry point of scripts/steer/run.py. ``papers``: ``{parts: [...], groups: [...] or {group: limit}}``
-    (default: the tune part, every group); ``grid``: the experiment's grid (settings.expand_grid; with
-    ``from_run``, ``grid.top_cells`` takes the best cells of that run instead of its kept settings,
-    ``base_settings``); ``keep``: the keep rule of report.py; ``from_run``: the steer run this run continues;
-    ``filter_run``: the filter run with the model's own first names (score mode). The upstream runs are
-    checked before the model is loaded."""
-    from ...llm.loading import model_identity
-    from ...llm.loading import load_model
+              from_run: str | None = None, filter_run: str | None = None, limit: int | None = None,
+              experiment: str | None = None, prereg: str | None = None, layers=None, alphas=None, positions=None) -> Path:
+    """The entry point of scripts/steer/run.py. ``mode``: the --mode flag (else the grid's, else base.yaml
+    steer.mode); ``papers``: ``{parts: [...], groups: [...] or {group: limit}, limit}`` (default: the tune part,
+    every group); ``grid``: the experiment's grid, ``layers`` / ``alphas`` / ``positions`` the flags on top
+    (settings.merge_grid; with ``from_run``, ``grid.top_cells`` takes the best cells of that run instead of its
+    kept settings, ``base_settings``); ``from_run``: the steer run this run continues; ``filter_run``: the filter
+    run with the model's own first names (score mode); ``prereg``: the pre-registration file (the test part).
+    Every check that needs no model comes before the model is loaded."""
+    from ...llm.loading import load_model, model_identity
 
+    check_experiment(experiment)
+    scfg, cfg = steer_defaults(), load_config()
+    grid = merge_grid(grid, layers, alphas, positions)
+    papers = dict(check_keys(papers, PAPERS_KEYS, "papers of the steer experiment"))
+    mode = mode or grid.get("mode") or scfg["mode"]
     if mode not in MODES:
         raise ConfigError(f"mode must be one of {MODES}, got {mode!r}")
-    cfg = load_config()
-    scfg, grid, papers = cfg["steer"], dict(grid or {}), dict(papers or {})
+    rule = keep_rule(grid.get("keep"))
+    check_keep(rule, mode)
+    if mode != ANSWERS and grid.get("rerun_cut_off") is not None:
+        raise ConfigError(f"rerun_cut_off re-runs cut-off answers: it belongs to mode {ANSWERS!r}, not {mode!r}")
+    rerun = rerun_budget(grid.get("rerun_cut_off", scfg["rerun_cut_off"]), int(cfg["model"]["max_new_tokens"])) if mode == ANSWERS else None
     spec, smoke = model_spec(model), limit is not None
-    split_df, card = require_split(split_tag, spec["name"], smoke)
-    if "part" not in split_df.columns:
-        raise runs.UpstreamError(f"split {split_tag!r} is not a split from a label run (no part column)")
-    try:
-        rerun = rerun_budget(grid.get("rerun_cut_off")) if mode == ANSWERS else None
-    except ValueError as e:
-        raise ConfigError(str(e)) from None
-    directions = load_directions(list(vectors_runs or []), spec["name"], smoke, scfg.get("alpha_reference"))
-    base = base_settings(from_run, spec["name"], smoke, grid.get("top_cells"))
-    settings = expand_grid(grid, directions.n_layers, directions.relative_norm, base, scfg)
-    chosen = select_papers(split_df, papers.get("parts") or [TUNE], papers.get("groups") or sorted(split_df["group"].unique()), limit)
+    split_df, _ = require_split(split_tag, spec["name"], smoke)
+    split_sha = sha256_file(split_file(split_tag))
+    parts = list(papers.get("parts") or [TUNE])
+    prereg_entry = check_test_part(parts, grid, prereg, split_sha)
+    vectors_runs = list(vectors_runs or [])
+    directions = load_directions(vectors_runs, spec["name"], smoke, scfg["alpha_reference"])
+    from_dir = upstream.check_upstream(from_run, spec["name"], smoke) if from_run else None
+    check_chain(split_sha, vectors_runs, from_dir)
+    settings = expand_grid(grid, directions.n_layers, directions.relative_norm, base_settings(from_dir, grid.get("top_cells")), scfg)
+    if not settings:
+        raise ConfigError("the grid holds no setting to push")
+    missing = directions.missing(settings)
+    if missing:
+        raise runs.UpstreamError(f"the vectors runs {sorted(directions.runs_used.values())} hold no stored vector for {len(missing)} "
+                                 f"settings, e.g. {missing[:3]} (n_shuffled_controls above a run's n_shuffled, or a method or "
+                                 "aggregation it did not build)")
+    chosen = papers_of(split_df, parts, papers.get("groups") or sorted(split_df["group"].unique()), limit)
     if not chosen:
-        raise ConfigError(f"no paper in parts {papers.get('parts')} and groups {papers.get('groups')} of split {split_tag!r}")
+        raise ConfigError(f"no paper in parts {parts} and groups {papers.get('groups')} of split {split_tag!r}")
     if not any(p["group"] == TARGET for p in chosen):
         print(f"[steer] WARNING: no target paper among the {len(chosen)} chosen: the summary (effects on targets) will be empty")
     candidates = load_candidates() if mode == SCORE else None
     if mode == SCORE and not candidates:
         raise runs.UpstreamError("data/prepared/candidates.jsonl is empty: build the team items first")
     own = own_first_names(upstream.check_upstream(filter_run, spec["name"], smoke) if filter_run else None)
+
+    hf_id = spec["hf_id"]
+    run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], tag or (f"smoke{limit}_{mode}" if limit else mode))
+    run_dir.mkdir(parents=True, exist_ok=True)
+    settings_card = {"step": STAGE, "mode": mode, "model": hf_id, "split_tag": split_tag, "vectors_runs": vectors_runs,
+                     "from_run": from_run, "filter_run": filter_run, "grid": grid, "papers": papers, "parts": parts, "limit": limit,
+                     "keep": rule, "defaults": scfg, "split_sha256": split_sha, "prereg": prereg_entry}
+    runs.check_settings(run_dir, settings_card, ignore=tuple(model_identity(None, None)))   # the identity: once loaded
     print(f"[steer] mode {mode}: {len(settings)} settings ({sum(not s.is_control for s in settings)} real) x {len(chosen)} papers "
           f"-> {len(settings) * len(chosen)} measurements, plus the baseline")
 
-    hf_id = spec["hf_id"]
     print(f"loading {hf_id} ...")
     m, tokenizer = load_model(hf_id)
     if int(m.config.num_hidden_layers) != directions.n_layers:
         raise runs.UpstreamError(f"the vectors have {directions.n_layers} layers, the model {m.config.num_hidden_layers}")
-    run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], tag or (f"smoke{limit}_{mode}" if limit else mode))
-    run_dir.mkdir(parents=True, exist_ok=True)
-    settings_card = {"step": STAGE, "mode": mode, "model": hf_id, **model_identity(m, tokenizer), "split_tag": split_tag, "vectors_runs": list(vectors_runs or []),
-                     "from_run": from_run, "filter_run": filter_run, "grid": grid, "papers": papers, "limit": limit,
-                     "keep": keep, "split_sha256": sha256_file(split_file(split_tag))}
+    settings_card = {**settings_card, **model_identity(m, tokenizer)}
     runs.check_settings(run_dir, settings_card)
     if not runs.read_run_card(run_dir):
         upstream_refs = [*directions.runs_used.values(), *([from_run] if from_run else []), *([filter_run] if filter_run else [])]
@@ -193,8 +259,8 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
     (run_dir / GRID_FILE).write_text(json.dumps([baseline_dict(), *[s.to_dict() for s in settings]], indent=1), encoding="utf-8")
 
     max_new = int(scfg["max_new_tokens_first_name"]) if mode == FIRST_NAME else int(cfg["model"]["max_new_tokens"])
-    n = run_settings(m, tokenizer, run_dir, mode, chosen, settings, directions, int(grid.get("batch_size") or scfg["batch_size"]),
+    n = run_settings(m, tokenizer, run_dir, mode, chosen, settings, directions, int(grid.get("batch_size", scfg["batch_size"])),
                      max_new, candidates, own, rerun)
-    summarize(run_dir, mode, keep if keep is not None else scfg.get("keep"), {p["paper_id"]: p["group"] for p in chosen})
+    summarize(run_dir, mode, rule, {p["paper_id"]: p["group"] for p in chosen}, {p["paper_id"]: len(p["authors"]) for p in chosen})
     print(f"done ({n} new rows) -> {run_dir}")
     return run_dir

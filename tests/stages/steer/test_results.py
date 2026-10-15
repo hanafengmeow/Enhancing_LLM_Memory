@@ -1,13 +1,22 @@
-"""What a steer run leaves for the later stages (elm.stages.steer.results): the constants, the loaders, the
-streamed score shards (a torn tail left out) and the per-setting aggregates from them."""
+"""What a steer run leaves for the later stages (elm.stages.steer.results): the constants and their owners, the
+rule of a setting's own controls, the loaders, the streamed score shards (a torn tail left out) and the
+per-setting aggregates from them, and the import without torch."""
 
 import json
 import math
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from elm.authorship.metrics.margins import MARGIN_KEYS
+from elm.authorship.metrics.panel import PANEL_KEYS, PANEL_METRICS
 from elm.stages.steer import results
+
+SRC = Path(__file__).resolve().parents[3] / "src"
 
 
 def test_constants():
@@ -15,13 +24,36 @@ def test_constants():
     assert results.ROW_FILES == {"score": "scores", "first_name": "first_names.jsonl", "answers": "answers.jsonl"}
     assert results.summary_file("score") == "summary_score.csv" and results.SCORES_INDEX == "scores/index.json"
     assert set(results.WRITTEN_COLUMNS) == {"grid.json", "scores/<shard>.jsonl", "scores/index.json", "first_names.jsonl",
-                                            "answers.jsonl", "summary_<mode>.csv", "summary_<mode>_by_group.csv", "summary_<mode>_sign.csv"}
+                                            "answers.jsonl", "summary_<mode>.csv", "summary_<mode>_by_group.csv", "summary_<mode>_sign.csv",
+                                            "cut_off_by_team_size.csv"}
     assert results.summary_by_group_file("score") == "summary_score_by_group.csv" and results.sign_file("answers") == "summary_answers_sign.csv"
-    assert results.RERUN_KEYS == ("generated_text_160", "cut_off_160") and set(results.RERUN_KEYS) <= set(results.ANSWER_KEYS)
     assert "eligible" in results.SUMMARY_COLUMNS and "control_z_cell" in results.SUMMARY_COLUMNS and results.GROUP_SUMMARY_COLUMNS[0] == "group"
     assert results.SETTING_KEYS[0] == "setting_id" and "batch_id" in results.SCORE_KEYS and "parse_class" in results.ANSWER_KEYS
     assert results.shard_name(28, "p1_and_generated") == "L28_p1gen" and results.shard_name(None, None) == "baseline"
     assert results.shard_name(3, "all") == "L3_all" and results.STATS_COLUMNS == ("setting_id", "metric", "n", "mean", "effect")
+
+
+def test_names_come_from_their_owners():
+    """Audit DUP-I3, I4: the margins are named by authorship/metrics/margins.py, the first-name and answer
+    metrics by the panel (``first_is_any_true``, not a steer-only ``any_true_first``), the positions by
+    llm/hooks.py; the re-run columns are the answer's columns with ``_rerun``."""
+    from elm.llm.hooks import POSITION_MODES
+    assert results.METRICS == {"score": MARGIN_KEYS, "first_name": ("first_is_any_true", "fa1"), "answers": PANEL_METRICS}
+    assert set(results.FIRST_NAME_METRICS) <= set(PANEL_METRICS) and "any_true_first" not in results.FIRST_NAME_KEYS
+    assert tuple(k for k in results.SCORE_KEYS if k.startswith("margin") or k == "own_margin") == MARGIN_KEYS
+    assert tuple(results.POSITION_SHORT) == POSITION_MODES and len(set(results.POSITION_SHORT.values())) == 4
+    assert results.RERUN_KEYS == tuple(f"{k}_rerun" for k in ("generated_text", "finish_reason", "n_tokens", *PANEL_KEYS))
+    assert set(results.RERUN_KEYS) <= set(results.ANSWER_KEYS) and not any("160" in k for k in results.ANSWER_KEYS)
+
+
+def test_a_setting_counts_only_against_its_own_controls():
+    """Plan v3 section 1.6: a c1 setting's controls are every random direction and c1's shuffled vectors, never
+    c2's; a random direction's are the random ones."""
+    t = pd.DataFrame({"kind": ["real", "random", "shuffled", "shuffled", "real", "baseline"],
+                      "method": ["c1", "none", "c1", "c2", "c2", "none"]})
+    assert results.own_controls(t, "c1").tolist() == [False, True, True, False, False, False]
+    assert results.own_controls(t, "c2").tolist() == [False, True, False, True, False, False]
+    assert results.own_controls(t, "none").tolist() == [False, True, False, False, False, False]
 
 
 def test_loaders(tmp_dir):
@@ -32,13 +64,16 @@ def test_loaders(tmp_dir):
     results.shard_file(tmp_dir, "baseline").write_text(json.dumps(rows[0]) + "\n", encoding="utf-8")
     pd.DataFrame(columns=list(results.SUMMARY_COLUMNS)).to_csv(tmp_dir / results.summary_file("score"), index=False)
     (tmp_dir / results.KEPT_FILE).write_text(json.dumps({"mode": "score", "settings": grid[1:]}), encoding="utf-8")
-    (tmp_dir / "run.json").write_text(json.dumps({"run_id": "x", "settings": {"from_run": "steer/earlier"}}), encoding="utf-8")
+    (tmp_dir / "run.json").write_text(json.dumps({"run_id": "x", "settings": {"from_run": "steer/earlier", "vectors_runs": ["vectors/caa/a"],
+                                                                            "split_sha256": "abc"}}), encoding="utf-8")
     assert results.load_grid(tmp_dir) == grid and results.load_scores(tmp_dir)["margin_all"].tolist() == [0.1]
     assert results.load_rows(tmp_dir, "score")["paper_id"].tolist() == ["a"]
     assert results.load_answers(tmp_dir).empty and results.load_first_names(tmp_dir).empty
     assert tuple(results.load_summary(tmp_dir, "score").columns) == results.SUMMARY_COLUMNS
     assert results.load_kept_settings(tmp_dir)["settings"][0]["kind"] == "real" and results.run_mode(tmp_dir) == "score"
     assert results.load_from_run(tmp_dir) == "steer/earlier" and results.load_from_run(tmp_dir / "nowhere") is None
+    assert results.load_vectors_runs(tmp_dir) == ["vectors/caa/a"] and results.load_split_sha256(tmp_dir) == "abc"
+    assert results.load_vectors_runs(tmp_dir / "nowhere") == [] and results.load_split_sha256(tmp_dir / "nowhere") is None
     assert results.list_shards(tmp_dir / "nowhere") == [] and results.load_scores(tmp_dir / "nowhere").empty
 
 
@@ -51,13 +86,11 @@ def test_shards_stream_and_a_torn_tail_is_left_out(tmp_dir, capsys):
     torn = results.shard_file(tmp_dir, "L1_p1gen")
     clean = torn.read_bytes()
     torn.write_bytes(clean + b'{"paper_id": "z", "setting_id": "L1_p1')
-    assert [r["paper_id"] for r in results.iter_shard(torn)] == ["a"] and torn.read_bytes() != clean      # left out, file untouched
+    assert [r["paper_id"] for r in results.iter_scores(tmp_dir)] == ["c", "b", "a"] and torn.read_bytes() != clean   # left out, file untouched
     assert "torn last line" in capsys.readouterr().out
-    assert [r["paper_id"] for r in results.iter_shard(torn, repair=True)] == ["a"] and torn.read_bytes() == clean   # cut off
     torn.write_bytes(b'{"paper_id": "a"}\nnot json\n' + clean)
     with pytest.raises(ValueError, match="not valid JSON"):
-        list(results.iter_shard(torn))
-    assert list(results.iter_shard(tmp_dir / "missing.jsonl")) == []
+        list(results.iter_scores(tmp_dir))
 
 
 def test_score_effects_from_shards(tmp_dir):
@@ -83,8 +116,12 @@ def test_score_effects_from_shards(tmp_dir):
 def test_rank_among_controls_is_nan_for_a_nan_effect():
     """The one rank of the steer summaries and the evaluate tables: 0 = beats every control; NaN controls are
     left out; a NaN effect has no rank (the evaluate copy used to give it the worst rank)."""
-    import math
+    assert results.rank_among_controls(0.5, [0.1, 0.6, 0.5, math.nan]) == 2 and results.rank_among_controls(1.0, [0.1, 0.2]) == 0
+    assert math.isnan(results.rank_among_controls(math.nan, [0.1, 0.2])) and results.rank_among_controls(0.0, []) == 0
 
-    from elm.stages.steer.results import rank_among_controls
-    assert rank_among_controls(0.5, [0.1, 0.6, 0.5, math.nan]) == 2 and rank_among_controls(1.0, [0.1, 0.2]) == 0
-    assert math.isnan(rank_among_controls(math.nan, [0.1, 0.2])) and rank_among_controls(0.0, []) == 0
+
+def test_the_tables_load_without_torch():
+    """The evaluate stage reads a steer run's tables on a laptop without torch (audit STR-S11)."""
+    code = "import sys; sys.modules['torch'] = None; import elm.stages.steer.results as r; print(r.SCORE)"
+    out = subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": str(SRC)}, capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout.strip() == "score", out.stderr

@@ -25,6 +25,13 @@ its difference averages over fewer texts.
 The leakage share (``leakage_share_build_texts`` in run.json): the share of the split's tune and test
 papers with an author key (names.author_keys, surname + first initial of the shown form, any field) among
 the names of any build text, true or false lists.
+
+The bin distance (``false_list_bin_distance`` in run.json; user, 2026-10-14, audit STE-F7): per build paper,
+how many citation bins each false list's source paper lies from the paper's own bin, and the count of
+false lists per distance over all build papers. The build pool holds only recognised papers and is small,
+so the rule may reach into more cited bins than the paper's own (fame entering the contrast); the rule is
+revisited only if these distances turn out large. The option is chosen by base.yaml ``vectors.negatives``
+(an experiment's ``grid.negatives`` overrides it).
 """
 
 from __future__ import annotations
@@ -40,7 +47,6 @@ from .results import BUILD_LIST_KEYS
 
 NEGATIVES = ("build_pool", "measure_items")
 BUILD_POOL, MEASURE_ITEMS = NEGATIVES
-DEFAULT_NEGATIVES = BUILD_POOL
 # N_FALSE (3 false lists per build paper, as in its team item; plan v3, section 6.1) is the distractor's.
 DEV_POOL = "dev"                   # the pool_fallback value of a record with a list from the build + tune pool
 
@@ -143,3 +149,29 @@ def leakage_share(items: dict[str, dict], papers: list[dict]) -> float:
         return math.nan
     keys = text_keys(items)
     return sum(bool(author_keys(p["authors"]) & keys) for p in papers) / len(papers)
+
+
+def bin_distances(records: list[dict], papers: list[dict], bins: list[str]) -> dict[str, list[int | None]]:
+    """``{build paper: [distance of each false list]}``: how many citation bins the source paper of each of
+    its false lists lies from the paper's own bin (the difference of their places in ``bins``, base.yaml
+    prepare.bins, the order the real_team rule widens in; None when a bin is unknown). ``papers``: every
+    paper a source may be (the candidate papers). Example: a paper in bin 33-64 whose lists come from papers
+    in 33-64, 65-128 and 9-16 gets [0, 1, 2]."""
+    index = {b: i for i, b in enumerate(bins)}
+    place = {p["paper_id"]: index.get(p.get("citation_bin")) for p in papers}
+
+    def distance(a: str, b: str) -> int | None:
+        return None if place.get(a) is None or place.get(b) is None else abs(place[a] - place[b])
+    return {r["paper_id"]: [distance(s, r["paper_id"]) for s in r["sources"]] for r in records}
+
+
+def bin_distance_summary(distances: dict[str, list[int | None]]) -> dict:
+    """What run.json records (``false_list_bin_distance``): ``per_paper`` (``bin_distances``), ``counts``
+    (``{"0": n, "1": n, ...}``: false lists per distance over every build paper), ``mean`` and ``max`` (None
+    without a list) and ``n_unknown`` (lists whose distance is unknown)."""
+    known = [d for ds in distances.values() for d in ds if d is not None]
+    counts = Counter(known)
+    return {"per_paper": {pid: list(ds) for pid, ds in distances.items()},
+            "counts": {str(k): int(counts[k]) for k in sorted(counts)},
+            "mean": sum(known) / len(known) if known else None, "max": max(known) if known else None,
+            "n_unknown": sum(d is None for ds in distances.values() for d in ds)}
