@@ -252,7 +252,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     runs.check_settings(run_dir, settings_card)
     if not runs.read_run_card(run_dir):
         upstream_refs = [*directions.runs_used.values(), *([from_run] if from_run else []), *([filter_run] if filter_run else [])]
-        runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings_card, status="started",
+        runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings_card, status=runs.STARTED,
                             upstream_runs=upstream_refs, split_name=split_tag, **runs.experiment_entry(experiment))
     (run_dir / GRID_FILE).write_text(json.dumps([baseline_dict(), *[s.to_dict() for s in settings]], indent=1), encoding="utf-8")
 

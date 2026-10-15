@@ -1,0 +1,75 @@
+"""Names and rules defined once (.claude/rules/code.md: "Names of modes, files, columns and shared rules are defined
+once, in the module that owns them"): each pattern below may match only in its owner's file under src/elm/, so a
+second copy of a shared rule fails here instead of drifting (the whole-codebase audit of 2026-10-14 found the
+margin formula, the paper selection and the team draw written two or three times). An empty owner set retires a
+name: it lives in base.yaml now, or its copy was removed."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parents[1] / "src" / "elm"
+
+
+# ── names owned once ─────────────────────────────────────────────────────────
+
+# A definition that lives in ONE module (code.md: names of modes, files and columns are defined once): the
+# regular expression of its line (under src/elm/, vendor left out) -> the files allowed to hold it, relative to
+# src/elm/ (an empty set: a retired copy that must not come back; the owner is named in the comment).
+OWNED_ONCE = {
+    r"^SIGNS\s*=": {"stages/steer/results.py"},
+    r"^PLUS, MINUS\s*=": {"stages/steer/results.py"},
+    r"^N_FALSE\s*=": {"authorship/distractors/real_team.py"},
+    r"^LETTERS\d?\s*=\s*[\"(]": {"authorship/questions/mc4.py", "authorship/questions/mc2.py"},
+    r"^PANEL_METRICS\s*=": {"authorship/metrics/panel.py"},
+    r"\"info\", \"truth\", \"truth_x_info\"": {"authorship/metrics/panel.py"},     # the metric list of the answers (PANEL_METRICS)
+    r"^STRONG_OUTCOME\s*=": set(),            # label/results.py STRONG
+    r"^DEFAULT_RULES\s*=": set(),             # base.yaml -> label, read by label/rules.load_rules
+    r"^(TARGET|OTHER)_FRACTIONS\s*=": set(),  # base.yaml -> split.fractions / other_fractions
+    r"^(MC_KIND_\w+|KIND(_B)?)\s*=\s*\"": {"stages/prepare/team_items.py"},   # the kind names: prepare owns them
+    r"^\w*CANDIDATES\s*=\s*\d": {"stages/prepare/team_items.py"},           # the 19 false candidate lists
+    r"^OWN_FIRST_NAME\s*=": set(),           # the filter column: filter/results.load_own_first_names reads it
+    r'\["prepare"\]\["bins"\] if b in': {"authorship/papers.py"},   # the bin order of every per-bin table: bins_in_order
+    # Added after the whole-codebase audit of 2026-10-14 (each rule had been written two or three times):
+    r"^(LIST_CAP|OWN_NAME_MAX_WORDS|SEPARATOR|ET_AL)\s*=": {"authorship/names.py"},          # the shown-list format
+    r"^def (author_keys|author_key|shown_key)\(": {"authorship/names.py"},                  # one author identity
+    r"\[initial_surname\(\w+\) for": {"authorship/names.py"},                             # names.initial_surnames
+    r"^(REUSE_CAP|WINDOWS|ANY_BIN)\s*=": {"authorship/distractors/real_team.py"},           # the team rule's settings
+    r"^def (draw_order|paper_rng|draw_all)\b": {"authorship/distractors/real_team.py"},     # one team draw
+    r"\{REAL_TEAM\}": set(),                       # the per-paper seed text: real_team.paper_rng, never the registry name
+    r"^N_CANDIDATES\s*=": {"stages/prepare/team_items.py"},
+    r"^PAPERS_FILE\s*=": {"authorship/papers.py"},                                          # papers_9108.csv
+    r"^def (margins|false_means)\(": {"authorship/metrics/margins.py"},                     # the margin formula
+    r"^MARGIN_KEYS\s*=": {"authorship/metrics/margins.py"},
+    r"^def candidate_texts\(": {"stages/gap/results.py"},                                  # the candidate texts
+    r"^def papers_of\(": {"stages/split/results.py"},                                      # the paper selection
+    r"^def (select_papers|papers_in_groups|iter_shard|load_split_sha256|names_per_candidate)\(": set(),   # retired copies
+    r"^(PARTS)\s*=": {"stages/split/results.py"},
+    r"^(SPLITS|N_FALSE_CANDIDATES|CI_LEVEL|DEFAULT_RULE|DEFAULT_KEEP|WMEAN_TAUS|MIN_EFFECTIVE_SHARE|N_TOP_BINS|"
+    r"DEFAULT_NEGATIVES|RERUN_MAX_NEW_TOKENS|LEGACY_MODES)\s*=": set(),       # retired: their values live in base.yaml
+    r"^SECOND_DRAW_INPUTS\s*=": {"stages/label/second_draw.py"},
+    r"\"(knows_but_cant_say|knows_and_says|does_not_know|not_measured)\"": {"stages/filter/results.py"},   # old groups
+    r"^IDENTITY_KEYS\s*=": {"llm/loading.py"},                                             # the model identity
+    r"^S[23]_METRIC\s*=": {"stages/evaluate/proxy.py"},
+    r"any_true_first": set(),                         # the panel's first_is_any_true is the one name
+    r"^(POSITION_SHORT|RANDOM|CONTROL_KINDS|METRICS)\s*=": {"stages/steer/results.py"},
+    r"^def (rank_among_controls|own_controls)\(": {"stages/steer/results.py"},
+    r"^SHUFFLED_AGGREGATION\s*=": {"stages/vectors/results.py"},
+    r"^def split_sha256_of\(": {"common/upstream.py"},
+    r"^def load_prereg\(": {"stages/evaluate/results.py"},
+    r'endswith\(b"\\n"\)': {"common/files.py"},                                          # the torn-tail reader
+    r"json\.dumps\(nan_to_none\(": {"common/files.py"},                                    # files.jsonl_line
+    r'"(started|partial|complete)"': {"common/runs.py"},                                     # runs.STARTED / PARTIAL / COMPLETE
+}
+
+
+def test_names_are_defined_once():
+    bad = []
+    for pattern, owners in OWNED_ONCE.items():
+        rx = re.compile(pattern, re.M)
+        for f in sorted(p for p in SRC.rglob("*.py") if "__pycache__" not in p.parts):
+            rel = f.relative_to(SRC).as_posix()
+            if not rel.startswith("vendor/") and rx.search(f.read_text(encoding="utf-8")) and rel not in owners:
+                bad.append(f"src/elm/{rel} defines {pattern!r}; owner: {', '.join(sorted(owners)) or 'none (retired)'}")
+    assert not bad, "import the owner's name instead:\n" + "\n".join(bad)

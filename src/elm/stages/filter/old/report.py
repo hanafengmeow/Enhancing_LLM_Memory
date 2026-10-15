@@ -120,7 +120,7 @@ def refresh_run(run_dir: str | Path, df: pd.DataFrame | None = None, pack_raw: b
         "requests": {"ok": n_ok, "failed_or_not_run": max(expected - n_ok, 0), "expected": expected},
         "inputs": inputs,
         "prompts": [runs.file_entry(prompt_path(f)) for f in PROMPT_FILES],
-        "status": "complete" if n_ok >= expected else "partial",
+        "status": runs.COMPLETE if n_ok >= expected else runs.PARTIAL,
     }
 
     if pack_raw:

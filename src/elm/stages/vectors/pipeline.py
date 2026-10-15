@@ -157,7 +157,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
     settings = {**settings, **model_identity(m, tokenizer)}
     runs.check_settings(run_dir, settings)
     if not runs.read_run_card(run_dir):
-        runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings, status="started",
+        runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings, status=runs.STARTED,
                             upstream_runs=[runs.run_ref(label_dir), *(compare_runs or [])], split_name=split_tag,
                             **runs.experiment_entry(experiment))
     write_jsonl(run_dir / BUILD_FALSE_LISTS_FILE, records)

@@ -15,7 +15,6 @@ open question), skips what the run folder already holds, calls the backend
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from tqdm import tqdm
@@ -26,7 +25,7 @@ from ....authorship.questions import mc_question_text, mc4, mc4_no_title, open a
 from ....authorship.questions.mc4 import LETTERS4, shuffle_order
 from ....common import runs
 from ....common.config import load_config, prompt_path
-from ....common.files import nan_to_none, read_jsonl, sha256_file
+from ....common.files import jsonl_line, read_jsonl, sha256_file
 from ...prepare.results import load_mc_items, papers_file
 from ..results import MC_FILE, OPEN_FILE, STAGE
 
@@ -78,7 +77,7 @@ def run_filter(backend, run_dir: str | Path | None = None, limit: int | None = N
     runs.check_settings(out_dir, settings)
     if not (out_dir / runs.RUN_CARD).exists():
         runs.write_run_card(out_dir, date=runs.today(), step=STAGE, backend=settings["backend"],
-                            model=settings["model"], settings=settings, status="started", **(card_fields or {}))
+                            model=settings["model"], settings=settings, status=runs.STARTED, **(card_fields or {}))
     elif card_fields:
         runs.write_run_card(out_dir, **card_fields)
     mc_path, open_path = out_dir / MC_FILE, out_dir / OPEN_FILE
@@ -135,7 +134,7 @@ def run_filter(backend, run_dir: str | Path | None = None, limit: int | None = N
                 "answer_text": answer["answer_text"],
                 "provider": answer.get("provider"), "cache_key": answer.get("cache_key"),
             }
-            f_mc.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            f_mc.write(jsonl_line(rec))
             f_mc.flush()
         else:
             info = answer if isinstance(answer, dict) else {"text": answer}
@@ -150,7 +149,7 @@ def run_filter(backend, run_dir: str | Path | None = None, limit: int | None = N
                 "matched": s["matched"], "hallucinated": s["hallucinated"],
                 "unretrieved": s["unretrieved"],
             }
-            f_open.write(json.dumps(nan_to_none(rec), ensure_ascii=False) + "\n")
+            f_open.write(jsonl_line(rec))
             f_open.flush()
 
     n_failed = 0

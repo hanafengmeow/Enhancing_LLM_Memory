@@ -63,7 +63,7 @@ def save_comparison(table: pd.DataFrame, run_dirs: list[Path], name: str) -> Pat
     table.round(3).to_csv(out / COMPARISON_FILE)
     one_line = f"{len(table)} filter runs compared"
     card = runs.write_run_card(out, date=runs.today(), step=STAGE, model="compare", n_papers=None,
-                               upstream_runs=[runs.run_ref(d) for d in run_dirs], status="complete",
+                               upstream_runs=[runs.run_ref(d) for d in run_dirs], status=runs.COMPLETE,
                                one_line_result=one_line)
     lines = [f"# Run `{card['run_id']}` -- comparison of filter runs", "",
              "Written by the code (`elm.stages.filter.old.compare`). The runs compared are listed in "

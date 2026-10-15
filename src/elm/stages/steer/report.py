@@ -208,7 +208,7 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
                  f"The keep rule ({kept['rule']}) kept {kept['n_kept']} settings for the next run (kept_settings.json"
                  + (f"; {kept['note']}" if kept["note"] else "") + (f"; nothing kept: {kept['reason']}" if kept["reason"] else "")
                  + f"); {len(signs)} rows set +v next to -v in {sign_file(mode)}."]
-    card = runs.write_run_card(run_dir, status="complete", n_papers=len(groups), n_target_papers=n_targets, n_papers_by_group=counts,
+    card = runs.write_run_card(run_dir, status=runs.COMPLETE, n_papers=len(groups), n_target_papers=n_targets, n_papers_by_group=counts,
                                n_settings=n_settings, n_settings_tried=tried, mode=mode, n_kept=kept["n_kept"],
                                kept_reason=kept["reason"], keep_note=kept["note"], one_line_result=one_line, result_sentences=sentences)
     _write_readme(run_dir, card, mode, summary, signs, metric, cut_offs)

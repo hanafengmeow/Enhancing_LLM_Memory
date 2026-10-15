@@ -118,7 +118,7 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
                  + (f"wmean used tau {wmean_info.get('tau')} (effective papers {wmean_info.get('n_eff', float('nan')):.1f}, "
                     f"{wmean_info.get('n_missing')} without a margin)." if wmean_info else "No wmean vector was built."),
                  f"States of {n_tune} tune papers (on their team items' lists) were kept for the separation check.{sh}"]
-    card = runs.write_run_card(run_dir, status="complete", n_papers=n_papers, n_vectors=int(manifest["file"].nunique()) if not manifest.empty else 0,
+    card = runs.write_run_card(run_dir, status=runs.COMPLETE, n_papers=n_papers, n_vectors=int(manifest["file"].nunique()) if not manifest.empty else 0,
                                leakage_share_build_texts=None if leakage != leakage else float(leakage), n_held_out_papers=int(n_held_out),
                                n_build_short_lists=int(n_short_lists), n_pool_fallback=int(n_pool_fallback),
                                lists_per_paper={str(k): int(v) for k, v in (lists_per_paper or {}).items()},
