@@ -101,3 +101,18 @@ def test_write_text_atomic_replaces_the_file_through_a_temporary_one(tmp_dir):
     f.write_text("old\n", encoding="utf-8")
     write_text_atomic(f, "new\n")
     assert f.read_text(encoding="utf-8") == "new\n" and [p.name for p in tmp_dir.iterdir()] == ["INDEX.md"]
+
+
+def test_iter_jsonl_resume_streams_and_repairs_only_when_asked(tmp_dir, capsys):
+    """The streaming reader of an appended file (the steer shards, every resume): a torn tail is left out; only
+    ``repair`` cuts it off the file. ``jsonl_line`` writes NaN as null and ends the row with its newline."""
+    import math
+
+    p = tmp_dir / "rows.jsonl"
+    p.write_text(files.jsonl_line({"i": 0, "x": math.nan}) + files.jsonl_line({"i": 1, "name": "Zoë"}) + '{"i": 2', encoding="utf-8")
+    torn = p.read_bytes()
+    assert list(files.iter_jsonl_resume(p)) == [{"i": 0, "x": None}, {"i": 1, "name": "Zoë"}] and p.read_bytes() == torn
+    assert "left out" in capsys.readouterr().out
+    assert list(files.iter_jsonl_resume(p, repair=True)) == [{"i": 0, "x": None}, {"i": 1, "name": "Zoë"}]
+    assert p.read_bytes().endswith(b"\n") and b'"i": 2' not in p.read_bytes()
+    assert list(files.iter_jsonl_resume(tmp_dir / "missing.jsonl")) == []
