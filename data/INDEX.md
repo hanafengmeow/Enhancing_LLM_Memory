@@ -2,7 +2,9 @@
 
 One row per run, oldest first. The run folder holds `run.json` (all settings) and a
 `README.md` that explains every file and column. Rebuilt in full from the run.json files
-by `src/elm/common/runs.py` whenever a run card is written; never edit it by hand.
+by `src/elm/common/index.py` whenever a run card is written; never edit it by hand.
+A run folder without a link is not in git: a run is committed only once it is complete,
+so it is still being written or waits in the clone that wrote it.
 
 | Date | Stage | Run folder | Model | Papers | Result in one line |
 |------|-------|------------|-------|--------|--------------------|
