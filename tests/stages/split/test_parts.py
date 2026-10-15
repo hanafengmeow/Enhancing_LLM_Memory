@@ -7,7 +7,8 @@ import pandas as pd
 import pytest
 
 from elm.stages.split import blocks
-from elm.stages.split.parts import PARTS, assign_parts, quotas
+from elm.stages.split.parts import assign_parts, quotas
+from elm.stages.split.results import PARTS
 
 
 def _with_blocks(toy):

@@ -73,13 +73,17 @@ filter:                            # Step 1
     mass_check_orders: 256         # the early letter-mass check: the mean mass of a kind's first 256 orders (8 batches of 32)
     top_tokens: 5                  # per multiple-choice row: the most probable next tokens kept (why the mass is low, if it is)
 
-split:                             # between Step 1 and Step 1.5; made only by scripts/split/make.py
-  # Which filter run gives the paper groups (a run id: <stage>/<run id>), and which papers we steer.
-  source_run: filter/2026-10-05_qwen3-32b_full
+split:                             # made only by scripts/split/make.py; every key is checked (stages/split/pipeline.py)
+  # Both ways:
+  fractions: {build: 0.5, tune: 0.1, test: 0.4}           # per citation bin, seeded: the target papers (v1: the knows_but_cant_say papers)
+  # From a label run (plan v3, --label-run):
+  label_bins: all                  # the citation bins split: "all" (steering covers all 13 bins, decisions 2026-10-13) or a list of bins
+  other_fractions: {tune: 0.5, test: 0.5}                  # guard and control papers (never build)
+  min_test_targets: 350            # plan 9b: fewer test targets than this under a group column -> a note, printed and in card.json; never a refusal
+  # From a filter run (the v1 way, without --label-run; kept so split v1 rebuilds byte for byte):
+  source_run: filter/2026-10-05_qwen3-32b_full   # the filter run whose paper groups are split (a run id)
   group: knows_but_cant_say        # of group_strict (random_field right twice, no-title control not, HR2 > 0.5)
   bins: ["257-512", "513-1024", "1025-2048", "2049-4096"]   # or "all"
-  fractions: {build: 0.5, tune: 0.1, test: 0.4}           # per citation bin, seeded (target papers)
-  other_fractions: {tune: 0.5, test: 0.5}                  # guard and control papers (label-run splits, plan v3)
   n_unknown: 300                   # does_not_know papers (same bins): the "unknown" set of split v1; no stage reads it now (the old-style vector is gone)
 
 gap:                               # Step 1.5: log-probability of the TRUE author list (and of the model's own answer)

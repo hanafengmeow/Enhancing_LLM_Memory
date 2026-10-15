@@ -7,7 +7,9 @@ import pandas as pd
 import pytest
 
 from elm.common.config import ConfigError
+from elm.common.files import sha256_file
 from elm.common.runs import UpstreamError
+from elm.stages.prepare.results import papers_file
 from elm.stages.split import pipeline, results
 from elm.stages.split.results import CARD_FILE, PART_COLUMNS, SPLIT_FILE, load_split, summary
 
@@ -161,7 +163,16 @@ def test_make_from_a_label_run_writes_the_split_and_its_card(toy_label_run, caps
     assert card["largest_block"]["size"] == 2 and 0 <= card["leakage_share"] <= 1 and len(card["split_sha256"]) == 64
     assert card["fractions_achieved"]["0-2"]["target"] == pytest.approx({"build": 0.5, "tune": 0.1, "test": 0.4})
     assert card["fractions_achieved"]["257-512"]["control"] == pytest.approx({"tune": 0.5, "test": 0.5})
-    assert "largest block 2 papers" in capsys.readouterr().out
+    # the label run behind it (LAB-I1, LAB-I2): its floor check, the papers file, the override flag (not given)
+    assert card["floor_check"]["exceeded"] is False and card["allow_failed_floor_check"] is False
+    assert card["papers_sha256"] == sha256_file(papers_file()) and card["min_test_targets"] == 350
+    # the test targets under both group columns (LAB-M8): 16 + 16 under group; the toy is far below 350: a note
+    tests = (df["group"] == "target") & (df["part"] == "test")
+    assert card["test_targets"]["group"] == card["n_test_targets"] == int(tests.sum()) == 32
+    assert set(card["test_targets"]) == {"group", "group_tight"} and card["test_targets"]["group_tight"] <= 32
+    assert card["test_targets_note"].startswith("fewer than 350 test targets under group (32)")
+    printed = capsys.readouterr().out
+    assert "largest block 2 papers" in printed and "NOTE: fewer than 350 test targets" in printed
     with pytest.raises(UpstreamError, match="does not exist"):
         pipeline.make("v2bad", out_dir=t.dir / "v2bad", label_run=str(t.dir / "no_such_run"), authors=t.authors)
     assert not (t.dir / "v2bad" / SPLIT_FILE).exists()
@@ -208,3 +219,63 @@ def test_a_split_from_the_tightened_labels_takes_group_tight(toy_label_run):
     with pytest.raises(KeyError, match="no column"):
         pipeline.make_split_from_labels(t.labels.drop(columns=["group_tight"]), t.authors, t.fractions, seed=42,
                                         group_column="group_tight")
+
+
+def test_the_floor_check_of_the_label_run_feeds_the_split(toy_label_run, capsys):
+    """LAB-I1 (plan v3 1.4 and 9b): the label run's floor bin passes 14% under the plain rule (maximum 10%), 6%
+    under the tightened one. --group-column group is refused and nothing is written; with
+    --allow-failed-floor-check it is split and the card says so; group_tight needs no flag. With 12% tightened too,
+    group_tight is refused as well. The card copies the floor check either way."""
+    t = toy_label_run
+    floor = {**t.write_card(t.run)["checks"]["floor"], "pass_rate": 0.14, "exceeded": True, "pass_rate_tight": 0.06}
+    t.write_card(t.run, checks={"floor": floor})
+    with pytest.raises(UpstreamError, match="split with --group-column group_tight"):
+        pipeline.make("v2floor", out_dir=t.dir / "v2floor", label_run=str(t.run), authors=t.authors, false_lists=None)
+    assert not (t.dir / "v2floor").exists()
+    out = pipeline.make("v2floor", out_dir=t.dir / "v2floor", label_run=str(t.run), authors=t.authors, false_lists=None,
+                        allow_failed_floor_check=True)
+    card = json.loads((out / CARD_FILE).read_text(encoding="utf-8"))
+    assert card["allow_failed_floor_check"] is True and card["floor_check"] == floor and card["group_column"] == "group"
+    assert "--allow-failed-floor-check given" in capsys.readouterr().out
+    tight = pipeline.make("v2floor_t", out_dir=t.dir / "v2floor_t", label_run=str(t.run), authors=t.authors, false_lists=None,
+                          group_column="group_tight")
+    assert json.loads((tight / CARD_FILE).read_text(encoding="utf-8"))["allow_failed_floor_check"] is False
+    t.write_card(t.run, checks={"floor": {**floor, "pass_rate_tight": 0.12, "exceeded_tight": True}})
+    with pytest.raises(UpstreamError, match="even the tightened labels"):
+        pipeline.make("v2floor_t2", out_dir=t.dir / "v2floor_t2", label_run=str(t.run), authors=t.authors, false_lists=None,
+                      group_column="group_tight")
+
+
+def test_a_label_run_of_another_papers_file_is_refused(toy_label_run):
+    """LAB-I2: the labels came from one papers_9108.csv, the blocks would come from another: refused, no override."""
+    t = toy_label_run
+    t.write_card(t.run, settings={"papers_sha256": "0" * 64})
+    with pytest.raises(UpstreamError, match="two papers files"):
+        pipeline.make("v2p", out_dir=t.dir / "v2p", label_run=str(t.run), authors=t.authors, false_lists=None,
+                      allow_failed_checks=True, allow_failed_floor_check=True)
+
+
+def test_the_negatives_leakage_reads_the_names_the_question_showed(monkeypatch):
+    """LAB-M11 (plan v3 section 3): a false list of 9 names is shown as 8 names and "et al.", so its 9th name was
+    never seen and is no leak; load_false_lists keeps the first 8 (names.scored_names)."""
+    nine = [f"N. Name{i}" for i in range(9)]
+    monkeypatch.setattr(pipeline, "load_mc_team", lambda: {"p": {"options": [["T. True"], nine, ["A. One"], ["B. Two"]]}})
+    assert pipeline.load_false_lists() == {"p": [nine[:8], ["A. One"], ["B. Two"]]}
+
+
+def test_the_split_section_is_checked_and_the_label_bins_come_from_it(toy_label_run, monkeypatch):
+    """CFG-I9: base.yaml split holds the keys of both paths, each read; a misspelt or missing key stops the run, and
+    the bins of a label-run split come from split.label_bins (no hard-coded "all")."""
+    t = toy_label_run
+    full = pipeline.load_config()
+    monkeypatch.setattr(pipeline, "load_config", lambda: {**full, "split": {**full["split"], "label_bin": "all"}})
+    with pytest.raises(ConfigError, match=r"unknown keys \['label_bin'\]"):
+        pipeline.label_split_settings(str(t.run))
+    split = {k: v for k, v in full["split"].items() if k != "n_unknown"}
+    monkeypatch.setattr(pipeline, "load_config", lambda: {**full, "split": split})
+    with pytest.raises(ConfigError, match="split.n_unknown"):
+        pipeline.split_settings()
+    monkeypatch.setattr(pipeline, "load_config", lambda: {**full, "split": {**full["split"], "label_bins": ["0-2"]}})
+    out = pipeline.make("v2bins", out_dir=t.dir / "v2bins", label_run=str(t.run), authors=t.authors, false_lists=None)
+    card = json.loads((out / CARD_FILE).read_text(encoding="utf-8"))
+    assert card["bins"] == ["0-2"] and set(pd.read_csv(out / SPLIT_FILE)["citation_bin"]) == {"0-2"}

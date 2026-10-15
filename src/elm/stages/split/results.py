@@ -21,9 +21,9 @@ CARD_FILE = "card.json"
 COLUMNS = ("paper_id", "bin", "split")                                      # a split from a filter run (v1)
 PART_COLUMNS = ("paper_id", "citation_bin", "group", "block_id", "part")   # a split from a label run
 
-# The parts (the values of the column "split" or "part").
-SPLITS = ("build", "tune", "test")   # vectors / layer and strength / report
-BUILD, TUNE, TEST = SPLITS
+# The parts (the values of the column "part", or "split" in v1), in the order the quotas and the cards use.
+PARTS = ("build", "tune", "test")    # vectors / layer and strength / report
+BUILD, TUNE, TEST = PARTS
 ALREADY_RIGHT = "already_right"      # v1 only: knows_and_says papers; steering must not break them
 UNKNOWN = "unknown"                  # v1 only: a sample of does_not_know papers (the old-style vector)
 EXTRA = (ALREADY_RIGHT, UNKNOWN)

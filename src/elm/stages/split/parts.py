@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 
 import pandas as pd
 
-PARTS = ("build", "tune", "test")
+from .results import PARTS
 
 
 def quotas(n: int, fractions: dict[str, float]) -> dict[str, int]:
