@@ -19,6 +19,12 @@
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
+- 2026-10-15, the steering pilot's vector sources are coded (not committed yet): the vectors stage takes
+  `papers.group_column` (group = every build target of the split; group_tight = only those that are targets under
+  the tightened rule in the split's own label run, a subset) and `papers.bins` (all, or a list of prepare.bins);
+  the split file is unchanged. Five configs vectors_v3_pilot_a / _b / _c_low / _c_mid / _c_high.yaml replace
+  vectors_v3_pilot.yaml; steer_v3_pilot.yaml is run once per vectors run with `--vectors-runs` and `--tag
+  v3_pilot_<source>` (docs/runs/caa_v3.md, the pilot paragraph after segment 3).
 - 2026-10-15, the whole-codebase audit is fixed, merged and pushed (docs/discussions/caa/code_audit_2026-10-14.md,
   section Status: every part with its commits, what is not done and why). Rules changed the same day (code.md,
   done.md, working.md, structure.md, data.md, experiments.md); the user's decisions are in decisions.md. pytest:
