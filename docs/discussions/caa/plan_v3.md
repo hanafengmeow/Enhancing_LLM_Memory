@@ -351,7 +351,7 @@ pushes are also tried.
   papers the model does not hold.
 - Cosine of every label-shuffled vector with the real mean vector of its method, per layer, before and after the
   real direction is removed (section 1.6).
-- Cosines between C1 and C2, between aggregations, across layers; natural lengths per layer; the typical
+- Cosines between C1 and C2, between aggregations, across layers (each layer against the next); natural lengths per layer; the typical
   hidden-state length per layer (the median over the last prompt token and the generated positions of the
   papers' own answers, 200 papers: measured where the push goes).
 
@@ -386,7 +386,7 @@ pushes are also tried.
   the cell), each at its own position, with 7 random directions per cell and 3 label-shuffled vectors per cell
   and method (13 controls per cell with two methods), on the tune targets only: 8 cells x (8 real + 13 controls)
   = 168 settings x about 250 papers x 0.3 s, about 3-4 GPU hours instead of about 30 for the whole screen B grid
-  on all tune papers. Its summary ranks the settings by `any_true_first` next to S2's ranking (the reality check
+  on all tune papers. Its summary ranks the settings by `first_is_any_true` next to S2's ranking (the reality check
   of section 5).
 - **Tune** (full answers, all tune papers of every group): the best 3 settings, each with -v, no push, 5 random and
   5 shuffled controls at its layer and strength. **Rule for the one setting:** every metric of section 8 is
@@ -507,6 +507,11 @@ Decided on 2026-10-14 (third round, after the whole-codebase audit, docs/discuss
 label-shuffled controls without the real direction (1.6); the proxy check on the z ranking (7); sign flips per
 author block (8); the build pool's bin distances reported (6.1); batched results accepted only within the
 tolerances of base.yaml `batching` (the speed test, docs/runs/caa_v3.md).
+Still open (2026-10-15, from the audit's fixes): whether screen B's bar, like every cell statistic, counts only the
+controls a setting counts against (plan 1.6: every random direction and the shuffled vectors of its own method;
+the code does so now) or every control of the run (section 7's wording); whether the excluded papers (a = 2) get a
+test part so that the pooled result covers every paper (section 8); what the last scored name of a list holds (the
+";" before "et al." or the end-of-turn token: position 8 of 29 papers compares different tokens, audit LAB-M10).
 Still open: the tolerance values for the guards (prereg.md, after tuning); the proxy-check thresholds (0.5, top 4
 / top 2) if the user wants other numbers.
 

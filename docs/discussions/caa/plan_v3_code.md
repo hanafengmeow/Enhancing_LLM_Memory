@@ -136,9 +136,10 @@ margin_any_first, own_margin, candidate_logp (the per-candidate per-name log p),
 n_fallback, batch_id; the unsteered row has setting_id = the baseline id of steer/results.py; `scores/index.json`
 (n_rows, n_shards, columns, shards: one entry per shard with shard, file, layer, position, n_rows, bytes, sha256,
 written when the run ends); `answers.jsonl` (generate path): paper_id, setting_id, generated_text, finish_reason,
-n_tokens, generated_text_160 and cut_off_160 (the 160-token re-run of a cut-off answer, `rerun_cut_off`), the
+n_tokens, generated_text_rerun, finish_reason_rerun, n_tokens_rerun and the panel with the suffix `_rerun` (the
+re-run of a cut-off answer with the budget `rerun_cut_off`, 160 in steer_v3_tune.yaml), the
 metric panel (parse_class included), batch_id; `first_names.jsonl` (the screen B names run): paper_id,
-setting_id, first_name, fa1, any_true_first, batch_id; `summary_<mode>.csv` (the selection table: per setting
+setting_id, first_name, first_is_any_true, fa1, batch_id; `summary_<mode>.csv` (the selection table: per setting
 and metric on the target papers, the effect, z_cell, z_pooled, rank_in_cell, n_controls_in_cell,
 beats_all_controls, bar, above_bar, control_z_cell), `summary_<mode>_by_group.csv` (the same per group: target,
 guard, control), `summary_<mode>_sign.csv` (every +v setting next to its -v: effect_plus, effect_minus,
@@ -152,6 +153,17 @@ with the proxy check `proxy.csv` (per kept setting of the score run: kind, band,
 generation deltas d_info, d_h, d_n_names, d_fa1, d_first_is_any_true) and `proxy_rule.json` (the rule, the
 Spearman correlations, top_by_s2, top_by_delta, top_condition, correlation_ok, s2_is_selector, selector, reason,
 line); figures: later.
+
+Added after the whole-codebase audit (2026-10-14; docs/discussions/caa/code_audit_2026-10-14.md): the prepare
+build card data/prepared/team_items_card.json; the gap settings `candidates_sha256` and `papers_sha256` (no
+logprobs.jsonl any more); paper_labels.csv `mc_n_orders`, `mc_n_low_mass`, `mc_orders_complete`, `mc_team_n_ties`,
+`n_false_lists`, the label settings' input hashes and the floor check's `exceeded_tight` and not-recalled rate; the
+split card's `floor_check`, the override flag, `papers_sha256` and `test_targets`; vectors run.json
+`false_list_bin_distance` and checks.csv `cosine_shuffled_real` and `cosine_layers` (each layer against the next);
+steer `cut_off_by_team_size.csv`, run.json `n_settings_tried` and `prereg`, own-method controls in every cell
+statistic and in the bar (kept_settings.json `bar` per method); evaluate `target_minus_control.csv`, proxy.csv
+`s2_z_cell`, the proxy_rule.json keys with the suffixes `_z` (deciding) and `_effect` (reported), run.json `pooled`
+and `test_run`.
 
 ## 4. The setting and its grid
 
@@ -212,7 +224,7 @@ class Setting:
 | label | scripts/label/make.py | filter run, gap run; thresholds from base.yaml `label:` (a, p_true, HR2 0.5) |
 | split | scripts/split/make.py | label run, `--group-column` (group or group_tight), fractions, block key, seed, name |
 | vectors | scripts/vectors/build.py | split, method (one per run), aggregations, n_shuffled, which papers' states to save |
-| steer | scripts/steer/run.py | vectors_runs (list), mode (score / first_name / answers), layers, alphas, positions, signs, controls, papers (parts x groups, limits), from_run, keep rule |
+| steer | scripts/steer/run.py | vectors_runs (list), mode (score / first_name / answers), layers, alphas, positions, signs, controls, papers (parts x groups, limits), from_run, keep rule; `prereg` for the test part (refused unless it names the one setting) |
 | evaluate | scripts/evaluate/run.py | steer runs, label run, split, prereg file |
 
 base.yaml changes: `model.default: qwen3-32b`; `label:` section with the thresholds; `model.fallback` removed. The
@@ -295,15 +307,15 @@ Changing data/prepared/ needs the user's decision (data.md).
 
 ## 12. Changes to existing code and data (each needs the user's OK before it is made)
 
-| # | Change | Why |
-|---|---|---|
-| 1 | delete methods/old_style.py, the vectors step that builds it, the `CONTROLS` registry, `model.fallback`, `--logprob-run` | C0 is not used (decision 2026-10-13); dead code |
-| 2 | `scripts/filter/summarize.py` and `write_run_card` refuse to rewrite a complete run (with `--rebuild-check`) | data.md: finished runs are never edited |
-| 3 | (not now, user 2026-10-14) the hard-coded default split name "v1" stays; every v3 experiment file names its split explicitly (`split: v2`), so the default is never relied on | a convenience only |
-| 4 | base.yaml default model qwen3-32b; the steer docstring; the README folder map | stale |
-| 5 | split `llm/local.py` (done; the compatibility re-export removed 2026-10-14), `steer/pipeline.py`, `filter/runner.py` (now filter/old/runner.py) by job | they will pass 300 lines |
-| 6 | one loader of papers by part and group (label stage), used by every later stage | one group definition |
-| 7 | the new kinds (real_team, coauthor) get their own files and their own item builder (stages/prepare/team_items.py; coauthor later), separate from the old option builders (random_field, same_field_swap, prepare/items.py), which stay untouched for the record of the 10/5 run; the kind is a field of the item; the candidates come from the real_team builder with n = 19 | user, 2026-10-14: keep the new option building apart from the old |
-| 8 | vectors carry a kind in manifest.csv; steer selects by kind; position modes and the baseline id owned once | controls never enter a method grid by accident; names owned once |
-| 9 | `data.md`: collaborators_cache is the only copy of the Semantic Scholar fetch, not deletable | the rule calls caches deletable |
-| 10 | retire bench_model.py's own prompts and the Colab notebook; check_gpu.py takes models.yaml names | rule compliance |
+| # | Change | Why | State (done.md) |
+|---|---|---|---|
+| 1 | delete methods/old_style.py, the vectors step that builds it, the `CONTROLS` registry, `model.fallback`, `--logprob-run` | C0 is not used (decision 2026-10-13); dead code | done b112fb5 |
+| 2 | `scripts/filter/summarize.py` and `write_run_card` refuse to rewrite a complete run (with `--rebuild-check`) | data.md: finished runs are never edited | done b112fb5 |
+| 3 | (not now, user 2026-10-14) the hard-coded default split name "v1" stays; every v3 experiment file names its split explicitly (`split: v2`), so the default is never relied on | a convenience only | not now (user); section 6 no longer contradicts it (d89e210) |
+| 4 | base.yaml default model qwen3-32b; the steer docstring; the README folder map | stale | done b112fb5; README map kept current (a061b55, 71b58a8) |
+| 5 | split `llm/local.py` (done; the compatibility re-export removed 2026-10-14), `steer/pipeline.py`, `filter/runner.py` (now filter/old/runner.py) by job | they will pass 300 lines | done: llm/ split by job, the shim removed 0cd6561; steer/pipeline.py 264 lines; the old runner in filter/old/ (dfa2f63) |
+| 6 | one loader of papers by part and group (label stage), used by every later stage | one group definition | done 0e71fb9: split/results.papers_of (owned by the stage that writes split.csv); label's unused copy removed (R2a) |
+| 7 | the new kinds (real_team, coauthor) get their own files and their own item builder (stages/prepare/team_items.py; coauthor later), separate from the old option builders (random_field, same_field_swap, prepare/items.py), which stay untouched for the record of the 10/5 run; the kind is a field of the item; the candidates come from the real_team builder with n = 19 | user, 2026-10-14: keep the new option building apart from the old | done 2026-10-14 (team_items.py, coauthor_items.py; one draw since 71cc4f2) |
+| 8 | vectors carry a kind in manifest.csv; steer selects by kind; position modes and the baseline id owned once | controls never enter a method grid by accident; names owned once | done a11e4e8; owned once, tests/test_ownership.py (d6a2638) |
+| 9 | `data.md`: collaborators_cache is the only copy of the Semantic Scholar fetch, not deletable | the rule calls caches deletable | done (data.md, the raw fetches row) |
+| 10 | retire bench_model.py's own prompts and the Colab notebook; check_gpu.py takes models.yaml names | rule compliance | done: the speed test asks Step 1's prompts 6a02711, the notebook removed b112fb5, check_gpu.py acf5741 |
