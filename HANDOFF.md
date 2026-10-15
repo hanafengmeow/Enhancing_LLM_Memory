@@ -1,11 +1,12 @@
 # Handoff (updated 2026-10-14)
 
 ## Waiting for the user
-- Cluster (2026-10-14): deploy key works; clone ~/Enhancing_LLM_Memory (pull to 90cae65). Env job 11086112 was still
-  installing at 1 h 25 of its 2 h limit (slow course disk); on a timeout submit setup_env.sh again (pip keeps what is
-  installed). Check: the log ends "the installed versions are those of" and "done"; `import torch, transformers, elm`.
-  The model copy (rsync -aL of the whole folder) stored blobs/ twice: the user deletes
-  hf_cache/hub/models--Qwen--Qwen3-32B/blobs. Next GPU jobs need the user's yes: speed test, Step 1 smoke test.
+- Cluster ready (2026-10-14): env job 11086112 timed out in pip (2 h); 11088059 (8 h limit, ea3ff13) finished: versions
+  = elm.lock.txt, torch 2.11.0+cu128, transformers 5.18.0, `elm` imports from the clone. The model copy stored blobs/
+  twice (62 GB each; snapshots/ holds real files): the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs.
+  Next GPU jobs need the user's yes: speed test, Step 1 smoke test (fix the audit's pre-GPU items first).
+- Whole-codebase audit (2026-10-14): docs/discussions/caa/code_audit_2026-10-14.md; nothing fixed yet. Waiting for
+  the user: start class A, the moves of class B, the decisions of class C, the rule changes.
 - After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
 
 ## Now
@@ -62,8 +63,7 @@ Parked topics, one folder each, with what was decided and what is open: docs/dis
     then partly cancel (vectors/negatives.py allows it): count them in the first real vectors run.
   - `checks_passed` when a label check cannot run (e.g. no guard papers) counts as not passed, so the split refuses
     the label run unless `allow_failed_checks` (label/report.py, split/pipeline.py): still open.
-  - Stop tokens (llm/generation.py `stop_token_ids`): check in the speed test that Qwen3-32B's generation_config
-    holds `<|im_end|>`; the tiny model cannot show it.
+  - Stop tokens: check in the speed test that Qwen3-32B's generation_config holds `<|im_end|>` (see the audit, INF-I3).
 
 ## Cluster (Explorer)
 - Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/.ssh/elm_deploy, ~/elm_logs; the course folder

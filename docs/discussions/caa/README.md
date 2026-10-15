@@ -15,6 +15,7 @@ new code exists. References by step: docs/references/README.md.
 | [plan_v2_steering.md](plan_v2_steering.md) | withdrawn: contrasts, aggregation, strength, positions, controls; vectors, screen, confirm, test |
 | [plan_v2_metrics.md](plan_v2_metrics.md) | withdrawn: metrics per stage, endpoints, chance correction, statistics |
 | [plan_v2_files_and_reuse.md](plan_v2_files_and_reuse.md) | withdrawn: outputs, code, reuse, parallel work, pre-mortem, departures from the proposal |
+| [code_audit_2026-10-14.md](code_audit_2026-10-14.md) | the whole-codebase audit of 2026-10-14 (six auditors): every finding classed fix / needs OK / needs decision / rejected, and the rule changes proposed; proposed, waiting for the user |
 | [review_2026-10-14.md](review_2026-10-14.md) | the external review of 2026-10-14: verified facts, verdicts, what changed in revision 4 |
 | [audit_2026-10-13.md](audit_2026-10-13.md) | the audit and the verdict on each point; sources in audit_2026-10-13_sources/ |
 | [proposal_vs_code_2026-10-13.md](proposal_vs_code_2026-10-13.md) | 30 places where the submitted proposal and the code differ |
