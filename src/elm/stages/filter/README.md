@@ -92,10 +92,25 @@ One folder per run: `data/runs/filter/<date>_<model>_<tag>/`, for example
   by the code commit that started it (`run.json` keeps a `segments` list of commit, versions and GPU);
   the checks that need no model run before the model is loaded, and a folder that already holds a
   complete run is reported and left alone (a later task of a cluster chain ends without error).
+- **Shards** (measure path; `common/shards.py`). `--shard K/N` (N >= 2) answers papers K, K+N, K+2N, ... of
+  the list after `--limit` (the papers are stored bin by bin, so every shard spans every citation bin),
+  re-answers its share of the noise papers an unsharded run would pick (`measure/open.noise_papers`: the
+  `noise_rerun` evenly spaced papers of the whole list, restricted to the shard), checks the letter mass on its
+  own rows, and writes its own folder `<date>_<model>_<tag>.shard<K>of<N>/` whose `run.json` and `settings`
+  carry `shard: {k, n}` (every other setting is the same as the unsharded run's). A shard run is complete when
+  its own rows are done, but no stage accepts it as an upstream ("merge the shards first"). `--merge-shards N`
+  (the same command, no model loaded; `measure/merge.py`) refuses unless all N shards exist, are complete and
+  agree on every setting but the shard, on the model identity, the upstream runs, the experiment file and the
+  code commit (a differing commit only when no file that can change the rows differs), and together hold every
+  paper exactly once; then it writes `<date>_<model>_<tag>/`: the three row files in the order an unsharded
+  run writes them (the lines verbatim), `expected` summed, `run.json` with `shard: null` and `shards: [the N
+  shard references]`, and the summary rebuilt by `measure/report.py`. The merged files equal an unsharded run's
+  row for row except `batch_id` of the open and noise rows (the batch inside the shard); the shard folders stay
+  (raw data). Example: `--shard 2/3` on 9,108 papers answers the 3,036 papers at positions 2, 5, 8, ...
 
 | File | What it is | One row / line is |
 |---|---|---|
-| `run.json` | The run card: model, settings (`mode: measure` for the measure path), the counts expected and written, providers, token usage and cost (OpenRouter), input and prompt files with their sha256, code version (git), torch / transformers versions and GPU, `segments` (one entry per change of code commit, versions or GPU, with its time), the experiment file if one was used. Measure path: `status` is complete only when the distinct rows (papers; paper x kind x order) equal the expected counts exactly and no row is written twice (an order written twice is refused by results.load_measure_mc; `requests.duplicate_rows` counts repeated open and noise rows). | |
+| `run.json` | The run card: model, settings (`mode: measure` for the measure path), the counts expected and written, providers, token usage and cost (OpenRouter), input and prompt files with their sha256, code version (git), torch / transformers versions and GPU, `segments` (one entry per change of code commit, versions or GPU, with its time), the experiment file if one was used. Measure path: `status` is complete only when the distinct rows (papers; paper x kind x order) equal the expected counts exactly and no row is written twice (an order written twice is refused by results.load_measure_mc; `requests.duplicate_rows` counts repeated open and noise rows); `shard: {k, n}` in a shard run (null otherwise) and `shards: [...]` (the shard runs it was merged from) in a merged run. | |
 | `README.md` | Written by the code: the result in 3 sentences, every file and column, sample prompts. | |
 | `mc_results.jsonl` | Every multiple-choice answer. | measure path: one paper x kind x order; old path: one paper x mode x shuffle |
 | `open_results.jsonl` | Every open-question answer with its score. | one paper |
@@ -189,9 +204,14 @@ On the cluster through `scripts/cluster/submit.sh` (docs/cluster.md), or on any 
 
 ```bash
 python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure   # smoke test (Qwen3-32B), own folder
-python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml                                # all 9,108 papers
+python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml                                # all 9,108 papers, one job
+python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --shard 2/3                    # shard 2 of 3 (papers 2, 5, 8, ...), one of 3 jobs at once
+python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --merge-shards 3               # then: merge the 3 shard folders (CPU, no model)
 python scripts/filter/run_local.py --limit 5 --tag smoke-team                                                     # without an experiment file: kind team, base.yaml defaults
 ```
+
+On the cluster the sharded run is one command, `scripts/cluster/submit.sh --shards 3 ...` (the N shard jobs at
+the same time and the merge job after them; docs/cluster.md d).
 
 The experiment file sets `grid.kinds` (`[team, team_b, coauthor]`), `grid.orders` (4), the batch sizes
 and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); `grid.mass_check_orders` and

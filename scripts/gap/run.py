@@ -13,6 +13,11 @@ prepared files and the run folder (its settings, code commit and upstream runs) 
 data/runs/gap/<date>_<model>_<tag>/ (candidate_logp.jsonl, bin_table.csv, run.json, README.md). Resumable:
 the same command continues the run; a complete run with the same settings is left as it is. Flags override
 the experiment file. The stage reads no split, so it has no --split-tag.
+
+Shards: --shard K/N scores papers K, K+N, K+2N, ... of the list (after --limit) into
+data/runs/gap/<date>_<model>_<tag>.shard<K>of<N>/; the N shard jobs run at the same time (scripts/cluster/submit.sh
+--shards N). Then the same command with --merge-shards N (no model is loaded) merges the N complete shard folders
+into data/runs/gap/<date>_<model>_<tag>/, the run the label stage reads (a shard folder is refused as an upstream).
 """
 
 from elm import cli
@@ -25,12 +30,14 @@ def main() -> None:
     ap.add_argument("--filter-run", default=None,
                     help="the filter (measure) run whose open answers give the model's own first name, by run id")
     ap.add_argument("--batch-size", type=int, default=None, help="candidates per forward pass (default: base.yaml gap.batch_size)")
+    cli.add_shard_options(ap)
     args = ap.parse_args()
     with cli.clean_exit():
         o = cli.options(args, "gap", {"model": "model", "tag": "tag", "filter_run": "filter_run", "limit": "papers.limit",
                                       "batch_size": "grid.batch_size"})
         pipeline.run_gap(model=o["model"], tag=o["tag"], run_dir=args.run_dir, filter_run=o["filter_run"], limit=o["limit"],
-                         batch_size=o["batch_size"], experiment=o["experiment"])
+                         batch_size=o["batch_size"], experiment=o["experiment"], shard=args.shard,
+                         merge_shards=args.merge_shards)
 
 
 if __name__ == "__main__":

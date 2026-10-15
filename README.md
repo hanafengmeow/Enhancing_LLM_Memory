@@ -80,7 +80,7 @@ On the cluster (the answers later stages reuse must come from the original weigh
 
 ```bash
 scripts/cluster/submit.sh --hours 1 --name smoke-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure
-scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
+scripts/cluster/submit.sh --shards 3 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml   # 3 GPU jobs at once + the merge job
 ```
 
 Via OpenRouter from the laptop (paid; only when asked -- costs and caveats in the filter README):
@@ -120,9 +120,11 @@ python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml   -
 python scripts/steer/run.py     --exp config/experiments/steer_v3_screen_a.yaml --limit 3 --tag smoke-screen-a
 ```
 
-On the cluster, replace `python` with `scripts/cluster/submit.sh [--chain N] --name NAME` in the same
-commands. The plan v3 sequence (two vectors runs, screen A, screen B, tune, test) is one experiment
-file each in `config/experiments/` and is described in the vectors and steer READMEs.
+On the cluster, replace `python` with `scripts/cluster/submit.sh [--chain N | --shards N] --name NAME` in the same
+commands: `--shards N` runs a stage whose papers are independent (filter's measure path, gap, steer) as N GPU jobs
+at once (`--shard K/N` each) and merges them (`--merge-shards N`) into the one run the next stage reads
+(docs/cluster.md d; vectors is not sharded). The plan v3 sequence (two vectors runs, screen A, screen B, tune,
+test) is one experiment file each in `config/experiments/` and is described in the vectors and steer READMEs.
 
 ### Step 4 -- evaluate (laptop, CPU)
 

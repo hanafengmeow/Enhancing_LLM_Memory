@@ -7,6 +7,8 @@ model (the original weights), then summarise the run.
                                        [--noise-rerun 400] [--noise-batch-size 1] [--mass-check-orders 256] [--top-tokens 5]
     python scripts/filter/run_local.py --old-path [--exp config/experiments/filter_cluster_full.yaml]
                                        [--mc-modes MODE ...] [--n-shuffles K] [--model ...] [--limit N] [--tag TAG] ...
+    python scripts/filter/run_local.py --exp ... --shard K/N        # measure path: papers K, K+N, ... (N jobs at once)
+    python scripts/filter/run_local.py --exp ... --merge-shards N   # then: merge the N shard folders (CPU, no model)
 
 By default the MEASURE path of plan v3 runs (config/experiments/filter_v3_measure.yaml): the open question
 in batches of --batch-size, scored with the metric panel; the multiple choice of each kind (--kinds,
@@ -26,6 +28,12 @@ on the same day continues the run (a run that is already complete is reported an
 give its folder with --run-dir. A run folder is never reused for different
 settings: the script stops and asks for a new --tag. Flags override the
 experiment file.
+
+Shards (measure path only): --shard K/N runs papers K, K+N, K+2N, ... of the list (after --limit) into
+data/runs/filter/<date>_<model>_<tag>.shard<K>of<N>/, re-answers its share of the noise papers and checks the letter
+mass on its own rows; the N shard jobs run at the same time (scripts/cluster/submit.sh --shards N). Then the same
+command with --merge-shards N (no model is loaded) merges the N complete shard folders into
+data/runs/filter/<date>_<model>_<tag>/, the run every later stage reads (a shard folder is refused as an upstream).
 """
 
 from elm import cli
@@ -54,6 +62,7 @@ def main() -> None:
     ap.add_argument("--mc-modes", nargs="+", default=None,
                     help="old path: only these MC modes (default: all of prepare.mc_modes in base.yaml)")
     ap.add_argument("--n-shuffles", type=int, default=None, help="old path: shuffles per MC question (default: base.yaml filter.n_shuffles)")
+    cli.add_shard_options(ap)
     args = ap.parse_args()
     with cli.clean_exit():
         o = cli.options(args, "filter", {"model": "model", "tag": "tag", "limit": "papers.limit",
@@ -68,7 +77,8 @@ def main() -> None:
                            kinds=o["kinds"], n_orders=o["orders"], batch_size=o["batch_size"],
                            mc_batch_size=o["mc_batch_size"], noise_rerun=o["noise_rerun"],
                            noise_batch_size=o["noise_batch_size"], mass_check_orders=o["mass_check_orders"],
-                           top_tokens=o["top_tokens"], modes=o["mc_modes"], n_shuffles=o["n_shuffles"])
+                           top_tokens=o["top_tokens"], modes=o["mc_modes"], n_shuffles=o["n_shuffles"],
+                           shard=args.shard, merge_shards=args.merge_shards)
 
 
 if __name__ == "__main__":

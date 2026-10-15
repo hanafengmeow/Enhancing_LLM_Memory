@@ -111,7 +111,8 @@ def test_resume_survives_a_torn_last_line_and_redoes_only_that_row(tiny_model, t
 
 
 def test_noise_rerun_marks_changed_answers(tiny_model, tokenizer, tmp_dir, items, monkeypatch):
-    real = measure.generate_batch
+    from elm.stages.filter.measure import open as open_path
+    real = open_path.generate_batch
 
     def noisy(model, tok, prompts, max_new_tokens=None, steer=None, batch_size=8):
         out = real(model, tok, prompts, max_new_tokens, steer, batch_size)
@@ -119,7 +120,7 @@ def test_noise_rerun_marks_changed_answers(tiny_model, tokenizer, tmp_dir, items
             out = [Generated(g.text + " more", g.token_ids, g.finish_reason) for g in out]
         return out
 
-    monkeypatch.setattr(measure, "generate_batch", noisy)
+    monkeypatch.setattr(open_path, "generate_batch", noisy)
     out = run(tiny_model, tokenizer, tmp_dir, noise_rerun=3)
     noise = read_jsonl(out / NOISE_FILE)
     first = {r["paper_id"]: r["generated_text"] for r in read_jsonl(out / OPEN_FILE)}

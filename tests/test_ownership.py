@@ -71,6 +71,9 @@ OWNED_ONCE = {
     # Job snapshots (2026-10-15): data is found by config.data_root() alone ($ELM_DATA_ROOT in a cluster job); ROOT
     # joins only code read from the project (config/, experiment files, prereg.md, the code's git) and the laptop's .env.
     r"ELM_DATA_ROOT": {"common/config.py"},
+    # Shards (2026-10-15): the shard suffix of a run folder, the K/N parsing, the paper share and the merge live in
+    # common/shards.py; a stage names its shard through shard_tag / take_shard / shard_card and merges through merge_shards.
+    r"\.shard\{|\\\.shard\(|^def (parse_shard|shard_tag|take_shard|merge_shards|shard_card|shard_of_card|plain_name)\(": {"common/shards.py"},
     r"\bROOT\s*/": {"common/config.py", "common/runs.py", "common/provenance.py", "stages/evaluate/results.py",
                     "llm/openrouter.py", "stages/prepare/fetch/collaborators_s2.py"},
 }

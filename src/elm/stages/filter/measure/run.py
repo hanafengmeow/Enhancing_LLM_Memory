@@ -1,8 +1,8 @@
 """Asking the questions of the measure path (plan v3 step 1; GPU): the open question for every paper
-in left-padded batches, scored with the metric panel; the "team" multiple choice in its stored orders
+in left-padded batches, scored with the metric panel (open.py); the "team" multiple choice in its stored orders
 (the true list once in each position), the letter probabilities read in one forward pass per order,
 and, with kind "team_b", the second draw of the false lists for the sampled papers that have an item
-(the same orders, rows marked by their kind; kind "coauthor" likewise); and an optional noise re-run of
+(the same orders, rows marked by their kind; kind "coauthor" likewise) (mc.py); and an optional noise re-run of
 some papers at another batch size (the batch that an answer came from is the only thing that changes, so
 a changed text is batching noise). One JSON line per answer, appended as soon as its batch is done; a
 stopped run continues where it was, per kind (a torn last line is dropped and redone).
@@ -13,9 +13,12 @@ minutes of loading; ``run_measure`` adds the model identity (weights revision, c
 settings and asks. A low letter mass stops the run (plan_v3_code.md section 5): the mean of each kind's
 first ``mass_check_orders`` orders below base.yaml label.letter_mass_min raises LowLetterMassError. The
 options (batch sizes, noise re-run, the letter-mass check, the top tokens per row) default to base.yaml
-filter.measure (``option_defaults``) and are all settings of the run. This is the stage's default path
+filter.measure (``option_defaults``) and are all settings of the run. With ``shard`` = (K, N)
+(common/shards.py) the run answers papers K, K+N, ... of the list after ``limit``, re-answers its share of the
+noise papers an unsharded run would pick, checks the letter mass on its own rows, and writes the shard
+folder ``<tag>.shard<K>of<N>``; merge.py puts the shards together. This is the stage's default path
 (the old one-question-at-a-time runner is ../old/runner.py, --old-path only); the summary of a measure run
-is report.py; the multiple choice (the tasks per order, the asking, the rows, the letter-mass check) is mc.py.
+is report.py.
 """
 
 from __future__ import annotations
@@ -23,23 +26,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tqdm import tqdm
-
-from ....authorship.metrics.panel import panel
-from ....authorship.names import cap_words, initial_surname
 from ....authorship.papers import load_candidate_papers
 from ....authorship.questions import mc4, open as open_question
-from ....authorship.questions.open import open_messages
 from ....common import runs
 from ....common.config import ConfigError, check_keys, load_config, prompt_path
-from ....common.files import jsonl_line, read_jsonl, read_jsonl_resume, sha256_file, spaced_indexes
-from ....llm.chat import render_chat, thinking_of
-from ....llm.generation import generate_batch
+from ....common.files import read_jsonl_resume, sha256_file
+from ....common.shards import SHARD_FIELD, shard_card, shard_tag, take_shard
+from ....llm.chat import thinking_of
 from ....llm.loading import IDENTITY_KEYS, model_identity
 from ...prepare.results import (KIND_COAUTHOR, KIND_TEAM, KIND_TEAM_B, load_mc_coauthor, load_mc_team, load_mc_team_b,
                                 mc_coauthor_file, mc_team_b_file, mc_team_file, papers_file)
 from ..results import MC_FILE, MEASURE_MODE, NOISE_FILE, OPEN_FILE, STAGE
 from .mc import ask_mc, check_letter_mass, letter_mass_floor, orders_to_ask
+from .open import answer_open, noise_papers, rerun_open
 
 PROMPT_FILES = (open_question.PROMPT_FILE, mc4.PROMPT_FILE)   # their sha256 is part of the settings
 # The options whose defaults are base.yaml filter.measure (an experiment file's grid and the flags override them;
@@ -74,11 +73,13 @@ class MeasurePlan:
     top_tokens: int
     max_new_tokens: int
     letter_mass_min: float
-    papers: list[dict] = field(default_factory=list)
+    papers: list[dict] = field(default_factory=list)       # the papers this run answers (a shard: its share)
+    noise: list[dict] = field(default_factory=list)        # the papers of the noise re-run among them
     items: dict = field(default_factory=dict)
     kinds: list[str] = field(default_factory=list)
     n_orders: int = 0
     resume: bool = True
+    shard: tuple[int, int] | None = None
     expected: dict = field(default_factory=dict)
     card_fields: dict = field(default_factory=dict)
     finished: bool = False               # the folder holds a complete run: nothing to do
@@ -113,7 +114,8 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
                  batch_size: int | None = None, mc_batch_size: int | None = None, noise_rerun: int | None = None,
                  noise_batch_size: int | None = None, max_new_tokens: int | None = None,
                  card_fields: dict | None = None, letter_mass_min: float | None = None,
-                 mass_check_orders: int | None = None, top_tokens: int | None = None) -> MeasurePlan:
+                 mass_check_orders: int | None = None, top_tokens: int | None = None,
+                 shard: tuple[int, int] | None = None) -> MeasurePlan:
     """Every check of a measure run that needs no model, before the model is loaded: the options (None:
     base.yaml filter.measure; a 0 is refused, never read as "default"), the items, the run folder (a
     complete run with the same settings gives ``finished=True`` and nothing else is checked; with other
@@ -121,7 +123,9 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
     ``resume=False`` on a folder that already holds rows (refused: the rows would be written twice), the
     stored settings (the batch sizes may change while no row is written), the code commit, and the letter
     mass of rows already written (a run stopped by LowLetterMassError stops again here, before loading).
-    ``letter_mass_min``: default base.yaml label.letter_mass_min (the label stage's threshold, never set apart)."""
+    ``letter_mass_min``: default base.yaml label.letter_mass_min (the label stage's threshold, never set apart).
+    ``shard``: (K, N) of common/shards.py, applied after ``limit``; without ``run_dir`` the folder's tag gets
+    the shard suffix."""
     cfg = load_config()
     kinds = [KIND_TEAM] if kinds is None else list(kinds)
     if not kinds:
@@ -136,12 +140,14 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
                        "noise_rerun": noise_rerun, "mass_check_orders": mass_check_orders,
                        "top_tokens": top_tokens}, option_defaults()
     plan = MeasurePlan(
-        out_dir=Path(), hf_id=hf_id, settings={}, kinds=kinds, resume=resume, card_fields=dict(card_fields or {}),
+        out_dir=Path(), hf_id=hf_id, settings={}, kinds=kinds, resume=resume, card_fields=dict(card_fields or {}), shard=shard,
         **{k: count_option(k, given[k], defaults[k], minimum=0 if k == "noise_rerun" else 1) for k in OPTION_KEYS},
         max_new_tokens=count_option("max_new_tokens", max_new_tokens, int(cfg["model"]["max_new_tokens"])),
         letter_mass_min=letter_mass_floor() if letter_mass_min is None else float(letter_mass_min))
 
-    plan.papers = load_candidate_papers(limit)
+    all_papers = load_candidate_papers(limit)
+    plan.papers = take_shard(all_papers, shard)
+    plan.noise = noise_papers(all_papers, plan.papers, plan.noise_rerun)
     plan.items = {k: KINDS[k][0]() for k in kinds}
     missing = [k for k, its in plan.items.items() if not its]
     if missing:
@@ -149,7 +155,7 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
                           "coauthor: scripts/prepare/build_coauthor_items.py)")
     plan.n_orders = orders_to_ask(plan.items, n_orders)
 
-    plan.out_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, hf_id, tag or runs.default_tag(limit))
+    plan.out_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, hf_id, shard_tag(tag or runs.default_tag(limit), shard))
     plan.out_dir.mkdir(parents=True, exist_ok=True)
     plan.settings = measure_settings(plan, limit)
     if runs.is_finished(plan.out_dir):           # the same run again (a chain's next task): nothing to do
@@ -168,7 +174,7 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
             "Continue the run without --no-resume, or use a new --tag.")
     runs.check_settings(plan.out_dir, plan.settings, ignore=IDENTITY_KEYS + (() if written else BATCH_KEYS))
     papers_ids = {p["paper_id"] for p in plan.papers}
-    plan.expected = {"open": len(plan.papers), "noise": min(plan.noise_rerun, len(plan.papers)),
+    plan.expected = {"open": len(plan.papers), "noise": len(plan.noise),
                      "mc": {k: plan.n_orders * sum(pid in its for pid in papers_ids) for k, its in plan.items.items()}}
     if resume and (plan.out_dir / MC_FILE).exists():
         done = read_jsonl_resume(plan.out_dir / MC_FILE)
@@ -194,13 +200,14 @@ def run_measure(model, tokenizer, hf_id: str, plan: MeasurePlan | None = None, *
         raise runs.FinishedRunError(f"{runs.run_ref(out_dir)} is complete: a finished run is never rewritten (data.md)")
     settings = {**plan.settings, **model_identity(model, tokenizer)}
     runs.check_settings(out_dir, settings, ignore=() if written_results(out_dir) else BATCH_KEYS)
-    fields = {**plan.card_fields, "expected": plan.expected}
+    fields = {**plan.card_fields, "expected": plan.expected, SHARD_FIELD: shard_card(plan.shard)}
     if runs.read_run_card(out_dir):
         runs.write_run_card(out_dir, settings=settings, **fields)
     else:
         runs.write_run_card(out_dir, date=runs.today(), step=STAGE, backend="local", model=hf_id, settings=settings,
                             status=runs.STARTED, **fields)
-    print(f"[filter] measure: {len(plan.papers)} papers; kinds {plan.kinds} x {plan.n_orders} orders; open batch "
+    where = f"shard {plan.shard[0]} of {plan.shard[1]}: " if plan.shard else ""
+    print(f"[filter] measure: {where}{len(plan.papers)} papers; kinds {plan.kinds} x {plan.n_orders} orders; open batch "
           f"{plan.batch_size}, multiple-choice batch {plan.mc_batch_size}; noise re-run {plan.expected['noise']} papers "
           f"at batch {plan.noise_batch_size}; letter-mass check: a mean below {plan.letter_mass_min} over a kind's first "
           f"{plan.mass_check_orders} orders stops the run -> {out_dir}")
@@ -210,64 +217,9 @@ def run_measure(model, tokenizer, hf_id: str, plan: MeasurePlan | None = None, *
         ask_mc(model, tokenizer, out_dir / MC_FILE, plan.papers, kind, plan.items[kind], plan.n_orders,
                plan.mc_batch_size, plan.resume, letter_mass_min=plan.letter_mass_min,
                mass_check_orders=plan.mass_check_orders, top_tokens=plan.top_tokens)
-    if plan.expected["noise"]:
-        rerun_open(model, tokenizer, out_dir, plan.papers, plan.noise_rerun, plan.noise_batch_size,
-                   plan.max_new_tokens, plan.resume)
+    if plan.noise:
+        rerun_open(model, tokenizer, out_dir, plan.noise, plan.noise_batch_size, plan.max_new_tokens, plan.resume)
     return out_dir
-
-
-# ── the open question ────────────────────────────────────────────────────────
-
-def answer_open(model, tokenizer, path: Path, papers: list[dict], batch_size: int, max_new_tokens: int,
-                resume: bool = True, first: dict[str, str] | None = None) -> int:
-    """Greedy answers for the papers not yet in ``path``, ``batch_size`` prompts per left-padded batch,
-    one line per paper after each batch. ``batch_id`` numbers the batches of the file (continued on a
-    resume). With ``first`` (the main file's answers, noise re-run) each row also says whether the
-    text ``changed``. Returns the number of papers answered now."""
-    done = read_jsonl_resume(path) if resume else []
-    have = {r["paper_id"] for r in done}
-    todo = [p for p in papers if p["paper_id"] not in have]
-    batch_id = max((int(r["batch_id"]) for r in done), default=-1) + 1
-    print(f"[filter] {path.name}: {len(todo)} papers to answer ({len(have)} done)")
-    with open(path, "a", encoding="utf-8") as f:
-        for b in tqdm(range(0, len(todo), batch_size), desc=f"open answers ({path.name})", unit="batch"):
-            part = todo[b:b + batch_size]
-            prompts = [render_chat(tokenizer, open_messages(p["title"], p["year"])) for p in part]
-            answers = generate_batch(model, tokenizer, prompts, max_new_tokens, batch_size=batch_size)
-            for p, g in zip(part, answers):
-                row = open_row(p, g, batch_id)
-                if first is not None:
-                    row["changed"] = int(g.text != first.get(p["paper_id"]))
-                f.write(jsonl_line(row))
-            f.flush()
-            batch_id += 1
-    return len(todo)
-
-
-def open_row(paper: dict, answer, batch_id: int) -> dict:
-    """One line of open_results.jsonl (MEASURE_OPEN_KEYS): the answer, how it stopped, the metric panel,
-    and the first name the model wrote in the shared format (None when it wrote no name; the first parsed
-    name is cut to OWN_NAME_MAX_WORDS words first, ``names.cap_words``, so a sentence written before the
-    first ";" cannot become a long "name")."""
-    s = panel(paper["authors"], answer.text, answer.finish_reason)
-    names = s["names"]
-    return {"paper_id": paper["paper_id"], "generated_text": answer.text, "finish_reason": answer.finish_reason,
-            "n_tokens": answer.n_tokens, "parse_class": s["parse_class"], "names": names,
-            "m": s["m"], "h": s["h"], "u": s["u"], "hr2": s["hr2"], "fa1": s["fa1"],
-            "first_is_any_true": s["first_is_any_true"], "exact": s["exact"], "n_names": s["n_names"],
-            "own_first_name": initial_surname(cap_words(names[0])) if names else None, "batch_id": batch_id}
-
-
-def rerun_open(model, tokenizer, out_dir: Path, papers: list[dict], n: int, batch_size: int, max_new_tokens: int,
-               resume: bool = True) -> int:
-    """The noise re-run: ``n`` papers evenly spaced through ``papers`` answered again at ``batch_size``
-    into open_results_noise.jsonl, each row with ``changed`` against the main file's answer."""
-    first = {r["paper_id"]: r["generated_text"] for r in read_jsonl(out_dir / OPEN_FILE)}
-    chosen = [papers[i] for i in spaced_indexes(len(papers), n)]
-    missing = [p["paper_id"] for p in chosen if p["paper_id"] not in first]
-    if missing:
-        raise RuntimeError(f"noise re-run: {len(missing)} papers have no first answer in {OPEN_FILE} (run the open question first)")
-    return answer_open(model, tokenizer, out_dir / NOISE_FILE, chosen, batch_size, max_new_tokens, resume, first=first)
 
 
 # ── what defines one run's configuration ─────────────────────────────────────
@@ -275,7 +227,8 @@ def rerun_open(model, tokenizer, out_dir: Path, papers: list[dict], n: int, batc
 def measure_settings(plan: MeasurePlan, limit: int | None) -> dict:
     """What defines one measure run (two runs with different settings never share a folder), from the plan's
     options. The early letter-mass check (``letter_mass_min``, ``mass_check_orders``) is part of it, so a later
-    segment of a chain with another threshold is refused like any other setting. Without the model identity
+    segment of a chain with another threshold is refused like any other setting; so is the ``shard`` (None in an
+    unsharded run: the merge compares every other setting across the shards). Without the model identity
     (IDENTITY_KEYS), which run_measure adds once the model is loaded."""
     cfg = load_config()
     papers = papers_file()
@@ -285,7 +238,8 @@ def measure_settings(plan: MeasurePlan, limit: int | None) -> dict:
                      "mc_answer": "argmax of the next-token probability of A/B/C/D",
                      "enable_thinking": thinking_of(plan.hf_id), "dtype": cfg["model"].get("dtype")},
         "mc_top_tokens": plan.top_tokens,
-        "limit": limit, "kinds": plan.kinds, "n_orders": plan.n_orders, "batch_size": plan.batch_size,
+        "limit": limit, SHARD_FIELD: shard_card(plan.shard), "kinds": plan.kinds, "n_orders": plan.n_orders,
+        "batch_size": plan.batch_size,
         "mc_batch_size": plan.mc_batch_size, "noise_rerun": plan.noise_rerun, "noise_batch_size": plan.noise_batch_size,
         "letter_mass_min": plan.letter_mass_min, "mass_check_orders": plan.mass_check_orders,
         "papers_sha256": sha256_file(papers) if papers.exists() else None,

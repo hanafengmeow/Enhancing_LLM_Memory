@@ -1,0 +1,90 @@
+"""A steer run on a 2 x 2 grid (two layers x two strengths, one random control per cell) in two shards merged
+back (elm.stages.steer.merge) equals the unsharded run on the tiny random model, in score mode (the score shards
+byte for byte, scores/index.json, the summaries and kept_settings.json) and in a generate mode (first_name: every
+content column row for row, ``batch_id`` apart; the summaries byte for byte); the merge loads no model; the shards
+of a sharded test run do not count as a finished test run."""
+
+import json
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from elm.common import runs  # noqa: E402
+from elm.common.shards import shard_dir, take_shard  # noqa: E402
+from elm.stages.split.results import papers_of  # noqa: E402
+from elm.stages.steer import pipeline  # noqa: E402
+from elm.stages.steer.results import (FIRST_NAMES_FILE, GRID_FILE, KEPT_FILE, SCORES_INDEX, list_shards,  # noqa: E402
+                                      load_rows, sign_file, summary_by_group_file, summary_file)
+
+GRID = {"methods": ["c1"], "aggregations": ["mean"], "layers": [1, 2], "alphas": "multiples", "alpha_multiples": [1, 2],
+        "n_random_controls": 1, "batch_size": 8}
+PAPERS = {"parts": ["tune", "build"], "groups": ["target", "guard", "control"]}
+NAME = "2026-10-16_qwen3-0.6b_x"
+
+
+@pytest.fixture()
+def patched(tiny_model, tokenizer, monkeypatch):
+    import elm.llm.loading
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: (tiny_model, tokenizer))
+
+
+def steer(toy, mode, run_dir, **kw):
+    keep = {"metric": "margin_all" if mode == "score" else "first_is_any_true", "top_settings": 1}
+    return pipeline.run_steer(mode, [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(run_dir), split_tag="toy",
+                              papers=PAPERS, grid={**GRID, "keep": keep}, **kw)
+
+
+def without_batch(df):
+    return df.drop(columns="batch_id").to_dict("records")
+
+
+@pytest.mark.parametrize("mode", ["score", "first_name"])
+def test_two_shards_merged_equal_the_unsharded_run(patched, toy, five_papers, mode, monkeypatch):
+    ref = steer(toy, mode, toy.dir / "ref" / NAME)
+    out = toy.dir / NAME
+    chosen = papers_of(toy.split_df, PAPERS["parts"], PAPERS["groups"])
+    assert len(chosen) == 5
+    for k in (1, 2):
+        d = steer(toy, mode, shard_dir(out, k, 2), shard=(k, 2))
+        card = runs.read_run_card(d)
+        assert card["status"] == "complete" and card["shard"] == {"k": k, "n": 2} == card["settings"]["shard"]
+        assert set(load_rows(d, mode)["paper_id"]) == {p["paper_id"] for p in take_shard(chosen, (k, 2))}
+        assert card["n_papers"] == len(take_shard(chosen, (k, 2)))
+    import elm.llm.loading
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("the merge must not load the model"))
+    assert steer(toy, mode, shard_dir(out, 1, 2), shard=(1, 2)) == shard_dir(out, 1, 2)   # submitted again: nothing to do, no model
+    assert steer(toy, mode, out, merge_shards=2) == out
+    card, ref_card = runs.read_run_card(out), runs.read_run_card(ref)
+    assert card["status"] == "complete" and card["shard"] is None and card["settings"]["shard"] is None
+    assert card["shards"] == [runs.run_ref(shard_dir(out, k, 2)) for k in (1, 2)]
+    for key in ("n_papers", "n_target_papers", "n_papers_by_group", "n_settings", "n_settings_tried", "n_kept", "mode", "upstream_runs"):
+        assert card[key] == ref_card[key], key
+    assert card["n_papers"] == 5 and card["n_settings"] == 8                        # 2 layers x 2 alphas x (real + random)
+    assert (out / GRID_FILE).read_bytes() == (ref / GRID_FILE).read_bytes()
+    if mode == "score":
+        assert [p.name for p in list_shards(out)] == [p.name for p in list_shards(ref)] == ["baseline.jsonl", "L1_p1gen.jsonl", "L2_p1gen.jsonl"]
+        for a, b in zip(list_shards(out), list_shards(ref)):
+            assert a.read_bytes() == b.read_bytes(), a.name                        # a score row's batch names the paper and the push group
+        assert json.loads((out / SCORES_INDEX).read_text()) == json.loads((ref / SCORES_INDEX).read_text())
+    else:
+        merged, expected = load_rows(out, mode), load_rows(ref, mode)
+        assert without_batch(merged) == without_batch(expected) and len(merged) == 5 * 9   # batch_id: the batch inside the shard
+        assert (out / FIRST_NAMES_FILE).read_text().count("\n") == 45
+    for name in (summary_file(mode), summary_by_group_file(mode), sign_file(mode), KEPT_FILE, "README.md"):
+        assert (out / name).read_bytes() == (ref / name).read_bytes(), name
+
+
+def test_the_shards_of_a_sharded_test_run_are_not_a_second_test(toy, tmp_dir, monkeypatch):
+    """Plan v3 section 7 (the test runs once) with shards: the complete shards of the test run being written or
+    merged are its parts, not an earlier test; another run's shards and the merged run count."""
+    from .test_pipeline import _steer_run
+    monkeypatch.setattr(runs, "path", lambda key: tmp_dir)
+    root = tmp_dir / "runs" / "steer"
+    own = "2026-10-16_qwen3-0.6b_v3_test"
+    _steer_run(root / f"{own}.shard1of2", toy, parts=["test"])
+    _steer_run(root / f"{own}.shard2of2", toy, parts=["test"])
+    assert pipeline.finished_test_runs(toy.split_sha256, own) == []
+    assert pipeline.finished_test_runs(toy.split_sha256, "2026-10-17_qwen3-0.6b_v3_test") == [f"steer/{own}.shard1of2", f"steer/{own}.shard2of2"]
+    _steer_run(root / own, toy, parts=["test"])
+    assert pipeline.finished_test_runs(toy.split_sha256, own) == [f"steer/{own}"]   # the merged test run itself counts

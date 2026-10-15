@@ -1,6 +1,7 @@
 """The runs a stage reads: ``check_upstream`` finds an earlier run by its reference and checks it before it is used
-(it exists, it is complete, its files too big for git came with it, it used the same model), and a run's
-not_in_git.txt (the files GitHub refuses, written by common/git/publish.py) is kept here, where it is read."""
+(it exists, it is complete, it is not one shard of a sharded run, its files too big for git came with it, it used
+the same model), and a run's not_in_git.txt (the files GitHub refuses, written by common/git/publish.py) is kept
+here, where it is read."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from pathlib import Path
 
 from .files import write_text_atomic
 from .runs import COMPLETE, UpstreamError, model_slug, read_run_card, resolve_run
+from .shards import shard_of_card
 
 SPLIT_SHA_SETTING = "split_sha256"   # every run made on a split records the sha256 of its split.csv under this setting
 NOT_IN_GIT_FILE = "not_in_git.txt"   # a run's files too big for git (common/git/publish.py writes it, check_upstream reads it)
@@ -17,7 +19,8 @@ NOT_IN_GIT_HEADER = ("# Files of this run that are not in git (GitHub refuses fi
 
 def check_upstream(ref: str | Path, model: str | None, smoke: bool = False) -> Path:
     """The folder of an earlier run this run reads, after checking that it exists, is complete
-    (``status: complete`` in its run.json) and was made with the same model (``model``: a models.yaml
+    (``status: complete`` in its run.json), is not one shard of a sharded run (common/shards.py: the shards
+    are merged first) and was made with the same model (``model``: a models.yaml
     key; compared by model name, e.g. ``qwen/qwen3-32b`` and ``Qwen/Qwen3-32B`` are both qwen3-32b;
     None: any model). A smoke test (``smoke=True``) only warns about another model. Raises
     UpstreamError otherwise."""
@@ -28,6 +31,9 @@ def check_upstream(ref: str | Path, model: str | None, smoke: bool = False) -> P
         problem = f"upstream run {ref} does not exist ({run_dir})"
     elif card.get("status") != COMPLETE:
         problem = f"upstream run {ref} is not complete (status: {card.get('status')!r})"
+    elif shard := shard_of_card(card):
+        problem = (f"upstream run {ref} is shard {shard[0]} of {shard[1]} of a sharded run: merge the shards first "
+                   f"(the stage's script with --merge-shards {shard[1]}) and name the merged run")
     elif missing := [f for f in files_not_in_git(run_dir) if not (run_dir / f).exists()]:
         problem = (f"upstream run {ref} has files that are not in git (too big for GitHub) and are missing here: "
                    f"{', '.join(missing)}; copy them from the cluster's clone (docs/cluster.md e)")

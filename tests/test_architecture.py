@@ -45,7 +45,11 @@ SOFT_LINES, HARD_LINES, SOFT_FILES = 300, 1000, 10
 # Files allowed past the hard limit, with the reason. Empty: no file is that long.
 LONG_FILES_ALLOWED: dict[str, str] = {}
 # Folders allowed past the soft file limit, with the reason (done.md: a new warning is split away or explained here).
-BIG_FOLDERS_ALLOWED: dict[str, str] = {}
+BIG_FOLDERS_ALLOWED: dict[str, str] = {
+    "src/elm/stages/steer": "one file per job (settings, score, generate, keep, the score shards, the merge of paper shards, "
+                            "report, results, pipeline), none mixing two; the 11th, merge.py, came with sharding (2026-10-15)",
+    "tests/stages/steer": "mirrors src/elm/stages/steer file for file",
+}
 FORBIDDEN_NAMES = {"utils.py", "helpers.py", "misc.py", "common2.py"}
 NUMBERED = re.compile(r"(^\d)|(step\d)", re.IGNORECASE)
 

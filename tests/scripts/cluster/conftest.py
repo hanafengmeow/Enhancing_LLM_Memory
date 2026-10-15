@@ -138,9 +138,9 @@ def cluster(project_template, tmp_dir):
     home.mkdir()
     c = FakeCluster(root=tmp_dir, remote=remote, clone=clone, store=tmp_dir / "store", logs=tmp_dir / "logs",
                     jobs=home / "elm_jobs", stub_log=tmp_dir / "calls.txt")
-    for name in ("scancel", "sbatch"):
+    for name in ("scancel", "sbatch"):            # sbatch answers a new job id per call: 4243, 4244, ... (the calls so far)
         executable(bin_dir / name, f'#!/bin/sh\necho "{name} $*" >> "$STUB_LOG"\n'
-                                   + ('echo "Submitted batch job 4242"\n' if name == "sbatch" else ""))
+                                   + ('echo "Submitted batch job $((4242 + $(wc -l < "$STUB_LOG")))"\n' if name == "sbatch" else ""))
     executable(bin_dir / "timeout", '#!/bin/sh\nshift\nexec "$@"\n')    # macOS has none; the limit is not tested
     c.python_imports_elm_from(clone / "src")
     decoy = tmp_dir / "old_clone" / "src"                               # another copy of elm on the login shell's path

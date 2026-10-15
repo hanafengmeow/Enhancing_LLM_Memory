@@ -60,7 +60,18 @@ tagged `v3-candidates` by its experiment file):
 |---|---|
 | `candidate_logp.jsonl` | one candidate of one paper (appended paper by paper; a run killed mid-write leaves a torn last line, which the next run drops and redoes) |
 | `bin_table.csv` | one citation bin (last row `all`): descriptive means of the candidate log p |
-| `run.json`, `README.md` | the run card and the generated description (every column explained). `settings`: `mode: candidates`, `limit`, `filter_run` (the reference of the filter run whose own first names were scored; the label stage checks it), `candidates_sha256` and `papers_sha256` (the two prepared files; a run continued after either was rebuilt is refused, and the label stage checks them against the filter run's items), `batch_size`, `format`, `list_cap`, `prompt_sha256`, `model_revision` and `chat_template_sha256` (`llm/loading.model_identity`); the counts expected and written: `status: complete` only when the papers and rows written equal the expected ones exactly |
+| `run.json`, `README.md` | the run card and the generated description (every column explained). `settings`: `mode: candidates`, `limit`, `shard` (`{k, n}` in a shard run, else null), `filter_run` (the reference of the filter run whose own first names were scored; the label stage checks it), `candidates_sha256` and `papers_sha256` (the two prepared files; a run continued after either was rebuilt is refused, and the label stage checks them against the filter run's items), `batch_size`, `format`, `list_cap`, `prompt_sha256`, `model_revision` and `chat_template_sha256` (`llm/loading.model_identity`); the counts expected and written: `status: complete` only when the papers and rows written equal the expected ones exactly; `shard: {k, n}` in a shard run and `shards: [...]` (the shard runs it was merged from) in a merged run |
+
+**Shards** (`common/shards.py`): `--shard K/N` (N >= 2) scores papers K, K+N, K+2N, ... of the list after
+`--limit` (every shard spans every citation bin) into its own folder `<date>_<model>_<tag>.shard<K>of<N>/`; a
+shard run is complete when its rows are done, but the label stage refuses it as an upstream ("merge the shards
+first"). `--merge-shards N` (the same command, no model loaded; `merge.py`) refuses unless all N shards exist,
+are complete and agree on every setting but the shard (the model identity, the filter run and the input hashes
+among them), on the upstream runs, the experiment file and the code commit, and together hold every paper with
+candidate lists exactly once; then it writes `<date>_<model>_<tag>/` with `candidate_logp.jsonl` in paper
+order (the lines verbatim: a gap row names no batch, so the file equals an unsharded run's byte for byte),
+`expected` summed, `run.json` with `shards: [...]`, and the summary rebuilt by `report.py`. The shard folders
+stay (raw data).
 
 ## Metrics
 
@@ -101,8 +112,12 @@ and its own tag (experiments.md; the 0.6B model is no longer kept on the cluster
 
 ```bash
 python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml --limit 5 --tag smoke-gap   # smoke test (Qwen3-32B)
-python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml                              # all papers with candidates
+python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml                              # all papers with candidates, one job
+python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml --shard 1/3                  # shard 1 of 3, one of 3 jobs at once
+python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml --merge-shards 3             # then: merge the 3 shard folders (CPU)
 ```
+
+On the cluster the sharded run is one command, `scripts/cluster/submit.sh --shards 3 ...` (docs/cluster.md d).
 
 `filter_run` in the experiment file (or `--filter-run filter/<run id>`) names the measure run whose
 open answers give the own first names; fill it in before the run. `--batch-size` (`grid.batch_size`)

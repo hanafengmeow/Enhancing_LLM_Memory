@@ -187,6 +187,27 @@ queued or running is submitted like any other: each runs its own snapshot.
 scripts/cluster/submit.sh --chain 2 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
 ```
 
+**Shards: several GPUs at once.** A stage whose papers are independent (Step 1's measure path, gap, steer; not
+vectors, which needs every build paper together) runs faster as N jobs at the same time than as a chain, and
+the account may use several GPUs (experiments.md). `--shards N` submits N GPU jobs, each the same command with
+`--shard K/N` (shard K answers papers K, K+N, K+2N, ... so every shard spans every citation bin, and writes its own
+folder `<date>_<model>_<tag>.shard<K>of<N>/`), plus one CPU job on partition `short` that waits for all N to end
+well (`afterok`) and runs the same command with `--merge-shards N` from the same commit: it merges the shard
+folders into `<date>_<model>_<tag>/`, the run every later stage reads (a shard folder is refused as an upstream:
+"merge the shards first"), rebuilds its summary and publishes it. Choose N so that one shard fits in one job:
+N = estimated hours / 7, rounded up, at least 2 (`--shards` with `--chain` is refused). Logs:
+`~/elm_logs/<name>_shard<K>_<jobid>.log` and `<name>_merge_<jobid>.log`; the merge job's log ends like any job's.
+
+```bash
+scripts/cluster/submit.sh --shards 3 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
+```
+
+If one shard fails (a Python error, or killed at its time limit), the merge job never starts (Slurm removes it:
+`--kill-on-invalid-dep`), and the other shards still finish and publish their folders. Fix the cause, then
+submit the whole command again on the same day: the complete shards are reported and left alone, the failed
+one continues, and a new merge job follows. On a later day, run the stage's script by hand with `--run-dir` and
+`--shard K/N` for the missing shard, then `--run-dir <merged folder> --merge-shards N`.
+
 Model names are the keys of `config/models.yaml` (`qwen3-32b`); everything else the run needs is in its
 experiment file (`config/experiments/`), and a flag on the command line overrides the file.
 
@@ -234,6 +255,9 @@ The other stages run the same way (`scripts/gap/run.py`, `scripts/vectors/build.
 
 A run that is not complete is never committed; a chain's last task commits the whole run. In
 `data/INDEX.md` such a run has no link and says "not in git; status partial" (its folder is not on GitHub).
+A sharded run (section d): each shard job commits and pushes its own folder (`<tag>.shard<K>of<N>`, shown in
+`data/INDEX.md` as "`<stage>, shard K of N`"), and the merge job commits and pushes the merged run
+("`<stage>, merged from N shards`"); the shard folders stay in git as the raw data.
 Every commit holds only the paths it publishes, and its `run.json` names the last commit that changed code
 (`git_commit`), which is on GitHub and never rewritten by a later sync.
 
@@ -303,3 +327,9 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
   T4 or `courses-gpu`.
 - **A job ends at its time limit**: nothing is lost; the next job of the chain (or the same command
   submitted again on the same day) continues. On a later day, pass the run folder with `--run-dir`.
+- **The merge job of a sharded run is gone** (`squeue` no longer lists it, no `_merge_` log): a shard job
+  failed, so its `afterok` dependency could never be met and Slurm removed the merge job. Read the shard's
+  log, fix the cause, and submit the whole `--shards N` command again on the same day (section d).
+- **The merge job stops with "shard K of N is not complete" or "other settings"**: a shard was continued
+  with other flags, or its folder holds a torn line; run that shard again with the same command (`--shard K/N`),
+  then the merge (`--merge-shards N`, on a login node it is a CPU command of a few minutes).

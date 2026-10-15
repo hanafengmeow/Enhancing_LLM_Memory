@@ -9,6 +9,7 @@ from pathlib import Path
 from .files import write_text_atomic
 from .git.git_cli import tracked_files
 from .runs import RUN_CARD, runs_root
+from .shards import SHARDS_FIELD, shard_of_card
 
 INDEX_FILE = "INDEX.md"
 INDEX_HEADER = ("# Index of runs\n\n"
@@ -16,7 +17,9 @@ INDEX_HEADER = ("# Index of runs\n\n"
                 "`README.md` that explains every file and column. Rebuilt in full from the run.json files\n"
                 "by `src/elm/common/index.py` whenever a run card is written; never edit it by hand.\n"
                 "A run folder without a link is not in git: a run is committed only once it is complete,\n"
-                "so it is still being written or waits in the clone that wrote it.\n\n"
+                "so it is still being written or waits in the clone that wrote it. A stage run in shards\n"
+                "(`--shard K/N`, common/shards.py) shows each shard as `<stage>, shard K of N` (raw data, never an\n"
+                "upstream) and the merged run as `<stage>, merged from N shards`.\n\n"
                 "| Date | Stage | Run folder | Model | Papers | Result in one line |\n"
                 "|------|-------|------------|-------|--------|--------------------|\n")
 
@@ -40,8 +43,11 @@ def rebuild_index() -> Path:
         n_papers = card.get("n_papers")
         in_git = tracked is None or card_file.relative_to(data).as_posix() in tracked
         folder = f"[{run_dir.name}]({rel}/)" if in_git else f"{run_dir.name} (not in git; status {card.get('status')})"
+        shard = shard_of_card(card)
+        shown = (f"{stage}, shard {shard[0]} of {shard[1]}" if shard else
+                 f"{stage}, merged from {len(card[SHARDS_FIELD])} shards" if card.get(SHARDS_FIELD) else stage)
         rows.append((str(card.get("date", "")), stage, run_dir.name,
-                     f"| {card.get('date', '')} | {stage} | {folder} | {card.get('model', '')} | "
+                     f"| {card.get('date', '')} | {shown} | {folder} | {card.get('model', '')} | "
                      f"{'' if n_papers is None else n_papers} | {result} |"))
     index = data / INDEX_FILE
     write_text_atomic(index, INDEX_HEADER + "".join(r[-1] + "\n" for r in sorted(rows)))

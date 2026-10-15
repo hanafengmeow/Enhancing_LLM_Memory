@@ -165,6 +165,18 @@ statistic and in the bar (kept_settings.json `bar` per method); evaluate `target
 `s2_z_cell`, the proxy_rule.json keys with the suffixes `_z` (deciding) and `_effect` (reported), run.json `pooled`
 and `test_run`.
 
+**Shards (2026-10-15, user: "shard when it can be sharded"; common/shards.py).** The GPU stages whose papers are
+independent (the filter measure run, the gap run, the steer run in every mode) take `--shard K/N`: shard K holds
+papers K, K+N, K+2N, ... of the stage's paper list after every other selection, in its own run folder
+`<date>_<model>_<tag>.shard<K>of<N>/` with the same files as above, run.json and settings `shard: {k, n}`, and
+status complete when its rows are done; it is never an upstream (check_upstream refuses it). The merged run
+`<date>_<model>_<tag>/` (the same command with `--merge-shards N`) holds the row files concatenated in the
+stage's paper order (the lines verbatim; it equals an unsharded run's files except `batch_id` of the generated
+rows: the batch inside the shard), the copied shard-independent files (steer `grid.json`), `scores/index.json`
+rebuilt, `expected` summed, run.json `shard: null` and `shards: [the N references]`, and the summaries rebuilt
+by the stage's report; it is the run the next stage reads. The shard folders stay (data.md: raw data). The
+vectors run is not sharded (every build paper together); label, split and evaluate are CPU.
+
 ## 4. The setting and its grid
 
 ```python

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 
 from .common.config import ConfigError, load_experiment
 from .common.runs import FinishedRunError, RunConfigError, UpstreamError
+from .common.shards import parse_shard
 
 
 def parser(doc: str | None) -> argparse.ArgumentParser:
@@ -32,6 +33,24 @@ def add_gpu_options(ap: argparse.ArgumentParser, tag_help: str, split: bool = Tr
     if split:
         ap.add_argument("--split-tag", default=None, help="which split to use: data/splits/<name>/ (the v3 experiment files name v2)")
     ap.add_argument("--limit", type=int, default=None, help="smoke test: only the first N papers of each split group")
+
+
+def _shard(text: str) -> tuple[int, int]:
+    try:
+        return parse_shard(text)
+    except ConfigError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+
+
+def add_shard_options(ap: argparse.ArgumentParser) -> None:
+    """--shard K/N and --merge-shards N (common/shards.py), for a GPU stage whose papers are independent."""
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--shard", type=_shard, default=None, metavar="K/N",
+                       help="run shard K of N (1-based, N >= 2): papers K, K+N, K+2N, ... of the paper list, into the run "
+                            "folder <date>_<model>_<tag>.shard<K>of<N>; a shard run is merged before any stage reads it")
+    group.add_argument("--merge-shards", type=int, default=None, metavar="N",
+                       help="no GPU work: merge the N complete shard folders of this run into <date>_<model>_<tag> "
+                            "(every setting but the shard must agree) and summarise the merged run")
 
 
 def options(args: argparse.Namespace, stage: str, keys: dict[str, str], defaults: dict | None = None,

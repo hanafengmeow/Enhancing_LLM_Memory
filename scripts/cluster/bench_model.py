@@ -101,7 +101,8 @@ def run_bench(model, tok, inputs: dict, batch_sizes, loaded=None) -> dict:
     from elm.llm.generation import generate_batch
     from elm.llm.scoring import candidate_logprobs, letter_readout_batch
     from elm.stages.filter.measure.mc import letter_mass_floor, mc_tasks
-    from elm.stages.filter.measure.run import open_row, option_defaults
+    from elm.stages.filter.measure.open import open_row
+    from elm.stages.filter.measure.run import option_defaults
     from elm.stages.gap.results import candidate_texts
 
     cfg, measure = load_config(), option_defaults()          # Step 1's own defaults (checked), the grid on top

@@ -1,8 +1,11 @@
 # GPU job log
 
 One row per GPU job on the Explorer cluster, newest round last: what ran (script, config, command-line
-overrides, code commit), what was left out and why, the state, and where the result is. Setup jobs (environment,
-model copy) are not listed; their logs are in ~/elm_logs. How each segment runs: docs/runs/caa_v3.md.
+overrides, code commit), what was left out and why, the state, and where the result is. A sharded run
+(`submit.sh --shards N`, docs/cluster.md d) is one row: its N shard job ids and the merge job id in the Job
+column (e.g. `11100001-11100003 + merge 11100004`), the state per shard when they differ, and the merged run
+folder as the result. Setup jobs (environment, model copy) are not listed; their logs are in ~/elm_logs. How
+each segment runs: docs/runs/caa_v3.md.
 
 ## Round 1: cluster test (2026-10-08), discarded
 

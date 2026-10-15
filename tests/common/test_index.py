@@ -33,6 +33,20 @@ def test_index_is_rebuilt_from_every_run_card(tmp, monkeypatch):
     assert "[2026-10-04_m_smoke5](runs/filter/2026-10-04_m_smoke5/)" in index.rebuild_index().read_text(encoding="utf-8")
 
 
+def test_a_shard_and_a_merged_run_are_shown_as_such(tmp, monkeypatch):
+    monkeypatch.setattr(runs, "path", lambda key: tmp)
+    monkeypatch.setattr(index, "tracked_files", lambda *a: None)
+    shard = tmp / "runs" / "filter" / "2026-10-16_m_full.shard1of3"
+    merged = tmp / "runs" / "filter" / "2026-10-16_m_full"
+    for r in (shard, merged):
+        r.mkdir(parents=True)
+    runs.write_run_card(shard, date="2026-10-16", model="m", status="complete", shard={"k": 1, "n": 3})
+    runs.write_run_card(merged, date="2026-10-16", model="m", status="complete", shard=None, shards=[runs.run_ref(shard)] * 3)
+    rows = [ln for ln in (tmp / index.INDEX_FILE).read_text(encoding="utf-8").splitlines() if ln.startswith("| 20")]
+    assert "| filter, merged from 3 shards | [2026-10-16_m_full]" in rows[0]
+    assert "| filter, shard 1 of 3 | [2026-10-16_m_full.shard1of3]" in rows[1]
+
+
 def test_cards_outside_data_runs_leave_the_index_alone(tmp, monkeypatch):
     monkeypatch.setattr(runs, "path", lambda key: tmp / "data")
     runs.write_run_card(tmp, model="m")                                # a test folder, not under data/runs/

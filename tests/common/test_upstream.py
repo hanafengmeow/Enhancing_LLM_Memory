@@ -23,6 +23,21 @@ def test_check_upstream(tmp, monkeypatch, capsys):
     assert "smoke test: continuing" in capsys.readouterr().out
 
 
+def test_check_upstream_refuses_one_shard_of_a_sharded_run(tmp, monkeypatch):
+    """A shard run (run.json ``shard: {k, n}``, common/shards.py) is complete but holds a share of the papers: the
+    shards are merged first, and the merged run (``shards: [...]``, ``shard: null``) is a normal upstream."""
+    monkeypatch.setattr(runs, "path", lambda key: tmp)
+    shard = tmp / "runs" / "gap" / "2026-10-16_qwen3-32b_full.shard2of3"
+    shard.mkdir(parents=True)
+    runs.write_run_card(shard, model="Qwen/Qwen3-32B", status="complete", shard={"k": 2, "n": 3})
+    with pytest.raises(runs.UpstreamError, match="shard 2 of 3 of a sharded run: merge the shards first .*--merge-shards 3"):
+        upstream.check_upstream(shard, "qwen3-32b")
+    merged = tmp / "runs" / "gap" / "2026-10-16_qwen3-32b_full"
+    merged.mkdir(parents=True)
+    runs.write_run_card(merged, model="Qwen/Qwen3-32B", status="complete", shard=None, shards=[runs.run_ref(shard)])
+    assert upstream.check_upstream(merged, "qwen3-32b") == merged
+
+
 def test_check_upstream_refuses_a_run_whose_big_files_did_not_come_with_it(tmp, monkeypatch):
     monkeypatch.setattr(runs, "path", lambda key: tmp)
     run = tmp / "runs" / "gap" / "2026-10-16_m_cand"

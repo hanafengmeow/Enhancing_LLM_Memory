@@ -74,9 +74,15 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "screen"), split_tag="toy",
                        papers=PAPERS, grid=grid)
     assert [p.read_bytes() for p in list_shards(out)] == before                                         # nothing repeated
+    with pytest.raises(runs.RunConfigError, match="complete run with other settings"):                # a finished run, another grid
+        pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "screen"), split_tag="toy",
+                           papers=PAPERS, grid={**grid, "layers": [2]})
+    runs.write_run_card(out, status="started")                                                          # stopped mid-way, as a killed job leaves it
     with pytest.raises(runs.RunConfigError, match="different settings"):
         pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "screen"), split_tag="toy",
                            papers=PAPERS, grid={**grid, "layers": [2]})
+    pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "screen"), split_tag="toy",
+                       papers=PAPERS, grid=grid)                                                        # resumed: complete again
     # a second run continues the kept setting at two positions with -v and one random control per cell
     second = pipeline.run_steer("first_name", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "names"), split_tag="toy",
                                 papers=PAPERS, grid={"positions": ["p1_and_generated", "all"], "signs": [1, -1], "n_random_controls": 1,
@@ -277,5 +283,7 @@ def test_the_model_identity_is_in_the_settings_and_another_one_is_refused(patche
     settings = runs.read_run_card(out)["settings"]
     assert {k: settings[k] for k in ("model_revision", "chat_template_sha256")} == elm.llm.loading.model_identity(tiny_model, tokenizer)
     monkeypatch.setattr(elm.llm.loading, "model_identity", lambda m, t: {"model_revision": "abc123", "chat_template_sha256": "0" * 64})
+    assert pipeline.run_steer("score", [str(toy.vectors)], **kw) == out        # complete: nothing to do, the model is not loaded
+    runs.write_run_card(out, status="started")                                 # stopped mid-way: the next segment loads other weights
     with pytest.raises(runs.RunConfigError, match="model_revision"):
         pipeline.run_steer("score", [str(toy.vectors)], **kw)

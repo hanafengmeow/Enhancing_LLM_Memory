@@ -27,6 +27,7 @@ from ...authorship.questions.open import PROMPT_FILE, open_messages
 from ...common import runs
 from ...common.config import ConfigError, load_config, prompt_path
 from ...common.files import iter_jsonl_resume, jsonl_line, sha256_file
+from ...common.shards import SHARD_FIELD, shard_card
 from ...llm.chat import render_chat
 from ...llm.loading import IDENTITY_KEYS, model_identity
 from ...llm.scoring import candidate_logprobs
@@ -56,12 +57,13 @@ def input_hashes() -> dict[str, str]:
 
 
 def candidates_settings(model_id: str, batch_size: int, limit: int | None, filter_run: str | None,
-                        inputs: dict | None = None) -> dict:
+                        inputs: dict | None = None, shard: tuple[int, int] | None = None) -> dict:
     """What defines one gap run, without the model identity (IDENTITY_KEYS, added once the model is loaded):
-    the model, the batch size, the list format and cap, the paper ``limit``, the ``filter_run`` (the reference
-    of the run whose own first names are scored), the prompt's sha256 and ``inputs`` (``input_hashes``)."""
+    the model, the batch size, the list format and cap, the paper ``limit``, the ``shard`` (K, N) of
+    common/shards.py (None: the whole list), the ``filter_run`` (the reference of the run whose own first names
+    are scored), the prompt's sha256 and ``inputs`` (``input_hashes``)."""
     return {"step": STAGE, "mode": CANDIDATES_MODE, "model": model_id, "batch_size": batch_size, "format": FORMAT,
-            "list_cap": LIST_CAP, "limit": limit, "filter_run": filter_run,
+            "list_cap": LIST_CAP, "limit": limit, SHARD_FIELD: shard_card(shard), "filter_run": filter_run,
             "prompt_sha256": sha256_file(prompt_path(PROMPT_FILE)), **(inputs or {})}
 
 
@@ -106,24 +108,25 @@ def score_paper(model, tokenizer, paper: dict, cand_row: dict, own_first_name: s
 def score_candidates(model, tokenizer, run_dir: str | Path, papers: list[dict], candidates: dict[str, dict],
                      own_first_names: dict[str, str | None], batch_size: int | None = None, model_id: str = "",
                      card_fields: dict | None = None, limit: int | None = None, filter_run: str | None = None,
-                     inputs: dict | None = None) -> Path:
+                     inputs: dict | None = None, shard: tuple[int, int] | None = None) -> Path:
     """Score the candidates of every paper that has a row in ``candidates`` (``{paper_id: row}`` of
     candidates.jsonl), appending the rows to ``candidate_logp.jsonl`` after each paper (a paper with any
     row missing is scored again and only its missing rows are written), then write bin_table.csv,
     run.json and README.md (report.summarize_candidates). ``card_fields`` go into run.json (with
-    ``upstream_runs``, the filter run).
+    ``upstream_runs``, the filter run); ``shard`` = (K, N) when ``papers`` are shard K's share (common/shards.py:
+    the settings and run.json record it).
 
-    The settings (``candidates_settings``: the paper ``limit``, the ``filter_run``, ``inputs`` = the files'
-    hashes) and the model's identity (``loading.model_identity``: weights revision and chat-template hash)
-    are checked against a continued run (``check_run``), so a later segment with another limit, another
+    The settings (``candidates_settings``: the paper ``limit``, the ``shard``, the ``filter_run``, ``inputs`` =
+    the files' hashes) and the model's identity (``loading.model_identity``: weights revision and chat-template
+    hash) are checked against a continued run (``check_run``), so a later segment with another limit, another
     filter run, other files, other weights or another template is refused instead of mixing two runs in
     one file, and its recorded ``upstream_runs`` are never replaced."""
     batch_size = batch_size_of(batch_size)
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     out = run_dir / CANDIDATE_LOGP_FILE
-    settings = {**candidates_settings(model_id, batch_size, limit, filter_run, inputs), **model_identity(model, tokenizer)}
-    fields = dict(card_fields or {})
+    settings = {**candidates_settings(model_id, batch_size, limit, filter_run, inputs, shard), **model_identity(model, tokenizer)}
+    fields = {**(card_fields or {}), SHARD_FIELD: shard_card(shard)}
     upstream_runs = fields.pop("upstream_runs", None)
     check_run(run_dir, settings, upstream_runs)
     todo = [p for p in papers if p["paper_id"] in candidates]

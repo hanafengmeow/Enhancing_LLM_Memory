@@ -40,27 +40,39 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
               batch_size: int | None = None, mc_batch_size: int | None = None, noise_rerun: int | None = None,
               noise_batch_size: int | None = None, mass_check_orders: int | None = None,
               top_tokens: int | None = None, modes: list[str] | None = None,
-              n_shuffles: int | None = None) -> Path:
+              n_shuffles: int | None = None, shard: tuple[int, int] | None = None,
+              merge_shards: int | None = None) -> Path:
     """Load the model (a models.yaml name; default base.yaml -> model.default), ask every question,
     then summarise the run. By default the measure path of plan v3 runs (measure/run.py: batched open
     answers with the metric panel, the multiple choice of ``kinds`` in its stored orders, the noise
     re-run; an option left as None takes its default from base.yaml filter.measure); every check that
     needs no model runs before the model is loaded (``plan_measure``), and a folder that already holds a
     complete run (a later task of a cluster chain) is reported and returned without loading anything, so
-    job.sh still cancels the waiting tasks and publishes. With ``old_path``
-    the old path runs instead (old/runner.py: one question at a time, the MC modes of ``modes``). Each
-    path refuses the other's options (``check_path_options``) and the experiment keys it does not read
-    (``check_experiment``)."""
+    job.sh still cancels the waiting tasks and publishes. ``shard`` = (K, N): the measure path on papers K,
+    K+N, ... into the shard folder ``<tag>.shard<K>of<N>`` (common/shards.py); ``merge_shards`` = N: no model is
+    loaded, the N shard folders of this run are merged into ``<date>_<model>_<tag>`` (or ``run_dir``) and
+    summarised (measure/merge.py). With ``old_path``
+    the old path runs instead (old/runner.py: one question at a time, the MC modes of ``modes``; it is
+    not sharded). Each path refuses the other's options (``check_path_options``) and the experiment keys it
+    does not read (``check_experiment``)."""
     from ...llm.loading import load_model
 
     check_path_options(old_path,
                        measure={"kinds": kinds, "orders": n_orders, "batch_size": batch_size,
                                 "mc_batch_size": mc_batch_size, "noise_rerun": noise_rerun,
                                 "noise_batch_size": noise_batch_size, "mass_check_orders": mass_check_orders,
-                                "top_tokens": top_tokens},
+                                "top_tokens": top_tokens, "shard": shard, "merge_shards": merge_shards},
                        old={"mc_modes": modes, "n_shuffles": n_shuffles})
     hf_id = model_spec(model)["hf_id"]
     card_fields = runs.experiment_entry(experiment)
+    if merge_shards is not None:
+        from .measure.merge import merge_measure
+        from .measure.run import OPTION_KEYS
+        check_experiment(experiment, ("kinds", "orders", *OPTION_KEYS))
+        out_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, hf_id, tag or runs.default_tag(limit))
+        merge_measure(out_dir, int(merge_shards))
+        print(f"done -> {out_dir}")
+        return out_dir
     if old_path:
         from .old.backends import LocalBackend
         from .old.runner import run_filter
@@ -76,7 +88,8 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
         plan = plan_measure(hf_id, run_dir=run_dir, limit=limit, tag=tag, resume=resume, kinds=kinds,
                             n_orders=n_orders, batch_size=batch_size, mc_batch_size=mc_batch_size,
                             noise_rerun=noise_rerun, noise_batch_size=noise_batch_size,
-                            mass_check_orders=mass_check_orders, top_tokens=top_tokens, card_fields=card_fields)
+                            mass_check_orders=mass_check_orders, top_tokens=top_tokens, card_fields=card_fields,
+                            shard=shard)
         if plan.finished:
             print(f"[filter] {runs.run_ref(plan.out_dir)} is already complete: nothing to do, not rewritten "
                   "(a later task of a chain; --rebuild-check of scripts/filter/summarize.py compares a rebuild)")

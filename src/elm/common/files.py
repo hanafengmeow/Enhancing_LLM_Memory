@@ -51,6 +51,22 @@ def iter_jsonl_resume(p: str | Path, repair: bool = False):
                 f.truncate(keep)
 
 
+def torn_tail_bytes(p: str | Path) -> int:
+    """The bytes of a torn last line of a JSON-lines file (no newline at the end: a write cut short), 0 when the
+    file ends cleanly or does not exist. A reader that must not silently drop a row (the merge of shards) checks
+    this before reading the file whole."""
+    p = Path(p)
+    if not p.exists() or p.stat().st_size == 0:
+        return 0
+    with open(p, "rb") as f:
+        f.seek(-1, os.SEEK_END)
+        if f.read(1) == b"\n":
+            return 0
+        size = f.tell()
+        f.seek(0)
+        return size - (f.read().rfind(b"\n") + 1)
+
+
 def read_jsonl_resume(p: str | Path) -> list[dict]:
     """The complete rows of a JSON-lines file a run appends to, for a resume: ``iter_jsonl_resume`` with
     ``repair`` (the torn last line is cut off the file). [] if the file does not exist."""

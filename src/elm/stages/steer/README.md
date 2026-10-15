@@ -128,7 +128,24 @@ the push is not recall.
 | `summary_<mode>_sign.csv` | one eligible (+v) setting whose -v was run, per metric: the effect of +v, of -v and their difference, on the target papers |
 | `cut_off_by_team_size.csv` | answers mode: one setting, group and team size (plan v3 section 8) |
 | `kept_settings.json` | the keep rule as merged and the settings it kept (`mode`, `metric`, `note`, `rule`, `bar` per method, `n_kept`, `reason`, `settings`: each setting with its `effect`, `z_cell`, `z_pooled`, `rank`, `band`, `bar`, `above_bar`); only eligible settings (and, with `spread`, controls) |
-| `run.json`, `README.md` | the run card (settings: the grid, papers and parts, the merged keep rule, base.yaml's steer section as `defaults`, `split_sha256`, `prereg` (file, sha256, setting id; null off the test part), the model identity; upstream runs, `n_papers`, `n_target_papers`, `n_papers_by_group`, `n_settings`, `n_settings_tried`, `n_kept`, `kept_reason`, `keep_note`) and the generated description |
+| `run.json`, `README.md` | the run card (settings: the grid, papers and parts, the merged keep rule, base.yaml's steer section as `defaults`, `split_sha256`, `prereg` (file, sha256, setting id; null off the test part), `shard` (`{k, n}` in a shard run, else null), the model identity; upstream runs, `n_papers`, `n_target_papers`, `n_papers_by_group`, `n_settings`, `n_settings_tried`, `n_kept`, `kept_reason`, `keep_note`; `shard: {k, n}` in a shard run and `shards: [...]` in a merged run) and the generated description |
+
+**Shards** (`common/shards.py`, any mode): `--shard K/N` (N >= 2) runs every setting on papers K, K+N, K+2N, ...
+of the chosen papers (after parts, groups and `--limit`; every shard holds papers of every group and bin) into its
+own folder `<date>_<model>_<tag>.shard<K>of<N>/`, with its own summary on its share (its keep rule and `n_kept`
+are provisional). A shard run is complete when its rows are done, but no stage accepts it as an upstream
+("merge the shards first"), and the shards of a test run are its parts, not a second test (`finished_test_runs`
+leaves them out). `--merge-shards N` (the same command, no model loaded; `merge.py`) refuses unless all N shards
+exist, are complete and agree on every setting but the shard (the grid, the papers, the vectors runs, the model
+identity among them), on `grid.json`, the upstream runs, the experiment file and the code commit, and together
+hold every chosen paper exactly once; then it writes `<date>_<model>_<tag>/`: the rows files in the order an
+unsharded run writes them (score mode: each `scores/<shard>.jsonl` by paper then setting; the generate modes: by
+setting then paper; the lines verbatim), `grid.json` copied, `scores/index.json` rebuilt, `run.json` with
+`shards: [...]`, and the summaries, kept settings and README rebuilt by `report.py` on all the papers (the keep
+rule is applied there). The merged score shards equal an unsharded run's byte for byte (a score row's `batch_id`
+names the paper and the push group); the generate modes' rows equal it on every column but `batch_id` (the batch
+inside the shard). The shard folders stay (raw data). Note the two words: a **paper shard** (`.shard<K>of<N>`, a
+job's share of the papers) is not a **score shard** (`scores/L28_p1gen.jsonl`, the rows of one layer and position).
 
 ## Metrics
 
@@ -208,7 +225,11 @@ python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml     
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b_names.yaml                   # first names (S3): the 8 best cells of screen B, tune targets
 python scripts/steer/run.py --exp config/experiments/steer_v3_tune.yaml                             # full answers, the best 3 settings
 python scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml                             # once, the setting of prereg.md
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --shard 1/4             # shard 1 of 4 of the screen, one of 4 jobs at once
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --merge-shards 4        # then: merge the 4 shard folders (CPU)
 ```
+
+On the cluster a sharded run is one command, `scripts/cluster/submit.sh --shards N ...` (docs/cluster.md d).
 
 Flags (`--mode`, `--layers`, `--alphas`, `--positions`, `--vectors-runs`, `--from-run`, `--filter-run`) override
 the experiment file (the script passes them on; `settings.merge_grid` applies them). Resumable: the same command

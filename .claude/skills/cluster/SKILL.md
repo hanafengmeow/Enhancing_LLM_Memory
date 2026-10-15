@@ -24,8 +24,8 @@ The rules are in .claude/rules/cluster.md; read it first. This file is the proce
 ## 4. Submit
 1. Show the user the command and the config first, and wait for a yes (experiments.md).
 2. Smoke test first, on the real model: `scripts/cluster/submit.sh --hours 1 --name smoke-<name> <script> --exp <config> --limit 5 --tag smoke-<name>` (about 15 GPU minutes).
-3. Real run: `scripts/cluster/submit.sh --chain N --name <name> <script> --exp config/experiments/<file>.yaml`, with N = estimated hours / 8, rounded up, plus one. On an 80 GB A100 instead of the H200: add `--gpu a100`.
-4. Tell the user the job id, the log path, and how to watch it in OOD Active Jobs.
+3. Real run. A stage whose papers are independent (Step 1 measure, gap, steer) runs in shards, several GPUs at once (experiments.md): `scripts/cluster/submit.sh --shards N --name <name> <script> --exp config/experiments/<file>.yaml`, with N = estimated hours / 7, rounded up (at least 2): N GPU jobs with `--shard K/N` plus the CPU merge job that waits for them and writes the run the later stages read (docs/cluster.md d). A stage that needs every paper together (vectors) runs as one job, or as a chain when it needs more than 8 hours: `--chain N` with N = estimated hours / 8, rounded up, plus one. On an 80 GB A100 instead of the H200: add `--gpu a100`.
+4. Tell the user the job ids (a sharded run: the N shard ids and the merge id), the log paths (`<name>_shard<K>_<id>.log`, `<name>_merge_<id>.log`), and how to watch them in OOD Active Jobs; write the row of docs/runs/gpu_log.md (one row per sharded run with every job id).
 
 ## 5. Watch
 - Check `squeue` and the log tail at sensible intervals. Never keep an interactive srun open just to wait.

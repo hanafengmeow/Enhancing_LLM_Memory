@@ -10,9 +10,10 @@
 # the job (or its chain) ended well; a failed job keeps it for a look (docs/cluster.md f says how to remove it).
 # In a job array (submit.sh --chain N) every task runs the same command and resumes the same run; the waiting
 # tasks are cancelled when the command ends and every run of the chain is complete, or when it fails with an error.
+# The partition, the GPU (--gres) and the time come from submit.sh's sbatch options: the merge job of a sharded
+# run (submit.sh --shards N) runs this same file on partition short without a GPU.
 #SBATCH -p gpu
 #SBATCH -A cs7980.202710
-#SBATCH --gres=gpu:h200:1
 #SBATCH --time=08:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
