@@ -18,6 +18,14 @@ model:
   max_new_tokens: 96               # same as the old team (up to ~20 authors)
   # Thinking is set per model in models.yaml (always off, like the old team's open-model runs).
 
+batching:                          # how far a batched result may differ from the one-at-a-time result (bf16 is not
+  # batch-invariant); fixed before the speed test (scripts/cluster/bench_model.py, docs/runs/caa_v3.md segment 1;
+  # user, 2026-10-14). A batched path is used only when every check passes.
+  same_letter_min: 0.99            # share of multiple-choice orders whose most probable letter is the same
+  letter_prob_max_diff: 0.01       # largest difference of a letter probability
+  same_answer_min: 0.90            # share of open answers that are identical word for word
+  logp_per_token_max_diff: 0.05    # largest difference of a candidate's log p, per token
+
 evaluation:
   # How an open answer is scored (shared by every stage; the old team's config.yaml -> evaluation).
   # A true author counts as matched only at match levels L1-L4 (last name + first initial).
@@ -44,10 +52,25 @@ prepare:                           # Step 0
   # false lists (mc_team_b.jsonl, kind team_b): the label stage reports how far the pass label agrees between
   # the two draws (plan_v3.md 1.4 (iii)).
   second_draw: {n_papers: 500, seed: 42}
+  # The plan-v3 option rules (authorship/names.py, distractors/real_team.py, stages/prepare/team_items.py read them;
+  # the build card data/prepared/team_items_card.json records the values that built the files):
+  list_cap: 8                      # names shown of a list; a longer list ends with "et al."; only these names are scored
+  team:
+    reuse_cap: 3                   # a paper is a false list of the question at most this many times (soft)
+    bin_windows: [0, 1, 2, any]    # widening steps for the false teams: same citation bin, one bin each way, two, any bin
+  candidates: {n_false_lists: 19}  # false lists among the gap candidates (the first 3 are the question's)
 
 filter:                            # Step 1
   n_shuffles: 2                    # ask each MC question twice with shuffled options
   knows_rule: all_correct          # "knows" = right in every shuffle
+  own_name_max_words: 6            # a single name written as a candidate keeps at most this many words (the own first name)
+  measure:                         # the measure path (plan v3 step 1); an experiment file's grid overrides these
+    batch_size: 8                  # open questions per forward pass
+    mc_batch_size: 32              # multiple-choice orders per forward pass
+    noise_batch_size: 1            # the noise re-run: one question at a time
+    noise_rerun: 0                 # papers re-asked one at a time (the v3 experiment file asks 400)
+    mass_check_orders: 256         # the early letter-mass check: the mean mass of a kind's first 256 orders (8 batches of 32)
+    top_tokens: 5                  # per multiple-choice row: the most probable next tokens kept (why the mass is low, if it is)
 
 split:                             # between Step 1 and Step 1.5; made only by scripts/split/make.py
   # Which filter run gives the paper groups (a run id: <stage>/<run id>), and which papers we steer.

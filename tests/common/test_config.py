@@ -84,3 +84,23 @@ def test_every_experiment_file_loads_and_every_cited_one_exists():
     proxy = config.load_experiment(folder / "steer_v3_proxy_score.yaml", "steer")["grid"]["keep"]
     assert proxy == {"rule": "spread", "metric": "margin_all", "k_top": 4, "k_middle": 4, "k_bottom": 4, "k_controls": 4}
     assert config.load_experiment(folder / "steer_v3_screen_b.yaml", "steer")["grid"]["keep"]["require_above_bar"] is True
+
+
+def test_check_keys_refuses_a_misspelt_nested_key():
+    """A typo inside a nested section (an experiment file's grid) used to fall back to the default silently."""
+    assert config.check_keys(None, ("a",), "grid") == {}
+    assert config.check_keys({"a": 1}, ("a", "b"), "grid") == {"a": 1}
+    with pytest.raises(config.ConfigError, match=r"grid of x.yaml: unknown keys \['n_shuffled_control'\]"):
+        config.check_keys({"n_shuffled_control": 10}, ("n_shuffled_controls", "n_random_controls"), "grid of x.yaml")
+    with pytest.raises(config.ConfigError, match="expected a mapping"):
+        config.check_keys([1, 2], ("a",), "keep")
+
+
+def test_base_yaml_holds_the_option_rules_and_the_batching_tolerances():
+    cfg = config.load_config()
+    assert cfg["prepare"]["list_cap"] == 8 and cfg["prepare"]["team"] == {"reuse_cap": 3, "bin_windows": [0, 1, 2, "any"]}
+    assert cfg["prepare"]["candidates"] == {"n_false_lists": 19} and cfg["filter"]["own_name_max_words"] == 6
+    assert set(cfg["filter"]["measure"]) == {"batch_size", "mc_batch_size", "noise_batch_size", "noise_rerun",
+                                             "mass_check_orders", "top_tokens"}
+    assert cfg["batching"] == {"same_letter_min": 0.99, "letter_prob_max_diff": 0.01, "same_answer_min": 0.90,
+                               "logp_per_token_max_diff": 0.05}

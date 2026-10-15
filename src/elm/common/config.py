@@ -79,6 +79,19 @@ def load_experiment(file: str | Path, stage: str) -> dict:
     return exp
 
 
+def check_keys(section: dict | None, allowed, where: str) -> dict:
+    """``section`` (``{}`` for None) when every key is one of ``allowed``; else ConfigError naming the unknown keys.
+    Every reader of a nested section (an experiment file's ``grid``, ``keep``, ``proxy``, ``papers``) calls it with
+    the keys it reads, so a misspelt key is refused instead of silently falling back to a default."""
+    section = section or {}
+    if not isinstance(section, dict):
+        raise ConfigError(f"{where}: expected a mapping, got {type(section).__name__}")
+    unknown = sorted(set(section) - set(allowed))
+    if unknown:
+        raise ConfigError(f"{where}: unknown keys {unknown}; allowed: {', '.join(sorted(allowed))}")
+    return section
+
+
 def path(key: str) -> Path:
     """A path from base.yaml -> paths, resolved against the project root."""
     p = Path(load_config()["paths"][key])
