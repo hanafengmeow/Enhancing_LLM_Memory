@@ -39,9 +39,9 @@ class AlwaysA:
 @pytest.fixture()
 def loads(tiny_model, tokenizer, monkeypatch):
     """The model loads of the entry points, recorded; the tiny random model is loaded instead of the real one."""
-    import elm.llm.local
+    import elm.llm.loading
     loaded = []
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: loaded.append(hf_id) or (tiny_model, tokenizer))
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: loaded.append(hf_id) or (tiny_model, tokenizer))
     return loaded
 
 

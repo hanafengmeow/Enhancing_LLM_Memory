@@ -21,7 +21,8 @@ class LocalBackend:
 
     def __init__(self, model, tokenizer, hf_id: str | None = None,
                  max_new_tokens: int | None = None):
-        from ....llm.local import generate_greedy, letter_probs  # torch only needed here
+        from ....llm.generation import generate_greedy  # torch only needed here
+        from ....llm.scoring import letter_probs
         self._letter_probs = letter_probs
         self._generate = generate_greedy
         self.model = model

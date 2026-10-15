@@ -51,7 +51,7 @@ def run_local(model: str | None = None, limit: int | None = None, tag: str | Non
     the old path runs instead (old/runner.py: one question at a time, the MC modes of ``modes``). Each
     path refuses the other's options (``check_path_options``) and the experiment keys it does not read
     (``check_experiment``)."""
-    from ...llm.local import load_model
+    from ...llm.loading import load_model
 
     check_path_options(old_path,
                        measure={"kinds": kinds, "orders": n_orders, "batch_size": batch_size,

@@ -73,7 +73,7 @@ def run_vectors(method: str, model: str | None = None, tag: str | None = None, r
     whose vectors are compared with this run's (cosines between methods); ``grid``: this run's values
     for base.yaml -> vectors (aggregations, n_shuffled, negatives, ...). The upstream runs are checked first."""
     from ...llm.loading import model_identity
-    from ...llm.local import load_model
+    from ...llm.loading import load_model
 
     cfg = load_config()
     vcfg = {**cfg["vectors"], **(grid or {})}

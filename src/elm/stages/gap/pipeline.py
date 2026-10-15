@@ -27,7 +27,7 @@ from ...common import runs, upstream
 from ...common.config import ConfigError, load_config, model_spec, prompt_path
 from ...common.files import nan_to_none, read_jsonl, sha256_file
 from ...llm.chat import render_chat
-from ...llm.local import continuation_logprobs
+from ...llm.scoring import continuation_logprobs
 from ..filter.results import load_own_first_names
 from ..prepare.results import load_candidates
 from ..split.results import ALREADY_RIGHT, SPLITS, limit_per_split, papers_for, require_split, summary
@@ -47,7 +47,7 @@ def run_candidates(model: str | None = None, tag: str | None = None, run_dir: st
     list), the own first names of ``filter_run`` (a measure run of the filter stage, checked first:
     exists, complete, same model; a smoke test only warns), the model (a models.yaml name), one run
     folder. Returns the run folder."""
-    from ...llm.local import load_model
+    from ...llm.loading import load_model
 
     if not filter_run:
         raise ConfigError("the candidates path needs the filter run whose open answers give the model's own first "
@@ -133,7 +133,7 @@ def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | Non
     if filter_run:
         return run_candidates(model=model, tag=tag, run_dir=run_dir, filter_run=filter_run, limit=limit,
                               batch_size=batch_size, experiment=experiment)
-    from ...llm.local import load_model
+    from ...llm.loading import load_model
 
     spec, smoke = model_spec(model), limit is not None
     split_df, card = require_split(split_tag, spec["name"], smoke)

@@ -6,7 +6,7 @@ import pytest
 torch = pytest.importorskip("torch", reason="optional: pip install torch")
 pytest.importorskip("transformers", reason="optional: pip install transformers")
 
-from elm.llm.states import hidden_states_at, last_token_states  # noqa: E402
+from elm.llm.states import hidden_states_at  # noqa: E402
 
 N_LAYERS, HIDDEN = 3, 32
 
@@ -27,6 +27,12 @@ def _raw_outputs(model, enc):
     for h in handles:
         h.remove()
     return torch.stack(raw), out.hidden_states
+
+
+def last_token_states(model, tokenizer, texts):
+    """The state at the last token of each text, every layer: ``[n_texts, n_layers, d]`` (hidden_states_at's
+    default position)."""
+    return torch.stack([s[0] for s in hidden_states_at(model, tokenizer, texts)])
 
 
 def test_last_token_states_are_the_raw_layer_outputs(tiny_model, tokenizer, prompt):

@@ -144,10 +144,10 @@ def write_filter_run(folder, papers, own, model="Qwen/Qwen3-0.6B", status="compl
 
 
 def test_run_candidates_entry_point_checks_the_filter_run_first(tiny_model, tokenizer, tmp_dir, monkeypatch):
-    import elm.llm.local
+    import elm.llm.loading
     papers = load_candidate_papers(N)
     own = own_names(papers)
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: pytest.fail("the model must not be loaded"))
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("the model must not be loaded"))
     monkeypatch.setattr(pipeline, "load_candidates", lambda: fake_candidates(papers))
     with pytest.raises(ConfigError, match="filter-run"):
         pipeline.run_candidates(model="qwen3-0.6b", run_dir=str(tmp_dir / "x"), limit=N, filter_run=None)
@@ -158,7 +158,7 @@ def test_run_candidates_entry_point_checks_the_filter_run_first(tiny_model, toke
     with pytest.raises(runs.UpstreamError, match="made with"):
         pipeline.run_candidates(model="qwen3-0.6b", run_dir=str(tmp_dir / "x"), filter_run=str(other))   # no --limit: no smoke test
 
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: (tiny_model, tokenizer))
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: (tiny_model, tokenizer))
     done = write_filter_run(tmp_dir / "filter_done", papers, own)
     exp = "config/experiments/gap_v3_candidates.yaml"
     out = pipeline.run_gap(model="qwen3-0.6b", run_dir=str(tmp_dir / "gap"), filter_run=str(done), limit=N,

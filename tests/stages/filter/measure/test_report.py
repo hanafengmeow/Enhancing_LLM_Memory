@@ -132,8 +132,8 @@ def test_rebuild_check_of_a_measure_run(measured, capsys):
 
 
 def test_run_local_measure_path(tiny_model, tokenizer, tmp_dir, monkeypatch, serve_team_items):
-    import elm.llm.local
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: (tiny_model, tokenizer))
+    import elm.llm.loading
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: (tiny_model, tokenizer))
     serve_team_items(load_candidate_papers(2))
     exp = "config/experiments/filter_v3_measure.yaml"
     out = pipeline.run_local(model="qwen3-0.6b", limit=2, run_dir=str(tmp_dir), kinds=["team"], batch_size=2,
@@ -148,10 +148,10 @@ def test_run_local_checks_before_loading_and_leaves_a_complete_run_alone(tiny_mo
                                                                          serve_team_items, capsys):
     """A wrong config fails before the model is loaded; a folder that already holds a complete run (a later
     task of a chain) is reported and returned without loading, so job.sh goes on to cancel and publish."""
-    import elm.llm.local
+    import elm.llm.loading
     from elm.common.config import ConfigError
     loads = []
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: loads.append(hf_id) or (tiny_model, tokenizer))
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: loads.append(hf_id) or (tiny_model, tokenizer))
     serve_team_items(load_candidate_papers(2))
     opts = dict(model="qwen3-0.6b", limit=2, kinds=["team"], batch_size=2, mc_batch_size=4, noise_rerun=0)
     with pytest.raises(ConfigError, match="orders must be between 1 and 4"):

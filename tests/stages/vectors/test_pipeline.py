@@ -25,15 +25,15 @@ POOL_GRID = {**GRID, "negatives": "build_pool"}
 
 @pytest.fixture()
 def patched(tiny_model, tokenizer, team_items, monkeypatch):
-    import elm.llm.local
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: (tiny_model, tokenizer))
+    import elm.llm.loading
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: (tiny_model, tokenizer))
     monkeypatch.setattr(pipeline, "load_mc_team", lambda: team_items[0])
 
 
 @pytest.fixture()
 def patched_pool(tiny_model, tokenizer, pool_items, monkeypatch):
-    import elm.llm.local
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: (tiny_model, tokenizer))
+    import elm.llm.loading
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: (tiny_model, tokenizer))
     monkeypatch.setattr(pipeline, "load_mc_team", lambda: pool_items)
 
 
@@ -172,8 +172,8 @@ def test_run_vectors_resumes_and_compares_with_another_run(patched, toy_runs):
 
 
 def test_run_vectors_stops_before_loading_on_a_bad_upstream(toy_runs, monkeypatch):
-    import elm.llm.local
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: pytest.fail("the model must not be loaded"))
+    import elm.llm.loading
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("the model must not be loaded"))
     with pytest.raises(runs.UpstreamError, match="does not exist"):
         pipeline.run_vectors("c1", model="qwen3-0.6b", split_tag="toy", label_run=str(toy_runs.dir / "no_such_run"))
     with pytest.raises(ValueError, match="negatives"):

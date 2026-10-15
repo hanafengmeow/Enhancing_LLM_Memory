@@ -23,8 +23,8 @@ PAPERS = {"parts": ["tune"], "groups": {"target": None, "guard": 1, "control": N
 
 @pytest.fixture()
 def patched(tiny_model, tokenizer, monkeypatch):
-    import elm.llm.local
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: (tiny_model, tokenizer))
+    import elm.llm.loading
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: (tiny_model, tokenizer))
 
 
 def test_select_papers_by_parts_groups_and_limits(toy, five_papers):
@@ -102,8 +102,8 @@ def test_answers_mode_with_the_rerun_of_cut_off_answers(patched, toy):
 
 
 def test_run_steer_stops_before_loading_on_bad_inputs(toy, monkeypatch):
-    import elm.llm.local
-    monkeypatch.setattr(elm.llm.local, "load_model", lambda hf_id: pytest.fail("the model must not be loaded"))
+    import elm.llm.loading
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("the model must not be loaded"))
     with pytest.raises(ConfigError, match="mode must be"):
         pipeline.run_steer("scores", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy")
     with pytest.raises(runs.UpstreamError, match="does not exist"):

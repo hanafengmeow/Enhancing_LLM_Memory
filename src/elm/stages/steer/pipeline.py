@@ -146,7 +146,7 @@ def run_steer(mode: str, vectors_runs: list[str] | None, model: str | None = Non
     ``filter_run``: the filter run with the model's own first names (score mode). The upstream runs are
     checked before the model is loaded."""
     from ...llm.loading import model_identity
-    from ...llm.local import load_model
+    from ...llm.loading import load_model
 
     if mode not in MODES:
         raise ConfigError(f"mode must be one of {MODES}, got {mode!r}")

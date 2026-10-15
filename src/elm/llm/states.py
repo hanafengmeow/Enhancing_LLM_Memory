@@ -69,8 +69,3 @@ def _states_of_rows(model, rows: list[list[int]], positions: list[list[int]], pa
         k += len(pos)
     return out
 
-
-def last_token_states(model, tokenizer, texts: list[str]) -> torch.Tensor:
-    """Hidden state of the LAST token of each text at every layer: ``[n_texts, n_layers, d]`` (float32,
-    CPU). Entry ``L`` of the layer axis is the output of ``model.model.layers[L]``."""
-    return torch.stack([s[0] for s in hidden_states_at(model, tokenizer, texts)])
