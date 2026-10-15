@@ -1,6 +1,8 @@
 """Greedy generation for a list of prompts in left-padded batches (the open answer, 96 tokens; the
 first-name mode, 10), with an optional push per row (hooks.Steer). Each answer comes back with the
-new text, why it stopped and its token count.
+new text, why it stopped, the token it stopped at and its token count. ``generate`` is given the stop ids
+(``stop_token_ids``) itself, so an answer ends at ``<|im_end|>`` even when the model's generation config
+does not list it, instead of running on to max_new_tokens.
 """
 
 from __future__ import annotations
@@ -19,12 +21,15 @@ FINISH_REASONS = ("stop", "length")
 
 @dataclass
 class Generated:
-    """One answer: the new text (special tokens left out), its tokens up to the end-of-turn token, and
-    ``finish_reason`` "stop" (the model wrote an end token) or "length" (cut by max_new_tokens)."""
+    """One answer: the new text (special tokens left out), its tokens up to the end-of-turn token,
+    ``finish_reason`` "stop" (the model wrote an end token) or "length" (cut by max_new_tokens), and
+    ``stop_token_id``, the end token it wrote (None when cut), so a run can count how many answers ended
+    at ``<|im_end|>`` (the speed test prints it)."""
 
     text: str
     token_ids: list[int]
     finish_reason: str
+    stop_token_id: int | None = None
 
     @property
     def n_tokens(self) -> int:
@@ -33,8 +38,10 @@ class Generated:
 
 def stop_token_ids(model, tokenizer) -> set[int]:
     """The ids that end an answer, read from the model's generation config (Qwen3: ``<|im_end|>`` and
-    ``<|endoftext|>``) and the tokenizer's end-of-text id; never written down here. The pad id written
-    after a finished row differs from the end-of-turn id, so the first stop token of a row is its own."""
+    ``<|endoftext|>``) and the tokenizer's end-of-text id (Qwen3: ``<|im_end|>``); never written down here.
+    ``generate`` stops at every one of them (``_generate_rows`` passes them), and the answer is cut at the
+    first one (``split_at_stop``). The pad id written after a finished row differs from the end-of-turn
+    id, so the first stop token of a row is its own."""
     eos = getattr(model.generation_config, "eos_token_id", None)
     ids = set(eos) if isinstance(eos, (list, tuple)) else ({eos} if eos is not None else set())
     if tokenizer.eos_token_id is not None:
@@ -68,6 +75,8 @@ def generate_batch(model, tokenizer, prompts: list[str], max_new_tokens: int | N
 
 def _generate_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int, steer: Steer | None,
                    pad_id: int, stops: set[int]) -> list[Generated]:
+    """One left-padded batch, greedy; ``generate`` stops a row at any of ``stops`` (given explicitly, not
+    left to the generation config)."""
     input_ids, mask = pad_rows(rows, pad_id, "left", model.device)
     hook = (steer.hook(model, prompt_len=[len(r) for r in rows], assistant_start=assistant_starts(tokenizer, rows))
             if steer is not None else nullcontext())
@@ -75,11 +84,13 @@ def _generate_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int,
         gen = model.generate(
             input_ids=input_ids, attention_mask=mask, max_new_tokens=max_new_tokens,
             do_sample=False, temperature=None, top_p=None, top_k=None, pad_token_id=pad_id,
+            eos_token_id=sorted(stops),
         )
     out = []
     for ids in gen[:, input_ids.shape[1]:].tolist():
         kept, why = split_at_stop(ids, stops)
-        out.append(Generated(tokenizer.decode(kept, skip_special_tokens=True), kept, why))
+        out.append(Generated(tokenizer.decode(kept, skip_special_tokens=True), kept, why,
+                             ids[len(kept)] if why == "stop" else None))
     return out
 
 
