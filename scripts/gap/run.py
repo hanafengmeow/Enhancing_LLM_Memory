@@ -12,7 +12,7 @@ Before anything is loaded, the experiment file's keys, the filter run (exists, c
 prepared files and the run folder (its settings, code commit and upstream runs) are checked. Output:
 data/runs/gap/<date>_<model>_<tag>/ (candidate_logp.jsonl, bin_table.csv, run.json, README.md). Resumable:
 the same command continues the run; a complete run with the same settings is left as it is. Flags override
-the experiment file. The stage reads no split: --split-tag is refused.
+the experiment file. The stage reads no split, so it has no --split-tag.
 """
 
 from elm import cli
@@ -21,13 +21,11 @@ from elm.stages.gap import pipeline
 
 def main() -> None:
     ap = cli.parser(__doc__)
-    cli.add_gpu_options(ap, tag_help='default "full", or "smoke<N>" with --limit N')
+    cli.add_gpu_options(ap, tag_help='default "full", or "smoke<N>" with --limit N', split=False)
     ap.add_argument("--filter-run", default=None,
                     help="the filter (measure) run whose open answers give the model's own first name, by run id")
     ap.add_argument("--batch-size", type=int, default=None, help="candidates per forward pass (default: base.yaml gap.batch_size)")
     args = ap.parse_args()
-    if args.split_tag is not None:
-        ap.error("--split-tag: the gap stage reads no split (it scores every paper of data/prepared/candidates.jsonl)")
     with cli.clean_exit():
         o = cli.options(args, "gap", {"model": "model", "tag": "tag", "filter_run": "filter_run", "limit": "papers.limit",
                                       "batch_size": "grid.batch_size"})

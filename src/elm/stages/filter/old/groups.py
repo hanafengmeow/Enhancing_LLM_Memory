@@ -24,7 +24,7 @@ from ....authorship.papers import bins_in_order, load_candidate_papers
 from ....authorship.questions.mc4_no_title import MODE as NO_TITLE
 from ....common.config import ConfigError, load_config
 from ....common.files import read_jsonl
-from ..results import MC_FILE, OPEN_FILE
+from ..results import DOES_NOT_KNOW, KNOWS_AND_SAYS, KNOWS_BUT_CANT_SAY, MC_FILE, NOT_MEASURED, OPEN_FILE
 
 # short tag used in column names -> mode
 MODE_TAGS = {"v1": RANDOM_FIELD, "v2": SAME_FIELD_SWAP, "no_title": NO_TITLE, "collab": COLLABORATOR_SWAP}
@@ -45,7 +45,7 @@ def paper_groups(out_dir: str | Path) -> pd.DataFrame:
       knows_hard    collaborator_swap right in every shuffle
       cant_say      HR2 > threshold
     ``group`` uses ``knows``; ``group_strict`` uses ``knows_strict``
-    ("not_measured" when the no-title control was not run).
+    (NOT_MEASURED when the no-title control was not run).
     """
     cfg = load_config()
     n_shuffles = int(cfg["filter"]["n_shuffles"])
@@ -75,9 +75,9 @@ def paper_groups(out_dir: str | Path) -> pd.DataFrame:
 
     df["knows"] = df["mc_v1_all_correct"].astype(int) == 1
     df["cant_say"] = df["hr2"] > thr
-    df["group"] = "does_not_know"
-    df.loc[df["knows"] & df["cant_say"], "group"] = "knows_but_cant_say"
-    df.loc[df["knows"] & ~df["cant_say"], "group"] = "knows_and_says"
+    df["group"] = DOES_NOT_KNOW
+    df.loc[df["knows"] & df["cant_say"], "group"] = KNOWS_BUT_CANT_SAY
+    df.loc[df["knows"] & ~df["cant_say"], "group"] = KNOWS_AND_SAYS
 
     # Stricter and harder versions of "knows" (empty when the mode is missing).
     has_nt = df["mc_no_title_all_correct"].notna()
@@ -85,10 +85,10 @@ def paper_groups(out_dir: str | Path) -> pd.DataFrame:
     strict = df["knows"] & (df["mc_no_title_all_correct"] != 1)
     df["knows_strict"] = strict.astype("boolean").where(has_nt, pd.NA)
     df["knows_hard"] = (df["mc_collab_all_correct"] == 1).astype("boolean").where(has_cb, pd.NA)
-    df["group_strict"] = "does_not_know"
-    df.loc[strict & df["cant_say"], "group_strict"] = "knows_but_cant_say"
-    df.loc[strict & ~df["cant_say"], "group_strict"] = "knows_and_says"
-    df.loc[~has_nt, "group_strict"] = "not_measured"
+    df["group_strict"] = DOES_NOT_KNOW
+    df.loc[strict & df["cant_say"], "group_strict"] = KNOWS_BUT_CANT_SAY
+    df.loc[strict & ~df["cant_say"], "group_strict"] = KNOWS_AND_SAYS
+    df.loc[~has_nt, "group_strict"] = NOT_MEASURED
     return df
 
 
@@ -109,8 +109,8 @@ def bin_table(df: pd.DataFrame) -> pd.DataFrame:
             "n_collab": int(g["mc_collab_all_correct"].notna().sum()),   # papers that have the collab mode
             "open_perfect_%": 100 * g["perfect"].mean(),
             "mean_hr2": g["hr2"].mean(),
-            "n_knows_but_cant_say": int((g["group"] == "knows_but_cant_say").sum()),
-            "n_kbcs_strict": int((g["group_strict"] == "knows_but_cant_say").sum()),
+            "n_knows_but_cant_say": int((g["group"] == KNOWS_BUT_CANT_SAY).sum()),
+            "n_kbcs_strict": int((g["group_strict"] == KNOWS_BUT_CANT_SAY).sum()),
             "n_knows_hard": int((g["knows_hard"] == True).sum()),  # noqa: E712 (nullable column)
         })
     return pd.DataFrame(rows).set_index("bin")
@@ -122,9 +122,9 @@ def verdict(df: pd.DataFrame, column: str = "group") -> str:
     knows-but-can't-say papers is for us to decide when comparing models."""
     n = len(df)
     parts = []
-    for g in ("knows_but_cant_say", "knows_and_says", "does_not_know", "not_measured"):
+    for g in (KNOWS_BUT_CANT_SAY, KNOWS_AND_SAYS, DOES_NOT_KNOW, NOT_MEASURED):
         k = int((df[column] == g).sum())
-        if g == "not_measured" and k == 0:
+        if g == NOT_MEASURED and k == 0:
             continue
         parts.append(f"{g} {k} ({100 * k / n:.1f}%)" if n else f"{g} 0")
     return f"{n} papers: " + " | ".join(parts)

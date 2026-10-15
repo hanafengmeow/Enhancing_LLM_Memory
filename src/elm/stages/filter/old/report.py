@@ -24,7 +24,7 @@ from ....common.files import read_jsonl
 from ...prepare.results import load_mc_items, mc_file, papers_file
 from .groups import bin_table, paper_groups, verdict
 from .runner import PROMPT_FILES
-from ..results import BINS_FILE, GROUPS_FILE, MC_FILE, OPEN_FILE, STAGE, cache_dir
+from ..results import BINS_FILE, GROUPS_FILE, KNOWS_BUT_CANT_SAY, MC_FILE, NOT_MEASURED, OPEN_FILE, STAGE, cache_dir
 
 
 def summarize_old(out_dir: str | Path, write: bool = True, verbose: bool = True, pack_raw: bool = False):
@@ -62,8 +62,8 @@ def summarize_old(out_dir: str | Path, write: bool = True, verbose: bool = True,
 
 def _one_line_result(df: pd.DataFrame) -> str:
     pct = lambda s: "not run" if s.isna().all() else f"{100 * s.mean():.0f}%"  # noqa: E731
-    strict = "not measured" if (df["group_strict"] == "not_measured").all() \
-        else str(int((df["group_strict"] == "knows_but_cant_say").sum()))
+    strict = "not measured" if (df["group_strict"] == NOT_MEASURED).all() \
+        else str(int((df["group_strict"] == KNOWS_BUT_CANT_SAY).sum()))
     return (f"open perfect {100 * df['perfect'].mean():.1f}%; random_field both-right {pct(df['mc_v1_all_correct'])}; "
             f"no_title control {pct(df['mc_no_title_all_correct'])}; knows-but-can't-say "
             f"{int((df['group'] == 'knows_but_cant_say').sum())} (plain rule) / {strict} (strict rule)")
@@ -71,14 +71,14 @@ def _one_line_result(df: pd.DataFrame) -> str:
 
 def _auto_sentences(df: pd.DataFrame) -> list[str]:
     n = len(df)
-    kb = int((df["group"] == "knows_but_cant_say").sum())
+    kb = int((df["group"] == KNOWS_BUT_CANT_SAY).sum())
     s = [f"Open question: the model gave the exact author list for {100 * df['perfect'].mean():.1f}% of the {n} papers "
          f"(mean HR2 {df['hr2'].mean():.2f}).",
          f"Multiple choice: random_field was right in both shuffles for {100 * df['mc_v1_all_correct'].mean():.0f}% of the papers"
          + ("; the no-title control was not run." if df["mc_no_title_all_correct"].isna().all() else
             f", but the no-title control (same options, title hidden) was still right for "
             f"{100 * df['mc_no_title_all_correct'].mean():.0f}%, so part of that is guessing from the look of the options.")]
-    if (df["group_strict"] == "not_measured").all():
+    if (df["group_strict"] == NOT_MEASURED).all():
         s.append(f"Knows-but-can't-say papers: {kb} by the plain rule (strict rule not measured).")
     else:
         s.append(f"Knows-but-can't-say papers: {kb} by the plain rule and "

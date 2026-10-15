@@ -20,15 +20,17 @@ def add_exp_option(ap: argparse.ArgumentParser) -> None:
                     help="an experiment file, config/experiments/<stage>_<what>.yaml; flags given here override it")
 
 
-def add_gpu_options(ap: argparse.ArgumentParser, tag_help: str) -> None:
-    """--exp, --model, --tag, --run-dir, --split-tag, --limit (the options every GPU script has).
+def add_gpu_options(ap: argparse.ArgumentParser, tag_help: str, split: bool = True) -> None:
+    """--exp, --model, --tag, --run-dir, --split-tag (``split``: a stage that reads a split), --limit (the options
+    every GPU script has).
     Their defaults are None, so ``options`` can tell a flag that was given from one that was not."""
     add_exp_option(ap)
     ap.add_argument("--model", default=None,
                     help="a model name from config/models.yaml, e.g. qwen3-32b (default: base.yaml model.default, qwen3-32b, also for smoke tests)")
     ap.add_argument("--tag", default=None, help=f"run name; the folder is <today>_<model>_<tag> ({tag_help})")
     ap.add_argument("--run-dir", default=None, help="continue this existing run folder")
-    ap.add_argument("--split-tag", default=None, help="which split to use: data/splits/<name>/ (default v1)")
+    if split:
+        ap.add_argument("--split-tag", default=None, help="which split to use: data/splits/<name>/ (the v3 experiment files name v2)")
     ap.add_argument("--limit", type=int, default=None, help="smoke test: only the first N papers of each split group")
 
 

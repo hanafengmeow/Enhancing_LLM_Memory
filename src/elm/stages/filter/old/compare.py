@@ -13,7 +13,7 @@ import pandas as pd
 
 from ....common import runs
 from .groups import paper_groups
-from ..results import COMPARISON_COLUMNS, COMPARISON_FILE, STAGE, list_runs
+from ..results import COMPARISON_COLUMNS, COMPARISON_FILE, DOES_NOT_KNOW, KNOWS_AND_SAYS, KNOWS_BUT_CANT_SAY, STAGE, list_runs
 
 
 def compare_runs(run_dirs: list[Path] | None = None) -> pd.DataFrame:
@@ -32,11 +32,11 @@ def compare_runs(run_dirs: list[Path] | None = None) -> pd.DataFrame:
             "mc_collab_both_right_%": 100 * df["mc_collab_all_correct"].mean(),
             "open_perfect_%": 100 * df["perfect"].mean(),
             "mean_hr2": df["hr2"].mean(),
-            "n_knows_but_cant_say": int((df["group"] == "knows_but_cant_say").sum()),
-            "n_kbcs_strict": int((df["group_strict"] == "knows_but_cant_say").sum()),
+            "n_knows_but_cant_say": int((df["group"] == KNOWS_BUT_CANT_SAY).sum()),
+            "n_kbcs_strict": int((df["group_strict"] == KNOWS_BUT_CANT_SAY).sum()),
             "n_knows_hard": int((df["knows_hard"] == True).sum()),  # noqa: E712
-            "n_knows_and_says": int((df["group"] == "knows_and_says").sum()),
-            "n_does_not_know": int((df["group"] == "does_not_know").sum()),
+            "n_knows_and_says": int((df["group"] == KNOWS_AND_SAYS).sum()),
+            "n_does_not_know": int((df["group"] == DOES_NOT_KNOW).sum()),
         })
     return pd.DataFrame(rows).set_index("run") if rows else pd.DataFrame()
 
