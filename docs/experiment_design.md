@@ -10,6 +10,7 @@
   change. Numbers say which run or split they come from; an estimate says "estimate".
 
 ## Changes
+- 2026-10-18: the speed corrected: the pilots took 0.42 s per answer at batch 16 with the model load (c_low and b: 3,430 answers in 24 min each), not 0.8 s, so about 2,000 GPU hours a source, not 3,750 (found by the vLLM research agent, checked against the run cards).
 - 2026-10-18: the answers' size measured (23 GB a source plain, 2 GB compressed) and the run sheet written
   (docs/runs/full_design.md); configs vectors_full_knr/_kn/_k.yaml and steer_full.yaml.
 - 2026-10-18: strength unit corrected (every vector is scaled to length 1 and pushed with multiples of the natural
@@ -100,8 +101,8 @@ are built after gap, so wmean is there from the start.
 | Speed test | none: the first job's log gives the real speed |
 
 Size of one source (one steering run): 64 layers x 6 strengths = 384 cells x (4 vectors + 19 random + 1 shuffled) =
-9,216 settings x about 1,830 tune papers = about 16.9 million answers; about 3,750 GPU hours at the pilot's 0.8 s per
-answer at batch 16 (estimate; batch 64 should be faster, not measured). Three sources: about 11,200 GPU hours.
+9,216 settings x about 1,830 tune papers = about 16.9 million answers; about 2,000 GPU hours at the pilots' 0.42 s per
+answer at batch 16, model load included (measured: steer/2026-10-15_qwen3-32b_v3_pilot_c_low and _b, 3,430 answers each in 24 min, run.json created to updated; batch 64 should be faster, not measured). Three sources: about 6,000 GPU hours.
 It runs as 4 shards at once, each a chain of 8-hour jobs (partition gpu's limit) that resume it (docs/runs/full_design.md
 5). The answers: about 1,350 bytes a row (measured on the strength sweep), so about 23 GB a source plain and about
 2 GB compressed (12 times, measured): a complete run keeps answers.jsonl.gz in the cluster's clone; the summaries go

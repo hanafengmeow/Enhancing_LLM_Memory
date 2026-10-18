@@ -50,8 +50,9 @@ shuffled in manifest.csv, `diffs_run` of the two CPU runs.
 scripts/cluster/submit.sh --gpu a100 --shards 4 --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<date>_qwen3-32b_full_knr --tag full_knr
 ```
 
-About 3,750 GPU hours at the pilot's speed (batch 16; batch 64 should be faster): partition gpu runs 4 jobs of a user
-at once and takes 8 submitted (QOS gpu, checked 2026-10-18), so at that speed about 39 days a source. Each submission
+About 2,000 GPU hours at the pilots' speed (0.42 s per answer at batch 16, model load included; batch 64 should be
+faster): partition gpu runs 4 jobs of a user at once and takes 8 submitted (QOS gpu, checked 2026-10-18), so at that
+speed about 21 days a source. Each submission
 is 4 shards x a chain of 2 tasks; the same command is submitted again when they end (the shards resume; the merge of an
 earlier submission refuses while a shard is not complete, the last one merges). A shard ends without summaries (the
 merge computes them on every paper) and a task with nothing left loads no model. A complete shard compresses its answers
