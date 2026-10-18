@@ -4,7 +4,7 @@ What to do next, in order. The design they serve: docs/experiment_design.md. Don
 Updated 2026-10-18.
 
 ## To do
-1. Watch the steering of known + notsure + recalled (4 single-GPU H200 shards): after its first task, the
+1. Watch the steering of known + notsure + recalled (4 single-GPU H200 shards 11196442-11196445, merge 11196446): after its first task, the
    real speed (answers per hour) and the rows per shard; resubmit the same command when a submission's 2 tasks end.
 2. The second build of known + notsure and known (vectors_full2_kn, _k; CPU), one after the other.
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
