@@ -105,7 +105,9 @@ def test_after_makes_the_job_wait_for_others(cluster):
 def test_pack_submits_one_job_with_n_gpus_and_the_merge(cluster):
     """--shards 4 --pack: ONE job with 4 GPUs (job.sh runs the 4 shard commands in it: ELM_PACK=4) instead of 4 jobs, as
     a shard ending in a job of its own let Research Computing's epilog kill the shards next to it; RAM and CPUs are 4 x
-    job.sh's 48G and 4; the merge as for --shards. With --chain 8 it is one array: 8 jobs of the QOS limit, not 32."""
+    job.sh's 48G and 4; the merge as for --shards. With --chain 8 it is one array: 8 jobs of the QOS limit, not 32.
+    (On a QOS that allows several GPUs per job; partition gpu allows 1: test_pack_is_refused_where_a_job_gets_one_gpu.)"""
+    cluster.env["ELM_GPU_MAX_PER_JOB"] = "4"
     dry = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "4", "--pack", "--gpu", "a100", STAGE, "complete", "0")
     assert dry.returncode == 0, dry.stdout + dry.stderr
     gpu, merge = [ln for ln in dry.stdout.splitlines() if ln.startswith("sbatch ")]
@@ -127,7 +129,15 @@ def test_pack_submits_one_job_with_n_gpus_and_the_merge(cluster):
     assert "packed shards: 4243, one job running 2 shards at once" in p.stdout
 
 
+def test_pack_is_refused_where_a_job_gets_one_gpu(cluster):
+    """Partition gpu's QOS allows 1 GPU per job (2026-10-18: the packed steering job 11192222 stayed pending with reason
+    QOSMaxGRESPerJob), so --pack is refused before anything is submitted."""
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "4", "--pack", STAGE, "complete", "0")
+    assert p.returncode == 2 and "allows 1 GPU per job" in p.stderr and cluster.calls() == []
+
+
 def test_pack_refusals(cluster):
+    cluster.env["ELM_GPU_MAX_PER_JOB"] = "8"                 # a QOS with more GPUs per job than per user
     for args, msg in ((["--pack"], "--pack needs --shards N"), (["--shards", "5", "--pack"], "limit of 4 GPUs per user"),
                       (["--shards", "2", "--pack", "--gpu", "none"], "with --gpu none there is no GPU"),
                       (["--shards", "2", "--pack", "--checks-job"], "do not go together"),

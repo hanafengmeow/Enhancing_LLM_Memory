@@ -212,8 +212,8 @@ python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.ya
 python scripts/filter/run_local.py --limit 5 --tag smoke-team                                                     # without an experiment file: kind team, base.yaml defaults
 ```
 
-On the cluster the sharded run is one command, `scripts/cluster/submit.sh --shards 3 --pack ...` (the N shards at
-the same time in one job with N GPUs, and the merge job after it; docs/cluster.md d).
+On the cluster the sharded run is one command, `scripts/cluster/submit.sh --shards 3 ...` (the N shard jobs at
+the same time and the merge job after them; docs/cluster.md d).
 
 The experiment file sets `grid.kinds` (`[team, team_b, coauthor]`), `grid.orders` (4), the batch sizes
 and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); `grid.mass_check_orders` and

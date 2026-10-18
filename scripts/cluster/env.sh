@@ -35,6 +35,9 @@ export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
 # (submit.sh --shards N --pack: one job with N GPUs) with more GPUs than ELM_GPU_MAX_GPUS.
 export ELM_GPU_MAX_SUBMIT=${ELM_GPU_MAX_SUBMIT:-8}
 export ELM_GPU_MAX_GPUS=${ELM_GPU_MAX_GPUS:-4}
+# ... and at most 1 GPU per job (MaxTRES gres/gpu=1, checked 2026-10-18 after a packed 4-GPU job stayed pending with
+# reason QOSMaxGRESPerJob): submit.sh refuses --pack while this is 1.
+export ELM_GPU_MAX_PER_JOB=${ELM_GPU_MAX_PER_JOB:-1}
 # The files that change how a run executes (common/provenance.py CODE_PATHS: the same list). submit.sh refuses to
 # submit while these differ from the clone's commit, and job.sh checks that its snapshot holds exactly these of
 # the submitted commit.

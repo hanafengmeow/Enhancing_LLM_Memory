@@ -215,10 +215,12 @@ common/shard_merge.py). Logs: `~/elm_logs/<name>_shard<K>_<jobid>.log` (a chain:
 and `<name>_merge_<jobid>.log`; the merge job's log ends like any job's. The 8 hours are partition `gpu`'s limit
 (`sinfo`: 8:00:00, checked 2026-10-18); `courses-gpu` allows 24 hours but holds only P100 16 GB and V100 32 GB cards, too
 small for Qwen3-32B on one card, and the V100 has no fast bf16. Shard jobs that Slurm places on one node kill each
-other when one ends (next paragraph), so add `--pack`: the N shards then run in one job with N GPUs.
+other when one ends (next paragraph); `--pack` (one job with N GPUs) would avoid it, but partition gpu's QOS allows
+1 GPU per job (MaxTRES gres/gpu=1, 2026-10-18), so there the shards run as separate jobs and a chain's next task
+resumes a killed shard.
 
 ```bash
-scripts/cluster/submit.sh --shards 3 --pack --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
+scripts/cluster/submit.sh --shards 3 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
 ```
 
 **Two jobs of ours on one node: when one ends, the other is killed** (found 2026-10-18, gap shard 3). Research
@@ -227,7 +229,8 @@ Computing's epilog (`/etc/slurm/epilog.d/00-slurm.epilog.clean.sh`) runs when a 
 `pkill -KILL -U <you>`. `--node=localhost` matches no node name (checked on the login node: empty; `--node=d1028`
 lists the job), so the check always finds none and every process of yours on that node dies (SIGKILL, exit 0:9,
 the batch step CANCELLED), whatever job it belongs to. Slurm packed all four gap shards on d1028. The way around it
-until Research Computing fixes it is `--pack` (next paragraph): the shards of a run go into one job, one process per
+until Research Computing fixes it would be `--pack` (next paragraph), on a partition that allows several GPUs per
+job (partition gpu does not): the shards of a run go into one job, one process per
 GPU, and the epilog runs only when that whole job ends. A pack of 4 takes all 4 GPUs partition gpu gives us, so no
 other GPU job of ours can share its node; separate shard jobs, or a smaller pack next to another GPU job of ours,
 can still meet the problem (a chain recovers: the next task resumes; a single job does not).

@@ -15,10 +15,10 @@
 
 | | |
 |---|---|
-| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, all 64 layers, 6 strengths, 9 random + 1 shuffled per cell, all 1,833 tune papers; H200 x 4 in one packed job (job 11192222, merge 11192223; docs/runs/gpu_log.md) |
+| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, all 64 layers, 6 strengths, 9 random + 1 shuffled per cell, all 1,833 tune papers; 4 single-GPU H200 shard jobs, each a chain of 2 x 8 h (the packed 4-GPU job 11192222 could not start: partition gpu allows 1 GPU per job; docs/runs/gpu_log.md) |
 | Not this round (decided) | steering of the sources known and known + notsure: decided only after this round's results (at layers 24+ their mean vectors point the same way as this source's, cosine 1.00, step 4); vLLM: tested after this round (user); other push positions (next_steps.md) |
 | Done for it | Step 1, labels, gap, split v3, vectors (first build and the second build with wider wmean taus) |
-| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 9 random + 1 shuffled per cell; wmean taus up to 16 (picks 8); H200 for the whole run, 4 cards packed; no screening, no vector checks, no speed test; the tune choice is made after the data, written to prereg.md before test |
+| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 9 random + 1 shuffled per cell; wmean taus up to 16 (picks 8); H200 for the whole run, 4 single-card shards, not pinned to nodes (user: option B; two shards on one node may kill each other when one ends, the chain resumes); no screening, no vector checks, no speed test; the tune choice is made after the data, written to prereg.md before test |
 | Open | how many random directions a chosen cell gets at test (step 7); the code's silent fallback when no wmean tau keeps half (it could refuse) |
 
 ## Changes

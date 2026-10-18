@@ -17,7 +17,8 @@
 #                (afterany: a chain's waiting tasks are cancelled once its run is complete; the merge itself refuses
 #                shards that are not complete). Logs: <name>_shard<K>_<jobid>.log (chains: <name>_shard<K>_<arrayid>_<task>.log)
 #                and <name>_merge_<jobid>.log
-#   --pack       with --shards N (N up to env.sh's ELM_GPU_MAX_GPUS, 4): ONE GPU job with N GPUs (--gres=gpu:<G>:N)
+#   --pack       with --shards N (N up to env.sh's ELM_GPU_MAX_GPUS, 4): ONE GPU job with N GPUs (--gres=gpu:<G>:N);
+#                refused on partition gpu, whose QOS allows 1 GPU per job (env.sh ELM_GPU_MAX_PER_JOB, 2026-10-18)
 #                instead of N jobs, because Research Computing's epilog kills every process of ours on a node when one
 #                of our jobs there ends (docs/cluster.md d): a shard ending in its own job killed the shards next to
 #                it. submit.sh passes N as ELM_PACK=N and the command without --shard; job.sh starts it N times at
@@ -118,6 +119,7 @@ mkdir -p "$ELM_LOGS"
 if [ "$GPU" != none ]; then          # every task of a chain is a job for the QOS limit (env.sh ELM_GPU_MAX_SUBMIT)
   N_TASKS=$(( (SHARDS >= 2 && PACK == 0 ? SHARDS : 1) * CHAIN ))     # a packed job is one job: its chain's tasks only
   [ "$N_TASKS" -le "$ELM_GPU_MAX_SUBMIT" ] || { echo "submit.sh: $N_TASKS GPU tasks (shards x chain; a packed job: its chain) exceed partition gpu's limit of $ELM_GPU_MAX_SUBMIT submitted jobs per user (env.sh ELM_GPU_MAX_SUBMIT): fewer shards or a shorter chain, and submit the rest when they end" >&2; exit 2; }
+  [ "$GPUS" -le "$ELM_GPU_MAX_PER_JOB" ] || { echo "submit.sh: --pack asks for $GPUS GPUs in one job, but partition gpu's QOS allows $ELM_GPU_MAX_PER_JOB GPU per job (env.sh ELM_GPU_MAX_PER_JOB; sacctmgr MaxTRES gres/gpu=1): Slurm would keep it pending for ever (reason QOSMaxGRESPerJob, 2026-10-18); submit the shards without --pack" >&2; exit 2; }
   [ "$GPUS" -le "$ELM_GPU_MAX_GPUS" ] || { echo "submit.sh: --pack with $SHARDS shards asks for $GPUS GPUs in one job, above partition gpu's limit of $ELM_GPU_MAX_GPUS GPUs per user (env.sh ELM_GPU_MAX_GPUS): Slurm would never start it; use --shards $ELM_GPU_MAX_GPUS or fewer" >&2; exit 2; }
 fi
 if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's own RAM (unless --mem) and CPUs (its #SBATCH lines)

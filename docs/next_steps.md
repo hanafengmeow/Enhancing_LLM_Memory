@@ -4,7 +4,7 @@ What to do next, in order. The design they serve: docs/experiment_design.md. Don
 Updated 2026-10-18.
 
 ## To do
-1. Watch the steering of known + notsure + recalled (job 11192222, H200 x 4 packed): after its first task, the
+1. Watch the steering of known + notsure + recalled (4 single-GPU H200 shards): after its first task, the
    real speed (answers per hour) and the rows per shard; resubmit the same command when a submission's 2 tasks end.
 2. The second build of known + notsure and known (vectors_full2_kn, _k; CPU), one after the other.
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
@@ -19,8 +19,8 @@ vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pas
 
 ## Known limits of the code (from the review of 2026-10-18)
 - Research Computing's epilog kills every process of ours on a node when any job of ours there ends (docs/cluster.md):
-  the 4 steering shards would kill each other at every task end. Coded: `submit.sh --shards 4 --pack` (one job with 4
-  GPUs, the 4 shards as 4 processes; not run yet: how long a 4-GPU job waits is unknown). Research Computing could fix
+  the 4 steering shards would kill each other at every task end. `submit.sh --pack` (one job with 4 GPUs) cannot run on
+  partition gpu: its QOS allows 1 GPU per job (2026-10-18), and submit.sh now refuses it there. Research Computing could fix
   the epilog (`--node=localhost` matches no node); whether to tell them is the user's.
 - evaluate loads every row of a steer run into memory (load_answers): fine for the test run (a few settings); a full
   tune run (about 17 million rows) needs a streamed evaluate first, per setting.
