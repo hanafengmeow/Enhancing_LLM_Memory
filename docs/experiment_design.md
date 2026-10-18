@@ -8,8 +8,23 @@
   docs/next_steps.md.
 - Every change adds one line to "Changes" below (date, what changed, why), newest first, in the same commit as the
   change. Numbers say which run or split they come from; an estimate says "estimate".
+- "This round" below is what runs now and what was decided; check it before proposing a next step, and never offer
+  a decided item as new (user, 2026-10-18: "不要一直重复同样的问题").
+
+## This round (updated 2026-10-18)
+
+| | |
+|---|---|
+| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, all 64 layers, 6 strengths, 9 random + 1 shuffled per cell, all 1,833 tune papers; H200 x 4 in one packed job (job 11192222, merge 11192223; docs/runs/gpu_log.md) |
+| Not this round (decided) | steering of the sources known and known + notsure: decided only after this round's results (at layers 24+ their mean vectors point the same way as this source's, cosine 1.00, step 4); vLLM: tested after this round (user); other push positions (next_steps.md) |
+| Done for it | Step 1, labels, gap, split v3, vectors (first build and the second build with wider wmean taus) |
+| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 9 random + 1 shuffled per cell; wmean taus up to 16 (picks 8); H200 for the whole run, 4 cards packed; no screening, no vector checks, no speed test; the tune choice is made after the data, written to prereg.md before test |
+| Open | how many random directions a chosen cell gets at test (step 7); the code's silent fallback when no wmean tau keeps half (it could refuse) |
 
 ## Changes
+- 2026-10-18: steering of known + notsure + recalled submitted (H200 x 4, packed); "This round" added at the top. Found:
+  at layers 24+ mean, median and wmean of a source, and the means of the 3 sources, point the same way (cosine
+  0.99-1.00); at layers 0-16 they differ (step 4).
 - 2026-10-18: random directions per cell cut from 19 to 9 (user, to save 42% of the answers): a vector above all 10
   controls of its cell has p = 1/11, so tune ranks and test confirms; at test the chosen cells get more random
   directions (open). Steering on the H200 (shorter queue, faster card; one card type for the whole run).
@@ -99,6 +114,11 @@ are built after gap, so wmean is there from the start. Built: knr 3,446 papers (
 effective papers (taus 0.5, 1, 2 too small for build margins of sd 5.7; tau 8 keeps 57%), so the taus were widened
 (user, 2026-10-18) and the 3 runs built again from the same differences: vectors/caa/<date>_qwen3-32b_full2_knr,
 _full2_kn, _full2_k, the runs steering reads.
+Found (2026-10-18, cosine per layer with the mean vector of known + notsure + recalled, second build): at layers 24+
+wmean 0.99-1.00, median 1.00, the mean of known alone 1.00, of known + notsure 1.00, pca 0.47-0.97; at layers 0-16
+wmean 0.47-0.91, median 0.11-0.43, pca 0.04-0.29, known alone 0.58-0.92. So at layers 24+ almost every paper's
+difference points the same way: weights, medians or other groups give the same direction; the pilot found the same
+(its low- and mid-bin vectors: cosine 0.993-1.000 at layers 24+) and no stable signal at layer 16.
 
 ## Step 5: steering on tune, full (needs configs)
 
@@ -112,7 +132,7 @@ _full2_kn, _full2_k, the runs steering reads.
 | Papers | every tune paper (about 1,830) |
 | Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline, in the same job at the same batch size |
 | Batch | 64 answers per forward pass (the pilot used 16; 64 fits an A100 80GB by estimate: model 65.5 GB, KV cache about 3.3 GB) |
-| Order | all 12 vectors built first; the first full run is known + notsure + recalled with mean, median, pca and wmean |
+| Order | all 12 vectors built first; this round steers only known + notsure + recalled, with mean, median, pca and wmean; known and known + notsure are decided after its results |
 | Speed test | none: the first job's log gives the real speed |
 
 Size of one source (one steering run): 64 layers x 6 strengths = 384 cells x (4 vectors + 9 random + 1 shuffled) =

@@ -4,9 +4,10 @@ What to do next, in order. The design they serve: docs/experiment_design.md. Don
 Updated 2026-10-18.
 
 ## To do
-1. The second build of the vectors (wider wmean taus): vectors_full2_knr, _kn, _k (CPU, from knr's differences).
-2. Decide whether steering runs as one packed job (--pack); then show the steering command and submit it.
-3. Steering on tune (5), first known + notsure + recalled, 4 shards each a chain of 8-hour tasks.
+1. Watch the steering of known + notsure + recalled (job 11192222, H200 x 4 packed): after its first task, the
+   real speed (answers per hour) and the rows per shard; resubmit the same command when a submission's 2 tasks end.
+2. The second build of known + notsure and known (vectors_full2_kn, _k; CPU), one after the other.
+3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
 4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
 5. MLflow: decide option A (export finished runs into a local viewer; docs/discussions/mlflow/).
 6. The configs of plan v3's dropped segments (steer_v3_proxy_*, steer_v3_screen_*, steer_v3_tune, steer_v3_test,
