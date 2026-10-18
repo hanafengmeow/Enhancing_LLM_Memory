@@ -4,6 +4,13 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-17
+- Code for the full design (2026-10-18, commits 162bbb8 to the configs' commit): the split's per-group fractions
+  (notsure and recalled in build); vectors from chosen groups (`papers.groups`), without checks (`checks: false`) and
+  from another run's differences (`diffs_run`, reuse.py); the label check renamed recalled_pass; the cut-off table and
+  the merge of shards streamed (common/shard_merge.py); a complete steer run compresses its answers (.gz); submit.sh
+  takes --shards with --chain; configs vectors_full_knr/_kn/_k.yaml, steer_full.yaml; run sheet docs/runs/full_design.md.
+- Measured: an answer row is about 1,350 bytes, so a full steering source is about 23 GB plain, 2 GB compressed.
+- Checked: partition gpu allows 8 hours a job (sinfo); courses-gpu allows 24 h but has only P100 / V100 cards.
 - The full design was agreed with the user: docs/experiment_design.md (new file). It replaces plan v3's screens
   (no screening, no vector checks before steering, no speed test): a new split with notsure and half of recalled in
   build, 12 vectors, every layer x 6 strengths x (4 random + 1 shuffled) on every tune paper.

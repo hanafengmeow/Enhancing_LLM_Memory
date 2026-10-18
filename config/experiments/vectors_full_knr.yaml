@@ -1,0 +1,20 @@
+# The full design (docs/experiment_design.md step 4), the largest paper combination: known + notsure + recalled build
+# papers. It computes every build paper's difference on the GPU, once: vectors_full_kn.yaml and vectors_full_k.yaml read
+# them (diffs_run, no model). No checks before steering (advisor, 2026-10-15): no tune states, no checks.csv.
+# Needs split v3 (scripts/split/make.py --name v3 from the label run with the gap margins; the label run is the split's).
+#   scripts/cluster/submit.sh --gpu a100 --chain 2 --mail --name vectors-full-knr scripts/vectors/build.py \
+#       --exp config/experiments/vectors_full_knr.yaml
+description: >
+  C1 vectors from every known, notsure and recalled build paper of split v3 (about 3,440 papers): per paper 12 texts
+  (3 false lists drawn from the build part x 4), the state at the answer letter; the mean, wmean, median and pca
+  aggregations and 10 label-shuffled controls; the typical hidden-state norm; no checks.
+stage: vectors
+model: qwen3-32b
+tag: full_knr                    # -> data/runs/vectors/caa/<date>_qwen3-32b_full_knr/
+split: v3
+papers:
+  groups: [known, notsure, recalled]
+grid:
+  method: c1
+  aggregations: [mean, wmean, median, pca]
+  checks: false

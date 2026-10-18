@@ -1,0 +1,63 @@
+# Run sheet: the full design on the Explorer cluster
+
+What is submitted, in order, for docs/experiment_design.md (the design; this file says how it runs). Every GPU job
+gets a row in docs/runs/gpu_log.md when it is submitted and when it ends; after every job, the run is checked in
+three places (the cluster's clone, GitHub, the laptop) before the next one is submitted (data.md). Every command is
+shown to the user before it is submitted. Updated 2026-10-18.
+
+## 1. gap (Step 3.5): submitted 2026-10-18
+
+| | |
+|---|---|
+| Jobs | 11183261, 11183262, 11183264, 11183265 (4 shards, A100, 8 h each) + merge 11183266 (CPU) |
+| Command | `scripts/cluster/submit.sh --gpu a100 --shards 4 --hours 8 --mail --name gap-v3 scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml` |
+| Output | data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/ (`candidate_logp.jsonl` stays in the clone if over 95 MB: not_in_git.txt) |
+| Check | run.json `status: complete`, the expected rows (`expected` vs `requests`), the per-bin table in its README; a shard over 8 hours fails: submit that shard again (same command with `--shard K/4` through submit.sh without `--shards`) |
+
+## 2. label with the margins (CPU, on the cluster: candidate_logp.jsonl is there)
+
+```bash
+scripts/cluster/submit.sh --gpu none --hours 2 --mem 32G --name label-v3 scripts/label/make.py --filter-run filter/2026-10-15_qwen3-32b_v3-measure-a100 --gap-run gap/2026-10-18_qwen3-32b_v3-candidates --tag v3
+```
+
+Check: the groups are the pilot label run's (recalled 214, known 5,680, notsure 994, unknown 2,220: the rules did not
+change; only `margin_*` columns are new), `checks.gap_coverage`, `checks_passed` true (the floor check fails as
+before: 38.6% in bin 0-2, which the split overrides, recorded).
+
+## 3. split v3 (laptop, after the label run is on GitHub)
+
+```bash
+.venv/bin/python scripts/split/make.py --name v3 --label-run label/<date>_qwen3-32b_v3 --allow-failed-floor-check
+```
+
+Check (card.json): `fractions` = base.yaml split.group_fractions; `n_no_part` = {}; `counts` near build 3,440 /
+tune 1,830 / test 3,830 (estimate); `fractions_achieved` near the shares per bin; commit and push the split.
+
+## 4. vectors (Step 4)
+
+| Run | Where | Command |
+|---|---|---|
+| known + notsure + recalled (the differences, once) | GPU (A100) | `scripts/cluster/submit.sh --gpu a100 --chain 2 --mail --name vectors-full-knr scripts/vectors/build.py --exp config/experiments/vectors_full_knr.yaml` |
+| known + notsure | CPU on the cluster (reads the first run's differences) | write the first run's id into `diffs_run` of config/experiments/vectors_full_kn.yaml, then `scripts/cluster/submit.sh --gpu none --hours 2 --mem 32G --name vectors-full-kn scripts/vectors/build.py --exp config/experiments/vectors_full_kn.yaml` |
+| known | CPU on the cluster | the same with vectors_full_k.yaml |
+
+Check: `n_papers` (build papers with false lists), `settings.groups`, `settings.checks` false, 4 aggregations + 10
+shuffled in manifest.csv, `diffs_run` of the two CPU runs.
+
+## 5. steering on tune (Step 5), first known + notsure + recalled
+
+```bash
+scripts/cluster/submit.sh --gpu a100 --shards 4 --chain 150 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<date>_qwen3-32b_full_knr --tag full_knr
+```
+
+About 3,750 GPU hours at the pilot's speed (batch 16; batch 64 should be faster): with 4 cards at once, weeks. Each
+shard is a chain of 8-hour tasks that resume it (150 is a cap: the waiting tasks are cancelled when the shard is
+complete); the merge (CPU, partition short) waits for every task. A complete shard compresses its answers
+(answers.jsonl.gz, about 0.5 GB a shard); the merged run's answers stay in the clone (about 2 GB compressed), the
+summaries go to git. Check after the first task of each shard: its log's speed (answers per hour) and memory, and that
+the rows are being written; then once a day: the tasks done per shard.
+
+## 6. reading the results
+
+The summaries of the merged run (summary_answers.csv, summary_answers_by_group.csv, cut_off_by_team_size.csv); the
+choice on tune is made with the user then and written to prereg.md before the test run (experiment_design.md step 6).

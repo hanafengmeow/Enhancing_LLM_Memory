@@ -124,3 +124,28 @@ def test_tune_states_with_the_old_group_names_are_read_with_the_new_ones(tmp_dir
     torch.save({"paper_ids": ["a", "b"], "groups": ["target", "control"], "pos": torch.zeros(2, 1, 2)}, tmp_dir / STATES_FILE)
     assert load_states(tmp_dir)["groups"] == ["known", "unknown"]
     assert load_collected(tmp_dir / STATES_FILE)["groups"] == ["known", "unknown"]
+
+
+def test_the_full_design_experiment_files_pass_the_checks():
+    """docs/experiment_design.md steps 4-5: the three paper combinations (the largest computes the differences, the
+    other two read them) and the one steer file run once per combination, every layer and strength, 19 random + 1
+    shuffled per cell, batch 64, every tune group."""
+    from elm.common.config import load_experiment
+    from elm.stages.steer import pipeline as steer
+    from elm.stages.steer.settings import merge_grid
+    from elm.stages.vectors.selection import build_groups
+    want = {"knr": ("known", "notsure", "recalled"), "kn": ("known", "notsure"), "k": ("known",)}
+    for name, groups in want.items():
+        f = f"config/experiments/vectors_full_{name}.yaml"
+        pipeline.check_experiment(f)
+        exp = load_experiment(f, "vectors")
+        assert exp["tag"] == f"full_{name}" and exp["split"] == "v3" and "label_run" not in exp   # the split's own label run
+        assert build_groups(exp["papers"]) == groups and exp["grid"]["checks"] is False
+        assert exp["grid"]["aggregations"] == ["mean", "wmean", "median", "pca"] and exp["grid"]["method"] == "c1"
+        assert ("diffs_run" in exp) == (name != "knr")                                   # only the largest runs on the GPU
+    steer.check_experiment("config/experiments/steer_full.yaml")
+    exp = load_experiment("config/experiments/steer_full.yaml", "steer")
+    grid = merge_grid(exp["grid"])
+    assert grid["layers"] == "all" and grid["alpha_multiples"] == [1, 2, 4, 6, 8, 16] and grid["batch_size"] == 64
+    assert (grid["n_random_controls"], grid["n_shuffled_controls"]) == (19, 1) and grid["positions"] == ["p1_and_generated"]
+    assert exp["papers"]["groups"] == ["known", "notsure", "recalled", "unknown"] and exp["split"] == "v3"

@@ -1,5 +1,8 @@
 # Run sheet: CAA plan v3 on the Explorer cluster
 
+**Superseded on 2026-10-18 by docs/runs/full_design.md** (the full design of docs/experiment_design.md: no speed test,
+no proxy check, no screens). Kept for the record of segments 1-3 (Step 1, the pilot); not a plan any more.
+
 **Status (2026-10-14):** written before any job ran. Segments 1-6 are GPU jobs on the cluster, each submitted only
 after the user has seen its config file (experiments.md). The CPU steps between them run on the laptop. Plan:
 docs/discussions/caa/plan_v3.md; cluster procedure, and where the clone, the environment, the model and the logs

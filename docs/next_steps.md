@@ -4,20 +4,17 @@ What to do next, in order. The design they serve: docs/experiment_design.md. Don
 Updated 2026-10-18.
 
 ## To do
-1. Code for the new split (experiment_design.md step 3): fractions per group in config (notsure and recalled into
-   build), notsure in the split. Then build the split on the laptop.
-2. Code for the vectors (step 4): one GPU pass over every build paper, then the 12 vectors on the CPU from chosen
-   groups and aggregations, with label-shuffled vectors per paper combination.
-3. Submit gap (sharded; no code needed) so wmean can be built.
-4. Configs for the full steering run (step 5): layers all, strengths 1 2 4 6 8 16, 19 random + 1 shuffled per cell
-   shared by the 4 aggregations, batch 64, every tune paper; first known + notsure + recalled with all 4
-   aggregations. submit.sh: shards that each run as a chain of 8-hour jobs (shards and chains are refused together
-   today).
-   With the code of 1-2: rename the label check `known_positive` (it checks the recalled papers' pass rate) to
-   `recalled_pass`, with the old name mapped for the finished label run (user, 2026-10-18).
-5. Rewrite docs/runs/caa_v3.md (the run sheet still describes plan v3's screens).
-6. Ask Shifan Li about the NSF cluster (no queue; how many cards).
-7. MLflow: decide option A (export finished runs into a local viewer; docs/discussions/mlflow/).
+1. gap is queued (docs/runs/full_design.md 1). When it is complete: the label run with the margins (2), split v3 (3).
+2. Vectors (4): the GPU run of known + notsure + recalled, then the two CPU runs from its differences.
+3. Steering on tune (5), first known + notsure + recalled, 4 shards each a chain of 8-hour tasks.
+4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
+5. MLflow: decide option A (export finished runs into a local viewer; docs/discussions/mlflow/).
+6. The configs of plan v3's dropped segments (steer_v3_proxy_*, steer_v3_screen_*, steer_v3_tune, steer_v3_test,
+   evaluate_v3_*, vectors_v3_caa, vectors_v3_open_answer) are no longer the plan: remove them only with the user's OK.
+
+Coded on 2026-10-18 (for 1-3): the split's per-group fractions; vectors from chosen groups, without checks, and from
+another run's differences; streamed cut-off table and merge; compressed answers; shards that are chains; the configs
+vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pass.
 
 ## Ideas not in the design yet
 - Vectors per citation bin group (0-32, 33-512, 513+): maybe later. At layers 24+ the pilot's low- and mid-bin

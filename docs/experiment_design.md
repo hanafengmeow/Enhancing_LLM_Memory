@@ -10,6 +10,8 @@
   change. Numbers say which run or split they come from; an estimate says "estimate".
 
 ## Changes
+- 2026-10-18: the answers' size measured (23 GB a source plain, 2 GB compressed) and the run sheet written
+  (docs/runs/full_design.md); configs vectors_full_knr/_kn/_k.yaml and steer_full.yaml.
 - 2026-10-18: strength unit corrected (every vector is scaled to length 1 and pushed with multiples of the natural
   norm of its source's mean vector, plan v3 6.2: the 4 aggregations of a cell are pushed equally hard; user: A);
   controls per cell 19 random directions + 1 label-shuffled vector, shared by the 4 aggregations of the cell (user;
@@ -100,8 +102,10 @@ are built after gap, so wmean is there from the start.
 Size of one source (one steering run): 64 layers x 6 strengths = 384 cells x (4 vectors + 19 random + 1 shuffled) =
 9,216 settings x about 1,830 tune papers = about 16.9 million answers; about 3,750 GPU hours at the pilot's 0.8 s per
 answer at batch 16 (estimate; batch 64 should be faster, not measured). Three sources: about 11,200 GPU hours.
-It runs as several shards at once, each a chain of 8-hour jobs (the answers file, about 4 GB a source by estimate,
-stays in the cluster's clone; the summaries go to git).
+It runs as 4 shards at once, each a chain of 8-hour jobs (partition gpu's limit) that resume it (docs/runs/full_design.md
+5). The answers: about 1,350 bytes a row (measured on the strength sweep), so about 23 GB a source plain and about
+2 GB compressed (12 times, measured): a complete run keeps answers.jsonl.gz in the cluster's clone; the summaries go
+to git. The cut-off table, the effects and the merge read the rows as streams.
 
 ## Step 6: choose on tune
 Decided after the tune data are in (user, 2026-10-18): the statistics and the choice are made then; the rule and the
