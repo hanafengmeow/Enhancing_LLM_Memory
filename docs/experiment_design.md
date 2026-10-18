@@ -10,6 +10,9 @@
   change. Numbers say which run or split they come from; an estimate says "estimate".
 
 ## Changes
+- 2026-10-18: steps 3, 3.5 and 4 ran (docs/runs/gpu_log.md Round 3): gap on all 9,108 papers, the label run with the
+  margins (groups unchanged), split v3, the 3 vectors runs. Found: wmean rests on 3.6-5.5 effective papers (its taus
+  0.5, 1, 2 are too small for margins of sd 5.7); open below.
 - 2026-10-18: the speed corrected: the pilots took 0.42 s per answer at batch 16 with the model load (c_low and b: 3,430 answers in 24 min each), not 0.8 s, so about 2,000 GPU hours a source, not 3,750 (found by the vLLM research agent, checked against the run cards).
 - 2026-10-18: the answers' size measured (23 GB a source plain, 2 GB compressed) and the run sheet written
   (docs/runs/full_design.md); configs vectors_full_knr/_kn/_k.yaml and steer_full.yaml.
@@ -46,7 +49,7 @@ Run label/2026-10-15_qwen3-32b_v3_pilot, column `group` (the plain rule).
 
 Caveat: in the low citation bins a fixed preference for one team gives a = 4 for 25% of papers (bin 0-2 passes 38.6%).
 
-## Step 3: split into build / tune / test (to build: needs code)
+## Step 3: split into build / tune / test (done: data/splits/v3)
 build = the papers the vectors are computed from; tune = every setting is run here; test = the chosen settings run
 once, on papers never used. Per citation bin, seeded; papers whose authors share a key (surname + first initial +
 field) stay in one part (kept, user 2026-10-18). A build paper is never evaluated.
@@ -58,16 +61,18 @@ field) stay in one part (kept, user 2026-10-18). A build paper is never evaluate
 | recalled | 50% | 25% | 25% |
 | unknown | -- | 50% | 50% |
 
-Estimate: build about 3,440 papers, tune about 1,830 (known 568, notsure 99, recalled 53, unknown 1,110), test about
-3,830; the exact counts depend on rounding per bin and on the author blocks. Split v2-pilot (build = known only) was
+Split v3 (from label/2026-10-18_qwen3-32b_v3, the floor check overridden as before): build 3,446, tune 1,833 (known
+566, notsure 99, recalled 54, unknown 1,114), test 3,829. Split v2-pilot (build = known only) was
 for the pilot and is not used by this design.
 
-## Step 3.5: gap (coded, not run)
+## Step 3.5: gap (done: gap/2026-10-18_qwen3-32b_v3-candidates)
 For every paper, the open question followed by candidate answers: the true list and the real teams of 19 other
 papers; the model's log probability of each (no generation). margin = log p(true) minus the mean of the 19, in 4
 forms (`margin_pos1`, `margin_all`, `margin_any_first`, `own_margin`). Used by: the wmean aggregation (`margin_all`).
+Result: 9,108 papers, 222,604 candidate lists; the true list has the best log p of the 20 for 38.1% of papers (chance
+5%), from 17.0% in bin 0-2 to 88.5% in bin 4097+; margin_all of the build papers: median 7.4, sd 5.7, max 31.2.
 
-## Step 4: vectors (needs code)
+## Step 4: vectors (done: vectors/caa/2026-10-18_qwen3-32b_full_knr, _kn, _k)
 Per build paper, the C1 (CAA) difference: a 2-option question (true list, false list) with the answer letter written,
 4 texts (true at A answered A; true at A answered B; true at B answered B; true at B answered A), the state at the
 letter at every layer, (1 - 2) + (3 - 4), averaged over the paper's 3 false lists. Computed once on the GPU for
@@ -83,7 +88,8 @@ every build paper; the vectors are averages of these differences, on the CPU.
 before steering (advisor, 2026-10-15): the vectors run skips the tune states and the checks (`checks: false`).
 Each paper combination is its own vectors run (a steering run reads one vectors run per method): the largest
 (known + notsure + recalled) computes the differences on the GPU, the other two read them (CPU only). The vectors
-are built after gap, so wmean is there from the start.
+are built after gap, so wmean is there from the start. Built: knr 3,446 papers (GPU, 56 min), kn 3,337 and k 2,840
+(CPU, from knr's differences); each 4 aggregations x 64 layers + 10 shuffled.
 
 ## Step 5: steering on tune, full (needs configs)
 
@@ -116,4 +122,8 @@ settings sent to test are written down (prereg.md) before test is run; the code 
 The chosen settings, once each, on the test papers.
 
 ## Open
+- wmean: none of base.yaml's `wmean_taus` (0.5, 1, 2) keeps half the papers, so the rule took tau 2 and the vector
+  rests on 5.5 (knr) or 3.6 (kn, k) effective papers. On knr's build margins tau 4 keeps 7%, 6 keeps 34%, 8 keeps
+  57%. Proposed: taus [0.5, 1, 2, 4, 8, 16] (the rule then picks 8) and new CPU vectors runs from knr's differences;
+  or keep it; or drop wmean. The user decides.
 - Rename the label check `known_positive` to `recalled_pass`: decided, done with the next code (next_steps.md).

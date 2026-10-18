@@ -31,14 +31,17 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 ## State
 - Step 1 and the labels are done on Qwen3-32B (A100): filter/2026-10-15_qwen3-32b_v3-measure-a100,
   label/2026-10-15_qwen3-32b_v3_pilot (recalled 214, known 5,680, notsure 994, unknown 2,220).
-- gap on Qwen3-32B (2026-10-18): shards 1, 2, 4 complete and on GitHub (9102abd); shard 3 (11184546) queued again
-  after the epilog killed it; then the merge, label, split v3, vectors (docs/runs/full_design.md).
+- Done on 2026-10-18 (docs/runs/gpu_log.md Round 3): gap/2026-10-18_qwen3-32b_v3-candidates (9,108 papers),
+  label/2026-10-18_qwen3-32b_v3 (groups unchanged, margins added), split v3 (build 3,446 / tune 1,833 / test 3,829),
+  vectors/caa/2026-10-18_qwen3-32b_full_knr, _kn, _k. Steering waits for the user (wmean, vLLM, --pack).
 - The pilot is closed: split v2-pilot, vectors c_low / b / c_mid (a and c_high incomplete), steering pilots E1-E3
   (no setting raised the true names on the 40 known tune papers at 1x-32x, layers 16/24/32; 32x breaks generation).
   docs/discussions/analysis/README.md holds every result; every GPU job is in docs/runs/gpu_log.md.
 - 907 tests pass (2026-10-18).
 
 ## Findings worth keeping
+- gap: the true list has the best log p of 20 candidates for 38.1% of papers, 17.0% in bin 0-2 to 88.5% in 4097+.
+- wmean with base.yaml's taus rests on 3.6-5.5 effective papers (margins sd 5.7): docs/experiment_design.md Open.
 - Batching changes the text of 45.5% of greedy answers but M of only 2 of 400 (analysis C3): pushed and unpushed
   answers are always compared within one job at the same batch size.
 - The low citation bins' recognition is mostly a team preference (floor check failed: bin 0-2 passes 38.6%).

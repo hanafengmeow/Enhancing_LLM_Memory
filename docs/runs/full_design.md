@@ -5,7 +5,7 @@ gets a row in docs/runs/gpu_log.md when it is submitted and when it ends; after 
 three places (the cluster's clone, GitHub, the laptop) before the next one is submitted (data.md). Every command is
 shown to the user before it is submitted. Updated 2026-10-18.
 
-## 1. gap (Step 3.5): submitted 2026-10-18
+## 1. gap (Step 3.5): done 2026-10-18 (gap/2026-10-18_qwen3-32b_v3-candidates)
 
 | | |
 |---|---|
@@ -14,7 +14,7 @@ shown to the user before it is submitted. Updated 2026-10-18.
 | Output | data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/ (`candidate_logp.jsonl` stays in the clone if over 95 MB: not_in_git.txt) |
 | Check | run.json `status: complete`, the expected rows (`expected` vs `requests`), the per-bin table in its README; a shard over 8 hours fails: submit that shard again (same command with `--shard K/4` through submit.sh without `--shards`) |
 
-## 2. label with the margins (CPU, on the cluster: candidate_logp.jsonl is there)
+## 2. label with the margins (CPU, on the cluster: candidate_logp.jsonl is there): done (label/2026-10-18_qwen3-32b_v3)
 
 ```bash
 scripts/cluster/submit.sh --gpu none --hours 2 --mem 32G --name label-v3 scripts/label/make.py --filter-run filter/2026-10-15_qwen3-32b_v3-measure-a100 --gap-run gap/2026-10-18_qwen3-32b_v3-candidates --tag v3
@@ -24,7 +24,7 @@ Check: the groups are the pilot label run's (recalled 214, known 5,680, notsure 
 change; only `margin_*` columns are new), `checks.gap_coverage`, `checks_passed` true (the floor check fails as
 before: 38.6% in bin 0-2, which the split overrides, recorded).
 
-## 3. split v3 (laptop, after the label run is on GitHub)
+## 3. split v3 (laptop, after the label run is on GitHub): done (data/splits/v3)
 
 ```bash
 .venv/bin/python scripts/split/make.py --name v3 --label-run label/<date>_qwen3-32b_v3 --allow-failed-floor-check
@@ -33,7 +33,7 @@ before: 38.6% in bin 0-2, which the split overrides, recorded).
 Check (card.json): `fractions` = base.yaml split.group_fractions; `n_no_part` = {}; `counts` near build 3,440 /
 tune 1,830 / test 3,830 (estimate); `fractions_achieved` near the shares per bin; commit and push the split.
 
-## 4. vectors (Step 4)
+## 4. vectors (Step 4): done (vectors/caa/2026-10-18_qwen3-32b_full_knr, _kn, _k; knr with --mem 96G)
 
 | Run | Where | Command |
 |---|---|---|

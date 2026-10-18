@@ -4,8 +4,8 @@ What to do next, in order. The design they serve: docs/experiment_design.md. Don
 Updated 2026-10-18.
 
 ## To do
-1. gap is queued (docs/runs/full_design.md 1). When it is complete: the label run with the margins (2), split v3 (3).
-2. Vectors (4): the GPU run of known + notsure + recalled, then the two CPU runs from its differences.
+1. Decide wmean (docs/experiment_design.md Open): larger taus and new CPU vectors runs, keep, or drop.
+2. Decide vLLM (EasySteer first check on the c_low pilot) and whether steering runs as one packed job (--pack).
 3. Steering on tune (5), first known + notsure + recalled, 4 shards each a chain of 8-hour tasks.
 4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
 5. MLflow: decide option A (export finished runs into a local viewer; docs/discussions/mlflow/).
