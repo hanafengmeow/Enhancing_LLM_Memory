@@ -81,7 +81,8 @@ OWNED_ONCE = {
     r"ELM_DATA_ROOT": {"common/config.py"},
     # Shards (2026-10-15): the shard suffix of a run folder, the K/N parsing, the paper share and the merge live in
     # common/shards.py; a stage names its shard through shard_tag / take_shard / shard_card and merges through merge_shards.
-    r"\.shard\{|\\\.shard\(|^def (parse_shard|shard_tag|take_shard|merge_shards|shard_card|shard_of_card|plain_name)\(": {"common/shards.py"},
+    r"\.shard\{|\\\.shard\(|^def (parse_shard|shard_tag|take_shard|shard_card|shard_of_card|plain_name)\(": {"common/shards.py"},
+    r"^def (merge_shards|write_merged|check_file)\(": {"common/shard_merge.py"},   # the merge of shard folders (2026-10-18)
     r"\bROOT\s*/": {"common/config.py", "common/runs.py", "common/provenance.py", "stages/evaluate/results.py",
                     "llm/openrouter.py", "stages/prepare/fetch/collaborators_s2.py"},
 }

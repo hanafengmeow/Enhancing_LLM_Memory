@@ -143,3 +143,13 @@ def test_a_run_with_the_old_group_names_is_read_with_the_new_ones(tmp_dir):
     pd.DataFrame({"setting_id": ["s"], "metric": ["margin_all"], "unknown_z_cell": [1.0]}).to_csv(
         tmp_dir / results.summary_file("score"), index=False)
     assert results.load_summary(tmp_dir, "score").columns.tolist() == ["setting_id", "metric", "unknown_z_cell"]
+
+
+def test_a_compressed_rows_file_is_found(tmp_dir):
+    """A complete answers run keeps answers.jsonl.gz only (report.summarize compresses it): run_mode and the row
+    loaders find it."""
+    import gzip
+    with gzip.open(tmp_dir / "answers.jsonl.gz", "wt", encoding="utf-8") as f:
+        f.write(json.dumps({"paper_id": "a", "setting_id": "baseline", "finish_reason": "stop"}) + "\n")
+    assert results.run_mode(tmp_dir) == "answers" and results.load_answers(tmp_dir)["paper_id"].tolist() == ["a"]
+    assert [r["paper_id"] for r in results.iter_rows(tmp_dir, "answers")] == ["a"]

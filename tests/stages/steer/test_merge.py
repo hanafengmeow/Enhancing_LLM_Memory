@@ -11,6 +11,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from elm.common import runs  # noqa: E402
+from elm.common.files import compressed_path, iter_lines  # noqa: E402
 from elm.common.shards import shard_dir, take_shard  # noqa: E402
 from elm.stages.split.results import papers_of  # noqa: E402
 from elm.stages.steer import pipeline  # noqa: E402
@@ -70,7 +71,8 @@ def test_two_shards_merged_equal_the_unsharded_run(patched, toy, five_papers, mo
     else:
         merged, expected = load_rows(out, mode), load_rows(ref, mode)
         assert without_batch(merged) == without_batch(expected) and len(merged) == 5 * 9   # batch_id: the batch inside the shard
-        assert (out / FIRST_NAMES_FILE).read_text().count("\n") == 45
+        assert sum(1 for _ in iter_lines(out / FIRST_NAMES_FILE)) == 45 and len(merged) == 45
+        assert not (out / FIRST_NAMES_FILE).exists() and compressed_path(out / FIRST_NAMES_FILE).exists()   # compressed once complete
     for name in (summary_file(mode), summary_by_group_file(mode), sign_file(mode), KEPT_FILE, "README.md"):
         assert (out / name).read_bytes() == (ref / name).read_bytes(), name
 

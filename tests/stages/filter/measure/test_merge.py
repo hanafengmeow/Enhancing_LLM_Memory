@@ -14,7 +14,8 @@ from elm.authorship.papers import load_candidate_papers  # noqa: E402
 from elm.common import runs, upstream  # noqa: E402
 from elm.common.config import prepared_dir  # noqa: E402
 from elm.common.files import read_jsonl  # noqa: E402
-from elm.common.shards import ShardMergeError, shard_dir, take_shard  # noqa: E402
+from elm.common.shard_merge import ShardMergeError  # noqa: E402
+from elm.common.shards import shard_dir, take_shard  # noqa: E402
 from elm.stages.filter.measure import run as measure  # noqa: E402
 from elm.stages.filter.measure.merge import merge_measure  # noqa: E402
 from elm.stages.filter.measure.report import summarize_measure  # noqa: E402

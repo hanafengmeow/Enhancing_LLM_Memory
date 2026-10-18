@@ -159,13 +159,15 @@ def test_cut_off_share_by_team_size(tmp_dir):
         {"paper_id": "c", "setting_id": BASELINE, "finish_reason": "length", "finish_reason_rerun": "length"},
         {"paper_id": "a", "setting_id": s.setting_id, "finish_reason": "stop", "finish_reason_rerun": None},
         {"paper_id": "a", "setting_id": s.setting_id, "finish_reason": "stop", "finish_reason_rerun": None}])   # written twice: once
-    t = report.cut_off_table(rows, grid, {"a": "known", "b": "known", "c": "recalled"}, {"a": 12, "b": 12, "c": 30})
+    t = report.cut_off_table(iter(rows.to_dict("records")), grid, {"a": "known", "b": "known", "c": "recalled"}, {"a": 12, "b": 12, "c": 30})
     assert tuple(t.columns) == CUT_OFF_COLUMNS
     assert t.to_dict("records") == [
         {"setting_id": BASELINE, "group": "known", "n_authors": 12, "n": 2, "n_cut_off": 1, "cut_off_share": 0.5, "n_rerun": 1, "n_cut_off_rerun": 0},
         {"setting_id": BASELINE, "group": "recalled", "n_authors": 30, "n": 1, "n_cut_off": 1, "cut_off_share": 1.0, "n_rerun": 1, "n_cut_off_rerun": 1},
         {"setting_id": s.setting_id, "group": "known", "n_authors": 12, "n": 1, "n_cut_off": 0, "cut_off_share": 0.0, "n_rerun": 0, "n_cut_off_rerun": 0}]
-    assert report.cut_off_table(pd.DataFrame(), grid, {}, {}).empty
+    assert report.cut_off_table(iter(()), grid, {}, {}).empty
+    no_rerun = [{k: v for k, v in r.items() if k != "finish_reason_rerun"} for r in rows.to_dict("records")]   # a run without re-runs
+    assert report.cut_off_table(no_rerun, grid, {"a": "known", "b": "known", "c": "recalled"}, {"a": 12, "b": 12, "c": 30})["n_rerun"].eq(0).all()
     # summarize writes it in answers mode
     answers = [{"paper_id": r["paper_id"], "setting_id": r["setting_id"], "finish_reason": r["finish_reason"],
                 "finish_reason_rerun": r["finish_reason_rerun"], "info": 0.5} for r in rows.to_dict("records")]

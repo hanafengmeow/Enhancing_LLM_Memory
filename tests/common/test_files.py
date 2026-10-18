@@ -116,3 +116,22 @@ def test_iter_jsonl_resume_streams_and_repairs_only_when_asked(tmp_dir, capsys):
     assert list(files.iter_jsonl_resume(p, repair=True)) == [{"i": 0, "x": None}, {"i": 1, "name": "Zoë"}]
     assert p.read_bytes().endswith(b"\n") and b'"i": 2' not in p.read_bytes()
     assert list(files.iter_jsonl_resume(tmp_dir / "missing.jsonl")) == []
+
+
+def test_a_complete_jsonl_file_is_compressed_and_read_back_the_same(tmp_dir):
+    """compress_jsonl (a finished run's rows, 12 times smaller on the steering pilot): the plain file is replaced by
+    <name>.gz, every reader of this module finds it, the rows come back unchanged; a torn file is refused."""
+    from elm.common.files import compress_jsonl, compressed_path, iter_jsonl_resume, iter_lines, stored_path
+    f = tmp_dir / "answers.jsonl"
+    rows = [{"paper_id": f"p{i}", "text": "A. B; C. D"} for i in range(50)]
+    f.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    plain = f.read_bytes()
+    gz = compress_jsonl(f)
+    assert gz == compressed_path(f) and gz.exists() and not f.exists() and stored_path(f) == gz
+    assert list(iter_jsonl_resume(f)) == rows and b"".join(iter_lines(f)) == plain
+    assert compress_jsonl(f) == gz                                         # compressed before: nothing to do
+    torn = tmp_dir / "torn.jsonl"
+    torn.write_text('{"a": 1}\n{"a": ', encoding="utf-8")
+    with pytest.raises(ValueError, match="torn line"):
+        compress_jsonl(torn)
+    assert list(iter_lines(tmp_dir / "none.jsonl")) == [] and list(iter_jsonl_resume(tmp_dir / "none.jsonl")) == []

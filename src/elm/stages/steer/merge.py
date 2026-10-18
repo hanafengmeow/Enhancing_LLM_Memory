@@ -1,4 +1,4 @@
-"""Merging the shards of a steer run (common/shards.py: one shard = a share of the papers, every setting) into one
+"""Merging the shards of a steer run (common/shard_merge.py: one shard = a share of the papers, every setting) into one
 run: the rows files are put together in the order an unsharded run writes them (score mode: each score shard
 ``scores/<layer and position>.jsonl`` by paper, then setting; the generate modes: by setting, then paper),
 ``grid.json`` (identical in every shard) is copied, ``scores/index.json`` is rebuilt, and report.summarize
@@ -11,8 +11,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ...common.files import stored_path
 from ...common.runs import read_run_card
-from ...common.shards import MergeSpec, ShardMergeError, merge_shards, shard_dir
+from ...common.shard_merge import MergeSpec, ShardMergeError, merge_shards
+from ...common.shards import shard_dir
 from .report import summarize
 from .results import BASELINE, GRID_FILE, N_KNOWN_PAPERS, ROW_FILES, SCORE, SCORES_DIR, STAGE, list_shards, load_grid
 from .settings import Setting
@@ -38,7 +40,7 @@ def steer_spec(mode: str, rule: dict | None, papers: list[dict], grid: list[dict
     def row_files(d: Path) -> list[str]:
         if mode == SCORE:
             return [f"{SCORES_DIR}/{f.name}" for f in list_shards(d)]
-        return [ROW_FILES[mode]] if (d / ROW_FILES[mode]).exists() else []
+        return [ROW_FILES[mode]] if stored_path(d / ROW_FILES[mode]).exists() else []   # plain, or compressed once complete
 
     def summarize_merged(d: Path):
         if mode == SCORE:

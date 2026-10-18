@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
@@ -34,13 +35,14 @@ import pandas as pd
 from ...authorship.metrics.panel import CUT_OFF_REASON
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
+from ...common.files import compress_jsonl
 from ...common.provenance import code_changes_lines
 from ..label.results import KNOWN, UNKNOWN
 from ..vectors.results import REAL
 from .keep import keep_settings
 from .results import (ANSWERS, BASELINE, CUT_OFF_COLUMNS, CUT_OFF_FILE, GROUP_SUMMARY_COLUMNS, KEPT_FILE,
-                      METRICS, MINUS, N_KNOWN_PAPERS, PLUS, RERUN_SUFFIX, SETTING_KEYS, SIGN_COLUMNS, SUMMARY_COLUMNS, UNKNOWN_Z,
-                      effects_by_group, load_from_run, load_grid, load_rows, own_controls, rank_among_controls, sign_file,
+                      METRICS, MINUS, N_KNOWN_PAPERS, PLUS, RERUN_SUFFIX, ROW_FILES, SCORE, SETTING_KEYS, SIGN_COLUMNS, SUMMARY_COLUMNS, UNKNOWN_Z,
+                      effects_by_group, iter_rows, load_from_run, load_grid, own_controls, rank_among_controls, sign_file,
                       summary_by_group_file, summary_file)
 
 
@@ -125,20 +127,30 @@ def sign_table(summary: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=list(SIGN_COLUMNS))
 
 
-def cut_off_table(rows: pd.DataFrame, grid: list[dict], groups: dict[str, str], team_sizes: dict[str, int]) -> pd.DataFrame:
+def cut_off_table(rows: Iterable[dict], grid: list[dict], groups: dict[str, str], team_sizes: dict[str, int]) -> pd.DataFrame:
     """CUT_OFF_COLUMNS (plan v3 section 8: the cut-off class by team size): per setting, group and team size (the
     paper's number of true authors), the answers, those cut at the token limit (finish reason ``length``), their
     share, and with a re-run (``_rerun`` columns) how many were answered again and how many of those hit the
-    larger budget too. A (paper, setting) written twice counts once."""
-    if rows.empty:
+    larger budget too. A (paper, setting) written twice counts once. ``rows``: the answer rows, read one at a time
+    (results.iter_rows), never held together: a run of the full design writes about 17 million."""
+    counts: dict[tuple, list[int]] = {}
+    seen: set[tuple[str, str]] = set()
+    ids: dict[str, str] = {}                       # one string per paper and setting id, so the seen set stays small
+    for r in rows:
+        key = (ids.setdefault(r["paper_id"], r["paper_id"]), ids.setdefault(r["setting_id"], r["setting_id"]))
+        if key in seen:
+            continue
+        seen.add(key)
+        rerun = r.get(f"finish_reason{RERUN_SUFFIX}")
+        c = counts.setdefault((key[1], groups.get(key[0]), team_sizes.get(key[0])), [0, 0, 0, 0])
+        c[0] += 1
+        c[1] += r["finish_reason"] == CUT_OFF_REASON
+        c[2] += rerun is not None
+        c[3] += rerun == CUT_OFF_REASON
+    if not counts:
         return _empty(CUT_OFF_COLUMNS)
-    rows = rows.drop_duplicates(["paper_id", "setting_id"])
-    rerun = rows[f"finish_reason{RERUN_SUFFIX}"] if f"finish_reason{RERUN_SUFFIX}" in rows else pd.Series(None, index=rows.index)
-    t = pd.DataFrame({"setting_id": rows["setting_id"], "group": rows["paper_id"].map(groups),
-                      "n_authors": rows["paper_id"].map(team_sizes), "cut": rows["finish_reason"].eq(CUT_OFF_REASON),
-                      "rerun": rerun.notna(), "cut_rerun": rerun.eq(CUT_OFF_REASON)})
-    g = t.groupby(["setting_id", "group", "n_authors"], dropna=False).agg(n=("cut", "size"), n_cut_off=("cut", "sum"),
-                                                                          n_rerun=("rerun", "sum"), n_cut_off_rerun=("cut_rerun", "sum")).reset_index()
+    g = pd.DataFrame([(*k, *v) for k, v in counts.items()],
+                     columns=["setting_id", "group", "n_authors", "n", "n_cut_off", "n_rerun", "n_cut_off_rerun"])
     g["cut_off_share"] = g["n_cut_off"] / g["n"]
     order = {s["setting_id"]: i for i, s in enumerate(grid)}
     g = g.sort_values(["setting_id", "group", "n_authors"], key=lambda c: c.map(order) if c.name == "setting_id" else c, kind="stable")
@@ -178,7 +190,7 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
     cut_offs = None
     if mode == ANSWERS:
         sizes = team_sizes if team_sizes is not None else {p["paper_id"]: len(p["authors"]) for p in load_candidate_papers()}
-        cut_offs = cut_off_table(load_rows(run_dir, mode), grid, groups, sizes)
+        cut_offs = cut_off_table(iter_rows(run_dir, mode), grid, groups, sizes)
         cut_offs.to_csv(run_dir / CUT_OFF_FILE, index=False, float_format="%.6g")
     kept = keep_settings(summary, keep, mode)
     (run_dir / KEPT_FILE).write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
@@ -213,6 +225,8 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
                                n_settings=n_settings, n_settings_tried=tried, mode=mode, n_kept=kept["n_kept"],
                                kept_reason=kept["reason"], keep_note=kept["note"], one_line_result=one_line, result_sentences=sentences)
     _write_readme(run_dir, card, mode, summary, signs, metric, cut_offs)
+    if mode != SCORE and (run_dir / ROW_FILES[mode]).exists():
+        compress_jsonl(run_dir / ROW_FILES[mode])      # 12 times smaller (a full-design run: about 23 GB -> 2 GB); readers take either
     return summary, kept
 
 

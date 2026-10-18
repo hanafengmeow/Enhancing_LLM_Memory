@@ -1,8 +1,9 @@
-"""Small file helpers: JSON lines, NaN-free records, sha256, atomic text and JSON writes, evenly spaced indexes,
-a checked tar.gz archive of JSON files."""
+"""Small file helpers: JSON lines (plain, or gzip-compressed once their run is complete), NaN-free records, sha256,
+atomic text and JSON writes, evenly spaced indexes, a checked tar.gz archive of JSON files."""
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import math
@@ -21,13 +22,68 @@ def read_jsonl(p: str | Path) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
+GZ_SUFFIX = ".gz"   # a row file compressed once its run is complete: <name>.jsonl.gz next to where <name>.jsonl was
+
+
+def compressed_path(p: str | Path) -> Path:
+    """``answers.jsonl`` -> ``answers.jsonl.gz``."""
+    p = Path(p)
+    return p.with_name(p.name + GZ_SUFFIX)
+
+
+def stored_path(p: str | Path) -> Path:
+    """The file a JSON-lines name is stored as: the plain file when it exists, else its compressed copy when that
+    exists (``compress_jsonl``), else the plain name (missing)."""
+    p = Path(p)
+    return compressed_path(p) if not p.exists() and compressed_path(p).exists() else p
+
+
+def iter_lines(p: str | Path):
+    """The lines (bytes, with their newline) of a JSON-lines file stored plain or compressed (``stored_path``),
+    streamed; nothing if neither exists."""
+    s = stored_path(p)
+    if not s.exists():
+        return
+    with (gzip.open(s, "rb") if s.name.endswith(GZ_SUFFIX) else open(s, "rb")) as f:
+        yield from f
+
+
+def compress_jsonl(p: str | Path) -> Path:
+    """Compress a complete JSON-lines file of a finished run into ``<name>.gz`` (streamed, through a temporary file
+    and a rename, so a killed process never leaves half a file) and remove the plain one; the readers of this module
+    find either (``stored_path``). A file with a torn last line is refused: it belongs to a run still being written.
+    Returns the compressed file (also when it was compressed before)."""
+    p, gz = Path(p), compressed_path(p)
+    if not p.exists():
+        if gz.exists():
+            return gz
+        raise FileNotFoundError(p)
+    if torn_tail_bytes(p):
+        raise ValueError(f"{p} ends in a torn line: a run still being written is never compressed")
+    tmp = temp_file_for(gz)
+    with open(p, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
+        for block in iter(lambda: src.read(1 << 20), b""):
+            dst.write(block)
+    os.replace(tmp, gz)
+    p.unlink()
+    return gz
+
+
 def iter_jsonl_resume(p: str | Path, repair: bool = False):
     """The complete rows of a JSON-lines file a run appends to, streamed (a file of several GB never sits in
     memory). A torn last line (the process was killed in the middle of a write: the last line has no newline)
     is left out with a note; with ``repair`` it is also cut off the file, so the next append starts on a clean
     line and that row is redone (a writer's resume; a reader of a finished run never repairs). A broken line
-    elsewhere is corruption and raises. Nothing if the file does not exist."""
+    elsewhere is corruption and raises. Nothing if the file does not exist. A file compressed when its run was
+    complete (``compress_jsonl``) is read the same way; it has no torn line, and ``repair`` does not apply."""
     p = Path(p)
+    if not p.exists() and compressed_path(p).exists():
+        for n, line in enumerate((ln for ln in iter_lines(p) if ln.strip()), 1):
+            try:
+                yield json.loads(line)
+            except json.JSONDecodeError as e:
+                raise ValueError(f"{compressed_path(p)}: line {n} is not valid JSON: {e}") from None
+        return
     if not p.exists():
         return
     keep, n = 0, 0

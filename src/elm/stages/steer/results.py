@@ -1,10 +1,9 @@
-"""What a steer run (Step 3; plan v3 steps 5-8) leaves for the later stages: its modes, files, columns, the
-kinds of settings, the rule of a setting's own controls, the baseline setting id (owned here only), the loaders.
-A run has one mode: ``score`` (candidate log p under every setting, in shards ``scores/<shard>.jsonl`` with
-``scores/index.json``), ``first_name`` (first_names.jsonl) or ``answers`` (answers.jsonl, a re-run of the cut-off
-answers in its ``_rerun`` columns). The per-setting aggregates of any mode stream file by file without holding
-the rows (one accumulator, ``accumulate_effects``: a screen writes about 11 GB). No torch here: the evaluate stage
-reads these tables on a laptop. The README of the stage explains every file and column."""
+"""What a steer run (Step 3) leaves for the later stages: its modes, files, columns, the kinds of settings, the rule of a
+setting's own controls, the baseline setting id (owned here only), the loaders. One mode a run: ``score`` (candidate log p,
+shards ``scores/<shard>.jsonl`` + ``scores/index.json``), ``first_name`` (first_names.jsonl) or ``answers``
+(answers.jsonl, cut-off answers re-run in ``_rerun`` columns); a complete run's rows file is compressed (``.gz``) and read
+as a stream, the aggregates too (one accumulator, ``accumulate_effects``: a full run writes about 17 million rows).
+No torch here: the evaluate stage reads these tables on a laptop. The stage README explains every file and column."""
 
 from __future__ import annotations
 
@@ -17,7 +16,7 @@ import pandas as pd
 
 from ...authorship.metrics.margins import MARGIN_KEYS
 from ...authorship.metrics.panel import PANEL_KEYS, PANEL_METRICS
-from ...common.files import iter_jsonl_resume
+from ...common.files import iter_jsonl_resume, stored_path
 from ...common.runs import read_run_card, resolve_run
 from ..label.results import KNOWN, UNKNOWN, with_new_group_names
 from ..vectors.results import REAL, SHUFFLED
@@ -121,10 +120,14 @@ def load_grid(run: str | Path) -> list[dict]:
     return json.loads((resolve_run(run) / GRID_FILE).read_text(encoding="utf-8"))
 
 
+def iter_rows(run: str | Path, mode: str) -> Iterator[dict]:
+    """The rows of a mode one at a time (the score shards, or the mode's rows file, plain or compressed)."""
+    return iter_scores(run) if mode == SCORE else iter_jsonl_resume(resolve_run(run) / ROW_FILES[mode])
+
+
 def load_rows(run: str | Path, mode: str) -> pd.DataFrame:
-    """The rows of a mode as a table (one row per paper and setting); empty when nothing was written.
-    Score mode reads every shard: only for small runs (a smoke test); a screen uses the streaming loaders."""
-    rows = list(iter_scores(run)) if mode == SCORE else list(iter_jsonl_resume(resolve_run(run) / ROW_FILES[mode]))
+    """The rows of a mode as a table, empty when nothing was written; it holds every row (small runs: iter_rows streams)."""
+    rows = list(iter_rows(run, mode))
     return pd.DataFrame(rows) if rows else pd.DataFrame()
 
 
@@ -173,13 +176,11 @@ def load_vectors_runs(run: str | Path) -> list[str]:
     return list(_setting(run, "vectors_runs") or [])
 
 
-
-
 def run_mode(run: str | Path) -> str:
-    """The mode of a steer run, from the files it holds (the first mode whose rows file or folder exists)."""
+    """The mode of a steer run, from the files it holds (the first mode whose rows file, plain or compressed, or folder exists)."""
     d = resolve_run(run)
     for mode, f in ROW_FILES.items():
-        if (d / f).exists():
+        if stored_path(d / f).exists():
             return mode
     raise FileNotFoundError(f"{d} has no rows file of any mode {MODES}")
 
@@ -286,8 +287,7 @@ def effects_by_group(run: str | Path, mode: str, metrics, groups: dict[str, str]
     if mode == SCORE:
         return accumulate_effects(iter_jsonl_resume(shard_file(run, BASELINE)), (iter_jsonl_resume(f) for f in list_shards(run)),
                                   metrics, dict(groups))
-    f = resolve_run(run) / ROW_FILES[mode]
-    return accumulate_effects((r for r in iter_jsonl_resume(f) if r["setting_id"] == BASELINE), [iter_jsonl_resume(f)],
+    return accumulate_effects((r for r in iter_rows(run, mode) if r["setting_id"] == BASELINE), [iter_rows(run, mode)],
                               metrics, dict(groups))
 
 

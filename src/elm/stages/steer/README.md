@@ -126,6 +126,7 @@ the push is not recall.
 | `scores/index.json` | the shards (`n_rows`, `n_shards`, `columns`, `shards`: one entry per shard with its rows, bytes and sha256), written when the run ends |
 | `first_names.jsonl` | one paper under one setting (first_name mode) |
 | `answers.jsonl` | one paper under one setting (answers mode) |
+| `answers.jsonl.gz`, `first_names.jsonl.gz` | the same rows, compressed once the run is complete (report.summarize, common/files.compress_jsonl; about 12 times smaller: a run of the full design writes about 17 million rows, 23 GB plain, 2 GB compressed, estimate from the pilot's 1,350 bytes a row); every reader (results.iter_rows, load_rows, the merge, evaluate) takes the plain or the compressed file. The cut-off table and the effects are computed from the rows as a stream; the merge of shards streams them too (common/shards.write_merged) |
 | `summary_<mode>.csv` | one setting and one metric, on the **known papers only**: the effect against the baseline, the comparison with the setting's own controls, the same setting's z on the unknown papers (the selection table) |
 | `summary_<mode>_by_group.csv` | the same per group (`known`, `recalled`, `unknown`), one row per group, setting and metric |
 | `summary_<mode>_sign.csv` | one eligible (+v) setting whose -v was run, per metric: the effect of +v, of -v and their difference, on the known papers |

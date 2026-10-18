@@ -1,4 +1,4 @@
-"""Merging the shards of a gap run (common/shards.py) into one run: candidate_logp.jsonl is put together paper by
+"""Merging the shards of a gap run (common/shard_merge.py) into one run: candidate_logp.jsonl is put together paper by
 paper in the order of the paper list (the rows of a paper keep their order), the expected counts are added up,
 and report.summarize_candidates rebuilds bin_table.csv, run.json and README.md. A gap row names no batch, so
 the merged file equals an unsharded run's byte for byte.
@@ -10,7 +10,8 @@ from pathlib import Path
 
 from ...authorship.papers import load_candidate_papers
 from ...common.runs import read_run_card
-from ...common.shards import MergeSpec, ShardMergeError, merge_shards, shard_dir
+from ...common.shard_merge import MergeSpec, ShardMergeError, merge_shards
+from ...common.shards import shard_dir
 from ..prepare.results import load_candidates
 from .report import summarize_candidates
 from .results import CANDIDATE_LOGP_FILE, STAGE

@@ -1,4 +1,4 @@
-"""Merging the shards of a measure run (common/shards.py) into one run: the three row files are put together in
+"""Merging the shards of a measure run (common/shard_merge.py) into one run: the three row files are put together in
 the order an unsharded run writes them (open and noise rows by paper, multiple-choice rows by kind, paper and
 order), the expected counts are added up, and report.summarize_measure rebuilds bin_table.csv, run.json and
 README.md. The merged files hold an unsharded run's rows in its order; the open and noise rows differ only in
@@ -14,7 +14,8 @@ from pathlib import Path
 
 from ....authorship.papers import load_candidate_papers
 from ....common.runs import read_run_card
-from ....common.shards import MergeSpec, ShardMergeError, merge_shards, shard_dir
+from ....common.shard_merge import MergeSpec, ShardMergeError, merge_shards
+from ....common.shards import shard_dir
 from ..results import MC_FILE, NOISE_FILE, OPEN_FILE, STAGE
 from .open import noise_papers
 from .report import summarize_measure
