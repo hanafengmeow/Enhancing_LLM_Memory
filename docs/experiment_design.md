@@ -15,10 +15,10 @@
 
 | | |
 |---|---|
-| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, all 64 layers, 6 strengths, 9 random + 1 shuffled per cell, all 1,833 tune papers; 4 single-GPU H200 shard jobs, each a chain of 2 x 8 h (the packed 4-GPU job 11192222 could not start: partition gpu allows 1 GPU per job; docs/runs/gpu_log.md) |
+| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, all 64 layers, 6 strengths, 9 random + 1 shuffled per cell, all 1,833 tune papers; 4 single-GPU A100 80GB shard jobs 11196961-11196964, each a chain of 2 x 8 h, merge 11196965 (the packed 4-GPU job could not start: partition gpu allows 1 GPU per job; the H200 queue was about 2 days; docs/runs/gpu_log.md) |
 | Not this round (decided) | steering of the sources known and known + notsure: decided only after this round's results (at layers 24+ their mean vectors point the same way as this source's, cosine 1.00, step 4); vLLM: tested after this round (user); other push positions (next_steps.md) |
 | Done for it | Step 1, labels, gap, split v3, vectors (first build and the second build with wider wmean taus) |
-| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 9 random + 1 shuffled per cell; wmean taus up to 16 (picks 8); H200 for the whole run, 4 single-card shards, not pinned to nodes (user: option B; two shards on one node may kill each other when one ends, the chain resumes); no screening, no vector checks, no speed test; the tune choice is made after the data, written to prereg.md before test |
+| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 9 random + 1 shuffled per cell; wmean taus up to 16 (picks 8); A100 80GB for the whole run (user, 2026-10-18; the H200 queue was about 2 days), 4 single-card shards, not pinned to nodes (user: option B; two shards on one node may kill each other when one ends, the chain resumes); no screening, no vector checks, no speed test; the tune choice is made after the data, written to prereg.md before test |
 | Open | how many random directions a chosen cell gets at test (step 7); the code's silent fallback when no wmean tau keeps half (it could refuse) |
 
 ## Changes
@@ -27,7 +27,7 @@
   0.99-1.00); at layers 0-16 they differ (step 4).
 - 2026-10-18: random directions per cell cut from 19 to 9 (user, to save 42% of the answers): a vector above all 10
   controls of its cell has p = 1/11, so tune ranks and test confirms; at test the chosen cells get more random
-  directions (open). Steering on the H200 (shorter queue, faster card; one card type for the whole run).
+  directions (open). Steering on one card type for the whole run (finally the A100 80GB: the H200 queue was about 2 days).
 - 2026-10-18: wmean's taus widened to 0.5, 1, 2, 4, 8, 16 (user); the 3 vectors runs built again from the same
   differences (vectors_full2_knr/_kn/_k.yaml), and steering reads those. vLLM waits until this round of steering
   ends (user).

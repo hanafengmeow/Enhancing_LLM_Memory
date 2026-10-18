@@ -54,13 +54,13 @@ and the shuffled controls equal the first build's byte for byte; wmean's tau and
 ## 5. steering on tune (Step 5), first known + notsure + recalled
 
 ```bash
-scripts/cluster/submit.sh --gpu h200 --shards 4 --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full_knr
+scripts/cluster/submit.sh --gpu a100 --shards 4 --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full_knr
 ```
 
 9 random directions + 1 shuffled per cell (user, 2026-10-18): about 9.85 million answers, about 1,150 GPU hours at the
 pilots' speed on an A100 (0.42 s per answer at batch 16, model load included; batch 64 and the H200 should be faster):
 partition gpu gives a user 4 GPUs at once and takes 8 submitted jobs (QOS gpu, checked 2026-10-18), so at that speed
-about 12 days a source. On the H200 for the whole run (one card type: a paper's pushed and unpushed answers come from
+about 12 days a source. On the A100 80GB for the whole run (user, 2026-10-18: the H200 queue put the shards about 2 days out, the A100 about 8 h; one card type: a paper's pushed and unpushed answers come from
 the same kind of card). Each submission is 4 single-GPU shard jobs x a chain of 2 tasks, the 8 submitted jobs
 partition gpu takes (its QOS allows 1 GPU per job, so `--pack` cannot run there; two shards on one node may kill each
 other when one ends, docs/cluster.md d: a chain's next task resumes; accepted, user 2026-10-18); the same command is submitted again when they end (the shards resume; the merge of an earlier
