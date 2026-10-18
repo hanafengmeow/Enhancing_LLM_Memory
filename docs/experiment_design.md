@@ -10,6 +10,12 @@
   change. Numbers say which run or split they come from; an estimate says "estimate".
 
 ## Changes
+- 2026-10-18: strength unit corrected (every vector is scaled to length 1 and pushed with multiples of the natural
+  norm of its source's mean vector, plan v3 6.2: the 4 aggregations of a cell are pushed equally hard; user: A);
+  controls per cell 19 random directions + 1 label-shuffled vector, shared by the 4 aggregations of the cell (user;
+  Dunnett 1955, the square-root rule, and 1/(m+1) as the smallest p, docs/references/README.md); generation batch
+  64; vectors without checks (`checks: false`); the first steering run takes all 4 aggregations, wmean included
+  (the vectors are built after gap); the cost estimates redone.
 - 2026-10-18: push position decided: p1_and_generated, as in CAA (user); the other positions are in next_steps.md.
 - 2026-10-18: written with the user (session c133bf88). The full design replaces plan v3's screens: a new split with
   notsure and half of recalled in build; 12 vectors (3 paper combinations x 4 aggregations, every bin); every layer,
@@ -71,7 +77,10 @@ every build paper; the vectors are averages of these differences, on the CPU.
 | known + notsure + recalled | mean, median, pca, wmean |
 
 12 vectors, every citation bin; label-shuffled vectors for each paper combination as the null. No vector checks
-before steering (advisor, 2026-10-15). wmean waits for gap.
+before steering (advisor, 2026-10-15): the vectors run skips the tune states and the checks (`checks: false`).
+Each paper combination is its own vectors run (a steering run reads one vectors run per method): the largest
+(known + notsure + recalled) computes the differences on the GPU, the other two read them (CPU only). The vectors
+are built after gap, so wmean is there from the start.
 
 ## Step 5: steering on tune, full (needs configs)
 
@@ -79,16 +88,20 @@ before steering (advisor, 2026-10-15). wmean waits for gap.
 |---|---|
 | Vectors | the 12 of step 4 |
 | Layers | all 64 |
-| Strengths | 1, 2, 4, 6, 8, 16 times the vector's natural norm at the layer |
+| Strengths | 1, 2, 4, 6, 8, 16 times the natural norm of the source's mean vector at the layer: every vector is scaled to length 1 first, so the 4 aggregations of a cell are pushed equally hard and differ only in direction (plan v3 6.2; user, 2026-10-18) |
 | Position | p1_and_generated: the last prompt token and every generated token, as in CAA (user, 2026-10-18) |
-| Per cell | the vector, 4 random directions of the same norm, 1 label-shuffled vector; each vector has its own |
+| Per cell (layer x strength) | the 4 vectors of the source, plus 19 random directions of the same norm and 1 label-shuffled vector, shared by the 4 vectors (the standard design for several treatments against one control, Dunnett 1955; 19 random directions so that a vector ranked above all of them has p = 1/20 = 0.05) |
 | Papers | every tune paper (about 1,830) |
-| Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline |
-| Order | all 12 vectors built first; the first full run is known + notsure + recalled with mean, median, pca (wmean after gap) |
+| Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline, in the same job at the same batch size |
+| Batch | 64 answers per forward pass (the pilot used 16; 64 fits an A100 80GB by estimate: model 65.5 GB, KV cache about 3.3 GB) |
+| Order | all 12 vectors built first; the first full run is known + notsure + recalled with mean, median, pca and wmean |
 | Speed test | none: the first job's log gives the real speed |
 
-Size: 12 x 64 x 6 x 6 = 27,648 settings, about 50.6 million answers; about 11,200 GPU hours at the pilot's 0.8 s per
-answer (estimate). One vector: 2,304 settings, about 940 GPU hours (estimate).
+Size of one source (one steering run): 64 layers x 6 strengths = 384 cells x (4 vectors + 19 random + 1 shuffled) =
+9,216 settings x about 1,830 tune papers = about 16.9 million answers; about 3,750 GPU hours at the pilot's 0.8 s per
+answer at batch 16 (estimate; batch 64 should be faster, not measured). Three sources: about 11,200 GPU hours.
+It runs as several shards at once, each a chain of 8-hour jobs (the answers file, about 4 GB a source by estimate,
+stays in the cluster's clone; the summaries go to git).
 
 ## Step 6: choose on tune
 Decided after the tune data are in (user, 2026-10-18): the statistics and the choice are made then; the rule and the
