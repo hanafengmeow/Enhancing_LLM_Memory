@@ -10,7 +10,7 @@ For every proposal, plan, experiment design and answer about the research. Sourc
 - Place every question in the whole experiment first: what it depends on, what depends on it, what changes downstream; never answer only the literal question. (2026-10-13: user)
 - For each effect, name at least two rival explanations, always including noise or an artifact (fame, name style, list length, lucky name matches); prefer the experiment whose outcome differs between them. (2026-10-13: Chamberlin, Platt)
 - Before borrowing a method from a paper, compare its setting with ours (model, data, labels, metric, prompt, one answer vs a list of names) and say how each difference is handled or tested. (2026-10-13: user; Tan et al. 2024)
-- Check existing runs, splits and results first; say what is reused, what must be re-run with changed parameters, and why. (2026-10-13: user)
+- Before discussing or planning an experiment, read docs/experiment_design.md and check every fact you use against the runs, splits and results it names; say what is reused, what must be re-run with changed parameters, and why. (2026-10-13: user; 2026-10-18: user)
 
 ## When presenting options
 - For each option give its purpose, the question it answers, its output, its cost, its main risk and how much that risk could damage the whole experiment; then recommend one, with the reason and a fallback. Never list options without this. (2026-10-13: user)

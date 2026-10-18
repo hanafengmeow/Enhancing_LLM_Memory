@@ -1,0 +1,101 @@
+# Experiment design (as decided and as built)
+
+## Rules for this file
+- Read this file before discussing an experiment or writing the next one, and check every fact you use against
+  the runs, splits and results it names (user, 2026-10-18).
+- It holds the current design only: what each step builds, from what, what it computed, who uses it, and what is
+  decided or still open. Plans that were dropped are not kept here (git keeps them); ideas not in the design go to
+  docs/next_steps.md.
+- Every change adds one line to "Changes" below (date, what changed, why), newest first, in the same commit as the
+  change. Numbers say which run or split they come from; an estimate says "estimate".
+
+## Changes
+- 2026-10-18: written with the user (session c133bf88). The full design replaces plan v3's screens: a new split with
+  notsure and half of recalled in build; 12 vectors (3 paper combinations x 4 aggregations, every bin); every layer,
+  6 strengths, 4 random directions and 1 label-shuffled vector per cell, on every tune paper; no screening, no
+  vector checks before steering, no speed test. The groups use the new names (renamed on 2026-10-18).
+
+## Step 1: ask the model (done)
+Run filter/2026-10-15_qwen3-32b_v3-measure-a100 (Qwen3-32B, bf16, A100 80GB), all 9,108 papers.
+
+| What | How | Used by |
+|---|---|---|
+| Open question | "Who are the authors of <title>?", greedy, 96 tokens; scored by the metric panel: M = true authors named, H = made-up names, HR2 = H / names written, Info = M / true authors | step 2 |
+| Multiple choice (kind team) | the true list against the real teams of 3 other papers (same field, similar team size, citation bin and year), in 4 orders of the options; a = orders won (0-4) | step 2 |
+| Second draw (kind team_b, 500 papers), noise re-run (400 papers one at a time: 45.5% other text, 2 of 400 with another M) | reported only | nobody |
+
+## Step 2: four groups (done)
+Run label/2026-10-15_qwen3-32b_v3_pilot, column `group` (the plain rule).
+
+| Group | Rule | Papers |
+|---|---|---|
+| recalled | HR2 <= 0.5 (the multiple choice is not used; 98.1% of these papers pass it, which checks the multiple choice) | 214 |
+| known | HR2 > 0.5 and a >= 3 (a pure guesser: 5.1%) | 5,680 |
+| notsure | HR2 > 0.5 and a = 2 (a pure guesser: 21%) | 994 |
+| unknown | HR2 > 0.5 and a <= 1 (a pure guesser: 74%) | 2,220 |
+
+Caveat: in the low citation bins a fixed preference for one team gives a = 4 for 25% of papers (bin 0-2 passes 38.6%).
+
+## Step 3: split into build / tune / test (to build: needs code)
+build = the papers the vectors are computed from; tune = every setting is run here; test = the chosen settings run
+once, on papers never used. Per citation bin, seeded; papers whose authors share a key (surname + first initial +
+field) stay in one part (kept, user 2026-10-18). A build paper is never evaluated.
+
+| Group | build | tune | test |
+|---|---|---|---|
+| known | 50% | 10% | 40% |
+| notsure | 50% | 10% | 40% |
+| recalled | 50% | 25% | 25% |
+| unknown | -- | 50% | 50% |
+
+Estimate: build about 3,440 papers, tune about 1,830 (known 568, notsure 99, recalled 53, unknown 1,110), test about
+3,830; the exact counts depend on rounding per bin and on the author blocks. Split v2-pilot (build = known only) was
+for the pilot and is not used by this design.
+
+## Step 3.5: gap (coded, not run)
+For every paper, the open question followed by candidate answers: the true list and the real teams of 19 other
+papers; the model's log probability of each (no generation). margin = log p(true) minus the mean of the 19, in 4
+forms (`margin_pos1`, `margin_all`, `margin_any_first`, `own_margin`). Used by: the wmean aggregation (`margin_all`).
+
+## Step 4: vectors (needs code)
+Per build paper, the C1 (CAA) difference: a 2-option question (true list, false list) with the answer letter written,
+4 texts (true at A answered A; true at A answered B; true at B answered B; true at B answered A), the state at the
+letter at every layer, (1 - 2) + (3 - 4), averaged over the paper's 3 false lists. Computed once on the GPU for
+every build paper; the vectors are averages of these differences, on the CPU.
+
+| Papers averaged | Aggregations |
+|---|---|
+| known | mean, median, pca, wmean |
+| known + notsure | mean, median, pca, wmean |
+| known + notsure + recalled | mean, median, pca, wmean |
+
+12 vectors, every citation bin; label-shuffled vectors for each paper combination as the null. No vector checks
+before steering (advisor, 2026-10-15). wmean waits for gap.
+
+## Step 5: steering on tune, full (needs configs)
+
+| | Decided |
+|---|---|
+| Vectors | the 12 of step 4 |
+| Layers | all 64 |
+| Strengths | 1, 2, 4, 6, 8, 16 times the vector's natural norm at the layer |
+| Per cell | the vector, 4 random directions of the same norm, 1 label-shuffled vector; each vector has its own |
+| Papers | every tune paper (about 1,830) |
+| Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline |
+| Order | all 12 vectors built first; the first full run is known + notsure + recalled with mean, median, pca (wmean after gap) |
+| Speed test | none: the first job's log gives the real speed |
+
+Size: 12 x 64 x 6 x 6 = 27,648 settings, about 50.6 million answers; about 11,200 GPU hours at the pilot's 0.8 s per
+answer (estimate). One vector: 2,304 settings, about 940 GPU hours (estimate).
+
+## Step 6: choose on tune
+Decided after the tune data are in (user, 2026-10-18): the statistics and the choice are made then; the rule and the
+settings sent to test are written down (prereg.md) before test is run; the code refuses test without it.
+
+## Step 7: test, once
+The chosen settings, once each, on the test papers.
+
+## Open
+- Positions: proposed p1_and_generated only (the last prompt token and every generated token, as in the pilot);
+  not decided.
+- Rename the label check `known_positive` (it checks the recalled papers): not decided.

@@ -3,7 +3,7 @@
 NEU capstone: activation steering for long-tail authorship recall, built on the
 "Dreaming Up Authors" release (Zhong et al.). Single-user project, not shared. Private GitHub repo:
 hanafengmeow/Enhancing_LLM_Memory (since 2026-10-13). Topics under discussion: docs/discussions/.
-Progress and next steps: @HANDOFF.md
+State: @HANDOFF.md | Design: @docs/experiment_design.md | Next steps: @docs/next_steps.md
 
 ## Never
 - Never write under ../dataset/ (the old team's repo). Read only.

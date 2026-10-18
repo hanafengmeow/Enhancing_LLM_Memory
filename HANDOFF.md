@@ -1,70 +1,53 @@
 # Handoff (updated 2026-10-18)
 
-Every session: `git pull` first; GPU jobs and their results are in docs/runs/gpu_log.md, the analysis entries and
-their conclusions in docs/discussions/analysis/README.md, current decisions in docs/decisions.md.
+The project's state: what exists, what was found, new ideas and tools, and what changed since the last update.
+The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
-## Now
-- 2026-10-18, the groups are renamed (user): guard -> recalled, target -> known, control -> unknown, excluded ->
-  notsure (docs/decisions.md). Finished runs and split v2-pilot keep the old names; every loader maps them
-  (label/results.OLD_GROUP_NAMES). A run started before the rename and continued now (vectors `a`'s tail, E4) needs
-  `--accept-code-change` like any code change; its recorded settings are compared under the new names.
-- 2026-10-18, E4 done (analysis/2026-10-17_qwen3-32b_v3-belief, analysis plan E4): inconclusive, and not a priority
-  (user: only the number of true names after steering counts). Side finding: c_low, b and c_mid mean vectors are one
-  direction at L24+ (cosine 0.993-1.000).
-- 2026-10-18, steps 1-3 written down with the user: docs/discussions/pipeline_map/README.md (to move to docs/pipeline.md
-  once the user agrees), with the split options A / B / C for the vector sources; waiting for the user's choice.
-- 2026-10-17, advisor (meeting 10/15): run everything as it stands and read the results then; no vector checks before
-  steering (`--no-checks`); test every layer with real generation (the fast score is a proxy and not the final
-  test); ask Shifan Li about the NSF cluster (no queue). User: no preset label, every vector source is run.
-- Vector sources (F3 of the analysis plan): a (group, a >= 3), b (group_tight), c_low / c_mid / c_high
-  (group_tight per bin group). Wanted next, not coded: d = a >= 2 (the 994 a = 2 papers are in no part of split
-  v2-pilot, so they can join build without a leak: one option `papers.min_a`), and a source with every not-recalled
-  paper (a >= 0: needs a new split, because every a <= 1 paper is an unknown tune or test paper now).
-- Not needed now (user, 2026-10-17): team_b for every paper (it only cleans the label, steering does not use it).
-- For Zhiqi (2026-10-17): the full labels and raw Step 1 rows, unchanged, outside the repo:
-  ~/Desktop/zhiqi_qwen3-32b_labels_2026-10-15/ (README_first.md, our group names only).
+## Changed since 2026-10-17
+- The full design was agreed with the user: docs/experiment_design.md (new file). It replaces plan v3's screens
+  (no screening, no vector checks before steering, no speed test): a new split with notsure and half of recalled in
+  build, 12 vectors, every layer x 6 strengths x (4 random + 1 shuffled) on every tune paper.
+- Next steps moved out of this file into docs/next_steps.md (new file); this file keeps the state only (user).
+- The paper groups were renamed (commit 806f7f3): guard -> recalled, target -> known, control -> unknown,
+  excluded -> notsure. Finished runs keep the old names; loaders map them (label/results.OLD_GROUP_NAMES).
+- E4 ran (analysis/2026-10-17_qwen3-32b_v3-belief): inconclusive; the user does not need it (only the true names
+  after steering count). Side finding: the pilot's c_low, b and c_mid mean vectors are one direction at layers 24+.
+- New tool: `submit.sh --gpu none` submits a CPU job on partition short (for files only the clone holds).
+- docs/discussions/pipeline_map/ was removed; its content is in docs/experiment_design.md.
 
-## Results so far (all Qwen3-32B, A100, split v2-pilot)
-- Step 1 complete (filter/2026-10-15_qwen3-32b_v3-measure-a100); labels label/2026-10-15_qwen3-32b_v3_pilot; the
-  floor check failed (0-2 bin passes 38.6% plain, 25.5% tightened; a fixed team preference gives 25%).
-- Vectors complete: c_low, b, c_mid. a: GPU part done, its CPU tail hit 2 h (11105659): resubmit with a longer limit.
-  c_high and gap not submitted yet (gap is needed for wmean and the label margins).
-- Steering pilots (analysis plan E1-E3): no setting raises M on the 40 known tune papers, at 1x-32x the natural norm, at
-  layers 16/24/32, position p1_and_generated only; 32x breaks generation.
+## State
+- Step 1 and the labels are done on Qwen3-32B (A100): filter/2026-10-15_qwen3-32b_v3-measure-a100,
+  label/2026-10-15_qwen3-32b_v3_pilot (recalled 214, known 5,680, notsure 994, unknown 2,220).
+- The new split, the one-pass vectors and the full steering configs are not coded yet (docs/next_steps.md 1-4).
+- gap is coded and has never met a real model.
+- The pilot is closed: split v2-pilot, vectors c_low / b / c_mid (a and c_high incomplete), steering pilots E1-E3
+  (no setting raised the true names on the 40 known tune papers at 1x-32x, layers 16/24/32; 32x breaks generation).
+  docs/discussions/analysis/README.md holds every result; every GPU job is in docs/runs/gpu_log.md.
+- 885 tests pass (2026-10-18).
 
-## Next
-1. E4 result; then submit c_high vectors, the gap run (sharded) and the a tail (CPU, longer limit).
-2. Write `papers.min_a` (source d) and the every-layer generation configs per source (cost about 24 GPU hours a
-   source with 4x/8x/16x and 2 random directions per cell, inferred from the pilot's 0.8 s per answer).
-3. After gap: a label run with margins and a split with the same groups, so wmean can be built.
+## Findings worth keeping
+- Batching changes the text of 45.5% of greedy answers but M of only 2 of 400 (analysis C3): pushed and unpushed
+  answers are always compared within one job at the same batch size.
+- The low citation bins' recognition is mostly a team preference (floor check failed: bin 0-2 passes 38.6%).
+- C1 vectors are stable at layers 24+ and carry no signal at layer 16 (pilot checks).
 
-## Stages
-| Stage | State | Where |
-|---|---|---|
-| prepare (Step 0) | done (mc_team every paper, mc_team_b 500, candidates, mc_coauthor) | data/prepared/ |
-| filter (Step 1) | done on the A100 (team + team_b, noise re-run) | data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/ |
-| label, split | done without gap: label v3_pilot, split v2-pilot (build 2,840 / tune 566+1,114+111 / test 2,274+1,106+103) | data/runs/label/, data/splits/v2-pilot/ |
-| gap (Step 1.5) | coded, never run on a GPU | -- |
-| vectors (Step 2) | pilot sources c_low, b, c_mid complete; a tail pending; c_high not run | data/runs/vectors/caa/ |
-| steer (Step 3) | pilots c_low, b, strength sweep c_low complete | data/runs/steer/ |
-| evaluate (Step 4) | not run | -- |
-| analysis (side) | step1 run done; E4 running | data/runs/analysis/ |
+## Ideas under discussion
+- docs/next_steps.md "Ideas not in the design yet" (per-bin vectors, group-balanced mean, tightened known,
+  other positions).
+- MLflow as a local viewer of finished runs (docs/discussions/mlflow/, another session; nothing decided).
+- For Zhiqi (2026-10-17): the full labels and raw Step 1 rows, outside the repo: ~/Desktop/zhiqi_qwen3-32b_labels_2026-10-15/.
 
 ## Open points
-- Leftover code snapshots in ~/elm_jobs after failed or cancelled jobs: remove once their logs are read (docs/cluster.md f).
 - The duplicate model blobs: the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs (62 GB).
-- gap has not met a real model yet; expect small fixes at its first run.
-- Big files: states_tune.pt (about 1 GB) and diffs_*.pt never go to git (GitHub refuses files over 100 MB): they
-  stay in the clone; rsync them when needed.
-- `checks_passed` when a label check cannot run counts as not passed (label/report.py, split/pipeline.py): open.
-
-## Later (not CAA)
-Parked topics: docs/discussions/README.md (ITI, retrieve-vs-fabricate, BiPO, literature, writing, admin).
+- Big files: states_tune.pt (about 1 GB) and diffs_*.pt never go to git (GitHub refuses files over 100 MB).
+- `checks_passed` when a label check cannot run counts as not passed (label/report.py, split/pipeline.py).
+- Co-authors: 4 first authors not fetched (HTTP 500 on pages of 1,000).
 
 ## Cluster (Explorer)
 - Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/elm_logs, ~/elm_jobs; the course folder
-  /courses/CS7980.202710/students/feng.yi3 (envs/elm, hf_cache: Qwen3-32B). A100 80GB: `submit.sh --gpu a100`;
-  CPU work: `--gpu none`.
+  /courses/CS7980.202710/students/feng.yi3 (envs/elm, hf_cache: Qwen3-32B). `submit.sh --gpu a100 | h200 | none`.
+- A job's push is rejected when the laptop pushed meanwhile: the results stay committed in the clone and
+  `scripts/cluster/sync.sh` (a CPU job) rebases and pushes them (done for E4 on 2026-10-18).
 
 ## Links
 - Team tracker for the advisor (Google Doc, tab "Team Tracker"): https://docs.google.com/document/d/156954reCTw6X8a25PasUAsXsRt2u_hEwzIOIczck8eI/edit?tab=t.0

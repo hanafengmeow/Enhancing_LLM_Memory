@@ -6,7 +6,9 @@ paths:
 
 | Kind | Place |
 |---|---|
-| Current state, next steps, open questions | HANDOFF.md (under 80 lines, loaded every session; update it at the end of each work session) |
+| The project's state: what exists, new findings, new ideas and tools, what changed since the last update (each with the file it points to), open questions | HANDOFF.md (under 80 lines, loaded every session; update it at the end of each work session) (2026-10-18: user) |
+| What to do next, in order, and ideas not in the design yet | docs/next_steps.md (loaded every session; a done item is deleted) (2026-10-18: user) |
+| The current experiment design: what each step builds, from what, what it computed, who uses it, decided or open | docs/experiment_design.md (loaded every session; its own rules and change log at the top; updated in the same change as the step, split, vector or run it describes) (2026-10-18: user) |
 | Research decisions that are current, with date and reason | docs/decisions.md (current decisions only: edit or delete a line when it changes, git keeps the old versions; mark tentative ones) (2026-10-13: user) |
 | Topics under discussion, now or later (plans, ideas, open questions per topic) | docs/discussions/<topic>/, README.md first, each item marked decided or proposed with its source (2026-10-13: user) |
 | References the plan builds on, mapped to our steps (what we take, what differs) | docs/references/README.md (2026-10-13: user) |
