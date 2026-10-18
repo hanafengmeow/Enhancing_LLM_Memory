@@ -233,7 +233,7 @@ python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --sh
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --merge-shards 4        # then: merge the 4 shard folders (CPU)
 ```
 
-On the cluster a sharded run is one command, `scripts/cluster/submit.sh --shards N ...` (docs/cluster.md d).
+On the cluster a sharded run is one command, `scripts/cluster/submit.sh --shards N --pack ...` (docs/cluster.md d).
 
 Flags (`--mode`, `--layers`, `--alphas`, `--positions`, `--vectors-runs`, `--from-run`, `--filter-run`) override
 the experiment file (the script passes them on; `settings.merge_grid` applies them). Resumable: the same command

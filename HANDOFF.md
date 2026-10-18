@@ -4,6 +4,12 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-17
+- New tools (2026-10-18, not run on the cluster yet): `submit.sh --shards N --pack` runs the N shards in ONE job with N
+  GPUs (two jobs of ours on one node kill each other when one ends: Research Computing's epilog, docs/cluster.md d);
+  `submit.sh --after IDS` starts a job after others ended well (afterok). The cluster skill now uses --pack.
+- Corrected: the pilots took 0.42 s per answer at batch 16 (not 0.8 s): a full steering source is about 2,000 GPU
+  hours. vLLM research (agent report, 2026-10-18): EasySteer first, about 2.5-5x over HF batch 64 (estimate); not
+  installed, the user decides.
 - Code for the full design (2026-10-18, commits 162bbb8 to the configs' commit): the split's per-group fractions
   (notsure and recalled in build); vectors from chosen groups (`papers.groups`), without checks (`checks: false`) and
   from another run's differences (`diffs_run`, reuse.py); the label check renamed recalled_pass; the cut-off table and
@@ -25,12 +31,12 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 ## State
 - Step 1 and the labels are done on Qwen3-32B (A100): filter/2026-10-15_qwen3-32b_v3-measure-a100,
   label/2026-10-15_qwen3-32b_v3_pilot (recalled 214, known 5,680, notsure 994, unknown 2,220).
-- The new split, the one-pass vectors and the full steering configs are not coded yet (docs/next_steps.md 1-4).
-- gap is coded and has never met a real model.
+- gap on Qwen3-32B (2026-10-18): shards 1, 2, 4 complete and on GitHub (9102abd); shard 3 (11184546) queued again
+  after the epilog killed it; then the merge, label, split v3, vectors (docs/runs/full_design.md).
 - The pilot is closed: split v2-pilot, vectors c_low / b / c_mid (a and c_high incomplete), steering pilots E1-E3
   (no setting raised the true names on the 40 known tune papers at 1x-32x, layers 16/24/32; 32x breaks generation).
   docs/discussions/analysis/README.md holds every result; every GPU job is in docs/runs/gpu_log.md.
-- 885 tests pass (2026-10-18).
+- 907 tests pass (2026-10-18).
 
 ## Findings worth keeping
 - Batching changes the text of 45.5% of greedy answers but M of only 2 of 400 (analysis C3): pushed and unpushed

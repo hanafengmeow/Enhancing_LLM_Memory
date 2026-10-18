@@ -31,8 +31,10 @@ export PYTHONNOUSERSITE=1
 export PIP_NO_CACHE_DIR=1
 export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
 # Partition gpu's QOS (sacctmgr show qos, 2026-10-18): at most 8 jobs submitted and 4 running per user, 4 GPUs; every
-# task of a job array counts. submit.sh refuses a submission of more GPU tasks than this.
+# task of a job array counts. submit.sh refuses a submission of more GPU tasks than this, and a packed shard job
+# (submit.sh --shards N --pack: one job with N GPUs) with more GPUs than ELM_GPU_MAX_GPUS.
 export ELM_GPU_MAX_SUBMIT=${ELM_GPU_MAX_SUBMIT:-8}
+export ELM_GPU_MAX_GPUS=${ELM_GPU_MAX_GPUS:-4}
 # The files that change how a run executes (common/provenance.py CODE_PATHS: the same list). submit.sh refuses to
 # submit while these differ from the clone's commit, and job.sh checks that its snapshot holds exactly these of
 # the submitted commit.

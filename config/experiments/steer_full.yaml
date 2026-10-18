@@ -5,10 +5,10 @@
 # the same norm and 1 label-shuffled vector shared by its 4 vectors (Dunnett-style shared control; a vector above all
 # 20 controls of its cell has p = 1/21), position p1_and_generated as in CAA. 64 x 6 x (4 + 19 + 1) = 9,216 settings x about 1,830 papers
 # = about 16.9 million answers: about 3,750 GPU hours at the pilot's 0.8 s an answer (batch 16; batch 64 should be
-# faster, not measured). Run as 4 shards, each a chain of 8-hour tasks (partition gpu takes 8 submitted jobs per user:
-# 4 shards x 2 tasks), submitted again when they end (each submission resumes the shards; its merge refuses until every
-# shard is complete); docs/runs/full_design.md 5:
-#   scripts/cluster/submit.sh --gpu a100 --shards 4 --chain 2 --mail --name steer-full-knr scripts/steer/run.py \
+# faster, not measured). Run as 4 shards packed into one job with 4 GPUs (submit.sh --pack: shard jobs on one node kill
+# each other when one ends, docs/cluster.md d), a chain of 8-hour tasks, submitted again when they end (each submission
+# resumes the shards; its merge refuses until every shard is complete); docs/runs/full_design.md 5:
+#   scripts/cluster/submit.sh --gpu a100 --shards 4 --pack --chain 2 --mail --name steer-full-knr scripts/steer/run.py \
 #       --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<date>_qwen3-32b_full_knr --tag full_knr
 description: >
   Full answers (96 tokens, greedy) with the metric panel for the 4 aggregations of one paper combination's C1 vectors

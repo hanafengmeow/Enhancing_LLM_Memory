@@ -214,10 +214,11 @@ waiting tasks are cancelled once its run is complete) with the shards' time limi
 common/shard_merge.py). Logs: `~/elm_logs/<name>_shard<K>_<jobid>.log` (a chain: `<name>_shard<K>_<arrayid>_<task>.log`)
 and `<name>_merge_<jobid>.log`; the merge job's log ends like any job's. The 8 hours are partition `gpu`'s limit
 (`sinfo`: 8:00:00, checked 2026-10-18); `courses-gpu` allows 24 hours but holds only P100 16 GB and V100 32 GB cards, too
-small for Qwen3-32B on one card, and the V100 has no fast bf16.
+small for Qwen3-32B on one card, and the V100 has no fast bf16. Shard jobs that Slurm places on one node kill each
+other when one ends (next paragraph), so add `--pack`: the N shards then run in one job with N GPUs.
 
 ```bash
-scripts/cluster/submit.sh --shards 3 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
+scripts/cluster/submit.sh --shards 3 --pack --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
 ```
 
 **Two jobs of ours on one node: when one ends, the other is killed** (found 2026-10-18, gap shard 3). Research
@@ -225,14 +226,40 @@ Computing's epilog (`/etc/slurm/epilog.d/00-slurm.epilog.clean.sh`) runs when a 
 `squeue --user=<you> --node=localhost` for other jobs of yours on the node, and when it finds none it runs
 `pkill -KILL -U <you>`. `--node=localhost` matches no node name (checked on the login node: empty; `--node=d1028`
 lists the job), so the check always finds none and every process of yours on that node dies (SIGKILL, exit 0:9,
-the batch step CANCELLED), whatever job it belongs to. Slurm packed all four gap shards on d1028. Until Research
-Computing fixes it: several GPUs of one run go into one job (one process per GPU) rather than several jobs, or the
-jobs end one at a time; a chain recovers (the next task resumes), a single job does not.
+the batch step CANCELLED), whatever job it belongs to. Slurm packed all four gap shards on d1028. The way around it
+until Research Computing fixes it is `--pack` (next paragraph): the shards of a run go into one job, one process per
+GPU, and the epilog runs only when that whole job ends. A pack of 4 takes all 4 GPUs partition gpu gives us, so no
+other GPU job of ours can share its node; separate shard jobs, or a smaller pack next to another GPU job of ours,
+can still meet the problem (a chain recovers: the next task resumes; a single job does not).
+
+**`--pack`: the shards in one job.** `--shards N --pack` submits ONE GPU job with N GPUs instead of N jobs (N up to
+4: env.sh `ELM_GPU_MAX_GPUS`, partition gpu's QOS, sacctmgr 2026-10-18), plus the same merge job. submit.sh passes N
+as `ELM_PACK=N` with the command as typed (one command line, no `--shard`); job.sh starts the command N times at
+once, process K with `--shard K/N` on the K-th GPU of the job (`CUDA_VISIBLE_DEVICES`, which Slurm sets to 0 to N-1
+when the job is confined to its cards), each with its own log `~/elm_logs/<name>_shard<K>_<jobid>.log` (a chain:
+`<name>_shard<K>_<arrayid>_<task>.log`). A job that sees fewer GPUs than N stops before anything runs (a STOP:
+nothing is cancelled). When all N have ended, job.sh forms one status from the N, applies the table above once, and
+publishes once:
+
+| The N shards | Example | The job's status | The waiting tasks |
+|---|---|---|---|
+| one failed with a Python error | shard 2 exits 1, the others 0 or 143 | that error (the first in shard order; its last 5 log lines go into the job log) | cancelled |
+| none failed, one or more killed | the 8-hour limit | 143 (or 137) | kept |
+| all ended normally | every shard wrote all its rows | 0 | cancelled when every shard run is complete, else kept |
+
+A failed shard does not stop the others (they run to their end, as separate jobs would), and a shard that ends first
+leaves its GPU idle until the others end. RAM: `--mem`, else N x job.sh's 48 GB; CPUs: N x job.sh's 4. With
+`--chain M` the packed job is one array of M tasks, each resuming all N shard runs; it counts as M of the 8 submitted
+jobs, not N x M. It starts only when one node has N free cards of the type (how long that takes: not measured).
+
+```bash
+scripts/cluster/submit.sh --gpu a100 --shards 4 --pack --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<date>_qwen3-32b_full_knr --tag full_knr
+```
 
 If one shard fails (a Python error, or killed at its time limit), the merge job never starts (Slurm removes it:
 `--kill-on-invalid-dep`; with `--chain` the merge waits with `afterany`, so it starts and refuses: "shard K of N is not
-complete"), and the other shards still finish and publish their folders. Partition gpu takes at most 8 submitted jobs
-per user (every chain task counts; env.sh `ELM_GPU_MAX_SUBMIT`): submit.sh refuses more, and a submission whose sbatch
+complete"), and the other shards still finish and publish their folders (a packed job: at its end). Partition gpu
+takes at most 8 submitted jobs per user (every chain task counts; env.sh `ELM_GPU_MAX_SUBMIT`): submit.sh refuses more, and a submission whose sbatch
 fails half-way cancels what it had already submitted. Fix the cause, then
 submit the whole command again on the same day: the complete shards are reported and left alone, the failed
 one continues, and a new merge job follows. On a later day, run the stage's script by hand with `--run-dir` and
