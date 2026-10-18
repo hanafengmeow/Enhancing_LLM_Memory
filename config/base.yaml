@@ -110,7 +110,7 @@ vectors:                           # Step 2 (plan v3 step 4): one method per run
   method: c1                       # the default method of scripts/vectors/build.py
   negatives: build_pool            # the false lists of the build texts: build_pool (drawn from build-part papers, topped up from build + tune; plan v3 6.1) or measure_items (the team items' lists)
   aggregations: [mean, wmean, median, pca]
-  wmean_taus: [0.5, 1, 2]          # wmean weights exp(margin_all / tau): tried in this order, the first that keeps the effective number of papers >= wmean_min_share of them wins
+  wmean_taus: [0.5, 1, 2, 4, 8, 16]   # 4, 8, 16 added 2026-10-18 (user): the build margins of split v3 have sd 5.7, so 0.5-2 left 5.5 of 3,446 papers; wmean weights exp(margin_all / tau): tried in this order, the first that keeps the effective number of papers >= wmean_min_share of them wins
   wmean_min_share: 0.5             # ... "half the papers" (plan v3 6.2)
   n_shuffled: 10                   # label-shuffled controls (each paper's difference times a random +1 / -1, seeds 1..n; the real mean direction removed, plan v3 1.6)
   n_typical_papers: 200            # papers whose open prompts and own answers give the typical hidden-state norm per layer

@@ -40,11 +40,15 @@ def test_aggregate_gives_every_vector_with_its_natural_norm(diffs):
 
 
 def test_wmean_weights_choose_the_smallest_tau_keeping_half_the_papers():
-    assert WMEAN == {"taus": [0.5, 1, 2], "min_share": 0.5}                                 # plan v3 section 6.2, from base.yaml
+    # base.yaml: plan v3 section 6.2's 0.5, 1, 2, and 4, 8, 16 since 2026-10-18 (the build margins of split v3 have sd
+    # 5.7: with 0.5-2 the wmean of 3,446 papers rested on 5.5 of them; tau 8 keeps 57%)
+    assert WMEAN == {"taus": [0.5, 1, 2, 4, 8, 16], "min_share": 0.5}
     w = agg.wmean_weights([0.0, -2.0, -2.0, -2.0], **WMEAN)
     assert w["tau"] == 2.0 and w["weights"][0] == pytest.approx(1.0) and w["n_eff"] >= 2    # 0.5 and 1 leave too few
     w = agg.wmean_weights([0.0, -4.0, -4.0, -4.0], **WMEAN)
-    assert w["tau"] == 2.0 and w["n_eff"] < 2                                                # none keeps half: the largest tau
+    assert w["tau"] == 4.0 and w["n_eff"] >= 2                         # tau 2 leaves 1.9 papers: the old taus stopped there
+    w = agg.wmean_weights([0.0, -40.0, -40.0, -40.0], **WMEAN)
+    assert w["tau"] == 16.0 and w["n_eff"] < 2                                               # none keeps half: the largest tau
     w = agg.wmean_weights([0.0, -0.1, None, float("nan")], **WMEAN)
     assert w["tau"] == 0.5 and w["n_missing"] == 2 and w["weights"][2] == pytest.approx(w["weights"][3])   # the median margin
     assert agg.wmean_weights([None, None], taus=[0.5], min_share=0.5)["tau"] is None      # no margin at all: equal weights

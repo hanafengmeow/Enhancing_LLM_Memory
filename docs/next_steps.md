@@ -4,8 +4,8 @@ What to do next, in order. The design they serve: docs/experiment_design.md. Don
 Updated 2026-10-18.
 
 ## To do
-1. Decide wmean (docs/experiment_design.md Open): larger taus and new CPU vectors runs, keep, or drop.
-2. Decide vLLM (EasySteer first check on the c_low pilot) and whether steering runs as one packed job (--pack).
+1. The second build of the vectors (wider wmean taus): vectors_full2_knr, _kn, _k (CPU, from knr's differences).
+2. Decide whether steering runs as one packed job (--pack); then show the steering command and submit it.
 3. Steering on tune (5), first known + notsure + recalled, 4 shards each a chain of 8-hour tasks.
 4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
 5. MLflow: decide option A (export finished runs into a local viewer; docs/discussions/mlflow/).
@@ -29,6 +29,8 @@ vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pas
   would halve the plain size (compression already makes it 12 times smaller).
 
 ## Ideas not in the design yet
+- vLLM (EasySteer) for later steering runs: tested after this round of steering ends (user, 2026-10-18); the research
+  agent's first check: the c_low pilot's 3,430 answers in both engines, never mixed in one comparison.
 - Vectors per citation bin group (0-32, 33-512, 513+): maybe later. At layers 24+ the pilot's low- and mid-bin
   vectors were nearly the same (cosine 0.993-1.000, analysis plan E4); at layer 16 not (0.15-0.81).
 - A group-balanced mean (each group's mean first, then the groups with equal weight): not thought through yet

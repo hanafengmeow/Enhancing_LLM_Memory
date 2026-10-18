@@ -10,6 +10,9 @@
   change. Numbers say which run or split they come from; an estimate says "estimate".
 
 ## Changes
+- 2026-10-18: wmean's taus widened to 0.5, 1, 2, 4, 8, 16 (user); the 3 vectors runs built again from the same
+  differences (vectors_full2_knr/_kn/_k.yaml), and steering reads those. vLLM waits until this round of steering
+  ends (user).
 - 2026-10-18: steps 3, 3.5 and 4 ran (docs/runs/gpu_log.md Round 3): gap on all 9,108 papers, the label run with the
   margins (groups unchanged), split v3, the 3 vectors runs. Found: wmean rests on 3.6-5.5 effective papers (its taus
   0.5, 1, 2 are too small for margins of sd 5.7); open below.
@@ -89,7 +92,10 @@ before steering (advisor, 2026-10-15): the vectors run skips the tune states and
 Each paper combination is its own vectors run (a steering run reads one vectors run per method): the largest
 (known + notsure + recalled) computes the differences on the GPU, the other two read them (CPU only). The vectors
 are built after gap, so wmean is there from the start. Built: knr 3,446 papers (GPU, 56 min), kn 3,337 and k 2,840
-(CPU, from knr's differences); each 4 aggregations x 64 layers + 10 shuffled.
+(CPU, from knr's differences); each 4 aggregations x 64 layers + 10 shuffled. Their wmean rested on 3.6-5.5
+effective papers (taus 0.5, 1, 2 too small for build margins of sd 5.7; tau 8 keeps 57%), so the taus were widened
+(user, 2026-10-18) and the 3 runs built again from the same differences: vectors/caa/<date>_qwen3-32b_full2_knr,
+_full2_kn, _full2_k, the runs steering reads.
 
 ## Step 5: steering on tune, full (needs configs)
 
@@ -122,8 +128,4 @@ settings sent to test are written down (prereg.md) before test is run; the code 
 The chosen settings, once each, on the test papers.
 
 ## Open
-- wmean: none of base.yaml's `wmean_taus` (0.5, 1, 2) keeps half the papers, so the rule took tau 2 and the vector
-  rests on 5.5 (knr) or 3.6 (kn, k) effective papers. On knr's build margins tau 4 keeps 7%, 6 keeps 34%, 8 keeps
-  57%. Proposed: taus [0.5, 1, 2, 4, 8, 16] (the rule then picks 8) and new CPU vectors runs from knr's differences;
-  or keep it; or drop wmean. The user decides.
 - Rename the label check `known_positive` to `recalled_pass`: decided, done with the next code (next_steps.md).

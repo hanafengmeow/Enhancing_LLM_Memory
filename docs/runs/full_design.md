@@ -44,10 +44,17 @@ tune 1,830 / test 3,830 (estimate); `fractions_achieved` near the shares per bin
 Check: `n_papers` (build papers with false lists), `settings.groups`, `settings.checks` false, 4 aggregations + 10
 shuffled in manifest.csv, `diffs_run` of the two CPU runs.
 
+## 4b. vectors, second build (wmean taus up to 16; user, 2026-10-18)
+
+The same three combinations from the knr run's differences, CPU only, one after the other (two jobs of ours on one
+node kill each other): `scripts/cluster/submit.sh --gpu none --hours 2 --mem 32G --name vectors-full2-<c>
+scripts/vectors/build.py --exp config/experiments/vectors_full2_<c>.yaml` for c = knr, kn, k. Check: mean, median, pca
+and the shuffled controls equal the first build's byte for byte; wmean's tau and effective papers in run.json.
+
 ## 5. steering on tune (Step 5), first known + notsure + recalled
 
 ```bash
-scripts/cluster/submit.sh --gpu a100 --shards 4 --pack --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<date>_qwen3-32b_full_knr --tag full_knr
+scripts/cluster/submit.sh --gpu a100 --shards 4 --pack --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full_knr
 ```
 
 About 2,000 GPU hours at the pilots' speed (0.42 s per answer at batch 16, model load included; batch 64 should be

@@ -1,0 +1,22 @@
+# The full design (docs/experiment_design.md step 4), second build: the paper combination known + notsure, with base.yaml's
+# wmean taus widened to 0.5, 1, 2, 4, 8, 16 (user, 2026-10-18: with 0.5, 1, 2 the wmean of the first build,
+# vectors_full_kn.yaml, rested on 3.6-5.5 effective papers). The differences are read from the first build's GPU run
+# (diffs_run, no model, CPU only; they stay in the cluster's clone); mean, median, pca and the shuffled controls come
+# out the same as in the first build, only wmean changes. The steering runs read these runs.
+#   scripts/cluster/submit.sh --gpu none --hours 2 --mem 32G --name vectors-full2-kn scripts/vectors/build.py \
+#       --exp config/experiments/vectors_full2_kn.yaml
+description: >
+  C1 vectors from the known + notsure build papers of split v3 (3,337 papers), their differences read from
+  vectors/caa/2026-10-18_qwen3-32b_full_knr; mean, wmean (taus up to 16), median, pca and 10 label-shuffled controls;
+  no checks.
+stage: vectors
+model: qwen3-32b
+tag: full2_kn
+split: v3
+diffs_run: vectors/caa/2026-10-18_qwen3-32b_full_knr
+papers:
+  groups: [known, notsure]
+grid:
+  method: c1
+  aggregations: [mean, wmean, median, pca]
+  checks: false
