@@ -61,10 +61,13 @@ def compress_jsonl(p: str | Path) -> Path:
     if torn_tail_bytes(p):
         raise ValueError(f"{p} ends in a torn line: a run still being written is never compressed")
     tmp = temp_file_for(gz)
-    with open(p, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
-        for block in iter(lambda: src.read(1 << 20), b""):
-            dst.write(block)
-    os.replace(tmp, gz)
+    try:
+        with open(p, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
+            for block in iter(lambda: src.read(1 << 20), b""):
+                dst.write(block)
+        os.replace(tmp, gz)
+    finally:
+        tmp.unlink(missing_ok=True)                    # a failed write (a full disk) leaves no half file
     p.unlink()
     return gz
 

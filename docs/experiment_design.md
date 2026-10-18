@@ -92,7 +92,7 @@ are built after gap, so wmean is there from the start.
 | Layers | all 64 |
 | Strengths | 1, 2, 4, 6, 8, 16 times the natural norm of the source's mean vector at the layer: every vector is scaled to length 1 first, so the 4 aggregations of a cell are pushed equally hard and differ only in direction (plan v3 6.2; user, 2026-10-18) |
 | Position | p1_and_generated: the last prompt token and every generated token, as in CAA (user, 2026-10-18) |
-| Per cell (layer x strength) | the 4 vectors of the source, plus 19 random directions of the same norm and 1 label-shuffled vector, shared by the 4 vectors (the standard design for several treatments against one control, Dunnett 1955; 19 random directions so that a vector ranked above all of them has p = 1/20 = 0.05) |
+| Per cell (layer x strength) | the 4 vectors of the source, plus 19 random directions of the same norm and 1 label-shuffled vector, shared by the 4 vectors (the standard design for several treatments against one control, Dunnett 1955; a vector ranked above all 20 controls of its cell has p = 1/21, below 0.05) |
 | Papers | every tune paper (about 1,830) |
 | Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline, in the same job at the same batch size |
 | Batch | 64 answers per forward pass (the pilot used 16; 64 fits an A100 80GB by estimate: model 65.5 GB, KV cache about 3.3 GB) |

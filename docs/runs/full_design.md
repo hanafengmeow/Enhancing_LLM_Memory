@@ -47,12 +47,14 @@ shuffled in manifest.csv, `diffs_run` of the two CPU runs.
 ## 5. steering on tune (Step 5), first known + notsure + recalled
 
 ```bash
-scripts/cluster/submit.sh --gpu a100 --shards 4 --chain 150 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<date>_qwen3-32b_full_knr --tag full_knr
+scripts/cluster/submit.sh --gpu a100 --shards 4 --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<date>_qwen3-32b_full_knr --tag full_knr
 ```
 
-About 3,750 GPU hours at the pilot's speed (batch 16; batch 64 should be faster): with 4 cards at once, weeks. Each
-shard is a chain of 8-hour tasks that resume it (150 is a cap: the waiting tasks are cancelled when the shard is
-complete); the merge (CPU, partition short) waits for every task. A complete shard compresses its answers
+About 3,750 GPU hours at the pilot's speed (batch 16; batch 64 should be faster): partition gpu runs 4 jobs of a user
+at once and takes 8 submitted (QOS gpu, checked 2026-10-18), so at that speed about 39 days a source. Each submission
+is 4 shards x a chain of 2 tasks; the same command is submitted again when they end (the shards resume; the merge of an
+earlier submission refuses while a shard is not complete, the last one merges). A shard ends without summaries (the
+merge computes them on every paper) and a task with nothing left loads no model. A complete shard compresses its answers
 (answers.jsonl.gz, about 0.5 GB a shard); the merged run's answers stay in the clone (about 2 GB compressed), the
 summaries go to git. Check after the first task of each shard: its log's speed (answers per hour) and memory, and that
 the rows are being written; then once a day: the tasks done per shard.

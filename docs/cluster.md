@@ -221,7 +221,10 @@ scripts/cluster/submit.sh --shards 3 --mail --name v3-measure scripts/filter/run
 ```
 
 If one shard fails (a Python error, or killed at its time limit), the merge job never starts (Slurm removes it:
-`--kill-on-invalid-dep`), and the other shards still finish and publish their folders. Fix the cause, then
+`--kill-on-invalid-dep`; with `--chain` the merge waits with `afterany`, so it starts and refuses: "shard K of N is not
+complete"), and the other shards still finish and publish their folders. Partition gpu takes at most 8 submitted jobs
+per user (every chain task counts; env.sh `ELM_GPU_MAX_SUBMIT`): submit.sh refuses more, and a submission whose sbatch
+fails half-way cancels what it had already submitted. Fix the cause, then
 submit the whole command again on the same day: the complete shards are reported and left alone, the failed
 one continues, and a new merge job follows. On a later day, run the stage's script by hand with `--run-dir` and
 `--shard K/N` for the missing shard, then `--run-dir <merged folder> --merge-shards N`.

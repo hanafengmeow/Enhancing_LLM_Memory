@@ -230,6 +230,25 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
     return summary, kept
 
 
+def finish_shard(run_dir: str | Path, mode: str, groups: dict[str, str]) -> dict:
+    """One shard of a sharded run whose rows are all written (common/shards.py): the run card at status complete with
+    its papers and settings, a short README, and the rows file compressed; no summaries, which the merge computes on
+    every paper (a shard of the full design would spend many minutes of an idle GPU on them)."""
+    run_dir = Path(run_dir)
+    n_settings = len(load_grid(run_dir)) - 1
+    counts = {g: sum(x == g for x in groups.values()) for g in sorted(set(groups.values()))}
+    one_line = f"{mode} shard: {n_settings} settings on {len(groups)} papers ({counts}) written; the summaries are the merged run's"
+    card = runs.write_run_card(run_dir, status=runs.COMPLETE, n_papers=len(groups), n_papers_by_group=counts, n_settings=n_settings,
+                               mode=mode, one_line_result=one_line, result_sentences=[one_line])
+    (run_dir / "README.md").write_text("\n".join([f"# Run `{card['run_id']}` -- one shard of a steer run", "", one_line, "",
+                                                  f"Rows: `{ROW_FILES[mode]}` (compressed once complete). Settings and upstream runs: `run.json`;",
+                                                  "the summaries, kept settings and README of the whole run: the merged run (common/shard_merge.py).",
+                                                  "", *code_changes_lines(card)]), encoding="utf-8")
+    if mode != SCORE and (run_dir / ROW_FILES[mode]).exists():
+        compress_jsonl(run_dir / ROW_FILES[mode])
+    return card
+
+
 def _write_readme(run_dir: Path, card: dict, mode: str, summary: pd.DataFrame, signs: pd.DataFrame, metric: str,
                   cut_offs: pd.DataFrame | None) -> None:
     top = summary[summary["metric"] == metric].sort_values(["z_cell", "effect"], ascending=False).head(20)
@@ -255,3 +274,14 @@ def _write_readme(run_dir: Path, card: dict, mode: str, summary: pd.DataFrame, s
                   base.round(3).to_string() if len(base) else "(no baseline answer)", "```", ""]
     lines += code_changes_lines(card)
     (run_dir / "README.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+def finish(run_dir: Path, mode: str, rule: dict, groups: dict[str, str], sizes: dict[str, int], shard) -> Path:
+    """A run whose rows are all written: the summaries (report.summarize), or for one shard of a sharded run only its
+    card and its compressed rows (report.finish_shard): the merge summarizes every paper, and a shard of the full
+    design would hold an idle GPU for many minutes on summaries nobody reads."""
+    if shard:
+        finish_shard(run_dir, mode, groups)
+    else:
+        summarize(run_dir, mode, rule, groups, sizes)
+    return run_dir

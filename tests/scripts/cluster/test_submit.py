@@ -175,6 +175,22 @@ def test_shards_that_are_chains_wait_for_every_task_before_the_merge(cluster):
     assert "--dependency=afterok:dry:dry" in one.stdout and "--array" not in one.stdout       # without --chain: as before
 
 
+def test_more_gpu_tasks_than_the_qos_allows_are_refused_and_a_failed_sbatch_cancels_the_rest(cluster):
+    """Partition gpu's QOS takes 8 submitted jobs per user, every chain task counted (env.sh ELM_GPU_MAX_SUBMIT): 4
+    shards x 3 tasks are refused before anything is submitted; when sbatch fails half-way (another limit), the jobs
+    already submitted are cancelled, so no shard runs without its merge."""
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "4", "--chain", "3", STAGE, "complete", "0")
+    assert p.returncode == 2 and "exceed partition gpu's limit of 8" in p.stderr and cluster.calls() == []
+    assert cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "4", "--chain", "2", STAGE, "complete", "0").returncode == 0
+    stub = cluster.root / "bin" / "sbatch"                # the third sbatch call fails
+    stub.write_text('#!/bin/sh\necho "sbatch $*" >> "$STUB_LOG"\nn=$(grep -c "^sbatch" "$STUB_LOG")\n'
+                    '[ "$n" -lt 3 ] || { echo "sbatch: error: QOSMaxSubmitJobPerUserLimit" >&2; exit 1; }\n'
+                    'echo "Submitted batch job $((4242 + n))"\n', encoding="utf-8")
+    p = cluster.run("scripts/cluster/submit.sh", "--no-sync", "--shards", "3", STAGE, "complete", "0")
+    assert p.returncode == 1 and "cancelled the jobs already submitted: 4243 4244" in p.stderr
+    assert any(c.startswith("scancel 4243 4244") for c in cluster.calls())
+
+
 def test_shards_refusals(cluster):
     for args, msg in ((["--shards", "1"], "needs a number >= 2"), (["--shards", "x"], "needs a number >= 2")):
         p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, STAGE, "complete", "0")

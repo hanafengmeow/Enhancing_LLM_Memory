@@ -5,7 +5,7 @@ of their own build papers from it and need no model.
 
 Refused before anything is read (``source_of``): a diffs run that is not complete, or was made with another
 model, method, split, negatives rule, seed or state position, since its differences would then not be the ones this
-run's settings describe. The build texts are the diffs run's: its false lists (``records_of``; drawn over its whole
+run's settings describe, or whose differences file is not here (git-ignored: only the clone that computed it has it). The build texts are the diffs run's: its false lists (``records_of``; drawn over its whole
 build set, so a paper shared by two combinations has the same lists and the same difference in both), its typical
 norm, its model identity, and, when the checks run, its tune states. Every build paper of this run must be in it
 (with a difference, or skipped there for want of false lists), else the run is refused.
@@ -39,6 +39,9 @@ def source_of(diffs_run: str, model: str, smoke: bool, settings: dict, recorded_
                                  f"vs this run's { {k: settings.get(k) for k in differ} }): its differences are not this run's")
     if theirs.get("diffs_run"):
         raise runs.UpstreamError(f"diffs run {runs.run_ref(src)} took its differences from {theirs['diffs_run']}: name that run")
+    if not diffs_file(src, settings["method"]).exists():            # git-ignored: only the clone that ran it holds the file
+        raise runs.UpstreamError(f"diffs run {runs.run_ref(src)} has no {diffs_file(src, settings['method']).name} here (the "
+                                 "differences are git-ignored and stay in the clone that computed them): run this where they are")
     return src
 
 

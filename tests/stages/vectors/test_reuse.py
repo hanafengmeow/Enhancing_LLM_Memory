@@ -84,6 +84,11 @@ def test_a_diffs_run_that_does_not_fit_is_refused(combos, monkeypatch):
     with pytest.raises(runs.UpstreamError, match="took its differences from"):              # no chains of diffs runs
         pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(r.dir / "bad4"), split_tag="combo", grid=NO_CHECKS,
                              diffs_run=str(reused))
+    diffs_file(known_only, "c1").rename(known_only / "moved.pt")                      # a clone without the git-ignored file
+    with pytest.raises(runs.UpstreamError, match="has no diffs_c1.pt here"):
+        pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(r.dir / "bad5"), split_tag="combo", grid=NO_CHECKS,
+                             diffs_run=str(known_only))
+    assert not (r.dir / "bad5").exists()                                              # refused before the folder is made
     with pytest.raises(runs.UpstreamError, match="kept the states of 0 tune papers"):
         pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(r.dir / "bad3"), split_tag="combo", grid=POOL_GRID,
                              diffs_run=str(big))

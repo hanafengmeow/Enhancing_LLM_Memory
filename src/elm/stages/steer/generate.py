@@ -9,11 +9,14 @@ name is any true author" from the panel, under the panel's names).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from ...authorship.metrics.panel import CUT_OFF_REASON, PANEL_KEYS, panel
 from ...common.config import ConfigError
+from ...common.files import iter_jsonl_resume
 from ...llm.generation import generate_batch
 from ...llm.hooks import Steer
-from .results import ANSWER_TEXT_KEYS, BASELINE, FIRST_NAME_METRICS, RERUN_KEYS, RERUN_SUFFIX
+from .results import ANSWER_TEXT_KEYS, BASELINE, FIRST_NAME_METRICS, RERUN_KEYS, RERUN_SUFFIX, ROW_FILES
 from .settings import Directions, Setting
 
 NAME_END = (";", "\n")
@@ -93,3 +96,11 @@ def first_name_rows(model, tokenizer, papers: list[dict], prompts: list[str], se
         rows.append({"paper_id": p["paper_id"], "setting_id": setting_id, "first_name": name,
                      **{m: scored[m] for m in FIRST_NAME_METRICS}, "batch_id": f"{setting_id}:{i // batch_size}"})
     return rows
+
+
+def written_pairs(run_dir: Path, mode: str) -> set[tuple[str, str]]:
+    """The (paper, setting) pairs of a generate mode's rows file (a torn last line cut off, its row redone); one string
+    per id, so the set of a shard of the full design (about 4 million pairs) stays small."""
+    ids: dict[str, str] = {}
+    return {(ids.setdefault(r["paper_id"], r["paper_id"]), ids.setdefault(r["setting_id"], r["setting_id"]))
+            for r in iter_jsonl_resume(Path(run_dir) / ROW_FILES[mode], repair=True)}

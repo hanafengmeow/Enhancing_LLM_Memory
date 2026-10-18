@@ -253,8 +253,9 @@ def pooled_summary(papers: pd.DataFrame, notsure: set[str]) -> dict:
     """The papers behind the pooled "push every paper, no oracle" result (plan v3 section 8: the group ``all`` of
     groups.csv and tests.csv, every paper a run steered, whatever its label): per steer run, the papers per group
     and how many of the label run's notsure papers (``notsure``: uncertain under the split's rule, a = 2) it
-    steered; and how many notsure papers the label run holds. The split gives notsure papers no part, so no
-    steer run steers them today: the run says so, instead of a pooled result that silently leaves them out."""
+    steered; and how many notsure papers the label run holds. A split before 2026-10-18 gives notsure papers no part,
+    so a steer run on it steers none: the run says so, instead of a pooled result that silently leaves them out; split
+    v3 splits them (split.group_fractions) and the full design steers them."""
     by_run = {}
     for run, part in papers.drop_duplicates(["run", "paper_id"]).groupby("run", sort=False):
         groups = part["group"].fillna("none").value_counts()

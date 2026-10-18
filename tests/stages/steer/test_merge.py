@@ -52,6 +52,7 @@ def test_two_shards_merged_equal_the_unsharded_run(patched, toy, five_papers, mo
         assert card["status"] == "complete" and card["shard"] == {"k": k, "n": 2} == card["settings"]["shard"]
         assert set(load_rows(d, mode)["paper_id"]) == {p["paper_id"] for p in take_shard(chosen, (k, 2))}
         assert card["n_papers"] == len(take_shard(chosen, (k, 2)))
+        assert not (d / summary_file(mode)).exists() and not (d / KEPT_FILE).exists()   # a shard: the merge summarizes
     import elm.llm.loading
     monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("the merge must not load the model"))
     assert steer(toy, mode, shard_dir(out, 1, 2), shard=(1, 2)) == shard_dir(out, 1, 2)   # submitted again: nothing to do, no model
@@ -107,3 +108,17 @@ def test_a_run_recorded_with_the_old_group_names_is_the_same_run(patched, toy):
     with pytest.raises(runs.RunConfigError, match="papers"):
         pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(out), split_tag="toy",
                            papers={"parts": PAPERS["parts"], "groups": ["known"]}, grid={**GRID, "keep": {"metric": "margin_all", "top_settings": 1}})
+
+
+
+def test_a_chain_task_with_every_row_written_loads_no_model(patched, toy, monkeypatch):
+    """A task killed after its last row but before its run card said complete: the next task of the chain finds every
+    (paper, setting) written, loads no model and only finishes the run (summaries, or for a shard its card)."""
+    import elm.llm.loading
+    d = steer(toy, "first_name", toy.dir / "chain" / NAME)
+    card = runs.read_run_card(d)
+    runs.write_run_card(d, status=runs.STARTED)                                     # as if killed before the end
+    assert runs.read_run_card(d)["status"] == "started" and card["status"] == "complete"
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("nothing is left: no model"))
+    assert steer(toy, "first_name", d) == d and runs.read_run_card(d)["status"] == "complete"
+    assert (d / summary_file("first_name")).exists()

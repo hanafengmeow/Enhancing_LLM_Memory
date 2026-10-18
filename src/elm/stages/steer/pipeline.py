@@ -37,7 +37,7 @@ from tqdm import tqdm
 from ...authorship.questions.open import open_messages
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config, model_spec
-from ...common.files import iter_jsonl_resume, jsonl_line, sha256_file
+from ...common.files import jsonl_line, sha256_file
 from ...common.shards import SHARD_FIELD, plain_name, shard_card, shard_of_name, shard_tag, take_shard
 from ...llm.chat import render_chat
 from ..evaluate.results import load_prereg
@@ -47,7 +47,8 @@ from ..prepare.results import load_candidates
 from ..split.results import TEST, TUNE, papers_of, require_split, split_file
 from .generate import answer_rows, first_name_rows, rerun_budget
 from .keep import TOP, check_keep, keep_rule, keep_settings
-from .report import summarize
+from .generate import written_pairs
+from .report import finish
 from .results import (ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, load_kept_settings,
                       load_summary, load_vectors_runs)
 from .score import score_paper
@@ -149,11 +150,11 @@ def check_test_part(parts, grid: dict, prereg: str | Path | None, split_sha: str
 def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict], settings: list[Setting],
                  directions: Directions | None, batch_size: int, max_new_tokens: int | None = None,
                  candidates: dict[str, dict] | None = None, own_names: dict[str, str] | None = None,
-                 rerun_cut_off: int | None = None) -> int:
+                 rerun_cut_off: int | None = None, done: set | None = None) -> int:
     """Run every (paper, setting) not yet written and append the rows (score mode: the shards of
     scores/, then their index; the other modes: the mode's rows file). ``rerun_cut_off`` (answers mode):
-    the papers cut at max_new_tokens are generated again with that budget (generate.answer_rows).
-    Returns the rows written."""
+    the papers cut at max_new_tokens are generated again with that budget (generate.answer_rows). ``done``: the
+    (paper, setting) pairs already written (``written_pairs``; read here when not given). Returns the rows written."""
     prompts = {p["paper_id"]: render_chat(tokenizer, open_messages(p["title"], p["year"])) for p in papers}
     n = 0
     if mode == SCORE:
@@ -175,7 +176,7 @@ def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict],
         store.write_index()
         return n
     out = run_dir / ROW_FILES[mode]
-    done = {(r["paper_id"], r["setting_id"]) for r in iter_jsonl_resume(out, repair=True)}
+    done = written_pairs(run_dir, mode) if done is None else done
     for s in tqdm([None, *settings], desc=mode):
         sid = s.setting_id if s else BASELINE
         todo = [p for p in papers if (p["paper_id"], sid) not in done]
@@ -272,6 +273,11 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     where = f"shard {shard[0]} of {shard[1]}: " if shard else ""
     print(f"[steer] mode {mode}: {where}{len(settings)} settings ({sum(not s.is_control for s in settings)} real) x {len(chosen)} papers "
           f"-> {len(settings) * len(chosen)} measurements, plus the baseline")
+    groups, sizes = {p["paper_id"]: p["group"] for p in chosen}, {p["paper_id"]: len(p["authors"]) for p in chosen}
+    done = written_pairs(run_dir, mode) if mode != SCORE and runs.read_run_card(run_dir) else None   # a chain's later task
+    if done is not None and len(done) >= (len(settings) + 1) * len(chosen):                     # nothing left for the model
+        print(f"[steer] every (paper, setting) of {runs.run_ref(run_dir)} is written: no model is loaded")
+        return finish(run_dir, mode, rule, groups, sizes, shard)
 
     print(f"loading {hf_id} ...")
     m, tokenizer = load_model(hf_id)
@@ -288,7 +294,6 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
 
     max_new = int(scfg["max_new_tokens_first_name"]) if mode == FIRST_NAME else int(cfg["model"]["max_new_tokens"])
     n = run_settings(m, tokenizer, run_dir, mode, chosen, settings, directions, int(grid.get("batch_size", scfg["batch_size"])),
-                     max_new, candidates, own, rerun)
-    summarize(run_dir, mode, rule, {p["paper_id"]: p["group"] for p in chosen}, {p["paper_id"]: len(p["authors"]) for p in chosen})
+                     max_new, candidates, own, rerun, done=done)
     print(f"done ({n} new rows) -> {run_dir}")
-    return run_dir
+    return finish(run_dir, mode, rule, groups, sizes, shard)

@@ -96,6 +96,10 @@ PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
 export ELM_PROJECT="$PROJECT"
 source "$PROJECT/scripts/cluster/env.sh"
 mkdir -p "$ELM_LOGS"
+if [ "$GPU" != none ]; then          # every task of a chain is a job for the QOS limit (env.sh ELM_GPU_MAX_SUBMIT)
+  N_TASKS=$(( (SHARDS >= 2 ? SHARDS : 1) * CHAIN ))
+  [ "$N_TASKS" -le "$ELM_GPU_MAX_SUBMIT" ] || { echo "submit.sh: $N_TASKS GPU tasks (shards x chain) exceed partition gpu's limit of $ELM_GPU_MAX_SUBMIT submitted jobs per user (env.sh ELM_GPU_MAX_SUBMIT): fewer shards or a shorter chain, and submit the rest when they end" >&2; exit 2; }
+fi
 [ -n "$NAME" ] || NAME=$(echo "$SCRIPT" | sed -E 's#^(\./)?scripts/##; s#\.py$##; s#/#_#g')
 
 CHANGED=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)   # .nfs* = a file NFS keeps after a delete, not code
@@ -157,6 +161,13 @@ GPU_JOB=(--partition="$PARTITION" "${GPU_ARGS[@]}" --time="$HOURS:00:00")
 GPU_JOB+=("${COMMON[@]}" --export="$EXPORT,ELM_GPU=$GPU")
 
 # submit CMD...: run it, or print it with --dry-run; the job id Slurm answers goes to JOB_ID ("dry" without one).
+# A failed sbatch after others went through cancels those (a sharded run without its merge, or half its shards,
+# would run on unseen): nothing of a refused submission stays queued.
+SUBMITTED=()
+undo() {
+  [ "${#SUBMITTED[@]}" -eq 0 ] || { scancel "${SUBMITTED[@]}" || true; echo "submit.sh: cancelled the jobs already submitted: ${SUBMITTED[*]}" >&2; }
+  exit 1
+}
 submit() {
   if [ "$DRY" = 1 ]; then
     local shown
@@ -164,10 +175,11 @@ submit() {
     echo "${shown% }"
     JOB_ID=dry
   else
-    OUT=$("$@") || { echo "submit.sh: sbatch failed (above)" >&2; exit 1; }
+    OUT=$("$@") || { echo "submit.sh: sbatch failed (above)" >&2; undo; }
     echo "$OUT"
     JOB_ID=$(echo "$OUT" | sed -nE 's/.*Submitted batch job ([0-9]+).*/\1/p')
-    [ -n "$JOB_ID" ] || { echo "submit.sh: sbatch gave no job id: $OUT" >&2; exit 1; }
+    [ -n "$JOB_ID" ] || { echo "submit.sh: sbatch gave no job id: $OUT" >&2; undo; }
+    SUBMITTED+=("$JOB_ID")
   fi
 }
 

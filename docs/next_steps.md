@@ -16,6 +16,14 @@ Coded on 2026-10-18 (for 1-3): the split's per-group fractions; vectors from cho
 another run's differences; streamed cut-off table and merge; compressed answers; shards that are chains; the configs
 vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pass.
 
+## Known limits of the code (from the review of 2026-10-18)
+- evaluate loads every row of a steer run into memory (load_answers): fine for the test run (a few settings); a full
+  tune run (about 17 million rows) needs a streamed evaluate first, per setting.
+- Partition gpu takes 8 submitted jobs per user, so a full steer run is submitted again by hand every 2 tasks; a chain
+  that resubmits itself would remove that.
+- The 22 `_rerun` columns are null when re-runs are off and make 44% of an answer row (measured): leaving them out
+  would halve the plain size (compression already makes it 12 times smaller).
+
 ## Ideas not in the design yet
 - Vectors per citation bin group (0-32, 33-512, 513+): maybe later. At layers 24+ the pilot's low- and mid-bin
   vectors were nearly the same (cosine 0.993-1.000, analysis plan E4); at layer 16 not (0.15-0.81).

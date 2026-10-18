@@ -168,3 +168,18 @@ def test_shards_in_order_merge_as_streams_and_out_of_order_ones_are_sorted(tmp_d
     compress_jsonl(dirs2[0] / ROWS)
     merge_shards(toy_spec(), out2, 3)
     assert (out2 / ROWS).read_bytes() == want
+    # every shard compressed (a steer run's shards): the merged file is written compressed, no plain copy on disk
+    import gzip
+    out3 = tmp_dir / "2026-10-16_m_gz"
+    for d in three_shards(out3):
+        compress_jsonl(d / ROWS)
+    spec = toy_spec()
+    spec.row_files = lambda d: [ROWS] if (d / ROWS).exists() or (d / (ROWS + ".gz")).exists() else []
+
+    def summarize(d):                                   # the toy summary reads the merged rows in either form
+        from elm.common.files import iter_lines
+        runs.write_run_card(d, n_papers=sum(1 for _ in iter_lines(d / ROWS)), status=runs.COMPLETE)
+    spec.summarize = summarize
+    merge_shards(spec, out3, 3)
+    assert not (out3 / ROWS).exists() and gzip.decompress((out3 / (ROWS + ".gz")).read_bytes()) == want
+    assert not list(out3.glob(".*tmp*"))

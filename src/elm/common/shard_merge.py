@@ -14,6 +14,7 @@ too: a file of tens of GB never sits in memory; a shard out of order is sorted i
 
 from __future__ import annotations
 
+import gzip
 import heapq
 import json
 import os
@@ -21,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .files import iter_lines, stored_path, temp_file_for, torn_tail_bytes
+from .files import GZ_SUFFIX, compressed_path, iter_lines, stored_path, temp_file_for, torn_tail_bytes
 from .provenance import SEGMENT_KEYS, output_changes
 from .runs import COMPLETE, STARTED, RunConfigError, check_not_finished, read_run_card, run_ref, settings_diff, write_run_card
 from .shards import SHARD_FIELD, SHARDS_FIELD, shard_dir, shard_of_card, shard_of_name
@@ -175,18 +176,24 @@ def check_file(spec: MergeSpec, name: str, dirs: list[Path]) -> bool:
 def write_merged(spec: MergeSpec, name: str, dirs: list[Path], out_dir: Path, in_order: bool = False) -> int:
     """One row file (checked by ``check_file``): every shard's lines in the order of ``spec.order_key`` (stable: shard,
     then line), verbatim. With ``in_order`` (every shard already sorted, the normal case) the shards are merged as
-    streams; else they are read whole and sorted. Returns the rows written."""
+    streams; else they are read whole and sorted. When every shard's file is compressed (a steer shard, compressed
+    once complete) the merged file is written compressed too (``<name>.gz``), so no plain copy of tens of GB is ever
+    on disk; a failed write leaves no temporary file. Returns the rows written."""
     streams = [_keyed(spec, name, k, d) for k, d in enumerate(dirs, 1)]
     merged = heapq.merge(*streams, key=lambda t: t[:3]) if in_order else sorted((t for s in streams for t in s), key=lambda t: t[:3])
-    target = out_dir / name
+    stored = [stored_path(d / name) for d in dirs if _has(d, name)]
+    target = compressed_path(out_dir / name) if stored and all(s.name.endswith(GZ_SUFFIX) for s in stored) else out_dir / name
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = temp_file_for(target)
     n = 0
-    with open(tmp, "wb") as f:
-        for _, _, _, line in merged:
-            f.write(line)
-            n += 1
-    os.replace(tmp, target)
+    try:
+        with (gzip.open(tmp, "wb", compresslevel=6) if target.name.endswith(GZ_SUFFIX) else open(tmp, "wb")) as f:
+            for _, _, _, line in merged:
+                f.write(line)
+                n += 1
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
     return n
 
 
