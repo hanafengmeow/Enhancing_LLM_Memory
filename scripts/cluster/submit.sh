@@ -1,7 +1,7 @@
 #!/bin/bash
 # Submit a GPU job on Explorer (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
-#   scripts/cluster/submit.sh [--hours H] [--chain N | --shards N | --checks-job] [--gpu h200|a100] [--mem SIZE] [--name NAME]
-#                             [--mail] [--no-sync] [--dry-run] <script.py> [args]
+#   scripts/cluster/submit.sh [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu h200|a100] [--mem SIZE]
+#                             [--name NAME] [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #
 #   --hours H    time limit of each job, whole hours from 1 to 8 (default 8, the maximum of partition gpu)
 #   --chain N    a serial job array of N tasks (--array=1-N%1): each task starts when the one
@@ -17,6 +17,15 @@
 #                (afterany: a chain's waiting tasks are cancelled once its run is complete; the merge itself refuses
 #                shards that are not complete). Logs: <name>_shard<K>_<jobid>.log (chains: <name>_shard<K>_<arrayid>_<task>.log)
 #                and <name>_merge_<jobid>.log
+#   --pack       with --shards N (N up to env.sh's ELM_GPU_MAX_GPUS, 4): ONE GPU job with N GPUs (--gres=gpu:<G>:N)
+#                instead of N jobs, because Research Computing's epilog kills every process of ours on a node when one
+#                of our jobs there ends (docs/cluster.md d): a shard ending in its own job killed the shards next to
+#                it. submit.sh passes N as ELM_PACK=N and the command without --shard; job.sh starts it N times at
+#                once, each with --shard K/N on the K-th GPU the job sees (CUDA_VISIBLE_DEVICES), its output in
+#                <name>_shard<K>_<jobid>.log (a chain: <name>_shard<K>_<arrayid>_<task>.log), waits for all, and
+#                decides the chain and the publish once from the N exit statuses (job.sh). With --chain M it is one
+#                job array of M tasks, each resuming all N shard runs: M jobs for partition gpu's limit, not N x M.
+#                RAM: --mem, else N x job.sh's 48G; CPUs: N x job.sh's 4. The merge job as for --shards
 #   --checks-job the vectors stage in two jobs: the GPU job runs the command with --no-checks (differences, states,
 #                vectors, typical norm; run.json partial) and a CPU job on partition short (2 h, 4 CPUs, 16 GB) waits
 #                for it (afterok) and runs the same command with --checks-only (the checks and the README, no
@@ -46,14 +55,16 @@
 # share the submission date as their run date, so they write into the same run folder. Logs:
 # ~/elm_logs/<name>_<jobid>.log (job arrays: <name>_<arrayid>_<task>.log).
 set -eo pipefail
-usage() { sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; }   # the comment lines above
+unset ELM_PACK      # only a packed job's --export sets it (below): a stray one in the login shell never reaches a job
 
-HOURS=8; CHAIN=1; SHARDS=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1
+HOURS=8; CHAIN=1; SHARDS=0; PACK=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours) HOURS="$2"; shift 2 ;;
     --chain) CHAIN="$2"; shift 2 ;;
     --shards) SHARDS="$2"; shift 2 ;;
+    --pack) PACK=1; shift ;;
     --checks-job) CHECKS=1; shift ;;
     --gpu) GPU="$2"; shift 2 ;;
     --mem) MEM="$2"; shift 2 ;;
@@ -72,14 +83,17 @@ SCRIPT="$1"; shift
 [[ "$CHAIN" =~ ^[0-9]+$ ]] && [ "$CHAIN" -ge 1 ] || { echo "submit.sh: --chain needs a number >= 1, got $CHAIN" >&2; exit 2; }
 [[ "$SHARDS" =~ ^[0-9]+$ ]] && { [ "$SHARDS" -eq 0 ] || [ "$SHARDS" -ge 2 ]; } || { echo "submit.sh: --shards needs a number >= 2, got $SHARDS" >&2; exit 2; }
 [ "$CHECKS" -eq 0 ] || [ "$SHARDS" -eq 0 ] || { echo "submit.sh: --checks-job and --shards do not go together: the vectors stage needs every paper in one job" >&2; exit 2; }
+[ "$PACK" -eq 0 ] || [ "$SHARDS" -ge 2 ] || { echo "submit.sh: --pack needs --shards N: it puts the N shards of a run into one job with N GPUs" >&2; exit 2; }
+GPUS=1; [ "$PACK" -eq 0 ] || GPUS=$SHARDS    # GPUs per job: one, or one per shard of a packed job
 [ -z "$MEM" ] || [[ "$MEM" =~ ^[0-9]+[KMGTkmgt]?$ ]] || { echo "submit.sh: --mem needs a size sbatch takes, such as 64G, got $MEM" >&2; exit 2; }
 # Over 8 hours Slurm accepts the job but keeps it pending for ever on partition gpu: refuse it here.
 [ "$HOURS" -le 8 ] || { echo "submit.sh: --hours $HOURS: partition gpu allows at most 8 hours per job; use --chain N for longer work" >&2; exit 2; }
 case "$GPU" in
-  h200) GPU_ARGS=(--gres=gpu:h200:1) ;;
-  a100) GPU_ARGS=(--gres=gpu:a100:1 --constraint=a100@80g) ;;   # the 80 GB A100 only: the 40 GB one cannot hold Qwen3-32B
+  h200) GPU_ARGS=(--gres=gpu:h200:$GPUS) ;;
+  a100) GPU_ARGS=(--gres=gpu:a100:$GPUS --constraint=a100@80g) ;;   # the 80 GB A100 only: the 40 GB one cannot hold Qwen3-32B
   none) GPU_ARGS=(); PARTITION=short
-        [ "$CHECKS" -eq 0 ] || { echo "submit.sh: --checks-job splits a GPU job from its CPU tail; with --gpu none there is no GPU job" >&2; exit 2; } ;;
+        [ "$CHECKS" -eq 0 ] || { echo "submit.sh: --checks-job splits a GPU job from its CPU tail; with --gpu none there is no GPU job" >&2; exit 2; }
+        [ "$PACK" -eq 0 ] || { echo "submit.sh: --pack runs N shards on the N GPUs of one job; with --gpu none there is no GPU" >&2; exit 2; } ;;
   *) echo "submit.sh: --gpu must be h200, a100 or none, got $GPU" >&2; exit 2 ;;
 esac
 for arg in "$@"; do
@@ -97,8 +111,16 @@ export ELM_PROJECT="$PROJECT"
 source "$PROJECT/scripts/cluster/env.sh"
 mkdir -p "$ELM_LOGS"
 if [ "$GPU" != none ]; then          # every task of a chain is a job for the QOS limit (env.sh ELM_GPU_MAX_SUBMIT)
-  N_TASKS=$(( (SHARDS >= 2 ? SHARDS : 1) * CHAIN ))
-  [ "$N_TASKS" -le "$ELM_GPU_MAX_SUBMIT" ] || { echo "submit.sh: $N_TASKS GPU tasks (shards x chain) exceed partition gpu's limit of $ELM_GPU_MAX_SUBMIT submitted jobs per user (env.sh ELM_GPU_MAX_SUBMIT): fewer shards or a shorter chain, and submit the rest when they end" >&2; exit 2; }
+  N_TASKS=$(( (SHARDS >= 2 && PACK == 0 ? SHARDS : 1) * CHAIN ))     # a packed job is one job: its chain's tasks only
+  [ "$N_TASKS" -le "$ELM_GPU_MAX_SUBMIT" ] || { echo "submit.sh: $N_TASKS GPU tasks (shards x chain; a packed job: its chain) exceed partition gpu's limit of $ELM_GPU_MAX_SUBMIT submitted jobs per user (env.sh ELM_GPU_MAX_SUBMIT): fewer shards or a shorter chain, and submit the rest when they end" >&2; exit 2; }
+  [ "$GPUS" -le "$ELM_GPU_MAX_GPUS" ] || { echo "submit.sh: --pack with $SHARDS shards asks for $GPUS GPUs in one job, above partition gpu's limit of $ELM_GPU_MAX_GPUS GPUs per user (env.sh ELM_GPU_MAX_GPUS): Slurm would never start it; use --shards $ELM_GPU_MAX_GPUS or fewer" >&2; exit 2; }
+fi
+if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's own RAM (unless --mem) and CPUs (its #SBATCH lines)
+  JOB_MEM=$(sed -nE 's/^#SBATCH --mem=([0-9]+)G$/\1/p' "$PROJECT/scripts/cluster/job.sh")
+  JOB_CPUS=$(sed -nE 's/^#SBATCH --cpus-per-task=([0-9]+)$/\1/p' "$PROJECT/scripts/cluster/job.sh")
+  [ -n "$JOB_MEM" ] && [ -n "$JOB_CPUS" ] || { echo "submit.sh: cannot read job.sh's #SBATCH --mem=<n>G and --cpus-per-task=<n>" >&2; exit 2; }
+  [ -n "$MEM" ] || MEM="$((SHARDS * JOB_MEM))G"
+  PACK_CPUS=$((SHARDS * JOB_CPUS))
 fi
 [ -n "$NAME" ] || NAME=$(echo "$SCRIPT" | sed -E 's#^(\./)?scripts/##; s#\.py$##; s#/#_#g')
 
@@ -156,9 +178,18 @@ RUN_DATE=$(date +%F)
 EXPORT="ALL,ELM_PROJECT=$PROJECT,ELM_JOBS=$ELM_JOBS,ELM_RUN_DATE=$RUN_DATE,ELM_COMMIT=$COMMIT,ELM_HEAD=$HEAD_COMMIT"
 COMMON=(--job-name="$NAME" --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS")
 [ "$MAIL" = 0 ] || COMMON+=(--mail-type=END,FAIL --mail-user="$USER@northeastern.edu")
+GPU_EXPORT="$EXPORT,ELM_GPU=$GPU"
 GPU_JOB=(--partition="$PARTITION" "${GPU_ARGS[@]}" --time="$HOURS:00:00")
-[ -z "$MEM" ] || GPU_JOB+=(--mem="$MEM")        # else job.sh's own #SBATCH --mem=48G
-GPU_JOB+=("${COMMON[@]}" --export="$EXPORT,ELM_GPU=$GPU")
+[ -z "$MEM" ] || GPU_JOB+=(--mem="$MEM")        # else job.sh's own #SBATCH --mem=48G (a packed job: N x 48G, above)
+[ "$PACK" -eq 0 ] || { GPU_JOB+=(--cpus-per-task="$PACK_CPUS"); GPU_EXPORT+=",ELM_PACK=$SHARDS"; }
+GPU_JOB+=("${COMMON[@]}" --export="$GPU_EXPORT")
+# The options of one GPU job (a single job, a chain, a packed shard job): its log is <name>_<jobid>.log
+ARGS=("${GPU_JOB[@]}")
+if [ "$CHAIN" -gt 1 ]; then
+  ARGS+=(--array="1-$CHAIN%1" --output="$ELM_LOGS/%x_%A_%a.log")
+else
+  ARGS+=(--output="$ELM_LOGS/%x_%j.log")
+fi
 
 # submit CMD...: run it, or print it with --dry-run; the job id Slurm answers goes to JOB_ID ("dry" without one).
 # A failed sbatch after others went through cancels those (a sharded run without its merge, or half its shards,
@@ -184,18 +215,24 @@ submit() {
 }
 
 if [ "$SHARDS" -ge 2 ]; then
-  # N GPU jobs at once (no dependency between them), then the merge: a CPU job on partition short that starts only
-  # when every shard ended well (afterok; a failed shard leaves it pending with an unsatisfiable dependency, which
-  # --kill-on-invalid-dep removes). It runs the same code snapshot commit and publishes the merged run.
+  # N GPU jobs at once (no dependency between them), or with --pack ONE job with N GPUs (ELM_PACK=N: job.sh runs the
+  # N shard commands in it, each with --shard K/N on its own GPU); then the merge: a CPU job on partition short that
+  # starts only when every shard ended well (afterok; a failed shard leaves it pending with an unsatisfiable
+  # dependency, which --kill-on-invalid-dep removes). It runs the same code snapshot commit and publishes the merged run.
   IDS=()
-  for K in $(seq 1 "$SHARDS"); do
-    if [ "$CHAIN" -gt 1 ]; then    # shard K as a chain of CHAIN tasks, one after the other, each resuming the shard run
-      submit sbatch "${GPU_JOB[@]}" --array="1-$CHAIN%1" --output="$ELM_LOGS/${NAME}_shard${K}_%A_%a.log" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --shard "$K/$SHARDS"
-    else
-      submit sbatch "${GPU_JOB[@]}" --output="$ELM_LOGS/${NAME}_shard${K}_%j.log" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --shard "$K/$SHARDS"
-    fi
+  if [ "$PACK" -eq 1 ]; then
+    submit sbatch "${ARGS[@]}" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@"
     IDS+=("$JOB_ID")
-  done
+  else
+    for K in $(seq 1 "$SHARDS"); do
+      if [ "$CHAIN" -gt 1 ]; then    # shard K as a chain of CHAIN tasks, one after the other, each resuming the shard run
+        submit sbatch "${GPU_JOB[@]}" --array="1-$CHAIN%1" --output="$ELM_LOGS/${NAME}_shard${K}_%A_%a.log" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --shard "$K/$SHARDS"
+      else
+        submit sbatch "${GPU_JOB[@]}" --output="$ELM_LOGS/${NAME}_shard${K}_%j.log" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --shard "$K/$SHARDS"
+      fi
+      IDS+=("$JOB_ID")
+    done
+  fi
   # a chain's waiting tasks are cancelled when its run is complete (job.sh), so afterok would never hold for it
   if [ "$CHAIN" -gt 1 ]; then DEP=$(IFS=:; echo "afterany:${IDS[*]}"); else DEP=$(IFS=:; echo "afterok:${IDS[*]}"); fi
   # the merge reads every row several times as a stream (a full-design steer run: about 17 million rows): chains get
@@ -204,16 +241,11 @@ if [ "$SHARDS" -ge 2 ]; then
   submit sbatch --partition=short --time="$MERGE_TIME" --cpus-per-task=2 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
     --dependency="$DEP" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_merge_%j.log" \
     "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --merge-shards "$SHARDS"
-  [ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them ($ELM_LOGS/${NAME}_merge_$JOB_ID.log) | results reach GitHub at the end of each job or with the next submit.sh"
+  [ "$DRY" = 1 ] || [ "$PACK" -eq 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them ($ELM_LOGS/${NAME}_merge_$JOB_ID.log) | results reach GitHub at the end of each job or with the next submit.sh"
+  [ "$DRY" = 1 ] || [ "$PACK" -eq 0 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU x $SHARDS | mem: $MEM | packed shards: ${IDS[*]}, one job$([ "$CHAIN" -gt 1 ] && echo " (a chain of $CHAIN tasks)") running $SHARDS shards at once (log $ELM_LOGS/${NAME}_<jobid>.log, each shard's $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after it ($ELM_LOGS/${NAME}_merge_$JOB_ID.log) | results reach GitHub at the end of each job or with the next submit.sh"
   exit 0
 fi
 
-ARGS=("${GPU_JOB[@]}")
-if [ "$CHAIN" -gt 1 ]; then
-  ARGS+=(--array="1-$CHAIN%1" --output="$ELM_LOGS/%x_%A_%a.log")
-else
-  ARGS+=(--output="$ELM_LOGS/%x_%j.log")
-fi
 if [ "$CHECKS" -eq 1 ]; then
   # The GPU job stops before the checks; the CPU job (partition short, no GPU) waits for it to end well (afterok: a
   # chain's last task) and finishes the run from the same code snapshot commit. A later task of a chain finds nothing

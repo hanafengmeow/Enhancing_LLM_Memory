@@ -191,6 +191,40 @@ def test_more_gpu_tasks_than_the_qos_allows_are_refused_and_a_failed_sbatch_canc
     assert any(c.startswith("scancel 4243 4244") for c in cluster.calls())
 
 
+def test_pack_submits_one_job_with_n_gpus_and_the_merge(cluster):
+    """--shards 4 --pack: ONE job with 4 GPUs (job.sh runs the 4 shard commands in it: ELM_PACK=4) instead of 4 jobs, as
+    a shard ending in a job of its own let Research Computing's epilog kill the shards next to it; RAM and CPUs are 4 x
+    job.sh's 48G and 4; the merge as for --shards. With --chain 8 it is one array: 8 jobs of the QOS limit, not 32."""
+    dry = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "4", "--pack", "--gpu", "a100", STAGE, "complete", "0")
+    assert dry.returncode == 0, dry.stdout + dry.stderr
+    gpu, merge = [ln for ln in dry.stdout.splitlines() if ln.startswith("sbatch ")]
+    assert "--gres=gpu:a100:4 --constraint=a100@80g --time=8:00:00 --mem=192G --cpus-per-task=16 " in gpu
+    assert "ELM_PACK=4" in gpu and f"--output={cluster.logs}/%x_%j.log" in gpu and gpu.endswith(f"job.sh {STAGE} complete 0")
+    assert "--dependency=afterok:dry " in merge and "ELM_PACK" not in merge and merge.endswith("complete 0 --merge-shards 4")
+    chain = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "4", "--pack", "--chain", "8", "--mem", "300G", STAGE, "complete", "0")
+    gpu, merge = [ln for ln in chain.stdout.splitlines() if ln.startswith("sbatch ")]
+    assert "--gres=gpu:h200:4 " in gpu and "--mem=300G --cpus-per-task=16 " in gpu and "--array=1-8%1" in gpu
+    assert f"--output={cluster.logs}/%x_%A_%a.log" in gpu and "--dependency=afterany:dry " in merge
+    stub = cluster.root / "bin" / "sbatch"          # submitted for real; the stand-in records the ELM_PACK a job inherits
+    stub.write_text('#!/bin/sh\necho "sbatch ELM_PACK=${ELM_PACK:-none} $*" >> "$STUB_LOG"\necho "Submitted batch job 4243"\n', encoding="utf-8")
+    cluster.env["ELM_PACK"] = "4"                    # a stray one in the login shell (--export=ALL) reaches no job
+    p = cluster.run("scripts/cluster/submit.sh", "--no-sync", "--shards", "2", "--pack", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    gpu, merge = cluster.calls()
+    assert gpu.startswith("sbatch ELM_PACK=none --partition=gpu --gres=gpu:h200:2 ") and ",ELM_PACK=2 " in gpu
+    assert merge.startswith("sbatch ELM_PACK=none --partition=short") and "--dependency=afterok:4243 " in merge
+    assert "packed shards: 4243, one job running 2 shards at once" in p.stdout
+
+
+def test_pack_refusals(cluster):
+    for args, msg in ((["--pack"], "--pack needs --shards N"), (["--shards", "5", "--pack"], "limit of 4 GPUs per user"),
+                      (["--shards", "2", "--pack", "--gpu", "none"], "with --gpu none there is no GPU"),
+                      (["--shards", "2", "--pack", "--checks-job"], "do not go together"),
+                      (["--shards", "4", "--pack", "--chain", "9"], "limit of 8 submitted jobs")):
+        p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, STAGE, "complete", "0")
+        assert p.returncode == 2 and msg in p.stderr and cluster.calls() == []
+
+
 def test_shards_refusals(cluster):
     for args, msg in ((["--shards", "1"], "needs a number >= 2"), (["--shards", "x"], "needs a number >= 2")):
         p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, STAGE, "complete", "0")

@@ -11,7 +11,9 @@
 # In a job array (submit.sh --chain N) every task runs the same command and resumes the same run; the waiting
 # tasks are cancelled when the command ends and every run of the chain is complete, or when it fails with an error.
 # The partition, the GPU (--gres) and the time come from submit.sh's sbatch options: the merge job of a sharded
-# run (submit.sh --shards N) runs this same file on partition short without a GPU.
+# run (submit.sh --shards N) runs this same file on partition short without a GPU. A packed shard job (submit.sh
+# --shards N --pack, ELM_PACK=N) runs the command N times at once in this one job, with --shard K/N on its K-th GPU,
+# and decides the chain and the publish once from the N exit statuses (run_pack below).
 #SBATCH -p gpu
 #SBATCH -A cs7980.202710
 #SBATCH --time=08:00:00
@@ -33,6 +35,19 @@ for v in ELM_COMMIT ELM_HEAD ELM_JOBS; do
   [ -n "${!v:-}" ] || stop "$v is not set: submit jobs with scripts/cluster/submit.sh"
 done
 git -C "$ELM_PROJECT" cat-file -e "${ELM_HEAD}^{commit}" 2>/dev/null || stop "commit $ELM_HEAD is not in $ELM_PROJECT"
+# A packed shard job needs its N GPUs before anything starts: the GPUs Slurm gave the job (CUDA_VISIBLE_DEVICES,
+# 0,...,N-1 when the job is confined to its cards; else nvidia-smi's list). Shard K gets the K-th. Fewer than N: STOP
+# (no snapshot made, nothing run or cancelled; each waiting task of a chain stops the same way within seconds).
+PACK=${ELM_PACK:-}; GPUS=()
+if [ -n "$PACK" ]; then
+  [[ "$PACK" =~ ^[0-9]+$ ]] && [ "$PACK" -ge 2 ] || stop "ELM_PACK=$PACK: a packed job runs N >= 2 shards (submit.sh --shards N --pack)"
+  if [ -n "${CUDA_VISIBLE_DEVICES:-}" ]; then
+    IFS=, read -r -a GPUS <<< "$CUDA_VISIBLE_DEVICES"
+  else
+    GPUS=($(nvidia-smi --query-gpu=index --format=csv,noheader 2>/dev/null || true))
+  fi
+  [ "${#GPUS[@]}" -ge "$PACK" ] || stop "a packed job of $PACK shards needs $PACK GPUs and sees ${#GPUS[@]} (CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset}): submit it with submit.sh --shards $PACK --pack, which asks for $PACK"
+fi
 
 # The snapshot: one per job, or per chain (a job array's id), so every task of a chain runs the same code.
 SNAP="$ELM_JOBS/${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-local}}"
@@ -58,6 +73,7 @@ export ELM_DATA_ROOT="$ELM_PROJECT"   # common/config.data_root(): every run fol
 export HF_HUB_OFFLINE=1          # a job never downloads: a missing model stops at once (download_models.sh)
 echo "python: $(command -v python) | run date: ${ELM_RUN_DATE:-today} | code: ${ELM_COMMIT:-?} | gpu asked: ${ELM_GPU:-h200} | command: python $*"
 echo "code snapshot: $SNAP at ${ELM_HEAD:0:7}, $SNAP_HOW | results: $ELM_DATA_ROOT/data"
+[ -z "$PACK" ] || echo "packed shard job: $PACK shards at once, the command with --shard K/$PACK on the K-th of the job's GPUs (${GPUS[*]})"
 
 [ -x "$ELM_ENV/bin/python" ] || stop "no environment at $ELM_ENV: sbatch scripts/cluster/setup_env.sh (docs/cluster.md b)"
 [ "$(command -v python)" = "$ELM_ENV/bin/python" ] || stop "python is $(command -v python), expected $ELM_ENV/bin/python"
@@ -81,7 +97,8 @@ CHANGED=$(git status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep
 export ELM_JOB_RUNS="$ELM_LOGS/runs_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-local}}.txt"   # filled by runs.write_run_card
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
 
-# The command's exit status decides what happens to the tasks still waiting in a chain (submit.sh --chain):
+# The command's exit status (a packed job: the one status run_pack forms from its N) decides what happens to the
+# tasks still waiting in a chain (submit.sh --chain):
 #   0        it ended normally. If every run the chain wrote is complete (run.json status), nothing is left to
 #            resume: the waiting tasks are cancelled. If one ended partial or started, they continue it.
 #   143/137  python was killed (SIGTERM or SIGKILL: the time limit, scancel, the memory limit): the next task
@@ -99,8 +116,43 @@ LAST_TASK=1                      # a single job, or the last task of an array: n
 if [ -n "${SLURM_ARRAY_JOB_ID:-}" ] && [ -n "${SLURM_ARRAY_TASK_MAX:-}" ] && [ "${SLURM_ARRAY_TASK_ID:-}" != "$SLURM_ARRAY_TASK_MAX" ]; then
   LAST_TASK=0
 fi
+# run_pack ARGS: a packed job's N shard commands at once, `python ARGS --shard K/N` on the K-th GPU, each with its own
+# log (<name>_shard<K>_<jobid>.log, a chain: <name>_shard<K>_<arrayid>_<task>.log) and its own list of the runs it
+# writes (merged into $ELM_JOB_RUNS when all ended, so no two processes append to one file). It waits for all N; a
+# shard that fails does not stop the others (they run to their end, as separate shard jobs would). One status for the
+# job, read by the rules below: a Python error of any shard (the first, in shard order), else a kill (143/137), else 0.
+run_pack() {
+  local k rc err=0 killed=0 id=${SLURM_ARRAY_JOB_ID:+${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID:-}}
+  id=${id:-${SLURM_JOB_ID:-local}}
+  PIDS=(); LOGS=(); mkdir -p "$ELM_LOGS"
+  for k in $(seq 1 "$PACK"); do
+    LOGS[k]="$ELM_LOGS/${SLURM_JOB_NAME:-job}_shard${k}_$id.log"
+    CUDA_VISIBLE_DEVICES=${GPUS[k-1]} ELM_JOB_RUNS="${ELM_JOB_RUNS%.txt}_shard$k.txt" python "$@" --shard "$k/$PACK" > "${LOGS[k]}" 2>&1 &
+    PIDS[k]=$!
+    echo "job.sh: shard $k/$PACK started on GPU ${GPUS[k-1]} (pid ${PIDS[k]}), log ${LOGS[k]}"
+  done
+  for k in $(seq 1 "$PACK"); do
+    wait "${PIDS[k]}"; rc=$?
+    echo "job.sh: shard $k/$PACK ended with exit status $rc"
+    case "$rc" in
+      0) ;;
+      137|143) [ "$killed" != 0 ] || killed=$rc ;;
+      *) [ "$err" != 0 ] || err=$rc
+         tail -n 5 "${LOGS[k]}" | sed "s/^/  shard $k | /" >&2 ;;
+    esac
+  done
+  { [ ! -f "$ELM_JOB_RUNS" ] || cat "$ELM_JOB_RUNS"
+    for k in $(seq 1 "$PACK"); do [ ! -f "${ELM_JOB_RUNS%.txt}_shard$k.txt" ] || cat "${ELM_JOB_RUNS%.txt}_shard$k.txt"; done
+  } | awk 'NF && !seen[$0]++' > "$ELM_JOB_RUNS.tmp" && mv "$ELM_JOB_RUNS.tmp" "$ELM_JOB_RUNS"
+  [ "$err" = 0 ] || return "$err"
+  return "$killed"
+}
 set +e
-python "$@"
+if [ -n "$PACK" ]; then
+  run_pack "$@"
+else
+  python "$@"
+fi
 RC=$?
 set -e
 CHAIN_ENDS=$LAST_TASK

@@ -3,7 +3,8 @@ was submitted from, from its own snapshot (a git worktree in ~/elm_jobs/<job id>
 results into the clone's data/; a pull into the clone meanwhile changes nothing under it. python must import elm
 from the snapshot (the login shell's PYTHONPATH points at an old copy), and the command's exit status decides what
 happens to the waiting tasks of a chain (scancel is a stand-in that records its calls) and to the snapshot; the job
-always publishes and ends with a read-only check that GitHub is reachable."""
+always publishes and ends with a read-only check that GitHub is reachable. A packed shard job (submit.sh --shards N
+--pack) runs the command N times at once, one per GPU, and decides the chain and the publish once from the N statuses."""
 
 import os
 
@@ -13,6 +14,9 @@ TASK2 = {**ARRAY, "SLURM_JOB_ID": "1002", "SLURM_ARRAY_TASK_ID": "2"}
 CANCEL = "scancel --state=PENDING 1000"
 STAGE = "scripts/fake/run.py"
 RUNS = "data/runs/filter"
+# a packed shard job (submit.sh --shards 3 --pack): ELM_PACK=3 and the 3 GPUs Slurm gave it; a single job and a chain
+PACKED = {"SLURM_JOB_ID": "3001", "SLURM_JOB_NAME": "t", "ELM_PACK": "3", "CUDA_VISIBLE_DEVICES": "0,1,2"}
+PACKED_CHAIN = {**ARRAY, "ELM_PACK": "3", "CUDA_VISIBLE_DEVICES": "0,1,2"}
 
 
 def test_a_finished_run_cancels_the_waiting_tasks_is_published_and_its_snapshot_removed(cluster):
@@ -136,3 +140,42 @@ def test_a_job_not_submitted_by_submit_sh_stops(cluster):
     cluster.env = env
     p = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0", slurm=ARRAY)
     assert p.returncode == 1 and "ELM_HEAD is not set" in p.stderr and not cluster.jobs.exists()
+
+
+def test_a_packed_job_runs_its_shards_at_once_one_per_gpu_and_publishes_them_once(cluster):
+    """submit.sh --shards 3 --pack: job.sh starts the command 3 times at once (the stand-in stage waits until all 3
+    have started), each with --shard K/3 on the K-th GPU of the job and its own log; the runs the 3 processes wrote
+    are listed once for the job, which publishes them together and, a single job, cancels nothing."""
+    p = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0", slurm=PACKED)
+    assert p.returncode == 0, p.stdout + p.stderr
+    refs = [f"filter/2026-10-16_m_t-complete.shard{k}of3" for k in (1, 2, 3)]
+    for k, ref in enumerate(refs, 1):
+        log = (cluster.logs / f"t_shard{k}_3001.log").read_text(encoding="utf-8")
+        assert f"shard {k}/3 on gpu {k - 1}" in log and "stage: config" in log
+        assert f"job.sh: shard {k}/3 ended with exit status 0" in p.stdout and f"data/runs/{ref}/run.json" in cluster.remote_files()
+    assert (cluster.logs / "runs_3001.txt").read_text(encoding="utf-8").split() == refs
+    assert p.stdout.count("runs committed:") == 1 and "not complete" not in p.stdout
+    assert "code snapshot removed" in p.stdout and cluster.calls() == []
+
+
+def test_a_python_error_in_one_shard_of_a_packed_chain_cancels_the_waiting_tasks(cluster):
+    """Shard 1 ends, shard 2 fails with a Python error, shard 3 is killed: the error decides (every waiting task would
+    fail the same way), its last log lines reach the job log, the job ends with its status and still publishes once."""
+    p = cluster.run("scripts/cluster/job.sh", STAGE, "partial", "0,1,kill", slurm=PACKED_CHAIN)
+    assert p.returncode == 1 and cluster.calls() == [CANCEL]
+    assert "shard 2/3 ended with exit status 1" in p.stdout and "shard 3/3 ended with exit status 143" in p.stdout
+    assert "  shard 2 | shard 2/3 on gpu 1" in p.stderr and (cluster.logs / "t_shard2_1000_1.log").is_file()
+    assert "python failed with exit status 1" in p.stderr and p.stdout.count("runs committed:") == 1
+    assert "kept for a look at the failure" in p.stdout
+
+
+def test_a_packed_task_whose_shards_were_all_killed_keeps_the_waiting_tasks(cluster):
+    p = cluster.run("scripts/cluster/job.sh", STAGE, "partial", "kill", slurm=PACKED_CHAIN)
+    assert p.returncode == 143 and cluster.calls() == [] and "python was killed (exit 143" in p.stdout
+    assert "kept for the next task of the chain" in p.stdout and cluster.snapshot("1000").is_dir()
+
+
+def test_a_packed_job_that_sees_fewer_gpus_than_shards_stops_before_anything_runs(cluster):
+    p = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0", slurm={**PACKED, "CUDA_VISIBLE_DEVICES": "0,1"})
+    assert p.returncode == 1 and "STOP" in p.stderr and "needs 3 GPUs and sees 2" in p.stderr
+    assert not cluster.jobs.exists() and not (cluster.clone / "data" / "runs").exists() and cluster.calls() == []

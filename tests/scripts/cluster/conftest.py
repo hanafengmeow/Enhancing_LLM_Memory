@@ -19,15 +19,32 @@ ROOT = Path(__file__).resolve().parents[3]
 CODE_PATHS = "src scripts config pyproject.toml requirements.txt requirements-gpu.txt"   # env.sh ELM_CODE_PATHS
 
 STAGE = '''"""A stand-in stage for the tests of scripts/cluster/: writes one run with the given status, then exits with the
-given code ("kill": SIGTERM, as at a time limit)."""
+given code ("kill": SIGTERM, as at a time limit). With --shard K/N (a packed job runs N of them at once) it writes
+shard K's own folder, takes the K-th of comma-separated statuses and codes ("partial,complete" "0,1"), prints the GPU
+it was given and waits until all N have started (a shard started after the others ended exits 9 after 60 s)."""
 import os
 import signal
 import sys
+import time
+from pathlib import Path
 
-from elm.common import config, runs
+from elm.common import config, runs, shards
 
-status, code = sys.argv[1], sys.argv[2]
-run = runs.new_run_dir("filter", "m", f"t-{status}")
+args = sys.argv[1:]
+shard = shards.parse_shard(args[args.index("--shard") + 1]) if "--shard" in args else None
+status, code = (a.split(",")[shard[0] - 1] if shard and "," in a else a for a in args[:2])
+if shard:
+    k, n = shard
+    print(f"shard {k}/{n} on gpu {os.environ.get('CUDA_VISIBLE_DEVICES', 'none')}")
+    started = Path(os.environ["STUB_LOG"]).with_name("started")
+    started.mkdir(exist_ok=True)
+    (started / f"{k}of{n}").touch()
+    deadline = time.time() + 60
+    while len(list(started.glob(f"*of{n}"))) < n:
+        if time.time() > deadline:
+            sys.exit(9)
+        time.sleep(0.05)
+run = runs.new_run_dir("filter", "m", shards.shard_tag(f"t-{status}", shard))
 runs.check_settings(run, {"a": 1})
 runs.write_run_card(run, date=runs.today(), model="m", settings={"a": 1}, status=status)
 # where the code's config and prompts are read, and where the data is written (a job: the snapshot and the clone)
