@@ -220,6 +220,15 @@ small for Qwen3-32B on one card, and the V100 has no fast bf16.
 scripts/cluster/submit.sh --shards 3 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml
 ```
 
+**Two jobs of ours on one node: when one ends, the other is killed** (found 2026-10-18, gap shard 3). Research
+Computing's epilog (`/etc/slurm/epilog.d/00-slurm.epilog.clean.sh`) runs when a job ends: it asks
+`squeue --user=<you> --node=localhost` for other jobs of yours on the node, and when it finds none it runs
+`pkill -KILL -U <you>`. `--node=localhost` matches no node name (checked on the login node: empty; `--node=d1028`
+lists the job), so the check always finds none and every process of yours on that node dies (SIGKILL, exit 0:9,
+the batch step CANCELLED), whatever job it belongs to. Slurm packed all four gap shards on d1028. Until Research
+Computing fixes it: several GPUs of one run go into one job (one process per GPU) rather than several jobs, or the
+jobs end one at a time; a chain recovers (the next task resumes), a single job does not.
+
 If one shard fails (a Python error, or killed at its time limit), the merge job never starts (Slurm removes it:
 `--kill-on-invalid-dep`; with `--chain` the merge waits with `afterany`, so it starts and refuses: "shard K of N is not
 complete"), and the other shards still finish and publish their folders. Partition gpu takes at most 8 submitted jobs

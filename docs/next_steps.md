@@ -17,6 +17,10 @@ another run's differences; streamed cut-off table and merge; compressed answers;
 vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pass.
 
 ## Known limits of the code (from the review of 2026-10-18)
+- Research Computing's epilog kills every process of ours on a node when any job of ours there ends (docs/cluster.md):
+  the 4 steering shards would kill each other at every task end. Before the full steering run: one job with 4 GPUs
+  that runs the 4 shards as 4 processes (QOS gpu allows 4 GPUs), and ask Research Computing to fix the epilog
+  (`--node=localhost` matches no node); the user sends that e-mail.
 - evaluate loads every row of a steer run into memory (load_answers): fine for the test run (a few settings); a full
   tune run (about 17 million rows) needs a streamed evaluate first, per setting.
 - Partition gpu takes 8 submitted jobs per user, so a full steer run is submitted again by hand every 2 tasks; a chain
