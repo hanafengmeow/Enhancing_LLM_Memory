@@ -74,13 +74,16 @@ filter:                            # Step 1
     top_tokens: 5                  # per multiple-choice row: the most probable next tokens kept (why the mass is low, if it is)
 
 split:                             # made only by scripts/split/make.py; every key is checked (stages/split/pipeline.py)
-  # Both ways:
-  fractions: {build: 0.5, tune: 0.1, test: 0.4}           # per citation bin, seeded: the known papers (v1: the knows_but_cant_say papers)
   # From a label run (plan v3, --label-run):
   label_bins: all                  # the citation bins split: "all" (steering covers all 13 bins, decisions 2026-10-13) or a list of bins
-  other_fractions: {tune: 0.5, test: 0.5}                  # recalled and unknown papers (never build)
+  group_fractions:                 # per group, the parts and their shares per citation bin, seeded (docs/experiment_design.md step 3; user, 2026-10-18); a group not listed gets no part
+    known: {build: 0.5, tune: 0.1, test: 0.4}
+    notsure: {build: 0.5, tune: 0.1, test: 0.4}
+    recalled: {build: 0.5, tune: 0.25, test: 0.25}
+    unknown: {tune: 0.5, test: 0.5}
   min_test_known: 350              # plan 9b: fewer known test papers than this under a group column -> a note, printed and in card.json; never a refusal
   # From a filter run (the v1 way, without --label-run; kept so split v1 rebuilds byte for byte):
+  fractions: {build: 0.5, tune: 0.1, test: 0.4}           # per citation bin, seeded: the knows_but_cant_say papers
   source_run: filter/2026-10-05_qwen3-32b_full   # the filter run whose paper groups are split (a run id)
   group: knows_but_cant_say        # of group_strict (random_field right twice, no-title control not, HR2 > 0.5)
   bins: ["257-512", "513-1024", "1025-2048", "2049-4096"]   # or "all"

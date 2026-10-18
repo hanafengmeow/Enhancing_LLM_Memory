@@ -1,9 +1,11 @@
 """Split: choose the papers for steering once, so every later run uses the same papers. Two paths:
 
-* **from a label run** (plan v3; ``--label-run``): every labelled paper but the notsure ones, the groups
-  read from the column ``--group-column`` names (``group``, or ``group_tight`` for the tightened rule), in the
-  bins of base.yaml split.label_bins. Known papers are cut per citation bin into build / tune / test (50 / 10 / 40 %),
-  recalled and unknown papers into tune / test (50 / 50 %). Whole **blocks** (papers whose authors share surname +
+* **from a label run** (plan v3; ``--label-run``): the labelled papers of every group that base.yaml
+  split.group_fractions lists, the groups read from the column ``--group-column`` names (``group``, or
+  ``group_tight`` for the tightened rule), in the bins of base.yaml split.label_bins. Each group is cut per citation
+  bin into the parts and shares its fractions give (docs/experiment_design.md step 3: known and notsure
+  build / tune / test 50 / 10 / 40 %, recalled 50 / 25 / 25 %, unknown tune / test 50 / 50 %); a group not listed gets
+  no part and is not in split.csv. Whole **blocks** (papers whose authors share surname +
   first initial + field, stages/split/blocks.py) go to one part, greedily (stages/split/parts.py). The label run
   is checked first (checks.py): ``checks_passed`` (else refused unless ``allow_failed_checks``), its floor check
   for the chosen column (else refused unless ``allow_failed_floor_check``) and its papers file; the card records
@@ -34,10 +36,11 @@ from ...common.files import sha256_file
 from ...common.runs import today
 from ...common.upstream import check_upstream
 from ..filter.results import DOES_NOT_KNOW, KNOWS_AND_SAYS, load_paper_groups
-from ..label.results import GROUP_COLUMN, GROUP_COLUMNS, KNOWN, NOTSURE, RECALLED, UNKNOWN, load_labels
+from ..label.results import GROUP_COLUMN, GROUP_COLUMNS, KNOWN, load_labels
 from ..prepare.results import load_mc_team, mc_team_file, papers_file
 from .blocks import KEY_NAME, block_keys, find_blocks, leakage_share
 from .checks import check_label_run, few_known_note
+from .fractions import check_group_fractions, part_rule
 from .parts import assign_parts
 from .results import (ALREADY_RIGHT, CARD_FILE, COLUMNS, EXTRA, PART_COLUMNS, PARTS, SPLIT_FILE, TEST, V1_UNKNOWN,
                       part_column, split_dir, summary)
@@ -47,16 +50,11 @@ GROUP_RULE = {
     ALREADY_RIGHT: f"group == {KNOWS_AND_SAYS}",
     V1_UNKNOWN: f"a seeded sample of n_unknown papers with group == {DOES_NOT_KNOW}",
 }
-PART_RULE = {
-    KNOWN: "build / tune / test per citation bin by split.fractions; whole blocks in one part",
-    RECALLED: "tune / test per citation bin by split.other_fractions (never build)",
-    UNKNOWN: f"the same as {RECALLED}",
-    NOTSURE: "no part (not in split.csv)",
-}
-# The keys of base.yaml -> split, each read below (the label-run path, the v1 path, or both: fractions); a missing
-# or unknown key stops the run (CFG-I9). GROUP_COLUMN / GROUP_COLUMNS (label/results.py): the label column the
-# groups come from, ``group`` (the plain rule, the default) or ``group_tight`` (the tightened rule; plan v3 1.4 and 9b).
-SPLIT_KEYS = ("fractions", "label_bins", "other_fractions", "min_test_known", "source_run", "group", "bins", "n_unknown")
+# The keys of base.yaml -> split, each read below (``fractions`` and the last four: the v1 path; ``label_bins``,
+# ``group_fractions``, ``min_test_known``: the label-run path); a missing or unknown key stops the run (CFG-I9).
+# GROUP_COLUMN / GROUP_COLUMNS (label/results.py): the label column the groups come from, ``group`` (the plain
+# rule, the default) or ``group_tight`` (the tightened rule; plan v3 1.4 and 9b).
+SPLIT_KEYS = ("fractions", "label_bins", "group_fractions", "min_test_known", "source_run", "group", "bins", "n_unknown")
 
 
 def split_section() -> dict:
@@ -131,7 +129,7 @@ def make_split(groups: pd.DataFrame | None = None, bins=None, fractions: dict | 
     unknown = sorted(df[df["group"] == DOES_NOT_KNOW]["paper_id"].tolist())
     random.Random(f"{seed}-negative").shuffle(unknown)       # the seed text of split v1, kept so v1 rebuilds exactly
     bins_of = df.set_index("paper_id")["citation_bin"]
-    rows += [{"paper_id": pid, "bin": bins_of[pid], "split": UNKNOWN} for pid in sorted(unknown[:n_unknown])]
+    rows += [{"paper_id": pid, "bin": bins_of[pid], "split": V1_UNKNOWN} for pid in sorted(unknown[:n_unknown])]
 
     out = pd.DataFrame(rows, columns=list(COLUMNS))
     assert out["paper_id"].is_unique
@@ -142,15 +140,14 @@ def make_split(groups: pd.DataFrame | None = None, bins=None, fractions: dict | 
 
 def label_split_settings(label_run: str, group_column: str = GROUP_COLUMN) -> dict:
     """The settings of a split from a label run: the label column the groups come from (``group_column``,
-    one of GROUP_COLUMNS), the bins (split.label_bins), the fractions (``fractions`` for the known papers,
-    ``other_fractions`` for the recalled and the unknown ones), the minimum of known test papers before a note (plan 9b), the block
-    key, the seed, and the sha256 of the papers file whose authors give the blocks."""
+    one of GROUP_COLUMNS), the bins (split.label_bins), the fractions of every group (split.group_fractions,
+    ``check_group_fractions``), the minimum of known test papers before a note (plan 9b), the block key, the seed, and
+    the sha256 of the papers file whose authors give the blocks."""
     if group_column not in GROUP_COLUMNS:
         raise ConfigError(f"group_column must be one of {GROUP_COLUMNS}, got {group_column!r}")
     s = split_section()
-    other = dict(s["other_fractions"])
     return {"source_run": label_run, "label_run": label_run, "group_column": group_column, "bins": s["label_bins"],
-            "fractions": {KNOWN: dict(s["fractions"]), RECALLED: other, UNKNOWN: dict(other)},
+            "fractions": check_group_fractions(s["group_fractions"]),
             "min_test_known": int(s["min_test_known"]), "block_key": KEY_NAME, "seed": load_config()["seed"],
             "papers_sha256": sha256_file(papers_file())}
 
@@ -174,17 +171,18 @@ def load_false_lists() -> dict[str, list[list[str]]] | None:
 def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], fractions: dict[str, dict],
                            seed: int, bins=None, false_lists: dict[str, list[list[str]]] | None = None,
                            group_column: str = GROUP_COLUMN) -> tuple[pd.DataFrame, dict]:
-    """The split table (paper_id, citation_bin, group, block_id, part; notsure papers left out) and
+    """The split table (paper_id, citation_bin, group, block_id, part; only the groups ``fractions`` lists) and
     what the card records about it (sizes per bin x group x part and the same as fractions achieved
     -- every part of the group's fractions, 0.0 when none -- the largest block, the two leakage
     shares: test papers sharing surname + initial, any field, with the true list of a build paper, and
     with a shown false list of a build paper's team item -- ``false_lists``, None = unknown, recorded as null --
-    and the known test papers). ``group_column``: the label column the groups come from (``group``, or ``group_tight``
-    for the tightened rule); the table's ``group`` column holds its values."""
+    the known test papers, and ``n_no_part``: the papers of each group without fractions, left out). ``group_column``:
+    the label column the groups come from (``group``, or ``group_tight`` for the tightened rule); the table's ``group``
+    column holds its values."""
     if group_column not in labels.columns:
         raise KeyError(f"the label run has no column {group_column!r} (choose from {GROUP_COLUMNS})")
     labels = labels.assign(group=labels[group_column])
-    df = _in_bins(labels[labels["group"] != NOTSURE], bins)[["paper_id", "citation_bin", "field", "group"]].copy()
+    df = _in_bins(labels[labels["group"].isin(list(fractions))], bins)[["paper_id", "citation_bin", "field", "group"]].copy()
     missing = [p for p in df["paper_id"] if p not in authors]
     if missing:
         raise KeyError(f"{len(missing)} labelled papers have no authors (first: {missing[0]})")
@@ -214,7 +212,7 @@ def make_split_from_labels(labels: pd.DataFrame, authors: dict[str, list[str]], 
             "largest_block": {"block_id": largest, "size": int(counts.max()), "n_blocks": int(len(counts))},
             "leakage_share": None if math.isnan(leak) else leak,
             "leakage_share_negatives": None if math.isnan(leak_neg) else leak_neg,
-            f"n_{NOTSURE}": int((labels["group"] == NOTSURE).sum()),
+            "n_no_part": {g: int(n) for g, n in labels.loc[~labels["group"].isin(list(fractions)), "group"].value_counts().sort_index().items()},
             f"n_test_{KNOWN}": int(((out["group"] == KNOWN) & (out["part"] == TEST)).sum())}
     return out, info
 
@@ -228,7 +226,7 @@ def split_card(name: str, settings: dict, df: pd.DataFrame, split_csv: Path, cre
     counts = df[col].value_counts()
     parts = PARTS if col == "part" else (*PARTS, *EXTRA)
     return {"name": name, "created": created or today(), **settings,
-            "group_rule": PART_RULE if col == "part" else GROUP_RULE,
+            "group_rule": part_rule(settings["fractions"]) if col == "part" else GROUP_RULE,
             "counts": {k: int(counts.get(k, 0)) for k in parts}, **(info or {}),
             "split_sha256": sha256_file(split_csv)}
 
@@ -277,7 +275,7 @@ def make(name: str, out_dir: str | Path | None = None, label_run: str | None = N
         out = write_split(df, name, settings, out_dir=target, info=info)
         print(f"split {name!r} from {label_run} (groups: column {group_column!r}) -> {out}; largest block {info['largest_block']['size']} papers; "
               f"leakage share {info['leakage_share']} (negatives: {info['leakage_share_negatives']}); "
-              f"{info[f'n_{NOTSURE}']} notsure papers left out; known test papers {test_known}")
+              f"papers without a part: {info['n_no_part'] or 'none'}; known test papers {test_known}")
         if note:
             print(f"NOTE: {note}")
     else:

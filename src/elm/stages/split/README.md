@@ -6,8 +6,8 @@ Chooses, once, the papers every later stage uses, and writes them to `data/split
 is **frozen** once a run has used it; new settings get a new name (data.md). Only
 `scripts/split/make.py` creates splits. Two ways to make one:
 
-**From a label run** (`--label-run label/<run id>`, plan v3): every labelled paper except the
-`notsure` ones, in the citation bins of `split.label_bins` (`all`). The groups come from the label column
+**From a label run** (`--label-run label/<run id>`, plan v3): the labelled papers of every group that
+`split.group_fractions` lists, in the citation bins of `split.label_bins` (`all`). The groups come from the label column
 `--group-column` names: `group` (the plain rule, the default) or `group_tight` (the tightened rule, a = 4
 and p_true >= 0.5: plan_v3.md 1.4 and 9b, when the floor check failed and the other two checks passed); the
 card records it (`group_column`). Before anything is split, the label run is checked (`checks.py`):
@@ -26,13 +26,23 @@ seed and blocks for the other column), with a note (`test_known_note`, printed a
 `split.min_test_known` (about 350, plan 9b: compute the smallest detectable effect and decide with the
 user before the split is used); never a refusal (user, 2026-10-14).
 
+Each group's parts and shares come from `split.group_fractions` (checked: groups of `label/results.GROUPS`,
+parts of build / tune / test, shares >= 0 that sum to 1; `fractions.check_group_fractions`); a group it does not list
+gets no part and is not in `split.csv` (the card counts it in `n_no_part`). Today's values (docs/experiment_design.md
+step 3; user, 2026-10-18):
+
 | Group (from the label run) | Parts, per citation bin | Used for |
 |---|---|---|
-| `known` (cannot say the authors, passes the multiple choice) | `build` 50% / `tune` 10% / `test` 40% (`split.fractions`) | vectors are built from build; layer and strength chosen on tune; reported on test |
-| `recalled` (says the authors), `unknown` (cannot say them, fails the multiple choice) | `tune` 50% / `test` 50% (`split.other_fractions`; never build) | the price (recalled) and the artefact check (unknown) |
-| `notsure` (cannot say them, uncertain or incomplete multiple choice) | none (not in `split.csv`) | -- |
+| `known` (cannot say the authors, passes the multiple choice) | `build` 50% / `tune` 10% / `test` 40% | a vector source (build); the papers steering must help (tune, test) |
+| `notsure` (cannot say them, a = 2; under `group_tight` also a = 3, or a = 4 with p_true < 0.5) | `build` 50% / `tune` 10% / `test` 40% | a vector source (build); reported as its own group (tune, test) |
+| `recalled` (says the authors) | `build` 50% / `tune` 25% / `test` 25% | a vector source (build); the price: steering must not break it (tune, test) |
+| `unknown` (cannot say them, a <= 1) | `tune` 50% / `test` 50% (never build) | the artefact check: steering must not make it "recall" |
 
-A split made before 2026-10-18 (v2-pilot) stores the old names `target`, `guard`, `control`; `results.load_split`
+A block may hold papers of several groups; it goes only to a part every one of them allows (a known and an unknown
+paper together: tune or test).
+
+Split v2-pilot (2026-10-15) was made with the fractions of that day (known 50 / 10 / 40, recalled and unknown 50 / 50,
+notsure none; its card records them). A split made before 2026-10-18 (v2-pilot) stores the old names `target`, `guard`, `control`; `results.load_split`
 and `papers_of` return today's (`label/results.OLD_GROUP_NAMES`), so the frozen file is never edited.
 
 **Blocks** (decided 2026-10-14): two papers whose authors share a key stay in one part, so the same
@@ -80,7 +90,7 @@ byte from its card.
 | `data/prepared/papers_9108.csv` | With `--label-run`: the authors for the block keys, through `authorship/papers.load_candidate_papers`; its sha256. |
 | `data/prepared/mc_team.jsonl` (optional) | With `--label-run`: the build papers' shown false lists for `leakage_share_negatives`, through `stages/prepare/results.py`. |
 | `data/runs/filter/<run id>/paper_groups.csv` | Without it: the groups of the filter run named in `config/base.yaml -> split.source_run`, through `stages/filter/results.py`. |
-| `config/base.yaml -> split`, `seed` | `fractions` (the known papers, or the v1 papers); for a label run `label_bins`, `other_fractions` (recalled and unknown), `min_test_known`; for the filter-run path `source_run`, `bins`, `group`, `n_unknown`. Every key is read and checked: a missing or unknown key stops the run. |
+| `config/base.yaml -> split`, `seed` | for a label run `label_bins`, `group_fractions` (every group's parts and shares), `min_test_known`; for the filter-run path `fractions`, `source_run`, `bins`, `group`, `n_unknown`. Every key is read and checked: a missing or unknown key stops the run. |
 
 The upstream run is checked first (exists, complete; from a label run also the checks of the table above).
 
@@ -91,7 +101,7 @@ The upstream run is checked first (exists, complete; from a label run also the c
 | File | Content |
 |---|---|
 | `split.csv` | One row per chosen paper. From a label run: `paper_id`, `citation_bin`, `group`, `block_id`, `part`. From a filter run: `paper_id`, `bin`, `split`. |
-| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `group_column` (`group` or `group_tight`), `bins` (`split.label_bins`), `block_key`, `min_test_known`, `papers_sha256`, `allow_failed_checks`, `allow_failed_floor_check`, `floor_check` (the label run's `checks.floor`), `test_known` (known test papers under each group column), `n_test_known` (under the chosen one), `test_known_note` (`null`, or the plan-9b note), `sizes` (per bin x group x part), `fractions_achieved` (per bin x group: the share of each part of the group's fractions, 0.0 when none), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `leakage_share_negatives` (`null` without `mc_team.jsonl`), `n_notsure` (a split before 2026-10-18: `min_test_targets`, `test_targets`, `n_test_targets`, `test_targets_note`, `n_excluded`, and the old group names in `fractions`, `group_rule` and `sizes`); from a filter run `bins`, `group`, `n_unknown`. |
+| `card.json` | How the split was made and what it holds: `name`, `created`, `source_run` (the label run, or the filter run), `fractions`, `seed`, `group_rule` (the rule of each group in words), `counts` (papers per part), `split_sha256`; from a label run also `label_run`, `group_column` (`group` or `group_tight`), `bins` (`split.label_bins`), `block_key`, `min_test_known`, `papers_sha256`, `allow_failed_checks`, `allow_failed_floor_check`, `floor_check` (the label run's `checks.floor`), `test_known` (known test papers under each group column), `n_test_known` (under the chosen one), `test_known_note` (`null`, or the plan-9b note), `sizes` (per bin x group x part), `fractions_achieved` (per bin x group: the share of each part of the group's fractions, 0.0 when none), `largest_block` (`block_id`, `size`, `n_blocks`), `leakage_share`, `leakage_share_negatives` (`null` without `mc_team.jsonl`), `n_no_part` (`{group: papers}` of the groups without fractions; a split before 2026-10-18 has instead `min_test_targets`, `test_targets`, `n_test_targets`, `test_targets_note`, `n_excluded`, and the old group names in `fractions`, `group_rule` and `sizes`); from a filter run `bins`, `group`, `n_unknown`. |
 
 ## Metrics
 
@@ -101,7 +111,7 @@ No metrics of its own (it asks no model). The columns of `split.csv`:
 |---|---|---|
 | `paper_id` | split.csv | Paper id (as in `data/prepared/papers_9108.csv`). |
 | `citation_bin` | split.csv (from a label run) | Citation bin. |
-| `group` | split.csv (from a label run) | `known`, `recalled` or `unknown` (the label run's group; notsure papers are left out; a split before 2026-10-18 stores `target`, `guard`, `control`, read as today's names). |
+| `group` | split.csv (from a label run) | `known`, `notsure`, `recalled` or `unknown` (the label run's group; a group without fractions is left out; a split before 2026-10-18 stores `target`, `guard`, `control`, read as today's names, and has no notsure papers). |
 | `block_id` | split.csv (from a label run) | The paper's block (0 = the largest); every paper of a block has the same `part`. |
 | `part` | split.csv (from a label run) | `build`, `tune` or `test`. |
 | `bin` | split.csv (from a filter run) | Citation bin. |

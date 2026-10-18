@@ -1,5 +1,6 @@
-"""Choosing the papers for steering and splitting them (elm.stages.split.pipeline): the v1 path from a
-filter run (rebuilt byte for byte) and the plan v3 path from a label run (parts and blocks)."""
+"""Choosing the papers for steering and splitting them (elm.stages.split.pipeline), the plan v3 path from a label
+run: parts per group, blocks, the checks of the label run, the card. The v1 path from a filter run: test_pipeline_v1.py;
+the group fractions: test_fractions.py."""
 
 import json
 
@@ -10,94 +11,8 @@ from elm.common.config import ConfigError
 from elm.common.files import sha256_file
 from elm.common.runs import UpstreamError
 from elm.stages.prepare.results import papers_file
-from elm.stages.split import pipeline, results
-from elm.stages.split.results import CARD_FILE, PART_COLUMNS, SPLIT_FILE, load_split, summary
-
-
-def _groups():
-    rows = []
-    for b, n in [("257-512", 40), ("513-1024", 30), ("0-2", 50)]:
-        for i in range(n):
-            rows.append({"paper_id": f"{b}-{i}", "citation_bin": b,
-                         "group_strict": "knows_but_cant_say" if i % 2 == 0 else "does_not_know",
-                         "group": "knows_and_says" if i % 10 == 1 else ("knows_but_cant_say" if i % 2 == 0 else "does_not_know")})
-    return pd.DataFrame(rows)
-
-
-def test_stratified_split_is_deterministic_and_stratified():
-    ids = {"a": [f"a{i}" for i in range(20)], "b": [f"b{i}" for i in range(10)]}
-    fr = {"build": 0.5, "tune": 0.1, "test": 0.4}
-    s1, s2 = pipeline.stratified_split(ids, fr, 42), pipeline.stratified_split(ids, fr, 42)
-    assert s1 == s2
-    assert s1 != pipeline.stratified_split(ids, fr, 7)
-    counts = pd.Series(s1).groupby(lambda pid: pid[0]).value_counts()
-    assert counts[("a", "build")] == 10 and counts[("a", "tune")] == 2 and counts[("a", "test")] == 8
-    assert counts[("b", "build")] == 5 and counts[("b", "tune")] == 1 and counts[("b", "test")] == 4
-
-
-def test_make_split_uses_bins_and_groups():
-    df = pipeline.make_split(_groups(), bins=["257-512", "513-1024"], fractions={"build": 0.5, "tune": 0.1, "test": 0.4},
-                             seed=42, group="knows_but_cant_say", n_unknown=5)
-    assert set(df["bin"]) == {"257-512", "513-1024"}            # the 0-2 bin is excluded
-    assert df["paper_id"].is_unique
-    s = df["split"].value_counts()
-    assert s["build"] + s["tune"] + s["test"] == 35              # 20 + 15 strict kbcs papers
-    assert s["unknown"] == 5 and s["already_right"] == 7          # knows_and_says in those bins
-    assert df.equals(pipeline.make_split(_groups(), bins=["257-512", "513-1024"], fractions={"build": 0.5, "tune": 0.1, "test": 0.4},
-                                         seed=42, group="knows_but_cant_say", n_unknown=5))
-    assert "0-2" in set(pipeline.make_split(_groups(), bins="all", fractions={"build": 0.5, "tune": 0.1, "test": 0.4},
-                                            seed=42, group="knows_but_cant_say", n_unknown=5)["bin"])
-
-
-@pytest.mark.real_data
-def test_real_source_run_split_if_present():
-    try:
-        groups = pipeline.source_groups()
-    except FileNotFoundError:
-        pytest.skip("filter source run not present")
-    df = pipeline.make_split(groups)
-    assert set(df["bin"]) == {"257-512", "513-1024", "1025-2048", "2049-4096"}
-    s = df["split"].value_counts()
-    assert s["build"] > s["test"] > s["tune"] and s["unknown"] == 300
-    assert summary(df).shape[0] == 4
-
-
-def test_write_split_writes_the_file_and_its_card(tmp_dir):
-    df = pipeline.make_split(_groups(), bins=["257-512"], fractions={"build": 0.5, "tune": 0.1, "test": 0.4},
-                             seed=42, group="knows_but_cant_say", n_unknown=3)
-    settings = {"source_run": "filter/x", "bins": ["257-512"], "group": "knows_but_cant_say",
-                "fractions": {"build": 0.5, "tune": 0.1, "test": 0.4}, "seed": 42, "n_unknown": 3}
-    out = pipeline.write_split(df, "t1", settings, out_dir=tmp_dir / "t1", created="2026-10-08")
-    assert pd.read_csv(out / SPLIT_FILE, dtype={"paper_id": str}).equals(df)
-    card = json.loads((out / CARD_FILE).read_text(encoding="utf-8"))
-    assert card["name"] == "t1" and card["source_run"] == "filter/x" and card["seed"] == 42
-    assert card["counts"] == {"build": 10, "tune": 2, "test": 8, "already_right": 4, "unknown": 3}
-    assert set(card["group_rule"]) == {"build, tune, test", "already_right", "unknown"} and len(card["split_sha256"]) == 64
-
-
-def test_make_never_overwrites_a_split(tmp_dir):
-    (tmp_dir / "v9").mkdir()
-    (tmp_dir / "v9" / SPLIT_FILE).write_text("paper_id,bin,split\n", encoding="utf-8")
-    with pytest.raises(SystemExit, match="frozen"):
-        pipeline.make("v9", out_dir=tmp_dir / "v9")
-    with pytest.raises(SystemExit, match="frozen"):
-        pipeline.make("v9", out_dir=tmp_dir / "v9", label_run="label/x")
-
-
-@pytest.mark.real_data
-@pytest.mark.skipif(not results.split_file("v1").exists(), reason="split v1 is not on this machine")
-def test_split_v1_rebuilds_byte_for_byte_from_its_card(tmp_dir):
-    card = results.load_card("v1")
-    try:
-        groups = pipeline.source_groups(card["source_run"])
-    except FileNotFoundError:
-        pytest.skip("the source run of split v1 is not on this machine")
-    df = pipeline.make_split(groups, bins=card["bins"], fractions=card["fractions"], seed=card["seed"],
-                             group=card["group"], n_unknown=card["n_unknown"])
-    out = pipeline.write_split(df, "v1", {k: card[k] for k in ("source_run", "bins", "group", "fractions", "seed", "n_unknown")},
-                               out_dir=tmp_dir / "v1", created=card["created"])
-    assert (out / SPLIT_FILE).read_bytes() == results.split_file("v1").read_bytes()
-    assert json.loads((out / CARD_FILE).read_text(encoding="utf-8"))["split_sha256"] == card["split_sha256"]
+from elm.stages.split import pipeline
+from elm.stages.split.results import CARD_FILE, PART_COLUMNS, SPLIT_FILE
 
 
 # ── from a label run (plan v3) ──────────────────────────────────────────────
@@ -105,13 +20,13 @@ def test_split_v1_rebuilds_byte_for_byte_from_its_card(tmp_dir):
 def test_make_split_from_labels_gives_parts_and_blocks(toy_label_run):
     t = toy_label_run
     df, info = pipeline.make_split_from_labels(t.labels, t.authors, t.fractions, seed=42)
-    assert tuple(df.columns) == PART_COLUMNS and df["paper_id"].is_unique and len(df) == 140   # the 5 notsure are left out
+    assert tuple(df.columns) == PART_COLUMNS and df["paper_id"].is_unique and len(df) == 140   # notsure has no fractions here: left out
     assert set(df["group"]) == {"known", "recalled", "unknown"} and set(df["part"]) == {"build", "tune", "test"}
     assert list(df["citation_bin"].drop_duplicates()) == ["0-2", "257-512"]                    # config bin order
     s = df.set_index("paper_id")
     assert s.loc["t00", "block_id"] == s.loc["u00", "block_id"] and s.loc["t00", "part"] == s.loc["u00", "part"]
     assert s.loc["t01", "part"] == s.loc["g00", "part"] != "build"
-    assert info["largest_block"] == {"block_id": 0, "size": 2, "n_blocks": 138} and info["n_notsure"] == 5
+    assert info["largest_block"] == {"block_id": 0, "size": 2, "n_blocks": 138} and info["n_no_part"] == {"notsure": 5}
     assert info["sizes"]["0-2"]["recalled"]["tune"] + info["sizes"]["0-2"]["recalled"]["test"] == 20
     assert info["sizes"]["257-512"]["known"] == {p: int((s.loc[s["citation_bin"] == "257-512"].query("group == 'known'")["part"] == p).sum())
                                                  for p in ("build", "tune", "test")}
@@ -138,6 +53,22 @@ def test_make_split_from_labels_gives_parts_and_blocks(toy_label_run):
         pipeline.make_split_from_labels(t.labels, {}, t.fractions, seed=42)
 
 
+def test_every_group_with_fractions_gets_its_parts_and_notsure_can_join_build(toy_label_run):
+    """The design of 2026-10-18 (docs/experiment_design.md step 3): notsure is split like known, recalled gets a build
+    share; a group without fractions (here unknown) has no part and is counted in n_no_part."""
+    t = toy_label_run
+    fractions = {"known": {"build": 0.5, "tune": 0.1, "test": 0.4}, "notsure": {"build": 0.5, "tune": 0.1, "test": 0.4},
+                 "recalled": {"build": 0.5, "tune": 0.25, "test": 0.25}}
+    df, info = pipeline.make_split_from_labels(t.labels, t.authors, fractions, seed=42)
+    assert set(df["group"]) == {"known", "notsure", "recalled"} and info["n_no_part"] == {"unknown": 20}
+    notsure = df[df["group"] == "notsure"]
+    assert len(notsure) == 5 and set(notsure["part"]) <= {"build", "tune", "test"}
+    assert info["sizes"]["0-2"]["notsure"] == {p: int((notsure["part"] == p).sum()) for p in ("build", "tune", "test") if (notsure["part"] == p).any()}
+    assert (df[df["group"] == "recalled"]["part"] == "build").any()          # recalled may now be in build
+    s = df.set_index("paper_id")
+    assert s.loc["t01", "part"] == s.loc["g00", "part"]                       # a block of known + recalled stays together
+
+
 def test_the_negatives_leakage_compares_the_names_as_shown(toy_label_run):
     """DUP-C2: the test paper c02 stores "Mario (Max) Costa", shown "M. Costa" (key costa_m; its stored text
     keys max_m). Every build paper's false lists show "M. Costa", so c02 leaks as a negative; the stored-text
@@ -154,15 +85,19 @@ def test_make_from_a_label_run_writes_the_split_and_its_card(toy_label_run, caps
     t = toy_label_run
     out = pipeline.make("v2toy", out_dir=t.dir / "v2toy", label_run=str(t.run), authors=t.authors, false_lists=t.false_lists)
     df = pd.read_csv(out / SPLIT_FILE, dtype={"paper_id": str})
-    assert tuple(df.columns) == PART_COLUMNS and len(df) == 140
+    assert tuple(df.columns) == PART_COLUMNS and len(df) == 145          # base.yaml gives notsure parts too: all 145 papers
     card = json.loads((out / CARD_FILE).read_text(encoding="utf-8"))
     assert card["source_run"] == card["label_run"] == str(t.run) and card["block_key"] == "surname_initial_field"
     assert card["allow_failed_checks"] is False and 0 <= card["leakage_share_negatives"] <= 1
-    assert card["fractions"]["known"] == {"build": 0.5, "tune": 0.1, "test": 0.4}
-    assert card["fractions"]["recalled"] == card["fractions"]["unknown"] == {"tune": 0.5, "test": 0.5}
+    assert card["fractions"] == pipeline.check_group_fractions(pipeline.split_section()["group_fractions"])   # base.yaml's
+    assert card["fractions"]["notsure"] == card["fractions"]["known"] == {"build": 0.5, "tune": 0.1, "test": 0.4}
+    assert card["fractions"]["recalled"] == {"build": 0.5, "tune": 0.25, "test": 0.25}
+    assert card["fractions"]["unknown"] == {"tune": 0.5, "test": 0.5} and card["n_no_part"] == {}
     assert card["bins"] == "all" and card["seed"] == 42 and set(card["group_rule"]) == {"known", "recalled", "unknown", "notsure"}
     assert card["counts"] == {p: int((df["part"] == p).sum()) for p in ("build", "tune", "test")}
-    assert card["largest_block"]["size"] == 2 and 0 <= card["leakage_share"] <= 1 and len(card["split_sha256"]) == 64
+    assert card["largest_block"]["size"] == 3 and 0 <= card["leakage_share"] <= 1 and len(card["split_sha256"]) == 64
+    s = df.set_index("paper_id")                                  # the block of 3: t00, u00 and the notsure x0 ("Y. Wang")
+    assert s.loc["x0", "block_id"] == s.loc["t00", "block_id"] == s.loc["u00", "block_id"] and s.loc["x0", "part"] == s.loc["t00", "part"]
     assert card["fractions_achieved"]["0-2"]["known"] == pytest.approx({"build": 0.5, "tune": 0.1, "test": 0.4})
     assert card["fractions_achieved"]["257-512"]["unknown"] == pytest.approx({"tune": 0.5, "test": 0.5})
     # the label run behind it (LAB-I1, LAB-I2): its floor check, the papers file, the override flag (not given)
@@ -174,7 +109,7 @@ def test_make_from_a_label_run_writes_the_split_and_its_card(toy_label_run, caps
     assert set(card["test_known"]) == {"group", "group_tight"} and card["test_known"]["group_tight"] <= 32
     assert card["test_known_note"].startswith("fewer than 350 known test papers under group (32)")
     printed = capsys.readouterr().out
-    assert "largest block 2 papers" in printed and "NOTE: fewer than 350 known test papers" in printed
+    assert "largest block 3 papers" in printed and "NOTE: fewer than 350 known test papers" in printed
     with pytest.raises(UpstreamError, match="does not exist"):
         pipeline.make("v2bad", out_dir=t.dir / "v2bad", label_run=str(t.dir / "no_such_run"), authors=t.authors)
     assert not (t.dir / "v2bad" / SPLIT_FILE).exists()
@@ -202,19 +137,21 @@ def test_a_label_run_that_failed_its_checks_is_refused_unless_allowed(toy_label_
 
 def test_a_split_from_the_tightened_labels_takes_group_tight(toy_label_run):
     """``--group-column group_tight`` (plan v3 1.4 and 9b): the groups come from the tightened rule's column,
-    so the three known papers it excludes get no part; the card records ``group_column``; the default stays
-    ``group``; another column name, or a label run without the column, stops the run."""
+    so the three known papers it does not pass (t03, t04, u03) are notsure there, and base.yaml splits notsure too;
+    the card records ``group_column``; the default stays ``group``; another column name, or a label run without
+    the column, stops the run."""
     t = toy_label_run
     out = pipeline.make("v2tight", out_dir=t.dir / "v2tight", label_run=str(t.run), authors=t.authors, false_lists=None,
                         group_column="group_tight")
     df = pd.read_csv(out / SPLIT_FILE, dtype={"paper_id": str})
     card = json.loads((out / CARD_FILE).read_text(encoding="utf-8"))
-    assert card["group_column"] == "group_tight" and len(df) == 137 and card["n_notsure"] == 8
-    assert not set(df["paper_id"]) & {"t03", "t04", "u03"} and set(df["group"]) == {"known", "recalled", "unknown"}
+    assert card["group_column"] == "group_tight" and len(df) == 145 and card["n_no_part"] == {}
+    assert set(df.loc[df["paper_id"].isin(["t03", "t04", "u03"]), "group"]) == {"notsure"}
+    assert int((df["group"] == "notsure").sum()) == 8 and set(df["group"]) == {"known", "notsure", "recalled", "unknown"}
     assert card["counts"] == {p: int((df["part"] == p).sum()) for p in ("build", "tune", "test")}
     plain = pipeline.make("v2plain", out_dir=t.dir / "v2plain", label_run=str(t.run), authors=t.authors, false_lists=None)
     assert json.loads((plain / CARD_FILE).read_text(encoding="utf-8"))["group_column"] == "group"
-    assert len(pd.read_csv(plain / SPLIT_FILE)) == 140
+    assert len(pd.read_csv(plain / SPLIT_FILE)) == 145
     with pytest.raises(ConfigError, match="group_column"):
         pipeline.make("v2bad", out_dir=t.dir / "v2badcol", label_run=str(t.run), authors=t.authors, false_lists=None,
                       group_column="group_loose")

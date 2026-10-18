@@ -16,7 +16,8 @@ def toy_labels():
     has its own author; a few share one: t00 + u00 share "Y. Wang" in biology (a block across two bins),
     t01 + g00 share "K. Lee" (a known and a recalled paper: never build), t02 is "Yan Wang" in chemistry (same
     person by surname + initial, another field: a different block, a leakage candidate), x0 (notsure)
-    shares "Y. Wang" in biology but gets no part. ``group_tight`` (the tightened rule) is the same except
+    shares "Y. Wang" in biology: it joins the block of t00 + u00 when notsure has fractions (base.yaml), and gets
+    no part when it has none (the fixture's ``fractions``). ``group_tight`` (the tightened rule) is the same except
     that the known papers t03, t04 and u03 are notsure under it."""
     rows, authors = [], {}
 

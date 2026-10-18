@@ -4,8 +4,9 @@
                                  [--allow-failed-checks] [--allow-failed-floor-check]   # plan v3: parts and blocks from a label run
     python scripts/split/make.py --name NAME                                            # the v1 way: from base.yaml -> split (a filter run)
 
-Settings: config/base.yaml -> split (fractions; for a label run label_bins, other_fractions, min_test_known; for
-the filter-run path the filter run, the citation bins, the group, n_unknown) and seed. --group-column names the
+Settings: config/base.yaml -> split (for a label run label_bins, group_fractions -- every group's parts and shares,
+a group not listed gets none -- and min_test_known; for the filter-run path fractions, the filter run, the citation
+bins, the group, n_unknown) and seed. --group-column names the
 label column the groups come from: group (the plain rule, default) or group_tight (the tightened rule: plan_v3.md
 1.4, when the floor check failed and the other two checks passed); the card records it (group_column).
 Writes data/splits/<NAME>/split.csv and card.json (how it was made). An existing split is never
