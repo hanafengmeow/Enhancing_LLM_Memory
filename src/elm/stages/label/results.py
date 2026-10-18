@@ -156,10 +156,16 @@ def load_labels(run: str | Path) -> pd.DataFrame:
     return with_new_group_names(pd.read_csv(resolve_run(run) / LABELS_FILE, dtype={"paper_id": str}), LABEL_COLUMNS)
 
 
+# A threshold renamed with its check (user, 2026-10-18: the check reads the recalled papers, and "known" is a group now).
+OLD_RULE_NAMES = {"known_positive_min_pass_rate": "recalled_min_pass_rate"}
+
+
 def load_rules(run: str | Path) -> dict:
-    """rules.yaml of a label run: the thresholds it used."""
+    """rules.yaml of a label run: the thresholds it used, under today's names (OLD_RULE_NAMES; a run before 2026-10-18
+    stored ``known_positive_min_pass_rate``; its file is never edited)."""
     with open(resolve_run(run) / RULES_FILE, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        rules = yaml.safe_load(f) or {}
+    return {OLD_RULE_NAMES.get(k, k): v for k, v in rules.items()}
 
 
 def load_bin_table(run: str | Path) -> pd.DataFrame:

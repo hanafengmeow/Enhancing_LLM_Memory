@@ -84,16 +84,16 @@ def test_write_report_writes_table_rules_card_and_readme(toy):
         assert f"`{col}`" in text, col
 
 
-def test_a_failed_known_positive_check_is_reported_with_a_warning(toy, capsys):
+def test_a_failed_recalled_pass_check_is_reported_with_a_warning(toy, capsys):
     df, checks = _labelled(toy)
     df.loc[df["recall_level"] == "R2", "mc_team_a"] = 0
     df, checks = apply_rules(df.drop(columns=["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]), BASE_RULES)
     out = toy.dir / "rep_fail"
     out.mkdir()
     card = report.write_report(out, df, checks, BASE_RULES, model="m", upstream_runs=[], settings={})
-    assert checks["known_positive"]["passed"] is False and "CHECK FAILED" in card["result_sentences"][2]
+    assert checks["recalled_pass"]["passed"] is False and "CHECK FAILED" in card["result_sentences"][2]
     assert card["checks_passed"] is False and report.checks_passed(checks) is False
     assert "WARNING" in capsys.readouterr().out and runs.read_run_card(out)["status"] == "complete"
     assert isinstance(pd.read_csv(out / BINS_FILE), pd.DataFrame)
     # a check that could not run (no recalled papers) does not count as passed
-    assert report.checks_passed({**checks, "known_positive": {**checks["known_positive"], "passed": None}}) is False
+    assert report.checks_passed({**checks, "recalled_pass": {**checks["recalled_pass"], "passed": None}}) is False

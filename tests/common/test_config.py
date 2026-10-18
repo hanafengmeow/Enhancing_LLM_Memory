@@ -19,7 +19,7 @@ def test_label_section_holds_the_thresholds_of_plan_v3():
     assert label == {"pass_min_orders": 3, "strong_orders": 4, "uncertain_orders": 2,
                      "tightened": {"min_orders": 4, "min_p_true": 0.5}, "floor_bin": "0-2",
                      "floor_max_pass_rate": 0.10, "letter_mass_min": 0.5, "low_mass_max_share": 0.10,
-                     "known_positive_min_pass_rate": 0.90, "recall_failure_threshold": 0.5}
+                     "recalled_min_pass_rate": 0.90, "recall_failure_threshold": 0.5}
 
 
 def test_models_yaml_keys_name_the_models():

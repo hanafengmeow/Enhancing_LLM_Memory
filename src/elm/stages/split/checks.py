@@ -44,7 +44,7 @@ def floor_problem(floor: dict | None, group_column: str) -> str | None:
     if flag is None:
         return f"the floor check of the label run could not run for {group_column} (no complete paper of bin {floor.get('bin')})"
     rate = floor["pass_rate"] if group_column == GROUP_COLUMN else floor.get("pass_rate_tight")
-    advice = ("plan v3 1.4 and 9b: read the known-positive and letter-mass checks, then split with --group-column "
+    advice = ("plan v3 1.4 and 9b: read the recalled-pass and letter-mass checks, then split with --group-column "
               f"{GROUP_COLUMN}{TIGHT} (the tightened labels)" if group_column == GROUP_COLUMN else
               "even the tightened labels pass too many floor papers: decide with the user (plan v3 9b)")
     return (f"the floor bin {floor.get('bin')} passes {rate:.1%} of its papers under the {group_column} labels, above the "
@@ -54,7 +54,7 @@ def floor_problem(floor: dict | None, group_column: str) -> str | None:
 def check_label_run(label_run: str | Path, group_column: str, papers_sha256: str | None, allow_failed_checks: bool = False,
                     allow_failed_floor_check: bool = False) -> tuple[Path, dict | None]:
     """The label run's folder and its floor check (``checks.floor``, copied into card.json), after these checks:
-    it exists and is complete (``check_upstream``); its ``checks_passed`` is true (the known-positive and
+    it exists and is complete (``check_upstream``); its ``checks_passed`` is true (the recalled-pass and
     letter-mass checks), else refused unless ``allow_failed_checks``; its floor check allows ``group_column``
     (``floor_problem``), else refused unless ``allow_failed_floor_check``; and its ``settings.papers_sha256`` is
     ``papers_sha256``, the papers file whose authors give the blocks here (refused, no override: the labels and

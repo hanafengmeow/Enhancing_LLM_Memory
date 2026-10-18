@@ -52,7 +52,7 @@ BIN_MEANINGS = {
     "n_strong, n_pass, n_uncertain, n_fail, n_incomplete": "Papers per multiple-choice outcome (plain rule; incomplete = not exactly 4 distinct team orders).",
     "n_recalled, n_known, n_unknown, n_notsure": "Papers per group (plain rule).",
     "pass_rate": "Share of complete papers with a passing outcome (strong or pass); the floor bin's value is the floor check.",
-    "recalled_pass_rate": "Share of complete recalled (R2) papers that pass (the known-positive check); empty without recalled papers.",
+    "recalled_pass_rate": "Share of complete recalled (R2) papers that pass (the recalled-pass check); empty without recalled papers.",
     "low_mass_share": "Share of multiple-choice orders whose letter mass is below letter_mass_min (the letter-mass check on the `all` row).",
     f"n_strong{TIGHT}, n_pass{TIGHT}, n_uncertain{TIGHT}, n_fail{TIGHT}": "Papers per outcome under the tightened rule (incomplete is the same under both rules).",
     f"n_recalled{TIGHT}, n_known{TIGHT}, n_unknown{TIGHT}, n_notsure{TIGHT}": "Papers per group under the tightened rule (recalled is the same under both rules).",
@@ -95,10 +95,10 @@ def bin_table(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def checks_passed(checks: dict) -> bool:
-    """True only when the known-positive and the letter-mass checks both passed (a check that could
+    """True only when the recalled-pass and the letter-mass checks both passed (a check that could
     not run, e.g. without recalled papers, does not count as passed): the split stage refuses a label run
     whose value is false unless told otherwise."""
-    return checks["known_positive"]["passed"] is True and checks["letter_mass"]["passed"] is True
+    return checks["recalled_pass"]["passed"] is True and checks["letter_mass"]["passed"] is True
 
 
 def floor_verdict(floor: dict) -> str:
@@ -127,7 +127,7 @@ def write_report(run_dir: str | Path, df: pd.DataFrame, checks: dict, rules: dic
     table.round(4).to_csv(run_dir / BINS_FILE)
     with open(run_dir / RULES_FILE, "w", encoding="utf-8") as f:
         yaml.safe_dump(dict(rules), f, sort_keys=False)
-    a, floor, kp, lm = table.loc["all"], checks["floor"], checks["known_positive"], checks["letter_mass"]
+    a, floor, kp, lm = table.loc["all"], checks["floor"], checks["recalled_pass"], checks["letter_mass"]
     sd = checks.get("second_draw") or {"n_second_draw": 0}
     ca = checks.get("coauthor") or {"n_coauthor_items": 0}
     passed = checks_passed(checks)

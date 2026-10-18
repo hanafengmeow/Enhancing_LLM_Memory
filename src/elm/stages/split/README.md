@@ -14,7 +14,7 @@ card records it (`group_column`). Before anything is split, the label run is che
 
 | Check | Read from the label run | If it fails |
 |---|---|---|
-| its checks | `run.json -> checks_passed` (the known-positive and letter-mass checks) | refused unless `--allow-failed-checks` (card: `allow_failed_checks`) |
+| its checks | `run.json -> checks_passed` (the recalled-pass and letter-mass checks) | refused unless `--allow-failed-checks` (card: `allow_failed_checks`) |
 | the floor check of the chosen column | `checks.floor.exceeded` for `group`, `checks.floor.exceeded_tight` for `group_tight` (the floor bin's pass rate above `label.floor_max_pass_rate`); a check that could not run or is not recorded is no pass | refused unless `--allow-failed-floor-check` (card: `allow_failed_floor_check`; the card copies `checks.floor` as `floor_check` either way) |
 | the papers file | `settings.papers_sha256` must be the sha256 of today's papers_9108.csv, whose authors give the blocks | refused, no override (card: `papers_sha256`) |
 

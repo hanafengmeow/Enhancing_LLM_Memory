@@ -52,7 +52,7 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
                                        "exceeded": False, "pass_rate_tight": pytest.approx(1 / 12), "exceeded_tight": False,
                                        "n_not_recalled": 12, "pass_rate_not_recalled": pytest.approx(1 / 12),
                                        "pass_rate_not_recalled_tight": pytest.approx(1 / 12)}
-    assert card["checks"]["known_positive"] == {"n_recalled": 3, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
+    assert card["checks"]["recalled_pass"] == {"n_recalled": 3, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
     assert card["checks"]["letter_mass"] == {"n_orders": 89, "low_mass_share": pytest.approx(1 / 89), "max_share": 0.1, "passed": True}
     assert card["checks"]["incomplete"] == {"n": 3} and card["checks_passed"] is True
     assert load_rules(out) == BASE_RULES
@@ -125,10 +125,10 @@ def test_an_exceeded_floor_check_is_recorded_and_relabels_nobody(toy):
 
 
 def test_failed_checks_make_checks_passed_false(toy, capsys):
-    r = {**BASE_RULES, "known_positive_min_pass_rate": 1.01}   # nobody can reach it
+    r = {**BASE_RULES, "recalled_min_pass_rate": 1.01}   # nobody can reach it
     out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_failed", papers=toy.papers, rules=r)
     card = runs.read_run_card(out)
-    assert card["checks"]["known_positive"]["passed"] is False and card["checks_passed"] is False
+    assert card["checks"]["recalled_pass"]["passed"] is False and card["checks_passed"] is False
     assert card["status"] == "complete" and "WARNING" in capsys.readouterr().out
     r = {**BASE_RULES, "low_mass_max_share": 0.0}              # one low-mass order (b4) is one too many
     out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_mass", papers=toy.papers, rules=r)

@@ -1,6 +1,6 @@
 """The label rules of plan v3 on toy tables (elm.stages.label.rules): every branch, the mass rule, ties, NaN and
 missing readings, the completeness of the orders, both labels, the floor check (with R2 papers in the floor bin
-and the tightened rate the split reads), the known-positive and letter-mass checks, and the thresholds' checks."""
+and the tightened rate the split reads), the recalled-pass and letter-mass checks, and the thresholds' checks."""
 
 import math
 
@@ -136,7 +136,7 @@ def test_both_labels_are_written_and_the_floor_check_only_records_its_rate():
     assert list(s.loc[["o0", "o1", "o2", "o3", "o4"], "group"]) == [KNOWN, KNOWN, NOTSURE, UNKNOWN, RECALLED]
     assert list(s.loc[["o0", "o1", "o2", "o3"], "mc_team_outcome_tight"]) == ["strong", "uncertain", "uncertain", "fail"]
     assert list(s.loc[["o0", "o1", "o2", "o3", "o4"], "group_tight"]) == [KNOWN, NOTSURE, NOTSURE, UNKNOWN, RECALLED]
-    assert checks["known_positive"] == {"n_recalled": 1, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
+    assert checks["recalled_pass"] == {"n_recalled": 1, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
     assert checks["letter_mass"] == {"n_orders": 100, "low_mass_share": 0.0, "max_share": 0.1, "passed": True}
     assert checks["incomplete"] == {"n": 0}
 
@@ -180,16 +180,16 @@ def test_incomplete_papers_are_notsure_under_both_rules_and_left_out_of_the_rate
     assert s.loc["o4", ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", RECALLED] * 2
     assert checks["incomplete"] == {"n": 3}
     assert checks["floor"]["n"] == 4 and checks["floor"]["pass_rate"] == pytest.approx(1 / 3)   # f1 of f1, f2, f3
-    assert checks["known_positive"] == {"n_recalled": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
+    assert checks["recalled_pass"] == {"n_recalled": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
 
 
-def test_known_positive_and_letter_mass_checks_fail_or_are_skipped():
+def test_recalled_pass_and_letter_mass_checks_fail_or_are_skipped():
     t = _table([0] * 10, other_a=(1, 1, 4))
     t.loc[t["paper_id"].isin(["o0", "o1", "o2"]), "recall_level"] = "R2"
     _, checks = rules.apply_rules(t, R)
-    assert checks["known_positive"]["pass_rate"] == pytest.approx(1 / 3) and checks["known_positive"]["passed"] is False
+    assert checks["recalled_pass"]["pass_rate"] == pytest.approx(1 / 3) and checks["recalled_pass"]["passed"] is False
     _, checks = rules.apply_rules(_table([0] * 3, other_a=(1,)), R)
-    assert checks["known_positive"] == {"n_recalled": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
+    assert checks["recalled_pass"] == {"n_recalled": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
     _, checks = rules.apply_rules(_table([], other_a=(4,)), R)             # no floor papers: nothing to compare
     assert checks["floor"]["pass_rate"] is None and checks["floor"]["exceeded"] is None and checks["floor"]["exceeded_tight"] is None
     t = _table([0] * 4, other_a=(4,))

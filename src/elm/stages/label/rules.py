@@ -1,7 +1,7 @@
 """The label rules of plan v3 (docs/discussions/caa/plan_v3.md 1.3-1.5) for the team kind: the recall level from
 the open answer, the multiple-choice outcome from the four orders (a paper without exactly N_ORDERS distinct team
 orders is ``incomplete`` and, unless it is recalled (R2), notsure), the groups under the plain and the
-tightened rule, and the checks of run.json: the floor check, the known-positive check, the letter-mass check (and
+tightened rule, and the checks of run.json: the floor check, the recalled-pass check, the letter-mass check (and
 the letter mass of the other kinds, reported only) and the incomplete papers. The second draw (second_draw.py)
 and the coauthor kind (coauthor.py) build on ``kind_summary`` and ``outcome`` here. Thresholds: config/base.yaml ->
 label (every key of RULE_KEYS; a missing or unknown one stops the run).
@@ -26,7 +26,7 @@ from .results import (
 
 # The thresholds base.yaml -> label must hold (plan v3 1.3-1.5); ``tightened`` is a block of TIGHTENED_KEYS.
 RULE_KEYS = ("pass_min_orders", "strong_orders", "uncertain_orders", "tightened", "floor_bin", "floor_max_pass_rate",
-             "letter_mass_min", "low_mass_max_share", "known_positive_min_pass_rate", "recall_failure_threshold")
+             "letter_mass_min", "low_mass_max_share", "recalled_min_pass_rate", "recall_failure_threshold")
 TIGHTENED_KEYS = ("min_orders", "min_p_true")
 # What another kind keeps of ``mc_team_summary`` (``kind_summary``, under its own column names): a, p_true, the
 # number of orders, of orders below letter_mass_min, and completeness.
@@ -245,8 +245,8 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
 
     Every paper gets both labels: ``mc_team_outcome`` and ``group`` by the plain rule, and
     ``mc_team_outcome_tight`` and ``group_tight`` by the tightened rule; nothing is relabelled. The checks:
-    the floor check (``floor_check``); the known-positive check (the share of recalled papers, R2 and complete,
-    that pass under the plain rule must reach ``known_positive_min_pass_rate``); the letter-mass check (the
+    the floor check (``floor_check``); the recalled-pass check (the share of recalled papers, R2 and complete,
+    that pass under the plain rule must reach ``recalled_min_pass_rate``); the letter-mass check (the
     share of orders whose letter mass is below ``letter_mass_min`` must stay at or below ``low_mass_max_share``);
     the incomplete papers; the letter mass of the other kinds (``other_kinds_mass``, reported only). A failed
     check is reported (the question or the letter reading is suspect), the run still completes, and run.json's
@@ -268,9 +268,9 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     low_share = float(df["mc_n_low_mass"].sum() / n_orders) if n_orders else math.nan
     checks = {
         "floor": floor_check(df, rules),
-        "known_positive": {f"n_{RECALLED}": int(len(recalled)), "pass_rate": _none_if_nan(kp_rate),
-                           "min_pass_rate": rules["known_positive_min_pass_rate"],
-                           "passed": None if math.isnan(kp_rate) else bool(kp_rate >= rules["known_positive_min_pass_rate"])},
+        "recalled_pass": {f"n_{RECALLED}": int(len(recalled)), "pass_rate": _none_if_nan(kp_rate),
+                           "min_pass_rate": rules["recalled_min_pass_rate"],
+                           "passed": None if math.isnan(kp_rate) else bool(kp_rate >= rules["recalled_min_pass_rate"])},
         "letter_mass": {"n_orders": n_orders, "low_mass_share": _none_if_nan(low_share),
                         "max_share": rules["low_mass_max_share"],
                         "passed": None if math.isnan(low_share) else bool(low_share <= rules["low_mass_max_share"])},

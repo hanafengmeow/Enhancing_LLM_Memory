@@ -28,7 +28,7 @@ def main() -> None:
     ap.add_argument("--group-column", default=pipeline.GROUP_COLUMN, choices=list(pipeline.GROUP_COLUMNS),
                     help="the label column the groups come from: group (plain rule, default) or group_tight (tightened rule)")
     ap.add_argument("--allow-failed-checks", action="store_true",
-                    help="split a label run whose checks failed (known-positive, letter mass); recorded in card.json")
+                    help="split a label run whose checks failed (recalled-pass, letter mass); recorded in card.json")
     ap.add_argument("--allow-failed-floor-check", action="store_true",
                     help="split by a group column the floor check refuses (its floor-bin pass rate above the maximum, "
                          "or not checked); recorded in card.json")

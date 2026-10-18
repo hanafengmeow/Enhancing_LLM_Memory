@@ -5,7 +5,7 @@ Output: data/runs/label/<date>_<model>_<tag>/ with paper_labels.csv (one row per
 multiple-choice outcome, margins, group, each label under the plain and under the tightened rule; for
 the papers with the second draw of the false lists, the outcome under it and the agreement columns; for
 the papers with a coauthor item, its outcome and the knows_full_list mark), bin_table.csv, rules.yaml,
-run.json (with the ``checks`` block: floor, known-positive, letter mass, incomplete, the open answers, the
+run.json (with the ``checks`` block: floor, recalled-pass, letter mass, incomplete, the open answers, the
 candidate lists, second draw, coauthor, gap coverage; ``checks_passed``; the input files' sha256 in
 ``settings``) and README.md. The model is the filter run's. A finished run is never rewritten: new rules get
 a new tag (data.md).

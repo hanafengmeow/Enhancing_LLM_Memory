@@ -148,3 +148,11 @@ def test_a_run_with_the_old_group_names_is_read_with_the_new_ones(tmp_path):
     new.mkdir()
     lab.to_csv(new / results.LABELS_FILE, index=False)
     assert results.load_labels(new).equals(lab)
+
+
+def test_a_rules_file_with_the_old_threshold_name_is_read_with_the_new_one(tmp_dir):
+    """The recalled-pass check was called known-positive before 2026-10-18: a finished run's rules.yaml keeps
+    ``known_positive_min_pass_rate`` (never edited) and load_rules returns it as ``recalled_min_pass_rate``."""
+    from elm.stages.label.results import RULES_FILE, load_rules
+    (tmp_dir / RULES_FILE).write_text("known_positive_min_pass_rate: 0.9\npass_min_orders: 3\n", encoding="utf-8")
+    assert load_rules(tmp_dir) == {"recalled_min_pass_rate": 0.9, "pass_min_orders": 3}
