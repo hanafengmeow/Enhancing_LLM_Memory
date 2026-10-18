@@ -191,6 +191,19 @@ def test_more_gpu_tasks_than_the_qos_allows_are_refused_and_a_failed_sbatch_canc
     assert any(c.startswith("scancel 4243 4244") for c in cluster.calls())
 
 
+def test_after_makes_the_job_wait_for_others(cluster):
+    """--after 11184546:11184547: the job starts only when both ended well (afterok) and is removed when one failed;
+    a merge job still waits for its own shards only; anything but job ids is refused."""
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "none", "--hours", "2", "--after", "11184546:11184547",
+                    STAGE, "complete", "0")
+    assert p.returncode == 0 and "--dependency=afterok:11184546:11184547 --kill-on-invalid-dep=yes" in p.stdout
+    two = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "2", "--after", "7", STAGE, "complete", "0")
+    lines = [ln for ln in two.stdout.splitlines() if ln.startswith("sbatch ")]
+    assert all("--dependency=afterok:7 " in ln for ln in lines[:2]) and "--dependency=afterok:dry:dry" in lines[2]
+    bad = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--after", "abc", STAGE, "complete", "0")
+    assert bad.returncode == 2 and "--after needs job ids" in bad.stderr
+
+
 def test_shards_refusals(cluster):
     for args, msg in ((["--shards", "1"], "needs a number >= 2"), (["--shards", "x"], "needs a number >= 2")):
         p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, STAGE, "complete", "0")

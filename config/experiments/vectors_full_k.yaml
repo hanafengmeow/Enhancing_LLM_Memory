@@ -1,6 +1,6 @@
 # The full design (docs/experiment_design.md step 4), the paper combination known, from the differences of
 # the largest combination's run (vectors_full_knr.yaml): no model, CPU only (the differences are git-ignored and stay
-# in the cluster's clone, so it runs there as a CPU job). Replace <date> by that run's date before submitting.
+# in the cluster's clone, so it runs there as a CPU job). The id below is that run, submitted on 2026-10-18.
 #   scripts/cluster/submit.sh --gpu none --hours 2 --mem 32G --name vectors-full-k scripts/vectors/build.py \
 #       --exp config/experiments/vectors_full_k.yaml
 description: >
@@ -10,7 +10,7 @@ stage: vectors
 model: qwen3-32b
 tag: full_k
 split: v3
-diffs_run: vectors/caa/<date>_qwen3-32b_full_knr
+diffs_run: vectors/caa/2026-10-18_qwen3-32b_full_knr   # the run date is the submission date (submit.sh ELM_RUN_DATE)
 papers:
   groups: [known]
 grid:

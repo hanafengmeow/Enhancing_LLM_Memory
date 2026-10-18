@@ -31,6 +31,9 @@
 #   --name NAME  job name and log name (default: <stage>_<script>, e.g. filter_run_local)
 #   --mail       e-mail to $USER@northeastern.edu when the job ends or fails
 #   --no-sync    do not bring the clone up to date first: the job runs the clone's current commit
+#   --after IDS  start only after these jobs ended well (sbatch --dependency=afterok:IDS, IDS = job ids joined by ":";
+#                a job that cannot start because one failed is removed, --kill-on-invalid-dep): a chain of stages
+#                submitted at once (gap merge -> label -> split -> vectors) that needs nobody logged in
 #   --dry-run    print the sbatch command(s) instead of submitting (no sync)
 #
 # First the clone is brought up to date with plain git only (a login node never runs our Python: user, 2026-10-15,
@@ -48,7 +51,7 @@
 set -eo pipefail
 usage() { sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; }
 
-HOURS=8; CHAIN=1; SHARDS=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1
+HOURS=8; CHAIN=1; SHARDS=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours) HOURS="$2"; shift 2 ;;
@@ -60,6 +63,7 @@ while [ $# -gt 0 ]; do
     --name) NAME="$2"; shift 2 ;;
     --mail) MAIL=1; shift ;;
     --no-sync) SYNC=0; shift ;;
+    --after) AFTER="$2"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "submit.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
@@ -72,6 +76,7 @@ SCRIPT="$1"; shift
 [[ "$CHAIN" =~ ^[0-9]+$ ]] && [ "$CHAIN" -ge 1 ] || { echo "submit.sh: --chain needs a number >= 1, got $CHAIN" >&2; exit 2; }
 [[ "$SHARDS" =~ ^[0-9]+$ ]] && { [ "$SHARDS" -eq 0 ] || [ "$SHARDS" -ge 2 ]; } || { echo "submit.sh: --shards needs a number >= 2, got $SHARDS" >&2; exit 2; }
 [ "$CHECKS" -eq 0 ] || [ "$SHARDS" -eq 0 ] || { echo "submit.sh: --checks-job and --shards do not go together: the vectors stage needs every paper in one job" >&2; exit 2; }
+[ -z "$AFTER" ] || [[ "$AFTER" =~ ^[0-9]+(:[0-9]+)*$ ]] || { echo "submit.sh: --after needs job ids joined by ':', got $AFTER" >&2; exit 2; }
 [ -z "$MEM" ] || [[ "$MEM" =~ ^[0-9]+[KMGTkmgt]?$ ]] || { echo "submit.sh: --mem needs a size sbatch takes, such as 64G, got $MEM" >&2; exit 2; }
 # Over 8 hours Slurm accepts the job but keeps it pending for ever on partition gpu: refuse it here.
 [ "$HOURS" -le 8 ] || { echo "submit.sh: --hours $HOURS: partition gpu allows at most 8 hours per job; use --chain N for longer work" >&2; exit 2; }
@@ -157,6 +162,7 @@ EXPORT="ALL,ELM_PROJECT=$PROJECT,ELM_JOBS=$ELM_JOBS,ELM_RUN_DATE=$RUN_DATE,ELM_C
 COMMON=(--job-name="$NAME" --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS")
 [ "$MAIL" = 0 ] || COMMON+=(--mail-type=END,FAIL --mail-user="$USER@northeastern.edu")
 GPU_JOB=(--partition="$PARTITION" "${GPU_ARGS[@]}" --time="$HOURS:00:00")
+[ -z "$AFTER" ] || GPU_JOB+=(--dependency="afterok:$AFTER" --kill-on-invalid-dep=yes)   # the job's own jobs wait; a merge or checks job waits for them
 [ -z "$MEM" ] || GPU_JOB+=(--mem="$MEM")        # else job.sh's own #SBATCH --mem=48G
 GPU_JOB+=("${COMMON[@]}" --export="$EXPORT,ELM_GPU=$GPU")
 
