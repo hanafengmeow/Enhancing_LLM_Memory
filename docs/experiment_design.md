@@ -10,6 +10,7 @@
   change. Numbers say which run or split they come from; an estimate says "estimate".
 
 ## Changes
+- 2026-10-18: push position decided: p1_and_generated, as in CAA (user); the other positions are in next_steps.md.
 - 2026-10-18: written with the user (session c133bf88). The full design replaces plan v3's screens: a new split with
   notsure and half of recalled in build; 12 vectors (3 paper combinations x 4 aggregations, every bin); every layer,
   6 strengths, 4 random directions and 1 label-shuffled vector per cell, on every tune paper; no screening, no
@@ -79,6 +80,7 @@ before steering (advisor, 2026-10-15). wmean waits for gap.
 | Vectors | the 12 of step 4 |
 | Layers | all 64 |
 | Strengths | 1, 2, 4, 6, 8, 16 times the vector's natural norm at the layer |
+| Position | p1_and_generated: the last prompt token and every generated token, as in CAA (user, 2026-10-18) |
 | Per cell | the vector, 4 random directions of the same norm, 1 label-shuffled vector; each vector has its own |
 | Papers | every tune paper (about 1,830) |
 | Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline |
@@ -96,6 +98,4 @@ settings sent to test are written down (prereg.md) before test is run; the code 
 The chosen settings, once each, on the test papers.
 
 ## Open
-- Positions: proposed p1_and_generated only (the last prompt token and every generated token, as in the pilot);
-  not decided.
 - Rename the label check `known_positive` (it checks the recalled papers): not decided.

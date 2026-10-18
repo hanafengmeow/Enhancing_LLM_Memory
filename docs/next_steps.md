@@ -22,7 +22,7 @@ Updated 2026-10-18.
   (user, 2026-10-18).
 - Vectors from the tightened known papers (a = 4 and p_true >= 0.5): proposed by the assistant, the user has not
   decided.
-- Other push positions (generated_only, assistant_turn, all).
+- Other push positions (generated_only, assistant_turn, all): after the first full run (user, 2026-10-18).
 
 ## Left over from the pilot
 - The vectors `a` CPU tail (hit its 2 h limit) and c_high: no longer needed by the design; run only if wanted.
