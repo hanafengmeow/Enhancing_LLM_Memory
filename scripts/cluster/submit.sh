@@ -151,6 +151,8 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
       [ ! -f "$PROJECT/$d/run.json" ] || { card="$PROJECT/$d/run.json"; break; }
       d=$(dirname "$d")
     done
+    # a file the run keeps out of git (over 95 MB: publish.py lists it in the run's not_in_git.txt) is not uncommitted
+    if [ -n "$card" ] && [ -f "$PROJECT/$d/not_in_git.txt" ] && cut -f1 "$PROJECT/$d/not_in_git.txt" | grep -qxF -- "${f#"$d"/}"; then continue; fi
     if [ -n "$card" ] && grep -q '"status": *"complete"' "$card"; then COMPLETE+=("$d"); else WRITING+=("${d#data/runs/}"); fi
   done < <(git -C "$PROJECT" status --porcelain --untracked-files=all -- data/runs | grep -v '/\.nfs[0-9a-f]*$' || true)
   unique() { printf '%s\n' "$@" | sort -u | tr '\n' ' '; }
