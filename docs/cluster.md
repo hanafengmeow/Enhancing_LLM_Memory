@@ -207,8 +207,14 @@ folder `<date>_<model>_<tag>.shard<K>of<N>/`), plus one CPU job on partition `sh
 well (`afterok`) and runs the same command with `--merge-shards N` from the same commit: it merges the shard
 folders into `<date>_<model>_<tag>/`, the run every later stage reads (a shard folder is refused as an upstream:
 "merge the shards first"), rebuilds its summary and publishes it. Choose N so that one shard fits in one job:
-N = estimated hours / 7, rounded up, at least 2 (`--shards` with `--chain` is refused). Logs:
-`~/elm_logs/<name>_shard<K>_<jobid>.log` and `<name>_merge_<jobid>.log`; the merge job's log ends like any job's.
+N = estimated hours / 7, rounded up, at least 2. When even N shards are too long for one job each (a steer run of
+the full design: hundreds of GPU hours a shard, and the account runs about 4 GPUs at once), add `--chain M`: every
+shard is then a chain of M tasks that resume it, and the merge waits for every task to end (`afterany`: a chain's
+waiting tasks are cancelled once its run is complete) with the shards' time limit (the merge streams the rows:
+common/shard_merge.py). Logs: `~/elm_logs/<name>_shard<K>_<jobid>.log` (a chain: `<name>_shard<K>_<arrayid>_<task>.log`)
+and `<name>_merge_<jobid>.log`; the merge job's log ends like any job's. The 8 hours are partition `gpu`'s limit
+(`sinfo`: 8:00:00, checked 2026-10-18); `courses-gpu` allows 24 hours but holds only P100 16 GB and V100 32 GB cards, too
+small for Qwen3-32B on one card, and the V100 has no fast bf16.
 
 ```bash
 scripts/cluster/submit.sh --shards 3 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml

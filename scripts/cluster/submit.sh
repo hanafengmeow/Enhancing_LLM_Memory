@@ -11,8 +11,12 @@
 #                papers K, K+N, ... into its own run folder <tag>.shard<K>of<N>; common/shards.py), plus one CPU job
 #                on partition short that waits for all N (afterok) and runs the same command with --merge-shards N
 #                from the same commit: it merges the shard folders into the run <date>_<model>_<tag> and publishes
-#                it. Only the stages whose papers are independent take --shard (filter's measure path, gap, steer);
-#                --shards with --chain is refused. Logs: <name>_shard<K>_<jobid>.log and <name>_merge_<jobid>.log
+#                it. Only the stages whose papers are independent take --shard (filter's measure path, gap, steer).
+#                With --chain M each shard is a chain of M tasks (a job array that resumes its shard run; a run of
+#                the full design needs hundreds of GPU hours a shard) and the merge waits for every task to end
+#                (afterany: a chain's waiting tasks are cancelled once its run is complete; the merge itself refuses
+#                shards that are not complete). Logs: <name>_shard<K>_<jobid>.log (chains: <name>_shard<K>_<arrayid>_<task>.log)
+#                and <name>_merge_<jobid>.log
 #   --checks-job the vectors stage in two jobs: the GPU job runs the command with --no-checks (differences, states,
 #                vectors, typical norm; run.json partial) and a CPU job on partition short (2 h, 4 CPUs, 16 GB) waits
 #                for it (afterok) and runs the same command with --checks-only (the checks and the README, no
@@ -67,7 +71,6 @@ SCRIPT="$1"; shift
 [[ "$HOURS" =~ ^[0-9]+$ ]] && [ "$HOURS" -ge 1 ] || { echo "submit.sh: --hours needs whole hours, got $HOURS" >&2; exit 2; }
 [[ "$CHAIN" =~ ^[0-9]+$ ]] && [ "$CHAIN" -ge 1 ] || { echo "submit.sh: --chain needs a number >= 1, got $CHAIN" >&2; exit 2; }
 [[ "$SHARDS" =~ ^[0-9]+$ ]] && { [ "$SHARDS" -eq 0 ] || [ "$SHARDS" -ge 2 ]; } || { echo "submit.sh: --shards needs a number >= 2, got $SHARDS" >&2; exit 2; }
-[ "$SHARDS" -eq 0 ] || [ "$CHAIN" -eq 1 ] || { echo "submit.sh: --shards and --chain do not go together: the shards run at the same time, each in one job; a shard that needs more than 8 hours is split into more shards" >&2; exit 2; }
 [ "$CHECKS" -eq 0 ] || [ "$SHARDS" -eq 0 ] || { echo "submit.sh: --checks-job and --shards do not go together: the vectors stage needs every paper in one job" >&2; exit 2; }
 [ -z "$MEM" ] || [[ "$MEM" =~ ^[0-9]+[KMGTkmgt]?$ ]] || { echo "submit.sh: --mem needs a size sbatch takes, such as 64G, got $MEM" >&2; exit 2; }
 # Over 8 hours Slurm accepts the job but keeps it pending for ever on partition gpu: refuse it here.
@@ -174,14 +177,22 @@ if [ "$SHARDS" -ge 2 ]; then
   # --kill-on-invalid-dep removes). It runs the same code snapshot commit and publishes the merged run.
   IDS=()
   for K in $(seq 1 "$SHARDS"); do
-    submit sbatch "${GPU_JOB[@]}" --output="$ELM_LOGS/${NAME}_shard${K}_%j.log" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --shard "$K/$SHARDS"
+    if [ "$CHAIN" -gt 1 ]; then    # shard K as a chain of CHAIN tasks, one after the other, each resuming the shard run
+      submit sbatch "${GPU_JOB[@]}" --array="1-$CHAIN%1" --output="$ELM_LOGS/${NAME}_shard${K}_%A_%a.log" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --shard "$K/$SHARDS"
+    else
+      submit sbatch "${GPU_JOB[@]}" --output="$ELM_LOGS/${NAME}_shard${K}_%j.log" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --shard "$K/$SHARDS"
+    fi
     IDS+=("$JOB_ID")
   done
-  DEP=$(IFS=:; echo "afterok:${IDS[*]}")
-  submit sbatch --partition=short --time=02:00:00 --cpus-per-task=2 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
+  # a chain's waiting tasks are cancelled when its run is complete (job.sh), so afterok would never hold for it
+  if [ "$CHAIN" -gt 1 ]; then DEP=$(IFS=:; echo "afterany:${IDS[*]}"); else DEP=$(IFS=:; echo "afterok:${IDS[*]}"); fi
+  # the merge reads every row several times as a stream (a full-design steer run: about 17 million rows): chains get
+  # the shards' time limit, a one-job shard run 2 hours
+  MERGE_TIME=$([ "$CHAIN" -gt 1 ] && printf '%02d:00:00' "$HOURS" || echo 02:00:00)
+  submit sbatch --partition=short --time="$MERGE_TIME" --cpus-per-task=2 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
     --dependency="$DEP" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_merge_%j.log" \
     "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --merge-shards "$SHARDS"
-  [ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]} (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them ($ELM_LOGS/${NAME}_merge_$JOB_ID.log) | results reach GitHub at the end of each job or with the next submit.sh"
+  [ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them ($ELM_LOGS/${NAME}_merge_$JOB_ID.log) | results reach GitHub at the end of each job or with the next submit.sh"
   exit 0
 fi
 

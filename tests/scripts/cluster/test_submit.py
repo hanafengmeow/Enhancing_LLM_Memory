@@ -158,9 +158,25 @@ def test_shards_submit_n_gpu_jobs_at_once_and_a_dependent_merge_job(cluster):
     assert "shards: 4243 4244 4245" in p.stdout and "merge: 4246 after all of them" in p.stdout
 
 
+def test_shards_that_are_chains_wait_for_every_task_before_the_merge(cluster):
+    """--shards 2 --chain 3 (the full design: hundreds of GPU hours a shard): each shard is a job array of 3 tasks run one
+    after the other (--array=1-3%1, logs per task), and the merge waits for every task to end (afterany: a chain's waiting
+    tasks are cancelled once its run is complete, so afterok would never hold)."""
+    dry = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "2", "--chain", "3", "--gpu", "a100", "--name", "full",
+                      STAGE, "complete", "0")
+    assert dry.returncode == 0, dry.stdout + dry.stderr
+    lines = [ln for ln in dry.stdout.splitlines() if ln.startswith("sbatch ")]
+    assert len(lines) == 3
+    for k, line in enumerate(lines[:2], 1):
+        assert "--array=1-3%1" in line and f"--output={cluster.logs}/full_shard{k}_%A_%a.log" in line and f"--shard {k}/2" in line
+    assert "--dependency=afterany:dry:dry" in lines[2] and lines[2].endswith("--merge-shards 2")
+    assert "--time=08:00:00" in lines[2]                                          # the merge of a chain: the shards' limit
+    one = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "2", STAGE, "complete", "0")
+    assert "--dependency=afterok:dry:dry" in one.stdout and "--array" not in one.stdout       # without --chain: as before
+
+
 def test_shards_refusals(cluster):
-    for args, msg in ((["--shards", "3", "--chain", "2"], "do not go together"), (["--shards", "1"], "needs a number >= 2"),
-                      (["--shards", "x"], "needs a number >= 2")):
+    for args, msg in ((["--shards", "1"], "needs a number >= 2"), (["--shards", "x"], "needs a number >= 2")):
         p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, STAGE, "complete", "0")
         assert p.returncode == 2 and msg in p.stderr and cluster.calls() == []
     p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "2", STAGE, "--shard", "1/2")
