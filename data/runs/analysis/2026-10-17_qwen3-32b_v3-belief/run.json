@@ -1,0 +1,148 @@
+{
+  "run_id": "2026-10-17_qwen3-32b_v3-belief",
+  "created": "2026-10-17T22:19:52",
+  "date": "2026-10-17",
+  "step": "analysis",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "analysis",
+    "filter_run": "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "compare_run": null,
+    "vectors_runs": [
+      "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low",
+      "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_b",
+      "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_mid"
+    ],
+    "entries": [
+      "E4"
+    ],
+    "allow_partial": false,
+    "n_examples": 3,
+    "top_names": 50,
+    "team_sizes": [
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        8
+      ],
+      [
+        9,
+        20
+      ]
+    ],
+    "n_bootstrap": 2000,
+    "bootstrap_seed": 0,
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+  },
+  "upstream_runs": [
+    "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low",
+    "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_b",
+    "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_mid"
+  ],
+  "inputs": {
+    "papers": {
+      "file": "data/prepared/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    "open": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/open_results.jsonl",
+      "sha256": "2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04"
+    },
+    "mc": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/mc_results.jsonl",
+      "sha256": "f0a28062ae9bc055d550d604079253819fb2fcc4596ae976d9ca7698b525d9b0"
+    },
+    "noise": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/open_results_noise.jsonl",
+      "sha256": "8ed1dc231aa589fe3c1e52bad659678bf8712fa49e4ecf80bbbef62b709ea490"
+    },
+    "states:vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low": {
+      "file": "data/runs/vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low/states_tune.pt",
+      "sha256": "d21847bb52d2a3abc9aebd0f0e389074f49cd3fe8cd07035cfc5fd31511267c7"
+    },
+    "states:vectors/caa/2026-10-15_qwen3-32b_v3_pilot_b": {
+      "file": "data/runs/vectors/caa/2026-10-15_qwen3-32b_v3_pilot_b/states_tune.pt",
+      "sha256": "d1c5fdf3447e7b1b3f8d815c0562a951439deb1b113138451197e56b1c0eff8a"
+    },
+    "states:vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_mid": {
+      "file": "data/runs/vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_mid/states_tune.pt",
+      "sha256": "1e10b767213742f89e304dae3c564fd1893e77311191ae59cabdcea41f4ff702"
+    }
+  },
+  "status": "complete",
+  "one_line_result": "1 entries (E4), 0 skipped",
+  "entries_done": [
+    "E4"
+  ],
+  "skipped": {},
+  "missing_inputs": {
+    "compare run": "A2 not asked"
+  },
+  "partial": null,
+  "checks": {
+    "open_answers": {
+      "n_rows": 9108,
+      "n_without_paper": 0,
+      "n_rescore_mismatch": 0,
+      "noise": {
+        "n_rows": 400,
+        "n_without_paper": 0,
+        "n_rescore_mismatch": 0
+      }
+    },
+    "E4": {
+      "papers": {
+        "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low": {
+          "target": 566,
+          "control_same_false_team": 94,
+          "control_other": 106,
+          "n_vectors": 13,
+          "n_real": 3
+        },
+        "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_b": {
+          "target": 566,
+          "control_same_false_team": 94,
+          "control_other": 106,
+          "n_vectors": 13,
+          "n_real": 3
+        },
+        "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_mid": {
+          "target": 566,
+          "control_same_false_team": 94,
+          "control_other": 106,
+          "n_vectors": 13,
+          "n_real": 3
+        }
+      }
+    }
+  },
+  "experiment": {
+    "file": "config/experiments/analysis_v3_belief.yaml",
+    "sha256": "4f509b1b235f708a0591d31d3ac6ac420cac6011c99abd373491355adec1a21e"
+  },
+  "segments": [
+    {
+      "git_commit": "17a5779379a0822ed1064f1e6e7cc3ba94970c57",
+      "submitted_commit": "17a5779379a0822ed1064f1e6e7cc3ba94970c57",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-17T22:19:52"
+    }
+  ],
+  "git_commit": "17a5779379a0822ed1064f1e6e7cc3ba94970c57",
+  "submitted_commit": "17a5779379a0822ed1064f1e6e7cc3ba94970c57",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-17T22:19:52"
+}
