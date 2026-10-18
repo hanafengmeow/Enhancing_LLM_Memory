@@ -54,17 +54,19 @@ and the shuffled controls equal the first build's byte for byte; wmean's tau and
 ## 5. steering on tune (Step 5), first known + notsure + recalled
 
 ```bash
-scripts/cluster/submit.sh --gpu a100 --shards 4 --pack --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full_knr
+scripts/cluster/submit.sh --gpu h200 --shards 4 --pack --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full_knr
 ```
 
-About 2,000 GPU hours at the pilots' speed (0.42 s per answer at batch 16, model load included; batch 64 should be
-faster): partition gpu gives a user 4 GPUs at once and takes 8 submitted jobs (QOS gpu, checked 2026-10-18), so at
-that speed about 21 days a source. Each submission is one packed job (`--pack`: the 4 shards in one job with 4 A100s,
+9 random directions + 1 shuffled per cell (user, 2026-10-18): about 9.85 million answers, about 1,150 GPU hours at the
+pilots' speed on an A100 (0.42 s per answer at batch 16, model load included; batch 64 and the H200 should be faster):
+partition gpu gives a user 4 GPUs at once and takes 8 submitted jobs (QOS gpu, checked 2026-10-18), so at that speed
+about 12 days a source. On the H200 for the whole run (one card type: a paper's pushed and unpushed answers come from
+the same kind of card). Each submission is one packed job (`--pack`: the 4 shards in one job with 4 H200s,
 because shard jobs on one node kill each other when one ends, docs/cluster.md d) x a chain of 2 tasks, 2 of the 8
 submitted jobs; the same command is submitted again when they end (the shards resume; the merge of an earlier
 submission refuses while a shard is not complete, the last one merges). A shard ends without summaries (the
 merge computes them on every paper) and a task with nothing left loads no model. A complete shard compresses its answers
-(answers.jsonl.gz, about 0.5 GB a shard); the merged run's answers stay in the clone (about 2 GB compressed), the
+(answers.jsonl.gz, about 0.3 GB a shard); the merged run's answers stay in the clone (about 1.1 GB compressed), the
 summaries go to git. Check after the first task of each shard: its log's speed (answers per hour) and memory, and that
 the rows are being written; then once a day: the tasks done per shard.
 

@@ -10,6 +10,9 @@
   change. Numbers say which run or split they come from; an estimate says "estimate".
 
 ## Changes
+- 2026-10-18: random directions per cell cut from 19 to 9 (user, to save 42% of the answers): a vector above all 10
+  controls of its cell has p = 1/11, so tune ranks and test confirms; at test the chosen cells get more random
+  directions (open). Steering on the H200 (shorter queue, faster card; one card type for the whole run).
 - 2026-10-18: wmean's taus widened to 0.5, 1, 2, 4, 8, 16 (user); the 3 vectors runs built again from the same
   differences (vectors_full2_knr/_kn/_k.yaml), and steering reads those. vLLM waits until this round of steering
   ends (user).
@@ -105,19 +108,19 @@ _full2_kn, _full2_k, the runs steering reads.
 | Layers | all 64 |
 | Strengths | 1, 2, 4, 6, 8, 16 times the natural norm of the source's mean vector at the layer: every vector is scaled to length 1 first, so the 4 aggregations of a cell are pushed equally hard and differ only in direction (plan v3 6.2; user, 2026-10-18) |
 | Position | p1_and_generated: the last prompt token and every generated token, as in CAA (user, 2026-10-18) |
-| Per cell (layer x strength) | the 4 vectors of the source, plus 19 random directions of the same norm and 1 label-shuffled vector, shared by the 4 vectors (the standard design for several treatments against one control, Dunnett 1955; a vector ranked above all 20 controls of its cell has p = 1/21, below 0.05) |
+| Per cell (layer x strength) | the 4 vectors of the source, plus 9 random directions of the same norm and 1 label-shuffled vector, shared by the 4 vectors (the standard design for several treatments against one control, Dunnett 1955). 9, not 19 (user, 2026-10-18: 42% fewer answers): a vector ranked above all 10 controls of its cell has p = 1/11, not below 0.05, so tune ranks the settings and test confirms them; the seeds are 1..9, so more directions can be added to a chosen cell without redoing these |
 | Papers | every tune paper (about 1,830) |
 | Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline, in the same job at the same batch size |
 | Batch | 64 answers per forward pass (the pilot used 16; 64 fits an A100 80GB by estimate: model 65.5 GB, KV cache about 3.3 GB) |
 | Order | all 12 vectors built first; the first full run is known + notsure + recalled with mean, median, pca and wmean |
 | Speed test | none: the first job's log gives the real speed |
 
-Size of one source (one steering run): 64 layers x 6 strengths = 384 cells x (4 vectors + 19 random + 1 shuffled) =
-9,216 settings x about 1,830 tune papers = about 16.9 million answers; about 2,000 GPU hours at the pilots' 0.42 s per
-answer at batch 16, model load included (measured: steer/2026-10-15_qwen3-32b_v3_pilot_c_low and _b, 3,430 answers each in 24 min, run.json created to updated; batch 64 should be faster, not measured). Three sources: about 6,000 GPU hours.
+Size of one source (one steering run): 64 layers x 6 strengths = 384 cells x (4 vectors + 9 random + 1 shuffled) =
+5,376 settings x 1,833 tune papers = about 9.85 million answers; about 1,150 GPU hours at the pilots' 0.42 s per
+answer at batch 16 on an A100, model load included (measured: steer/2026-10-15_qwen3-32b_v3_pilot_c_low and _b, 3,430 answers each in 24 min, run.json created to updated; batch 64 should be faster, not measured). Three sources: about 3,450 GPU hours (the H200 should be faster, not measured).
 It runs as 4 shards at once, each a chain of 8-hour jobs (partition gpu's limit) that resume it (docs/runs/full_design.md
-5). The answers: about 1,350 bytes a row (measured on the strength sweep), so about 23 GB a source plain and about
-2 GB compressed (12 times, measured): a complete run keeps answers.jsonl.gz in the cluster's clone; the summaries go
+5). The answers: about 1,350 bytes a row (measured on the strength sweep), so about 13 GB a source plain and about
+1.1 GB compressed (12 times, measured): a complete run keeps answers.jsonl.gz in the cluster's clone; the summaries go
 to git. The cut-off table, the effects and the merge read the rows as streams.
 
 ## Step 6: choose on tune
@@ -126,6 +129,8 @@ settings sent to test are written down (prereg.md) before test is run; the code 
 
 ## Step 7: test, once
 The chosen settings, once each, on the test papers.
+
+Open: how many random directions a chosen cell gets at test (proposed: 99, so p can reach 1/100).
 
 ## Open
 - Rename the label check `known_positive` to `recalled_pass`: decided, done with the next code (next_steps.md).
