@@ -39,7 +39,8 @@ KINDS = ("real", "shuffled")        # what a stored vector is: built from the la
 REAL, SHUFFLED = KINDS
 SHUFFLED_AGGREGATION = "mean"       # a label-shuffled vector is always the mean of the flipped diffs
 
-MANIFEST_COLUMNS = ("file", "method", "aggregation", "kind", "seed", "n_papers", "group_column", "bins", "layer", "natural_norm")
+MANIFEST_COLUMNS = ("file", "method", "aggregation", "kind", "seed", "n_papers", "groups", "group_column", "bins", "layer",
+                    "natural_norm")
 TYPICAL_NORM_COLUMNS = ("layer", "typical_norm", "last_prompt", "generated", "n_papers", "n_positions")
 CHECK_COLUMNS = ("check", "method", "aggregation", "kind", "seed", "subset", "layer", "value", "n", "other")
 BUILD_LIST_KEYS = ("paper_id", "lists", "sources", "bin_window", "over_cap", "et_al_mismatch",
@@ -120,14 +121,19 @@ def bins_label(bins) -> str:
 
 
 def manifest_rows(file: str, method: str, kind: str, aggregation: str, seed: int, n_papers: int,
-                  natural_norm, group_column: str, bins) -> list[dict]:
-    """One manifest row per layer of one vector file (``natural_norm``: a ``[n_layers]`` tensor; ``group_column``
-    and ``bins``: which known build papers the vector was built from, the split column and the citation bins, see
-    ``bins_label``)."""
-    label = bins_label(bins)
+                  natural_norm, groups, group_column: str, bins) -> list[dict]:
+    """One manifest row per layer of one vector file (``natural_norm``: a ``[n_layers]`` tensor; ``groups``,
+    ``group_column`` and ``bins``: which build papers the vector was built from -- the split groups, joined by
+    ``+`` (``groups_label``), the split column and the citation bins, see ``bins_label``)."""
+    label, which = bins_label(bins), groups_label(groups)
     return [{"file": file, "method": method, "aggregation": aggregation, "kind": kind, "seed": int(seed),
-             "n_papers": int(n_papers), "group_column": group_column, "bins": label, "layer": L, "natural_norm": float(x)}
-            for L, x in enumerate(natural_norm.tolist())]
+             "n_papers": int(n_papers), "groups": which, "group_column": group_column, "bins": label, "layer": L,
+             "natural_norm": float(x)} for L, x in enumerate(natural_norm.tolist())]
+
+
+def groups_label(groups) -> str:
+    """The build groups of a vector in words: ``known+notsure+recalled``."""
+    return "+".join(groups)
 
 
 # ── tables ───────────────────────────────────────────────────────────────────

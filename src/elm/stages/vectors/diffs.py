@@ -44,6 +44,11 @@ def load_collected(file: str | Path) -> dict:
     return data
 
 
+def no_states() -> dict:
+    """The states of a run that keeps none (``checks: false``): no tune paper, no tensor."""
+    return {"paper_ids": [], "groups": [], "skipped": [], "n_fallback": 0}
+
+
 def pending(file: str | Path, papers: list[dict]) -> list[dict]:
     """The papers of ``papers`` that ``file`` holds neither as done nor as skipped: what a resumed run still has
     to compute, known before any model is loaded (a run with nothing pending loads none: pipeline.py)."""

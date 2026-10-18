@@ -20,7 +20,7 @@ def _diffs(n=6):
 def test_stored_vectors_are_kept_only_when_complete_and_from_the_same_papers(tmp_path):
     diffs = _diffs()
     assert assemble.stored_vectors(tmp_path, "c1", VCFG["aggregations"], [1], 6) is None             # nothing yet
-    vectors, manifest, info = assemble.build_vectors(tmp_path, diffs, "c1", [-1.0] * 6, VCFG, "group", None)
+    vectors, manifest, info = assemble.build_vectors(tmp_path, diffs, "c1", [-1.0] * 6, VCFG, ["known"], "group", None)
     assert [v["file"] for v in vectors] == ["vectors_mean.pt", "vectors_shuffled1.pt", "vectors_wmean.pt"]
     assert set(info) == {"tau", "n_eff", "n_missing"} and len(manifest) == 3 * 2
     kept = assemble.stored_vectors(tmp_path, "c1", VCFG["aggregations"], [1], 6)
@@ -31,15 +31,15 @@ def test_stored_vectors_are_kept_only_when_complete_and_from_the_same_papers(tmp
     assert assemble.stored_vectors(tmp_path, "c1", VCFG["aggregations"], [1, 2], 6) is None          # a shuffled file missing
     (tmp_path / "vectors_wmean.pt").unlink()
     assert assemble.stored_vectors(tmp_path, "c1", VCFG["aggregations"], [1], 6) is None             # a killed run: rebuilt
-    again, _, _ = assemble.vectors_of(tmp_path, diffs, "c1", [-1.0] * 6, VCFG, "group", None)
+    again, _, _ = assemble.vectors_of(tmp_path, diffs, "c1", [-1.0] * 6, VCFG, ["known"], "group", None)
     assert [v["file"] for v in again] == [v["file"] for v in vectors] and torch.equal(again[0]["vector"], vectors[0]["vector"])
 
 
 def test_an_extra_vector_file_in_the_folder_rebuilds_them(tmp_path):
     diffs = _diffs()
-    assemble.build_vectors(tmp_path, diffs, "c1", None, VCFG, "group", None)
+    assemble.build_vectors(tmp_path, diffs, "c1", None, VCFG, ["known"], "group", None)
     v = torch.ones(2, 4)
     f = save_vector(tmp_path, v, v.norm(dim=-1), "c1", REAL, "pca", 0, 6)
-    write_manifest(tmp_path, manifest_rows(f.name, "c1", REAL, "pca", 0, 6, v.norm(dim=-1), "group", None)
-                   + manifest_rows("vectors_shuffled1.pt", "c1", SHUFFLED, "mean", 1, 6, v.norm(dim=-1), "group", None))
+    write_manifest(tmp_path, manifest_rows(f.name, "c1", REAL, "pca", 0, 6, v.norm(dim=-1), ["known"], "group", None)
+                   + manifest_rows("vectors_shuffled1.pt", "c1", SHUFFLED, "mean", 1, 6, v.norm(dim=-1), ["known"], "group", None))
     assert assemble.stored_vectors(tmp_path, "c1", VCFG["aggregations"], [1], 6) is None

@@ -101,7 +101,7 @@ label:                             # one label per paper from the filter and gap
   floor_max_pass_rate: 0.10        # if the floor bin's pass rate is above this (chance: 5.1%), the tightened rule is used for every paper
   letter_mass_min: 0.5             # an order whose four letter probabilities sum to less than this counts as not correct
   low_mass_max_share: 0.10         # letter-mass check: at most this share of orders may have a letter mass below letter_mass_min, else the model does not answer with a letter
-  known_positive_min_pass_rate: 0.90   # at least this share of recalled papers (R2) must pass, else the question or the letter reading is broken
+  recalled_min_pass_rate: 0.90   # at least this share of recalled papers (R2) must pass, else the question or the letter reading is broken
   recall_failure_threshold: 0.5    # HR2 above this = recall fails: R0 (M = 0), R1 (M >= 1 and HR2 > 0.5); R2 = HR2 <= 0.5 (group recalled); also the old filter path's cant_say
 
 vectors:                           # Step 2 (plan v3 step 4): one method per run (stages/vectors/methods/); an experiment's grid may override any key here
@@ -118,6 +118,7 @@ vectors:                           # Step 2 (plan v3 step 4): one method per run
   split_half_repeats: 20           # repeats of the split-half stability check
   n_top_bins: 4                    # cosine_top_bins: the mean vector from the build papers of this many highest bins of prepare.bins, against the mean of all
   norms_batch_size: 8              # prompts per forward pass of the typical-norm measurement
+  checks: true                     # false: no tune states and no checks.csv (the full design builds its vectors without checks: advisor 2026-10-15, docs/experiment_design.md step 4)
 
 steer:                             # Step 3 (plan v3 steps 5-8): the grid comes from the experiment file; these are its defaults (every key checked)
   mode: score                      # what is measured when neither the grid nor --mode names it: score, first_name or answers

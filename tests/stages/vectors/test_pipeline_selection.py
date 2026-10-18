@@ -18,22 +18,6 @@ from .conftest import POOL_N_BUILD  # noqa: E402
 from .test_pipeline import POOL_GRID, patched_pool  # noqa: E402, F401
 
 
-def test_build_selection_reads_the_papers_section():
-    """papers.bins and papers.group_column (the pilot's vector sources): all bins = None, a list in prepare.bins order,
-    the default column ``group``; an unknown, repeated or empty bins list and another column are refused."""
-    bins = list(load_config()["prepare"]["bins"])
-    assert pipeline.build_selection(None, bins) == ("group", None)
-    assert pipeline.build_selection({"bins": "all"}, bins) == ("group", None)
-    assert pipeline.build_selection({"bins": ["3-4", "0-2"], "group_column": "group_tight"}, bins) == ("group_tight", ["0-2", "3-4"])
-    for bad in ({"bins": ["0-2", "0-3"]}, {"bins": ["0-2", "0-2"]}, {"bins": []}, {"bins": "0-2"}):
-        with pytest.raises(ConfigError, match="papers.bins"):
-            pipeline.build_selection(bad, bins)
-    with pytest.raises(ConfigError, match="papers.group_column"):
-        pipeline.build_selection({"group_column": "group_loose"}, bins)
-    with pytest.raises(ConfigError, match=r"unknown keys \['parts'\]"):
-        pipeline.build_selection({"parts": ["build"]}, bins)
-
-
 def test_known_build_papers_are_selected_by_the_tightened_column_and_by_bins(patched_pool, tmp_dir, pool_papers, monkeypatch, capsys):
     """The pilot's sources b and c (user, 2026-10-15): with ``papers.group_column: group_tight`` only the known build papers
     that are known in the label run's ``group_tight`` column build the vector (the pool split: 4 of its 6 known build
@@ -58,10 +42,11 @@ def test_known_build_papers_are_selected_by_the_tightened_column_and_by_bins(pat
     assert (m["n_papers"] == 4).all() and all(v["n_papers"] == 4 for v in load_vectors(out))
     assert card["n_held_out_papers"] == 2 and load_states(out)["groups"] == ["known", "unknown"]   # tune: the split's own groups
     text = (out / "README.md").read_text(encoding="utf-8")
-    assert "Build papers: 4 (known papers under `group_tight` in bins all of the build part)" in text and "whole build part" in text
-    assert "known papers under `group_tight` in bins all" in card["one_line_result"]
+    assert "Build papers: 4 (known papers of the build part, column `group_tight`, bins all)" in text and "whole build part" in text
+    assert "known papers of the build part, column `group_tight`, bins all" in card["one_line_result"]
+    assert (m["groups"] == "known").all() and card["settings"]["groups"] == ["known"] and card["settings"]["diffs_run"] is None
     printed = capsys.readouterr().out
-    assert "4 known build papers (column group_tight, bins all; 4 with false lists from a pool of 6 build papers" in printed
+    assert "4 build papers of known (column group_tight, bins all; 4 with false lists from a pool of 6 build papers" in printed
     # source c: one bin group; the pool papers fall in real bins, so the count follows the bins chosen
     bins = list(load_config()["prepare"]["bins"])
     chosen = [b for b in bins if b in {p["citation_bin"] for p in pool_papers[:4]}][:1]
@@ -118,7 +103,12 @@ def test_a_grid_with_the_old_key_name_still_loads(tmp_dir):
     with pytest.raises(ConfigError, match="names one setting twice"):
         pipeline.run_settings_of({"n_states_controls": 7, "n_states_unknown": 5})
     # a run continued after the rename: its stored settings are compared under today's key (runs.check_settings)
-    assert pipeline.recorded_settings({"step": "vectors", "n_states_controls": 200}) == {"step": "vectors", "n_states_unknown": 200}
+    # and a run made before groups, checks and diffs_run existed is read with the values it ran with
+    assert pipeline.recorded_settings({"step": "vectors", "n_states_controls": 200}) == {
+        "step": "vectors", "n_states_unknown": 200, "groups": ["known"], "checks": True, "diffs_run": None}
+    assert pipeline.recorded_settings({"step": "vectors", "groups": ["known", "notsure"], "checks": False}) == {
+        "step": "vectors", "groups": ["known", "notsure"], "checks": False, "diffs_run": None}
+    assert pipeline.recorded_settings({}) == {}
     bad = tmp_dir / "vectors_bad.yaml"
     bad.write_text("stage: vectors\ngrid:\n  n_states_control_papers: 7\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="n_states_control_papers"):
