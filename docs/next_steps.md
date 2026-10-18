@@ -11,6 +11,8 @@ Updated 2026-10-18.
 3. Submit gap (sharded; no code needed) so wmean can be built.
 4. Configs for the full steering run (step 5): layers all, strengths 1 2 4 6 8 16, 4 random + 1 shuffled per cell,
    every tune paper, sharded; first known + notsure + recalled with mean, median, pca.
+   With the code of 1-2: rename the label check `known_positive` (it checks the recalled papers' pass rate) to
+   `recalled_pass`, with the old name mapped for the finished label run (user, 2026-10-18).
 5. Rewrite docs/runs/caa_v3.md (the run sheet still describes plan v3's screens).
 6. Ask Shifan Li about the NSF cluster (no queue; how many cards).
 7. MLflow: decide option A (export finished runs into a local viewer; docs/discussions/mlflow/).

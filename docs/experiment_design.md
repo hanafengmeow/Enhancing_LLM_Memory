@@ -98,4 +98,4 @@ settings sent to test are written down (prereg.md) before test is run; the code 
 The chosen settings, once each, on the test papers.
 
 ## Open
-- Rename the label check `known_positive` (it checks the recalled papers): not decided.
+- Rename the label check `known_positive` to `recalled_pass`: decided, done with the next code (next_steps.md).
