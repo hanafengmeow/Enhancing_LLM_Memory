@@ -1,0 +1,76 @@
+{
+  "run_id": "2026-10-18_qwen3-32b_v3-candidates.shard2of4",
+  "created": "2026-10-18T07:07:50",
+  "date": "2026-10-18",
+  "step": "gap",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "gap",
+    "mode": "candidates",
+    "model": "Qwen/Qwen3-32B",
+    "batch_size": 16,
+    "format": "initial_surname",
+    "list_cap": 8,
+    "limit": null,
+    "shard": {
+      "k": 2,
+      "n": 4
+    },
+    "filter_run": "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "prompt_sha256": "611c755bd69f014ed1a24427e0cf789c81577ec20149c12eb058778a34df1a61",
+    "candidates_sha256": "a0c1335558fbf8d9be8f6ea942a0610f883a33912cb70ffa53677a06f295537e",
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "status": "complete",
+  "upstream_runs": [
+    "filter/2026-10-15_qwen3-32b_v3-measure-a100"
+  ],
+  "experiment": {
+    "file": "config/experiments/gap_v3_candidates.yaml",
+    "sha256": "58f431dc9735bf480eb4d54bb0eeea0d21b2c4a2543beeaf41abb4c8e4c256bd"
+  },
+  "shard": {
+    "k": 2,
+    "n": 4
+  },
+  "expected": {
+    "papers": 2277,
+    "rows": 55869
+  },
+  "segments": [
+    {
+      "git_commit": "806f7f374a219400334b240fa78a71f3f36a04a4",
+      "submitted_commit": "806f7f374a219400334b240fa78a71f3f36a04a4",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "time": "2026-10-18T07:07:50"
+    }
+  ],
+  "git_commit": "806f7f374a219400334b240fa78a71f3f36a04a4",
+  "submitted_commit": "806f7f374a219400334b240fa78a71f3f36a04a4",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "updated": "2026-10-18T07:23:21",
+  "n_papers": 2277,
+  "requests": {
+    "ok": {
+      "papers": 2277,
+      "rows": 55869
+    },
+    "expected": {
+      "papers": 2277,
+      "rows": 55869
+    }
+  },
+  "one_line_result": "2277 papers x 20.0 lists; log p of the first name: true -16.43 vs false teams -23.83; true list likeliest for 36.6%",
+  "result_sentences": [
+    "Under the open-question prompt the true first author has mean log p -16.43, the first authors of the false teams -23.83 (over all positions: -13.22 vs -19.42).",
+    "The true list is the likeliest of its 20.0 lists for 36.6% of the 2277 papers.",
+    "The model's own first name has mean log p -12.87; 0 candidates were tokenised apart from the prompt (fallback_join)."
+  ]
+}
