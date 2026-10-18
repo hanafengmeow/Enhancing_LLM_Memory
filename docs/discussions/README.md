@@ -13,6 +13,7 @@ HANDOFF.md. This folder keeps what was discussed around them: ideas, plans, open
 |---|---|---|
 | CAA redesign | Current focus. Plan v3 (steering only) proposed on 2026-10-13, waiting for the user's OK; plan v2 withdrawn (it drifted toward measuring recognition); the list of 30 places where the submitted proposal and the code differ. | [caa/](caa/) |
 | Analysis | The plan of what is analysed in each run (open answers, multiple choice, later steering), with each conclusion under its entry (user, 2026-10-15); code in src/elm/stages/analysis/. | [analysis/](analysis/) |
+| Pipeline map | What each step builds, from what, and who uses it; steps 1-3 first, the split options for every vector source (user, 2026-10-18). | [pipeline_map/](pipeline_map/) |
 | ITI | Not deprioritised (user, 2026-10-13); parked while the CAA experiment is redesigned; no code yet. | [iti/](iti/) |
 | Retrieve vs fabricate | The user's idea (2026-10-08): probe whether the model is making a name up or retrieving it, then steer on that. The design, a new metric and four algorithms were only proposed; nothing run. | [retrieve_vs_fabricate/](retrieve_vs_fabricate/) |
 | BiPO | Promised in the submitted proposal (3.4.4); no code; parked. Settle per-token vs whole-list log-probability first. | [bipo/](bipo/) |
