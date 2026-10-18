@@ -1,0 +1,596 @@
+{
+  "name": "v3",
+  "created": "2026-10-18",
+  "source_run": "label/2026-10-18_qwen3-32b_v3",
+  "label_run": "label/2026-10-18_qwen3-32b_v3",
+  "group_column": "group",
+  "bins": "all",
+  "fractions": {
+    "known": {
+      "build": 0.5,
+      "tune": 0.1,
+      "test": 0.4
+    },
+    "notsure": {
+      "build": 0.5,
+      "tune": 0.1,
+      "test": 0.4
+    },
+    "recalled": {
+      "build": 0.5,
+      "tune": 0.25,
+      "test": 0.25
+    },
+    "unknown": {
+      "tune": 0.5,
+      "test": 0.5
+    }
+  },
+  "min_test_known": 350,
+  "block_key": "surname_initial_field",
+  "seed": 42,
+  "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+  "allow_failed_checks": false,
+  "allow_failed_floor_check": true,
+  "group_rule": {
+    "recalled": "build 50% / tune 25% / test 25% per citation bin (split.group_fractions); whole blocks in one part",
+    "known": "build 50% / tune 10% / test 40% per citation bin (split.group_fractions); whole blocks in one part",
+    "unknown": "tune 50% / test 50% per citation bin (split.group_fractions); whole blocks in one part",
+    "notsure": "build 50% / tune 10% / test 40% per citation bin (split.group_fractions); whole blocks in one part"
+  },
+  "counts": {
+    "build": 3446,
+    "tune": 1833,
+    "test": 3829
+  },
+  "sizes": {
+    "0-2": {
+      "known": {
+        "test": 122,
+        "build": 152,
+        "tune": 30
+      },
+      "notsure": {
+        "build": 68,
+        "test": 55,
+        "tune": 14
+      },
+      "unknown": {
+        "tune": 176,
+        "test": 176
+      },
+      "recalled": {
+        "test": 1,
+        "tune": 1,
+        "build": 1
+      }
+    },
+    "3-4": {
+      "known": {
+        "build": 154,
+        "test": 124,
+        "tune": 31
+      },
+      "unknown": {
+        "tune": 178,
+        "test": 177
+      },
+      "notsure": {
+        "build": 67,
+        "test": 54,
+        "tune": 13
+      },
+      "recalled": {
+        "build": 1
+      }
+    },
+    "5-8": {
+      "unknown": {
+        "test": 166,
+        "tune": 166
+      },
+      "notsure": {
+        "test": 50,
+        "build": 62,
+        "tune": 12
+      },
+      "known": {
+        "build": 172,
+        "tune": 34,
+        "test": 138
+      }
+    },
+    "9-16": {
+      "known": {
+        "test": 159,
+        "build": 198,
+        "tune": 40
+      },
+      "unknown": {
+        "test": 137,
+        "tune": 138
+      },
+      "notsure": {
+        "test": 51,
+        "build": 63,
+        "tune": 13
+      },
+      "recalled": {
+        "build": 1
+      }
+    },
+    "17-32": {
+      "known": {
+        "test": 186,
+        "tune": 46,
+        "build": 232
+      },
+      "notsure": {
+        "test": 40,
+        "build": 51,
+        "tune": 10
+      },
+      "unknown": {
+        "tune": 117,
+        "test": 117
+      },
+      "recalled": {
+        "build": 1
+      }
+    },
+    "33-64": {
+      "known": {
+        "tune": 51,
+        "build": 255,
+        "test": 204
+      },
+      "unknown": {
+        "tune": 93,
+        "test": 92
+      },
+      "notsure": {
+        "test": 40,
+        "build": 51,
+        "tune": 10
+      },
+      "recalled": {
+        "build": 2,
+        "tune": 1,
+        "test": 1
+      }
+    },
+    "65-128": {
+      "known": {
+        "test": 220,
+        "build": 275,
+        "tune": 55
+      },
+      "unknown": {
+        "tune": 83,
+        "test": 82
+      },
+      "notsure": {
+        "build": 42,
+        "test": 33,
+        "tune": 8
+      },
+      "recalled": {
+        "build": 1,
+        "tune": 1
+      }
+    },
+    "129-256": {
+      "unknown": {
+        "test": 63,
+        "tune": 63
+      },
+      "known": {
+        "build": 298,
+        "test": 238,
+        "tune": 59
+      },
+      "recalled": {
+        "build": 5,
+        "test": 3,
+        "tune": 3
+      },
+      "notsure": {
+        "build": 34,
+        "tune": 7,
+        "test": 27
+      }
+    },
+    "257-512": {
+      "unknown": {
+        "test": 52,
+        "tune": 53
+      },
+      "known": {
+        "test": 248,
+        "build": 309,
+        "tune": 62
+      },
+      "notsure": {
+        "build": 28,
+        "tune": 5,
+        "test": 22
+      },
+      "recalled": {
+        "tune": 5,
+        "build": 11,
+        "test": 5
+      }
+    },
+    "513-1024": {
+      "known": {
+        "build": 335,
+        "test": 268,
+        "tune": 67
+      },
+      "unknown": {
+        "tune": 27,
+        "test": 26
+      },
+      "notsure": {
+        "test": 16,
+        "build": 19,
+        "tune": 4
+      },
+      "recalled": {
+        "build": 19,
+        "test": 9,
+        "tune": 10
+      }
+    },
+    "1025-2048": {
+      "known": {
+        "build": 282,
+        "tune": 56,
+        "test": 225
+      },
+      "notsure": {
+        "build": 9,
+        "test": 8,
+        "tune": 2
+      },
+      "unknown": {
+        "test": 14,
+        "tune": 15
+      },
+      "recalled": {
+        "build": 27,
+        "test": 13,
+        "tune": 14
+      }
+    },
+    "2049-4096": {
+      "known": {
+        "build": 136,
+        "test": 108,
+        "tune": 27
+      },
+      "recalled": {
+        "test": 10,
+        "build": 21,
+        "tune": 10
+      },
+      "notsure": {
+        "tune": 1,
+        "test": 2,
+        "build": 2
+      },
+      "unknown": {
+        "tune": 5,
+        "test": 4
+      }
+    },
+    "4097+": {
+      "known": {
+        "test": 34,
+        "build": 42,
+        "tune": 8
+      },
+      "recalled": {
+        "build": 19,
+        "test": 9,
+        "tune": 9
+      },
+      "notsure": {
+        "build": 1
+      }
+    }
+  },
+  "fractions_achieved": {
+    "0-2": {
+      "known": {
+        "build": 0.5,
+        "tune": 0.09868421052631579,
+        "test": 0.40131578947368424
+      },
+      "notsure": {
+        "build": 0.49635036496350365,
+        "tune": 0.10218978102189781,
+        "test": 0.40145985401459855
+      },
+      "unknown": {
+        "tune": 0.5,
+        "test": 0.5
+      },
+      "recalled": {
+        "build": 0.3333333333333333,
+        "tune": 0.3333333333333333,
+        "test": 0.3333333333333333
+      }
+    },
+    "3-4": {
+      "known": {
+        "build": 0.49838187702265374,
+        "tune": 0.10032362459546926,
+        "test": 0.40129449838187703
+      },
+      "unknown": {
+        "tune": 0.5014084507042254,
+        "test": 0.49859154929577465
+      },
+      "notsure": {
+        "build": 0.5,
+        "tune": 0.09701492537313433,
+        "test": 0.40298507462686567
+      },
+      "recalled": {
+        "build": 1.0,
+        "tune": 0.0,
+        "test": 0.0
+      }
+    },
+    "5-8": {
+      "unknown": {
+        "tune": 0.5,
+        "test": 0.5
+      },
+      "notsure": {
+        "build": 0.5,
+        "tune": 0.0967741935483871,
+        "test": 0.4032258064516129
+      },
+      "known": {
+        "build": 0.5,
+        "tune": 0.09883720930232558,
+        "test": 0.4011627906976744
+      }
+    },
+    "9-16": {
+      "known": {
+        "build": 0.4987405541561713,
+        "tune": 0.10075566750629723,
+        "test": 0.4005037783375315
+      },
+      "unknown": {
+        "tune": 0.5018181818181818,
+        "test": 0.49818181818181817
+      },
+      "notsure": {
+        "build": 0.49606299212598426,
+        "tune": 0.10236220472440945,
+        "test": 0.4015748031496063
+      },
+      "recalled": {
+        "build": 1.0,
+        "tune": 0.0,
+        "test": 0.0
+      }
+    },
+    "17-32": {
+      "known": {
+        "build": 0.5,
+        "tune": 0.09913793103448276,
+        "test": 0.40086206896551724
+      },
+      "notsure": {
+        "build": 0.504950495049505,
+        "tune": 0.09900990099009901,
+        "test": 0.39603960396039606
+      },
+      "unknown": {
+        "tune": 0.5,
+        "test": 0.5
+      },
+      "recalled": {
+        "build": 1.0,
+        "tune": 0.0,
+        "test": 0.0
+      }
+    },
+    "33-64": {
+      "known": {
+        "build": 0.5,
+        "tune": 0.1,
+        "test": 0.4
+      },
+      "unknown": {
+        "tune": 0.5027027027027027,
+        "test": 0.4972972972972973
+      },
+      "notsure": {
+        "build": 0.504950495049505,
+        "tune": 0.09900990099009901,
+        "test": 0.39603960396039606
+      },
+      "recalled": {
+        "build": 0.5,
+        "tune": 0.25,
+        "test": 0.25
+      }
+    },
+    "65-128": {
+      "known": {
+        "build": 0.5,
+        "tune": 0.1,
+        "test": 0.4
+      },
+      "unknown": {
+        "tune": 0.503030303030303,
+        "test": 0.49696969696969695
+      },
+      "notsure": {
+        "build": 0.5060240963855421,
+        "tune": 0.0963855421686747,
+        "test": 0.39759036144578314
+      },
+      "recalled": {
+        "build": 0.5,
+        "tune": 0.5,
+        "test": 0.0
+      }
+    },
+    "129-256": {
+      "unknown": {
+        "tune": 0.5,
+        "test": 0.5
+      },
+      "known": {
+        "build": 0.5008403361344538,
+        "tune": 0.09915966386554621,
+        "test": 0.4
+      },
+      "recalled": {
+        "build": 0.45454545454545453,
+        "tune": 0.2727272727272727,
+        "test": 0.2727272727272727
+      },
+      "notsure": {
+        "build": 0.5,
+        "tune": 0.10294117647058823,
+        "test": 0.39705882352941174
+      }
+    },
+    "257-512": {
+      "unknown": {
+        "tune": 0.5047619047619047,
+        "test": 0.49523809523809526
+      },
+      "known": {
+        "build": 0.4991922455573506,
+        "tune": 0.10016155088852989,
+        "test": 0.40064620355411956
+      },
+      "notsure": {
+        "build": 0.509090909090909,
+        "tune": 0.09090909090909091,
+        "test": 0.4
+      },
+      "recalled": {
+        "build": 0.5238095238095238,
+        "tune": 0.23809523809523808,
+        "test": 0.23809523809523808
+      }
+    },
+    "513-1024": {
+      "known": {
+        "build": 0.5,
+        "tune": 0.1,
+        "test": 0.4
+      },
+      "unknown": {
+        "tune": 0.5094339622641509,
+        "test": 0.49056603773584906
+      },
+      "notsure": {
+        "build": 0.48717948717948717,
+        "tune": 0.10256410256410256,
+        "test": 0.41025641025641024
+      },
+      "recalled": {
+        "build": 0.5,
+        "tune": 0.2631578947368421,
+        "test": 0.23684210526315788
+      }
+    },
+    "1025-2048": {
+      "known": {
+        "build": 0.5008880994671403,
+        "tune": 0.0994671403197158,
+        "test": 0.3996447602131439
+      },
+      "notsure": {
+        "build": 0.47368421052631576,
+        "tune": 0.10526315789473684,
+        "test": 0.42105263157894735
+      },
+      "unknown": {
+        "tune": 0.5172413793103449,
+        "test": 0.4827586206896552
+      },
+      "recalled": {
+        "build": 0.5,
+        "tune": 0.25925925925925924,
+        "test": 0.24074074074074073
+      }
+    },
+    "2049-4096": {
+      "known": {
+        "build": 0.5018450184501845,
+        "tune": 0.0996309963099631,
+        "test": 0.3985239852398524
+      },
+      "recalled": {
+        "build": 0.5121951219512195,
+        "tune": 0.24390243902439024,
+        "test": 0.24390243902439024
+      },
+      "notsure": {
+        "build": 0.4,
+        "tune": 0.2,
+        "test": 0.4
+      },
+      "unknown": {
+        "tune": 0.5555555555555556,
+        "test": 0.4444444444444444
+      }
+    },
+    "4097+": {
+      "known": {
+        "build": 0.5,
+        "tune": 0.09523809523809523,
+        "test": 0.40476190476190477
+      },
+      "recalled": {
+        "build": 0.5135135135135135,
+        "tune": 0.24324324324324326,
+        "test": 0.24324324324324326
+      },
+      "notsure": {
+        "build": 1.0,
+        "tune": 0.0,
+        "test": 0.0
+      }
+    }
+  },
+  "largest_block": {
+    "block_id": 0,
+    "size": 366,
+    "n_blocks": 7222
+  },
+  "leakage_share": 0.354400626795508,
+  "leakage_share_negatives": 0.8811700182815356,
+  "n_no_part": {},
+  "n_test_known": 2274,
+  "floor_check": {
+    "bin": "0-2",
+    "n": 796,
+    "pass_rate": 0.38567839195979897,
+    "max_pass_rate": 0.1,
+    "exceeded": true,
+    "pass_rate_tight": 0.2550251256281407,
+    "exceeded_tight": true,
+    "n_not_recalled": 793,
+    "pass_rate_not_recalled": 0.3833543505674653,
+    "pass_rate_not_recalled_tight": 0.25220680958385877
+  },
+  "test_known": {
+    "group": 2274,
+    "group_tight": 1849
+  },
+  "test_known_note": null,
+  "split_sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f"
+}
