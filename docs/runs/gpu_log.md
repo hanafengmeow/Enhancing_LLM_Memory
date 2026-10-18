@@ -50,3 +50,8 @@ Rule drawn from the day (user): a GPU job does GPU work only; everything after i
 Leftover code snapshots in ~/elm_jobs (kept after failed or cancelled jobs; 8 on 2026-10-15 12:40): remove with `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>` once their logs are read (docs/cluster.md f).
 | 10-15 | 11105659 | the a vectors tail (CPU) | -- | CANCELLED at the 2 h time limit (14:32) while computing the checks of 2,840 papers (c_mid's 945 took 13 min); resubmit with a longer limit | the a run folder |
 
+## Round 3: the full design (docs/experiment_design.md, from 2026-10-18)
+
+| Date | Job | What ran | Left out, why | State | Result |
+|---|---|---|---|---|---|
+| 10-18 | 11183261 / 11183262 / 11183264 / 11183265 + merge 11183266 | gap (Step 3.5): scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml (filter run filter/2026-10-15_qwen3-32b_v3-measure-a100, batch 16), `submit.sh --gpu a100 --shards 4 --hours 8 --mail`, code 806f7f3 (snapshot of 6e59134); first run of gap on a real model; all pre-model checks passed on the laptop the same day | no speed test (user) | queued (A100: 14 jobs waiting, 7 running at submission) | data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/ (candidate_logp.jsonl, about 160 MB estimate, stays in the clone) |
