@@ -1,100 +1,67 @@
-# Handoff (updated 2026-10-15)
+# Handoff (updated 2026-10-17)
 
-## Waiting for the user
-- 2026-10-15: the speed test (segment 1) is job 11097181 (bench, code cc275a7, log ~/elm_logs/bench_11097181.log);
-  read its RESULT line with the user. Step 1 is job 11097586 (chain of 2; team + team_b, no coauthor, no noise
-  re-run, no smoke test: user); every GPU job is logged in docs/runs/gpu_log.md.
-  The same Step 1 also queues on an A100 80GB (11097988, tag v3-measure-a100, with the noise re-run): the first to finish
-  is used. Job snapshots and `--gpu h200|a100` are coded (2026-10-15, not yet on the cluster): deploy them by a pull
-  only after 11097988 has ended (its job.sh is the old one: a pull of code stops its waiting task). Before it ran,
-  a third isolated end-to-end run on the tiny model at cc275a7 (after the audit's merges) passed every stage, Step 0
-  rebuilt byte for byte, and every refusal met was a check doing its job. One doubt for the speed test: base.yaml
-  `batching.logp_per_token_max_diff` 0.05 may trip on 4-token candidates from bf16 rounding alone (one ULP of a
-  logit near 64 is 0.03-0.06 per token): if the candidates path FAILs at batch 1, read the max difference and the
-  texts before touching llm/.
-- The duplicate model blobs: the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs (62 GB; snapshots/ holds
-  the real files).
-- The audit's last questions were decided on 2026-10-15 (decisions.md): the bar counts own controls only; the
-  excluded papers get no test part; the ";" before "et al." stays; git_cli.py and publish.py are in common/git/.
-- After the OK: archive plan v2 and the audit sources under docs/discussions/caa/archive/.
+Every session: `git pull` first; GPU jobs and their results are in docs/runs/gpu_log.md, the analysis entries and
+their conclusions in docs/discussions/analysis/README.md, current decisions in docs/decisions.md.
 
 ## Now
-- 2026-10-15, a login node never runs our Python (user): push_results.py --sync was killed there three times (exit 137
-  within 40 s). On the laptop the sync is light (the Python process 25 MB; the whole sync peaks at 149 MB inside
-  git's push of a 216 MB + 81 MB run, 5 s; nothing to push: 0.45 s, 85 MB), so the kill is the login node's limit on
-  git's work over big result blobs, not an import. submit.sh now syncs with plain git only (fetch, refuse on
-  uncommitted code or complete runs nobody committed, push the clone's commits, fast-forward; refuse when both sides
-  have new commits); the Python publish runs in job.sh, on the laptop, or as a CPU job: scripts/cluster/sync.sh. The
-  publish lock names its holder (pid, host) and a dead holder's lock on the same host is taken over at once.
-- 2026-10-15, the steering pilot's vector sources are coded (not committed yet): the vectors stage takes
-  `papers.group_column` (group = every build target of the split; group_tight = only those that are targets under
-  the tightened rule in the split's own label run, a subset) and `papers.bins` (all, or a list of prepare.bins);
-  the split file is unchanged. Five configs vectors_v3_pilot_a / _b / _c_low / _c_mid / _c_high.yaml replace
-  vectors_v3_pilot.yaml; steer_v3_pilot.yaml is run once per vectors run with `--vectors-runs` and `--tag
-  v3_pilot_<source>` (docs/runs/caa_v3.md, the pilot paragraph after segment 3).
-- 2026-10-15, the whole-codebase audit is fixed, merged and pushed (docs/discussions/caa/code_audit_2026-10-14.md,
-  section Status: every part with its commits, what is not done and why). Rules changed the same day (code.md,
-  done.md, working.md, structure.md, data.md, experiments.md); the user's decisions are in decisions.md. pytest:
-  742 passed, 0 failed, no architecture warning; names owned once are checked by tests/test_ownership.py.
-- What changed for the runs: Step 1's measure path is the default (the old path only with --old-path, in
-  stages/filter/old/); every experiment key at every level is checked (config.check_experiment); runs are claimed
-  against a second writer; job.sh cancels a chain on a Python error or once its runs are complete; a run continues
-  across commits that cannot change its rows; pushes go in parts of 1.5 GB; the model revision is recorded;
-  mc_team, mc_team_b and candidates unchanged byte for byte, 141 coauthor items rebuilt (author identity on the
-  shown "initial. surname" form, names.author_keys); shuffled controls without the real direction; the split refuses
-  a failed floor check unless overridden; evaluate flips signs per author block and ranks the proxy by z.
-- 2026-10-14, Step 0 complete for plan v3: mc_team.jsonl (every paper), mc_team_b.jsonl (500), candidates.jsonl,
-  mc_coauthor.jsonl (7,060), the build card team_items_card.json; `--rebuild-check` of both build scripts compares
-  byte for byte. Co-authors (98ee0f2): git holds coauthors.jsonl.gz (`gunzip -k` it).
-- 2026-10-14, cluster (user): clone, key, logs in home; envs/elm (job 11088059: versions = elm.lock.txt) and
-  Qwen3-32B in the course folder; no 0.6B. No job of ours has pushed yet.
+- 2026-10-17, E4 (does the C1 vector mean "true list" or "the option the model picks"?) runs on the cluster as CPU
+  job 11177011 (`submit.sh --gpu none`, config analysis_v3_belief.yaml, code 17a5779): it reads states_tune.pt,
+  which only the clone holds. Its result goes under E4 in the analysis plan. Its limit: the stored contrasts average
+  the picked false team with the two others, so a clean test needs a small GPU job (not written).
+- 2026-10-17, advisor (meeting 10/15): run everything as it stands and read the results then; no vector checks before
+  steering (`--no-checks`); test every layer with real generation (the fast score is a proxy and not the final
+  test); ask Shifan Li about the NSF cluster (no queue). User: no preset label, every vector source is run.
+- Vector sources (F3 of the analysis plan): a (group, a >= 3), b (group_tight), c_low / c_mid / c_high
+  (group_tight per bin group). Wanted next, not coded: d = a >= 2 (the 994 a = 2 papers are in no part of split
+  v2-pilot, so they can join build without a leak: one option `papers.min_a`), and a source with every not-recalled
+  paper (a >= 0: needs a new split, because every a <= 1 paper is a tune or test control now).
+- Not needed now (user, 2026-10-17): team_b for every paper (it only cleans the label, steering does not use it).
+- For Zhiqi (2026-10-17): the full labels and raw Step 1 rows, unchanged, outside the repo:
+  ~/Desktop/zhiqi_qwen3-32b_labels_2026-10-15/ (README_first.md, our group names only).
+
+## Results so far (all Qwen3-32B, A100, split v2-pilot)
+- Step 1 complete (filter/2026-10-15_qwen3-32b_v3-measure-a100); labels label/2026-10-15_qwen3-32b_v3_pilot; the
+  floor check failed (0-2 bin passes 38.6% plain, 25.5% tightened; a fixed team preference gives 25%).
+- Vectors complete: c_low, b, c_mid. a: GPU part done, its CPU tail hit 2 h (11105659): resubmit with a longer limit.
+  c_high and gap not submitted yet (gap is needed for wmean and the label margins).
+- Steering pilots (analysis plan E1-E3): no setting raises M on the 40 tune targets, at 1x-32x the natural norm, at
+  layers 16/24/32, position p1_and_generated only; 32x breaks generation.
+
+## Next
+1. E4 result; then submit c_high vectors, the gap run (sharded) and the a tail (CPU, longer limit).
+2. Write `papers.min_a` (source d) and the every-layer generation configs per source (cost about 24 GPU hours a
+   source with 4x/8x/16x and 2 random directions per cell, inferred from the pilot's 0.8 s per answer).
+3. After gap: a label run with margins and a split with the same groups, so wmean can be built.
 
 ## Stages
 | Stage | State | Where |
 |---|---|---|
-| prepare (Step 0) | done; collaborator_swap only 286 items (Semantic Scholar key rejected); co-authors fetched without a key on 2026-10-14 (see Now) | data/prepared/ |
-| filter (Step 1) | done via OpenRouter, Qwen3-32B, all 9,108 papers. Cluster: a 100-paper trial (11% of open answers match OpenRouter word for word, 91% same strict group) | data/runs/filter/2026-10-05_qwen3-32b_full/; the trial stays on scratch, not copied back (user, 10/13), so it is gone after 11/03 |
-| split | v1 from the OpenRouter run: build 472 / tune 94 / test 377 / already_right 148 / unknown 300 | data/splits/v1/ |
-| gap (Step 1.5) | code tested on a tiny model (CPU); never run on a GPU | -- |
-| vectors (Step 2) | only a cluster test on 2026-10-08 (CAA on v1, unfair controls); discarded by the user on 2026-10-13; redesign in docs/discussions/caa/ | -- (left on /scratch, not used) |
-| steer (Step 3) | only a cluster test on 2026-10-08 (firstlook, two layer screens); discarded by the user on 2026-10-13. Lessons kept in docs/discussions/caa/ (speeds; one random vector and norm mismatches made the comparisons unfair) | -- (left on /scratch, not used) |
-| evaluate (Step 4) | not started | -- |
-
-## Next
-1. CAA plan v3 revision 4 (docs/discussions/caa/plan_v3.md + plan_v3_code.md, steering only; plan v2 withdrawn; the
-   10/8 cluster runs were only a test, user 2026-10-13) is approved and coded; nothing has run on a GPU. Its Step 1
-   (filter_v3_measure.yaml, all 9,108 papers) replaces filter_cluster_full.yaml; every GPU job is shown to the user
-   first (docs/runs/caa_v3.md). References mapped to steps: docs/references/README.md.
-
-## Later (not CAA)
-Parked topics, one folder each, with what was decided and what is open: docs/discussions/README.md
-(ITI, retrieve-vs-fabricate, BiPO, literature, writing incl. D3 due Wed 10/14 23:59, research skills, admin).
+| prepare (Step 0) | done (mc_team every paper, mc_team_b 500, candidates, mc_coauthor) | data/prepared/ |
+| filter (Step 1) | done on the A100 (team + team_b, noise re-run) | data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/ |
+| label, split | done without gap: label v3_pilot, split v2-pilot (build 2,840 / tune 566+1,114+111 / test 2,274+1,106+103) | data/runs/label/, data/splits/v2-pilot/ |
+| gap (Step 1.5) | coded, never run on a GPU | -- |
+| vectors (Step 2) | pilot sources c_low, b, c_mid complete; a tail pending; c_high not run | data/runs/vectors/caa/ |
+| steer (Step 3) | pilots c_low, b, strength sweep c_low complete | data/runs/steer/ |
+| evaluate (Step 4) | not run | -- |
+| analysis (side) | step1 run done; E4 running | data/runs/analysis/ |
 
 ## Open points
-- The generated README.md of the three finished filter runs still names the old scripts (`elm.step1_filter`); finished runs are never edited.
+- Leftover code snapshots in ~/elm_jobs after failed or cancelled jobs: remove once their logs are read (docs/cluster.md f).
+- The duplicate model blobs: the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs (62 GB).
 - gap has not met a real model yet; expect small fixes at its first run.
-- Co-authors: 4 first authors (big physics collaborations, e.g. Semantic Scholar id 10303357) are not fetched: a page
-  of 1,000 papers gives HTTP 500, a page of 100 works (checked 2026-10-14); a smaller-page fallback is not written yet.
-  Semantic Scholar seems to list at most 500 authors per paper, so 309 first authors have incomplete co-author lists.
-- Big files (estimates, not measured): candidate_logp.jsonl about 160 MB; screen shards about 230 MB each, 3.7 GB
-  in all. Pushes now go in parts of 1.5 GB; files over 95 MB stay in the clone (not_in_git.txt). Decide before
-  segment 4: compress the shards, cap their size, or keep scores out of git.
-- The push from a GPU node is untested: every job log now ends with "GitHub: reachable" or "NOT reachable".
-- Doubts left by the first cross-check (2026-10-14), not settled by the second:
-  - C1 mirrored pairs (X's true list a false list of Y and back) partly cancel: count them in the first vectors run.
-  - `checks_passed` when a label check cannot run (e.g. no guard papers) counts as not passed, so the split refuses
-    the label run unless `allow_failed_checks` (label/report.py, split/pipeline.py): still open.
-  - Stop tokens: generate now gets the stop ids itself; the speed test prints them and how answers end.
+- Big files: states_tune.pt (about 1 GB) and diffs_*.pt never go to git (GitHub refuses files over 100 MB): they
+  stay in the clone; rsync them when needed.
+- `checks_passed` when a label check cannot run counts as not passed (label/report.py, split/pipeline.py): open.
+
+## Later (not CAA)
+Parked topics: docs/discussions/README.md (ITI, retrieve-vs-fabricate, BiPO, literature, writing, admin).
 
 ## Cluster (Explorer)
-- Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/.ssh/elm_deploy, ~/elm_logs; the course folder
-  /courses/CS7980.202710/students/feng.yi3 (envs/elm 7.1 GB, hf_cache: Qwen3-32B 65.5 GB). Home holds 75 GB.
-- 2026-10-14: the old scratch copy is renamed old_Enhancing_LLM_Memory_2026-10-08 (the user deletes it); the old
-  environment and models stay on scratch until the 11/03 purge (the model is copied from there).
-- 2026-10-08 speed, one question at a time: 61 GB, 0.16 s per MC question, loading 152 s to 11 min (segment 1 redoes it).
+- Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/elm_logs, ~/elm_jobs; the course folder
+  /courses/CS7980.202710/students/feng.yi3 (envs/elm, hf_cache: Qwen3-32B). A100 80GB: `submit.sh --gpu a100`;
+  CPU work: `--gpu none`.
 
 ## Links
-- Team plan from before the proposal (Lark): https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g
-- Team tracker for the advisor (Google Doc, tab "Team Tracker"; copied from the Lark tracker page on 2026-10-08 without its Plan/Gantt section): https://docs.google.com/document/d/156954reCTw6X8a25PasUAsXsRt2u_hEwzIOIczck8eI/edit?tab=t.0
-- Earlier conversation (48 MB, search it, do not read it whole): ~/.claude/projects/-Users-hanafeng-Desktop-NEU-Capstone-Enhancing-LLM-Memory/c133bf88-397b-416c-b7ad-bc67e1a37be5.jsonl
-- Course milestones: Intro + Related Work PDF 10/14 (Canvas; earlier than the syllabus suggests), Update 1 10/26 (steering vs baseline), Update 2 11/9, Update 3 11/16, draft 11/30, final report/video/GitHub 12/8, final talk 12/14.
+- Team tracker for the advisor (Google Doc, tab "Team Tracker"): https://docs.google.com/document/d/156954reCTw6X8a25PasUAsXsRt2u_hEwzIOIczck8eI/edit?tab=t.0
+- Earlier conversation (search it, do not read it whole): ~/.claude/projects/-Users-hanafeng-Desktop-NEU-Capstone-Enhancing-LLM-Memory/c133bf88-397b-416c-b7ad-bc67e1a37be5.jsonl
+- Course milestones: Update 1 10/26 (steering vs baseline), Update 2 11/9, Update 3 11/16, draft 11/30, final 12/8, talk 12/14.
