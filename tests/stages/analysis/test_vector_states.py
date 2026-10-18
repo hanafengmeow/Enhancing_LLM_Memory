@@ -1,6 +1,7 @@
-"""E4 (stages/analysis/vector_states.py): the tune contrasts projected on stored vectors, split into targets, controls
-that chose the same false team, and the other controls; the worked example of the module (a "what I pick" direction
-puts the consistent-wrong control below 0.5); the skips and the refusal of a tune paper without a label."""
+"""E4 (stages/analysis/vector_states.py): the tune contrasts projected on stored vectors, split into known papers,
+unknown papers that chose the same false team, and the other unknown papers; the worked example of the module (a "what
+I pick" direction puts the consistent-wrong unknown paper below 0.5); the skips and the refusal of a tune paper without
+a label."""
 
 import json
 
@@ -32,10 +33,12 @@ def vectors_run(folder, ids, groups, signs, model="Qwen/Qwen3-32B", status="comp
 
 
 def test_subsets_read_the_stored_flag_as_text_or_bool():
-    m = vector_states.subsets(["target", "control", "control", "guard"], [False, "True", False, True])
-    assert m[vector_states.TARGETS].tolist() == [True, False, False, False]
-    assert m[vector_states.CONTROL_PICKS_FALSE].tolist() == [False, True, False, False]
-    assert m[vector_states.CONTROL_OTHER].tolist() == [False, False, True, False]
+    m = vector_states.subsets(["known", "unknown", "unknown", "recalled"], [False, "True", False, True])
+    assert m[vector_states.KNOWN_SUBSET].tolist() == [True, False, False, False]
+    assert m[vector_states.UNKNOWN_PICKS_FALSE].tolist() == [False, True, False, False]
+    assert m[vector_states.UNKNOWN_OTHER].tolist() == [False, False, True, False]
+    assert (vector_states.KNOWN_SUBSET, vector_states.UNKNOWN_PICKS_FALSE, vector_states.UNKNOWN_OTHER) == (
+        "known", "unknown_same_false_team", "unknown_other")
 
 
 def test_bootstrap_interval_of_a_constant_share_is_that_share():
@@ -45,19 +48,20 @@ def test_bootstrap_interval_of_a_constant_share_is_that_share():
     assert np.isnan(low) and np.isnan(high)
 
 
-def test_e4_a_what_i_pick_direction_puts_the_consistent_wrong_control_below_half(toy_inputs, tmp_path):
-    """The toy targets p_near and p_refuse contrast along +e0; the toy control p_dflt1 (a = 1, the same false team
-    chosen in 3 orders: consistent_wrong) along -e0, as a "what I pick" direction predicts."""
+def test_e4_a_what_i_pick_direction_puts_the_consistent_wrong_unknown_below_half(toy_inputs, tmp_path):
+    """The toy known papers p_near and p_refuse contrast along +e0; the toy unknown paper p_dflt1 (a = 1, the same false
+    team chosen in 3 orders: consistent_wrong) along -e0, as a "what I pick" direction predicts. The states file holds
+    the groups as a vectors run before 2026-10-18 stored them (target / control): they are read as known / unknown."""
     run = vectors_run(tmp_path / "vec", ["p_near", "p_refuse", "p_dflt1"], ["target", "target", "control"], [1, 1, -1])
     toy_inputs.vectors_runs = [str(run)]
     assert bool(toy_inputs.labels().set_index("paper_id").loc["p_dflt1", "mc_team_consistent_wrong"])
     t = vector_states.e4(toy_inputs).tables[entry_file("E4")]
     real = t[(t["vector"] == "mean") & (t["layer"] == 1)].set_index("subset")
-    assert real.loc["target", "separation"] == 1.0 and real.loc["target", "n"] == 2
-    assert real.loc["control_same_false_team", "separation"] == 0.0
-    assert real.loc["control_same_false_team", "mean_projection"] == pytest.approx(-1.0)
-    assert real.loc["control_other", "n"] == 0 and np.isnan(real.loc["control_other", "separation"])
-    shuffled = t[(t["kind"] == SHUFFLED) & (t["subset"] == "target")]
+    assert real.loc["known", "separation"] == 1.0 and real.loc["known", "n"] == 2
+    assert real.loc["unknown_same_false_team", "separation"] == 0.0
+    assert real.loc["unknown_same_false_team", "mean_projection"] == pytest.approx(-1.0)
+    assert real.loc["unknown_other", "n"] == 0 and np.isnan(real.loc["unknown_other", "separation"])
+    shuffled = t[(t["kind"] == SHUFFLED) & (t["subset"] == "known")]
     assert (shuffled["separation"] == 0.0).all()                 # e1 is orthogonal: projection 0, not positive
     assert len(t) == N_LAYERS * 2 * 3                            # layers x vectors x subsets
 
@@ -65,16 +69,16 @@ def test_e4_a_what_i_pick_direction_puts_the_consistent_wrong_control_below_half
 def test_e4_skips_without_a_vectors_run_and_refuses_an_unlabelled_tune_paper(toy_inputs, tmp_path):
     with pytest.raises(SkipEntry, match="no vectors run"):
         vector_states.e4(toy_inputs)
-    run = vectors_run(tmp_path / "vec", ["p_near", "p_other"], ["target", "control"], [1, 1])
+    run = vectors_run(tmp_path / "vec", ["p_near", "p_other"], ["known", "unknown"], [1, 1])
     toy_inputs.vectors_runs = [str(run)]
     with pytest.raises(SkipEntry, match="no label"):
         vector_states.e4(toy_inputs)
 
 
 def test_check_vectors_runs_refuses_an_incomplete_run_and_another_model(tmp_path):
-    ok = vectors_run(tmp_path / "ok", ["p_near"], ["target"], [1])
-    running = vectors_run(tmp_path / "running", ["p_near"], ["target"], [1], status="running")
-    other = vectors_run(tmp_path / "other", ["p_near"], ["target"], [1], model="meta-llama/Llama-3-8B")
+    ok = vectors_run(tmp_path / "ok", ["p_near"], ["known"], [1])
+    running = vectors_run(tmp_path / "running", ["p_near"], ["known"], [1], status="running")
+    other = vectors_run(tmp_path / "other", ["p_near"], ["known"], [1], model="meta-llama/Llama-3-8B")
     good, problems = pipeline.check_vectors_runs([str(ok), str(running), str(other)], "Qwen/Qwen3-32B")
     assert len(good) == 1 and set(problems) == {str(running), str(other)}
     assert "complete" in problems[str(running)] and "model" in problems[str(other)]

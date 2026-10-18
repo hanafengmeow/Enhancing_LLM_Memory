@@ -10,9 +10,9 @@ group: the metric means (groups.csv), the same per citation bin (bins.csv), the 
 effects against the baseline (papers.csv), and for every real +v setting the paired permutation tests
 against the baseline, against each random or shuffled control and against its own -v, signs flipped and
 intervals bootstrapped over author blocks, with its rank among the controls of its own cell (tests.csv), and
-its effect on targets minus its effect on controls, overall, matched within citation bins and per bin
-(target_minus_control.csv). run.json says which groups the pooled result (group ``all``) holds and how many
-of the label run's excluded papers it lacks (``pooled``).
+its effect on the known papers minus its effect on the unknown papers, overall, matched within citation bins and
+per bin (known_minus_unknown.csv). run.json says which groups the pooled result (group ``all``) holds and how many
+of the label run's notsure papers it lacks (``pooled``).
 With ``proxy`` in the grid, the one steer run must have continued a score run: proxy.csv and
 proxy_rule.json hold the proxy check.
 
@@ -35,7 +35,7 @@ from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config
 from ...common.files import sha256_file
-from ..label.results import EXCLUDED, GROUP_COLUMN, TARGET, load_labels
+from ..label.results import GROUP_COLUMN, KNOWN, NOTSURE, load_labels
 from ..split.results import TEST, require_split, split_file
 from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings,
                              load_vectors_runs, run_mode, score_effects)
@@ -145,11 +145,11 @@ def prereg_for(prereg: str | Path | None, test_runs: dict[str, set[str]]) -> dic
 
 def proxy_check(steer_dir: Path, score_dir: Path, paper_rows: pd.DataFrame, rule: dict) -> tuple[pd.DataFrame, dict]:
     """proxy.csv and the rule's outcome for an answers run that continued the score run ``score_dir``: the S2 effects
-    of the settings that run kept are recomputed from its shards, streamed, on the target papers of the answers run
-    (the screens select on targets only), checked against the effects the score run kept (the same papers,
+    of the settings that run kept are recomputed from its shards, streamed, on the known papers of the answers run
+    (the screens select on the known papers only), checked against the effects the score run kept (the same papers,
     proxy.check_same_papers), and set with their z within the cell against the generation deltas of the same papers."""
     ref = runs.run_ref(steer_dir)
-    rows = paper_rows[(paper_rows["run"] == ref) & (paper_rows["group"] == TARGET)]
+    rows = paper_rows[(paper_rows["run"] == ref) & (paper_rows["group"] == KNOWN)]
     kept = load_kept_settings(score_dir)
     s2 = score_effects(score_dir, [S2_METRIC], paper_ids=set(rows["paper_id"]))
     table = proxy_table(ref, runs.run_ref(score_dir), rows, kept, s2)
@@ -195,7 +195,7 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
     group_column = (split_card or {}).get("group_column") or GROUP_COLUMN
     label_rows = load_labels(label_dir)
     labels = split_labels(label_rows, split_df, group_column)
-    excluded = set(label_rows.loc[label_rows[group_column] == EXCLUDED, "paper_id"])
+    notsure = set(label_rows.loc[label_rows[group_column] == NOTSURE, "paper_id"])
     papers = {p["paper_id"]: p for p in load_candidate_papers()}
     blocks = dict(zip(split_df["paper_id"], split_df["block_id"])) if "block_id" in split_df.columns else {}
     text_papers = {p for ref, _, _ in inputs for vr in load_vectors_runs(ref) for p in load_build_text_papers(vr)}
@@ -226,7 +226,7 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", p
         tables["proxy"], outcome = proxy_check(steer_dirs[0], score_dir, paper_rows, proxy_rule)
     upstream_refs = [runs.run_ref(label_dir), *settings["steer_runs"], *([runs.run_ref(score_dir)] if score_dir else [])]
     write_run(run_dir, tables, settings, model, upstream_refs, entry, variant=ALL, proxy=outcome, experiment=experiment,
-              test_run=test_run, pooled=pooled_summary(paper_rows, excluded))
+              test_run=test_run, pooled=pooled_summary(paper_rows, notsure))
     print(f"[evaluate] {paper_rows['paper_id'].nunique()} papers, {len(tests)} tests" + (f"; proxy: {outcome['line']}" if outcome else "")
           + f" -> {run_dir}")
     return run_dir

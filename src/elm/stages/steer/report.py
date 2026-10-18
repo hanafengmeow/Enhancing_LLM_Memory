@@ -1,15 +1,15 @@
-"""Writing a steer run's summary: summary_<mode>.csv (per setting and metric, on the TARGET papers only:
+"""Writing a steer run's summary: summary_<mode>.csv (per setting and metric, on the KNOWN papers only:
 the effect against the baseline, z against the setting's own controls in its cell and in the run, the rank
-in the cell, the bar, the same setting's z on the control papers), summary_<mode>_by_group.csv (the same per
-group: target, guard, control), summary_<mode>_sign.csv (every +v setting next to its -v),
+in the cell, the bar, the same setting's z on the unknown papers), summary_<mode>_by_group.csv (the same per
+group: known, recalled, unknown), summary_<mode>_sign.csv (every +v setting next to its -v),
 cut_off_by_team_size.csv (answers mode), kept_settings.json (the keep rule, applied at the end of the run),
 run.json and README.md.
 
 Effect of a setting = the mean over papers of (metric under the setting - under the baseline), paired per
 paper (results.accumulate_effects: one accumulator for the score shards and the rows files). Selection (the
-effect, z, the keep rules) uses the target papers only (plan v3 section 1.5); guard and control papers get
-their own per-setting summaries, and ``control_z_cell`` (the setting's z against its controls on the control
-papers) is the "gains on control papers above the nulls" signature of section 7.
+effect, z, the keep rules) uses the known papers only (plan v3 section 1.5); recalled and unknown papers get
+their own per-setting summaries, and ``unknown_z_cell`` (the setting's z against its controls on the unknown
+papers) is the "gains on unknown papers above the nulls" signature of section 7 (the plan's "control papers").
 
 A cell = (layer, alpha, position); a setting's controls (plan v3 section 1.6: a setting counts only against its
 own controls; results.own_controls) = the random directions and the label-shuffled vectors of its own method
@@ -35,11 +35,11 @@ from ...authorship.metrics.panel import CUT_OFF_REASON
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
 from ...common.provenance import code_changes_lines
-from ..label.results import CONTROL, TARGET
+from ..label.results import KNOWN, UNKNOWN
 from ..vectors.results import REAL
 from .keep import keep_settings
 from .results import (ANSWERS, BASELINE, CUT_OFF_COLUMNS, CUT_OFF_FILE, GROUP_SUMMARY_COLUMNS, KEPT_FILE,
-                      METRICS, MINUS, PLUS, RERUN_SUFFIX, SETTING_KEYS, SIGN_COLUMNS, SUMMARY_COLUMNS,
+                      METRICS, MINUS, N_KNOWN_PAPERS, PLUS, RERUN_SUFFIX, SETTING_KEYS, SIGN_COLUMNS, SUMMARY_COLUMNS, UNKNOWN_Z,
                       effects_by_group, load_from_run, load_grid, load_rows, own_controls, rank_among_controls, sign_file,
                       summary_by_group_file, summary_file)
 
@@ -59,11 +59,11 @@ def _empty(columns) -> pd.DataFrame:
 # ── the comparison with the controls ─────────────────────────────────────────
 
 def summary_from_stats(stats: pd.DataFrame, grid: list[dict]) -> pd.DataFrame:
-    """One row per setting and metric (SUMMARY_COLUMNS without ``control_z_cell``) from the aggregates
+    """One row per setting and metric (SUMMARY_COLUMNS without ``unknown_z_cell``) from the aggregates
     (results.STATS_COLUMNS) and the grid: the setting's fields, ``eligible`` (a real +v setting), then z
     against its own controls in the cell and in the run, the rank in the cell, its bar. Rows follow the grid's
     order (settings outside it last)."""
-    cols = [c for c in SUMMARY_COLUMNS if c != "control_z_cell"]
+    cols = [c for c in SUMMARY_COLUMNS if c != UNKNOWN_Z]
     if stats.empty:
         return _empty(cols)
     settings = {g["setting_id"]: g for g in grid}
@@ -95,15 +95,15 @@ def summary_from_stats(stats: pd.DataFrame, grid: list[dict]) -> pd.DataFrame:
     return pd.concat(out, ignore_index=True)[cols]
 
 
-def with_control_z(summary: pd.DataFrame, control_summary: pd.DataFrame | None) -> pd.DataFrame:
-    """The selection table (SUMMARY_COLUMNS): ``summary`` (the targets) plus ``control_z_cell``, the same
-    setting's z_cell on the control papers (empty without control papers)."""
+def with_unknown_z(summary: pd.DataFrame, unknown_summary: pd.DataFrame | None) -> pd.DataFrame:
+    """The selection table (SUMMARY_COLUMNS): ``summary`` (the known papers) plus ``unknown_z_cell``, the same
+    setting's z_cell on the unknown papers (empty without unknown papers)."""
     t = summary.copy()
-    if control_summary is None or control_summary.empty or t.empty:
-        t["control_z_cell"] = math.nan
+    if unknown_summary is None or unknown_summary.empty or t.empty:
+        t[UNKNOWN_Z] = math.nan
     else:
-        z = control_summary.drop_duplicates(["setting_id", "metric"]).set_index(["setting_id", "metric"])["z_cell"]
-        t["control_z_cell"] = [z.get((s, m), math.nan) for s, m in zip(t["setting_id"], t["metric"])]
+        z = unknown_summary.drop_duplicates(["setting_id", "metric"]).set_index(["setting_id", "metric"])["z_cell"]
+        t[UNKNOWN_Z] = [z.get((s, m), math.nan) for s, m in zip(t["setting_id"], t["metric"])]
     return t[list(SUMMARY_COLUMNS)]
 
 
@@ -160,7 +160,7 @@ def n_settings_tried(run_dir: str | Path) -> int:
 
 def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[str, str],
               team_sizes: dict[str, int] | None = None) -> tuple[pd.DataFrame, dict]:
-    """summary_<mode>.csv (the target papers), summary_<mode>_by_group.csv, summary_<mode>_sign.csv,
+    """summary_<mode>.csv (the known papers), summary_<mode>_by_group.csv, summary_<mode>_sign.csv,
     cut_off_by_team_size.csv (answers mode; ``team_sizes`` = paper -> number of true authors, read from the
     candidate papers when not given), kept_settings.json, the run card (status complete) and README.md of a
     run. ``groups`` = the run's papers and their label-run group (paper -> group); ``keep`` = the experiment's
@@ -169,7 +169,7 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
     grid = load_grid(run_dir)
     by_group = effects_by_group(run_dir, mode, METRICS[mode], groups)
     summaries = {g: summary_from_stats(s, grid) for g, s in sorted(by_group.items())}
-    summary = with_control_z(summaries.get(TARGET, _empty(SUMMARY_COLUMNS)), summaries.get(CONTROL))
+    summary = with_unknown_z(summaries.get(KNOWN, _empty(SUMMARY_COLUMNS)), summaries.get(UNKNOWN))
     summary.to_csv(run_dir / summary_file(mode), index=False, float_format="%.6g")
     per_group = pd.concat([s.assign(group=g) for g, s in summaries.items()], ignore_index=True) if summaries else _empty(GROUP_SUMMARY_COLUMNS)
     per_group.reindex(columns=list(GROUP_SUMMARY_COLUMNS)).to_csv(run_dir / summary_by_group_file(mode), index=False, float_format="%.6g")
@@ -185,7 +185,7 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
     metric = kept["metric"]
     real = summary[(summary["metric"] == metric) & summary["eligible"].astype(bool)].sort_values(["z_cell", "effect"], ascending=False)
     best = real.iloc[0] if len(real) else None
-    n_settings, n_targets, tried = len(grid) - 1, sum(g == TARGET for g in groups.values()), n_settings_tried(run_dir)
+    n_settings, n_known, tried = len(grid) - 1, sum(g == KNOWN for g in groups.values()), n_settings_tried(run_dir)
     n_real = sum(1 for g in grid if g.get("kind") == REAL and g.get("sign") == PLUS)
     counts = {g: sum(x == g for x in groups.values()) for g in sorted(set(groups.values()))}
     warning = f"0 settings kept while {n_real} real settings ran: {kept['reason']}" if kept["n_kept"] == 0 and n_real else None
@@ -193,23 +193,23 @@ def summarize(run_dir: str | Path, mode: str, keep: dict | None, groups: dict[st
         print(f"[steer] note: {kept['note']}")
     if warning:
         print(f"[steer] WARNING: {warning}")
-    one_line = (f"{mode}: {n_settings} settings on {len(groups)} papers ({n_targets} targets); best by {metric} on targets: "
-                f"{best['setting_id']} effect {best['effect']:+.3f}, z in cell {best['z_cell']:.2f}, control-paper z "
-                f"{best['control_z_cell']:.2f}; {kept['n_kept']} kept ({kept['rule']['rule']}); {tried} settings tried" if best is not None
-                else f"{mode}: {n_settings} settings on {len(groups)} papers ({n_targets} targets); no eligible setting")
+    one_line = (f"{mode}: {n_settings} settings on {len(groups)} papers ({n_known} known); best by {metric} on known papers: "
+                f"{best['setting_id']} effect {best['effect']:+.3f}, z in cell {best['z_cell']:.2f}, unknown-paper z "
+                f"{best[UNKNOWN_Z]:.2f}; {kept['n_kept']} kept ({kept['rule']['rule']}); {tried} settings tried" if best is not None
+                else f"{mode}: {n_settings} settings on {len(groups)} papers ({n_known} known); no eligible setting")
     one_line += f"; {kept['note']}" if kept["note"] else ""
     one_line += f"; WARNING: {warning}" if warning else ""
     sentences = [f"Mode {mode}: {n_settings} settings ({n_real} eligible real +v; {tried} eligible settings tried over this run and "
                  f"the runs it continued) on {len(groups)} papers ({', '.join(f'{v} {k}' for k, v in counts.items())}), the baseline "
-                 f"run in the same job; effects, z and the keep rule use the {n_targets} target papers only.",
+                 f"run in the same job; effects, z and the keep rule use the {n_known} known papers only.",
                  (f"The best eligible setting by {metric} is {best['setting_id']} (effect {best['effect']:+.4f} against the baseline on "
-                  f"targets, z {best['z_cell']:.2f} against its own controls in its cell, {best['z_pooled']:.2f} against them in every "
-                  f"cell; its bar is {best['bar']:.4f}; on control papers its z is {best['control_z_cell']:.2f}, a gain there above the "
+                  f"known papers, z {best['z_cell']:.2f} against its own controls in its cell, {best['z_pooled']:.2f} against them in every "
+                  f"cell; its bar is {best['bar']:.4f}; on unknown papers its z is {best[UNKNOWN_Z]:.2f}, a gain there above the "
                   f"nulls is a failure signature)." if best is not None else "No eligible setting was run."),
                  f"The keep rule ({kept['rule']}) kept {kept['n_kept']} settings for the next run (kept_settings.json"
                  + (f"; {kept['note']}" if kept["note"] else "") + (f"; nothing kept: {kept['reason']}" if kept["reason"] else "")
                  + f"); {len(signs)} rows set +v next to -v in {sign_file(mode)}."]
-    card = runs.write_run_card(run_dir, status=runs.COMPLETE, n_papers=len(groups), n_target_papers=n_targets, n_papers_by_group=counts,
+    card = runs.write_run_card(run_dir, status=runs.COMPLETE, n_papers=len(groups), **{N_KNOWN_PAPERS: n_known}, n_papers_by_group=counts,
                                n_settings=n_settings, n_settings_tried=tried, mode=mode, n_kept=kept["n_kept"],
                                kept_reason=kept["reason"], keep_note=kept["note"], one_line_result=one_line, result_sentences=sentences)
     _write_readme(run_dir, card, mode, summary, signs, metric, cut_offs)
@@ -220,18 +220,18 @@ def _write_readme(run_dir: Path, card: dict, mode: str, summary: pd.DataFrame, s
                   cut_offs: pd.DataFrame | None) -> None:
     top = summary[summary["metric"] == metric].sort_values(["z_cell", "effect"], ascending=False).head(20)
     cols = ["setting_id", "eligible", "n", "mean", "effect", "z_cell", "z_pooled", "rank_in_cell", "beats_all_controls", "above_bar",
-            "control_z_cell"]
+            UNKNOWN_Z]
     sign = signs[signs["metric"] == metric].sort_values("difference", ascending=False).head(20)
     lines = [f"# Run `{card['run_id']}` -- Step 3: steering ({mode})", "",
              "Written by the code (`elm.stages.steer.report`). Settings are in `run.json` and `grid.json`; the vectors come from",
              "the vectors runs in `upstream_runs`. Every file and column is defined in `src/elm/stages/steer/README.md`.",
-             f"The effects, z and the keep rule below use the TARGET papers only ({card.get('n_target_papers')} of {card.get('n_papers')});",
-             f"guard and control papers have their own rows in `{summary_by_group_file(mode)}`. Settings tried over this run and the",
+             f"The effects, z and the keep rule below use the KNOWN papers only ({card.get(N_KNOWN_PAPERS)} of {card.get('n_papers')});",
+             f"recalled and unknown papers have their own rows in `{summary_by_group_file(mode)}`. Settings tried over this run and the",
              f"runs it continued: {card.get('n_settings_tried')}.", "",
              "## Result in 3 sentences", ""] + [f"{i}. {s}" for i, s in enumerate(card.get("result_sentences", []), 1)] + ["",
-             f"## Top settings by `{metric}` on targets (z within the cell; -v rows are not eligible)", "", "```",
+             f"## Top settings by `{metric}` on known papers (z within the cell; -v rows are not eligible)", "", "```",
              top[cols].round(4).to_string(index=False) if len(top) else "(nothing)", "```", "",
-             f"## +v against -v by `{metric}` on targets (`{sign_file(mode)}`)", "", "```",
+             f"## +v against -v by `{metric}` on known papers (`{sign_file(mode)}`)", "", "```",
              sign[["setting_id", "n", "effect_plus", "effect_minus", "difference"]].round(4).to_string(index=False) if len(sign) else "(no -v was run)",
              "```", ""]
     if cut_offs is not None:

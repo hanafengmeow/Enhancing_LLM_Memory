@@ -6,8 +6,8 @@
 # The three complete pilot vectors runs; their tune papers and items are the same, so the states should agree and the
 # vectors differ (run a is not complete yet: its CPU tail is resubmitted).
 description: >
-  E4 on the pilot vectors runs c_low, b and c_mid of split v2-pilot: per vector, layer and subset (tune targets, tune
-  controls that chose the same false team in >= 3 orders, the other tune controls) the separation of the stored
+  E4 on the pilot vectors runs c_low, b and c_mid of split v2-pilot: per vector, layer and subset (known tune papers,
+  unknown tune papers that chose the same false team in >= 3 orders, the other unknown tune papers) the separation of the stored
   contrasts along the vector, with a bootstrap interval; the labels from the A100 Step 1 run.
 stage: analysis
 tag: v3-belief                     # -> data/runs/analysis/<date>_qwen3-32b_v3-belief/

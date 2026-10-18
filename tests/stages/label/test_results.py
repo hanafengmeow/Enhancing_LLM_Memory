@@ -61,7 +61,7 @@ def test_written_columns_and_constants():
     assert set(results.WRITTEN_COLUMNS) == {results.LABELS_FILE, results.BINS_FILE}
     assert results.PASSING == ("strong", "pass") and set(results.PASSING) <= set(results.OUTCOMES)
     assert results.OUTCOMES == ("strong", "pass", "uncertain", "fail", "incomplete") and results.RULED == results.OUTCOMES[:4]
-    assert results.GROUPS == ("guard", "target", "control", "excluded") and results.RECALL_LEVELS == (results.R0, results.R1, results.R2)
+    assert results.GROUPS == ("recalled", "known", "unknown", "notsure") and results.RECALL_LEVELS == (results.R0, results.R1, results.R2)
     i = results.LABEL_COLUMNS.index("mc_team_mass_min")                  # LAB-M7: the counts behind the outcome are written
     assert results.LABEL_COLUMNS[i + 1:i + 6] == (*results.MC_COUNT_COLUMNS, "mc_team_outcome")
     assert results.MARGIN_COLUMNS == ("margin_pos1", "margin_all", "margin_any_first", "own_margin", "n_false_lists")
@@ -71,7 +71,7 @@ def test_written_columns_and_constants():
     assert results.LABEL_COLUMNS[-6:] == results.COAUTHOR_COLUMNS == (
         "mc_coauthor_a", "mc_coauthor_p_true", "mc_coauthor_outcome", "knows_full_list",
         "mc_coauthor_outcome_tight", "knows_full_list_tight")
-    assert {"n_incomplete", "n_strong_tight", "n_excluded_tight", "pass_rate_tight", "guard_pass_rate_tight"} <= set(results.BIN_COLUMNS)
+    assert {"n_incomplete", "n_strong_tight", "n_notsure_tight", "pass_rate_tight", "recalled_pass_rate_tight"} <= set(results.BIN_COLUMNS)
     assert results.BIN_COLUMNS[-10:-6] == results.SECOND_DRAW_BIN_COLUMNS == ("n_second_draw", "pass_agree_rate", "pass_kappa", "strong_both_share")
     assert results.BIN_COLUMNS[-6:] == results.COAUTHOR_BIN_COLUMNS
     assert results.PASS_AGREE == ("both", "one", "neither")
@@ -96,8 +96,55 @@ def test_the_label_rules_for_a_reader_that_writes_no_run():
     team_b = pd.DataFrame(mc_rows("b1", [0.1] * 4, [0.6] * 4, kind="team_b"))
     df, checks = label_papers(opens, team, toy_papers(), team_b)
     lab = df.set_index("paper_id")
-    assert (lab.loc["b1", "mc_team_a"], lab.loc["b1", "mc_team_outcome"], lab.loc["b1", "group"]) == (3, "pass", "target")
+    assert (lab.loc["b1", "mc_team_a"], lab.loc["b1", "mc_team_outcome"], lab.loc["b1", "group"]) == (3, "pass", "known")
     assert lab.loc["c2", "mc_team_outcome"] == "strong" and math.isnan(lab.loc["b1", "margin_all"])
     assert lab.loc["b1", "pass_agree"] == "one" and "floor" in checks
     agree = pass_agreement(df)
     assert (agree["n_second_draw"], agree["n_compared"], agree["n_one"]) == (1, 1, 1)
+
+
+def test_a_run_with_the_old_group_names_is_read_with_the_new_ones(tmp_path):
+    """The groups were renamed on 2026-10-18 (user): guard -> recalled, target -> known, control -> unknown,
+    excluded -> notsure. A finished run keeps the old names in its files (never edited); the loaders map them once
+    (OLD_GROUP_NAMES), the values of group / group_tight / group_both and the column names of bin_table.csv. A file
+    written with today's names comes back unchanged; a part name such as ``build`` or NaN is never touched."""
+    import pandas as pd
+
+    assert results.OLD_GROUP_NAMES == {"guard": "recalled", "target": "known", "control": "unknown", "excluded": "notsure"}
+    assert set(results.OLD_GROUP_NAMES.values()) == set(results.GROUPS)
+    assert [results.new_group_name(x) for x in ("target", "known", "build", None)] == ["known", "known", "build", None]
+    assert results.new_group_keys({"target": 40, "control": 20, "guard": 10}) == {"known": 40, "unknown": 20, "recalled": 10}
+    assert results.new_group_keys(["target", "unknown"]) == ["known", "unknown"]
+    with pytest.raises(ValueError, match="names one group twice"):
+        results.new_group_keys({"target": 40, "known": 10})
+    assert results.old_column_names(["n_known", "recalled_pass_rate_tight", "n_strong", "knows_full_list"]) == {
+        "n_target": "n_known", "n_targets": "n_known", "guard_pass_rate_tight": "recalled_pass_rate_tight",
+        "guards_pass_rate_tight": "recalled_pass_rate_tight"}
+    assert results.with_new_group_keys({"n_states_controls": 200, "n_shuffled": 2}, ["n_states_unknown", "n_shuffled"]) == {
+        "n_states_unknown": 200, "n_shuffled": 2}
+    assert results.with_new_group_keys(None, ["n_states_unknown"]) == {}
+    with pytest.raises(ValueError, match="names one setting twice"):
+        results.with_new_group_keys({"n_states_controls": 200, "n_states_unknown": 5}, ["n_states_unknown"])
+    stored = {"step": "steer", "papers": {"parts": ["tune"], "groups": {"target": 40, "guard": 10}}, "n_states_controls": 200}
+    assert results.with_new_group_settings(stored, ["n_states_unknown"]) == {
+        "step": "steer", "papers": {"parts": ["tune"], "groups": {"known": 40, "recalled": 10}}, "n_states_unknown": 200}
+    assert results.with_new_group_settings({"papers": {"parts": ["tune"]}}) == {"papers": {"parts": ["tune"]}}
+    with pytest.raises(ValueError, match="come twice"):
+        results.with_new_group_names(pd.DataFrame({"n_target": [1], "n_known": [2]}), ["n_known"])
+    run = tmp_path / "old_run"
+    run.mkdir()
+    pd.DataFrame({"paper_id": ["1", "2", "3", "4"], "group": ["guard", "target", "control", "excluded"],
+                  "group_tight": ["guard", "excluded", "control", "excluded"],
+                  "group_both": ["guard", "target", None, "excluded"]}).to_csv(run / results.LABELS_FILE, index=False)
+    lab = results.load_labels(run)
+    assert lab["group"].tolist() == ["recalled", "known", "unknown", "notsure"]
+    assert lab["group_tight"].tolist() == ["recalled", "notsure", "unknown", "notsure"]
+    assert lab["group_both"].tolist()[:2] == ["recalled", "known"] and pd.isna(lab["group_both"][2])
+    pd.DataFrame({"bin": ["all"], "n_guard": [1], "n_target": [2], "n_control_tight": [3], "guard_pass_rate": [0.5],
+                  "n_strong": [4]}).to_csv(run / results.BINS_FILE, index=False)
+    assert results.load_bin_table(run).columns.tolist() == ["bin", "n_recalled", "n_known", "n_unknown_tight",
+                                                            "recalled_pass_rate", "n_strong"]
+    new = tmp_path / "new_run"
+    new.mkdir()
+    lab.to_csv(new / results.LABELS_FILE, index=False)
+    assert results.load_labels(new).equals(lab)

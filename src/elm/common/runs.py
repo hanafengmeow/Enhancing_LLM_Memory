@@ -178,16 +178,16 @@ def check_not_finished(run_dir: str | Path) -> None:
             "scripts/filter/summarize.py --run-dir <folder> --rebuild-check).")
 
 
-def check_settings(run_dir: str | Path, settings: dict, ignore=(), accept_code_change: str | None = None) -> None:
-    """Refuse to start or continue a run folder that is finished, whose stored settings differ (keys in
-    ``ignore`` are not compared: e.g. the batch sizes of a run that has no result row yet, or the model
-    identity before the model is loaded), whose code changed in a way that can change its rows
-    (``check_code_commit``; ``accept_code_change``: the user's reason to continue anyway, recorded in run.json),
-    or that another live process is writing (``claim_run``); then hold its claim."""
+def check_settings(run_dir: str | Path, settings: dict, ignore=(), accept_code_change: str | None = None, recorded_as=None) -> None:
+    """Refuse to start or continue a run folder that is finished, whose stored settings differ (keys in ``ignore`` are
+    not compared: e.g. the batch sizes of a run that has no result row yet, or the model identity before the model is
+    loaded; ``recorded_as`` reads the stored ones with today's names, e.g. the group names of 2026-10-18), whose code
+    changed in a way that can change its rows (``check_code_commit``; ``accept_code_change``: the user's reason to
+    continue anyway, recorded in run.json), or that another live process is writing (``claim_run``); then hold its claim."""
     check_not_finished(run_dir)
     card = read_run_card(run_dir) or {}
     accepted = check_code_commit(run_dir, card, accept_code_change)
-    diff = settings_diff(card["settings"], settings, ignore) if "settings" in card else {}
+    diff = settings_diff((recorded_as or dict)(card["settings"]), settings, ignore) if "settings" in card else {}
     if diff:
         lines = "\n".join(f"  {k}: this folder has {a!r}, you asked for {b!r}" for k, (a, b) in diff.items())
         raise RunConfigError(

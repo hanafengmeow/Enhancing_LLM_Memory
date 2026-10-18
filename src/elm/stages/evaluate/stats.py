@@ -2,7 +2,7 @@
 (random sign flips per author block, the unit of the split: the papers of one block keep their signs
 together, so papers that share an author are not counted as independent; the observed statistic counts,
 so p is never 0), a percentile bootstrap interval of the mean that resamples the same author blocks, the
-difference between two groups of papers (targets minus controls, optionally matched within citation bins)
+difference between two groups of papers (known minus unknown papers, optionally matched within citation bins)
 with its block bootstrap interval, the shares of papers helped and hurt, and the Spearman rank correlation
 of two paired series (the proxy check). Everything is seeded and runs in numpy; the interval level comes from base.yaml evaluate.ci_level
 (no default here).
@@ -107,7 +107,7 @@ def bootstrap_ci(d, n_boot: int, seed: int, level: float, blocks=None) -> tuple[
     return _interval([sums[idx].sum(axis=1) / counts[idx].sum(axis=1) for idx in _resamples(sums.size, n_boot, seed)], level)
 
 
-# ── one group against another (targets minus controls) ──────────────────────
+# ── one group against another (known minus unknown papers) ──────────────────
 
 def _group_totals(d, first, blocks, strata) -> tuple[np.ndarray, np.ndarray]:
     """``(sums, counts)``: arrays [block, stratum, group] (group 0 = ``first``, 1 = the others) of the
@@ -144,20 +144,20 @@ def _matched(sums: np.ndarray, counts: np.ndarray) -> tuple[np.ndarray, np.ndarr
 
 
 def group_difference(d, first, n_boot: int, seed: int, level: float, blocks=None, strata=None) -> dict:
-    """The mean of ``d`` (per-paper effects) over the first group's papers (``first`` true: the targets) minus its
-    mean over the others (the controls), with the percentile interval at ``level`` over ``n_boot`` resamples of
+    """The mean of ``d`` (per-paper effects) over the first group's papers (``first`` true: the known papers) minus its
+    mean over the others (the unknown papers), with the percentile interval at ``level`` over ``n_boot`` resamples of
     the author blocks (``blocks``: the papers of a block are drawn together, whichever group they are in; without
     blocks the papers are resampled). With ``strata`` (one label per paper: the citation bin) the comparison is
     matched: both means are taken within each stratum that holds both groups and averaged with the first group's
-    counts as weights, so the controls are made to look like the targets in fame and a gain that only follows
+    counts as weights, so the unknown papers are made to look like the known papers in fame and a gain that only follows
     fame cancels; the papers of a stratum without the other group are left out. Without strata the two plain
     means are reported even when one group is missing (the difference is then NaN). Returns ``{effect_first,
     effect_other, difference, n_first, n_other, n_blocks, ci_low, ci_high}``; a resample in which a group is
     missing is left out of the interval.
 
-    Worked example: targets gain 0.30 in bin 4097+ and 0.10 in bin 0-2, controls 0.25 and 0.05; 90 of the 100
-    targets are in 4097+, 90 of the 100 controls in 0-2. Plain: 0.28 - 0.07 = +0.21 (mostly fame); matched:
-    0.28 - 0.23 = +0.05 (the targets' bin mix, 90 to 10, applied to the controls)."""
+    Worked example: known papers gain 0.30 in bin 4097+ and 0.10 in bin 0-2, unknown papers 0.25 and 0.05; 90 of
+    the 100 known papers are in 4097+, 90 of the 100 unknown papers in 0-2. Plain: 0.28 - 0.07 = +0.21 (mostly fame);
+    matched: 0.28 - 0.23 = +0.05 (the known papers' bin mix, 90 to 10, applied to the unknown papers)."""
     sums, counts = _group_totals(d, first, blocks, strata)
     total_s, total_c = sums.sum(axis=0), counts.sum(axis=0)          # [stratum, group]
     if strata is None:

@@ -18,6 +18,7 @@ import torch
 from tqdm import tqdm
 
 from ...common.files import temp_file_for
+from ..label.results import new_group_name
 from .methods import method_module
 from .results import STATES_FILE
 
@@ -34,9 +35,13 @@ def states_file(run_dir: str | Path) -> Path:
 
 
 def load_collected(file: str | Path) -> dict:
-    """The stored dict (``paper_ids``, ``groups``, ``skipped``, ``n_fallback``, ``position``, the tensors), or {}."""
+    """The stored dict (``paper_ids``, ``groups``, ``skipped``, ``n_fallback``, ``position``, the tensors), or {}.
+    ``groups`` with today's names (a file written before 2026-10-18 holds ``target`` / ``control``)."""
     file = Path(file)
-    return torch.load(file) if file.exists() else {}
+    data = torch.load(file) if file.exists() else {}
+    if "groups" in data:
+        data["groups"] = [new_group_name(g) for g in data["groups"]]
+    return data
 
 
 def pending(file: str | Path, papers: list[dict]) -> list[dict]:

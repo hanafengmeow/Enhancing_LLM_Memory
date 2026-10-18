@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from ...common.runs import read_run_card, resolve_run
+from ..label.results import KNOWN, NOTSURE, RECALLED, TIGHT, UNKNOWN, old_column_names, with_new_group_names
 
 STAGE = "analysis"
 
@@ -29,6 +30,10 @@ def entry_file(entry: str, part: str | None = None) -> str:
 
 
 POSITIONS = "positions"   # the second table of B4
+# The subsets of E4 (column ``subset``): the known tune papers, and the unknown ones split by consistent_wrong (the same
+# false team chosen in >= 3 orders). A run before 2026-10-18 wrote target / control_same_false_team / control_other.
+E4_SUBSETS = (KNOWN, f"{UNKNOWN}_same_false_team", f"{UNKNOWN}_other")
+D4_OTHER_GROUPS = (UNKNOWN, RECALLED, NOTSURE)   # the columns n_<group> of d4.csv after the known group's, in this order
 
 # The columns of each file (WRITTEN_COLUMNS; defined in README.md -> Metrics).
 PER_BIN = ("bin", "n")
@@ -53,8 +58,8 @@ COLUMNS = {
     "D3": ("bin", "n_second_draw", "n_compared", "n_both", "n_one", "n_neither", "pass_agree_rate", "pass_kappa",
            "strong_both_share"),
     "E4": ("vectors_run", "vector", "kind", "layer", "subset", "n", "separation", "ci_low", "ci_high", "mean_projection"),
-    "D4": (*PER_BIN, "n_target", "target_share", "n_target_r0", "n_target_r1", "n_control", "n_guard", "n_excluded",
-           "n_target_tight", "target_share_tight"),
+    "D4": (*PER_BIN, f"n_{KNOWN}", f"{KNOWN}_share", f"n_{KNOWN}_r0", f"n_{KNOWN}_r1", *(f"n_{g}" for g in D4_OTHER_GROUPS),
+           f"n_{KNOWN}{TIGHT}", f"{KNOWN}_share{TIGHT}"),
 }
 POSITION_COLUMNS = ("model_position", "true_position", "n_pairs")
 WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
@@ -63,9 +68,17 @@ WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
 
 def load_entry(run: str | Path, entry: str, part: str | None = None) -> pd.DataFrame | None:
     """The table of one entry (``part``: its second table, e.g. POSITIONS of B4) of an analysis run (a reference
-    such as ``analysis/<run id>``, or its folder); None when the run skipped the entry (run.json -> skipped says why)."""
+    such as ``analysis/<run id>``, or its folder); None when the run skipped the entry (run.json -> skipped says why).
+    A run before 2026-10-18 is read with today's group names (label/results.OLD_GROUP_NAMES): D4's ``n_target`` ->
+    ``n_known``, E4's subset ``control_other`` -> ``unknown_other``."""
     f = resolve_run(run) / entry_file(entry, part)
-    return pd.read_csv(f, dtype={"bin": str, "first_paper_id": str}) if f.exists() else None
+    if not f.exists():
+        return None
+    df = with_new_group_names(pd.read_csv(f, dtype={"bin": str, "first_paper_id": str}), COLUMNS.get(entry, ()) if not part else ())
+    if entry == "E4" and "subset" in df.columns:
+        old = old_column_names(E4_SUBSETS)
+        df["subset"] = df["subset"].map(lambda v: old.get(v, v))
+    return df
 
 
 def load_skipped(run: str | Path) -> dict[str, str]:

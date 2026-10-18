@@ -14,11 +14,11 @@ from pathlib import Path
 from ...common.runs import read_run_card
 from ...common.shards import MergeSpec, ShardMergeError, merge_shards, shard_dir
 from .report import summarize
-from .results import BASELINE, GRID_FILE, ROW_FILES, SCORE, SCORES_DIR, STAGE, list_shards, load_grid
+from .results import BASELINE, GRID_FILE, N_KNOWN_PAPERS, ROW_FILES, SCORE, SCORES_DIR, STAGE, list_shards, load_grid
 from .settings import Setting
 from .shards import ScoreStore
 
-REWRITTEN = ("mode", "n_target_papers", "n_papers_by_group", "n_settings", "n_settings_tried", "n_kept", "kept_reason", "keep_note")
+REWRITTEN = ("mode", N_KNOWN_PAPERS, "n_papers_by_group", "n_settings", "n_settings_tried", "n_kept", "kept_reason", "keep_note")
 
 
 def steer_spec(mode: str, rule: dict | None, papers: list[dict], grid: list[dict], with_candidates) -> MergeSpec:

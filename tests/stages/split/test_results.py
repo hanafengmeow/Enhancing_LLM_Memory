@@ -10,7 +10,7 @@ from elm.stages.split import results
 
 def test_both_split_formats_are_read_the_same_way():
     v1 = pd.DataFrame({"paper_id": ["a", "b"], "bin": ["0-2", "0-2"], "split": ["build", "test"]})
-    v2 = pd.DataFrame({"paper_id": ["a", "b", "c"], "citation_bin": ["0-2", "0-2", "3-4"], "group": ["target", "guard", "target"],
+    v2 = pd.DataFrame({"paper_id": ["a", "b", "c"], "citation_bin": ["0-2", "0-2", "3-4"], "group": ["known", "recalled", "known"],
                        "block_id": [0, 1, 2], "part": ["build", "test", "test"]})
     assert results.part_column(v1) == "split" and results.part_column(v2) == "part"
     assert results.bin_column(v1) == "bin" and results.bin_column(v2) == "citation_bin"
@@ -19,15 +19,34 @@ def test_both_split_formats_are_read_the_same_way():
 
 
 def test_load_split_filters_parts_and_groups(tmp_dir, monkeypatch):
-    v2 = pd.DataFrame({"paper_id": ["a", "b", "c"], "citation_bin": ["0-2", "0-2", "3-4"], "group": ["target", "guard", "target"],
+    v2 = pd.DataFrame({"paper_id": ["a", "b", "c"], "citation_bin": ["0-2", "0-2", "3-4"], "group": ["known", "recalled", "known"],
                        "block_id": [0, 1, 2], "part": ["build", "test", "test"]})
     (tmp_dir / "t").mkdir()
     v2.to_csv(tmp_dir / "t" / results.SPLIT_FILE, index=False)
     monkeypatch.setattr(results, "splits_dir", lambda: tmp_dir)
     assert results.load_split("t", splits=["test"])["paper_id"].tolist() == ["b", "c"]
-    assert results.load_split("t", groups=["target"])["paper_id"].tolist() == ["a", "c"]
-    assert results.load_split("t", splits=["test"], groups=["target"])["paper_id"].tolist() == ["c"]
+    assert results.load_split("t", groups=["known"])["paper_id"].tolist() == ["a", "c"]
+    assert results.load_split("t", splits=["test"], groups=["known"])["paper_id"].tolist() == ["c"]
     assert results.load_card("t") is None
+
+
+def test_a_split_with_the_old_group_names_is_read_with_the_new_ones(tmp_dir, monkeypatch):
+    """A split made before 2026-10-18 (v2-pilot) stores target / guard / control (frozen, never edited): load_split
+    and papers_of return known / recalled / unknown (label/results.OLD_GROUP_NAMES), and an old group name asked
+    for (an old experiment file's ``papers.groups``) selects the same papers as the new one."""
+    old = pd.DataFrame({"paper_id": ["a", "b", "c"], "citation_bin": ["0-2", "0-2", "3-4"], "group": ["target", "guard", "control"],
+                        "block_id": [0, 1, 2], "part": ["build", "tune", "test"]})
+    (tmp_dir / "old").mkdir()
+    old.to_csv(tmp_dir / "old" / results.SPLIT_FILE, index=False)
+    monkeypatch.setattr(results, "splits_dir", lambda: tmp_dir)
+    df = results.load_split("old")
+    assert df["group"].tolist() == ["known", "recalled", "unknown"]
+    assert results.load_split("old", groups=["target"])["paper_id"].tolist() == results.load_split("old", groups=["known"])["paper_id"].tolist() == ["a"]
+    papers = [{"paper_id": p, "title": p} for p in "abc"]
+    new = results.papers_of(df, ["build", "tune", "test"], ["known", "unknown"], papers=papers)
+    assert [(p["paper_id"], p["group"]) for p in new] == [("a", "known"), ("c", "unknown")]
+    assert results.papers_of(old, ["build", "tune", "test"], {"target": None, "control": None}, papers=papers) == new
+    assert results.papers_of(old, ["build", "tune", "test"], ["known", "unknown"], papers=papers) == new
 
 
 needs_v1 = pytest.mark.skipif(not results.split_file("v1").exists(), reason="split v1 is not on this machine")
@@ -66,35 +85,35 @@ def test_papers_of_selects_parts_and_groups_in_paper_order():
     papers = load_candidate_papers(12)
     ids = [p["paper_id"] for p in papers]
     parts = ["build"] * 6 + ["tune"] * 4 + ["test"] * 2
-    groups = ["target", "control"] * 6
+    groups = ["known", "unknown"] * 6
     df = pd.DataFrame({"paper_id": ids[::-1], "part": parts[::-1], "group": groups[::-1]})   # split order != paper order
-    got = results.papers_of(df, ["build"], ["target"], papers=papers)
-    want = [i for i, pa, g in zip(ids[::-1], parts[::-1], groups[::-1]) if pa == "build" and g == "target"]
+    got = results.papers_of(df, ["build"], ["known"], papers=papers)
+    want = [i for i, pa, g in zip(ids[::-1], parts[::-1], groups[::-1]) if pa == "build" and g == "known"]
     assert [p["paper_id"] for p in got] == [i for i in ids if i in want]                     # paper order
-    assert all(p["part"] == "build" and p["group"] == "target" and "title" in p for p in got)
-    assert len(results.papers_of(df, ["build", "tune"], ["target", "control"], papers=papers)) == 10
-    assert len(results.papers_of(df, ["build"], ["target", "control"], limit=2, papers=papers)) == 4   # 2 per group
-    one = results.papers_of(df, ["build", "tune"], {"target": 1, "control": 0}, papers=papers)   # 0 = left out
-    assert sorted((p["part"], p["group"]) for p in one) == [("build", "target"), ("tune", "target")]
+    assert all(p["part"] == "build" and p["group"] == "known" and "title" in p for p in got)
+    assert len(results.papers_of(df, ["build", "tune"], ["known", "unknown"], papers=papers)) == 10
+    assert len(results.papers_of(df, ["build"], ["known", "unknown"], limit=2, papers=papers)) == 4   # 2 per group
+    one = results.papers_of(df, ["build", "tune"], {"known": 1, "unknown": 0}, papers=papers)   # 0 = left out
+    assert sorted((p["part"], p["group"]) for p in one) == [("build", "known"), ("tune", "known")]
     with pytest.raises(UpstreamError, match="not a split from a label run"):
-        results.papers_of(pd.DataFrame({"paper_id": ids, "bin": "0-2", "split": "build"}), ["build"], ["target"])
+        results.papers_of(pd.DataFrame({"paper_id": ids, "bin": "0-2", "split": "build"}), ["build"], ["known"])
 
 
 def test_papers_of_keeps_some_bins_and_some_ids_before_the_limits():
     """The vector sources of the pilot (user, 2026-10-15): ``bins`` keeps only those citation bins, ``only`` the
-    papers whose ids are allowed (the vectors stage passes the label run's tightened targets), both before a
-    limit spaces its papers. Toy split: 6 build targets, bins 0-2 / 3-4 alternating."""
+    papers whose ids are allowed (the vectors stage passes the label run's tightened known papers), both before a
+    limit spaces its papers. Toy split: 6 build known papers, bins 0-2 / 3-4 alternating."""
     from elm.authorship.papers import load_candidate_papers
     papers = load_candidate_papers(6)
     ids = [p["paper_id"] for p in papers]
-    df = pd.DataFrame({"paper_id": ids, "citation_bin": ["0-2", "3-4"] * 3, "group": "target", "block_id": range(6), "part": "build"})
-    assert [p["paper_id"] for p in results.papers_of(df, ["build"], ["target"], papers=papers, bins="all")] == ids
-    low = results.papers_of(df, ["build"], ["target"], papers=papers, bins=["0-2"])
+    df = pd.DataFrame({"paper_id": ids, "citation_bin": ["0-2", "3-4"] * 3, "group": "known", "block_id": range(6), "part": "build"})
+    assert [p["paper_id"] for p in results.papers_of(df, ["build"], ["known"], papers=papers, bins="all")] == ids
+    low = results.papers_of(df, ["build"], ["known"], papers=papers, bins=["0-2"])
     assert [p["paper_id"] for p in low] == [ids[0], ids[2], ids[4]]                      # the split's bin column decides
-    assert results.papers_of(df, ["build"], ["target"], papers=papers, bins=["4097+"]) == []
-    tight = results.papers_of(df, ["build"], ["target"], papers=papers, only={ids[1], ids[3], "nope"})
+    assert results.papers_of(df, ["build"], ["known"], papers=papers, bins=["4097+"]) == []
+    tight = results.papers_of(df, ["build"], ["known"], papers=papers, only={ids[1], ids[3], "nope"})
     assert [p["paper_id"] for p in tight] == [ids[1], ids[3]]
-    assert results.papers_of(df, ["build"], ["target"], papers=papers, only=set()) == []
-    both = results.papers_of(df, ["build"], ["target"], papers=papers, bins=["3-4"], only={ids[1], ids[2]})
+    assert results.papers_of(df, ["build"], ["known"], papers=papers, only=set()) == []
+    both = results.papers_of(df, ["build"], ["known"], papers=papers, bins=["3-4"], only={ids[1], ids[2]})
     assert [p["paper_id"] for p in both] == [ids[1]]
-    assert [p["paper_id"] for p in results.papers_of(df, ["build"], ["target"], limit=2, papers=papers, bins=["0-2"])] == [ids[0], ids[4]]
+    assert [p["paper_id"] for p in results.papers_of(df, ["build"], ["known"], limit=2, papers=papers, bins=["0-2"])] == [ids[0], ids[4]]

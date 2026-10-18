@@ -47,7 +47,7 @@ def assign_parts(df: pd.DataFrame, fractions: dict[str, dict[str, float]], seed:
     ``fractions`` = ``{group: {part: fraction}}``; a part missing or 0 for a group is never given to
     that group. Every (bin, group) cell gets the integer ``quotas`` of its size and its group's
     fractions. Blocks are placed largest first (equal sizes in a seeded random order). A block may go
-    only to a part allowed for every group in it (a block with a target and a guard paper: tune or
+    only to a part allowed for every group in it (a block with a known and a recalled paper: tune or
     test, never build). Among those it takes the part whose deficit -- quota minus papers already
     assigned, summed over the (bin, group) cells the block touches -- is largest; ties go to the first
     of build, tune, test. Singletons therefore meet the quotas exactly; a block that spans two bins or

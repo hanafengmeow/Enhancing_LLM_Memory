@@ -23,8 +23,8 @@ entry of the plan, not here.
 | D1 | `d1.csv` | Per bin: papers passing the team question (a >= 3; strong a = 4), mean a and mean p(true). | mc.py |
 | D2 | `d2.csv` | Letter bias: each letter's chosen share and mean probability, accuracy per position of the true list. | mc.py |
 | D3 | `d3.csv` | team vs team_b on the sampled papers: pass agreement and Cohen's kappa. | mc.py |
-| D4 | `d4.csv` | The target group (R0 or R1 and a pass) per bin, also under the tightened rule. | mc.py |
-| E4 | `e4.csv` | Per vectors run, vector, layer: the share of tune papers whose stored contrast lies along the vector, for targets, controls that chose the same false team in >= 3 orders, and the other controls ("true" or "what the model picks"?). | vector_states.py |
+| D4 | `d4.csv` | The known group (R0 or R1 and a pass) per bin, also under the tightened rule. | mc.py |
+| E4 | `e4.csv` | Per vectors run, vector, layer: the share of tune papers whose stored contrast lies along the vector, for known papers, unknown papers that chose the same false team in >= 3 orders, and the other unknown papers ("true" or "what the model picks"?). | vector_states.py |
 
 `inputs.py` loads every input once (and records what is missing), `pipeline.py` checks the runs and calls the
 entries, `report.py` writes the files.
@@ -114,7 +114,7 @@ the groups are the label stage's (`stages/label/README.md`).
 | `vector` | e4.csv | The stored vector: an aggregation (`mean`, `median`, `pca`, ...) or a label-shuffled control (`shuffled<seed>`). |
 | `kind` | e4.csv | `real` (built from the labels) or `shuffled` (the null). |
 | `layer` | e4.csv | The layer of the state and of the vector (0-based). |
-| `subset` | e4.csv | `target` (tune targets), `control_same_false_team` (tune controls whose multiple choice chose the same false team in at least 3 orders: the label stage's `mc_team_consistent_wrong`), `control_other` (the other tune controls); the groups are the split's, as states_tune.pt stores them. |
+| `subset` | e4.csv | `known` (known tune papers), `unknown_same_false_team` (unknown tune papers whose multiple choice chose the same false team in at least 3 orders: the label stage's `mc_team_consistent_wrong`), `unknown_other` (the other unknown tune papers); the groups are the split's, as states_tune.pt stores them. A run before 2026-10-18 wrote `target`, `control_same_false_team`, `control_other`; `results.load_entry` reads them as today's. |
 | `separation` | e4.csv | Share of the subset's papers whose contrast (pos - neg: the state at the answer letter when it names the true list, minus when it names a false list, averaged over the three false lists) has a positive dot product with the vector; 0.5 = chance. |
 | `ci_low`, `ci_high` | e4.csv | 95% percentile interval of `separation` over base.yaml `analysis.n_bootstrap` resamples of the subset's papers (seed `analysis.bootstrap_seed`). |
 | `mean_projection` | e4.csv | Mean dot product of the subset's contrasts with the vector (unit length). |
@@ -130,10 +130,10 @@ the groups are the label stage's (`stages/label/README.md`).
 | `mean_prob` | d2.csv | Mean probability of the letter over the orders. |
 | `n_true_here`, `accuracy_true_here` | d2.csv | Orders whose true list sat at this letter, and the share of them answered right (stored `correct`). |
 | `n_second_draw`, `n_compared`, `n_both`, `n_one`, `n_neither`, `pass_agree_rate`, `pass_kappa`, `strong_both_share` | d3.csv | The label stage's second-draw agreement (`stages/label/README.md`): papers with team_b orders, those compared, passing under both / one / neither draw, the share that agree, Cohen's kappa, the share strong under both. |
-| `n_target`, `target_share` | d4.csv | Papers in the target group (R0 or R1 and a pass) and their share of `n`. |
-| `n_target_r0`, `n_target_r1` | d4.csv | Targets at R0 and at R1. |
-| `n_control`, `n_guard`, `n_excluded` | d4.csv | Papers in the other groups. |
-| `n_target_tight`, `target_share_tight` | d4.csv | The target group under the tightened rule (`group_tight`). |
+| `n_known`, `known_share` | d4.csv | Papers in the known group (R0 or R1 and a pass) and their share of `n` (a run before 2026-10-18: `n_target`, `target_share`, renamed by `results.load_entry`, like the columns below). |
+| `n_known_r0`, `n_known_r1` | d4.csv | Known papers at R0 and at R1. |
+| `n_unknown`, `n_recalled`, `n_notsure` | d4.csv | Papers in the other groups (old: `n_control`, `n_guard`, `n_excluded`). |
+| `n_known_tight`, `known_share_tight` | d4.csv | The known group under the tightened rule (`group_tight`). |
 
 Worked example (B3, B4). True authors "A. Smith; B. Jones", answer "J. Smith; B. Jones": M = 1, H = 1, U = 1;
 "J. Smith" is a near miss of "A. Smith"; the matched pair (B. Jones, B. Jones) sits at position 2 of the model's

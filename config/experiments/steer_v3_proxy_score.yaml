@@ -6,7 +6,7 @@
 # Needs: the two vectors runs (vectors_v3_caa.yaml, vectors_v3_open_answer.yaml), split v2, candidates.jsonl,
 # and the measure run of step 1 (the model's own first name, for own_margin).
 # Keep rule `spread` (steer/keep.py): from the ranking of the real settings by the margin_all effect on the
-# 100 targets, the 4 best, 4 around the median and the 4 worst, plus 4 random controls spread over the controls' ranking
+# 100 known papers, the 4 best, 4 around the median and the 4 worst, plus 4 random controls spread over the controls' ranking
 # -> kept_settings.json with each setting's rank, effect and band; part 2 generates full answers for exactly these 16.
 # The bar (the largest control effect of any cell) is NOT enforced here: the check needs settings over the whole S2
 # range, winners or not; the bar is screen B's (require_above_bar there only). An empty band is noted (`note`).
@@ -14,7 +14,7 @@
 # at about 0.1 s each (10/8 speed) = about 1.1 h plus the model load.
 description: >
   Proxy check, score part: {c1, c2} x mean x every 8th layer x 4 strengths (0.5, 1, 2, 4 times the natural
-  relative norm of the C1 mean vector at the layer) x +v, position p1_and_generated, on 100 tune targets;
+  relative norm of the C1 mean vector at the layer) x +v, position p1_and_generated, on 100 known tune papers;
   10 random directions per cell. Kept (spread rule): the 4 top, 4 middle and 4 bottom real settings by the
   margin_all effect, and 4 controls.
 stage: steer
@@ -25,7 +25,7 @@ vectors_runs: [vectors/caa/<run id>, vectors/open_answer/<run id>]
 filter_run: filter/<run id>       # the measure run of step 1 (own_first_name)
 papers:
   parts: [tune]
-  groups: {target: 100}           # 100 tune targets, evenly spaced through the group (the same 100 in part 2)
+  groups: {known: 100}            # 100 known tune papers, evenly spaced through the group (the same 100 in part 2)
   limit: null
 grid:
   mode: score

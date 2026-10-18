@@ -77,7 +77,7 @@ def test_load_experiment_checks_keys_and_stage(tmp_dir):
 def test_every_experiment_file_loads_and_every_cited_one_exists():
     """Each config/experiments/<stage>_<what>.yaml loads for the stage of its name; every experiment file the
     run sheet, the READMEs and the configs themselves cite exists; the screen B names config and the proxy
-    score config hold the decisions of 2026-10-14 (top_cells 8 with 7 + 3 controls on tune targets; a plain
+    score config hold the decisions of 2026-10-14 (top_cells 8 with 7 + 3 controls on the known tune papers; a plain
     spread rule without the bar, which screen B alone enforces)."""
     import re
     folder = config.ROOT / "config" / "experiments"
@@ -94,7 +94,7 @@ def test_every_experiment_file_loads_and_every_cited_one_exists():
     names = config.load_experiment(folder / "steer_v3_screen_b_names.yaml", "steer")
     assert names["grid"]["mode"] == "first_name" and names["grid"]["top_cells"] == 8 and names["tag"] == "v3_screen_b_names"
     assert (names["grid"]["n_random_controls"], names["grid"]["n_shuffled_controls"]) == (7, 3)
-    assert names["papers"] == {"parts": ["tune"], "groups": ["target"], "limit": None} and names["from_run"].startswith("steer/")
+    assert names["papers"] == {"parts": ["tune"], "groups": ["known"], "limit": None} and names["from_run"].startswith("steer/")
     proxy = config.load_experiment(folder / "steer_v3_proxy_score.yaml", "steer")["grid"]["keep"]
     assert proxy == {"rule": "spread", "metric": "margin_all", "k_top": 4, "k_middle": 4, "k_bottom": 4, "k_controls": 4}
     assert config.load_experiment(folder / "steer_v3_screen_b.yaml", "steer")["grid"]["keep"]["require_above_bar"] is True

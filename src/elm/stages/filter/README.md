@@ -40,7 +40,7 @@ For every candidate paper, in batches on a GPU:
   which false lists were drawn; with kind `coauthor`, the **coauthor question**
   (`data/prepared/mc_coauthor.jsonl`: the true list against three lists that each replace the same author,
   never the first, by a real co-author of the first author) for the papers that have an item, rows marked
-  `kind: coauthor`, from which the label stage marks the targets that know the full list;
+  `kind: coauthor`, from which the label stage marks the known papers that know the full list;
 - the **noise re-run**: `noise_rerun` papers evenly spaced through the list are answered again at
   `noise_batch_size` (1 = one at a time); `changed` says whether the text differs from the first
   answer, so the share of answers that batching alone changes is measured on the real model.

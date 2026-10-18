@@ -36,8 +36,8 @@ QUESTIONS = {
     "D1": "Per bin: papers passing the team question (a >= 3 of 4 orders; strong a = 4) and the mean probability of the true option.",
     "D2": "Letter bias: how often each letter is chosen, and the accuracy per position of the true list.",
     "D3": "team vs team_b (the second draw of the false lists): agreement of pass / fail and kappa.",
-    "D4": "The target group (pass and R0 or R1) per bin.",
-    "E4": "Does the C1 direction mean 'the true list' or 'the option the model picks'? Separation of the tune contrasts on targets, on controls that chose the same false team, and on the other controls.",
+    "D4": "The known group (pass and R0 or R1) per bin.",
+    "E4": "Does the C1 direction mean 'the true list' or 'the option the model picks'? Separation of the tune contrasts on known papers, on unknown papers that chose the same false team, and on the other unknown papers.",
 }
 
 

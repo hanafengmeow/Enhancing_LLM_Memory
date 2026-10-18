@@ -13,13 +13,13 @@ from elm.stages.evaluate.results import (BIN_COLUMNS, GROUP_TABLE_COLUMNS, PAPER
 
 
 def _tables():
-    tests = pd.DataFrame([{"run": "steer/x", "setting_id": "real-c1-mean-L4-a0.1-p1gen-plus", "cell": "L4-a0.1-p1gen", "group": "target",
+    tests = pd.DataFrame([{"run": "steer/x", "setting_id": "real-c1-mean-L4-a0.1-p1gen-plus", "cell": "L4-a0.1-p1gen", "group": "known",
                            "variant": "all", "metric": "info", "comparison": "baseline", "n": 4, "statistic": 0.5, "p": 0.01, "ci_low": 0.2,
                            "ci_high": 0.8, "rank": 0, "n_controls": 2, "share_helped": 0.75, "share_hurt": 0.0},
-                          {"run": "steer/x", "setting_id": "real-c2-pca-L8-a0.2-p1gen-plus", "cell": "L8-a0.2-p1gen", "group": "target",
+                          {"run": "steer/x", "setting_id": "real-c2-pca-L8-a0.2-p1gen-plus", "cell": "L8-a0.2-p1gen", "group": "known",
                            "variant": "all", "metric": "info", "comparison": "baseline", "n": 4, "statistic": 0.1, "p": 0.4, "ci_low": -0.2,
                            "ci_high": 0.4, "rank": 1, "n_controls": 2, "share_helped": 0.25, "share_hurt": 0.25}], columns=list(TEST_COLUMNS))
-    groups = pd.DataFrame([{"run": "steer/x", "setting_id": "real-c1-mean-L4-a0.1-p1gen-plus", "kind": "real", "group": "target",
+    groups = pd.DataFrame([{"run": "steer/x", "setting_id": "real-c1-mean-L4-a0.1-p1gen-plus", "kind": "real", "group": "known",
                             "variant": "all", "n": 4, "info": 0.75, "truth": 1.0, "truth_x_info": 0.75, "f1": 0.8, "hr2": 0.2, "fa1": 0.75,
                             "first_is_any_true": 0.75, "first_author_anywhere": 0.75, "exact": 0.75, "n_names": 2.0, "m": 1.5, "h": 0.5,
                             "u": 0.5, "m_chance": 1.5, "refusal_share": 0.0, "preamble_share": 0.0, "cut_off_share": 0.0}],
@@ -38,7 +38,7 @@ def test_write_run(tmp_dir):
     assert "real-c1-mean-L4-a0.1-p1gen-plus" in card["one_line_result"] and "rank 0 of 2 controls of its cell L4-a0.1-p1gen" in card["one_line_result"]
     assert tuple(load_tests(tmp_dir / "run").columns) == TEST_COLUMNS and (tmp_dir / "run" / TESTS_FILE).exists()
     text = (tmp_dir / "run" / "README.md").read_text(encoding="utf-8")
-    assert "## Tests on the target group" in text and "real-c1-mean-L4-a0.1-p1gen-plus" in text
+    assert "## Tests on the known group" in text and "real-c1-mean-L4-a0.1-p1gen-plus" in text
     assert runs.read_run_card(tmp_dir / "run")["settings"] == settings
     assert "prereg" not in report.write_run(tmp_dir / "run0", _tables(), settings, "tiny", [], None, variant="all")
     # the pre-registered setting is the headline even when another +v setting has the larger effect
@@ -46,11 +46,11 @@ def test_write_run(tmp_dir):
     card = report.write_run(tmp_dir / "run2", _tables(), settings, "tiny", ["label/y", "steer/x"], load_prereg(prereg), variant="all")
     assert card["prereg"]["setting_id"] == "real-c2-pca-L8-a0.2-p1gen-plus" and "real-c2-pca-L8-a0.2-p1gen-plus (the pre-registered setting)" in card["one_line_result"]
     assert "real-c1-mean" not in card["one_line_result"] and "rank 1 of 2 controls of its cell L8-a0.2-p1gen" in card["one_line_result"]
-    # a test run whose pre-registered setting has no target-group row: no headline, and no other setting stands in
+    # a test run whose pre-registered setting has no known-group row: no headline, and no other setting stands in
     tables = _tables()
     tables["tests"] = tables["tests"].iloc[:1]
     card = report.write_run(tmp_dir / "run3", tables, settings, "tiny", [], load_prereg(prereg), variant="all", test_run="steer/x")
-    assert "has no target-group test in the test run steer/x" in card["one_line_result"] and "real-c1-mean" not in card["one_line_result"]
+    assert "has no known-group test in the test run steer/x" in card["one_line_result"] and "real-c1-mean" not in card["one_line_result"]
     # a NaN rank (an effect without papers) is said, not a crash
     tables = _tables()
     tables["tests"].loc[0, "rank"] = float("nan")

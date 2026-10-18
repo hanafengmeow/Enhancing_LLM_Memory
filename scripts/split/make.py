@@ -4,7 +4,7 @@
                                  [--allow-failed-checks] [--allow-failed-floor-check]   # plan v3: parts and blocks from a label run
     python scripts/split/make.py --name NAME                                            # the v1 way: from base.yaml -> split (a filter run)
 
-Settings: config/base.yaml -> split (fractions; for a label run label_bins, other_fractions, min_test_targets; for
+Settings: config/base.yaml -> split (fractions; for a label run label_bins, other_fractions, min_test_known; for
 the filter-run path the filter run, the citation bins, the group, n_unknown) and seed. --group-column names the
 label column the groups come from: group (the plain rule, default) or group_tight (the tightened rule: plan_v3.md
 1.4, when the floor check failed and the other two checks passed); the card records it (group_column).
@@ -12,8 +12,8 @@ Writes data/splits/<NAME>/split.csv and card.json (how it was made). An existing
 overwritten: a split is frozen once a run has used it, so new settings need a new name. A label run
 whose checks failed (run.json -> checks_passed false) is refused unless --allow-failed-checks is given;
 one whose floor check refuses the chosen column (checks.floor.exceeded for group, exceeded_tight for
-group_tight) unless --allow-failed-floor-check; both flags are recorded in card.json. The test targets under
-each group column are printed and recorded, with a note under split.min_test_targets (plan 9b; never a refusal).
+group_tight) unless --allow-failed-floor-check; both flags are recorded in card.json. The known test papers under
+each group column are printed and recorded, with a note under split.min_test_known (plan 9b; never a refusal).
 """
 
 from elm import cli

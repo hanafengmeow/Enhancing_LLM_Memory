@@ -1,4 +1,4 @@
-"""The coauthor kind as a refinement of the label (plan v3, section 1.4): a target paper that also passes the
+"""The coauthor kind as a refinement of the label (plan v3, section 1.4): a known paper that also passes the
 coauthor question (three wrong lists that each differ from the true list in one real co-author of the first
 author, data/prepared/mc_coauthor.jsonl) is marked ``knows_full_list``: the model tells the true list from
 lists that differ in one real colleague, not only from other teams. The mark never changes a group.
@@ -9,7 +9,7 @@ lists that differ in one real colleague, not only from other teams. The mark nev
     coauthor_floor(df)      the floor bin's coauthor pass rates (reported like the team kind's floor check)
 
 The coauthor outcome uses exactly the team kind's rules (rules.outcome, base.yaml -> label), so the two kinds
-compare under either rule on the papers that have both. Worked example: a target paper (R0, team kind passed)
+compare under either rule on the papers that have both. Worked example: a known paper (R0, team kind passed)
 whose coauthor orders are won 3 times out of 4 gets mc_coauthor_outcome = pass and knows_full_list = True (under
 the tightened rule, which needs a = 4, its mc_coauthor_outcome_tight is uncertain); with 1 win of 4 it gets fail and False; without a
 coauthor item (a single-author paper) both stay empty.
@@ -21,7 +21,7 @@ import math
 
 import pandas as pd
 
-from .results import COAUTHOR_COLUMNS, INCOMPLETE, PASSING, TARGET, TIGHT
+from .results import COAUTHOR_COLUMNS, INCOMPLETE, KNOWN, PASSING, TIGHT
 from .rules import kind_summary, outcome, pass_rate
 
 # What the pipeline keeps of a paper's coauthor orders (rules.kind_summary): a, p_true, the number of orders, the
@@ -41,8 +41,8 @@ def coauthor_labels(df: pd.DataFrame, rules: dict) -> pd.DataFrame:
     """COAUTHOR_COLUMNS for a table with both groups (``group``, ``group_tight``) and COAUTHOR_INPUTS (all NaN
     without them), under both rules, like the team kind: ``mc_coauthor_outcome`` by the plain rule and
     ``mc_coauthor_outcome_tight`` by the tightened one (``incomplete`` without exactly 4 distinct orders; NaN
-    without an item); ``knows_full_list`` = True for a target paper (plain group) whose plain coauthor outcome
-    passes (strong or pass), False for a target paper whose complete outcome does not, NaN otherwise;
+    without an item); ``knows_full_list`` = True for a known paper (plain group) whose plain coauthor outcome
+    passes (strong or pass), False for a known paper whose complete outcome does not, NaN otherwise;
     ``knows_full_list_tight`` the same with the tightened group and outcome."""
     df = df.copy()
     if "mc_coauthor_a" not in df:
@@ -57,14 +57,14 @@ def coauthor_labels(df: pd.DataFrame, rules: dict) -> pd.DataFrame:
         df[oc] = [outcome(int(a), float(p), rules, tightened, bool(c)) if h else math.nan
                   for a, p, c, h in zip(df["mc_coauthor_a"], df["mc_coauthor_p_true"], complete, has)]
         grp = df[f"group{suffix}"] if f"group{suffix}" in df else df["group"]
-        judged = (grp == TARGET) & has & (df[oc] != INCOMPLETE)
+        judged = (grp == KNOWN) & has & (df[oc] != INCOMPLETE)
         df[f"knows_full_list{suffix}"] = [bool(o in PASSING) if j else math.nan for o, j in zip(df[oc], judged)]
     return df
 
 
 def coauthor_stats(df: pd.DataFrame) -> dict:
     """Over the papers of ``df``: papers with a coauthor item, the pass rate of the complete ones under both
-    rules, the target papers judged and how many of them know the full list (plain rule; also the count under
+    rules, the known papers judged and how many of them know the full list (plain rule; also the count under
     the tightened rule). Rates are None without papers."""
     def col(name):
         return df[name] if name in df else pd.Series(math.nan, index=df.index)
@@ -74,7 +74,7 @@ def coauthor_stats(df: pd.DataFrame) -> dict:
     n_judged, n_true = int(known.notna().sum()), int(known[known.notna()].astype(bool).sum())
     return {"n_coauthor_items": int(has.sum()), "coauthor_pass_rate": None if math.isnan(rate) else rate,
             f"coauthor_pass_rate{TIGHT}": None if math.isnan(rate_t) else rate_t,
-            "n_targets_judged": n_judged, "n_knows_full_list": n_true,
+            f"n_{KNOWN}_judged": n_judged, "n_knows_full_list": n_true,
             "knows_full_list_share": n_true / n_judged if n_judged else None,
             f"n_knows_full_list{TIGHT}": int(known_t[known_t.notna()].astype(bool).sum())}
 

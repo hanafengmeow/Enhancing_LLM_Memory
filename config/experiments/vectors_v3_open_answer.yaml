@@ -4,7 +4,7 @@
 # Smoke test first: the same command plus --limit 5 --tag smoke-<name> (Qwen3-32B). Run after vectors_v3_caa.yaml so
 # the cosines between the methods can be computed (vectors_runs below).
 description: >
-  C2 vectors from the same build targets as the C1 run: per paper 4 texts, the state averaged over the
+  C2 vectors from the same known build papers as the C1 run: per paper 4 texts, the state averaged over the
   list separators and the end token; the same aggregations, shuffled controls, typical norm and checks;
   cosines against the C1 vectors.
 stage: vectors
@@ -22,5 +22,5 @@ grid:
   wmean_taus: [0.5, 1, 2]
   n_shuffled: 10
   n_typical_papers: 200
-  n_states_controls: 200
+  n_states_unknown: 200
   split_half_repeats: 20

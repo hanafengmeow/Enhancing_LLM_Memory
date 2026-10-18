@@ -26,7 +26,7 @@ def toy():
                {"vector": shuffled["vector"] / shuffled["natural_norm"][:, None], "aggregation": "mean", "kind": SHUFFLED,
                 "seed": 1, "signs": shuffled["signs"].tolist()}]
     pos = (base[None] + 0.1 * torch.randn(6, 2, 8, generator=g)).to(torch.bfloat16)
-    states = {"paper_ids": [f"t{i}" for i in range(6)], "groups": ["target"] * 4 + ["control"] * 2, "pos": pos,
+    states = {"paper_ids": [f"t{i}" for i in range(6)], "groups": ["known"] * 4 + ["unknown"] * 2, "pos": pos,
               "neg": torch.zeros(6, 2, 8, dtype=torch.bfloat16)}
     return diffs, vectors, states, unit
 
@@ -93,13 +93,13 @@ def test_run_checks_table(toy):
     assert "cosine_top_bins" not in set(checks.run_checks("c1", diffs, None, None, {}, vectors, 1, 1, aggregations=["mean"])["check"])
     assert by[("split_half", REAL, "all", "")] == 2 * 2 and by[("split_half", SHUFFLED, "all", "")] == 2
     assert by[("split_half", REAL, "strong", "")] == 2 and by[("split_half", SHUFFLED, "strong", "")] == 2
-    assert by[("separation", REAL, "tune_target", "")] == 2 * 2 and by[("separation", SHUFFLED, "tune_control", "")] == 2
-    assert by[("separation", REAL, "tune_target", "strong")] == 2
+    assert by[("separation", REAL, "tune_known", "")] == 2 * 2 and by[("separation", SHUFFLED, "tune_unknown", "")] == 2
+    assert by[("separation", REAL, "tune_known", "strong")] == 2
     assert by[("cosine_aggregations", REAL, "", "pca")] == 2 and by[("cosine_methods", REAL, "", "vectors/open_answer/x:mean")] == 2
     assert by[("cosine_shuffled_real", SHUFFLED, "before", "mean")] == 2 and by[("cosine_shuffled_real", SHUFFLED, "after", "mean")] == 2
     assert len(t[t["check"] == "cosine_layers"]) == 3 * 1                                       # every vector, layer 0 against 1
     sep = t[(t["check"] == "separation") & (t["aggregation"] == "mean") & (t["kind"] == REAL) & (t["other"] == "")]
-    assert (sep[sep["subset"] == "tune_target"]["value"] == 1.0).all() and (sep["n"].isin([4, 2])).all()
+    assert (sep[sep["subset"] == "tune_known"]["value"] == 1.0).all() and (sep["n"].isin([4, 2])).all()
     assert (t[(t["check"] == "cosine_aggregations")]["value"] + 1).abs().max() < 1e-5          # pca = -mean here
     assert t[(t["check"] == "split_half") & (t["kind"] == REAL)]["n"].eq(3).all()
 

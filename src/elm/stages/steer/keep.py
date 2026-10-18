@@ -1,6 +1,6 @@
 """The keep rules of a steer run (``grid.keep``, on top of base.yaml -> steer.keep: one source of the defaults,
 every key checked): which settings go on to the next run, from the selection table (summary_<mode>.csv, the
-target papers) of report.py.
+known papers) of report.py.
 
 ``top`` keeps eligible settings (real, +v) inside the ``top_cells`` cells ranked by their best z_cell, the
 ``top_settings`` best by z_cell (``beats_all_controls: true`` filters on that column; off by default);
@@ -33,7 +33,7 @@ KEEP_KEYS = ("rule", "metric", "beats_all_controls", "require_above_bar", "top_c
 BANDS = ("top", "middle", "bottom", "control")      # which part of the ranking a spread-kept setting comes from
 BAND_SIZES = {"top": "k_top", "middle": "k_middle", "bottom": "k_bottom", "control": "k_controls"}   # the rule's key per band
 KEPT_EXTRA = ("effect", "z_cell", "z_pooled", "rank", "band", "bar", "above_bar")
-NO_TARGETS = "no target paper in the run: the selection table is empty"
+NO_KNOWN = "no known paper in the run: the selection table is empty"
 
 
 def keep_rule(keep: dict | None) -> dict:
@@ -134,7 +134,7 @@ def _bars(rows: pd.DataFrame) -> dict[str, float | None]:
 
 def keep_settings(summary: pd.DataFrame, keep: dict | None, mode: str) -> dict:
     """The settings the run keeps for the next run (``kept_settings.json``): the rule's choice (``keep_rule``)
-    among the eligible settings (and, for ``spread``, the controls) of the keep metric on the target papers, each
+    among the eligible settings (and, for ``spread``, the controls) of the keep metric on the known papers, each
     with its effect, z, rank by effect, bar, ``above_bar`` and, for ``spread``, its band; plus the bar per method,
     the count kept, the ``reason`` when nothing is kept and the ``note`` (a band of ``spread`` is empty; several
     notes joined by "; "; None without any)."""
@@ -143,7 +143,7 @@ def keep_settings(summary: pd.DataFrame, keep: dict | None, mode: str) -> dict:
     rows = summary[summary["metric"] == metric] if len(summary) else summary
     ranked = _ranked(rows) if len(rows) else _empty([*SUMMARY_COLUMNS, "rank", "band"])
     pool, reason = (_pool(ranked, rule) if len(rows) else
-                    (ranked, NO_TARGETS if not len(summary) else f"no row of metric {metric!r} in the selection table"))
+                    (ranked, NO_KNOWN if not len(summary) else f"no row of metric {metric!r} in the selection table"))
     notes = []
     if rule["rule"] == SPREAD:
         t, band_notes = _keep_spread(ranked, pool, rule)

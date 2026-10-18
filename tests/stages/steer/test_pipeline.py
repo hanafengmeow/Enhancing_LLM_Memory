@@ -22,8 +22,8 @@ from .conftest import selection_table, write_vectors_run  # noqa: E402
 
 GRID = {"methods": ["c1"], "aggregations": ["mean", "pca"], "layers": [1], "alphas": "multiples", "alpha_multiples": [1, 2],
         "n_random_controls": 2, "batch_size": 8}
-PAPERS = {"parts": ["tune"], "groups": {"target": None, "guard": 1, "control": None}}
-FILLED = "# Pre-registration\n\n- Setting id: `{sid}`\n- Metric: Info on targets against no push\n"
+PAPERS = {"parts": ["tune"], "groups": {"known": None, "recalled": 1, "unknown": None}}
+FILLED = "# Pre-registration\n\n- Setting id: `{sid}`\n- Metric: Info on known papers against no push\n"
 
 
 @pytest.fixture()
@@ -59,14 +59,14 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     assert card["status"] == "complete" and card["mode"] == "score" and card["n_papers"] == 3 and card["settings"]["grid"] == grid
     assert card["settings"]["keep"]["top_settings"] == 1 and card["settings"]["keep"]["top_cells"] == 16   # base.yaml under the experiment
     assert card["settings"]["split_sha256"] == toy.split_sha256 and card["settings"]["prereg"] is None and card["settings"]["parts"] == ["tune"]
-    assert card["n_target_papers"] == 1 and card["n_papers_by_group"] == {"control": 1, "guard": 1, "target": 1} and card["n_settings_tried"] == 4
+    assert card["n_known_papers"] == 1 and card["n_papers_by_group"] == {"known": 1, "recalled": 1, "unknown": 1} and card["n_settings_tried"] == 4
     assert card["upstream_runs"] == [runs.run_ref(toy.vectors)] and card["split_name"] == "toy"
     summary = load_summary(out, "score")
     assert set(summary["metric"]) == {"margin_all", "margin_pos1", "margin_any_first", "own_margin"}
-    assert (summary[summary["metric"] != "own_margin"]["n"] == 1).all() and (summary[summary["metric"] == "own_margin"]["n"] == 0).all()   # the one tune target; no own first name
+    assert (summary[summary["metric"] != "own_margin"]["n"] == 1).all() and (summary[summary["metric"] == "own_margin"]["n"] == 0).all()   # the one known tune paper; no own first name
     by_group = load_summary_by_group(out, "score")
-    assert set(by_group["group"]) == {"target", "guard", "control"} and (by_group[by_group["metric"] != "own_margin"]["n"] == 1).all()
-    assert summary[summary["metric"] == "margin_all"]["control_z_cell"].notna().sum() == 4                 # every real setting has a control-paper z
+    assert set(by_group["group"]) == {"known", "recalled", "unknown"} and (by_group[by_group["metric"] != "own_margin"]["n"] == 1).all()
+    assert summary[summary["metric"] == "margin_all"]["unknown_z_cell"].notna().sum() == 4                 # every real setting has an unknown-paper z
     assert load_sign_table(out, "score").empty                                                          # no -v in this grid
     kept = load_kept_settings(out)
     assert len(kept["settings"]) == 1 and kept["settings"][0]["kind"] == "real" and kept["settings"][0]["sign"] == 1
@@ -104,7 +104,7 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
 def test_answers_mode_with_the_rerun_of_cut_off_answers(patched, toy):
     grid = {**GRID, "aggregations": ["mean"], "alpha_multiples": [2], "n_random_controls": 1, "rerun_cut_off": 160, "keep": {"metric": "info"}}
     out = pipeline.run_steer("answers", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(toy.dir / "answers"), split_tag="toy",
-                             papers={"parts": ["tune"], "groups": ["target"]}, grid=grid, limit=1)
+                             papers={"parts": ["tune"], "groups": ["known"]}, grid=grid, limit=1)
     rows = load_rows(out, "answers")
     assert len(rows) == 3 and set(rows["setting_id"]) == {s["setting_id"] for s in load_grid(out)}
     assert all(tuple(r) == ANSWER_KEYS for r in rows.to_dict("records")) and (rows["n_tokens"] <= 96).all()
@@ -136,7 +136,7 @@ def test_run_steer_stops_before_loading_on_bad_inputs(no_model, toy, tmp_dir):
     with pytest.raises(runs.UpstreamError, match="does not exist"):
         pipeline.run_steer("score", [str(toy.dir / "no_such_run")], model="qwen3-0.6b", split_tag="toy", grid=GRID)
     with pytest.raises(ConfigError, match="no paper"):
-        pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", papers={"parts": ["build"], "groups": ["guard"]}, grid=GRID)
+        pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", papers={"parts": ["build"], "groups": ["recalled"]}, grid=GRID)
     with pytest.raises(runs.UpstreamError, match="made with"):
         pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-32b", split_tag="toy", grid=GRID)
     with pytest.raises(ConfigError, match="rerun_cut_off"):                                    # a budget at or below the first answer's
@@ -149,7 +149,7 @@ def test_run_steer_stops_before_loading_on_bad_inputs(no_model, toy, tmp_dir):
     with pytest.raises(ConfigError, match=r"unknown keys \['top_cell'\]"):
         pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", grid={**GRID, "keep": {"top_cell": 8}})
     with pytest.raises(ConfigError, match=r"unknown keys \['group'\]"):
-        pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", grid=GRID, papers={"parts": ["tune"], "group": ["target"]})
+        pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", grid=GRID, papers={"parts": ["tune"], "group": ["known"]})
     exp = tmp_dir / "steer_typo.yaml"
     exp.write_text("stage: steer\nlabel_run: label/x\n", encoding="utf-8")                        # a key of another stage
     with pytest.raises(ConfigError, match=r"unknown keys \['label_run'\]"):
@@ -186,7 +186,7 @@ def test_the_test_part_runs_once_with_the_preregistered_setting(no_model, toy, t
     (the template's TODO placeholders refuse it) and naming exactly the one setting of grid.settings; once a complete
     full test run of the split exists, every further test run is refused (its smoke test does not count)."""
     sid = "real-c1-mean-L1-a0.5-p1gen-plus"
-    test = {"parts": ["test"], "groups": ["target"]}
+    test = {"parts": ["test"], "groups": ["known"]}
     grid = {"settings": [sid], "signs": [1, -1], "keep": {"metric": "info"}}
 
     def run(prereg, g=grid):
@@ -253,7 +253,7 @@ def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):
     kinds = pd.Series([s.kind for s in settings]).value_counts().to_dict()
     assert len(settings) == 8 * (8 + 7 + 2 * 3) and kinds == {"real": 64, "random": 56, "shuffled": 48}
     assert len({s.cell for s in settings}) == 8 and all(s.position == "p1_and_generated" and s.sign == 1 for s in settings)
-    assert exp["grid"]["mode"] == "first_name" and exp["papers"]["groups"] == ["target"] and exp["grid"]["keep"]["metric"] == "first_is_any_true"
+    assert exp["grid"]["mode"] == "first_name" and exp["papers"]["groups"] == ["known"] and exp["grid"]["keep"]["metric"] == "first_is_any_true"
     assert pipeline.base_settings(None, top_cells=8) is None
 
 
@@ -287,3 +287,4 @@ def test_the_model_identity_is_in_the_settings_and_another_one_is_refused(patche
     runs.write_run_card(out, status="started")                                 # stopped mid-way: the next segment loads other weights
     with pytest.raises(runs.RunConfigError, match="model_revision"):
         pipeline.run_steer("score", [str(toy.vectors)], **kw)
+

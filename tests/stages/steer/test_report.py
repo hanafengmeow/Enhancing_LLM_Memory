@@ -1,5 +1,5 @@
 """The summary of a steer run (elm.stages.steer.report) on hand-written rows: effects against the baseline on
-the target papers, z against the setting's own controls in its cell and in the run, the rank, the bar, the
+the known papers, z against the setting's own controls in its cell and in the run, the rank, the bar, the
 eligibility of +v only, the sign table, the per-group summaries, the cut-off table by team size, the settings
 tried over a chain of runs, and the same numbers from the score shards as from a rows file (one accumulator)."""
 
@@ -33,7 +33,7 @@ def test_selection_table_z_rank_and_bar():
     assert m.loc[V.setting_id, "bar"] == pytest.approx(0.5) and bool(m.loc[V.setting_id, "above_bar"])
     assert m.loc[W.setting_id, "rank_in_cell"] == 1 and not bool(m.loc[W.setting_id, "beats_all_controls"]) and not bool(m.loc[W.setting_id, "above_bar"])
     assert m["eligible"].astype(bool).tolist() == [False, True, False, True, False, False, False, False, False]   # +v real only
-    assert m.loc[V_MINUS.setting_id, "z_cell"] == pytest.approx((2.0 - 0.2) / 0.1) and m["control_z_cell"].isna().all()   # -v reported, not in the bar
+    assert m.loc[V_MINUS.setting_id, "z_cell"] == pytest.approx((2.0 - 0.2) / 0.1) and m["unknown_z_cell"].isna().all()   # -v reported, not in the bar
     pooled = [0.1, 0.2, 0.3, 0.5, -0.1]
     mean, sd = sum(pooled) / 5, pd.Series(pooled).std(ddof=1)
     assert m.loc[V.setting_id, "z_pooled"] == pytest.approx((1.0 - mean) / sd)
@@ -71,30 +71,30 @@ def test_summarize_writes_every_file(tmp_dir):
     sign = report.sign_table(t)
     assert tuple(sign.columns) == SIGN_COLUMNS and len(sign) == 1 and sign.iloc[0]["setting_id"] == V.setting_id
     assert sign.iloc[0][["effect_plus", "effect_minus", "difference", "minus_setting_id"]].tolist() == [1.0, 2.0, -1.0, V_MINUS.setting_id]
-    # summarize writes the files from a run folder (score mode: from the shards), on the target papers only
+    # summarize writes the files from a run folder (score mode: from the shards), on the known papers only
     (tmp_dir / "grid.json").write_text(json.dumps(GRID), encoding="utf-8")
     ScoreStore(tmp_dir, SETTINGS).append(toy_rows().to_dict("records"))
     runs.write_run_card(tmp_dir, step="steer", model="tiny", status="started", settings={"mode": SCORE})
-    summary, kept = report.summarize(tmp_dir, SCORE, {"metric": "margin_all", "beats_all_controls": True}, {"a": "target", "b": "guard", "c": "control"})
+    summary, kept = report.summarize(tmp_dir, SCORE, {"metric": "margin_all", "beats_all_controls": True}, {"a": "known", "b": "recalled", "c": "unknown"})
     assert tuple(load_summary(tmp_dir, SCORE).columns) == SUMMARY_COLUMNS and len(summary) == len(GRID) * 2   # the two metrics the rows hold
-    assert (summary["n"] == 1).all()                                                                 # one target paper
-    assert summary.set_index(["setting_id", "metric"]).loc[(V.setting_id, "margin_all"), "control_z_cell"] == pytest.approx(8.0)   # the same constants on paper c
+    assert (summary["n"] == 1).all()                                                                 # one known paper
+    assert summary.set_index(["setting_id", "metric"]).loc[(V.setting_id, "margin_all"), "unknown_z_cell"] == pytest.approx(8.0)   # the same constants on paper c
     by_group = load_summary_by_group(tmp_dir, SCORE)
-    assert tuple(by_group.columns) == GROUP_SUMMARY_COLUMNS and set(by_group["group"]) == {"target", "guard", "control"}
+    assert tuple(by_group.columns) == GROUP_SUMMARY_COLUMNS and set(by_group["group"]) == {"known", "recalled", "unknown"}
     assert len(by_group) == 3 * len(GRID) * 2 and (by_group["n"] == 1).all()
     assert load_sign_table(tmp_dir, SCORE)["setting_id"].tolist() == [V.setting_id] * 2
     assert json.loads((tmp_dir / KEPT_FILE).read_text())["settings"][0]["setting_id"] == V.setting_id
     assert kept["bar"] == {"c1": pytest.approx(0.5), "c2": pytest.approx(0.5)} and not (tmp_dir / CUT_OFF_FILE).exists()
     card = runs.read_run_card(tmp_dir)
     assert card["status"] == "complete" and card["n_settings"] == len(GRID) - 1 and V.setting_id in card["one_line_result"]
-    assert card["n_papers"] == 3 and card["n_target_papers"] == 1 and card["n_papers_by_group"] == {"control": 1, "guard": 1, "target": 1}
+    assert card["n_papers"] == 3 and card["n_known_papers"] == 1 and card["n_papers_by_group"] == {"known": 1, "recalled": 1, "unknown": 1}
     assert card["n_kept"] == 1 and card["kept_reason"] is None and card["keep_note"] is None and card["n_settings_tried"] == 2
     text = (tmp_dir / "README.md").read_text(encoding="utf-8")
-    assert "## Top settings" in text and "TARGET papers only (1 of 3)" in text and "+v against -v" in text
-    # no target paper: an empty selection table, nothing kept, a WARNING with the reason, the run still completes
-    summary0, kept0 = report.summarize(tmp_dir, SCORE, None, {"a": "guard"})
-    assert summary0.empty and kept0["settings"] == [] and runs.read_run_card(tmp_dir)["n_target_papers"] == 0
-    assert kept0["n_kept"] == 0 and kept0["reason"] == "no target paper in the run: the selection table is empty"
+    assert "## Top settings" in text and "KNOWN papers only (1 of 3)" in text and "+v against -v" in text
+    # no known paper: an empty selection table, nothing kept, a WARNING with the reason, the run still completes
+    summary0, kept0 = report.summarize(tmp_dir, SCORE, None, {"a": "recalled"})
+    assert summary0.empty and kept0["settings"] == [] and runs.read_run_card(tmp_dir)["n_known_papers"] == 0
+    assert kept0["n_kept"] == 0 and kept0["reason"] == "no known paper in the run: the selection table is empty"
     assert runs.read_run_card(tmp_dir)["n_kept"] == 0 and "WARNING" in runs.read_run_card(tmp_dir)["one_line_result"]
 
 
@@ -112,9 +112,9 @@ def test_a_first_name_run_keeps_on_its_own_metric_and_an_empty_keep_warns(tmp_di
     (tmp_dir / "grid.json").write_text(json.dumps(GRID), encoding="utf-8")
     runs.write_run_card(tmp_dir, step="steer", model="tiny", status="started", settings={"mode": FIRST_NAME})
     with pytest.raises(ConfigError, match="not measured in mode 'first_name'"):
-        report.summarize(tmp_dir, FIRST_NAME, {"metric": "margin_all"}, {"a": "target", "b": "target"})
+        report.summarize(tmp_dir, FIRST_NAME, {"metric": "margin_all"}, {"a": "known", "b": "known"})
     summary, kept = report.summarize(tmp_dir, FIRST_NAME, {"metric": "first_is_any_true", "require_above_bar": True, "top_settings": 3},
-                                     {"a": "target", "b": "target"})
+                                     {"a": "known", "b": "known"})
     out = capsys.readouterr().out
     assert kept["metric"] == "first_is_any_true" and kept["note"] is None
     assert kept["n_kept"] == 0 and "above the bar" in kept["reason"] and "[steer] WARNING: 0 settings kept while 2 real settings ran" in out
@@ -129,7 +129,7 @@ def test_the_score_shards_and_a_rows_file_give_the_same_numbers(tmp_dir):
     from a rows file give the same aggregates per group; a repeated row counts once, a missing value is left out."""
     rows = toy_rows(papers=("a", "b", "c", "d"), effects=EFFECTS16)
     rows.loc[(rows["paper_id"] == "d") & (rows["setting_id"] == REAL10[0].setting_id), "margin_all"] = None   # a missing value
-    groups = {"a": "target", "b": "target", "c": "control", "d": "guard"}
+    groups = {"a": "known", "b": "known", "c": "unknown", "d": "recalled"}
     store = ScoreStore(tmp_dir, REAL10 + CTRL6)
     store.append(rows.to_dict("records"))
     store.append(rows[rows["paper_id"] == "a"].to_dict("records"))                               # a repeated paper counts once
@@ -139,14 +139,14 @@ def test_the_score_shards_and_a_rows_file_give_the_same_numbers(tmp_dir):
     shards = effects_by_group(tmp_dir, SCORE, ["margin_all", "margin_pos1"], groups)
     in_file = effects_by_group(tmp_dir, FIRST_NAME, ["margin_all", "margin_pos1"], groups)
     in_memory = stats_of(rows, ["margin_all", "margin_pos1"], groups)
-    assert set(shards) == set(in_file) == set(in_memory) == {"target", "control", "guard"}
+    assert set(shards) == set(in_file) == set(in_memory) == {"known", "unknown", "recalled"}
     for g in shards:
         a, b, c = (x[g].sort_values(["metric", "setting_id"]).reset_index(drop=True) for x in (shards, in_file, in_memory))
         pd.testing.assert_frame_equal(a, b, check_dtype=False)
         pd.testing.assert_frame_equal(a, c, check_dtype=False)
-    t = shards["guard"].set_index(["setting_id", "metric"])
+    t = shards["recalled"].set_index(["setting_id", "metric"])
     assert t.loc[(REAL10[0].setting_id, "margin_all"), "n"] == 0 and t.loc[(BASELINE, "margin_all"), "n"] == 1
-    assert (shards["target"]["n"] <= 2).all() and effects_by_group(tmp_dir, SCORE, ["margin_all"], {"zzz": "target"}) == {}
+    assert (shards["known"]["n"] <= 2).all() and effects_by_group(tmp_dir, SCORE, ["margin_all"], {"zzz": "known"}) == {}
 
 
 def test_cut_off_share_by_team_size(tmp_dir):
@@ -159,12 +159,12 @@ def test_cut_off_share_by_team_size(tmp_dir):
         {"paper_id": "c", "setting_id": BASELINE, "finish_reason": "length", "finish_reason_rerun": "length"},
         {"paper_id": "a", "setting_id": s.setting_id, "finish_reason": "stop", "finish_reason_rerun": None},
         {"paper_id": "a", "setting_id": s.setting_id, "finish_reason": "stop", "finish_reason_rerun": None}])   # written twice: once
-    t = report.cut_off_table(rows, grid, {"a": "target", "b": "target", "c": "guard"}, {"a": 12, "b": 12, "c": 30})
+    t = report.cut_off_table(rows, grid, {"a": "known", "b": "known", "c": "recalled"}, {"a": 12, "b": 12, "c": 30})
     assert tuple(t.columns) == CUT_OFF_COLUMNS
     assert t.to_dict("records") == [
-        {"setting_id": BASELINE, "group": "guard", "n_authors": 30, "n": 1, "n_cut_off": 1, "cut_off_share": 1.0, "n_rerun": 1, "n_cut_off_rerun": 1},
-        {"setting_id": BASELINE, "group": "target", "n_authors": 12, "n": 2, "n_cut_off": 1, "cut_off_share": 0.5, "n_rerun": 1, "n_cut_off_rerun": 0},
-        {"setting_id": s.setting_id, "group": "target", "n_authors": 12, "n": 1, "n_cut_off": 0, "cut_off_share": 0.0, "n_rerun": 0, "n_cut_off_rerun": 0}]
+        {"setting_id": BASELINE, "group": "known", "n_authors": 12, "n": 2, "n_cut_off": 1, "cut_off_share": 0.5, "n_rerun": 1, "n_cut_off_rerun": 0},
+        {"setting_id": BASELINE, "group": "recalled", "n_authors": 30, "n": 1, "n_cut_off": 1, "cut_off_share": 1.0, "n_rerun": 1, "n_cut_off_rerun": 1},
+        {"setting_id": s.setting_id, "group": "known", "n_authors": 12, "n": 1, "n_cut_off": 0, "cut_off_share": 0.0, "n_rerun": 0, "n_cut_off_rerun": 0}]
     assert report.cut_off_table(pd.DataFrame(), grid, {}, {}).empty
     # summarize writes it in answers mode
     answers = [{"paper_id": r["paper_id"], "setting_id": r["setting_id"], "finish_reason": r["finish_reason"],
@@ -172,7 +172,7 @@ def test_cut_off_share_by_team_size(tmp_dir):
     (tmp_dir / "answers.jsonl").write_text("".join(json.dumps(r) + "\n" for r in answers), encoding="utf-8")
     (tmp_dir / "grid.json").write_text(json.dumps(grid), encoding="utf-8")
     runs.write_run_card(tmp_dir, step="steer", model="tiny", status="started", settings={"mode": ANSWERS})
-    report.summarize(tmp_dir, ANSWERS, {"metric": "info"}, {"a": "target", "b": "target", "c": "guard"}, {"a": 12, "b": 12, "c": 30})
+    report.summarize(tmp_dir, ANSWERS, {"metric": "info"}, {"a": "known", "b": "known", "c": "recalled"}, {"a": 12, "b": 12, "c": 30})
     assert len(load_cut_offs(tmp_dir)) == 3 and "## Cut-off share by team size" in (tmp_dir / "README.md").read_text()
 
 

@@ -16,8 +16,8 @@
 description: >
   First look: full greedy answers (96 tokens) with the metric panel for the C1 mean, median and pca vectors
   at layers 16, 24 and 32, strengths 1 and 2 times its natural norm, pushed at p1_and_generated, +v only; per cell 4 random
-  directions of the same norm and 1 label-shuffled vector; the baseline without a push. On 40 tune targets,
-  20 tune controls and 10 tune guards, evenly spaced through each group.
+  directions of the same norm and 1 label-shuffled vector; the baseline without a push. On 40 known,
+  20 unknown and 10 recalled tune papers, evenly spaced through each group.
 stage: steer
 model: qwen3-32b
 tag: v3_pilot                       # overridden on the command line: --tag v3_pilot_<source> -> data/runs/steer/<date>_qwen3-32b_v3_pilot_<source>/
@@ -25,7 +25,7 @@ split: v2-pilot
 vectors_runs: [vectors/caa/<pilot run id>]   # overridden on the command line: --vectors-runs vectors/caa/<the source's run id>
 papers:
   parts: [tune]
-  groups: {target: 40, control: 20, guard: 10}
+  groups: {known: 40, unknown: 20, recalled: 10}
   limit: null
 grid:
   mode: answers

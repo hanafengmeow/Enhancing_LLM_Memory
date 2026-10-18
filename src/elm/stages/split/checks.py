@@ -3,7 +3,7 @@
 
     check_label_run(...)       the run exists and is complete; its checks passed; the floor check of the chosen group
                                column; the papers file it read is the one the split reads
-    few_targets_note(...)      the note when a group column leaves fewer test targets than about 350 (printed, in
+    few_known_note(...)        the note when a group column leaves fewer known test papers than about 350 (printed, in
                                card.json; never a refusal: the user decides, plan 9b)
 
 Worked example. The label run's floor bin (0-2) passes 14% of its papers under the plain rule and 6% under the
@@ -78,13 +78,13 @@ def check_label_run(label_run: str | Path, group_column: str, papers_sha256: str
     return run_dir, floor
 
 
-def few_targets_note(counts: dict[str, int], group_column: str, minimum: int) -> str | None:
-    """The note of plan 9b when a group column (``counts``: {column: test targets}) leaves fewer than ``minimum``
-    test targets: the chosen column first. None when every column reaches it. Printed and recorded; never a
+def few_known_note(counts: dict[str, int], group_column: str, minimum: int) -> str | None:
+    """The note of plan 9b when a group column (``counts``: {column: known test papers}) leaves fewer than ``minimum``
+    known test papers: the chosen column first. None when every column reaches it. Printed and recorded; never a
     refusal (user, 2026-10-14): the user decides before the split is used."""
     low = [c for c in sorted(counts, key=lambda c: c != group_column) if counts[c] is not None and counts[c] < minimum]
     if not low:
         return None
-    return (f"fewer than {minimum} test targets under {', '.join(f'{c} ({counts[c]})' for c in low)}: plan v3 9b says to "
+    return (f"fewer than {minimum} known test papers under {', '.join(f'{c} ({counts[c]})' for c in low)}: plan v3 9b says to "
             "compute the smallest detectable effect with these counts and to decide with the user before the split is "
             "used (widen to 'recognised by either draw' or accept lower power)")

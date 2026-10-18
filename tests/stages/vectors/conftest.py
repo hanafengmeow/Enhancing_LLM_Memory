@@ -1,7 +1,7 @@
 """Toy inputs of the vectors tests, written into a temporary folder: a toy split from a toy label run
-(``toy``: five real papers, 3 build targets, 1 tune target, 1 tune control; their team items from the real
+(``toy``: five real papers, 3 known build papers, 1 known tune paper, 1 unknown tune paper; their team items from the real
 pool of papers_9108.csv) and a second one (``pool``: eight real papers of one field with the same number of
-authors and no shared author key, 6 build targets, 1 tune target, 1 tune control), where a pool of build
+authors and no shared author key, 6 known build papers, 1 known tune paper, 1 unknown tune paper), where a pool of build
 papers alone gives every build paper its three false lists."""
 
 import json
@@ -18,12 +18,12 @@ from elm.stages.prepare.team_items import build_team_items
 from elm.stages.split.results import CARD_FILE, PART_COLUMNS, SPLIT_FILE
 
 N_PAPERS = 5
-PARTS = [("build", "target"), ("build", "target"), ("build", "target"), ("tune", "target"), ("tune", "control")]
+PARTS = [("build", "known"), ("build", "known"), ("build", "known"), ("tune", "known"), ("tune", "unknown")]
 MARGINS = [-1.0, -0.5, float("nan"), -2.0, -3.0]
 OUTCOMES = ["strong", "pass", "strong", "pass", "fail"]
 
 POOL_N_BUILD = 6
-POOL_PARTS = [("build", "target")] * POOL_N_BUILD + [("tune", "target"), ("tune", "control")]
+POOL_PARTS = [("build", "known")] * POOL_N_BUILD + [("tune", "known"), ("tune", "unknown")]
 POOL_MARGINS = [-1.0, -0.5, float("nan"), -2.0, -1.5, -0.8, -2.0, -3.0]
 POOL_OUTCOMES = ["strong", "pass", "strong", "pass", "strong", "pass", "pass", "fail"]
 
@@ -46,8 +46,8 @@ def team_items(five_papers):
 @pytest.fixture(scope="session")
 def pool_papers(papers):
     """Eight real papers of one field with the same number of authors (2-4) and pairwise no shared author
-    key (the largest such class, greedily, in file order): six build targets, then a tune target and a
-    tune control (POOL_PARTS)."""
+    key (the largest such class, greedily, in file order): six known build papers, then a known tune paper and an
+    unknown tune paper (POOL_PARTS)."""
     classes: dict[tuple, list[dict]] = {}
     for p in load_candidate_papers():
         if 2 <= len(p["authors"]) <= 4:

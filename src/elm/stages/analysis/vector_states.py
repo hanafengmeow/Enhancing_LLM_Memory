@@ -1,39 +1,41 @@
 """The entry read from finished vectors runs (docs/discussions/analysis/README.md): E4, does the C1 direction point at
 "the answer is the true list" or at "the answer is the option the model itself picks"?
 
-On a target paper the two coincide (the model picks the true list), so the separation check of the vectors run cannot
-tell them apart. They differ on a control paper whose multiple choice chose the same false team in at least 3 of its
+On a known paper the two coincide (the model picks the true list), so the separation check of the vectors run cannot
+tell them apart. They differ on an unknown paper whose multiple choice chose the same false team in at least 3 of its
 4 orders (the label stage's ``mc_team_consistent_wrong``): there the true answer is one the model does not pick. For
 every tune paper with stored states (states_tune.pt: ``pos`` = the mean state at the answer letter over the texts
 whose letter is the true list, ``neg`` = over the texts whose letter is a false list, averaged over the paper's three
 false lists) the contrast (pos - neg) is projected on every stored vector (real and label-shuffled) at every layer.
 
-Worked example: a control paper that chose false team X in all 4 orders. If the vector means "true", its contrast
-lies along the vector as for a target, only weaker (separation above 0.5). If it means "what I pick", the contrast
-of the list X points the other way, and the paper's separation falls below the other controls' (at or under 0.5).
-The stored states average X with the two false lists the model did not pick, so a "what I pick" effect is diluted
-by them: a clear gap between the two control subsets is evidence for "what I pick"; no gap does not rule it out."""
+Worked example: an unknown paper that chose false team X in all 4 orders. If the vector means "true", its contrast
+lies along the vector as for a known paper, only weaker (separation above 0.5). If it means "what I pick", the contrast
+of the list X points the other way, and the paper's separation falls below the other unknown papers' (at or under
+0.5). The stored states average X with the two false lists the model did not pick, so a "what I pick" effect is
+diluted by them: a clear gap between the two unknown subsets is evidence for "what I pick"; no gap does not rule it
+out."""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
+from ..label.results import KNOWN, UNKNOWN
 from ..vectors.results import REAL, load_states, load_vectors
 from .inputs import EntryResult, Inputs, SkipEntry
-from .results import entry_file
+from .results import E4_SUBSETS, entry_file
 
-TARGET_STATES, CONTROL_STATES = "target", "control"          # the split's groups as states_tune.pt stores them
-# The subsets of E4 (column ``subset``): the tune targets, and the tune controls split by consistent_wrong.
-TARGETS, CONTROL_PICKS_FALSE, CONTROL_OTHER = "target", "control_same_false_team", "control_other"
+# The subsets of E4 (results.E4_SUBSETS): the known tune papers, and the unknown ones split by consistent_wrong. The
+# groups are the split's as states_tune.pt stores them, read with today's names (vectors/results.load_states).
+KNOWN_SUBSET, UNKNOWN_PICKS_FALSE, UNKNOWN_OTHER = E4_SUBSETS
 
 
 def subsets(groups: list, consistent_wrong: list) -> dict[str, np.ndarray]:
     """The row masks of the three subsets over the stored tune papers (in the states' order)."""
     g = np.asarray(groups, dtype=object)
     cw = np.asarray([v is True or str(v) == "True" for v in consistent_wrong])
-    return {TARGETS: g == TARGET_STATES, CONTROL_PICKS_FALSE: (g == CONTROL_STATES) & cw,
-            CONTROL_OTHER: (g == CONTROL_STATES) & ~cw}
+    return {KNOWN_SUBSET: g == KNOWN, UNKNOWN_PICKS_FALSE: (g == UNKNOWN) & cw,
+            UNKNOWN_OTHER: (g == UNKNOWN) & ~cw}
 
 
 def bootstrap_interval(positive: np.ndarray, n_bootstrap: int, rng: np.random.Generator) -> tuple[float, float]:
@@ -66,8 +68,8 @@ def run_rows(ref: str, states: dict, vectors: list[dict], masks: dict[str, np.nd
 
 
 def e4(inp: Inputs) -> EntryResult:
-    """Per vectors run, vector, layer and subset (targets; controls that chose the same false team in >= 3 orders;
-    the other controls): the separation of the tune papers' stored contrasts along the vector, with a bootstrap
+    """Per vectors run, vector, layer and subset (known papers; unknown papers that chose the same false team in >= 3
+    orders; the other unknown papers): the separation of the tune papers' stored contrasts along the vector, with a bootstrap
     interval (base.yaml analysis.n_bootstrap, analysis.bootstrap_seed). The subsets use the split's groups as the
     states store them and the label stage's consistent_wrong of the filter run. No examples (no answer text)."""
     if not inp.vectors_runs:
@@ -81,10 +83,10 @@ def e4(inp: Inputs) -> EntryResult:
             checks[ref] = "no states_tune.pt"
             continue
         ids = list(states["paper_ids"])
-        unknown = [p for p in ids if p not in labels.index]
-        if unknown:
-            raise SkipEntry(f"{ref}: {len(unknown)} tune papers of states_tune.pt have no label in the filter run "
-                            f"(e.g. {unknown[0]}): another filter run than the split's")
+        unlabelled = [p for p in ids if p not in labels.index]
+        if unlabelled:
+            raise SkipEntry(f"{ref}: {len(unlabelled)} tune papers of states_tune.pt have no label in the filter run "
+                            f"(e.g. {unlabelled[0]}): another filter run than the split's")
         masks = subsets(states["groups"], labels.loc[ids, "mc_team_consistent_wrong"].tolist())
         vectors = load_vectors(ref)
         rows += run_rows(ref, states, vectors, masks, int(inp.settings["n_bootstrap"]), rng)

@@ -5,8 +5,8 @@
                                     [--method c1|c2] [--compare-runs vectors/caa/<run id> ...] [--limit N]
                                     [--no-checks | --checks-only] [--accept-code-change REASON]
 
-For every build target (the experiment's ``papers``: every target of the split's own group column, or
-``group_column: group_tight`` for the tightened targets, and ``bins`` for some citation bins only), the method's difference (c1: the 2-option multiple choice on the team-kind false
+For every known build paper (the experiment's ``papers``: every known paper of the split's own group column, or
+``group_column: group_tight`` for the tightened known papers, and ``bins`` for some citation bins only), the method's difference (c1: the 2-option multiple choice on the team-kind false
 lists; c2: the open answer with the true list vs the same false teams) -> diffs_<method>.pt (resumable);
 the tune papers' states -> states_tune.pt; the aggregations mean, wmean, median, pca and n label-shuffled
 controls -> vectors_*.pt at unit length with manifest.csv (natural norms); typical_norm.csv; checks.csv.

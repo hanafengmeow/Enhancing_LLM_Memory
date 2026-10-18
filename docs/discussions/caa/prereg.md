@@ -24,7 +24,7 @@ test it. Decisions and the reasons: docs/decisions.md.
 
 ## 3. Test rule (the success criterion, fixed before the test runs)
 
-- Metric on the target group (plan v3 section 8 names the candidates: Info against no push and against the
+- Metric on the known group (plan v3 section 8 names the candidates: Info against no push and against the
   controls of its cell, with the chance-corrected M): TODO
 - The comparison that must be passed (against the baseline: p below TODO, or the interval excluding 0;
   against the cell's controls: rank 0 of TODO): TODO
@@ -33,14 +33,14 @@ test it. Decisions and the reasons: docs/decisions.md.
 
 ## 4. Guards and tolerances
 
-- Guard group (recalled papers): the loss in Info allowed, as the upper bound of its interval, at most TODO
+- Recalled group (papers whose authors the model already says): the loss in Info allowed, as the upper bound of its interval, at most TODO
 - Fabrication: delta H per answer at most TODO; delta n_names at most TODO
-- Control group: a gain in Info above the controls' is a failure signature; the tolerance: TODO
-- Sign control: -v must not raise what +v raises on R1 targets and guards (the margins read too): TODO
+- Unknown group: a gain in Info above the controls' is a failure signature; the tolerance: TODO
+- Sign control: -v must not raise what +v raises on R1 known papers and recalled papers (the margins read too): TODO
 
 ## 5. Analysis order (what is read first, and what is exploratory)
 
-1. TODO (the pre-registered test of section 3 on the target group, variant `all`)
+1. TODO (the pre-registered test of section 3 on the known group, variant `all`)
 2. TODO (the guards of section 4, in this order)
 3. TODO (then: the curves over citation bins, R0 vs R1, strong vs pass, the leakage variant, the strict match; all
    exploratory, reported with the number of settings tried)

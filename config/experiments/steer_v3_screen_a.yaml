@@ -7,14 +7,14 @@
 #
 # One-pass variant (decided 2026-10-14: chosen if the speed test shows it fits in about three 8-hour jobs;
 # then screen B is not run and this file's keep rule picks the top 3 settings for the tune run):
-#   papers.groups: {target: null, guard: null, control: null}   # all tune papers
+#   papers.groups: {known: null, recalled: null, unknown: null}   # all tune papers
 #   grid.n_random_controls: 20, grid.n_shuffled_controls: 10, grid.signs: [1, -1]
 #   grid.keep: {metric: margin_all, require_above_bar: true, top_cells: null, top_settings: 3}   # screen B's bar applies
 description: >
   Screen A: {c1, c2} x {mean, wmean, median, pca} x every 4th layer x 4 strengths (0.5, 1, 2, 4 times the
   natural relative norm of the C1 mean vector at the layer) x +v, position p1_and_generated, on 200 tune
-  targets + 50 guards + 50 controls; 10 random directions per cell. Effects, z and the keep rule use the
-  200 targets only (guards and controls get their own rows in summary_score_by_group.csv). Kept: the real
+  known + 50 recalled + 50 unknown papers; 10 random directions per cell. Effects, z and the keep rule use the
+  200 known papers only (recalled and unknown papers get their own rows in summary_score_by_group.csv). Kept: the real
   settings of the 16 cells ranked best by their best z within the cell (z_cell: the effect minus the mean
   of the cell's controls, over their spread); "beats all 10 controls" is reported, not a filter.
 stage: steer
@@ -25,7 +25,7 @@ vectors_runs: [vectors/caa/<run id>, vectors/open_answer/<run id>]
 filter_run: filter/<run id>       # the cluster run of step 1 (own_first_name)
 papers:
   parts: [tune]
-  groups: {target: 200, guard: 50, control: 50}   # papers per group, evenly spaced through the group; null = all
+  groups: {known: 200, recalled: 50, unknown: 50}   # papers per group, evenly spaced through the group; null = all
   limit: null
 grid:
   mode: score

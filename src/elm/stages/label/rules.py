@@ -1,6 +1,6 @@
 """The label rules of plan v3 (docs/discussions/caa/plan_v3.md 1.3-1.5) for the team kind: the recall level from
 the open answer, the multiple-choice outcome from the four orders (a paper without exactly N_ORDERS distinct team
-orders is ``incomplete`` and, unless it is recalled (R2 = guard), excluded), the groups under the plain and the
+orders is ``incomplete`` and, unless it is recalled (R2), notsure), the groups under the plain and the
 tightened rule, and the checks of run.json: the floor check, the known-positive check, the letter-mass check (and
 the letter mass of the other kinds, reported only) and the incomplete papers. The second draw (second_draw.py)
 and the coauthor kind (coauthor.py) build on ``kind_summary`` and ``outcome`` here. Thresholds: config/base.yaml ->
@@ -21,7 +21,7 @@ from ...authorship.questions.mc4 import LETTERS4
 from ...common.config import ConfigError, check_keys, load_config
 from ..prepare.results import KIND_COAUTHOR, KIND_TEAM_B, N_ORDERS
 from .results import (
-    CONTROL, EXCLUDED, FAIL, GUARD, INCOMPLETE, PASS, PASSING, R0, R1, R2, STRONG, TARGET, TIGHT, UNCERTAIN,
+    FAIL, INCOMPLETE, KNOWN, NOTSURE, PASS, PASSING, R0, R1, R2, RECALLED, STRONG, TIGHT, UNCERTAIN, UNKNOWN,
 )
 
 # The thresholds base.yaml -> label must hold (plan v3 1.3-1.5); ``tightened`` is a block of TIGHTENED_KEYS.
@@ -182,16 +182,16 @@ def outcome(a: int, p_true: float, rules: dict, tightened: bool = False, complet
 # ── groups (1.5) ────────────────────────────────────────────────────────────
 
 def group(level: str, mc_outcome: str) -> str:
-    """guard = R2 (the open answer alone decides it: a guard paper needs no multiple choice, so an
-    incomplete one is still guard); target = R0/R1 and pass; control = R0/R1 and fail; excluded = R0/R1
+    """recalled = R2 (the open answer alone decides it: a recalled paper needs no multiple choice, so an
+    incomplete one is still recalled); known = R0/R1 and pass; unknown = R0/R1 and fail; notsure = R0/R1
     and uncertain or incomplete."""
     if level == R2:
-        return GUARD
+        return RECALLED
     if mc_outcome == INCOMPLETE:
-        return EXCLUDED
+        return NOTSURE
     if mc_outcome in PASSING:
-        return TARGET
-    return EXCLUDED if mc_outcome == UNCERTAIN else CONTROL
+        return KNOWN
+    return NOTSURE if mc_outcome == UNCERTAIN else UNKNOWN
 
 
 def pass_rate(outcomes: pd.Series) -> float:
@@ -245,7 +245,7 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
 
     Every paper gets both labels: ``mc_team_outcome`` and ``group`` by the plain rule, and
     ``mc_team_outcome_tight`` and ``group_tight`` by the tightened rule; nothing is relabelled. The checks:
-    the floor check (``floor_check``); the known-positive check (the share of guard papers, R2 and complete,
+    the floor check (``floor_check``); the known-positive check (the share of recalled papers, R2 and complete,
     that pass under the plain rule must reach ``known_positive_min_pass_rate``); the letter-mass check (the
     share of orders whose letter mass is below ``letter_mass_min`` must stay at or below ``low_mass_max_share``);
     the incomplete papers; the letter mass of the other kinds (``other_kinds_mass``, reported only). A failed
@@ -262,13 +262,13 @@ def apply_rules(df: pd.DataFrame, rules: dict) -> tuple[pd.DataFrame, dict]:
     for suffix, tightened in (("", False), (TIGHT, True)):
         df[f"mc_team_outcome{suffix}"] = label(tightened)
         df[f"group{suffix}"] = [group(lv, oc) for lv, oc in zip(df["recall_level"], df[f"mc_team_outcome{suffix}"])]
-    guard = df[(df["recall_level"] == R2) & complete]
-    kp_rate = pass_rate(guard["mc_team_outcome"])
+    recalled = df[(df["recall_level"] == R2) & complete]
+    kp_rate = pass_rate(recalled["mc_team_outcome"])
     n_orders = int(df["mc_n_orders"].sum()) if "mc_n_orders" in df else 0
     low_share = float(df["mc_n_low_mass"].sum() / n_orders) if n_orders else math.nan
     checks = {
         "floor": floor_check(df, rules),
-        "known_positive": {"n_guard": int(len(guard)), "pass_rate": _none_if_nan(kp_rate),
+        "known_positive": {f"n_{RECALLED}": int(len(recalled)), "pass_rate": _none_if_nan(kp_rate),
                            "min_pass_rate": rules["known_positive_min_pass_rate"],
                            "passed": None if math.isnan(kp_rate) else bool(kp_rate >= rules["known_positive_min_pass_rate"])},
         "letter_mass": {"n_orders": n_orders, "low_mass_share": _none_if_nan(low_share),

@@ -5,7 +5,7 @@ first author). Asked in the same four orders as the team kind (team_items.ORDERS
 0 of ``options``. A paper without a co-author list, with a single author, or with fewer than three co-authors
 who can stand in gets no item; the report counts each reason.
 
-The label stage reads the answers as a refinement of the team kind: a target paper that also passes the
+The label stage reads the answers as a refinement of the team kind: a known paper that also passes the
 coauthor kind is marked ``knows_full_list`` (the model tells the true list from lists that differ in one real
 colleague of the first author). Missing items leave that mark empty; they never change a paper's group.
 """

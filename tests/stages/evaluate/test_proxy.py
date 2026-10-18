@@ -142,7 +142,7 @@ def test_no_spread_of_the_deltas_gives_first_name_with_the_reason():
 
 
 def test_the_two_runs_must_hold_the_same_papers_and_the_score_run_must_keep_by_s2():
-    """z comes from the score run's kept settings (its targets), the deltas from the answers run's targets: an S2
+    """z comes from the score run's kept settings (its known papers), the deltas from the answers run's known papers: an S2
     effect recomputed on the answers run's papers that differs from the kept one means other papers, refused;
     so is a score run that kept its settings by another metric (its z_cell is not S2's)."""
     t = proxy.proxy_table("r", "q", _papers({s: 0.1 for s in SETTINGS}), KEPT, _s2({s: e + 1e-12 for s, e in EFFECTS.items()}))

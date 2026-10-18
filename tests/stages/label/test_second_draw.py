@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from elm.stages.label import second_draw
-from elm.stages.label.results import CONTROL, EXCLUDED, GUARD, SECOND_DRAW_COLUMNS, TARGET
+from elm.stages.label.results import KNOWN, NOTSURE, RECALLED, SECOND_DRAW_COLUMNS, UNKNOWN
 from elm.stages.label.rules import apply_rules, load_rules
 
 R = load_rules()
@@ -35,19 +35,19 @@ def test_cohen_kappa():
 
 def test_second_draw_labels_and_stats():
     # a with no second draw: all empty; b both pass; c pass then fail; d fail then pass; e fail under both;
-    # f guard disagreeing; g incomplete second draw; h incomplete first draw
+    # f recalled disagreeing; g incomplete second draw; h incomplete first draw
     s = _labelled([4, 4, 3, 1, 1, 4, 4, 4], ["R0", "R0", "R1", "R0", "R0", "R2", "R0", "R0"],
                   [math.nan, 4, 0, 4, 1, 0, 4, 4], second_complete=[False, True, True, True, True, True, False, True],
                   first_complete=[True] * 7 + [False])
     assert s.loc["o0", list(SECOND_DRAW_COLUMNS)].isna().all()
-    assert s.loc["o1", ["mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["strong", "both", True, TARGET]
-    assert s.loc["o2", ["mc_team_outcome", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["pass", "fail", "one", False, EXCLUDED]
-    assert s.loc["o3", ["mc_team_b_outcome", "pass_agree", "group", "group_both"]].tolist() == ["strong", "one", CONTROL, EXCLUDED]
-    assert s.loc["o4", ["mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["fail", "neither", False, CONTROL]
-    assert s.loc["o5", ["pass_agree", "group", "group_both"]].tolist() == ["one", GUARD, GUARD]
+    assert s.loc["o1", ["mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["strong", "both", True, KNOWN]
+    assert s.loc["o2", ["mc_team_outcome", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["pass", "fail", "one", False, NOTSURE]
+    assert s.loc["o3", ["mc_team_b_outcome", "pass_agree", "group", "group_both"]].tolist() == ["strong", "one", UNKNOWN, NOTSURE]
+    assert s.loc["o4", ["mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]].tolist() == ["fail", "neither", False, UNKNOWN]
+    assert s.loc["o5", ["pass_agree", "group", "group_both"]].tolist() == ["one", RECALLED, RECALLED]
     assert s.loc["o6", "mc_team_b_outcome"] == "incomplete" and s.loc["o6", ["pass_agree", "strong_both", "group_both"]].isna().all()
     assert s.loc["o7", ["mc_team_outcome", "mc_team_b_outcome"]].tolist() == ["incomplete", "strong"] and s.loc["o7", ["pass_agree", "group_both"]].isna().all()
-    assert s["group"].tolist() == [TARGET, TARGET, TARGET, CONTROL, CONTROL, GUARD, TARGET, EXCLUDED]   # the first draw decides
+    assert s["group"].tolist() == [KNOWN, KNOWN, KNOWN, UNKNOWN, UNKNOWN, RECALLED, KNOWN, NOTSURE]   # the first draw decides
     # kappa over the 5 compared: observed agreement 2/5; pass rates 3/5 and 2/5 -> chance 0.48
     assert second_draw.second_draw_stats(s.reset_index()) == {
         "n_second_draw": 7, "n_compared": 5, "n_both": 1, "n_one": 3, "n_neither": 1, "pass_agree_rate": 0.4,
@@ -55,16 +55,16 @@ def test_second_draw_labels_and_stats():
 
 
 def test_group_both_is_symmetric():
-    """LAB-M5 (user, 2026-10-14): a stable control fails (a <= 1) under BOTH draws. A R0 paper failing the first
-    draw (a = 1, control) and uncertain under the second (a = 2), and the paper uncertain first and failing second,
-    are both excluded now (the first used to stay control: both draws "neither" pass). Pass under both: target;
-    fail under both: control; a recalled paper: guard whatever the draws say."""
+    """LAB-M5 (user, 2026-10-14): a stable unknown fails (a <= 1) under BOTH draws. A R0 paper failing the first
+    draw (a = 1, unknown) and uncertain under the second (a = 2), and the paper uncertain first and failing second,
+    are both notsure now (the first used to stay unknown: both draws "neither" pass). Pass under both: known;
+    fail under both: unknown; a recalled paper: recalled whatever the draws say."""
     s = _labelled([1, 2, 1, 2, 3, 0, 1], ["R0", "R0", "R0", "R1", "R0", "R2", "R1"], [2, 1, 0, 2, 4, 2, 4])
-    assert s["group"].tolist() == [CONTROL, EXCLUDED, CONTROL, EXCLUDED, TARGET, GUARD, CONTROL]
+    assert s["group"].tolist() == [UNKNOWN, NOTSURE, UNKNOWN, NOTSURE, KNOWN, RECALLED, UNKNOWN]
     assert s["pass_agree"].tolist() == ["neither", "neither", "neither", "neither", "both", "neither", "one"]
-    assert s["group_both"].tolist() == [EXCLUDED, EXCLUDED, CONTROL, EXCLUDED, TARGET, GUARD, EXCLUDED]
-    assert second_draw.group_both("R1", "fail", "fail") == CONTROL and second_draw.group_both("R0", "strong", "pass") == TARGET
-    assert second_draw.group_both("R0", "uncertain", "uncertain") == EXCLUDED and second_draw.group_both("R2", "fail", "pass") == GUARD
+    assert s["group_both"].tolist() == [NOTSURE, NOTSURE, UNKNOWN, NOTSURE, KNOWN, RECALLED, NOTSURE]
+    assert second_draw.group_both("R1", "fail", "fail") == UNKNOWN and second_draw.group_both("R0", "strong", "pass") == KNOWN
+    assert second_draw.group_both("R0", "uncertain", "uncertain") == NOTSURE and second_draw.group_both("R2", "fail", "pass") == RECALLED
 
 
 def test_a_table_without_the_second_draw_gets_empty_columns():

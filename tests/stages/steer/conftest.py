@@ -18,14 +18,14 @@ from elm.common.files import sha256_file
 from elm.stages.label.results import LABELS_FILE
 from elm.stages.prepare.team_items import build_team_items
 from elm.stages.split.results import CARD_FILE, PART_COLUMNS, SPLIT_FILE
-from elm.stages.steer.report import summary_from_stats, with_control_z
+from elm.stages.steer.report import summary_from_stats, with_unknown_z
 from elm.stages.steer.results import BASELINE, accumulate_effects
 from elm.stages.steer.settings import Setting, baseline_dict
 from elm.stages.vectors.results import (MANIFEST_COLUMNS, MANIFEST_FILE, REAL, SHUFFLED, TYPICAL_NORM_COLUMNS,
                                         TYPICAL_NORM_FILE, manifest_rows, save_vector)
 
 N_LAYERS, HIDDEN = 3, 32
-PARTS = [("build", "target"), ("build", "target"), ("tune", "target"), ("tune", "guard"), ("tune", "control")]
+PARTS = [("build", "known"), ("build", "known"), ("tune", "known"), ("tune", "recalled"), ("tune", "unknown")]
 TYPICAL = [4.0, 8.0, 16.0]
 
 
@@ -136,7 +136,7 @@ def stats_of(rows: pd.DataFrame, metrics, group_of=None) -> dict[str, pd.DataFra
 
 
 def selection_table(rows: pd.DataFrame, grid: list[dict], metrics) -> pd.DataFrame:
-    """The selection table (SUMMARY_COLUMNS) of a rows table of target papers, as report.summarize builds it
-    (``control_z_cell`` empty)."""
+    """The selection table (SUMMARY_COLUMNS) of a rows table of known papers, as report.summarize builds it
+    (``unknown_z_cell`` empty)."""
     stats = stats_of(rows, metrics).get("", pd.DataFrame(columns=["setting_id", "metric", "n", "mean", "effect"]))
-    return with_control_z(summary_from_stats(stats, grid), None)
+    return with_unknown_z(summary_from_stats(stats, grid), None)

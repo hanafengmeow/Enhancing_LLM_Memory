@@ -5,7 +5,7 @@ states and reported next to the screen results; they never filter anything.
                         averaged over the repeats (0.8 = the halves agree, 0.05 = no shared direction);
                         kind ``shuffled`` is the same on sign-flipped differences (the null); subset
                         ``strong`` uses only the build papers with a strong pass (a = 4)
-  separation            the share of tune papers of a group (``tune_target``, ``tune_control``) whose
+  separation            the share of tune papers of a group (``tune_known``, ``tune_unknown``) whose
                         contrast lies along the vector: ((pos - neg) . v) > 0 (0.5 = chance); ``other`` =
                         ``strong`` when the vector was built from the strong build papers only
   cosine_aggregations   cosine between two aggregations of this run's method (``other`` = the second)
@@ -37,13 +37,14 @@ from __future__ import annotations
 import pandas as pd
 import torch
 
+from ..label.results import KNOWN, UNKNOWN
 from .aggregation import (AGGREGATIONS, flip_signs, layer_of, layer_vector, mean_layer, normalised_weights,
                           signed_mean_layer)
 from .results import CHECK_COLUMNS, REAL, SHUFFLED, SHUFFLED_AGGREGATION
 
 SUBSET_ALL, SUBSET_STRONG, SUBSET_TOP_BINS = "all", "strong", "top_bins"
 BEFORE, AFTER = "before", "after"   # cosine_shuffled_real: the flipped mean as drawn, and the stored control
-STATE_GROUPS = {"target": "tune_target", "control": "tune_control"}
+STATE_GROUPS = {KNOWN: f"tune_{KNOWN}", UNKNOWN: f"tune_{UNKNOWN}"}   # a run before 2026-10-18: tune_target, tune_control
 COSINE_LAYERS = "cosine_layers"     # one row per layer and its next layer (``other``): report.py summarises them together
 
 

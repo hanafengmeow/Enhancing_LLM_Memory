@@ -87,7 +87,7 @@ def assemble(run_dir: str | Path, method: str, diffs: dict, states: dict, typica
              seed: int, bins: list[str], bin_of: dict[str, str], others: list, summary: dict) -> Path:
     """checks.csv from the differences, the states and the vectors, then the run card and README.md
 (``summary``: the
-    counts report.finish takes that the pipeline gathers before any model: the build targets, the false lists,
+    counts report.finish takes that the pipeline gathers before any model: the known build papers, the false lists,
     the leakage); the log line names the time and the peak memory of the process."""
     t0 = time.time()
     state_data = {"paper_ids": states["paper_ids"], "groups": states["groups"], POS: states[POS], NEG: states[NEG]}

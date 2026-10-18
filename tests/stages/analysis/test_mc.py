@@ -1,6 +1,6 @@
 """The entries read from the multiple choice (stages/analysis/mc.py): recognition per bin with the label stage's rules
 (a paper passing 3 of 4 orders; a low letter mass costs an order; NaN probabilities win nothing), the letter bias, team
-vs team_b disagreeing, the target group; the skips without rows."""
+vs team_b disagreeing, the known group; the skips without rows."""
 
 import pandas as pd
 import pytest
@@ -85,7 +85,7 @@ def test_d3_all_row_is_the_label_stages_pass_agreement(toy_inputs):
 
 
 def test_d4_groups_equal_a_label_run_of_the_same_filter_run(tmp_dir):
-    """The target, control, guard and excluded counts of D4 are those a label run (scripts/label/make.py on the same
+    """The known, unknown, recalled and notsure counts of D4 are those a label run (scripts/label/make.py on the same
     filter run, no gap run) writes in paper_labels.csv."""
     from elm.stages.label import pipeline as label_pipeline
     from .conftest import toy_files, toy_papers, write_run
@@ -98,9 +98,9 @@ def test_d4_groups_equal_a_label_run_of_the_same_filter_run(tmp_dir):
     d4 = pd.read_csv(run / entry_file("D4"), dtype={"bin": str}).set_index("bin")
     for b, g in labels.groupby("citation_bin"):
         counts = g["group"].value_counts()
-        assert (d4.loc[b, "n_target"], d4.loc[b, "n_control"], d4.loc[b, "n_guard"], d4.loc[b, "n_excluded"]) == tuple(
-            int(counts.get(k, 0)) for k in ("target", "control", "guard", "excluded")), b
-    assert d4.loc[ALL, "n_target"] == int((labels["group"] == "target").sum()) == 2
+        assert (d4.loc[b, "n_known"], d4.loc[b, "n_unknown"], d4.loc[b, "n_recalled"], d4.loc[b, "n_notsure"]) == tuple(
+            int(counts.get(k, 0)) for k in ("known", "unknown", "recalled", "notsure")), b
+    assert d4.loc[ALL, "n_known"] == int((labels["group"] == "known").sum()) == 2
 
 
 def test_d3_is_skipped_without_team_b(toy_inputs):
@@ -109,14 +109,14 @@ def test_d3_is_skipped_without_team_b(toy_inputs):
         mc.d3(toy_inputs)
 
 
-def test_d4_target_group(toy_inputs):
+def test_d4_known_group(toy_inputs):
     r = mc.d4(toy_inputs)
     t = r.tables[entry_file("D4")]
-    low = _row(t, "0-2")   # p_near R1 + pass, p_refuse R0 + strong: targets; p_dflt1 R0 + fail: control
-    assert (low["n_target"], low["n_target_r0"], low["n_target_r1"], low["n_control"]) == (2, 1, 1, 1)
-    assert low["n_target_tight"] == 1                 # p_near (a = 3) is not a pass under the tightened rule
-    high = _row(t, "4097+")  # p_r2 recalled: guard even with a strong pass
-    assert (high["n_target"], high["n_guard"]) == (0, 1)
+    low = _row(t, "0-2")   # p_near R1 + pass, p_refuse R0 + strong: known papers; p_dflt1 R0 + fail: unknown
+    assert (low["n_known"], low["n_known_r0"], low["n_known_r1"], low["n_unknown"]) == (2, 1, 1, 1)
+    assert low["n_known_tight"] == 1                 # p_near (a = 3) is not a pass under the tightened rule
+    high = _row(t, "4097+")  # p_r2 is R2: recalled even with a strong pass
+    assert (high["n_known"], high["n_recalled"]) == (0, 1)
     assert set(r.examples) == {"p_near", "p_refuse"}
 
 

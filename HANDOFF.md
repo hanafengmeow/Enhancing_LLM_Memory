@@ -1,20 +1,25 @@
-# Handoff (updated 2026-10-17)
+# Handoff (updated 2026-10-18)
 
 Every session: `git pull` first; GPU jobs and their results are in docs/runs/gpu_log.md, the analysis entries and
 their conclusions in docs/discussions/analysis/README.md, current decisions in docs/decisions.md.
 
 ## Now
-- 2026-10-17, E4 (does the C1 vector mean "true list" or "the option the model picks"?) runs on the cluster as CPU
-  job 11177011 (`submit.sh --gpu none`, config analysis_v3_belief.yaml, code 17a5779): it reads states_tune.pt,
-  which only the clone holds. Its result goes under E4 in the analysis plan. Its limit: the stored contrasts average
-  the picked false team with the two others, so a clean test needs a small GPU job (not written).
+- 2026-10-18, the groups are renamed (user): guard -> recalled, target -> known, control -> unknown, excluded ->
+  notsure (docs/decisions.md). Finished runs and split v2-pilot keep the old names; every loader maps them
+  (label/results.OLD_GROUP_NAMES). A run started before the rename and continued now (vectors `a`'s tail, E4) needs
+  `--accept-code-change` like any code change; its recorded settings are compared under the new names.
+- 2026-10-18, E4 done (analysis/2026-10-17_qwen3-32b_v3-belief, analysis plan E4): inconclusive, and not a priority
+  (user: only the number of true names after steering counts). Side finding: c_low, b and c_mid mean vectors are one
+  direction at L24+ (cosine 0.993-1.000).
+- 2026-10-18, steps 1-3 written down with the user: docs/discussions/pipeline_map/README.md (to move to docs/pipeline.md
+  once the user agrees), with the split options A / B / C for the vector sources; waiting for the user's choice.
 - 2026-10-17, advisor (meeting 10/15): run everything as it stands and read the results then; no vector checks before
   steering (`--no-checks`); test every layer with real generation (the fast score is a proxy and not the final
   test); ask Shifan Li about the NSF cluster (no queue). User: no preset label, every vector source is run.
 - Vector sources (F3 of the analysis plan): a (group, a >= 3), b (group_tight), c_low / c_mid / c_high
   (group_tight per bin group). Wanted next, not coded: d = a >= 2 (the 994 a = 2 papers are in no part of split
   v2-pilot, so they can join build without a leak: one option `papers.min_a`), and a source with every not-recalled
-  paper (a >= 0: needs a new split, because every a <= 1 paper is a tune or test control now).
+  paper (a >= 0: needs a new split, because every a <= 1 paper is an unknown tune or test paper now).
 - Not needed now (user, 2026-10-17): team_b for every paper (it only cleans the label, steering does not use it).
 - For Zhiqi (2026-10-17): the full labels and raw Step 1 rows, unchanged, outside the repo:
   ~/Desktop/zhiqi_qwen3-32b_labels_2026-10-15/ (README_first.md, our group names only).
@@ -24,7 +29,7 @@ their conclusions in docs/discussions/analysis/README.md, current decisions in d
   floor check failed (0-2 bin passes 38.6% plain, 25.5% tightened; a fixed team preference gives 25%).
 - Vectors complete: c_low, b, c_mid. a: GPU part done, its CPU tail hit 2 h (11105659): resubmit with a longer limit.
   c_high and gap not submitted yet (gap is needed for wmean and the label margins).
-- Steering pilots (analysis plan E1-E3): no setting raises M on the 40 tune targets, at 1x-32x the natural norm, at
+- Steering pilots (analysis plan E1-E3): no setting raises M on the 40 known tune papers, at 1x-32x the natural norm, at
   layers 16/24/32, position p1_and_generated only; 32x breaks generation.
 
 ## Next

@@ -2,16 +2,16 @@
 # every real vector, the 4 position modes for the top 2 settings, on all tune papers.
 #   scripts/cluster/submit.sh --chain 3 --name steer_v3_screen_b scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml
 # Then the first-name generation (S3) has its own config, steer_v3_screen_b_names.yaml (from_run = this run:
-# every eligible setting of its 8 best cells, 7 random + 3 shuffled controls per method and cell, the tune targets only).
+# every eligible setting of its 8 best cells, 7 random + 3 shuffled controls per method and cell, the known tune papers only).
 # Smoke test first: the same command plus --limit 3 --tag smoke-<name> (Qwen3-32B).
 # Failure signatures to read (fixed in advance): +v and -v both raise the margin (summary_score_sign.csv:
 # +v next to its -v; -v is never kept); true and false candidates rise together (candidate_logp in the
-# shards); gains on control papers above the nulls (control_z_cell in summary_score.csv, from
+# shards); gains on unknown papers above the nulls (unknown_z_cell in summary_score.csv, from
 # summary_score_by_group.csv); the own-answer margin rises only because the own name fell (own_logp).
 description: >
   Screen B: the settings kept by screen A, each with 20 random and 10 label-shuffled controls per cell,
   -v, and the four position modes for the top 2 settings, fast score on every tune paper; effects and the
-  keep rule on the tune targets only. The best real setting must beat the largest effect any control
+  keep rule on the known tune papers only. The best real setting must beat the largest effect any control
   reached in any cell (the bar, enforced here only: require_above_bar). Kept: the best 3 +v settings above
   the bar by z within the cell for the tune run; none above the bar = nothing kept, a WARNING, and the null
   is the result (run sheet, segment 4). The first-name run (steer_v3_screen_b_names.yaml) reads this run's
@@ -25,7 +25,7 @@ filter_run: filter/<run id>
 from_run: steer/<screen A run id>     # its kept_settings.json gives the settings; this grid adds positions, signs and controls
 papers:
   parts: [tune]
-  groups: [target, guard, control]    # every tune paper
+  groups: [known, recalled, unknown]    # every tune paper
   limit: null
 grid:
   mode: score

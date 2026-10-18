@@ -1,5 +1,5 @@
 """What the split reads from a label run before it splits (elm.stages.split.checks): the floor check per group
-column (plan v3 1.4 and 9b), the papers file, and the note on few test targets."""
+column (plan v3 1.4 and 9b), the papers file, and the note on few known test papers."""
 
 import pytest
 
@@ -40,9 +40,9 @@ def test_check_label_run_refuses_unless_allowed(toy_label_run, capsys):
         checks.check_label_run(str(t.run), "group_tight", "0" * 64, allow_failed_checks=True, allow_failed_floor_check=True)
 
 
-def test_the_note_on_few_test_targets():
-    assert checks.few_targets_note({"group": 412, "group_tight": 380}, "group", 350) is None
-    note = checks.few_targets_note({"group": 412, "group_tight": 301}, "group", 350)
-    assert note.startswith("fewer than 350 test targets under group_tight (301)") and "plan v3 9b" in note
-    assert checks.few_targets_note({"group": 300, "group_tight": 200}, "group_tight", 350).startswith(
-        "fewer than 350 test targets under group_tight (200), group (300)")              # the chosen column first
+def test_the_note_on_few_known_test_papers():
+    assert checks.few_known_note({"group": 412, "group_tight": 380}, "group", 350) is None
+    note = checks.few_known_note({"group": 412, "group_tight": 301}, "group", 350)
+    assert note.startswith("fewer than 350 known test papers under group_tight (301)") and "plan v3 9b" in note
+    assert checks.few_known_note({"group": 300, "group_tight": 200}, "group_tight", 350).startswith(
+        "fewer than 350 known test papers under group_tight (200), group (300)")              # the chosen column first

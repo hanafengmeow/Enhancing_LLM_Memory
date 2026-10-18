@@ -13,6 +13,22 @@ def test_one_file_per_entry():
     assert EXAMPLE_ENTRIES == tuple(e for e in ENTRIES if e[0] in "ABD")   # C and E entries show no answer text
 
 
+def test_a_run_with_the_old_group_names_is_read_with_the_new_ones(tmp_dir):
+    """An analysis run before 2026-10-18 (its files are never edited): d4.csv names the columns n_target, target_share,
+    n_control, n_guard, n_excluded, n_target_tight ...; e4.csv names the subsets target, control_same_false_team,
+    control_other. load_entry returns today's names; a file with today's names comes back unchanged."""
+    import pandas as pd
+    old = {"bin": ["all"], "n": [3], "n_target": [1], "target_share": [0.33], "n_target_r0": [1], "n_target_r1": [0],
+           "n_control": [1], "n_guard": [1], "n_excluded": [0], "n_target_tight": [1], "target_share_tight": [0.33]}
+    pd.DataFrame(old).to_csv(tmp_dir / entry_file("D4"), index=False)
+    assert tuple(load_entry(tmp_dir, "D4").columns) == COLUMNS["D4"]
+    pd.DataFrame({"vectors_run": ["v"] * 3, "subset": ["target", "control_same_false_team", "control_other"]}).to_csv(
+        tmp_dir / entry_file("E4"), index=False)
+    assert load_entry(tmp_dir, "E4")["subset"].tolist() == ["known", "unknown_same_false_team", "unknown_other"]
+    load_entry(tmp_dir, "D4").to_csv(tmp_dir / entry_file("D4"), index=False)
+    assert tuple(load_entry(tmp_dir, "D4").columns) == COLUMNS["D4"]
+
+
 def test_loaders(tmp_dir):
     (tmp_dir / "a1.csv").write_text("bin,n\n0-2,3\n")
     (tmp_dir / "run.json").write_text(json.dumps({"skipped": {"C3": "no noise re-run"}}))

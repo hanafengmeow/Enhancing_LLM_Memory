@@ -20,9 +20,9 @@ from .test_vector_states import vectors_run
 
 def _run(tmp_dir, files=None, compare=True, vectors=True, **kw):
     flt = write_run(tmp_dir / "filter", toy_files() if files is None else files)
-    if vectors:   # E4: a vectors run whose tune states are two toy targets and one toy control
+    if vectors:   # E4: a vectors run whose tune states are two toy known papers and one toy unknown
         kw.setdefault("vectors_runs", [str(vectors_run(tmp_dir / "vectors", ["p_near", "p_refuse", "p_dflt1"],
-                                                       ["target", "target", "control"], [1, 1, -1]))])
+                                                       ["known", "known", "unknown"], [1, 1, -1]))])
     cmp_ = write_run(tmp_dir / "compare", {OPEN_FILE: [{"paper_id": "p_refuse", "generated_text": "C. Wu; D. Park; E. Lee"}]},
                      model="qwen/qwen3-32b", mode=None) if compare else None
     kw.setdefault("run_dir", tmp_dir / "out")

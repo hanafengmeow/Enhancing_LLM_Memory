@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from elm.stages.label import rules
-from elm.stages.label.results import CONTROL, EXCLUDED, GUARD, TARGET
+from elm.stages.label.results import KNOWN, NOTSURE, RECALLED, UNKNOWN
 
 R = rules.load_rules()   # the thresholds of config/base.yaml -> label
 THR = R["recall_failure_threshold"]
@@ -108,12 +108,12 @@ def test_outcome_plain_and_tightened():
 
 
 def test_groups():
-    assert rules.group("R2", "fail") == GUARD and rules.group("R2", "strong") == GUARD
-    assert rules.group("R0", "pass") == TARGET and rules.group("R1", "strong") == TARGET
-    assert rules.group("R0", "fail") == CONTROL and rules.group("R1", "fail") == CONTROL
-    assert rules.group("R0", "uncertain") == EXCLUDED
-    assert rules.group("R0", "incomplete") == rules.group("R1", "incomplete") == EXCLUDED
-    assert rules.group("R2", "incomplete") == GUARD                              # a recalled paper needs no multiple choice
+    assert rules.group("R2", "fail") == RECALLED and rules.group("R2", "strong") == RECALLED
+    assert rules.group("R0", "pass") == KNOWN and rules.group("R1", "strong") == KNOWN
+    assert rules.group("R0", "fail") == UNKNOWN and rules.group("R1", "fail") == UNKNOWN
+    assert rules.group("R0", "uncertain") == NOTSURE
+    assert rules.group("R0", "incomplete") == rules.group("R1", "incomplete") == NOTSURE
+    assert rules.group("R2", "incomplete") == RECALLED                              # a recalled paper needs no multiple choice
 
 
 def _table(floor_a, other_a=(4, 3, 2, 1, 4), p_true=0.9, complete=True):
@@ -133,10 +133,10 @@ def test_both_labels_are_written_and_the_floor_check_only_records_its_rate():
                                "pass_rate_not_recalled": 0.05, "pass_rate_not_recalled_tight": 0.05}
     s = df.set_index("paper_id")
     assert list(s.loc[["o0", "o1", "o2", "o3"], "mc_team_outcome"]) == ["strong", "pass", "uncertain", "fail"]
-    assert list(s.loc[["o0", "o1", "o2", "o3", "o4"], "group"]) == [TARGET, TARGET, EXCLUDED, CONTROL, GUARD]
+    assert list(s.loc[["o0", "o1", "o2", "o3", "o4"], "group"]) == [KNOWN, KNOWN, NOTSURE, UNKNOWN, RECALLED]
     assert list(s.loc[["o0", "o1", "o2", "o3"], "mc_team_outcome_tight"]) == ["strong", "uncertain", "uncertain", "fail"]
-    assert list(s.loc[["o0", "o1", "o2", "o3", "o4"], "group_tight"]) == [TARGET, EXCLUDED, EXCLUDED, CONTROL, GUARD]
-    assert checks["known_positive"] == {"n_guard": 1, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
+    assert list(s.loc[["o0", "o1", "o2", "o3", "o4"], "group_tight"]) == [KNOWN, NOTSURE, NOTSURE, UNKNOWN, RECALLED]
+    assert checks["known_positive"] == {"n_recalled": 1, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
     assert checks["letter_mass"] == {"n_orders": 100, "low_mass_share": 0.0, "max_share": 0.1, "passed": True}
     assert checks["incomplete"] == {"n": 0}
 
@@ -149,14 +149,14 @@ def test_an_exceeded_floor_check_relabels_nobody_and_says_whether_the_tightened_
     assert checks["floor"]["exceeded_tight"] is True
     assert "tightened" not in checks["floor"] and "rule_applied" not in checks["floor"]
     s = df.set_index("paper_id")
-    assert s.loc["f1", "mc_team_outcome"] == "pass" and s.loc["f1", "group"] == TARGET          # plain: unchanged
-    assert s.loc["f1", "mc_team_outcome_tight"] == "uncertain" and s.loc["f1", "group_tight"] == EXCLUDED
+    assert s.loc["f1", "mc_team_outcome"] == "pass" and s.loc["f1", "group"] == KNOWN          # plain: unchanged
+    assert s.loc["f1", "mc_team_outcome_tight"] == "uncertain" and s.loc["f1", "group_tight"] == NOTSURE
     assert s.loc["o0", "mc_team_outcome_tight"] == "strong" and s.loc["o3", "mc_team_outcome_tight"] == "fail"
-    low = _table([4, 0, 0, 0, 0], other_a=(4,), p_true=0.3)             # a = 4 but p_true 0.3: tight = uncertain, excluded
+    low = _table([4, 0, 0, 0, 0], other_a=(4,), p_true=0.3)             # a = 4 but p_true 0.3: tight = uncertain, notsure
     df2, checks2 = rules.apply_rules(low, R)
     s2 = df2.set_index("paper_id")
-    assert s2.loc["o0", ["mc_team_outcome", "group"]].tolist() == ["strong", TARGET]
-    assert s2.loc["o0", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", EXCLUDED]
+    assert s2.loc["o0", ["mc_team_outcome", "group"]].tolist() == ["strong", KNOWN]
+    assert s2.loc["o0", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", NOTSURE]
     assert checks2["floor"]["exceeded"] is True and checks2["floor"]["exceeded_tight"] is False   # 20% plain, 0% tightened
 
 
@@ -170,17 +170,17 @@ def test_recalled_papers_in_the_floor_bin_are_left_out_of_the_not_recalled_rate(
     assert floor["pass_rate_not_recalled"] == pytest.approx(1 / 8) and floor["exceeded"] is True
 
 
-def test_incomplete_papers_are_excluded_under_both_rules_and_left_out_of_the_rates():
+def test_incomplete_papers_are_notsure_under_both_rules_and_left_out_of_the_rates():
     t = _table([4, 4, 0, 0], other_a=(4, 4, 4, 1, 4))
-    t.loc[t["paper_id"].isin(["f0", "o0", "o4"]), "mc_orders_complete"] = False   # a floor pass, a target, the guard
+    t.loc[t["paper_id"].isin(["f0", "o0", "o4"]), "mc_orders_complete"] = False   # a floor pass, a known paper, the recalled one
     df, checks = rules.apply_rules(t, R)
     s = df.set_index("paper_id")
     for pid in ("f0", "o0"):
-        assert s.loc[pid, ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", EXCLUDED] * 2
-    assert s.loc["o4", ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", GUARD] * 2
+        assert s.loc[pid, ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", NOTSURE] * 2
+    assert s.loc["o4", ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", RECALLED] * 2
     assert checks["incomplete"] == {"n": 3}
     assert checks["floor"]["n"] == 4 and checks["floor"]["pass_rate"] == pytest.approx(1 / 3)   # f1 of f1, f2, f3
-    assert checks["known_positive"] == {"n_guard": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
+    assert checks["known_positive"] == {"n_recalled": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
 
 
 def test_known_positive_and_letter_mass_checks_fail_or_are_skipped():
@@ -189,7 +189,7 @@ def test_known_positive_and_letter_mass_checks_fail_or_are_skipped():
     _, checks = rules.apply_rules(t, R)
     assert checks["known_positive"]["pass_rate"] == pytest.approx(1 / 3) and checks["known_positive"]["passed"] is False
     _, checks = rules.apply_rules(_table([0] * 3, other_a=(1,)), R)
-    assert checks["known_positive"] == {"n_guard": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
+    assert checks["known_positive"] == {"n_recalled": 0, "pass_rate": None, "min_pass_rate": 0.9, "passed": None}
     _, checks = rules.apply_rules(_table([], other_a=(4,)), R)             # no floor papers: nothing to compare
     assert checks["floor"]["pass_rate"] is None and checks["floor"]["exceeded"] is None and checks["floor"]["exceeded_tight"] is None
     t = _table([0] * 4, other_a=(4,))

@@ -30,18 +30,18 @@ def test_bin_table_counts_per_level_outcome_and_group(toy):
     b = table.loc["257-512"]
     assert b[["n", "n_R0", "n_R1", "n_R2"]].tolist() == [6, 2, 2, 2]
     assert b[["n_strong", "n_pass", "n_uncertain", "n_fail", "n_incomplete"]].tolist() == [2, 1, 2, 1, 0]
-    assert b[["n_guard", "n_target", "n_control", "n_excluded"]].tolist() == [2, 1, 1, 2]
-    assert b["pass_rate"] == pytest.approx(0.5) and b["guard_pass_rate"] == 1.0 and b["low_mass_share"] == pytest.approx(1 / 24)
-    # the same bin under the tightened rule: b1 (a = 3) is uncertain and excluded; the guards stay
+    assert b[["n_recalled", "n_known", "n_unknown", "n_notsure"]].tolist() == [2, 1, 1, 2]
+    assert b["pass_rate"] == pytest.approx(0.5) and b["recalled_pass_rate"] == 1.0 and b["low_mass_share"] == pytest.approx(1 / 24)
+    # the same bin under the tightened rule: b1 (a = 3) is uncertain and notsure; the recalled papers stay
     assert b[["n_strong_tight", "n_pass_tight", "n_uncertain_tight", "n_fail_tight"]].tolist() == [2, 0, 3, 1]
-    assert b[["n_guard_tight", "n_target_tight", "n_control_tight", "n_excluded_tight"]].tolist() == [2, 0, 1, 3]
-    assert b["pass_rate_tight"] == pytest.approx(2 / 6) and b["guard_pass_rate_tight"] == 1.0
-    assert table.loc["0-2", "pass_rate"] == pytest.approx(1 / 12) and math.isnan(table.loc["0-2", "guard_pass_rate"])
-    # the incomplete papers: counted, out of the rates, excluded under both rules unless recalled (d1 is R2: guard)
+    assert b[["n_recalled_tight", "n_known_tight", "n_unknown_tight", "n_notsure_tight"]].tolist() == [2, 0, 1, 3]
+    assert b["pass_rate_tight"] == pytest.approx(2 / 6) and b["recalled_pass_rate_tight"] == 1.0
+    assert table.loc["0-2", "pass_rate"] == pytest.approx(1 / 12) and math.isnan(table.loc["0-2", "recalled_pass_rate"])
+    # the incomplete papers: counted, out of the rates, notsure under both rules unless recalled (d1 is R2: recalled)
     d = table.loc["3-4"]
-    assert d[["n", "n_incomplete", "n_excluded", "n_excluded_tight", "n_R2", "n_guard"]].tolist() == [3, 3, 2, 2, 1, 1]
-    assert math.isnan(d["pass_rate"]) and math.isnan(d["guard_pass_rate"]) and math.isnan(d["pass_rate_tight"])
-    assert table.loc["all", "n"] == 24 and table.loc["all", "n_guard"] == 4 and table.loc["all", "n_incomplete"] == 3
+    assert d[["n", "n_incomplete", "n_notsure", "n_notsure_tight", "n_R2", "n_recalled"]].tolist() == [3, 3, 2, 2, 1, 1]
+    assert math.isnan(d["pass_rate"]) and math.isnan(d["recalled_pass_rate"]) and math.isnan(d["pass_rate_tight"])
+    assert table.loc["all", "n"] == 24 and table.loc["all", "n_recalled"] == 4 and table.loc["all", "n_incomplete"] == 3
     assert table.loc["all", "pass_rate"] == pytest.approx((table.loc["all", "n_strong"] + table.loc["all", "n_pass"]) / 21)
     # the second draw per bin: 0-2 has a01 (agrees, both constant -> no kappa); 257-512 has b1, b2, b3, b6, all
     # disagreeing (kappa -1); 4097+ has c2 (incomplete, not compared) and c3; 3-4 has d1 (not compared)
@@ -95,5 +95,5 @@ def test_a_failed_known_positive_check_is_reported_with_a_warning(toy, capsys):
     assert card["checks_passed"] is False and report.checks_passed(checks) is False
     assert "WARNING" in capsys.readouterr().out and runs.read_run_card(out)["status"] == "complete"
     assert isinstance(pd.read_csv(out / BINS_FILE), pd.DataFrame)
-    # a check that could not run (no guard papers) does not count as passed
+    # a check that could not run (no recalled papers) does not count as passed
     assert report.checks_passed({**checks, "known_positive": {**checks["known_positive"], "passed": None}}) is False

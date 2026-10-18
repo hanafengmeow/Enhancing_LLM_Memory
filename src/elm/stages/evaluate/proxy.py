@@ -2,7 +2,7 @@
 score mode) rank settings the way full generation does? Its input is a steer run of mode answers that
 continued a score run (``from_run``): the settings that run kept with the spread rule (top, middle and
 bottom real settings and controls, so the S2 effects cover the whole range). Per kept setting: the S2
-effect recomputed from the score run's shards on the target papers of the answers run, its z within the
+effect recomputed from the score run's shards on the known papers of the answers run, its z within the
 cell (``z_cell`` of the score run's kept settings: the effect minus the mean of the cell's controls, over
 their spread, as the screens rank), its rank in the score run, and the generation deltas against the
 baseline (Info, H, the number of names, FA@1, the first name is any true author) as means over those papers.
@@ -71,9 +71,9 @@ def _num(x) -> float:
 
 def proxy_table(run: str, score_run: str, papers: pd.DataFrame, kept: dict, s2: pd.DataFrame) -> pd.DataFrame:
     """One row per setting the score run kept that the answers run holds (PROXY_COLUMNS). ``papers`` = the
-    evaluate stage's per-paper rows of the answers run's target papers (their ``d_<metric>`` columns, empty on
+    evaluate stage's per-paper rows of the answers run's known papers (their ``d_<metric>`` columns, empty on
     baseline rows); ``kept`` = the score run's kept_settings.json (rank, band, and ``z_cell``: the S2 effect's
-    z within its cell on the score run's targets, the screens' ranking); ``s2`` = steer results.score_effects of
+    z within its cell on the score run's known papers, the screens' ranking); ``s2`` = steer results.score_effects of
     the score run on the same papers (its ``margin_all`` effect)."""
     cols = list(PROXY_DELTAS)
     deltas = papers[cols].apply(pd.to_numeric, errors="coerce").assign(setting_id=papers["setting_id"].values)
@@ -92,11 +92,11 @@ def proxy_table(run: str, score_run: str, papers: pd.DataFrame, kept: dict, s2: 
 
 
 def check_same_papers(table: pd.DataFrame, kept: dict) -> None:
-    """Refuse (UpstreamError) a proxy check whose two runs did not hold the same target papers, or whose score run
+    """Refuse (UpstreamError) a proxy check whose two runs did not hold the same known papers, or whose score run
     kept its settings by another metric than S2: the z within the cell comes from the score run's kept settings
-    (its target papers, its keep metric), the S2 effects and the deltas from the answers run's targets. The S2
-    effect recomputed on the answers run's targets equals the effect the score run kept (to SAME_EFFECT) exactly
-    when the papers are the same: both experiment files name the same 100 tune targets, a smoke test the same
+    (its known papers, its keep metric), the S2 effects and the deltas from the answers run's known papers. The S2
+    effect recomputed on the answers run's known papers equals the effect the score run kept (to SAME_EFFECT) exactly
+    when the papers are the same: both experiment files name the same 100 known tune papers, a smoke test the same
     --limit in both runs."""
     if kept.get("metric") not in (None, S2_METRIC):
         raise UpstreamError(f"the proxy check reads S2 ({S2_METRIC}) from the score run's kept settings, but that run kept "
@@ -110,7 +110,7 @@ def check_same_papers(table: pd.DataFrame, kept: dict) -> None:
         if not same:
             differ.append(f"{sid}: {e:.6g} here, {k:.6g} in the score run")
     if differ:
-        raise UpstreamError("the proxy answers run's target papers are not the score run's: the S2 effects recomputed on "
+        raise UpstreamError("the proxy answers run's known papers are not the score run's: the S2 effects recomputed on "
                             f"them differ from the kept ones ({'; '.join(differ[:3])}{' ...' if len(differ) > 3 else ''}), so "
                             "z within the cell (score run) and the deltas (answers run) would describe different papers; "
                             "run both with the same papers (and the same --limit in a smoke test)")

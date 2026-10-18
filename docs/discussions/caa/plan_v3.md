@@ -1,5 +1,10 @@
 # Plan v3 (revision 2): steering a model to recall knowledge it holds but cannot retrieve, CAA first
 
+> **Group names (2026-10-18, user):** the groups of this plan were renamed in the code, the configs and the current
+> docs: guard -> **recalled**, target -> **known**, control -> **unknown**, excluded -> **notsure**. This plan keeps
+> the old names; read them with this mapping (docs/decisions.md). "Controls" for null directions (random,
+> label-shuffled, -v) keep their name.
+
 **Status: revision 4 of 2026-10-14, after the user's decisions of that day and an external review (the review,
 its fact check and the verdicts: docs/discussions/caa/review_2026-10-14.md). The design is approved; the code is
 written; nothing has run on a GPU.** Nothing has run. The code and data design is in [plan_v3_code.md](plan_v3_code.md); the references

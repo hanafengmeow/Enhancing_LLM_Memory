@@ -8,10 +8,10 @@ the pass label such preferences explain. Reported only: the group of a paper sta
     second_draw_labels(df)      SECOND_DRAW_COLUMNS: the outcome, pass_agree, strong_both, group_both
     second_draw_stats(df)       the counts, the agreement rate, kappa and strong_both share (run.json, bin_table.csv)
 
-``group_both`` is symmetric (user, 2026-10-14, audit LAB-M5): a stable target passes under both draws, a stable
-control fails (a <= 1) under both, a recalled paper (R2) stays guard, and anything else is excluded. Worked
-example: a R0 paper that fails the first draw (a = 1, group control) and is uncertain under the second (a = 2)
-is excluded, and so is the paper uncertain first and failing second; both used to differ (control vs excluded).
+``group_both`` is symmetric (user, 2026-10-14, audit LAB-M5): a stable known paper passes under both draws, a stable
+unknown one fails (a <= 1) under both, a recalled paper (R2) stays recalled, and anything else is notsure. Worked
+example: a R0 paper that fails the first draw (a = 1, group unknown) and is uncertain under the second (a = 2)
+is notsure, and so is the paper uncertain first and failing second; both used to differ (unknown vs notsure).
 """
 
 from __future__ import annotations
@@ -20,8 +20,8 @@ import math
 
 import pandas as pd
 
-from .results import (CONTROL, EXCLUDED, FAIL, GUARD, INCOMPLETE, PASS_AGREE, PASSING, R2, SECOND_DRAW_COLUMNS, STRONG,
-                      TARGET)
+from .results import (FAIL, INCOMPLETE, KNOWN, NOTSURE, PASS_AGREE, PASSING, R2, RECALLED, SECOND_DRAW_COLUMNS, STRONG,
+                      UNKNOWN)
 from .rules import kind_summary, outcome
 
 # What the pipeline keeps of a paper's team_b orders (rules.kind_summary; NaN / 0 / False without them): its a,
@@ -49,14 +49,14 @@ def cohen_kappa(a: list[bool], b: list[bool]) -> float:
 
 
 def group_both(level: str, first: str, second: str) -> str:
-    """The group that needs the same verdict under both draws: guard for a recalled paper (R2) whatever the
-    draws say; target when both outcomes pass (strong or pass); control when both fail (a <= 1); excluded
+    """The group that needs the same verdict under both draws: recalled for a recalled paper (R2) whatever the
+    draws say; known when both outcomes pass (strong or pass); unknown when both fail (a <= 1); notsure
     otherwise (a disagreement, or an uncertain outcome under either draw)."""
     if level == R2:
-        return GUARD
+        return RECALLED
     if first in PASSING and second in PASSING:
-        return TARGET
-    return CONTROL if first == FAIL and second == FAIL else EXCLUDED
+        return KNOWN
+    return UNKNOWN if first == FAIL and second == FAIL else NOTSURE
 
 
 def second_draw_labels(df: pd.DataFrame, rules: dict) -> pd.DataFrame:

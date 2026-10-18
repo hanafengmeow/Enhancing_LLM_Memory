@@ -27,7 +27,7 @@ def test_constants():
                                             "answers.jsonl", "summary_<mode>.csv", "summary_<mode>_by_group.csv", "summary_<mode>_sign.csv",
                                             "cut_off_by_team_size.csv"}
     assert results.summary_by_group_file("score") == "summary_score_by_group.csv" and results.sign_file("answers") == "summary_answers_sign.csv"
-    assert "eligible" in results.SUMMARY_COLUMNS and "control_z_cell" in results.SUMMARY_COLUMNS and results.GROUP_SUMMARY_COLUMNS[0] == "group"
+    assert "eligible" in results.SUMMARY_COLUMNS and "unknown_z_cell" in results.SUMMARY_COLUMNS and results.GROUP_SUMMARY_COLUMNS[0] == "group"
     assert results.SETTING_KEYS[0] == "setting_id" and "batch_id" in results.SCORE_KEYS and "parse_class" in results.ANSWER_KEYS
     assert results.shard_name(28, "p1_and_generated") == "L28_p1gen" and results.shard_name(None, None) == "baseline"
     assert results.shard_name(3, "all") == "L3_all" and results.STATS_COLUMNS == ("setting_id", "metric", "n", "mean", "effect")
@@ -125,3 +125,21 @@ def test_the_tables_load_without_torch():
     code = "import sys; sys.modules['torch'] = None; import elm.stages.steer.results as r; print(r.SCORE)"
     out = subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": str(SRC)}, capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.strip() == "score", out.stderr
+
+
+def test_a_run_with_the_old_group_names_is_read_with_the_new_ones(tmp_dir):
+    """A steer run before 2026-10-18 stores the groups target / guard / control and the column control_z_cell (its files
+    are never edited): load_summary renames the column to unknown_z_cell, load_summary_by_group and load_cut_offs map
+    the group values; a table written with today's names comes back unchanged."""
+    pd.DataFrame({"setting_id": ["s"], "metric": ["margin_all"], "control_z_cell": [2.5]}).to_csv(
+        tmp_dir / results.summary_file("score"), index=False)
+    pd.DataFrame({"group": ["control", "guard", "target"], "setting_id": ["s"] * 3}).to_csv(
+        tmp_dir / results.summary_by_group_file("score"), index=False)
+    pd.DataFrame({"setting_id": ["s"], "group": ["target"], "n": [1]}).to_csv(tmp_dir / results.CUT_OFF_FILE, index=False)
+    assert results.load_summary(tmp_dir, "score")[results.UNKNOWN_Z].tolist() == [2.5]
+    assert results.load_summary_by_group(tmp_dir, "score")["group"].tolist() == ["unknown", "recalled", "known"]
+    assert results.load_cut_offs(tmp_dir)["group"].tolist() == ["known"]
+    assert results.UNKNOWN_Z == "unknown_z_cell" and results.N_KNOWN_PAPERS == "n_known_papers"
+    pd.DataFrame({"setting_id": ["s"], "metric": ["margin_all"], "unknown_z_cell": [1.0]}).to_csv(
+        tmp_dir / results.summary_file("score"), index=False)
+    assert results.load_summary(tmp_dir, "score").columns.tolist() == ["setting_id", "metric", "unknown_z_cell"]

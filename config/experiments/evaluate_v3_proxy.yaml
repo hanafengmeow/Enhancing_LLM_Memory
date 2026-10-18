@@ -12,7 +12,7 @@
 # (no default in code or base.yaml): grid.proxy below.
 description: >
   The proxy check: the fast score's effect and rank of the 16 kept settings against their full-generation
-  deltas on the same 100 tune targets; Spearman correlations and the top-4 / top-2 condition decide whether
+  deltas on the same 100 known tune papers; Spearman correlations and the top-4 / top-2 condition decide whether
   the screen selects on S2 (margin_all) or on the first-name generation score (first_is_any_true).
 stage: evaluate
 tag: v3_proxy                     # -> data/runs/evaluate/<date>_<model>_v3_proxy/ (the model is the steer run's)

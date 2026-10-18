@@ -170,6 +170,19 @@ def test_check_settings_can_leave_keys_out(tmp):
     assert runs.settings_diff({"a": 1, "b": 2}, {"a": 1, "c": 3}, ignore=("c",)) == {"b": (2, None)}
 
 
+def test_check_settings_reads_the_stored_settings_with_todays_names(tmp):
+    """``recorded_as``: the stage's reading of a stored setting renamed since (the group names of 2026-10-18): the
+    run is compared on what it means; run.json is not changed; a real difference is still refused."""
+    runs.write_run_card(tmp, settings={"groups": ["target"], "n": 1})
+    rename = lambda s: {**s, "groups": ["known" if g == "target" else g for g in s["groups"]]}   # noqa: E731
+    with pytest.raises(runs.RunConfigError, match="groups"):
+        runs.check_settings(tmp, {"groups": ["known"], "n": 1})
+    runs.check_settings(tmp, {"groups": ["known"], "n": 1}, recorded_as=rename)
+    assert runs.read_run_card(tmp)["settings"]["groups"] == ["target"]
+    with pytest.raises(runs.RunConfigError, match="'n'|n:"):
+        runs.check_settings(tmp, {"groups": ["known"], "n": 2}, recorded_as=rename)
+
+
 def test_run_card_keeps_one_segment_per_change_of_provenance(tmp, monkeypatch):
     runs.write_run_card(tmp, model="m", status="started")
     card = runs.write_run_card(tmp, n_papers=3)                         # same process: still one segment

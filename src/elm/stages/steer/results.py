@@ -4,8 +4,7 @@ A run has one mode: ``score`` (candidate log p under every setting, in shards ``
 ``scores/index.json``), ``first_name`` (first_names.jsonl) or ``answers`` (answers.jsonl, a re-run of the cut-off
 answers in its ``_rerun`` columns). The per-setting aggregates of any mode stream file by file without holding
 the rows (one accumulator, ``accumulate_effects``: a screen writes about 11 GB). No torch here: the evaluate stage
-reads these tables on a laptop. The README of the stage explains every file and column.
-"""
+reads these tables on a laptop. The README of the stage explains every file and column."""
 
 from __future__ import annotations
 
@@ -20,6 +19,7 @@ from ...authorship.metrics.margins import MARGIN_KEYS
 from ...authorship.metrics.panel import PANEL_KEYS, PANEL_METRICS
 from ...common.files import iter_jsonl_resume
 from ...common.runs import read_run_card, resolve_run
+from ..label.results import KNOWN, UNKNOWN, with_new_group_names
 from ..vectors.results import REAL, SHUFFLED
 
 STAGE = "steer"
@@ -39,6 +39,7 @@ SCORES_INDEX = f"{SCORES_DIR}/{SCORES_INDEX_FILE}"
 FIRST_NAMES_FILE = "first_names.jsonl"
 ANSWERS_FILE = "answers.jsonl"
 KEPT_FILE = "kept_settings.json"
+N_KNOWN_PAPERS = f"n_{KNOWN}_papers"  # run.json: the papers the selection uses (a run before 2026-10-18: n_target_papers)
 CUT_OFF_FILE = "cut_off_by_team_size.csv"
 ROW_FILES = {SCORE: SCORES_DIR, FIRST_NAME: FIRST_NAMES_FILE, ANSWERS: ANSWERS_FILE}
 # The short name of each position mode of llm/hooks.POSITION_MODES (the same keys: tests/stages/steer/test_results.py;
@@ -90,22 +91,23 @@ ANSWER_KEYS = ("paper_id", "setting_id", *ANSWER_TEXT_KEYS, *PANEL_KEYS, *RERUN_
 FIRST_NAME_KEYS = ("paper_id", "setting_id", "first_name", *FIRST_NAME_METRICS, "batch_id")
 STATS_COLUMNS = ("setting_id", "metric", "n", "mean", "effect")      # the per-setting aggregates of accumulate_effects
 CELL_COLUMNS = ("z_cell", "z_pooled", "rank_in_cell", "n_controls_in_cell", "beats_all_controls", "bar", "above_bar")
-SUMMARY_COLUMNS = (*SETTING_KEYS, "eligible", "metric", "n", "mean", "effect", *CELL_COLUMNS, "control_z_cell")
+UNKNOWN_Z = f"{UNKNOWN}_z_cell"             # z_cell of the same setting on the unknown papers (a run before 2026-10-18: control_z_cell)
+SUMMARY_COLUMNS = (*SETTING_KEYS, "eligible", "metric", "n", "mean", "effect", *CELL_COLUMNS, UNKNOWN_Z)
 GROUP_SUMMARY_COLUMNS = ("group", *SETTING_KEYS, "eligible", "metric", "n", "mean", "effect", *CELL_COLUMNS)
 SIGN_COLUMNS = (*SETTING_KEYS, "metric", "n", "effect_plus", "effect_minus", "difference", "minus_setting_id")
 CUT_OFF_COLUMNS = ("setting_id", "group", "n_authors", "n", "n_cut_off", "cut_off_share", "n_rerun", "n_cut_off_rerun")
 
 
 def summary_file(mode: str) -> str:
-    return f"summary_{mode}.csv"                # the selection table: effects on the target papers
+    return f"summary_{mode}.csv"                # the selection table: effects on the known papers
 
 
 def summary_by_group_file(mode: str) -> str:
-    return f"summary_{mode}_by_group.csv"       # the same per group (target, guard, control)
+    return f"summary_{mode}_by_group.csv"       # the same per group (known, recalled, unknown)
 
 
 def sign_file(mode: str) -> str:
-    return f"summary_{mode}_sign.csv"           # every +v setting next to its -v (the sign control), on targets
+    return f"summary_{mode}_sign.csv"           # every +v setting next to its -v (the sign control), on known papers
 
 
 # Every column this stage writes, per file (checked against README.md by tests/test_architecture.py).
@@ -134,12 +136,13 @@ def load_first_names(run: str | Path) -> pd.DataFrame:
     return load_rows(run, FIRST_NAME)
 
 
+# A run before 2026-10-18 is read with today's group names (label/results.with_new_group_names; control_z_cell too).
 def load_summary(run: str | Path, mode: str) -> pd.DataFrame:
-    return pd.read_csv(resolve_run(run) / summary_file(mode))
+    return with_new_group_names(pd.read_csv(resolve_run(run) / summary_file(mode)), SUMMARY_COLUMNS)
 
 
 def load_summary_by_group(run: str | Path, mode: str) -> pd.DataFrame:
-    return pd.read_csv(resolve_run(run) / summary_by_group_file(mode))
+    return with_new_group_names(pd.read_csv(resolve_run(run) / summary_by_group_file(mode)), value_columns=("group",))
 
 
 def load_sign_table(run: str | Path, mode: str) -> pd.DataFrame:
@@ -148,7 +151,7 @@ def load_sign_table(run: str | Path, mode: str) -> pd.DataFrame:
 
 def load_cut_offs(run: str | Path) -> pd.DataFrame:
     """cut_off_by_team_size.csv of an answers run (CUT_OFF_COLUMNS)."""
-    return pd.read_csv(resolve_run(run) / CUT_OFF_FILE)
+    return with_new_group_names(pd.read_csv(resolve_run(run) / CUT_OFF_FILE), value_columns=("group",))
 
 
 def load_kept_settings(run: str | Path) -> dict:

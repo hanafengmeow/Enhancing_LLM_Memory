@@ -14,7 +14,7 @@ from .results import (BUILD_FALSE_LISTS_FILE, CHECKS_FILE, MANIFEST_COLUMNS, MAN
                       TYPICAL_NORM_FILE)
 
 COLUMN_MEANINGS = {
-    MANIFEST_FILE: "one vector file and one layer: `file`, `method`, `aggregation`, `kind` (real / shuffled), `seed`, `n_papers`, `group_column` and `bins` (the build targets the vector came from: the split column whose targets they are, and `all` or the citation bins), `layer`, `natural_norm` (the vector's length at that layer before it was scaled to 1; a shuffled vector's after its real component was removed)",
+    MANIFEST_FILE: "one vector file and one layer: `file`, `method`, `aggregation`, `kind` (real / shuffled), `seed`, `n_papers`, `group_column` and `bins` (the known build papers the vector came from: the split column under which they are known, and `all` or the citation bins), `layer`, `natural_norm` (the vector's length at that layer before it was scaled to 1; a shuffled vector's after its real component was removed)",
     TYPICAL_NORM_FILE: "one layer: `typical_norm` (median hidden-state norm at the last prompt token and the generated positions, pooled: the unit of alpha), `last_prompt`, `generated`, `n_papers`, `n_positions`",
     CHECKS_FILE: "one check at one layer: `check` (split_half / separation / cosine_aggregations / cosine_methods / cosine_top_bins / cosine_shuffled_real / cosine_layers), `method`, `aggregation`, `kind`, `seed`, `subset`, `layer`, `value`, `n`, `other`",
     BUILD_FALSE_LISTS_FILE: "one build paper: `paper_id`, `lists` (the false lists of its texts, shared format), `sources` (the papers they are the teams of), `bin_window`, `over_cap`, `et_al_mismatch` (how the real_team rule had to stretch), `pool_fallback` (`dev` when a list came from the build + tune pool because the build pool ran dry; see `run.json` -> `settings.negatives` for where the lists come from)",
@@ -55,9 +55,9 @@ def _check_summary(checks: pd.DataFrame) -> str:
 
 def write_readme(run_dir: str | Path, card: dict, manifest: pd.DataFrame, typical: pd.DataFrame | None,
                  checks: pd.DataFrame | None, method: str, diffs_file: str, n_build: int, n_tune: int,
-                 n_papers: int | None = None, selection: str = "targets of the build part") -> Path:
-    """``n_build``: the build targets; ``n_papers``: those with at least one false list (in the vectors);
-    ``selection``: which build targets, in words (``finish``)."""
+                 n_papers: int | None = None, selection: str = "known papers of the build part") -> Path:
+    """``n_build``: the known build papers; ``n_papers``: those with at least one false list (in the vectors);
+    ``selection``: which known build papers, in words (``finish``)."""
     files = [f"| `{f}` | {m} |" for f, m in COLUMN_MEANINGS.items()]
     vectors = sorted(manifest["file"].unique()) if not manifest.empty else []
     lines = [f"# Run `{card['run_id']}` -- Step 2: steering vectors of method `{method}`", "",
@@ -90,12 +90,12 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
            bin_distance: dict | None = None, group_column: str = "group", bins: str = "all") -> dict:
     """The run card (status complete, the counts, where the false lists came from (``negatives``), the
     leakage share of the build texts over the ``n_held_out`` tune and test papers, the build papers with
-    fewer false lists than usual, three sentences) and README.md. ``n_build``: the build targets;
+    fewer false lists than usual, three sentences) and README.md. ``n_build``: the known build papers;
     ``n_papers``: those with at least one false list, the papers behind every vector (default: the
     manifest's `n_papers`, or ``n_build`` without a vector); ``n_pool_fallback``: build papers with a list
     from the build + tune pool; ``lists_per_paper``: how many build papers have 0, 1, 2, 3 false lists;
     ``bin_distance``: negatives.bin_distance_summary (run.json ``false_list_bin_distance``); ``group_column`` and
-    ``bins`` (as ``results.bins_label`` names them): which build targets the vectors were built from, named in
+    ``bins`` (as ``results.bins_label`` names them): which known build papers the vectors were built from, named in
     the sentences and the README (run.json holds them in ``settings``)."""
     if n_papers is None:
         n_papers = int(manifest["n_papers"].max()) if not manifest.empty else n_build
@@ -115,7 +115,7 @@ def finish(run_dir: str | Path, method: str, manifest: pd.DataFrame, typical: pd
     distance = bin_distance or {}
     far = (f" The false lists lie on average {distance['mean']:.2f} citation bins from their paper's own bin (at most "
            f"{distance['max']}; lists per distance {distance['counts']})." if distance.get("mean") is not None else "")
-    selection = f"targets under `{group_column}` in bins {bins} of the build part"
+    selection = f"known papers under `{group_column}` in bins {bins} of the build part"
     one_line = (f"method {method}: {len(real)} aggregations + {n_shuffled} shuffled from {n_papers} of {n_build} build papers"
                 f" ({selection}; {n_skipped} without false lists, {dev}; {source}; {leak}); mean natural norm {mean_norm.mean():.2f}.{sh}"
                 if len(mean_norm) else f"method {method}: no vectors ({n_build} build papers, {selection})")

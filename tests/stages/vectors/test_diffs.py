@@ -29,9 +29,9 @@ def test_collect_diffs_is_resumable_and_stores_bf16(tiny_model, tokenizer, five_
 
 
 def test_collect_states_keeps_pos_neg_and_groups(tiny_model, tokenizer, five_papers, team_items, tmp_dir):
-    papers = [{**five_papers[3], "group": "target"}, {**five_papers[4], "group": "control"}, {**five_papers[0], "paper_id": "nope"}]
+    papers = [{**five_papers[3], "group": "known"}, {**five_papers[4], "group": "unknown"}, {**five_papers[0], "paper_id": "nope"}]
     data = diffs.collect_states(tiny_model, tokenizer, papers, "c2", team_items[0], tmp_dir)
     assert data["pos"].shape == data["neg"].shape == (2, N_LAYERS, HIDDEN) and "diff" not in data
-    assert data["groups"] == ["target", "control"] and data["skipped"] == ["nope"]
+    assert data["groups"] == ["known", "unknown"] and data["skipped"] == ["nope"]
     assert diffs.states_file(tmp_dir).exists() and data["keep"] == ["pos", "neg"]
     assert diffs.pending(diffs.states_file(tmp_dir), papers) == []                             # a skipped paper is not pending

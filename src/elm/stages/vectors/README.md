@@ -2,12 +2,13 @@
 
 ## What it does
 
-One run builds the vectors of **one method** (plan v3, section 6.1) from the target papers of the
-`build` part of a split made from a label run -- by default every one; the experiment's `papers.group_column:
-group_tight` keeps only those that are targets under the tightened rule in the split's own label run (its column
+One run builds the vectors of **one method** (plan v3, section 6.1) from the known papers (cannot say the authors,
+pass the multiple choice) of the `build` part of a split made from a label run -- by default every one; the
+experiment's `papers.group_column: group_tight` keeps only those that are known under the tightened rule in the
+split's own label run (its column
 `group_tight`: a subset, a = 4 and p_true >= 0.5 within a >= 3, so no paper changes part and the split file is
-not touched) and `papers.bins: [...]` only the targets of those citation bins (the vector sources a, b, c of the
-steering pilot, user 2026-10-15; `pipeline.build_selection`, `pipeline.tight_targets`) --, keeps
+not touched) and `papers.bins: [...]` only the known papers of those citation bins (the vector sources a, b, c of the
+steering pilot, user 2026-10-15; `pipeline.build_selection`, `pipeline.tight_known`) --, keeps
 the contrast states of the tune papers, aggregates
 the differences four ways, adds label-shuffled controls, measures the typical hidden-state norm and
 runs the CPU checks of section 6.3. Every vector is stored at unit length per layer with its natural
@@ -77,12 +78,12 @@ vector: cosine 0 (`after`).
 
 | Input | What |
 |---|---|
-| `data/splits/<name>/split.csv` (`--split-tag`, default `v2`) | A split from a label run: the `build` targets (vectors; with `papers.group_column: group_tight` only those that are `target` in the label run's `group_tight` column, in the bins `papers.bins`, `all` or a list of `prepare.bins`; an unknown bin, a column the label run lacks and an empty selection are refused before the model loads), every `build` paper of every group and bin (the pool of false lists with `negatives: build_pool`: it never shrinks with the selection, so every false list keeps its bin match) and every `build` + `tune` paper (its fallback pool), the `tune` targets and a sample of `tune` controls (states; always the split's own `group`), every `tune` and `test` paper (the leakage share), through `stages/split/results.py` (`papers_of`). |
-| `data/runs/label/<run id>/paper_labels.csv` (the split card's label run; `label_run:` / `--label-run` may name it, and another label run is refused) | `margin_all` (the wmean weights), `mc_team_outcome` (the strong subset of the checks) and, with `papers.group_column: group_tight`, the `group_tight` column (which build targets are kept), through `stages/label/results.py`. |
+| `data/splits/<name>/split.csv` (`--split-tag`, default `v2`) | A split from a label run: the `build` papers of the `known` group (vectors; with `papers.group_column: group_tight` only those that are `known` in the label run's `group_tight` column, in the bins `papers.bins`, `all` or a list of `prepare.bins`; an unknown bin, a column the label run lacks and an empty selection are refused before the model loads), every `build` paper of every group and bin (the pool of false lists with `negatives: build_pool`: it never shrinks with the selection, so every false list keeps its bin match) and every `build` + `tune` paper (its fallback pool), every `known` `tune` paper and a sample of the `unknown` ones (states; always the split's own `group`; a split before 2026-10-18 names them `target` and `control`, read as today's names by `papers_of`), every `tune` and `test` paper (the leakage share), through `stages/split/results.py` (`papers_of`). |
+| `data/runs/label/<run id>/paper_labels.csv` (the split card's label run; `label_run:` / `--label-run` may name it, and another label run is refused) | `margin_all` (the wmean weights), `mc_team_outcome` (the strong subset of the checks) and, with `papers.group_column: group_tight`, the `group_tight` column (which known build papers are kept), through `stages/label/results.py`. |
 | `data/prepared/mc_team.jsonl` | The true list and the 3 team-kind false lists of every paper (options already in the shared format), through `stages/prepare/results.py`: the tune papers' states always, the build texts only with `negatives: measure_items`. A tune paper without an item is skipped and counted. |
 | `data/prepared/papers_9108.csv` | Titles, years, authors (the true lists and the build pool), fields and bins. |
 | other vectors runs (`vectors_runs:` / `--compare-runs`, optional) | Their vectors, for the cosines between methods; each must come from the same split (`split_sha256`), else the run is refused. |
-| `config/base.yaml -> vectors`, `prepare.bins`, `model.max_new_tokens`, `seed` | Every setting of the run (`method`, `negatives`, `aggregations`, `wmean_taus`, `wmean_min_share`, `n_shuffled`, `n_typical_papers`, `n_states_controls`, `split_half_repeats`, `n_top_bins`, `norms_batch_size`; the experiment's `grid` may override any of them and nothing else); the bin order of the real_team rule and of the bin distances; the answer length of the typical-norm generation; the seed of the draw. |
+| `config/base.yaml -> vectors`, `prepare.bins`, `model.max_new_tokens`, `seed` | Every setting of the run (`method`, `negatives`, `aggregations`, `wmean_taus`, `wmean_min_share`, `n_shuffled`, `n_typical_papers`, `n_states_unknown` (an experiment file before 2026-10-18: `n_states_controls`, read as this), `split_half_repeats`, `n_top_bins`, `norms_batch_size`; the experiment's `grid` may override any of them and nothing else); the bin order of the real_team rule and of the bin distances; the answer length of the typical-norm generation; the seed of the draw. |
 
 Before the model is loaded: the experiment file's keys (top level, `papers`, `grid`) and base.yaml's vectors
 section are checked (`common/config.check_keys`: a misspelt key is refused, never replaced by a default); the
@@ -98,7 +99,7 @@ the model is loaded).
 
 | File | Content |
 |---|---|
-| `build_false_lists.jsonl` | one line per build target (below): the false lists of its texts, their source papers and how far the real_team rule had to stretch. Written before the model runs; the texts are rebuilt from it and `papers_9108.csv`. |
+| `build_false_lists.jsonl` | one line per known build paper (below): the false lists of its texts, their source papers and how far the real_team rule had to stretch. Written before the model runs; the texts are rebuilt from it and `papers_9108.csv`. |
 | `diffs_<method>.pt` | `paper_ids`, `groups`, `skipped` (build papers without a false list), `n_fallback`, `position`, `diff` = bf16 `[n_build_papers, n_layers, d]`. Resumable (saved every 25 papers through a hidden temporary file and a rename). Git-ignored. |
 | `states_tune.pt` | The same for the tune papers (on their team items' lists) with `pos` and `neg` (bf16) instead of `diff`, for the separation check. |
 | `vectors_<aggregation>.pt` | kind `real`: `vector` float32 `[n_layers, d]` at unit length per layer, `natural_norm` `[n_layers]`, `method`, `kind`, `aggregation`, `seed` 0, `n_papers`; wmean also `tau`, `n_eff`, `n_missing`; pca `centred` (true). |
@@ -106,7 +107,7 @@ the model is loaded).
 | `manifest.csv` | one row per vector file and layer (below). The steer stage selects vectors by `kind`, `method`, `aggregation`, `seed`. |
 | `typical_norm.csv` | one row per layer (below). |
 | `checks.csv` | one row per check and layer (below). |
-| `run.json`, `README.md` | the run card (settings: every key of base.yaml vectors as used, `group_column` and `bins` (which build targets), `seed`, `split_sha256`, the label run, `model_revision`, `chat_template_sha256`; compared runs; counts: `n_papers` (build papers with at least one false list, the same number as in manifest.csv), `lists_per_paper`, `n_pool_fallback`, `n_build_short_lists`, `leakage_share_build_texts`, `n_held_out_papers`, `false_list_bin_distance`) and the generated description. |
+| `run.json`, `README.md` | the run card (settings: every key of base.yaml vectors as used, `group_column` and `bins` (which known build papers), `seed`, `split_sha256`, the label run, `model_revision`, `chat_template_sha256`; compared runs; counts: `n_papers` (build papers with at least one false list, the same number as in manifest.csv), `lists_per_paper`, `n_pool_fallback`, `n_build_short_lists`, `leakage_share_build_texts`, `n_held_out_papers`, `false_list_bin_distance`) and the generated description. |
 
 ## Metrics
 
@@ -117,9 +118,9 @@ the model is loaded).
 | `aggregation` | manifest.csv, checks.csv | `mean`, `wmean`, `median`, `pca` (a shuffled vector: `mean`). |
 | `kind` | manifest.csv, checks.csv | `real` (built from the labels) or `shuffled` (sign-flipped differences, the real mean direction removed). |
 | `seed` | manifest.csv, checks.csv | The sign-flip seed of a shuffled vector; 0 for a real one. |
-| `n_papers` | manifest.csv, run.json | Build papers the vector was aggregated from: those with at least one false list (run.json holds the same number, not the number of build targets). |
-| `group_column` | manifest.csv, run.json (settings) | Which build targets the vector was built from: `group` (every build target of the split) or `group_tight` (only those that are targets under the tightened rule in the label run's `group_tight` column, a subset). |
-| `bins` | manifest.csv, run.json (settings) | The citation bins the build targets were taken from: `all`, or the bins joined with `,` in manifest.csv (`0-2,3-4,5-8,9-16,17-32`) and as a list in run.json. The leakage share and `n_papers` count the selected targets only; the pool of false lists is the whole build part either way. |
+| `n_papers` | manifest.csv, run.json | Build papers the vector was aggregated from: those with at least one false list (run.json holds the same number, not the number of known build papers). |
+| `group_column` | manifest.csv, run.json (settings) | Which known build papers the vector was built from: `group` (every known build paper of the split) or `group_tight` (only those that are known under the tightened rule in the label run's `group_tight` column, a subset). |
+| `bins` | manifest.csv, run.json (settings) | The citation bins the known build papers were taken from: `all`, or the bins joined with `,` in manifest.csv (`0-2,3-4,5-8,9-16,17-32`) and as a list in run.json. The leakage share and `n_papers` count the selected known papers only; the pool of false lists is the whole build part either way. |
 | `layer` | manifest.csv, typical_norm.csv, checks.csv | Decoder layer (0 = the first); the vector is added to that layer's output. |
 | `natural_norm` | manifest.csv | The vector's L2 norm at that layer before scaling to 1 (pca: the mean absolute projection of the differences onto the direction; shuffled: the length after the real mean direction was removed). |
 | `typical_norm` | typical_norm.csv | Median L2 norm of the hidden state at the last prompt token and at the generated positions of `n_typical_papers` open prompts, pooled: the unit of the steer stage's alpha (`alpha_abs = alpha x typical_norm`). The model's own answer is joined to the prompt by the gap stage's rule (`llm.scoring.candidate_tokens`: the prompt's token ids must stay unchanged, else the answer is tokenised apart; `norms.joined_ids`), so the last prompt token is the one the model saw. |
@@ -127,11 +128,11 @@ the model is loaded).
 | `generated` | typical_norm.csv | The median over the generated positions alone (empty when no answer had a token). |
 | `n_positions` | typical_norm.csv | Positions behind `typical_norm` (last prompt tokens + generated positions). |
 | `check` | checks.csv | `split_half`, `separation`, `cosine_aggregations`, `cosine_methods`, `cosine_top_bins` (the mean vector from the build papers of the `n_top_bins` highest citation bins of `prepare.bins` against the mean vector from all build papers: does the direction come from the well-cited papers alone?), `cosine_shuffled_real` (a shuffled vector against the real mean vector, before and after the removal: plan v3 6.3) or `cosine_layers` (a vector at this layer against itself at the next layer, for every stored vector: the shuffled ones show how much any direction carries over between neighbouring layers); defined in `checks.py`. |
-| `subset` | checks.csv | split_half: `all` build papers or `strong` (a = 4) only; separation: `tune_target` or `tune_control`; cosine_top_bins: `top_bins`; cosine_shuffled_real: `before` (the flipped mean as drawn) or `after` (the stored control: 0); else empty. |
+| `subset` | checks.csv | split_half: `all` build papers or `strong` (a = 4) only; separation: `tune_known` or `tune_unknown` (a run before 2026-10-18: `tune_target`, `tune_control`); cosine_top_bins: `top_bins`; cosine_shuffled_real: `before` (the flipped mean as drawn) or `after` (the stored control: 0); else empty. |
 | `value` | checks.csv | The check's value at that layer: a cosine (split_half, averaged over the repeats; cosines), or a separation rate (share of papers with `(pos - neg) . v > 0`; 0.5 = chance). |
 | `n` | checks.csv | Repeats (split_half), papers (separation), build papers (cosines; cosine_top_bins: the build papers in the top bins). |
 | `other` | checks.csv | The second aggregation (cosine_aggregations), `<run ref>:<aggregation>` (cosine_methods), `strong` for a separation rate of the vector built from the strong build papers only, the bins joined with `,` (cosine_top_bins), `mean` (cosine_shuffled_real: the real vector compared with), the next layer's number (cosine_layers); else empty. |
-| `paper_id` | build_false_lists.jsonl | The build target the line belongs to. |
+| `paper_id` | build_false_lists.jsonl | The known build paper the line belongs to. |
 | `lists` | build_false_lists.jsonl | Its false lists (up to 3), each a list of names in the shared "initial. surname" format; `[]` when no pool holds a fitting source (the paper is skipped). |
 | `sources` | build_false_lists.jsonl | The papers whose teams the lists are, in the same order (with `negatives: build_pool` build-part papers first, then the dev pool's when `pool_fallback` is `dev`; with `measure_items` the item's `false_sources`). |
 | `bin_window` | build_false_lists.jsonl | How far the citation bin was widened to find them: 0 = the same bin, 1 / 2 = that many bins each way, 3 = any bin, `null` = no source at all. With `pool_fallback: dev`: the build draw's window when it found a list, else the dev draw's. |
@@ -140,9 +141,9 @@ the model is loaded).
 | `pool_fallback` | build_false_lists.jsonl | `dev` when at least one list came from the dev pool (the split's build + tune papers, never test) because the build pool gave fewer than 3; `null` otherwise (also with `measure_items`). |
 | `leakage_share_build_texts` | run.json | The share of the split's tune + test papers (`n_held_out_papers`) with an author key (surname + first initial, any field) among the names of any build text, true or false lists; `null` without tune or test papers. |
 | `false_list_bin_distance` | run.json | `per_paper`: for every build paper, the distance in citation bins (places in `prepare.bins`) between each false list's source and the paper itself, in the order of its `sources` (a paper in 33-64 with sources in 33-64, 65-128 and 9-16: `[0, 1, 2]`); `counts`: false lists per distance over all build papers; `mean`, `max`; `n_unknown`: lists whose distance is unknown (a bin missing). |
-| `n_build_short_lists` | run.json | Build targets with 1 or 2 false lists instead of 3 (their difference averages over fewer texts). |
-| `n_pool_fallback` | run.json | Build targets whose `pool_fallback` is `dev`. |
-| `lists_per_paper` | run.json | `{"0": a, "1": b, "2": c, "3": d}`: how many build targets have 0, 1, 2 and 3 false lists (0 = skipped; the four add up to the build targets). |
+| `n_build_short_lists` | run.json | Known build papers with 1 or 2 false lists instead of 3 (their difference averages over fewer texts). |
+| `n_pool_fallback` | run.json | Known build papers whose `pool_fallback` is `dev`. |
+| `lists_per_paper` | run.json | `{"0": a, "1": b, "2": c, "3": d}`: how many known build papers have 0, 1, 2 and 3 false lists (0 = skipped; the four add up to the known build papers). |
 
 ## How to run
 
@@ -152,11 +153,11 @@ GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test first, o
 python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml --limit 5 --tag smoke-caa
 python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml                       # c1 -> vectors/caa/
 python scripts/vectors/build.py --exp config/experiments/vectors_v3_open_answer.yaml               # c2 -> vectors/open_answer/
-python scripts/vectors/build.py --exp config/experiments/vectors_v3_pilot_b.yaml                   # the pilot's source b: group_tight targets, all bins
+python scripts/vectors/build.py --exp config/experiments/vectors_v3_pilot_b.yaml                   # the pilot's source b: the known papers of group_tight, all bins
 ```
 
-The steering pilot's five sources (`vectors_v3_pilot_a.yaml` every `group` target, `_b` every `group_tight`
-target, `_c_low` / `_c_mid` / `_c_high` the `group_tight` targets of the bins 0-32 / 33-512 / 513+) differ only
+The steering pilot's five sources (`vectors_v3_pilot_a.yaml` every known paper of `group`, `_b` every known paper of
+`group_tight`, `_c_low` / `_c_mid` / `_c_high` the known papers of `group_tight` in the bins 0-32 / 33-512 / 513+) differ only
 in `papers.group_column` and `papers.bins`; each is one run with its own tag.
 
 Resumable: the differences and states are saved every 25 papers and the same command continues, and the model

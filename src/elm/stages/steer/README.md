@@ -5,12 +5,15 @@
 Adds `alpha x typical_norm[L] x v[L]` to the output of decoder layer `L` (`llm/hooks.py`, position mode
 `p1_and_generated` by default) while the model answers the open question, for every **setting** of a
 grid, and measures the effect in one of three modes. The baseline (no push) is run in the same job with
-the same batching, and the controls of every cell with it. **The selection uses the target papers
-only** (plan v3 section 1.5: the papers steering is meant to help): `summary_<mode>.csv` holds the
-effects, z and ranks on them, and the keep rule reads that table; guard and control papers get the same
-numbers in `summary_<mode>_by_group.csv`, and the setting's z on the control papers comes back into the
-selection table as `control_z_cell` (a gain on control papers above the nulls is a failure signature,
-section 7). `-v` (sign -1) is the **sign control** of its +v setting: reported next to it in
+the same batching, and the controls of every cell with it. **The selection uses the known papers
+only** (cannot say the authors but pass the multiple choice; plan v3 section 1.5: the papers steering is meant
+to help): `summary_<mode>.csv` holds the effects, z and ranks on them, and the keep rule reads that table;
+recalled papers (say the authors) and unknown papers (cannot say them and fail the multiple choice) get the same
+numbers in `summary_<mode>_by_group.csv`, and the setting's z on the unknown papers comes back into the
+selection table as `unknown_z_cell` (a gain on unknown papers above the nulls is a failure signature,
+section 7). "Controls" in this stage always means the null directions (random, label-shuffled), never a group
+of papers. A run made before 2026-10-18 stores the old group names (`target`, `guard`, `control`) and the
+column `control_z_cell`; `results.load_summary`, `load_summary_by_group` and `load_cut_offs` return today's names. `-v` (sign -1) is the **sign control** of its +v setting: reported next to it in
 `summary_<mode>_sign.csv`, never eligible for keeping, never counted as a real setting or a control.
 
 | Mode | File | Measures | Cost per paper (10/8 speeds) |
@@ -90,14 +93,14 @@ complete full test run (`limit` null) of the same split under data/runs/steer/ (
 a new test needs a new split); the run folder (finished, other settings, other code, another process writing it:
 `common/runs.check_settings`; the model identity is compared once the model is loaded).
 
-Worked example (score mode, one tune target with true list `S. Wu; J. Park`, setting
+Worked example (score mode, one known tune paper with true list `S. Wu; J. Park`, setting
 `real-c1-mean-L28-a0.08-p1gen-plus`): the 20 candidate lists are scored under the push and without it;
 `margin_all` = mean over the two positions of (log p of the true name - mean over the 19 teams of their
 name's log p). If it is -1.2 without the push and -0.7 with it, the setting's effect on this paper is
-+0.5; the run's effect is the mean over the target papers, compared with the 10 random directions (and the
++0.5; the run's effect is the mean over the known papers, compared with the 10 random directions (and the
 c1 shuffled vectors, never c2's) of the same cell (`z_cell`, `rank_in_cell`) and with the best effect any of
 those controls reached in the run (the bar). If its -v was run with effect -0.3, the sign table shows +0.5, -0.3
-and the difference +0.8; if the same push also raises the margin on the control papers (`control_z_cell` 2.5),
+and the difference +0.8; if the same push also raises the margin on the unknown papers (`unknown_z_cell` 2.5),
 the push is not recall.
 
 ## Reads
@@ -123,12 +126,12 @@ the push is not recall.
 | `scores/index.json` | the shards (`n_rows`, `n_shards`, `columns`, `shards`: one entry per shard with its rows, bytes and sha256), written when the run ends |
 | `first_names.jsonl` | one paper under one setting (first_name mode) |
 | `answers.jsonl` | one paper under one setting (answers mode) |
-| `summary_<mode>.csv` | one setting and one metric, on the **target papers only**: the effect against the baseline, the comparison with the setting's own controls, the same setting's z on the control papers (the selection table) |
-| `summary_<mode>_by_group.csv` | the same per group (`target`, `guard`, `control`), one row per group, setting and metric |
-| `summary_<mode>_sign.csv` | one eligible (+v) setting whose -v was run, per metric: the effect of +v, of -v and their difference, on the target papers |
+| `summary_<mode>.csv` | one setting and one metric, on the **known papers only**: the effect against the baseline, the comparison with the setting's own controls, the same setting's z on the unknown papers (the selection table) |
+| `summary_<mode>_by_group.csv` | the same per group (`known`, `recalled`, `unknown`), one row per group, setting and metric |
+| `summary_<mode>_sign.csv` | one eligible (+v) setting whose -v was run, per metric: the effect of +v, of -v and their difference, on the known papers |
 | `cut_off_by_team_size.csv` | answers mode: one setting, group and team size (plan v3 section 8) |
 | `kept_settings.json` | the keep rule as merged and the settings it kept (`mode`, `metric`, `note`, `rule`, `bar` per method, `n_kept`, `reason`, `settings`: each setting with its `effect`, `z_cell`, `z_pooled`, `rank`, `band`, `bar`, `above_bar`); only eligible settings (and, with `spread`, controls) |
-| `run.json`, `README.md` | the run card (settings: the grid, papers and parts, the merged keep rule, base.yaml's steer section as `defaults`, `split_sha256`, `prereg` (file, sha256, setting id; null off the test part), `shard` (`{k, n}` in a shard run, else null), the model identity; upstream runs, `n_papers`, `n_target_papers`, `n_papers_by_group`, `n_settings`, `n_settings_tried`, `n_kept`, `kept_reason`, `keep_note`; `shard: {k, n}` in a shard run and `shards: [...]` in a merged run) and the generated description |
+| `run.json`, `README.md` | the run card (settings: the grid, papers and parts, the merged keep rule, base.yaml's steer section as `defaults`, `split_sha256`, `prereg` (file, sha256, setting id; null off the test part), `shard` (`{k, n}` in a shard run, else null), the model identity; upstream runs, `n_papers`, `n_known_papers` (a run before 2026-10-18: `n_target_papers`), `n_papers_by_group`, `n_settings`, `n_settings_tried`, `n_kept`, `kept_reason`, `keep_note`; `shard: {k, n}` in a shard run and `shards: [...]` in a merged run) and the generated description |
 
 **Shards** (`common/shards.py`, any mode): `--shard K/N` (N >= 2) runs every setting on papers K, K+N, K+2N, ...
 of the chosen papers (after parts, groups and `--limit`; every shard holds papers of every group and bin) into its
@@ -160,7 +163,7 @@ This stage's own:
 | `setting_id` | all | The setting's id (`settings.py`); `baseline` = no push. |
 | `kind` | grid.json, summary | `real`, `random`, `shuffled`, or `baseline`. |
 | `eligible` | summary | True for a real +v setting: the only settings a keep rule may keep. False for -v (the sign control), the controls and the baseline. |
-| `group` | summary_<mode>_by_group.csv, cut_off_by_team_size.csv | The label-run group the row's papers belong to: `target`, `guard` or `control`. |
+| `group` | summary_<mode>_by_group.csv, cut_off_by_team_size.csv | The label-run group the row's papers belong to: `known`, `recalled` or `unknown` (a run before 2026-10-18: `target`, `guard`, `control`, read as today's names by the loaders). |
 | `method` | grid.json, summary | `c1`, `c2`, or `none` (a random direction, the baseline). |
 | `aggregation` | grid.json, summary | `mean`, `wmean`, `median`, `pca`, or `none`. |
 | `seed` | grid.json, summary | The draw of a random direction or the flip seed of a shuffled vector; 0 for a real vector. |
@@ -195,7 +198,7 @@ This stage's own:
 | `n_cut_off_rerun` | cut_off_by_team_size.csv | Of the re-run answers, those that hit the larger budget too. |
 | `batch_id` | rows files | The forward group the row came from: `<paper>:L<layer>:<position>` (score), `<setting>:<batch>` (generate). |
 | `metric` | summary | The metric the row is about (score: `margin_all`, `margin_pos1`, `margin_any_first`, `own_margin`; first_name: `first_is_any_true`, `fa1`; answers: the panel rates and counts). |
-| `n` | summary, cut_off_by_team_size.csv | Papers of the row's group (the selection table: targets) with the metric under both the setting and the baseline; in the cut-off table, the answers of the row. |
+| `n` | summary, cut_off_by_team_size.csv | Papers of the row's group (the selection table: the known papers) with the metric under both the setting and the baseline; in the cut-off table, the answers of the row. |
 | `mean` | summary | Mean of the metric under the setting over those papers. |
 | `effect` | summary | Mean over those papers of (metric under the setting - under the baseline), paired. |
 | `z_cell` | summary | (effect - mean effect of the setting's own controls in the cell: the random directions and the shuffled vectors of its method) / their standard deviation (a control against the other controls of its cell that a setting of its method counts against; -v is neither). The ranking of cells and of settings within cells. |
@@ -205,8 +208,8 @@ This stage's own:
 | `beats_all_controls` | summary | `rank_in_cell` = 0 with at least one control. Reported, not a filter (plan v3 section 7). |
 | `bar` | summary | The largest effect any of the setting's own controls reached in any cell of the run (empty for the baseline). |
 | `above_bar` | summary | The effect beats the bar. |
-| `control_z_cell` | summary_<mode>.csv | The same setting's `z_cell` on the control papers (from the by-group table); empty without control papers. A value well above 0 while the setting gains on targets: the push is not recall (a failure signature). |
-| `effect_plus`, `effect_minus` | summary_<mode>_sign.csv | The effect of the +v setting of the row and of its -v (same layer, strength, position), on the target papers. |
+| `unknown_z_cell` | summary_<mode>.csv | The same setting's `z_cell` on the unknown papers (from the by-group table); empty without unknown papers. A value well above 0 while the setting gains on the known papers: the push is not recall (a failure signature). A run before 2026-10-18 names it `control_z_cell` (`results.load_summary` renames it). |
+| `effect_plus`, `effect_minus` | summary_<mode>_sign.csv | The effect of the +v setting of the row and of its -v (same layer, strength, position), on the known papers. |
 | `difference` | summary_<mode>_sign.csv | `effect_plus` - `effect_minus`: a push that works lowers what its opposite raises; both rising together is a failure signature. |
 | `minus_setting_id` | summary_<mode>_sign.csv | The id of the -v setting. |
 | `n_settings_tried` | run.json | The distinct eligible (real +v) settings of this run and of every run it continued (`from_run`, followed back): how many settings the best one was chosen from (research.md: reported with every effect). |
@@ -222,7 +225,7 @@ python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_score.yaml  
 python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_answers.yaml                    # full answers for the 16 kept settings (then evaluate_v3_proxy.yaml)
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml                         # mode score, every 4th layer
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml                         # the kept cells, full controls, -v, positions
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b_names.yaml                   # first names (S3): the 8 best cells of screen B, tune targets
+python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b_names.yaml                   # first names (S3): the 8 best cells of screen B, known tune papers
 python scripts/steer/run.py --exp config/experiments/steer_v3_tune.yaml                             # full answers, the best 3 settings
 python scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml                             # once, the setting of prereg.md
 python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --shard 1/4             # shard 1 of 4 of the screen, one of 4 jobs at once

@@ -1,11 +1,11 @@
 """The entries read from the multiple choice (docs/discussions/analysis/README.md): D1 (recognition per bin), D2
-(letter bias), D3 (the two draws of the false lists) and D4 (the target group). D1, D3 and D4 take every label from
+(letter bias), D3 (the two draws of the false lists) and D4 (the known group). D1, D3 and D4 take every label from
 the label stage's own rules (label/results.label_papers and pass_agreement; base.yaml -> label), never from a copy:
 an order counts as won only when the true letter is likeliest AND the letter mass is at least label.letter_mass_min,
-a paper passes with a >= 3 of its 4 team orders (strong: a = 4), and target = R0 or R1 and a pass.
+a paper passes with a >= 3 of its 4 team orders (strong: a = 4), and known = R0 or R1 and a pass.
 
 Worked example (D1, D4): a paper of bin 0-2 with M = 0 (R0) whose true list wins orders 0, 1 and 3 and loses order 2
-has a = 3: it passes (not strong) and is a target. A paper that wins all four orders but whose order 2 has a letter
+has a = 3: it passes (not strong) and is known. A paper that wins all four orders but whose order 2 has a letter
 mass of 0.4 also has a = 3."""
 
 from __future__ import annotations
@@ -14,10 +14,10 @@ import pandas as pd
 
 from ...authorship.papers import bins_in_order
 from ...authorship.questions.mc4 import LETTERS4
-from ..label.results import CONTROL, EXCLUDED, GUARD, PASSING, R0, R1, STRONG, TARGET, TIGHT, pass_agreement
+from ..label.results import KNOWN, PASSING, R0, R1, STRONG, TIGHT, pass_agreement
 from ..prepare.results import KIND_TEAM, KIND_TEAM_B, N_ORDERS
 from .inputs import EntryResult, Inputs, SkipEntry, mean, per_bin, pick, share
-from .results import ALL, NONE_LETTER, entry_file
+from .results import ALL, D4_OTHER_GROUPS, NONE_LETTER, entry_file
 
 
 def _k(inp: Inputs) -> int:
@@ -96,21 +96,21 @@ def d3(inp: Inputs) -> EntryResult:
 
 
 def d4(inp: Inputs) -> EntryResult:
-    """Per bin: the target group (R0 or R1 and a pass, the label stage's ``group``), its share and its R0 / R1 parts,
-    the other groups, and the target group under the tightened rule (``group_tight``). Examples: target papers."""
+    """Per bin: the known group (R0 or R1 and a pass, the label stage's ``group``), its share and its R0 / R1 parts,
+    the other groups, and the known group under the tightened rule (``group_tight``). Examples: known papers."""
     df = inp.labels()
 
     def row(s):
-        t = s[s["group"] == TARGET]
-        tight = int((s[f"group{TIGHT}"] == TARGET).sum())
-        return {"n_target": len(t), "target_share": share(len(t), len(s)), "n_target_r0": int((t["recall_level"] == R0).sum()),
-                "n_target_r1": int((t["recall_level"] == R1).sum()), "n_control": int((s["group"] == CONTROL).sum()),
-                "n_guard": int((s["group"] == GUARD).sum()), "n_excluded": int((s["group"] == EXCLUDED).sum()),
-                "n_target_tight": tight, "target_share_tight": share(tight, len(s))}
-    targets = df[df["group"] == TARGET]
-    examples = pick(targets["paper_id"], _k(inp))
+        k = s[s["group"] == KNOWN]
+        tight = int((s[f"group{TIGHT}"] == KNOWN).sum())
+        others = {f"n_{g}": int((s["group"] == g).sum()) for g in D4_OTHER_GROUPS}
+        return {f"n_{KNOWN}": len(k), f"{KNOWN}_share": share(len(k), len(s)), f"n_{KNOWN}_r0": int((k["recall_level"] == R0).sum()),
+                f"n_{KNOWN}_r1": int((k["recall_level"] == R1).sum()), **others,
+                f"n_{KNOWN}{TIGHT}": tight, f"{KNOWN}_share{TIGHT}": share(tight, len(s))}
+    known = df[df["group"] == KNOWN]
+    examples = pick(known["paper_id"], _k(inp))
     notes = {r.paper_id: [f"recall level {r.recall_level} (M = {r.m}, HR2 = {r.hr2:.2f}); " + _mc_note(r)]
-             for r in targets.itertuples() if r.paper_id in examples}
+             for r in known.itertuples() if r.paper_id in examples}
     return EntryResult({entry_file("D4"): per_bin(df, row)}, examples, notes)
 
 

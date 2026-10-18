@@ -104,24 +104,24 @@ def toy_filter_files():
         opens.append(open_row(pid, 0, 3, 3, first_is_any_true=0, names=["X. One", "Y. Two"], hallucinated=["X. One", "Y. Two"]))
         mcs += mc_rows(pid, HIGH if i == 1 else ([0.6, 0.1, 0.1, 0.1] if i == 2 else LOW),
                        [0.2, 0.5, 0.5, 0.5] if i == 2 else ([0.2] * 4 if i == 1 else [0.5] * 4))
-    # 257-512: b1 R1 pass (a = 3) -> target; b2 R2 strong -> guard; b3 R0 a = 2 -> excluded; b4 R0 a = 3 but one
-    # low-mass order -> a = 2 -> excluded; b5 R2 -> guard; b6 R1 a = 1 -> control
+    # 257-512: b1 R1 pass (a = 3) -> known; b2 R2 strong -> recalled; b3 R0 a = 2 -> notsure; b4 R0 a = 3 but one
+    # low-mass order -> a = 2 -> notsure; b5 R2 -> recalled; b6 R1 a = 1 -> unknown
     opens += [open_row("b1", 1, 2, 4, fa1=1, first_is_any_true=1), open_row("b2", 3, 0, 1, fa1=1),
               open_row("b3", 0, 2, 2), open_row("b4", 0, 1, 2), open_row("b5", 4, 0, 0, fa1=1), open_row("b6", 1, 3, 3)]
     mcs += mc_rows("b1", PASS3, FALSE3) + mc_rows("b2", HIGH, [0.1] * 4)
     mcs += mc_rows("b3", [0.6, 0.6, 0.2, 0.2], [0.3, 0.3, 0.5, 0.5], chosen_team=[0, 0, 2, 2])
     mcs += mc_rows("b4", [0.7, 0.6, 0.8, 0.3], [0.2, 0.3, 0.1, 0.5], mass=[0.95, 0.95, 0.4, 0.95])
     mcs += mc_rows("b5", HIGH, [0.1] * 4) + mc_rows("b6", [0.6, 0.1, 0.1, 0.1], [0.2, 0.6, 0.6, 0.6], chosen_team=[0, 3, 3, 3])
-    # 4097+: c1 R2 -> guard; c2 R0 strong -> target; c3 R0 fail -> control
+    # 4097+: c1 R2 -> recalled; c2 R0 strong -> known; c3 R0 fail -> unknown
     opens += [open_row("c1", 2, 0, 0, fa1=1), open_row("c2", 0, 2, 2), open_row("c3", 0, 2, 2)]
     mcs += mc_rows("c1", HIGH, [0.1] * 4) + mc_rows("c2", HIGH, [0.1] * 4) + mc_rows("c3", LOW, [0.5] * 4)
-    # 3-4: incomplete multiple choice -> no outcome, excluded: d1 (R2!) has 3 orders, d2 has 2 (an order written
+    # 3-4: incomplete multiple choice -> no outcome, notsure: d1 (R2!) has 3 orders, d2 has 2 (an order written
     # twice is refused by the filter loader before any label, test_results.py), d3 has an open answer and no team
     # order at all
     opens += [open_row("d1", 3, 0, 0, fa1=1), open_row("d2", 0, 2, 2), open_row("d3", 0, 2, 2)]
     mcs += mc_rows("d1", HIGH, [0.1] * 4)[:3]
     mcs += mc_rows("d2", HIGH, [0.1] * 4)[:2]
-    # the second draw (kind team_b) for 8 papers: a01 passes under both; b1 (pass), b2 (guard, strong) and
+    # the second draw (kind team_b) for 8 papers: a01 passes under both; b1 (pass), b2 (recalled, strong) and
     # c3 (fail) fail under it; b3 (uncertain) and b6 (fail) pass under it; c2 has only 3 team_b orders
     # (incomplete second draw); d1 has a complete second draw but an incomplete first one
     b = "team_b"

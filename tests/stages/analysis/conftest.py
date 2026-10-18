@@ -67,8 +67,8 @@ def mc_rows(pid, wins, kind="team", mass=None, chosen=None):
 
 
 def toy_mc():
-    """p_near passes 3 of 4 orders (R1 -> target); p_refuse passes 4 (R0 -> target, strong); p_r2 passes 4 (guard);
-    p_dflt1 fails (control); p_cut has 2 orders only (incomplete). team_b: p_near fails it (pass under one draw only),
+    """p_near passes 3 of 4 orders (R1 -> known); p_refuse passes 4 (R0 -> known, strong); p_r2 passes 4 (recalled);
+    p_dflt1 fails (unknown); p_cut has 2 orders only (incomplete). team_b: p_near fails it (pass under one draw only),
     p_refuse passes it (both)."""
     return (mc_rows("p_near", [1, 1, 0, 1]) + mc_rows("p_refuse", [1, 1, 1, 1]) + mc_rows("p_r2", [1, 1, 1, 1])
             + mc_rows("p_dflt1", [0, 0, 1, 0]) + mc_rows("p_cut", [1, 1, 1, 1])[:2]

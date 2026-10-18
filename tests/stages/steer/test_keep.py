@@ -55,7 +55,7 @@ def test_the_bar_and_a_metric_that_was_not_measured():
     assert none["settings"] == [] and none["n_kept"] == 0 and "above the bar" in none["reason"] and "best real effect" in none["reason"]
     only_all = selection_table(toy_rows(), GRID, ["margin_all"])
     assert "no row of metric" in keep.keep_settings(only_all, {"metric": "margin_pos1"}, SCORE)["reason"]   # the metric was not measured
-    assert keep.keep_settings(only_all.iloc[:0], {}, SCORE)["reason"] == keep.NO_TARGETS and keep.keep_settings(only_all.iloc[:0], {}, SCORE)["bar"] == {}
+    assert keep.keep_settings(only_all.iloc[:0], {}, SCORE)["reason"] == keep.NO_KNOWN and keep.keep_settings(only_all.iloc[:0], {}, SCORE)["bar"] == {}
 
 
 def test_spread_rule_keeps_top_middle_bottom_and_spaced_controls():

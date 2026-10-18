@@ -4,7 +4,7 @@ tests.csv holds every comparison (a real +v setting against the baseline, agains
 against its own -v, per group, variant and metric; its rank among the controls of its own cell, which
 the ``cell`` column names); groups.csv and bins.csv the metric means per condition; papers.csv the
 per-paper values and effects, with the paper's author block (the unit the bootstrap resamples);
-target_minus_control.csv the effect on targets minus the effect on controls per setting and metric (overall,
+known_minus_unknown.csv the effect on the known papers minus the effect on the unknown papers per setting and metric (overall,
 matched within citation bins, and per bin). The metrics are the answer panel (its strict variant included)
 plus the chance-corrected M. A proxy check
 (proxy.py) adds proxy.csv (per kept setting: the fast score's effect and rank against the generation
@@ -28,6 +28,7 @@ import pandas as pd
 from ...authorship.metrics.panel import PANEL_METRICS
 from ...common.config import ConfigError
 from ...common.runs import ROOT, UpstreamError, file_entry, resolve_run
+from ..label.results import KNOWN, UNKNOWN
 
 STAGE = "evaluate"
 
@@ -38,7 +39,7 @@ TESTS_FILE = "tests.csv"
 GROUP_TABLE_FILE = "groups.csv"
 BINS_FILE = "bins.csv"
 PAPER_TABLE_FILE = "papers.csv"
-DIFFERENCE_FILE = "target_minus_control.csv"
+DIFFERENCE_FILE = f"{KNOWN}_minus_{UNKNOWN}.csv"   # the plan's "target gain minus control gain"
 PROXY_FILE = "proxy.csv"
 PROXY_RULE_FILE = "proxy_rule.json"
 
@@ -46,7 +47,7 @@ VARIANTS = ("all", "no_leak")           # every paper, or without the test paper
 ALL, NO_LEAK = VARIANTS
 BASELINE_COMPARISON = "baseline"        # the value of ``comparison`` for the test against the baseline
 GROUP_ALL = "all"                       # the group label of every paper together (the pooled "push every paper, no oracle" result)
-BIN_ALL = "all"                         # target_minus_control.csv -> bin: the rows over every citation bin
+BIN_ALL = "all"                         # known_minus_unknown.csv -> bin: the rows over every citation bin
 
 M_CHANCE = "m_chance"                   # this stage's own metric: M minus its mean against the null teams (chance.py)
 METRIC_COLUMNS = (*PANEL_METRICS, M_CHANCE)   # the panel's measures (authorship/metrics/panel.py) plus m_chance
@@ -62,8 +63,8 @@ BIN_COLUMNS = (*CONDITION, "group", "variant", "bin", "n", *METRIC_COLUMNS)
 PAPER_TABLE_COLUMNS = ("run", "paper_id", "setting_id", "kind", "sign", "group", "citation_bin", "part", "block_id",
                        "recall_level", "mc_team_outcome", "first_author_full_name", "leaks", "parse_class", *METRIC_COLUMNS,
                        *EFFECT_COLUMNS)
-DIFFERENCE_COLUMNS = ("run", "setting_id", "cell", "variant", "metric", "bin", "bin_matched", "n_target", "n_control", "n_blocks",
-                      "effect_target", "effect_control", "difference", "ci_low", "ci_high")
+DIFFERENCE_COLUMNS = ("run", "setting_id", "cell", "variant", "metric", "bin", "bin_matched", f"n_{KNOWN}", f"n_{UNKNOWN}", "n_blocks",
+                      f"effect_{KNOWN}", f"effect_{UNKNOWN}", "difference", "ci_low", "ci_high")
 PROXY_DELTAS = ("d_info", "d_h", "d_n_names", "d_fa1", "d_first_is_any_true")      # the generation deltas the proxy is held against
 PROXY_COLUMNS = ("run", "score_run", "setting_id", "kind", "band", "rank", "s2_effect", "s2_z_cell", "n_papers", *PROXY_DELTAS)
 # The rule is read on the z ranking (``_z``: it decides, as the screens rank by z within the cell) and, next to it,
@@ -108,7 +109,7 @@ def load_papers(run: str | Path) -> pd.DataFrame:
 
 
 def load_differences(run: str | Path) -> pd.DataFrame:
-    """target_minus_control.csv (DIFFERENCE_COLUMNS)."""
+    """known_minus_unknown.csv (DIFFERENCE_COLUMNS)."""
     return _read(run, DIFFERENCE_FILE)
 
 

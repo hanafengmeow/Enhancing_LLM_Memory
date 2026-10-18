@@ -12,7 +12,7 @@ from elm.stages.split.results import PARTS
 
 
 def _with_blocks(toy):
-    df = toy.labels[toy.labels["group"] != "excluded"].copy()
+    df = toy.labels[toy.labels["group"] != "notsure"].copy()
     keyed = {r.paper_id: blocks.block_keys(toy.authors[r.paper_id], r.field) for r in df.itertuples(index=False)}
     df["block_id"] = df["paper_id"].map(blocks.find_blocks(keyed))
     return df
@@ -36,8 +36,8 @@ def test_quotas_use_largest_remainders_and_give_every_part_at_least_one():
 
 
 def test_a_small_cell_still_gives_tune_a_paper():
-    df = pd.DataFrame([{"paper_id": f"p{i}", "citation_bin": "0-2", "group": "target", "block_id": i} for i in range(4)])
-    part = assign_parts(df, {"target": {"build": 0.5, "tune": 0.1, "test": 0.4}}, seed=1)
+    df = pd.DataFrame([{"paper_id": f"p{i}", "citation_bin": "0-2", "group": "known", "block_id": i} for i in range(4)])
+    part = assign_parts(df, {"known": {"build": 0.5, "tune": 0.1, "test": 0.4}}, seed=1)
     assert Counter(part.values()) == {"build": 2, "tune": 1, "test": 1}
 
 
@@ -50,7 +50,7 @@ def test_singletons_approach_the_fractions_per_bin_and_group(toy_label_run):
         for p in PARTS:
             expected = len(cell) * toy_label_run.fractions[g].get(p, 0)
             assert abs(counts.get(p, 0) - expected) <= 1, (b, g, p, dict(counts))
-    assert not ((df["group"] != "target") & (df["part"] == "build")).any()      # guard and control never build
+    assert not ((df["group"] != "known") & (df["part"] == "build")).any()      # recalled and unknown never build
 
 
 def test_a_block_spanning_two_bins_or_two_groups_stays_in_one_part(toy_label_run):
@@ -58,7 +58,7 @@ def test_a_block_spanning_two_bins_or_two_groups_stays_in_one_part(toy_label_run
     part = assign_parts(df, toy_label_run.fractions, seed=42)
     b = df.set_index("paper_id")["block_id"]
     assert b["t00"] == b["u00"] and part["t00"] == part["u00"]                   # two bins, one block, one part
-    assert b["t01"] == b["g00"] and part["t01"] == part["g00"] in ("tune", "test")   # a target with a guard: never build
+    assert b["t01"] == b["g00"] and part["t01"] == part["g00"] in ("tune", "test")   # a known and a recalled paper: never build
     assert b["t02"] != b["t00"]                                                  # chemistry: another block
 
 
@@ -70,8 +70,8 @@ def test_assignment_is_deterministic_and_depends_on_the_seed(toy_label_run):
 
 
 def test_a_block_whose_groups_share_no_part_is_refused():
-    df = pd.DataFrame([{"paper_id": "a", "citation_bin": "0-2", "group": "target", "block_id": 0},
-                       {"paper_id": "b", "citation_bin": "0-2", "group": "guard", "block_id": 0}])
+    df = pd.DataFrame([{"paper_id": "a", "citation_bin": "0-2", "group": "known", "block_id": 0},
+                       {"paper_id": "b", "citation_bin": "0-2", "group": "recalled", "block_id": 0}])
     with pytest.raises(ValueError, match="share no part"):
-        assign_parts(df, {"target": {"build": 1.0}, "guard": {"test": 1.0}}, 1)
-    assert assign_parts(df.iloc[:0], {"target": {"build": 1.0}}, 1) == {}
+        assign_parts(df, {"known": {"build": 1.0}, "recalled": {"test": 1.0}}, 1)
+    assert assign_parts(df.iloc[:0], {"known": {"build": 1.0}}, 1) == {}

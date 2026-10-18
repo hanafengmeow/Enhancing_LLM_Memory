@@ -20,7 +20,7 @@ The settings come from the experiment's grid (settings.py) or from an earlier ru
 settings it kept, kept_settings.json; or with ``grid.top_cells`` every eligible setting of its best cells,
 from its selection table); the vectors from the vectors runs by kind (settings.Directions); the
 papers from the split's parts and groups with limits (split/results.papers_of; their label-run group travels
-with them: the summary selects on the target papers only). Score rows go to shards (shards.py:
+with them: the summary selects on the known papers only). Score rows go to shards (shards.py:
 scores/<layer and position>.jsonl plus scores/index.json); the generate modes to one file. Resumable: a
 (paper, setting) already written is not run again (a torn last line is dropped and redone). At the end
 report.py writes the summaries, kept_settings.json, run.json and README.md. Output:
@@ -42,7 +42,7 @@ from ...common.shards import SHARD_FIELD, plain_name, shard_card, shard_of_name,
 from ...llm.chat import render_chat
 from ..evaluate.results import load_prereg
 from ..filter.results import is_measure_run, load_own_first_names
-from ..label.results import TARGET
+from ..label.results import KNOWN, with_new_group_settings
 from ..prepare.results import load_candidates
 from ..split.results import TEST, TUNE, papers_of, require_split, split_file
 from .generate import answer_rows, first_name_rows, rerun_budget
@@ -210,7 +210,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     check_experiment(experiment)
     scfg, cfg = steer_defaults(), load_config()
     grid = merge_grid(grid, layers, alphas, positions)
-    papers = dict(check_keys(papers, PAPERS_KEYS, "papers of the steer experiment"))
+    papers = with_new_group_settings({"papers": dict(check_keys(papers, PAPERS_KEYS, "papers of the steer experiment"))})["papers"]
     mode = mode or grid.get("mode") or scfg["mode"]
     if mode not in MODES:
         raise ConfigError(f"mode must be one of {MODES}, got {mode!r}")
@@ -243,8 +243,8 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     if not all_chosen:
         raise ConfigError(f"no paper in parts {parts} and groups {papers.get('groups')} of split {split_tag!r}")
     chosen = take_shard(all_chosen, shard)
-    if not any(p["group"] == TARGET for p in chosen):
-        print(f"[steer] WARNING: no target paper among the {len(chosen)} chosen: the summary (effects on targets) will be empty")
+    if not any(p["group"] == KNOWN for p in chosen):
+        print(f"[steer] WARNING: no known paper among the {len(chosen)} chosen: the summary (effects on known papers) will be empty")
     candidates = load_candidates() if mode == SCORE else None
     if mode == SCORE and not candidates:
         raise runs.UpstreamError("data/prepared/candidates.jsonl is empty: build the team items first")
@@ -260,13 +260,15 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
                      "from_run": from_run, "filter_run": filter_run, "grid": grid, "papers": papers, "parts": parts, "limit": limit,
                      SHARD_FIELD: shard_card(shard), "keep": rule, "defaults": scfg, "split_sha256": split_sha, "prereg": prereg_entry}
     if runs.is_finished(run_dir):                 # the same run again (a sharded run submitted again): nothing to do
-        diff = runs.settings_diff((runs.read_run_card(run_dir) or {}).get("settings") or {}, settings_card, IDENTITY_KEYS)
+        diff = runs.settings_diff(with_new_group_settings((runs.read_run_card(run_dir) or {}).get("settings") or {}),
+                                  settings_card, IDENTITY_KEYS)
         if diff:
             raise runs.RunConfigError(f"{runs.run_ref(run_dir)} is a complete run with other settings "
                                       f"({', '.join(diff)}): a finished run is never rewritten; use a new --tag.")
         print(f"[steer] {runs.run_ref(run_dir)} is already complete: nothing to do, not rewritten")
         return run_dir
-    runs.check_settings(run_dir, settings_card, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)   # the identity: once loaded
+    runs.check_settings(run_dir, settings_card, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change,
+                        recorded_as=with_new_group_settings)   # the identity: once loaded; old group names read as today's
     where = f"shard {shard[0]} of {shard[1]}: " if shard else ""
     print(f"[steer] mode {mode}: {where}{len(settings)} settings ({sum(not s.is_control for s in settings)} real) x {len(chosen)} papers "
           f"-> {len(settings) * len(chosen)} measurements, plus the baseline")
@@ -276,7 +278,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     if int(m.config.num_hidden_layers) != directions.n_layers:
         raise runs.UpstreamError(f"the vectors have {directions.n_layers} layers, the model {m.config.num_hidden_layers}")
     settings_card = {**settings_card, **model_identity(m, tokenizer)}
-    runs.check_settings(run_dir, settings_card)
+    runs.check_settings(run_dir, settings_card, recorded_as=with_new_group_settings)
     if not runs.read_run_card(run_dir):
         upstream_refs = [*directions.runs_used.values(), *([from_run] if from_run else []), *([filter_run] if filter_run else [])]
         runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings_card, status=runs.STARTED,

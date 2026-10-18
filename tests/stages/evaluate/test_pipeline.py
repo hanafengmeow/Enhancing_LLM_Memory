@@ -32,27 +32,27 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     groups, bins, papers, tests = load_groups(out), load_bins(out), load_papers(out), load_tests(out)
     assert tuple(groups.columns) == GROUP_TABLE_COLUMNS and tuple(bins.columns) == BIN_COLUMNS and tuple(tests.columns) == TEST_COLUMNS
     g = groups[(groups["variant"] == "all")].set_index(["setting_id", "group"])
-    assert set(groups["group"]) == {"all", "target", "guard", "control", "target:strong", "target:pass", "target:R0", "target:R1",
-                                    "target:full_name", "guard:full_name", "control:full_name"}      # every toy first author is a full name
-    assert g.loc[(toy.v.setting_id, "target:full_name"), "n"] == 8 and g.loc[(toy.v.setting_id, "target:full_name"), "info_strict"] == pytest.approx(7 / 8)
-    assert g.loc[(toy.v.setting_id, "target"), "n"] == 8 and g.loc[(toy.v.setting_id, "target"), "info"] == pytest.approx(7 / 8)
-    assert g.loc[(BASELINE, "target"), "info"] == 0 and g.loc[(BASELINE, "guard"), "info"] == 1.0
+    assert set(groups["group"]) == {"all", "known", "recalled", "unknown", "known:strong", "known:pass", "known:R0", "known:R1",
+                                    "known:full_name", "recalled:full_name", "unknown:full_name"}      # every toy first author is a full name
+    assert g.loc[(toy.v.setting_id, "known:full_name"), "n"] == 8 and g.loc[(toy.v.setting_id, "known:full_name"), "info_strict"] == pytest.approx(7 / 8)
+    assert g.loc[(toy.v.setting_id, "known"), "n"] == 8 and g.loc[(toy.v.setting_id, "known"), "info"] == pytest.approx(7 / 8)
+    assert g.loc[(BASELINE, "known"), "info"] == 0 and g.loc[(BASELINE, "recalled"), "info"] == 1.0
     assert g.loc[(toy.minus.setting_id, "all"), "refusal_share"] == 1.0
     no_leak = groups[groups["variant"] == "no_leak"].set_index(["setting_id", "group"])
-    assert no_leak.loc[(toy.v.setting_id, "control"), "n"] == 1                                      # p12 dropped
+    assert no_leak.loc[(toy.v.setting_id, "unknown"), "n"] == 1                                      # p12 dropped
     assert set(bins["bin"]) == {"0-2", "257-512"} and ":" not in "".join(bins["group"])
-    # the known effect: v raises info on targets; v beats both controls; 7 of 8 helped, none hurt; -v is tested only
+    # the known effect: v raises info on the known papers; v beats both controls; 7 of 8 helped, none hurt; -v is tested only
     # as v's sign control (the paired difference +v minus -v), never as a setting of its own
     main = tests[(tests["comparison"] == "baseline") & (tests["variant"] == "all") & (tests["metric"] == "info")].set_index(["setting_id", "group"])
-    row = main.loc[(toy.v.setting_id, "target")]
+    row = main.loc[(toy.v.setting_id, "known")]
     assert row["statistic"] == pytest.approx(7 / 8) and row["p"] < 0.05 and row["n"] == 8 and row["n_blocks"] == 8
     assert row["rank"] == 0 and row["n_controls"] == 2 and row["share_helped"] == pytest.approx(7 / 8) and row["share_hurt"] == 0
     assert row["cell"] == "L4-a0.1-p1gen" and (tests["cell"] == "L4-a0.1-p1gen").all()           # the controls are of v's cell
     card_line = runs.read_run_card(out)["one_line_result"]
     assert toy.v.setting_id in card_line and "the best +v setting" in card_line and "-minus" not in card_line   # no prereg setting: the best +v
     assert row["ci_low"] <= 7 / 8 <= row["ci_high"]
-    assert toy.minus.setting_id not in set(tests["setting_id"]) and main.loc[(toy.v.setting_id, "guard"), "statistic"] == 0
-    vs = tests[(tests["setting_id"] == toy.v.setting_id) & (tests["group"] == "target") & (tests["variant"] == "all") & (tests["metric"] == "info")]
+    assert toy.minus.setting_id not in set(tests["setting_id"]) and main.loc[(toy.v.setting_id, "recalled"), "statistic"] == 0
+    vs = tests[(tests["setting_id"] == toy.v.setting_id) & (tests["group"] == "known") & (tests["variant"] == "all") & (tests["metric"] == "info")]
     assert set(vs["comparison"]) == {"baseline", *[c.setting_id for c in toy.controls], toy.minus.setting_id}
     assert vs[vs["comparison"] != "baseline"]["rank"].isna().all() and (vs[vs["comparison"] != "baseline"]["statistic"] > 0).all()
     sign = vs[vs["comparison"] == toy.minus.setting_id].iloc[0]
@@ -61,14 +61,14 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     assert set(papers["setting_id"]) == {s["setting_id"] for s in toy.grid} and len(papers) == toy.n_steered * 5
     assert (out / "README.md").exists() and toy.v.setting_id in (out / "README.md").read_text(encoding="utf-8")
     assert not (out / PROXY_FILE).exists() and runs.read_run_card(out)["settings"]["proxy"] is None
-    # STE-F5 and F15: the target gain against the control gain, and the pooled result with the papers behind it
+    # STE-F5 and F15: the gain on the known papers against the gain on the unknown ones, and the pooled result with the papers behind it
     differences = load_differences(out)
     assert tuple(differences.columns) == DIFFERENCE_COLUMNS and set(differences["variant"]) == {"all", "no_leak"}
     sentences = " ".join(card["result_sentences"])
-    assert "target gain minus its control gain in info" in sentences and "over all papers -0.125" in sentences
-    assert "Pooled over every paper the run steered (no oracle): info" in sentences and "0 of the label run's 0 excluded papers" in sentences
-    assert card["pooled"]["runs"][str(toy.steer.resolve())]["groups"] == {"target": 8, "guard": 2, "control": 2}
-    assert "## Target gain minus control gain" in (out / "README.md").read_text(encoding="utf-8")
+    assert "gain on the known papers minus its gain on the unknown papers in info" in sentences and "over all papers -0.125" in sentences
+    assert "Pooled over every paper the run steered (no oracle): info" in sentences and "0 of the label run's 0 notsure papers" in sentences
+    assert card["pooled"]["runs"][str(toy.steer.resolve())]["groups"] == {"known": 8, "recalled": 2, "unknown": 2}
+    assert "## Known gain minus unknown gain" in (out / "README.md").read_text(encoding="utf-8")
     with pytest.raises(runs.RunConfigError, match="different settings"):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "eval", grid={**GRID, "n_null_teams": 2})
 
@@ -82,7 +82,7 @@ def test_proxy_check_against_the_score_run(toy):
     assert t["s2_effect"].to_dict() == pytest.approx(toy.s2)                                   # recomputed from the shards
     assert t["s2_z_cell"].to_dict() == pytest.approx(toy.z)                                    # the score run's z within the cell
     assert t["rank"].to_dict() == {toy.v.setting_id: 1, toy.minus.setting_id: 4, toy.controls[0].setting_id: 2, toy.controls[1].setting_id: 3}
-    assert t.loc[toy.v.setting_id, ["kind", "band"]].tolist() == ["real", "top"] and (t["n_papers"] == 8).all()   # the 8 test targets only
+    assert t.loc[toy.v.setting_id, ["kind", "band"]].tolist() == ["real", "top"] and (t["n_papers"] == 8).all()   # the 8 known test papers only
     assert t.loc[toy.v.setting_id, "d_info"] == pytest.approx(7 / 8) and t.loc[toy.minus.setting_id, "d_info"] == pytest.approx(0.0)
     assert t.loc[toy.minus.setting_id, "d_n_names"] < 0 and t["score_run"].unique().tolist() == [str(toy.score.resolve())]
     # v leads on z, on S2 and on delta Info, -v trails: a strong positive correlation, the top condition holds
@@ -99,7 +99,7 @@ def test_proxy_check_against_the_score_run(toy):
     assert "## Proxy check" in text and rule["line"] in text and "S2 is the selector" in text and "s2_z_cell" in text
     assert (out / PROXY_RULE_FILE).exists() and all(not (isinstance(v, float) and math.isnan(v)) for v in rule["spearman_z"].values())
     # z comes from the score run's kept settings: a score run whose kept effects are not the ones recomputed on this run's
-    # targets (other papers) is refused, and so is one that kept its settings by another metric than S2
+    # known papers (other papers) is refused, and so is one that kept its settings by another metric than S2
     kept = json.loads((toy.score / "kept_settings.json").read_text(encoding="utf-8"))
     other = {**kept, "settings": [{**s, "effect": s["effect"] + 0.25} for s in kept["settings"]]}
     (toy.score / "kept_settings.json").write_text(json.dumps(other), encoding="utf-8")
@@ -159,7 +159,7 @@ def test_the_tune_evaluation_refuses_a_todo_and_heads_with_a_named_setting(toy):
     # the other +v setting of the grid: a second real vector with a smaller effect, named by the prereg
     other = _add_second_setting(toy)
     filled = toy.dir / "prereg_filled.md"
-    filled.write_text(f"# prereg\n\n- Setting id: `{other}`\n- Test rule: info on targets, p < 0.05\n", encoding="utf-8")
+    filled.write_text(f"# prereg\n\n- Setting id: `{other}`\n- Test rule: info on known papers, p < 0.05\n", encoding="utf-8")
     out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", prereg=str(filled), run_dir=toy.dir / "e5", grid=GRID)
     card = runs.read_run_card(out)
     assert card["prereg"]["setting_id"] == other and card["prereg"]["sha256"] == sha256_file(filled)
@@ -177,7 +177,7 @@ def test_a_test_run_is_evaluated_only_against_its_pre_registered_setting(toy):
     must have tested that setting, and the headline is that setting even when another +v setting has a larger
     effect: picking the largest effect on test is selection on test. One test run per evaluation."""
     toy.use_split("toy_test", toy.split_df.assign(part=toy.split_df["part"].replace({"tune": "test"})))
-    other = _add_second_setting(toy)                      # effect 0, while v gains 7/8 on targets
+    other = _add_second_setting(toy)                      # effect 0, while v gains 7/8 on the known papers
     def run(prereg, name, steer=None):
         return pipeline.run_evaluate(steer or [str(toy.steer)], str(toy.label), split_tag="toy_test", prereg=prereg,
                                      run_dir=toy.dir / name, grid=GRID)
@@ -191,7 +191,7 @@ def test_a_test_run_is_evaluated_only_against_its_pre_registered_setting(toy):
         run(str(unknown), "t3")
     assert not any((toy.dir / n).exists() for n in ("t1", "t2", "t3"))
     filled = toy.dir / "prereg_other.md"
-    filled.write_text(f"- Setting id: `{other}`\n- Test rule: info on targets, p < 0.05\n", encoding="utf-8")
+    filled.write_text(f"- Setting id: `{other}`\n- Test rule: info on known papers, p < 0.05\n", encoding="utf-8")
     out = run(str(filled), "t4")
     card = runs.read_run_card(out)
     assert card["settings"]["test_run"] == str(toy.steer.resolve()) and card["prereg"]["setting_id"] == other
@@ -228,20 +228,20 @@ def test_steer_runs_of_another_split_or_label_run_are_refused(toy):
 
 def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(toy, monkeypatch):
     """A split made with --group-column group_tight: the vectors and steer stages read its groups, so evaluate
-    must too. Under the tightened rule the toy's 'pass' targets are uncertain (excluded: not in the split), the
-    'strong' ones stay targets with the tightened outcome. A paper the split leaves out because the label run
-    excluded it is reported as `excluded` (here the toy steer run answered them: the pooled result names them)."""
+    must too. Under the tightened rule the toy's 'pass' known papers are uncertain (notsure: not in the split), the
+    'strong' ones stay known with the tightened outcome. A paper the split leaves out because the label run
+    made it notsure is reported as `notsure` (here the toy steer run answered them: the pooled result names them)."""
     import pandas as pd
     from elm.stages.label.results import LABELS_FILE
     labels = pd.read_csv(toy.label / LABELS_FILE, dtype={"paper_id": str})
     tight = {"strong": "strong", "pass": "uncertain", "fail": "fail"}
     labels["mc_team_outcome_tight"] = labels["mc_team_outcome"].map(tight)
-    labels["group_tight"] = [("excluded" if o == "pass" else g) if g == "target" else g
+    labels["group_tight"] = [("notsure" if o == "pass" else g) if g == "known" else g
                              for g, o in zip(labels["group"], labels["mc_team_outcome"])]
     labels.to_csv(toy.label / LABELS_FILE, index=False)
     by_id = labels.set_index("paper_id")
     split_tight = toy.split_df.assign(group=toy.split_df["paper_id"].map(by_id["group_tight"]))
-    split_tight = split_tight[split_tight["group"] != "excluded"].reset_index(drop=True)
+    split_tight = split_tight[split_tight["group"] != "notsure"].reset_index(drop=True)
     card = {"name": "toy_tight", "group_column": "group_tight", "label_run": str(toy.label)}
     toy.use_split("toy_tight", split_tight, card)
     out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy_tight", run_dir=toy.dir / "eval_tight", grid=GRID)
@@ -249,15 +249,15 @@ def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(t
     papers = load_papers(out).drop_duplicates("paper_id").set_index("paper_id")
     in_split = dict(zip(split_tight["paper_id"], split_tight["group"]))
     for pid, row in papers.iterrows():
-        assert row["group"] == in_split.get(pid, "excluded"), pid      # the split's group, never the label's; else excluded
+        assert row["group"] == in_split.get(pid, "notsure"), pid      # the split's group, never the label's; else notsure
         assert row["mc_team_outcome"] == by_id.loc[pid, "mc_team_outcome_tight"]
-    assert papers.loc["p03", ["mc_team_outcome", "group"]].tolist() == ["uncertain", "excluded"]   # a plain target, tight: excluded
+    assert papers.loc["p03", ["mc_team_outcome", "group"]].tolist() == ["uncertain", "notsure"]   # a plain known paper, tight: notsure
     pooled = runs.read_run_card(out)["pooled"]
-    assert pooled["n_excluded_label_run"] == 5 and pooled["runs"][str(toy.steer.resolve())]["n_excluded_steered"] == 4   # p01: build
+    assert pooled["n_notsure_label_run"] == 5 and pooled["runs"][str(toy.steer.resolve())]["n_notsure_steered"] == 4   # p01: build
     g = load_groups(out)
     g = g[(g["variant"] == "all") & (g["setting_id"] == toy.v.setting_id)].set_index("group")
-    assert g.loc["target", "n"] == 4 and g.loc["target:strong", "n"] == 4 and "target:pass" not in g.index
-    assert g.loc["excluded", "n"] == 4 and g.loc["all", "n"] == 12                    # the pooled result counts them
+    assert g.loc["known", "n"] == 4 and g.loc["known:strong", "n"] == 4 and "known:pass" not in g.index
+    assert g.loc["notsure", "n"] == 4 and g.loc["all", "n"] == 12                    # the pooled result counts them
     # a split made from another label run is refused: its groups describe other labels
     monkeypatch.setattr(pipeline, "require_split", lambda name, *a, **k: (split_tight, {**card, "label_run": str(toy.dir / "label_other")}))
     with pytest.raises(runs.UpstreamError, match="was made from label run"):

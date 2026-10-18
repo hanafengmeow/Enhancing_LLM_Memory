@@ -24,7 +24,7 @@ from .conftest import POOL_N_BUILD  # noqa: E402
 
 N_LAYERS, HIDDEN = 3, 32
 # The toy split has three build papers of different classes: its false lists come from the team items.
-GRID = {"n_shuffled": 2, "n_typical_papers": 2, "n_states_controls": 5, "split_half_repeats": 2, "negatives": "measure_items"}
+GRID = {"n_shuffled": 2, "n_typical_papers": 2, "n_states_unknown": 5, "split_half_repeats": 2, "negatives": "measure_items"}
 POOL_GRID = {**GRID, "negatives": "build_pool"}
 
 
@@ -81,13 +81,13 @@ def test_run_vectors_writes_every_file(patched, toy_runs, five_papers, team_item
     assert list(recs) == [p["paper_id"] for p in five_papers[:3]] and (out / BUILD_FALSE_LISTS_FILE).exists()
     assert all(r["lists"] == team_items[0][pid]["options"][1:] for pid, r in recs.items())
     s = load_states(out)
-    assert s["groups"] == ["target", "control"] and s["pos"].shape == (2, N_LAYERS, HIDDEN) and (out / STATES_FILE).exists()
+    assert s["groups"] == ["known", "unknown"] and s["pos"].shape == (2, N_LAYERS, HIDDEN) and (out / STATES_FILE).exists()
     t = load_typical_norm(out)
     assert list(t["layer"]) == [0, 1, 2] and (t["n_papers"] == 2).all() and (t["typical_norm"] > 0).all()
     c = pd.read_csv(out / CHECKS_FILE)
     assert tuple(c.columns) == CHECK_COLUMNS and {"split_half", "separation", "cosine_aggregations", "cosine_top_bins",
                                                    "cosine_shuffled_real", "cosine_layers"} <= set(c["check"])
-    assert set(c[c["check"] == "separation"]["subset"]) == {"tune_target", "tune_control"}
+    assert set(c[c["check"] == "separation"]["subset"]) == {"tune_known", "tune_unknown"}
     after = c[(c["check"] == "cosine_shuffled_real") & (c["subset"] == "after")]
     assert len(after) == 2 * N_LAYERS and (after["value"].abs() < 1e-4).all()
     assert len(c[c["check"] == "cosine_layers"]) == 6 * (N_LAYERS - 1)
@@ -129,7 +129,7 @@ def test_build_false_lists_come_from_the_build_part_only(patched_pool, pool_runs
     c = module.contrast(tiny_model, tokenizer, build[0], items[build_ids[0]])              # the difference on the recorded lists
     assert torch.allclose(d["diff"][0].float(), (module.DIFF_SCALE * (c["pos"] - c["neg"])).to(torch.bfloat16).float())
     s = load_states(out)
-    assert s["paper_ids"] == [p["paper_id"] for p in held_out] and s["groups"] == ["target", "control"]
+    assert s["paper_ids"] == [p["paper_id"] for p in held_out] and s["groups"] == ["known", "unknown"]
     assert all(v["n_papers"] == POOL_N_BUILD for v in load_vectors(out))
     text = (out / "README.md").read_text(encoding="utf-8")
     assert BUILD_FALSE_LISTS_FILE in text and "leakage share" in text and "build part only" in card["one_line_result"]
@@ -145,11 +145,11 @@ def test_build_false_lists_come_from_the_build_part_only(patched_pool, pool_runs
 
 
 def test_dev_pool_tops_up_a_build_pool_that_runs_dry(patched_pool, tmp_dir, pool_papers, monkeypatch, capsys):
-    """Split ``pool3``: 3 build targets (a build pool of 2 sources each), 3 tune targets, 1 tune control and 1
-    test target. The third list of every build paper comes from a tune paper, never from the test paper; the
+    """Split ``pool3``: 3 known build papers (a build pool of 2 sources each), 3 known tune papers, 1 unknown tune paper and 1
+    known test paper. The third list of every build paper comes from a tune paper, never from the test paper; the
     run card counts the papers in the vectors, the lists per paper and the fallbacks; the progress line too."""
     from .conftest import POOL_MARGINS, POOL_OUTCOMES, _runs
-    parts = [("build", "target")] * 3 + [("tune", "target")] * 3 + [("tune", "control"), ("test", "target")]
+    parts = [("build", "known")] * 3 + [("tune", "known")] * 3 + [("tune", "unknown"), ("test", "known")]
     r = _runs(tmp_dir, monkeypatch, pool_papers, name="pool3", parts=parts, margins=POOL_MARGINS, outcomes=POOL_OUTCOMES)
     out = pipeline.run_vectors("c1", model="qwen3-0.6b", run_dir=str(r.dir / "pool3"), split_tag="pool3", grid=POOL_GRID)
     card = runs.read_run_card(out)

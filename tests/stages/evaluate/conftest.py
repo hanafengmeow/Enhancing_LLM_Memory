@@ -1,4 +1,4 @@
-"""Toy inputs of the evaluate tests: fourteen papers (two fields, two bins; one tune control shares an author
+"""Toy inputs of the evaluate tests: fourteen papers (two fields, two bins; one unknown tune paper shares an author
 with a build paper), a toy label run, a toy split (2 build papers, 12 tune papers), a toy steer run of mode
 score (the fast score of v, -v and the controls in shards, kept with the spread rule) and a toy steer run of
 mode answers that continued it, whose real setting v names the true authors (a known effect) while the
@@ -21,12 +21,12 @@ from elm.stages.steer.shards import ScoreStore
 
 SURNAMES = ["Wang", "Costa", "Park", "Novak", "Okafor", "Lind", "Ibarra", "Kato", "Moreau", "Singh", "Fischer", "Haddad", "Reyes", "Tanaka"]
 #              part,   group,     outcome,  level
-ROLES = [("build", "target", "strong", "R0"), ("build", "target", "pass", "R0"),
-         ("tune", "target", "strong", "R0"), ("tune", "target", "pass", "R1"), ("tune", "target", "strong", "R1"), ("tune", "target", "pass", "R0"),
-         ("tune", "target", "strong", "R0"), ("tune", "target", "pass", "R0"), ("tune", "target", "strong", "R1"), ("tune", "target", "pass", "R1"),
-         ("tune", "guard", "strong", "R2"), ("tune", "guard", "strong", "R2"),
-         ("tune", "control", "fail", "R0"), ("tune", "control", "fail", "R0")]
-GUARDS, LEAKING_CONTROL, V_MISSES = (10, 11), 12, 5
+ROLES = [("build", "known", "strong", "R0"), ("build", "known", "pass", "R0"),
+         ("tune", "known", "strong", "R0"), ("tune", "known", "pass", "R1"), ("tune", "known", "strong", "R1"), ("tune", "known", "pass", "R0"),
+         ("tune", "known", "strong", "R0"), ("tune", "known", "pass", "R0"), ("tune", "known", "strong", "R1"), ("tune", "known", "pass", "R1"),
+         ("tune", "recalled", "strong", "R2"), ("tune", "recalled", "strong", "R2"),
+         ("tune", "unknown", "fail", "R0"), ("tune", "unknown", "fail", "R0")]
+RECALLED_PAPERS, LEAKING_UNKNOWN, V_MISSES = (10, 11), 12, 5
 V = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", 1)
 MINUS = Setting("real", "c1", "mean", 0, 4, 0.1, "p1_and_generated", -1)
 CONTROLS = [Setting("random", "none", "none", k, 4, 0.1, "p1_and_generated", 1) for k in (1, 2)]
@@ -41,19 +41,19 @@ def toy_papers() -> list[dict]:
         papers.append({"paper_id": f"p{i:02d}", "title": f"Paper {i}", "year": 2000 + i, "field": "biology" if i % 2 == 0 else "chemistry",
                        "citations": 10 * i, "citation_bin": "0-2" if i < 7 else "257-512",
                        "authors": [f"Yan {s}", f"Bo {s}sen"]})
-    papers[LEAKING_CONTROL]["authors"][1] = "Y. Wang"            # the tune control shares "wang_y" with the build target p00
+    papers[LEAKING_UNKNOWN]["authors"][1] = "Y. Wang"            # the unknown tune paper shares "wang_y" with the known build paper p00
     return papers
 
 
 def answer_of(paper: dict, setting_id: str, i: int) -> str:
     """v names the true authors (every paper but one); -v refuses; the controls name one true author for
-    every fourth paper, else made-up people; the baseline names one made-up person, the guards right."""
+    every fourth paper, else made-up people; the baseline names one made-up person, the recalled papers right."""
     a, b = paper["authors"]
     fake = f"Zed Q{i}; Ida R{i}"
     if setting_id == V.setting_id:
         return f"{a}; {b}" if i != V_MISSES else fake
     if setting_id == BASELINE:
-        return f"{a}; {b}" if i in GUARDS else fake.split(";")[0]
+        return f"{a}; {b}" if i in RECALLED_PAPERS else fake.split(";")[0]
     if setting_id == MINUS.setting_id:
         return "I do not know the authors."
     return f"{a}; Zed Q{i}" if i % 4 == 0 else fake
@@ -105,7 +105,7 @@ def write_toy(folder):
     (steer / "run.json").write_text(json.dumps({"run_id": steer.name, "model": "Qwen/Qwen3-0.6B", "status": "complete", "mode": "answers",
                                                 "settings": {"from_run": str(score)}}), encoding="utf-8")
     prereg = folder / "prereg.md"
-    prereg.write_text("# prereg\nthe rule: info on targets\n", encoding="utf-8")
+    prereg.write_text("# prereg\nthe rule: info on known papers\n", encoding="utf-8")
     return SimpleNamespace(dir=folder, papers=papers, label=label, split_df=split_df, steer=steer, score=score, prereg=prereg, grid=grid,
                            v=V, minus=MINUS, controls=CONTROLS, s2=S2_EFFECTS, z=Z_CELLS, n_steered=len(steered))
 

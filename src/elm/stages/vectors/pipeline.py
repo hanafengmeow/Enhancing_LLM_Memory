@@ -6,8 +6,8 @@
    be checked); the compared vectors runs, which must come from the same split (data.md: upstream runs
    agree with each other); the team items; the false lists of the build texts; the run folder (finished,
    other settings, other code, another process writing it: common/runs.check_settings).
-1. Per build paper (the targets of the build part: by default every one, or with ``papers.group_column:
-   group_tight`` only those that are targets under the tightened rule in the split's own label run (its column
+1. Per build paper (the known papers of the build part: by default every one, or with ``papers.group_column:
+   group_tight`` only those that are known under the tightened rule in the split's own label run (its column
    ``group_tight``: a subset, a = 4 and p_true >= 0.5 within a >= 3, so no paper changes part), and with
    ``papers.bins`` only those citation bins -- the vector sources of the steering pilot, user 2026-10-15; the pool
    of false lists stays the whole build part so every false list keeps its bin match), its false lists (negatives.py: drawn from a pool of
@@ -15,7 +15,7 @@
    taken from its team item) -> build_false_lists.jsonl, the leakage share of the build texts over the
    tune and test papers, and how many citation bins each false list lies from its paper's own bin.
 2. Per build paper, the method's difference (methods/, collected by diffs.py) -> diffs_<method>.pt
-   (bf16, resumable); per tune paper (targets and a sample of controls), its contrast states on the
+   (bf16, resumable); per tune paper (every known one and a sample of unknown ones), its contrast states on the
    measure items' lists -> states_tune.pt.
 3. The aggregations mean, wmean (weights from the label run's margins), median, pca (aggregation.py)
    -> vectors_<aggregation>.pt, and n_shuffled label-shuffled controls, each with the component along
@@ -40,7 +40,8 @@ from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config, model_spec
 from ...common.files import sha256_file, spaced_indexes, write_jsonl
-from ..label.results import CONTROL, GROUP_COLUMN, GROUP_COLUMNS, STRONG, TARGET, load_labels
+from ..label.results import (GROUP_COLUMN, GROUP_COLUMNS, KNOWN, STRONG, UNKNOWN, load_labels, old_column_names,
+                             with_new_group_keys, with_new_group_settings)
 from ..prepare.results import load_mc_team
 from ..split.results import ALL_BINS, BUILD, TEST, TUNE, papers_of, require_split, split_file
 from .assemble import assemble, vectors_of
@@ -54,35 +55,45 @@ from .results import BUILD_FALSE_LISTS_FILE, STAGE, TYPICAL_NORM_FILE, bins_labe
 
 # The keys a vectors experiment file may hold (common/config.check_keys; load_experiment checks only the global list).
 TOP_KEYS = ("description", "stage", "model", "tag", "split", "label_run", "vectors_runs", "papers", "grid")
-# papers: limit (a smoke test), bins (all, or a list of prepare.bins: the build targets of those bins only) and
-# group_column (group = the split's build targets, the default; group_tight = those that are targets under the label
-# run's tightened rule too).
+# papers: limit (a smoke test), bins (all, or a list of prepare.bins: the known build papers of those bins only) and
+# group_column (group = the split's known build papers, the default; group_tight = those that are known under the
+# label run's tightened rule too).
 PAPERS_KEYS = ("limit", "bins", "group_column")
 # base.yaml -> vectors: every setting of a vectors run; an experiment's ``grid`` may override any of them, nothing else.
+# A grid written before 2026-10-18 may name n_states_unknown by its old name n_states_controls (label/results.
+# old_column_names): it is read as today's name, so the experiment files of finished runs still load.
 VECTOR_KEYS = ("method", "negatives", "aggregations", "wmean_taus", "wmean_min_share", "n_shuffled", "n_typical_papers",
-               "n_states_controls", "split_half_repeats", "n_top_bins", "norms_batch_size")
+               "n_states_unknown", "split_half_repeats", "n_top_bins", "norms_batch_size")
 CHECKS_PENDING = "vectors and typical norm written; the checks and the README are pending (scripts/vectors/build.py --checks-only)"
 
 
 def check_experiment(experiment: str | Path | None) -> None:
     """The experiment file (if any) holds only keys this stage reads: TOP_KEYS at the top level, PAPERS_KEYS in
-    ``papers`` and VECTOR_KEYS in ``grid`` (ConfigError names the unknown keys)."""
-    check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "papers": PAPERS_KEYS, "grid": VECTOR_KEYS})
+    ``papers`` and VECTOR_KEYS in ``grid``, a key's old name included (ConfigError names the unknown keys)."""
+    check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "papers": PAPERS_KEYS,
+                                              "grid": (*VECTOR_KEYS, *old_column_names(VECTOR_KEYS))})
 
 
 def run_settings_of(grid: dict | None) -> dict:
-    """base.yaml -> vectors with the experiment's ``grid`` on top, both checked (VECTOR_KEYS)."""
+    """base.yaml -> vectors with the experiment's ``grid`` on top (an old key name read as today's), both checked
+    (VECTOR_KEYS)."""
     base = check_keys(load_config()["vectors"], VECTOR_KEYS, "config/base.yaml vectors")
-    vcfg = {**base, **check_keys(grid, VECTOR_KEYS, "grid of the vectors experiment")}
+    vcfg = {**base, **check_keys(with_new_group_keys(grid, VECTOR_KEYS), VECTOR_KEYS, "grid of the vectors experiment")}
     if vcfg["negatives"] not in NEGATIVES:
         raise ConfigError(f"vectors.negatives must be one of {NEGATIVES}, got {vcfg['negatives']!r}")
     return vcfg
 
 
+def recorded_settings(settings: dict) -> dict:
+    """A vectors run's stored settings with today's key names (``n_states_controls`` of a run before 2026-10-18 ->
+    ``n_states_unknown``), so a run continued after the rename is compared on what it means, not on its spelling."""
+    return with_new_group_settings(settings, VECTOR_KEYS)
+
+
 def build_selection(papers: dict | None, all_bins: list[str]) -> tuple[str, list[str] | None]:
-    """Which build targets a run builds from (the experiment's ``papers`` section, PAPERS_KEYS): the label column
-    (``group_column``: ``group`` = every build target of the split, the default; ``group_tight`` = those that are
-    targets under the tightened rule in the split's label run, ``tight_targets``) and the citation bins (``bins``:
+    """Which known build papers a run builds from (the experiment's ``papers`` section, PAPERS_KEYS): the label column
+    (``group_column``: ``group`` = every known build paper of the split, the default; ``group_tight`` = those that are
+    known under the tightened rule in the split's label run, ``tight_known``) and the citation bins (``bins``:
     "all" = None, or a list in the order of ``all_bins``, base.yaml prepare.bins; an unknown or repeated bin and an
     empty list are refused, ConfigError). Example: ``{"bins": ["3-4", "0-2"], "group_column": "group_tight"}`` ->
     ``("group_tight", ["0-2", "3-4"])``."""
@@ -102,17 +113,17 @@ def build_selection(papers: dict | None, all_bins: list[str]) -> tuple[str, list
     return group_column, [b for b in all_bins if b in bins]
 
 
-def tight_targets(label_run: str | Path, group_column: str) -> set[str] | None:
-    """The paper ids allowed as build targets under ``group_column``: None for ``group`` (every build target of the
-    split), else the papers whose value in that column of the label run (the split's own) is ``target``; a label run
-    without the column is refused (UpstreamError)."""
+def tight_known(label_run: str | Path, group_column: str) -> set[str] | None:
+    """The paper ids allowed as known build papers under ``group_column``: None for ``group`` (every known build paper
+    of the split), else the papers whose value in that column of the label run (the split's own) is ``known``; a label
+    run without the column is refused (UpstreamError)."""
     if group_column == GROUP_COLUMN:
         return None
     df = load_labels(label_run)
     if group_column not in df.columns:
         raise runs.UpstreamError(f"label run {runs.run_ref(label_run)} has no column {group_column!r} (its columns: "
                                  f"{list(df.columns)}): papers.group_column must be one of {GROUP_COLUMNS}")
-    return set(df.loc[df[group_column] == TARGET, "paper_id"])
+    return set(df.loc[df[group_column] == KNOWN, "paper_id"])
 
 
 def same_run(a: str | Path, b: str | Path) -> bool:
@@ -157,7 +168,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
     run (the default); ``compare_runs``: other vectors runs of the same split whose vectors are compared with
     this run's (cosines between methods); ``grid``: the experiment's grid, this run's values for base.yaml ->
     vectors; ``papers``: the experiment's papers section without its limit (``bins``, ``group_column``: which
-    build targets, build_selection). Everything that needs no model is checked before the model is loaded, and
+    known build papers, build_selection). Everything that needs no model is checked before the model is loaded, and
     the model is loaded only for what is left to compute (``model_work``): a re-run whose differences, states
     and typical norm are stored loads none and goes straight to the vectors, the checks and the report
     (assemble.py). ``no_checks``: stop after the vectors and the typical norm with the run card at status
@@ -181,7 +192,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
         raise runs.UpstreamError(f"label run {label_run} is not the label run of split {split_tag!r} ({split_label}): the "
                                  "margins and the strong subset would describe other papers than the split's groups (data.md)")
     label_dir = upstream.check_upstream(split_label, spec["name"], smoke)
-    allowed = tight_targets(label_dir, group_column)          # None = every build target; else the tightened rule's
+    allowed = tight_known(label_dir, group_column)            # None = every known build paper; else the tightened rule's
     others = []
     for ref in compare_runs or []:
         other_dir = upstream.check_upstream(ref, spec["name"], smoke)
@@ -195,12 +206,12 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
 
     papers = load_candidate_papers()
     groups = sorted(split_df["group"].unique())
-    build = papers_of(split_df, [BUILD], [TARGET], limit, papers, bins=paper_bins, only=allowed)
+    build = papers_of(split_df, [BUILD], [KNOWN], limit, papers, bins=paper_bins, only=allowed)
     if not build:
-        raise runs.UpstreamError(f"no build target under column {group_column!r} in bins {bins_label(paper_bins)} of split "
+        raise runs.UpstreamError(f"no known build paper under column {group_column!r} in bins {bins_label(paper_bins)} of split "
                                  f"{split_tag!r}: nothing to build a vector from")
-    tune = (papers_of(split_df, [TUNE], [TARGET], limit, papers)
-            + papers_of(split_df, [TUNE], {CONTROL: int(vcfg["n_states_controls"])}, limit, papers))
+    tune = (papers_of(split_df, [TUNE], [KNOWN], limit, papers)
+            + papers_of(split_df, [TUNE], {UNKNOWN: int(vcfg["n_states_unknown"])}, limit, papers))
     pool = papers_of(split_df, [BUILD], groups, papers=papers)      # every build-part paper, every bin: the first sources
     tune_all = papers_of(split_df, [TUNE], groups, papers=papers)
     dev = pool + tune_all                                                        # the fallback pool: build + tune, never test
@@ -213,7 +224,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
     typical_papers = [build[i] for i in spaced_indexes(len(build), limit or int(vcfg["n_typical_papers"]))]
     origin = ("their team items" if negatives == MEASURE_ITEMS
               else f"a pool of {len(pool)} build papers, then {len(dev)} build + tune papers")
-    print(f"[vectors] method {method}: {len(build)} build targets (column {group_column}, bins {bins_label(paper_bins)}; "
+    print(f"[vectors] method {method}: {len(build)} known build papers (column {group_column}, bins {bins_label(paper_bins)}; "
           f"{len(build_items)} with false lists from {origin}); "
           f"lists per build paper: {', '.join(f'{k}: {v}' for k, v in per_paper.items())} ({n_dev} from the dev pool); "
           f"false lists per bin distance from their paper's bin: {distance['counts']}; "
@@ -228,7 +239,8 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
                 "split_sha256": split_sha, "position": module.POSITION, "seed": int(cfg["seed"]),
                 **{k: vcfg[k] for k in VECTOR_KEYS if k != "method"}}
     identity_keys = IDENTITY_KEYS                          # the settings only the loaded model can give
-    runs.check_settings(run_dir, settings, ignore=identity_keys, accept_code_change=accept_code_change)
+    runs.check_settings(run_dir, settings, ignore=identity_keys, accept_code_change=accept_code_change,
+                        recorded_as=recorded_settings)
     write_jsonl(run_dir / BUILD_FALSE_LISTS_FILE, records)
 
     left = model_work(run_dir, method, build, tune)
@@ -240,7 +252,7 @@ def run_vectors(method: str | None = None, model: str | None = None, tag: str | 
         print(f"loading {hf_id} ... (for the model: {', '.join(f'{k}: {v}' for k, v in left.items())})")
         m, tokenizer = load_model(hf_id)
         settings = {**settings, **model_identity(m, tokenizer)}
-        runs.check_settings(run_dir, settings)
+        runs.check_settings(run_dir, settings, recorded_as=recorded_settings)
         if not runs.read_run_card(run_dir):
             runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=hf_id, settings=settings, status=runs.STARTED,
                                 upstream_runs=[runs.run_ref(label_dir), *(compare_runs or [])], split_name=split_tag,

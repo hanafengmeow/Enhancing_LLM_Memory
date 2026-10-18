@@ -2,8 +2,8 @@
 reported by (``split_labels``: the group from the split, the multiple-choice outcome under the rule that
 made it), the papers that share an author key with a build paper (``leaking_papers``: the no_leak
 variant), the per-paper table (papers.csv), the metric means per condition and group (groups.csv) and per
-citation bin (bins.csv), the paired tests of every real +v setting (tests.csv), the effect on targets minus
-the effect on controls (target_minus_control.csv) and the papers behind the pooled result (``pooled_summary``,
+citation bin (bins.csv), the paired tests of every real +v setting (tests.csv), the effect on the known papers
+minus the effect on the unknown papers (known_minus_unknown.csv) and the papers behind the pooled result (``pooled_summary``,
 run.json); the statistics are stats.py's. Every column is named in results.py and explained in README.md.
 """
 
@@ -19,7 +19,7 @@ from ...authorship.names import author_keys
 from ...authorship.papers import bins_in_order
 from ...common import runs
 from ...common.config import ConfigError
-from ..label.results import CONTROL, EXCLUDED, GROUP_COLUMN, GROUP_COLUMNS, TARGET, TIGHT
+from ..label.results import GROUP_COLUMN, GROUP_COLUMNS, KNOWN, NOTSURE, TIGHT, UNKNOWN
 from ..split.results import BUILD
 from ..steer.results import BASELINE, CONTROL_KINDS, MINUS, PLUS, SETTING_KEYS, cell_name, own_controls, rank_among_controls
 from ..vectors.results import REAL
@@ -79,8 +79,8 @@ def split_labels(labels: pd.DataFrame, split_df: pd.DataFrame, group_column: str
     stages steered: ``group`` from split.csv (the vectors and steer stages read it there; for a split made
     with ``--group-column group_tight`` it is the tightened group), ``mc_team_outcome`` from the label column
     of the same rule (OUTCOME_COLUMNS), ``citation_bin`` and ``recall_level`` from the label run. A paper the
-    split leaves out because the label run excluded it under the split's rule (uncertain, a = 2) is
-    ``excluded``, so that, if a steer run ever answers it, the pooled result names it (plan v3 section 8); any
+    split leaves out because the label run made it notsure under the split's rule (uncertain, a = 2) is
+    ``notsure``, so that, if a steer run ever answers it, the pooled result names it (plan v3 section 8); any
     other paper absent from the split has no group."""
     if group_column not in OUTCOME_COLUMNS:
         raise ConfigError(f"the split's group_column must be one of {GROUP_COLUMNS}, got {group_column!r}")
@@ -93,7 +93,7 @@ def split_labels(labels: pd.DataFrame, split_df: pd.DataFrame, group_column: str
     out = labels[["paper_id", "citation_bin", "recall_level"]].copy()
     out["mc_team_outcome"] = labels[outcome].values
     out["group"] = out["paper_id"].map(dict(zip(split_df["paper_id"], split_df["group"])))
-    out.loc[out["group"].isna() & (labels[group_column] == EXCLUDED).values, "group"] = EXCLUDED
+    out.loc[out["group"].isna() & (labels[group_column] == NOTSURE).values, "group"] = NOTSURE
     return out[["paper_id", *REPORTED_LABELS]]
 
 
@@ -128,12 +128,12 @@ def paper_table(run: str, answers: pd.DataFrame, grid: list[dict], labels: pd.Da
 
 
 def group_labels(row) -> list[str]:
-    """The groups a paper counts in: every paper, its group, for a target also its outcome and recall
+    """The groups a paper counts in: every paper, its group, for a known paper also its outcome and recall
     level, and ``<group>:full_name`` when its first author is stored with a full first name (the papers
     on which the strict match, ``info_strict``, is meaningful)."""
     out = [GROUP_ALL, row["group"]]
-    if row["group"] == TARGET:
-        out += [f"{TARGET}:{row['mc_team_outcome']}", f"{TARGET}:{row['recall_level']}"]
+    if row["group"] == KNOWN:
+        out += [f"{KNOWN}:{row['mc_team_outcome']}", f"{KNOWN}:{row['recall_level']}"]
     if isinstance(row["group"], str) and row.get("first_author_full_name") == 1:
         out.append(f"{row['group']}:{FULL_NAME}")
     return [g for g in out if isinstance(g, str)]
@@ -218,21 +218,22 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
 
 def difference_table(papers: pd.DataFrame, variant: str, n_boot: int, seed: int, level: float,
                      cells: dict[str, str] | None = None) -> pd.DataFrame:
-    """target_minus_control.csv (DIFFERENCE_COLUMNS): for every real +v setting of every run and every metric, the
-    effect on the target papers minus the effect on the control papers (plan v3 section 8: a target gain must
-    exceed the control gain; the control group is the one the multiple choice did not predict to gain, so a push
+    """known_minus_unknown.csv (DIFFERENCE_COLUMNS): for every real +v setting of every run and every metric, the
+    effect on the known papers minus the effect on the unknown papers (plan v3 section 8: the gain on the known
+    papers must exceed the gain on the unknown ones -- the plan's "target gain above the control gain"; the unknown
+    group is the one the multiple choice did not predict to gain, so a push
     that only makes the model name more people, or favours famous papers, gains there too), with a percentile
     interval at ``level`` over author-block resamples (stats.group_difference). Three kinds of rows: over every
-    paper (``bin`` all); matched within citation bins (``bin`` all, ``bin_matched`` true: the controls weighted to
-    the targets' bins, so a difference made by fame cancels); and within each bin (the order of base.yaml
+    paper (``bin`` all); matched within citation bins (``bin`` all, ``bin_matched`` true: the unknown papers weighted
+    to the known papers' bins, so a difference made by fame cancels); and within each bin (the order of base.yaml
     prepare.bins, papers.bins_in_order)."""
     rows = []
     cells = cells or {}
     df = papers[~papers["leaks"]] if variant == NO_LEAK else papers
-    df = df[df["group"].isin([TARGET, CONTROL]) & (df["kind"] == REAL) & (pd.to_numeric(df["sign"], errors="coerce") == PLUS)]
+    df = df[df["group"].isin([KNOWN, UNKNOWN]) & (df["kind"] == REAL) & (pd.to_numeric(df["sign"], errors="coerce") == PLUS)]
     for (run, sid), part in df.groupby(["run", "setting_id"], sort=False):
         part = part.drop_duplicates("paper_id")
-        first = (part["group"] == TARGET).to_numpy()
+        first = (part["group"] == KNOWN).to_numpy()
         blocks, bins = part["block_id"].to_numpy(), part["citation_bin"].to_numpy(dtype=object)
         cases = [(BIN_ALL, False, slice(None), None), (BIN_ALL, True, slice(None), bins)]
         cases += [(b, False, bins == b, None) for b in bins_in_order(bins)]
@@ -242,21 +243,21 @@ def difference_table(papers: pd.DataFrame, variant: str, n_boot: int, seed: int,
                 r = group_difference(d[keep], first[keep], n_boot, seed, level, blocks=blocks[keep],
                                      strata=None if strata is None else strata[keep])
                 rows.append({"run": run, "setting_id": sid, "cell": cells.get(sid), "variant": variant, "metric": m, "bin": b,
-                             "bin_matched": matched, "n_target": r["n_first"], "n_control": r["n_other"], "n_blocks": r["n_blocks"],
-                             "effect_target": r["effect_first"], "effect_control": r["effect_other"], "difference": r["difference"],
+                             "bin_matched": matched, f"n_{KNOWN}": r["n_first"], f"n_{UNKNOWN}": r["n_other"], "n_blocks": r["n_blocks"],
+                             f"effect_{KNOWN}": r["effect_first"], f"effect_{UNKNOWN}": r["effect_other"], "difference": r["difference"],
                              "ci_low": r["ci_low"], "ci_high": r["ci_high"]})
     return pd.DataFrame(rows, columns=list(DIFFERENCE_COLUMNS))
 
 
-def pooled_summary(papers: pd.DataFrame, excluded: set[str]) -> dict:
+def pooled_summary(papers: pd.DataFrame, notsure: set[str]) -> dict:
     """The papers behind the pooled "push every paper, no oracle" result (plan v3 section 8: the group ``all`` of
     groups.csv and tests.csv, every paper a run steered, whatever its label): per steer run, the papers per group
-    and how many of the label run's excluded papers (``excluded``: uncertain under the split's rule, a = 2) it
-    steered; and how many excluded papers the label run holds. The split gives excluded papers no part, so no
+    and how many of the label run's notsure papers (``notsure``: uncertain under the split's rule, a = 2) it
+    steered; and how many notsure papers the label run holds. The split gives notsure papers no part, so no
     steer run steers them today: the run says so, instead of a pooled result that silently leaves them out."""
     by_run = {}
     for run, part in papers.drop_duplicates(["run", "paper_id"]).groupby("run", sort=False):
         groups = part["group"].fillna("none").value_counts()
         by_run[run] = {"n_papers": int(len(part)), "groups": {str(k): int(v) for k, v in groups.items()},
-                       "n_excluded_steered": int(part["paper_id"].isin(excluded).sum())}
-    return {"runs": by_run, "n_excluded_label_run": len(excluded)}
+                       f"n_{NOTSURE}_steered": int(part["paper_id"].isin(notsure).sum())}
+    return {"runs": by_run, f"n_{NOTSURE}_label_run": len(notsure)}

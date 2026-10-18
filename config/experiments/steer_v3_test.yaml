@@ -7,7 +7,7 @@
 # complete test run of the split exists; run.json records the file's sha256 and setting id (so does the evaluate run).
 description: >
   Test: the chosen setting (from the tune run's settings, named below), its -v, the baseline, 5 random and
-  5 shuffled controls, full answers on the test part of every group (targets, guards, controls). Run once.
+  5 shuffled controls, full answers on the test part of every group (known, recalled, unknown). Run once.
 stage: steer
 model: qwen3-32b
 tag: v3_test
@@ -17,7 +17,7 @@ from_run: steer/<tune run id>
 prereg: docs/discussions/caa/prereg.md      # the pre-registration: filled with the user after tuning, before this run
 papers:
   parts: [test]
-  groups: [target, guard, control]
+  groups: [known, recalled, unknown]
   limit: null
 grid:
   mode: answers

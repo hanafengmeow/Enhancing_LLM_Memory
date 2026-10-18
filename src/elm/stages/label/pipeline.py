@@ -45,7 +45,7 @@ def build_labels(open_rows: pd.DataFrame, mc_rows: pd.DataFrame, papers: pd.Data
                  mc_rows_b: pd.DataFrame | None = None, mc_rows_c: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
     """One row per paper that has an open answer, with the recall level, the multiple-choice summary
     of its team orders (a paper without exactly 4 distinct orders -- none at all included -- is
-    ``incomplete`` and excluded), the margins (NaN without a gap run), the outcome and group under
+    ``incomplete`` and, unless recalled, notsure), the margins (NaN without a gap run), the outcome and group under
     both rules (rules.apply_rules), and, from ``mc_rows_b`` (the team_b orders of the sampled papers), the
     outcome under the second draw and the agreement columns (second_draw.py; NaN for the other papers), and,
     from ``mc_rows_c`` (the coauthor orders), the coauthor outcome and the knows_full_list mark (coauthor.py).

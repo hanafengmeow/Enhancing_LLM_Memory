@@ -19,22 +19,22 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
     out = pipeline.make(toy.filter_run, gap_run=toy.gap_run, out_dir=toy.dir / "label_toy", papers=toy.papers)
     df = load_labels(out).set_index("paper_id")
     assert tuple(load_labels(out).columns) == LABEL_COLUMNS and len(df) == 24
-    assert df.loc["a01", ["recall_level", "mc_team_outcome", "group"]].tolist() == ["R0", "strong", "target"]
-    assert df.loc["a01", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["strong", "target"]
-    assert df.loc["b1", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", "excluded"]   # a = 3: tight says no
-    # incomplete multiple choice (3 orders, 2 orders, no order at all): no outcome, excluded; the R2 paper
-    # (d1) stays guard, since the open answer alone makes a guard
+    assert df.loc["a01", ["recall_level", "mc_team_outcome", "group"]].tolist() == ["R0", "strong", "known"]
+    assert df.loc["a01", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["strong", "known"]
+    assert df.loc["b1", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", "notsure"]   # a = 3: tight says no
+    # incomplete multiple choice (3 orders, 2 orders, no order at all): no outcome, notsure; the R2 paper
+    # (d1) stays recalled, since the open answer alone makes a recalled paper
     for pid in ("d2", "d3"):
-        assert df.loc[pid, ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", "excluded"] * 2
-    assert df.loc["d1", ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", "guard"] * 2
+        assert df.loc[pid, ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", "notsure"] * 2
+    assert df.loc["d1", ["mc_team_outcome", "group", "mc_team_outcome_tight", "group_tight"]].tolist() == ["incomplete", "recalled"] * 2
     assert df.loc["d1", "recall_level"] == "R2" and df.loc["d1", "mc_team_a"] == 3 and math.isnan(df.loc["d3", "mc_team_p_true"])
-    assert df.loc["a02", ["mc_team_a", "mc_team_outcome", "group"]].tolist() == [1, "fail", "control"]
-    assert df.loc["b1", ["recall_level", "mc_team_a", "mc_team_outcome", "group"]].tolist() == ["R1", 3, "pass", "target"]
-    assert df.loc["b2", ["recall_level", "group"]].tolist() == ["R2", "guard"]
-    assert df.loc["b3", ["mc_team_a", "mc_team_consistent_wrong", "group"]].tolist() == [2, False, "excluded"]
-    assert df.loc["b4", ["mc_team_a", "mc_team_mass_min", "group"]].tolist() == [2, 0.4, "excluded"]   # the mass rule
-    assert df.loc["b6", ["mc_team_consistent_wrong", "group"]].tolist() == [True, "control"]
-    assert df.loc["c2", "group"] == "target" and df.loc["c3", "group"] == "control" and df.loc["c1", "group"] == "guard"
+    assert df.loc["a02", ["mc_team_a", "mc_team_outcome", "group"]].tolist() == [1, "fail", "unknown"]
+    assert df.loc["b1", ["recall_level", "mc_team_a", "mc_team_outcome", "group"]].tolist() == ["R1", 3, "pass", "known"]
+    assert df.loc["b2", ["recall_level", "group"]].tolist() == ["R2", "recalled"]
+    assert df.loc["b3", ["mc_team_a", "mc_team_consistent_wrong", "group"]].tolist() == [2, False, "notsure"]
+    assert df.loc["b4", ["mc_team_a", "mc_team_mass_min", "group"]].tolist() == [2, 0.4, "notsure"]   # the mass rule
+    assert df.loc["b6", ["mc_team_consistent_wrong", "group"]].tolist() == [True, "unknown"]
+    assert df.loc["c2", "group"] == "known" and df.loc["c3", "group"] == "unknown" and df.loc["c1", "group"] == "recalled"
     # the open answer's scores and the first-name flags
     assert df.loc["b1", ["m", "h", "u", "fa1", "first_is_any_true"]].tolist() == [1, 2, 4, 1, 1]
     assert df.loc["a01", "first_is_any_true"] == 0 and math.isnan(df.loc["b2", "first_is_any_true"])
@@ -52,14 +52,14 @@ def test_make_labels_every_paper_and_writes_the_run(toy):
                                        "exceeded": False, "pass_rate_tight": pytest.approx(1 / 12), "exceeded_tight": False,
                                        "n_not_recalled": 12, "pass_rate_not_recalled": pytest.approx(1 / 12),
                                        "pass_rate_not_recalled_tight": pytest.approx(1 / 12)}
-    assert card["checks"]["known_positive"] == {"n_guard": 3, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
+    assert card["checks"]["known_positive"] == {"n_recalled": 3, "pass_rate": 1.0, "min_pass_rate": 0.9, "passed": True}
     assert card["checks"]["letter_mass"] == {"n_orders": 89, "low_mass_share": pytest.approx(1 / 89), "max_share": 0.1, "passed": True}
     assert card["checks"]["incomplete"] == {"n": 3} and card["checks_passed"] is True
     assert load_rules(out) == BASE_RULES
     for f in (LABELS_FILE, BINS_FILE, RULES_FILE, "run.json", "README.md"):
         assert (out / f).exists()
-    assert "guard" in card["one_line_result"] and "plain labels hold" in card["one_line_result"] and "checks passed" in card["one_line_result"]
-    assert set(df.index[df["group"] == "excluded"]) == {"b3", "b4", "d2", "d3"}            # d1 (R2, incomplete) is a guard
+    assert "recalled" in card["one_line_result"] and "plain labels hold" in card["one_line_result"] and "checks passed" in card["one_line_result"]
+    assert set(df.index[df["group"] == "notsure"]) == {"b3", "b4", "d2", "d3"}            # d1 (R2, incomplete) is recalled
     # the counts behind the outcome (LAB-M7): orders read, low-mass orders, completeness, ties, false lists
     assert df.loc["b4", ["mc_n_orders", "mc_n_low_mass", "mc_orders_complete", "mc_team_n_ties"]].tolist() == [4, 1, True, 0]
     assert df.loc["d2", ["mc_n_orders", "mc_orders_complete"]].tolist() == [2, False]
@@ -74,17 +74,17 @@ def test_second_draw_columns_pass_under_both_one_or_neither(toy):
     out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_b", papers=toy.papers, tag="b")
     df = load_labels(out).set_index("paper_id")
     cols = ["mc_team_b_a", "mc_team_b_p_true", "mc_team_b_outcome", "pass_agree", "strong_both", "group_both"]
-    # a01: strong under both -> both, strong_both, target stays; b1: pass, then fail -> one, excluded;
-    # c3: fail under both -> neither, control stays; b2: a recalled paper is guard whatever the draws say
-    assert df.loc["a01", cols].tolist() == [4, pytest.approx(0.75), "strong", "both", True, "target"]
-    assert df.loc["b1", cols].tolist() == [0, pytest.approx(0.1125), "fail", "one", False, "excluded"]
-    assert df.loc["c3", cols].tolist() == [0, pytest.approx(0.1125), "fail", "neither", False, "control"]
-    assert df.loc["b2", ["mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == ["fail", "one", "guard", "guard"]
-    # b3 (uncertain) and b6 (fail) pass only under the second draw: one, excluded; the first draw's group stays
-    assert df.loc["b3", ["mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == ["strong", "one", "excluded", "excluded"]
-    assert df.loc["b6", ["mc_team_b_a", "mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == [3, "pass", "one", "excluded", "control"]
+    # a01: strong under both -> both, strong_both, known stays; b1: pass, then fail -> one, notsure;
+    # c3: fail under both -> neither, unknown stays; b2: a recalled paper is recalled whatever the draws say
+    assert df.loc["a01", cols].tolist() == [4, pytest.approx(0.75), "strong", "both", True, "known"]
+    assert df.loc["b1", cols].tolist() == [0, pytest.approx(0.1125), "fail", "one", False, "notsure"]
+    assert df.loc["c3", cols].tolist() == [0, pytest.approx(0.1125), "fail", "neither", False, "unknown"]
+    assert df.loc["b2", ["mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == ["fail", "one", "recalled", "recalled"]
+    # b3 (uncertain) and b6 (fail) pass only under the second draw: one, notsure; the first draw's group stays
+    assert df.loc["b3", ["mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == ["strong", "one", "notsure", "notsure"]
+    assert df.loc["b6", ["mc_team_b_a", "mc_team_b_outcome", "pass_agree", "group_both", "group"]].tolist() == [3, "pass", "one", "notsure", "unknown"]
     # an incomplete second draw (c2) or first draw (d1): no comparison
-    assert df.loc["c2", ["mc_team_b_a", "mc_team_b_outcome", "group"]].tolist() == [3, "incomplete", "target"]
+    assert df.loc["c2", ["mc_team_b_a", "mc_team_b_outcome", "group"]].tolist() == [3, "incomplete", "known"]
     assert df.loc["c2", ["pass_agree", "strong_both", "group_both"]].isna().all()
     assert df.loc["d1", ["mc_team_b_outcome", "mc_team_outcome"]].tolist() == ["strong", "incomplete"]
     assert df.loc["d1", ["pass_agree", "strong_both", "group_both"]].isna().all()
@@ -116,9 +116,9 @@ def test_an_exceeded_floor_check_is_recorded_and_relabels_nobody(toy):
     df = load_labels(out).set_index("paper_id")
     card = runs.read_run_card(out)
     assert card["checks"]["floor"]["exceeded"] is True and card["checks_passed"] is True
-    assert df.loc["b1", ["mc_team_outcome", "group"]].tolist() == ["pass", "target"]              # the plain label stays
-    assert df.loc["b1", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", "excluded"]
-    assert df.loc["a01", "group"] == df.loc["a01", "group_tight"] == "target"
+    assert df.loc["b1", ["mc_team_outcome", "group"]].tolist() == ["pass", "known"]              # the plain label stays
+    assert df.loc["b1", ["mc_team_outcome_tight", "group_tight"]].tolist() == ["uncertain", "notsure"]
+    assert df.loc["a01", "group"] == df.loc["a01", "group_tight"] == "known"
     assert card["checks"]["floor"]["exceeded_tight"] is True                      # a01 passes the tightened rule too: 1 of 12
     assert "even the tightened labels exceed it (the split refuses both group columns" in card["one_line_result"]
     assert load_rules(out)["floor_max_pass_rate"] == 0.05 and "rule_applied" not in load_rules(out)
@@ -183,9 +183,9 @@ def test_an_answer_naming_true_authors_without_hr2_stops_the_labels(toy):
 
 def test_the_coauthor_mark_on_a_worked_example(toy):
     """The coauthor question asks the true list against three lists that each swap one co-author (plan v3 1.4).
-    Here its answers differ from the team kind's: a01 (target, team a = 4) wins 3 of its 4 coauthor orders: pass,
-    knows_full_list True (tightened: a = 3 is uncertain, so knows_full_list_tight False); c2 (target) wins 1: fail,
-    False; b6 (control) wins all 4: an outcome but no mark (only targets are marked); b1 (target) has no coauthor
+    Here its answers differ from the team kind's: a01 (known, team a = 4) wins 3 of its 4 coauthor orders: pass,
+    knows_full_list True (tightened: a = 3 is uncertain, so knows_full_list_tight False); c2 (known) wins 1: fail,
+    False; b6 (unknown) wins all 4: an outcome but no mark (only known papers are marked); b1 (known) has no coauthor
     item (a single author, say): no outcome, no mark. The mark never changes a group."""
     import json
     mc = [json.loads(line) for line in (toy.filter_run / "mc_results.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -198,13 +198,13 @@ def test_the_coauthor_mark_on_a_worked_example(toy):
     out = pipeline.make(filter_co, out_dir=toy.dir / "label_co", papers=toy.papers, tag="co")
     df = load_labels(out).set_index("paper_id")
     cols = ["group", "mc_coauthor_a", "mc_coauthor_outcome", "knows_full_list", "mc_coauthor_outcome_tight", "knows_full_list_tight"]
-    assert df.loc["a01", cols].tolist() == ["target", 3, "pass", True, "uncertain", False]
-    assert df.loc["c2", cols].tolist() == ["target", 1, "fail", False, "fail", False]
-    assert df.loc["b6", cols[:3]].tolist() == ["control", 4, "strong"] and pd.isna(df.loc["b6", "knows_full_list"])
-    assert df.loc["b1", "group"] == "target" and df.loc["b1", cols[1:]].isna().all()
+    assert df.loc["a01", cols].tolist() == ["known", 3, "pass", True, "uncertain", False]
+    assert df.loc["c2", cols].tolist() == ["known", 1, "fail", False, "fail", False]
+    assert df.loc["b6", cols[:3]].tolist() == ["unknown", 4, "strong"] and pd.isna(df.loc["b6", "knows_full_list"])
+    assert df.loc["b1", "group"] == "known" and df.loc["b1", cols[1:]].isna().all()
     assert df["group"].equals(plain["group"]) and df["group_tight"].equals(plain["group_tight"])     # never changes a group
     coauthor = runs.read_run_card(out)["checks"]["coauthor"]
-    assert (coauthor["n_coauthor_items"], coauthor["n_targets_judged"], coauthor["n_knows_full_list"]) == (3, 2, 1)
+    assert (coauthor["n_coauthor_items"], coauthor["n_known_judged"], coauthor["n_knows_full_list"]) == (3, 2, 1)
 
 
 def test_the_gap_run_must_come_from_the_same_filter_run(toy):
@@ -237,14 +237,14 @@ def test_gap_coverage_is_recorded_and_a_gap_run_covering_no_paper_stops(toy, cap
     assert not (toy.dir / "x").exists()
 
 
-def test_the_readme_counts_the_incomplete_papers_among_the_excluded_only(toy):
-    """3 papers are incomplete (d1, d2, d3) but d1 is R2, so a guard: of the 4 excluded (b3, b4, d2, d3), 2 lack a
+def test_the_readme_counts_the_incomplete_papers_among_the_notsure_only(toy):
+    """3 papers are incomplete (d1, d2, d3) but d1 is R2, so a recalled paper: of the 4 notsure (b3, b4, d2, d3), 2 lack a
     complete multiple choice."""
     out = pipeline.make(toy.filter_run, out_dir=toy.dir / "label_excl", papers=toy.papers)
     card = runs.read_run_card(out)
     assert card["checks"]["incomplete"] == {"n": 3}
-    assert "4 are excluded (2 of them without a complete multiple choice)" in card["result_sentences"][0]
-    assert "4 are excluded (2 of them" in (out / "README.md").read_text(encoding="utf-8")
+    assert "4 are notsure (2 of them without a complete multiple choice)" in card["result_sentences"][0]
+    assert "4 are notsure (2 of them" in (out / "README.md").read_text(encoding="utf-8")
 
 
 def test_the_letter_mass_of_the_team_b_and_coauthor_orders_is_reported_only(toy):

@@ -19,7 +19,7 @@ from elm.stages.steer.results import (FIRST_NAMES_FILE, GRID_FILE, KEPT_FILE, SC
 
 GRID = {"methods": ["c1"], "aggregations": ["mean"], "layers": [1, 2], "alphas": "multiples", "alpha_multiples": [1, 2],
         "n_random_controls": 1, "batch_size": 8}
-PAPERS = {"parts": ["tune", "build"], "groups": ["target", "guard", "control"]}
+PAPERS = {"parts": ["tune", "build"], "groups": ["known", "recalled", "unknown"]}
 NAME = "2026-10-16_qwen3-0.6b_x"
 
 
@@ -58,7 +58,7 @@ def test_two_shards_merged_equal_the_unsharded_run(patched, toy, five_papers, mo
     card, ref_card = runs.read_run_card(out), runs.read_run_card(ref)
     assert card["status"] == "complete" and card["shard"] is None and card["settings"]["shard"] is None
     assert card["shards"] == [runs.run_ref(shard_dir(out, k, 2)) for k in (1, 2)]
-    for key in ("n_papers", "n_target_papers", "n_papers_by_group", "n_settings", "n_settings_tried", "n_kept", "mode", "upstream_runs"):
+    for key in ("n_papers", "n_known_papers", "n_papers_by_group", "n_settings", "n_settings_tried", "n_kept", "mode", "upstream_runs"):
         assert card[key] == ref_card[key], key
     assert card["n_papers"] == 5 and card["n_settings"] == 8                        # 2 layers x 2 alphas x (real + random)
     assert (out / GRID_FILE).read_bytes() == (ref / GRID_FILE).read_bytes()
@@ -88,3 +88,20 @@ def test_the_shards_of_a_sharded_test_run_are_not_a_second_test(toy, tmp_dir, mo
     assert pipeline.finished_test_runs(toy.split_sha256, "2026-10-17_qwen3-0.6b_v3_test") == [f"steer/{own}.shard1of2", f"steer/{own}.shard2of2"]
     _steer_run(root / own, toy, parts=["test"])
     assert pipeline.finished_test_runs(toy.split_sha256, own) == [f"steer/{own}"]   # the merged test run itself counts
+
+
+def test_a_run_recorded_with_the_old_group_names_is_the_same_run(patched, toy):
+    """A run.json with the old ``papers.groups`` (before 2026-10-18: target / guard / control) is the same run as one
+    asked with today's names or with the old ones (an old experiment file): complete -> nothing to do; stopped ->
+    continued, not refused for "other settings"; other groups are still refused."""
+    out, old = toy.dir / "renamed", {"parts": PAPERS["parts"], "groups": ["target", "guard", "control"]}
+    steer(toy, "score", out)
+    runs.write_run_card(out, settings={**runs.read_run_card(out)["settings"], "papers": old})   # as recorded before the rename
+    for papers in (PAPERS, old):
+        assert pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(out), split_tag="toy", papers=papers,
+                                  grid={**GRID, "keep": {"metric": "margin_all", "top_settings": 1}}) == out   # nothing to do
+    runs.write_run_card(out, status="started")                              # stopped mid-way: continued with today's names
+    assert steer(toy, "score", out) == out and runs.read_run_card(out)["status"] == "complete"
+    with pytest.raises(runs.RunConfigError, match="papers"):
+        pipeline.run_steer("score", [str(toy.vectors)], model="qwen3-0.6b", run_dir=str(out), split_tag="toy",
+                           papers={"parts": PAPERS["parts"], "groups": ["known"]}, grid={**GRID, "keep": {"metric": "margin_all", "top_settings": 1}})

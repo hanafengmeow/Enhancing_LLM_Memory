@@ -1,5 +1,5 @@
 """What a vectors run (Step 2) leaves for the later stages: the vector files, manifest.csv (every vector
-with its kind, seed, the build targets it came from -- the split column and the citation bins -- and its
+with its kind, seed, the known build papers it came from -- the split column and the citation bins -- and its
 natural norm per layer), typical_norm.csv (the typical hidden-state norm per
 layer, the unit of the steer stage's alpha), checks.csv, states_tune.pt, build_false_lists.jsonl (the
 false lists of every build paper's texts and where they came from), and their loaders.
@@ -24,6 +24,7 @@ import pandas as pd
 
 from ...common.files import read_jsonl, temp_file_for
 from ...common.runs import resolve_run
+from ..label.results import new_group_name
 from ..split.results import ALL_BINS
 
 STAGE = "vectors"
@@ -113,7 +114,7 @@ def load_vectors(run: str | Path, kind: str | None = None) -> list[dict]:
 
 
 def bins_label(bins) -> str:
-    """How manifest.csv and run.json name the citation bins the build targets were taken from: ``all`` (None or
+    """How manifest.csv and run.json name the citation bins the known build papers were taken from: ``all`` (None or
     "all") or the bins joined with "," (``0-2,3-4``)."""
     return ALL_BINS if bins is None or (isinstance(bins, str) and bins.lower() == ALL_BINS) else ",".join(bins)
 
@@ -121,7 +122,7 @@ def bins_label(bins) -> str:
 def manifest_rows(file: str, method: str, kind: str, aggregation: str, seed: int, n_papers: int,
                   natural_norm, group_column: str, bins) -> list[dict]:
     """One manifest row per layer of one vector file (``natural_norm``: a ``[n_layers]`` tensor; ``group_column``
-    and ``bins``: which build targets the vector was built from, the split column and the citation bins, see
+    and ``bins``: which known build papers the vector was built from, the split column and the citation bins, see
     ``bins_label``)."""
     label = bins_label(bins)
     return [{"file": file, "method": method, "aggregation": aggregation, "kind": kind, "seed": int(seed),
@@ -159,11 +160,15 @@ def typical_norms(run: str | Path) -> dict[int, float]:
 
 
 def load_states(run: str | Path) -> dict:
-    """states_tune.pt: ``paper_ids``, ``groups``, ``pos`` and ``neg`` (bf16 ``[n, n_layers, d]``), ``position``."""
+    """states_tune.pt: ``paper_ids``, ``groups`` (today's names: a run before 2026-10-18 stores ``target`` /
+    ``control``, read as ``known`` / ``unknown``), ``pos`` and ``neg`` (bf16 ``[n, n_layers, d]``), ``position``."""
     import torch
 
     f = resolve_run(run) / STATES_FILE
-    return torch.load(f) if f.exists() else {}
+    data = torch.load(f) if f.exists() else {}
+    if "groups" in data:
+        data["groups"] = [new_group_name(g) for g in data["groups"]]
+    return data
 
 
 def load_build_false_lists(run: str | Path) -> dict[str, dict]:
