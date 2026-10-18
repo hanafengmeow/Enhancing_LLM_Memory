@@ -1,0 +1,99 @@
+"""The entry read from finished vectors runs (docs/discussions/analysis/README.md): E4, does the C1 direction point at
+"the answer is the true list" or at "the answer is the option the model itself picks"?
+
+On a target paper the two coincide (the model picks the true list), so the separation check of the vectors run cannot
+tell them apart. They differ on a control paper whose multiple choice chose the same false team in at least 3 of its
+4 orders (the label stage's ``mc_team_consistent_wrong``): there the true answer is one the model does not pick. For
+every tune paper with stored states (states_tune.pt: ``pos`` = the mean state at the answer letter over the texts
+whose letter is the true list, ``neg`` = over the texts whose letter is a false list, averaged over the paper's three
+false lists) the contrast (pos - neg) is projected on every stored vector (real and label-shuffled) at every layer.
+
+Worked example: a control paper that chose false team X in all 4 orders. If the vector means "true", its contrast
+lies along the vector as for a target, only weaker (separation above 0.5). If it means "what I pick", the contrast
+of the list X points the other way, and the paper's separation falls below the other controls' (at or under 0.5).
+The stored states average X with the two false lists the model did not pick, so a "what I pick" effect is diluted
+by them: a clear gap between the two control subsets is evidence for "what I pick"; no gap does not rule it out."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from ..vectors.results import REAL, load_states, load_vectors
+from .inputs import EntryResult, Inputs, SkipEntry
+from .results import entry_file
+
+TARGET_STATES, CONTROL_STATES = "target", "control"          # the split's groups as states_tune.pt stores them
+# The subsets of E4 (column ``subset``): the tune targets, and the tune controls split by consistent_wrong.
+TARGETS, CONTROL_PICKS_FALSE, CONTROL_OTHER = "target", "control_same_false_team", "control_other"
+
+
+def subsets(groups: list, consistent_wrong: list) -> dict[str, np.ndarray]:
+    """The row masks of the three subsets over the stored tune papers (in the states' order)."""
+    g = np.asarray(groups, dtype=object)
+    cw = np.asarray([v is True or str(v) == "True" for v in consistent_wrong])
+    return {TARGETS: g == TARGET_STATES, CONTROL_PICKS_FALSE: (g == CONTROL_STATES) & cw,
+            CONTROL_OTHER: (g == CONTROL_STATES) & ~cw}
+
+
+def bootstrap_interval(positive: np.ndarray, n_bootstrap: int, rng: np.random.Generator) -> tuple[float, float]:
+    """The 95% percentile interval of the share of True in ``positive`` over ``n_bootstrap`` resamples (NaN, NaN when
+    empty)."""
+    if len(positive) == 0:
+        return float("nan"), float("nan")
+    draws = rng.integers(0, len(positive), size=(n_bootstrap, len(positive)))
+    shares = positive[draws].mean(axis=1)
+    return float(np.percentile(shares, 2.5)), float(np.percentile(shares, 97.5))
+
+
+def run_rows(ref: str, states: dict, vectors: list[dict], masks: dict[str, np.ndarray], n_bootstrap: int,
+             rng: np.random.Generator) -> list[dict]:
+    """One row per vector, layer and subset of one vectors run: papers, separation (share with a positive
+    projection), its bootstrap interval and the mean projection."""
+    rows = []
+    n_layers = states["pos"].shape[1]
+    for L in range(n_layers):
+        contrast = (states["pos"][:, L].float() - states["neg"][:, L].float()).numpy()       # [n_papers, d]
+        for v in vectors:
+            proj = contrast @ v["vector"][L].numpy()
+            for name, m in masks.items():
+                x = proj[m]
+                low, high = bootstrap_interval(x > 0, n_bootstrap, rng)
+                rows.append({"vectors_run": ref, "vector": v["name"], "kind": v["kind"], "layer": L, "subset": name,
+                             "n": int(m.sum()), "separation": float((x > 0).mean()) if len(x) else float("nan"),
+                             "ci_low": low, "ci_high": high, "mean_projection": float(x.mean()) if len(x) else float("nan")})
+    return rows
+
+
+def e4(inp: Inputs) -> EntryResult:
+    """Per vectors run, vector, layer and subset (targets; controls that chose the same false team in >= 3 orders;
+    the other controls): the separation of the tune papers' stored contrasts along the vector, with a bootstrap
+    interval (base.yaml analysis.n_bootstrap, analysis.bootstrap_seed). The subsets use the split's groups as the
+    states store them and the label stage's consistent_wrong of the filter run. No examples (no answer text)."""
+    if not inp.vectors_runs:
+        raise SkipEntry("no vectors run named (vectors_runs)")
+    labels = inp.labels().set_index("paper_id")
+    rng = np.random.default_rng(int(inp.settings["bootstrap_seed"]))
+    rows, checks = [], {}
+    for ref in inp.vectors_runs:
+        states = load_states(ref)
+        if not states:
+            checks[ref] = "no states_tune.pt"
+            continue
+        ids = list(states["paper_ids"])
+        unknown = [p for p in ids if p not in labels.index]
+        if unknown:
+            raise SkipEntry(f"{ref}: {len(unknown)} tune papers of states_tune.pt have no label in the filter run "
+                            f"(e.g. {unknown[0]}): another filter run than the split's")
+        masks = subsets(states["groups"], labels.loc[ids, "mc_team_consistent_wrong"].tolist())
+        vectors = load_vectors(ref)
+        rows += run_rows(ref, states, vectors, masks, int(inp.settings["n_bootstrap"]), rng)
+        checks[ref] = {name: int(m.sum()) for name, m in masks.items()} | {"n_vectors": len(vectors),
+                                                                          "n_real": sum(v["kind"] == REAL for v in vectors)}
+        del states
+    if not rows:
+        raise SkipEntry(f"no vectors run has stored tune states: {checks}")
+    return EntryResult({entry_file("E4"): pd.DataFrame(rows)}, checks={"papers": checks})
+
+
+ENTRY_FUNCTIONS = {"E4": e4}

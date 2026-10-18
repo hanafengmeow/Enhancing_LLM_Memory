@@ -20,7 +20,9 @@
 #                during which a GPU would sit idle (Research Computing cancels idle GPU jobs, 2026-10-15). Logs:
 #                <name>_<jobid>.log and <name>_checks_<jobid>.log. Only scripts/vectors/build.py takes the flags
 #   --gpu G      h200 (default: --gres=gpu:h200:1, 143 GB) or a100 (--gres=gpu:a100:1 --constraint=a100@80g:
-#                an A100 with 80 GB, which Qwen3-32B also fits); the job log names it
+#                an A100 with 80 GB, which Qwen3-32B also fits); the job log names it. none: a CPU job on partition
+#                short, no GPU (ELM_GPU=none), for CPU work on files only the clone holds (e.g. an analysis of
+#                states_tune.pt); a GPU job never does CPU-only work (Research Computing cancels idle GPUs)
 #   --mem SIZE   RAM of the GPU job, sbatch --mem (e.g. 64G; default: job.sh's 48G). The checks job keeps 16G
 #   --name NAME  job name and log name (default: <stage>_<script>, e.g. filter_run_local)
 #   --mail       e-mail to $USER@northeastern.edu when the job ends or fails
@@ -42,7 +44,7 @@
 set -eo pipefail
 usage() { sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; }
 
-HOURS=8; CHAIN=1; SHARDS=0; CHECKS=0; GPU=h200; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1
+HOURS=8; CHAIN=1; SHARDS=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours) HOURS="$2"; shift 2 ;;
@@ -73,7 +75,9 @@ SCRIPT="$1"; shift
 case "$GPU" in
   h200) GPU_ARGS=(--gres=gpu:h200:1) ;;
   a100) GPU_ARGS=(--gres=gpu:a100:1 --constraint=a100@80g) ;;   # the 80 GB A100 only: the 40 GB one cannot hold Qwen3-32B
-  *) echo "submit.sh: --gpu must be h200 or a100, got $GPU" >&2; exit 2 ;;
+  none) GPU_ARGS=(); PARTITION=short
+        [ "$CHECKS" -eq 0 ] || { echo "submit.sh: --checks-job splits a GPU job from its CPU tail; with --gpu none there is no GPU job" >&2; exit 2; } ;;
+  *) echo "submit.sh: --gpu must be h200, a100 or none, got $GPU" >&2; exit 2 ;;
 esac
 for arg in "$@"; do
   case "$arg" in
@@ -145,7 +149,7 @@ RUN_DATE=$(date +%F)
 EXPORT="ALL,ELM_PROJECT=$PROJECT,ELM_JOBS=$ELM_JOBS,ELM_RUN_DATE=$RUN_DATE,ELM_COMMIT=$COMMIT,ELM_HEAD=$HEAD_COMMIT"
 COMMON=(--job-name="$NAME" --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS")
 [ "$MAIL" = 0 ] || COMMON+=(--mail-type=END,FAIL --mail-user="$USER@northeastern.edu")
-GPU_JOB=(--partition=gpu "${GPU_ARGS[@]}" --time="$HOURS:00:00")
+GPU_JOB=(--partition="$PARTITION" "${GPU_ARGS[@]}" --time="$HOURS:00:00")
 [ -z "$MEM" ] || GPU_JOB+=(--mem="$MEM")        # else job.sh's own #SBATCH --mem=48G
 GPU_JOB+=("${COMMON[@]}" --export="$EXPORT,ELM_GPU=$GPU")
 

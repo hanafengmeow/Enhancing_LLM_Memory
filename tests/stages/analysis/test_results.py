@@ -10,7 +10,7 @@ from elm.stages.analysis.results import (COLUMNS, ENTRIES, EXAMPLE_ENTRIES, POSI
 def test_one_file_per_entry():
     assert entry_file("A1") == "a1.csv" and entry_file("B4", POSITIONS) == "b4_positions.csv"
     assert set(COLUMNS) == set(ENTRIES) and len(WRITTEN_COLUMNS) == len(ENTRIES) + 1
-    assert EXAMPLE_ENTRIES == tuple(e for e in ENTRIES if not e.startswith("C"))
+    assert EXAMPLE_ENTRIES == tuple(e for e in ENTRIES if e[0] in "ABD")   # C and E entries show no answer text
 
 
 def test_loaders(tmp_dir):

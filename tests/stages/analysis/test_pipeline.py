@@ -15,10 +15,14 @@ from elm.stages.analysis.results import ENTRIES, EXAMPLES_FILE, entry_file, load
 from elm.stages.filter.results import MC_FILE, OPEN_FILE
 
 from .conftest import open_row, toy_files, toy_papers, write_run
+from .test_vector_states import vectors_run
 
 
-def _run(tmp_dir, files=None, compare=True, **kw):
+def _run(tmp_dir, files=None, compare=True, vectors=True, **kw):
     flt = write_run(tmp_dir / "filter", toy_files() if files is None else files)
+    if vectors:   # E4: a vectors run whose tune states are two toy targets and one toy control
+        kw.setdefault("vectors_runs", [str(vectors_run(tmp_dir / "vectors", ["p_near", "p_refuse", "p_dflt1"],
+                                                       ["target", "target", "control"], [1, 1, -1]))])
     cmp_ = write_run(tmp_dir / "compare", {OPEN_FILE: [{"paper_id": "p_refuse", "generated_text": "C. Wu; D. Park; E. Lee"}]},
                      model="qwen/qwen3-32b", mode=None) if compare else None
     kw.setdefault("run_dir", tmp_dir / "out")
@@ -34,8 +38,9 @@ def test_every_entry_is_written(tmp_dir):
     card = json.loads((out / "run.json").read_text())
     assert card["status"] == "complete" and card["partial"] is None and card["entries_done"] == list(ENTRIES)
     assert {"papers", "open", "mc", "noise", "compare_open"} <= set(card["inputs"])
+    assert any(k.startswith("states:") for k in card["inputs"])
     assert all(len(v["sha256"]) == 64 for v in card["inputs"].values())
-    assert len(card["upstream_runs"]) == 2 and card["checks"]["open_answers"]["n_rescore_mismatch"] == 0
+    assert len(card["upstream_runs"]) == 3 and card["checks"]["open_answers"]["n_rescore_mismatch"] == 0
     examples = (out / EXAMPLES_FILE).read_text()
     assert "## B3" in examples and "J. Smith (true: A. Smith)" in examples and "Title of p_near" in examples
     assert "## C1" not in examples                           # the C entries show no examples
@@ -44,9 +49,9 @@ def test_every_entry_is_written(tmp_dir):
 
 
 def test_missing_inputs_skip_entries_not_the_run(tmp_dir):
-    out = _run(tmp_dir, files=toy_files(noise=False, mc=False), compare=False)
+    out = _run(tmp_dir, files=toy_files(noise=False, mc=False), compare=False, vectors=False)
     skipped = load_skipped(out)
-    assert set(skipped) == {"A2", "C3", "D1", "D2", "D3", "D4"}
+    assert set(skipped) == {"A2", "C3", "D1", "D2", "D3", "D4", "E4"}
     assert "no compare_run named" in skipped["A2"] and "open_results_noise.jsonl" in skipped["C3"]
     assert "mc_results.jsonl" in skipped["D1"]
     assert load_entry(out, "A1") is not None and load_entry(out, "D1") is None
@@ -122,7 +127,7 @@ def test_entries_and_experiment_keys_are_checked(tmp_dir):
 def test_the_experiment_file_names_every_entry():
     from elm.common.config import load_experiment
     exp = load_experiment("config/experiments/analysis_v3_step1.yaml", "analysis")
-    assert exp["grid"]["entries"] == list(ENTRIES) and exp["grid"]["allow_partial"] is False
+    assert exp["grid"]["entries"] == [e for e in ENTRIES if e != "E4"] and exp["grid"]["allow_partial"] is False
     assert exp["filter_run"] == "filter/2026-10-15_qwen3-32b_v3-measure-a100" and exp["compare_run"] == "filter/2026-10-05_qwen3-32b_full"
 
 

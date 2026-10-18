@@ -37,6 +37,7 @@ QUESTIONS = {
     "D2": "Letter bias: how often each letter is chosen, and the accuracy per position of the true list.",
     "D3": "team vs team_b (the second draw of the false lists): agreement of pass / fail and kappa.",
     "D4": "The target group (pass and R0 or R1) per bin.",
+    "E4": "Does the C1 direction mean 'the true list' or 'the option the model picks'? Separation of the tune contrasts on targets, on controls that chose the same false team, and on the other controls.",
 }
 
 

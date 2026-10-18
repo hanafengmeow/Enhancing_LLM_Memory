@@ -1,0 +1,80 @@
+"""E4 (stages/analysis/vector_states.py): the tune contrasts projected on stored vectors, split into targets, controls
+that chose the same false team, and the other controls; the worked example of the module (a "what I pick" direction
+puts the consistent-wrong control below 0.5); the skips and the refusal of a tune paper without a label."""
+
+import json
+
+import numpy as np
+import pytest
+import torch
+
+from elm.stages.analysis import pipeline, vector_states
+from elm.stages.analysis.inputs import SkipEntry
+from elm.stages.analysis.results import entry_file
+from elm.stages.vectors.results import REAL, SHUFFLED, STATES_FILE, save_vector
+
+N_LAYERS, D = 2, 4
+
+
+def vectors_run(folder, ids, groups, signs, model="Qwen/Qwen3-32B", status="complete"):
+    """A vectors run folder: the real mean vector e0 and a shuffled vector e1 at every layer; each tune paper's
+    contrast pos - neg = sign * e0."""
+    folder.mkdir(parents=True)
+    e0, e1 = torch.zeros(N_LAYERS, D), torch.zeros(N_LAYERS, D)
+    e0[:, 0], e1[:, 1] = 1, 1
+    save_vector(folder, e0, torch.ones(N_LAYERS), "c1", REAL, "mean", 0, 3)
+    save_vector(folder, e1, torch.ones(N_LAYERS), "c1", SHUFFLED, "mean", 1, 3)
+    pos = torch.stack([s * e0 for s in signs]).to(torch.bfloat16)
+    torch.save({"paper_ids": ids, "groups": groups, "pos": pos, "neg": torch.zeros_like(pos), "position": "letter"},
+               folder / STATES_FILE)
+    (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "model": model, "status": status}))
+    return folder
+
+
+def test_subsets_read_the_stored_flag_as_text_or_bool():
+    m = vector_states.subsets(["target", "control", "control", "guard"], [False, "True", False, True])
+    assert m[vector_states.TARGETS].tolist() == [True, False, False, False]
+    assert m[vector_states.CONTROL_PICKS_FALSE].tolist() == [False, True, False, False]
+    assert m[vector_states.CONTROL_OTHER].tolist() == [False, False, True, False]
+
+
+def test_bootstrap_interval_of_a_constant_share_is_that_share():
+    rng = np.random.default_rng(0)
+    assert vector_states.bootstrap_interval(np.array([True] * 5), 100, rng) == (1.0, 1.0)
+    low, high = vector_states.bootstrap_interval(np.array([], dtype=bool), 100, rng)
+    assert np.isnan(low) and np.isnan(high)
+
+
+def test_e4_a_what_i_pick_direction_puts_the_consistent_wrong_control_below_half(toy_inputs, tmp_path):
+    """The toy targets p_near and p_refuse contrast along +e0; the toy control p_dflt1 (a = 1, the same false team
+    chosen in 3 orders: consistent_wrong) along -e0, as a "what I pick" direction predicts."""
+    run = vectors_run(tmp_path / "vec", ["p_near", "p_refuse", "p_dflt1"], ["target", "target", "control"], [1, 1, -1])
+    toy_inputs.vectors_runs = [str(run)]
+    assert bool(toy_inputs.labels().set_index("paper_id").loc["p_dflt1", "mc_team_consistent_wrong"])
+    t = vector_states.e4(toy_inputs).tables[entry_file("E4")]
+    real = t[(t["vector"] == "mean") & (t["layer"] == 1)].set_index("subset")
+    assert real.loc["target", "separation"] == 1.0 and real.loc["target", "n"] == 2
+    assert real.loc["control_same_false_team", "separation"] == 0.0
+    assert real.loc["control_same_false_team", "mean_projection"] == pytest.approx(-1.0)
+    assert real.loc["control_other", "n"] == 0 and np.isnan(real.loc["control_other", "separation"])
+    shuffled = t[(t["kind"] == SHUFFLED) & (t["subset"] == "target")]
+    assert (shuffled["separation"] == 0.0).all()                 # e1 is orthogonal: projection 0, not positive
+    assert len(t) == N_LAYERS * 2 * 3                            # layers x vectors x subsets
+
+
+def test_e4_skips_without_a_vectors_run_and_refuses_an_unlabelled_tune_paper(toy_inputs, tmp_path):
+    with pytest.raises(SkipEntry, match="no vectors run"):
+        vector_states.e4(toy_inputs)
+    run = vectors_run(tmp_path / "vec", ["p_near", "p_other"], ["target", "control"], [1, 1])
+    toy_inputs.vectors_runs = [str(run)]
+    with pytest.raises(SkipEntry, match="no label"):
+        vector_states.e4(toy_inputs)
+
+
+def test_check_vectors_runs_refuses_an_incomplete_run_and_another_model(tmp_path):
+    ok = vectors_run(tmp_path / "ok", ["p_near"], ["target"], [1])
+    running = vectors_run(tmp_path / "running", ["p_near"], ["target"], [1], status="running")
+    other = vectors_run(tmp_path / "other", ["p_near"], ["target"], [1], model="meta-llama/Llama-3-8B")
+    good, problems = pipeline.check_vectors_runs([str(ok), str(running), str(other)], "Qwen/Qwen3-32B")
+    assert len(good) == 1 and set(problems) == {str(running), str(other)}
+    assert "complete" in problems[str(running)] and "model" in problems[str(other)]

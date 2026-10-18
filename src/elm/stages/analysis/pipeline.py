@@ -23,15 +23,16 @@ from ...common.files import sha256_file
 from ..filter.results import (MC_FILE, NOISE_FILE, OPEN_FILE, is_measure_run, load_measure_mc, load_measure_open,
                               load_noise_rows, load_open_answers)
 from ..prepare.results import papers_file
-from . import mc, open_answers
+from ..vectors.results import STATES_FILE
+from . import mc, open_answers, vector_states
 from .inputs import COMPARE, MC, NOISE, OPEN, Inputs, SkipEntry, score_compare, score_open
 from .report import write_run
 from .results import ENTRIES, STAGE
 
-TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "grid")
+TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "vectors_runs", "grid")
 GRID_KEYS = ("entries", "allow_partial")
-SETTING_KEYS = ("n_examples", "top_names", "team_sizes")   # base.yaml -> analysis
-ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS}
+SETTING_KEYS = ("n_examples", "top_names", "team_sizes", "n_bootstrap", "bootstrap_seed")   # base.yaml -> analysis
+ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS, **vector_states.ENTRY_FUNCTIONS}
 
 
 def check_experiment(experiment: str | Path | None) -> None:
@@ -115,6 +116,24 @@ def check_compare_run(ref: str | None, model: str, papers_sha: str) -> tuple[Pat
     return run_dir, None
 
 
+def check_vectors_runs(refs, model: str) -> tuple[list[str], dict[str, str]]:
+    """(the references that can be read, {reference: why not}) of the vectors runs E4 reads: each complete
+    (common/upstream.check_upstream) and made with the filter run's model (run.json ``model``)."""
+    ok, problems = [], {}
+    for ref in refs or []:
+        try:
+            run_dir = upstream.check_upstream(ref, None)
+        except runs.UpstreamError as e:
+            problems[ref] = str(e)
+            continue
+        other = str((runs.read_run_card(run_dir) or {}).get("model") or "")
+        if other.lower() != model.lower():
+            problems[ref] = f"vectors run {ref} used the model {other!r}, the filter run {model!r}"
+            continue
+        ok.append(runs.run_ref(run_dir))
+    return ok, problems
+
+
 def load_inputs(filter_dir: Path, compare_dir: Path | None, compare_problem: str | None, papers: list[dict],
                 settings: dict) -> tuple[Inputs, dict]:
     """The Inputs of every entry, each input loaded through its owner (filter/results.py); an input that is
@@ -160,7 +179,7 @@ def load_inputs(filter_dir: Path, compare_dir: Path | None, compare_problem: str
 
 
 def run_analysis(filter_run: str | None = None, compare_run: str | None = None, entries=None,
-                 allow_partial: bool | None = None, tag: str | None = None, run_dir: str | Path | None = None,
+                 allow_partial: bool | None = None, vectors_runs: list[str] | None = None, tag: str | None = None, run_dir: str | Path | None = None,
                  experiment: str | Path | None = None, papers: list[dict] | None = None) -> Path:
     """The entry point of scripts/analysis/run.py: the entries asked (default all of ENTRIES) on ``filter_run`` (and
     ``compare_run`` for A2), written to data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another folder).
@@ -177,13 +196,16 @@ def run_analysis(filter_run: str | None = None, compare_run: str | None = None, 
     model = str(card.get("model") or "unknown-model")
     compare_dir, compare_problem = (check_compare_run(compare_run, model, papers_sha) if "A2" in entries
                                     else (None, "A2 not asked"))
+    vectors_ok, vectors_problems = check_vectors_runs(vectors_runs if "E4" in entries else [], model)
     filter_ref = runs.run_ref(filter_dir)
     settings = {"step": STAGE, "filter_run": filter_ref, "compare_run": runs.run_ref(compare_dir) if compare_dir else compare_run,
-                "entries": entries, "allow_partial": allow_partial, **settings_cfg, "papers_sha256": papers_sha}
+                "vectors_runs": list(vectors_runs or []), "entries": entries, "allow_partial": allow_partial, **settings_cfg, "papers_sha256": papers_sha}
     out = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model, tag or "full")
     runs.check_settings(out, settings)          # a finished run or other settings in the folder: refused before any table
 
     inp, counts = load_inputs(filter_dir, compare_dir, compare_problem, papers or load_candidate_papers(), settings_cfg)
+    inp.vectors_runs = vectors_ok
+    inp.missing.update({f"vectors run {ref}": why for ref, why in vectors_problems.items()})
     results, skipped = {}, {}
     for e in entries:
         try:
@@ -191,12 +213,13 @@ def run_analysis(filter_run: str | None = None, compare_run: str | None = None, 
         except SkipEntry as why:
             skipped[e] = str(why)
     files = {"papers": papers_file(), "open": filter_dir / OPEN_FILE, "mc": filter_dir / MC_FILE, "noise": filter_dir / NOISE_FILE,
-             **({"compare_open": compare_dir / OPEN_FILE} if compare_dir else {})}
+             **({"compare_open": compare_dir / OPEN_FILE} if compare_dir else {}),
+             **{f"states:{ref}": runs.resolve_run(ref) / STATES_FILE for ref in vectors_ok}}
     inputs = {k: runs.file_entry(f) for k, f in files.items() if f.exists()}
     n_open = 0 if inp.open is None else len(inp.open)
     partial_info = {"filter_status": card.get("status"), "n_papers": n_open} if partial else None
     write_run(out, inp, results, skipped, settings, model=model,
-              upstream_runs=[filter_ref, *([runs.run_ref(compare_dir)] if compare_dir else [])], inputs=inputs,
+              upstream_runs=[filter_ref, *([runs.run_ref(compare_dir)] if compare_dir else []), *vectors_ok], inputs=inputs,
               checks={"open_answers": counts, **{e: r.checks for e, r in results.items() if r.checks}},
               partial=partial_info, missing=inp.missing, experiment=experiment)
     print(f"[analysis] {len(results)} entries, {len(skipped)} skipped, {n_open} papers"

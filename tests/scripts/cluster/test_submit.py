@@ -121,7 +121,15 @@ def test_the_gpu_option_builds_the_sbatch_arguments(cluster):
     assert "--gres=gpu:h200:1 " in default.stdout and "ELM_GPU=h200" in default.stdout
     assert "constraint" not in default.stdout
     wrong = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "v100", STAGE, "complete", "0")
-    assert wrong.returncode == 2 and "h200 or a100" in wrong.stderr and cluster.calls() == []
+    assert wrong.returncode == 2 and "h200, a100 or none" in wrong.stderr and cluster.calls() == []
+
+
+def test_gpu_none_is_a_cpu_job_on_partition_short(cluster):
+    cpu = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "none", "--hours", "2", STAGE, "complete", "0")
+    assert cpu.returncode == 0, cpu.stdout + cpu.stderr
+    assert "--partition=short --time=2:00:00 " in cpu.stdout and "--gres" not in cpu.stdout and "ELM_GPU=none" in cpu.stdout
+    refused = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "none", "--checks-job", STAGE, "complete", "0")
+    assert refused.returncode == 2 and "no GPU job" in refused.stderr
 
 
 def test_shards_submit_n_gpu_jobs_at_once_and_a_dependent_merge_job(cluster):

@@ -13,8 +13,9 @@ from ...common.runs import read_run_card, resolve_run
 STAGE = "analysis"
 
 # The entries of the plan, in its order. A: what the model holds but cannot say; B: what it writes when it does not
-# know; C: data quality of Step 1; D: recognition (the multiple choice) and the groups.
-ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4")
+# know; C: data quality of Step 1; D: recognition (the multiple choice) and the groups; E: the steering vectors (E1-E3
+# are steering results concluded by hand; E4 reads finished vectors runs).
+ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4", "E4")
 EXAMPLE_ENTRIES = tuple(e for e in ENTRIES if e[0] in "ABD")   # the entries whose raw answers examples.md shows
 EXAMPLES_FILE = "examples.md"
 ALL = "all"            # the bin value of the row over every paper (the last row of a per-bin table)
@@ -51,6 +52,7 @@ COLUMNS = {
     "D2": ("kind", "letter", "n_orders", "n_chosen", "chosen_share", "mean_prob", "n_true_here", "accuracy_true_here"),
     "D3": ("bin", "n_second_draw", "n_compared", "n_both", "n_one", "n_neither", "pass_agree_rate", "pass_kappa",
            "strong_both_share"),
+    "E4": ("vectors_run", "vector", "kind", "layer", "subset", "n", "separation", "ci_low", "ci_high", "mean_projection"),
     "D4": (*PER_BIN, "n_target", "target_share", "n_target_r0", "n_target_r1", "n_control", "n_guard", "n_excluded",
            "n_target_tight", "target_share_tight"),
 }

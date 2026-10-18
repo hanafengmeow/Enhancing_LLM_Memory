@@ -24,6 +24,7 @@ entry of the plan, not here.
 | D2 | `d2.csv` | Letter bias: each letter's chosen share and mean probability, accuracy per position of the true list. | mc.py |
 | D3 | `d3.csv` | team vs team_b on the sampled papers: pass agreement and Cohen's kappa. | mc.py |
 | D4 | `d4.csv` | The target group (R0 or R1 and a pass) per bin, also under the tightened rule. | mc.py |
+| E4 | `e4.csv` | Per vectors run, vector, layer: the share of tune papers whose stored contrast lies along the vector, for targets, controls that chose the same false team in >= 3 orders, and the other controls ("true" or "what the model picks"?). | vector_states.py |
 
 `inputs.py` loads every input once (and records what is missing), `pipeline.py` checks the runs and calls the
 entries, `report.py` writes the files.
@@ -51,8 +52,9 @@ by the same panel (no finish reason: the old runs stored none), so A2 compares a
 |---|---|
 | A filter run of plan v3 (measure), by run id: `open_results.jsonl`, `mc_results.jsonl`, `open_results_noise.jsonl` | `stages/filter/results.py` (`load_measure_open`, `load_measure_mc`, `load_noise_rows`); checked: exists, `settings.mode` measure, `settings.papers_sha256` = today's papers file, complete (or `allow_partial`) |
 | The compare run (A2), by run id: its `open_results.jsonl` | `stages/filter/results.load_open_answers`; checked by `common/upstream.check_upstream` (complete, the same model), and its papers file |
+| Vectors runs (E4), by run id: `states_tune.pt` and `vectors_*.pt` | `stages/vectors/results.py` (`load_states`, `load_vectors`); checked by `common/upstream.check_upstream` (complete) and the filter run's model; `states_tune.pt` is not in git (about 1 GB): E4 runs where the clone holds it (the cluster, as a CPU job) |
 | `data/prepared/papers_9108.csv` | `authorship/papers.load_candidate_papers` (title, citation bin, field, true authors) |
-| `config/base.yaml` -> `analysis` | `n_examples`, `top_names`, `team_sizes` (every key required, no other); the label thresholds come from `label` through the label stage |
+| `config/base.yaml` -> `analysis` | `n_examples`, `top_names`, `team_sizes`, `n_bootstrap`, `bootstrap_seed` (every key required, no other); the label thresholds come from `label` through the label stage |
 
 ## Writes
 
@@ -108,6 +110,14 @@ the groups are the label stage's (`stages/label/README.md`).
 | `n_changed`, `changed_share` | c3.csv | Re-answered papers whose text differs from the first answer (compared again here). |
 | `n_level_changed`, `level_changed_share` | c3.csv | Re-answered papers whose recall level differs (both answers scored by today's panel). |
 | `n_flag_mismatch` | c3.csv | Rows whose stored `changed` disagrees with the text comparison (0 expected). |
+| `vectors_run` | e4.csv | The vectors run read (its reference). |
+| `vector` | e4.csv | The stored vector: an aggregation (`mean`, `median`, `pca`, ...) or a label-shuffled control (`shuffled<seed>`). |
+| `kind` | e4.csv | `real` (built from the labels) or `shuffled` (the null). |
+| `layer` | e4.csv | The layer of the state and of the vector (0-based). |
+| `subset` | e4.csv | `target` (tune targets), `control_same_false_team` (tune controls whose multiple choice chose the same false team in at least 3 orders: the label stage's `mc_team_consistent_wrong`), `control_other` (the other tune controls); the groups are the split's, as states_tune.pt stores them. |
+| `separation` | e4.csv | Share of the subset's papers whose contrast (pos - neg: the state at the answer letter when it names the true list, minus when it names a false list, averaged over the three false lists) has a positive dot product with the vector; 0.5 = chance. |
+| `ci_low`, `ci_high` | e4.csv | 95% percentile interval of `separation` over base.yaml `analysis.n_bootstrap` resamples of the subset's papers (seed `analysis.bootstrap_seed`). |
+| `mean_projection` | e4.csv | Mean dot product of the subset's contrasts with the vector (unit length). |
 | `n_complete` | d1.csv | Papers with all four team orders (the others are `incomplete`, no outcome). |
 | `n_pass`, `pass_share` | d1.csv | Papers passing (a >= 3 of 4 orders, label rule), and their share of `n_complete`. |
 | `n_strong`, `strong_share` | d1.csv | Papers with a = 4, and their share of `n_complete`. |
