@@ -85,5 +85,16 @@ wmean at 16x (+0.019); at 2x, where layer 24 was clearest, nothing (-0.004 to +0
 within -0.006 to +0.003; fewer names written as before; 7 of 24 above all controls. So layer 24's effect does not
 extend down to 20; layer 28 is the last neighbour to check. Over 66 cells: 49 of 264 (chance 44).
 
+### Look 11: 2026-10-19 18:40, 72 cells (+ layer 28)
+Run: analysis/2026-10-19_qwen3-32b_steer-partial-full2_knr-L28 (first look named by its layer).
+Layer 28, the other neighbour of 24: like layer 20, not layer 24's effect. Known M: at 2x the controls beat the
+vectors (vectors +0.009 to +0.014 per paper, controls +0.021, max +0.042); only at 8x are all 4 vectors above all
+controls (+0.030 to +0.037, controls at most +0.027); at 16x the answers break (M -0.007 to -0.014, +1.3 to +2.0
+names written). Info follows M (8x: +0.009 to +0.012, controls at most +0.007). Recalled papers lose true authors
+under every push, as at 24; unknown papers do not move. 4 of 24 vectors above all controls.
+So the clean 2x and 16x gaps of layer 24 appear at neither 20 nor 28; what the three layers share is a gap at 8x
+(all 4 vectors above all controls at 20 and 28, 2 of 4 at 24), small (+0.01 to +0.02 per paper over the best
+control). Over the 72 cells 53 of 288 above all controls (chance 48).
+
 The first submission of the steer run ended at 13:03-13:07 on 2026-10-19 (622-655 settings a shard; layer 28 not
-complete); the second submission is queued (docs/runs/gpu_log.md). Next look: `-L28`.
+complete); the second submission is queued (docs/runs/gpu_log.md). Next look: the H200 run's layer 26 (`steer-partial-full2_knr_h200-L26`).
