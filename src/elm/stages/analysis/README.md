@@ -3,8 +3,8 @@
 ## What it does
 
 Computes the entries of the analysis plan ([docs/discussions/analysis/README.md](../../../../docs/discussions/analysis/README.md),
-decided with the user on 2026-10-15) from one filter run of plan v3 (a measure run) and, for A2, a second filter run.
-Nothing is labelled or decided here: the recall level, the multiple-choice outcome and the groups are the label stage's
+decided with the user on 2026-10-15) from one filter run of plan v3 (a measure run) and, for A2, a second filter run;
+E5, a run of its own, from the shard folders of a steer run still being written (below). Nothing is labelled or decided here: the recall level, the multiple-choice outcome and the groups are the label stage's
 own rules, called through `stages/label/results.py` (`recall_levels`, `label_papers`, `pass_agreement`), and every
 answer is scored by the shared panel (`authorship/metrics/panel.py`). The conclusions are written by hand under each
 entry of the plan, not here.
@@ -25,9 +25,25 @@ entry of the plan, not here.
 | D3 | `d3.csv` | team vs team_b on the sampled papers: pass agreement and Cohen's kappa. | mc.py |
 | D4 | `d4.csv` | The known group (R0 or R1 and a pass) per bin, also under the tightened rule. | mc.py |
 | E4 | `e4.csv` | Per vectors run, vector, layer: the share of tune papers whose stored contrast lies along the vector, for known papers, unknown papers that chose the same false team in >= 3 orders, and the other unknown papers ("true" or "what the model picks"?). | vector_states.py |
+| E5 | `e5.csv`, `e5_settings.csv`, `e5_controls.csv` | A partial look at a steer run still being written (a run of its own, below): per finished setting the paired effect against the baseline (all papers and per group); per real vector of a finished cell its rank among the cell's own controls and among the controls of the same strength pooled over the finished layers within `pool_layers`; per finished cell the controls' effects (do they change with the layer?). | steer_partial.py |
 
 `inputs.py` loads every input once (and records what is missing), `pipeline.py` checks the runs and calls the
 entries, `report.py` writes the files.
+
+**E5, a partial look at a steer run.** E5 reads no filter run: `steer_run` (the plain id, `steer/<date>_<model>_<tag>`)
+and `shards` N name the N shard folders `<run id>.shard<K>of<N>/` of a steer run in answers mode that is still being
+written (common/shards.py). Each shard runs every setting on its share of the papers, the settings cell by cell (a cell
+= layer x strength x position: its real vectors, then its controls; the baseline first). A setting is **finished** when
+every shard holds a row for every paper of its share (the papers the steer run chose: its split, parts, groups and limit
+from run.json, `split/results.papers_of`, then `common/shards.take_shard`); one still being written in any shard is left
+out and counted (`partial.n_being_written`). A cell is finished when every setting of it in grid.json is; a cell with
+one control missing is not read. The effects are the steer stage's own (`steer/results.accumulate_effects`, paired per
+paper; a (paper, setting) written twice counts once; a NaN value leaves that paper out of that metric), the ranks too
+(`own_controls`, `rank_among_controls`). Worked example: at strength x1, layers 31-35 finished: the mean vector of
+layer 33 is ranked among the 5 controls of its cell (`rank_in_cell` 0: none reaches it, `p_cell` 1/6) and among the
+25 controls of layers 31-35 (`rank_pooled` 1, `p_pooled` 2/26); with only layer 32 finished near it (the run goes
+0, 32, 16, 48, 8, ... and fills in the neighbours late), its pooled controls are its cell's 5. A partial look, no
+conclusion: tune ranks the settings and test confirms them.
 
 **Missing inputs.** An entry whose input is missing (no multiple-choice rows yet, no noise file, a compare run that
 does not exist, is not complete, used another model or another papers file, a column the run did not write) is
@@ -55,6 +71,8 @@ by the same panel (no finish reason: the old runs stored none), so A2 compares a
 | Vectors runs (E4), by run id: `states_tune.pt` and `vectors_*.pt` | `stages/vectors/results.py` (`load_states`, `load_vectors`); checked by `common/upstream.check_upstream` (complete) and the filter run's model; `states_tune.pt` is not in git (about 1 GB): E4 runs where the clone holds it (the cluster, as a CPU job) |
 | `data/prepared/papers_9108.csv` | `authorship/papers.load_candidate_papers` (title, citation bin, field, true authors) |
 | `config/base.yaml` -> `analysis` | `n_examples`, `top_names`, `team_sizes`, `n_bootstrap`, `bootstrap_seed` (every key required, no other); the label thresholds come from `label` through the label stage |
+| E5: the N shard folders of a steer run, by its plain run id: `run.json`, `grid.json`, `answers.jsonl` (or `.gz` once a shard is complete) | `stages/steer/results.py` (`load_grid`, `iter_rows`: a torn last line, the one being written, is left out); checked: every shard exists, is shard K of N (`common/shards.shard_of_card`) of a steer run in answers mode, has the settings of shard 1 but the shard and the same grid.json (`common/shard_merge.check_identical`); its rows are only of papers of its share; the baseline is finished in every shard |
+| E5: the steer run's split (`data/splits/<name>/split.csv`) | `stages/split/results.py` (`load_split`, `papers_of`); refused unless its sha256 is the run's `split_sha256` |
 
 ## Writes
 
@@ -66,6 +84,15 @@ by the same panel (no finish reason: the old runs stored none), so A2 compares a
 | `examples.md` | For the A, B and D entries, `n_examples` papers evenly spaced through the papers that show what the entry counts: title, bin, true authors (as stored, and as the model sees them in a multiple-choice option: "initial. surname"), the model's raw answer, the panel's counts of it (parse class, M, H, U, HR2, Info) and the entry's note (e.g. the near-miss pairs, a and p(true)). |
 | `README.md` | Written by the code: the runs read, partial or not, the skipped entries and why, each entry's question and table, and every file written with each column's meaning (read from the Metrics table below, the one place they are defined). |
 | `run.json` | Settings (the runs, the entries, `allow_partial`, base.yaml `analysis`, the papers file's sha256), `upstream_runs`, `inputs` (every file read with its sha256), `entries_done`, `skipped`, `missing_inputs`, `partial` (null, or the filter run's status and the papers read), `checks` (`open_answers`: the rows read, those of no paper in the papers file, `n_rescore_mismatch`, the same three for the noise rows under `noise`; then each entry's counts). |
+
+An E5 run writes `e5.csv`, `e5_settings.csv`, `e5_controls.csv`, a short `README.md` (the shards read, that it is a
+partial look with no conclusion, the papers per group, the finished cells per position and strength, how many controls
+were pooled, every column) and `run.json`: settings `steer_run`, `shards`, `entries` [E5], `metrics`, `pool_layers`;
+`upstream_runs` = the shard folders; `inputs` = the split and each shard's grid.json with their sha256 (the growing
+answers files have no fixed sha256: their rows read are in `partial`); `partial` = per shard its status, rows read and
+repeated (paper, setting) pairs, `n_settings` (the baseline included), `n_finished`, `n_being_written` (rows in some
+shard, not finished), `n_not_started`, `n_cells`, `n_cells_finished`, `finished_cells` (layer, strength, position, in the
+run's order), `n_papers`, `n_papers_by_group`, `split`; `checks.E5` = rows read, repeated, baseline papers.
 
 ## Metrics
 
@@ -118,6 +145,28 @@ the groups are the label stage's (`stages/label/README.md`).
 | `separation` | e4.csv | Share of the subset's papers whose contrast (pos - neg: the state at the answer letter when it names the true list, minus when it names a false list, averaged over the three false lists) has a positive dot product with the vector; 0.5 = chance. |
 | `ci_low`, `ci_high` | e4.csv | 95% percentile interval of `separation` over base.yaml `analysis.n_bootstrap` resamples of the subset's papers (seed `analysis.bootstrap_seed`). |
 | `mean_projection` | e4.csv | Mean dot product of the subset's contrasts with the vector (unit length). |
+| `group` | e5.csv, e5_settings.csv, e5_controls.csv | The papers of the row: `all` (every paper the steer run answers), or one paper group of the steer run's split (`known`, `notsure`, `recalled`, `unknown`). |
+| `metric` | e5.csv, e5_settings.csv, e5_controls.csv | The panel's measure of an answer that the row's numbers are about (experiment `grid.metrics`; shared metrics README): `info` (share of the true authors named), `m` (true authors named), `h` (made-up names), `n_names` (names written). |
+| `setting_id` | e5.csv, e5_settings.csv | The steer setting (its grid.json), e.g. `real-c1-mean-L32-a0.06-p1gen-plus`; `baseline` = no push. |
+| `kind` | e5_settings.csv | What the setting pushes: `real` (a vector built from the labels), `random` (a random direction of the same norm, a control), `shuffled` (the vector built from shuffled labels, a control), `baseline` (no push). |
+| `method`, `aggregation` | e5.csv, e5_settings.csv | The vector's method (`c1`) and how the per-paper differences were averaged (`mean`, `wmean`, `median`, `pca`); `none` for a random direction and the baseline. |
+| `seed` | e5_settings.csv | A control's seed (random directions 1-4; a shuffled vector, its shuffle); 0 for a real vector and the baseline. |
+| `sign` | e5_settings.csv | 1 = the vector pushed as it is (+v), -1 = its opposite (-v); 0 for the baseline. Only +v real vectors are ranked. |
+| `layer` | e5.csv, e5_settings.csv, e5_controls.csv | The layer pushed (0-based; -1 for the baseline). |
+| `alpha` | e5.csv, e5_settings.csv, e5_controls.csv | The push as a fraction of the layer's typical hidden-state norm (grid.json); one strength has another alpha at each layer. |
+| `strength` | e5.csv, e5_settings.csv, e5_controls.csv | The push in multiples of the natural norm of the source's mean vector at the layer (1, 2, 4, 6, 8, 16), the same at every layer, so cells of one strength can be pooled; a run with explicit alphas: the alpha. Empty for the baseline. |
+| `position` | e5.csv, e5_settings.csv, e5_controls.csv | Where the push is added (`p1_and_generated`: the last prompt token and every generated token, as in CAA). |
+| `n` | e5.csv, e5_settings.csv | Papers of the group with the metric under the setting and under the baseline (the baseline's row: papers with the metric). A NaN value leaves its paper out. |
+| `mean` | e5_settings.csv | Mean of the metric under the setting over those papers. |
+| `effect` | e5.csv, e5_settings.csv | Mean over the papers of (metric under the setting - metric without a push), paired per paper; 0 for the baseline. E.g. 0.01 on `info`: on average 1 more true author named per 100 true authors. |
+| `rank_in_cell` | e5.csv | How many of the cell's own controls (its random directions and the label-shuffled vector of its method, steer `own_controls`) reach the vector's effect: 0 = it beats them all. |
+| `n_controls_in_cell` | e5.csv | The cell's own controls with an effect (5 in the design). |
+| `p_cell` | e5.csv | (rank_in_cell + 1) / (n_controls_in_cell + 1): 1/6 when the vector beats all 5, the smallest possible. |
+| `rank_pooled`, `n_controls_pooled`, `p_pooled` | e5.csv | The same against the own controls of the same strength and position in every finished cell whose layer is within `pool_layers` of the vector's (its cell included): 25 controls once the 5 layers are finished, fewer before; `p_pooled` 1/26 when it beats all 25. |
+| `pooled_layers` | e5.csv | The finished layers whose controls were pooled, e.g. `30;31;32;33;34` (only `32` while its neighbours are still to come). |
+| `n_controls` | e5_controls.csv | The cell's controls with an effect (random directions and label-shuffled vectors). |
+| `control_mean`, `control_sd`, `control_min`, `control_max` | e5_controls.csv | Their effects' mean, standard deviation (NaN with fewer than 2), smallest and largest. Read along the layers at one strength: a drift with the layer means the controls should not be pooled there. |
+| `random_mean`, `shuffled_mean` | e5_controls.csv | The mean effect of the random directions alone, and of the label-shuffled vectors alone. |
 | `n_complete` | d1.csv | Papers with all four team orders (the others are `incomplete`, no outcome). |
 | `n_pass`, `pass_share` | d1.csv | Papers passing (a >= 3 of 4 orders, label rule), and their share of `n_complete`. |
 | `n_strong`, `strong_share` | d1.csv | Papers with a = 4, and their share of `n_complete`. |
@@ -149,6 +198,15 @@ CPU, laptop, a few minutes for 9,108 papers:
 .venv/bin/python scripts/analysis/run.py --filter-run filter/<run id> --entries A1 B3 --tag b3-only
 ```
 
-The experiment file (`stage: analysis`) may hold `description`, `tag`, `filter_run`, `compare_run` and `grid` with
-`entries` and `allow_partial`; any other key is refused. Flags override it. A finished run is never rewritten (a new
-`--tag`).
+E5 reads the steer run's rows, which are in the cluster's clone only while the run goes: a CPU job there (it reads every
+shard's answers three times, as streams: the settings finished, then the effects per group, then over all papers):
+
+```bash
+scripts/cluster/submit.sh --gpu none --hours 1 --mem 32G --name analysis-steer-partial scripts/analysis/run.py \
+    --exp config/experiments/analysis_steer_partial_full2_knr.yaml            # a second look the same day: add --tag <new tag>
+```
+
+The experiment file (`stage: analysis`) may hold `description`, `tag`, `filter_run`, `compare_run`, `vectors_runs`,
+`steer_run` and `grid` with `entries` and `allow_partial` (a filter run) or `entries` [E5], `shards`, `metrics` (panel
+metrics of steer/results.METRICS answers) and `pool_layers` (a steer run; all three required); any other key is refused.
+Flags (`--steer-run`, `--shards`) override it. A finished run is never rewritten (a new `--tag`).

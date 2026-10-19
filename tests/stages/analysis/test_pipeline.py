@@ -11,7 +11,7 @@ import pytest
 from elm.common.config import ConfigError
 from elm.common.runs import UpstreamError
 from elm.stages.analysis import pipeline
-from elm.stages.analysis.results import ENTRIES, EXAMPLES_FILE, entry_file, load_entry, load_skipped
+from elm.stages.analysis.results import EXAMPLES_FILE, FILTER_ENTRIES, entry_file, load_entry, load_skipped
 from elm.stages.filter.results import MC_FILE, OPEN_FILE
 
 from .conftest import open_row, toy_files, toy_papers, write_run
@@ -32,11 +32,11 @@ def _run(tmp_dir, files=None, compare=True, vectors=True, **kw):
 def test_every_entry_is_written(tmp_dir):
     out = _run(tmp_dir)
     assert load_skipped(out) == {}
-    for e in ENTRIES:
+    for e in FILTER_ENTRIES:
         assert load_entry(out, e) is not None, e
     assert (out / entry_file("B4", "positions")).exists()
     card = json.loads((out / "run.json").read_text())
-    assert card["status"] == "complete" and card["partial"] is None and card["entries_done"] == list(ENTRIES)
+    assert card["status"] == "complete" and card["partial"] is None and card["entries_done"] == list(FILTER_ENTRIES)
     assert {"papers", "open", "mc", "noise", "compare_open"} <= set(card["inputs"])
     assert any(k.startswith("states:") for k in card["inputs"])
     assert all(len(v["sha256"]) == 64 for v in card["inputs"].values())
@@ -127,7 +127,7 @@ def test_entries_and_experiment_keys_are_checked(tmp_dir):
 def test_the_experiment_file_names_every_entry():
     from elm.common.config import load_experiment
     exp = load_experiment("config/experiments/analysis_v3_step1.yaml", "analysis")
-    assert exp["grid"]["entries"] == [e for e in ENTRIES if e != "E4"] and exp["grid"]["allow_partial"] is False
+    assert exp["grid"]["entries"] == [e for e in FILTER_ENTRIES if e != "E4"] and exp["grid"]["allow_partial"] is False
     assert exp["filter_run"] == "filter/2026-10-15_qwen3-32b_v3-measure-a100" and exp["compare_run"] == "filter/2026-10-05_qwen3-32b_full"
 
 
@@ -152,7 +152,7 @@ def test_rows_of_unknown_papers_only_skip_the_open_entries(tmp_dir):
     files[OPEN_FILE] = [{**r, "paper_id": "not_a_paper_" + r["paper_id"]} for r in files[OPEN_FILE]]
     out = _run(tmp_dir, files=files, compare=False)
     skipped = load_skipped(out)
-    assert set(skipped) == set(ENTRIES) and "belongs to a paper" in skipped["A1"]
+    assert set(skipped) == set(FILTER_ENTRIES) and "belongs to a paper" in skipped["A1"]
     card = json.loads((out / "run.json").read_text())
     assert card["checks"]["open_answers"]["n_without_paper"] == 8 and "belongs to a paper" in card["missing_inputs"]["open answers"]
     assert "(no paper shows it)" not in (out / EXAMPLES_FILE).read_text()   # no entry: no example section at all
@@ -174,4 +174,16 @@ def test_the_table_columns_are_the_documented_ones(tmp_dir):
     from elm.stages.analysis.results import WRITTEN_COLUMNS
     out = _run(tmp_dir)
     for name, cols in WRITTEN_COLUMNS.items():
-        assert tuple(pd.read_csv(out / name).columns) == cols, name
+        if not name.startswith("e5"):                     # E5's files: a run of its own (test_steer_partial.py)
+            assert tuple(pd.read_csv(out / name).columns) == cols, name
+
+
+def test_e5_is_a_run_of_its_own(tmp_dir):
+    """E5 reads a steer run: asked next to a filter run, or its options without a steer run, it is refused."""
+    flt = write_run(tmp_dir / "filter", toy_files())
+    with pytest.raises(ConfigError, match="run of its own"):
+        pipeline.run_analysis(filter_run=str(flt), entries=["A1", "E5"], papers=toy_papers(), run_dir=tmp_dir / "o1")
+    with pytest.raises(ConfigError, match="shards"):
+        pipeline.run_analysis(filter_run=str(flt), shards=4, papers=toy_papers(), run_dir=tmp_dir / "o2")
+    with pytest.raises(ConfigError, match="filter_run"):
+        pipeline.run_analysis(filter_run=str(flt), steer_run="steer/x", shards=2, metrics=["m"], pool_layers=2, run_dir=tmp_dir / "o3")

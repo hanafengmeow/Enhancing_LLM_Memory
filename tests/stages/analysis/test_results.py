@@ -3,13 +3,15 @@ listed; the loaders give None for a skipped entry and the reasons from run.json.
 
 import json
 
-from elm.stages.analysis.results import (COLUMNS, ENTRIES, EXAMPLE_ENTRIES, POSITIONS, WRITTEN_COLUMNS, entry_file, load_entry,
-                                         load_skipped)
+from elm.stages.analysis.results import (COLUMNS, CONTROLS, ENTRIES, EXAMPLE_ENTRIES, FILTER_ENTRIES, POSITIONS, SETTINGS,
+                                         STEER_ENTRIES, WRITTEN_COLUMNS, entry_file, load_entry, load_skipped)
 
 
 def test_one_file_per_entry():
     assert entry_file("A1") == "a1.csv" and entry_file("B4", POSITIONS) == "b4_positions.csv"
-    assert set(COLUMNS) == set(ENTRIES) and len(WRITTEN_COLUMNS) == len(ENTRIES) + 1
+    assert set(COLUMNS) == set(ENTRIES) and len(WRITTEN_COLUMNS) == len(ENTRIES) + 3     # b4_positions, e5_settings, e5_controls
+    assert entry_file("E5", SETTINGS) == "e5_settings.csv" and entry_file("E5", CONTROLS) == "e5_controls.csv"
+    assert FILTER_ENTRIES + STEER_ENTRIES == ENTRIES
     assert EXAMPLE_ENTRIES == tuple(e for e in ENTRIES if e[0] in "ABD")   # C and E entries show no answer text
 
 

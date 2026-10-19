@@ -8,7 +8,12 @@ Refusals before anything is read (code.md, data.md): the experiment file's keys 
 papers file than data/prepared/ holds, or is not complete (unless ``allow_partial``: a first look at a run still
 being written; the README then says partial: N papers). Anything an entry needs that is missing (no multiple-choice rows yet,
 no noise file, no compare run, a compare run of another model or papers file) skips that entry with a note, never
-the run."""
+the run.
+
+E5 (steer_partial.py) is a run of its own: ``steer_run`` and ``shards`` name the N shard folders of a steer run still
+being written, and the run reads only them (no filter run); its refusals: a shard that has not started, is not shard K of
+N of an answers-mode steer run, or has other settings or another grid.json than shard 1; a split other than the run's;
+a baseline not finished in every shard."""
 
 from __future__ import annotations
 
@@ -18,19 +23,20 @@ import pandas as pd
 
 from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
-from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config
+from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config, runs_dir
 from ...common.files import sha256_file
 from ..filter.results import (MC_FILE, NOISE_FILE, OPEN_FILE, is_measure_run, load_measure_mc, load_measure_open,
                               load_noise_rows, load_open_answers)
 from ..prepare.results import papers_file
 from ..vectors.results import STATES_FILE
-from . import mc, open_answers, vector_states
+from . import mc, open_answers, steer_partial, vector_states
 from .inputs import COMPARE, MC, NOISE, OPEN, Inputs, SkipEntry, score_compare, score_open
-from .report import write_run
-from .results import ENTRIES, STAGE
+from .report import write_run, write_steer_partial_run
+from .results import ENTRIES, FILTER_ENTRIES, STAGE, STEER_ENTRIES
 
-TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "vectors_runs", "grid")
-GRID_KEYS = ("entries", "allow_partial")
+TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "vectors_runs", "steer_run", "grid")
+GRID_KEYS = ("entries", "allow_partial", "shards", "metrics", "pool_layers")
+STEER_OPTIONS = ("shards", "metrics", "pool_layers")      # E5's settings (grid.<key>): only with a steer run
 SETTING_KEYS = ("n_examples", "top_names", "team_sizes", "n_bootstrap", "bootstrap_seed")   # base.yaml -> analysis
 ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS, **vector_states.ENTRY_FUNCTIONS}
 
@@ -178,16 +184,53 @@ def load_inputs(filter_dir: Path, compare_dir: Path | None, compare_problem: str
     return inp, counts
 
 
+def run_steer_partial(steer_run: str, shards, metrics, pool_layers, entries=None, tag: str | None = None,
+                      run_dir: str | Path | None = None, experiment: str | Path | None = None, papers: list[dict] | None = None) -> Path:
+    """E5 on the ``shards`` shard folders of ``steer_run`` (steer/<date>_<model>_<tag>), every check before a row is
+    read; written to data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another folder; tag default steer-partial)."""
+    if entries is not None and check_entries(entries) != list(STEER_ENTRIES):
+        raise ConfigError(f"a steer run is read by {', '.join(STEER_ENTRIES)} alone, a run of its own; asked {list(entries)}")
+    n, metrics, pool_layers = steer_partial.check_options(shards, metrics, pool_layers)
+    dirs = steer_partial.shard_folders(steer_run, n)
+    cards = steer_partial.check_shard_cards(dirs)
+    model = str(cards[0].get("model") or "unknown-model")
+    settings = {"step": STAGE, "steer_run": runs.run_ref(runs.resolve_run(steer_run)), "shards": n, "entries": list(STEER_ENTRIES),
+                "metrics": metrics, "pool_layers": pool_layers}
+    out = Path(run_dir) if run_dir else runs_dir(STAGE) / runs.run_id(model, tag or "steer-partial")
+    runs.check_not_finished(out)                # refused before the rows are read; the folder is made after (no empty one left)
+    result, partial, files = steer_partial.steer_partial(dirs, cards, metrics, pool_layers, papers)
+    out.mkdir(parents=True, exist_ok=True)
+    runs.check_settings(out, settings)
+    write_steer_partial_run(out, result, settings, model=model, upstream_runs=[runs.run_ref(d) for d in dirs],
+                            inputs={k: runs.file_entry(f) for k, f in files.items()}, partial=partial, experiment=experiment)
+    print(f"[analysis] E5: {partial['n_finished']} of {partial['n_settings']} settings finished, {partial['n_cells_finished']} of "
+          f"{partial['n_cells']} cells -> {out}")
+    return out
+
+
 def run_analysis(filter_run: str | None = None, compare_run: str | None = None, entries=None,
                  allow_partial: bool | None = None, vectors_runs: list[str] | None = None, tag: str | None = None, run_dir: str | Path | None = None,
-                 experiment: str | Path | None = None, papers: list[dict] | None = None) -> Path:
-    """The entry point of scripts/analysis/run.py: the entries asked (default all of ENTRIES) on ``filter_run`` (and
-    ``compare_run`` for A2), written to data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another folder).
-    ``papers`` (tests only) replaces the content of data/prepared/papers_9108.csv; the filter run must still record
-    that file's sha256. A finished run under data/runs/ is never rewritten. Returns the run folder."""
+                 experiment: str | Path | None = None, papers: list[dict] | None = None, steer_run: str | None = None,
+                 shards=None, metrics=None, pool_layers=None) -> Path:
+    """The entry point of scripts/analysis/run.py: the entries asked (default all of FILTER_ENTRIES) on ``filter_run``
+    (and ``compare_run`` for A2), written to data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another folder);
+    with ``steer_run``, E5 alone (run_steer_partial). ``papers`` (tests only) replaces the content of
+    data/prepared/papers_9108.csv; the filter run must still record that file's sha256. A finished run under data/runs/
+    is never rewritten. Returns the run folder."""
     check_experiment(experiment)
+    if steer_run:
+        other = [k for k, v in (("filter_run", filter_run), ("compare_run", compare_run), ("vectors_runs", vectors_runs),
+                                ("allow_partial", allow_partial)) if v]
+        if other:
+            raise ConfigError(f"{', '.join(STEER_ENTRIES)} reads the steer run alone: {', '.join(other)} belong to a filter-run analysis")
+        return run_steer_partial(steer_run, shards, metrics, pool_layers, entries, tag, run_dir, experiment, papers)
+    given = [k for k, v in zip(STEER_OPTIONS, (shards, metrics, pool_layers)) if v is not None]
+    if given:
+        raise ConfigError(f"{', '.join(given)} belong to {', '.join(STEER_ENTRIES)}: name the steer run (--steer-run steer/<run id>)")
     settings_cfg = analysis_settings()
-    entries = check_entries(entries if entries is not None else ENTRIES)
+    entries = check_entries(entries if entries is not None else FILTER_ENTRIES)
+    if set(entries) & set(STEER_ENTRIES):
+        raise ConfigError(f"{', '.join(STEER_ENTRIES)} reads a steer run, as a run of its own: --steer-run steer/<run id> --shards N")
     allow_partial = bool(allow_partial)
     if not filter_run:
         raise ConfigError("name the filter run: --filter-run filter/<run id> (or filter_run: in the experiment file)")

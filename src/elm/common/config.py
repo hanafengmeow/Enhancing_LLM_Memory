@@ -40,8 +40,9 @@ MODELS_FILE = "models.yaml"
 EXPERIMENT_KEYS = ("description", "stage", "model", "tag", "backend", "split", "papers", "grid",
                    # plan v3 (2026-10-14): runs named by id, lists of vectors runs, continued screens
                    "filter_run", "label_run", "vectors_runs", "from_run", "steer_runs", "prereg",
-                   # the analysis stage (2026-10-15): a second filter run compared with filter_run
-                   "compare_run",
+                   # the analysis stage (2026-10-15): a second filter run compared with filter_run; (2026-10-18) the
+                   # steer run whose shard folders E5 reads while it is being written
+                   "compare_run", "steer_run",
                    # the vectors stage (2026-10-18): the vectors run whose differences a smaller paper combination reads
                    "diffs_run")
 

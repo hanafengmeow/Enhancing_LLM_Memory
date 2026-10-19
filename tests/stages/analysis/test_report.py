@@ -46,6 +46,11 @@ def test_the_run_readme_explains_every_column_from_the_stage_readme():
     lines = files_text({"A1": EntryResult({"a1.csv": pd.DataFrame({"bin": ["all"], "n": [3]})})})
     assert "`a1.csv`:" in lines and "| `named_share` | Share of papers with M >= 1 (at least one true author named). |" in lines
     assert "| `bin` | Citation bin, or `all` (every paper). |" in lines
+    # a column defined for several files is explained by the row that names the file (kind: d2.csv, e4.csv, e5_settings.csv)
+    from elm.stages.analysis.report import meaning_of
+    assert meaning_of("kind", "d2.csv").startswith("Multiple-choice kind")
+    assert meaning_of("kind", "e4.csv").startswith("`real`") and "`random`" in meaning_of("kind", "e5_settings.csv")
+    assert meaning_of("n", "a1.csv").startswith("Papers in the row") and meaning_of("n", "e5.csv").startswith("Papers of the group")
 
 
 def test_readme_says_partial_and_skipped():
