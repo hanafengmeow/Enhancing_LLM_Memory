@@ -5,9 +5,10 @@
 # real vector among its cell's 5 controls, and among the controls of the same strength pooled over the finished cells
 # whose layer is within pool_layers (2: 25 controls once the 5 layers are finished; docs/experiment_design.md step 5).
 # The rows are in the cluster's clone only (answers.jsonl of each shard, not in git while the run goes): run it there as
-# a CPU job; for a second look the same day give another tag (a finished analysis run is never rewritten):
+# a CPU job; every look gets its own tag, named by the layers it adds (docs/discussions/analysis/e5_steer_partial.md;
+# a finished analysis run is never rewritten):
 #   scripts/cluster/submit.sh --gpu none --hours 1 --mem 32G --name analysis-steer-partial scripts/analysis/run.py \
-#       --exp config/experiments/analysis_steer_partial_full2_knr.yaml [--tag steer-partial-full2_knr-2]
+#       --exp config/experiments/analysis_steer_partial_full2_knr.yaml --tag steer-partial-full2_knr-L28
 description: >
   E5 on steer/2026-10-18_qwen3-32b_full2_knr (4 shards, still running): per finished setting the paired effect on
   info, m, h and n_names against the baseline, over all tune papers and per group; per finished cell each real
