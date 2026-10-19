@@ -1,0 +1,20 @@
+# Analysis plan E5 (docs/discussions/analysis/README.md, e5_steer_partial.md) on the H200 steering run of known + notsure
+# + recalled (tag full2_knr_h200, config/experiments/steer_full_h200.yaml) while it is still being written, read from its
+# 4 shard folders data/runs/steer/2026-10-19_qwen3-32b_full2_knr_h200.shard<K>of4/. As the A100 run's E5
+# (analysis_steer_partial_full2_knr.yaml), but each cell is judged against its own 5 controls only: no pooling over
+# layers (pool_layers 0; user, 2026-10-19). A CPU job on the cluster; every look its own tag, named by the layers it adds:
+#   scripts/cluster/submit.sh --gpu none --hours 1 --mem 32G --name analysis-steer-partial scripts/analysis/run.py \
+#       --exp config/experiments/analysis_steer_partial_full2_knr_h200.yaml --tag steer-partial-full2_knr_h200-L26
+description: >
+  E5 on steer/2026-10-19_qwen3-32b_full2_knr_h200 (4 shards, still running): per finished setting the paired effect on
+  info, m, h and n_names against the run's own baseline, over all tune papers and per group; per finished cell each real
+  vector's rank among its own 5 controls; the controls' effect per layer at each strength. A partial look: no
+  conclusion (tune ranks, test confirms).
+stage: analysis
+tag: steer-partial-full2_knr_h200   # -> data/runs/analysis/<date>_qwen3-32b_steer-partial-full2_knr_h200/
+steer_run: steer/2026-10-19_qwen3-32b_full2_knr_h200
+grid:
+  entries: [E5]
+  shards: 4
+  metrics: [info, m, h, n_names]   # the panel's (steer/results.METRICS answers); the design's measure: M, Info, H, names
+  pool_layers: 0                   # each cell against its own controls only (user, 2026-10-19)
