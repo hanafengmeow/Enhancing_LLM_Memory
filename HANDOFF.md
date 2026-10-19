@@ -48,7 +48,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
   at layer 32, 4x-8x, random directions raise the true authors named on known papers as much as the vectors do.
   Layer 24 (2026-10-19, fifth look): the first layer where the vectors stand above their controls on known papers
   (M +0.03 to +0.04 per paper at 2x and 16x, controls at most +0.014 and +0.025; fewer names written, not more);
-  recalled papers lose names under every push. Not yet checked per paper or with the pooled controls.
+  recalled papers lose names under every push. Its neighbours 20 and 28 (2026-10-19) do not repeat the 2x and 16x
+  gaps; the three share only a small gap at 8x. Not yet checked per paper (docs/discussions/analysis/e5_steer_partial.md).
 - gap: the true list has the best log p of 20 candidates for 38.1% of papers, 17.0% in bin 0-2 to 88.5% in 4097+.
 - At layers 24+ every aggregation (but pca) and every source give one direction (cosine 0.99-1.00): experiment_design.md step 4.
 - Batching changes the text of 45.5% of greedy answers but M of only 2 of 400 (analysis C3): pushed and unpushed
