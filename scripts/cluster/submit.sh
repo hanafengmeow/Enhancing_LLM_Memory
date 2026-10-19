@@ -1,9 +1,16 @@
 #!/bin/bash
 # Submit a GPU job on Explorer (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
 #   scripts/cluster/submit.sh [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu h200|a100] [--mem SIZE]
+#                             [--partition gpu|gpu-short] [--run-date YYYY-MM-DD]
 #                             [--name NAME] [--after IDS] [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #
-#   --hours H    time limit of each job, whole hours from 1 to 8 (default 8, the maximum of partition gpu)
+#   --hours H    time limit of each job, whole hours from 1 to 8 (default 8, the maximum of partition gpu; gpu-short: 2)
+#   --partition P  gpu (default, up to 8 h) or gpu-short (up to 2 h; the same nodes, its QOS has priority 2000
+#                against gpu's 1000 and allows 2 running jobs and 2 GPUs per user, 8 submitted: sacctmgr, 2026-10-19),
+#                so a short job starts sooner
+#   --run-date D the run date the job writes under (ELM_RUN_DATE, the <date> of <date>_<model>_<tag>; default today):
+#                the date a run was started, to continue it on another day (a run folder is named by its first day,
+#                so the same command submitted the next day would start a new run: 2026-10-19)
 #   --chain N    a serial job array of N tasks (--array=1-N%1): each task starts when the one
 #                before ends and resumes the same run; waiting tasks are cancelled once the run is
 #                complete, or when a task fails with an error (job.sh)
@@ -55,14 +62,14 @@
 # (ELM_HEAD; its last code commit is ELM_COMMIT): job.sh makes a snapshot of it, ~/elm_jobs/<job id> (a git
 # worktree without data/), runs python there and writes the results into this clone's data/, so later pulls
 # never change a queued or running job. <script.py> is relative to the project root, e.g.
-# scripts/filter/run_local.py. Every job runs on partition gpu under the account $ELM_ACCOUNT (env.sh). All tasks
+# scripts/filter/run_local.py. Every GPU job runs on partition gpu (or --partition gpu-short) under the account $ELM_ACCOUNT (env.sh). All tasks
 # share the submission date as their run date, so they write into the same run folder. Logs:
 # ~/elm_logs/<name>_<jobid>.log (job arrays: <name>_<arrayid>_<task>.log).
 set -eo pipefail
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; }   # the comment lines above
 unset ELM_PACK      # only a packed job's --export sets it (below): a stray one in the login shell never reaches a job
 
-HOURS=8; CHAIN=1; SHARDS=0; PACK=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""
+HOURS=8; CHAIN=1; SHARDS=0; PACK=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours) HOURS="$2"; shift 2 ;;
@@ -76,6 +83,8 @@ while [ $# -gt 0 ]; do
     --mail) MAIL=1; shift ;;
     --no-sync) SYNC=0; shift ;;
     --after) AFTER="$2"; shift 2 ;;
+    --partition) PARTITION_ASKED="$2"; shift 2 ;;
+    --run-date) RUN_DATE="$2"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "submit.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
@@ -92,8 +101,16 @@ SCRIPT="$1"; shift
 [ "$PACK" -eq 0 ] || [ "$SHARDS" -ge 2 ] || { echo "submit.sh: --pack needs --shards N: it puts the N shards of a run into one job with N GPUs" >&2; exit 2; }
 GPUS=1; [ "$PACK" -eq 0 ] || GPUS=$SHARDS    # GPUs per job: one, or one per shard of a packed job
 [ -z "$MEM" ] || [[ "$MEM" =~ ^[0-9]+[KMGTkmgt]?$ ]] || { echo "submit.sh: --mem needs a size sbatch takes, such as 64G, got $MEM" >&2; exit 2; }
-# Over 8 hours Slurm accepts the job but keeps it pending for ever on partition gpu: refuse it here.
-[ "$HOURS" -le 8 ] || { echo "submit.sh: --hours $HOURS: partition gpu allows at most 8 hours per job; use --chain N for longer work" >&2; exit 2; }
+[ -z "$RUN_DATE" ] || [[ "$RUN_DATE" =~ ^20[0-9]{2}-[01][0-9]-[0-3][0-9]$ ]] || { echo "submit.sh: --run-date needs YYYY-MM-DD, got $RUN_DATE" >&2; exit 2; }
+case "${PARTITION_ASKED:-gpu}" in
+  gpu) MAX_HOURS=8 ;;
+  gpu-short) MAX_HOURS=2 ;;
+  *) echo "submit.sh: --partition must be gpu or gpu-short, got $PARTITION_ASKED" >&2; exit 2 ;;
+esac
+[ -z "$PARTITION_ASKED" ] || [ "$GPU" != none ] || { echo "submit.sh: --partition picks a GPU partition; --gpu none runs on partition short" >&2; exit 2; }
+[ -z "$PARTITION_ASKED" ] || PARTITION="$PARTITION_ASKED"
+# Over the partition's limit Slurm accepts the job but keeps it pending for ever: refuse it here.
+[ "$HOURS" -le "$MAX_HOURS" ] || { echo "submit.sh: --hours $HOURS: partition ${PARTITION_ASKED:-gpu} allows at most $MAX_HOURS hours per job; use --chain N for longer work" >&2; exit 2; }
 case "$GPU" in
   h200) GPU_ARGS=(--gres=gpu:h200:$GPUS) ;;
   a100) GPU_ARGS=(--gres=gpu:a100:$GPUS --constraint=a100@80g) ;;   # the 80 GB A100 only: the 40 GB one cannot hold Qwen3-32B
@@ -183,7 +200,7 @@ mkdir -p "$ELM_JOBS"
 
 # The job works in $ELM_JOBS, not in the clone (squeue's working folder): a sync then knows it is not a job of the
 # old kind that runs the clone's own code (common/git/publish.py our_jobs).
-RUN_DATE=$(date +%F)
+[ -n "$RUN_DATE" ] || RUN_DATE=$(date +%F)
 EXPORT="ALL,ELM_PROJECT=$PROJECT,ELM_JOBS=$ELM_JOBS,ELM_RUN_DATE=$RUN_DATE,ELM_COMMIT=$COMMIT,ELM_HEAD=$HEAD_COMMIT"
 COMMON=(--job-name="$NAME" --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS")
 [ "$MAIL" = 0 ] || COMMON+=(--mail-type=END,FAIL --mail-user="$USER@northeastern.edu")

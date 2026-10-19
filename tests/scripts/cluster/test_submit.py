@@ -201,3 +201,31 @@ def test_checks_job_submits_the_gpu_job_without_the_checks_and_a_dependent_cpu_j
     for args, msg in ((["--checks-job", "--shards", "2"], "do not go together"), (["--checks-job", STAGE, "--no-checks"], "leave them out")):
         p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, *([] if STAGE in args else [STAGE]), "complete", "0")
         assert p.returncode == 2 and msg in p.stderr
+
+
+def test_gpu_short_takes_jobs_of_at_most_two_hours(cluster):
+    """--partition gpu-short (2026-10-19: the same nodes as gpu, its QOS twice the priority, 2 h): the partition and
+    the time reach sbatch; more than 2 hours, an unknown partition and a CPU job on it are refused."""
+    short = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--partition", "gpu-short", "--hours", "2", "--gpu", "a100", STAGE, "complete", "0")
+    assert short.returncode == 0, short.stdout + short.stderr
+    assert "--partition=gpu-short --gres=gpu:a100:1 --constraint=a100@80g --time=2:00:00 " in short.stdout
+    long = cluster.run("scripts/cluster/submit.sh", "--partition", "gpu-short", "--hours", "3", STAGE, "complete", "0")
+    assert long.returncode == 2 and "gpu-short allows at most 2 hours" in long.stderr
+    default_hours = cluster.run("scripts/cluster/submit.sh", "--partition", "gpu-short", STAGE, "complete", "0")
+    assert default_hours.returncode == 2 and "at most 2 hours" in default_hours.stderr
+    wrong = cluster.run("scripts/cluster/submit.sh", "--partition", "gpu-interactive", "--hours", "2", STAGE, "complete", "0")
+    assert wrong.returncode == 2 and "gpu or gpu-short" in wrong.stderr
+    cpu = cluster.run("scripts/cluster/submit.sh", "--partition", "gpu-short", "--hours", "2", "--gpu", "none", STAGE, "complete", "0")
+    assert cpu.returncode == 2 and "partition short" in cpu.stderr and cluster.calls() == []
+    plain = cluster.run("scripts/cluster/submit.sh", "--dry-run", STAGE, "complete", "0")
+    assert "--partition=gpu " in plain.stdout and "--time=8:00:00" in plain.stdout
+
+
+def test_run_date_continues_a_run_started_on_another_day(cluster):
+    """A run folder is named by its first day (ELM_RUN_DATE): resubmitted the next day, the same command would start a
+    new run from the first setting (2026-10-19). --run-date gives the job the run's date; a malformed one is refused."""
+    again = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--run-date", "2026-10-18", STAGE, "complete", "0")
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "ELM_RUN_DATE=2026-10-18" in again.stdout
+    bad = cluster.run("scripts/cluster/submit.sh", "--run-date", "18.10.2026", STAGE, "complete", "0")
+    assert bad.returncode == 2 and "YYYY-MM-DD" in bad.stderr and cluster.calls() == []
