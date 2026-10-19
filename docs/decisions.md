@@ -5,6 +5,7 @@ history keeps every old version (`git log -p docs/decisions.md`). Tentative deci
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-10-19 | Steering of known + notsure + recalled in two runs: A100 (full2_knr) keeps its 11 finished layers and finishes 28; H200 (full2_knr_h200) takes the other 53 layers and 24 again, own baseline, layers 26, 24, 22, 23, 25, 27, 21 first. Each cell is judged against its own 5 controls (no pooling over layers). | The A100 queue moved to 16:50-20:50 while H200 cards were free; one card type per run keeps each comparison within one card; 24 again on the H200 repeats the only layer where the vectors beat their controls. |
 | 2026-10-02 | Use the old team's papers, prompts and scoring; their scorer is vendored in src/elm/vendor. | Numbers stay comparable: our scoring reproduces their HR2 on 9,096 of 9,108 papers. |
 | 2026-10-05 | Under review in the CAA plan: "knows" (strict rule) = random_field MC right in both shuffles AND the no-title control not right. | The no-title control is right in both shuffles 36% of the time (chance 6%): the MC is partly solvable from surface cues. |
 | 2026-10-05 | collaborator_swap stays a 286-item sample. | Semantic Scholar API key rejected; a full fetch would take about 44 hours. |
