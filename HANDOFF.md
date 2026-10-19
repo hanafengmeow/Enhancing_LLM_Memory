@@ -56,7 +56,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - For Zhiqi (2026-10-17): the full labels and raw Step 1 rows, outside the repo: ~/Desktop/zhiqi_qwen3-32b_labels_2026-10-15/.
 
 ## Open points
-- The duplicate model blobs: the user deletes hf_cache/hub/models--Qwen--Qwen3-32B/blobs (62 GB).
+- Cluster storage (2026-10-18): hf_cache 62 GB (one copy of Qwen3-32B), envs 6.9 GB, the clone 12 GB; removed that day
+  (user): the cancelled batch-64 steering shard folders, the unfinished pilot vectors `a` (2.7 GB), 22 old code snapshots.
 - Big files: states_tune.pt (about 1 GB) and diffs_*.pt never go to git (GitHub refuses files over 100 MB).
 - `checks_passed` when a label check cannot run counts as not passed (label/report.py, split/pipeline.py).
 - Co-authors: 4 first authors not fetched (HTTP 500 on pages of 1,000).

@@ -43,5 +43,5 @@ vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pas
   informal suggestion found on 2026-10-18; not in docs/references).
 
 ## Left over from the pilot
-- The vectors `a` CPU tail (hit its 2 h limit) and c_high: no longer needed by the design; run only if wanted.
-- Leftover code snapshots in ~/elm_jobs after failed or cancelled jobs.
+- c_high was never built; not needed by the design. The unfinished vectors `a` folder and the old code snapshots were
+  deleted from the cluster's clone on 2026-10-18 (user).
