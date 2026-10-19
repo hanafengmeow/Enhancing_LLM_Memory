@@ -4,6 +4,8 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-17
+- New tool (2026-10-18): analysis entry E5 reads an unfinished steer run's shard folders and ranks every finished
+  cell (config/experiments/analysis_steer_partial_full2_knr.yaml; a CPU job on the cluster, where the rows are).
 - New tools (2026-10-18, not run on the cluster yet): `submit.sh --shards N --pack` runs the N shards in ONE job with N
   GPUs (two jobs of ours on one node kill each other when one ends: Research Computing's epilog, docs/cluster.md d);
   `submit.sh --after IDS` starts a job after others ended well (afterok). The cluster skill now uses --pack.
