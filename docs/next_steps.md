@@ -4,7 +4,7 @@ What to do next, in order. The design they serve: docs/experiment_design.md. Don
 Updated 2026-10-18.
 
 ## To do
-1. Watch the steering of known + notsure + recalled (4 single-GPU A100 shards 11200778, 11200779, 11200801, 11200802, merge 11200803; tag full2_knr): after its first task, the
+1. Watch the steering of known + notsure + recalled (4 single-GPU A100 shards, tag full2_knr; first submission 11200778, 11200779, 11200801, 11200802 ended at 622-655 settings a shard on 10-19; second submission 11230119-11230122, merge 11230123): after its first task, the
    real speed (answers per hour) and the rows per shard; resubmit the same command when a submission's 2 tasks end.
 2. The second build of known + notsure and known (vectors_full2_kn, _k; CPU), one after the other.
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
