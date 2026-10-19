@@ -32,11 +32,11 @@ SIGN_WORD = {PLUS: "plus", MINUS: "minus"}   # POSITION_SHORT (results.py) names
 ALPHAS_FROM_NORM = "multiples"     # grid.alphas: this word, or a list of explicit alphas
 # The keys of an experiment's grid (common/config.check_keys refuses any other: a misspelt n_shuffled_control would
 # have run screen B without shuffled controls; audit CFG-C1); grid.keep has keep.KEEP_KEYS.
-GRID_KEYS = ("mode", "methods", "aggregations", "layers", "alphas", "alpha_multiples", "positions", "positions_for_top",
-             "signs", "settings", "top_cells", "n_random_controls", "n_shuffled_controls", "batch_size", "rerun_cut_off", "keep")
+GRID_KEYS = ("mode", "methods", "aggregations", "layers", "alphas", "alpha_multiples", "positions", "positions_for_top", "signs",
+             "settings", "top_cells", "n_random_controls", "n_shuffled_controls", "batch_size", "rerun_cut_off", "keep", "order")
 # base.yaml -> steer: the defaults of the grid and the stage's own settings (no second default in code).
 STEER_KEYS = ("mode", "position", "alphas", "alpha_multiples", "alpha_reference", "signs", "n_random_controls",
-              "n_shuffled_controls", "batch_size", "max_new_tokens_first_name", "rerun_cut_off", "keep")
+              "n_shuffled_controls", "batch_size", "max_new_tokens_first_name", "rerun_cut_off", "keep", "order")
 REFERENCE_KEYS = ("method", "aggregation")
 
 
@@ -208,6 +208,7 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
             seen.add(s.setting_id)
             out.append(s)
     return out
+
 
 
 # ── the directions and strengths ─────────────────────────────────────────────

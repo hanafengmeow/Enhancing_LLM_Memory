@@ -45,7 +45,7 @@ from ..filter.results import is_measure_run, load_own_first_names
 from ..label.results import KNOWN, with_new_group_settings
 from ..prepare.results import load_candidates
 from ..split.results import TEST, TUNE, papers_of, require_split, split_file
-from .generate import answer_rows, first_name_rows, rerun_budget
+from .generate import answer_rows, first_name_rows, rerun_budget, run_order
 from .keep import TOP, check_keep, keep_rule, keep_settings
 from .generate import written_pairs
 from .report import finish
@@ -232,7 +232,8 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     directions = load_directions(vectors_runs, spec["name"], smoke, scfg["alpha_reference"])
     from_dir = upstream.check_upstream(from_run, spec["name"], smoke) if from_run else None
     check_chain(split_sha, vectors_runs, from_dir)
-    settings = expand_grid(grid, directions.n_layers, directions.relative_norm, base_settings(from_dir, grid.get("top_cells")), scfg)
+    settings = run_order(expand_grid(grid, directions.n_layers, directions.relative_norm, base_settings(from_dir, grid.get("top_cells")), scfg),
+                         grid.get("order", scfg["order"]))
     if not settings:
         raise ConfigError("the grid holds no setting to push")
     missing = directions.missing(settings)

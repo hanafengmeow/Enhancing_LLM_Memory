@@ -15,13 +15,17 @@
 
 | | |
 |---|---|
-| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, all 64 layers, 6 strengths, 9 random + 1 shuffled per cell, all 1,833 tune papers; 4 single-GPU A100 80GB shard jobs 11196961-11196964, each a chain of 2 x 8 h, merge 11196965 (the packed 4-GPU job could not start: partition gpu allows 1 GPU per job; the H200 queue was about 2 days; docs/runs/gpu_log.md) |
+| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, all 64 layers, 6 strengths, 4 random + 1 shuffled per cell, all 1,833 tune papers, batch 128, cell by cell (layers 0, 32, 16, 48, 8, ...); 4 single-GPU A100 80GB shard jobs, each a chain of 2 x 8 h, tag full2_knr (docs/runs/gpu_log.md; the earlier submissions with 9 random per cell at batch 64 were cancelled while they ran or queued) |
 | Not this round (decided) | steering of the sources known and known + notsure: decided only after this round's results (at layers 24+ their mean vectors point the same way as this source's, cosine 1.00, step 4); vLLM: tested after this round (user); other push positions (next_steps.md) |
 | Done for it | Step 1, labels, gap, split v3, vectors (first build and the second build with wider wmean taus) |
-| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 9 random + 1 shuffled per cell; wmean taus up to 16 (picks 8); A100 80GB for the whole run (user, 2026-10-18; the H200 queue was about 2 days), 4 single-card shards, not pinned to nodes (user: option B; two shards on one node may kill each other when one ends, the chain resumes); no screening, no vector checks, no speed test; the tune choice is made after the data, written to prereg.md before test |
+| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 4 random + 1 shuffled per cell, each cell judged against the controls of the same strength pooled over the layers within 2 of it (25 controls; checked first: the controls' effects must not change with the layer there); batch 128; cell-by-cell order; wmean taus up to 16 (picks 8); A100 80GB for the whole run (user, 2026-10-18; the H200 queue was about 2 days), 4 single-card shards, not pinned to nodes (user: option B; two shards on one node may kill each other when one ends, the chain resumes); no screening, no vector checks, no speed test; the tune choice is made after the data, written to prereg.md before test |
 | Open | how many random directions a chosen cell gets at test (step 7); the code's silent fallback when no wmean tau keeps half (it could refuse) |
 
 ## Changes
+- 2026-10-18: random directions per cell 9 -> 4 (+ 1 shuffled; a cell is judged against the controls of the same
+  strength pooled over the layers within 2 of it), batch 64 -> 128, settings run cell by cell with the layers coarse
+  to fine, so finished cells can be read with their controls while the run goes on (user). 3,456 settings x 1,833
+  papers = about 6.33 million answers; the first jobs measured 0.24 s an answer at batch 64 on an A100.
 - 2026-10-18: steering of known + notsure + recalled submitted (H200 x 4, packed); "This round" added at the top. Found:
   at layers 24+ mean, median and wmean of a source, and the means of the 3 sources, point the same way (cosine
   0.99-1.00); at layers 0-16 they differ (step 4).
@@ -128,16 +132,17 @@ difference points the same way: weights, medians or other groups give the same d
 | Layers | all 64 |
 | Strengths | 1, 2, 4, 6, 8, 16 times the natural norm of the source's mean vector at the layer: every vector is scaled to length 1 first, so the 4 aggregations of a cell are pushed equally hard and differ only in direction (plan v3 6.2; user, 2026-10-18) |
 | Position | p1_and_generated: the last prompt token and every generated token, as in CAA (user, 2026-10-18) |
-| Per cell (layer x strength) | the 4 vectors of the source, plus 9 random directions of the same norm and 1 label-shuffled vector, shared by the 4 vectors (the standard design for several treatments against one control, Dunnett 1955). 9, not 19 (user, 2026-10-18: 42% fewer answers): a vector ranked above all 10 controls of its cell has p = 1/11, not below 0.05, so tune ranks the settings and test confirms them; the seeds are 1..9, so more directions can be added to a chosen cell without redoing these |
+| Per cell (layer x strength) | the 4 vectors of the source, plus 4 random directions of the same norm and 1 label-shuffled vector, shared by the 4 vectors (the standard design for several treatments against one control, Dunnett 1955). 4, not 19 or 9 (user, 2026-10-18): a cell's own 5 controls give p >= 1/6, so a cell is judged against the controls of the same strength pooled over the layers within 2 of it (25 controls), after checking that the controls' effects do not change with the layer there; tune ranks the settings and test confirms them; the seeds are 1..4, so more directions can be added to a chosen cell without redoing these |
 | Papers | every tune paper (about 1,830) |
 | Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline, in the same job at the same batch size |
-| Batch | 64 answers per forward pass (the pilot used 16; 64 fits an A100 80GB by estimate: model 65.5 GB, KV cache about 3.3 GB) |
+| Batch | 128 answers per forward pass (user, 2026-10-18; 64 measured 0.24 s an answer on an A100; the model 65.5 GB, KV cache about 6.5 GB by estimate) |
 | Order | all 12 vectors built first; this round steers only known + notsure + recalled, with mean, median, pca and wmean; known and known + notsure are decided after its results |
 | Speed test | none: the first job's log gives the real speed |
 
-Size of one source (one steering run): 64 layers x 6 strengths = 384 cells x (4 vectors + 9 random + 1 shuffled) =
-5,376 settings x 1,833 tune papers = about 9.85 million answers; about 1,150 GPU hours at the pilots' 0.42 s per
-answer at batch 16 on an A100, model load included (measured: steer/2026-10-15_qwen3-32b_v3_pilot_c_low and _b, 3,430 answers each in 24 min, run.json created to updated; batch 64 should be faster, not measured). Three sources: about 3,450 GPU hours (the H200 should be faster, not measured).
+Size of one source (one steering run): 64 layers x 6 strengths = 384 cells x (4 vectors + 4 random + 1 shuffled) =
+3,456 settings x 1,833 tune papers = about 6.33 million answers; at the 0.24 s per answer measured at batch 64 on an
+A100 (the first jobs, 2026-10-18) about 420 GPU hours, about 4.4 days on 4 cards; batch 128 should be faster (not
+measured); the pilots took 0.42 s at batch 16, model load included (measured: steer/2026-10-15_qwen3-32b_v3_pilot_c_low and _b, 3,430 answers each in 24 min, run.json created to updated; batch 64 should be faster, not measured). Three sources: about 3,450 GPU hours (the H200 should be faster, not measured).
 It runs as 4 shards at once, each a chain of 8-hour jobs (partition gpu's limit) that resume it (docs/runs/full_design.md
 5). The answers: about 1,350 bytes a row (measured on the strength sweep), so about 13 GB a source plain and about
 1.1 GB compressed (12 times, measured): a complete run keeps answers.jsonl.gz in the cluster's clone; the summaries go

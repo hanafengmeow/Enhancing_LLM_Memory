@@ -20,6 +20,18 @@ from .results import ANSWER_TEXT_KEYS, BASELINE, FIRST_NAME_METRICS, RERUN_KEYS,
 from .settings import Directions, Setting
 
 NAME_END = (";", "\n")
+ORDERS = ("by_setting", "by_cell")  # grid.order (base.yaml steer.order): expand_grid's order, or cell by cell (run_order)
+
+
+def run_order(settings: list[Setting], order: str) -> list[Setting]:
+    """The order the settings are generated in; no row changes (each setting batches its own papers, generate.py).
+    ``by_cell``: every setting of a cell (its real vectors, then its controls) before the next cell, the layers coarse
+    to fine (0, 32, 16, 48, 8, 24, ...: most trailing zero bits first), so a finished cell can be read with its own
+    controls while the run goes on (user, 2026-10-18)."""
+    if order not in ORDERS:
+        raise ConfigError(f"grid.order must be one of {ORDERS}, got {order!r}")
+    level = lambda L: 99 if L == 0 else (L & -L).bit_length()
+    return list(settings) if order == "by_setting" else sorted(settings, key=lambda s: (-level(s.layer), s.layer, s.alpha, s.position))
 
 
 def rerun_budget(rerun_cut_off, max_new_tokens: int) -> int | None:

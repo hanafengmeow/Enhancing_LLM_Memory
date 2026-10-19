@@ -13,7 +13,7 @@ from elm.llm.chat import render_chat  # noqa: E402
 from elm.llm.generation import generate_batch  # noqa: E402
 from elm.stages.steer import generate as gen  # noqa: E402
 from elm.stages.steer.results import ANSWER_KEYS, BASELINE, FIRST_NAME_KEYS, RERUN_KEYS  # noqa: E402
-from elm.stages.steer.settings import Setting, load_directions  # noqa: E402
+from elm.stages.steer.settings import Setting, expand_grid, load_directions  # noqa: E402
 
 REFERENCE = {"method": "c1", "aggregation": "mean"}
 
@@ -66,3 +66,20 @@ def test_a_cut_off_answer_is_answered_again_and_scored_with_the_panel(tiny_model
             assert all(r[f"{k}_rerun"] == want[k] for k in ("parse_class", "names", "m", "h", "n_names", "fa1"))
         else:
             assert all(r[k] is None for k in RERUN_KEYS)
+
+
+def test_run_order_by_cell_puts_each_cell_with_its_controls_layers_coarse_to_fine():
+    """The full design (user, 2026-10-18): cell by cell, every real vector then the cell's controls, the layers 0, 32,
+    16, 48, 8, ... so the first hours give whole cells spread over the depth; by_setting keeps expand_grid's order."""
+    grid = {"methods": ["c1"], "aggregations": ["mean", "pca"], "layers": "all", "alphas": [0.1, 0.2],
+            "n_random_controls": 2, "n_shuffled_controls": 1}
+    settings = expand_grid(grid, 64, {L: 0.1 for L in range(64)})
+    assert gen.run_order(settings, "by_setting") == settings
+    cells = gen.run_order(settings, "by_cell")
+    assert sorted(s.setting_id for s in cells) == sorted(s.setting_id for s in settings)    # the same settings
+    first = cells[:5]                                                                     # 2 real + 2 random + 1 shuffled
+    assert {s.cell for s in first} == {first[0].cell} and [s.kind for s in first] == ["real", "real", "random", "random", "shuffled"]
+    layers = list(dict.fromkeys(s.layer for s in cells))
+    assert layers[:8] == [0, 32, 16, 48, 8, 24, 40, 56] and sorted(layers) == list(range(64))
+    with pytest.raises(ConfigError, match="grid.order"):
+        gen.run_order(settings, "by_layer")

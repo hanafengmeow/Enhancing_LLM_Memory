@@ -146,6 +146,7 @@ def test_the_full_design_experiment_files_pass_the_checks():
     steer.check_experiment("config/experiments/steer_full.yaml")
     exp = load_experiment("config/experiments/steer_full.yaml", "steer")
     grid = merge_grid(exp["grid"])
-    assert grid["layers"] == "all" and grid["alpha_multiples"] == [1, 2, 4, 6, 8, 16] and grid["batch_size"] == 64
-    assert (grid["n_random_controls"], grid["n_shuffled_controls"]) == (19, 1) and grid["positions"] == ["p1_and_generated"]
+    assert grid["layers"] == "all" and grid["alpha_multiples"] == [1, 2, 4, 6, 8, 16] and grid["batch_size"] == 128
+    assert (grid["n_random_controls"], grid["n_shuffled_controls"]) == (4, 1) and grid["positions"] == ["p1_and_generated"]
+    assert grid["order"] == "by_cell"                         # user, 2026-10-18: 4 + 1 controls, batch 128, cell by cell
     assert exp["papers"]["groups"] == ["known", "notsure", "recalled", "unknown"] and exp["split"] == "v3"
