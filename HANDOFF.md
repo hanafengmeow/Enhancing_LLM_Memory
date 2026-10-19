@@ -44,6 +44,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - 907 tests pass (2026-10-18).
 
 ## Findings worth keeping
+- Steering, first 18 cells (layers 0, 16, 32; analysis E5, 2026-10-19): no CAA vector beats its cell's random controls;
+  at layer 32, 4x-8x, random directions raise the true authors named on known papers as much as the vectors do.
 - gap: the true list has the best log p of 20 candidates for 38.1% of papers, 17.0% in bin 0-2 to 88.5% in 4097+.
 - At layers 24+ every aggregation (but pca) and every source give one direction (cosine 0.99-1.00): experiment_design.md step 4.
 - Batching changes the text of 45.5% of greedy answers but M of only 2 of 400 (analysis C3): pushed and unpushed
