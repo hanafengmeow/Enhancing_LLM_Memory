@@ -1,0 +1,249 @@
+{
+  "run_id": "2026-10-19_qwen3-32b_steer-partial-full2_knr-3",
+  "created": "2026-10-19T02:53:35",
+  "date": "2026-10-19",
+  "step": "analysis",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "analysis",
+    "steer_run": "steer/2026-10-18_qwen3-32b_full2_knr",
+    "shards": 4,
+    "entries": [
+      "E5"
+    ],
+    "metrics": [
+      "info",
+      "m",
+      "h",
+      "n_names"
+    ],
+    "pool_layers": 2
+  },
+  "upstream_runs": [
+    "steer/2026-10-18_qwen3-32b_full2_knr.shard1of4",
+    "steer/2026-10-18_qwen3-32b_full2_knr.shard2of4",
+    "steer/2026-10-18_qwen3-32b_full2_knr.shard3of4",
+    "steer/2026-10-18_qwen3-32b_full2_knr.shard4of4"
+  ],
+  "inputs": {
+    "split": {
+      "file": "data/splits/v3/split.csv",
+      "sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f"
+    },
+    "grid:shard1": {
+      "file": "data/runs/steer/2026-10-18_qwen3-32b_full2_knr.shard1of4/grid.json",
+      "sha256": "d3387047163a9b22839438c4b30b69098abb3b423e3335edf42d5a5895834b88"
+    },
+    "grid:shard2": {
+      "file": "data/runs/steer/2026-10-18_qwen3-32b_full2_knr.shard2of4/grid.json",
+      "sha256": "d3387047163a9b22839438c4b30b69098abb3b423e3335edf42d5a5895834b88"
+    },
+    "grid:shard3": {
+      "file": "data/runs/steer/2026-10-18_qwen3-32b_full2_knr.shard3of4/grid.json",
+      "sha256": "d3387047163a9b22839438c4b30b69098abb3b423e3335edf42d5a5895834b88"
+    },
+    "grid:shard4": {
+      "file": "data/runs/steer/2026-10-18_qwen3-32b_full2_knr.shard4of4/grid.json",
+      "sha256": "d3387047163a9b22839438c4b30b69098abb3b423e3335edf42d5a5895834b88"
+    }
+  },
+  "status": "complete",
+  "one_line_result": "E5 on steer/2026-10-18_qwen3-32b_full2_knr (partial): 218 of 3457 settings finished, 24 of 384 cells; 27 being written left out",
+  "entries_done": [
+    "E5"
+  ],
+  "skipped": {},
+  "missing_inputs": {},
+  "partial": {
+    "shards": [
+      {
+        "run": "steer/2026-10-18_qwen3-32b_full2_knr.shard1of4",
+        "status": "started",
+        "n_rows_read": 112455,
+        "n_repeated": 0
+      },
+      {
+        "run": "steer/2026-10-18_qwen3-32b_full2_knr.shard2of4",
+        "status": "started",
+        "n_rows_read": 112210,
+        "n_repeated": 0
+      },
+      {
+        "run": "steer/2026-10-18_qwen3-32b_full2_knr.shard3of4",
+        "status": "started",
+        "n_rows_read": 107630,
+        "n_repeated": 0
+      },
+      {
+        "run": "steer/2026-10-18_qwen3-32b_full2_knr.shard4of4",
+        "status": "started",
+        "n_rows_read": 99844,
+        "n_repeated": 0
+      }
+    ],
+    "n_settings": 3457,
+    "n_finished": 218,
+    "n_being_written": 27,
+    "n_not_started": 3212,
+    "n_cells": 384,
+    "n_cells_finished": 24,
+    "finished_cells": [
+      {
+        "layer": 0,
+        "strength": 1.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 0,
+        "strength": 2.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 0,
+        "strength": 4.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 0,
+        "strength": 6.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 0,
+        "strength": 8.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 0,
+        "strength": 16.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 32,
+        "strength": 1.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 32,
+        "strength": 2.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 32,
+        "strength": 4.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 32,
+        "strength": 6.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 32,
+        "strength": 8.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 32,
+        "strength": 16.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 16,
+        "strength": 1.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 16,
+        "strength": 2.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 16,
+        "strength": 4.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 16,
+        "strength": 6.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 16,
+        "strength": 8.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 16,
+        "strength": 16.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 48,
+        "strength": 1.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 48,
+        "strength": 2.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 48,
+        "strength": 4.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 48,
+        "strength": 6.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 48,
+        "strength": 8.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 48,
+        "strength": 16.0,
+        "position": "p1_and_generated"
+      }
+    ],
+    "n_papers": 1833,
+    "n_papers_by_group": {
+      "known": 566,
+      "notsure": 99,
+      "recalled": 54,
+      "unknown": 1114
+    },
+    "split": "v3"
+  },
+  "checks": {
+    "E5": {
+      "n_rows_read": 432139,
+      "n_repeated": 0,
+      "n_baseline_papers": 1833
+    }
+  },
+  "experiment": {
+    "file": "config/experiments/analysis_steer_partial_full2_knr.yaml",
+    "sha256": "e617bda04db2ea2dd49cfb3c0b9cb13c84f98c679bd2e2d3ccc41a823167644c"
+  },
+  "segments": [
+    {
+      "git_commit": "e784e9a2b4959c983b4746187f9ed34d6765833d",
+      "submitted_commit": "e784e9a2b4959c983b4746187f9ed34d6765833d",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-19T02:53:35"
+    }
+  ],
+  "git_commit": "e784e9a2b4959c983b4746187f9ed34d6765833d",
+  "submitted_commit": "e784e9a2b4959c983b4746187f9ed34d6765833d",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-19T02:53:35"
+}
