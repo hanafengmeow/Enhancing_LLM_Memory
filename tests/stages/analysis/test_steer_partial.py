@@ -1,0 +1,226 @@
+"""E5 (stages/analysis/steer_partial.py) on a toy steer run of 2 shards written by the test: 6 tune papers (3 known, 1
+notsure, 1 recalled, 1 unknown; shard 1 holds p1, p3, p5, shard 2 p2, p4, p6), layers 0-3 x strengths 1 and 2 (multiples
+of a natural norm that differs per layer, so one strength has another alpha at each layer), per cell 2 real vectors
+(mean, pca), 2 random directions and 1 label-shuffled vector. Every answer's m is the paper's own base plus the
+setting's effect, so each paired effect is known by hand; info = m / 10.
+
+What the shards hold, as a run cut in the middle would: strength 1 is finished at layers 0, 1 and 2; strength 2 at layer
+0; strength 2 at layer 1 lacks one control (random s2, never written: the cell is not read although its other 4 settings
+are finished); the mean vector of strength 2 at layer 2 is written in shard 1 only (being written: left out); layer 3
+has not started. Shard 1 holds a repeated row and a torn last line (the row being written); shard 2 is compressed."""
+
+import gzip
+import json
+import math
+
+import pandas as pd
+import pytest
+
+from elm.common import runs
+from elm.common.config import ConfigError, splits_dir
+from elm.common.files import sha256_file
+from elm.stages.analysis import pipeline, steer_partial
+from elm.stages.analysis.results import ALL, CONTROLS, SETTINGS, entry_file, load_entry
+from elm.stages.split.results import PART_COLUMNS, SPLIT_FILE
+
+GROUPS = {"p1": "known", "p2": "known", "p3": "known", "p4": "notsure", "p5": "recalled", "p6": "unknown"}
+NORM = {0: 0.01, 1: 0.02, 2: 0.03, 3: 0.04}                     # the natural norm per layer: alpha = multiple x norm
+KINDS = (("real", "c1", "mean", 0), ("real", "c1", "pca", 0), ("random", "none", "none", 1), ("random", "none", "none", 2),
+         ("shuffled", "c1", "mean", 1))
+# The effect of every setting of strength 1 on m, by layer: (mean, pca, random s1, random s2, shuffled).
+EFFECT_X1 = {0: (0.45, 0.01, 0.00, 0.05, 0.40), 1: (0.25, 0.50, 0.10, 0.20, 0.30), 2: (0.0, 0.0, 0.10, 0.20, 0.26),
+             3: (0.0,) * 5}
+
+
+def sid(kind, method, agg, seed, layer, mult):
+    return f"{kind}-{method}-{agg}-s{seed}-L{layer}-x{mult}"
+
+
+def toy_grid():
+    grid = [{"setting_id": "baseline", "kind": "baseline", "method": "none", "aggregation": "none", "seed": 0, "layer": -1,
+             "alpha": 0.0, "position": "none", "sign": 0}]
+    for layer in (0, 2, 1, 3):                                   # coarse to fine, as the run goes
+        for mult in (1, 2):
+            for kind, method, agg, seed in KINDS:
+                grid.append({"setting_id": sid(kind, method, agg, seed, layer, mult), "kind": kind, "method": method,
+                             "aggregation": agg, "seed": seed, "layer": layer, "alpha": mult * NORM[layer],
+                             "position": "p1_and_generated", "sign": 1})
+    return grid
+
+
+def effect_of(s: dict) -> float:
+    if s["setting_id"] == "baseline":
+        return 0.0
+    i = KINDS.index((s["kind"], s["method"], s["aggregation"], s["seed"]))
+    return EFFECT_X1[s["layer"]][i] if round(s["alpha"] / NORM[s["layer"]]) == 1 else 1.0 + 0.1 * i
+
+
+def written(s: dict, shard: int) -> bool:
+    """Which settings each shard has written (module docstring)."""
+    L, mult = s["layer"], round(s["alpha"] / NORM[s["layer"]]) if s["layer"] >= 0 else 0
+    if s["setting_id"] == "baseline" or (mult == 1 and L <= 2) or (mult == 2 and L == 0):
+        return True
+    if mult == 2 and L == 1:
+        return not (s["kind"] == "random" and s["seed"] == 2)
+    return mult == 2 and L == 2 and s["aggregation"] == "mean" and s["kind"] == "real" and shard == 1
+
+
+def row(pid: str, s: dict) -> dict:
+    base = int(pid[1:])
+    m = base + effect_of(s) + (1.0 if (pid == "p6" and s["aggregation"] == "pca" and s["layer"] == 1 and s["kind"] == "real"
+                                       and round(s["alpha"] / NORM[1]) == 1) else 0.0)
+    r = {"paper_id": pid, "setting_id": s["setting_id"], "generated_text": "x", "finish_reason": "stop", "m": m, "info": m / 10}
+    if s["setting_id"] == sid("real", "c1", "mean", 0, 1, 1) and pid == "p1":
+        r["m"] = None                                            # a NaN value: p1 left out of m for this setting
+    if s["setting_id"] == sid("random", "none", "none", 1, 1, 1):
+        r["info"] = math.nan                                     # a control without an info effect
+    return r
+
+
+def toy_papers():
+    return [{"paper_id": pid, "title": f"T {pid}", "year": 2020, "field": "biology", "citations": 1, "citation_bin": "0-2",
+             "authors": ["A. B"]} for pid in GROUPS]
+
+
+def write_split(name: str) -> str:
+    folder = splits_dir() / name
+    folder.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([{"paper_id": p, "citation_bin": "0-2", "group": g, "block_id": i, "part": "tune"} for i, (p, g) in
+                  enumerate(GROUPS.items())], columns=list(PART_COLUMNS)).to_csv(folder / SPLIT_FILE, index=False)
+    return sha256_file(folder / SPLIT_FILE)
+
+
+def write_steer_run(folder, rows_of=None, settings_of=None):
+    """The two shard folders next to the plain run folder (not written: the run is not merged); returns the plain one.
+    ``rows_of`` / ``settings_of`` (shard, rows or settings) -> what that shard holds instead."""
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"toy-e5-{abs(hash(str(folder.resolve())))}"         # the throwaway splits folder is shared by the session
+    sha = write_split(name)
+    plain = folder / "steer" / "2026-10-18_qwen3-32b_toy"
+    grid = toy_grid()
+    for k in (1, 2):
+        d = plain.with_name(f"{plain.name}.shard{k}of2")
+        d.mkdir(parents=True)
+        settings = {"step": "steer", "mode": "answers", "split_tag": name, "split_sha256": sha, "parts": ["tune"], "limit": None,
+                    "papers": {"parts": ["tune"], "groups": ["known", "notsure", "recalled", "unknown"], "limit": None},
+                    "grid": {"alphas": "multiples", "alpha_multiples": [1, 2]}, "defaults": {"alphas": "multiples"},
+                    "shard": {"k": k, "n": 2}}
+        card = {"run_id": d.name, "step": "steer", "model": "Qwen/Qwen3-32B", "status": "started", "shard": {"k": k, "n": 2},
+                "settings": (settings_of or (lambda k, s: s))(k, settings)}
+        (d / "run.json").write_text(json.dumps(card), encoding="utf-8")
+        (d / "grid.json").write_text(json.dumps(grid, indent=1), encoding="utf-8")
+        papers = list(GROUPS)[k - 1::2]
+        rows = [row(p, s) for s in grid if written(s, k) for p in papers]
+        rows = (rows_of or (lambda k, r: r))(k, rows)
+        lines = "".join(json.dumps(r) + "\n" for r in rows)
+        if k == 1:
+            lines += json.dumps(rows[3]) + "\n" + '{"paper_id": "p1", "setting_'      # a repeated row, then the torn tail
+            (d / "answers.jsonl").write_text(lines, encoding="utf-8")
+        else:
+            with gzip.open(d / "answers.jsonl.gz", "wt", encoding="utf-8") as f:
+                f.write(lines)
+    return plain
+
+
+def _run(folder, pool_layers=1, **kw):
+    plain = write_steer_run(folder, **kw)
+    return pipeline.run_analysis(steer_run=str(plain), shards=2, metrics=["m", "info"], pool_layers=pool_layers,
+                                 papers=toy_papers(), run_dir=folder / "out")
+
+
+def test_only_settings_and_cells_finished_in_every_shard_are_read(tmp_dir):
+    out = _run(tmp_dir)
+    card = json.loads((out / "run.json").read_text())
+    p = card["partial"]
+    assert (p["n_settings"], p["n_finished"], p["n_being_written"], p["n_not_started"]) == (41, 25, 1, 15)
+    assert (p["n_cells"], p["n_cells_finished"]) == (8, 4)
+    assert [(c["layer"], c["strength"]) for c in p["finished_cells"]] == [(0, 1), (0, 2), (2, 1), (1, 1)]
+    assert p["n_papers_by_group"] == {"known": 3, "notsure": 1, "recalled": 1, "unknown": 1}
+    assert [s["n_repeated"] for s in p["shards"]] == [1, 0] and card["checks"]["E5"]["n_baseline_papers"] == 6
+    settings = load_entry(out, "E5", SETTINGS)
+    ids = set(settings["setting_id"])
+    assert sid("real", "c1", "mean", 0, 2, 2) not in ids                        # written in shard 1 only: left out
+    assert sid("real", "c1", "mean", 0, 1, 2) in ids                            # finished, in a cell missing a control
+    cells = load_entry(out, "E5")
+    assert set(zip(cells["layer"], cells["strength"])) == {(0, 1), (0, 2), (2, 1), (1, 1)}   # not (1, 2): a control missing
+    assert set(cells["aggregation"]) == {"mean", "pca"} and set(cells["group"]) == {ALL, *GROUPS.values()}
+    readme = (out / "README.md").read_text()
+    assert "partial look at an unfinished run, no conclusion" in readme and "| p1_and_generated | 1 | 0, 2, 1 |" in readme
+    assert "known 3, notsure 1, recalled 1, unknown 1" in readme and "`p_pooled`" in readme and "`control_sd`" in readme
+
+
+def test_effects_are_paired_against_the_baseline_and_nan_leaves_a_paper_out(tmp_dir):
+    s = load_entry(_run(tmp_dir), "E5", SETTINGS).set_index(["group", "metric", "setting_id"])
+    mean_l1 = sid("real", "c1", "mean", 0, 1, 1)
+    assert s.loc[(ALL, "m", mean_l1), "effect"] == pytest.approx(0.25) and s.loc[(ALL, "m", mean_l1), "n"] == 5
+    assert s.loc[(ALL, "info", mean_l1), "n"] == 6 and s.loc[(ALL, "info", mean_l1), "effect"] == pytest.approx(0.025)
+    assert s.loc[("known", "m", mean_l1), "n"] == 2                            # p1's m is NaN
+    pca_l1 = sid("real", "c1", "pca", 0, 1, 1)
+    assert s.loc[("unknown", "m", pca_l1), "effect"] == pytest.approx(1.5)    # p6 gains 1 more under this setting
+    assert s.loc[(ALL, "m", pca_l1), "effect"] == pytest.approx(0.5 + 1 / 6)
+    assert s.loc[(ALL, "m", "baseline"), "effect"] == 0 and s.loc[(ALL, "m", "baseline"), "mean"] == pytest.approx(3.5)
+    assert s.loc[(ALL, "m", mean_l1), "strength"] == 1 and s.loc[(ALL, "m", mean_l1), "alpha"] == pytest.approx(0.02)
+
+
+def test_ranks_in_the_cell_and_among_the_pooled_controls(tmp_dir):
+    c = load_entry(_run(tmp_dir, pool_layers=1), "E5").set_index(["group", "metric", "setting_id"])
+    mean_l1 = c.loc[(ALL, "m", sid("real", "c1", "mean", 0, 1, 1))]
+    # its cell's controls 0.10, 0.20, 0.30: one reaches 0.25; layers 0-2 pooled: 0.40, 0.30, 0.26 reach it
+    assert (mean_l1["rank_in_cell"], mean_l1["n_controls_in_cell"], mean_l1["p_cell"]) == (1, 3, pytest.approx(0.5))
+    assert (mean_l1["rank_pooled"], mean_l1["n_controls_pooled"], mean_l1["p_pooled"]) == (3, 9, pytest.approx(0.4))
+    assert mean_l1["pooled_layers"] == "0;1;2"
+    pca_l1 = c.loc[(ALL, "m", sid("real", "c1", "pca", 0, 1, 1))]
+    assert (pca_l1["rank_pooled"], pca_l1["p_pooled"], pca_l1["p_cell"]) == (0, pytest.approx(0.1), pytest.approx(0.25))
+    mean_l0 = c.loc[(ALL, "m", sid("real", "c1", "mean", 0, 0, 1))]
+    assert (mean_l0["n_controls_pooled"], mean_l0["pooled_layers"]) == (6, "0;1")      # layer 2 is 2 away
+    x2 = c.loc[(ALL, "m", sid("real", "c1", "mean", 0, 0, 2))]
+    assert (x2["n_controls_pooled"], x2["pooled_layers"]) == (3, "0")                  # strength 2 is never pooled with 1
+    info = c.loc[(ALL, "info", sid("real", "c1", "mean", 0, 1, 1))]
+    assert info["n_controls_in_cell"] == 2                                             # the NaN control is left out
+    wide = load_entry(_run(tmp_dir / "wide", pool_layers=2), "E5")
+    assert wide.set_index(["group", "metric", "setting_id"]).loc[(ALL, "m", sid("real", "c1", "mean", 0, 0, 1)), "n_controls_pooled"] == 9
+
+
+def test_controls_per_layer_at_each_strength(tmp_dir):
+    t = load_entry(_run(tmp_dir), "E5", CONTROLS)
+    x1 = t[(t["group"] == ALL) & (t["metric"] == "m") & (t["strength"] == 1)].set_index("layer")
+    assert list(x1.index) == [0, 1, 2] and list(x1["n_controls"]) == [3, 3, 3]
+    assert x1.loc[1, "control_mean"] == pytest.approx(0.2) and x1.loc[1, "control_max"] == pytest.approx(0.3)
+    assert x1.loc[2, "random_mean"] == pytest.approx(0.15) and x1.loc[2, "shuffled_mean"] == pytest.approx(0.26)
+    assert x1.loc[0, "control_sd"] == pytest.approx(pd.Series([0.0, 0.05, 0.40]).std())
+
+
+def test_runs_that_do_not_fit_are_refused(tmp_dir):
+    other = lambda k, s: {**s, "grid": {**s["grid"], "batch_size": 64 * k}}
+    with pytest.raises(runs.UpstreamError, match="other settings"):
+        _run(tmp_dir / "a", settings_of=other)
+    stray = lambda k, rows: rows + [{**rows[0], "paper_id": "p2"}] if k == 1 else rows
+    with pytest.raises(runs.UpstreamError, match="outside its share"):
+        _run(tmp_dir / "b", rows_of=stray)
+    no_base = lambda k, rows: [r for r in rows if not (k == 2 and r["setting_id"] == "baseline" and r["paper_id"] == "p4")]
+    with pytest.raises(runs.UpstreamError, match="baseline"):
+        _run(tmp_dir / "c", rows_of=no_base)
+    resplit = lambda k, s: {**s, "split_sha256": "0" * 64}
+    with pytest.raises(runs.UpstreamError, match="split"):
+        _run(tmp_dir / "d", settings_of=resplit)
+    with pytest.raises(runs.UpstreamError, match="not started"):
+        pipeline.run_analysis(steer_run=str(tmp_dir / "steer" / "none"), shards=2, metrics=["m"], pool_layers=2, run_dir=tmp_dir / "o")
+
+
+def test_options_are_checked():
+    assert steer_partial.check_options(4, ["info", "m"], 2) == (4, ["info", "m"], 2)
+    for shards, metrics, pool in ((1, ["m"], 2), (True, ["m"], 2), (4, [], 2), (4, ["names"], 2), (4, "m", 2), (4, ["m"], -1)):
+        with pytest.raises(ConfigError):
+            steer_partial.check_options(shards, metrics, pool)
+
+
+def test_rank_p_and_the_experiment_file():
+    assert steer_partial.rank_p(0, 5) == pytest.approx(1 / 6) and steer_partial.rank_p(0, 25) == pytest.approx(1 / 26)
+    assert math.isnan(steer_partial.rank_p(math.nan, 5)) and math.isnan(steer_partial.rank_p(0, 0))
+    from elm.common.config import load_experiment
+    exp = "config/experiments/analysis_steer_partial_full2_knr.yaml"
+    pipeline.check_experiment(exp)
+    e = load_experiment(exp, "analysis")
+    assert e["steer_run"] == "steer/2026-10-18_qwen3-32b_full2_knr" and e["grid"] == {
+        "entries": ["E5"], "shards": 4, "metrics": ["info", "m", "h", "n_names"], "pool_layers": 2}
+    assert entry_file("E5") == "e5.csv"

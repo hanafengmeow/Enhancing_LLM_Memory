@@ -3,7 +3,8 @@ answers of the example papers: title, bin, true authors as stored and as shown t
 panel's counts and the entry's note), README.md (the question of each entry, its table, its files with every column's
 meaning read from the stage README's Metrics table, the skipped entries and why, "partial: N papers" for an unfinished
 filter run) and run.json (status complete; the runs read, every input file with its sha256, the skipped entries, the
-missing inputs, the counts of each entry)."""
+missing inputs, the counts of each entry). E5, a run of its own on a steer run's shards: ``write_steer_partial_run``
+(its three tables, run.json with ``partial``: how far the steer run was, and a short README)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from pathlib import Path
 from ...authorship.names import initial_surnames
 from ...common import runs
 from .inputs import EntryResult, Inputs
-from .results import ENTRIES, EXAMPLE_ENTRIES, EXAMPLES_FILE, STAGE, WRITTEN_COLUMNS
+from .results import CONTROLS, ENTRIES, EXAMPLE_ENTRIES, EXAMPLES_FILE, STAGE, WRITTEN_COLUMNS, entry_file
 
 STAGE_README = Path(__file__).with_name("README.md")
 # The panel columns examples.md shows under each answer (the scored table of inputs.score_open; all defined in the
@@ -38,6 +39,7 @@ QUESTIONS = {
     "D3": "team vs team_b (the second draw of the false lists): agreement of pass / fail and kappa.",
     "D4": "The known group (pass and R0 or R1) per bin.",
     "E4": "Does the C1 direction mean 'the true list' or 'the option the model picks'? Separation of the tune contrasts on known papers, on unknown papers that chose the same false team, and on the other unknown papers.",
+    "E5": "A partial look at a steer run still being written: per finished setting the effect against the baseline, per finished cell each real vector's rank among its own controls and among the controls of the same strength pooled over the layers within pool_layers, and the controls' effect per layer.",
 }
 
 
@@ -101,33 +103,44 @@ def examples_text(inp: Inputs, results: dict[str, EntryResult]) -> str:
 
 
 @lru_cache(maxsize=1)
-def column_meanings() -> dict[str, tuple[str, str]]:
-    """``{column: (files, meaning)}`` read from the Metrics table of the stage README next to this file (the one
+def metric_rows() -> tuple[tuple[str, str, str], ...]:
+    """``(column, files, meaning)`` of every row of the Metrics table of the stage README next to this file (the one
     place the columns are defined, docs.md), so the run's README can explain every column without a second copy.
     A row that names several columns ("`a`, `b`") gives each its own entry."""
-    out, in_metrics = {}, False
+    out, in_metrics = [], False
     for line in STAGE_README.read_text(encoding="utf-8").splitlines():
         if line.startswith("## "):
             in_metrics = line.strip() == "## Metrics"
             continue
         m = _METRIC_ROW.match(line) if in_metrics else None
         if m and m.group(1).strip() != "`Column`":
-            for col in re.findall(r"`([^`]+)`", m.group(1)):
-                out[col] = (m.group(2).strip(), m.group(3).strip())
-    return out
+            out += [(col, m.group(2).strip(), m.group(3).strip()) for col in re.findall(r"`([^`]+)`", m.group(1))]
+    return tuple(out)
+
+
+def column_meanings() -> dict[str, tuple[str, str]]:
+    """``{column: (files, meaning)}`` (``metric_rows``; a column defined in several rows: the last)."""
+    return {col: (files, meaning) for col, files, meaning in metric_rows()}
+
+
+def meaning_of(column: str, file: str) -> str:
+    """The meaning of ``column`` in ``file``: the Metrics row that names the file among its files (a column such as
+    ``kind`` means one thing in d2.csv and another in e4.csv), else the column's first row (``n`` of a per-bin table)."""
+    rows = [(files, meaning) for col, files, meaning in metric_rows() if col == column]
+    named = [meaning for files, meaning in rows if file in [f.strip() for f in files.split(",")]]
+    return (named or [meaning for _, meaning in rows] or ["(not in the stage README)"])[0]
 
 
 def files_text(results: dict[str, EntryResult]) -> list[str]:
-    """The files written and every column's meaning (``column_meanings``; columns that share one meaning share one
+    """The files written and every column's meaning (``meaning_of``; columns that share one meaning share one
     row, as in the stage README; "(not in the stage README)" for a column the Metrics table does not define, which
     the architecture test refuses)."""
-    meanings = column_meanings()
     lines = ["## Files and columns", "", "Each column as `src/elm/stages/analysis/README.md` -> Metrics defines it.", ""]
     for r in results.values():
         for name in r.tables:
             rows: list[tuple[list[str], str]] = []
             for c in WRITTEN_COLUMNS.get(name, ()):
-                meaning = meanings[c][1] if c in meanings else "(not in the stage README)"
+                meaning = meaning_of(c, name)
                 if rows and rows[-1][1] == meaning:
                     rows[-1][0].append(c)
                 else:
@@ -159,4 +172,57 @@ def readme_text(card: dict, results: dict[str, EntryResult], skipped: dict[str, 
         for name, table in results[e].tables.items():
             lines += [f"`{name}`:", "", "```", table.round(4).to_string(index=False) if len(table) else "(empty)", "```", ""]
     lines += files_text(results)
+    return "\n".join(lines)
+
+
+# ── E5: a partial look at a steer run (a run of its own) ─────────────────────
+
+def write_steer_partial_run(run_dir: str | Path, result: EntryResult, settings: dict, model: str, upstream_runs: list[str],
+                            inputs: dict, partial: dict, experiment: str | Path | None = None) -> dict:
+    """E5's three tables, the run card (status complete: this look is complete, the steer run is not; ``partial`` says
+    how far it was) and README.md. Returns the card."""
+    run_dir = Path(run_dir)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    for name, table in result.tables.items():
+        table.to_csv(run_dir / name, index=False, float_format="%.6g")
+    one_line = (f"E5 on {settings['steer_run']} (partial): {partial['n_finished']} of {partial['n_settings']} settings finished, "
+                f"{partial['n_cells_finished']} of {partial['n_cells']} cells; {partial['n_being_written']} being written left out")
+    card = runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=model, settings=settings, upstream_runs=upstream_runs,
+                               inputs=inputs, status=runs.COMPLETE, one_line_result=one_line, entries_done=["E5"], skipped={},
+                               missing_inputs={}, partial=partial, checks={"E5": result.checks}, **runs.experiment_entry(experiment))
+    (run_dir / "README.md").write_text(steer_partial_readme(card, result, partial), encoding="utf-8")
+    return card
+
+
+def steer_partial_readme(card: dict, result: EntryResult, partial: dict) -> str:
+    """README.md of an E5 run: what was read, that it is partial (no conclusion), the papers per group, the finished
+    cells per position and strength, how many controls were pooled, and every file's columns."""
+    s = card["settings"]
+    cells = result.tables.get(entry_file("E5"))
+    by_strength: dict[tuple, list] = {}
+    for c in partial["finished_cells"]:
+        by_strength.setdefault((c["position"], c["strength"]), []).append(c["layer"])
+    pooled = cells["n_controls_pooled"] if cells is not None and len(cells) else None
+    lines = [f"# Run `{card['run_id']}` -- analysis E5: a partial look at a steer run (not a pipeline step)", "",
+             "Written by the code (`elm.stages.analysis.report`). Every file and column is defined in "
+             "`src/elm/stages/analysis/README.md`; the runs read and every input file's sha256 are in `run.json`.", "",
+             f"**A partial look at an unfinished run, no conclusion.** Steer run `{s['steer_run']}` was still being written in "
+             f"{s['shards']} shards. Only the settings with a row for every paper in every shard are read: {partial['n_finished']} of "
+             f"{partial['n_settings']} (the baseline included); {partial['n_being_written']} still being written in some shard are left "
+             f"out, {partial['n_not_started']} had not started. A cell (layer x strength x position) is read only when all its settings "
+             f"are finished: {partial['n_cells_finished']} of {partial['n_cells']}. The ranks are among few controls and over part of "
+             "the grid; tune ranks the settings and test confirms them (docs/experiment_design.md steps 6-7).", "",
+             "| Shard | Status | Rows read | Repeated rows |", "|---|---|---|---|",
+             *[f"| `{x['run']}` | {x['status']} | {x['n_rows_read']} | {x['n_repeated']} |" for x in partial["shards"]], "",
+             f"Papers (split `{partial['split']}`): {partial['n_papers']}, "
+             + ", ".join(f"{g} {n}" for g, n in partial["n_papers_by_group"].items()) + f". Metrics: {', '.join(s['metrics'])}.", "",
+             "## Finished cells", "", "| Position | Strength | Layers finished (in the run's order) |", "|---|---|---|",
+             *[f"| {p} | {st:g} | {', '.join(str(L) for L in layers)} |" for (p, st), layers in by_strength.items()], "",
+             f"Controls pooled per real vector (`n_controls_pooled` in `{entry_file('E5')}`): the cell's own and those of the same "
+             f"strength and position at the finished layers within {s['pool_layers']}: "
+             + (" to ".join(dict.fromkeys(str(int(v)) for v in (pooled.min(), pooled.max()))) if pooled is not None
+                else "none (no finished cell)")
+             + f" (the design's 25 once the layers within 2 are finished). Check `{entry_file('E5', CONTROLS)}` first: the controls' "
+             "effect should not change with the layer before they are pooled.", ""]
+    lines += files_text({"E5": result})
     return "\n".join(lines)

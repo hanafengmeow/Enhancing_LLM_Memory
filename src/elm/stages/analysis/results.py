@@ -15,11 +15,14 @@ STAGE = "analysis"
 
 # The entries of the plan, in its order. A: what the model holds but cannot say; B: what it writes when it does not
 # know; C: data quality of Step 1; D: recognition (the multiple choice) and the groups; E: the steering vectors (E1-E3
-# are steering results concluded by hand; E4 reads finished vectors runs).
-ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4", "E4")
+# are steering results concluded by hand; E4 reads finished vectors runs; E5 reads the shards of a steer run that is
+# still being written, a run of its own: steer_partial.py).
+ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4", "E4", "E5")
+STEER_ENTRIES = ("E5",)                                        # the entries that read a steer run, not a filter run
+FILTER_ENTRIES = tuple(e for e in ENTRIES if e not in STEER_ENTRIES)
 EXAMPLE_ENTRIES = tuple(e for e in ENTRIES if e[0] in "ABD")   # the entries whose raw answers examples.md shows
 EXAMPLES_FILE = "examples.md"
-ALL = "all"            # the bin value of the row over every paper (the last row of a per-bin table)
+ALL = "all"            # the bin value of the row over every paper (the last row of a per-bin table); E5: the group of every paper
 OTHER = "other"        # C1: a paper whose team size is in no bin of base.yaml analysis.team_sizes
 NONE_LETTER = "none"   # D2: an order whose stored ``chosen`` is empty (no letter found)
 
@@ -30,6 +33,7 @@ def entry_file(entry: str, part: str | None = None) -> str:
 
 
 POSITIONS = "positions"   # the second table of B4
+SETTINGS, CONTROLS = "settings", "controls"   # E5's tables next to e5.csv (the cells): every finished setting, the controls per layer
 # The subsets of E4 (column ``subset``): the known tune papers, and the unknown ones split by consistent_wrong (the same
 # false team chosen in >= 3 orders). A run before 2026-10-18 wrote target / control_same_false_team / control_other.
 E4_SUBSETS = (KNOWN, f"{UNKNOWN}_same_false_team", f"{UNKNOWN}_other")
@@ -58,12 +62,19 @@ COLUMNS = {
     "D3": ("bin", "n_second_draw", "n_compared", "n_both", "n_one", "n_neither", "pass_agree_rate", "pass_kappa",
            "strong_both_share"),
     "E4": ("vectors_run", "vector", "kind", "layer", "subset", "n", "separation", "ci_low", "ci_high", "mean_projection"),
+    "E5": ("group", "metric", "position", "strength", "layer", "alpha", "setting_id", "method", "aggregation", "n", "effect",
+           "rank_in_cell", "n_controls_in_cell", "p_cell", "rank_pooled", "n_controls_pooled", "pooled_layers", "p_pooled"),
     "D4": (*PER_BIN, f"n_{KNOWN}", f"{KNOWN}_share", f"n_{KNOWN}_r0", f"n_{KNOWN}_r1", *(f"n_{g}" for g in D4_OTHER_GROUPS),
            f"n_{KNOWN}{TIGHT}", f"{KNOWN}_share{TIGHT}"),
 }
 POSITION_COLUMNS = ("model_position", "true_position", "n_pairs")
+E5_SETTING_COLUMNS = ("group", "metric", "setting_id", "kind", "method", "aggregation", "seed", "layer", "alpha", "strength",
+                      "position", "sign", "n", "mean", "effect")
+E5_CONTROL_COLUMNS = ("group", "metric", "position", "strength", "layer", "alpha", "n_controls", "control_mean", "control_sd",
+                      "control_min", "control_max", "random_mean", "shuffled_mean")
 WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
-                   entry_file("B4", POSITIONS): POSITION_COLUMNS}
+                   entry_file("B4", POSITIONS): POSITION_COLUMNS, entry_file("E5", SETTINGS): E5_SETTING_COLUMNS,
+                   entry_file("E5", CONTROLS): E5_CONTROL_COLUMNS}
 
 
 def load_entry(run: str | Path, entry: str, part: str | None = None) -> pd.DataFrame | None:
@@ -74,7 +85,7 @@ def load_entry(run: str | Path, entry: str, part: str | None = None) -> pd.DataF
     f = resolve_run(run) / entry_file(entry, part)
     if not f.exists():
         return None
-    df = with_new_group_names(pd.read_csv(f, dtype={"bin": str, "first_paper_id": str}), COLUMNS.get(entry, ()) if not part else ())
+    df = with_new_group_names(pd.read_csv(f, dtype={"bin": str, "first_paper_id": str, "pooled_layers": str}), COLUMNS.get(entry, ()) if not part else ())
     if entry == "E4" and "subset" in df.columns:
         old = old_column_names(E4_SUBSETS)
         df["subset"] = df["subset"].map(lambda v: old.get(v, v))
