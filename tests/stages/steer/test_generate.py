@@ -83,3 +83,23 @@ def test_run_order_by_cell_puts_each_cell_with_its_controls_layers_coarse_to_fin
     assert layers[:8] == [0, 32, 16, 48, 8, 24, 40, 56] and sorted(layers) == list(range(64))
     with pytest.raises(ConfigError, match="grid.order"):
         gen.run_order(settings, "by_layer")
+
+
+def test_first_layers_run_before_the_rest_and_change_no_setting():
+    """grid.first_layers (user, 2026-10-19: the layers next to 24 first): those layers whole, in the order given, each
+    cell with its controls, then the others coarse to fine as before; the same settings; refused when a layer is not in
+    the run, repeated, not a number, or with order by_setting."""
+    grid = {"methods": ["c1"], "aggregations": ["mean"], "layers": [0, 8, 16, 24, 26, 32], "alphas": [0.1, 0.2],
+            "n_random_controls": 1, "n_shuffled_controls": 1}
+    settings = expand_grid(grid, 64, {L: 0.1 for L in range(64)})
+    cells = gen.run_order(settings, "by_cell", [26, 24])
+    assert sorted(s.setting_id for s in cells) == sorted(s.setting_id for s in settings)
+    assert list(dict.fromkeys(s.layer for s in cells)) == [26, 24, 0, 32, 16, 8]
+    first = cells[:3]                                                       # 1 real + 1 random + 1 shuffled
+    assert {s.cell for s in first} == {first[0].cell} and first[0].layer == 26 and [s.kind for s in first] == ["real", "random", "shuffled"]
+    assert gen.run_order(settings, "by_cell", []) == gen.run_order(settings, "by_cell")
+    for bad, match in (([28], "not among"), ([26, 26], "distinct"), (["26"], "distinct"), ([True], "distinct")):
+        with pytest.raises(ConfigError, match=match):
+            gen.run_order(settings, "by_cell", bad)
+    with pytest.raises(ConfigError, match="by_cell"):
+        gen.run_order(settings, "by_setting", [26])

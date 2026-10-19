@@ -23,15 +23,26 @@ NAME_END = (";", "\n")
 ORDERS = ("by_setting", "by_cell")  # grid.order (base.yaml steer.order): expand_grid's order, or cell by cell (run_order)
 
 
-def run_order(settings: list[Setting], order: str) -> list[Setting]:
+def run_order(settings: list[Setting], order: str, first_layers=()) -> list[Setting]:
     """The order the settings are generated in; no row changes (each setting batches its own papers, generate.py).
     ``by_cell``: every setting of a cell (its real vectors, then its controls) before the next cell, the layers coarse
     to fine (0, 32, 16, 48, 8, 24, ...: most trailing zero bits first), so a finished cell can be read with its own
-    controls while the run goes on (user, 2026-10-18)."""
+    controls while the run goes on (user, 2026-10-18). ``first_layers`` (grid.first_layers, by_cell only): these
+    layers first, in the order given, then the others coarse to fine (user, 2026-10-19: the layers next to 24 first)."""
     if order not in ORDERS:
         raise ConfigError(f"grid.order must be one of {ORDERS}, got {order!r}")
+    first_layers = list(first_layers or [])
+    if first_layers and order != "by_cell":
+        raise ConfigError(f"grid.first_layers puts whole layers first: it needs grid.order by_cell, got {order!r}")
+    if any(isinstance(L, bool) or not isinstance(L, int) for L in first_layers) or len(set(first_layers)) != len(first_layers):
+        raise ConfigError(f"grid.first_layers must be distinct layer numbers, got {first_layers!r}")
+    missing = sorted(set(first_layers) - {s.layer for s in settings})
+    if missing:
+        raise ConfigError(f"grid.first_layers {missing} are not among the run's layers")
+    rank = {L: i for i, L in enumerate(first_layers)}
     level = lambda L: 99 if L == 0 else (L & -L).bit_length()
-    return list(settings) if order == "by_setting" else sorted(settings, key=lambda s: (-level(s.layer), s.layer, s.alpha, s.position))
+    return list(settings) if order == "by_setting" else sorted(
+        settings, key=lambda s: (rank.get(s.layer, len(rank)), -level(s.layer), s.layer, s.alpha, s.position))
 
 
 def rerun_budget(rerun_cut_off, max_new_tokens: int) -> int | None:

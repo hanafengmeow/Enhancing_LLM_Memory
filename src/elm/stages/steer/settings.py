@@ -33,10 +33,10 @@ ALPHAS_FROM_NORM = "multiples"     # grid.alphas: this word, or a list of explic
 # The keys of an experiment's grid (common/config.check_keys refuses any other: a misspelt n_shuffled_control would
 # have run screen B without shuffled controls; audit CFG-C1); grid.keep has keep.KEEP_KEYS.
 GRID_KEYS = ("mode", "methods", "aggregations", "layers", "alphas", "alpha_multiples", "positions", "positions_for_top", "signs",
-             "settings", "top_cells", "n_random_controls", "n_shuffled_controls", "batch_size", "rerun_cut_off", "keep", "order")
+             "settings", "top_cells", "n_random_controls", "n_shuffled_controls", "batch_size", "rerun_cut_off", "keep", "order", "first_layers")
 # base.yaml -> steer: the defaults of the grid and the stage's own settings (no second default in code).
 STEER_KEYS = ("mode", "position", "alphas", "alpha_multiples", "alpha_reference", "signs", "n_random_controls",
-              "n_shuffled_controls", "batch_size", "max_new_tokens_first_name", "rerun_cut_off", "keep", "order")
+              "n_shuffled_controls", "batch_size", "max_new_tokens_first_name", "rerun_cut_off", "keep", "order", "first_layers")
 REFERENCE_KEYS = ("method", "aggregation")
 
 

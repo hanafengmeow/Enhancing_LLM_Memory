@@ -233,7 +233,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     from_dir = upstream.check_upstream(from_run, spec["name"], smoke) if from_run else None
     check_chain(split_sha, vectors_runs, from_dir)
     settings = run_order(expand_grid(grid, directions.n_layers, directions.relative_norm, base_settings(from_dir, grid.get("top_cells")), scfg),
-                         grid.get("order", scfg["order"]))
+                         grid.get("order", scfg["order"]), grid.get("first_layers", scfg["first_layers"]))
     if not settings:
         raise ConfigError("the grid holds no setting to push")
     missing = directions.missing(settings)

@@ -131,6 +131,7 @@ steer:                             # Step 3 (plan v3 steps 5-8): the grid comes 
   n_shuffled_controls: 0           # label-shuffled vectors per cell and method of the cell's real settings (from the vectors runs)
   batch_size: 32                   # rows per forward pass (score path: candidates x settings; generate path: papers)
   order: by_setting                # the order settings run in (settings.run_order): by_setting, or by_cell (a cell with its controls, layers coarse to fine); no row changes
+  first_layers: []                 # with order by_cell: these layers first, in this order, then the rest coarse to fine (user, 2026-10-19); no row changes
   max_new_tokens_first_name: 10    # the first-name mode (S3): enough for one name
   rerun_cut_off: null              # answers mode: the budget (new tokens) for answering again the answers cut at model.max_new_tokens (null = no re-run; the tune file: 160)
   # The default keep rule (keep.py): effects on the known papers only; cells ranked by their best z within the

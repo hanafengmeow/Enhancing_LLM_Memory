@@ -266,7 +266,7 @@ def test_the_experiment_files_pass_the_key_checks():
     from elm.stages.steer.keep import keep_rule
     from elm.stages.steer.settings import merge_grid
     files = sorted((ROOT / "config" / "experiments").glob("steer_*.yaml"))
-    assert len(files) == 10                                     # steer_full.yaml added 2026-10-18 (the full design)
+    assert len(files) == 11                                     # steer_full.yaml added 2026-10-18 (the full design), steer_full_h200.yaml 2026-10-19
     for f in files:
         exp = load_experiment(f, "steer")
         check_keys(exp, pipeline.TOP_KEYS, f.name)
