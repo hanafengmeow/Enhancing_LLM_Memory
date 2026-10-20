@@ -1,7 +1,7 @@
 # Next steps
 
 What to do next, in order. The design they serve: docs/experiment_design.md. Done items are deleted (git keeps them).
-Updated 2026-10-18.
+Updated 2026-10-20.
 
 ## To do
 1. Watch the steering of known + notsure + recalled (4 single-GPU A100 shards, tag full2_knr; first submission 11200778, 11200779, 11200801, 11200802 ended at 622-655 settings a shard on 10-19; second submission 11230119-11230122, merge 11230123): after its first task, the
@@ -9,7 +9,10 @@ Updated 2026-10-18.
 2. The second build of known + notsure and known (vectors_full2_kn, _k; CPU), one after the other.
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
 4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
-5. MLflow: decide option A (export finished runs into a local viewer; docs/discussions/mlflow/).
+5. MLflow or Trackio, when BiPO is coded (user, 2026-10-20): no migration; run.json stays the record and the checks.
+   A hook in common/runs.py writes each run into MLflow or Trackio (search, charts, BiPO's training curves); its
+   database goes into the Hugging Face backup. First compare the two on our runs and let the user choose
+   (MLflow has no Hugging Face artifact store; Trackio keeps its data in a private HF dataset; docs/discussions/mlflow/).
 6. The configs of plan v3's dropped segments (steer_v3_proxy_*, steer_v3_screen_*, steer_v3_tune, steer_v3_test,
    evaluate_v3_*, vectors_v3_caa, vectors_v3_open_answer) are no longer the plan: remove them only with the user's OK.
 
