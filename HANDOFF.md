@@ -4,7 +4,7 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-17
-- New (2026-10-20): data not in git is backed up to the private Hugging Face dataset hanafeng/elm-data
+- New (2026-10-20): every run folder, whole, is backed up to the private Hugging Face dataset hanafeng/elm-data
   (docs/offsite_data.md; data/offsite.csv lists what is there; scripts/offsite/backup.py on the cluster, fetch.py anywhere).
 - New tool (2026-10-18): analysis entry E5 reads an unfinished steer run's shard folders and ranks every finished
   cell (config/experiments/analysis_steer_partial_full2_knr.yaml; a CPU job on the cluster, where the rows are).

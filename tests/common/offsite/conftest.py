@@ -38,13 +38,16 @@ class FakeStore:
     def __init__(self):
         self.files: dict[str, bytes] = {}
         self.uploads: list[str] = []
+        self.commits: list[str] = []
 
-    def exists(self, hf_path):
-        return hf_path in self.files
+    def paths(self):
+        return set(self.files)
 
-    def upload(self, local, hf_path, message):
-        self.files[hf_path] = Path(local).read_bytes()
-        self.uploads.append(hf_path)
+    def upload(self, files, message):
+        for local, hf_path in files:
+            self.files[hf_path] = Path(local).read_bytes()
+            self.uploads.append(hf_path)
+        self.commits.append(message)
 
     def download(self, hf_path, into):
         out = Path(into) / hf_path

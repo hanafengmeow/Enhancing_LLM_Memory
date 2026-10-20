@@ -1,33 +1,39 @@
-"""What of a run lives only in this clone (elm.common.offsite.local), and the packing of an unfinished run folder."""
+"""What of a run is backed up (elm.common.offsite.local): the whole folder, files in git included, as files when the
+run is complete and as one snapshot otherwise; and the packing of a snapshot."""
 
 import pytest
 
 from elm.common.offsite import local
 from elm.common.offsite.manifest import FILE, SNAPSHOT
+from elm.common.upstream import write_not_in_git
 from tests.common.offsite.conftest import make_run
 
 
-def test_a_complete_run_gives_its_ignored_and_untracked_files_only(clone):
+def test_a_complete_run_gives_every_file_in_git_or_not(clone):
     d = make_run(clone, "vectors/caa/full_knr", files={"vectors_mean.pt": "v", "diffs_c1.pt": "big"})
-    (d / "candidate_logp.jsonl").write_text("too big for GitHub")          # untracked, not ignored
     (d / ".x.host.1.tmp").write_text("left by a killed write")
+    (d / "__pycache__").mkdir()
+    (d / "__pycache__" / "m.pyc").write_text("x")
     objs = local.objects_of_run("vectors/caa/full_knr")
     assert [(o.kind, o.path) for o in objs] == [
-        (FILE, "data/runs/vectors/caa/full_knr/candidate_logp.jsonl"),
-        (FILE, "data/runs/vectors/caa/full_knr/diffs_c1.pt")]
+        (FILE, "data/runs/vectors/caa/full_knr/diffs_c1.pt"),          # git-ignored
+        (FILE, "data/runs/vectors/caa/full_knr/run.json"),             # in git
+        (FILE, "data/runs/vectors/caa/full_knr/vectors_mean.pt")]
 
 
-def test_a_complete_run_wholly_in_git_gives_nothing(clone):
-    make_run(clone, "label/run", files={"labels.csv": "x"})
-    assert local.objects_of_run("label/run") == []
+def test_a_complete_run_missing_a_file_that_is_not_in_git_is_refused(clone):
+    d = make_run(clone, "gap/full", files={"bin_table.csv": "x"})
+    write_not_in_git(d, [("candidate_logp.jsonl", 160_000_000)])
+    with pytest.raises(ValueError, match="candidate_logp.jsonl.*back this run up where it was made"):
+        local.objects_of_run("gap/full")
 
 
-def test_an_unfinished_folder_is_one_snapshot_unless_git_holds_it_whole(clone):
-    make_run(clone, "filter/old_partial", status="partial", files={"rows.jsonl": "1\n"})       # committed whole
+def test_any_run_that_is_not_complete_is_one_snapshot(clone):
+    make_run(clone, "filter/old_partial", status="partial", files={"rows.jsonl": "1\n"})
     make_run(clone, "steer/full2_knr.shard1of4", status="started", files={"answers.jsonl": "1\n"}, commit=False)
     assert [(o.kind, o.path) for o in local.objects_of_run("steer/full2_knr.shard1of4")] == [
         (SNAPSHOT, "data/runs/steer/full2_knr.shard1of4")]
-    assert local.objects_of_run("filter/old_partial") == []
+    assert [o.kind for o in local.objects_of_run("filter/old_partial")] == [SNAPSHOT]
     with pytest.raises(ValueError, match="no run folder"):
         local.objects_of_run("steer/none")
 

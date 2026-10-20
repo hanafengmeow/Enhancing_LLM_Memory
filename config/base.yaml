@@ -13,7 +13,7 @@ paths:
   # distractor-building code. Never written to.
   old_repo: /Users/hanafeng/Desktop/NEU/Capstone/dataset/dreaming-up-authors-code-v0
 
-offsite:                           # the private Hugging Face dataset repository that keeps the data not in git
+offsite:                           # the private Hugging Face dataset repository that keeps every run folder
   # (docs/offsite_data.md; common/offsite/). Decided by the user on 2026-10-20.
   repo: hanafeng/elm-data
   repo_type: dataset

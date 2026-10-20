@@ -28,7 +28,7 @@ def read_token(token_file: str) -> str | None:
 
 
 class HfStore:
-    """exists / upload / download of paths in the repository ``repo`` (type ``repo_type``)."""
+    """paths / upload / download of paths in the repository ``repo`` (type ``repo_type``)."""
 
     def __init__(self, repo: str, repo_type: str, token_file: str):
         from huggingface_hub import HfApi, constants
@@ -38,12 +38,16 @@ class HfStore:
         self.repo, self.repo_type = repo, repo_type
         self.api = HfApi(token=read_token(token_file))
 
-    def exists(self, hf_path: str) -> bool:
-        return self.api.file_exists(self.repo, hf_path, repo_type=self.repo_type)
+    def paths(self) -> set[str]:
+        """Every file in the repository now (one call, so a backup checks hundreds of paths without one call each)."""
+        return set(self.api.list_repo_files(self.repo, repo_type=self.repo_type))
 
-    def upload(self, local: Path, hf_path: str, message: str) -> None:
-        self.api.upload_file(path_or_fileobj=str(local), path_in_repo=hf_path, repo_id=self.repo,
-                             repo_type=self.repo_type, commit_message=message)
+    def upload(self, files: list[tuple[Path, str]], message: str) -> None:
+        """``(local file, hf path)`` pairs in ONE commit of the repository (a run's files together: Hugging Face limits
+        the commits per hour, not their size)."""
+        from huggingface_hub import CommitOperationAdd
+        ops = [CommitOperationAdd(path_in_repo=hf, path_or_fileobj=str(local)) for local, hf in files]
+        self.api.create_commit(self.repo, ops, commit_message=message, repo_type=self.repo_type)
 
     def download(self, hf_path: str, into: Path) -> Path:
         """The file downloaded under ``into`` (a scratch folder: the caller checks it and moves it into place)."""
