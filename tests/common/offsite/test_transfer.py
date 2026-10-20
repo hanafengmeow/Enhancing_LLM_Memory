@@ -41,7 +41,7 @@ def test_a_backup_uploads_each_object_once_and_lists_it(runs, store, tmp_dir):
 
 def test_every_run_minus_the_excluded_ones(runs):
     make_run(runs, "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_b", files={"diffs_c1.pt": "pilot"})
-    assert transfer.refs_of(None, ["vectors/caa/*_v3_pilot_*"]) == ["steer/full2_knr.shard1of4", "vectors/caa/full_knr"]
+    assert transfer.refs_of(None, ["vectors/caa/*_v3_pilot_*", "data/*"]) == ["steer/full2_knr.shard1of4", "vectors/caa/full_knr"]
     assert transfer.refs_of(["vectors/caa/full_knr"]) == ["vectors/caa/full_knr"]
 
 
@@ -86,7 +86,7 @@ def test_a_download_that_does_not_match_is_not_placed(runs, store, tmp_dir):
 
 
 def test_a_run_with_nothing_backed_up_is_named(runs, store, tmp_dir):
-    with pytest.raises(ValueError, match="nothing of this run"):
+    with pytest.raises(ValueError, match="nothing of it"):
         transfer.fetch(["label/none"], store, transfer.manifest_file(), tmp_dir / "dl", log=lambda *_: None)
 
 
@@ -97,3 +97,26 @@ def test_the_manifest_is_committed_with_its_own_message(runs, store, tmp_dir):
     assert committed and not pushed                                       # no remote in this clone
     assert sh(runs, "log", "-1", "--format=%s").startswith("Offsite backup: vectors/caa/full_knr")
     assert sh(runs, "status", "--porcelain", "--", "data/offsite.csv") == ""
+
+
+def test_the_rest_of_data_goes_up_and_only_missing_files_come_back(runs, store, tmp_dir):
+    from tests.common.offsite.test_local import make_data
+    make_data(runs)
+    out = back_up(store, tmp_dir, refs=["data/_top", "data/prepared", "data/splits/v3"])
+    assert out["uploaded"] == [f"snapshots/{DAY}/data/_top.tar.gz", f"snapshots/{DAY}/data/prepared.tar.gz",
+                               "data/splits/v3/card.json", "data/splits/v3/split.csv"]
+    assert transfer.refs_of(None)[-4:] == ["data/_top", "data/external", "data/prepared", "data/splits/v3"]
+    (runs / "data/INDEX.md").write_text("changed here")
+    remove(runs / "data/README.md")
+    out = transfer.fetch(["data/_top"], store, transfer.manifest_file(), tmp_dir / "dl", log=lambda *_: None)
+    assert out["fetched"] == ["data/_top"]
+    assert (runs / "data/INDEX.md").read_text() == "changed here"              # never replaced
+    assert (runs / "data/README.md").read_text() == "readme"
+
+
+def test_a_snapshot_that_changed_since_today_waits_for_the_next_day_and_the_rest_goes_on(runs, store, tmp_dir):
+    back_up(store, tmp_dir, refs=["steer/full2_knr.shard1of4"])
+    (runs / SHARD / "answers.jsonl").write_text("1\n2\n")
+    out = back_up(store, tmp_dir)
+    assert out["skipped"] == [f"snapshots/{DAY}/{SHARD}.tar.gz"] and DIFFS in out["uploaded"]
+    assert back_up(store, tmp_dir, refs=["steer/full2_knr.shard1of4"], day="2026-10-21")["uploaded"]

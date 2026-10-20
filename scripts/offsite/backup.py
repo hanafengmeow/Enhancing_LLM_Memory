@@ -1,13 +1,14 @@
-"""Back up run folders (their files in git included) to the private Hugging Face dataset repository
-(docs/offsite_data.md).
+"""Back up run folders (their files in git included) and the rest of data/ that git holds to the private Hugging
+Face dataset repository (docs/offsite_data.md).
 
     python scripts/offsite/backup.py --runs REF [REF ...]                 upload them, list them in data/offsite.csv, commit
-    python scripts/offsite/backup.py --all [--exclude GLOB ...]           every run folder, minus the excluded ones
+    python scripts/offsite/backup.py --all [--exclude GLOB ...]           every target, minus the excluded ones
     python scripts/offsite/backup.py --list (--runs ... | --all ...)      only print what would be backed up
 
-REF is a run reference below data/runs/: gap/2026-10-18_qwen3-32b_v3-candidates,
-vectors/caa/2026-10-18_qwen3-32b_full_knr, steer/2026-10-18_qwen3-32b_full2_knr.shard1of4. On the cluster this runs
-as a CPU job (scripts/cluster/submit.sh --gpu none ...; a login node never runs our Python).
+REF is a run reference below data/runs/ (gap/2026-10-18_qwen3-32b_v3-candidates,
+steer/2026-10-18_qwen3-32b_full2_knr.shard1of4) or a part of data/: data/prepared, data/external, data/splits/v3,
+data/_top (the files directly in data/). On the cluster this runs as a CPU job (scripts/cluster/submit.sh --gpu none
+...; a login node never runs our Python).
 """
 import argparse
 import os
@@ -21,8 +22,8 @@ from elm.common.offsite.transfer import run_backup  # noqa: E402  (after the lin
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     which = ap.add_mutually_exclusive_group(required=True)
-    which.add_argument("--runs", nargs="+", help="the runs to back up")
-    which.add_argument("--all", action="store_true", help="every run folder under data/runs/")
+    which.add_argument("--runs", nargs="+", help="the targets to back up: run references or parts of data/")
+    which.add_argument("--all", action="store_true", help="every run folder and every part of data/ in git")
     ap.add_argument("--exclude", nargs="+", default=[], help="globs of run references left out, e.g. 'vectors/caa/*_v3_pilot_*'")
     ap.add_argument("--list", action="store_true", help="only print what would be backed up; upload nothing")
     ap.add_argument("--no-commit", action="store_true", help="do not commit data/offsite.csv")

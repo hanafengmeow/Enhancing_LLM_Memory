@@ -1,7 +1,7 @@
 """Fetch runs' data that is not in git from the private Hugging Face dataset repository back to where the code reads
 it (docs/offsite_data.md). A file already here is never replaced.
 
-    python scripts/offsite/fetch.py --runs REF [REF ...]   e.g. vectors/caa/2026-10-18_qwen3-32b_full_knr
+    python scripts/offsite/fetch.py --runs REF [REF ...]   e.g. vectors/caa/2026-10-18_qwen3-32b_full_knr, data/prepared
     python scripts/offsite/fetch.py --all                  everything listed in data/offsite.csv
 
 Exit status 0, or 1 when a file here differs from the backup (it is left as it is; the message names it).
@@ -18,7 +18,7 @@ from elm.common.offsite.transfer import run_fetch  # noqa: E402  (after the line
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     which = ap.add_mutually_exclusive_group(required=True)
-    which.add_argument("--runs", nargs="+", help="the runs to fetch")
+    which.add_argument("--runs", nargs="+", help="the targets to fetch: run references or parts of data/")
     which.add_argument("--all", action="store_true", help="everything in data/offsite.csv")
     a = ap.parse_args()
     return run_fetch(None if a.all else a.runs)
