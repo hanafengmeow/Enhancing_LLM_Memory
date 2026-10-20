@@ -7,8 +7,9 @@ Updated 2026-10-20.
 1. Watch the H200 steering run (tag full2_knr_h200; shards 11231240, 11231246, 11231249, 11231251, merge 11231252;
    queued since 10-19). Its next submission needs `--run-date 2026-10-19` and `--accept-code-change` with the reason that
    only the offsite backup code (common/offsite, scripts/offsite), two error texts and base.yaml's offsite section changed
-   (10-20). Back up its shard folders to Hugging Face when a task ends (docs/offsite_data.md). The A100 run full2_knr
-   stopped at its 12 layers (10-19) and is backed up as 4 snapshots.
+   (10-20). Its submission from then on queues the backup job by itself; the run goes to Hugging Face once its merged
+   run is complete (docs/offsite_data.md). The A100 run full2_knr stopped at its 12 layers (10-19) and is backed up as
+   4 snapshots.
 2. The second build of known + notsure and known (vectors_full2_kn, _k; CPU), one after the other.
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
 4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
