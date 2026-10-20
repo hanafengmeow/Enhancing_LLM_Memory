@@ -22,7 +22,8 @@ Sizes measured on 2026-10-14: Qwen3-32B 65.5 GB, the environment 7.1 GB, the hom
 the clone. The home folder holds at most 75 GB (RC documentation; `check-quota` did not answer that day),
 so the model goes to the course folder. The Qwen3-0.6B model is no longer kept: smoke tests use Qwen3-32B
 (user, 2026-10-14). No key or password ever goes to the cluster: `.env` stays on the laptop (it is not in
-git), and the course folder holds nothing secret.
+git), and the course folder holds nothing secret. One exception (user, 2026-10-20): the Hugging Face token that can
+write the data backup only, in `~/.config/elm/hf_token` (docs/offsite_data.md).
 
 ## What we know
 

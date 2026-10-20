@@ -39,11 +39,12 @@ Enhancing_LLM_Memory/
 │   ├── splits/              one folder per split
 │   ├── runs/                one folder per run, by stage (vectors: by method)
 │   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
-├── docs/                    decisions.md, cluster.md, discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment)
-├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs)
+├── docs/                    decisions.md, cluster.md, offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment)
+├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs) and offsite/ (the Hugging Face backup of data not in git)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
 │   ├── common/              settings and paths, run folders, file helpers
-│   │   └── git/             the git side of the runs: the git command line and how finished runs reach GitHub
+│   │   ├── git/             the git side of the runs: the git command line and how finished runs reach GitHub
+│   │   └── offsite/         the data not in git: its Hugging Face backup and the fetch back (docs/offsite_data.md)
 │   ├── llm/                 talking to a model: loading, batched generation and scoring, hidden states, steering hook, chat template, OpenRouter
 │   ├── authorship/          the task: papers, questions/, distractors/, metrics/
 │   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer, evaluate; side stage analysis

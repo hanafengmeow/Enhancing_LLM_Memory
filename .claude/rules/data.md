@@ -14,6 +14,7 @@ paths:
 | data/runs/<stage>/<run_id>/ | every result | written once, never edited; new settings → new run |
 | data/runs/vectors/<method>/<run_id>/ | vector runs, grouped by method | same |
 | data/cache/ | resume caches | deletable; never a result |
+| data/offsite.csv | what of the data not in git is in the Hugging Face backup, one row per object (docs/offsite_data.md) | written by common/offsite/ only, never by hand |
 | data/INDEX.md | one line per run | rebuilt in full from the run.json files by common/index.py; never edited by hand |
 
 ## Run folders
@@ -29,5 +30,5 @@ paths:
 - Every column a stage writes is explained in the "Metrics" table of that stage's README.md or, for shared metrics, in src/elm/authorship/metrics/README.md. The architecture test fails otherwise.
 
 ## Cluster runs
-- Run folders made on the cluster are written in the cluster's git clone (home folder, never purged) and reach GitHub through git: the job commits and pushes them, or the next submit.sh (plain git) or scripts/cluster/sync.sh (a CPU job) does (docs/cluster.md e). Files over 95 MB and the git-ignored tensors stay in that clone; copy them to the laptop with rsync when needed. A file over 95 MB is listed in its run's not_in_git.txt (written by common/git/publish.py), and check_upstream refuses that run wherever the file is missing.
+- Run folders made on the cluster are written in the cluster's git clone (home folder, never purged) and reach GitHub through git: the job commits and pushes them, or the next submit.sh (plain git) or scripts/cluster/sync.sh (a CPU job) does (docs/cluster.md e). Files over 95 MB and the git-ignored tensors stay in that clone and are backed up to Hugging Face by name (docs/offsite_data.md: scripts/offsite/backup.py on the cluster, fetch.py anywhere). A file over 95 MB is listed in its run's not_in_git.txt (written by common/git/publish.py), and check_upstream refuses that run wherever the file is missing.
 - After every cluster job: before any later job is submitted, check that the run is the same in three places: the clone on the cluster (run.json status complete), the commit on GitHub, and the laptop after push_results.py --sync (the same files, the same sha256 in run.json's inputs and the same file count; files over 95 MB by not_in_git.txt). A mismatch stops the chain: report it to the user, submit nothing until it is explained. (2026-10-15: user)

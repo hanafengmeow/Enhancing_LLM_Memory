@@ -4,6 +4,8 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-17
+- New (2026-10-20): data not in git is backed up to the private Hugging Face dataset hanafeng/elm-data
+  (docs/offsite_data.md; data/offsite.csv lists what is there; scripts/offsite/backup.py on the cluster, fetch.py anywhere).
 - New tool (2026-10-18): analysis entry E5 reads an unfinished steer run's shard folders and ranks every finished
   cell (config/experiments/analysis_steer_partial_full2_knr.yaml; a CPU job on the cluster, where the rows are).
 - New tools (2026-10-18, not run on the cluster yet): `submit.sh --shards N --pack` runs the N shards in ONE job with N
@@ -22,13 +24,11 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - The full design was agreed with the user: docs/experiment_design.md (new file). It replaces plan v3's screens
   (no screening, no vector checks before steering, no speed test): a new split with notsure and half of recalled in
   build, 12 vectors, every layer x 6 strengths x (4 random + 1 shuffled) on every tune paper.
-- Next steps moved out of this file into docs/next_steps.md (new file); this file keeps the state only (user).
 - The paper groups were renamed (commit 806f7f3): guard -> recalled, target -> known, control -> unknown,
   excluded -> notsure. Finished runs keep the old names; loaders map them (label/results.OLD_GROUP_NAMES).
 - E4 ran (analysis/2026-10-17_qwen3-32b_v3-belief): inconclusive; the user does not need it (only the true names
   after steering count). Side finding: the pilot's c_low, b and c_mid mean vectors are one direction at layers 24+.
 - New tool: `submit.sh --gpu none` submits a CPU job on partition short (for files only the clone holds).
-- docs/discussions/pipeline_map/ was removed; its content is in docs/experiment_design.md.
 
 ## State
 - Step 1 and the labels are done on Qwen3-32B (A100): filter/2026-10-15_qwen3-32b_v3-measure-a100,

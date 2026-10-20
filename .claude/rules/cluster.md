@@ -14,7 +14,7 @@ paths:
 - A login node never runs our Python, not even push_results.py: on a login node only git (submit.sh's sync is plain git). The Python publish runs at the end of every job (job.sh), on the laptop, or on the cluster as a CPU job: scripts/cluster/sync.sh. (2026-10-15: user; the login node killed push_results.py --sync three times, exit 137, within 40 s.)
 
 ## Where things live (docs/cluster.md, "Where things live"; user, 2026-10-14)
-- Home: the git clone ~/Enhancing_LLM_Memory (code, data/, every run folder), the deploy key ~/.ssh/elm_deploy, the logs ~/elm_logs, the jobs' code snapshots ~/elm_jobs/<job id>. Nothing is installed in home.
+- Home: the git clone ~/Enhancing_LLM_Memory (code, data/, every run folder), the deploy key ~/.ssh/elm_deploy, the logs ~/elm_logs, the jobs' code snapshots ~/elm_jobs/<job id>, the Hugging Face backup token ~/.config/elm/hf_token (write access to hanafeng/elm-data only; typed in by the user; docs/offsite_data.md). Nothing is installed in home.
 - The course folder /courses/CS7980.202710/students/feng.yi3: the environment envs/elm, the model cache hf_cache (Qwen3-32B only; no 0.6B), conda's package cache. The course staff can read it: never put a key or a password there.
 - /scratch is not used: ALL of it is deleted on the first Tuesday of every month (RC scratch policy).
 - Every job and shell starts with `source scripts/cluster/env.sh`.

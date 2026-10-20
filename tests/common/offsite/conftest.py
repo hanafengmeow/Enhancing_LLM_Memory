@@ -1,0 +1,62 @@
+"""Shared by the offsite tests: a throwaway git repository as the data root (``clone``), run folders in it, and a
+Hugging Face store that keeps its files in a dict (``FakeStore``), so no test reaches the network."""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from elm.common.config import DATA_ROOT_ENV
+from tests.common.conftest import git_repo, sh
+
+
+@pytest.fixture()
+def clone(tmp_dir, monkeypatch):
+    repo = git_repo(tmp_dir / "clone")
+    (repo / ".gitignore").write_text("data/runs/vectors/**/diffs_*.pt\n", encoding="utf-8")
+    sh(repo, "add", ".gitignore")
+    sh(repo, "commit", "-q", "-m", "init")
+    monkeypatch.setenv(DATA_ROOT_ENV, str(repo))
+    return repo
+
+
+def make_run(repo: Path, ref: str, status: str = "complete", files: dict | None = None, commit: bool = True) -> Path:
+    """A run folder with run.json and ``files``; committed (only what git does not ignore) when ``commit``."""
+    d = repo / "data" / "runs" / ref
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "run.json").write_text(json.dumps({"status": status}), encoding="utf-8")
+    for name, text in (files or {}).items():
+        (d / name).write_text(text, encoding="utf-8")
+    if commit:
+        sh(repo, "add", "data")
+        sh(repo, "commit", "-q", "-m", ref)
+    return d
+
+
+class FakeStore:
+    def __init__(self):
+        self.files: dict[str, bytes] = {}
+        self.uploads: list[str] = []
+
+    def exists(self, hf_path):
+        return hf_path in self.files
+
+    def upload(self, local, hf_path, message):
+        self.files[hf_path] = Path(local).read_bytes()
+        self.uploads.append(hf_path)
+
+    def download(self, hf_path, into):
+        out = Path(into) / hf_path
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(self.files[hf_path])
+        return out
+
+
+@pytest.fixture()
+def store():
+    return FakeStore()
+
+
+def remove(path: Path) -> None:
+    shutil.rmtree(path) if path.is_dir() else path.unlink()

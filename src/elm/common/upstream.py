@@ -36,7 +36,8 @@ def check_upstream(ref: str | Path, model: str | None, smoke: bool = False) -> P
                    f"(the stage's script with --merge-shards {shard[1]}) and name the merged run")
     elif missing := [f for f in files_not_in_git(run_dir) if not (run_dir / f).exists()]:
         problem = (f"upstream run {ref} has files that are not in git (too big for GitHub) and are missing here: "
-                   f"{', '.join(missing)}; copy them from the cluster's clone (docs/cluster.md e)")
+                   f"{', '.join(missing)}; fetch them from the Hugging Face backup: python scripts/offsite/fetch.py --runs {ref} "
+                   "(docs/offsite_data.md)")
     elif model is not None and model_slug(str(card.get("model", ""))) != model_slug(model):
         msg = f"upstream run {ref} was made with {card.get('model')!r}, this run uses {model!r}"
         if not smoke:

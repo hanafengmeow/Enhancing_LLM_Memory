@@ -41,7 +41,8 @@ def source_of(diffs_run: str, model: str, smoke: bool, settings: dict, recorded_
         raise runs.UpstreamError(f"diffs run {runs.run_ref(src)} took its differences from {theirs['diffs_run']}: name that run")
     if not diffs_file(src, settings["method"]).exists():            # git-ignored: only the clone that ran it holds the file
         raise runs.UpstreamError(f"diffs run {runs.run_ref(src)} has no {diffs_file(src, settings['method']).name} here (the "
-                                 "differences are git-ignored and stay in the clone that computed them): run this where they are")
+                                 "differences are git-ignored): fetch them from the Hugging Face backup, python "
+                                 f"scripts/offsite/fetch.py --runs {runs.run_ref(src)} (docs/offsite_data.md)")
     return src
 
 

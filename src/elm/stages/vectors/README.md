@@ -112,7 +112,7 @@ the model is loaded).
 | File | Content |
 |---|---|
 | `build_false_lists.jsonl` | one line per known build paper (below): the false lists of its texts, their source papers and how far the real_team rule had to stretch. Written before the model runs; the texts are rebuilt from it and `papers_9108.csv`. |
-| `diffs_<method>.pt` | `paper_ids`, `groups`, `skipped` (build papers without a false list), `n_fallback`, `position`, `diff` = bf16 `[n_build_papers, n_layers, d]`. Resumable (saved every 25 papers through a hidden temporary file and a rename). Git-ignored. |
+| `diffs_<method>.pt` | `paper_ids`, `groups`, `skipped` (build papers without a false list), `n_fallback`, `position`, `diff` = bf16 `[n_build_papers, n_layers, d]`. Resumable (saved every 25 papers through a hidden temporary file and a rename). Git-ignored: its copy is in the Hugging Face backup (docs/offsite_data.md; `scripts/offsite/fetch.py --runs <this run>`). |
 | `states_tune.pt` | The same for the tune papers (on their team items' lists) with `pos` and `neg` (bf16) instead of `diff`, for the separation check. |
 | `vectors_<aggregation>.pt` | kind `real`: `vector` float32 `[n_layers, d]` at unit length per layer, `natural_norm` `[n_layers]`, `method`, `kind`, `aggregation`, `seed` 0, `n_papers`; wmean also `tau`, `n_eff`, `n_missing`; pca `centred` (true). |
 | `vectors_shuffled<k>.pt` | kind `shuffled`, seed k, aggregation `mean`, the real mean direction removed, plus the `signs` used (the flipped mean before the removal is rebuilt from them and the differences). |

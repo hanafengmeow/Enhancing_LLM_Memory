@@ -58,7 +58,7 @@ tagged `v3-candidates` by its experiment file):
 
 | File | One line / row is |
 |---|---|
-| `candidate_logp.jsonl` | one candidate of one paper (appended paper by paper; a run killed mid-write leaves a torn last line, which the next run drops and redoes) |
+| `candidate_logp.jsonl` | one candidate of one paper (appended paper by paper; a run killed mid-write leaves a torn last line, which the next run drops and redoes). Over 100 MB in a full run: listed in not_in_git.txt, its copy in the Hugging Face backup (docs/offsite_data.md) |
 | `bin_table.csv` | one citation bin (last row `all`): descriptive means of the candidate log p |
 | `run.json`, `README.md` | the run card and the generated description (every column explained). `settings`: `mode: candidates`, `limit`, `shard` (`{k, n}` in a shard run, else null), `filter_run` (the reference of the filter run whose own first names were scored; the label stage checks it), `candidates_sha256` and `papers_sha256` (the two prepared files; a run continued after either was rebuilt is refused, and the label stage checks them against the filter run's items), `batch_size`, `format`, `list_cap`, `prompt_sha256`, `model_revision` and `chat_template_sha256` (`llm/loading.model_identity`); the counts expected and written: `status: complete` only when the papers and rows written equal the expected ones exactly; `shard: {k, n}` in a shard run and `shards: [...]` (the shard runs it was merged from) in a merged run |
 

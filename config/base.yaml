@@ -8,9 +8,18 @@ paths:
   external: data/external          # read-only copies of the old team's release files
   data: data                       # prepared/, splits/, runs/<stage>/, cache/<stage>/, INDEX.md
   prepared: data/prepared          # Step 0 output: the candidate papers + their multiple-choice items
+  offsite_manifest: data/offsite.csv   # what of the data not in git is in the Hugging Face backup (docs/offsite_data.md)
   # Only used locally by scripts/prepare/, to borrow the old team's
   # distractor-building code. Never written to.
   old_repo: /Users/hanafeng/Desktop/NEU/Capstone/dataset/dreaming-up-authors-code-v0
+
+offsite:                           # the private Hugging Face dataset repository that keeps the data not in git
+  # (docs/offsite_data.md; common/offsite/). Decided by the user on 2026-10-20.
+  repo: hanafeng/elm-data
+  repo_type: dataset
+  token_file: ~/.config/elm/hf_token   # the write token, readable by its owner only (chmod 600), typed in by hand on
+                                       # the cluster; never in git. Without this file huggingface_hub's own login is used
+  snapshots: snapshots             # the folder on Hugging Face for unfinished runs: snapshots/<date>/<run path>.tar.gz
 
 model:
   default: qwen3-32b               # a key of config/models.yaml, used when no --model is given

@@ -117,7 +117,9 @@ the push is not recall.
 
 ## Writes
 
-`data/runs/steer/<date>_<model>_<tag>/` (tag: the experiment's, default the mode):
+`data/runs/steer/<date>_<model>_<tag>/` (tag: the experiment's, default the mode). A run that is not complete (its shard
+folders while it is written) is not in git; its copy is a snapshot in the Hugging Face backup when one was made
+(docs/offsite_data.md):
 
 | File | One line / row is |
 |---|---|
