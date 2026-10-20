@@ -1,0 +1,6 @@
+path,kind,bytes,sha256,hf_path,uploaded
+data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/README.md,file,4481,1062252874b484d566615aec55f64d892061e4109a899e8ad59a19c6be9714f9,data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/README.md,2026-10-20
+data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/bin_table.csv,file,1105,50a338fcc22891660f7eca9549af359eb3808aff7070cef88b111436d0b761aa,data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/bin_table.csv,2026-10-20
+data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/candidate_logp.jsonl,file,167501919,7183b9ac49a60517b67fb1bc0c140a170a5945bdac59f78d65bd8acd2ca49d89,data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/candidate_logp.jsonl,2026-10-20
+data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/not_in_git.txt,file,216,9f5258efd61a327af5a2a0b50402d586b49e53f1ef7bc4ca84212b10205dd6f3,data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/not_in_git.txt,2026-10-20
+data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/run.json,file,2735,0bb55e135c5c137f532558216d38dea7fbd237673319df90295b89f104777537,data/runs/gap/2026-10-18_qwen3-32b_v3-candidates/run.json,2026-10-20
