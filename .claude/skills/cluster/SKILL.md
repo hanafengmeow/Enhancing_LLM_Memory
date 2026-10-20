@@ -31,6 +31,7 @@ The rules are in .claude/rules/cluster.md; read it first. This file is the proce
 - Check `squeue` and the log tail at sensible intervals. Never keep an interactive srun open just to wait.
 
 ## 6. Results
+- Every GPU submission also queues a backup job (`<name>_backup_<jobid>.log`) that sends the complete runs to Hugging Face when the last job ends (docs/offsite_data.md); read its last lines with the job's.
 - The end of the job's log says whether its runs were committed and pushed. "NOT pushed": the next `submit.sh` pushes them with plain git; when GitHub has new commits meanwhile, run `scripts/cluster/sync.sh` on a login node (it submits `push_results.py --sync` as a CPU job on partition short; log `~/elm_logs/sync_<jobid>.log`). Never run `push_results.py` on a login node.
 - The log's last lines say whether the code snapshot was removed or kept (after a failure). Remove kept ones once looked at: `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>`.
 - On the laptop: `.venv/bin/python scripts/cluster/push_results.py --sync` (a plain `git pull` can refuse because runs rewrite data/INDEX.md; docs/cluster.md e); check the run folder (run.json status "complete"). Files over 95 MB and the git-ignored tensors stay in the clone: rsync them only when needed (docs/cluster.md e).

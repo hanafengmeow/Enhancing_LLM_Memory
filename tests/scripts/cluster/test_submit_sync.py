@@ -6,6 +6,8 @@ clone has GitHub's code), while a failed fetch stops the submission."""
 
 import json
 
+from tests.scripts.cluster.test_submit import job_calls
+
 STAGE = "scripts/fake/run.py"
 
 
@@ -36,7 +38,7 @@ def test_the_sync_fast_forwards_to_github_s_new_code_with_git_alone(cluster):
     p = submit(cluster)
     assert p.returncode == 0, p.stdout + p.stderr
     assert cluster.git("rev-parse", "HEAD") == new and "pulled 1 commit(s)" in p.stdout
-    (call,) = cluster.calls()                                            # sbatch only: no python ran
+    (call,) = job_calls(cluster)                                         # sbatch only: no python ran
     assert call.startswith("sbatch --partition=gpu") and f"ELM_HEAD={new}" in call
 
 
@@ -46,12 +48,12 @@ def test_the_sync_refuses_complete_runs_nobody_committed_and_ignores_runs_being_
     p = submit(cluster)
     assert p.returncode == 0, p.stdout + p.stderr
     assert "still being written by jobs, not committed (fine): steer/2026-10-16_m_screen" in p.stdout
-    assert len(cluster.calls()) == 1
+    assert len(job_calls(cluster)) == 1
     finished_run(cluster)                                                # complete, and its job's publish failed
     p = submit(cluster)
     assert p.returncode == 1 and "nothing was submitted" in p.stderr
     assert "complete runs in" in p.stderr and "data/runs/gap/2026-10-16_m_cand" in p.stderr and "sync.sh" in p.stderr
-    assert len(cluster.calls()) == 1 and cluster.git("status", "--porcelain", "--untracked-files=no") == ""
+    assert len(job_calls(cluster)) == 1 and cluster.git("status", "--porcelain", "--untracked-files=no") == ""
 
 
 def test_the_sync_pushes_the_clone_s_own_commits(cluster):
@@ -61,7 +63,7 @@ def test_the_sync_pushes_the_clone_s_own_commits(cluster):
     assert p.returncode == 0, p.stdout + p.stderr
     assert "pushed 1 commit(s)" in p.stdout and cluster.git("rev-parse", "origin/main") == head
     assert "data/runs/gap/2026-10-16_m_cand/run.json" in cluster.remote_files()
-    assert len(cluster.calls()) == 1 and cluster.calls()[0].startswith("sbatch ")
+    assert len(job_calls(cluster)) == 1 and job_calls(cluster)[0].startswith("sbatch ")
 
 
 def test_the_sync_refuses_when_both_sides_have_new_commits(cluster):
@@ -84,7 +86,7 @@ def test_a_sync_whose_push_failed_still_submits(cluster):
     p = submit(cluster)
     assert p.returncode == 0, p.stdout + p.stderr
     assert "refused by the test hook" in p.stderr and "NOT pushed" in p.stderr and "GitHub's code: submitting" in p.stderr
-    assert len(cluster.calls()) == 1 and cluster.calls()[0].startswith("sbatch --partition=gpu")
+    assert len(job_calls(cluster)) == 1 and job_calls(cluster)[0].startswith("sbatch --partition=gpu")
     assert "gap/2026-10-16_m_cand" in cluster.git("log", "-1", "--format=%s")      # committed, waits for the next sync
 
 

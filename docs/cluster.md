@@ -282,6 +282,9 @@ tail -n 20 ~/elm_logs/v3-measure_<arrayid>_<task>.log
 The other stages run the same way (`scripts/gap/run.py`, `scripts/vectors/build.py`,
 `scripts/steer/run.py`; their options are in each script's `--help` and in the stage READMEs).
 
+A GPU submission also queues a backup job that sends the complete runs to Hugging Face when the last job ends
+(`--no-backup` leaves it out; docs/offsite_data.md).
+
 ## e. Results: from the job to GitHub to the laptop
 
 1. Every run folder is written in the clone, in the home folder, which is never purged.

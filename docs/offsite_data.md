@@ -12,7 +12,7 @@ where the copy is, how it gets there, and how to get it back so the code can run
 |---|---|
 | Repository | private Hugging Face dataset `hanafeng/elm-data` (https://huggingface.co/datasets/hanafeng/elm-data); base.yaml `offsite` |
 | A file of a complete run (every file, in git or not) | at the same path as in this repository: `data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/diffs_c1.pt` on Hugging Face is that file here |
-| A run folder that is not complete (an unfinished steer run's shard, an old partial run) | one `.tar.gz` per backup: `snapshots/<date>/data/runs/steer/<run>.shard1of4.tar.gz` |
+| A run folder that is not complete (an unfinished steer run's shard, an old partial run) | not backed up while it is written (user, 2026-10-20: one backup when the run is complete, no growing copies); only when named with `--runs`, as one `.tar.gz`: `snapshots/<date>/data/runs/steer/<run>.shard1of4.tar.gz` (so were the A100 run full2_knr's 4 shards, which stopped at 12 layers and will never be complete) |
 | A split (`data/splits/<name>`), `data/external` | file by file at their repository paths (they never change) |
 | `data/prepared` (rebuilt only on purpose), the files directly in data/ (INDEX.md, README.md, offsite.csv; the target `data/_top`) | one `.tar.gz` per backup: `snapshots/<date>/data/prepared.tar.gz`, `snapshots/<date>/data/_top.tar.gz`; only what git tracks (the unpacked co-author caches are git-ignored copies of the parts in git) |
 | What was uploaded | `data/offsite.csv`, one row per object, written by the code (never by hand), in git |
@@ -43,13 +43,20 @@ A stage that misses such a file says so and prints this command (common/upstream
 stages/vectors/reuse.py). Reading the private repository needs a Hugging Face login on that machine
 (`hf auth login`, or the token file below).
 
-## Back it up (the cluster)
+## Automatic backup after every GPU job
+`scripts/cluster/submit.sh` queues, with every GPU submission, one CPU job on partition short that starts when the
+submission's last job ends, whatever the outcome (the merge of a sharded run, the checks job, or the job or chain
+itself): `scripts/offsite/backup.py --runs-file ~/elm_logs/runs_<jobid>.txt` backs up the complete runs that job
+listed and commits data/offsite.csv. Its log is `<name>_backup_<jobid>.log`; `--no-backup` leaves it out; a CPU
+submission (`--gpu none`) queues none. A backup that fails changes nothing of the experiment: run the backup by hand.
+
+## Back it up by hand (the cluster)
 A CPU job, since a login node never runs our Python:
 ```
 scripts/cluster/submit.sh --gpu none --hours 1 --mem 8G --name offsite-backup scripts/offsite/backup.py --runs <REF> [<REF> ...]
 ```
 A target is a run reference (below data/runs/) or a part of data/: `data/prepared`, `data/external`,
-`data/splits/<name>`, `data/_top`. Every target instead of named ones: `--all`, with `--exclude` globs to leave out (2026-10-20, user: the
+`data/splits/<name>`, `data/_top`. Every complete run and part of data/ instead of named ones: `--all`, with `--exclude` globs to leave out (2026-10-20, user: the
 pilot's vectors runs are not backed up: `--exclude 'vectors/caa/*_v3_pilot_*'`). `--list` (same job form) prints
 what would go up, per run, with sizes, and uploads nothing. The job uploads, writes the rows into data/offsite.csv and
 commits and pushes it. A complete run whose not_in_git.txt names a file this clone lacks is refused (back it up where

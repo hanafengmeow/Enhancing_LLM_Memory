@@ -41,7 +41,7 @@ def test_a_backup_uploads_each_object_once_and_lists_it(runs, store, tmp_dir):
 
 def test_every_run_minus_the_excluded_ones(runs):
     make_run(runs, "vectors/caa/2026-10-15_qwen3-32b_v3_pilot_b", files={"diffs_c1.pt": "pilot"})
-    assert transfer.refs_of(None, ["vectors/caa/*_v3_pilot_*", "data/*"]) == ["steer/full2_knr.shard1of4", "vectors/caa/full_knr"]
+    assert transfer.refs_of(None, ["vectors/caa/*_v3_pilot_*", "data/*"]) == ["vectors/caa/full_knr"]   # complete runs only
     assert transfer.refs_of(["vectors/caa/full_knr"]) == ["vectors/caa/full_knr"]
 
 
@@ -120,3 +120,16 @@ def test_a_snapshot_that_changed_since_today_waits_for_the_next_day_and_the_rest
     out = back_up(store, tmp_dir)
     assert out["skipped"] == [f"snapshots/{DAY}/{SHARD}.tar.gz"] and DIFFS in out["uploaded"]
     assert back_up(store, tmp_dir, refs=["steer/full2_knr.shard1of4"], day="2026-10-21")["uploaded"]
+
+
+def test_a_job_s_runs_file_backs_up_its_complete_runs_only(runs, store, tmp_dir, monkeypatch):
+    """The backup job submit.sh queues after a GPU job: the runs that job listed, the complete ones only (user,
+    2026-10-20: no snapshot while a run is written); a missing list (the job died before writing one) backs up nothing."""
+    monkeypatch.setattr(transfer, "default_store", lambda: store)
+    runs_file = tmp_dir / "runs_4245.txt"
+    runs_file.write_text("steer/full2_knr.shard1of4\nvectors/caa/full_knr\n")
+    lines = []
+    assert transfer.run_backup(None, [], False, True, str(runs_file), log=lines.append) == 0
+    assert store.uploads == [DIFFS, CARD, MEAN] and "2 run(s) listed, 1 complete" in lines[0]
+    assert transfer.run_backup(None, [], False, True, str(tmp_dir / "runs_none.txt"), log=lines.append) == 0
+    assert "nothing to back up" in lines[-1] and len(store.commits) == 1

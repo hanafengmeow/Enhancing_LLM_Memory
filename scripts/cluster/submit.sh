@@ -2,7 +2,7 @@
 # Submit a GPU job on Explorer (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
 #   scripts/cluster/submit.sh [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu h200|a100] [--mem SIZE]
 #                             [--partition gpu|gpu-short] [--run-date YYYY-MM-DD]
-#                             [--name NAME] [--after IDS] [--mail] [--no-sync] [--dry-run] <script.py> [args]
+#                             [--name NAME] [--after IDS] [--no-backup] [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #
 #   --hours H    time limit of each job, whole hours from 1 to 8 (default 8, the maximum of partition gpu; gpu-short: 2)
 #   --partition P  gpu (default, up to 8 h) or gpu-short (up to 2 h; the same nodes, its QOS has priority 2000
@@ -51,6 +51,12 @@
 #   --after IDS  start only after these jobs ended well (sbatch --dependency=afterok:IDS, IDS = job ids joined by ":";
 #                a job that cannot start because one failed is removed, --kill-on-invalid-dep): a chain of stages
 #                submitted at once (gap merge -> label -> split -> vectors) that needs nobody logged in
+#   --no-backup  no backup job. By default a GPU submission also queues one CPU job on partition short that starts when
+#                its last job ends, whatever the outcome (afterany: the merge of a sharded run, the checks job, or the
+#                job or chain itself), and backs up to Hugging Face the complete runs that job listed in its
+#                $ELM_LOGS/runs_<jobid>.txt (scripts/offsite/backup.py --runs-file; docs/offsite_data.md; user,
+#                2026-10-20). A run that is not complete is not backed up. Log: <name>_backup_<jobid>.log. A backup
+#                job that cannot be queued is reported and the experiment stays queued. --gpu none queues none
 #   --dry-run    print the sbatch command(s) instead of submitting (no sync)
 #
 # First the clone is brought up to date with plain git only (a login node never runs our Python: user, 2026-10-15,
@@ -69,7 +75,7 @@ set -eo pipefail
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; }   # the comment lines above
 unset ELM_PACK      # only a packed job's --export sets it (below): a stray one in the login shell never reaches a job
 
-HOURS=8; CHAIN=1; SHARDS=0; PACK=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""
+HOURS=8; CHAIN=1; SHARDS=0; PACK=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""; BACKUP=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours) HOURS="$2"; shift 2 ;;
@@ -82,6 +88,7 @@ while [ $# -gt 0 ]; do
     --name) NAME="$2"; shift 2 ;;
     --mail) MAIL=1; shift ;;
     --no-sync) SYNC=0; shift ;;
+    --no-backup) BACKUP=0; shift ;;
     --after) AFTER="$2"; shift 2 ;;
     --partition) PARTITION_ASKED="$2"; shift 2 ;;
     --run-date) RUN_DATE="$2"; shift 2 ;;
@@ -241,6 +248,25 @@ submit() {
   fi
 }
 
+# backup_after ID: the backup job that waits for job ID to end (any outcome) and backs up the complete runs ID listed.
+# Not through submit(): a backup job that cannot be queued must not cancel the experiment, only be reported.
+BACKUP_NOTE=""
+backup_after() {
+  [ "$BACKUP" = 1 ] && [ "$GPU" != none ] || return 0
+  local cmd=(sbatch --partition=short --time=02:00:00 --cpus-per-task=2 --mem=8G --job-name="${NAME}_backup"
+             --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS" --export="$EXPORT,ELM_GPU=none" --dependency="afterany:$1"
+             --output="$ELM_LOGS/${NAME}_backup_%j.log" "$PROJECT/scripts/cluster/job.sh" scripts/offsite/backup.py
+             --runs-file "$ELM_LOGS/runs_$1.txt")
+  if [ "$DRY" = 1 ]; then
+    local shown; shown=$(printf '%q ' "${cmd[@]}"); echo "${shown% }"
+  elif OUT=$("${cmd[@]}"); then
+    echo "$OUT"
+    BACKUP_NOTE=" | backup: $(echo "$OUT" | sed -nE 's/.*Submitted batch job ([0-9]+).*/\1/p') after $1 (log $ELM_LOGS/${NAME}_backup_<jobid>.log)"
+  else
+    echo "submit.sh: the backup job could not be queued (above); the experiment stays queued: back it up by hand (docs/offsite_data.md)" >&2
+  fi
+}
+
 if [ "$SHARDS" -ge 2 ]; then
   # N GPU jobs at once (no dependency between them), or with --pack ONE job with N GPUs (ELM_PACK=N: job.sh runs the
   # N shard commands in it, each with --shard K/N on its own GPU); then the merge: a CPU job on partition short that
@@ -268,8 +294,11 @@ if [ "$SHARDS" -ge 2 ]; then
   submit sbatch --partition=short --time="$MERGE_TIME" --cpus-per-task=2 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
     --dependency="$DEP" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_merge_%j.log" \
     "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --merge-shards "$SHARDS"
-  [ "$DRY" = 1 ] || [ "$PACK" -eq 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them ($ELM_LOGS/${NAME}_merge_$JOB_ID.log) | results reach GitHub at the end of each job or with the next submit.sh"
-  [ "$DRY" = 1 ] || [ "$PACK" -eq 0 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU x $SHARDS | mem: $MEM | packed shards: ${IDS[*]}, one job$([ "$CHAIN" -gt 1 ] && echo " (a chain of $CHAIN tasks)") running $SHARDS shards at once (log $ELM_LOGS/${NAME}_<jobid>.log, each shard's $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after it ($ELM_LOGS/${NAME}_merge_$JOB_ID.log) | results reach GitHub at the end of each job or with the next submit.sh"
+  MERGE_ID=$JOB_ID
+  backup_after "$MERGE_ID"
+  JOB_ID=$MERGE_ID
+  [ "$DRY" = 1 ] || [ "$PACK" -eq 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them ($ELM_LOGS/${NAME}_merge_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of each job or with the next submit.sh"
+  [ "$DRY" = 1 ] || [ "$PACK" -eq 0 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU x $SHARDS | mem: $MEM | packed shards: ${IDS[*]}, one job$([ "$CHAIN" -gt 1 ] && echo " (a chain of $CHAIN tasks)") running $SHARDS shards at once (log $ELM_LOGS/${NAME}_<jobid>.log, each shard's $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after it ($ELM_LOGS/${NAME}_merge_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of each job or with the next submit.sh"
   exit 0
 fi
 
@@ -282,8 +311,13 @@ if [ "$CHECKS" -eq 1 ]; then
   submit sbatch --partition=short --time=02:00:00 --cpus-per-task=4 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
     --dependency="afterok:$GPU_ID" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_checks_%j.log" \
     "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --checks-only
-  [ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU${MEM:+ | mem: $MEM} | gpu job: $GPU_ID (log $ELM_LOGS/${NAME}_$GPU_ID.log) | checks: $JOB_ID after it ($ELM_LOGS/${NAME}_checks_$JOB_ID.log) | results reach GitHub at the end of the checks job or with the next submit.sh"
+  CHECKS_ID=$JOB_ID
+  backup_after "$CHECKS_ID"
+  JOB_ID=$CHECKS_ID
+  [ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU${MEM:+ | mem: $MEM} | gpu job: $GPU_ID (log $ELM_LOGS/${NAME}_$GPU_ID.log) | checks: $JOB_ID after it ($ELM_LOGS/${NAME}_checks_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of the checks job or with the next submit.sh"
   exit 0
 fi
 submit sbatch "${ARGS[@]}" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@"
-[ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU${MEM:+ | mem: $MEM} | log: $ELM_LOGS/${NAME}_<jobid>.log | results reach GitHub at the end of the job or with the next submit.sh"
+MAIN_ID=$JOB_ID
+backup_after "$MAIN_ID"     # a chain: its array id, so the backup waits for every task
+[ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU${MEM:+ | mem: $MEM} | log: $ELM_LOGS/${NAME}_<jobid>.log$BACKUP_NOTE | results reach GitHub at the end of the job or with the next submit.sh"

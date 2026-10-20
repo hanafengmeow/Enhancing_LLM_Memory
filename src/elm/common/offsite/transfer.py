@@ -25,7 +25,8 @@ from pathlib import Path
 from ..config import cache_dir, data_root, path
 from ..files import sha256_file
 from ..git.git_cli import check_clone_state, commit, git, push, repo_lock
-from ..runs import runs_root
+from ..git.publish import job_refs
+from ..runs import is_finished, resolve_run, runs_root
 from . import manifest as mf
 from .hf_store import default_store, settings
 from .local import LocalObject, data_targets, objects_of, pack, repo_path, target_path, unpack
@@ -42,11 +43,17 @@ def run_folders() -> list[Path]:
     return sorted({f.parent for f in runs_root().rglob("run.json")})
 
 
+def complete_runs(refs: Iterable[str]) -> list[str]:
+    """The references of ``refs`` whose run is complete (an unfinished run is backed up only when named: user,
+    2026-10-20: no snapshots while a run is written, one backup when it is complete)."""
+    return [r for r in refs if is_finished(resolve_run(r))]
+
+
 def refs_of(refs: Iterable[str] | None, exclude: Iterable[str] = ()) -> list[str]:
-    """The targets to back up: ``refs``, or every run folder and every part of data/ that git holds when None; minus
-    those matching a glob of ``exclude`` (fnmatch on the reference, e.g. ``vectors/caa/*_v3_pilot_*``)."""
+    """The targets to back up: ``refs``, or every complete run and every part of data/ that git holds when None;
+    minus those matching a glob of ``exclude`` (fnmatch on the reference, e.g. ``vectors/caa/*_v3_pilot_*``)."""
     if refs is None:
-        refs = [repo_path(d)[len("data/runs/"):] for d in run_folders()] + data_targets()
+        refs = complete_runs(repo_path(d)[len("data/runs/"):] for d in run_folders()) + data_targets()
     return [r for r in refs if not any(fnmatch.fnmatch(r, g) for g in exclude)]
 
 
@@ -157,9 +164,17 @@ def commit_manifest(manifest: Path, refs: list[str]) -> tuple[bool, bool]:
     return committed, pushed
 
 
-def run_backup(refs: list[str] | None, exclude: list[str], list_only: bool, no_commit: bool, log=print) -> int:
-    """scripts/offsite/backup.py: the targets ``refs`` (None: every run folder and every part of data/ in git) minus
-    ``exclude``; --list prints what would be backed up, else back them up and commit data/offsite.csv."""
+def run_backup(refs: list[str] | None, exclude: list[str], list_only: bool, no_commit: bool,
+               runs_file: str | None = None, log=print) -> int:
+    """scripts/offsite/backup.py: the targets ``refs`` (None: every complete run and every part of data/ in git), or
+    the complete runs a job listed in ``runs_file`` (its $ELM_JOB_RUNS: the backup job submit.sh queues after a GPU
+    job), minus ``exclude``; --list prints what would be backed up, else back them up and commit data/offsite.csv."""
+    if runs_file is not None:
+        listed = job_refs(runs_file)
+        refs = complete_runs(listed)
+        log(f"{runs_file}: {len(listed)} run(s) listed, {len(refs)} complete: {', '.join(refs) or 'nothing to back up'}")
+        if not refs:
+            return 0
     chosen = refs_of(refs, exclude)
     if list_only:
         for ref in chosen:
