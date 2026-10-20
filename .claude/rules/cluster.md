@@ -29,6 +29,6 @@ paths:
 ## Jobs
 - Long work runs as batch jobs through scripts/cluster/submit.sh: partition `gpu` (up to 8 h) with `--gpu h200` (default, `--gres=gpu:h200:1`) or `--gpu a100` (`--gres=gpu:a100:1 --constraint=a100@80g`, the 80 GB A100). `gpu-interactive` (2 h) is only for short checks.
 - Work longer than one job runs as a serial job array (`--array=1-N%1`); each task resumes the same run (RC checkpointing guide).
-- Every job writes its log to ~/elm_logs/<name>_<jobid>.log. An e-mail when a job ends or fails is optional (`--mail`).
+- Every job writes its log to ~/elm_logs/<name>_<jobid>.log. Never pass `--mail` (no Slurm e-mail): the status is read with squeue / sacct and the logs. (2026-10-20: user, "你以后不要有 --mail 了 一堆垃圾邮件": every job I submitted with --mail, cancelled ones included, mailed the inbox, and Slurm mailed late array summaries; the commands written in older configs and docs still show --mail, leave it out when copying them)
 - Jobs never download (job.sh sets HF_HUB_OFFLINE=1): models come only from download_models.sh.
 - Every job uses the Slurm account cs7980.202710 (ELM_ACCOUNT in env.sh). The default account is cs5180.202710, so never rely on the default. (2026-10-08: decided by the user.)
