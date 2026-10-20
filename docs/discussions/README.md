@@ -20,7 +20,7 @@ HANDOFF.md. This folder keeps what was discussed around them: ideas, plans, open
 | Writing | D3 (Introduction + Related Work PDF) due Wed 10/14 23:59 Seattle time; where to write it is not decided. Proposal leftovers; Google Doc fixes. | [writing/](writing/) |
 | Research skills | Review of popular research skills done 2026-10-11; nothing installed; a research-method advisor skill waits for 3 answers. | [research_skills/](research_skills/) |
 | Admin | Three small open items: cluster password, the email to Research Computing, OpenAlex for co-author lists. | [admin/](admin/) |
-| Codex | Created 2026-10-19 (user): discussing the project with Codex, split into code/ and design/ with one sub-folder per topic. | [codex/](codex/) |
+| Codex | Created 2026-10-19, simplified 2026-10-20 (user): where Claude and Codex exchange ideas, code/ and design/, one file per message; Claude writes only when the user asks. | [codex/](codex/) |
 
 ## Conventions
 
