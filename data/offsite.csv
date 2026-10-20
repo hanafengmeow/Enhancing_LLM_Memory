@@ -1,4 +1,7 @@
 path,kind,bytes,sha256,hf_path,uploaded
+data/external/eval_sample_9108.csv.gz,file,1283834,da5934ebc95f7222c61e898603b7eae2d2e4f0c57bbfdf0279f7e39cf5bab2e9,data/external/eval_sample_9108.csv.gz,2026-10-20
+data/external/mistral_small_24b_open_recall_scored.tsv.gz,file,1262484,43a6d7932c4befd55350030240ea4efb2efaac7a7afcb8f9342f21720d1aab23,data/external/mistral_small_24b_open_recall_scored.tsv.gz,2026-10-20
+data/external/qwen3_32b_open_recall_scored.tsv.gz,file,1229797,72121a53839428c9ae65f114b1da2e16f6f5cbff8f903ecfc95664a972aeea20,data/external/qwen3_32b_open_recall_scored.tsv.gz,2026-10-20
 data/runs/analysis/2026-10-15_qwen3-32b_v3-step1/README.md,file,39669,c7b7c6a84ff2ba609e039847ea0c252252778f813b2b22a494674bed4e8e711f,data/runs/analysis/2026-10-15_qwen3-32b_v3-step1/README.md,2026-10-20
 data/runs/analysis/2026-10-15_qwen3-32b_v3-step1/a1.csv,file,1283,f6d6a0e86f0299cb99d8291df62a2083834a62df3357c4b35203e805e60c879d,data/runs/analysis/2026-10-15_qwen3-32b_v3-step1/a1.csv,2026-10-20
 data/runs/analysis/2026-10-15_qwen3-32b_v3-step1/a2.csv,file,810,1e1b60a5d61f8723971baf36b4c0b6da7c0856bfd9da74654d274e1118937a5d,data/runs/analysis/2026-10-15_qwen3-32b_v3-step1/a2.csv,2026-10-20
@@ -269,6 +272,14 @@ data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/vectors_shuffled7.pt,file,13
 data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/vectors_shuffled8.pt,file,1344317,77fc95bb7d8b0acec0240a4f2e5d68abf852ba899813a230b002452145cf8bc0,data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/vectors_shuffled8.pt,2026-10-20
 data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/vectors_shuffled9.pt,file,1344317,bd6fa290dc516fc982605e74279a1ec98200dff950e5ca4e233084331e154988,data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/vectors_shuffled9.pt,2026-10-20
 data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/vectors_wmean.pt,file,1313309,e5e20b5c700b6cdcb5f5faa283fe6b9bcecf1148c81f02be4d0b8169e7c09b80,data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/vectors_wmean.pt,2026-10-20
+data/splits/v1/card.json,file,935,3b6b34dc1751a0933a841e93b84fcf504274459fd89deacd0e9d1b59a82e2107,data/splits/v1/card.json,2026-10-20
+data/splits/v1/split.csv,file,79222,ce538655a66602febea04dab7b681b8257ab0ff6c23ea00a6fc71ae863e7513e,data/splits/v1/split.csv,2026-10-20
+data/splits/v2-pilot/card.json,file,8642,497b22b96c6955ea92bdb9228f225af718eca564b58a2a5092f2b12cd6c815b7,data/splits/v2-pilot/card.json,2026-10-20
+data/splits/v2-pilot/split.csv,file,524463,033973c6f2dd9828b8de589c902373fdfb353909d81667bc4389f6dc7d0aea56,data/splits/v2-pilot/split.csv,2026-10-20
+data/splits/v3/card.json,file,12256,4a751e0b3f4227ecc687ce82cc3769be4c0897429202f10a83d23b49cd01c1e2,data/splits/v3/card.json,2026-10-20
+data/splits/v3/split.csv,file,583349,81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f,data/splits/v3/split.csv,2026-10-20
+data/_top,snapshot,17763,9e592e4d3bd5a6a01cc6414dc238fd2724b30bbac0b28fe57dc78b4c18aa6444,snapshots/2026-10-20/data/_top.tar.gz,2026-10-20
+data/prepared,snapshot,177626292,908cba6c06fbd56a3edab8d4198469a5faf95c4f16ff9928e766155ef0d6fd1e,snapshots/2026-10-20/data/prepared.tar.gz,2026-10-20
 data/runs/filter/2026-10-05_qwen3-8b_smoke20,snapshot,27841,14adf6ff2ef88fac40027be8eb226b203452ad25eae3c98e1421a6b801c253ec,snapshots/2026-10-20/data/runs/filter/2026-10-05_qwen3-8b_smoke20.tar.gz,2026-10-20
 data/runs/steer/2026-10-18_qwen3-32b_full2_knr.shard1of4,snapshot,31947240,aaf94ed783d6c9ca0c16ee12cf92cfb4e5cbbbc9c2e7c04e6eaaffca2aeddcf1,snapshots/2026-10-20/data/runs/steer/2026-10-18_qwen3-32b_full2_knr.shard1of4.tar.gz,2026-10-20
 data/runs/steer/2026-10-18_qwen3-32b_full2_knr.shard2of4,snapshot,30369290,7e1eadedac653d9a19da1fd9b92638f9a98737e4ae488ca091955730a5af4ee7,snapshots/2026-10-20/data/runs/steer/2026-10-18_qwen3-32b_full2_knr.shard2of4.tar.gz,2026-10-20
