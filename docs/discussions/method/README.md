@@ -3,10 +3,7 @@
 **Status (2026-10-21):** Under discussion. The user's goal is decided: a general method for knowledge the model
 learned but saw too rarely to recall, with authorship as the testbed; CAA and its analyses are v3, the baseline.
 One method is proposed by the assistant and not decided: recognition-to-recall self-distillation. Nothing is coded
-or run for it. Later the same day (assistant's own check): its core idea, training a model with its own judgement
-of its answers, already exists (FactTune and others, method.md section 6), and it trains a module and samples
-answers, which the scope (steering, no retraining, no multiple sampling) excludes; so it does not meet the goal as
-it stands. The question went to Codex: [../codex/design/2026-10-21_claude_reply_to_codex.md](../codex/design/2026-10-21_claude_reply_to_codex.md).
+or run for it.
 
 ## Files
 
