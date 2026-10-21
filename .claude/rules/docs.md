@@ -22,6 +22,6 @@ paths:
 | Data not in git: where its copy is (the Hugging Face backup), how it is made and fetched | docs/offsite_data.md; the list of objects in data/offsite.csv (2026-10-20: user) |
 | Every GPU job: what ran (script, config, overrides, commit), what was left out and why, its state and result | docs/runs/gpu_log.md, one row per job, written when it is submitted and updated when it ends (2026-10-15: user) |
 
-- Change a doc in the same change as the code it describes.
+- Change a doc in the same change as the code it describes; a config change opens experiment_design.md in the same edit. (2026-10-20: the H200 config dropped layer 24 while experiment_design.md kept "24 again": the config was edited without opening the design file)
 - Never copy the same information into two places; link instead.
 - Docs for the user: simple English, tables, one worked example.
