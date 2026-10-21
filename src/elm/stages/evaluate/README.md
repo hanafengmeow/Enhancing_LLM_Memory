@@ -1,4 +1,4 @@
-# evaluate (Step 4; plan v3 step 9, CPU) -- the statistics of the tune and test steer runs
+# evaluate (Step 4; docs/experiment_design.md steps 6-7, CPU) -- the statistics of the tune and test steer runs
 
 ## What it does
 
@@ -16,7 +16,8 @@ setting of the run: the real vector, -v, the baseline, the random and shuffled c
 | `known_minus_unknown.csv` | for every real **+v** setting, variant and metric: the effect on the known papers minus the effect on the unknown papers (plan v3 section 8: the gain on the known papers must exceed the gain on the unknown ones, the plan's "target gain above the control gain"), with a percentile interval over author-block resamples; over all papers, **matched within citation bins** (the unknown papers weighted to the known papers' bin mix, so a difference that only follows fame cancels), and within each bin (`stats.group_difference`, `tables.difference_table`) |
 | `proxy.csv`, `proxy_rule.json` | the proxy check (`proxy.py`; only with `proxy` in the grid): per setting the steer score run kept, the fast score's effect, its z within the cell and its rank against the generation deltas; the correlations and the pre-registered rule's outcome, on the z ranking (which decides) and on the raw effect |
 
-**The proxy check** (plan v3 sections 5 and 7; run sheet segment 3b): the screens rank thousands of settings
+**The proxy check** (plan v3 sections 5 and 7; not in the current design, which has no screens, docs/experiment_design.md;
+the code stays): the screens rank thousands of settings
 by the fast score S2 (`margin_all`, teacher forcing) because full generation is 20 times slower. The check
 asks whether S2 ranks settings the way full generation does. Its input is one steer run of mode `answers`
 that continued (`from_run`) a score run whose keep rule was `spread` (the top, middle and bottom real
@@ -42,7 +43,7 @@ the z ranking, the correlation with delta Info is at least 0.5 **and** the top-4
 Info -> the screen selects on S2 (mode `score`, metric `margin_all`); otherwise the screen selects on the
 first-name generation score (mode `first_name`, metric `first_is_any_true`, the panel's name). The rule's
 four values (`k_top` 4, `k_top_delta` 2, `min_correlation` 0.5, `delta` `d_info`) are written in
-config/experiments/evaluate_v3_proxy.yaml and nowhere else (no default in code or base.yaml: `proxy: true`
+the experiment file's `grid.proxy` and nowhere else (no default in code or base.yaml: `proxy: true`
 without them is refused, `proxy.read_rule`), and recorded in run.json. **Same papers:** z comes from the
 score run (its known papers), the deltas from the answers run; the S2 effects recomputed on the answers run's
 known papers must equal the effects the score run kept, else the two runs held different papers and the check
@@ -64,14 +65,16 @@ papers) has no difference (empty), and is left out of the matched row.
 **The pooled result** (plan v3 section 8: "push every paper, no oracle", the net gain and the share of papers
 hurt): the group `all` of groups.csv and tests.csv, every paper a run steered whatever its label. run.json
 (`pooled`) says, per steer run, how many papers of each group it holds and how many of the label run's
-notsure papers (uncertain, a = 2, under the split's rule) were steered. The split gives notsure papers no
-part, so no steer run steers them today and the pooled result lacks them; the result sentences say so. A paper
+notsure papers (uncertain, a = 2, under the split's rule) were steered. Split v3 gives notsure papers parts
+(base.yaml `split.group_fractions`, docs/experiment_design.md step 3), so a steer run on it holds them and they
+are reported in the group `notsure`; a split made before 2026-10-18 (v2-pilot) gave them no part, so a steer run
+on it steers none and the result sentence says so instead of a pooled result that silently leaves them out. A paper
 the split leaves out because the label run made it notsure is reported in the group `notsure` if a run answered it.
 The labels come through `label/results.load_labels` and the groups through `split/results.load_split`, so a label
 run or split made before 2026-10-18 (old names `target`, `guard`, `control`, `excluded`) is read with today's
 names.
 
-**The pre-registration file** (`prereg:`, docs/discussions/caa/prereg.md; `results.load_prereg`, also read by
+**The pre-registration file** (`prereg:`, docs/discussions/caa/prereg.md; `common/prereg.load_prereg`, also read by
 the steer stage's test guard): read before anything else. A file that still holds a `TODO` placeholder (the
 template) is refused, so the test is not evaluated before the rule is written with the user; otherwise its
 sha256 and the setting id of its "Setting id:" line go into run.json. **The test run** (plan v3 section 7:
@@ -115,7 +118,7 @@ group says what recalled papers lost; `m_chance` says whether the gain survives 
 | `data/runs/label/<run id>/paper_labels.csv` (`label_run:`) | `recall_level`, `citation_bin` and the multiple-choice outcome under the rule that made the split's groups (`mc_team_outcome` for a split made from `group`, `mc_team_outcome_tight` for one made from `group_tight`), through `stages/label/results.py`. Never the group: see the split. |
 | `data/splits/<name>/split.csv` and `card.json` (`split:`) | `group` (the group the vectors and steer stages took the papers by: for a split made with `--group-column group_tight` the tightened group; a paper left out of the split has none), `part` and `block_id` (the author block whose signs the permutation test flips together and which the bootstrap resamples) of every paper and the build papers (leakage); the card's `group_column` (recorded in this run's settings) and `label_run`, through `stages/split/results.py`. A split made from another label run than `label_run:` is refused. |
 | `data/prepared/papers_9108.csv` | Authors (the leakage keys and the null teams), field and bin. |
-| `prereg:` (docs/discussions/caa/prereg.md) | The pre-registration file whose sha256 and setting id go into `run.json`; refused while it holds a `TODO` (`results.load_prereg`). |
+| `prereg:` (docs/discussions/caa/prereg.md) | The pre-registration file whose sha256 and setting id go into `run.json`; refused while it holds a `TODO` (`common/prereg.load_prereg`). |
 | `config/base.yaml -> evaluate`, `seed` | `n_permutations`, `n_bootstrap`, `n_null_teams`, `ci_level` (the level of every bootstrap interval); an experiment's `grid` may override each. |
 | the experiment's `grid.proxy` | The proxy rule, every key written out (`k_top`, `k_top_delta`, `min_correlation`, `delta`; `true` alone is refused): run the proxy check on the one steer run named. |
 
@@ -195,10 +198,13 @@ Shared metrics (the answer panel, means in groups.csv and bins.csv, values in pa
 ## How to run
 
 ```bash
-.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_proxy.yaml     # the proxy check (segment 3b)
-.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_tune.yaml      # the tune run alone (segment 5): the basis of prereg.md
-.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml      # tune + test with prereg.md (segment 6; refused while a TODO remains or when its setting was not tested)
-.venv/bin/python scripts/evaluate/run.py --steer-runs steer/<test run id> --label-run label/<run id> --split-tag v2 --prereg docs/discussions/caa/prereg.md
+.venv/bin/python scripts/evaluate/run.py --steer-runs steer/<tune run id> --label-run label/<run id> --split-tag v3                 # the tune run alone: the basis of prereg.md
+.venv/bin/python scripts/evaluate/run.py --steer-runs steer/<tune run id> steer/<test run id> --label-run label/<run id> --split-tag v3 --prereg docs/discussions/caa/prereg.md   # tune + test (refused while a TODO remains or when its setting was not tested)
+.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_<what>.yaml                                          # the same from an experiment file (steer_runs, label_run, split, prereg, grid)
 ```
 
-CPU, minutes. A finished run is never rewritten: new runs, thresholds or a new pre-registration file get a new tag.
+No evaluate experiment file exists today: the tune choice and the test are decided after this round of steering
+(docs/experiment_design.md steps 6-7); plan v3's three files (the proxy check, the tune run, the test) were removed
+on 2026-10-21 with its screens (git keeps them). A full tune run of the design (millions of rows) needs a streamed
+evaluate first (docs/next_steps.md, known limits). CPU, minutes. A finished run is never rewritten: new runs,
+thresholds or a new pre-registration file get a new tag.

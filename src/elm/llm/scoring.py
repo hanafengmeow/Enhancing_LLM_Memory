@@ -159,17 +159,34 @@ def name_spans(text: str, offsets: list[tuple[int, int]]) -> list[tuple[int, int
     return spans
 
 
-def candidate_tokens(tokenizer, prompt_text: str, prompt_ids: list[int],
-                     text: str) -> tuple[list[int], list[tuple[int, int]], bool]:
-    """``(ids, name spans, fallback)`` of a candidate written right after the prompt."""
+def candidate_offsets(tokenizer, prompt_text: str, prompt_ids: list[int],
+                      text: str) -> tuple[list[int], list[tuple[int, int]], bool]:
+    """``(ids, character offsets, fallback)`` of a candidate written right after the prompt: the candidate's tokens
+    and, per token, its ``[start, end)`` characters within ``text`` (the join rule of the module docstring: the
+    prompt's ids must come out unchanged, else the candidate is tokenised apart and ``fallback`` is set)."""
     enc = tokenizer(prompt_text + text, add_special_tokens=False, return_offsets_mapping=True)
     n = len(prompt_ids)
     if enc["input_ids"][:n] == prompt_ids:
         base = len(prompt_text)
-        offsets = [(a - base, b - base) for a, b in enc["offset_mapping"][n:]]
-        return enc["input_ids"][n:], name_spans(text, offsets), False
+        return enc["input_ids"][n:], [(a - base, b - base) for a, b in enc["offset_mapping"][n:]], False
     enc = tokenizer(text, add_special_tokens=False, return_offsets_mapping=True)   # the join changed the prompt
-    return enc["input_ids"], name_spans(text, list(enc["offset_mapping"])), True
+    return enc["input_ids"], [tuple(o) for o in enc["offset_mapping"]], True
+
+
+def candidate_tokens(tokenizer, prompt_text: str, prompt_ids: list[int],
+                     text: str) -> tuple[list[int], list[tuple[int, int]], bool]:
+    """``(ids, name spans, fallback)`` of a candidate written right after the prompt."""
+    ids, offsets, fallback = candidate_offsets(tokenizer, prompt_text, prompt_ids, text)
+    return ids, name_spans(text, offsets), fallback
+
+
+def span_tokens(offsets: list[tuple[int, int]], start: int, end: int) -> tuple[int, int] | None:
+    """The token span ``[first, last]`` (both included) of the characters ``[start, end)`` from the tokens' character
+    offsets: every token whose characters overlap the range (so " Smith" at (2, 8) belongs to the name at (0, 8),
+    the ";" at (8, 9) after it does not, and a token that starts before the name but reaches into it is included).
+    None when no token overlaps (an empty range, or one outside the text)."""
+    hits = [i for i, (a, b) in enumerate(offsets) if a < end and b > start] if end > start else []
+    return (hits[0], hits[-1]) if hits else None
 
 
 @torch.no_grad()
@@ -226,14 +243,4 @@ def _score_rows(model, rows: list[list[int]], n_cand: list[int], n_prompt: int, 
         lp = torch.log_softmax(logits[r, :n].float(), dim=-1)               # one row, candidate positions only
         targets = input_ids[r, first + 1:first + 1 + n]
         out.append(lp[torch.arange(n, device=lp.device), targets].tolist())
-    return out
-
-
-def continuation_logprobs(model, tokenizer, prompt_text: str, continuations: list[str],
-                          batch_size: int = 8) -> list[tuple[float, float, int]]:
-    """``(total, mean, n_tokens)`` per continuation of one prompt, as before the split: full passes, no
-    cache (so a hook registered by the caller sees the whole sequence); ``(0.0, nan, 0)`` for an empty one."""
-    out = []
-    for s in candidate_logprobs(model, tokenizer, prompt_text, continuations, batch_size=batch_size, cache_prompt=False):
-        out.append((s.total, s.total / s.n_tokens if s.n_tokens else float("nan"), s.n_tokens))
     return out

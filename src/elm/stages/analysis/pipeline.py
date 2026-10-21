@@ -13,7 +13,11 @@ the run.
 E5 (steer_partial.py) is a run of its own: ``steer_run`` and ``shards`` name the N shard folders of a steer run still
 being written, and the run reads only them (no filter run); its refusals: a shard that has not started, is not shard K of
 N of an answers-mode steer run, or has other settings or another grid.json than shard 1; a split other than the run's;
-a baseline not finished in every shard."""
+a baseline not finished in every shard.
+
+E6 (recall_states/) is a run of its own too, and the one entry that loads the model: the filter run's open answers of
+the papers of ``split`` / ``papers`` (parts, groups, limit) that are mixed (a true author and a made-up name), teacher-forced,
+their states read at the names, and the probes on the CPU (its own options in ``grid``: recall_states/run.OPTION_KEYS)."""
 
 from __future__ import annotations
 
@@ -31,11 +35,13 @@ from ..prepare.results import papers_file
 from ..vectors.results import STATES_FILE
 from . import mc, open_answers, steer_partial, vector_states
 from .inputs import COMPARE, MC, NOISE, OPEN, Inputs, SkipEntry, score_compare, score_open
+from .recall_states.run import OPTION_KEYS as RECALL_OPTIONS, run_recall_states
 from .report import write_run, write_steer_partial_run
-from .results import ENTRIES, FILTER_ENTRIES, STAGE, STEER_ENTRIES
+from .results import ENTRIES, FILTER_ENTRIES, MODEL_ENTRIES, STAGE, STEER_ENTRIES
 
-TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "vectors_runs", "steer_run", "grid")
-GRID_KEYS = ("entries", "allow_partial", "shards", "metrics", "pool_layers")
+TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "vectors_runs", "steer_run", "split", "papers", "grid")
+GRID_KEYS = ("entries", "allow_partial", "shards", "metrics", "pool_layers", *RECALL_OPTIONS)
+PAPERS_KEYS = ("parts", "groups", "limit")                 # E6's papers section: which papers of the split
 STEER_OPTIONS = ("shards", "metrics", "pool_layers")      # E5's settings (grid.<key>): only with a steer run
 SETTING_KEYS = ("n_examples", "top_names", "team_sizes", "n_bootstrap", "bootstrap_seed")   # base.yaml -> analysis
 ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS, **vector_states.ENTRY_FUNCTIONS}
@@ -44,7 +50,7 @@ ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS, **vecto
 def check_experiment(experiment: str | Path | None) -> None:
     """The experiment file (if any) holds only keys this stage reads: TOP_KEYS at the top level and GRID_KEYS in
     ``grid`` (common.config.check_keys; ConfigError names the unknown keys)."""
-    check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "grid": GRID_KEYS})
+    check_experiment_file(experiment, STAGE, {None: TOP_KEYS, "papers": PAPERS_KEYS, "grid": GRID_KEYS})
 
 
 def analysis_settings() -> dict:
@@ -211,13 +217,34 @@ def run_steer_partial(steer_run: str, shards, metrics, pool_layers, entries=None
 def run_analysis(filter_run: str | None = None, compare_run: str | None = None, entries=None,
                  allow_partial: bool | None = None, vectors_runs: list[str] | None = None, tag: str | None = None, run_dir: str | Path | None = None,
                  experiment: str | Path | None = None, papers: list[dict] | None = None, steer_run: str | None = None,
-                 shards=None, metrics=None, pool_layers=None) -> Path:
+                 shards=None, metrics=None, pool_layers=None, split_tag: str | None = None, parts=None, groups=None,
+                 limit: int | None = None, recall: dict | None = None, cpu_only: bool = False, states_run: str | None = None,
+                 loaded=None, accept_code_change: str | None = None) -> Path:
     """The entry point of scripts/analysis/run.py: the entries asked (default all of FILTER_ENTRIES) on ``filter_run``
     (and ``compare_run`` for A2), written to data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another folder);
-    with ``steer_run``, E5 alone (run_steer_partial). ``papers`` (tests only) replaces the content of
-    data/prepared/papers_9108.csv; the filter run must still record that file's sha256. A finished run under data/runs/
-    is never rewritten. Returns the run folder."""
+    with ``steer_run``, E5 alone (run_steer_partial); with E6 among the entries, E6 alone (recall_states/run.py: the
+    filter run's answers of the papers of ``split_tag`` / ``parts`` / ``groups`` / ``limit``, ``recall`` its grid options,
+    ``cpu_only`` and ``states_run`` its CPU-only ways, ``accept_code_change`` the user's reason to continue its CPU part
+    across a code change, ``loaded`` a (model, tokenizer) for the tests). ``papers`` (tests
+    only) replaces the content of data/prepared/papers_9108.csv; the filter run must still record that file's sha256.
+    A finished run under data/runs/ is never rewritten. Returns the run folder."""
     check_experiment(experiment)
+    recall = {k: v for k, v in (recall or {}).items() if v is not None} or None
+    asked = check_entries(entries) if entries is not None else []
+    if set(asked) & set(MODEL_ENTRIES):
+        if asked != list(MODEL_ENTRIES) or steer_run:
+            raise ConfigError(f"{', '.join(MODEL_ENTRIES)} loads the model and is a run of its own: asked {asked}" + (" with a steer run" if steer_run else ""))
+        if not filter_run:
+            raise ConfigError("E6 reads a filter run's answers: --filter-run filter/<run id> (or filter_run: in the experiment file)")
+        papers_sha = sha256_file(papers_file())
+        filter_dir, card, _ = check_filter_run(filter_run, False, papers_sha)
+        return run_recall_states(filter_dir, card, papers_sha, split_tag, parts, groups, limit, recall, tag, run_dir, experiment,
+                                 cpu_only, states_run, papers, loaded, accept_code_change)
+    given = [k for k, v in (("split", split_tag), ("papers.parts", parts), ("papers.groups", groups), ("papers.limit", limit),
+                            ("grid options", recall), ("--cpu-only", cpu_only), ("--states-run", states_run),
+                            ("--accept-code-change", accept_code_change)) if v]
+    if given:
+        raise ConfigError(f"{', '.join(given)} belong to {', '.join(MODEL_ENTRIES)}: ask for that entry alone (grid.entries: [E6])")
     if steer_run:
         other = [k for k, v in (("filter_run", filter_run), ("compare_run", compare_run), ("vectors_runs", vectors_runs),
                                 ("allow_partial", allow_partial)) if v]

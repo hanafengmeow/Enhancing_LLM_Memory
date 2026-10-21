@@ -17,7 +17,7 @@ With ``proxy`` in the grid, the one steer run must have continued a score run: p
 proxy_rule.json hold the proxy check.
 
 Refusals before any table (code.md, data.md): the experiment file's keys at every level
-(``check_experiment``); a pre-registration file with a TODO left (results.load_prereg); a steer run of
+(``check_experiment``); a pre-registration file with a TODO left (common/prereg.load_prereg); a steer run of
 another split or label run (``check_same_split``: the split's name and the sha256 of its split.csv in the
 run's run.json); and the test rules (``prereg_for``, plan v3 section 7): a steer run that steered papers of
 the split's test part is evaluated only against a filled pre-registration that names a setting the run
@@ -35,6 +35,7 @@ from ...authorship.papers import load_candidate_papers
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config
 from ...common.files import sha256_file
+from ...common.prereg import load_prereg
 from ..label.results import GROUP_COLUMN, KNOWN, NOTSURE, load_labels
 from ..split.results import TEST, require_split, split_file
 from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings,
@@ -42,7 +43,7 @@ from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, 
 from ..vectors.results import REAL, load_build_text_papers
 from .proxy import S2_METRIC, check_same_papers, proxy_outcome, proxy_table, read_rule
 from .report import write_run
-from .results import ALL, STAGE, VARIANTS, load_prereg
+from .results import ALL, STAGE, VARIANTS
 from .tables import (bin_table, cells_of, controls_of, difference_table, group_table, leaking_papers, paper_table,
                      pooled_summary, sign_partners, split_labels, tests_table)
 
@@ -118,7 +119,7 @@ def tested_settings(answers: pd.DataFrame, grid: list[dict]) -> set[str]:
 
 
 def prereg_for(prereg: str | Path | None, test_runs: dict[str, set[str]]) -> dict | None:
-    """The pre-registration entry the run reports ({"file", "sha256", "setting_id"}, results.load_prereg), after the
+    """The pre-registration entry the run reports ({"file", "sha256", "setting_id"}, common/prereg.load_prereg), after the
     test rules (plan v3 section 7: the test confirms once, with the setting fixed in prereg.md beforehand; code.md:
     a research rule a run could break is a refusal in code). ``test_runs`` = {reference of a steer run that steered
     papers of the split's test part: the real +v settings it answered}. With such a run: at most one per evaluation;
@@ -157,7 +158,7 @@ def proxy_check(steer_dir: Path, score_dir: Path, paper_rows: pd.DataFrame, rule
     return table, proxy_outcome(table, rule)
 
 
-def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str = "v2", prereg: str | Path | None = None,
+def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str | None = None, prereg: str | Path | None = None,
                  tag: str | None = None, run_dir: str | Path | None = None, grid: dict | None = None,
                  experiment: str | Path | None = None) -> Path:
     """The entry point of scripts/evaluate/run.py: the tables of every steer run in ``steer_runs`` (answers

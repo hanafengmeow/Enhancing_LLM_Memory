@@ -77,11 +77,7 @@ def run_gap(model: str | None = None, tag: str | None = None, run_dir: str | Non
     run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, spec["name"], shard_tag(tag or runs.default_tag(limit), shard))
     filter_ref = runs.run_ref(filter_dir)
     settings = candidates_settings(spec["hf_id"], batch_size, limit, filter_ref, inputs, shard)
-    if runs.is_finished(run_dir):                 # the same run again (a chain's next task): nothing to do
-        diff = runs.settings_diff((runs.read_run_card(run_dir) or {}).get("settings") or {}, settings, IDENTITY_KEYS)
-        if diff:
-            raise runs.RunConfigError(f"{runs.run_ref(run_dir)} is a complete run with other settings "
-                                      f"({', '.join(diff)}): a finished run is never rewritten; use a new --tag.")
+    if runs.finished_with_settings(run_dir, settings, IDENTITY_KEYS):   # the same run again (a chain's next task)
         print(f"[gap] {runs.run_ref(run_dir)} is already complete: nothing to do, not rewritten")
         return run_dir
     check_run(run_dir, settings, [filter_ref], ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)

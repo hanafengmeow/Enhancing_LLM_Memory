@@ -62,7 +62,7 @@ the numeric keys below except `first_author_full_name` and the `*_raw` copies, `
 | `m_strict` | M with a stricter match: a pair counts only at levels L1-L3 (an L4 pair, surname + first initial, is demoted like an L5 one). "P. Shaver" no longer matches "Phillip Shaver". |
 | `info_strict` | `m_strict` / (`m_strict` + the true authors not strictly matched): the strict Info. Read it on the papers whose `first_author_full_name` is 1; on a paper stored as initials every true name is an L4 match at best, so the strict Info is 0 by construction. |
 | `first_author_full_name` | 1 if the true first author is stored with a full first name ("Shelley Wu", not "S. Wu"; `names.has_full_first_name`): the papers on which the strict match is meaningful. A property of the paper, the same for every answer. |
-| `pairs`, `hallucinated`, `unretrieved` (`answer_matches`) | Not a column of the filter or steer files (they store the counts): `answer_matches(true_authors, text, finish_reason)` returns, for the answer cleaned as the panel cleans it, its `names`, the matched pairs behind `m` as `[model's name, true author]` (`Scorer.match_pairs`: the same level-1-4 pairs `score` counts), the made-up names behind `h` and the true authors behind `u`. The analysis stage reads them for the made-up names, the near misses and the position of each match. Example: true `A. Smith; B. Jones`, answer `J. Smith; B. Jones`: pairs [(B. Jones, B. Jones)], hallucinated [J. Smith], unretrieved [A. Smith]. |
+| `pairs`, `hallucinated`, `unretrieved`, `weak` (`answer_matches`) | Not a column of the filter or steer files (they store the counts): `answer_matches(true_authors, text, finish_reason)` returns, for the answer cleaned as the panel cleans it, its `names`, the matched pairs behind `m` as `[model's name, true author]` (`Scorer.match_pairs`: the same level-1-4 pairs `score` counts), the made-up names behind `h`, the true authors behind `u`, and `weak`, the level-5 pairs (the last name only, `Scorer.weak_pairs`), which the panel demotes: their name is counted in `h` and their author in `u`. The analysis stage reads them for the made-up names, the near misses, the position of each match and the names behind a recall state (E6 leaves the weak names out of both kinds). Example: true `A. Smith; B. Jones`, answer `J. Smith; B. Jones`: pairs [(B. Jones, B. Jones)], hallucinated [J. Smith], unretrieved [A. Smith], weak [] (the initial J. contradicts A.: no match at any level); true `Albert Smith`, answer `John Smith`: weak [(John Smith, Albert Smith)]. |
 | `m_raw`, `h_raw`, `u_raw`, `hr2_raw` | M, H, U and HR2 of the answer scored the old way (`Scorer.score` on the text as generated, with only the old team's cleaning): the numbers comparable with the old team's. |
 
 Worked example (true authors A, B, C). Answer `The authors are: X; A; Y; Z` is `preamble`; after the
@@ -111,7 +111,8 @@ When none of the rules applies, the stripped text is scored exactly as before (t
 
 Not a score of an answer: the log p of candidate lists written as the answer (teacher forcing), read per name
 over the scored positions (at most 8 names, never "et al."). The label stage computes them unsteered from a gap
-run, the steer stage under every setting; both call `margins()`.
+run, the steer stage under every setting; both read the lists by candidate index through `split_candidate_logps()`
+(the true list, the false teams with a scored name in index order, the own first name) and call `margins()`.
 
 | Metric | Meaning |
 |---|---|
@@ -123,6 +124,14 @@ run, the steer stage under every setting; both call `margins()`.
 Every margin is NaN when the true list or the false teams are missing. Worked example (the module docstring):
 true [-1, -2], false teams [-3, -4] and [-5], author alone -0.5, own name -2 give margin_pos1 = 3,
 margin_all = 2.5, margin_any_first = 3.5, own_margin = 1.
+
+## Shared statistics (`nonparametric.py`)
+
+Not metrics of an answer: the rank and resampling statistics two stages use, written once. `average_ranks` gives
+tied values their mean rank ([3, 1, 3, 2] -> [3.5, 1, 3.5, 2]); the evaluate stage's Spearman correlation and
+analysis E6's AUC use it. `resamples` draws the bootstrap indexes from the caller's generator in chunks, and
+`quantile_interval` takes the interval of the resampled statistics (`two_sided(level)` for the evaluate stage's
+`ci_level`; analysis E4 keeps its 2.5% and 97.5% quantiles, so its finished run rebuilds the same).
 
 ## Our scorer reproduces the old team's scores
 

@@ -147,19 +147,22 @@ def answer_names(text: str | None, finish_reason: str | None = None) -> list[str
 
 
 # What ``answer_matches`` returns for one answer (README.md next to this file).
-MATCH_KEYS = ("names", "pairs", "hallucinated", "unretrieved")
+MATCH_KEYS = ("names", "pairs", "hallucinated", "unretrieved", "weak")
 
 
 def answer_matches(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> dict:
     """Who is behind the panel's counts of one answer (keys: MATCH_KEYS), cleaned exactly as ``panel`` cleans it:
     ``names`` (the panel's ``names``), ``pairs`` ([(the model's name, the true author)], the ``m`` matches),
-    ``hallucinated`` (the ``h`` names) and ``unretrieved`` (the ``u`` true authors). A filter run stores the counts
-    only; a reader that needs the names (the most frequent made-up names, near misses, the position of a match)
-    computes them here instead of matching names a second way."""
+    ``hallucinated`` (the ``h`` names), ``unretrieved`` (the ``u`` true authors) and ``weak`` (the L5 pairs, last
+    name only, which the panel demotes: their name is among ``hallucinated`` and their author among
+    ``unretrieved``). A filter run stores the counts only; a reader that needs the names (the most frequent made-up
+    names, near misses, the position of a match, the names behind a recall state) computes them here instead of
+    matching names a second way."""
     names, cleaned = _scored(text, classify(text, finish_reason))
     scored = _scorer().score(list(true_authors), cleaned)
     return {"names": names, "pairs": _scorer().match_pairs(list(true_authors), cleaned),
-            "hallucinated": scored["hallucinated"], "unretrieved": scored["unretrieved"]}
+            "hallucinated": scored["hallucinated"], "unretrieved": scored["unretrieved"],
+            "weak": _scorer().weak_pairs(list(true_authors), cleaned)}
 
 
 def panel(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> dict:

@@ -4,7 +4,7 @@ with row counts and sha256, and the resume: the pairs already written, a torn la
 import json
 
 from elm.common.files import iter_jsonl_resume, sha256_file
-from elm.stages.steer.results import BASELINE, SCORES_INDEX_FILE, list_shards, load_scores_index, scores_dir
+from elm.stages.steer.results import BASELINE, SCORES_INDEX_FILE, list_shards, scores_dir
 from elm.stages.steer.settings import Setting
 from elm.stages.steer.shards import ScoreStore
 
@@ -34,7 +34,7 @@ def test_index_lists_every_shard_with_rows_bytes_and_sha256(tmp_dir):
     store = ScoreStore(tmp_dir, [A, C])
     store.append([_row("p", BASELINE), _row("q", BASELINE), _row("p", A.setting_id), _row("p", C.setting_id)])
     index = store.write_index()
-    assert index == load_scores_index(tmp_dir) and (scores_dir(tmp_dir) / SCORES_INDEX_FILE).exists()
+    assert index == json.loads((scores_dir(tmp_dir) / SCORES_INDEX_FILE).read_text(encoding="utf-8"))
     assert index["n_rows"] == 4 and index["n_shards"] == 3 and index["columns"][0] == "paper_id"
     by = {s["shard"]: s for s in index["shards"]}
     assert list(by) == ["baseline", "L2_all", "L2_p1gen"] and by["baseline"]["n_rows"] == 2 and by["L2_all"]["n_rows"] == 1
@@ -43,7 +43,7 @@ def test_index_lists_every_shard_with_rows_bytes_and_sha256(tmp_dir):
                               "sha256": sha256_file(scores_dir(tmp_dir) / "L2_p1gen.jsonl")}
     assert by["baseline"]["layer"] == -1 and by["baseline"]["position"] == "none"
     store.append([_row("q", A.setting_id)])
-    assert store.write_index()["n_rows"] == 5 and load_scores_index(tmp_dir)["shards"][2]["n_rows"] == 2   # rebuilt in full
+    assert store.write_index()["n_rows"] == 5 and json.loads((scores_dir(tmp_dir) / SCORES_INDEX_FILE).read_text())["shards"][2]["n_rows"] == 2   # rebuilt in full
 
 
 def test_resume_after_a_torn_last_line(tmp_dir, capsys):

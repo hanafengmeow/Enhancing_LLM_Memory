@@ -3,9 +3,15 @@ back (docs/offsite_data.md; scripts/offsite/backup.py and fetch.py call ``run_ba
 
 backup: every object of the named targets (local.objects_of: files of what never changes, a snapshot of what may) is
 checked before anything is uploaded; each target's new objects go up in one Hugging Face commit and are listed in
-data/offsite.csv at once (a backup killed half-way keeps the rows of what it sent); an object already listed with the
-same sha256 is skipped, one on Hugging Face but not listed is refused (manifest.add refuses another sha256 at a
-listed path). Then the manifest is committed and pushed like a job's results.
+data/offsite.csv at once (a backup killed half-way keeps the rows of what it sent). An object already listed with the
+same sha256 is skipped; another sha256 at a listed path is refused (manifest.add). An object on Hugging Face but not
+listed (a backup killed between its upload and its manifest write) is adopted, listed with today's date, when the
+sha256 Hugging Face holds equals the local one (hf_store.sha256), and refused otherwise: nothing on Hugging Face is
+ever written over, nothing here is ever replaced. One backup runs at a time: it holds the claim ``offsite-backup``
+(common/claims.py) from the first upload to the end, and a second backup waits for it (CLAIM_WAIT_S, then exits BUSY
+with nothing done). The manifest is written after every target, merged with what is on disk then under the clone's
+lock (git_cli.repo_lock; manifest.merge), so rows another writer added meanwhile are never dropped. Then the manifest
+is committed and pushed like a job's results.
 
 fetch: the listed objects of the named runs come back to their repository paths, each checked against its sha256 in
 a scratch folder (data/cache/offsite/) before it is moved into place. A file already here is never replaced: one
@@ -19,23 +25,32 @@ from __future__ import annotations
 import datetime as dt
 import fnmatch
 import shutil
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from .. import claims
 from ..config import cache_dir, data_root, path
 from ..files import sha256_file
 from ..git.git_cli import check_clone_state, commit, git, push, repo_lock
 from ..git.publish import job_refs
-from ..runs import is_finished, resolve_run, runs_root
+from ..runs import CLAIMS_FOLDER, is_finished, resolve_run, runs_root
 from . import manifest as mf
 from .hf_store import default_store, settings
 from .local import LocalObject, data_targets, objects_of, pack, repo_path, target_path, unpack
 
 SCRATCH = "offsite"          # data/cache/offsite/: packed snapshots before upload, downloads before the check
+CLAIM = "offsite-backup"     # data/cache/claims/offsite-backup.claim.json: the one backup that writes the manifest now
+CLAIM_WAIT_S, CLAIM_STEP_S = 1800.0, 30.0   # how long a second backup waits for the first (submit.sh queues one backup
+                                            # job per submission; two may start together), and how often it looks
+BUSY = 2                     # exit status of backup.py when another backup still held the claim after CLAIM_WAIT_S
 
 
 def manifest_file() -> Path:
     return path("offsite_manifest")
+
+
+def claim_file() -> Path:
+    return path("data").joinpath(*CLAIMS_FOLDER, CLAIM + claims.SUFFIX)
 
 
 def run_folders() -> list[Path]:
@@ -61,15 +76,25 @@ def size_of(o: LocalObject) -> int:
     return sum(f.stat().st_size for f in o.files)
 
 
-def backup(refs: list[str], store, today: str, manifest: Path, scratch: Path, log=print) -> dict:
+def write_manifest(manifest: Path, entries: list[mf.Entry], lock: Callable = repo_lock) -> list[mf.Entry]:
+    """Write ``entries`` merged with the rows on disk now (manifest.merge: another backup may have added rows since
+    this one read the file), under the lock of the clone that holds the manifest (the lock a publish holds too);
+    returns the merged rows, which the backup goes on with."""
+    with lock(manifest.parent):
+        merged = mf.merge(entries, mf.read(manifest))
+        mf.write(manifest, merged)
+    return merged
+
+
+def backup(refs: list[str], store, today: str, manifest: Path, scratch: Path, log=print, lock: Callable = repo_lock) -> dict:
     """Upload what of ``refs`` is not uploaded yet, one Hugging Face commit per target; returns
-    {"uploaded": [hf paths], "skipped": [hf paths]}."""
+    {"uploaded": [hf paths], "adopted": [hf paths already there with the same sha256, listed now], "skipped": [hf paths]}."""
     snapshots = settings()["snapshots"]
     plan = [(ref, objects_of(ref)) for ref in refs]          # every target is checked before anything is sent
     entries, there = mf.read(manifest), store.paths()
-    out = {"uploaded": [], "skipped": []}
+    out = {"uploaded": [], "adopted": [], "skipped": []}
     for ref, objects in plan:
-        packed, new = [], []
+        packed, new, adopted = [], [], []
         try:
             for o in objects:
                 local = o.files[0]
@@ -89,14 +114,24 @@ def backup(refs: list[str], store, today: str, manifest: Path, scratch: Path, lo
                 if not is_new:
                     out["skipped"].append(hf)
                 elif hf in there:
-                    raise mf.ManifestError(f"{hf} is on Hugging Face but not in {manifest}: look at it before backing up again")
+                    remote = store.sha256(hf, scratch)        # uploaded by a backup killed before its manifest write?
+                    if remote != entry.sha256:
+                        raise mf.ManifestError(f"{hf} is on Hugging Face (sha256 {remote[:12]}) but not in {manifest}, and "
+                                               f"the copy here differs ({entry.sha256[:12]}): look at both before backing "
+                                               "up again; nothing was uploaded or replaced")
+                    adopted.append(entry)
                 else:
                     new.append((local, entry))
             if new:
                 log(f"uploading {ref}: {len(new)} file(s), {sum(e.bytes for _, e in new) / 1e6:.1f} MB")
                 store.upload([(local, e.hf_path) for local, e in new], f"{ref}: {len(new)} file(s)")
-                mf.write(manifest, entries)
+            if adopted:
+                log(f"adopted {ref}: {len(adopted)} file(s) already on Hugging Face with the same sha256 but not listed "
+                    "(a backup killed before it wrote the manifest), listed now")
+            if new or adopted:
+                entries = write_manifest(manifest, entries, lock)
                 out["uploaded"] += [e.hf_path for _, e in new]
+                out["adopted"] += [e.hf_path for e in adopted]
             else:
                 log(f"already backed up: {ref}")
         finally:
@@ -168,7 +203,8 @@ def run_backup(refs: list[str] | None, exclude: list[str], list_only: bool, no_c
                runs_file: str | None = None, log=print) -> int:
     """scripts/offsite/backup.py: the targets ``refs`` (None: every complete run and every part of data/ in git), or
     the complete runs a job listed in ``runs_file`` (its $ELM_JOB_RUNS: the backup job submit.sh queues after a GPU
-    job), minus ``exclude``; --list prints what would be backed up, else back them up and commit data/offsite.csv."""
+    job), minus ``exclude``; --list prints what would be backed up, else back them up and commit data/offsite.csv.
+    Returns the exit status: 0, or BUSY when another backup held the claim for CLAIM_WAIT_S (nothing done)."""
     if runs_file is not None:
         listed = job_refs(runs_file)
         refs = complete_runs(listed)
@@ -181,12 +217,20 @@ def run_backup(refs: list[str] | None, exclude: list[str], list_only: bool, no_c
             for o in objects_of(ref):
                 log(f"{o.kind:8s} {size_of(o) / 1e6:10.1f} MB  {o.path}")
         return 0
-    m = manifest_file()
-    out = backup(chosen, default_store(), dt.date.today().isoformat(), m, cache_dir(SCRATCH), log)
-    log(f"uploaded {len(out['uploaded'])} file(s), already there {len(out['skipped'])}")
-    if out["uploaded"] and not no_commit:
-        committed, pushed = commit_manifest(m, chosen if refs is not None else ["every run and the rest of data/"])
-        log(f"{repo_path(m)}: {'committed' if committed else 'unchanged'}, {'pushed' if pushed else 'not pushed'}")
+    try:
+        claims.claim_wait(claim_file(), CLAIM, CLAIM_WAIT_S, CLAIM_STEP_S, log=log)
+    except claims.ClaimError as e:
+        log(f"another backup is running and this one gave up (nothing was uploaded or written): {e}")
+        return BUSY
+    try:
+        m = manifest_file()
+        out = backup(chosen, default_store(), dt.date.today().isoformat(), m, cache_dir(SCRATCH), log)
+        log(f"uploaded {len(out['uploaded'])} file(s), adopted {len(out['adopted'])}, already there {len(out['skipped'])}")
+        if (out["uploaded"] or out["adopted"]) and not no_commit:
+            committed, pushed = commit_manifest(m, chosen if refs is not None else ["every run and the rest of data/"])
+            log(f"{repo_path(m)}: {'committed' if committed else 'unchanged'}, {'pushed' if pushed else 'not pushed'}")
+    finally:
+        claims.release(claim_file())
     return 0
 
 

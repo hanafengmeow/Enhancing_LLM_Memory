@@ -20,6 +20,12 @@ where the copy is, how it gets there, and how to get it back so the code can run
 Each run's new objects go up in one Hugging Face commit. Nothing on Hugging Face is replaced: an object already
 listed with the same sha256 is skipped, another sha256 at a listed path is refused. A snapshot is a new object each day; the old ones stay; one that changed since today's
 snapshot is skipped with a message and taken the next day. Hugging Face keeps a history too.
+An object that is on Hugging Face but not in `data/offsite.csv` (a backup killed between its upload and its
+manifest write) is adopted: when the sha256 Hugging Face holds equals the local file's, the row is written with the
+day's date and nothing is uploaded; when the two differ the backup refuses and names both. One backup runs at a
+time: it holds the claim `offsite-backup` (`data/cache/claims/`, common/claims.py) from its first upload to its
+commit, a second backup waits up to 30 minutes for it and then exits with status 2 having done nothing, and every
+write of `data/offsite.csv` first merges with what is on disk, under the clone's git lock, so no row is ever dropped.
 
 ## data/offsite.csv
 | Column | Meaning | Example |

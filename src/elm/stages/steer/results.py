@@ -16,7 +16,7 @@ import pandas as pd
 
 from ...authorship.metrics.margins import MARGIN_KEYS
 from ...authorship.metrics.panel import PANEL_KEYS, PANEL_METRICS
-from ...common.files import iter_jsonl_resume, stored_path
+from ...common.files import float_or_nan, iter_jsonl_resume, stored_path
 from ...common.runs import read_run_card, resolve_run
 from ..label.results import KNOWN, UNKNOWN, with_new_group_names
 from ..vectors.results import REAL, SHUFFLED
@@ -135,10 +135,6 @@ def load_answers(run: str | Path) -> pd.DataFrame:
     return load_rows(run, ANSWERS)
 
 
-def load_first_names(run: str | Path) -> pd.DataFrame:
-    return load_rows(run, FIRST_NAME)
-
-
 # A run before 2026-10-18 is read with today's group names (label/results.with_new_group_names; control_z_cell too).
 def load_summary(run: str | Path, mode: str) -> pd.DataFrame:
     return with_new_group_names(pd.read_csv(resolve_run(run) / summary_file(mode)), SUMMARY_COLUMNS)
@@ -146,10 +142,6 @@ def load_summary(run: str | Path, mode: str) -> pd.DataFrame:
 
 def load_summary_by_group(run: str | Path, mode: str) -> pd.DataFrame:
     return with_new_group_names(pd.read_csv(resolve_run(run) / summary_by_group_file(mode)), value_columns=("group",))
-
-
-def load_sign_table(run: str | Path, mode: str) -> pd.DataFrame:
-    return pd.read_csv(resolve_run(run) / sign_file(mode))
 
 
 def load_cut_offs(run: str | Path) -> pd.DataFrame:
@@ -215,26 +207,7 @@ def iter_scores(run: str | Path) -> Iterator[dict]:
         yield from iter_jsonl_resume(shard)
 
 
-def load_scores(run: str | Path) -> pd.DataFrame:
-    """All score rows as one table: only for small runs; a screen streams (iter_scores, score_effects)."""
-    return load_rows(run, SCORE)
-
-
-def load_scores_index(run: str | Path) -> dict:
-    """scores/index.json: ``{"n_rows", "n_shards", "columns", "shards": [INDEX_KEYS dicts]}``."""
-    return json.loads((scores_dir(run) / SCORES_INDEX_FILE).read_text(encoding="utf-8"))
-
-
 # ── the per-setting aggregates ───────────────────────────────────────────────
-
-def _num(v) -> float:
-    if v is None or isinstance(v, bool):
-        return float(v) if isinstance(v, bool) else math.nan
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return math.nan
-
 
 def accumulate_effects(baseline: Iterable[dict], parts: Iterable[Iterable[dict]], metrics,
                        group_of: dict[str, str] | None = None) -> dict[str, pd.DataFrame]:
@@ -247,7 +220,7 @@ def accumulate_effects(baseline: Iterable[dict], parts: Iterable[Iterable[dict]]
     for r in baseline:
         pid = r["paper_id"]
         if (group_of is None or pid in group_of) and pid not in base:
-            base[pid] = {m: _num(r.get(m)) for m in metrics}
+            base[pid] = {m: float_or_nan(r.get(m)) for m in metrics}
     acc: dict[tuple[str, str, str], list] = {}        # (group, setting, metric) -> [sum of differences, n pairs, sum, n]
     present: set[str] = set()
     for part in parts:
@@ -263,7 +236,7 @@ def accumulate_effects(baseline: Iterable[dict], parts: Iterable[Iterable[dict]]
                     continue
                 present.add(m)
                 a = acc.setdefault((g, sid, m), [0.0, 0, 0.0, 0])
-                v = _num(r.get(m))
+                v = float_or_nan(r.get(m))
                 if math.isnan(v):
                     continue
                 a[2] += v

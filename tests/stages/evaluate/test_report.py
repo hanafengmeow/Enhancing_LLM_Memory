@@ -7,9 +7,9 @@ import pytest
 from elm.common import runs
 from elm.common.config import ConfigError
 from elm.common.files import sha256_file
+from elm.common.prereg import load_prereg
 from elm.stages.evaluate import report
-from elm.stages.evaluate.results import (BIN_COLUMNS, GROUP_TABLE_COLUMNS, PAPER_TABLE_COLUMNS, TEST_COLUMNS, TESTS_FILE, load_prereg,
-                                         load_tests)
+from elm.stages.evaluate.results import BIN_COLUMNS, GROUP_TABLE_COLUMNS, PAPER_TABLE_COLUMNS, TEST_COLUMNS, TESTS_FILE
 
 
 def _tables():
@@ -36,7 +36,7 @@ def test_write_run(tmp_dir):
     assert card["status"] == "complete" and card["prereg"]["sha256"] == sha256_file(prereg) and card["n_papers"] == 1
     assert card["prereg"]["setting_id"] is None and "the best +v setting" in card["one_line_result"]                 # no setting named
     assert "real-c1-mean-L4-a0.1-p1gen-plus" in card["one_line_result"] and "rank 0 of 2 controls of its cell L4-a0.1-p1gen" in card["one_line_result"]
-    assert tuple(load_tests(tmp_dir / "run").columns) == TEST_COLUMNS and (tmp_dir / "run" / TESTS_FILE).exists()
+    assert tuple(pd.read_csv(tmp_dir / "run" / TESTS_FILE).columns) == TEST_COLUMNS
     text = (tmp_dir / "run" / "README.md").read_text(encoding="utf-8")
     assert "## Tests on the known group" in text and "real-c1-mean-L4-a0.1-p1gen-plus" in text
     assert runs.read_run_card(tmp_dir / "run")["settings"] == settings

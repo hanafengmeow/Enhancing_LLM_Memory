@@ -10,7 +10,7 @@ from ....authorship.questions.mc4 import LETTERS4, mc_messages, parse_choice, pr
 from ....authorship.questions.open import open_messages
 from ....common.config import load_config, model_spec
 from ....llm.chat import render_chat, thinking_of
-from ..results import cache_dir
+from ..results import cache_dir, open_prompt
 
 
 class LocalBackend:
@@ -48,7 +48,7 @@ class LocalBackend:
         return {"probs": probs, "chosen": chosen, "answer_text": None}
 
     def open(self, title: str, year) -> str:
-        text = render_chat(self.tokenizer, open_messages(title, year))
+        text = open_prompt(self.tokenizer, title, year)
         return self._generate(self.model, self.tokenizer, text, self.max_new_tokens)
 
 

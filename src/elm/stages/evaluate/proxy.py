@@ -14,7 +14,7 @@ the top ``k_top`` REAL settings by z hold the top ``k_top_delta`` real settings 
 excluded from the top condition: the question is which real vectors the screen would pick). The same two
 numbers for the raw S2 effect are reported next to them. The pre-registered rule (README; its values
 ``k_top``, ``k_top_delta``, ``min_correlation`` and ``delta`` are written in
-config/experiments/evaluate_v3_proxy.yaml and nowhere else, ``read_rule``): the correlation with delta Info
+the experiment file's ``grid.proxy`` and nowhere else, ``read_rule``): the correlation with delta Info
 is at least ``min_correlation`` and the top condition holds -> the screens select on S2; otherwise on the
 first-name generation score (mode first_name, first_is_any_true). When the deltas have (near-)zero spread no
 setting changed generation at all: the rule cannot be read, the selector is first_name with ``reason`` "no
@@ -35,6 +35,7 @@ import pandas as pd
 from ...authorship.metrics.margins import MARGIN_KEYS
 from ...authorship.metrics.panel import PANEL_METRICS
 from ...common.config import ConfigError, check_keys
+from ...common.files import float_or_nan
 from ...common.runs import UpstreamError
 from ..steer.results import BASELINE, FIRST_NAME, SCORE
 from ..vectors.results import REAL
@@ -56,17 +57,9 @@ SPREAD_TOLERANCE = 1e-6                    # a range of the rule's delta below t
 SAME_EFFECT = 1e-9                         # relative difference under which two S2 effects of one setting are the same number
 
 
-def _finite(x) -> float | None:
+def _json_number(x) -> float | None:
     """A number for JSON: None for NaN (strict JSON has no NaN)."""
     return None if x is None or (isinstance(x, float) and math.isnan(x)) else float(x)
-
-
-def _num(x) -> float:
-    """A kept setting's number (None or missing in kept_settings.json: NaN)."""
-    try:
-        return math.nan if x is None or isinstance(x, bool) else float(x)
-    except (TypeError, ValueError):
-        return math.nan
 
 
 def proxy_table(run: str, score_run: str, papers: pd.DataFrame, kept: dict, s2: pd.DataFrame) -> pd.DataFrame:
@@ -86,7 +79,8 @@ def proxy_table(run: str, score_run: str, papers: pd.DataFrame, kept: dict, s2: 
         if sid == BASELINE or sid not in means.index:
             continue
         rows.append({"run": run, "score_run": score_run, "setting_id": sid, "kind": s.get("kind"), "band": s.get("band"),
-                     "rank": s.get("rank"), "s2_effect": float(effects.get(sid, math.nan)), "s2_z_cell": _num(s.get("z_cell")),
+                     "rank": s.get("rank"), "s2_effect": float(effects.get(sid, math.nan)),
+                     "s2_z_cell": float_or_nan(s.get("z_cell"), bool_counts=False),
                      "n_papers": int(counts.get(sid, 0)), **{d: float(means.at[sid, d]) for d in cols}})
     return pd.DataFrame(rows, columns=list(PROXY_COLUMNS))
 
@@ -101,7 +95,7 @@ def check_same_papers(table: pd.DataFrame, kept: dict) -> None:
     if kept.get("metric") not in (None, S2_METRIC):
         raise UpstreamError(f"the proxy check reads S2 ({S2_METRIC}) from the score run's kept settings, but that run kept "
                             f"them by {kept.get('metric')!r}: its z_cell is not S2's (keep.metric: {S2_METRIC})")
-    kept_effect = {s.get("setting_id"): _num(s.get("effect")) for s in kept.get("settings", [])}
+    kept_effect = {s.get("setting_id"): float_or_nan(s.get("effect"), bool_counts=False) for s in kept.get("settings", [])}
     differ = []
     for sid, e in zip(table["setting_id"], table["s2_effect"]):
         k = kept_effect.get(sid, math.nan)
@@ -120,13 +114,13 @@ def read_rule(value, where: str = "grid.proxy") -> dict | None:
     """The proxy rule of an experiment's ``grid.proxy``: every key of PROXY_KEYS and no other (common.config.check_keys),
     ``delta`` one of PROXY_DELTAS, ``k_top`` and ``k_top_delta`` whole numbers of at least 1, ``min_correlation``
     a number in [-1, 1]; or None when no proxy check is asked (absent, null or false). The values are written in
-    the experiment file only (evaluate_v3_proxy.yaml; plan v3 section 7: the rule was fixed before the check), so
+    the experiment file only (``grid.proxy``; plan v3 section 7: the rule was fixed before the check), so
     ``true`` without them is refused (ConfigError) rather than filled from a default in code."""
     if value is None or value is False:
         return None
     if not isinstance(value, dict):
         raise ConfigError(f"{where}: write the rule out, {{{', '.join(f'{k}: ...' for k in PROXY_KEYS)}}} "
-                          f"(config/experiments/evaluate_v3_proxy.yaml), not {value!r}")
+                          f"(the experiment file's grid.proxy), not {value!r}")
     rule = check_keys(value, PROXY_KEYS, where)
     missing = [k for k in PROXY_KEYS if k not in rule]
     if missing:
@@ -147,7 +141,7 @@ def _ranked(table: pd.DataFrame, real: pd.DataFrame, column: str, rule: dict, to
     every delta, the top ``k_top`` real settings (largest first; ties by the S2 effect, as the screens break them;
     NaN last), whether they hold ``top_delta``, whether the correlation with the rule's delta reaches
     ``min_correlation`` (both false without spread)."""
-    corr = {d: _finite(spearman(table[column], table[d])) if len(table) else None for d in PROXY_DELTAS}
+    corr = {d: _json_number(spearman(table[column], table[d])) if len(table) else None for d in PROXY_DELTAS}
     order = [column] if column == RANKINGS["effect"] else [column, RANKINGS["effect"]]
     top = real.sort_values(order, ascending=False, na_position="last", kind="stable").head(int(rule["k_top"]))["setting_id"].tolist()
     c = corr.get(rule["delta"])

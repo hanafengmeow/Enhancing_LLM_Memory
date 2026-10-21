@@ -47,8 +47,12 @@ def test_wmean_weights_choose_the_smallest_tau_keeping_half_the_papers():
     assert w["tau"] == 2.0 and w["weights"][0] == pytest.approx(1.0) and w["n_eff"] >= 2    # 0.5 and 1 leave too few
     w = agg.wmean_weights([0.0, -4.0, -4.0, -4.0], **WMEAN)
     assert w["tau"] == 4.0 and w["n_eff"] >= 2                         # tau 2 leaves 1.9 papers: the old taus stopped there
-    w = agg.wmean_weights([0.0, -40.0, -40.0, -40.0], **WMEAN)
-    assert w["tau"] == 16.0 and w["n_eff"] < 2                                               # none keeps half: the largest tau
+    # none keeps half (tau 16 keeps 1.52 of 4 papers): refused with the share each tau keeps, never the largest tau
+    # silently (review of 2026-10-21, finding 4; the finished runs are unaffected: their tau 8 kept 57%)
+    with pytest.raises(agg.WmeanTauError, match=r"keeps 50% of the 4 papers .*tau 0\.5: 25\.0%.*tau 16: 38\.1%"):
+        agg.wmean_weights([0.0, -40.0, -40.0, -40.0], **WMEAN)
+    with pytest.raises(agg.WmeanTauError):
+        agg.aggregate(torch.randn(4, 1, 3), which=["wmean"], margins=[0.0, -40.0, -40.0, -40.0], **WMEAN)
     w = agg.wmean_weights([0.0, -0.1, None, float("nan")], **WMEAN)
     assert w["tau"] == 0.5 and w["n_missing"] == 2 and w["weights"][2] == pytest.approx(w["weights"][3])   # the median margin
     assert agg.wmean_weights([None, None], taus=[0.5], min_share=0.5)["tau"] is None      # no margin at all: equal weights

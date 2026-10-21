@@ -4,7 +4,8 @@
 
 Computes the entries of the analysis plan ([docs/discussions/analysis/README.md](../../../../docs/discussions/analysis/README.md),
 decided with the user on 2026-10-15) from one filter run of plan v3 (a measure run) and, for A2, a second filter run;
-E5, a run of its own, from the shard folders of a steer run still being written (below). Nothing is labelled or decided here: the recall level, the multiple-choice outcome and the groups are the label stage's
+E5, a run of its own, from the shard folders of a steer run still being written (below); E6, a GPU run of its own, from
+the filter run's answers teacher-forced through the model (below). Nothing is labelled or decided here: the recall level, the multiple-choice outcome and the groups are the label stage's
 own rules, called through `stages/label/results.py` (`recall_levels`, `label_papers`, `pass_agreement`), and every
 answer is scored by the shared panel (`authorship/metrics/panel.py`). The conclusions are written by hand under each
 entry of the plan, not here.
@@ -26,6 +27,7 @@ entry of the plan, not here.
 | D4 | `d4.csv` | The known group (R0 or R1 and a pass) per bin, also under the tightened rule. | mc.py |
 | E4 | `e4.csv` | Per vectors run, vector, layer: the share of tune papers whose stored contrast lies along the vector, for known papers, unknown papers that chose the same false team in >= 3 orders, and the other unknown papers ("true" or "what the model picks"?). | vector_states.py |
 | E5 | `e5.csv`, `e5_settings.csv`, `e5_controls.csv` | A partial look at a steer run still being written (a run of its own, below): per finished setting the paired effect against the baseline (all papers and per group); per real vector of a finished cell its rank among the cell's own controls and among the controls of the same strength pooled over the finished layers within `pool_layers`; per finished cell the controls' effects (do they change with the layer?). | steer_partial.py |
+| E6 | `e6.csv`, `e6_names.csv`, `e6_auc.csv`, `e6_heads.csv`, `e6_baselines.csv`, `e6_hidden.pt`, `e6_readouts.pt` | Recall states (a GPU run of its own, below): in the model's own mixed answers (a true author named and a made-up name), per name and at three positions (the token before the name, its first and its last token) every layer's hidden state, every head's attention onto the title and the logit lens of the name's first token; then the AUC of true vs made-up names per layer under cross-validation grouped by paper, against three baselines. | recall_states/ (names.py, measure.py, probe.py, run.py, report.py) |
 
 `inputs.py` loads every input once (and records what is missing), `pipeline.py` checks the runs and calls the
 entries, `report.py` writes the files.
@@ -44,6 +46,54 @@ layer 33 is ranked among the 5 controls of its cell (`rank_in_cell` 0: none reac
 25 controls of layers 31-35 (`rank_pooled` 1, `p_pooled` 2/26); with only layer 32 finished near it (the run goes
 0, 32, 16, 48, 8, ... and fills in the neighbours late), its pooled controls are its cell's 5. A partial look, no
 conclusion: tune ranks the settings and test confirms them.
+
+**E6, recall states.** The question (user, 2026-10-21): inside the model, where do "recalling a true name" and
+"inventing a name" differ, in its OWN answers? E6 reads the filter run's open answers of the papers of `split` /
+`papers.parts` / `papers.groups` (split/results.papers_of; the known build papers by default: never evaluated, so
+no tune or test paper is spent) whose answer is **mixed**: at least one true author matched (levels L1-L4) AND at
+least one made-up name (m > 0 and h > 0 of the panel), so both kinds come from the same answer to the same paper
+(259 known build answers of split v3: 345 true names and 1,272 made-up names read, 11 weak names left out of the panel's 1,283 made-up ones; counted with the Qwen3 tokenizer, no model, on 2026-10-21: every title found, no answer tokenised apart, rows of at most 218 tokens). Every name of such an
+answer is labelled by the panel's `answer_matches` (`true` = in a matched pair, `made-up` = among the made-up names;
+a weak pair, L5 the last name only, is neither and is left out and counted), located in the raw text (verbatim, in
+order, or as the ";"-chunk holding its words when the splitter rewrote it: "Wheeler, Peter" -> "Peter Wheeler"; a
+chunk may hold at most 2 words more than the name, so a comma-only list the splitter re-paired never becomes one
+name's span; `span_kind` says which way; not found either way: left out and counted), and the answer is
+teacher-forced after the open question exactly as the filter stage asked it (`authorship/questions/open.
+open_messages` in the chat template, thinking off), joined by the gap stage's rule (`llm/scoring.candidate_offsets`);
+the row's token count is compared with the one the filter run stored for the answer (`n_tokens`), and a row whose
+count differs is flagged (`retokenised`: decode -> encode did not round-trip, so its "first token" may not be the
+one the model wrote). At the token BEFORE the name's first token (the "; " before it, or the last prompt token for
+the first name), at its first token and at its last token (`read_at`: before, first, last), the GPU part keeps, from
+ONE eager forward pass per batch with both hooks (`llm/attention.states_and_mass_of_ids`), (a) per layer and head
+the attention mass onto the title's tokens of the prompt, (b) per layer the residual-stream hidden state (stored in
+the model's dtype, bfloat16, never float16: Qwen's delimiter activations pass float16's 65,504, and the saver
+refuses a value that is not finite; `e6_hidden.pt`, about 3.2 GB for 1,630 names of Qwen3-32B: not in git) and,
+before the name only, (c) per layer the logit lens of the name's actual first token (its rank, log p, and the
+distribution's entropy; `llm/states.logit_lens`, computed in float32 with the lm_head cast once, 3.1 GB on the GPU,
+so the rank is not decided by the ties of bf16 logits), every raw measurement stored (`e6_readouts.pt`, about 41 MB
+for a full run: in git, under the 95 MB rule; indexed like `e6_names.csv`). The CPU part (`--cpu-only`, or the same
+command again once the states are stored; `--states-run` reads a finished E6 run's states; after a code change that
+cannot touch the stored states, `--accept-code-change REASON`, refused when no states are stored) scores how well
+each reading separates true from made-up names: the AUC of a logistic-regression probe on the hidden state
+(standardised, L2 `probe_l2`, L-BFGS `probe_iters`; scikit-learn is not in the cluster environment, so the folds,
+the AUC and the probe are written with numpy and torch), a probe on the heads' masses, every head alone, and the
+lens features alone (a single feature needs no fit, only its sign, learned on the training folds), under
+`n_folds`-fold cross-validation with every name of a paper in one fold (the rule of scikit-learn's GroupKFold; the
+papers shuffled with `seed` first), fold mean and sd, and the same classifier's AUC on its training folds
+(`auc_train_mean`: a probe at 1.0 there and at chance held out has memorised its names); the maxima get a
+shuffled-label null (`n_label_shuffles` shuffles, the labels permuted within each paper so a paper keeps its counts
+of each kind): every head's AUC computed again per shuffle and the highest kept (`checks.E6.heads_shuffled_max`,
+the null of the rank-1 head among 12,288), and, at the best layer of each reading and position only (refitting
+every layer per shuffle would cost 1,920 L-BFGS fits each), the same classifier on shuffled labels
+(`auc_shuffled`: the null of that cell, while the maximum was selected over every layer); plus three baselines a
+reading must beat: the
+name's position in the list, whether its surname is among the `n_common_surnames` most common surnames of all true
+authors of papers_9108.csv, and the model's next-token entropy before the name. A diagnostic (the user, 2026-10-21):
+the code draws no conclusion; the AUCs are read against the baselines by hand. Worked example (test_names.py): true
+"Ann Adams; Bob Brown", answer "A. Adams; Xavier Xu; Brown": "A. Adams" is true (position 1 of 3), "Xavier Xu" is
+made-up (position 2), "Brown" is weak and left out; the row's positions are the last prompt token / "A" / " Adams"
+for the first name and ";" / " Xavier" / " Xu" for the second. Smoke test: `--limit 5` reads 5 mixed answers (the
+limit applies after the mixed answers are known), tag `smoke5` unless `--tag` is given.
 
 **Missing inputs.** An entry whose input is missing (no multiple-choice rows yet, no noise file, a compare run that
 does not exist, is not complete, used another model or another papers file, a column the run did not write) is
@@ -73,6 +123,7 @@ by the same panel (no finish reason: the old runs stored none), so A2 compares a
 | `config/base.yaml` -> `analysis` | `n_examples`, `top_names`, `team_sizes`, `n_bootstrap`, `bootstrap_seed` (every key required, no other); the label thresholds come from `label` through the label stage |
 | E5: the N shard folders of a steer run, by its plain run id: `run.json`, `grid.json`, `answers.jsonl` (or `.gz` once a shard is complete) | `stages/steer/results.py` (`load_grid`, `iter_rows`: a torn last line, the one being written, is left out); checked: every shard exists, is shard K of N (`common/shards.shard_of_card`) of a steer run in answers mode, has the settings of shard 1 but the shard and the same grid.json (`common/shard_merge.check_identical`); its rows are only of papers of its share; the baseline is finished in every shard |
 | E5: the steer run's split (`data/splits/<name>/split.csv`) | `stages/split/results.py` (`load_split`, `papers_of`); refused unless its sha256 is the run's `split_sha256` |
+| E6: the filter run (`open_results.jsonl`), the split named by `split` (`stages/split/results.require_split`, `papers_of` with `papers.parts` and `papers.groups`), the split's label run (its `card.json`), the papers file | the filter run checked as above (complete, measure, today's papers file); the split's label run must name the filter run among its `upstream_runs` (or `settings.filter_run`): the groups were labelled from the answers read; the model is the filter run's (`run.json` `model`), loaded with `llm/loading.load_model`, and its identity (`model_identity`: weights revision, chat template) must be the one the filter run recorded (the keys compared are printed; none compared is printed too); the filter row's `n_tokens` is compared with the re-tokenised answer's count (`retokenised`); `--states-run`: a complete E6 run of the same model, filter run, split, parts, groups and limit |
 
 ## Writes
 
@@ -93,6 +144,28 @@ answers files have no fixed sha256: their rows read are in `partial`); `partial`
 repeated (paper, setting) pairs, `n_settings` (the baseline included), `n_finished`, `n_being_written` (rows in some
 shard, not finished), `n_not_started`, `n_cells`, `n_cells_finished`, `finished_cells` (layer, strength, position, in the
 run's order), `n_papers`, `n_papers_by_group`, `split`; `checks.E5` = rows read, repeated, baseline papers.
+
+An E6 run writes, from the GPU part, `e6_names.csv` (one row per name read, written last and atomically: its
+presence says the states are stored), `e6_hidden.pt` (`hidden` bfloat16, the model's dtype, `[n_names, 3, n_layers,
+d]`; too big for git, listed in `not_in_git.txt` and backed up to Hugging Face) and `e6_readouts.pt` (`attention`
+bfloat16 `[n_names, 3, n_layers, n_heads]`, `lens_rank` int32, `lens_logp`, `entropy` float32 `[n_names, n_layers]`; about
+41 MB for a full run of Qwen3-32B, 1,630 names: it enters git, under the 95 MB rule; both files carry `read_at` =
+before, first, last and the index `paper_ids`, `name_index` of their first axis, the rows of `e6_names.csv`; neither is
+written when a value is not finite), the run card at status partial (its `checks.E6` holds the GPU part's counts);
+then, from the CPU part, `e6.csv` (the counts), `e6_auc.csv`, `e6_heads.csv`, `e6_baselines.csv`, `README.md` (the
+counts, the best layer of every reading at every position with its training and shuffled AUCs, the baselines, the
+best heads next to the shuffled-label null of the best head, the code changes accepted, every column) and `run.json`
+complete: settings `filter_run`, `split_tag`, `split_sha256`, `parts`, `groups`, `limit`, `papers_sha256`, `model`, the
+identity keys, `states_run`, `batch_size`, `n_folds`, `n_common_surnames`, `seed`, `probe_l2`, `probe_iters`,
+`n_label_shuffles`; `upstream_runs` = the filter run, the split's label run (and the states run); `inputs` = the papers
+file, the open answers and the split (and a states run's files); `checks.E6` = `n_papers_asked`, `n_without_answer`,
+`n_mixed`, the counts of `e6.csv`, `common_surname_min_count`, `n_names_per_fold`, `heads_shuffled_max` (per label
+shuffle, the highest single-head AUC over every head, position and layer: the null of the rank-1 head), and
+`counts_recovered` 1 when the partial card never got the GPU part's counts (a crash between the states and the card)
+and the CPU part computed them again from the answers and the names table (`n_fallback` and `n_retokenised` from the
+rows' flags, `n_papers_no_title` = the selected papers with no row, `n_no_token` = the labelled names of the papers with
+rows minus their rows), never as zeros; `code_changes_accepted` when the CPU part was continued with
+`--accept-code-change` (data.md).
 
 ## Metrics
 
@@ -167,6 +240,43 @@ the groups are the label stage's (`stages/label/README.md`).
 | `n_controls` | e5_controls.csv | The cell's controls with an effect (random directions and label-shuffled vectors). |
 | `control_mean`, `control_sd`, `control_min`, `control_max` | e5_controls.csv | Their effects' mean, standard deviation (NaN with fewer than 2), smallest and largest. Read along the layers at one strength: a drift with the layer means the controls should not be pooled there. |
 | `random_mean`, `shuffled_mean` | e5_controls.csv | The mean effect of the random directions alone, and of the label-shuffled vectors alone. |
+| `n_papers` | e6.csv | Papers with at least one name read (a mixed answer with a true or a made-up name located). |
+| `n_names`, `n_true`, `n_made_up` | e6.csv | Names read, and of them the true ones (a matched pair, levels L1-L4) and the made-up ones (the panel's made-up names without the weak pairs). |
+| `n_weak` | e6.csv | Names of a weak pair (L5, the last name only) left out of both kinds. |
+| `n_not_in_text` | e6.csv | Names of a mixed answer that could not be located in its text (neither verbatim nor as a ";"-chunk of at most the name's words plus 2), left out. |
+| `n_no_token` | e6.csv | Names located in the text whose characters overlap no token of the row, left out. |
+| `n_fallback` | e6.csv | Answers tokenised apart from the prompt because joining them changed the prompt's tokens (the gap stage's rule). |
+| `n_retokenised` | e6.csv | Answers whose re-tokenised token count is not the one the filter run stored (`n_tokens`): decode -> encode did not round-trip, so the "first token" of a name there may not be the token the model wrote (their rows: `retokenised`). |
+| `n_papers_no_title` | e6.csv | Mixed answers left out because the paper's title was not found in its prompt (0 expected). |
+| `n_layers`, `n_heads`, `d_model` | e6.csv | The model's decoder layers, attention heads per layer and hidden size (the tensors' axes). |
+| `paper_id`, `citation_bin`, `group` | e6_names.csv | The paper of the name: its id, citation bin and split group. |
+| `name_index` | e6_names.csv | The name's index among the panel's names of the answer (0-based); with `paper_id` the index of the tensors' first axis. |
+| `position`, `n_names` | e6_names.csv | The name's 1-based position in the model's list and the list's length (the panel's names; a cut-off answer's half-written last name is not one). |
+| `name` | e6_names.csv | The name as the panel split it. |
+| `kind` | e6_names.csv | `true` (a matched pair, levels L1-L4) or `made-up` (a made-up name that is not a weak pair). |
+| `true_author` | e6_names.csv | The true author the name matched; empty for a made-up name. |
+| `surname`, `surname_count` | e6_names.csv | The surname part of the name's identity key (`open_answers.surname`: "J. Smith" -> smith) and how many true authors of all papers of papers_9108.csv have it (a fact of the dataset; the common-surname baseline thresholds it). |
+| `first_author_full_name` | e6_names.csv | 1 when the paper's true first author is stored with a full first name (`names.has_full_first_name`), as in the panel. |
+| `char_start`, `char_end` | e6_names.csv | The name's characters `[start, end)` in the raw answer text. |
+| `span_kind` | e6_names.csv | How the characters were found: `verbatim` (the panel's name as written, in order), or `chunk` (the first ";"-chunk from the cursor holding all the name's words and at most 2 more: a name the splitter rewrote, "Wheeler, Peter" -> "Peter Wheeler"). |
+| `token_start`, `token_end`, `n_name_tokens` | e6_names.csv | The name's first and last token (both included, 0 = the answer's first token) and their number. |
+| `before_token`, `first_token`, `first_token_id` | e6_names.csv | The text of the token before the name (the position `before`), of its first token, and that token's id (the logit lens's target). |
+| `n_prompt_tokens`, `n_answer_tokens` | e6_names.csv | The prompt's and the answer's tokens in the teacher-forced row. |
+| `title_token_start`, `title_token_end` | e6_names.csv | The title's tokens `[start, end)` in the row (the keys the attention mass is summed over). |
+| `fallback` | e6_names.csv | 1 when the answer was tokenised apart from the prompt. |
+| `retokenised` | e6_names.csv | 1 when the answer's re-tokenised token count is not the filter run's `n_tokens` (the row is counted in `n_retokenised`). |
+| `read_at` | e6_auc.csv, e6_heads.csv | Where the state was read: `before` (the token before the name's first token), `first` (its first token), `last` (its last token). |
+| `layer` | e6_auc.csv, e6_heads.csv | The decoder layer (0-based) whose output was read. |
+| `feature_set` | e6_auc.csv | What separates the names: `hidden` (a logistic probe on the hidden state), `attention_heads` (a logistic probe on the heads' masses onto the title), `lens_logp`, `lens_rank` (the logit lens of the name's first token, alone: its log probability, and its rank among the float32 logits of the lm_head, 1 = the most probable), `entropy` (the lens distribution's entropy, alone); the last three at `before` only. |
+| `auc_train_mean` | e6_auc.csv, e6_baselines.csv | The same classifier's AUC on its own training folds (the sign-corrected feature, or the fitted probe), mean over the folds: with d 5,120 features and about 1,300 training names a probe can reach 1.0 here while scoring at chance held out. |
+| `auc_shuffled` | e6_auc.csv | At the best layer (the highest `auc_mean`) of each feature set and read position only, NaN elsewhere: the held-out `auc_mean` of the same classifier with the labels permuted within each paper, mean over `n_label_shuffles` shuffles (the folds unchanged). The null of that one cell; the real maximum was selected over every layer, which the run's README says. |
+| `n_features` | e6_auc.csv, e6_baselines.csv | The features the classifier reads (d for the hidden state, n_heads for the heads, 1 for a single feature). |
+| `auc_mean`, `auc_sd` | e6_auc.csv, e6_heads.csv, e6_baselines.csv | The AUC of true vs made-up names on the held-out fold (the probability that a true name scores above a made-up one, ties half; 0.5 = chance), mean and standard deviation over the folds scored. |
+| `n_folds`, `n_folds_scored` | e6_auc.csv, e6_heads.csv, e6_baselines.csv | The folds (every name of a paper in one fold), and those whose held-out names had both kinds (the others give no AUC). |
+| `rank` | e6_heads.csv | 1 = the head, position and layer with the highest `auc_mean` (ties in table order). |
+| `head` | e6_heads.csv | The attention head (0-based) read alone. |
+| `true_mean`, `made_up_mean` | e6_heads.csv, e6_baselines.csv | The feature's mean over the true names and over the made-up names (a head: its mass onto the title). |
+| `feature` | e6_baselines.csv | The baseline: `position` (the name's position in the list), `common_surname` (1 when its surname's count is at least that of the `n_common_surnames`-th most common surname), `entropy_last_layer` (the model's next-token entropy before the name: the lens at the last layer). |
 | `n_complete` | d1.csv | Papers with all four team orders (the others are `incomplete`, no outcome). |
 | `n_pass`, `pass_share` | d1.csv | Papers passing (a >= 3 of 4 orders, label rule), and their share of `n_complete`. |
 | `n_strong`, `strong_share` | d1.csv | Papers with a = 4, and their share of `n_complete`. |
@@ -206,7 +316,26 @@ scripts/cluster/submit.sh --gpu none --hours 1 --mem 32G --name analysis-steer-p
     --exp config/experiments/analysis_steer_partial_full2_knr.yaml            # a second look the same day: add --tag <new tag>
 ```
 
+E6 loads the model: a GPU job (one A100 80 GB: the model 65.5 GB, the pass about 4.6 GB more: the lm_head in float32
+for the lens 3.1 GB, its logits about 1.2 GB, one layer's attention weights 0.2 GB; the model load is most of the
+time), then the probes on the CPU in the same job (estimate: 1,920 L-BFGS fits, 960 of them on 5,120 features, about
+15-20 minutes; the shuffled cells 150 fits more and the 5 shuffled head tables about a minute each: about 25 minutes
+in all, inside the 2-hour job):
+
+```bash
+scripts/cluster/submit.sh --gpu a100 --hours 1 --name recall-states-smoke scripts/analysis/run.py \
+    --exp config/experiments/analysis_recall_states.yaml --limit 5 --tag smoke-recall-states     # 5 mixed answers
+scripts/cluster/submit.sh --gpu a100 --hours 2 --mem 48G --name recall-states scripts/analysis/run.py \
+    --exp config/experiments/analysis_recall_states.yaml                                          # every mixed answer
+scripts/cluster/submit.sh --gpu none --hours 1 --mem 32G --run-date <the run's date> --name recall-states-cpu \
+    scripts/analysis/run.py --exp config/experiments/analysis_recall_states.yaml --cpu-only     # the probes again, no model
+    # after a code change that cannot touch the stored states: the same with --accept-code-change REASON (data.md)
+```
+
 The experiment file (`stage: analysis`) may hold `description`, `tag`, `filter_run`, `compare_run`, `vectors_runs`,
-`steer_run` and `grid` with `entries` and `allow_partial` (a filter run) or `entries` [E5], `shards`, `metrics` (panel
-metrics of steer/results.METRICS answers) and `pool_layers` (a steer run; all three required); any other key is refused.
-Flags (`--steer-run`, `--shards`) override it. A finished run is never rewritten (a new `--tag`).
+`steer_run`, `split`, `papers` (`parts`, `groups`, `limit`: E6) and `grid` with `entries` and `allow_partial` (a filter
+run) or `entries` [E5], `shards`, `metrics` (panel metrics of steer/results.METRICS answers) and `pool_layers` (a steer
+run; all three required) or `entries` [E6], `batch_size`, `n_folds`, `n_common_surnames`, `seed`, `probe_l2`,
+`probe_iters`, `n_label_shuffles` (all seven required); any other key is refused. Flags (`--steer-run`, `--shards`,
+`--split-tag`, `--limit`, `--batch-size`, `--cpu-only`, `--states-run`, `--accept-code-change`) override it. A finished
+run is never rewritten (a new `--tag`).

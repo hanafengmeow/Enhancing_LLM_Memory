@@ -52,6 +52,17 @@ def test_the_same_object_is_skipped_and_another_sha256_at_a_listed_path_is_refus
     assert len(mf.add(rows, entry(SHARD, mf.SNAPSHOT, date="2026-10-21"))[0]) == 3   # a new day, a new snapshot
 
 
+def test_merge_keeps_the_rows_of_both_lists_and_refuses_a_disagreement():
+    """Written before every manifest write (transfer.write_manifest): the union with what another backup wrote
+    meanwhile; one hf_path with two sha256 is refused, so neither list is written over the other."""
+    mine, theirs = [entry(), entry(SHARD, mf.SNAPSHOT)], [entry(), entry(SHARD + "0", mf.SNAPSHOT, sha="d" * 64)]
+    merged = mf.merge(mine, theirs)
+    assert [e.hf_path for e in merged] == [e.hf_path for e in theirs] + [mine[1].hf_path] and len(merged) == 3
+    assert mf.merge([], theirs) == theirs and mf.merge(mine, []) == mine
+    with pytest.raises(mf.ManifestError, match="two backups disagree"):
+        mf.merge(mine, [entry(sha="b" * 64)])
+
+
 def test_the_rows_of_a_run_are_its_files_and_snapshots_only():
     rows = [entry(), entry(SHARD, mf.SNAPSHOT), entry(SHARD + "0", mf.SNAPSHOT)]
     assert mf.of_run(rows, SHARD) == [rows[1]]

@@ -158,12 +158,7 @@ def plan_measure(hf_id: str, run_dir: str | Path | None = None, limit: int | Non
     plan.out_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, hf_id, shard_tag(tag or runs.default_tag(limit), shard))
     plan.out_dir.mkdir(parents=True, exist_ok=True)
     plan.settings = measure_settings(plan, limit)
-    if runs.is_finished(plan.out_dir):           # the same run again (a chain's next task): nothing to do
-        diff = runs.settings_diff((runs.read_run_card(plan.out_dir) or {}).get("settings") or {}, plan.settings,
-                                  IDENTITY_KEYS)
-        if diff:
-            raise runs.RunConfigError(f"{runs.run_ref(plan.out_dir)} is a complete run with other settings "
-                                      f"({', '.join(diff)}): a finished run is never rewritten; use a new --tag.")
+    if runs.finished_with_settings(plan.out_dir, plan.settings, IDENTITY_KEYS):   # the same run again (a chain's next task)
         plan.finished = True
         return plan
     written = written_results(plan.out_dir)

@@ -6,6 +6,7 @@ import math
 import numpy as np
 import pytest
 
+from elm.authorship.metrics.nonparametric import average_ranks
 from elm.common.config import load_config
 from elm.stages.evaluate import stats
 
@@ -89,8 +90,7 @@ def test_edge_cases_rank_and_shares():
 
 
 def test_spearman_ranks_with_ties_and_nans():
-    assert stats.average_ranks(np.array([3.0, 1.0, 2.0])).tolist() == [3.0, 1.0, 2.0]
-    assert stats.average_ranks(np.array([1.0, 2.0, 2.0, 5.0])).tolist() == [1.0, 2.5, 2.5, 4.0]
+    assert stats.average_ranks is average_ranks                                                   # the one owner
     assert stats.spearman([1, 2, 3, 4], [10, 20, 30, 40]) == pytest.approx(1.0)                  # a perfect proxy
     assert stats.spearman([1, 2, 3, 4], [40, 30, 20, 10]) == pytest.approx(-1.0)                 # a reversed one
     assert stats.spearman([1, 2, 3, 4], [1, 100, 2, 1000]) == pytest.approx(0.8)                 # ranks, not values

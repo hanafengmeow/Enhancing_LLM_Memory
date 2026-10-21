@@ -1,5 +1,6 @@
-"""Small file helpers: JSON lines (plain, or gzip-compressed once their run is complete), NaN-free records, sha256,
-atomic text and JSON writes, evenly spaced indexes, a checked tar.gz archive of JSON files."""
+"""Small file helpers: JSON lines (plain, or gzip-compressed once their run is complete), NaN-free records, a stored
+value read as a float, sha256, atomic text, JSON and tensor writes, evenly spaced indexes, a checked tar.gz archive of
+JSON files."""
 
 from __future__ import annotations
 
@@ -152,6 +153,18 @@ def nan_to_none(d: dict) -> dict:
     return {k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in d.items()}
 
 
+def float_or_nan(v, bool_counts: bool = True) -> float:
+    """A value read back from a row or a JSON file as a float: None, missing or text that is no number -> NaN; a bool ->
+    1.0 / 0.0 (a yes/no metric of an answer row, e.g. ``exact``), or NaN with ``bool_counts`` False (a value that must
+    be a number, e.g. a kept setting's ``effect``)."""
+    if v is None or (isinstance(v, bool) and not bool_counts):
+        return math.nan
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return math.nan
+
+
 def sha256_file(file: str | Path) -> str:
     h = hashlib.sha256()
     with open(file, "rb") as f:
@@ -175,6 +188,23 @@ def write_text_atomic(p: Path, text: str) -> None:
     tmp = temp_file_for(p)
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, p)
+
+
+def save_tensor_atomic(p: str | Path, data) -> Path:
+    """``torch.save`` of ``data`` through a hidden temporary file of this process and a rename (``temp_file_for``), so
+    a killed process never leaves half a tensor file and a failed save leaves no temporary one (removed in
+    ``finally``). The one owner of a tensor file write: the vectors stage's differences and vectors, E6's states."""
+    import torch            # here only: the plumbing of every other file needs no torch
+
+    p = Path(p)
+    tmp = temp_file_for(p)
+    try:
+        torch.save(data, tmp)
+        os.replace(tmp, p)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    return p
 
 
 def write_json_atomic(p: Path, data: dict) -> None:

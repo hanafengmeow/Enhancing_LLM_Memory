@@ -1,0 +1,43 @@
+# Analysis plan E6 (docs/discussions/analysis/README.md; user, 2026-10-21): inside the model, where do "recalling a
+# true name" and "inventing a name" differ, in its OWN answers? The known build papers of split v3 whose open answer
+# in the Step 1 run is mixed (a true author named AND a made-up name: 259 papers, 345 true and 1,272 made-up names read,
+# 11 weak names left out; counted 2026-10-21) are teacher-forced after the open question, and at the token before each name, its first and
+# its last token the run keeps every layer's hidden state, every head's attention onto the title, and the logit lens
+# of the name's first token (src/elm/stages/analysis/recall_states/). Then, on the CPU, the AUC of true vs made-up
+# names per layer (a logistic probe on the hidden state, a probe on the heads, every head alone, the lens) under
+# 5-fold cross-validation grouped by paper, against three baselines: the name's position in the list, a common
+# surname, the model's next-token entropy before the name, and against a shuffled-label null of the maxima (the
+# labels permuted within each paper, 5 times). A diagnostic; no conclusion is drawn by the code.
+# One A100 80 GB (the model 65.5 GB; the pass adds about 4.6 GB: the lm_head cast to float32 for the lens, 3.1 GB,
+# its logits, one layer's attention weights), about 15 minutes of which the model load is most; then the probes on
+# the CPU, about 25 minutes (estimate: 1,920 L-BFGS fits, 150 more for the shuffled cells, 6 head tables).
+#   smoke test (5 mixed answers):
+#   scripts/cluster/submit.sh --gpu a100 --hours 1 --name recall-states-smoke scripts/analysis/run.py \
+#       --exp config/experiments/analysis_recall_states.yaml --limit 5 --tag smoke-recall-states
+#   the full run (every mixed known build answer):
+#   scripts/cluster/submit.sh --gpu a100 --hours 2 --mem 48G --name recall-states scripts/analysis/run.py \
+#       --exp config/experiments/analysis_recall_states.yaml
+#   the probes again from the stored states (no model; a CPU job): the same command with --cpu-only and the run's
+#   --run-date (or --states-run analysis/<run id> for a finished run); after a code change that cannot touch the
+#   stored states, add --accept-code-change REASON
+description: >
+  E6 on the mixed open answers of the known build papers (filter/2026-10-15_qwen3-32b_v3-measure-a100, split v3):
+  per name the hidden state, the attention onto the title and the logit lens at three positions, every layer; the
+  AUC of true vs made-up names per layer under cross-validation grouped by paper, against three baselines.
+stage: analysis
+tag: recall-states-known           # -> data/runs/analysis/<date>_qwen3-32b_recall-states-known/
+filter_run: filter/2026-10-15_qwen3-32b_v3-measure-a100
+split: v3
+papers:
+  parts: [build]                   # the build papers: never evaluated, so reading their states costs no tune or test paper
+  groups: [known]                  # recognised but not said: the group steering is for
+  limit: null                      # every mixed answer; --limit N on the command line for a smoke test
+grid:
+  entries: [E6]
+  batch_size: 8                    # teacher-forced rows per forward pass (one eager pass a batch: states and attention)
+  n_folds: 5                       # cross-validation folds, grouped by paper
+  n_common_surnames: 200           # the "common surname" baseline: among the N most common surnames of all true authors
+  seed: 0                          # the shuffle of the papers before they are dealt to the folds, and of the label shuffles
+  probe_l2: 1.0                    # the L2 penalty of the logistic probe (scikit-learn's C = 1 / probe_l2)
+  probe_iters: 200                 # at most this many L-BFGS iterations per fit
+  n_label_shuffles: 5              # the null of the maxima: labels permuted within each paper this many times (0: none)

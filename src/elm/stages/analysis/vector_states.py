@@ -20,6 +20,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from ...authorship.metrics.nonparametric import quantile_interval, resamples
 from ..label.results import KNOWN, UNKNOWN
 from ..vectors.results import REAL, load_states, load_vectors
 from .inputs import EntryResult, Inputs, SkipEntry
@@ -38,14 +39,20 @@ def subsets(groups: list, consistent_wrong: list) -> dict[str, np.ndarray]:
             UNKNOWN_OTHER: (g == UNKNOWN) & ~cw}
 
 
+# E4's interval: 95%, the 2.5% and 97.5% quantiles exactly (not two_sided(0.95), whose 0.025000000000000022 moves the
+# interpolated ends in the last digits), so the finished E4 run of 2026-10-17 rebuilds the same.
+E4_QUANTILES = (0.025, 0.975)
+
+
 def bootstrap_interval(positive: np.ndarray, n_bootstrap: int, rng: np.random.Generator) -> tuple[float, float]:
-    """The 95% percentile interval of the share of True in ``positive`` over ``n_bootstrap`` resamples (NaN, NaN when
-    empty)."""
+    """The 95% percentile interval of the share of True in ``positive`` over ``n_bootstrap`` resamples
+    (authorship/metrics/nonparametric: all of them in one draw from ``rng``, as E4 always drew them; NaN, NaN when
+    empty, with nothing drawn)."""
     if len(positive) == 0:
         return float("nan"), float("nan")
-    draws = rng.integers(0, len(positive), size=(n_bootstrap, len(positive)))
-    shares = positive[draws].mean(axis=1)
-    return float(np.percentile(shares, 2.5)), float(np.percentile(shares, 97.5))
+    n = len(positive)
+    shares = [positive[idx].mean(axis=1) for idx in resamples(n, n_bootstrap, rng, chunk_cells=n * n_bootstrap)]
+    return quantile_interval(shares, *E4_QUANTILES)
 
 
 def run_rows(ref: str, states: dict, vectors: list[dict], masks: dict[str, np.ndarray], n_bootstrap: int,

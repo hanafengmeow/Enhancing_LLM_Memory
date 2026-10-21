@@ -5,7 +5,8 @@ so p is never 0), a percentile bootstrap interval of the mean that resamples the
 difference between two groups of papers (known minus unknown papers, optionally matched within citation bins)
 with its block bootstrap interval, the shares of papers helped and hurt, and the Spearman rank correlation
 of two paired series (the proxy check). Everything is seeded and runs in numpy; the interval level comes from base.yaml evaluate.ci_level
-(no default here).
+(no default here). The draws, the percentile interval and the tie-averaged ranks are shared with the analysis stage
+(authorship/metrics/nonparametric.py, their one owner).
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ from __future__ import annotations
 import math
 
 import numpy as np
+
+from ...authorship.metrics.nonparametric import average_ranks, quantile_interval, resamples, two_sided
 
 
 def _clean(d) -> np.ndarray:
@@ -75,26 +78,14 @@ def block_sums(d, blocks=None) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _resamples(n_units: int, n_boot: int, seed: int):
-    """The bootstrap draws in chunks of about 2 million indexes: arrays [k, n_units] of unit indexes drawn
-    with replacement (seeded: the same draws for the same seed and number of units)."""
-    rng = np.random.default_rng(seed)
-    chunk = max(1, min(n_boot, int(2_000_000 // max(1, n_units))))
-    done = 0
-    while done < n_boot:
-        k = min(chunk, n_boot - done)
-        yield rng.integers(0, n_units, size=(k, n_units))
-        done += k
+    """The bootstrap draws (nonparametric.resamples) from a generator seeded here: the same draws for the same seed and
+    number of units."""
+    return resamples(n_units, n_boot, np.random.default_rng(seed))
 
 
 def _interval(values: list[np.ndarray], level: float) -> tuple[float, float]:
-    """The two-sided percentile interval at ``level`` of the resampled values (NaN left out; NaN, NaN
-    without any)."""
-    x = np.concatenate(values) if values else np.empty(0)
-    x = x[~np.isnan(x)]
-    if x.size == 0:
-        return math.nan, math.nan
-    lo, hi = np.quantile(x, [(1 - level) / 2, 1 - (1 - level) / 2])
-    return float(lo), float(hi)
+    """The two-sided percentile interval at ``level`` of the resampled values (NaN left out; NaN, NaN without any)."""
+    return quantile_interval(values, *two_sided(level))
 
 
 def bootstrap_ci(d, n_boot: int, seed: int, level: float, blocks=None) -> tuple[float, float]:
@@ -188,19 +179,6 @@ def helped_hurt(d) -> tuple[float, float]:
     if x.size == 0:
         return math.nan, math.nan
     return float((x > 0).mean()), float((x < 0).mean())
-
-
-def average_ranks(v: np.ndarray) -> np.ndarray:
-    """Ranks from 1, ties given the mean of the ranks they span."""
-    order = np.argsort(v, kind="mergesort")
-    s, ranks, i = v[order], np.empty(v.size), 0
-    while i < v.size:
-        j = i
-        while j + 1 < v.size and s[j + 1] == s[i]:
-            j += 1
-        ranks[order[i:j + 1]] = (i + j) / 2 + 1
-        i = j + 1
-    return ranks
 
 
 def spearman(x, y) -> float:

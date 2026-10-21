@@ -7,7 +7,9 @@ layer in float32 (fp32 accumulation; a bf16 sum of hundreds of papers would lose
   wmean    weights exp(c / tau), c = the paper's unsteered margin over all positions (label run,
            ``margin_all``), tau = the smallest of base.yaml ``vectors.wmean_taus`` that keeps the effective
            number of papers (sum w)^2 / sum w^2 at or above ``vectors.wmean_min_share`` of the papers (half);
-           a paper without a margin gets the median margin (counted and reported)
+           when no tau keeps that share the run is refused (WmeanTauError, the share each tau keeps in the
+           message; the largest tau was taken silently before 2026-10-21, user: refuse); a paper without a
+           margin gets the median margin (counted and reported)
   median   the per-coordinate median (the true median: the mean of the two middle values when n is even)
   pca      centred: every difference scaled to unit length, the mean of those unit differences subtracted,
            the first right singular vector, its sign set to agree with the mean. It is the axis along
@@ -32,6 +34,10 @@ from __future__ import annotations
 import torch
 
 AGGREGATIONS = ("mean", "wmean", "median", "pca")
+
+
+class WmeanTauError(ValueError):
+    """No tau of vectors.wmean_taus keeps vectors.wmean_min_share of the papers in the wmean vector."""
 
 
 def layer_of(diffs: torch.Tensor, layer: int) -> torch.Tensor:
@@ -131,7 +137,9 @@ def wmean_weights(margins: list[float], taus, min_share: float) -> dict:
     """``{"weights", "tau", "n_eff", "n_missing"}`` for the ``wmean`` vector from the papers' unsteered
     margins (NaN or None = missing: replaced by the median of the known ones). ``taus`` are tried in order
     (base.yaml ``vectors.wmean_taus``); the first that keeps the effective number of papers at or above
-    ``min_share`` of them wins (``vectors.wmean_min_share``), the largest when none does."""
+    ``min_share`` of them wins (``vectors.wmean_min_share``). When none does the vector is refused
+    (WmeanTauError names the share each tau keeps): a wmean resting on a handful of papers would be recorded as
+    if the rule held (before 2026-10-21 the largest tau was taken silently)."""
     c = torch.tensor([float("nan") if m is None else float(m) for m in margins], dtype=torch.float32)
     known = c[~torch.isnan(c)]
     n_missing = int(torch.isnan(c).sum())
@@ -139,13 +147,18 @@ def wmean_weights(margins: list[float], taus, min_share: float) -> dict:
         return {"weights": torch.ones(c.numel()), "tau": None, "n_eff": float(c.numel()), "n_missing": n_missing}
     c = torch.where(torch.isnan(c), known.median(), c)
     c = c - c.max()                                   # the largest weight is 1: no overflow
-    chosen, w = None, None
+    shares = {}
     for tau in taus:
         w = torch.exp(c / float(tau))
-        chosen = float(tau)
-        if effective_n(w) >= float(min_share) * c.numel():
-            break
-    return {"weights": w, "tau": chosen, "n_eff": effective_n(w), "n_missing": n_missing}
+        n_eff = effective_n(w)
+        shares[float(tau)] = n_eff / c.numel()
+        if n_eff >= float(min_share) * c.numel():
+            return {"weights": w, "tau": float(tau), "n_eff": n_eff, "n_missing": n_missing}
+    kept = ", ".join(f"tau {t:g}: {s:.1%}" for t, s in shares.items())
+    raise WmeanTauError(f"no tau of vectors.wmean_taus keeps {float(min_share):.0%} of the {c.numel()} papers in the wmean "
+                        f"(the effective number of papers (sum w)^2 / sum w^2 as a share of them: {kept}): the margins "
+                        "spread wider than the taus; add a larger tau to base.yaml vectors.wmean_taus or lower "
+                        "vectors.wmean_min_share, with the user. Refused rather than taking the largest tau silently.")
 
 
 def median_vector(diffs: torch.Tensor) -> torch.Tensor:

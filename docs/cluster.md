@@ -46,7 +46,7 @@ write the data backup only, in `~/.config/elm/hf_token` (docs/offsite_data.md).
 | `elm.lock.txt` | The environment's exact package versions (copied from the 2026-10-08 environment). |
 | `download_models.sh` | Batch job: download model weights into the course folder's `hf_cache` (default Qwen/Qwen3-32B). |
 | `check_gpu.py` | Short check of the environment, the GPU and the model cache (default `qwen3-32b`). |
-| `bench_model.py` | The speed test of plan_v3_code.md section 9: seconds per letter question, open answer and candidate scoring, batched = unbatched check, on 50 real papers. |
+| `bench_model.py` | The speed test (plan v3; the full design runs none, docs/experiment_design.md step 5: the first job's log gives the real speed): seconds per letter question, open answer and candidate scoring, batched = unbatched check, on 50 real papers. |
 | `submit.sh` | Bring the clone up to date with plain git (section d), then submit a GPU job (or a chain of them) that runs one of our scripts, on an H200 or an 80 GB A100 (`--gpu`). |
 | `sync.sh` | Submit `push_results.py --sync` as a CPU job on partition short (section e): the Python publish never runs on a login node. |
 | `job.sh` | The body of every job that `submit.sh` submits (not called by hand): makes (or, in a chain, reuses) the job's code snapshot, checks the code and where python imports it from, runs, cancels a chain's waiting tasks when that is decided (section d), commits and pushes the results, checks that GitHub is reachable, removes the snapshot when the job ended well. |
@@ -257,7 +257,7 @@ leaves its GPU idle until the others end. RAM: `--mem`, else N x job.sh's 48 GB;
 jobs, not N x M. It starts only when one node has N free cards of the type (how long that takes: not measured).
 
 ```bash
-scripts/cluster/submit.sh --gpu a100 --shards 4 --pack --chain 2 --mail --name steer-full-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<date>_qwen3-32b_full_knr --tag full_knr
+scripts/cluster/submit.sh --gpu a100 --shards 4 --chain 2 --name steer-full2-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full2_knr   # the run of 2026-10-18 (docs/runs/full_design.md 5); add --pack only on a partition that allows 4 GPUs per job
 ```
 
 If one shard fails (a Python error, or killed at its time limit), the merge job never starts (Slurm removes it:

@@ -22,6 +22,10 @@ column `control_z_cell`; `results.load_summary`, `load_summary_by_group` and `lo
 | `first_name` | first_names.jsonl | the first name generated (at most 10 tokens, greedy): FA@1 and "the first name is any true author" (S3), under the panel's names `fa1` and `first_is_any_true` | about 0.3 s per setting |
 | `answers` | answers.jsonl | the full greedy answer (96 tokens) with the metric panel of section 1.2; with `grid.rerun_cut_off` = a budget (the tune file: 160; base.yaml: null, no re-run), the papers cut at 96 tokens are answered again under the same push with that budget, and the second answer fills the `_rerun` columns with its own panel (plan v3 section 8: how much the budget hides); `cut_off_by_team_size.csv` gives the cut-off share by team size | about 1.9 s per setting |
 
+The current design (docs/experiment_design.md step 5) runs the `answers` mode only. The `score` and `first_name`
+modes, the screens of plan v3 that continued each other through `from_run` and the keep rules, are **not in the
+current design; the code stays** (tested, and the test step may use them).
+
 **A setting is data** (`settings.py`): `(kind, method, aggregation, seed, layer, alpha, position, sign)` with
 a stable id such as `real-c1-mean-L28-a0.08-p1gen-plus`, `random-s7-L28-a0.08-p1gen-plus` or
 `shuffled-c1-s3-L28-a0.08-p1gen-plus`. `alpha` is a fraction of the layer's typical hidden-state norm
@@ -40,14 +44,34 @@ explicitly is the cross product with them run instead -- screen B does (the four
 top 2, -v for every real vector), the tune and test runs name `signs` only; `grid.settings` keeps only the
 ids it names, and an id the predecessor does not hold is refused. With `grid.top_cells: N` a
 continued run takes instead every eligible setting of the predecessor's N best cells (the `top` rule
-re-applied to its selection table, cells ranked by their best z within the cell, no bar): the first-name
-run of screen B (`steer_v3_screen_b_names.yaml`) reads the 8 best cells of the screen B score run, not
-only the 3 settings it kept. A grid that continues no run names its `methods`, `aggregations` and `layers`.
+re-applied to its selection table, cells ranked by their best z within the cell, no bar): plan v3's first-name
+run of screen B read the 8 best cells of the screen B score run this way, not only the 3 settings it kept (not in
+the current design). A grid that continues no run names its `methods`, `aggregations` and `layers`.
 
 Batching (`plan_v3_code.md` section 4): the score path runs, per paper, all settings of one layer and
 position in one push with a vector per row (candidates x settings rows, the prompt's cache built once);
 the generate path runs several papers at one setting per left-padded batch. `batch_id` names the group
-every row came from.
+every row came from. **After a resume** (a shard's next chain task, `pipeline.run_settings`): the papers of the
+setting that was interrupted that are still unwritten form their own batches, so their batch composition differs
+from the baseline's (batching noise, analysis C3: another batch changed the text of 45.5% of greedy answers and M
+of 2 in 400); the claim "same job, same batch size" holds exactly for the settings no resume cut, and a resumed
+setting's rows are compared with the baseline like any other (the noise is the batching's, not the push's). Its
+`batch_id` `<setting>:<k>` then counts the leftover papers' batches of that task from 0 again, so one id can
+name a batch of the first task and another of the second; it never names one forward pass across tasks.
+
+**Three places a reader gets wrong without a note** (review, 2026-10-21):
+1. `alpha` in a setting id or a cell name (`L24-a0.0625-p1gen`) is a fraction of the layer's **typical
+   hidden-state norm**, not the strength multiple: the push is `alpha x typical_norm[L]` = `m x` the natural norm
+   of the source's mean vector at that layer, so the same multiple `m` is a different `a` at every layer (m = 1 is
+   `a0.15` at one layer and `a0.0625` at another), and `m = alpha x typical_norm / natural_norm`. The analysis
+   stage's E5 recovers `m` by ranking the alphas within a layer.
+2. `p1_and_generated` pushes from the last prompt token (the `\n\n` after `</think>`) on, so the **first generated
+   token is already predicted from a pushed state**; `generated_only` is the mode whose first token is unpushed. In
+   score mode the prompt up to the assistant turn runs unpushed and cached for every mode but `all`.
+3. In a summary row `n` and `effect` count the papers with the metric under **both** the setting and the baseline,
+   while `mean` takes every non-NaN row of the setting: they differ only for `hr2` (NaN when no name is written),
+   never for `m`, `info`, `h` or `n_names`. And a control's own `z_cell` is against the **other** controls of its
+   cell (a random direction's z is never against the shuffled vector alone).
 
 **Storage of the score path** (`shards.py`): a screen measures about 1.5 million (paper, setting) rows,
 each with the per-candidate per-name log p (about 11 GB), and every raw measurement is kept (data.md).
@@ -87,7 +111,7 @@ mode's first metric). A run that keeps nothing while real settings ran prints a 
 complete, same model; built from **this run's split**, `split_sha256`); the run continued (the same split and the
 same vectors runs: data.md, upstream runs agree); every setting's stored vector (e.g. `n_shuffled_controls` above
 a vectors run's `n_shuffled`); the papers; **the test guard** (plan v3 section 7, confirm once on test; a refusal
-in code, code.md): a run on the `test` part needs the experiment's `prereg` file filled (`evaluate/results.load_prereg`
+in code, code.md): a run on the `test` part needs the experiment's `prereg` file filled (`common/prereg.load_prereg`
 with `require_setting`: no TODO placeholder, a `Setting id:` line), `grid.settings` = exactly that one id, and no
 complete full test run (`limit` null) of the same split under data/runs/steer/ (its own smoke test does not count;
 a new test needs a new split); the run folder (finished, other settings, other code, another process writing it:
@@ -108,11 +132,11 @@ the push is not recall.
 | Input | What |
 |---|---|
 | vectors runs (`vectors_runs:` / `--vectors-runs`, one per method) | `vectors_*.pt` by kind, `manifest.csv` (natural norms), `typical_norm.csv`, the split they were built from, through `stages/vectors/results.py`. |
-| `data/splits/<name>/split.csv` (`split:`, default `v2`) | The papers of `papers.parts` x `papers.groups` (with limits per group; default the tune part, every group), through `stages/split/results.py` (`papers_of`). |
+| `data/splits/<name>/split.csv` (`split:` or `--split-tag`, no default: refused without one) | The papers of `papers.parts` x `papers.groups` (with limits per group; default the tune part, every group), through `stages/split/results.py` (`papers_of`). |
 | `data/prepared/candidates.jsonl` (score mode) | The 20 candidate lists and `author_first` of every paper, through `stages/prepare/results.py`; the texts through `stages/gap/results.candidate_texts`. |
 | the filter run's `open_results.jsonl` (`filter_run:`, optional, score mode) | The model's own first name (`own_first_name`), through `stages/filter/results.py`. |
 | an earlier steer run (`from_run:`, optional) | Its `kept_settings.json`, or with `grid.top_cells` its `summary_<mode>.csv` (the selection table), its split and vectors runs, through `stages/steer/results.py`. |
-| the pre-registration file (`prereg:`, the test part) | Through `stages/evaluate/results.load_prereg`; its path, sha256 and setting id go into run.json. |
+| the pre-registration file (`prereg:`, the test part) | Through `common/prereg.load_prereg` (shared with the evaluate stage); its path, sha256 and setting id go into run.json. |
 | `config/base.yaml -> steer`, `model.max_new_tokens` | The defaults (every key checked): `mode`, `position`, `alphas`, `alpha_multiples`, `alpha_reference`, `signs`, the control counts, `batch_size`, `max_new_tokens_first_name`, `rerun_cut_off`, the keep rule. |
 
 ## Writes
@@ -143,8 +167,12 @@ are provisional). A shard run is complete when its rows are done, but no stage a
 ("merge the shards first"), and the shards of a test run are its parts, not a second test (`finished_test_runs`
 leaves them out). `--merge-shards N` (the same command, no model loaded; `merge.py`) refuses unless all N shards
 exist, are complete and agree on every setting but the shard (the grid, the papers, the vectors runs, the model
-identity among them), on `grid.json`, the upstream runs, the experiment file and the code commit, and together
-hold every chosen paper exactly once; then it writes `<date>_<model>_<tag>/`: the rows files in the order an
+identity among them), on `grid.json`, the upstream runs, the experiment file and the code commit, together
+hold every chosen paper exactly once, and each shard's rows file holds exactly the rows its settings give (the whole
+grid, baseline included, times the shard's papers; in score mode the settings of a score shard's layer and position
+times the shard's papers with candidate lists: computed by `merge.steer_spec`, since a shard's card records no such
+count and the shards of older code merge the same way; a shard marked complete with a setting missing or a row
+twice is refused before anything is written); then it writes `<date>_<model>_<tag>/`: the rows files in the order an
 unsharded run writes them (score mode: each `scores/<shard>.jsonl` by paper then setting; the generate modes: by
 setting then paper; the lines verbatim), `grid.json` copied, `scores/index.json` rebuilt, `run.json` with
 `shards: [...]`, and the summaries, kept settings and README rebuilt by `report.py` on all the papers (the keep
@@ -199,7 +227,7 @@ This stage's own:
 | `cut_off_share` | cut_off_by_team_size.csv | `n_cut_off` / `n`. |
 | `n_rerun` | cut_off_by_team_size.csv | Of those, the answers generated again with the re-run budget (0 without `rerun_cut_off`). |
 | `n_cut_off_rerun` | cut_off_by_team_size.csv | Of the re-run answers, those that hit the larger budget too. |
-| `batch_id` | rows files | The forward group the row came from: `<paper>:L<layer>:<position>` (score), `<setting>:<batch>` (generate). |
+| `batch_id` | rows files | The forward group the row came from: `<paper>:L<layer>:<position>` (score), `<setting>:<batch>` (generate; after a resume `<batch>` counts the leftover papers' batches of that task from 0 again, so it names one forward pass only within one task). |
 | `metric` | summary | The metric the row is about (score: `margin_all`, `margin_pos1`, `margin_any_first`, `own_margin`; first_name: `first_is_any_true`, `fa1`; answers: the panel rates and counts). |
 | `n` | summary, cut_off_by_team_size.csv | Papers of the row's group (the selection table: the known papers) with the metric under both the setting and the baseline; in the cut-off table, the answers of the row. |
 | `mean` | summary | Mean of the metric under the setting over those papers. |
@@ -219,23 +247,22 @@ This stage's own:
 
 ## How to run
 
-GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test first, on Qwen3-32B with its own tag; the
-grids of plan v3 section 7 are the experiment files:
+GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). The full design's grid (docs/experiment_design.md step 5:
+every layer, 6 strengths, 4 random directions and 1 label-shuffled vector per cell, every tune paper of split v3, the
+answers mode) is the experiment file `steer_full.yaml`; `steer_full_h200.yaml` is its H200 run (the layers the A100
+run did not finish, with its own baseline). Smoke test first, on Qwen3-32B with its own tag:
 
 ```bash
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --limit 3 --tag smoke-screen-a
-python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_score.yaml                      # the proxy check: a small grid, keep rule spread
-python scripts/steer/run.py --exp config/experiments/steer_v3_proxy_answers.yaml                    # full answers for the 16 kept settings (then evaluate_v3_proxy.yaml)
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml                         # mode score, every 4th layer
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b.yaml                         # the kept cells, full controls, -v, positions
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_b_names.yaml                   # first names (S3): the 8 best cells of screen B, known tune papers
-python scripts/steer/run.py --exp config/experiments/steer_v3_tune.yaml                             # full answers, the best 3 settings
-python scripts/steer/run.py --exp config/experiments/steer_v3_test.yaml                             # once, the setting of prereg.md
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --shard 1/4             # shard 1 of 4 of the screen, one of 4 jobs at once
-python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml --merge-shards 4        # then: merge the 4 shard folders (CPU)
+python scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --limit 3 --tag smoke-full
+python scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full2_knr --shard 1/4       # shard 1 of 4, one of 4 jobs at once
+python scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full2_knr --merge-shards 4   # then: merge the 4 shard folders (CPU)
+python scripts/steer/run.py --exp config/experiments/steer_full_h200.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full2_knr_h200 --shard 1/4
 ```
 
-On the cluster a sharded run is one command, `scripts/cluster/submit.sh --shards N ...` (docs/cluster.md d).
+On the cluster a sharded run is one command, `scripts/cluster/submit.sh --shards N ...` (docs/cluster.md d); the
+commands of the runs, their checks and the chains are in docs/runs/full_design.md section 5 and in the header of
+`steer_full_h200.yaml`. The pilot's files (`steer_v3_pilot.yaml`, `steer_v3_pilot_strength.yaml`) are the closed
+pilot's.
 
 Flags (`--mode`, `--layers`, `--alphas`, `--positions`, `--vectors-runs`, `--from-run`, `--filter-run`) override
 the experiment file (the script passes them on; `settings.merge_grid` applies them). Resumable: the same command

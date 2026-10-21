@@ -66,15 +66,15 @@ def test_loaders(tmp_dir):
     (tmp_dir / results.KEPT_FILE).write_text(json.dumps({"mode": "score", "settings": grid[1:]}), encoding="utf-8")
     (tmp_dir / "run.json").write_text(json.dumps({"run_id": "x", "settings": {"from_run": "steer/earlier", "vectors_runs": ["vectors/caa/a"],
                                                                             "split_sha256": "abc"}}), encoding="utf-8")
-    assert results.load_grid(tmp_dir) == grid and results.load_scores(tmp_dir)["margin_all"].tolist() == [0.1]
+    assert results.load_grid(tmp_dir) == grid and results.load_rows(tmp_dir, "score")["margin_all"].tolist() == [0.1]
     assert results.load_rows(tmp_dir, "score")["paper_id"].tolist() == ["a"]
-    assert results.load_answers(tmp_dir).empty and results.load_first_names(tmp_dir).empty
+    assert results.load_answers(tmp_dir).empty and results.load_rows(tmp_dir, "first_name").empty
     assert tuple(results.load_summary(tmp_dir, "score").columns) == results.SUMMARY_COLUMNS
     assert results.load_kept_settings(tmp_dir)["settings"][0]["kind"] == "real" and results.run_mode(tmp_dir) == "score"
     assert results.load_from_run(tmp_dir) == "steer/earlier" and results.load_from_run(tmp_dir / "nowhere") is None
     assert results.load_vectors_runs(tmp_dir) == ["vectors/caa/a"]
     assert results.load_vectors_runs(tmp_dir / "nowhere") == []
-    assert results.list_shards(tmp_dir / "nowhere") == [] and results.load_scores(tmp_dir / "nowhere").empty
+    assert results.list_shards(tmp_dir / "nowhere") == [] and results.load_rows(tmp_dir / "nowhere", "score").empty
 
 
 def test_shards_stream_and_a_torn_tail_is_left_out(tmp_dir, capsys):

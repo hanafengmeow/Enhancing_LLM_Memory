@@ -1,7 +1,7 @@
 """Step 2 (vectors; GPU): the steering vectors of ONE method from the build papers of a split (plan v3 step 4).
 
-    python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml [--model qwen3-32b] [--tag TAG]
-                                    [--run-dir DIR] [--split-tag v2] [--label-run label/<run id>]
+    python scripts/vectors/build.py --exp config/experiments/vectors_full_knr.yaml [--model qwen3-32b] [--tag TAG]
+                                    [--run-dir DIR] [--split-tag NAME] [--label-run label/<run id>]
                                     [--method c1|c2] [--compare-runs vectors/caa/<run id> ...] [--limit N]
                                     [--diffs-run vectors/caa/<run id>] [--no-checks | --checks-only]
                                     [--accept-code-change REASON]
@@ -45,8 +45,7 @@ def main() -> None:
     with cli.clean_exit():
         o = cli.options(args, "vectors", {"model": "model", "tag": "tag", "split_tag": "split", "label_run": "label_run",
                                           "limit": "papers.limit", "papers": "papers", "compare_runs": "vectors_runs",
-                                          "grid": "grid", "diffs_run": "diffs_run"},
-                        defaults={"split_tag": "v2"})
+                                          "grid": "grid", "diffs_run": "diffs_run"})
         pipeline.run_vectors(args.method, model=o["model"], tag=o["tag"], run_dir=args.run_dir, split_tag=o["split_tag"],
                              label_run=o["label_run"], limit=o["limit"], experiment=o["experiment"],
                              compare_runs=o["compare_runs"], grid=o["grid"], papers=o["papers"],

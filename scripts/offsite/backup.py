@@ -11,7 +11,8 @@ REF is a run reference below data/runs/ (gap/2026-10-18_qwen3-32b_v3-candidates,
 steer/2026-10-18_qwen3-32b_full2_knr.shard1of4: a run that is not complete is backed up, as a snapshot, only when
 named here) or a part of data/: data/prepared, data/external, data/splits/v3,
 data/_top (the files directly in data/). On the cluster this runs as a CPU job (scripts/cluster/submit.sh --gpu none
-...; a login node never runs our Python).
+...; a login node never runs our Python). One backup runs at a time (the claim offsite-backup, common/claims.py): a
+second one waits up to 30 minutes for the first, then exits with status 2 having uploaded and written nothing.
 """
 import argparse
 import os

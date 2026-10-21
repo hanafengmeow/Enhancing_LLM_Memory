@@ -95,6 +95,22 @@ def add(entries: list[Entry], new: Entry) -> tuple[list[Entry], bool]:
     return entries, False
 
 
+def merge(entries: list[Entry], on_disk: list[Entry]) -> list[Entry]:
+    """The union of this backup's rows and the rows ``on_disk`` now (another backup may have added rows since
+    this one read the file): one row per hf_path. An hf_path listed in both with another sha256 is refused, so
+    neither list is ever written over the other."""
+    out = list(on_disk)
+    for e in entries:
+        old = find(out, e.hf_path)
+        if old is None:
+            out.append(e)
+        elif old.sha256 != e.sha256:
+            raise ManifestError(f"{e.hf_path}: the manifest on disk lists it with sha256 {old.sha256[:12]} (uploaded "
+                                f"{old.uploaded}), this backup with {e.sha256[:12]}: two backups disagree on one object; "
+                                "nothing was written")
+    return out
+
+
 def of_run(entries: list[Entry], run_path: str) -> list[Entry]:
     """The rows that belong to one run folder (its files, or its snapshots), given as a repository path."""
     run_path = run_path.rstrip("/")

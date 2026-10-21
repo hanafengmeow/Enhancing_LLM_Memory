@@ -76,9 +76,10 @@ def test_load_experiment_checks_keys_and_stage(tmp_dir):
 
 def test_every_experiment_file_loads_and_every_cited_one_exists():
     """Each config/experiments/<stage>_<what>.yaml loads for the stage of its name; every experiment file the
-    run sheet, the READMEs and the configs themselves cite exists; the screen B names config and the proxy
-    score config hold the decisions of 2026-10-14 (top_cells 8 with 7 + 3 controls on the known tune papers; a plain
-    spread rule without the bar, which screen B alone enforces)."""
+    run sheets, the READMEs and the configs themselves cite exists; the full design's steering and vectors configs
+    hold the decisions of docs/experiment_design.md (steer_full.yaml: every tune paper of split v3, the 4 aggregations
+    at every layer and 6 strengths, 4 random + 1 shuffled per cell, batch 128, cell by cell; vectors_full_knr.yaml:
+    the known, notsure and recalled build papers, no checks)."""
     import re
     folder = config.ROOT / "config" / "experiments"
     files = sorted(folder.glob("*.yaml"))
@@ -91,13 +92,15 @@ def test_every_experiment_file_loads_and_every_cited_one_exists():
         cited |= set(re.findall(r"\b([a-z]+_[a-z0-9_]+\.yaml)\b", doc.read_text(encoding="utf-8")))
     missing = sorted(c for c in cited if c not in {f.name for f in files} and c not in ("base.yaml", "models.yaml"))
     assert not missing, f"cited experiment files that do not exist: {missing}"
-    names = config.load_experiment(folder / "steer_v3_screen_b_names.yaml", "steer")
-    assert names["grid"]["mode"] == "first_name" and names["grid"]["top_cells"] == 8 and names["tag"] == "v3_screen_b_names"
-    assert (names["grid"]["n_random_controls"], names["grid"]["n_shuffled_controls"]) == (7, 3)
-    assert names["papers"] == {"parts": ["tune"], "groups": ["known"], "limit": None} and names["from_run"].startswith("steer/")
-    proxy = config.load_experiment(folder / "steer_v3_proxy_score.yaml", "steer")["grid"]["keep"]
-    assert proxy == {"rule": "spread", "metric": "margin_all", "k_top": 4, "k_middle": 4, "k_bottom": 4, "k_controls": 4}
-    assert config.load_experiment(folder / "steer_v3_screen_b.yaml", "steer")["grid"]["keep"]["require_above_bar"] is True
+    full = config.load_experiment(folder / "steer_full.yaml", "steer")
+    assert full["split"] == "v3" and full["papers"] == {"parts": ["tune"], "groups": ["known", "notsure", "recalled", "unknown"], "limit": None}
+    grid = full["grid"]
+    assert grid["mode"] == "answers" and grid["aggregations"] == ["mean", "wmean", "median", "pca"] and grid["layers"] == "all"
+    assert grid["alphas"] == "multiples" and grid["alpha_multiples"] == [1, 2, 4, 6, 8, 16] and grid["positions"] == ["p1_and_generated"]
+    assert (grid["n_random_controls"], grid["n_shuffled_controls"], grid["batch_size"], grid["order"]) == (4, 1, 128, "by_cell")
+    knr = config.load_experiment(folder / "vectors_full_knr.yaml", "vectors")
+    assert knr["split"] == "v3" and knr["papers"] == {"groups": ["known", "notsure", "recalled"]}
+    assert knr["grid"] == {"method": "c1", "aggregations": ["mean", "wmean", "median", "pca"], "checks": False}
 
 
 def test_check_keys_refuses_a_misspelt_nested_key():

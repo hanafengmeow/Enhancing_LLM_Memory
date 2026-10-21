@@ -7,8 +7,8 @@
 # source and only the vectors differ (docs/discussions/analysis/README.md F3):
 #   scripts/cluster/submit.sh --hours 3 --name steer_v3_pilot_a scripts/steer/run.py --exp config/experiments/steer_v3_pilot.yaml \
 #       --vectors-runs vectors/caa/<the v3_pilot_a run id> --tag v3_pilot_a
-# Needs: split v2-pilot and that pilot C1 vectors run; submitted on an A100 80GB. Then, on the laptop, evaluate the five
-# runs with a copy of evaluate_v3_tune.yaml whose steer_runs names them.
+# Needs: split v2-pilot and that pilot C1 vectors run; submitted on an A100 80GB. The runs were read by the analysis
+# stage (docs/discussions/analysis/README.md E1-E3), not by an evaluate run.
 # Layers: Qwen3-32B has 64; CAA worked best at about 40% of the depth on Llama 2 (Rimsky et al. 2024), so 16, 24
 # and 32 bracket it. Strengths: 1 and 2 times the natural relative norm of the C1 mean vector at the layer.
 # Size: 3 layers x 2 strengths x (3 real + 4 random + 1 shuffled) = 48 settings + the baseline, x 70 papers =

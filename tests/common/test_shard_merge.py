@@ -39,7 +39,9 @@ def write_shard(out_dir, k, n, papers, settings=None, status="complete", commit=
     return d
 
 
-def toy_spec(expected=PAPERS):
+def toy_spec(expected=PAPERS, rows_per_paper=None):
+    """``rows_per_paper``: with it the spec counts each shard's rows (rows_per_paper x its share of PAPERS, as a steer
+    merge counts settings x papers); without it (gap, filter) the rows are not counted."""
     index = {p: i for i, p in enumerate(PAPERS)}
 
     def summarize(d):
@@ -47,9 +49,10 @@ def toy_spec(expected=PAPERS):
         card = runs.read_run_card(d)
         runs.write_run_card(d, n_papers=n, status=runs.COMPLETE if n == card["expected"]["rows"] else runs.PARTIAL)
 
+    count = None if rows_per_paper is None else (lambda f, k: rows_per_paper * len(shards.take_shard(PAPERS, (k, 3))) if f == ROWS else None)
     return MergeSpec(stage="toy", row_files=lambda d: [ROWS] if (d / ROWS).exists() else [],
                      order_key=lambda f, r: (index[r["paper_id"]],), summarize=summarize,
-                     expected_papers={ROWS: list(expected)}, copied_files=("grid.txt", "absent.txt"))
+                     expected_papers={ROWS: list(expected)}, copied_files=("grid.txt", "absent.txt"), expected_rows=count)
 
 
 def three_shards(out_dir, **kw):
@@ -121,11 +124,54 @@ def test_refusals(tmp_dir):
     assert not (out / ROWS).exists()                                                  # nothing was written by a refused merge
 
 
+def test_shards_still_being_written_are_checked_without_their_status_card_fields_or_commits(tmp_dir):
+    """``require_complete`` False (analysis E5 reads shards still being written): a shard without run.json has not
+    started, the shard id and the settings are checked as for a merge; the status, the other card fields (model,
+    experiment, ...) and the commits are not (a run being written may continue across an accepted code change)."""
+    out = tmp_dir / "2026-10-16_m_full"
+    dirs = [shards.shard_dir(out, k, 3) for k in (1, 2, 3)]
+    write_shard(out, 1, 3, shards.take_shard(PAPERS, (1, 3)))
+    write_shard(out, 2, 3, shards.take_shard(PAPERS, (2, 3)), status="started", commit="deadbeef", card_extra={"model": "other"})
+    with pytest.raises(ShardMergeError, match="shard 3 of 3 has not started"):
+        shard_merge.check_shards(dirs, 3, require_complete=False)
+    write_shard(out, 3, 3, shards.take_shard(PAPERS, (3, 3)), status="partial")
+    assert [c["status"] for c in shard_merge.check_shards(dirs, 3, require_complete=False)] == ["complete", "started", "partial"]
+    with pytest.raises(ShardMergeError, match="shard 2 of 3 .* is not complete"):
+        shard_merge.check_shards(dirs, 3)                                                # a merge still needs them complete
+    write_shard(out, 3, 3, shards.take_shard(PAPERS, (3, 3)), settings={"settings": {"limit": 5, "shard": {"k": 3, "n": 3}}})
+    with pytest.raises(ShardMergeError, match=r"shard 3 of 3 was run with other settings"):
+        shard_merge.check_shards(dirs, 3, require_complete=False)
+    write_shard(out, 3, 3, shards.take_shard(PAPERS, (3, 3)), card_extra={"shard": {"k": 1, "n": 3}})
+    with pytest.raises(ShardMergeError, match="is not shard 3 of 3"):
+        shard_merge.check_shards(dirs, 3, require_complete=False)
+
+
 def test_a_paper_set_other_than_expected_is_refused(tmp_dir):
     out = tmp_dir / "2026-10-16_m_full"
     three_shards(out)
     with pytest.raises(ShardMergeError, match=r"0 missing, 1 unexpected \(e.g. p9\)"):
         merge_shards(toy_spec(expected=PAPERS[:-1]), out, 3)
+
+
+def test_a_shard_whose_rows_are_not_the_expected_count_is_refused_before_anything_is_written(tmp_dir):
+    """Review of 2026-10-21, finding 3: the paper check proves that the shards partition the papers, not that every
+    row is there; with ``expected_rows`` (the stage's count from its settings and the shard's share of the papers)
+    a shard with a row twice, or a setting missing, is refused before the merged file exists; a spec without the
+    count (gap, filter) finds it only after the write, through the stage's own status, as before."""
+    out = tmp_dir / "2026-10-16_m_full"
+    dirs = three_shards(out)
+    merge_shards(toy_spec(rows_per_paper=1), out, 3)                                    # the counts agree: merged
+    assert runs.read_run_card(out)["status"] == "complete"
+    out = tmp_dir / "2026-10-16_m_twice"
+    dirs = three_shards(out)
+    with open(dirs[1] / ROWS, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"paper_id": "p1", "value": "p1-2", "batch_id": 2}) + "\n")   # p1 twice in shard 2
+    with pytest.raises(ShardMergeError, match=r"rows.jsonl: shard 2 of 3 holds 4 rows, 3 expected .*a row twice"):
+        merge_shards(toy_spec(rows_per_paper=1), out, 3)
+    assert not (out / ROWS).exists() and not (out / runs.RUN_CARD).exists()               # nothing written
+    with pytest.raises(ShardMergeError, match="not complete after the merge"):
+        merge_shards(toy_spec(), out, 3)                                                 # no count: found after the write
+    assert (out / ROWS).exists()
 
 
 def test_a_merge_whose_rows_do_not_add_up_is_not_complete(tmp_dir):

@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from ...authorship.papers import load_candidate_papers
-from ...common.config import splits_dir
+from ...common.config import ConfigError, splits_dir
 from ...common.files import spaced_indexes
 from ...common.runs import UpstreamError
 from ...common.upstream import check_upstream
@@ -102,11 +102,14 @@ def load_card(name: str) -> dict | None:
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
 
 
-def require_split(name: str, model: str | None = None, smoke: bool = False) -> tuple[pd.DataFrame, dict]:
+def require_split(name: str | None, model: str | None = None, smoke: bool = False) -> tuple[pd.DataFrame, dict]:
     """The split and its card, after checking that both exist and (with ``model``, a models.yaml key)
     that the split's source run (a filter run for v1, the label run otherwise) is complete and made
     with the same model (``check_upstream``). Splits are made only by scripts/split/make.py; a
-    missing split stops the run."""
+    missing split stops the run, and so does none named (ConfigError: no stage has a default split)."""
+    if not name:
+        raise ConfigError("no split named: give split: in the experiment file or --split-tag NAME (a folder of data/splits/, "
+                          "e.g. v3); there is no default split")
     card = load_card(name)
     if not split_file(name).exists() or card is None:
         msg = f"split {name!r} does not exist ({split_dir(name)}): make it with scripts/split/make.py --name {name}"

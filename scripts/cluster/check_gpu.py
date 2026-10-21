@@ -23,10 +23,9 @@ def main() -> None:
     import torch  # (after the arguments and the name, so --help and a wrong name are instant)
     import transformers
 
-    from elm.authorship.questions.open import open_messages
-    from elm.llm.chat import render_chat
     from elm.llm.generation import generate_greedy
     from elm.llm.loading import ModelIdentityError, load_model, model_identity
+    from elm.stages.filter.results import open_prompt
 
     print("torch", torch.__version__, "| cuda build", torch.version.cuda, "| gpu available", torch.cuda.is_available())
     print("gpu:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none", "| transformers", transformers.__version__)
@@ -37,7 +36,7 @@ def main() -> None:
         print("model identity:", model_identity(model, tok))
     except ModelIdentityError as e:
         print(f"model identity: ERROR: {e}")
-    text = render_chat(tok, open_messages("Attention Is All You Need", 2017))
+    text = open_prompt(tok, "Attention Is All You Need", 2017)
     t = time.time()
     print("answer:", repr(generate_greedy(model, tok, text)), f"({time.time() - t:.1f} s)")
 

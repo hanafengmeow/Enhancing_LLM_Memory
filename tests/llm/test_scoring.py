@@ -1,8 +1,6 @@
 """llm/scoring.py: batched letter probabilities equal single ones; the cached candidate path equals the
 uncached path and the singles, for 3 candidates x 2 settings; the per-name token spans decode back to the
-names; the pre-split continuation_logprobs is unchanged. Tiny random model, CPU."""
-
-import math
+names. Tiny random model, CPU."""
 
 import pytest
 
@@ -14,7 +12,7 @@ from elm.llm.batching import token_ids  # noqa: E402
 from elm.llm.chat import render_chat  # noqa: E402
 from elm.llm.hooks import POSITION_MODES, Steer  # noqa: E402
 from elm.llm.scoring import (  # noqa: E402
-    NonFiniteProbabilityError, candidate_logprobs, candidate_tokens, continuation_logprobs, letter_probs,
+    NonFiniteProbabilityError, candidate_logprobs, candidate_tokens, letter_probs,
     letter_probs_batch, letter_readout_batch, letter_token_ids, name_spans,
 )
 
@@ -172,10 +170,18 @@ def test_alpha_zero_equals_no_push(tiny_model, tokenizer, prompts, vector):
         assert p.token_logp == pytest.approx(z.token_logp, abs=1e-6)
 
 
-def test_continuation_logprobs_as_before_the_split(tiny_model, tokenizer, prompt):
-    conts = ["A. One; B. Two", "Some Body; Other One", ""]
-    out = continuation_logprobs(tiny_model, tokenizer, prompt, conts, 8)
-    scores = candidate_logprobs(tiny_model, tokenizer, prompt, conts)
-    for (total, mean, n), s in zip(out[:2], scores[:2]):
-        assert n == s.n_tokens > 0 and total == pytest.approx(s.total, abs=1e-4) and mean == pytest.approx(total / n)
-    assert out[2][0] == 0.0 and math.isnan(out[2][1]) and out[2][2] == 0
+def test_span_tokens_cover_the_characters_of_a_name(tokenizer, prompts):
+    """The token span of characters [start, end): the leading space of " Smith" belongs to the name, the ";" after
+    it does not; a span outside the text has no tokens."""
+    from elm.llm.scoring import candidate_offsets, span_tokens
+    prompt = prompts[0]
+    text = "A. Smith; B. Jones"
+    ids, offsets, fallback = candidate_offsets(tokenizer, prompt, token_ids(tokenizer, prompt), text)
+    assert not fallback and len(ids) == len(offsets) and offsets[0] == (0, 1)
+    first, last = span_tokens(offsets, text.index("B. Jones"), len(text))
+    assert tokenizer.decode(ids[first:last + 1]) == " B. Jones"
+    first, last = span_tokens(offsets, 0, len("A. Smith"))
+    assert tokenizer.decode(ids[first:last + 1]) == "A. Smith" and tokenizer.decode([ids[last + 1]]) == ";"
+    assert span_tokens(offsets, len(text), len(text) + 5) is None and span_tokens(offsets, 3, 3) is None
+    ids2, spans, fb = candidate_tokens(tokenizer, prompt, token_ids(tokenizer, prompt), text)
+    assert ids2 == ids and spans == name_spans(text, offsets)                      # the same join rule, unchanged

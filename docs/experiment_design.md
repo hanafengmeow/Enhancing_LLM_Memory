@@ -15,13 +15,19 @@
 
 | | |
 |---|---|
-| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, 6 strengths, 4 random + 1 shuffled per cell, all 1,833 tune papers, batch 128, cell by cell, in two runs (user, 2026-10-19): (a) the A100 run steer/2026-10-18_qwen3-32b_full2_knr (tag full2_knr) keeps its 11 finished layers 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 56 and finishes layer 28 (shards 1, 3, 4, one 2-h task each); (b) the H200 run tag full2_knr_h200 (config/experiments/steer_full_h200.yaml) takes the other 53 layers and layer 24 again, its own baseline and controls on the same card, layers 26, 24, 22, 23, 25, 27, 21 first, then the rest coarse to fine; 4 single-H200 shards (docs/runs/gpu_log.md) |
+| Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, 6 strengths, 4 random + 1 shuffled per cell, all 1,833 tune papers, batch 128, cell by cell, in two runs (user, 2026-10-19): (a) the A100 run steer/2026-10-18_qwen3-32b_full2_knr (tag full2_knr) keeps its 11 finished layers 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 56 and finishes layer 28 (shards 1, 3, 4, one 2-h task each); (b) the H200 run tag full2_knr_h200 (config/experiments/steer_full_h200.yaml) takes the other 52 layers (layer 24 is not run again: user, 2026-10-20), its own baseline and controls on the same card, layers 26, 22, 60 first, then the rest coarse to fine; 4 single-H200 shards on partition gpu-short in 2-hour tasks (docs/runs/gpu_log.md) |
 | Not this round (decided) | steering of the sources known and known + notsure: decided only after this round's results (at layers 24+ their mean vectors point the same way as this source's, cosine 1.00, step 4); vLLM: tested after this round (user); other push positions (next_steps.md) |
 | Done for it | Step 1, labels, gap, split v3, vectors (first build and the second build with wider wmean taus) |
 | Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 4 random + 1 shuffled per cell, each cell judged against its own 5 controls (no pooling over layers: user, 2026-10-19); batch 128; cell-by-cell order, the layers next to 24 first in the H200 run (user, 2026-10-19); wmean taus up to 16 (picks 8); A100 80GB for the run full2_knr, the H200 for the separate run full2_knr_h200 with its own baseline (user, 2026-10-19: the A100 queue moved to 16:50-20:50 while H200 cards were free; one card type per run, so every comparison stays within one card), 4 single-card shards, not pinned to nodes (user: option B; two shards on one node may kill each other when one ends, the chain resumes); no screening, no vector checks, no speed test, no smoke test for the H200 run (user, 2026-10-19); the tune choice is made after the data, written to prereg.md before test |
-| Open | how many random directions a chosen cell gets at test (step 7); the code's silent fallback when no wmean tau keeps half (it could refuse) |
+| Open | how many random directions a chosen cell gets at test (step 7) |
 
 ## Changes
+- 2026-10-21: wmean refuses when no tau keeps half the papers (the code used the largest tau silently and recorded
+  the rule as met; found by the review of that day); the full2 runs are unaffected (tau 8 kept 57%). Removed from "Open".
+- 2026-10-20: the H200 run does not run layer 24 again (52 layers, not 53) and runs layers 26, 22, 60 first (two
+  neighbours of 24, then a far layer), on partition gpu-short in 2-hour tasks, which start within hours where
+  partition gpu took days (user, 2026-10-20; config/experiments/steer_full_h200.yaml). "This round" row (b) says so
+  since 2026-10-21 (the review of that day found the two out of step).
 - 2026-10-19: the steering split into two runs (user): the A100 run full2_knr keeps 11 layers and finishes 28; a new
   H200 run full2_knr_h200 takes the other 53 layers and 24 again, with its own baseline, the layers next to 24 first
   (grid.first_layers); each cell judged against its own 5 controls, no pooling over layers (user). Found the same

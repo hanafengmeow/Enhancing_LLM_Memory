@@ -92,7 +92,7 @@ MINE = "config/experiments/filter_v3_measure.yaml"
     ("config/models.yaml", None, True),
     ("config/prompts/open_question.json", None, True),
     (MINE, MINE, True),                                       # the run's own experiment file
-    ("config/experiments/steer_v3_test.yaml", MINE, False),   # another experiment
+    ("config/experiments/steer_full.yaml", MINE, False),      # another experiment
     (MINE, None, False),                                      # a run started from flags names no experiment file
     ("src/elm/stages/filter/README.md", None, False),
     ("scripts/cluster/job.sh", None, False),                  # the cluster scripts submit, check and publish

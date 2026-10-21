@@ -69,7 +69,7 @@ def test_chat_request_and_parsing(api):
     call = api.calls[0]
     assert call["url"] == "https://openrouter.ai/api/v1/chat/completions"
     assert call["headers"]["Authorization"] == f"Bearer {FAKE_KEY}"
-    assert call["headers"]["HTTP-Referer"] == "https://github.com/hana/enhancing-llm-memory"
+    assert call["headers"]["HTTP-Referer"] == "https://github.com/hanafengmeow/Enhancing_LLM_Memory"
     assert call["headers"]["X-Title"] == "Enhancing LLM Memory"
     assert call["json"] == {
         "model": "qwen/qwen3-8b", "messages": MESSAGES, "temperature": 0.0, "max_tokens": 5,

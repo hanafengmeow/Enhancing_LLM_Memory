@@ -15,8 +15,9 @@ from elm.common.config import ConfigError  # noqa: E402
 from elm.common.files import sha256_file  # noqa: E402
 from elm.stages.steer import pipeline  # noqa: E402
 from elm.stages.steer.results import (ANSWER_KEYS, BASELINE, CUT_OFF_FILE, FIRST_NAME_KEYS, GRID_FILE, KEPT_FILE,  # noqa: E402
-                                      RERUN_KEYS, SCORE_KEYS, iter_scores, list_shards, load_grid, load_kept_settings, load_rows,
-                                      load_scores_index, load_sign_table, load_summary, load_summary_by_group, summary_file)
+                                      RERUN_KEYS, SCORE_KEYS, SCORES_INDEX_FILE, iter_scores, list_shards, load_grid,
+                                      load_kept_settings, load_rows, load_summary, load_summary_by_group, scores_dir, sign_file,
+                                      summary_file)
 
 from .conftest import selection_table, write_vectors_run  # noqa: E402
 
@@ -52,7 +53,7 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     assert len(rows) == 3 * len(g) and set(rows["paper_id"]) == {p["paper_id"] for p in five_papers[2:]}
     assert all(tuple(r) == SCORE_KEYS for r in iter_scores(out))
     assert [p.stem for p in list_shards(out)] == ["baseline", "L1_p1gen"]                            # one shard per layer and position
-    index = load_scores_index(out)
+    index = json.loads((scores_dir(out) / SCORES_INDEX_FILE).read_text(encoding="utf-8"))
     assert index["n_rows"] == len(rows) and [s["n_rows"] for s in index["shards"]] == [3, 3 * (len(g) - 1)]
     assert index["shards"][1]["sha256"] == sha256_file(list_shards(out)[1]) and index["shards"][1]["layer"] == 1
     card = runs.read_run_card(out)
@@ -67,7 +68,7 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     by_group = load_summary_by_group(out, "score")
     assert set(by_group["group"]) == {"known", "recalled", "unknown"} and (by_group[by_group["metric"] != "own_margin"]["n"] == 1).all()
     assert summary[summary["metric"] == "margin_all"]["unknown_z_cell"].notna().sum() == 4                 # every real setting has an unknown-paper z
-    assert load_sign_table(out, "score").empty                                                          # no -v in this grid
+    assert pd.read_csv(out / sign_file("score")).empty                                                          # no -v in this grid
     kept = load_kept_settings(out)
     assert len(kept["settings"]) == 1 and kept["settings"][0]["kind"] == "real" and kept["settings"][0]["sign"] == 1
     before = [p.read_bytes() for p in list_shards(out)]
@@ -94,7 +95,7 @@ def test_score_mode_end_to_end_and_resume(patched, toy, five_papers):
     names = load_rows(second, "first_name")
     assert len(names) == 3 * len(g2) and all(tuple(r) == FIRST_NAME_KEYS for r in names.to_dict("records"))
     assert set(load_summary(second, "first_name")["metric"]) == {"first_is_any_true", "fa1"}
-    sign = load_sign_table(second, "first_name")
+    sign = pd.read_csv(second / sign_file("first_name"))
     assert len(sign) == 2 * 2 and (sign["sign"] == 1).all() and set(sign["minus_setting_id"]) == {s["setting_id"] for s in real if s["sign"] == -1}
     assert all(s["sign"] == 1 for s in load_kept_settings(second)["settings"])                          # -v is never kept
     card2 = runs.read_run_card(second)
@@ -223,11 +224,12 @@ def test_the_test_part_runs_once_with_the_preregistered_setting(no_model, toy, t
 
 
 def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):
-    """``grid.top_cells`` (the first-name run of screen B): base_settings re-applies the ``top`` rule to the
-    predecessor's selection table and takes every eligible setting of its N best cells (ranked by their best z
-    within the cell, no bar), not only the settings it kept; steer_v3_screen_b_names.yaml then expands to
-    8 cells x (8 real + 7 random + 3 shuffled per method, two methods) = 8 x 21 = 168 settings, each real one at
-    its own position and sign."""
+    """``grid.top_cells`` (plan v3's first-name run of screen B, dropped with the full design; the code stays):
+    base_settings re-applies the ``top`` rule to the predecessor's selection table and takes every eligible setting
+    of its N best cells (ranked by their best z within the cell, no bar), not only the settings it kept; a grid
+    like that run's (first_name, top_cells 8, 7 random + 3 shuffled per cell and method) then expands to 8 cells x
+    (8 real + 7 random + 3 shuffled per method, two methods) = 8 x 21 = 168 settings, each real one at its own
+    position and sign."""
     from elm.common.config import load_config, load_experiment
     from elm.stages.steer.settings import Setting, baseline_dict, expand_grid, merge_grid
     real = [Setting("real", m, a, 0, L, 0.1, "p1_and_generated", 1)
@@ -248,31 +250,32 @@ def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):
     assert [s.setting_id for s in pipeline.base_settings(run)] == [s.setting_id for s in real[:3]]
     base = pipeline.base_settings(run, top_cells=8)
     assert len(base) == 64 and {s.layer for s in base} == set(range(8)) and all(s.is_eligible for s in base)
-    exp = load_experiment("config/experiments/steer_v3_screen_b_names.yaml", "steer")
-    settings = expand_grid(merge_grid(exp["grid"]), 64, None, base, load_config()["steer"])
+    grid = {"mode": "first_name", "top_cells": 8, "n_random_controls": 7, "n_shuffled_controls": 3, "batch_size": 32,
+            "keep": {"metric": "first_is_any_true", "top_cells": None, "top_settings": None}}
+    settings = expand_grid(merge_grid(grid), 64, None, base, load_config()["steer"])
     kinds = pd.Series([s.kind for s in settings]).value_counts().to_dict()
     assert len(settings) == 8 * (8 + 7 + 2 * 3) and kinds == {"real": 64, "random": 56, "shuffled": 48}
     assert len({s.cell for s in settings}) == 8 and all(s.position == "p1_and_generated" and s.sign == 1 for s in settings)
-    assert exp["grid"]["mode"] == "first_name" and exp["papers"]["groups"] == ["known"] and exp["grid"]["keep"]["metric"] == "first_is_any_true"
     assert pipeline.base_settings(None, top_cells=8) is None
 
 
 def test_the_experiment_files_pass_the_key_checks():
-    """Every steer experiment file holds only keys the stage reads (top level, papers, grid, keep), and the test
-    file names the pre-registration."""
-    from pathlib import Path
-
+    """Every steer experiment file holds only keys the stage reads (top level, papers, grid, keep), and a file that
+    steers the test part names the pre-registration (none does today: the test comes after the tune choice,
+    docs/experiment_design.md steps 6-7, so every file steers tune only)."""
     from elm.common.config import ROOT, check_keys, load_experiment
     from elm.stages.steer.keep import keep_rule
     from elm.stages.steer.settings import merge_grid
     files = sorted((ROOT / "config" / "experiments").glob("steer_*.yaml"))
-    assert len(files) == 11                                     # steer_full.yaml added 2026-10-18 (the full design), steer_full_h200.yaml 2026-10-19
+    assert [f.name for f in files] == ["steer_full.yaml", "steer_full_h200.yaml", "steer_v3_pilot.yaml", "steer_v3_pilot_strength.yaml"]
     for f in files:
         exp = load_experiment(f, "steer")
         check_keys(exp, pipeline.TOP_KEYS, f.name)
         check_keys(exp.get("papers"), pipeline.PAPERS_KEYS, f.name)
         keep_rule(merge_grid(exp.get("grid")).get("keep"))
-    assert load_experiment(Path("config/experiments/steer_v3_test.yaml"), "steer")["prereg"] == "docs/discussions/caa/prereg.md"
+        assert exp["papers"]["parts"] == ["tune"], f.name
+        if "test" in exp["papers"]["parts"]:
+            assert exp.get("prereg") == "docs/discussions/caa/prereg.md", f.name
 
 
 def test_the_model_identity_is_in_the_settings_and_another_one_is_refused(patched, toy, tiny_model, tokenizer, monkeypatch):

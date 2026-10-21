@@ -34,14 +34,12 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from ...authorship.questions.open import open_messages
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config, model_spec
 from ...common.files import jsonl_line, sha256_file
+from ...common.prereg import load_prereg
 from ...common.shards import SHARD_FIELD, plain_name, shard_card, shard_of_name, shard_tag, take_shard
-from ...llm.chat import render_chat
-from ..evaluate.results import load_prereg
-from ..filter.results import is_measure_run, load_own_first_names
+from ..filter.results import is_measure_run, load_own_first_names, open_prompt
 from ..label.results import KNOWN, with_new_group_settings
 from ..prepare.results import load_candidates
 from ..split.results import TEST, TUNE, papers_of, require_split, split_file
@@ -127,7 +125,7 @@ def finished_test_runs(split_sha: str, own_run: str | None = None) -> list[str]:
 
 def check_test_part(parts, grid: dict, prereg: str | Path | None, split_sha: str, own_run: str | None = None) -> dict | None:
     """Plan v3 section 7 as a refusal (code.md; audit STE-F3): a run on the test part needs the experiment's
-    ``prereg`` file filled (evaluate/results.load_prereg: no TODO left, a ``Setting id:`` line), ``grid.settings``
+    ``prereg`` file filled (common/prereg.load_prereg: no TODO left, a ``Setting id:`` line), ``grid.settings``
     = exactly that one setting id, and no complete full test run of the same split before it (the test is run
     once; its own smoke test and its own shards, ``own_run``, do not count). Returns the file entry for run.json
     (None off the test part)."""
@@ -155,7 +153,7 @@ def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict],
     scores/, then their index; the other modes: the mode's rows file). ``rerun_cut_off`` (answers mode):
     the papers cut at max_new_tokens are generated again with that budget (generate.answer_rows). ``done``: the
     (paper, setting) pairs already written (``written_pairs``; read here when not given). Returns the rows written."""
-    prompts = {p["paper_id"]: render_chat(tokenizer, open_messages(p["title"], p["year"])) for p in papers}
+    prompts = {p["paper_id"]: open_prompt(tokenizer, p["title"], p["year"]) for p in papers}
     n = 0
     if mode == SCORE:
         store = ScoreStore(run_dir, settings)
@@ -191,7 +189,7 @@ def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict],
 
 
 def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | None = None, tag: str | None = None,
-              run_dir: str | None = None, split_tag: str = "v2", papers: dict | None = None, grid: dict | None = None,
+              run_dir: str | None = None, split_tag: str | None = None, papers: dict | None = None, grid: dict | None = None,
               from_run: str | None = None, filter_run: str | None = None, limit: int | None = None,
               experiment: str | None = None, prereg: str | None = None, layers=None, alphas=None, positions=None,
               shard: tuple[int, int] | None = None, merge_shards: int | None = None,
@@ -261,12 +259,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     settings_card = {"step": STAGE, "mode": mode, "model": hf_id, "split_tag": split_tag, "vectors_runs": vectors_runs,
                      "from_run": from_run, "filter_run": filter_run, "grid": grid, "papers": papers, "parts": parts, "limit": limit,
                      SHARD_FIELD: shard_card(shard), "keep": rule, "defaults": scfg, "split_sha256": split_sha, "prereg": prereg_entry}
-    if runs.is_finished(run_dir):                 # the same run again (a sharded run submitted again): nothing to do
-        diff = runs.settings_diff(with_new_group_settings((runs.read_run_card(run_dir) or {}).get("settings") or {}),
-                                  settings_card, IDENTITY_KEYS)
-        if diff:
-            raise runs.RunConfigError(f"{runs.run_ref(run_dir)} is a complete run with other settings "
-                                      f"({', '.join(diff)}): a finished run is never rewritten; use a new --tag.")
+    if runs.finished_with_settings(run_dir, settings_card, IDENTITY_KEYS, recorded_as=with_new_group_settings):   # submitted again
         print(f"[steer] {runs.run_ref(run_dir)} is already complete: nothing to do, not rewritten")
         return run_dir
     runs.check_settings(run_dir, settings_card, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change,

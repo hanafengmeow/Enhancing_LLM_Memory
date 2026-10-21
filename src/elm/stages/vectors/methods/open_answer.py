@@ -14,10 +14,9 @@ from __future__ import annotations
 import torch
 
 from ....authorship.names import SEPARATOR, format_list
-from ....authorship.questions.open import open_messages
 from ....llm.batching import token_ids
-from ....llm.chat import render_chat
 from ....llm.states import hidden_states_at
+from ...filter.results import open_prompt
 
 NAME = "c2"
 GROUP = "open_answer"
@@ -56,7 +55,7 @@ def separator_positions(tokenizer, prompt_text: str, text: str) -> tuple[list[in
 def contrast_texts(tokenizer, paper: dict, item: dict) -> tuple[list[str], list[list[int]], int]:
     """The four texts (true list first, then the three false lists), their read positions, and how many
     fell back."""
-    prompt = render_chat(tokenizer, open_messages(paper["title"], paper["year"]))
+    prompt = open_prompt(tokenizer, paper["title"], paper["year"])
     end = end_token(tokenizer)
     options = item["options"]
     lists = [options[item["correct_index"]]] + [o for i, o in enumerate(options) if i != item["correct_index"]]

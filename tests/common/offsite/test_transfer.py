@@ -2,6 +2,10 @@
 commit per run) and listed, what is skipped, excluded or refused, and that a fetch puts each object back where the
 code reads it, checked, without ever replacing a file that is here."""
 
+import contextlib
+import json
+import os
+
 import pytest
 
 from elm.common.files import sha256_file
@@ -45,11 +49,77 @@ def test_every_run_minus_the_excluded_ones(runs):
     assert transfer.refs_of(["vectors/caa/full_knr"]) == ["vectors/caa/full_knr"]
 
 
-def test_an_object_on_hugging_face_but_not_listed_is_refused(runs, store, tmp_dir):
+def test_an_object_on_hugging_face_with_the_same_sha256_but_not_listed_is_adopted(runs, store, tmp_dir):
+    """A backup killed between its upload and its manifest write leaves the object on Hugging Face and not listed
+    (review of 2026-10-21, finding 1): the next backup lists it when the sha256 there equals the local one, uploads
+    nothing for it and never writes over it."""
+    store.files[DIFFS] = b"differences"                                     # as uploaded by the killed backup
+    out = back_up(store, tmp_dir, refs=["vectors/caa/full_knr"])
+    assert out["adopted"] == [DIFFS] and out["uploaded"] == [CARD, MEAN] and store.uploads == [CARD, MEAN]
+    rows = mf.read(transfer.manifest_file())
+    assert [e.path for e in rows] == [DIFFS, CARD, MEAN] and rows[0].sha256 == sha256_file(runs / DIFFS) and rows[0].uploaded == DAY
+    again = back_up(store, tmp_dir, refs=["vectors/caa/full_knr"])
+    assert again == {"uploaded": [], "adopted": [], "skipped": [DIFFS, CARD, MEAN]}
+
+
+def test_an_object_on_hugging_face_with_another_sha256_and_not_listed_is_refused(runs, store, tmp_dir):
     store.files[DIFFS] = b"something else"
-    with pytest.raises(mf.ManifestError, match="not in"):
+    with pytest.raises(mf.ManifestError, match="not in .*the copy here differs"):
         back_up(store, tmp_dir, refs=["vectors/caa/full_knr"])
-    assert store.uploads == []
+    assert store.uploads == [] and store.files[DIFFS] == b"something else" and not transfer.manifest_file().exists()
+
+
+def test_rows_another_backup_wrote_meanwhile_are_kept_and_a_disagreement_is_refused(runs, store, tmp_dir, monkeypatch):
+    """Two backup jobs at once (review of 2026-10-21, finding 2): the manifest is written after every target, merged
+    with what is on disk then (here: a row the other backup wrote during this one's upload), under the clone's lock;
+    a path both list with another sha256 is refused and this target's rows are not written."""
+    other = mf.Entry("data/runs/gap/x/candidate_logp.jsonl", mf.FILE, 3, "b" * 64, "data/runs/gap/x/candidate_logp.jsonl", DAY)
+    locked, upload = [], store.upload
+
+    def upload_and_write_other(files, message):
+        upload(files, message)
+        mf.write(transfer.manifest_file(), [*mf.read(transfer.manifest_file()), other])   # the other job's write
+
+    @contextlib.contextmanager
+    def lock(repo):
+        locked.append(repo)
+        with transfer.repo_lock(repo):
+            yield
+    monkeypatch.setattr(store, "upload", upload_and_write_other)
+    out = transfer.backup(["vectors/caa/full_knr"], store, DAY, transfer.manifest_file(), tmp_dir / "scratch", log=lambda *_: None, lock=lock)
+    assert out["uploaded"] == [DIFFS, CARD, MEAN] and locked == [transfer.manifest_file().parent]
+    assert [e.hf_path for e in mf.read(transfer.manifest_file())] == [other.hf_path, DIFFS, CARD, MEAN]
+    disagree = mf.Entry(SHARD, mf.SNAPSHOT, 1, "c" * 64, f"snapshots/{DAY}/{SHARD}.tar.gz", DAY)
+    monkeypatch.setattr(store, "upload", lambda files, message: (upload(files, message),
+                                                                 mf.write(transfer.manifest_file(), [*mf.read(transfer.manifest_file()), disagree])))
+    with pytest.raises(mf.ManifestError, match="two backups disagree"):
+        back_up(store, tmp_dir, refs=["steer/full2_knr.shard1of4"])
+    assert [e.hf_path for e in mf.read(transfer.manifest_file())] == [other.hf_path, DIFFS, CARD, MEAN, disagree.hf_path]
+
+
+def test_a_second_backup_waits_for_the_first_and_gives_up_after_the_wait(runs, store, tmp_dir, monkeypatch):
+    """One backup at a time (review of 2026-10-21, finding 2): the claim offsite-backup is held for the whole
+    backup; a second one polls for CLAIM_WAIT_S, then exits BUSY with nothing done; one whose holder ends during
+    the wait goes on; the claim is released at the end."""
+    from elm.common import claims
+    from tests.common.test_claims import held_by
+    monkeypatch.setattr(transfer, "default_store", lambda: store)
+    held_by(transfer.claim_file(), pid=os.getppid())                        # the first backup, alive
+    monkeypatch.setattr(transfer, "CLAIM_WAIT_S", 0.0)
+    lines = []
+    assert transfer.run_backup(["vectors/caa/full_knr"], [], False, True, log=lines.append) == transfer.BUSY
+    assert "gave up" in lines[-1] and f"pid {os.getppid()}" in lines[-1] and store.uploads == []
+    assert not transfer.manifest_file().exists() and json.loads(transfer.claim_file().read_text())["pid"] == os.getppid()
+    monkeypatch.setattr(transfer, "CLAIM_WAIT_S", 60.0)
+    slept = []
+
+    def first_backup_ends(s):
+        slept.append(s)
+        transfer.claim_file().unlink()
+    monkeypatch.setattr(claims.time, "sleep", first_backup_ends)
+    assert transfer.run_backup(["vectors/caa/full_knr"], [], False, True, log=lines.append) == 0
+    assert slept == [transfer.CLAIM_STEP_S] and store.uploads == [DIFFS, CARD, MEAN]
+    assert not transfer.claim_file().exists() and "waiting up to 60 s" in "".join(lines)
 
 
 def test_a_fetch_puts_files_and_the_newest_snapshot_back(runs, store, tmp_dir):
@@ -131,5 +201,6 @@ def test_a_job_s_runs_file_backs_up_its_complete_runs_only(runs, store, tmp_dir,
     lines = []
     assert transfer.run_backup(None, [], False, True, str(runs_file), log=lines.append) == 0
     assert store.uploads == [DIFFS, CARD, MEAN] and "2 run(s) listed, 1 complete" in lines[0]
+    assert not transfer.claim_file().exists()                                  # released at the end
     assert transfer.run_backup(None, [], False, True, str(tmp_dir / "runs_none.txt"), log=lines.append) == 0
     assert "nothing to back up" in lines[-1] and len(store.commits) == 1

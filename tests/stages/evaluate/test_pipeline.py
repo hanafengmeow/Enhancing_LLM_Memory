@@ -13,10 +13,15 @@ from elm.common import runs
 from elm.common.config import ConfigError
 from elm.common.files import sha256_file
 from elm.stages.evaluate import pipeline
-from elm.stages.evaluate.results import (BIN_COLUMNS, DIFFERENCE_COLUMNS, GROUP_TABLE_COLUMNS, PROXY_COLUMNS, PROXY_FILE,
-                                         PROXY_RULE_FILE, TEST_COLUMNS, load_bins, load_differences, load_groups, load_papers,
-                                         load_proxy, load_proxy_rule, load_tests)
+from elm.stages.evaluate.results import (BIN_COLUMNS, BINS_FILE, DIFFERENCE_COLUMNS, DIFFERENCE_FILE, GROUP_TABLE_COLUMNS,
+                                         GROUP_TABLE_FILE, PAPER_TABLE_FILE, PROXY_COLUMNS, PROXY_FILE, PROXY_RULE_FILE, TEST_COLUMNS,
+                                         TESTS_FILE)
 from elm.stages.steer.results import BASELINE
+
+
+def _table(run, name: str) -> pd.DataFrame:
+    """A table of an evaluate run as written (no stage reads one yet, so the stage has no loader)."""
+    return pd.read_csv(run / name, dtype={"paper_id": str} if name == PAPER_TABLE_FILE else None)
 
 GRID = {"n_permutations": 300, "n_bootstrap": 100, "n_null_teams": 3}
 RULE = {"k_top": 2, "k_top_delta": 1, "min_correlation": 0.5, "delta": "d_info"}
@@ -29,7 +34,7 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     assert card["status"] == "complete" and card["prereg"]["sha256"] == sha256_file(toy.prereg) and card["n_papers"] == toy.n_steered
     assert card["upstream_runs"] == [str(toy.label.resolve()), str(toy.steer.resolve())] and card["settings"]["n_permutations"] == 300
     assert card["settings"]["ci_level"] == 0.95                                                     # base.yaml evaluate.ci_level, recorded
-    groups, bins, papers, tests = load_groups(out), load_bins(out), load_papers(out), load_tests(out)
+    groups, bins, papers, tests = (_table(out, f) for f in (GROUP_TABLE_FILE, BINS_FILE, PAPER_TABLE_FILE, TESTS_FILE))
     assert tuple(groups.columns) == GROUP_TABLE_COLUMNS and tuple(bins.columns) == BIN_COLUMNS and tuple(tests.columns) == TEST_COLUMNS
     g = groups[(groups["variant"] == "all")].set_index(["setting_id", "group"])
     assert set(groups["group"]) == {"all", "known", "recalled", "unknown", "known:strong", "known:pass", "known:R0", "known:R1",
@@ -62,7 +67,7 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     assert (out / "README.md").exists() and toy.v.setting_id in (out / "README.md").read_text(encoding="utf-8")
     assert not (out / PROXY_FILE).exists() and runs.read_run_card(out)["settings"]["proxy"] is None
     # STE-F5 and F15: the gain on the known papers against the gain on the unknown ones, and the pooled result with the papers behind it
-    differences = load_differences(out)
+    differences = _table(out, DIFFERENCE_FILE)
     assert tuple(differences.columns) == DIFFERENCE_COLUMNS and set(differences["variant"]) == {"all", "no_leak"}
     sentences = " ".join(card["result_sentences"])
     assert "gain on the known papers minus its gain on the unknown papers in info" in sentences and "over all papers -0.125" in sentences
@@ -76,7 +81,7 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
 def test_proxy_check_against_the_score_run(toy):
     out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "proxy",
                                 grid={**GRID, "proxy": RULE})
-    table, rule = load_proxy(out), load_proxy_rule(out)
+    table, rule = _table(out, PROXY_FILE), json.loads((out / PROXY_RULE_FILE).read_text(encoding="utf-8"))
     assert tuple(table.columns) == PROXY_COLUMNS and table["setting_id"].tolist() == [s["setting_id"] for s in toy.grid[1:]]
     t = table.set_index("setting_id")
     assert t["s2_effect"].to_dict() == pytest.approx(toy.s2)                                   # recomputed from the shards
@@ -246,7 +251,7 @@ def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(t
     toy.use_split("toy_tight", split_tight, card)
     out = pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy_tight", run_dir=toy.dir / "eval_tight", grid=GRID)
     assert runs.read_run_card(out)["settings"]["group_column"] == "group_tight"
-    papers = load_papers(out).drop_duplicates("paper_id").set_index("paper_id")
+    papers = _table(out, PAPER_TABLE_FILE).drop_duplicates("paper_id").set_index("paper_id")
     in_split = dict(zip(split_tight["paper_id"], split_tight["group"]))
     for pid, row in papers.iterrows():
         assert row["group"] == in_split.get(pid, "notsure"), pid      # the split's group, never the label's; else notsure
@@ -254,7 +259,7 @@ def test_groups_come_from_the_split_and_the_outcome_from_the_rule_that_made_it(t
     assert papers.loc["p03", ["mc_team_outcome", "group"]].tolist() == ["uncertain", "notsure"]   # a plain known paper, tight: notsure
     pooled = runs.read_run_card(out)["pooled"]
     assert pooled["n_notsure_label_run"] == 5 and pooled["runs"][str(toy.steer.resolve())]["n_notsure_steered"] == 4   # p01: build
-    g = load_groups(out)
+    g = _table(out, GROUP_TABLE_FILE)
     g = g[(g["variant"] == "all") & (g["setting_id"] == toy.v.setting_id)].set_index("group")
     assert g.loc["known", "n"] == 4 and g.loc["known:strong", "n"] == 4 and "known:pass" not in g.index
     assert g.loc["notsure", "n"] == 4 and g.loc["all", "n"] == 12                    # the pooled result counts them

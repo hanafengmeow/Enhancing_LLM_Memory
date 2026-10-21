@@ -8,6 +8,7 @@ import time
 
 import pytest
 
+from elm.common import claims
 from elm.common.git import git_cli
 
 from ..conftest import sh
@@ -73,6 +74,19 @@ def test_the_lock_names_its_holder_and_a_dead_holder_on_this_host_is_taken_over_
     with git_cli.repo_lock(repo, sleep=slept.append):
         pass
     assert slept == [5, 5, 5] and not lock.exists()
+
+
+def test_a_holder_on_this_host_whose_life_cannot_be_told_is_waited_for(repo):
+    """The lock asks claims.pid_alive (the one owner of the check): None (the pid cannot be checked) is not a takeover."""
+    assert git_cli.repo_lock.__wrapped__.__defaults__[-1] is claims.pid_alive
+    lock = repo / ".git" / git_cli.LOCK_NAME
+    lock.mkdir()
+    (lock / git_cli.LOCK_OWNER).write_text(f"123 {socket.gethostname()}\n", encoding="utf-8")
+    slept = []
+    with pytest.raises(git_cli.GitError, match="pid 123"):
+        with git_cli.repo_lock(repo, wait_s=5, step_s=5, sleep=slept.append, alive=lambda pid: None):
+            pass
+    assert slept == [5] and lock.is_dir()
 
 
 def test_a_commit_holds_exactly_the_given_paths(repo):

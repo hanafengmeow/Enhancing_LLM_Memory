@@ -3,6 +3,7 @@ stage (unsteered, from a gap run's candidate rows) and the steer stage (under ev
 the true names are than the names of the false teams, position by position, from the per-name log p of the
 scored positions of each list (names.scored_names: at most LIST_CAP names, never "et al.").
 
+    split_candidate_logps(lists, true_index, own_index) -> (true, false, own)    the inputs, from the lists by index
     margins(true, false, author_first, own) -> {MARGIN_KEYS: float}
 
 Worked example. True list log p per name [-1, -2], two false teams [-3, -4] and [-5]: the false mean is -4 at
@@ -14,13 +15,25 @@ margin_any_first = -0.5 - (-4) = 3.5; the model's own first name at -2 gives own
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 MARGIN_KEYS = ("margin_pos1", "margin_all", "margin_any_first", "own_margin")
 
 
 def _mean(xs: Sequence[float]) -> float:
     return sum(xs) / len(xs) if xs else math.nan
+
+
+def split_candidate_logps(lists: Mapping[int, Sequence[float]], true_index: int,
+                          own_index: int) -> tuple[Sequence[float], list[Sequence[float]], float | None]:
+    """``(true, false, own)`` for ``margins`` from one paper's per-name log p by candidate index (the gap stage's
+    numbering, which the caller passes: ``true_index`` the true list, every larger index a false team, ``own_index``
+    the model's own first name): the true list ([] without it), the false teams that have a scored name in index
+    order (an empty one is left out, so ``len(false)`` counts the teams the margins average over), and the own first
+    name's log p (None without it). The one reading of the lists for the label stage and the steer score."""
+    false = [lists[i] for i in sorted(lists) if i > true_index and lists[i]]
+    own = lists.get(own_index)
+    return lists.get(true_index) or [], false, own[0] if own else None
 
 
 def false_means(true: Sequence[float], false: Sequence[Sequence[float]]) -> list[float]:

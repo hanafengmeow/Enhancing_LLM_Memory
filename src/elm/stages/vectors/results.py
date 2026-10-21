@@ -17,12 +17,11 @@ torch is imported only by the functions that read or write a tensor file, so a s
 from __future__ import annotations
 
 import math
-import os
 from pathlib import Path
 
 import pandas as pd
 
-from ...common.files import read_jsonl, temp_file_for
+from ...common.files import read_jsonl, save_tensor_atomic
 from ...common.runs import resolve_run
 from ..label.results import new_group_name
 from ..split.results import ALL_BINS
@@ -71,17 +70,13 @@ def save_vector(run_dir: str | Path, vector, natural_norm, method: str, kind: st
                 n_papers: int, **meta) -> Path:
     """Write ``vectors_<name>.pt``: the vector (a ``[n_layers, d]`` tensor) at unit length per layer, its natural
     norm per layer and its manifest fields (``meta``: anything else worth keeping, e.g. the wmean tau)."""
-    import torch
-
     name = vector_name(kind, aggregation, seed)
     v = vector.float()
     norms = v.norm(dim=-1, keepdim=True).clamp_min(1e-12)
     f = vector_file(run_dir, name)
-    tmp = temp_file_for(f)                           # a killed process never leaves half a vector file
-    torch.save({"name": name, "vector": (v / norms).contiguous(), "natural_norm": natural_norm.float().contiguous(),
-                "method": method, "kind": kind, "aggregation": aggregation, "seed": int(seed),
-                "n_papers": int(n_papers), **meta}, tmp)
-    os.replace(tmp, f)
+    save_tensor_atomic(f, {"name": name, "vector": (v / norms).contiguous(), "natural_norm": natural_norm.float().contiguous(),
+                           "method": method, "kind": kind, "aggregation": aggregation, "seed": int(seed),
+                           "n_papers": int(n_papers), **meta})      # a killed process never leaves half a vector file
     return f
 
 

@@ -15,11 +15,9 @@ from tqdm import tqdm
 
 from ....authorship.metrics.panel import panel
 from ....authorship.names import cap_words, initial_surname
-from ....authorship.questions.open import open_messages
 from ....common.files import jsonl_line, read_jsonl, read_jsonl_resume, spaced_indexes
-from ....llm.chat import render_chat
 from ....llm.generation import generate_batch
-from ..results import NOISE_FILE, OPEN_FILE
+from ..results import NOISE_FILE, OPEN_FILE, open_prompt
 
 
 def answer_open(model, tokenizer, path: Path, papers: list[dict], batch_size: int, max_new_tokens: int,
@@ -36,7 +34,7 @@ def answer_open(model, tokenizer, path: Path, papers: list[dict], batch_size: in
     with open(path, "a", encoding="utf-8") as f:
         for b in tqdm(range(0, len(todo), batch_size), desc=f"open answers ({path.name})", unit="batch"):
             part = todo[b:b + batch_size]
-            prompts = [render_chat(tokenizer, open_messages(p["title"], p["year"])) for p in part]
+            prompts = [open_prompt(tokenizer, p["title"], p["year"]) for p in part]
             answers = generate_batch(model, tokenizer, prompts, max_new_tokens, batch_size=batch_size)
             for p, g in zip(part, answers):
                 row = open_row(p, g, batch_id)

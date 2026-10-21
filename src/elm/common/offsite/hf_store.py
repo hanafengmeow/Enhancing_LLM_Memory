@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..config import check_keys, load_config
+from ..files import sha256_file
 
 OFFSITE_KEYS = ("repo", "repo_type", "token_file", "snapshots")
 
@@ -52,6 +53,23 @@ class HfStore:
     def download(self, hf_path: str, into: Path) -> Path:
         """The file downloaded under ``into`` (a scratch folder: the caller checks it and moves it into place)."""
         return Path(self.api.hf_hub_download(self.repo, hf_path, repo_type=self.repo_type, local_dir=str(into)))
+
+    def sha256(self, hf_path: str, scratch: Path) -> str:
+        """The sha256 of the object at ``hf_path`` in the repository: read from the repository for an LFS file
+        (``get_paths_info``: the hash computed at its upload); a small file stored plain has none there, so it is
+        downloaded under ``scratch`` and hashed here, then removed. FileNotFoundError when nothing is at the path."""
+        info = self.api.get_paths_info(self.repo, [hf_path], repo_type=self.repo_type)
+        if not info:
+            raise FileNotFoundError(f"{hf_path} is not in {self.repo}")
+        lfs = getattr(info[0], "lfs", None)
+        digest = lfs.get("sha256") if isinstance(lfs, dict) else getattr(lfs, "sha256", None)
+        if digest:
+            return str(digest)
+        got = self.download(hf_path, scratch)
+        try:
+            return sha256_file(got)
+        finally:
+            got.unlink(missing_ok=True)
 
 
 def default_store() -> HfStore:

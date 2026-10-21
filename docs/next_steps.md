@@ -1,24 +1,26 @@
 # Next steps
 
 What to do next, in order. The design they serve: docs/experiment_design.md. Done items are deleted (git keeps them).
-Updated 2026-10-20.
+Updated 2026-10-21.
 
 ## To do
-1. Watch the H200 steering run (tag full2_knr_h200; shards 11231240, 11231246, 11231249, 11231251, merge 11231252;
-   queued since 10-19). Its next submission needs `--run-date 2026-10-19` and `--accept-code-change` with the reason that
-   only the offsite backup code (common/offsite, scripts/offsite), two error texts and base.yaml's offsite section changed
-   (10-20). Its submission from then on queues the backup job by itself; the run goes to Hugging Face once its merged
-   run is complete (docs/offsite_data.md). The A100 run full2_knr stopped at its 12 layers (10-19) and is backed up as
-   4 snapshots.
-2. The second build of known + notsure and known (vectors_full2_kn, _k; CPU), one after the other.
+1. Watch the H200 steering run steer/2026-10-19_qwen3-32b_full2_knr_h200 (tag full2_knr_h200; partition gpu-short,
+   4 shards, each a chain of two 2-hour tasks: 11273822, 11273834, 11273835, 11273837, merge 11273838). At 08:20 on
+   10-21: shard 1 at setting 317 of 2,809 with both tasks done (it needs a new submission: the user's call), shard 2 at
+   159 (task 2 queued), shards 3 and 4 at 130 and 107 (running). A new submission needs `--run-date 2026-10-19` and
+   `--accept-code-change` with the reason: the offsite backup code (10-20) and the review fixes and refactor of 10-21
+   changed code, no setting of the run (HANDOFF.md). When a layer is finished in all 4 shards: a partial look
+   (config/experiments/analysis_steer_partial_full2_knr_h200.yaml, `--tag steer-partial-full2_knr_h200-L<layer>`,
+   a CPU job), recorded in docs/discussions/analysis/e5_steer_partial.md (look 12: layer 26). The run goes to
+   Hugging Face once its merged run is complete. The A100 run full2_knr stopped at its 12 layers (10-19).
+2. The recall-states diagnostic (analysis E6, coded and reviewed 10-21, not run): its smoke test and its run are
+   the user's call (commands in src/elm/stages/analysis/README.md).
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
 4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
 5. MLflow or Trackio, when BiPO is coded (user, 2026-10-20): no migration; run.json stays the record and the checks.
    A hook in common/runs.py writes each run into MLflow or Trackio (search, charts, BiPO's training curves); its
    database goes into the Hugging Face backup. First compare the two on our runs and let the user choose
    (MLflow has no Hugging Face artifact store; Trackio keeps its data in a private HF dataset; docs/discussions/mlflow/).
-6. The configs of plan v3's dropped segments (steer_v3_proxy_*, steer_v3_screen_*, steer_v3_tune, steer_v3_test,
-   evaluate_v3_*, vectors_v3_caa, vectors_v3_open_answer) are no longer the plan: remove them only with the user's OK.
 
 Coded on 2026-10-18 (for 1-3): the split's per-group fractions; vectors from chosen groups, without checks, and from
 another run's differences; streamed cut-off table and merge; compressed answers; shards that are chains; the configs

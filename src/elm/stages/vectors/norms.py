@@ -11,18 +11,17 @@ from __future__ import annotations
 import pandas as pd
 import torch
 
-from ...authorship.questions.open import open_messages
 from ...llm.batching import token_ids
-from ...llm.chat import render_chat
 from ...llm.generation import generate_batch
 from ...llm.scoring import candidate_tokens
 from ...llm.states import hidden_states_of_ids
+from ..filter.results import open_prompt
 from .results import TYPICAL_NORM_COLUMNS
 
 
 def open_prompts(tokenizer, papers: list[dict]) -> list[str]:
     """The open question of every paper in the chat template (the filter and steer stages' prompt)."""
-    return [render_chat(tokenizer, open_messages(p["title"], p["year"])) for p in papers]
+    return [open_prompt(tokenizer, p["title"], p["year"]) for p in papers]
 
 
 def joined_ids(tokenizer, prompt: str, answer: str) -> tuple[list[int], bool]:

@@ -94,15 +94,14 @@ def run_bench(model, tok, inputs: dict, batch_sizes, loaded=None) -> dict:
     batch sizes to use and the estimate for the full Step 1. ``loaded``: the timed load (``timed_call``).
     Returns ``{"recommended": {path: batch size}, "checks": {path: {batch size: [Check] or None}}}``."""
     from elm.authorship.questions.mc4 import LETTERS4
-    from elm.authorship.questions.open import open_messages
     from elm.common.config import load_config
     from elm.llm.batching import ANSWERS, CANDIDATES, LETTERS, batching_tolerances, bench_batch_sizes, timed_call
-    from elm.llm.chat import render_chat
     from elm.llm.generation import generate_batch
     from elm.llm.scoring import candidate_logprobs, letter_readout_batch
     from elm.stages.filter.measure.mc import letter_mass_floor, mc_tasks
     from elm.stages.filter.measure.open import open_row
     from elm.stages.filter.measure.run import option_defaults
+    from elm.stages.filter.results import open_prompt
     from elm.stages.gap.results import candidate_texts
 
     cfg, measure = load_config(), option_defaults()          # Step 1's own defaults (checked), the grid on top
@@ -113,7 +112,7 @@ def run_bench(model, tok, inputs: dict, batch_sizes, loaded=None) -> dict:
     print_setup(model, tok, loaded)
 
     tasks = {k: mc_tasks(tok, papers, k, its, inputs["n_orders"], set()) for k, its in inputs["items"].items()}
-    prompts = [render_chat(tok, open_messages(p["title"], p["year"])) for p in papers]
+    prompts = [open_prompt(tok, p["title"], p["year"]) for p in papers]
     n_orders = sum(map(len, tasks.values()))
     if not n_orders:
         raise SystemExit("no multiple-choice order among the bench papers")

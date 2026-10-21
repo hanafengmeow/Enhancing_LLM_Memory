@@ -86,6 +86,9 @@ def read(file: str | Path) -> dict | None:
 
 
 def pid_alive(pid) -> bool | None:
+    """Whether a process with this pid runs on this host (signal 0): True also for one of another user, False when no
+    such process exists, None when the pid cannot be checked (not a number, another error). The one owner: the claims
+    here and the publish lock of common/git/git_cli.repo_lock."""
     try:
         os.kill(int(pid), 0)
     except ProcessLookupError:
@@ -211,6 +214,26 @@ def claim(file: str | Path, ref: str, job_alive: Callable[[str], bool | None] = 
             sleep(pause_s)                          # another process is taking it over: look again
     raise ClaimError(f"the claim {file} on {ref} changed hands {tries} times while this process tried to take it; "
                      "another process is starting the same run: wait for it, or use another --tag.")
+
+
+def claim_wait(file: str | Path, ref: str, wait_s: float, step_s: float, sleep: Callable[[float], None] | None = None,
+               job_alive: Callable[[str], bool | None] = slurm_job_alive, log: Callable[[str], object] | None = None) -> None:
+    """``claim``, waiting up to ``wait_s`` (``step_s`` between tries) while another live process holds the claim
+    (a backup job queued behind another: the second waits for the first instead of writing next to it); after
+    ``wait_s`` ClaimError says how long it waited and who holds it. Nothing is taken from a live holder."""
+    sleep = sleep or time.sleep
+    waited = 0.0
+    while True:
+        try:
+            claim(file, ref, job_alive)
+            return
+        except ClaimError as e:
+            if waited >= wait_s:
+                raise ClaimError(f"waited {waited:.0f} s for {ref}, still held: {e}") from None
+            if log is not None and waited == 0:
+                log(f"waiting up to {wait_s:.0f} s for {ref}: {e}")
+            sleep(step_s)
+            waited += step_s
 
 
 def release(file: str | Path) -> None:

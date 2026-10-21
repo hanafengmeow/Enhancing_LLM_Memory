@@ -12,7 +12,7 @@
 #   b  vectors_v3_pilot_b.yaml      the known build papers that are known under the label run's `group_tight` too (a = 4 and p_true >= 0.5), all bins
 #   c  vectors_v3_pilot_c_low/mid/high.yaml   the known papers of `group_tight` in one bin group: 0-32 / 33-512 / 513+
 # The pool the false lists are drawn from stays the whole build part (every group and bin) in every file, so every
-# false list keeps its bin match. Differences from vectors_v3_caa.yaml: split v2-pilot, the label run without
+# false list keeps its bin match. Differences from plan v3's vectors config (vectors_v3_caa, removed 2026-10-21; git keeps it): split v2-pilot, the label run without
 # margins, aggregations without wmean (its weights are the gap margins).
 # THIS FILE: source c (high) = the known papers of `group_tight` in the bins 513-1024 to 4097+.
 description: >

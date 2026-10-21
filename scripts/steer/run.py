@@ -1,11 +1,11 @@
 """Step 3 (steer; GPU; plan v3 steps 5-8): every setting of a grid applied while the model answers the open
 question, with the baseline and the controls in the same job.
 
-    python scripts/steer/run.py --exp config/experiments/steer_v3_screen_a.yaml [--mode score|first_name|answers]
+    python scripts/steer/run.py --exp config/experiments/steer_full.yaml [--mode score|first_name|answers]
                                 [--vectors-runs vectors/caa/<id> vectors/open_answer/<id>] [--from-run steer/<id>]
                                 [--filter-run filter/<id>] [--layers every_4th|all|0 4 8] [--alphas 0.04 0.08]
                                 [--positions p1_and_generated ...] [--model qwen3-32b] [--tag TAG] [--run-dir DIR]
-                                [--split-tag v2] [--limit N]
+                                [--split-tag NAME] [--limit N]
 
 Modes: score (the fast score of the 20 candidate lists, screens A and B), first_name (the first name
 generated, S3), answers (full answers with the metric panel, tune and test). The grid (mode, methods,
@@ -43,8 +43,7 @@ def main() -> None:
     with cli.clean_exit():
         o = cli.options(args, "steer", {"model": "model", "tag": "tag", "split_tag": "split", "vectors_runs": "vectors_runs",
                                         "from_run": "from_run", "filter_run": "filter_run", "limit": "papers.limit",
-                                        "papers": "papers", "grid": "grid", "prereg": "prereg"},
-                        defaults={"split_tag": "v2"})
+                                        "papers": "papers", "grid": "grid", "prereg": "prereg"})
         pipeline.run_steer(args.mode, o["vectors_runs"], model=o["model"], tag=o["tag"], run_dir=args.run_dir,
                            split_tag=o["split_tag"], papers=o["papers"], grid=o["grid"], from_run=o["from_run"],
                            filter_run=o["filter_run"], limit=o["limit"], experiment=o["experiment"], prereg=o["prereg"],

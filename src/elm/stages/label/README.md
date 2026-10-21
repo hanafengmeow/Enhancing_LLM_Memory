@@ -1,9 +1,9 @@
-# label (plan v3 step 2, CPU) -- one label per paper: recall level, multiple-choice outcome, group
+# label (docs/experiment_design.md step 2, CPU) -- one label per paper: recall level, multiple-choice outcome, group
 
 ## What it does
 
-Applies the rules of [plan_v3.md](../../../../docs/discussions/caa/plan_v3.md) sections 1.3-1.5 to
-one filter run (the open answers and the team-kind multiple choice, 4 orders per paper) and, when
+Applies the rules of the table below (the groups of docs/experiment_design.md step 2; first written in plan_v3.md
+sections 1.3-1.5) to one filter run (the open answers and the team-kind multiple choice, 4 orders per paper) and, when
 given, one gap run (the log p of 20 candidate lists per paper). No model is asked; a changed rule is
 a new run in minutes. The team kind's rules and checks are `rules.py`, the second draw `second_draw.py`,
 the coauthor kind `coauthor.py`, the margins `margins.py` (the formula is `authorship/metrics/margins`),

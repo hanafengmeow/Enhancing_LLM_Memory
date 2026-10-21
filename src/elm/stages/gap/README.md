@@ -2,7 +2,7 @@
 
 ## What it does
 
-For every paper of `data/prepared/candidates.jsonl` (no split is needed; plan v3 step 1.5, `candidates.py`),
+For every paper of `data/prepared/candidates.jsonl` (no split is needed; docs/experiment_design.md step 3.5, `candidates.py`),
 each candidate author list is written as the answer to the open question (same chat template and prompt as
 the filter stage, thinking off) and scored by teacher forcing: `log p(token_i | prompt, tokens_<i)` for every
 token of the candidate, no end-of-turn token appended. The prompt up to the assistant turn is run once and its
@@ -53,8 +53,8 @@ model (a smoke test with `--limit` only warns about another model).
 
 ## Writes
 
-`data/runs/gap/<date>_<model>_<tag>/` (tag `full`, or `smoke<N>` with `--limit N`; the run of plan v3 is
-tagged `v3-candidates` by its experiment file):
+`data/runs/gap/<date>_<model>_<tag>/` (tag `full`, or `smoke<N>` with `--limit N`; the design's run is
+tagged `v3-candidates` by its experiment file: gap/2026-10-18_qwen3-32b_v3-candidates, docs/runs/full_design.md 1):
 
 | File | One line / row is |
 |---|---|

@@ -135,3 +135,28 @@ def test_a_complete_jsonl_file_is_compressed_and_read_back_the_same(tmp_dir):
     with pytest.raises(ValueError, match="torn line"):
         compress_jsonl(torn)
     assert list(iter_lines(tmp_dir / "none.jsonl")) == [] and list(iter_jsonl_resume(tmp_dir / "none.jsonl")) == []
+
+
+def test_float_or_nan_reads_a_stored_value():
+    """One reader of a stored number (the steer summaries' metrics, the proxy check's kept settings): None, missing
+    and text -> NaN; a yes/no metric (bool) counts as 1 / 0, or is NaN where only a number is valid."""
+    assert files.float_or_nan(2) == 2.0 and files.float_or_nan("0.5") == 0.5 and files.float_or_nan(True) == 1.0
+    assert files.float_or_nan(False) == 0.0 and math.isnan(files.float_or_nan(True, bool_counts=False))
+    assert files.float_or_nan(1.5, bool_counts=False) == 1.5
+    assert all(math.isnan(files.float_or_nan(v)) for v in (None, "n/a", [1], float("nan")))
+
+
+def test_save_tensor_atomic_writes_through_a_temporary_file_and_leaves_none_on_failure(tmp_dir, monkeypatch):
+    torch = pytest.importorskip("torch", reason="optional: pip install torch")
+    f = files.save_tensor_atomic(tmp_dir / "t.pt", {"x": torch.arange(3)})
+    assert f == tmp_dir / "t.pt" and torch.load(f)["x"].tolist() == [0, 1, 2] and [p.name for p in tmp_dir.iterdir()] == ["t.pt"]
+
+    def boom(data, path):
+        open(path, "wb").write(b"half")                                     # half a file, then the disk is full
+        raise OSError("disk full")
+    monkeypatch.setattr(torch, "save", boom)
+    with pytest.raises(OSError, match="disk full"):
+        files.save_tensor_atomic(tmp_dir / "t.pt", {"x": torch.arange(4)})
+    assert [p.name for p in tmp_dir.iterdir()] == ["t.pt"]                  # the old file kept, no temporary file left
+    monkeypatch.undo()
+    assert torch.load(tmp_dir / "t.pt")["x"].tolist() == [0, 1, 2]

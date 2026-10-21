@@ -78,6 +78,27 @@ def test_two_shards_merged_equal_the_unsharded_run(patched, toy, five_papers, mo
         assert (out / name).read_bytes() == (ref / name).read_bytes(), name
 
 
+def test_the_rows_each_shard_file_must_hold_come_from_the_grid_and_the_shard_s_papers():
+    """Review of 2026-10-21, finding 3: a steer shard's card records no expected count (the H200 shards running now
+    were written by older code), so the merge computes it: in a generate mode every setting and the baseline (the
+    whole grid) times the shard's papers (common/shards.take_shard); in score mode the settings of a score shard's
+    layer and position (the baseline file: one row) times the shard's papers that have candidate lists. Without
+    the number of shards nothing is counted."""
+    from elm.stages.steer import merge as steer_merge
+    from elm.stages.steer.settings import Setting, baseline_dict
+    papers = [{"paper_id": f"p{i}", "group": "known", "authors": ["A", "B"]} for i in range(5)]
+    real = [Setting("real", "c1", "mean", 0, L, 0.1, "p1_and_generated", 1).to_dict() for L in (1, 2)]
+    grid = [baseline_dict(), *real, Setting("random", "none", "none", 1, 1, 0.1, "p1_and_generated", 1).to_dict()]
+    spec = steer_merge.steer_spec("answers", None, papers, grid, None, n_shards=2)       # shard 1: p0, p2, p4; shard 2: p1, p3
+    assert spec.expected_rows("answers.jsonl", 1) == 4 * 3 and spec.expected_rows("answers.jsonl", 2) == 4 * 2
+    assert spec.expected_rows("other.jsonl", 1) is None
+    spec = steer_merge.steer_spec("score", None, papers, grid, {"p0": {}, "p1": {}, "p2": {}}, n_shards=2)   # p3, p4 have no lists
+    assert spec.expected_rows("scores/baseline.jsonl", 1) == 2 and spec.expected_rows("scores/baseline.jsonl", 2) == 1
+    assert spec.expected_rows("scores/L1_p1gen.jsonl", 1) == 2 * 2 and spec.expected_rows("scores/L1_p1gen.jsonl", 2) == 2 * 1
+    assert spec.expected_rows("scores/L2_p1gen.jsonl", 1) == 1 * 2 and spec.expected_rows("scores/L3_p1gen.jsonl", 1) is None
+    assert steer_merge.steer_spec("answers", None, papers, grid, None).expected_rows("answers.jsonl", 1) is None
+
+
 def test_the_shards_of_a_sharded_test_run_are_not_a_second_test(toy, tmp_dir, monkeypatch):
     """Plan v3 section 7 (the test runs once) with shards: the complete shards of the test run being written or
     merged are its parts, not an earlier test; another run's shards and the merged run count."""

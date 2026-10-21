@@ -17,7 +17,7 @@ so any other rule can be computed from the file.
 
 from __future__ import annotations
 
-from ...authorship.metrics.margins import margins
+from ...authorship.metrics.margins import margins, split_candidate_logps
 from ...llm.scoring import CandidateScore, candidate_logprobs
 from ..gap.results import AUTHOR_FIRST_KIND, LIST_KIND, OWN_FIRST_CANDIDATE, TRUE_CANDIDATE, candidate_texts
 from .results import BASELINE
@@ -30,11 +30,8 @@ def score_fields(scores: list[CandidateScore], candidates: list[tuple]) -> dict:
     ``scores``; only the ``n_scored`` names of a candidate count, so a long list's "et al." never does)."""
     per_name = [s.name_logp()[:n] for s, (_, _, _, n) in zip(scores, candidates)]
     lists = {i: lp for lp, (kind, i, _, _) in zip(per_name, candidates) if kind == LIST_KIND}
-    true = lists.get(TRUE_CANDIDATE, [])
-    false = [lists[i] for i in sorted(lists) if i > TRUE_CANDIDATE]
+    true, false, own_logp = split_candidate_logps(lists, TRUE_CANDIDATE, OWN_FIRST_CANDIDATE)
     firsts = [lp[0] for lp, (kind, *_) in zip(per_name, candidates) if kind == AUTHOR_FIRST_KIND and lp]
-    own = lists.get(OWN_FIRST_CANDIDATE)
-    own_logp = own[0] if own else None
     return {"logp_true_per_position": true, **margins(true, false, firsts, own_logp),
             "candidate_logp": [lists[i] for i in sorted(lists) if i >= TRUE_CANDIDATE],
             "author_first_logp": firsts, "own_logp": own_logp, "n_fallback": int(sum(s.fallback for s in scores))}

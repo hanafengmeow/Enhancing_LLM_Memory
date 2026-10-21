@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from ...authorship.metrics.margins import margins
+from ...authorship.metrics.margins import margins, split_candidate_logps
 from ...authorship.names import scored_names
 from ..gap.results import AUTHOR_FIRST_KIND, LIST_KIND, OWN_FIRST_CANDIDATE, TRUE_CANDIDATE
 from .results import MARGIN_COLUMNS
@@ -34,7 +34,5 @@ def paper_margins(rows: list[dict]) -> dict:
             lists[int(r["candidate_index"])] = _logp(r)
         elif kind == AUTHOR_FIRST_KIND and _logp(r):
             firsts.append(_logp(r)[0])
-    false = [lists[i] for i in sorted(lists) if i > TRUE_CANDIDATE and lists[i]]
-    own = lists.get(OWN_FIRST_CANDIDATE)
-    return {**margins(lists.get(TRUE_CANDIDATE) or [], false, firsts, own[0] if own else None),
-            "n_false_lists": len(false)}
+    true, false, own = split_candidate_logps(lists, TRUE_CANDIDATE, OWN_FIRST_CANDIDATE)
+    return {**margins(true, false, firsts, own), "n_false_lists": len(false)}

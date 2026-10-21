@@ -65,6 +65,27 @@ def test_the_claim_of_a_dead_process_is_taken_over(claim_file):
     assert not claim_file.with_name(claim_file.name + claims.TAKEOVER_SUFFIX).exists()
 
 
+def test_claim_wait_waits_for_a_live_holder_and_gives_up_after_the_wait(claim_file):
+    """A backup queued behind another (offsite/transfer.run_backup): it polls while the holder lives, gives up after
+    ``wait_s`` without touching the claim, goes on as soon as the holder ends, and takes a dead holder's at once."""
+    held_by(claim_file, pid=os.getppid())
+    slept, lines = [], []
+    with pytest.raises(claims.ClaimError, match=f"waited 60 s for filter/x, still held: .*pid {os.getppid()}"):
+        claims.claim_wait(claim_file, "filter/x", 60, 30, sleep=slept.append, log=lines.append)
+    assert slept == [30, 30] and len(lines) == 1 and lines[0].startswith("waiting up to 60 s for filter/x")
+    assert json.loads(claim_file.read_text(encoding="utf-8"))["pid"] == os.getppid()   # untouched
+
+    def holder_ends(s):
+        slept.append(s)
+        claim_file.unlink()
+    claims.claim_wait(claim_file, "filter/x", 60, 30, sleep=holder_ends)
+    assert slept == [30, 30, 30] and json.loads(claim_file.read_text(encoding="utf-8"))["pid"] == os.getpid()
+    claims.release(claim_file)
+    held_by(claim_file, pid=dead_pid())
+    claims.claim_wait(claim_file, "filter/x", 60, 30, sleep=pytest.fail)              # stale: taken over, no wait
+    assert json.loads(claim_file.read_text(encoding="utf-8"))["pid"] == os.getpid()
+
+
 def test_a_slurm_job_s_claim_lives_as_long_as_squeue_lists_the_job(claim_file, monkeypatch):
     monkeypatch.setenv("SLURM_JOB_ID", "11086201")                       # the chain's next task
     held_by(claim_file, host="d3401", pid=4242, slurm_job_id="11086200", slurm_array_job_id="11086199",
@@ -144,3 +165,13 @@ def test_squeue_says_whether_the_job_still_runs(monkeypatch):
     assert slept == [claims.SQUEUE_PAUSE_S] * (claims.SQUEUE_TRIES - 1)
     monkeypatch.setattr(claims.shutil, "which", lambda name: None)
     assert claims.slurm_job_alive("7") is None                                       # no Slurm here: unknown
+
+
+def test_pid_alive_says_true_false_or_cannot_tell():
+    """The one liveness check (also the publish lock's, common/git/git_cli.repo_lock): this process lives, an ended one
+    does not, a pid that is not a number cannot be checked (None, never a guess)."""
+    ended = subprocess.Popen(["true"])
+    ended.wait()
+    assert claims.pid_alive(os.getpid()) is True and claims.pid_alive(str(os.getpid())) is True
+    assert claims.pid_alive(ended.pid) is False
+    assert claims.pid_alive("not a pid") is None and claims.pid_alive(None) is None

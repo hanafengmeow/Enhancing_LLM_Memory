@@ -9,13 +9,18 @@ import pandas as pd
 import pytest
 
 from elm.common.config import ConfigError
-from elm.common.runs import UpstreamError
+from elm.common.runs import UpstreamError, read_run_card
 from elm.stages.analysis import pipeline
-from elm.stages.analysis.results import EXAMPLES_FILE, FILTER_ENTRIES, entry_file, load_entry, load_skipped
+from elm.stages.analysis.results import EXAMPLES_FILE, FILTER_ENTRIES, entry_file, load_entry
 from elm.stages.filter.results import MC_FILE, OPEN_FILE
 
 from .conftest import open_row, toy_files, toy_papers, write_run
 from .test_vector_states import vectors_run
+
+
+def load_skipped(run) -> dict:
+    """``{entry: why it was skipped}`` of an analysis run, as run.json records it."""
+    return dict((read_run_card(run) or {}).get("skipped") or {})
 
 
 def _run(tmp_dir, files=None, compare=True, vectors=True, **kw):
@@ -174,7 +179,7 @@ def test_the_table_columns_are_the_documented_ones(tmp_dir):
     from elm.stages.analysis.results import WRITTEN_COLUMNS
     out = _run(tmp_dir)
     for name, cols in WRITTEN_COLUMNS.items():
-        if not name.startswith("e5"):                     # E5's files: a run of its own (test_steer_partial.py)
+        if not name.startswith(("e5", "e6")):             # E5's and E6's files: runs of their own (test_steer_partial.py, recall_states/)
             assert tuple(pd.read_csv(out / name).columns) == cols, name
 
 

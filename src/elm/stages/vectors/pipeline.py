@@ -130,7 +130,7 @@ def model_work(run_dir: str | Path, method: str, build: list[dict], tune: list[d
 
 
 def run_vectors(method: str | None = None, model: str | None = None, tag: str | None = None, run_dir: str | None = None,
-                split_tag: str = "v2", label_run: str | None = None, limit: int | None = None,
+                split_tag: str | None = None, label_run: str | None = None, limit: int | None = None,
                 experiment: str | None = None, compare_runs: list[str] | None = None, grid: dict | None = None,
                 papers: dict | None = None, checks_only: bool = False, no_checks: bool = False,
                 accept_code_change: str | None = None, diffs_run: str | None = None) -> Path:

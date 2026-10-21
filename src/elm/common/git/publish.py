@@ -7,14 +7,17 @@ lives in the home folder; every job writes its run folders there and runs its co
                            clone holds now (a sync may have pulled meanwhile), then push only if that is a fast-forward
                            (else the next submit.sh or sync does); it never fetches, merges or rebases.
   sync(repo)               the laptop, or a CPU job on the cluster (scripts/cluster/sync.sh; never a login node, where
-                           submit.sh syncs with plain git): commit every complete run not committed yet, rebase onto
-                           origin/main (a conflict in data/INDEX.md: rebuild it), push; if only the push failed: "not pushed".
+                           submit.sh syncs with plain git): commit every complete run not committed yet, with data/INDEX.md
+                           and data/offsite.csv when they changed (the backup job writes the manifest; its own commit can
+                           fail), rebase onto origin/main (a conflict in data/INDEX.md: rebuild it), push; if only the push
+                           failed: "not pushed".
 
-A run that is not complete is never committed (``unfinished`` lists them for job.sh). A file over MAX_FILE_BYTES
-never goes to git (GitHub refuses files over 100 MB): the run's not_in_git.txt lists it, and upstream.check_upstream
-refuses the run where it is missing. Commits and pushes stay under PUSH_PART_BYTES each (GitHub refuses a push over
-2 GB), every run.json in the last commit. A lock folder in .git/ keeps two jobs from running git at once (it names its
-holder: git_cli.repo_lock); an unfinished rebase or a left .git/index.lock is refused. git never prompts.
+What git takes (the run folders, their files up to the size limit, the index, the manifest) is staging.py. A run that
+is not complete is never committed (``unfinished`` lists them for job.sh). A file over MAX_FILE_BYTES never goes to
+git (GitHub refuses files over 100 MB): the run's not_in_git.txt lists it, and upstream.check_upstream refuses the run
+where it is missing. Commits and pushes stay under PUSH_PART_BYTES each (GitHub refuses a push over 2 GB), every
+run.json in the last commit. A lock folder in .git/ keeps two jobs from running git at once (it names its holder:
+git_cli.repo_lock); an unfinished rebase or a left .git/index.lock is refused. git never prompts.
 """
 
 from __future__ import annotations
@@ -28,105 +31,17 @@ from pathlib import Path
 
 from .git_cli import (BRANCH, PUSH_PART_BYTES, REMOTE, GitError, check_clone_state, commit, git, git_paths,
                       is_pushed, operation_in_progress, push_in_parts, repo_lock, tracked_changes)
-from ..runs import RUN_CARD, is_finished, read_run_card
-from ..upstream import NOT_IN_GIT_FILE, write_not_in_git
+from .staging import (INDEX_PATH, MAX_FILE_BYTES, RUNS_PATH, WARN_FILE_BYTES, changed_run_dirs, job_run_dirs,  # noqa: F401
+                      manifest_path, stage, stage_index, stage_manifest, unfinished)   # unfinished: push_results.py reads it here
+from ..runs import RUN_CARD, is_finished
+from ..upstream import NOT_IN_GIT_FILE
 
 PublishError = GitError   # a git step failed or the clone cannot be published as it is; nothing was pushed
 
-RUNS_PATH = "data/runs"                      # where run folders live, relative to the repository
-INDEX_PATH = "data/INDEX.md"                 # rebuilt in full from the run cards (index.rebuild_index)
-MAX_FILE_BYTES = 95_000_000                  # GitHub refuses files over 100 MB
-WARN_FILE_BYTES = 50_000_000                 # ... and warns about files over 50 MB
 SYNC_ATTEMPTS = 3                            # fetch, rebase, push; again when someone pushed in between
 NOT_PUSHED = 3                               # exit status of push_results.py: committed here, not pushed yet
 NOTHING_NEW = "nothing new to push"
 LAST_FILES = (RUN_CARD, NOT_IN_GIT_FILE)     # a run's files that go into the last commit of a publish
-
-
-def run_dir_of(repo: Path, rel: str) -> Path | None:
-    """The run folder (the nearest folder with a run.json) that holds the path ``rel`` under data/runs/."""
-    root = (repo / RUNS_PATH).resolve()
-    d = (repo / rel).resolve().parent
-    while d != root and root in d.parents:
-        if (d / RUN_CARD).is_file():
-            return d
-        d = d.parent
-    return None
-
-
-def job_run_dirs(repo: Path, refs: Iterable[str]) -> tuple[list[Path], list[tuple[str, str]]]:
-    """The complete run folders among ``refs`` and, for the others, ``(ref, why it is left out)``."""
-    root = (repo / RUNS_PATH).resolve()
-    run_dirs, skipped = [], []
-    for ref in dict.fromkeys(r.strip() for r in refs if r.strip()):
-        d = (root / ref).resolve()
-        if root not in d.parents or not d.is_dir():
-            skipped.append((ref, "no such run folder under data/runs/"))
-        elif not is_finished(d):
-            skipped.append((ref, f"not complete (status {(read_run_card(d) or {}).get('status')!r})"))
-        else:
-            run_dirs.append(d)
-    return run_dirs, skipped
-
-
-def unfinished(repo: str | Path, refs: Iterable[str]) -> list[tuple[str, str]]:
-    """``(ref, why)`` for every run of ``refs`` that is not complete (job.sh keeps a chain's waiting tasks then)."""
-    return job_run_dirs(Path(repo).resolve(), refs)[1]
-
-
-def changed_run_dirs(repo: Path) -> list[Path]:
-    """Run folders with files that are new or changed in the working tree (not committed yet)."""
-    out = git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", RUNS_PATH).stdout
-    entries, dirs, i = out.split("\0"), set(), 0
-    while i < len(entries):
-        entry, i = entries[i], i + 1
-        if not entry:
-            continue
-        if "R" in entry[:2] or "C" in entry[:2]:                 # a rename or copy: its source path follows
-            i += 1
-        d = run_dir_of(repo, entry[3:])
-        if d is not None:
-            dirs.add(d)
-    return sorted(dirs)
-
-
-def run_files(repo: Path, run_dir: Path) -> list[str]:
-    """The files of a run folder that git would take: new ones (not ignored) and changed tracked ones."""
-    rel = os.path.relpath(run_dir, repo)
-    new = git_paths(git(repo, "ls-files", "-z", "--others", "--exclude-standard", "--", rel).stdout)
-    changed = git_paths(git(repo, "ls-files", "-z", "--modified", "--", rel).stdout)
-    return sorted(set(new) | set(changed))
-
-
-def stage(repo: Path, run_dirs: Iterable[Path], max_bytes: int = MAX_FILE_BYTES) -> tuple[list[str], list[tuple[str, int]]]:
-    """``git add`` the run folders' files up to ``max_bytes``; a bigger file is never given to git (git
-    would store a copy in .git) and is listed in the run's not_in_git.txt instead, which is added.
-    Returns the added paths and the (path, bytes) left out."""
-    added, too_big = [], []
-    for d in run_dirs:
-        small, big = [], []
-        for p in run_files(repo, d):
-            f = repo / p
-            if f.is_file() and f.stat().st_size > max_bytes:
-                big.append((p, f.stat().st_size))
-            else:
-                small.append(p)
-        if big:
-            marker = write_not_in_git(d, [(os.path.relpath(repo / p, d), n) for p, n in big])
-            small = sorted(set(small) | {os.path.relpath(marker, repo)})
-        added += small
-        too_big += big
-    for i in range(0, len(added), 200):
-        git(repo, "add", "-A", "--", *added[i:i + 200])
-    return added, too_big
-
-
-def stage_index(repo: Path, rebuild_index: Callable[[], object]) -> list[str]:
-    rebuild_index()
-    if not (repo / INDEX_PATH).exists():
-        return []
-    git(repo, "add", "--", INDEX_PATH)
-    return [INDEX_PATH]
 
 
 def message(refs: list[str], too_big: list[tuple[str, int]], label: str = "") -> str:
@@ -251,12 +166,13 @@ def describe(out: dict) -> str:
 def sync(repo: str | Path, rebuild_index: Callable[[], object], max_bytes: int = MAX_FILE_BYTES,
          lock=repo_lock, attempts: int = SYNC_ATTEMPTS, jobs: Callable[[Path], list[str]] = our_jobs,
          part_bytes: int = PUSH_PART_BYTES) -> dict:
-    """Commit every complete run folder not committed yet (and data/INDEX.md), rebase onto origin/main, push; on
-    the laptop or in a CPU job (sync.sh), never on a login node. Refuses, before changing anything, while a job of
-    the old kind runs its code from this clone (``our_jobs``; jobs running from snapshots are fine: their unfinished
-    runs are not committed), while the clone is in the middle of something (check_clone_state), and while tracked
-    files other than results differ from the last commit. A failed fetch or rebase raises; when only the push failed
-    (``attempts`` times): "not pushed" (push_results.py exits NOT_PUSHED), the code is origin's, the results wait."""
+    """Commit every complete run folder not committed yet (and data/INDEX.md, and data/offsite.csv when it changed),
+    rebase onto origin/main, push; on the laptop or in a CPU job (sync.sh), never on a login node. Refuses, before
+    changing anything, while a job of the old kind runs its code from this clone (``our_jobs``; jobs running from
+    snapshots are fine: their unfinished runs are not committed), while the clone is in the middle of something
+    (check_clone_state), and while tracked files other than results differ from the last commit. A failed fetch or
+    rebase raises; when only the push failed (``attempts`` times): "not pushed" (push_results.py exits NOT_PUSHED),
+    the code is origin's, the results wait."""
     repo = Path(repo).resolve()
     running = jobs(repo)
     if running:
@@ -265,7 +181,8 @@ def sync(repo: str | Path, rebuild_index: Callable[[], object], max_bytes: int =
                            + ". Wait for them, or submit next to them with submit.sh --no-sync")
     with lock(repo):                     # a job running from its snapshot may be publishing: wait as a job does
         check_clone_state(repo)
-        code = [p for p in tracked_changes(repo) if p != INDEX_PATH and not p.startswith(RUNS_PATH + "/")]
+        results = (INDEX_PATH, manifest_path())
+        code = [p for p in tracked_changes(repo) if p not in results and not p.startswith(RUNS_PATH + "/")]
         if code:
             raise PublishError("files other than results differ from the last commit: " + ", ".join(code[:10])
                                + (" ..." if len(code) > 10 else "") + ". Nothing was changed. On the laptop, commit or "
@@ -275,7 +192,7 @@ def sync(repo: str | Path, rebuild_index: Callable[[], object], max_bytes: int =
         root = (repo / RUNS_PATH).resolve()
         skipped = [(d.relative_to(root).as_posix(), "not complete") for d in changed if d not in run_dirs]
         added, too_big = stage(repo, run_dirs, max_bytes)
-        added += stage_index(repo, rebuild_index)
+        added += stage_index(repo, rebuild_index) + stage_manifest(repo)
         refs = [d.relative_to(root).as_posix() for d in run_dirs]
         text = message(refs, too_big, f"sync, {socket.gethostname().split('.')[0]}")
         committed = commit_in_parts(repo, text, added, part_bytes) > 0

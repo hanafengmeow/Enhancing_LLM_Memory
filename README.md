@@ -6,25 +6,27 @@ It builds on the "Dreaming Up Authors" release (Zhong et al.) and uses the same 
 
 - Old team's repo (read-only, never edited): `/Users/hanafeng/Desktop/NEU/Capstone/dataset/dreaming-up-authors-code-v0`
 - Team plan from before the proposal (Lark): <https://tjpyoyumev26.jp.larksuite.com/wiki/N0zAwURaCiA3JekDV9wjYEkOp8g>
-- Current CAA plan: docs/discussions/caa/plan_v3.md (proposed 2026-10-13)
-- Current state and next steps: [HANDOFF.md](HANDOFF.md); research decisions: [docs/decisions.md](docs/decisions.md)
+- The experiment design (what each step builds, decided or open): [docs/experiment_design.md](docs/experiment_design.md); what to do next: [docs/next_steps.md](docs/next_steps.md)
+- The state (which runs exist, findings, open points): [HANDOFF.md](HANDOFF.md); research decisions: [docs/decisions.md](docs/decisions.md)
 
 ## The pipeline
 
 The team's step names and the folder names used in `src/elm/stages/`, `scripts/`, `tests/stages/` and `data/runs/`:
 
-| Team name | Stage (folder) | What | Where | Status |
-|-----------|----------------|------|-------|--------|
-| Step 0    | `prepare`  | All 9,108 papers (13 citation bins, no sampling) and their multiple-choice (MC) questions. | laptop, CPU | done; `collaborator_swap` only 286 items |
-| Step 1    | `filter`   | The measure path of plan v3: the open question once, the multiple choice (kinds team, team_b, coauthor) in 4 orders with letter probabilities; the label stage turns them into groups. The old path of the 10/5 runs (--old-path) asked each MC question twice and grouped the papers itself. | cluster GPU (old path also OpenRouter) | old path done via OpenRouter (10/5, Qwen3-32B); measure path coded, not run |
-| --        | `label`    | One label per paper from a filter run (and a gap run): recall level R0/R1/R2, multiple-choice outcome, group recalled / known / unknown / notsure (plan v3; renamed from guard / target / control / excluded on 2026-10-18, docs/decisions.md). | laptop, CPU | code and tests only; no run yet |
-| --        | `split`    | Choose the papers to steer once: build / tune / test, plus the already_right and unknown sets. | laptop, CPU | split `v1` |
-| Step 1.5  | `gap`      | Log-probability of the true author list vs the model's own answer: how far each paper is from being said. | cluster GPU | tested on a tiny model only; not run on a GPU |
-| Step 2    | `vectors`  | One method's steering vectors (C1 = CAA on the team-kind false lists, C2 = the open-answer contrast) from the known build papers: four aggregations, label-shuffled controls, the typical hidden-state norm, CPU checks (plan v3 section 6). | cluster GPU | plan v3 code and tests only; no run yet |
-| Step 3    | `steer`    | Every setting of a grid (vector, layer, strength, position, sign; random and shuffled controls) while the model answers the open question: the fast score, the first name, or full answers; the baseline in the same job (plan v3 section 7). | cluster GPU | plan v3 code and tests only; no run yet |
-| Step 4    | `evaluate` | Statistics of the tune and test runs: panel means per condition and group, paired permutation tests against the baseline and the controls, ranks, helped / hurt shares, bin curves, the leakage variant, the chance-corrected M (plan v3 section 8). | laptop, CPU | code and tests only; no run yet |
-| --        | `analysis` | Side stage (reads any finished run; not a step): the tables of the analysis plan (docs/discussions/analysis/README.md) from a filter run: the long-tail baseline, refusals and made-up names, near misses, cut answers, batching noise, recognition per bin, letter bias, the known group; raw example answers. | laptop, CPU | code and tests only; no run yet |
+| Team name | Stage (folder) | What | Where |
+|-----------|----------------|------|-------|
+| Step 0    | `prepare`  | All 9,108 papers (13 citation bins, no sampling), their multiple-choice (MC) questions, the real-team items and the candidate lists. | laptop, CPU |
+| Step 1    | `filter`   | The measure path (design step 1): the open question once, the multiple choice (kinds team, team_b, coauthor) in 4 orders with letter probabilities. The old path of the 10/5 runs (--old-path) asked each MC question twice and grouped the papers itself. | cluster GPU (old path also OpenRouter) |
+| --        | `label`    | One label per paper from a filter run (and a gap run): recall level R0/R1/R2, multiple-choice outcome, the margins, group recalled / known / notsure / unknown (design step 2; renamed from guard / target / control / excluded on 2026-10-18, docs/decisions.md). | laptop or cluster, CPU |
+| --        | `split`    | The papers every later stage uses, split once per group and citation bin into build / tune / test (design step 3). | laptop, CPU |
+| Step 1.5  | `gap`      | The unsteered log probability of 20 candidate author lists per paper (the true list and 19 real teams): how far each paper is from being said; the label stage turns it into margins (design step 3.5). | cluster GPU |
+| Step 2    | `vectors`  | One method's steering vectors from the build papers of chosen groups: four aggregations (mean, wmean, median, pca), label-shuffled controls, the typical hidden-state norm (design step 4). | cluster GPU (CPU when it reads another run's differences) |
+| Step 3    | `steer`    | Every setting of a grid (vector, layer, strength, position, sign; random and shuffled controls) while the model answers the open question, cell by cell, with the baseline in the same job (design step 5). | cluster GPU |
+| Step 4    | `evaluate` | Statistics of the tune and test runs: panel means per condition and group, paired permutation tests against the baseline and the controls, ranks, helped / hurt shares, bin curves, the leakage variant, the chance-corrected M (design steps 6-7). | laptop, CPU |
+| --        | `analysis` | Side stage (reads any finished run; not a step): the tables of the analysis plan (docs/discussions/analysis/README.md): Step 1's long-tail baseline, batching noise and letter bias, the vectors' separation (E4), a steer run while it is written (E5), the model's states at the names of its own answers (E6); raw example answers. | laptop or cluster, CPU; E6 GPU |
 
+"Design step n" is a step of [docs/experiment_design.md](docs/experiment_design.md). Which runs exist for each
+stage, and what they found, is in [HANDOFF.md](HANDOFF.md) only; the table above does not repeat it.
 What each stage reads, writes and measures (every file and column) is in its README: `src/elm/stages/<stage>/README.md`.
 The shared scores (M, H, U, HR2, perfect, ...) are defined in [src/elm/authorship/metrics/README.md](src/elm/authorship/metrics/README.md).
 
@@ -39,7 +41,7 @@ Enhancing_LLM_Memory/
 │   ├── splits/              one folder per split
 │   ├── runs/                one folder per run, by stage (vectors: by method)
 │   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
-├── docs/                    decisions.md, cluster.md, offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment)
+├── docs/                    experiment_design.md (the design), next_steps.md (what to do next), decisions.md, cluster.md, offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment)
 ├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs) and offsite/ (the Hugging Face backup of data not in git)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
 │   ├── common/              settings and paths, run folders, file helpers
@@ -49,7 +51,10 @@ Enhancing_LLM_Memory/
 │   ├── authorship/          the task: papers, questions/, distractors/, metrics/
 │   ├── stages/              one folder per stage: prepare, filter, label, split, gap, vectors, steer, evaluate; side stage analysis
 │   │   ├── prepare/fetch/   the fetchers of outside data (Semantic Scholar co-authors; network, resumable caches)
-│   │   └── filter/old/      the old Step 1 path of the 10/5 runs (--old-path only; kept for their byte-for-byte rebuild and OpenRouter)
+│   │   ├── filter/measure/  the measure path of Step 1: the open question in batches, the multiple choice in its 4 orders, the noise re-run
+│   │   ├── filter/old/      the old Step 1 path of the 10/5 runs (--old-path only; kept for their byte-for-byte rebuild and OpenRouter)
+│   │   ├── vectors/methods/ one file per way to build a steering vector (c1 = CAA on the multiple choice, c2 = the open-answer contrast) and their registry
+│   │   └── analysis/recall_states/  E6: the model's states at the names of its own mixed answers (a GPU run of its own) and the probes on them
 │   └── vendor/              code copied from the old team's repo (MIT; never edited)
 └── tests/                   pytest tests, mirroring src/elm/ (no GPU, no paid calls)
 ```
@@ -81,7 +86,7 @@ On the cluster (the answers later stages reuse must come from the original weigh
 
 ```bash
 scripts/cluster/submit.sh --hours 1 --name smoke-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure
-scripts/cluster/submit.sh --shards 3 --mail --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml   # 3 GPU jobs at once + the merge job
+scripts/cluster/submit.sh --shards 3 --name v3-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml   # 3 GPU jobs at once + the merge job
 ```
 
 Via OpenRouter from the laptop (paid; only when asked -- costs and caveats in the filter README):
@@ -101,14 +106,15 @@ rebuild in a temporary folder with the run's files):
 ### Split
 
 ```bash
-.venv/bin/python scripts/split/make.py --label-run label/<run id> --name v2   # plan v3: from a label run (docs/runs/caa_v3.md, segment 2)
+.venv/bin/python scripts/split/make.py --label-run label/<run id> --name v3   # from a label run (docs/experiment_design.md step 3; docs/runs/full_design.md 3)
 ```
 
 ### Steps 1.5, 2 and 3 -- gap, vectors, steer (GPU)
 
 All three take `--exp` (an experiment file, see `config/experiments/README.md`), `--model` (a name
 from `config/models.yaml`), `--tag`, `--run-dir` (continue a run from another day), `--split-tag`
-(which `data/splits/<name>/`, default `v1`) and `--limit N` (smoke test: N papers per split group).
+(which `data/splits/<name>/`; the full design's experiment files name `split: v3`) and `--limit N` (smoke test: N
+papers per split group).
 Before loading the model they check every upstream run (the split's source run, the gap run, the
 vectors run): it must exist, be complete and come from the same model (a smoke test only warns
 about another model). Every run is resumable and writes a run folder with `run.json` and
@@ -117,21 +123,25 @@ own tag (about 15 GPU minutes, mostly loading Qwen3-32B; it checks the plumbing 
 
 ```bash
 python scripts/gap/run.py       --exp config/experiments/gap_v3_candidates.yaml --limit 5 --tag smoke-gap
-python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml   --limit 5 --tag smoke-caa
-python scripts/steer/run.py     --exp config/experiments/steer_v3_screen_a.yaml --limit 3 --tag smoke-screen-a
+python scripts/vectors/build.py --exp config/experiments/vectors_full_knr.yaml  --limit 5 --tag smoke-vectors
+python scripts/steer/run.py     --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/<run id> --limit 3 --tag smoke-steer
 ```
 
 On the cluster, replace `python` with `scripts/cluster/submit.sh [--chain N | --shards N] --name NAME` in the same
 commands: `--shards N` runs a stage whose papers are independent (filter's measure path, gap, steer) as N GPU jobs
 at once (`--shard K/N` each) and merges them (`--merge-shards N`) into the one run the next stage reads
-(docs/cluster.md d; vectors is not sharded). The plan v3 sequence (two vectors runs, screen A, screen B, tune,
-test) is one experiment file each in `config/experiments/` and is described in the vectors and steer READMEs.
+(docs/cluster.md d; vectors is not sharded). The full design's sequence (gap, label, split, the vectors runs of the
+three paper combinations, the steering run) is one experiment file each in `config/experiments/`
+(`vectors_full*.yaml`, `steer_full*.yaml`); its run sheet is docs/runs/full_design.md.
 
 ### Step 4 -- evaluate (laptop, CPU)
 
 ```bash
-.venv/bin/python scripts/evaluate/run.py --exp config/experiments/evaluate_v3_test.yaml
+.venv/bin/python scripts/evaluate/run.py --steer-runs steer/<run id> --label-run label/<run id> --split-tag v3 [--prereg docs/discussions/caa/prereg.md]
 ```
+
+Or `--exp` with an experiment file of stage `evaluate` (none is written yet: the tune choice and the test come after
+this round, docs/experiment_design.md steps 6-7).
 
 ### Analysis (laptop, CPU; not a step)
 

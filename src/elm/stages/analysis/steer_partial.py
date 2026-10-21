@@ -36,8 +36,8 @@ import pandas as pd
 from ...common import runs
 from ...common.config import ConfigError
 from ...common.files import sha256_file
-from ...common.shard_merge import check_identical
-from ...common.shards import SHARD_FIELD, shard_dir, shard_of_card, take_shard
+from ...common.shard_merge import ShardMergeError, check_identical, check_shards
+from ...common.shards import shard_dir, take_shard
 from ..split.results import load_split, papers_of, split_file
 from ..steer.results import (ANSWERS, BASELINE, CONTROL_KINDS, GRID_FILE, METRICS, PLUS, RANDOM, STAGE as STEER,
                              accumulate_effects, iter_rows, load_grid, own_controls, rank_among_controls)
@@ -68,23 +68,20 @@ def shard_folders(steer_run: str | Path, n: int) -> list[Path]:
 
 
 def check_shard_cards(dirs: list[Path]) -> list[dict]:
-    """The run cards of the shards: each exists, is shard K of N of a steer run in answers mode with its grid.json, all
-    with the same settings but the shard and the same grid.json (common/shard_merge.check_identical); UpstreamError
-    (ShardMergeError for the grid) names the first that is not."""
-    n, cards = len(dirs), []
-    for k, d in enumerate(dirs, 1):
-        card = runs.read_run_card(d)
-        if card is None or not (d / GRID_FILE).exists():
-            raise runs.UpstreamError(f"shard {k} of {n} has not started (no run.json or {GRID_FILE} in {d})")
-        if shard_of_card(card) != (k, n):
-            raise runs.UpstreamError(f"{runs.run_ref(d)} is not shard {k} of {n} (its run.json says {card.get(SHARD_FIELD)!r})")
+    """The run cards of the shards (common/shard_merge.check_shards without ``require_complete``: each started, is
+    shard K of N, all with the settings of shard 1 but the shard), each a steer run in answers mode with its grid.json,
+    all with the same grid.json (common/shard_merge.check_identical); UpstreamError (ShardMergeError for the grid)
+    names the first that is not."""
+    try:
+        cards = check_shards(dirs, len(dirs), require_complete=False)
+    except ShardMergeError as e:
+        raise runs.UpstreamError(str(e)) from None
+    for k, (d, card) in enumerate(zip(dirs, cards), 1):
         mode = (card.get("settings") or {}).get("mode")
+        if not (d / GRID_FILE).exists():
+            raise runs.UpstreamError(f"shard {k} of {len(dirs)} has not started (no {GRID_FILE} in {d})")
         if card.get("step") != STEER or mode != ANSWERS:
             raise runs.UpstreamError(f"{runs.run_ref(d)} is not a steer run in mode {ANSWERS!r} (step {card.get('step')!r}, mode {mode!r})")
-        diff = runs.settings_diff(cards[0]["settings"], card["settings"], ignore=(SHARD_FIELD,)) if cards else {}
-        if diff:
-            raise runs.UpstreamError(f"shard {k} of {n} was run with other settings than shard 1 ({', '.join(diff)})")
-        cards.append(card)
     check_identical(GRID_FILE, dirs)
     return cards
 

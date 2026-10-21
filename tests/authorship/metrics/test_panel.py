@@ -217,10 +217,14 @@ def test_answer_matches_names_behind_the_counts():
     mm = answer_matches(["A. Smith", "B. Jones"], "J. Smith; B. Jones")
     assert set(mm) == set(MATCH_KEYS)
     assert mm["pairs"] == [("B. Jones", "B. Jones")] and mm["hallucinated"] == ["J. Smith"] and mm["unretrieved"] == ["A. Smith"]
+    assert mm["weak"] == []                                     # "J." contradicts "A.": not even a last-name match
+    weak = answer_matches(["Albert Smith", "B. Jones"], "John Smith; B. Jones")
+    assert weak["weak"] == [("John Smith", "Albert Smith")]     # the L5 pair (last name only): demoted into h and u, named here
+    assert weak["hallucinated"] == ["John Smith"] and weak["unretrieved"] == ["Albert Smith"]
     p = panel(["A. Smith", "B. Jones"], "J. Smith; B. Jones")
     assert (len(mm["pairs"]), len(mm["hallucinated"]), len(mm["unretrieved"])) == (p["m"], p["h"], p["u"])
     # cleaned like the panel: the preamble goes, the half-written last name of a cut answer is not scored
     cut = answer_matches(TRUE, "The authors are: Bob Brown; Ann Adams; Cy Cl", "length")
     assert cut["names"] == ["Bob Brown", "Ann Adams"] and cut["hallucinated"] == [] and cut["unretrieved"] == ["Cy Clark"]
     assert answer_matches(TRUE, "I cannot provide the authors.") == {"names": [], "pairs": [], "hallucinated": [],
-                                                                     "unretrieved": TRUE}
+                                                                     "unretrieved": TRUE, "weak": []}

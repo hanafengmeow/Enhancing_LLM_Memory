@@ -95,6 +95,20 @@ def test_sync_commits_what_is_left_rebases_and_rebuilds_the_index_on_a_conflict(
     assert sh(cluster, "rev-parse", "HEAD") == sh(remote, "rev-parse", "main")
 
 
+def test_sync_takes_the_offsite_manifest_with_the_results(repos):
+    """Review of 2026-10-21, finding 7: a backup job's data/offsite.csv whose own commit failed (the clone in the
+    middle of a rebase) no longer blocks a sync as code that differs: it goes with the results (staging.stage_manifest)."""
+    remote, _, cluster = repos
+    manifest = cluster / publish.manifest_path()
+    manifest.write_text("path,kind,bytes,sha256,hf_path,uploaded\n", encoding="utf-8")   # the first backup: new, not committed
+    write_run(cluster, "gap/2026-10-16_m_cand")
+    out = publish.sync(cluster, index_of(cluster), jobs=no_jobs)
+    assert out["pushed"] and "data/offsite.csv" in remote_files(remote) and sh(cluster, "status", "--porcelain") == ""
+    manifest.write_text("path,kind,bytes,sha256,hf_path,uploaded\nx,file,1,a,x,2026-10-20\n", encoding="utf-8")   # a later backup
+    assert publish.sync(cluster, index_of(cluster), jobs=no_jobs)["pushed"]
+    assert sh(remote, "show", "main:data/offsite.csv").endswith("x,2026-10-20") and sh(cluster, "status", "--porcelain") == ""
+
+
 def test_sync_refuses_while_a_job_uses_the_clone(repos):
     _, _, cluster = repos
     with pytest.raises(publish.PublishError, match="queued or running"):
@@ -265,16 +279,6 @@ def test_sync_goes_on_when_only_the_push_fails(repos, monkeypatch):
     sh(cluster, "remote", "set-url", "origin", str(remote.parent / "no_such_remote"))
     with pytest.raises(publish.PublishError, match="fetch"):
         publish.sync(cluster, index_of(cluster), jobs=no_jobs)           # GitHub's code never arrived: an error
-
-
-def test_unfinished_names_the_runs_of_a_job_that_are_not_complete(repos):
-    _, _, cluster = repos
-    write_run(cluster, "gap/2026-10-16_m_cand")
-    write_run(cluster, "steer/2026-10-16_m_screen", status="partial")
-    refs = ["gap/2026-10-16_m_cand", "steer/2026-10-16_m_screen", "filter/no_such_run"]
-    assert publish.unfinished(cluster, refs) == [("steer/2026-10-16_m_screen", "not complete (status 'partial')"),
-                                                 ("filter/no_such_run", "no such run folder under data/runs/")]
-    assert publish.unfinished(cluster, []) == []                         # a job that wrote no run
 
 
 def test_job_refs_reads_the_job_s_list(tmp_dir):

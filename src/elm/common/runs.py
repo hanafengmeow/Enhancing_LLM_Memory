@@ -1,28 +1,24 @@
 """Run folders: one folder per run, the same way for every stage (the layout: common/config.py and .claude/rules/data.md).
 
-Run id = ``<date>_<model>_<tag>``, for example ``2026-10-05_qwen3-32b_full``.
-The same date, model and tag give the same folder, so running the same
-command again continues the run. A run folder is never reused for a different
+Run id = ``<date>_<model>_<tag>``, for example ``2026-10-05_qwen3-32b_full``. The same date, model and tag give the
+same folder, so running the same command again continues the run. A run folder is never reused for a different
 configuration: ``check_settings`` refuses, and the user picks a new tag.
 
-A run is named elsewhere by its reference ``<stage>/<run id>`` (vectors:
-``vectors/<method>/<run id>``), never by a path; ``resolve_run`` finds the folder
-and upstream.check_upstream checks it before a stage uses it. data/INDEX.md is rebuilt
-in full from every run.json whenever a run card is written (index.py).
+A run is named elsewhere by its reference ``<stage>/<run id>`` (vectors: ``vectors/<method>/<run id>``), never by a
+path; ``resolve_run`` finds the folder and upstream.check_upstream checks it before a stage uses it. data/INDEX.md is
+rebuilt in full from every run.json whenever a run card is written (index.py).
 
-A finished run (``status: complete`` in the run.json of a folder under data/runs/) is never
-rewritten: ``check_settings`` and ``write_run_card`` refuse with ``FinishedRunError``. A copy of
-its files outside data/runs/ (a test folder, the ``--rebuild-check`` of scripts/filter/summarize.py)
-can be rebuilt freely, so the code can be checked against the stored result.
+A finished run (``status: complete`` in the run.json of a folder under data/runs/) is never rewritten: ``check_settings``
+and ``write_run_card`` refuse with ``FinishedRunError``. A copy of its files outside data/runs/ (a test folder, the
+``--rebuild-check`` of scripts/filter/summarize.py) can be rebuilt freely, to check the code against the stored result.
 
-A run is continued only by code that writes the same rows: ``check_code_commit`` refuses when a file that
-can change them (provenance.output_changes) differs from the code commit run.json records, unless the user
-accepts that change (``--accept-code-change REASON``, e.g. a CPU tail recomputed from complete tensors): recorded
-in run.json ``code_changes_accepted`` (provenance.acceptance), the pair of commits passes every later check. Any
-other commit starts a new segment: ``write_run_card`` keeps a ``segments`` list (code commit, torch and
-transformers versions, GPU, time), with a new entry whenever one of them changes. One process writes a run at a time:
-``check_settings`` and ``write_run_card`` hold a claim on it (common/claims.py) and refuse with
-``RunClaimedError`` while another live process holds one.
+A run is continued only by code that writes the same rows: ``check_code_commit`` refuses when a file that can change them
+(provenance.output_changes) differs from the code commit run.json records, unless the user accepts that change
+(``--accept-code-change REASON``, e.g. a CPU tail recomputed from complete tensors): recorded in run.json
+``code_changes_accepted`` (provenance.acceptance), the pair of commits passes every later check. Any other commit starts a
+new segment: ``write_run_card`` keeps a ``segments`` list (code commit, torch and transformers versions, GPU, time), with
+a new entry whenever one of them changes. One process writes a run at a time: ``check_settings`` and ``write_run_card``
+hold a claim on it (common/claims.py) and refuse with ``RunClaimedError`` while another live process holds one.
 """
 
 from __future__ import annotations
@@ -38,8 +34,7 @@ from .files import sha256_file, write_text_atomic
 from .provenance import ACCEPTED_FIELD, COMMIT_ENV, acceptance, environment_info, git_info, is_accepted, output_changes, segments_with
 
 RUN_CARD = "run.json"
-# The values of run.json ``status``: started (being written), partial (stopped short), complete (never rewritten).
-STARTED, PARTIAL, COMPLETE = "started", "partial", "complete"
+STARTED, PARTIAL, COMPLETE = "started", "partial", "complete"   # run.json status: being written, stopped short, never rewritten
 RUN_DATE_ENV = "ELM_RUN_DATE"   # set by scripts/cluster/submit.sh: every task of a job array continues the same run
 JOB_RUNS_ENV = "ELM_JOB_RUNS"   # set by scripts/cluster/job.sh: a file listing the runs the job wrote (common/git/publish.py)
 CLAIMS_FOLDER = ("cache", "claims")   # under data/: the claims on runs being written (git-ignored, never a result)
@@ -171,11 +166,10 @@ def check_not_finished(run_dir: str | Path) -> None:
     """Refuse to touch a finished run under data/runs/ (FinishedRunError): a run is written once.
     A copy outside data/runs/ (a test folder, a rebuild check) is not a run and may be rewritten."""
     if is_real_run(run_dir) and is_finished(run_dir):
-        raise FinishedRunError(
-            f"{run_ref(run_dir)} is complete: a finished run is never rewritten (data.md). "
-            "New settings, papers or model: a new --tag. To check that the code still rebuilds a run's "
-            "summaries, use its stage's rebuild check where it has one (the filter stage: "
-            "scripts/filter/summarize.py --run-dir <folder> --rebuild-check).")
+        raise FinishedRunError(f"{run_ref(run_dir)} is complete: a finished run is never rewritten (data.md). New settings, "
+                               "papers or model: a new --tag. To check that the code still rebuilds a run's summaries, use its "
+                               "stage's rebuild check where it has one (the filter stage: scripts/filter/summarize.py --run-dir "
+                               "<folder> --rebuild-check).")
 
 
 def check_settings(run_dir: str | Path, settings: dict, ignore=(), accept_code_change: str | None = None, recorded_as=None) -> None:
@@ -190,10 +184,8 @@ def check_settings(run_dir: str | Path, settings: dict, ignore=(), accept_code_c
     diff = settings_diff((recorded_as or dict)(card["settings"]), settings, ignore) if "settings" in card else {}
     if diff:
         lines = "\n".join(f"  {k}: this folder has {a!r}, you asked for {b!r}" for k, (a, b) in diff.items())
-        raise RunConfigError(
-            f"{run_dir} already holds a run with different settings:\n{lines}\n"
-            "A run folder is never overwritten by another configuration. "
-            "Use a new --tag (a new folder) for the new settings.")
+        raise RunConfigError(f"{run_dir} already holds a run with different settings:\n{lines}\nA run folder is never overwritten "
+                             "by another configuration. Use a new --tag (a new folder) for the new settings.")
     claim_run(run_dir)
     if accepted:                        # the user's decision is recorded before anything else is written
         write_run_card(run_dir, **{ACCEPTED_FIELD: [*(card.get(ACCEPTED_FIELD) or []), *accepted]})
@@ -202,22 +194,21 @@ def check_settings(run_dir: str | Path, settings: dict, ignore=(), accept_code_c
 
 
 def check_code_commit(run_dir: str | Path, card: dict | None = None, accept: str | None = None) -> list[dict]:
-    """Refuse (RunConfigError) to continue a run when a file that can change its rows (provenance
-    ``output_changes``: Python under src/ and scripts/ but not scripts/cluster/, base.yaml, models.yaml, the
-    prompts, the run's experiment file) differs between a commit its run.json records (``git_commit``, each
-    segment's) and the current one; any other change is allowed, and so is one the card records as accepted
-    (provenance.is_accepted). With ``accept`` (the user's reason, ``--accept-code-change``) such a change is returned
-    as new acceptance entries (provenance.acceptance) for the caller to record instead; ``[]`` otherwise. A commit
-    git cannot compare is refused (its files are unknown, so no acceptance covers it); an unknown current commit
-    is refused inside a cluster job (ELM_COMMIT set: git failed there), else allowed."""
+    """Refuse (RunConfigError) to continue a run when a file that can change its rows (provenance ``output_changes``:
+    Python under src/ and scripts/ but not scripts/cluster/, base.yaml, models.yaml, the prompts, the run's experiment
+    file) differs between a commit its run.json records (``git_commit``, each segment's) and the current one; any other
+    change is allowed, and so is one the card records as accepted (provenance.is_accepted). With ``accept`` (the user's
+    reason, ``--accept-code-change``) such a change is returned as new acceptance entries (provenance.acceptance) for the
+    caller to record instead; ``[]`` otherwise. A commit git cannot compare is refused (its files are unknown, so no
+    acceptance covers it); an unknown current commit is refused inside a cluster job (ELM_COMMIT set: git failed there), else
+    allowed."""
     card = (read_run_card(run_dir) if card is None else card) or {}
     info = git_info()
     now = info.get("git_commit")
     if not now:
         if os.environ.get(COMMIT_ENV):
-            raise RunConfigError(f"the code version cannot be read ({info.get('code_warning')}), so {run_ref(run_dir)} "
-                                 "is not written: inside a cluster job a run is written only by a known code version. "
-                                 "Submit the job again.")
+            raise RunConfigError(f"the code version cannot be read ({info.get('code_warning')}), so {run_ref(run_dir)} is not "
+                                 "written: inside a cluster job a run is written only by a known code version. Submit the job again.")
         return []
     recorded = [*(s.get("git_commit") for s in card.get("segments") or []), card.get("git_commit")]   # oldest first
     experiment = (card.get("experiment") or {}).get("file")
@@ -242,9 +233,9 @@ def check_code_commit(run_dir: str | Path, card: dict | None = None, accept: str
 
 
 def claim_run(run_dir: str | Path) -> None:
-    """Hold this process's claim on a run under data/runs/ (common/claims.py: the file
-    data/cache/claims/<ref>.claim.json, released when the process exits); RunClaimedError while another live
-    process holds it. A folder outside data/runs/ (a test folder, a rebuild check) needs none."""
+    """Hold this process's claim on a run under data/runs/ (common/claims.py: the file data/cache/claims/<ref>.claim.json,
+    released when the process exits); RunClaimedError while another live process holds it. A folder outside
+    data/runs/ (a test folder, a rebuild check) needs none."""
     if not is_real_run(run_dir):
         return
     ref = run_ref(run_dir)
@@ -259,12 +250,21 @@ def settings_diff(old: dict, new: dict, ignore=()) -> dict:
     return {k: (old.get(k), new.get(k)) for k in sorted(set(old) | set(new)) if k not in ignore and old.get(k) != new.get(k)}
 
 
+def finished_with_settings(run_dir: str | Path, settings: dict, ignore=(), recorded_as=None) -> bool:
+    """True when the folder holds a complete run with these settings (the same command again: nothing to do), else False;
+    RunConfigError for a complete run with other settings (``ignore``, ``recorded_as``: as in ``check_settings``)."""
+    diff = settings_diff((recorded_as or dict)((read_run_card(run_dir) or {}).get("settings") or {}), settings, ignore)
+    if diff and is_finished(run_dir):
+        raise RunConfigError(f"{run_ref(run_dir)} is a complete run with other settings ({', '.join(diff)}): a finished run "
+                             "is never rewritten; use a new --tag.")
+    return is_finished(run_dir)
+
+
 def write_run_card(run_dir: str | Path, **fields) -> dict:
-    """Create or update ``run.json``. Fields given here replace stored ones;
-    everything else already in the file is kept. ``created`` is set once. The provenance (code
-    commit, versions, GPU) is the current process's; ``segments`` keeps one entry per change of it.
-    A finished run under data/runs/ is refused (``check_not_finished``), and so is a run another live
-    process writes (``claim_run``: this process holds the claim from here on)."""
+    """Create or update ``run.json``. Fields given here replace stored ones; everything else already in the file is
+    kept. ``created`` is set once. The provenance (code commit, versions, GPU) is the current process's; ``segments``
+    keeps one entry per change of it. A finished run under data/runs/ is refused (``check_not_finished``), and so is a
+    run another live process writes (``claim_run``: this process holds the claim from here on)."""
     run_dir = Path(run_dir)
     check_not_finished(run_dir)
     claim_run(run_dir)

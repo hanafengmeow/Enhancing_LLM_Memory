@@ -1,6 +1,7 @@
 """Shared by the offsite tests: a throwaway git repository as the data root (``clone``), run folders in it, and a
 Hugging Face store that keeps its files in a dict (``FakeStore``), so no test reaches the network."""
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -54,6 +55,9 @@ class FakeStore:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(self.files[hf_path])
         return out
+
+    def sha256(self, hf_path, scratch):
+        return hashlib.sha256(self.files[hf_path]).hexdigest()
 
 
 @pytest.fixture()

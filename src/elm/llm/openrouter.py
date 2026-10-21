@@ -29,7 +29,7 @@ from ..common.files import write_json_atomic
 API_BASE = "https://openrouter.ai/api/v1"
 # OpenRouter asks apps to identify themselves with these two headers.
 APP_HEADERS = {
-    "HTTP-Referer": "https://github.com/hana/enhancing-llm-memory",
+    "HTTP-Referer": "https://github.com/hanafengmeow/Enhancing_LLM_Memory",
     "X-Title": "Enhancing LLM Memory",
 }
 RETRY_STATUS = {408, 429, 500, 502, 503, 504}

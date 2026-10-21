@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...common.runs import read_run_card, resolve_run
+from ...common.runs import resolve_run
 from ..label.results import KNOWN, NOTSURE, RECALLED, TIGHT, UNKNOWN, old_column_names, with_new_group_names
 
 STAGE = "analysis"
@@ -16,10 +16,12 @@ STAGE = "analysis"
 # The entries of the plan, in its order. A: what the model holds but cannot say; B: what it writes when it does not
 # know; C: data quality of Step 1; D: recognition (the multiple choice) and the groups; E: the steering vectors (E1-E3
 # are steering results concluded by hand; E4 reads finished vectors runs; E5 reads the shards of a steer run that is
-# still being written, a run of its own: steer_partial.py).
-ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4", "E4", "E5")
+# still being written, a run of its own: steer_partial.py; E6 loads the model and reads its states at the names of
+# its own answers, a run of its own: recall_states/).
+ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4", "E4", "E5", "E6")
 STEER_ENTRIES = ("E5",)                                        # the entries that read a steer run, not a filter run
-FILTER_ENTRIES = tuple(e for e in ENTRIES if e not in STEER_ENTRIES)
+MODEL_ENTRIES = ("E6",)                                        # the entries that load the model (a GPU run of its own)
+FILTER_ENTRIES = tuple(e for e in ENTRIES if e not in STEER_ENTRIES and e not in MODEL_ENTRIES)
 EXAMPLE_ENTRIES = tuple(e for e in ENTRIES if e[0] in "ABD")   # the entries whose raw answers examples.md shows
 EXAMPLES_FILE = "examples.md"
 ALL = "all"            # the bin value of the row over every paper (the last row of a per-bin table); E5: the group of every paper
@@ -34,6 +36,7 @@ def entry_file(entry: str, part: str | None = None) -> str:
 
 POSITIONS = "positions"   # the second table of B4
 SETTINGS, CONTROLS = "settings", "controls"   # E5's tables next to e5.csv (the cells): every finished setting, the controls per layer
+NAMES, AUC, HEADS, BASELINES = "names", "auc", "heads", "baselines"   # E6's tables next to e6.csv (the counts): recall_states/
 # The subsets of E4 (column ``subset``): the known tune papers, and the unknown ones split by consistent_wrong (the same
 # false team chosen in >= 3 orders). A run before 2026-10-18 wrote target / control_same_false_team / control_other.
 E4_SUBSETS = (KNOWN, f"{UNKNOWN}_same_false_team", f"{UNKNOWN}_other")
@@ -66,15 +69,30 @@ COLUMNS = {
            "rank_in_cell", "n_controls_in_cell", "p_cell", "rank_pooled", "n_controls_pooled", "pooled_layers", "p_pooled"),
     "D4": (*PER_BIN, f"n_{KNOWN}", f"{KNOWN}_share", f"n_{KNOWN}_r0", f"n_{KNOWN}_r1", *(f"n_{g}" for g in D4_OTHER_GROUPS),
            f"n_{KNOWN}{TIGHT}", f"{KNOWN}_share{TIGHT}"),
+    "E6": ("n_papers", "n_names", "n_true", "n_made_up", "n_weak", "n_not_in_text", "n_no_token", "n_fallback", "n_retokenised",
+           "n_papers_no_title", "n_layers", "n_heads", "d_model"),
 }
 POSITION_COLUMNS = ("model_position", "true_position", "n_pairs")
 E5_SETTING_COLUMNS = ("group", "metric", "setting_id", "kind", "method", "aggregation", "seed", "layer", "alpha", "strength",
                       "position", "sign", "n", "mean", "effect")
 E5_CONTROL_COLUMNS = ("group", "metric", "position", "strength", "layer", "alpha", "n_controls", "control_mean", "control_sd",
                       "control_min", "control_max", "random_mean", "shuffled_mean")
+# E6 (recall_states/): one row per name of a mixed answer, the probes' AUC per position, layer and feature set, every
+# attention head's AUC, and the three baselines.
+E6_NAME_COLUMNS = ("paper_id", "citation_bin", "group", "name_index", "position", "n_names", "name", "kind", "true_author",
+                   "surname", "surname_count", "first_author_full_name", "char_start", "char_end", "span_kind", "token_start",
+                   "token_end", "n_name_tokens", "before_token", "first_token", "first_token_id", "n_prompt_tokens",
+                   "n_answer_tokens", "title_token_start", "title_token_end", "fallback", "retokenised")
+E6_AUC_COLUMNS = ("read_at", "layer", "feature_set", "n_features", "auc_mean", "auc_sd", "auc_train_mean", "auc_shuffled",
+                  "n_folds", "n_folds_scored")
+E6_HEAD_COLUMNS = ("rank", "read_at", "layer", "head", "auc_mean", "auc_sd", "n_folds_scored", "true_mean", "made_up_mean")
+E6_BASELINE_COLUMNS = ("feature", "n_features", "auc_mean", "auc_sd", "auc_train_mean", "n_folds", "n_folds_scored", "true_mean",
+                       "made_up_mean")
 WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
                    entry_file("B4", POSITIONS): POSITION_COLUMNS, entry_file("E5", SETTINGS): E5_SETTING_COLUMNS,
-                   entry_file("E5", CONTROLS): E5_CONTROL_COLUMNS}
+                   entry_file("E5", CONTROLS): E5_CONTROL_COLUMNS, entry_file("E6", NAMES): E6_NAME_COLUMNS,
+                   entry_file("E6", AUC): E6_AUC_COLUMNS, entry_file("E6", HEADS): E6_HEAD_COLUMNS,
+                   entry_file("E6", BASELINES): E6_BASELINE_COLUMNS}
 
 
 def load_entry(run: str | Path, entry: str, part: str | None = None) -> pd.DataFrame | None:
@@ -90,8 +108,3 @@ def load_entry(run: str | Path, entry: str, part: str | None = None) -> pd.DataF
         old = old_column_names(E4_SUBSETS)
         df["subset"] = df["subset"].map(lambda v: old.get(v, v))
     return df
-
-
-def load_skipped(run: str | Path) -> dict[str, str]:
-    """``{entry: why it was skipped}`` of an analysis run (run.json -> skipped)."""
-    return dict((read_run_card(resolve_run(run)) or {}).get("skipped") or {})

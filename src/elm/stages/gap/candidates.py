@@ -23,14 +23,14 @@ from pathlib import Path
 from tqdm import tqdm
 
 from ...authorship.names import FORMAT, LIST_CAP
-from ...authorship.questions.open import PROMPT_FILE, open_messages
+from ...authorship.questions.open import PROMPT_FILE
 from ...common import runs
 from ...common.config import ConfigError, load_config, prompt_path
 from ...common.files import iter_jsonl_resume, jsonl_line, sha256_file
 from ...common.shards import SHARD_FIELD, shard_card
-from ...llm.chat import render_chat
 from ...llm.loading import IDENTITY_KEYS, model_identity
 from ...llm.scoring import candidate_logprobs
+from ..filter.results import open_prompt
 from ..prepare.results import candidates_file, papers_file
 from .report import summarize_candidates
 from .results import CANDIDATE_LOGP_FILE, CANDIDATES_MODE, STAGE, candidate_texts
@@ -100,7 +100,7 @@ def candidate_row(paper_id: str, kind: str, index: int, text: str, score, n_scor
 def score_paper(model, tokenizer, paper: dict, cand_row: dict, own_first_name: str | None,
                 batch_size: int) -> list[dict]:
     """Every candidate of one paper scored under its open-question prompt (one cached prompt pass)."""
-    prompt = render_chat(tokenizer, open_messages(paper["title"], paper["year"]))
+    prompt = open_prompt(tokenizer, paper["title"], paper["year"])
     texts = candidate_texts(cand_row, own_first_name)
     scores = candidate_logprobs(model, tokenizer, prompt, [t for _, _, t, _ in texts], batch_size=batch_size)
     return [candidate_row(paper["paper_id"], kind, index, text, s, n) for (kind, index, text, n), s in zip(texts, scores)]

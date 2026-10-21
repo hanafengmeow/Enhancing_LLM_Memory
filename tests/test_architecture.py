@@ -55,12 +55,17 @@ BIG_FOLDERS_ALLOWED: dict[str, str] = {
                               "mixing two; the 11th, assemble.py, is the CPU part after the model, which also runs as a job of "
                               "its own (2026-10-15: the checks left the GPU job); selection.py (which build papers) and "
                               "reuse.py (another run's differences) left pipeline.py with the paper combinations (2026-10-18)",
-    "tests/stages/vectors": "mirrors src/elm/stages/vectors file for file",
-    "tests/common": "mirrors src/elm/common file for file; the 11th, test_runs_code_commit.py, is the code-commit check of "
-                    "runs.py (continuation across commits, --accept-code-change), split from test_runs.py by job (2026-10-15)",
+    "tests/stages/vectors": "mirrors src/elm/stages/vectors file for file (11 modules), plus conftest.py and pipeline.py's "
+                            "tests split by job: test_pipeline_resume.py (continuing a run) and test_pipeline_selection.py "
+                            "(which build papers) next to test_pipeline.py; 14 files (2026-10-18)",
+    "tests/common": "mirrors src/elm/common file for file (11 modules, test_shard_merge.py since 2026-10-18, test_prereg.py "
+                    "since 2026-10-21), plus conftest.py and test_runs_code_commit.py, the code-commit check of runs.py "
+                    "(continuation across commits, --accept-code-change), split from test_runs.py by job (2026-10-15); 13 files",
     "src/elm/common": "one file per job (claims, config, files, index, polite_http, provenance, runs, upstream, shards); the "
                       "11th, shard_merge.py, split from shards.py when the merge of shard folders began to stream (2026-10-18): "
-                      "naming and taking a shard is one job, merging the folders another",
+                      "naming and taking a shard is one job, merging the folders another; the 12th, prereg.py, the "
+                      "pre-registration file the steer and the evaluate stage both read (2026-10-21: a step never imports a "
+                      "later stage)",
 }
 FORBIDDEN_NAMES = {"utils.py", "helpers.py", "misc.py", "common2.py"}
 NUMBERED = re.compile(r"(^\d)|(step\d)", re.IGNORECASE)

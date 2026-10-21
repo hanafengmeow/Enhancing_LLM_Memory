@@ -3,6 +3,7 @@
 import pandas as pd
 import pytest
 
+from elm.common.config import ConfigError
 from elm.common.files import sha256_file
 from elm.common.runs import UpstreamError
 from elm.stages.split import results
@@ -76,6 +77,13 @@ def test_require_split_checks_the_split_and_its_source_run(capsys):
     assert "smoke test: continuing" in capsys.readouterr().out
     with pytest.raises(UpstreamError, match="scripts/split/make.py --name v0"):
         results.require_split("v0")                                       # splits are never made on the fly
+
+
+def test_a_run_that_names_no_split_is_refused():
+    """No stage has a default split (the old default v2 never existed): no name is a ConfigError naming the two ways."""
+    for name in (None, ""):
+        with pytest.raises(ConfigError, match="no split named: give split: in the experiment file or --split-tag"):
+            results.require_split(name, "qwen3-32b")
 
 
 def test_papers_of_selects_parts_and_groups_in_paper_order():

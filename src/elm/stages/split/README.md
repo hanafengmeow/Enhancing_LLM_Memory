@@ -6,7 +6,8 @@ Chooses, once, the papers every later stage uses, and writes them to `data/split
 is **frozen** once a run has used it; new settings get a new name (data.md). Only
 `scripts/split/make.py` creates splits. Two ways to make one:
 
-**From a label run** (`--label-run label/<run id>`, plan v3): the labelled papers of every group that
+**From a label run** (`--label-run label/<run id>`; docs/experiment_design.md step 3, the way splits v2-pilot and v3
+were made): the labelled papers of every group that
 `split.group_fractions` lists, in the citation bins of `split.label_bins` (`all`). The groups come from the label column
 `--group-column` names: `group` (the plain rule, the default) or `group_tight` (the tightened rule, a = 4
 and p_true >= 0.5: plan_v3.md 1.4 and 9b, when the floor check failed and the other two checks passed); the
@@ -123,10 +124,10 @@ which column holds the part.
 ## How to run
 
 ```bash
-.venv/bin/python scripts/split/make.py --name v2 --label-run label/<run id> [--group-column group_tight] [--allow-failed-checks] [--allow-failed-floor-check]   # plan v3
+.venv/bin/python scripts/split/make.py --name v3 --label-run label/<run id> [--group-column group_tight] [--allow-failed-checks] [--allow-failed-floor-check]   # docs/experiment_design.md step 3 (split v3: docs/runs/full_design.md 3)
 .venv/bin/python scripts/split/make.py --name v1b                                # the v1 way, from base.yaml -> split
 ```
 
 It refuses to overwrite an existing split. No other stage makes a split: the later stages choose
-one with `--split-tag NAME` (default `v2`) or `split:` in an experiment file, and stop if it does not
-exist or if its source run was made with another model.
+one with `--split-tag NAME` or `split:` in an experiment file (no default: a run that names no split is refused), and
+stop if it does not exist or if its source run was made with another model.

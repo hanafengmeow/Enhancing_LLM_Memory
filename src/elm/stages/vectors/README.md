@@ -19,6 +19,9 @@ norm recorded, so the steer stage's alpha means the same push for every vector a
 | `c1` = CAA | methods/mc_contrast.py | 12: for each of the paper's 3 false lists (below), the 2-option question (`config/prompts/mc_2option.txt`, both options "initial. surname" via `names.format_list`) with the letter written: (true=A, "A"), (true=A, "B"), (true=B, "B"), (true=B, "A") | the letter (last token), every layer | per false list (t1 - t2) + (t3 - t4); the paper's difference = the mean over its false lists = `2 * (pos - neg)` |
 | `c2` = open answer | methods/open_answer.py | 4: the open question + a list in the shared format + the end-of-turn token; the true list and the same 3 false teams | every token of the list that ends with `;` (a name ending with a period gives one `.;` token) and the end token, averaged | `pos - neg` = true text minus the mean of the 3 false texts |
 
+The current design (docs/experiment_design.md step 4) builds `c1` only; `c2` is **not in the current design; the
+code stays** (tested; a vectors run of method `c2` goes to `data/runs/vectors/open_answer/`).
+
 **One GPU pass for several combinations** (`reuse.py`, `diffs_run:` / `--diffs-run`): the run of the largest
 combination computes every build paper's difference on the GPU; a run of a smaller one names it as `diffs_run` and
 reads its rows (in its own build papers' order), its false lists, its typical norm and its model identity, with no
@@ -61,7 +64,8 @@ build text (the build papers in the vectors and every source, the dev pool's tun
 Aggregations (`aggregation.py`, plan v3 section 6.2; float32 accumulation over bf16 differences):
 `mean`; `wmean` (weight `exp(margin_all / tau)` from the label run, tau the first of `vectors.wmean_taus`
 keeping the effective number of papers at or above `vectors.wmean_min_share` of them, half; a paper without a
-margin gets the median);
+margin gets the median; when no tau keeps that share the run is refused with the share each tau keeps,
+`aggregation.WmeanTauError`, never the largest tau taken silently (2026-10-21; the finished runs' tau 8 kept 57%));
 `median` (per coordinate, the true median for even counts); `pca` (centred: unit-normalised differences,
 their mean subtracted, first principal component, sign aligned with the mean -- the axis along which the
 papers' differences differ most after removing their shared mean; it answers whether one dominant axis exists
@@ -90,7 +94,7 @@ vector: cosine 0 (`after`).
 
 | Input | What |
 |---|---|
-| `data/splits/<name>/split.csv` (`--split-tag`, default `v2`) | A split from a label run: the `build` papers of the `known` group (vectors; with `papers.group_column: group_tight` only those that are `known` in the label run's `group_tight` column, in the bins `papers.bins`, `all` or a list of `prepare.bins`; an unknown bin, a column the label run lacks and an empty selection are refused before the model loads), every `build` paper of every group and bin (the pool of false lists with `negatives: build_pool`: it never shrinks with the selection, so every false list keeps its bin match) and every `build` + `tune` paper (its fallback pool), every `known` `tune` paper and a sample of the `unknown` ones (states; always the split's own `group`; a split before 2026-10-18 names them `target` and `control`, read as today's names by `papers_of`), every `tune` and `test` paper (the leakage share), through `stages/split/results.py` (`papers_of`). |
+| `data/splits/<name>/split.csv` (`--split-tag` or `split:`, no default: refused without one) | A split from a label run: the `build` papers of the `known` group (vectors; with `papers.group_column: group_tight` only those that are `known` in the label run's `group_tight` column, in the bins `papers.bins`, `all` or a list of `prepare.bins`; an unknown bin, a column the label run lacks and an empty selection are refused before the model loads), every `build` paper of every group and bin (the pool of false lists with `negatives: build_pool`: it never shrinks with the selection, so every false list keeps its bin match) and every `build` + `tune` paper (its fallback pool), every `known` `tune` paper and a sample of the `unknown` ones (states; always the split's own `group`; a split before 2026-10-18 names them `target` and `control`, read as today's names by `papers_of`), every `tune` and `test` paper (the leakage share), through `stages/split/results.py` (`papers_of`). |
 | `data/runs/label/<run id>/paper_labels.csv` (the split card's label run; `label_run:` / `--label-run` may name it, and another label run is refused) | `margin_all` (the wmean weights), `mc_team_outcome` (the strong subset of the checks) and, with `papers.group_column: group_tight`, the `group_tight` column (which known build papers are kept), through `stages/label/results.py`. |
 | `data/prepared/mc_team.jsonl` | The true list and the 3 team-kind false lists of every paper (options already in the shared format), through `stages/prepare/results.py`: the tune papers' states always, the build texts only with `negatives: measure_items`. A tune paper without an item is skipped and counted. |
 | `data/prepared/papers_9108.csv` | Titles, years, authors (the true lists and the build pool), fields and bins. |
@@ -160,13 +164,17 @@ the model is loaded).
 
 ## How to run
 
-GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test first, on Qwen3-32B with its own tag:
+GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). The full design's three paper combinations
+(docs/experiment_design.md step 4) are one experiment file each; the commands on the cluster and their checks are in
+docs/runs/full_design.md sections 4 and 4b. Smoke test first, on Qwen3-32B with its own tag:
 
 ```bash
-python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml --limit 5 --tag smoke-caa
-python scripts/vectors/build.py --exp config/experiments/vectors_v3_caa.yaml                       # c1 -> vectors/caa/
-python scripts/vectors/build.py --exp config/experiments/vectors_v3_open_answer.yaml               # c2 -> vectors/open_answer/
-python scripts/vectors/build.py --exp config/experiments/vectors_v3_pilot_b.yaml                   # the pilot's source b: the known papers of group_tight, all bins
+python scripts/vectors/build.py --exp config/experiments/vectors_full_knr.yaml --limit 5 --tag smoke-knr
+python scripts/vectors/build.py --exp config/experiments/vectors_full_knr.yaml     # known + notsure + recalled: the differences on the GPU, once
+python scripts/vectors/build.py --exp config/experiments/vectors_full_kn.yaml      # known + notsure: the knr run's differences (diffs_run), no model
+python scripts/vectors/build.py --exp config/experiments/vectors_full_k.yaml       # known: the same
+python scripts/vectors/build.py --exp config/experiments/vectors_full2_knr.yaml    # the second build (wmean taus up to 16) from the same differences, no model; _kn, _k likewise
+python scripts/vectors/build.py --exp config/experiments/vectors_v3_pilot_b.yaml   # the closed pilot's source b: the known papers of group_tight, all bins
 ```
 
 The steering pilot's five sources (`vectors_v3_pilot_a.yaml` every known paper of `group`, `_b` every known paper of

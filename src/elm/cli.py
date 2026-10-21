@@ -42,7 +42,7 @@ def add_gpu_options(ap: argparse.ArgumentParser, tag_help: str, split: bool = Tr
     ap.add_argument("--tag", default=None, help=f"run name; the folder is <today>_<model>_<tag> ({tag_help})")
     ap.add_argument("--run-dir", default=None, help="continue this existing run folder")
     if split:
-        ap.add_argument("--split-tag", default=None, help="which split to use: data/splits/<name>/ (the v3 experiment files name v2)")
+        ap.add_argument("--split-tag", default=None, help="which split to use: data/splits/<name>/ (no default: --split-tag or split: in the experiment file, e.g. v3)")
     ap.add_argument("--limit", type=int, default=None, help="smoke test: only the first N papers of each split group")
 
 

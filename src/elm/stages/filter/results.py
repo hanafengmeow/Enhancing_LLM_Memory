@@ -2,7 +2,8 @@
 loaders (paper groups, the model's open answers; for a measure run of plan v3: the open rows with
 the metric panel, the multiple-choice rows per kind and order, the model's own first names). The
 multiple-choice kinds (team, team_b, coauthor) are named by the prepare stage that builds their items
-(stages/prepare/results.py KIND_TEAM, KIND_TEAM_B, KIND_COAUTHOR)."""
+(stages/prepare/results.py KIND_TEAM, KIND_TEAM_B, KIND_COAUTHOR). Also the open question exactly as
+Step 1 asks it (``open_prompt``), which every later stage that asks it again uses, so its prompt is Step 1's."""
 
 from __future__ import annotations
 
@@ -10,9 +11,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from ...authorship.questions.open import open_messages
 from ...common import config
 from ...common.files import read_jsonl
 from ...common.runs import UpstreamError, read_run_card, resolve_run
+from ...llm.chat import render_chat
 from ..prepare.results import KIND_TEAM
 
 STAGE = "filter"
@@ -61,6 +64,15 @@ WRITTEN_COLUMNS = {MC_FILE: MC_KEYS, OPEN_FILE: OPEN_KEYS, GROUPS_FILE: GROUP_CO
                    BINS_FILE: BIN_COLUMNS, COMPARISON_FILE: COMPARISON_COLUMNS,
                    f"{OPEN_FILE} ({MEASURE_MODE})": MEASURE_OPEN_KEYS, f"{MC_FILE} ({MEASURE_MODE})": MEASURE_MC_KEYS,
                    NOISE_FILE: NOISE_KEYS, f"{BINS_FILE} ({MEASURE_MODE})": MEASURE_BIN_COLUMNS}
+
+
+def open_prompt(tokenizer, title: str, year) -> str:
+    """The open question of one paper (authorship/questions/open.open_messages) in the model's chat template
+    (llm/chat.render_chat, thinking as in models.yaml), ending where the answer begins: the one prompt of Step 1's
+    answers, the gap candidates, the vectors' typical norm and open-answer texts, the steered answers and E6. Here
+    because llm/ and authorship/ may not import each other, and every stage that asks the question again comes after
+    Step 1. Example: ``open_prompt(tok, "Attention Is All You Need", 2017)``."""
+    return render_chat(tokenizer, open_messages(title, year))
 
 
 def cache_dir() -> Path:

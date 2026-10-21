@@ -2,8 +2,9 @@
 ``<date>_<model>_<tag>/`` through a ``MergeSpec`` the stage builds (common knows no stage): it refuses unless all N shards
 exist, are complete, agree on every setting except ``shard`` (the model identity is a setting), on the model, the
 upstream runs, the experiment file and the code commit (a differing commit only when no file that can change the rows
-differs, provenance.output_changes, the rule of runs.check_code_commit), and together hold every expected paper exactly
-once; then it writes each row file as the shards' lines in the order of the stage's paper list (the lines verbatim: the
+differs, provenance.output_changes, the rule of runs.check_code_commit), together hold every expected paper exactly
+once, and (when the stage computes it, ``MergeSpec.expected_rows``) each shard's file holds exactly the rows its
+settings and its share of the papers give; then it writes each row file as the shards' lines in the order of the stage's paper list (the lines verbatim: the
 merged file equals an unsharded run's except where a row names the batch it came from, ``batch_id``), copies the
 shard-independent files (identical in every shard), writes run.json with ``shards: [refs]`` (SHARDS_FIELD) and the
 expected counts summed, and rebuilds the summaries and README through the stage's own report, which sets the status
@@ -48,21 +49,29 @@ class MergeSpec:
     copied_files: tuple[str, ...] = ()            # files identical in every shard, copied from shard 1
     rewritten_fields: tuple[str, ...] = ()        # run-card fields the report writes again (not copied)
     paper_id: Callable[[str, dict], str] = lambda file, row: row["paper_id"]
+    # (file, shard k) -> the rows shard k's file must hold, computed by the stage from the run's settings and the
+    # shard's share of the papers (a steer shard: settings + baseline, times its papers); None: not counted. A shard's
+    # card records no such count, so the check needs no card field and reads shards written by older code.
+    expected_rows: Callable[[str, int], int | None] | None = None
 
 
-def check_shards(dirs: list[Path], n: int) -> list[dict]:
+def check_shards(dirs: list[Path], n: int, require_complete: bool = True) -> list[dict]:
     """The run cards of the N shard folders after the checks of the module docstring (ShardMergeError names the
-    first failing shard and why)."""
+    first failing shard and why). ``require_complete`` False: shards still being written (analysis E5 reads the
+    settings every shard has finished): each must have started (a run.json), be shard K of N and have the settings of
+    shard 1 but the shard; its status, the other card fields and its commits are not checked (a run being written
+    may continue across a code change its card records as accepted)."""
     if n < 2:
         raise ShardMergeError(f"a merge needs at least 2 shards, got {n}")
     cards = []
     for k, d in enumerate(dirs, 1):
         card = read_run_card(d)
         if card is None:
-            raise ShardMergeError(f"shard {k} of {n} is missing: no run folder {d}")
+            raise ShardMergeError(f"shard {k} of {n} is missing: no run folder {d}" if require_complete
+                                  else f"shard {k} of {n} has not started (no run.json in {d})")
         if shard_of_card(card) != (k, n):
             raise ShardMergeError(f"{run_ref(d)} is not shard {k} of {n} (its run.json says {card.get(SHARD_FIELD)!r})")
-        if card.get("status") != COMPLETE:
+        if require_complete and card.get("status") != COMPLETE:
             raise ShardMergeError(f"shard {k} of {n} ({run_ref(d)}) is not complete (status {card.get('status')!r}): "
                                   "wait for it, or continue it with the same command")
         cards.append(card)
@@ -73,10 +82,11 @@ def check_shards(dirs: list[Path], n: int) -> list[dict]:
             lines = "\n".join(f"  {key}: shard 1 has {a!r}, shard {k} has {b!r}" for key, (a, b) in diff.items())
             raise ShardMergeError(f"shard {k} of {n} was run with other settings than shard 1 (shards are merged only "
                                   f"when every setting but the shard agrees):\n{lines}")
-        for key in ("model", "upstream_runs", "experiment", "step"):
+        for key in ("model", "upstream_runs", "experiment", "step") if require_complete else ():
             if first.get(key) != card.get(key):
                 raise ShardMergeError(f"shard {k} of {n} differs from shard 1 in {key}: {first.get(key)!r} vs {card.get(key)!r}")
-    check_commits(cards)
+    if require_complete:
+        check_commits(cards)
     return cards
 
 
@@ -144,19 +154,22 @@ def _keyed(spec: MergeSpec, name: str, k: int, d: Path):
 
 
 def check_file(spec: MergeSpec, name: str, dirs: list[Path]) -> bool:
-    """A paper in two shards, or a paper set other than ``spec.expected_papers[name]``, is refused. Returns whether
-    every shard's rows already come in the order of ``spec.order_key`` (as a run appends them), so ``write_merged``
-    can stream them; read once, holding only the paper ids."""
-    by_shard, in_order = [], True
+    """A paper in two shards, a paper set other than ``spec.expected_papers[name]``, or a shard whose rows are not
+    the ``spec.expected_rows`` of its file (a shard marked complete with a setting missing or a row twice) is
+    refused. Returns whether every shard's rows already come in the order of ``spec.order_key`` (as a run appends
+    them), so ``write_merged`` can stream them; read once, holding only the paper ids and the counts."""
+    by_shard, counts, in_order = [], [], True
     for d in dirs:
-        papers, last = set(), None
+        papers, last, n = set(), None, 0
         for line in (_lines(d / name) if _has(d, name) else ()):
             row = json.loads(line)
             papers.add(spec.paper_id(name, row))
             key = spec.order_key(name, row)
             in_order = in_order and (last is None or key >= last)
             last = key
+            n += 1
         by_shard.append(papers)
+        counts.append(n)
     for k, papers in enumerate(by_shard, 1):
         for j, others in enumerate(by_shard[k:], k + 1):
             both = papers & others
@@ -170,6 +183,13 @@ def check_file(spec: MergeSpec, name: str, dirs: list[Path]) -> bool:
             raise ShardMergeError(f"{name}: the shards do not hold exactly the expected papers: {len(missing)} missing"
                                   f"{' (e.g. ' + missing[0] + ')' if missing else ''}, {len(extra)} unexpected"
                                   f"{' (e.g. ' + extra[0] + ')' if extra else ''}")
+    if spec.expected_rows is not None:
+        for k, n in enumerate(counts, 1):
+            want = spec.expected_rows(name, k)
+            if want is not None and n != want:
+                raise ShardMergeError(f"{name}: shard {k} of {len(dirs)} holds {n} rows, {want} expected from the run's settings "
+                                      f"and its share of the papers: the shard is not sound although its card says complete "
+                                      f"(a setting missing, or a row twice); look at its rows before merging")
     return in_order
 
 

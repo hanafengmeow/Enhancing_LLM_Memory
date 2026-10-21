@@ -48,6 +48,20 @@ def test_bootstrap_interval_of_a_constant_share_is_that_share():
     assert np.isnan(low) and np.isnan(high)
 
 
+def test_bootstrap_interval_is_the_one_drawn_before_the_shared_helper():
+    """E4's interval through authorship/metrics/nonparametric equals its former code (one draw of all resamples,
+    np.percentile at 2.5 and 97.5) bit for bit, and leaves the generator where that code left it, so the finished E4
+    run of 2026-10-17 (n_bootstrap 2000, subsets up to 566 papers) rebuilds the same."""
+    rng = np.random.default_rng(5)
+    for n in (1, 3, 94, 566, 1200):
+        positive = rng.random(n) < rng.random()
+        old, new = np.random.default_rng(n), np.random.default_rng(n)
+        shares = positive[old.integers(0, n, size=(2000, n))].mean(axis=1)
+        expected = (float(np.percentile(shares, 2.5)), float(np.percentile(shares, 97.5)))
+        assert vector_states.bootstrap_interval(positive, 2000, new) == expected
+        assert old.integers(0, 10**9) == new.integers(0, 10**9)
+
+
 def test_e4_a_what_i_pick_direction_puts_the_consistent_wrong_unknown_below_half(toy_inputs, tmp_path):
     """The toy known papers p_near and p_refuse contrast along +e0; the toy unknown paper p_dflt1 (a = 1, the same false
     team chosen in 3 orders: consistent_wrong) along -e0, as a "what I pick" direction predicts. The states file holds

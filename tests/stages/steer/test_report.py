@@ -15,7 +15,7 @@ from elm.common.config import ConfigError
 from elm.stages.steer import report
 from elm.stages.steer.results import (ANSWERS, BASELINE, CUT_OFF_COLUMNS, CUT_OFF_FILE, FIRST_NAME, FIRST_NAMES_FILE,
                                       GROUP_SUMMARY_COLUMNS, KEPT_FILE, SCORE, SIGN_COLUMNS, SUMMARY_COLUMNS, effects_by_group,
-                                      load_cut_offs, load_sign_table, load_summary, load_summary_by_group)
+                                      load_cut_offs, load_summary, load_summary_by_group, sign_file)
 from elm.stages.steer.settings import Setting, baseline_dict
 from elm.stages.steer.shards import ScoreStore
 
@@ -82,7 +82,7 @@ def test_summarize_writes_every_file(tmp_dir):
     by_group = load_summary_by_group(tmp_dir, SCORE)
     assert tuple(by_group.columns) == GROUP_SUMMARY_COLUMNS and set(by_group["group"]) == {"known", "recalled", "unknown"}
     assert len(by_group) == 3 * len(GRID) * 2 and (by_group["n"] == 1).all()
-    assert load_sign_table(tmp_dir, SCORE)["setting_id"].tolist() == [V.setting_id] * 2
+    assert pd.read_csv(tmp_dir / sign_file(SCORE))["setting_id"].tolist() == [V.setting_id] * 2
     assert json.loads((tmp_dir / KEPT_FILE).read_text())["settings"][0]["setting_id"] == V.setting_id
     assert kept["bar"] == {"c1": pytest.approx(0.5), "c2": pytest.approx(0.5)} and not (tmp_dir / CUT_OFF_FILE).exists()
     card = runs.read_run_card(tmp_dir)

@@ -159,7 +159,7 @@ evaluate:                          # Step 4 (plan v3 step 9), CPU
   n_null_teams: 10                 # null teams per paper for the chance-corrected M (same field and bin)
   ci_level: 0.95                   # the level of every bootstrap interval (two-sided percentile: 2.5% and 97.5% at 0.95)
   # The metrics tested are the answer panel plus m_chance (stages/evaluate/results.py METRIC_COLUMNS). An
-  # experiment's grid may override each key above; the proxy rule is written in evaluate_v3_proxy.yaml only.
+  # experiment's grid may override each key above; the proxy rule is written in the experiment file's grid.proxy only.
 
 analysis:                          # a side stage, not a step: tables of finished runs (docs/discussions/analysis/README.md); every key checked
   n_examples: 3                    # papers whose raw answers examples.md shows per entry (evenly spaced through the entry's matching papers)

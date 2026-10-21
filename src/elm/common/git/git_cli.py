@@ -16,6 +16,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from ..claims import pid_alive
+
 REMOTE, BRANCH = "origin", "main"
 LOCK_NAME = "elm-publish.lock"               # a folder in .git/: mkdir is atomic, also on NFS
 LOCK_OWNER = "owner"                         # the file inside it: "<pid> <host>" of the process that holds it
@@ -58,17 +60,6 @@ def lock_owner(lock: Path) -> tuple[int, str] | None:
         return None
 
 
-def process_alive(pid: int) -> bool:
-    """Whether a process with this pid runs on this host (signal 0; one of another user counts as alive)."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
 def release_lock(lock: Path) -> None:
     with contextlib.suppress(OSError):
         (lock / LOCK_OWNER).unlink()
@@ -79,7 +70,7 @@ def release_lock(lock: Path) -> None:
 @contextlib.contextmanager
 def repo_lock(repo: str | Path, wait_s: float = LOCK_WAIT_S, stale_s: float = LOCK_STALE_S,
               step_s: float = LOCK_STEP_S, sleep: Callable[[float], None] = time.sleep,
-              alive: Callable[[int], bool] = process_alive):
+              alive: Callable[[int], bool | None] = pid_alive):
     """Hold .git/elm-publish.lock while the block runs, with this process's pid and host written inside it.
     Another holder: its lock is taken over at once when it was taken on this host by a process that no longer
     runs (a publish killed by the node or by Slurm; SIGKILL leaves the folder behind); a holder on another host
@@ -98,7 +89,7 @@ def repo_lock(repo: str | Path, wait_s: float = LOCK_WAIT_S, stale_s: float = LO
                 age = time.time() - lock.stat().st_mtime
             except FileNotFoundError:
                 continue                                         # released in the meantime
-            dead_here = owner is not None and owner[1] == host and not alive(owner[0])
+            dead_here = owner is not None and owner[1] == host and alive(owner[0]) is False   # None: cannot tell, wait
             if dead_here or age >= stale_s:
                 release_lock(lock)
                 continue

@@ -14,7 +14,7 @@ from elm.common.runs import UpstreamError
 from elm.stages.evaluate import proxy
 from elm.stages.evaluate.results import PROXY_COLUMNS, PROXY_DELTAS, PROXY_RULE_KEYS
 
-RULE = {"k_top": 4, "k_top_delta": 2, "min_correlation": 0.5, "delta": "d_info"}     # evaluate_v3_proxy.yaml's rule
+RULE = {"k_top": 4, "k_top_delta": 2, "min_correlation": 0.5, "delta": "d_info"}     # the rule fixed on 2026-10-14 (plan v3's proxy check; its config was removed on 2026-10-21)
 
 SETTINGS = [f"s{i}" for i in range(8)]                    # s0 the best by S2 ... s7 the worst (by effect and by z)
 BANDS = ["top", "top", "middle", "middle", "bottom", "bottom", "control", "control"]

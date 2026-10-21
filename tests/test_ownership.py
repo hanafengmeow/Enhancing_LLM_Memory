@@ -65,7 +65,7 @@ OWNED_ONCE = {
     r"^def (rank_among_controls|own_controls)\(": {"stages/steer/results.py"},
     r"^SHUFFLED_AGGREGATION\s*=": {"stages/vectors/results.py"},
     r"^def split_sha256_of\(": {"common/upstream.py"},
-    r"^def load_prereg\(": {"stages/evaluate/results.py"},
+    r"^def (load_prereg|prereg_path|setting_id_of)\(": {"common/prereg.py"},          # read by steer and evaluate
     r'endswith\(b"\\n"\)': {"common/files.py"},                                          # the torn-tail reader
     r"json\.dumps\(nan_to_none\(": {"common/files.py"},                                    # files.jsonl_line
     r'"(started|partial|complete)"': {"common/runs.py"},                                     # runs.STARTED / PARTIAL / COMPLETE
@@ -83,7 +83,19 @@ OWNED_ONCE = {
     # common/shards.py; a stage names its shard through shard_tag / take_shard / shard_card and merges through merge_shards.
     r"\.shard\{|\\\.shard\(|^def (parse_shard|shard_tag|take_shard|shard_card|shard_of_card|plain_name)\(": {"common/shards.py"},
     r"^def (merge_shards|write_merged|check_file)\(": {"common/shard_merge.py"},   # the merge of shard folders (2026-10-18)
-    r"\bROOT\s*/": {"common/config.py", "common/runs.py", "common/provenance.py", "stages/evaluate/results.py",
+    # The structure review of 2026-10-21 (each written twice or more; code.md "Reuse"):
+    r"render_chat\([\w.]+, open_messages\(|^def open_prompt\(": {"stages/filter/results.py"},   # the open-question prompt
+    r"is a complete run with other settings|^def finished_with_settings\(": {"common/runs.py"},   # the same command again
+    r"^def (pid_alive|process_alive)\(": {"common/claims.py"},                          # is a pid alive on this host
+    r"^def (average_ranks|resamples|quantile_interval|two_sided)\(": {"authorship/metrics/nonparametric.py"},
+    r"np\.(quantile|percentile)\(|rng\.integers\(0, \w+, size=\(": {"authorship/metrics/nonparametric.py"},  # the bootstrap
+    r"^def _num\(\w+\)|^def float_or_nan\(": {"common/files.py"},                       # a stored value read as a float
+    r"torch\.save\(": {"common/files.py"},                                              # files.save_tensor_atomic
+    r"^def check_shards\(|shard_of_card\(card\) != \(k, n\)": {"common/shard_merge.py"},   # the shard-card checks
+    # The margins' inputs from the lists by index (margins.split_candidate_logps); the gap report reads whole rows its
+    # own way (n_lists counts every list), kept so the gap run's bin table rebuilds the same.
+    r"i > (TRUE_CANDIDATE|true_index)": {"authorship/metrics/margins.py", "stages/gap/report.py"},
+    r"\bROOT\s*/": {"common/config.py", "common/runs.py", "common/provenance.py", "common/prereg.py",
                     "llm/openrouter.py", "stages/prepare/fetch/collaborators_s2.py"},
 }
 
