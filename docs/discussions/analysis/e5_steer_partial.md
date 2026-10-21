@@ -97,4 +97,22 @@ So the clean 2x and 16x gaps of layer 24 appear at neither 20 nor 28; what the t
 control). Over the 72 cells 53 of 288 above all controls (chance 48).
 
 The first submission of the steer run ended at 13:03-13:07 on 2026-10-19 (622-655 settings a shard; layer 28 not
-complete); the second submission is queued (docs/runs/gpu_log.md). Next look: the H200 run's layer 26 (`steer-partial-full2_knr_h200-L26`).
+complete); the A100 run then stopped by choice at its 12 layers (docs/runs/gpu_log.md).
+
+### Look 12: 2026-10-21 08:26 EDT, the H200 run, 10 cells (layer 26; layer 22 at 1x-6x)
+Run: analysis/2026-10-21_qwen3-32b_steer-partial-full2_knr_h200-L26, reading steer/2026-10-19_qwen3-32b_full2_knr_h200
+(the 52 layers the A100 run left, its own unpushed baseline on the H200: known M 0.076 per paper, A100 0.078), 98
+settings finished in all 4 shards. Each cell is judged against its own 5 controls (no pooling: user, 2026-10-19).
+Layer 26, the neighbour of 24 the A100 run did not reach: not layer 24's effect. Known M: the vectors +0.007 to
++0.048 per paper at 1x-8x, but the random directions as much (control mean +0.011 at 1x to +0.035 at 4x, max
++0.050); at 2x, where layer 24 was clearest, vectors +0.012 to +0.021 against controls +0.020 (max +0.028). Above
+all 5 controls: median and wmean at 1x (+0.023, +0.018; controls at most +0.016) and pca at 16x (+0.028; at most
++0.014), 3 of 24. Names written: at 6x-8x the vectors write fewer (-0.10 to -0.20 per paper, pca -0.04 to +0.03)
+while the controls write more (+0.08); at 16x every push writes 1.0 to 1.6 more names. Recalled papers (54) lose
+true authors from 2x, and the vectors more than their controls (2x: -0.04 to -0.11 per paper, controls -0.004).
+Layer 22 (8x and 16x not finished): known M vectors 0 to +0.019, controls +0.005 to +0.011 (max +0.012); the mean
+vector above all controls at 1x, 4x and 6x (+0.012, +0.016, +0.019), wmean at 4x, median at 6x: 5 of 16, a gap of
+at most +0.007 over the best control; nothing at 2x; recalled papers barely move.
+So 26 joins 20 and 28: layer 24's 2x gap does not appear next to it (on another card, so not a direct comparison;
+layer 24 is not run on the H200). Over these 10 cells 8 of 40 vectors above all controls (chance about 7).
+Next look: when layer 22's 8x and 16x and layer 60 are finished in all 4 shards.
