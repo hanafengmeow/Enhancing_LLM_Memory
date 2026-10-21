@@ -1,0 +1,179 @@
+{
+  "run_id": "2026-10-21_qwen3-32b_steer-partial-full2_knr_h200-L26",
+  "created": "2026-10-21T08:25:58",
+  "date": "2026-10-21",
+  "step": "analysis",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "analysis",
+    "steer_run": "steer/2026-10-19_qwen3-32b_full2_knr_h200",
+    "shards": 4,
+    "entries": [
+      "E5"
+    ],
+    "metrics": [
+      "info",
+      "m",
+      "h",
+      "n_names"
+    ],
+    "pool_layers": 0
+  },
+  "upstream_runs": [
+    "steer/2026-10-19_qwen3-32b_full2_knr_h200.shard1of4",
+    "steer/2026-10-19_qwen3-32b_full2_knr_h200.shard2of4",
+    "steer/2026-10-19_qwen3-32b_full2_knr_h200.shard3of4",
+    "steer/2026-10-19_qwen3-32b_full2_knr_h200.shard4of4"
+  ],
+  "inputs": {
+    "split": {
+      "file": "data/splits/v3/split.csv",
+      "sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f"
+    },
+    "grid:shard1": {
+      "file": "data/runs/steer/2026-10-19_qwen3-32b_full2_knr_h200.shard1of4/grid.json",
+      "sha256": "1ebf85d9d7201688a741aa0cf316e6726cd0569849b8425189c93d13b9f6aef1"
+    },
+    "grid:shard2": {
+      "file": "data/runs/steer/2026-10-19_qwen3-32b_full2_knr_h200.shard2of4/grid.json",
+      "sha256": "1ebf85d9d7201688a741aa0cf316e6726cd0569849b8425189c93d13b9f6aef1"
+    },
+    "grid:shard3": {
+      "file": "data/runs/steer/2026-10-19_qwen3-32b_full2_knr_h200.shard3of4/grid.json",
+      "sha256": "1ebf85d9d7201688a741aa0cf316e6726cd0569849b8425189c93d13b9f6aef1"
+    },
+    "grid:shard4": {
+      "file": "data/runs/steer/2026-10-19_qwen3-32b_full2_knr_h200.shard4of4/grid.json",
+      "sha256": "1ebf85d9d7201688a741aa0cf316e6726cd0569849b8425189c93d13b9f6aef1"
+    }
+  },
+  "status": "complete",
+  "one_line_result": "E5 on steer/2026-10-19_qwen3-32b_full2_knr_h200 (partial): 98 of 2809 settings finished, 10 of 312 cells; 219 being written left out",
+  "entries_done": [
+    "E5"
+  ],
+  "skipped": {},
+  "missing_inputs": {},
+  "partial": {
+    "shards": [
+      {
+        "run": "steer/2026-10-19_qwen3-32b_full2_knr_h200.shard1of4",
+        "status": "started",
+        "n_rows_read": 145503,
+        "n_repeated": 0
+      },
+      {
+        "run": "steer/2026-10-19_qwen3-32b_full2_knr_h200.shard2of4",
+        "status": "started",
+        "n_rows_read": 72822,
+        "n_repeated": 0
+      },
+      {
+        "run": "steer/2026-10-19_qwen3-32b_full2_knr_h200.shard3of4",
+        "status": "started",
+        "n_rows_read": 55418,
+        "n_repeated": 0
+      },
+      {
+        "run": "steer/2026-10-19_qwen3-32b_full2_knr_h200.shard4of4",
+        "status": "started",
+        "n_rows_read": 44884,
+        "n_repeated": 0
+      }
+    ],
+    "n_settings": 2809,
+    "n_finished": 98,
+    "n_being_written": 219,
+    "n_not_started": 2492,
+    "n_cells": 312,
+    "n_cells_finished": 10,
+    "finished_cells": [
+      {
+        "layer": 26,
+        "strength": 1.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 26,
+        "strength": 2.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 26,
+        "strength": 4.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 26,
+        "strength": 6.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 26,
+        "strength": 8.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 26,
+        "strength": 16.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 22,
+        "strength": 1.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 22,
+        "strength": 2.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 22,
+        "strength": 4.0,
+        "position": "p1_and_generated"
+      },
+      {
+        "layer": 22,
+        "strength": 6.0,
+        "position": "p1_and_generated"
+      }
+    ],
+    "n_papers": 1833,
+    "n_papers_by_group": {
+      "known": 566,
+      "notsure": 99,
+      "recalled": 54,
+      "unknown": 1114
+    },
+    "split": "v3"
+  },
+  "checks": {
+    "E5": {
+      "n_rows_read": 318627,
+      "n_repeated": 0,
+      "n_baseline_papers": 1833
+    }
+  },
+  "experiment": {
+    "file": "config/experiments/analysis_steer_partial_full2_knr_h200.yaml",
+    "sha256": "0a16ddefeb899bace30b195f7a21eb8ba3147cf3f39dab8ab693aa585f7cc9ea"
+  },
+  "segments": [
+    {
+      "git_commit": "8e182199b60d4e1c9664ef5168c68338e7bb0610",
+      "submitted_commit": "8e182199b60d4e1c9664ef5168c68338e7bb0610",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-21T08:25:58"
+    }
+  ],
+  "git_commit": "8e182199b60d4e1c9664ef5168c68338e7bb0610",
+  "submitted_commit": "8e182199b60d4e1c9664ef5168c68338e7bb0610",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-21T08:25:58"
+}
