@@ -6,14 +6,9 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 ## Changed since 2026-10-18
 - Versions are named by method (user, 2026-10-21): version 3 = CAA, i.e. everything built so far (split v3, the C1
   vectors, the A100 and H200 steering runs, analysis entries E1-E6); a new method is a new version.
-- Review fixes and refactor of 2026-10-21 (three review agents; rules added to .claude/rules/code.md that day):
-  steer merge counts each shard's rows against the grid; wmean refuses when no tau keeps half the papers; the
-  offsite backup adopts an object already on Hugging Face with the same sha256, merges the manifest after each
-  target under a lock and runs one backup at a time (claim); no default split (scripts refuse without `split:`);
-  shared helpers once (common/prereg.py, filter/results.open_prompt, authorship/metrics/nonparametric.py,
-  files.save_tensor_atomic, runs.finished_with_settings); the 12 plan-v3 configs never run were removed. Pure
-  refactor checked by rebuilding 4 finished runs byte for byte (old code vs new). Not done until the H200 run ends
-  (they could change what a resumed run records): config values still in code, base.yaml, the 300-line splits.
+- Review fixes and refactor of 2026-10-21 (commits 57634c2, 7bc4cb0; rules added to .claude/rules/code.md): steer
+  merge counts rows; wmean refuses; the offsite backup adopts, merges and runs one at a time; shared helpers once;
+  no default split; 12 never-run plan-v3 configs removed. Waits for the H200 run's end: config values still in code.
 - New analysis entry E6 "recall states" (coded and reviewed 2026-10-21, not run): at the names of the model's own
   mixed answers, hidden states, attention to the title and the logit lens, paper-grouped probes against baselines
   (config/experiments/analysis_recall_states.yaml; src/elm/stages/analysis/README.md).
