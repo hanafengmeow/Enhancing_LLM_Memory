@@ -1,14 +1,16 @@
 # The full design's steering of known + notsure + recalled on the H200 (user, 2026-10-19): the A100 run
-# steer/2026-10-18_qwen3-32b_full2_knr (steer_full.yaml) keeps the 11 layers it finished (0, 4, 8, 12, 16, 20, 28, 32, 40,
-# 48, 56); this run takes the other 53, with layer 24 again (only layer 24 showed the vectors above their controls on the
+# steer/2026-10-18_qwen3-32b_full2_knr (steer_full.yaml) keeps the 12 layers it finished (0, 4, 8, 12, 16, 20, 24, 28, 32,
+# 40, 48, 56); this run takes the other 52 and layer 24 again (only layer 24 showed the vectors above their controls on the
 # A100: here it is repeated on another card with its own baseline). A run of its own, not the A100 run continued: its
 # baseline (the unpushed answers) and every control run on the same card as its vectors, so each comparison is H200
 # against H200 (one batch size changed 45.5% of greedy texts, analysis C3; another card was never measured).
-# The same vectors, strengths, controls, position, papers and batch as steer_full.yaml; the layers next to 24 first,
+# The same vectors, strengths, controls, position, papers and batch as steer_full.yaml; layers 26, 22 and 60 first,
 # each layer judged against its own cell's 5 controls (no pooling over layers: user, 2026-10-19). 53 layers x 6 strengths
-# x 9 = 2,862 settings + the baseline a shard. Run as 4 single-GPU H200 shards, each a chain of 8-hour tasks:
-#   scripts/cluster/submit.sh --gpu h200 --shards 4 --chain 1 --mail --name steer-full2-knr-h200 scripts/steer/run.py \
-#       --exp config/experiments/steer_full_h200.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full2_knr_h200
+# x 9 = 2,862 settings + the baseline a shard. Run as 4 single-GPU H200 shards on partition gpu-short (2-hour tasks,
+# 2 GPUs at once; user, 2026-10-20: it starts within hours, gpu took days), each a chain of 2 tasks:
+#   scripts/cluster/submit.sh --gpu h200 --partition gpu-short --hours 2 --shards 4 --chain 2 --run-date 2026-10-19 \
+#       --name steer-full2-knr-h200 scripts/steer/run.py --exp config/experiments/steer_full_h200.yaml \
+#       --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full2_knr_h200
 description: >
   On the H200, the 53 layers the A100 run did not finish (24 again). Full answers (96 tokens, greedy) with the metric panel for the 4 aggregations of one paper combination's C1 vectors
   at every layer and 6 strengths, pushed at p1_and_generated, +v only; per cell 4 random directions and 1
@@ -27,7 +29,7 @@ grid:
   methods: [c1]
   aggregations: [mean, wmean, median, pca]
   layers: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 57, 58, 59, 60, 61, 62, 63]
-  first_layers: [26, 24, 22, 23, 25, 27, 21]   # user, 2026-10-19: the layers next to 24 first (24 again: the same layer on the H200, its own baseline)
+  first_layers: [26, 22, 60]       # user, 2026-10-20: two neighbours of 24, then a far layer; then the rest coarse to fine (24 among them)
   alphas: multiples
   alpha_multiples: [1, 2, 4, 6, 8, 16]
   positions: [p1_and_generated]
