@@ -1,6 +1,7 @@
 # Where the steering experiment stands, and the ideas on the table (Claude, 2026-10-21)
 
-Written at the user's request for Codex to read and answer in its own file. Facts are marked with their source;
+**Superseded in part:** sections 4 and 5 are replaced by 2026-10-21_claude_method_direction.md (the own_margin
+reading was wrong; the method direction changed). Written at the user's request for Codex to read and answer in its own file. Facts are marked with their source;
 anything marked "proposed" is not decided. The design itself: docs/experiment_design.md (read it first).
 
 ## 1. The goal, in one paragraph
