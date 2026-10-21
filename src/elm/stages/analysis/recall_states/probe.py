@@ -1,55 +1,40 @@
-"""The CPU part of E6 (no model): how well each reading separates true from made-up names, as the AUC of a
-classifier under cross-validation grouped by paper, so a name is never scored by a fit that saw its own paper.
+"""The classifiers of E6's CPU part (no model, no table: tables.py builds the tables from them): how well a reading
+separates true from made-up names, as the AUC of a classifier under cross-validation grouped by paper, so a name is
+never scored by a fit that saw its own paper.
 
 The folds (``group_folds``): the papers are dealt to ``n_folds`` folds, the largest paper first, each to the fold
 with the fewest names so far (the rule of scikit-learn's GroupKFold; the papers are shuffled with ``seed`` first,
 so ties do not follow the file order); scikit-learn itself is not in the cluster environment (scripts/cluster/
 elm.lock.txt), so the folds, the AUC and the logistic probe are written here with numpy and torch. The AUC
 (``auc``) is the Mann-Whitney statistic: the probability that a true name scores above a made-up one, ties half;
-NaN when a fold's held-out names are of one kind (``n_folds_scored`` counts the folds with both).
+NaN when a fold's held-out names are of one kind (``summary`` counts the folds with both).
 
-Per read position and layer (``auc_table``, results.E6_AUC_COLUMNS): ``hidden``, a logistic-regression probe on the
-d-dimensional hidden state, every feature standardised with the training folds' mean and sd, fit by L-BFGS with
-an L2 penalty ``probe_l2`` x ||w||^2 / 2 on the summed log loss (scikit-learn's C = 1 / probe_l2) for at most
-``probe_iters`` iterations, scored on the held-out fold (``auc_mean``) and on its own training folds
-(``auc_train_mean``: a probe at 1.0 there and at chance held out has memorised its names; d 5,120 > names);
-``attention_heads``, the same probe on the n_heads attention masses onto the title; and, at the position before the
-name, three single features that need no fit but a sign, learned on the training folds (``single_feature_aucs``:
-the sign that makes their AUC >= 0.5): ``lens_logp`` and ``lens_rank`` of the name's first token and ``entropy`` of
-the lens distribution. Every head alone, every position and layer, goes to ``heads_table`` (E6_HEAD_COLUMNS, ranked
-by AUC; the means of the raw mass per kind next to it). The three baselines a reading must beat
-(``baselines_table``, E6_BASELINE_COLUMNS): the name's position in the list, whether its surname is among the
-``n_common_surnames`` most common surnames of the true authors of all papers (``common_surname_min_count``: the
-count of the N-th most common surname; a surname with at least that count is common), and the model's next-token
-entropy at the position before the name (the last layer's lens entropy), each a single feature with a learned sign.
-
-The nulls of the maxima (``n_label_shuffles``; code.md): the labels permuted WITHIN each paper (``shuffled_labels``:
-a paper keeps its counts of each kind), the folds unchanged. Heads: every single-head AUC again per shuffle, the
-maximum kept (``heads_shuffled_max``: the best of 12,288 noisy AUCs is above 0.5 by chance). Probes: refitting all
-layers per shuffle would cost 1,920 fits each, so one shuffled-label classifier is fit at the best layer of each
-feature set and position only (``shuffled_at_best``, ``auc_shuffled``, the mean over the shuffles): the null of that
-cell, while the real maximum was selected over every layer (the run's README says so). Worked example
-(test_probe.py): 6 papers, 2 names each, the true names' feature 1, the made-up 0 -> AUC 1; shuffled -> about 0.5."""
+Two classifiers. The logistic-regression probe (``probe_aucs``) on a feature vector (the d-dimensional hidden state,
+or the n_heads attention masses onto the title): every feature standardised with the training folds' mean and sd,
+fit by L-BFGS with an L2 penalty ``probe_l2`` x ||w||^2 / 2 on the summed log loss (scikit-learn's C = 1 / probe_l2)
+for at most ``probe_iters`` iterations, scored on the held-out fold and on its own training folds (a probe at 1.0
+there and at chance held out has memorised its names; d 5,120 > names). Several labellings of the same names (the
+real one and the label shuffles of tables.py) share each fold's standardisation, so a shuffle costs one fit per fold,
+and each fit is the one a single labelling would get. A single feature (``single_feature_aucs``: a lens reading, a
+baseline, one head) needs no fit but a sign, learned on the training folds (the sign that makes their AUC >= 0.5).
+Every head alone at every position and layer: ``head_aucs``. The labels permuted within each paper
+(``shuffled_labels``: a paper keeps its counts of each kind) give the nulls. Worked example (test_probe.py): 6 papers,
+2 names each, the true names' feature 1, the made-up 0 -> AUC 1; shuffled -> about 0.5."""
 
 from __future__ import annotations
 
 import math
 
 import numpy as np
-import pandas as pd
 import torch
 
 from ....authorship.metrics.nonparametric import average_ranks
-from ..results import E6_AUC_COLUMNS, E6_BASELINE_COLUMNS, E6_HEAD_COLUMNS
-from .measure import BEFORE, LENS_TENSORS, READ_AT
-from .names import TRUE
+from .measure import LENS_TENSORS
 
 HIDDEN, ATTENTION_HEADS, LENS_LOGP, LENS_RANK, ENTROPY = "hidden", "attention_heads", "lens_logp", "lens_rank", "entropy"
 FEATURE_SETS = (HIDDEN, ATTENTION_HEADS, LENS_LOGP, LENS_RANK, ENTROPY)   # the values of e6_auc.csv ``feature_set``
 PROBE_SETS = (HIDDEN, ATTENTION_HEADS)                                    # the sets fit by the logistic probe
 SINGLE_SETS = {LENS_LOGP: LENS_TENSORS["logp"], LENS_RANK: LENS_TENSORS["rank"], ENTROPY: LENS_TENSORS["entropy"]}   # set -> tensor
-POSITION_BASELINE, SURNAME_BASELINE, ENTROPY_BASELINE = "position", "common_surname", "entropy_last_layer"
-BASELINES = (POSITION_BASELINE, SURNAME_BASELINE, ENTROPY_BASELINE)       # the values of e6_baselines.csv ``feature``
 
 
 # ── folds and the AUC ────────────────────────────────────────────────────────
@@ -136,27 +121,39 @@ def fit_logistic(X: torch.Tensor, y: torch.Tensor, l2: float, iters: int) -> tup
     return w.detach(), b.detach()
 
 
-def probe_aucs(X, y, folds: np.ndarray, l2: float, iters: int) -> tuple[list[float], list[float]]:
-    """Per fold: the AUC on the held-out fold of a logistic probe fit on the other folds (features standardised
-    with the training folds' statistics), and the AUC of the same probe on its training folds."""
+def probe_aucs_many(X, ys: list, folds: np.ndarray, l2: float, iters: int) -> list[tuple[list[float], list[float]]]:
+    """Per labelling of ``ys``: per fold, the AUC on the held-out fold of a logistic probe fit on the other folds
+    (features standardised with the training folds' statistics, once per fold for every labelling), and the AUC of the
+    same probe on its training folds. A fold with no held-out or no training name gives NaN."""
     X = torch.as_tensor(np.asarray(X, dtype=np.float32))
-    y = torch.as_tensor(np.asarray(y, dtype=np.float32))
-    held_out, train_aucs = [], []
-    for f in range(int(folds.max()) + 1):
+    ys = [torch.as_tensor(np.asarray(y, dtype=np.float32)) for y in ys]
+    out = [([], []) for _ in ys]
+    for f in range(int(folds.max()) + 1 if len(folds) else 0):
         train, test = torch.as_tensor(folds != f), torch.as_tensor(folds == f)
         if int(test.sum()) == 0 or int(train.sum()) == 0:
-            held_out, train_aucs = [*held_out, math.nan], [*train_aucs, math.nan]
+            for held_out, train_aucs in out:
+                held_out.append(math.nan)
+                train_aucs.append(math.nan)
             continue
         a, b = standardise(X[train], X[test])
-        w, bias = fit_logistic(a, y[train], l2, iters)
-        held_out.append(auc((b @ w + bias).numpy(), y[test].numpy()))
-        train_aucs.append(auc((a @ w + bias).numpy(), y[train].numpy()))
-    return held_out, train_aucs
+        for y, (held_out, train_aucs) in zip(ys, out):
+            w, bias = fit_logistic(a, y[train], l2, iters)
+            held_out.append(auc((b @ w + bias).numpy(), y[test].numpy()))
+            train_aucs.append(auc((a @ w + bias).numpy(), y[train].numpy()))
+    return out
 
 
-def classifier_aucs(feature_set: str, X, y, folds: np.ndarray, l2: float, iters: int) -> tuple[list[float], list[float]]:
-    """The classifier of a feature set: the logistic probe for PROBE_SETS, the signed single feature otherwise."""
-    return probe_aucs(X, y, folds, l2, iters) if feature_set in PROBE_SETS else single_feature_aucs(X, y, folds)
+def probe_aucs(X, y, folds: np.ndarray, l2: float, iters: int) -> tuple[list[float], list[float]]:
+    """``probe_aucs_many`` of one labelling."""
+    return probe_aucs_many(X, [y], folds, l2, iters)[0]
+
+
+def classifier_aucs_many(feature_set: str, X, ys: list, folds: np.ndarray, l2: float, iters: int) -> list[tuple[list[float], list[float]]]:
+    """The classifier of a feature set, per labelling of ``ys``: the logistic probe for PROBE_SETS, the signed single
+    feature otherwise."""
+    if feature_set in PROBE_SETS:
+        return probe_aucs_many(X, ys, folds, l2, iters)
+    return [single_feature_aucs(X, y, folds) for y in ys]
 
 
 def features_of(tensors: dict, feature_set: str, k: int, layer: int) -> np.ndarray:
@@ -164,49 +161,6 @@ def features_of(tensors: dict, feature_set: str, k: int, layer: int) -> np.ndarr
     if feature_set in PROBE_SETS:
         return tensors["hidden" if feature_set == HIDDEN else "attention"][:, k, layer].float().numpy()
     return tensors[SINGLE_SETS[feature_set]][:, layer].float().numpy()
-
-# ── the tables ───────────────────────────────────────────────────────────────
-
-def labels_of(table: pd.DataFrame) -> np.ndarray:
-    """1 for a true name, 0 for a made-up one."""
-    return (table["kind"] == TRUE).to_numpy().astype(int)
-
-
-def auc_table(tensors: dict, y: np.ndarray, folds: np.ndarray, l2: float, iters: int) -> pd.DataFrame:
-    """E6_AUC_COLUMNS: per read position and layer the probes' AUC (module docstring); ``auc_shuffled`` NaN here
-    (``shuffled_at_best`` fills the best cells)."""
-    rows = []
-    n_folds = int(folds.max()) + 1 if len(folds) else 0
-    n_layers = int(tensors["hidden"].shape[2]) if tensors["hidden"].dim() == 4 else 0
-    for k, read_at in enumerate(READ_AT):
-        for layer in range(n_layers):
-            for name in (FEATURE_SETS if read_at == BEFORE else PROBE_SETS):
-                X = features_of(tensors, name, k, layer)
-                held_out, train_aucs = classifier_aucs(name, X, y, folds, l2, iters)
-                m, sd, n = summary(held_out)
-                rows.append({"read_at": read_at, "layer": layer, "feature_set": name, "n_features": X.shape[1] if X.ndim == 2 else 1,
-                             "auc_mean": m, "auc_sd": sd, "auc_train_mean": summary(train_aucs)[0], "auc_shuffled": math.nan,
-                             "n_folds": n_folds, "n_folds_scored": n})
-    return pd.DataFrame(rows, columns=list(E6_AUC_COLUMNS))
-
-
-def shuffled_at_best(table: pd.DataFrame, tensors: dict, y: np.ndarray, paper_ids, folds: np.ndarray, l2: float, iters: int,
-                     n_shuffles: int, rng: np.random.Generator) -> pd.DataFrame:
-    """``auc_shuffled`` filled at the best layer (the highest ``auc_mean``) of every feature set and position: the
-    mean over ``n_shuffles`` within-paper label shuffles of the fold-mean held-out AUC of the same classifier
-    (module docstring). NaN stays where there is no best row or no shuffle."""
-    table = table.copy()
-    if n_shuffles <= 0 or not len(table):
-        return table
-    for (name, read_at), part in table.groupby(["feature_set", "read_at"], sort=False):
-        part = part.dropna(subset=["auc_mean"])
-        if part.empty:
-            continue
-        best = part["auc_mean"].idxmax()
-        X = features_of(tensors, name, READ_AT.index(read_at), int(table.at[best, "layer"]))
-        means = [summary(classifier_aucs(name, X, shuffled_labels(y, paper_ids, rng), folds, l2, iters)[0])[0] for _ in range(n_shuffles)]
-        table.at[best, "auc_shuffled"] = float(np.nanmean(means)) if not all(math.isnan(m) for m in means) else math.nan
-    return table
 
 
 def head_aucs(a: np.ndarray, y: np.ndarray, folds: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -217,72 +171,3 @@ def head_aucs(a: np.ndarray, y: np.ndarray, folds: np.ndarray) -> tuple[np.ndarr
     for idx in np.ndindex(*shape):
         mean[idx], sd[idx], n[idx] = summary(single_feature_aucs(a[(slice(None), *idx)], y, folds)[0])
     return mean, sd, n
-
-
-def heads_table(attention: torch.Tensor, y: np.ndarray, folds: np.ndarray) -> pd.DataFrame:
-    """E6_HEAD_COLUMNS: every head alone at every position and layer, ranked by its AUC (1 = the best; ties by
-    position, layer, head), with the mean mass of the true and of the made-up names."""
-    a = attention.float().numpy() if attention.dim() == 4 else np.zeros((len(y), len(READ_AT), 0, 0))
-    mean, sd, n = head_aucs(a, y, folds)
-    pos, neg = y == 1, y == 0
-    rows = [{"read_at": READ_AT[k], "layer": L, "head": h, "auc_mean": mean[k, L, h], "auc_sd": sd[k, L, h], "n_folds_scored": int(n[k, L, h]),
-             "true_mean": float(a[pos, k, L, h].mean()) if pos.any() else math.nan,
-             "made_up_mean": float(a[neg, k, L, h].mean()) if neg.any() else math.nan} for k, L, h in np.ndindex(*a.shape[1:])]
-    t = pd.DataFrame(rows, columns=[c for c in E6_HEAD_COLUMNS if c != "rank"])
-    t = t.sort_values(["auc_mean"], ascending=False, kind="stable", na_position="last").reset_index(drop=True)
-    t.insert(0, "rank", np.arange(1, len(t) + 1))
-    return t[list(E6_HEAD_COLUMNS)]
-
-
-def heads_shuffled_max(attention: torch.Tensor, y: np.ndarray, paper_ids, folds: np.ndarray, n_shuffles: int,
-                       rng: np.random.Generator) -> list[float]:
-    """Per within-paper label shuffle, the highest fold-mean AUC among every head, position and layer (the null of
-    ``heads_table``'s rank 1); ``[]`` without a shuffle or a name."""
-    if n_shuffles <= 0 or attention.dim() != 4 or attention.shape[0] == 0:
-        return []
-    a = attention.float().numpy()
-    return [float(np.nanmax(head_aucs(a, shuffled_labels(y, paper_ids, rng), folds)[0])) for _ in range(n_shuffles)]
-
-
-def common_surname_min_count(counts, n_common: int) -> int:
-    """The count of the N-th most common surname (``counts``: surname -> true authors with it, every surname of
-    the data): a surname with at least this many is "common". 0 when there is no surname (nothing is common
-    then: the flag needs a count above 0)."""
-    values = sorted(counts.values(), reverse=True)
-    return int(values[min(n_common, len(values)) - 1]) if values and n_common > 0 else 0
-
-
-
-def baselines_table(table: pd.DataFrame, tensors: dict, y: np.ndarray, folds: np.ndarray, min_count: int) -> pd.DataFrame:
-    """E6_BASELINE_COLUMNS: the three baselines (module docstring), each a single feature with a learned sign."""
-    common = ((table["surname_count"] >= min_count) & (table["surname_count"] > 0)).to_numpy().astype(float) if min_count > 0 \
-        else np.zeros(len(table))
-    features = {POSITION_BASELINE: table["position"].to_numpy().astype(float), SURNAME_BASELINE: common,
-                ENTROPY_BASELINE: tensors["entropy"][:, -1].float().numpy() if len(table) else np.zeros(0)}
-    n_folds = int(folds.max()) + 1 if len(folds) else 0
-    rows = []
-    for name, x in features.items():
-        held_out, train_aucs = single_feature_aucs(x, y, folds) if len(x) else ([], [])
-        m, sd, n = summary(held_out)
-        rows.append({"feature": name, "n_features": 1, "auc_mean": m, "auc_sd": sd, "auc_train_mean": summary(train_aucs)[0],
-                     "n_folds": n_folds, "n_folds_scored": n,
-                     "true_mean": float(x[y == 1].mean()) if (y == 1).any() else math.nan,
-                     "made_up_mean": float(x[y == 0].mean()) if (y == 0).any() else math.nan})
-    return pd.DataFrame(rows, columns=list(E6_BASELINE_COLUMNS))
-
-
-def probe_tables(table: pd.DataFrame, tensors: dict, options: dict, min_count: int) -> tuple[dict[str, pd.DataFrame], np.ndarray, list[float]]:
-    """The three tables of the CPU part (keyed ``auc``, ``heads``, ``baselines``), the fold of every name and the
-    heads' shuffled maxima (``heads_shuffled_max``), from the names table and the tensors (measure.py) with the
-    run's options (``n_folds``, ``seed``, ``probe_l2``, ``probe_iters``, ``n_label_shuffles``) and the common-surname
-    threshold. The shuffles draw from ``seed`` too, so a rerun repeats them."""
-    y = labels_of(table)
-    paper_ids = table["paper_id"].tolist()
-    folds = group_folds(paper_ids, int(options["n_folds"]), int(options["seed"])) if len(table) else np.zeros(0, dtype=int)
-    torch.manual_seed(int(options["seed"]))
-    l2, iters, n_shuffles = float(options["probe_l2"]), int(options["probe_iters"]), int(options["n_label_shuffles"])
-    rng = np.random.default_rng(int(options["seed"]))
-    aucs = shuffled_at_best(auc_table(tensors, y, folds, l2, iters), tensors, y, paper_ids, folds, l2, iters, n_shuffles, rng)
-    tables = {"auc": aucs, "heads": heads_table(tensors["attention"], y, folds),
-              "baselines": baselines_table(table, tensors, y, folds, min_count)}
-    return tables, folds, heads_shuffled_max(tensors["attention"], y, paper_ids, folds, n_shuffles, rng)

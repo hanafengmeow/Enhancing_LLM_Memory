@@ -1,10 +1,11 @@
 """E6 end to end (recall_states/run.py) on the tiny model: a toy filter run whose answers to p_near, p_cut and p_dflt2
 are mixed (conftest PAPERS), a toy split that puts the toy papers in build / known, and a toy label run that names the
-filter run. The run writes the names table, the tensors, the AUC tables, run.json and README.md; a second call reads
-the stored states and loads no model (--cpu-only); the counts of a partial card that never got them are computed
-again; the CPU part is continued across a code change only with --accept-code-change; the refusals: options missing,
-E6 next to other entries, its options without E6, a split labelled from another filter run, another model than the
-filter run's, --cpu-only before the GPU part, --accept-code-change before the GPU part, a states run of other papers."""
+filter run. The run writes the names table, the tensors, the AUC tables per subset, the maxima with their null,
+run.json and README.md; a second call reads the stored states and loads no model (--cpu-only); a states run feeds
+another run with its own batch size recorded; with a limit the names left out count over the selected answers; the
+refusals: options missing, E6 next to other entries, its options without E6, a split labelled from another filter
+run, another model than the filter run's, --cpu-only before the GPU part, a states run of other papers, fewer mixed
+answers than folds (before the model loads), and a refused run leaves no folder. Resuming a run: test_run_resume.py."""
 
 import json
 import subprocess
@@ -17,14 +18,15 @@ import pytest
 torch = pytest.importorskip("torch", reason="optional: pip install torch")
 
 import elm.llm.loading  # noqa: E402
-from elm.common import provenance, runs  # noqa: E402
 from elm.common.config import ConfigError, runs_dir, splits_dir  # noqa: E402
 from elm.common.runs import RunConfigError, UpstreamError  # noqa: E402
 from elm.llm.scoring import candidate_offsets  # noqa: E402
 from elm.stages.analysis import pipeline  # noqa: E402
 from elm.stages.analysis.recall_states import measure, run as e6  # noqa: E402
+from elm.stages.analysis.recall_states.labels import PANEL_KIND, REPEAT  # noqa: E402
 from elm.stages.analysis.recall_states.names import MADE_UP, TRUE  # noqa: E402
-from elm.stages.analysis.results import AUC, BASELINES, HEADS, NAMES, entry_file, load_entry  # noqa: E402
+from elm.stages.analysis.recall_states.tables import NOT_RETOKENISED, POS2PLUS  # noqa: E402
+from elm.stages.analysis.results import ALL, AUC, BASELINES, HEADS, MAXIMA, NAMES, load_entry  # noqa: E402
 from elm.stages.filter.results import OPEN_FILE, open_prompt  # noqa: E402
 from elm.stages.split.results import PART_COLUMNS, SPLIT_FILE  # noqa: E402
 
@@ -83,9 +85,14 @@ def test_the_run_writes_every_file_and_reads_its_states_again_without_a_model(tm
     assert (counts["n_true"], counts["n_made_up"], counts["n_weak"], counts["n_not_in_text"], counts["n_no_token"]) == (3, 3, 0, 0, 0)
     assert (counts["n_fallback"], counts["n_retokenised"], counts["n_papers_no_title"]) == (0, 1, 0) and "counts_recovered" not in counts
     assert counts["n_layers"] == 3 and counts["n_heads"] == 2 and counts["d_model"] == 32 and counts["common_surname_min_count"] >= 1
-    assert len(counts["heads_shuffled_max"]) == 2 and all(0.5 <= v <= 1.0 for v in counts["heads_shuffled_max"])
+    assert (counts["n_repeat"], counts["n_split_half"], counts["n_unlabelled"]) == (0, 0, 0) and "heads_shuffled_max" not in counts
+    assert 0 <= counts["n_lens_not_top1"] <= 6 and set(counts["n_lens_not_top1_by_kind"]) == {TRUE, MADE_UP, REPEAT, "split_half"}
+    assert counts["n_by_subset"][ALL] == {"n_names": 6, "n_true": 3, "n_made_up": 3, "n_papers": 3}
+    assert counts["n_by_subset"][POS2PLUS] == {"n_names": 3, "n_true": 3, "n_made_up": 0, "n_papers": 3}    # every toy true name is 2nd
+    assert counts["n_by_subset"][NOT_RETOKENISED]["n_names"] == 4                                           # p_cut's 2 names out
     names = load_entry(out, "E6", NAMES)
     assert sorted(set(names["paper_id"])) == sorted(MIXED) and names["kind"].tolist().count(TRUE) == 3
+    assert names[PANEL_KIND].tolist() == names["kind"].tolist()                                            # nothing relabelled here
     assert names[names["paper_id"] == "p_cut"]["name"].tolist() == ["Xavier Xu", "Ann Adams"]      # the cut name is not read
     assert names[names["paper_id"] == "p_cut"]["kind"].tolist() == [MADE_UP, TRUE]
     assert names[names["paper_id"] == "p_cut"]["retokenised"].tolist() == [1, 1] and names["retokenised"].sum() == 2
@@ -94,86 +101,27 @@ def test_the_run_writes_every_file_and_reads_its_states_again_without_a_model(tm
     assert e6.iloc[0]["n_names"] == 6 and e6.iloc[0]["n_papers"] == 3 and e6.iloc[0]["n_retokenised"] == 1
     auc = load_entry(out, "E6", AUC)
     assert set(auc["read_at"]) == set(measure.READ_AT) and auc["layer"].max() == 2 and (auc["n_folds"] == 3).all()
-    assert auc["auc_train_mean"].notna().any() and auc["auc_shuffled"].notna().sum() == 2 * 3 + 3
+    assert auc["subset"].tolist() == [s for s in (ALL, POS2PLUS, NOT_RETOKENISED) for _ in range(27)]       # 3 x 3 x 2 + 3 x 3 cells
+    assert auc["auc_train_mean"].notna().any() and auc["auc_shuffled"].notna().sum() == 27                  # every cell of all
+    assert auc.loc[auc["subset"] == POS2PLUS, "auc_mean"].isna().all()                                      # one kind: no AUC
     heads = load_entry(out, "E6", HEADS)
-    assert len(heads) == 3 * 3 * 2 and heads["rank"].iloc[0] == 1
+    assert len(heads) == 3 * 3 * 3 * 2 and heads["rank"].iloc[0] == 1
     base = load_entry(out, "E6", BASELINES)
-    assert base["feature"].tolist() == ["position", "common_surname", "entropy_last_layer"]
+    assert base.loc[base["subset"] == ALL, "feature"].tolist() == ["position", "common_surname", "entropy_last_layer"]
+    maxima = load_entry(out, "E6", MAXIMA)
+    assert len(maxima) == 3 * (2 * 3 + 3 + 1) and (maxima.loc[maxima["subset"] == ALL, "n_shuffles"] == 2).all()
+    assert (maxima.loc[maxima["subset"] == NOT_RETOKENISED, "n_shuffles"] == 0).all()
     assert measure.has_states(out)
     readme = (out / "README.md").read_text()
     assert "recall states" in readme and "3 true, 3 made-up" in readme and "`e6_heads.csv`" in readme and "| `auc_mean`, `auc_sd` |" in readme
-    assert "## Baselines to beat" in readme and "Shuffled-label null of the best head (2 shuffles" in readme
+    assert "## Baselines to beat" in readme and "## The null of each maximum" in readme and "`e6_maxima.csv`:" in readme
     # the same call again: the states are there, no model is loaded (loaded=None), the tables are rebuilt the same
     monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("the states are stored: no model is loaded"))
     again = _run(tmp_dir, tiny_model, tokenizer, loaded=False, run_dir=out)
-    assert again == out and load_entry(out, "E6", AUC).equals(auc)
-    assert json.loads((out / "run.json").read_text())["checks"]["E6"]["heads_shuffled_max"] == counts["heads_shuffled_max"]
+    assert again == out and load_entry(out, "E6", AUC).equals(auc) and load_entry(out, "E6", MAXIMA).equals(maxima)
+    assert load_entry(out, "E6", NAMES).equals(names)
     # and with --cpu-only
     assert _run(tmp_dir, tiny_model, tokenizer, loaded=False, run_dir=out, cpu_only=True) == out
-
-
-def _gpu_part_only(tmp_dir, tiny_model, tokenizer, monkeypatch, **kw):
-    """The run killed in its CPU part once: the states and the partial card are left, the next call goes on."""
-    real, state = e6.probe_tables, {"fail": True}
-
-    def flaky(*a, **k):
-        if state["fail"]:
-            state["fail"] = False
-            raise RuntimeError("killed in the CPU part")
-        return real(*a, **k)
-    monkeypatch.setattr(e6, "probe_tables", flaky)
-    with pytest.raises(RuntimeError, match="killed in the CPU part"):
-        _run(tmp_dir, tiny_model, tokenizer, **kw)
-    out = tmp_dir / "out"
-    assert json.loads((out / "run.json").read_text())["status"] == "partial" and measure.has_states(out)
-    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("the states are stored: no model is loaded"))
-    return out
-
-
-def test_counts_a_partial_card_never_got_are_computed_again_not_written_as_zeros(tmp_dir, tiny_model, tokenizer, monkeypatch, capsys):
-    files = files_with_token_counts(tokenizer, off_by_one=("p_near",))
-    reference = _run(tmp_dir / "ref", tiny_model, tokenizer, files=files)
-    expected = json.loads((reference / "run.json").read_text())["checks"]["E6"]
-    out = _gpu_part_only(tmp_dir, tiny_model, tokenizer, monkeypatch, files=files)
-    card = json.loads((out / "run.json").read_text())
-    assert card["checks"]["E6"]["n_retokenised"] == 1
-    card.pop("checks")                                                   # as if the crash came before the partial card
-    (out / "run.json").write_text(json.dumps(card))
-    _run(tmp_dir, tiny_model, tokenizer, loaded=False, run_dir=out, files=files)
-    counts = json.loads((out / "run.json").read_text())["checks"]["E6"]
-    assert counts["counts_recovered"] == 1 and "computed again from the answers" in capsys.readouterr().out
-    for key in ("n_papers_asked", "n_without_answer", "n_mixed", "n_weak", "n_not_in_text", "n_fallback", "n_retokenised",
-                "n_papers_no_title", "n_no_token", "n_papers", "n_names", "n_true", "n_made_up"):
-        assert counts[key] == expected[key], key
-    assert "counts_recovered" in (out / "README.md").read_text()
-
-
-def test_the_cpu_part_is_continued_across_a_code_change_only_when_accepted(tmp_dir, tiny_model, tokenizer, monkeypatch):
-    """GPU part done, CPU part failed, the fix touched src/: without --accept-code-change the folder is refused (the
-    only way out would be a second GPU run); with a reason the CPU part completes and run.json and the README record
-    the acceptance. Before any states are stored the flag is refused: nothing complete is kept."""
-    monkeypatch.delenv(provenance.COMMIT_ENV, raising=False)
-    start, later = "a" * 40, "b" * 40
-    monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": start, "code_warning": None})
-    out = _gpu_part_only(tmp_dir, tiny_model, tokenizer, monkeypatch)
-    assert json.loads((out / "run.json").read_text())["git_commit"] == start
-    monkeypatch.setattr(runs, "git_info", lambda: {"git_commit": later, "code_warning": None})
-    monkeypatch.setattr(runs, "output_changes", lambda old, new, experiment=None: ["src/elm/stages/analysis/recall_states/probe.py"])
-    with pytest.raises(RunConfigError, match="--accept-code-change REASON"):
-        _run(tmp_dir, tiny_model, tokenizer, loaded=False, run_dir=out)
-    with pytest.raises(ConfigError, match="needs a reason"):
-        _run(tmp_dir, tiny_model, tokenizer, loaded=False, run_dir=out, accept_code_change=" ")
-    reason = "the states are stored; only the probes are recomputed"
-    assert _run(tmp_dir, tiny_model, tokenizer, loaded=False, run_dir=out, accept_code_change=reason) == out
-    card = json.loads((out / "run.json").read_text())
-    assert card["status"] == "complete" and card[provenance.ACCEPTED_FIELD][0]["reason"] == reason
-    assert card[provenance.ACCEPTED_FIELD][0]["from"] == start and card[provenance.ACCEPTED_FIELD][0]["to"] == later
-    assert "## Code changes accepted" in (out / "README.md").read_text()
-    with pytest.raises(RunConfigError, match="holds no E6 states"):            # no states yet: the flag is refused
-        _run(tmp_dir / "fresh", tiny_model, tokenizer, accept_code_change=reason)
-    assert not (tmp_dir / "fresh" / "out").exists()
-    with pytest.raises(ConfigError, match="belong to E6"):                      # the flag is E6's
-        pipeline.run_analysis(filter_run="filter/x", entries=["A1"], accept_code_change=reason, run_dir=tmp_dir / "o")
 
 
 def test_the_script_takes_the_code_change_option():
@@ -189,13 +137,14 @@ def test_a_limit_takes_evenly_spaced_mixed_answers_and_a_states_run_feeds_anothe
     assert set(load_entry(out, "E6", NAMES)["paper_id"]) == {"p_near", "p_dflt2"}          # the first and the last mixed
     flt = card["settings"]["filter_run"]
 
-    def again(limit, run_dir, **kw):      # the same filter run and split, other probe settings, no model
+    def again(limit, run_dir, **kw):      # the same filter run and split, other probe settings and batch size, no model
         return pipeline.run_analysis(filter_run=flt, entries=["E6"], split_tag="toy-e6", parts=["build"], groups=["known"], limit=limit,
-                                     recall={**OPTIONS, "n_folds": 2, "probe_iters": 10}, papers=toy_papers(), states_run=str(out),
-                                     run_dir=run_dir, **kw)
+                                     recall={**OPTIONS, "n_folds": 2, "probe_iters": 10, "batch_size": 7}, papers=toy_papers(),
+                                     states_run=str(out), run_dir=run_dir, **kw)
     other = again(2, tmp_dir / "b_out")
     card = json.loads((other / "run.json").read_text())
     assert card["settings"]["states_run"] == str(out) and len(card["upstream_runs"]) == 3 and card["settings"]["probe_iters"] == 10
+    assert card["settings"]["batch_size"] == OPTIONS["batch_size"]                       # the batch that wrote the states, not 7
     assert any(k.startswith("states:") for k in card["inputs"]) and not (other / measure.HIDDEN_FILE).exists()
     assert load_entry(other, "E6", NAMES).equals(load_entry(out, "E6", NAMES))
     with pytest.raises(UpstreamError, match="limit"):                                     # other papers than this run's
@@ -253,3 +202,36 @@ def test_select_mixed_counts_and_limits():
     assert [n_tokens for *_, n_tokens in selected] == [rows[p]["n_tokens"] for p in MIXED]   # the filter run's token count travels along
     selected, counts = e6.select_mixed(papers, {k: v for k, v in rows.items() if k != "p_cut"}, 1)
     assert [p["paper_id"] for p, *_ in selected] == ["p_dflt2"] and counts["n_without_answer"] == 1 and counts["n_mixed"] == 2   # limit 1: the middle one
+
+
+def test_fewer_mixed_answers_than_folds_and_a_refused_run_leave_no_folder(tmp_dir, tiny_model, tokenizer, monkeypatch):
+    """Two mixed answers cannot fill 3 folds grouped by paper: refused before the model loads (the states would be
+    stored for nothing). A refused run, the default folder included (no --run-dir), leaves no folder."""
+    monkeypatch.setattr(elm.llm.loading, "load_model", lambda hf_id: pytest.fail("refused before the model loads"))
+    with pytest.raises(UpstreamError, match="fewer papers than the 3 folds"):
+        _run(tmp_dir, tiny_model, tokenizer, limit=2, loaded=False, run_dir=None)
+    with pytest.raises(RunConfigError, match="cpu-only"):
+        _run(tmp_dir, tiny_model, tokenizer, limit=3, loaded=False, run_dir=None, cpu_only=True)
+    assert not runs_dir("analysis").exists() or not any(runs_dir("analysis").glob("*_smoke*"))
+
+
+def test_with_a_limit_the_names_left_out_count_over_the_selected_answers_only():
+    authors = ["Ann Adams", "Bob Brown"]
+    papers = [{"paper_id": pid, "authors": authors} for pid in ("a", "b", "c")]
+    rows = {"a": {"generated_text": "A. Adams; Xavier Xu; Brown"}, "b": {"generated_text": "Ann Adams; Xavier Xu"},
+            "c": {"generated_text": "A. Adams; Yara Yo; Brown"}}                  # a and c each hold one weak name
+    selected, counts = e6.select_mixed(papers, rows, None)
+    assert counts["n_mixed"] == 3 and counts["n_weak"] == 2 and counts["n_unlabelled"] == 0
+    selected, counts = e6.select_mixed(papers, rows, 1)
+    assert [p["paper_id"] for p, *_ in selected] == ["b"] and counts["n_mixed"] == 3 and counts["n_weak"] == 0
+
+
+def test_the_lens_check_counts_names_whose_first_token_was_not_the_top_1():
+    """The answers were greedy: at the last layer, the lens rank of a name's first token at "before" is 1 unless the
+    positions slipped, the row was re-tokenised or a near-tie flipped. Counted overall, per kind and in retokenised rows."""
+    table = pd.DataFrame({"kind": [TRUE, MADE_UP, MADE_UP, REPEAT, TRUE], "retokenised": [0, 0, 1, 0, 1]})
+    rank = torch.tensor([[7, 1], [3, 2], [1, 5], [9, 1], [2, 1]], dtype=torch.int32)   # [names, layers]: the last layer counts
+    counts = e6.lens_counts(table, {"lens_rank": rank})
+    assert counts == {"n_lens_not_top1": 2, "n_lens_not_top1_by_kind": {TRUE: 0, MADE_UP: 2, REPEAT: 0, "split_half": 0},
+                      "n_lens_not_top1_retokenised": 1}
+    assert e6.lens_counts(table.iloc[:0], {"lens_rank": torch.empty(0)})["n_lens_not_top1"] == 0

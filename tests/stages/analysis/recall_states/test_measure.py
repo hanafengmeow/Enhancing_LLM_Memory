@@ -11,7 +11,7 @@ torch = pytest.importorskip("torch", reason="optional: pip install torch")
 from collections import Counter  # noqa: E402
 
 from elm.stages.analysis.recall_states import measure  # noqa: E402
-from elm.stages.analysis.recall_states.names import CHUNK, MADE_UP, TRUE, VERBATIM, labelled_names  # noqa: E402
+from elm.stages.analysis.recall_states.names import CHUNK, MADE_UP, TRUE, VERBATIM, labelled_names, surname_counts  # noqa: E402
 from elm.stages.analysis.results import E6_NAME_COLUMNS  # noqa: E402
 from elm.stages.filter.results import open_prompt  # noqa: E402
 
@@ -19,6 +19,7 @@ N_LAYERS, HIDDEN, N_HEADS = 3, 32, 2
 PAPER = {"paper_id": "p1", "title": "A Study of Something", "year": 2015, "citation_bin": "0-2", "group": "known",
          "authors": ["Ann Adams", "Bob Brown"]}
 TEXT = "A. Adams; Xavier Xu; Brown"
+SURNAMES = surname_counts([PAPER])           # the counts over the papers, the paper's own authors among them
 
 
 def plan_of(tokenizer, paper=PAPER, text=TEXT, counts=None, n_tokens=None):
@@ -54,7 +55,7 @@ def test_the_token_count_is_compared_with_the_filter_runs(tokenizer):
     assert not plan_of(tokenizer, counts=counts, n_tokens=n_answer).retokenised and counts["n_retokenised"] == 0
     plan = plan_of(tokenizer, counts=counts, n_tokens=n_answer + 1)
     assert plan.retokenised and counts["n_retokenised"] == 1
-    assert measure.name_rows(tokenizer, plan, Counter())[0]["retokenised"] == 1
+    assert measure.name_rows(tokenizer, plan, SURNAMES)[0]["retokenised"] == 1
     assert not plan_of(tokenizer, n_tokens=None).retokenised
 
 
@@ -66,12 +67,12 @@ def test_a_paper_whose_title_is_not_in_the_prompt_is_left_out(tokenizer):
 def test_measure_shapes_dtypes_and_the_lens_at_the_last_layer(tiny_model, tokenizer):
     other = {**PAPER, "paper_id": "p2", "title": "Another Paper on Things", "authors": ["Cy Clark"]}
     plans = [plan_of(tokenizer), plan_of(tokenizer, paper=other, text="Clark, Cy; Dee Dunn; Eve Ess")]   # the first name rewritten
-    table, tensors = measure.measure(tiny_model, tokenizer, plans, Counter({"adams": 3, "xu": 1}), batch_size=2)
+    table, tensors = measure.measure(tiny_model, tokenizer, plans, Counter({"adams": 3, "xu": 1, "clark": 1}), batch_size=2)
     assert list(table.columns) == list(E6_NAME_COLUMNS) and len(table) == 5
     assert table["paper_id"].tolist() == ["p1", "p1", "p2", "p2", "p2"] and table["name_index"].tolist() == [0, 1, 0, 1, 2]
-    assert table["kind"].tolist() == [TRUE, MADE_UP, TRUE, MADE_UP, MADE_UP]
+    assert table["kind"].tolist() == [TRUE, MADE_UP, TRUE, MADE_UP, MADE_UP] == table["panel_kind"].tolist()   # the panel's
     assert table["span_kind"].tolist() == [VERBATIM, VERBATIM, CHUNK, VERBATIM, VERBATIM] and table["retokenised"].tolist() == [0] * 5
-    assert table["surname_count"].tolist() == [3, 1, 0, 0, 0] and table["position"].tolist() == [1, 2, 1, 2, 3]
+    assert table["surname_count"].tolist() == [2, 1, 0, 0, 0] and table["position"].tolist() == [1, 2, 1, 2, 3]   # own authors out
     assert table["true_author"].tolist()[:2] == ["Ann Adams", ""] and table["first_author_full_name"].tolist() == [1, 1, 1, 1, 1]
     assert table["before_token"].tolist()[1] == ";" and table["first_token"].tolist()[1] == " Xavier"
     assert table["token_start"].tolist()[0] == 0 and table["n_prompt_tokens"].tolist()[0] == plans[0].n_prompt
@@ -94,7 +95,7 @@ def test_measure_shapes_dtypes_and_the_lens_at_the_last_layer(tiny_model, tokeni
 
 def test_save_and_load_states_round_trip_and_refuse_mismatched_files(tiny_model, tokenizer, tmp_dir):
     plans = [plan_of(tokenizer)]
-    table, tensors = measure.measure(tiny_model, tokenizer, plans, Counter(), batch_size=1)
+    table, tensors = measure.measure(tiny_model, tokenizer, plans, SURNAMES, batch_size=1)
     assert not measure.has_states(tmp_dir)
     files = measure.save_states(tmp_dir, table, tensors)
     assert measure.has_states(tmp_dir) and set(files) == {"names", "hidden", "readouts"}
@@ -114,7 +115,7 @@ def test_save_and_load_states_round_trip_and_refuse_mismatched_files(tiny_model,
 def test_a_value_that_is_not_finite_is_refused_and_a_failed_save_leaves_nothing(tiny_model, tokenizer, tmp_dir, monkeypatch):
     """An overflow (float16 would cap at 65,504) or a NaN would make a layer's probe NaN and the stored tensor
     unrepairable: the saver names the tensor, the name, the position and the layer and writes no file."""
-    table, tensors = measure.measure(tiny_model, tokenizer, [plan_of(tokenizer)], Counter(), batch_size=1)
+    table, tensors = measure.measure(tiny_model, tokenizer, [plan_of(tokenizer)], SURNAMES, batch_size=1)
     bad = {**tensors, "hidden": tensors["hidden"].clone()}
     bad["hidden"][1, 2, 0, 5] = float("inf")
     with pytest.raises(ValueError, match="hidden .* name 1, position last, layer 0"):
@@ -125,6 +126,11 @@ def test_a_value_that_is_not_finite_is_refused_and_a_failed_save_leaves_nothing(
         measure.save_states(tmp_dir, table, bad)
     assert not any(tmp_dir.iterdir())
     measure.check_finite(tensors)                                        # the real ones pass
+    bf16 = {**tensors, "hidden": tensors["hidden"].clone()}
+    bf16["hidden"][0, 0, 1, 3] = float("nan")                           # tested in bfloat16 itself, no float32 copy
+    assert bf16["hidden"].dtype == torch.bfloat16
+    with pytest.raises(ValueError, match="hidden .* name 0, position before, layer 1"):
+        measure.check_finite(bf16)
 
     def boom(*a, **k):
         raise OSError("disk full")

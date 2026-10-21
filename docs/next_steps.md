@@ -13,8 +13,12 @@ Updated 2026-10-21.
    (config/experiments/analysis_steer_partial_full2_knr_h200.yaml, `--tag steer-partial-full2_knr_h200-L<layer>`,
    a CPU job), recorded in docs/discussions/analysis/e5_steer_partial.md (look 12: layer 26). The run goes to
    Hugging Face once its merged run is complete. The A100 run full2_knr stopped at its 12 layers (10-19).
-2. The recall-states diagnostic (analysis E6, coded and reviewed 10-21, not run): its smoke test and its run are
-   the user's call (commands in src/elm/stages/analysis/README.md).
+2. The recall-states diagnostic (analysis E6, version 3): submitted 10-21 (job 11285284, an H200, code 57634c2,
+   no smoke test: user). Its in-job CPU part runs 57634c2's code, without the review fixes committed after it, so
+   before any result is read: scripts/cluster/sync.sh if the job's push was refused (the laptop pushed meanwhile),
+   then the CPU part again from its stored states into a new run: `submit.sh --gpu none --hours 2 --mem 32G --name
+   recall-states-cpu scripts/analysis/run.py --exp config/experiments/analysis_recall_states.yaml --states-run
+   analysis/<its run id> --tag recall-states-known-fixed` (a complete run is never rewritten; src/elm/stages/analysis/README.md).
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
 4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
 5. MLflow or Trackio, when BiPO is coded (user, 2026-10-20): no migration; run.json stays the record and the checks.

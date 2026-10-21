@@ -5,15 +5,18 @@ An answer is *mixed* when the panel counts at least one true author named (m > 0
 are the panel's (authorship/metrics/panel.answer_matches, the one scorer): a name in a matched pair (levels L1-L4)
 is ``true``, a name among the made-up ones is ``made-up``, and a name of a weak pair (L5, the last name only, which
 the panel demotes into both counts) is left out of both kinds and counted (``n_weak``): it is neither a clear recall
-nor a clear invention. Each name is located in the raw answer text (``char_spans``): verbatim, in order
+nor a clear invention; a name the panel puts in none of the three is left out and counted (``n_unlabelled``; none
+expected: the panel's names and its pairs come from the same split). These are the panel's labels (the names table's
+``panel_kind``); the CPU part relabels two kinds of panel made-up names that are not inventions (labels.py). Each name is located in the raw answer text (``char_spans``): verbatim, in order
 (``span_kind`` VERBATIM), or, when the splitter rewrote it ("Wheeler, Peter" -> "Peter Wheeler"), as the first
 ";"-chunk from the cursor that holds all its words and at most MAX_EXTRA_CHUNK_WORDS words more (``span_kind``
 CHUNK; a longer chunk, e.g. a comma-only list the splitter re-paired, would make the whole answer the name's span,
 so it is not taken); a name found neither way is counted (``n_not_in_text``) and left out.
 
 Also two facts of the data: how often a surname (the surname part of the project's identity key, open_answers.
-surname) is a true author's over all candidate papers (``surname_counts``, the "common surname" baseline), and
-whether a paper's first author is stored with a full first name (names.has_full_first_name).
+surname) is a true author's over all candidate papers (``surname_counts``) and over the papers other than a name's
+own (``surname_count``, the "common surname" baseline: with the paper's own authors every true name would count at
+least 1, a label leak), and whether a paper's first author is stored with a full first name (names.has_full_first_name).
 
 Worked example (test_names.py): true "Ann Adams; Bob Brown", answer "A. Adams; Xavier Xu; Brown": "A. Adams" is
 true (L4, position 1), "Xavier Xu" is made-up (position 2), "Brown" is weak (L5) and left out; the spans are
@@ -96,10 +99,10 @@ def char_spans(text: str, names: list[str]) -> list[tuple[int, int, str] | None]
 
 def labelled_names(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> tuple[list[Name], dict]:
     """The names of one answer with their kind and characters (``Name``, in the answer's order) and the counts
-    ``{"mixed", "n_weak", "n_not_in_text"}``: an answer that is not mixed gives no name (``mixed`` 0); a weak name
-    and a name not found in the text are left out and counted."""
+    ``{"mixed", "n_weak", "n_not_in_text", "n_unlabelled"}``: an answer that is not mixed gives no name (``mixed`` 0);
+    a weak name, a name not found in the text and a name the panel labels neither way are left out and counted."""
     mm = answer_matches(true_authors, text, finish_reason)
-    counts = {"mixed": int(is_mixed(mm)), "n_weak": 0, "n_not_in_text": 0}
+    counts = {"mixed": int(is_mixed(mm)), "n_weak": 0, "n_not_in_text": 0, "n_unlabelled": 0}
     if not counts["mixed"]:
         return [], counts
     matched: dict[str, list[str]] = {}                 # a name written twice: each writing takes one pair
@@ -121,6 +124,7 @@ def labelled_names(true_authors: list[str], text: str | None, finish_reason: str
             made_up[name] -= 1
             kind, author = MADE_UP, ""
         else:
+            counts["n_unlabelled"] += 1
             continue
         if span is None:
             counts["n_not_in_text"] += 1
@@ -135,6 +139,19 @@ def surname_counts(papers: list[dict]) -> Counter:
     c = Counter(surname(a) for p in papers for a in p["authors"])
     c.pop("", None)
     return c
+
+
+def surname_count(name_surname: str, own_authors: list[str], counts) -> int:
+    """How many true authors of the OTHER papers have this surname: ``counts`` (``surname_counts`` of every paper,
+    the name's own paper among them) minus the paper's own authors with it. 0 for an empty surname; ValueError when
+    the result would be negative (the counts were not taken over the paper's own authors)."""
+    if not name_surname:
+        return 0
+    n = int(counts.get(name_surname, 0)) - sum(surname(a) == name_surname for a in own_authors)
+    if n < 0:
+        raise ValueError(f"the surname {name_surname!r} is counted {counts.get(name_surname, 0)} times over the papers but its own "
+                         f"paper has more such authors: the counts were not taken over that paper")
+    return n
 
 
 def first_author_full_name(paper: dict) -> int:

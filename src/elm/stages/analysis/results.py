@@ -36,7 +36,8 @@ def entry_file(entry: str, part: str | None = None) -> str:
 
 POSITIONS = "positions"   # the second table of B4
 SETTINGS, CONTROLS = "settings", "controls"   # E5's tables next to e5.csv (the cells): every finished setting, the controls per layer
-NAMES, AUC, HEADS, BASELINES = "names", "auc", "heads", "baselines"   # E6's tables next to e6.csv (the counts): recall_states/
+# E6's tables next to e6.csv (the counts): recall_states/
+NAMES, AUC, HEADS, BASELINES, MAXIMA = "names", "auc", "heads", "baselines", "maxima"
 # The subsets of E4 (column ``subset``): the known tune papers, and the unknown ones split by consistent_wrong (the same
 # false team chosen in >= 3 orders). A run before 2026-10-18 wrote target / control_same_false_team / control_other.
 E4_SUBSETS = (KNOWN, f"{UNKNOWN}_same_false_team", f"{UNKNOWN}_other")
@@ -69,30 +70,33 @@ COLUMNS = {
            "rank_in_cell", "n_controls_in_cell", "p_cell", "rank_pooled", "n_controls_pooled", "pooled_layers", "p_pooled"),
     "D4": (*PER_BIN, f"n_{KNOWN}", f"{KNOWN}_share", f"n_{KNOWN}_r0", f"n_{KNOWN}_r1", *(f"n_{g}" for g in D4_OTHER_GROUPS),
            f"n_{KNOWN}{TIGHT}", f"{KNOWN}_share{TIGHT}"),
-    "E6": ("n_papers", "n_names", "n_true", "n_made_up", "n_weak", "n_not_in_text", "n_no_token", "n_fallback", "n_retokenised",
-           "n_papers_no_title", "n_layers", "n_heads", "d_model"),
+    "E6": ("n_papers", "n_names", "n_true", "n_made_up", "n_repeat", "n_split_half", "n_weak", "n_not_in_text", "n_unlabelled",
+           "n_no_token", "n_fallback", "n_retokenised", "n_papers_no_title", "n_lens_not_top1", "n_layers", "n_heads", "d_model"),
 }
 POSITION_COLUMNS = ("model_position", "true_position", "n_pairs")
 E5_SETTING_COLUMNS = ("group", "metric", "setting_id", "kind", "method", "aggregation", "seed", "layer", "alpha", "strength",
                       "position", "sign", "n", "mean", "effect")
 E5_CONTROL_COLUMNS = ("group", "metric", "position", "strength", "layer", "alpha", "n_controls", "control_mean", "control_sd",
                       "control_min", "control_max", "random_mean", "shuffled_mean")
-# E6 (recall_states/): one row per name of a mixed answer, the probes' AUC per position, layer and feature set, every
-# attention head's AUC, and the three baselines.
-E6_NAME_COLUMNS = ("paper_id", "citation_bin", "group", "name_index", "position", "n_names", "name", "kind", "true_author",
-                   "surname", "surname_count", "first_author_full_name", "char_start", "char_end", "span_kind", "token_start",
-                   "token_end", "n_name_tokens", "before_token", "first_token", "first_token_id", "n_prompt_tokens",
+# E6 (recall_states/): one row per name of a mixed answer, the probes' AUC per subset of names, position, layer and
+# feature set, every attention head's AUC, the three baselines, and each maximum next to its shuffled-label null. A table
+# written by the GPU part of 2026-10-21 (commit 57634c2) has no ``panel_kind``: measure.load_states adds it.
+E6_NAME_COLUMNS = ("paper_id", "citation_bin", "group", "name_index", "position", "n_names", "name", "kind", "panel_kind",
+                   "true_author", "surname", "surname_count", "first_author_full_name", "char_start", "char_end", "span_kind",
+                   "token_start", "token_end", "n_name_tokens", "before_token", "first_token", "first_token_id", "n_prompt_tokens",
                    "n_answer_tokens", "title_token_start", "title_token_end", "fallback", "retokenised")
-E6_AUC_COLUMNS = ("read_at", "layer", "feature_set", "n_features", "auc_mean", "auc_sd", "auc_train_mean", "auc_shuffled",
+E6_AUC_COLUMNS = ("subset", "read_at", "layer", "feature_set", "n_features", "auc_mean", "auc_sd", "auc_train_mean", "auc_shuffled",
                   "n_folds", "n_folds_scored")
-E6_HEAD_COLUMNS = ("rank", "read_at", "layer", "head", "auc_mean", "auc_sd", "n_folds_scored", "true_mean", "made_up_mean")
-E6_BASELINE_COLUMNS = ("feature", "n_features", "auc_mean", "auc_sd", "auc_train_mean", "n_folds", "n_folds_scored", "true_mean",
-                       "made_up_mean")
+E6_HEAD_COLUMNS = ("subset", "rank", "read_at", "layer", "head", "auc_mean", "auc_sd", "n_folds_scored", "true_mean", "made_up_mean")
+E6_BASELINE_COLUMNS = ("subset", "feature", "n_features", "auc_mean", "auc_sd", "auc_train_mean", "n_folds", "n_folds_scored",
+                       "true_mean", "made_up_mean")
+E6_MAXIMA_COLUMNS = ("subset", "feature_set", "read_at", "n_candidates", "best_layer", "best_head", "auc_max", "n_shuffles",
+                     "shuffled_max_mean", "shuffled_max_max", "n_shuffled_at_or_above", "p_max")
 WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
                    entry_file("B4", POSITIONS): POSITION_COLUMNS, entry_file("E5", SETTINGS): E5_SETTING_COLUMNS,
                    entry_file("E5", CONTROLS): E5_CONTROL_COLUMNS, entry_file("E6", NAMES): E6_NAME_COLUMNS,
                    entry_file("E6", AUC): E6_AUC_COLUMNS, entry_file("E6", HEADS): E6_HEAD_COLUMNS,
-                   entry_file("E6", BASELINES): E6_BASELINE_COLUMNS}
+                   entry_file("E6", BASELINES): E6_BASELINE_COLUMNS, entry_file("E6", MAXIMA): E6_MAXIMA_COLUMNS}
 
 
 def load_entry(run: str | Path, entry: str, part: str | None = None) -> pd.DataFrame | None:

@@ -41,7 +41,8 @@ from ....llm.scoring import candidate_offsets, span_tokens
 from ....llm.states import LENS_KEYS, lens_weight, logit_lens
 from ...filter.results import open_prompt
 from ..results import E6_NAME_COLUMNS, NAMES, entry_file
-from .names import Name, first_author_full_name, surname
+from .labels import PANEL_KIND
+from .names import Name, first_author_full_name, surname, surname_count
 
 READ_AT = ("before", "first", "last")      # the three positions read per name, in the tensors' second axis
 BEFORE, FIRST, LAST = READ_AT
@@ -104,18 +105,20 @@ def plan_row(tokenizer, paper: dict, text: str, names: list[Name], counts: dict,
     return RowPlan(paper, prompt_ids + answer_ids, n, (title[0], title[1] + 1), fallback, retokenised, kept, spans, first_ids)
 
 
-def name_rows(tokenizer, plan: RowPlan, surname_count) -> list[dict]:
-    """The names table's rows of one plan (E6_NAME_COLUMNS): the paper, the name, its kind, its surname and how many
-    true authors of all papers have it (``surname_count``), the paper's first-author flag, its characters (and how
-    they were found) and tokens, the token before it and its first token as text, the prompt's and the answer's
-    lengths, the title's tokens, the row's flags."""
+def name_rows(tokenizer, plan: RowPlan, surnames) -> list[dict]:
+    """The names table's rows of one plan (E6_NAME_COLUMNS): the paper, the name, its kind (the panel's, also kept as
+    ``panel_kind``: the CPU part relabels ``kind``, labels.py), its surname and how many true authors of the other
+    papers have it (names.surname_count from ``surnames``, the counts over all papers), the paper's first-author flag,
+    its characters (and how they were found) and tokens, the token before it and its first token as text, the
+    prompt's and the answer's lengths, the title's tokens, the row's flags."""
     ids, n = plan.ids, plan.n_prompt
     rows = []
     for name, (f, l), first_id in zip(plan.names, plan.spans, plan.first_ids):
         sn = surname(name.name)
         rows.append({"paper_id": plan.paper["paper_id"], "citation_bin": plan.paper.get("citation_bin"), "group": plan.paper.get("group"),
                      "name_index": name.name_index, "position": name.position, "n_names": name.n_names, "name": name.name,
-                     "kind": name.kind, "true_author": name.true_author, "surname": sn, "surname_count": int(surname_count.get(sn, 0)),
+                     "kind": name.kind, PANEL_KIND: name.kind, "true_author": name.true_author, "surname": sn,
+                     "surname_count": surname_count(sn, plan.paper["authors"], surnames),
                      "first_author_full_name": first_author_full_name(plan.paper), "char_start": name.char_start,
                      "char_end": name.char_end, "span_kind": name.span_kind, "token_start": f - n, "token_end": l - n,
                      "n_name_tokens": l - f + 1, "before_token": tokenizer.decode([ids[f - 1]]), "first_token": tokenizer.decode([first_id]),
@@ -126,7 +129,7 @@ def name_rows(tokenizer, plan: RowPlan, surname_count) -> list[dict]:
 
 
 @torch.no_grad()
-def measure(model, tokenizer, plans: list[RowPlan], surname_count, batch_size: int) -> tuple[pd.DataFrame, dict]:
+def measure(model, tokenizer, plans: list[RowPlan], surnames, batch_size: int) -> tuple[pd.DataFrame, dict]:
     """The names table and the tensors (TENSOR_KEYS and INDEX_KEYS) of every name of ``plans``, ``batch_size`` rows
     per forward pass (module docstring). A plan without a name contributes nothing."""
     plans = [p for p in plans if p.names]
@@ -146,7 +149,7 @@ def measure(model, tokenizer, plans: list[RowPlan], surname_count, batch_size: i
             parts["attention"].append(a.view(k, len(READ_AT), n_layers, -1).to(ATTENTION_DTYPE))
             for key, name in LENS_TENSORS.items():
                 parts[name].append(lens[key].to(torch.int32) if key == "rank" else lens[key])
-            rows += name_rows(tokenizer, plan, surname_count)
+            rows += name_rows(tokenizer, plan, surnames)
     table = pd.DataFrame(rows, columns=list(E6_NAME_COLUMNS))
     tensors = {k: (torch.cat(v) if v else torch.empty(0)) for k, v in parts.items()}
     tensors.update({"paper_ids": table["paper_id"].tolist(), "name_index": table["name_index"].tolist()})
@@ -167,12 +170,13 @@ def has_states(run_dir: str | Path) -> bool:
 
 def check_finite(tensors: dict) -> None:
     """ValueError naming the tensor, the name, the read position and the layer of the first value that is not finite
-    (an overflow or a NaN would make that layer's probe NaN, and the stored tensor could not be repaired)."""
+    (an overflow or a NaN would make that layer's probe NaN, and the stored tensor could not be repaired). Tested in
+    the tensor's own dtype: no float32 copy of the 3.2 GB bfloat16 hidden states."""
     for key in TENSOR_KEYS:
         t = tensors[key]
         if not t.is_floating_point() or t.numel() == 0:
             continue
-        bad = (~torch.isfinite(t.float())).nonzero()
+        bad = (~torch.isfinite(t)).nonzero()
         if len(bad):
             where = bad[0].tolist()
             place = f"name {where[0]}, position {READ_AT[where[1]]}, layer {where[2]}" if t.dim() == 4 else f"name {where[0]}, layer {where[1]}"
@@ -194,13 +198,16 @@ def save_states(run_dir: str | Path, table: pd.DataFrame, tensors: dict) -> dict
 
 def load_states(run_dir: str | Path) -> tuple[pd.DataFrame, dict]:
     """The names table and the tensors of a run folder (``save_states``); ValueError when a file is missing or the
-    tensors' index is not the table's rows (the files do not belong together)."""
+    tensors' index is not the table's rows (the files do not belong together). A table of the GPU part of 2026-10-21
+    (commit 57634c2) has no ``panel_kind``: its ``kind`` is the panel's, so it is copied there (labels.relabel reads it)."""
     files = states_files(run_dir)
     missing = [str(f) for f in files.values() if not f.exists()]
     if missing:
         raise ValueError(f"E6 states missing: {', '.join(missing)}")
     table = pd.read_csv(files["names"], dtype={"paper_id": str, "citation_bin": str, "before_token": str, "first_token": str},
                         keep_default_na=False, na_values=[])
+    if PANEL_KIND not in table.columns:
+        table.insert(table.columns.get_loc("kind") + 1, PANEL_KIND, table["kind"])
     tensors = {**torch.load(files["readouts"]), **torch.load(files["hidden"])}
     for key, column in zip(INDEX_KEYS, ("paper_id", "name_index")):
         if list(tensors.get(key, [])) != table[column].tolist():

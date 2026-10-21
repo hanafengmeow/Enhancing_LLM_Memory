@@ -3,23 +3,29 @@
 # in the Step 1 run is mixed (a true author named AND a made-up name: 259 papers, 345 true and 1,272 made-up names read,
 # 11 weak names left out; counted 2026-10-21) are teacher-forced after the open question, and at the token before each name, its first and
 # its last token the run keeps every layer's hidden state, every head's attention onto the title, and the logit lens
-# of the name's first token (src/elm/stages/analysis/recall_states/). Then, on the CPU, the AUC of true vs made-up
-# names per layer (a logistic probe on the hidden state, a probe on the heads, every head alone, the lens) under
-# 5-fold cross-validation grouped by paper, against three baselines: the name's position in the list, a common
-# surname, the model's next-token entropy before the name, and against a shuffled-label null of the maxima (the
-# labels permuted within each paper, 5 times). A diagnostic; no conclusion is drawn by the code.
+# of the name's first token (src/elm/stages/analysis/recall_states/). Then, on the CPU: the stored names relabelled
+# (labels.py: 31 made-up names that repeat a true author already named and 2 given-name halves of a true author's
+# "Surname, Given" are left out, counted in the dry run of 2026-10-21), and the AUC of true vs made-up names per layer
+# (a logistic probe on the hidden state, a probe on the heads, every head alone, the lens) under 5-fold
+# cross-validation grouped by paper, for every name and for the names at list position 2 or later (the first name
+# always follows the prompt's last token), against three baselines: the name's position in the list, a common surname,
+# the model's next-token entropy before the name, and against a shuffled-label null of every maximum (the labels
+# permuted within each paper, 5 times, every layer fit again per shuffle). A diagnostic; no conclusion is drawn by the code.
+# The subsets and the null are fixed in tables.py, not here: a new key would change the settings of a run whose
+# states are stored, and --cpu-only would refuse it.
 # One A100 80 GB (the model 65.5 GB; the pass adds about 4.6 GB: the lm_head cast to float32 for the lens, 3.1 GB,
-# its logits, one layer's attention weights), about 15 minutes of which the model load is most; then the probes on
-# the CPU, about 25 minutes (estimate: 1,920 L-BFGS fits, 150 more for the shuffled cells, 6 head tables).
+# its logits, one layer's attention weights), about 15 minutes of which the model load is most; then the CPU part,
+# about 30-40 minutes on 4 threads (estimate: 2 subsets x (1 + 5 shuffles) tables of 192 hidden-probe cells and one
+# more table, 0.6-1.0 s per 5-fold hidden probe at 1,617 names x 5,120 dims on random data; the log prints the time).
 #   smoke test (5 mixed answers):
 #   scripts/cluster/submit.sh --gpu a100 --hours 1 --name recall-states-smoke scripts/analysis/run.py \
 #       --exp config/experiments/analysis_recall_states.yaml --limit 5 --tag smoke-recall-states
 #   the full run (every mixed known build answer):
 #   scripts/cluster/submit.sh --gpu a100 --hours 2 --mem 48G --name recall-states scripts/analysis/run.py \
 #       --exp config/experiments/analysis_recall_states.yaml
-#   the probes again from the stored states (no model; a CPU job): the same command with --cpu-only and the run's
-#   --run-date (or --states-run analysis/<run id> for a finished run); after a code change that cannot touch the
-#   stored states, add --accept-code-change REASON
+#   the CPU part again from the stored states (no model; a CPU job, 4 CPUs): the same command with --gpu none,
+#   --cpu-only and the run's --run-date (or --states-run analysis/<run id> for a finished run); after a code change
+#   that cannot touch the stored states, add --accept-code-change REASON
 description: >
   E6 on the mixed open answers of the known build papers (filter/2026-10-15_qwen3-32b_v3-measure-a100, split v3):
   per name the hidden state, the attention onto the title and the logit lens at three positions, every layer; the

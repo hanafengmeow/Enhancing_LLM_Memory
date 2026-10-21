@@ -1,7 +1,7 @@
-"""E6's CPU part (recall_states/probe.py): folds grouped by paper, the AUC (a hand example, ties, one class), a
+"""E6's classifiers (recall_states/probe.py): folds grouped by paper, the AUC (a hand example, ties, one class), a
 separable synthetic case (AUC near 1) and a shuffled one (near 0.5) for the single features and the logistic probe
-with their training-fold AUC, the AUC table with the shuffled-label AUC at the best layer, the ranked heads with the
-shuffled-label null of their maximum, the three baselines, and the common-surname threshold."""
+with their training-fold AUC, and several labellings fit on shared folds exactly as one alone (the tables:
+test_tables.py)."""
 
 import math
 
@@ -14,7 +14,6 @@ torch = pytest.importorskip("torch", reason="optional: pip install torch")
 from elm.stages.analysis.recall_states import probe  # noqa: E402
 from elm.stages.analysis.recall_states.measure import READ_AT  # noqa: E402
 from elm.stages.analysis.recall_states.names import MADE_UP, TRUE  # noqa: E402
-from elm.stages.analysis.results import E6_AUC_COLUMNS, E6_BASELINE_COLUMNS, E6_HEAD_COLUMNS  # noqa: E402
 
 N_PAPERS, N_LAYERS, N_HEADS, D = 12, 2, 3, 6
 OPTIONS = {"n_folds": 4, "seed": 0, "probe_l2": 1.0, "probe_iters": 50, "n_label_shuffles": 2}
@@ -111,48 +110,21 @@ def test_a_separable_case_scores_near_one_and_a_shuffled_one_near_half():
     assert 0.35 < np.mean(draws) < 0.65
 
 
-def test_the_tables_of_a_separable_case():
+def test_several_labellings_share_the_standardisation_and_get_the_fits_one_alone_would_get():
+    """probe_aucs_many fits each labelling (the real one and the shuffles) on the same standardised folds: every
+    labelling's AUCs are exactly those of a call of its own, and a single feature takes the same path."""
     table, tensors, y = synthetic(True)
-    tables, folds, null = probe.probe_tables(table, tensors, OPTIONS, min_count=5)
-    auc = tables["auc"]
-    assert list(auc.columns) == list(E6_AUC_COLUMNS)
-    assert set(auc["feature_set"]) == set(probe.FEATURE_SETS) and set(auc["read_at"]) == set(READ_AT)
-    assert len(auc) == len(READ_AT) * N_LAYERS * 2 + N_LAYERS * 3            # hidden and heads everywhere; the lens before only
-    assert (auc[auc["feature_set"].isin((probe.LENS_LOGP, probe.LENS_RANK, probe.ENTROPY))]["read_at"] == "before").all()
-    hidden = auc[auc["feature_set"] == probe.HIDDEN]
-    assert (hidden["auc_mean"] > 0.95).all() and (hidden["auc_train_mean"] > 0.95).all()
-    assert (hidden["n_features"] == D).all() and (hidden["n_folds"] == 4).all()
-    assert (auc[auc["feature_set"] == probe.ATTENTION_HEADS]["n_features"] == N_HEADS).all()
-    assert (auc[auc["feature_set"] == probe.LENS_LOGP]["auc_mean"] > 0.95).all()
-    assert (auc[auc["feature_set"] == probe.LENS_RANK]["auc_mean"] > 0.95).all()  # the sign is learned: a low rank is true
-    # the shuffled-label AUC: at the best layer of each feature set and position only, near chance
-    with_null = auc.dropna(subset=["auc_shuffled"])
-    assert len(with_null) == 2 * len(READ_AT) + 3 and with_null.groupby(["feature_set", "read_at"]).size().eq(1).all()
-    for _, r in with_null.iterrows():
-        same = auc[(auc["feature_set"] == r["feature_set"]) & (auc["read_at"] == r["read_at"])]
-        assert r["auc_mean"] == same["auc_mean"].max() and 0.2 < r["auc_shuffled"] < 0.8, r.to_dict()
-    heads = tables["heads"]
-    assert list(heads.columns) == list(E6_HEAD_COLUMNS) and len(heads) == len(READ_AT) * N_LAYERS * N_HEADS
-    assert heads["rank"].tolist() == list(range(1, len(heads) + 1)) and heads["auc_mean"].is_monotonic_decreasing
-    assert heads.iloc[0]["head"] == 1 and heads.iloc[0]["true_mean"] > heads.iloc[0]["made_up_mean"]
-    assert len(null) == OPTIONS["n_label_shuffles"] and all(0.5 <= v < 0.95 for v in null)   # the best of 18 noisy heads
-    assert heads.iloc[0]["auc_mean"] > max(null)
-    base = tables["baselines"].set_index("feature")
-    assert list(tables["baselines"].columns) == list(E6_BASELINE_COLUMNS) and list(base.index) == list(probe.BASELINES)
-    assert base.loc[probe.SURNAME_BASELINE, "auc_mean"] == 1.0 == base.loc[probe.SURNAME_BASELINE, "auc_train_mean"]   # true names have a common surname here
-    assert base.loc[probe.SURNAME_BASELINE, "true_mean"] == 1.0 and base.loc[probe.SURNAME_BASELINE, "made_up_mean"] == 0.0
-    assert base.loc[probe.ENTROPY_BASELINE, "auc_mean"] > 0.95                   # the last layer's entropy
-    assert 0.4 < base.loc[probe.POSITION_BASELINE, "auc_mean"] < 0.6             # positions alternate: no signal
-    assert sorted(np.bincount(folds)) == [12, 12, 12, 12]
-    # the same seed repeats the shuffles; no shuffle: no null
-    again, _, null_again = probe.probe_tables(table, tensors, OPTIONS, min_count=5)
-    assert null_again == null and again["auc"].equals(auc)
-    none, _, no_null = probe.probe_tables(table, tensors, {**OPTIONS, "n_label_shuffles": 0}, min_count=5)
-    assert no_null == [] and none["auc"]["auc_shuffled"].isna().all()
-
-
-def test_common_surname_threshold():
-    counts = {"smith": 10, "lee": 7, "wu": 7, "park": 2, "x": 1}
-    assert probe.common_surname_min_count(counts, 2) == 7 and probe.common_surname_min_count(counts, 3) == 7
-    assert probe.common_surname_min_count(counts, 100) == 1 and probe.common_surname_min_count({}, 5) == 0
-    assert probe.common_surname_min_count(counts, 0) == 0
+    folds = probe.group_folds(table["paper_id"].tolist(), OPTIONS["n_folds"], OPTIONS["seed"])
+    X = tensors["hidden"][:, 0, 1].float().numpy()
+    rng = np.random.default_rng(5)
+    ys = [y, probe.shuffled_labels(y, table["paper_id"], rng), probe.shuffled_labels(y, table["paper_id"], rng)]
+    many = probe.probe_aucs_many(X, ys, folds, 1.0, 50)
+    assert len(many) == 3
+    for one, yy in zip(many, ys):
+        assert one == probe.probe_aucs(X, yy, folds, 1.0, 50)
+    lens = tensors["lens_logp"][:, 0].numpy()
+    assert probe.classifier_aucs_many(probe.LENS_LOGP, lens, ys, folds, 1.0, 50) == [probe.single_feature_aucs(lens, yy, folds) for yy in ys]
+    assert probe.classifier_aucs_many(probe.HIDDEN, X, ys, folds, 1.0, 50) == many
+    empty_fold = np.where(folds == 3, 9, folds)                          # fold 3 has no name: its AUCs are NaN, not an error
+    held_out, _ = probe.probe_aucs(X, y, empty_fold, 1.0, 50)
+    assert len(held_out) == 10 and math.isnan(held_out[3]) and not math.isnan(held_out[0])
