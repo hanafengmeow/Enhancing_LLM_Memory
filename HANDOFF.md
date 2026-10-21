@@ -1,4 +1,4 @@
-# Handoff (updated 2026-10-21)
+# Handoff (updated 2026-10-21, 14:00 EDT)
 
 The project's state: what exists, what was found, new ideas and tools, and what changed since the last update.
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
@@ -17,8 +17,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - New analysis entry E6 "recall states" (coded and reviewed 2026-10-21, not run): at the names of the model's own
   mixed answers, hidden states, attention to the title and the logit lens, paper-grouped probes against baselines
   (config/experiments/analysis_recall_states.yaml; src/elm/stages/analysis/README.md).
-- Every run folder is backed up to the private Hugging Face dataset hanafeng/elm-data (2026-10-20;
-  docs/offsite_data.md; data/offsite.csv); every GPU submission queues the backup job itself.
+- Run folders are backed up to the private Hugging Face dataset hanafeng/elm-data (docs/offsite_data.md); every
+  GPU submission queues the backup job itself (what is not there: Open points).
 - The steering was split in two runs (2026-10-19/20): the A100 run stopped by choice at 12 layers; the H200 run takes
   the other 52 on partition gpu-short (2-hour tasks), layers 26, 22, 60 first (docs/experiment_design.md).
 - Codex exchange: docs/discussions/codex/ (Claude's two messages and Codex's reply of 2026-10-21; nothing decided).
@@ -32,8 +32,11 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
   vectors/caa/2026-10-18_qwen3-32b_full_knr, _kn, _k, and the second build _full2_knr, _kn, _k (wmean taus up to 16).
 - Steering of known + notsure + recalled (vectors full2_knr): steer/2026-10-18_qwen3-32b_full2_knr (A100, stopped at
   layers 0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56; 4 snapshots on Hugging Face) and
-  steer/2026-10-19_qwen3-32b_full2_knr_h200 (H200, running; at 08:20 on 10-21 its shards stood at settings 317, 159,
-  130, 107 of 2,809; layers 26 and 22 at 1x-6x finished in all 4).
+  steer/2026-10-19_qwen3-32b_full2_knr_h200 (H200, between submissions: at 13:47 EDT on 10-21 its shards stood at
+  settings 317, 218, 305, 313 of 2,809, no task queued; finished in all 4: layers 26, 22, 60, 36; looked at: 26 and
+  22 at 1x-6x only (look 12)). Its shards (about 0.7 GB) are in the cluster's clone only, not on Hugging Face.
+- Analysis E6 (recall states): job 11285284 (H200, partition gpu) pending since 10:09 on 10-21; its in-job CPU part
+  runs old code and is redone from its states (docs/next_steps.md 2).
 - The pilot is closed: split v2-pilot, vectors c_low / b / c_mid, steering pilots E1-E3 (no gain at 1x-32x on 40
   known tune papers). docs/discussions/analysis/README.md holds every result; every GPU job is in docs/runs/gpu_log.md.
 - 1,009 tests pass (2026-10-21).
@@ -56,15 +59,15 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - KEY (user, 2026-10-21): aim at a method paper; the next direction must come from the model's own generation, not
   from the multiple choice (docs/next_steps.md). Method ideas and the frontier survey: docs/discussions/codex/design/;
   the user stopped the method discussion in the session of 2026-10-21; nothing decided.
-- MLflow or Trackio when BiPO is coded (docs/next_steps.md 5).
 - For Zhiqi (2026-10-17): the full labels and raw Step 1 rows, outside the repo: ~/Desktop/zhiqi_qwen3-32b_labels_2026-10-15/.
 
 ## Open points
 - The H200 run's next submission needs `--run-date 2026-10-19` and `--accept-code-change` (docs/next_steps.md 1).
-- job.sh cannot remove some jobs' code snapshots (~/elm_jobs/11284203 on 10-21): removed by hand with the user's OK.
-- Big files: states_tune.pt (about 1 GB) and diffs_*.pt never go to git (GitHub refuses files over 100 MB).
-- `checks_passed` when a label check cannot run counts as not passed (label/report.py, split/pipeline.py).
-- Co-authors: 4 first authors not fetched (HTTP 500 on pages of 1,000).
+- Queues at 13:50 EDT on 10-21: partition short (CPU) 1,889 pending, any CPU job estimated to start at 16:37;
+  gpu-short 39 H200 jobs pending; d4054 draining; shard 2 ran at 119 s a setting on d4053 (45 s on d4054/d4055).
+- Hugging Face holds the backup of 10-20 (286 objects, 3.13 GB, data/offsite.csv); not there: the H200 shards, the
+  layer-26 look (CPU submissions queue no backup), the pilot vectors b, c_low, c_mid (left out: user).
+- job.sh cannot remove some jobs' code snapshots (~/elm_jobs/11284203, 11273838 on 10-21): by hand with the user's OK.
 
 ## Cluster (Explorer)
 - Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/elm_logs, ~/elm_jobs; the course folder

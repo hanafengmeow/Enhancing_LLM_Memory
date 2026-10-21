@@ -4,15 +4,16 @@ What to do next, in order. The design they serve: docs/experiment_design.md. Don
 Updated 2026-10-21.
 
 ## To do
-1. Watch the H200 steering run steer/2026-10-19_qwen3-32b_full2_knr_h200 (tag full2_knr_h200; partition gpu-short,
-   4 shards, each a chain of two 2-hour tasks: 11273822, 11273834, 11273835, 11273837, merge 11273838). At 08:20 on
-   10-21: shard 1 at setting 317 of 2,809 with both tasks done (it needs a new submission: the user's call), shard 2 at
-   159 (task 2 queued), shards 3 and 4 at 130 and 107 (running). A new submission needs `--run-date 2026-10-19` and
-   `--accept-code-change` with the reason: the offsite backup code (10-20) and the review fixes and refactor of 10-21
-   changed code, no setting of the run (HANDOFF.md). When a layer is finished in all 4 shards: a partial look
-   (config/experiments/analysis_steer_partial_full2_knr_h200.yaml, `--tag steer-partial-full2_knr_h200-L<layer>`,
-   a CPU job), recorded in docs/discussions/analysis/e5_steer_partial.md (look 12: layer 26). The run goes to
-   Hugging Face once its merged run is complete. The A100 run full2_knr stopped at its 12 layers (10-19).
+1. The H200 steering run steer/2026-10-19_qwen3-32b_full2_knr_h200 (tag full2_knr_h200) is between submissions: at
+   13:47 EDT on 10-21 its 4 shards stood at settings 317, 218, 305, 313 of 2,809 (layers 26, 22, 60, 36 finished in
+   all 4), no task queued, and the merge job 11273838 refused as it should (shards not complete). Resubmitting is the
+   user's call: the command in config/experiments/steer_full_h200.yaml with `--run-date 2026-10-19` and
+   `--accept-code-change` (reason: the offsite backup code of 10-20 and the review fixes and refactor of 10-21 changed
+   code, no setting of the run). Its shard folders (about 0.7 GB) are in the cluster's clone only: a snapshot backup
+   (`scripts/offsite/backup.py --runs <the 4 shard refs>`, a CPU job) is the user's call. Partial looks when a layer is
+   finished in all 4 shards (config/experiments/analysis_steer_partial_full2_knr_h200.yaml, `--tag
+   steer-partial-full2_knr_h200-L<layers>`), recorded in docs/discussions/analysis/e5_steer_partial.md; due now:
+   layers 22 (8x, 16x), 60 and 36. The A100 run full2_knr stopped at its 12 layers (10-19).
 2. The recall-states diagnostic (analysis E6, version 3): submitted 10-21 (job 11285284, an H200, code 57634c2,
    no smoke test: user). Its in-job CPU part runs 57634c2's code, without the review fixes committed after it, so
    before any result is read: scripts/cluster/sync.sh if the job's push was refused (the laptop pushed meanwhile),
