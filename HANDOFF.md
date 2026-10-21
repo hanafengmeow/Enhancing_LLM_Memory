@@ -58,6 +58,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - C1 vectors are stable at layers 24+ and carry no signal at layer 16 (pilot checks).
 
 ## Ideas under discussion
+- KEY (user, 2026-10-21): aim at a method paper; the next vector must come from the model's own generation
+  (true vs made-up names in its answers), tying to ITI and BiPO, not from the multiple choice (docs/next_steps.md).
 - docs/next_steps.md "Ideas not in the design yet" (per-bin vectors, group-balanced mean, tightened known,
   other positions).
 - MLflow as a local viewer of finished runs (docs/discussions/mlflow/, another session; nothing decided).

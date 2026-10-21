@@ -37,6 +37,17 @@ vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pas
   would halve the plain size (compression already makes it 12 times smaller).
 
 ## Ideas not in the design yet
+- **KEY (user, 2026-10-21): the goal is a method paper, not a validation of CAA.** The C1 (CAA) difference is read
+  from a multiple-choice question (the true list against a false one, at the answer letter): whatever the
+  aggregation or the weight (wmean's margin_all also measures recognition), it averages a recognition signal, which
+  is why at layers 24+ every paper's difference points one way (cosine 0.99-1.00) and layer 24's gain carries no
+  paper-specific content (per-paper check of layer 24, 2026-10-21: the vectors' rescued papers look like the random
+  directions' ones: long lists, big teams, surname + initial matches; notsure never rescued). A direction aimed at
+  saying the names must come from the model's own generation: the state just before a true name against the state
+  just before a made-up one in its own answers (the user's retrieve-vs-fabricate idea,
+  docs/discussions/retrieve_vs_fabricate/; 259 known build answers hold 345 true and 1,283 made-up names). It ties
+  to ITI (per-head probes on that state, a push only where the probe says "inventing") and to BiPO (a vector
+  trained to raise the true list's likelihood against the model's own wrong answer). Nothing decided yet.
 - vLLM (EasySteer) for later steering runs: tested after this round of steering ends (user, 2026-10-18); the research
   agent's first check: the c_low pilot's 3,430 answers in both engines, never mixed in one comparison.
 - Vectors per citation bin group (0-32, 33-512, 513+): maybe later. At layers 24+ the pilot's low- and mid-bin
