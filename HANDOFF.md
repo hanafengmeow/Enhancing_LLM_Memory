@@ -1,4 +1,4 @@
-# Handoff (updated 2026-10-21, 14:00 EDT)
+# Handoff (updated 2026-10-22, 06:40 EDT)
 
 The project's state: what exists, what was found, new ideas and tools, and what changed since the last update.
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
@@ -30,9 +30,15 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
   layers 0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56; 4 snapshots on Hugging Face) and
   steer/2026-10-19_qwen3-32b_full2_knr_h200 (H200, between submissions: at 13:47 EDT on 10-21 its shards stood at
   settings 317, 218, 305, 313 of 2,809, no task queued; finished in all 4: layers 26, 22, 60, 36; looked at: 26 and
-  22 at 1x-6x only (look 12)). Its shards (about 0.7 GB) are in the cluster's clone only, not on Hugging Face.
+  22 at 1x-6x only (look 12)). Its 4 shards and the layer-26 look were backed up to Hugging Face on 10-22 (410cdd0).
 - Analysis E6 (recall states): job 11285284 (partition gpu, pending 10 h) cancelled; resubmitted at 20:1x EDT on
-  10-21 as 11292065 (H200, gpu-short, code 7bc4cb0 with the review fixes: no CPU re-run needed), estimate 22:54.
+  10-21 as 11292065 (H200, gpu-short, code 7bc4cb0 with the review fixes: no CPU re-run needed); still pending
+  at 06:37 on 10-22 (2 of the 4 H200 nodes drained).
+- The CAA test (step 7) submitted 06:3x EDT on 10-22: job 11298163 (H200, gpu-short, chain of 2), the one setting
+  real-c1-mean-L24-a0.1544-p1gen-plus with 20 random directions + 1 shuffled on all 3,829 test papers
+  (config/experiments/steer_test_full2_knr_L24.yaml; docs/runs/gpu_log.md). The test rule was changed the same
+  day (6e027de): one named setting per test run, never the same setting twice on a split's test part; prereg
+  optional. The evaluate stage draws figure A (per-bin curves with bootstrap error bars; rescues by match level).
 - The pilot is closed: split v2-pilot, vectors c_low / b / c_mid, steering pilots E1-E3 (no gain at 1x-32x on 40
   known tune papers). docs/discussions/analysis/README.md holds every result; every GPU job is in docs/runs/gpu_log.md.
 - 1,009 tests pass (2026-10-21).
@@ -61,8 +67,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - The H200 run's next submission needs `--run-date 2026-10-19` and `--accept-code-change` (docs/next_steps.md 1).
 - Queues at 13:50 EDT on 10-21: partition short (CPU) 1,889 pending, any CPU job estimated to start at 16:37;
   gpu-short 39 H200 jobs pending; d4054 draining; shard 2 ran at 119 s a setting on d4053 (45 s on d4054/d4055).
-- Hugging Face holds the backup of 10-20 (286 objects, 3.13 GB, data/offsite.csv); not there: the H200 shards, the
-  layer-26 look (CPU submissions queue no backup), the pilot vectors b, c_low, c_mid (left out: user).
+- Hugging Face holds the backup of 10-20 (286 objects, 3.13 GB) plus the H200 shards and the layer-26 look (10-22;
+  data/offsite.csv); not there: the pilot vectors b, c_low, c_mid (left out: user).
 - job.sh cannot remove some jobs' code snapshots (~/elm_jobs/11284203, 11273838 on 10-21): by hand with the user's OK.
 
 ## Cluster (Explorer)
