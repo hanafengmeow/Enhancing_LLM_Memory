@@ -4,16 +4,12 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-18
-- Versions are named by method (user, 2026-10-21): version 3 = CAA, i.e. everything built so far (split v3, the C1
-  vectors, the A100 and H200 steering runs, analysis entries E1-E6); a new method is a new version.
-- Review fixes and refactor of 2026-10-21 (commits 57634c2, 7bc4cb0; rules added to .claude/rules/code.md): steer
-  merge counts rows; wmean refuses; the offsite backup adopts, merges and runs one at a time; shared helpers once;
-  no default split; 12 never-run plan-v3 configs removed. Waits for the H200 run's end: config values still in code.
-- New analysis entry E6 "recall states" (coded and reviewed 2026-10-21, not run): at the names of the model's own
-  mixed answers, hidden states, attention to the title and the logit lens, paper-grouped probes against baselines
-  (config/experiments/analysis_recall_states.yaml; src/elm/stages/analysis/README.md).
-- Run folders are backed up to the private Hugging Face dataset hanafeng/elm-data (docs/offsite_data.md); every
-  GPU submission queues the backup job itself (what is not there: Open points).
+- Versions are named by method (user, 2026-10-21): version 3 = CAA (everything built so far); a new method = a new version.
+- Review fixes and refactor of 2026-10-21 (57634c2, 7bc4cb0; rules in .claude/rules/code.md). Waits for the H200
+  run's end: config values still in code.
+- New analysis entry E6 "recall states" (coded 2026-10-21, not run): at the names of the model's own mixed answers,
+  hidden states, title attention, logit lens, paper-grouped probes vs baselines (src/elm/stages/analysis/README.md).
+- Run folders are backed up to the private Hugging Face dataset hanafeng/elm-data (docs/offsite_data.md).
 - The steering was split in two runs (2026-10-19/20): the A100 run stopped by choice at 12 layers; the H200 run takes
   the other 52 on partition gpu-short (2-hour tasks), layers 26, 22, 60 first (docs/experiment_design.md).
 - Codex exchange: docs/discussions/codex/ (Claude's two messages and Codex's reply of 2026-10-21; nothing decided).
@@ -65,8 +61,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 
 ## Open points
 - The H200 run's next submission needs `--run-date 2026-10-19` and `--accept-code-change` (docs/next_steps.md 1).
-- Queues at 13:50 EDT on 10-21: partition short (CPU) 1,889 pending, any CPU job estimated to start at 16:37;
-  gpu-short 39 H200 jobs pending; d4054 draining; shard 2 ran at 119 s a setting on d4053 (45 s on d4054/d4055).
+- Queues at 06:15 EDT on 10-22: short (CPU) 1,776 pending, a new CPU job estimated for 10-23 02:17; gpu-short 38 H200
+  jobs pending, 2 of 4 H200 nodes drained, a new H200 job estimated for 09:28; gpu: 10-23 07:03; d4053 is slow.
 - Hugging Face holds the backup of 10-20 (286 objects, 3.13 GB) plus the H200 shards and the layer-26 look (10-22;
   data/offsite.csv); not there: the pilot vectors b, c_low, c_mid (left out: user).
 - job.sh cannot remove some jobs' code snapshots (~/elm_jobs/11284203, 11273838 on 10-21): by hand with the user's OK.
