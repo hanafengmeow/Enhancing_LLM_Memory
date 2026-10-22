@@ -1,0 +1,10 @@
+subset,feature,n_features,auc_mean,auc_sd,auc_train_mean,n_folds,n_folds_scored,true_mean,made_up_mean
+all,position,1,0.728305,0.0300448,0.727622,5,5,3.09855,5.97659
+all,common_surname,1,0.540607,0.0290024,0.540331,5,5,0.0985507,0.179177
+all,entropy_last_layer,1,0.579414,0.04671,0.578086,5,5,2.63354,3.02966
+pos2plus,position,1,0.667375,0.0461609,0.667069,5,5,4.33641,6.55495
+pos2plus,common_surname,1,0.540757,0.0284891,0.541177,5,5,0.101382,0.183784
+pos2plus,entropy_last_layer,1,0.55585,0.0529393,0.553903,5,5,2.71737,3.01361
+not_retokenised,position,1,0.727249,0.0283394,0.726771,5,5,3.0597,5.94859
+not_retokenised,common_surname,1,0.539388,0.0271265,0.538919,5,5,0.0955224,0.1733
+not_retokenised,entropy_last_layer,1,0.579722,0.0490165,0.57815,5,5,2.66017,3.05686

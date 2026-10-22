@@ -1,0 +1,141 @@
+{
+  "run_id": "2026-10-21_qwen3-32b_recall-states-known",
+  "created": "2026-10-22T15:43:40",
+  "date": "2026-10-21",
+  "step": "analysis",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "analysis",
+    "entries": [
+      "E6"
+    ],
+    "filter_run": "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "split_tag": "v3",
+    "split_sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f",
+    "parts": [
+      "build"
+    ],
+    "groups": [
+      "known"
+    ],
+    "limit": null,
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "model": "Qwen/Qwen3-32B",
+    "states_run": null,
+    "batch_size": 8,
+    "n_folds": 5,
+    "n_common_surnames": 200,
+    "seed": 0,
+    "probe_l2": 1.0,
+    "probe_iters": 200,
+    "n_label_shuffles": 5,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "status": "complete",
+  "upstream_runs": [
+    "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "label/2026-10-18_qwen3-32b_v3"
+  ],
+  "experiment": {
+    "file": "config/experiments/analysis_recall_states.yaml",
+    "sha256": "c4ab879c5660548ca4329a4697eedd5c9373f518972b1573035e0f2ab9dd57ad"
+  },
+  "segments": [
+    {
+      "git_commit": "7bc4cb049606ea070ec9795bba900ba995cb3ef7",
+      "submitted_commit": "7bc4cb049606ea070ec9795bba900ba995cb3ef7",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-10-22T15:43:40"
+    }
+  ],
+  "git_commit": "7bc4cb049606ea070ec9795bba900ba995cb3ef7",
+  "submitted_commit": "7bc4cb049606ea070ec9795bba900ba995cb3ef7",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-10-22T16:48:34",
+  "one_line_result": "E6: 259 papers, 345 true and 1239 made-up names (31 repeat, 2 split_half left out); best hidden 0.84 (sd 0.02; train 1.00; shuffled 0.57) at layer 50 (last); at list position >= 2 0.83 (sd 0.04; train 1.00; shuffled 0.58) at layer 50 (last)",
+  "checks": {
+    "E6": {
+      "n_papers_asked": 2840,
+      "n_without_answer": 0,
+      "n_mixed": 259,
+      "n_weak": 11,
+      "n_not_in_text": 0,
+      "n_unlabelled": 0,
+      "n_papers_no_title": 0,
+      "n_fallback": 0,
+      "n_retokenised": 5,
+      "n_no_token": 0,
+      "n_lens_not_top1": 86,
+      "n_lens_not_top1_by_kind": {
+        "true": 21,
+        "made-up": 65,
+        "repeat": 0,
+        "split_half": 0
+      },
+      "n_lens_not_top1_retokenised": 1,
+      "n_papers": 259,
+      "n_names": 1617,
+      "n_true": 345,
+      "n_made_up": 1239,
+      "n_repeat": 31,
+      "n_split_half": 2,
+      "n_layers": 64,
+      "n_heads": 64,
+      "d_model": 5120,
+      "common_surname_min_count": 12,
+      "n_names_per_fold": [
+        317,
+        317,
+        316,
+        317,
+        317
+      ],
+      "n_by_subset": {
+        "all": {
+          "n_names": 1584,
+          "n_true": 345,
+          "n_made_up": 1239,
+          "n_papers": 259
+        },
+        "pos2plus": {
+          "n_names": 1327,
+          "n_true": 217,
+          "n_made_up": 1110,
+          "n_papers": 258
+        },
+        "not_retokenised": {
+          "n_names": 1541,
+          "n_true": 335,
+          "n_made_up": 1206,
+          "n_papers": 254
+        }
+      }
+    }
+  },
+  "inputs": {
+    "papers": {
+      "file": "data/prepared/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    "open": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/open_results.jsonl",
+      "sha256": "2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04"
+    },
+    "split": {
+      "file": "data/splits/v3/split.csv",
+      "sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f"
+    }
+  },
+  "entries_done": [
+    "E6"
+  ],
+  "skipped": {},
+  "missing_inputs": {},
+  "partial": null
+}
