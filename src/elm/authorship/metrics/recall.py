@@ -118,6 +118,12 @@ class Scorer:
         counts (levels up to the threshold), so the position of a matched name in the answer can be read."""
         return [(p["llm_author"], p["gt_author"]) for p in self._pairs(gold, answer_text)[1]]
 
+    def match_levels(self, gold: list[str], answer_text: str) -> list[float]:
+        """The match level of each pair of ``match_pairs``, in the same order (1 = exact ... 4 = surname + first
+        initial; 3.5 = the full given name with its components swapped), so a reader can tell a rescued name
+        matched exactly from one that matched on the initial only."""
+        return [match_level_value(p["match_level"]) for p in self._pairs(gold, answer_text)[1]]
+
     def weak_pairs(self, gold: list[str], answer_text: str) -> list[tuple[str, str]]:
         """The pairs above the threshold (L5, the last name only): ``[(the model's name, the true author)]``;
         ``score`` demotes them (the name counts in ``h``, the author in ``u``)."""

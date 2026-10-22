@@ -11,8 +11,10 @@ effects against the baseline (papers.csv), and for every real +v setting the pai
 against the baseline, against each random or shuffled control and against its own -v, signs flipped and
 intervals bootstrapped over author blocks, with its rank among the controls of its own cell (tests.csv), and
 its effect on the known papers minus its effect on the unknown papers, overall, matched within citation bins and
-per bin (known_minus_unknown.csv). run.json says which groups the pooled result (group ``all``) holds and how many
-of the label run's notsure papers it lacks (``pooled``).
+per bin (known_minus_unknown.csv); the per-bin means with their bootstrap intervals, the controls of each +v setting's
+cell as a condition of their own (bin_intervals.csv, intervals.py; report.py draws the curves into figures/), and the
+papers each condition rescues and loses, the rescued by match level (rescues.csv, rescues.py). run.json says which
+groups the pooled result (group ``all``) holds and how many of the label run's notsure papers it lacks (``pooled``).
 With ``proxy`` in the grid, the one steer run must have continued a score run: proxy.csv and
 proxy_rule.json hold the proxy check.
 
@@ -41,8 +43,10 @@ from ..split.results import TEST, require_split, split_file
 from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings,
                              load_vectors_runs, run_mode, score_effects)
 from ..vectors.results import REAL, load_build_text_papers
+from .intervals import bin_intervals_table
 from .proxy import S2_METRIC, check_same_papers, proxy_outcome, proxy_table, read_rule
 from .report import write_run
+from .rescues import rescues_table
 from .results import ALL, STAGE, VARIANTS
 from .tables import (bin_table, cells_of, controls_of, difference_table, group_table, leaking_papers, paper_table,
                      pooled_summary, sign_partners, split_labels, tests_table)
@@ -200,7 +204,8 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str | None = 
     papers = {p["paper_id"]: p for p in load_candidate_papers()}
     blocks = dict(zip(split_df["paper_id"], split_df["block_id"])) if "block_id" in split_df.columns else {}
     text_papers = {p for ref, _, _ in inputs for vr in load_vectors_runs(ref) for p in load_build_text_papers(vr)}
-    leaks = leaking_papers(split_df, {pid: p["authors"] for pid, p in papers.items()}, text_papers)
+    authors = {pid: p["authors"] for pid, p in papers.items()}
+    leaks = leaking_papers(split_df, authors, text_papers)
     model = str(runs.read_run_card(steer_dirs[0]).get("model") or runs.read_run_card(label_dir).get("model") or "")
     run_dir = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model or "unknown-model", tag or "full")
     settings = {"step": STAGE, "steer_runs": [ref for ref, _, _ in inputs], "label_run": runs.run_ref(label_dir),
@@ -221,7 +226,11 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str | None = 
                                    partners, cells, own) for v in VARIANTS], ignore_index=True)
     differences = pd.concat([difference_table(paper_rows, v, ecfg["n_bootstrap"], int(cfg["seed"]), ecfg["ci_level"], cells)
                              for v in VARIANTS], ignore_index=True)
-    tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests, "differences": differences}
+    intervals = pd.concat([bin_intervals_table(paper_rows, v, ecfg["n_bootstrap"], int(cfg["seed"]), ecfg["ci_level"], cells, own)
+                           for v in VARIANTS], ignore_index=True)
+    rescues = pd.concat([rescues_table(paper_rows, {ref: a for ref, a, _ in inputs}, authors, v) for v in VARIANTS], ignore_index=True)
+    tables = {"papers": paper_rows, "groups": groups, "bins": bins, "tests": tests, "differences": differences,
+              "bin_intervals": intervals, "rescues": rescues}
     outcome = None
     if proxy_rule:
         tables["proxy"], outcome = proxy_check(steer_dirs[0], score_dir, paper_rows, proxy_rule)

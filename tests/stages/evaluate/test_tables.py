@@ -134,3 +134,14 @@ def test_the_leakage_variant_leaves_out_the_authors_of_the_build_texts():
     authors = {"b1": ["A. Smith"], "t1": ["B. Jones"], "t2": ["C. Lee"], "src": ["B. Jones"]}
     assert leaking_papers(split, authors) == {"b1"}
     assert leaking_papers(split, authors, text_papers={"src"}) == {"b1", "t1"}
+
+
+def test_cell_controls_is_the_one_rule_behind_rank_and_the_controls_condition():
+    """A setting counts against the random directions and its own method's shuffled vectors (``own``) in its own cell
+    (``cells``); a setting without a cell or not listed in ``own`` counts against every control given."""
+    controls = ["random-1", "random-2", "shuf-c1", "shuf-c2"]
+    cells = {"real": "L4", "random-1": "L4", "random-2": "L8", "shuf-c1": "L4", "shuf-c2": "L4"}
+    own = {"real": {"random-1", "random-2", "shuf-c1"}}
+    assert tables.cell_controls(controls, "real", cells, own) == ["random-1", "shuf-c1"]
+    assert tables.cell_controls(controls, "real", {}, own) == ["random-1", "random-2", "shuf-c1"]
+    assert tables.cell_controls(controls, "other", cells, own) == controls

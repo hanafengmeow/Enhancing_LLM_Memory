@@ -260,22 +260,27 @@ def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):
 
 
 def test_the_experiment_files_pass_the_key_checks():
-    """Every steer experiment file holds only keys the stage reads (top level, papers, grid, keep), and a file that
-    steers the test part names the pre-registration (none does today: the test comes after the tune choice,
-    docs/experiment_design.md steps 6-7, so every file steers tune only)."""
+    """Every steer experiment file holds only keys the stage reads (top level, papers, grid, keep); every tune file
+    steers tune only, and the one test file (steer_test_full2_knr_L24.yaml, docs/experiment_design.md step 7) names
+    the pre-registration and exactly one setting in grid.settings (pipeline.check_test_part reads both)."""
     from elm.common.config import ROOT, check_keys, load_experiment
     from elm.stages.steer.keep import keep_rule
     from elm.stages.steer.settings import merge_grid
     files = sorted((ROOT / "config" / "experiments").glob("steer_*.yaml"))
-    assert [f.name for f in files] == ["steer_full.yaml", "steer_full_h200.yaml", "steer_v3_pilot.yaml", "steer_v3_pilot_strength.yaml"]
+    assert [f.name for f in files] == ["steer_full.yaml", "steer_full_h200.yaml", "steer_test_full2_knr_L24.yaml",
+                                       "steer_v3_pilot.yaml", "steer_v3_pilot_strength.yaml"]
     for f in files:
         exp = load_experiment(f, "steer")
         check_keys(exp, pipeline.TOP_KEYS, f.name)
         check_keys(exp.get("papers"), pipeline.PAPERS_KEYS, f.name)
-        keep_rule(merge_grid(exp.get("grid")).get("keep"))
-        assert exp["papers"]["parts"] == ["tune"], f.name
+        grid = merge_grid(exp.get("grid"))
+        keep_rule(grid.get("keep"))
         if "test" in exp["papers"]["parts"]:
+            assert exp["papers"]["parts"] == ["test"], f.name
             assert exp.get("prereg") == "docs/discussions/caa/prereg.md", f.name
+            assert len(grid.get("settings") or []) == 1, f.name
+        else:
+            assert exp["papers"]["parts"] == ["tune"], f.name
 
 
 def test_the_model_identity_is_in_the_settings_and_another_one_is_refused(patched, toy, tiny_model, tokenizer, monkeypatch):

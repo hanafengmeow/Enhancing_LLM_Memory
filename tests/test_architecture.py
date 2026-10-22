@@ -51,6 +51,10 @@ BIG_FOLDERS_ALLOWED: dict[str, str] = {
     "src/elm/stages/steer": "one file per job (settings, score, generate, keep, the score shards, the merge of paper shards, "
                             "report, results, pipeline), none mixing two; the 11th, merge.py, came with sharding (2026-10-15)",
     "tests/stages/steer": "mirrors src/elm/stages/steer file for file",
+    "src/elm/stages/evaluate": "one file per job (chance, proxy, stats, tables, report, results, pipeline), none mixing two; the "
+                               "10th and 11th, intervals.py (the per-bin means with their bootstrap intervals and the controls "
+                               "condition behind the curves) and rescues.py (the rescued and lost papers by match level, which "
+                               "re-scores the stored answers), came with figure A (2026-10-22)",
     "src/elm/stages/vectors": "one file per job (negatives, diffs, aggregation, norms, checks, report, results, pipeline), none "
                               "mixing two; the 11th, assemble.py, is the CPU part after the model, which also runs as a job of "
                               "its own (2026-10-15: the checks left the GPU job); selection.py (which build papers) and "

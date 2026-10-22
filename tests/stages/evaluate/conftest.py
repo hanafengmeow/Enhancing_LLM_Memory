@@ -13,9 +13,10 @@ import pytest
 
 from elm.authorship.metrics.panel import panel
 from elm.common.files import sha256_file
-from elm.stages.label.results import LABELS_FILE
+from elm.stages.evaluate import tables
+from elm.stages.label.results import LABELS_FILE, load_labels
 from elm.stages.split.results import PART_COLUMNS
-from elm.stages.steer.results import ANSWERS_FILE, BASELINE, GRID_FILE, KEPT_FILE
+from elm.stages.steer.results import ANSWERS_FILE, BASELINE, GRID_FILE, KEPT_FILE, load_answers, load_grid
 from elm.stages.steer.settings import Setting, baseline_dict
 from elm.stages.steer.shards import ScoreStore
 
@@ -137,3 +138,15 @@ def toy(tmp_dir, monkeypatch):
     use_split(t, monkeypatch, "toy", t.split_df)
     t.use_split = lambda name, split_df, card=None: use_split(t, monkeypatch, name, split_df, card)
     return t
+
+
+@pytest.fixture()
+def paper_rows(toy):
+    """The per-paper table (tables.paper_table, the input of every other table) of the toy steer run as run ``steer/x``:
+    3 null teams, seed 42, the split's author blocks."""
+    papers = {p["paper_id"]: p for p in toy.papers}
+    leaks = tables.leaking_papers(toy.split_df, {k: p["authors"] for k, p in papers.items()})
+    labels = tables.split_labels(load_labels(toy.label), toy.split_df)
+    return tables.paper_table("steer/x", load_answers(toy.steer), load_grid(toy.steer), labels,
+                              dict(zip(toy.split_df["paper_id"], toy.split_df["part"])), leaks, papers, 3, 42,
+                              dict(zip(toy.split_df["paper_id"], toy.split_df["block_id"])))

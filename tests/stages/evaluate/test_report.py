@@ -9,7 +9,8 @@ from elm.common.config import ConfigError
 from elm.common.files import sha256_file
 from elm.common.prereg import load_prereg
 from elm.stages.evaluate import report
-from elm.stages.evaluate.results import BIN_COLUMNS, GROUP_TABLE_COLUMNS, PAPER_TABLE_COLUMNS, TEST_COLUMNS, TESTS_FILE
+from elm.stages.evaluate.results import (BIN_COLUMNS, BIN_INTERVAL_COLUMNS, BIN_INTERVALS_FILE, GROUP_TABLE_COLUMNS, PAPER_TABLE_COLUMNS,
+                                         RESCUE_COLUMNS, RESCUES_FILE, TEST_COLUMNS, TESTS_FILE)
 
 
 def _tables():
@@ -89,3 +90,42 @@ def test_the_headline_of_a_test_run_is_its_pre_registered_setting_only():
     tune = report.headline_row(main[main["run"] == "steer/tune"], None)
     assert tune["setting_id"] == "real-c1-mean-L4-a0.1-p1gen-plus" and tune["statistic"] == 0.9                 # the tune ranking
     assert report.headline_row(main.iloc[:0], None) is None
+
+
+V = "real-c1-mean-L4-a0.1-p1gen-plus"
+
+
+def _intervals() -> pd.DataFrame:
+    """Two bins, metric m on the known papers: the baseline, v and v:controls; v on bin 257-512 only."""
+    rows = []
+    for sid, kind, means in (("baseline", "baseline", {"0-2": 0.1, "257-512": 0.5}), (V, "real", {"257-512": 1.2}),
+                             (f"{V}:controls", "controls", {"0-2": 0.2, "257-512": 0.6})):
+        for b, mean in means.items():
+            rows.append({"run": "steer/x", "setting_id": sid, "kind": kind, "group": "known", "variant": "all", "bin": b, "metric": "m",
+                         "n": 5, "mean": mean, "ci_low": mean - 0.1, "ci_high": mean + 0.2})
+    return pd.DataFrame(rows, columns=list(BIN_INTERVAL_COLUMNS))
+
+
+def test_plot_bin_curves_writes_a_png(tmp_dir):
+    path = tmp_dir / "bins.png"
+    report.plot_bin_curves(_intervals(), V, "m", "known", path)
+    assert path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and path.stat().st_size > 1000
+    report.plot_bin_curves(_intervals().iloc[:0], V, "m", "known", tmp_dir / "empty.png")                  # no rows: still a figure
+    assert (tmp_dir / "empty.png").exists()
+
+
+def test_write_run_writes_the_intervals_the_rescues_and_the_figures(tmp_dir):
+    tables = _tables()
+    tables["bin_intervals"] = _intervals()
+    tables["rescues"] = pd.DataFrame([{"run": "steer/x", "setting_id": V, "kind": "real", "group": "known", "variant": "all", "n": 4,
+                                       "n_rescued": 2, "n_lost": 1, "net_m": 2.0, "rescued_L1": 1, "rescued_L2": 0, "rescued_L3": 0,
+                                       "rescued_L4": 1}], columns=list(RESCUE_COLUMNS))
+    settings = {"step": "evaluate", "steer_runs": ["steer/x"], "label_run": "label/y"}
+    report.write_run(tmp_dir / "run", tables, settings, "tiny", [], None, variant="all")
+    assert tuple(pd.read_csv(tmp_dir / "run" / BIN_INTERVALS_FILE).columns) == BIN_INTERVAL_COLUMNS
+    assert tuple(pd.read_csv(tmp_dir / "run" / RESCUES_FILE).columns) == RESCUE_COLUMNS
+    figures = sorted(p.name for p in (tmp_dir / "run" / "figures").iterdir())
+    assert figures == [f"bins_info_known_{V}.png", f"bins_m_known_{V}.png"]                  # no recalled rows: no recalled figure
+    text = (tmp_dir / "run" / "README.md").read_text(encoding="utf-8")
+    assert "## Rescued and lost known papers" in text and "## Figures" in text and f"- `figures/bins_m_known_{V}.png`" in text
+    assert "rescued_L4" in text

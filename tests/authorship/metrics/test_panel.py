@@ -226,5 +226,8 @@ def test_answer_matches_names_behind_the_counts():
     # cleaned like the panel: the preamble goes, the half-written last name of a cut answer is not scored
     cut = answer_matches(TRUE, "The authors are: Bob Brown; Ann Adams; Cy Cl", "length")
     assert cut["names"] == ["Bob Brown", "Ann Adams"] and cut["hallucinated"] == [] and cut["unretrieved"] == ["Cy Clark"]
-    assert answer_matches(TRUE, "I cannot provide the authors.") == {"names": [], "pairs": [], "hallucinated": [],
+    assert answer_matches(TRUE, "I cannot provide the authors.") == {"names": [], "pairs": [], "levels": [], "hallucinated": [],
                                                                      "unretrieved": TRUE, "weak": []}
+    # the level of each pair, in the pairs' order: an exact match is L1, surname + first initial L4 (the strict match rejects it)
+    levels = answer_matches(["Phillip Shaver", "B. Jones"], "P. Shaver; B. Jones")
+    assert levels["pairs"] == [("P. Shaver", "Phillip Shaver"), ("B. Jones", "B. Jones")] and levels["levels"] == [4.0, 1.0]

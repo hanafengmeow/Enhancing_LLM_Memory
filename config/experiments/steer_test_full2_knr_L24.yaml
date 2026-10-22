@@ -1,0 +1,51 @@
+# The ONE confirmatory test of the CAA steering (version 3; docs/experiment_design.md step 7), decided by the user on
+# 2026-10-22 after the tune look at layer 24 (analysis/2026-10-19_qwen3-32b_steer-partial-full2_knr-5/e5.csv: at layer
+# 24 the mean vector at 2x the natural norm beat its 5 controls on M and Info; its neighbours 20, 26, 28 did not). The
+# setting is `real-c1-mean-L24-a0.1544-p1gen-plus`: the mean of the C1 differences of the known + notsure + recalled
+# build papers (vectors/caa/2026-10-18_qwen3-32b_full2_knr), layer 24, alpha 2 x the natural relative norm of that
+# vector at layer 24 (0.1544 of the typical hidden-state norm), position p1_and_generated, +v only (user, 2026-10-22).
+# Its controls, in the same cell: 20 random directions (seeds 1..20; the tune run used seeds 1..4, so the first 4 are
+# the same directions) and 1 label-shuffled vector, so p can reach 1/21 (user, 2026-10-22); the baseline without a push
+# in the same job at the same batch size. Papers: every test paper of split v3 (known 2,274, notsure 398, recalled 51,
+# unknown 1,106: 3,829; user, 2026-10-22), no limit. The same prompt, 96 tokens, greedy, batch 128 and metric panel as
+# steer_full_h200.yaml; the same model (Qwen3-32B, bf16). Its own baseline and controls run on the same card as the
+# vector, so every comparison stays within one card (as the H200 tune run).
+# Size: (1 vector + 20 random + 1 shuffled = 22 settings + the baseline) x 3,829 papers = 88,067 answers: about 2.4 h at
+# the 0.10 s an answer measured on an H200 at batch 128 (2026-10-21, docs/runs/gpu_log.md), about 4.9 h at the 0.20 s of
+# an A100, plus the model load (about 10 min). One 2-hour gpu-short task does not hold it: a chain of 2 tasks on
+# gpu-short (the second resumes the run), no shards (the baseline and every control in the one job):
+#   scripts/cluster/submit.sh --gpu h200 --partition gpu-short --hours 2 --chain 2 --name steer-test-full2-knr-L24 \
+#       scripts/steer/run.py --exp config/experiments/steer_test_full2_knr_L24.yaml
+# Smoke test first (experiments.md), the same command with `--limit 5 --tag smoke-test-full2-knr-L24` and --chain 1.
+# The steer stage refuses the test part until docs/discussions/caa/prereg.md is filled and names this one setting
+# (pipeline.check_test_part), and refuses it once a complete full test run of split v3 exists: the test is run once.
+description: >
+  The confirmatory test of version 3 (CAA): the mean vector of known + notsure + recalled at layer 24, 2x the natural
+  norm, pushed at p1_and_generated, +v only, on every test paper of split v3; 20 random directions and 1
+  label-shuffled vector in the same cell; the baseline without a push; full answers (96 tokens, greedy) with the
+  metric panel.
+stage: steer
+model: qwen3-32b
+tag: test_full2_knr_L24
+split: v3
+vectors_runs: [vectors/caa/2026-10-18_qwen3-32b_full2_knr]
+prereg: docs/discussions/caa/prereg.md    # must name the one setting below before the test runs (pipeline.check_test_part)
+papers:
+  parts: [test]
+  groups: [known, notsure, recalled, unknown]           # every test paper
+  limit: null
+grid:
+  mode: answers
+  methods: [c1]
+  aggregations: [mean]
+  layers: [24]
+  alphas: multiples
+  alpha_multiples: [2]              # 2 x the natural relative norm of the c1 mean vector at layer 24 = alpha 0.1544
+  positions: [p1_and_generated]
+  signs: [1]
+  settings: [real-c1-mean-L24-a0.1544-p1gen-plus]   # exactly the one pre-registered setting (check_test_part)
+  n_random_controls: 20             # seeds 1..20 (user, 2026-10-22); seeds 1..4 are the tune run's directions
+  n_shuffled_controls: 1
+  batch_size: 128                   # as the tune runs (user, 2026-10-18)
+  order: by_cell                    # one cell: the vector, then its 21 controls
+  keep: {metric: info, top_cells: null, top_settings: null}

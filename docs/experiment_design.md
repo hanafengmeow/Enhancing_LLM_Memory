@@ -22,6 +22,16 @@
 | Open | how many random directions a chosen cell gets at test (step 7) |
 
 ## Changes
+- 2026-10-22: the test config written, config/experiments/steer_test_full2_knr_L24.yaml, after the tune look at layer
+  24 (analysis steer-partial-full2_knr-5: the mean vector at 2x beat its 5 controls on M and Info there, its
+  neighbours did not): the one setting real-c1-mean-L24-a0.1544-p1gen-plus on every test paper of split v3, with 20
+  random directions per chosen cell at test (user, 2026-10-22; step 7's open point closed, p can reach 1/21).
+  Prepared, not submitted: prereg.md is not filled, and the code refuses the test part until it is.
+- 2026-10-22: the evaluate stage adds, per setting, the per-bin means with bootstrap intervals and the curves with
+  error bars (bin_intervals.csv, figures/; the advisor asked for intervals on the bin curves) and the rescued and
+  lost papers with the rescued counted by match level L1-L4 (rescues.csv; the per-paper check of layer 24 on
+  2026-10-21 found most rescues to be surname + initial matches, L4, and the table makes that check routine);
+  step 5 "Measure" says so. No run changes.
 - 2026-10-21: wmean refuses when no tau keeps half the papers (the code used the largest tau silently and recorded
   the rule as met; found by the review of that day); the full2 runs are unaffected (tau 8 kept 57%). Removed from "Open".
 - 2026-10-20: the H200 run does not run layer 24 again (52 layers, not 53) and runs layers 26, 22, 60 first (two
@@ -144,7 +154,7 @@ difference points the same way: weights, medians or other groups give the same d
 | Position | p1_and_generated: the last prompt token and every generated token, as in CAA (user, 2026-10-18) |
 | Per cell (layer x strength) | the 4 vectors of the source, plus 4 random directions of the same norm and 1 label-shuffled vector, shared by the 4 vectors (the standard design for several treatments against one control, Dunnett 1955). 4, not 19 or 9 (user, 2026-10-18): a cell's own 5 controls give p >= 1/6, so a cell is judged against the controls of the same strength pooled over the layers within 2 of it (25 controls), after checking that the controls' effects do not change with the layer there; tune ranks the settings and test confirms them; the seeds are 1..4, so more directions can be added to a chosen cell without redoing these |
 | Papers | every tune paper (about 1,830) |
-| Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline, in the same job at the same batch size |
+| Measure | the open question with the push, the full answer (96 tokens), the panel (M, Info, H, names); one unpushed answer per paper as the baseline, in the same job at the same batch size; and, from the evaluate stage, bootstrap intervals per citation bin, the curves with error bars, and the rescued/lost papers per setting with the rescued by match level L1-L4 (bin_intervals.csv, figures/, rescues.csv, 2026-10-22) |
 | Batch | 128 answers per forward pass (user, 2026-10-18; 64 measured 0.24 s an answer on an A100; the model 65.5 GB, KV cache about 6.5 GB by estimate) |
 | Order | all 12 vectors built first; this round steers only known + notsure + recalled, with mean, median, pca and wmean; known and known + notsure are decided after its results |
 | Speed test | none: the first job's log gives the real speed |
@@ -165,7 +175,12 @@ settings sent to test are written down (prereg.md) before test is run; the code 
 ## Step 7: test, once
 The chosen settings, once each, on the test papers.
 
-Open: how many random directions a chosen cell gets at test (proposed: 99, so p can reach 1/100).
+Decided (user, 2026-10-22): a chosen cell gets 20 random directions at test (seeds 1..20; the first 4 are the tune
+run's directions) and 1 label-shuffled vector, so p can reach 1/21, with the baseline in the same job at the same
+batch size. The config for version 3 (CAA): config/experiments/steer_test_full2_knr_L24.yaml, the one setting
+real-c1-mean-L24-a0.1544-p1gen-plus (the mean vector of known + notsure + recalled, layer 24, 2x the natural norm,
++v, p1_and_generated) on every test paper of split v3 (3,829); it is prepared, not submitted: the code runs the test
+part only once prereg.md names that setting (step 6), and only once per split.
 
 ## Open
 - Rename the label check `known_positive` to `recalled_pass`: decided, done with the next code (next_steps.md).

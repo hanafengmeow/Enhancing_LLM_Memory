@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 #   .venv/bin/python -m pip install -e . --no-deps
 dependencies = [
     "numpy", "pandas", "pyyaml", "tqdm", "requests", "python-dotenv",
-    "nameparser", "Unidecode",
+    "nameparser", "Unidecode", "matplotlib",
 ]
 
 [project.optional-dependencies]

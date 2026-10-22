@@ -1,7 +1,9 @@
-"""Writing an evaluate run: tests.csv, groups.csv, bins.csv, papers.csv, known_minus_unknown.csv, with a
-proxy check proxy.csv and proxy_rule.json (strict JSON), run.json (with the sha256 of the pre-registration
-file and the setting it names, the papers behind the pooled result, and the proxy outcome; it also rebuilds
-data/INDEX.md) and README.md. Next to the headline the result sentences give the same setting's gain on the known
+"""Writing an evaluate run: tests.csv, groups.csv, bins.csv, papers.csv, known_minus_unknown.csv, bin_intervals.csv,
+rescues.csv, with a proxy check proxy.csv and proxy_rule.json (strict JSON), the figures (figures/: for every real +v
+setting the curve over citation bins with error bars of M and Info on the known papers and of M on the recalled
+papers, the setting against the baseline and the controls of its own cell, ``plot_bin_curves``), run.json (with the
+sha256 of the pre-registration file and the setting it names, the papers behind the pooled result, and the proxy
+outcome; it also rebuilds data/INDEX.md) and README.md. Next to the headline the result sentences give the same setting's gain on the known
 papers minus its gain on the unknown papers and its pooled "push every paper, no oracle" result (plan v3 section 8). The headline of a test run is
 the pre-registered setting and nothing else (the pipeline refused the run otherwise; the largest effect on
 test would be selection on test); the headline of a tune evaluation is the pre-registered setting when one
@@ -14,17 +16,28 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 
+from ...authorship.papers import bins_in_order
 from ...common import runs
-from ..label.results import KNOWN, NOTSURE, UNKNOWN
+from ..label.results import KNOWN, NOTSURE, RECALLED, UNKNOWN
 from ..steer.results import BASELINE
 from ..vectors.results import REAL
 from .proxy import DELTA_NAMES, NO_SPREAD
-from .results import (BASELINE_COMPARISON, BIN_ALL, BINS_FILE, DIFFERENCE_FILE, GROUP_ALL, GROUP_TABLE_FILE, PAPER_TABLE_FILE,
-                      PROXY_DELTAS, PROXY_FILE, PROXY_RULE_FILE, STAGE, TESTS_FILE)
+from .results import (ALL, BASELINE_COMPARISON, BIN_ALL, BIN_INTERVALS_FILE, BINS_FILE, CONTROLS_SUFFIX, DIFFERENCE_FILE, FIGURES_DIR,
+                      GROUP_ALL, GROUP_TABLE_FILE, PAPER_TABLE_FILE, PROXY_DELTAS, PROXY_FILE, PROXY_RULE_FILE, RESCUE_LEVEL_COLUMNS,
+                      RESCUES_FILE, STAGE, TESTS_FILE, bins_figure_name)
 
 FILES = {"tests": TESTS_FILE, "groups": GROUP_TABLE_FILE, "bins": BINS_FILE, "papers": PAPER_TABLE_FILE,
-         "differences": DIFFERENCE_FILE, "proxy": PROXY_FILE}
+         "differences": DIFFERENCE_FILE, "proxy": PROXY_FILE, "bin_intervals": BIN_INTERVALS_FILE, "rescues": RESCUES_FILE}
+# The figures of every real +v setting (metric, group), on variant ``all``: M and Info on the known papers (the target
+# behaviour: true authors named), M on the recalled papers (what the push costs the papers the model already named).
+FIGURES = (("m", KNOWN), ("info", KNOWN), ("m", RECALLED))
+AXIS_LABELS = {"m": "true authors named per paper (M)", "info": "share of the true authors named (Info)"}
+FIGURE_DPI = 150
+CURVE_OFFSET = 0.12                     # the three curves of a figure are drawn this far apart on the x axis (in bins)
+RESCUE_README_COLUMNS = ("run", "setting_id", "kind", "n", "n_rescued", "n_lost", "net_m", *RESCUE_LEVEL_COLUMNS)
 DIFFERENCE_README_COLUMNS = ("run", "setting_id", "bin_matched", f"n_{KNOWN}", f"n_{UNKNOWN}", "n_blocks", f"effect_{KNOWN}",
                              f"effect_{UNKNOWN}", "difference", "ci_low", "ci_high")
 README_METRICS = ("info", "truth", "f1", "hr2", "fa1", "m_chance", "n_names")
@@ -110,11 +123,55 @@ def comparison_sentences(best, tables: dict[str, pd.DataFrame], pooled: dict | N
     return out
 
 
+def plot_bin_curves(intervals: pd.DataFrame, setting_id: str, metric: str, group: str, path: str | Path) -> None:
+    """One PNG: the mean of ``metric`` per citation bin (in order) with its interval as error bars, for the baseline,
+    the setting and ``<setting_id>:controls`` (the mean of the controls of its cell), on ``group`` and variant ``all``
+    of ``intervals`` (bin_intervals.csv; one run). A curve without rows is left out of the figure."""
+    rows = intervals[(intervals["group"] == group) & (intervals["variant"] == ALL) & (intervals["metric"] == metric)]
+    bins = bins_in_order(rows["bin"])
+    fig = Figure(figsize=(8, 4.5))
+    FigureCanvasAgg(fig)
+    ax = fig.subplots()
+    curves = ((BASELINE, "baseline (no push)"), (setting_id, setting_id), (f"{setting_id}{CONTROLS_SUFFIX}", "controls of its cell (mean)"))
+    for k, (sid, label) in enumerate(curves):
+        r = rows[rows["setting_id"] == sid].drop_duplicates("bin").set_index("bin").reindex(bins)
+        if r["mean"].notna().any():
+            err = [(r["mean"] - r["ci_low"]).clip(lower=0).to_numpy(), (r["ci_high"] - r["mean"]).clip(lower=0).to_numpy()]
+            x = [i + CURVE_OFFSET * (k - 1) for i in range(len(bins))]      # side by side, so curves that coincide stay visible
+            ax.errorbar(x, r["mean"].to_numpy(), yerr=err, marker="o", capsize=3, label=label)
+    ax.set_xticks(range(len(bins)), bins, rotation=45, ha="right")
+    ax.set_xlabel("citation bin")
+    ax.set_ylabel(AXIS_LABELS.get(metric, metric))
+    ax.set_title(f"{setting_id} on {group} papers")
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(fontsize="small")
+    fig.tight_layout()
+    fig.savefig(path, dpi=FIGURE_DPI)
+
+
+def write_figures(run_dir: Path, intervals: pd.DataFrame) -> list[str]:
+    """The FIGURES of every real +v setting of every run in ``intervals`` (the settings with a ``:controls`` condition)
+    into ``run_dir``/FIGURES_DIR, one PNG each (``bins_figure_name``), when the setting has rows on that group; returns
+    the files written, relative to the run folder."""
+    out = []
+    (run_dir / FIGURES_DIR).mkdir(parents=True, exist_ok=True)
+    for run, part in intervals.groupby("run", sort=False):
+        plus = sorted({s[:-len(CONTROLS_SUFFIX)] for s in part["setting_id"].unique() if s.endswith(CONTROLS_SUFFIX)})
+        for sid in plus:
+            for metric, group in FIGURES:
+                if not ((part["setting_id"] == sid) & (part["group"] == group) & (part["variant"] == ALL)).any():
+                    continue
+                name = bins_figure_name(metric, group, sid)
+                plot_bin_curves(part, sid, metric, group, run_dir / FIGURES_DIR / name)
+                out.append(f"{FIGURES_DIR}/{name}")
+    return out
+
+
 def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: dict, model: str, upstream: list[str],
               prereg: dict | None, variant: str, proxy: dict | None = None, experiment: str | Path | None = None,
               test_run: str | None = None, pooled: dict | None = None) -> dict:
-    """The tables given (the four of every run, known_minus_unknown.csv; ``proxy`` with the check),
-    proxy_rule.json, the run card (status complete; ``prereg`` = the pre-registration entry {file, sha256,
+    """The tables given (the four of every run, known_minus_unknown.csv, bin_intervals.csv with its figures,
+    rescues.csv; ``proxy`` with the check), proxy_rule.json, the run card (status complete; ``prereg`` = the pre-registration entry {file, sha256,
     setting_id} the pipeline read; ``pooled`` = tables.pooled_summary; the proxy outcome and the experiment file
     with its sha256) and README.md. ``test_run``: the run that steered test papers, whose headline is the
     pre-registered setting only (``headline_row``). Returns the card."""
@@ -125,6 +182,7 @@ def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: di
             tables[key].to_csv(run_dir / name, index=False, float_format="%.6g")
     if proxy:
         (run_dir / PROXY_RULE_FILE).write_text(json.dumps(proxy, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    figures = write_figures(run_dir, tables["bin_intervals"]) if "bin_intervals" in tables else []
     tests, groups = tables["tests"], tables["groups"]
     main = tests[(tests["comparison"] == BASELINE_COMPARISON) & (tests["group"] == KNOWN) & (tests["variant"] == variant)
                  & (tests["metric"] == KEY_METRIC)]
@@ -157,12 +215,13 @@ def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: di
                                n_papers=n_papers, status=runs.COMPLETE, one_line_result=one_line, result_sentences=sentences,
                                **({"prereg": prereg} if prereg else {}), **({"pooled": pooled} if pooled else {}),
                                **({"proxy": proxy} if proxy else {}), **runs.experiment_entry(experiment))
-    _write_readme(run_dir, card, groups, main, variant, tables.get("proxy"), proxy, tables.get("differences"))
+    _write_readme(run_dir, card, groups, main, variant, tables.get("proxy"), proxy, tables.get("differences"), tables.get("rescues"), figures)
     return card
 
 
 def _write_readme(run_dir: Path, card: dict, groups: pd.DataFrame, main: pd.DataFrame, variant: str,
-                  proxy_table: pd.DataFrame | None, proxy: dict | None, differences: pd.DataFrame | None = None) -> None:
+                  proxy_table: pd.DataFrame | None, proxy: dict | None, differences: pd.DataFrame | None = None,
+                  rescues: pd.DataFrame | None = None, figures: list[str] = ()) -> None:
     g = groups[(groups["variant"] == variant) & (~groups["group"].str.contains(":", na=False))]
     g = g[g["kind"].isin([REAL, BASELINE])] if len(g) else g
     cols = ["run", "setting_id", "group", "n", *README_METRICS]
@@ -180,6 +239,15 @@ def _write_readme(run_dir: Path, card: dict, groups: pd.DataFrame, main: pd.Data
         lines += [f"## Known gain minus unknown gain (`{KEY_METRIC}`, over all papers and matched within citation bins; per bin in "
                   f"`{DIFFERENCE_FILE}`)", "", "```",
                   d[list(DIFFERENCE_README_COLUMNS)].round(4).to_string(index=False) if len(d) else "(nothing)", "```", ""]
+    if rescues is not None:
+        r = rescues[(rescues["variant"] == variant) & (rescues["group"] == KNOWN) & (rescues["kind"] == REAL)]
+        lines += [f"## Rescued and lost known papers per real setting (M 0 -> above 0 and the reverse; the rescued by the best match "
+                  f"level of their names, L1 exact ... L4 surname + first initial; every condition and group in `{RESCUES_FILE}`)", "",
+                  "```", r[list(RESCUE_README_COLUMNS)].round(3).to_string(index=False) if len(r) else "(nothing)", "```", ""]
+    if figures:
+        lines += [f"## Figures (`{FIGURES_DIR}/`: per real +v setting, the curve over citation bins with bootstrap error bars from "
+                  f"`{BIN_INTERVALS_FILE}`: the baseline, the setting and the mean of the controls of its cell)", "",
+                  *[f"- `{f}`" for f in figures], ""]
     if proxy is not None and proxy_table is not None:
         lines += ["## Proxy check (does the fast score S2 rank settings the way full generation does?)", "", "```",
                   proxy_table[list(PROXY_README_COLUMNS)].round(4).to_string(index=False) if len(proxy_table) else "(nothing)", "```", "",

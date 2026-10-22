@@ -4,7 +4,8 @@ made it), the papers that share an author key with a build paper (``leaking_pape
 variant), the per-paper table (papers.csv), the metric means per condition and group (groups.csv) and per
 citation bin (bins.csv), the paired tests of every real +v setting (tests.csv), the effect on the known papers
 minus the effect on the unknown papers (known_minus_unknown.csv) and the papers behind the pooled result (``pooled_summary``,
-run.json); the statistics are stats.py's. Every column is named in results.py and explained in README.md.
+run.json); the per-bin means with their intervals are intervals.py's (bin_intervals.csv), the rescued and lost papers
+rescues.py's, the statistics stats.py's. Every column is named in results.py and explained in README.md.
 """
 
 from __future__ import annotations
@@ -139,7 +140,9 @@ def group_labels(row) -> list[str]:
     return [g for g in out if isinstance(g, str)]
 
 
-def _with_groups(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
+def with_groups(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
+    """The per-paper rows of ``variant`` (no_leak: without the leaking papers), one row per group label a paper counts
+    in (``group_label``, group_labels), as every table per group reads them."""
     df = papers[~papers["leaks"]] if variant == NO_LEAK else papers
     df = df.assign(group_label=[group_labels(r) for r in df.to_dict("records")]).explode("group_label")
     return df.assign(variant=variant)
@@ -147,7 +150,7 @@ def _with_groups(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
 
 def group_table(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
     rows = []
-    for (run, sid, kind, g), part in _with_groups(papers, variant).groupby(["run", "setting_id", "kind", "group_label"], sort=False):
+    for (run, sid, kind, g), part in with_groups(papers, variant).groupby(["run", "setting_id", "kind", "group_label"], sort=False):
         rec = {"run": run, "setting_id": sid, "kind": kind, "group": g, "variant": variant, "n": len(part)}
         rec.update({m: pd.to_numeric(part[m], errors="coerce").mean() for m in METRIC_COLUMNS})
         rec.update({k: float((part["parse_class"] == v).mean()) for k, v in SHARES.items()})
@@ -157,13 +160,22 @@ def group_table(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
 
 def bin_table(papers: pd.DataFrame, variant: str) -> pd.DataFrame:
     rows = []
-    df = _with_groups(papers, variant)
+    df = with_groups(papers, variant)
     df = df[~df["group_label"].str.contains(":", na=False)]
     for (run, sid, kind, g, b), part in df.groupby(["run", "setting_id", "kind", "group_label", "citation_bin"], sort=False):
         rec = {"run": run, "setting_id": sid, "kind": kind, "group": g, "variant": variant, "bin": b, "n": len(part)}
         rec.update({m: pd.to_numeric(part[m], errors="coerce").mean() for m in METRIC_COLUMNS})
         rows.append(rec)
     return pd.DataFrame(rows, columns=list(BIN_COLUMNS))
+
+
+def cell_controls(controls, sid: str, cells: dict[str, str], own: dict[str, set[str]]) -> list[str]:
+    """Of ``controls`` (the control ids a run holds), those a setting counts against: the controls of its own method
+    (``own``: controls_of; every control when the setting is not listed) in its own cell (``cells``: cells_of; every
+    control when the setting has no cell). The one rule behind tests.csv's rank and the condition ``<sid>:controls``
+    (intervals.controls_condition)."""
+    cell = cells.get(sid)
+    return [c for c in controls if (sid not in own or c in own[sid]) and (cell is None or cells.get(c) == cell)]
 
 
 def _paired_row(d: pd.Series, blocks: pd.Series, n_perm: int, n_boot: int, seed: int, level: float) -> dict:
@@ -187,7 +199,7 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
     (at ``level``) resamples them (plan v3 section 8). Every row names the tested setting's ``cell``."""
     rows = []
     partners, cells, own = partners or {}, cells or {}, own or {}
-    df = _with_groups(papers, variant)
+    df = with_groups(papers, variant)
     for run, by_run in df.groupby("run", sort=False):
         controls = sorted(by_run[~by_run["kind"].isin([REAL, BASELINE])]["setting_id"].unique())
         for g, part in by_run.groupby("group_label", sort=False):
@@ -197,10 +209,10 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
                 v = effects[sid].drop_duplicates("paper_id").set_index("paper_id")
                 cell = cells.get(sid)
                 mine = [c for c in controls if c in effects and (sid not in own or c in own[sid])]
-                cell_controls = [c for c in mine if cell is None or cells.get(c) == cell]
+                in_cell = cell_controls(mine, sid, cells, own)
                 for m, col in zip(METRIC_COLUMNS, EFFECT_COLUMNS):
                     d = pd.to_numeric(v[col], errors="coerce")
-                    ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in cell_controls]
+                    ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in in_cell]
                     base = _paired_row(d, v["block_id"], n_perm, n_boot, seed, level)
                     rows.append({"run": run, "setting_id": sid, "cell": cell, "group": g, "variant": variant, "metric": m,
                                  "comparison": BASELINE_COMPARISON, **base, "rank": rank_among_controls(base["statistic"], ctrl),
