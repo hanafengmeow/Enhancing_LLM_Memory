@@ -20,4 +20,5 @@ This session writes meeting docs and slides only. Procedure: the skill .claude/s
 - Every label and term is defined in the doc where it is first used (a, p_true, the plain and tightened labels, the groups) (2026-10-15: user).
 - Use one real paper of our data as the worked example (the 4-order table of paper e1a3312c) (2026-10-15: user).
 - Show the probabilities behind a threshold next to it (why a >= 3: guessing gives a >= 2 in 26.2%, a >= 3 in 5.1%, a = 4 in 0.4%) (2026-10-15: user).
+- The Oct 19 slides were made but not presented to the advisor: their content counts as new in the Oct 22 doc, with no "as of Oct 19" notes (2026-10-22: user, "上次 slide 没汇报的").
 - Every number names its run and its papers; nothing from memory: read it from the run or the analysis file first (.claude/rules/communication.md).
