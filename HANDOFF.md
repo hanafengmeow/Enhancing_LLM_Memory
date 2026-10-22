@@ -30,8 +30,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
   steer/2026-10-19_qwen3-32b_full2_knr_h200 (H200, between submissions: at 13:47 EDT on 10-21 its shards stood at
   settings 317, 218, 305, 313 of 2,809, no task queued; finished in all 4: layers 26, 22, 60, 36; looked at: 26 and
   22 at 1x-6x only (look 12)). Its shards (about 0.7 GB) are in the cluster's clone only, not on Hugging Face.
-- Analysis E6 (recall states): job 11285284 (H200, partition gpu) pending since 10:09 on 10-21; its in-job CPU part
-  runs old code and is redone from its states (docs/next_steps.md 2).
+- Analysis E6 (recall states): job 11285284 (partition gpu, pending 10 h) cancelled; resubmitted at 20:1x EDT on
+  10-21 as 11292065 (H200, gpu-short, code 7bc4cb0 with the review fixes: no CPU re-run needed), estimate 22:54.
 - The pilot is closed: split v2-pilot, vectors c_low / b / c_mid, steering pilots E1-E3 (no gain at 1x-32x on 40
   known tune papers). docs/discussions/analysis/README.md holds every result; every GPU job is in docs/runs/gpu_log.md.
 - 1,009 tests pass (2026-10-21).

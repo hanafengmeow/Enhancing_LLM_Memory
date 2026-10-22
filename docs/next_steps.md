@@ -14,12 +14,11 @@ Updated 2026-10-21.
    finished in all 4 shards (config/experiments/analysis_steer_partial_full2_knr_h200.yaml, `--tag
    steer-partial-full2_knr_h200-L<layers>`), recorded in docs/discussions/analysis/e5_steer_partial.md; due now:
    layers 22 (8x, 16x), 60 and 36. The A100 run full2_knr stopped at its 12 layers (10-19).
-2. The recall-states diagnostic (analysis E6, version 3): submitted 10-21 (job 11285284, an H200, code 57634c2,
-   no smoke test: user). Its in-job CPU part runs 57634c2's code, without the review fixes committed after it, so
-   before any result is read: scripts/cluster/sync.sh if the job's push was refused (the laptop pushed meanwhile),
-   then the CPU part again from its stored states into a new run: `submit.sh --gpu none --hours 2 --mem 32G --name
-   recall-states-cpu scripts/analysis/run.py --exp config/experiments/analysis_recall_states.yaml --states-run
-   analysis/<its run id> --tag recall-states-known-fixed` (a complete run is never rewritten; src/elm/stages/analysis/README.md).
+2. The recall-states diagnostic (analysis E6, version 3): job 11292065 (an H200 on gpu-short, code 7bc4cb0, no
+   smoke test: user), resubmitted 10-21 after 11285284 (code 57634c2) sat 10 h on partition gpu. Its code has
+   the review fixes, so its own CPU part is the one read; if the job's push was refused (the laptop pushed
+   meanwhile): scripts/cluster/sync.sh first. If it times out in the CPU part, the CPU part again from its stored
+   states (`--cpu-only --run-date <its date>`; src/elm/stages/analysis/README.md).
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
 4. Ask Shifan Li about the NSF cluster (no queue; how many cards; the time limit per job).
 5. MLflow or Trackio, when BiPO is coded (user, 2026-10-20): no migration; run.json stays the record and the checks.
