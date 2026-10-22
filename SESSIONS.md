@@ -1,0 +1,29 @@
+# Sessions: who works on what
+
+Every Claude Code and Codex session working on this project registers itself here when it starts and updates its
+own row when its job or state changes, so any session can see what the others do and where their notes are.
+The table lives on main only; every edit is one commit that changes only this file, pushed straight to main.
+
+## Read it
+`git fetch origin && git show origin/main:SESSIONS.md` (the copy in a checkout can be older than main).
+
+## Edit it
+- A session working in the main checkout (branch main): `git fetch origin && git merge --ff-only origin/main`; edit
+  your row; `git add SESSIONS.md && git commit -m "SESSIONS: <name> <what changed>" -- SESSIONS.md` (only this
+  file: the main checkout may hold other sessions' uncommitted work); `git push origin main`.
+- A session in a worktree (Claude Code's .claude/worktrees/, which may not write in the main checkout): when its branch
+  has nothing unpushed, `git fetch origin && git rebase origin/main`, edit, commit only this file, then
+  `git push origin HEAD:main`. When its branch holds commits not meant for main yet:
+  `git worktree add --detach <scratch dir> origin/main`, edit and commit there, `git push origin HEAD:main`, then
+  `git worktree remove <scratch dir>`.
+- Push refused (someone pushed meanwhile): `git fetch origin && git rebase origin/main` (keep both rows on a
+  conflict), push again.
+
+## Columns
+Tool (Claude Code, Codex); Name (short, as the app shows it); Session id; Where (checkout or worktree, and branch);
+Transcript (the conversation file); Memory (the memory folder it reads and writes); Job (what it is responsible
+for, with its main files); Started; State (active, paused or done, with the date).
+
+| Tool | Name | Session id | Where | Transcript | Memory | Job | Started | State |
+|---|---|---|---|---|---|---|---|---|
+| Claude Code | cluster-usage-research | 02e158f1-45e0-4ae2-b3ea-e49672884a67 | worktree .claude/worktrees/cluster-usage-research-b6f5b1, branch claude/cluster-usage-research-b6f5b1 | ~/.claude/projects/-Users-hanafeng-Desktop-NEU-Capstone-Enhancing-LLM-Memory--claude-worktrees-cluster-usage-research-b6f5b1/02e158f1-45e0-4ae2-b3ea-e49672884a67.jsonl | ~/.claude/projects/-Users-hanafeng-Desktop-NEU-Capstone-Enhancing-LLM-Memory/memory/ | how to use the clusters (Jetstream2, Explorer): docs/cluster_jetstream2.md, docs/cluster_explorer.md; this table | 2026-10-22 | active (2026-10-22) |

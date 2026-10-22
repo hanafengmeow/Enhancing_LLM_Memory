@@ -17,6 +17,7 @@ paths:
 | Shared metric definitions | src/elm/authorship/metrics/README.md |
 | What one run contains | that run's generated README.md |
 | Project overview, how to run, folder map (folders only, not files) | README.md |
+| Who works on what: every Claude Code and Codex session, its paths and its job | SESSIONS.md (on main only; each session edits its own row; 2026-10-22: user) |
 | Explorer cluster layout (where the clone, the environment, the models and the logs live) | docs/cluster_explorer.md |
 | Jetstream2 (the PI's ACCESS allocation): flavors, charges, our quota and balance, how a run would differ | docs/cluster_jetstream2.md |
 | How one experiment runs on the cluster, segment by segment (configs, commands, outputs, what to check before the next segment) | docs/runs/<experiment>.md (2026-10-14: user) |
