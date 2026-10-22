@@ -10,4 +10,9 @@ Team Google Doc (Team Tracker): https://docs.google.com/document/d/156954reCTw6X
 | 2026-10-15 | meeting doc of 10/15: framework (5 sections) and section 1 (old vs new wrong options; the 4-order table of paper e1a3312c; pass rates by bin; labels and why a >= 3; letter and team preference by bin group; the pilot's vector sources a / b / c / d) | Doc, tab Hana > Oct 13 > Oct 15 | handed over on 10/15 to the main session, which added the steering results, notes on terms and charts (docs/meetings/2026-10-15_*.png) |
 
 ## In progress
-- Nothing; waiting for the user's next doc or slides.
+- 2026-10-22 04:20 EDT (user asked for a data check): the cluster has no new steering layer since 10-21 13:16 (the H200 run's
+  shards were last written then; no task queued). Hugging Face held 286 objects of 10-20; missing were the H200 run's 4
+  shards and the layer-26 look. Submitted the CPU backup job 11296792 (partition short, pending behind about 1,780 jobs):
+  scripts/offsite/backup.py --runs the 4 shard refs and analysis/2026-10-21_qwen3-32b_steer-partial-full2_knr_h200-L26.
+  To check: its log offsite-backup_11296792.log, then data/offsite.csv on main.
+- Waiting for the user's next doc or slides.
