@@ -21,6 +21,7 @@ paths:
 | Explorer cluster layout (where the clone, the environment, the models and the logs live) | docs/cluster_explorer.md |
 | Jetstream2 (the PI's ACCESS allocation): flavors, charges, our quota and balance, how a run would differ | docs/cluster_jetstream2.md |
 | How one experiment runs on the cluster, segment by segment (configs, commands, outputs, what to check before the next segment) | docs/runs/<experiment>.md (2026-10-14: user) |
+| A session's own standing instructions (notes.md) and what it made and is doing (track.md) | docs/sessions/<session name>/ (2026-10-22: user) |
 | Data not in git: where its copy is (the Hugging Face backup), how it is made and fetched | docs/offsite_data.md; the list of objects in data/offsite.csv (2026-10-20: user) |
 | Every GPU job: what ran (script, config, overrides, commit), what was left out and why, its state and result | docs/runs/gpu_log.md, one row per job, written when it is submitted and updated when it ends (2026-10-15: user) |
 
