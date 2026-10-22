@@ -73,4 +73,5 @@ the rows are being written; then once a day: the tasks done per shard.
 ## 6. reading the results
 
 The summaries of the merged run (summary_answers.csv, summary_answers_by_group.csv, cut_off_by_team_size.csv); the
-choice on tune is made with the user then and written to prereg.md before the test run (experiment_design.md step 6).
+choice on tune is made with the user then; the test run names that one setting in its grid.settings (experiment_design.md
+steps 6 and 7; no prereg.md since 2026-10-22).

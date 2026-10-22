@@ -42,7 +42,9 @@ settings its predecessor kept (`kept_settings.json`), each at its own layer, alp
 setting kept at position `all` is re-run at `all`); only when the continuing grid names `positions` (or `signs`)
 explicitly is the cross product with them run instead -- screen B does (the four position modes for the
 top 2, -v for every real vector), the tune and test runs name `signs` only; `grid.settings` keeps only the
-ids it names, and an id the predecessor does not hold is refused. With `grid.top_cells: N` a
+ids it names, and an id the predecessor does not hold is refused. A fresh grid (no `from_run`) with `grid.settings`
+(the test run, docs/experiment_design.md step 7) is expanded and then cut to the real +v settings named (an id it
+does not expand to is refused) and the controls of their cells. With `grid.top_cells: N` a
 continued run takes instead every eligible setting of the predecessor's N best cells (the `top` rule
 re-applied to its selection table, cells ranked by their best z within the cell, no bar): plan v3's first-name
 run of screen B read the 8 best cells of the screen B score run this way, not only the 3 settings it kept (not in
@@ -110,11 +112,14 @@ mode's first metric). A run that keeps nothing while real settings ran prints a 
 `rerun_cut_off` (answers mode only, a number above `model.max_new_tokens`); the split; the vectors runs (exist,
 complete, same model; built from **this run's split**, `split_sha256`); the run continued (the same split and the
 same vectors runs: data.md, upstream runs agree); every setting's stored vector (e.g. `n_shuffled_controls` above
-a vectors run's `n_shuffled`); the papers; **the test guard** (plan v3 section 7, confirm once on test; a refusal
-in code, code.md): a run on the `test` part needs the experiment's `prereg` file filled (`common/prereg.load_prereg`
-with `require_setting`: no TODO placeholder, a `Setting id:` line), `grid.settings` = exactly that one id, and no
-complete full test run (`limit` null) of the same split under data/runs/steer/ (its own smoke test does not count;
-a new test needs a new split); the run folder (finished, other settings, other code, another process writing it:
+a vectors run's `n_shuffled`); the papers; **the test guard** (docs/experiment_design.md step 7, user 2026-10-22; a
+refusal in code, code.md): a run on the `test` part names exactly one setting id in `grid.settings`, and that id was
+never run on the test part of the same split: a complete full test run (`limit` null) of the same split under
+data/runs/steer/ that holds it among its real +v settings (`grid.json`, `results.eligible_ids`) refuses the run (its
+own smoke test and its own shards do not count); a test of another setting does not, so another method is tested on
+the same test papers with this run as its baseline. A `prereg` file, when the experiment names one, must be filled and
+name that setting (`common/prereg.load_prereg` with `require_setting`); without the key nothing else is required
+(before 2026-10-22: prereg filled and once per split, plan v3 section 7); the run folder (finished, other settings, other code, another process writing it:
 `common/runs.check_settings`; the model identity is compared once the model is loaded).
 
 Worked example (score mode, one known tune paper with true list `S. Wu; J. Park`, setting
@@ -136,7 +141,7 @@ the push is not recall.
 | `data/prepared/candidates.jsonl` (score mode) | The 20 candidate lists and `author_first` of every paper, through `stages/prepare/results.py`; the texts through `stages/gap/results.candidate_texts`. |
 | the filter run's `open_results.jsonl` (`filter_run:`, optional, score mode) | The model's own first name (`own_first_name`), through `stages/filter/results.py`. |
 | an earlier steer run (`from_run:`, optional) | Its `kept_settings.json`, or with `grid.top_cells` its `summary_<mode>.csv` (the selection table), its split and vectors runs, through `stages/steer/results.py`. |
-| the pre-registration file (`prereg:`, the test part) | Through `common/prereg.load_prereg` (shared with the evaluate stage); its path, sha256 and setting id go into run.json. |
+| the pre-registration file (`prereg:`, optional, the test part) | Through `common/prereg.load_prereg` (shared with the evaluate stage); its path, sha256 and setting id go into run.json (`prereg` null without the key). |
 | `config/base.yaml -> steer`, `model.max_new_tokens` | The defaults (every key checked): `mode`, `position`, `alphas`, `alpha_multiples`, `alpha_reference`, `signs`, the control counts, `batch_size`, `max_new_tokens_first_name`, `rerun_cut_off`, the keep rule. |
 
 ## Writes

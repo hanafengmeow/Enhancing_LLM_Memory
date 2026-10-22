@@ -21,10 +21,11 @@ proxy_rule.json hold the proxy check.
 Refusals before any table (code.md, data.md): the experiment file's keys at every level
 (``check_experiment``); a pre-registration file with a TODO left (common/prereg.load_prereg); a steer run of
 another split or label run (``check_same_split``: the split's name and the sha256 of its split.csv in the
-run's run.json); and the test rules (``prereg_for``, plan v3 section 7): a steer run that steered papers of
-the split's test part is evaluated only against a filled pre-registration that names a setting the run
-tested, and its headline is that setting, never the largest effect (that would be selection on test). The
-sha256 of the file and the setting it names go into run.json. Output: data/runs/evaluate/<date>_<model>_<tag>/.
+run's run.json); and the test rule (``test_headline``; docs/experiment_design.md step 7, user 2026-10-22): a steer
+run that steered papers of the split's test part answered exactly one real +v setting, and its headline is that
+setting, never the largest effect (that would be selection on test); a pre-registration file, when one is named,
+must be filled and name that setting, and its sha256 and setting id go into run.json. Output:
+data/runs/evaluate/<date>_<model>_<tag>/.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ from ...common.files import sha256_file
 from ...common.prereg import load_prereg
 from ..label.results import GROUP_COLUMN, KNOWN, NOTSURE, load_labels
 from ..split.results import TEST, require_split, split_file
-from ..steer.results import (ANSWERS, PLUS, SCORE, load_answers, load_from_run, load_grid, load_kept_settings,
+from ..steer.results import (ANSWERS, SCORE, eligible_ids, load_answers, load_from_run, load_grid, load_kept_settings,
                              load_vectors_runs, run_mode, score_effects)
 from ..vectors.results import REAL, load_build_text_papers
 from .intervals import bin_intervals_table
@@ -118,26 +119,30 @@ def score_run_of(steer_dir: Path) -> Path:
 
 def tested_settings(answers: pd.DataFrame, grid: list[dict]) -> set[str]:
     """The real +v settings a steer run answered (the settings tests.csv tests)."""
-    plus = {g["setting_id"] for g in grid if g.get("kind") == REAL and g.get("sign") == PLUS}
-    return plus & set(answers["setting_id"])
+    return eligible_ids(grid) & set(answers["setting_id"])
 
 
-def prereg_for(prereg: str | Path | None, test_runs: dict[str, set[str]]) -> dict | None:
-    """The pre-registration entry the run reports ({"file", "sha256", "setting_id"}, common/prereg.load_prereg), after the
-    test rules (plan v3 section 7: the test confirms once, with the setting fixed in prereg.md beforehand; code.md:
-    a research rule a run could break is a refusal in code). ``test_runs`` = {reference of a steer run that steered
-    papers of the split's test part: the real +v settings it answered}. With such a run: at most one per evaluation;
-    the file must be named and name a setting (``require_setting``), and the run must have tested that setting.
-    Without one (the tune evaluation) the file is optional. ConfigError otherwise."""
+def test_headline(prereg: str | Path | None, test_runs: dict[str, set[str]]) -> tuple[dict | None, str | None]:
+    """The pre-registration entry the run reports ({"file", "sha256", "setting_id"}, common/prereg.load_prereg, or None
+    without a file) and the headline setting of the test run (None without one), after the test rule (docs/
+    experiment_design.md step 7, user 2026-10-22; code.md: a research rule a run could break is a refusal in code).
+    ``test_runs`` = {reference of a steer run that steered papers of the split's test part: the real +v settings it
+    answered}. With such a run: at most one per evaluation; its headline is the one real +v setting it answered (a
+    run that answered several is refused: picking one on test would be selection on test), or, when a file is named,
+    the setting the filled file names, which the run must have answered. Without one (the tune evaluation) the file
+    is optional and the headline is the file's setting if any. ConfigError otherwise."""
     if not test_runs:
-        return load_prereg(prereg) if prereg else None
+        entry = load_prereg(prereg) if prereg else None
+        return entry, (entry or {}).get("setting_id")
     if len(test_runs) > 1:
-        raise ConfigError(f"{len(test_runs)} steer runs steered test papers ({', '.join(sorted(test_runs))}): the test runs once, "
-                          "and an evaluation reads one test run")
+        raise ConfigError(f"{len(test_runs)} steer runs steered test papers ({', '.join(sorted(test_runs))}): an evaluation reads "
+                          "one test run")
     (ref, tested), = test_runs.items()
     if not prereg:
-        raise ConfigError(f"steer run {ref} steered papers of the test part: it is evaluated only against the pre-registration "
-                          "(prereg: docs/discussions/caa/prereg.md, written with the user after tuning), never by its best setting")
+        if len(tested) != 1:
+            raise ConfigError(f"test run {ref} answered {len(tested)} real +v settings ({sorted(tested) or 'none'}): a test run holds "
+                              "exactly one, its headline (docs/experiment_design.md step 7); picking one here would be selection on test")
+        return None, next(iter(tested))
     entry = load_prereg(prereg, require_setting=True)
     if entry["setting_id"] not in tested:
         raise ConfigError(f"{entry['file']} names setting {entry['setting_id']!r}, which test run {ref} did not answer as a real +v "
@@ -145,7 +150,7 @@ def prereg_for(prereg: str | Path | None, test_runs: dict[str, set[str]]) -> dic
     if tested - {entry["setting_id"]}:
         print(f"[evaluate] WARNING: test run {ref} also holds the real +v settings {sorted(tested - {entry['setting_id']})}; "
               f"the headline is the pre-registered {entry['setting_id']} only")
-    return entry
+    return entry, entry["setting_id"]
 
 
 def proxy_check(steer_dir: Path, score_dir: Path, paper_rows: pd.DataFrame, rule: dict) -> tuple[pd.DataFrame, dict]:
@@ -195,7 +200,7 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str | None = 
         inputs.append((runs.run_ref(d), answers, load_grid(d)))
     test_runs = {ref: tested_settings(answers, grid) for ref, answers, grid in inputs
                  if any(parts.get(pid) == TEST for pid in answers["paper_id"])}
-    entry = prereg_for(prereg, test_runs)
+    entry, headline = test_headline(prereg, test_runs)
     test_run = next(iter(test_runs), None)
     group_column = (split_card or {}).get("group_column") or GROUP_COLUMN
     label_rows = load_labels(label_dir)
@@ -236,7 +241,7 @@ def run_evaluate(steer_runs: list[str], label_run: str, split_tag: str | None = 
         tables["proxy"], outcome = proxy_check(steer_dirs[0], score_dir, paper_rows, proxy_rule)
     upstream_refs = [runs.run_ref(label_dir), *settings["steer_runs"], *([runs.run_ref(score_dir)] if score_dir else [])]
     write_run(run_dir, tables, settings, model, upstream_refs, entry, variant=ALL, proxy=outcome, experiment=experiment,
-              test_run=test_run, pooled=pooled_summary(paper_rows, notsure))
+              test_run=test_run, pooled=pooled_summary(paper_rows, notsure), headline=headline)
     print(f"[evaluate] {paper_rows['paper_id'].nunique()} papers, {len(tests)} tests" + (f"; proxy: {outcome['line']}" if outcome else "")
           + f" -> {run_dir}")
     return run_dir

@@ -10,8 +10,7 @@ and ``shuffled`` vectors of the cell's own methods only (plan v3 section 1.6; re
 -1 is -v, the sign control of its +v setting (``is_eligible`` False: reported, never kept).
 
 ``Directions``: every stored vector of the vectors runs by (kind, method, aggregation, seed), never by file name;
-random directions from the seed (unit Gaussian per layer); alpha_abs = alpha x the layer's typical norm.
-"""
+random directions from the seed (unit Gaussian per layer); alpha_abs = alpha x the layer's typical norm."""
 
 from __future__ import annotations
 
@@ -165,8 +164,9 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
     kept at position ``all`` is re-run at ``all``); only when this grid names ``positions`` (or ``signs``)
     explicitly is the cross product with them run instead (screen B: every other position than the first
     applies only to the first ``positions_for_top`` settings; -v for every real vector). A fresh grid names its
-    methods, aggregations and layers. A cell's controls: ``n_random_controls`` random directions and
-    ``n_shuffled_controls`` shuffled vectors per method of the cell's real settings."""
+    methods, aggregations and layers; with ``grid.settings`` (the test run) it is expanded, then cut to the real +v
+    settings named (an id it does not expand to is refused) and their cells' controls: ``n_random_controls``
+    random directions and ``n_shuffled_controls`` shuffled vectors per method of the cell's real settings."""
     d = defaults if defaults is not None else steer_defaults()
     real: list[Setting] = []
     if base is not None:
@@ -182,8 +182,6 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
                 for sg in [s.sign] if not grid.get("signs") else [int(x) for x in grid["signs"]]:
                     real.append(replace(s, position=p, sign=sg))
     else:
-        if grid.get("settings"):
-            raise ConfigError("grid.settings names settings of the run this one continues: name that run (from_run)")
         missing = [k for k in ("methods", "aggregations", "layers") if k not in grid]
         if missing:
             raise ConfigError(f"a grid that continues no run names its {', '.join(missing)} (no default: they choose what is pushed)")
@@ -193,11 +191,14 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
         signs = [int(s) for s in grid.get("signs") or d["signs"]]
         real = [Setting(REAL, method, agg, 0, L, a, p, sg) for method in grid["methods"] for agg in grid["aggregations"]
                 for L in layers for a in alphas[L] for p in positions for sg in signs]
+        wanted = grid.get("settings")
+        if unknown := [w for w in wanted or [] if w not in {s.setting_id for s in real if s.is_eligible}]:
+            raise ConfigError(f"grid.settings names {unknown}, which this grid does not expand to as real +v settings")
+        real = [s for s in real if wanted is None or s.setting_id in wanted]
     cells: dict[tuple, set[str]] = {}
     for s in real:
         cells.setdefault(s.cell, set()).update([s.method] if s.kind == REAL else [])
-    n_random = int(grid.get("n_random_controls", d["n_random_controls"]))
-    n_shuffled = int(grid.get("n_shuffled_controls", d["n_shuffled_controls"]))
+    n_random, n_shuffled = (int(grid.get(k, d[k])) for k in ("n_random_controls", "n_shuffled_controls"))
     controls: list[Setting] = []
     for (L, a, p), methods in sorted(cells.items()):
         controls += [Setting(RANDOM, NONE, NONE, k, L, a, p, PLUS) for k in range(1, n_random + 1)]
@@ -208,7 +209,6 @@ def expand_grid(grid: dict, n_layers: int, relative_norm: dict[int, float] | Non
             seen.add(s.setting_id)
             out.append(s)
     return out
-
 
 
 # ── the directions and strengths ─────────────────────────────────────────────

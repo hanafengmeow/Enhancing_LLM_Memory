@@ -11,8 +11,8 @@ Before the model is loaded (a refused run costs no model load; audit INF-I11): t
 the grid's, keep's and papers' (common/config.check_keys; base.yaml -> steer too); the mode and its keep metric;
 the split; the vectors runs and the run continued (``from_run``), which must come from the same split, the
 continued run from the same vectors runs (data.md: upstream runs agree); every setting's stored vector; the
-papers; the test guard (plan v3 section 7, confirm once on test: a run on the test part needs the filled
-pre-registration, exactly its one setting, and no other complete test run of the split); the run folder
+papers; the test guard (``check_test_part``: a run on the test part names exactly one setting id, and that setting
+was never run on the test part of the same split before); the run folder
 (finished, other settings, other code, another process writing it: common/runs.check_settings; the model
 identity once the model is loaded).
 
@@ -47,8 +47,8 @@ from .generate import answer_rows, first_name_rows, rerun_budget, run_order
 from .keep import TOP, check_keep, keep_rule, keep_settings
 from .generate import written_pairs
 from .report import finish
-from .results import (ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, load_kept_settings,
-                      load_summary, load_vectors_runs)
+from .results import (ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, eligible_ids, load_grid,
+                      load_kept_settings, load_summary, load_vectors_runs)
 from .score import score_paper
 from .settings import Directions, Setting, baseline_dict, expand_grid, load_directions, merge_grid, steer_defaults
 from .shards import ScoreStore
@@ -124,24 +124,27 @@ def finished_test_runs(split_sha: str, own_run: str | None = None) -> list[str]:
 
 
 def check_test_part(parts, grid: dict, prereg: str | Path | None, split_sha: str, own_run: str | None = None) -> dict | None:
-    """Plan v3 section 7 as a refusal (code.md; audit STE-F3): a run on the test part needs the experiment's
-    ``prereg`` file filled (common/prereg.load_prereg: no TODO left, a ``Setting id:`` line), ``grid.settings``
-    = exactly that one setting id, and no complete full test run of the same split before it (the test is run
-    once; its own smoke test and its own shards, ``own_run``, do not count). Returns the file entry for run.json
-    (None off the test part)."""
+    """The test rule as a refusal (code.md; docs/experiment_design.md step 7, user 2026-10-22, replacing plan v3
+    section 7 and audit STE-F3's "prereg filled, once per split"): a run on the test part names exactly one setting
+    id in ``grid.settings``, and that id was never run on the test part of the same split (``finished_test_runs``;
+    a complete full test run that holds it among its real +v settings, grid.json, refuses; its own smoke test and
+    its own shards, ``own_run``, do not count). So another method is tested on the same test papers, and CAA's test
+    run is its baseline. A ``prereg`` file, when the experiment names one, is read as before (common/prereg: filled
+    and naming this setting) and its entry returned for run.json; without the key nothing is required and None is
+    returned (also off the test part)."""
     if TEST not in parts:
         return None
-    if not prereg:
-        raise ConfigError("a run on the test part needs the experiment's prereg (docs/discussions/caa/prereg.md): the "
-                          "setting and the test rule are fixed there before the test runs")
-    entry = load_prereg(prereg, require_setting=True)
     named = list(grid.get("settings") or [])
-    if named != [entry["setting_id"]]:
-        raise ConfigError(f"the test runs the one setting of {entry['file']} ({entry['setting_id']}); grid.settings names {named}")
-    done = finished_test_runs(split_sha, own_run)
-    if done:
-        raise runs.RunConfigError(f"the test part of this split was already run ({', '.join(done)}): the test is run once "
-                                  "(plan v3 section 7); a new test needs a new split")
+    if len(named) != 1:
+        raise ConfigError(f"a run on the test part names exactly one setting id in grid.settings (docs/experiment_design.md "
+                          f"step 7); it names {named}")
+    entry = load_prereg(prereg, require_setting=True) if prereg else None
+    if entry and named != [entry["setting_id"]]:
+        raise ConfigError(f"{entry['file']} names the setting {entry['setting_id']}; grid.settings names {named}")
+    again = [ref for ref in finished_test_runs(split_sha, own_run) if named[0] in eligible_ids(load_grid(ref))]
+    if again:
+        raise runs.RunConfigError(f"the setting {named[0]} was already run on the test part of this split ({', '.join(again)}): "
+                                  "the same setting is never run twice on the test part of a split (docs/experiment_design.md step 7)")
     return entry
 
 
@@ -199,7 +202,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
     every group); ``grid``: the experiment's grid, ``layers`` / ``alphas`` / ``positions`` the flags on top
     (settings.merge_grid; with ``from_run``, ``grid.top_cells`` takes the best cells of that run instead of its
     kept settings, ``base_settings``); ``from_run``: the steer run this run continues; ``filter_run``: the filter
-    run with the model's own first names (score mode); ``prereg``: the pre-registration file (the test part);
+    run with the model's own first names (score mode); ``prereg``: a pre-registration file (optional; the test part);
     ``shard`` = (K, N): papers K, K+N, ... of the chosen papers, every setting, into the shard folder
     ``<tag>.shard<K>of<N>`` (common/shards.py); ``merge_shards`` = N: no model is loaded, the N shard folders of
     this run are merged into ``<date>_<model>_<tag>`` (or ``run_dir``) and summarised on all the papers (merge.py).

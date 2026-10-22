@@ -1,5 +1,7 @@
 # Pre-registration of the test (plan v3, section 7)
 
+Since 2026-10-22 this file is optional: the code no longer requires it (the test rule is in docs/experiment_design.md step 7).
+
 **Status: template.** Filled in with the user after the tune results (segment 5 of docs/runs/caa_v3.md,
 `evaluate_v3_tune.yaml`) are read, and before `steer_v3_test.yaml` is submitted. Every `TODO` below is
 a placeholder: `scripts/evaluate/run.py` refuses an experiment that names this file while one remains

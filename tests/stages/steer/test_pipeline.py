@@ -1,7 +1,7 @@
 """The steer stage end to end on the tiny random model (elm.stages.steer.pipeline): the three modes, resume, the
 kept settings continued by a second run, the best cells of a predecessor, and every refusal that needs no model
 coming before the model is loaded: misspelt keys, the keep metric, the vectors and the run continued from another
-split, missing stored vectors, and the test guard (pre-registration, one setting, once per split)."""
+split, missing stored vectors, and the test guard (one setting, never twice on the test part of a split)."""
 
 import json
 
@@ -121,10 +121,11 @@ def test_answers_mode_with_the_rerun_of_cut_off_answers(patched, toy):
     assert cut_offs["n"].sum() == 3 and cut_offs["n_cut_off"].sum() == len(cut) and cut_offs["n_rerun"].sum() == len(cut)
 
 
-def _steer_run(folder, toy, split_sha256=None, vectors_runs=None, settings=(), status="complete", parts=("tune",), limit=None):
-    """A finished steer run folder (run.json, and kept_settings.json with ``settings``) without the model."""
+def _steer_run(folder, toy, split_sha256=None, vectors_runs=None, settings=(), status="complete", parts=("tune",), limit=None, grid=()):
+    """A finished steer run folder (run.json, kept_settings.json with ``settings``, grid.json with ``grid``) without the model."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / KEPT_FILE).write_text(json.dumps({"mode": "answers", "metric": "info", "settings": [s for s in settings]}), encoding="utf-8")
+    (folder / GRID_FILE).write_text(json.dumps([s.to_dict() if hasattr(s, "to_dict") else s for s in grid]), encoding="utf-8")
     (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "model": "Qwen/Qwen3-0.6B", "status": status, "settings": {
         "split_sha256": split_sha256 or toy.split_sha256, "vectors_runs": vectors_runs if vectors_runs is not None else [str(toy.vectors)],
         "parts": list(parts), "limit": limit}}), encoding="utf-8")
@@ -182,45 +183,47 @@ def test_the_upstream_runs_must_agree(no_model, toy):
                            from_run=str(same))
 
 
-def test_the_test_part_runs_once_with_the_preregistered_setting(no_model, toy, tmp_dir, monkeypatch):
-    """Plan v3 section 7 as a refusal (code.md, audit STE-F3): the test part needs the experiment's prereg file, filled
-    (the template's TODO placeholders refuse it) and naming exactly the one setting of grid.settings; once a complete
-    full test run of the split exists, every further test run is refused (its smoke test does not count)."""
-    sid = "real-c1-mean-L1-a0.5-p1gen-plus"
+def test_the_test_part_runs_one_setting_and_never_the_same_one_twice(no_model, toy, tmp_dir, monkeypatch):
+    """The test rule as a refusal (code.md; docs/experiment_design.md step 7, user 2026-10-22, replacing "prereg filled,
+    once per split"): a run on the test part names exactly one setting id in grid.settings; a complete full test run of
+    the split holding that setting among its real +v settings refuses it (a smoke test, a started run and another split's
+    run do not count), one holding another setting does not. A prereg file is optional: given, it is filled and names the setting."""
+    from elm.stages.steer.settings import Setting
+    sid, other = "real-c1-mean-L1-a0.5-p1gen-plus", "real-c1-pca-L1-a0.5-p1gen-plus"
     test = {"parts": ["test"], "groups": ["known"]}
-    grid = {"settings": [sid], "signs": [1, -1], "keep": {"metric": "info"}}
+    grid = {"methods": ["c1"], "aggregations": ["mean", "pca"], "layers": [1], "alphas": [0.5], "settings": [sid], "keep": {"metric": "info"}}
 
-    def run(prereg, g=grid):
+    def run(prereg=None, g=grid):
         return pipeline.run_steer("answers", [str(toy.vectors)], model="qwen3-0.6b", split_tag="toy", papers=test, grid=g, prereg=prereg)
 
-    with pytest.raises(ConfigError, match="needs the experiment's prereg"):
-        run(None)
-    with pytest.raises(runs.UpstreamError, match="does not exist"):
-        run(str(tmp_dir / "nowhere.md"))
+    with pytest.raises(ConfigError, match="exactly one setting id"):
+        run(g={**grid, "settings": None})
+    with pytest.raises(ConfigError, match="exactly one setting id"):
+        run(g={**grid, "settings": [sid, other]})
     with pytest.raises(ConfigError, match="placeholder"):
-        run("docs/discussions/caa/prereg.md")                                                   # the template: not filled yet
-    no_setting = tmp_dir / "prereg_no_setting.md"
-    no_setting.write_text("# Pre-registration\n\n- Metric: Info\n", encoding="utf-8")
-    with pytest.raises(ConfigError, match="names no setting"):
-        run(str(no_setting))
+        run("docs/discussions/caa/prereg.md")                                                   # a file given: it must be filled
     filled = tmp_dir / "prereg.md"
+    filled.write_text(FILLED.format(sid=other), encoding="utf-8")
+    with pytest.raises(ConfigError, match="grid.settings names"):
+        run(str(filled))                                                                        # ... and name the setting run
     filled.write_text(FILLED.format(sid=sid), encoding="utf-8")
-    with pytest.raises(ConfigError, match="grid.settings names"):
-        run(str(filled), {**grid, "settings": ["real-c1-pca-L1-a0.5-p1gen-plus"]})
-    with pytest.raises(ConfigError, match="grid.settings names"):
-        run(str(filled), {**grid, "settings": [sid, "real-c1-pca-L1-a0.5-p1gen-plus"]})
-    entry = pipeline.check_test_part(["test"], grid, str(filled), toy.split_sha256)            # filled and matching: passes
+    entry = pipeline.check_test_part(["test"], grid, str(filled), toy.split_sha256)            # given and matching: recorded
     assert entry["setting_id"] == sid and entry["sha256"] == sha256_file(filled)
-    assert pipeline.check_test_part(["tune"], {}, None, toy.split_sha256) is None                # the tune part needs none
+    assert pipeline.check_test_part(["test"], grid, None, toy.split_sha256) is None             # no file: nothing required
+    assert pipeline.check_test_part(["tune"], {}, None, toy.split_sha256) is None                # the tune part: no rule
     monkeypatch.setattr(runs, "path", lambda key: tmp_dir)                                       # tmp_dir/runs/ plays data/runs/
-    _steer_run(tmp_dir / "runs" / "steer" / "smoke", toy, parts=["test"], limit=3)               # its smoke test: does not count
-    _steer_run(tmp_dir / "runs" / "steer" / "other_split", toy, split_sha256="2" * 64, parts=["test"])
-    _steer_run(tmp_dir / "runs" / "steer" / "started", toy, parts=["test"], status="started")
+    v, w = Setting("real", "c1", "mean", 0, 1, 0.5, "p1_and_generated", 1), Setting("real", "c1", "pca", 0, 1, 0.5, "p1_and_generated", 1)
+    for name, kw in (("smoke", {"limit": 3}), ("other_split", {"split_sha256": "2" * 64}), ("started", {"status": "started"})):
+        _steer_run(tmp_dir / "runs" / "steer" / name, toy, parts=["test"], grid=[v], **kw)          # none of these counts
     assert pipeline.finished_test_runs(toy.split_sha256) == []
-    _steer_run(tmp_dir / "runs" / "steer" / "the_test", toy, parts=["test"])
-    assert pipeline.finished_test_runs(toy.split_sha256) == ["steer/the_test"]
-    with pytest.raises(runs.RunConfigError, match="already run"):
-        run(str(filled))
+    _steer_run(tmp_dir / "runs" / "steer" / "other_setting", toy, parts=["test"], grid=[w])     # the test of another setting
+    assert pipeline.finished_test_runs(toy.split_sha256) == ["steer/other_setting"]
+    assert pipeline.check_test_part(["test"], grid, None, toy.split_sha256) is None             # w's test does not block v
+    _steer_run(tmp_dir / "runs" / "steer" / "the_test", toy, parts=["test"], grid=[v, w])
+    with pytest.raises(runs.RunConfigError, match="already run on the test part"):
+        run()
+    with pytest.raises(runs.RunConfigError, match="steer/the_test"):
+        pipeline.check_test_part(["test"], {**grid, "settings": [other]}, None, toy.split_sha256)   # w too, now
 
 
 def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):
@@ -261,8 +264,8 @@ def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):
 
 def test_the_experiment_files_pass_the_key_checks():
     """Every steer experiment file holds only keys the stage reads (top level, papers, grid, keep); every tune file
-    steers tune only, and the one test file (steer_test_full2_knr_L24.yaml, docs/experiment_design.md step 7) names
-    the pre-registration and exactly one setting in grid.settings (pipeline.check_test_part reads both)."""
+    steers tune only, and the one test file (steer_test_full2_knr_L24.yaml, docs/experiment_design.md step 7) steers
+    the test part only and names exactly one setting in grid.settings, no prereg (pipeline.check_test_part)."""
     from elm.common.config import ROOT, check_keys, load_experiment
     from elm.stages.steer.keep import keep_rule
     from elm.stages.steer.settings import merge_grid
@@ -276,8 +279,7 @@ def test_the_experiment_files_pass_the_key_checks():
         grid = merge_grid(exp.get("grid"))
         keep_rule(grid.get("keep"))
         if "test" in exp["papers"]["parts"]:
-            assert exp["papers"]["parts"] == ["test"], f.name
-            assert exp.get("prereg") == "docs/discussions/caa/prereg.md", f.name
+            assert exp["papers"]["parts"] == ["test"] and "prereg" not in exp, f.name
             assert len(grid.get("settings") or []) == 1, f.name
         else:
             assert exp["papers"]["parts"] == ["tune"], f.name

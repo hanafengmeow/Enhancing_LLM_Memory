@@ -82,8 +82,15 @@ def test_expand_grid_counts_and_controls():
     for key in ("methods", "aggregations", "layers"):                                           # no default for what is pushed
         with pytest.raises(ConfigError, match=key):
             expand_grid({k: v for k, v in GRID.items() if k != key}, 64, rel)
-    with pytest.raises(ConfigError, match="from_run"):
-        expand_grid({**GRID, "settings": ["real-c1-mean-L0-a0.05-p1gen-plus"]}, 64, rel)
+    # the test run (docs/experiment_design.md step 7): a fresh grid with ``settings`` is cut to the one real +v setting named
+    # plus the controls of its cell (the baseline is run by the pipeline, outside the grid); an unknown id is refused
+    one = expand_grid({**GRID, "settings": ["real-c1-mean-L0-a0.05-p1gen-plus"], "n_shuffled_controls": 1, "signs": [1, -1]}, 64, rel)
+    assert [s.setting_id for s in one] == ["real-c1-mean-L0-a0.05-p1gen-plus", *[f"random-s{k}-L0-a0.05-p1gen-plus" for k in range(1, 11)],
+                                           "shuffled-c1-s1-L0-a0.05-p1gen-plus"]                   # no -v, no c2 shuffled, one cell
+    with pytest.raises(ConfigError, match="does not expand to"):
+        expand_grid({**GRID, "settings": ["real-c1-mean-L0-a0.05-p1gen-plus", "real-c1-mean-L9-a0.05-p1gen-plus"]}, 64, rel)
+    with pytest.raises(ConfigError, match="does not expand to"):                                   # -v is never a real +v setting
+        expand_grid({**GRID, "settings": ["real-c1-mean-L0-a0.05-p1gen-minus"], "signs": [1, -1]}, 64, rel)
     defaults = expand_grid({"methods": ["c1"], "aggregations": ["mean"], "layers": [0]}, 64, rel)   # base.yaml's alphas, position, sign, controls
     assert len(defaults) == 4 + 4 * 10 and {s.position for s in defaults} == {"p1_and_generated"} and {s.sign for s in defaults} == {1}
 

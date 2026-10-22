@@ -17,8 +17,10 @@
 #   scripts/cluster/submit.sh --gpu h200 --partition gpu-short --hours 2 --chain 2 --name steer-test-full2-knr-L24 \
 #       scripts/steer/run.py --exp config/experiments/steer_test_full2_knr_L24.yaml
 # Smoke test first (experiments.md), the same command with `--limit 5 --tag smoke-test-full2-knr-L24` and --chain 1.
-# The steer stage refuses the test part until docs/discussions/caa/prereg.md is filled and names this one setting
-# (pipeline.check_test_part), and refuses it once a complete full test run of split v3 exists: the test is run once.
+# The test rule (docs/experiment_design.md step 7; user, 2026-10-22): a run on the test part names exactly one real +v
+# setting in grid.settings, and the same setting is never run twice on the test part of one split (pipeline.check_test_part
+# refuses it when a complete full test run of split v3 holds it); nothing else is required. The test reports every
+# number; the wording comes after it. Another method is tested later on the same test papers, with this run as its baseline.
 description: >
   The confirmatory test of version 3 (CAA): the mean vector of known + notsure + recalled at layer 24, 2x the natural
   norm, pushed at p1_and_generated, +v only, on every test paper of split v3; 20 random directions and 1
@@ -29,7 +31,6 @@ model: qwen3-32b
 tag: test_full2_knr_L24
 split: v3
 vectors_runs: [vectors/caa/2026-10-18_qwen3-32b_full2_knr]
-prereg: docs/discussions/caa/prereg.md    # must name the one setting below before the test runs (pipeline.check_test_part)
 papers:
   parts: [test]
   groups: [known, notsure, recalled, unknown]           # every test paper
@@ -43,7 +44,7 @@ grid:
   alpha_multiples: [2]              # 2 x the natural relative norm of the c1 mean vector at layer 24 = alpha 0.1544
   positions: [p1_and_generated]
   signs: [1]
-  settings: [real-c1-mean-L24-a0.1544-p1gen-plus]   # exactly the one pre-registered setting (check_test_part)
+  settings: [real-c1-mean-L24-a0.1544-p1gen-plus]   # exactly one setting on the test part (check_test_part); the grid is cut to it
   n_random_controls: 20             # seeds 1..20 (user, 2026-10-22); seeds 1..4 are the tune run's directions
   n_shuffled_controls: 1
   batch_size: 128                   # as the tune runs (user, 2026-10-18)

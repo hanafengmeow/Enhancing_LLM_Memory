@@ -18,10 +18,20 @@
 | Runs now | Steering on tune of ONE source: known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr), all 4 aggregations, 6 strengths, 4 random + 1 shuffled per cell, all 1,833 tune papers, batch 128, cell by cell, in two runs (user, 2026-10-19): (a) the A100 run steer/2026-10-18_qwen3-32b_full2_knr (tag full2_knr) keeps its 11 finished layers 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 56 and finishes layer 28 (shards 1, 3, 4, one 2-h task each); (b) the H200 run tag full2_knr_h200 (config/experiments/steer_full_h200.yaml) takes the other 52 layers (layer 24 is not run again: user, 2026-10-20), its own baseline and controls on the same card, layers 26, 22, 60 first, then the rest coarse to fine; 4 single-H200 shards on partition gpu-short in 2-hour tasks (docs/runs/gpu_log.md) |
 | Not this round (decided) | steering of the sources known and known + notsure: decided only after this round's results (at layers 24+ their mean vectors point the same way as this source's, cosine 1.00, step 4); vLLM: tested after this round (user); other push positions (next_steps.md) |
 | Done for it | Step 1, labels, gap, split v3, vectors (first build and the second build with wider wmean taus) |
-| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 4 random + 1 shuffled per cell, each cell judged against its own 5 controls (no pooling over layers: user, 2026-10-19); batch 128; cell-by-cell order, the layers next to 24 first in the H200 run (user, 2026-10-19); wmean taus up to 16 (picks 8); A100 80GB for the run full2_knr, the H200 for the separate run full2_knr_h200 with its own baseline (user, 2026-10-19: the A100 queue moved to 16:50-20:50 while H200 cards were free; one card type per run, so every comparison stays within one card), 4 single-card shards, not pinned to nodes (user: option B; two shards on one node may kill each other when one ends, the chain resumes); no screening, no vector checks, no speed test, no smoke test for the H200 run (user, 2026-10-19); the tune choice is made after the data, written to prereg.md before test |
+| Decided, not to ask again | every layer and every tune paper (user: full scan); strengths 1, 2, 4, 6, 8, 16 x natural norm; 4 random + 1 shuffled per cell, each cell judged against its own 5 controls (no pooling over layers: user, 2026-10-19); batch 128; cell-by-cell order, the layers next to 24 first in the H200 run (user, 2026-10-19); wmean taus up to 16 (picks 8); A100 80GB for the run full2_knr, the H200 for the separate run full2_knr_h200 with its own baseline (user, 2026-10-19: the A100 queue moved to 16:50-20:50 while H200 cards were free; one card type per run, so every comparison stays within one card), 4 single-card shards, not pinned to nodes (user: option B; two shards on one node may kill each other when one ends, the chain resumes); no screening, no vector checks, no speed test, no smoke test for the H200 run (user, 2026-10-19); the tune choice is made after the data (step 6; no prereg.md since 2026-10-22) |
 | Open | how many random directions a chosen cell gets at test (step 7) |
 
 ## Changes
+- 2026-10-22: the test rule replaced (user, 2026-10-22; steps 6 and 7): the test part of a split may be run by any
+  experiment that names exactly one real +v setting in grid.settings, the same setting id is never run twice on the
+  test part of the same split, and nothing else is required (no prereg.md, no success criterion fixed beforehand:
+  the test reports every number, the wording comes after). Why: (1) the old "once per split" refusal would have
+  refused version 4's method on the same test papers, where CAA's test run is its baseline; (2) the old test path
+  needed prereg filled and grid.settings together with from_run (a complete tune run), and no complete tune run
+  exists (the A100 run full2_knr stopped at 12 of 64 layers, never merged; the H200 run excludes layer 24); (3) the
+  user dropped pre-registered success criteria. Code: steer check_test_part and expand_grid (a fresh grid with
+  settings is cut to the named setting and its cell's controls), evaluate test_headline (the test run's one setting
+  is the headline); prereg.md is optional (docs/discussions/caa/prereg.md); the test config no longer names it.
 - 2026-10-22: the test config written, config/experiments/steer_test_full2_knr_L24.yaml, after the tune look at layer
   24 (analysis steer-partial-full2_knr-5: the mean vector at 2x beat its 5 controls on M and Info there, its
   neighbours did not): the one setting real-c1-mean-L24-a0.1544-p1gen-plus on every test paper of split v3, with 20
@@ -169,8 +179,10 @@ It runs as 4 shards at once, each a chain of 8-hour jobs (partition gpu's limit)
 to git. The cut-off table, the effects and the merge read the rows as streams.
 
 ## Step 6: choose on tune
-Decided after the tune data are in (user, 2026-10-18): the statistics and the choice are made then; the rule and the
-settings sent to test are written down (prereg.md) before test is run; the code refuses test without it.
+Decided after the tune data are in (user, 2026-10-18): the statistics and the choice are made then. No success
+criterion is fixed before the test and no pre-registration file is required (user, 2026-10-22): the test reports every
+number and the wording comes after; the setting sent to test is the one id in the test experiment's grid.settings
+(step 7). docs/discussions/caa/prereg.md stays as an optional record.
 
 ## Step 7: test, once
 The chosen settings, once each, on the test papers.
@@ -179,8 +191,12 @@ Decided (user, 2026-10-22): a chosen cell gets 20 random directions at test (see
 run's directions) and 1 label-shuffled vector, so p can reach 1/21, with the baseline in the same job at the same
 batch size. The config for version 3 (CAA): config/experiments/steer_test_full2_knr_L24.yaml, the one setting
 real-c1-mean-L24-a0.1544-p1gen-plus (the mean vector of known + notsure + recalled, layer 24, 2x the natural norm,
-+v, p1_and_generated) on every test paper of split v3 (3,829); it is prepared, not submitted: the code runs the test
-part only once prereg.md names that setting (step 6), and only once per split.
++v, p1_and_generated) on every test paper of split v3 (3,829); it is prepared, not submitted. The test rule (user,
+2026-10-22; steer pipeline.check_test_part): the test part of a split may be run by any experiment that names exactly
+one real +v setting in grid.settings; the same setting id is never run twice on the test part of the same split (a
+complete full test run of the split that holds it refuses the run); nothing else is required. So version 4's method is
+tested on the same test papers later, with this CAA run as its baseline. The evaluate stage's headline of a test run
+is that one setting (never the largest effect).
 
 ## Open
 - Rename the label check `known_positive` to `recalled_pass`: decided, done with the next code (next_steps.md).

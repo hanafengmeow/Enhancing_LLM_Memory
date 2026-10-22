@@ -179,17 +179,19 @@ def test_the_tune_evaluation_refuses_a_todo_and_heads_with_a_named_setting(toy):
     assert toy.v.setting_id in runs.read_run_card(out)["one_line_result"] and "the best +v setting" in runs.read_run_card(out)["one_line_result"]
 
 
-def test_a_test_run_is_evaluated_only_against_its_pre_registered_setting(toy):
-    """STE-F3 (plan v3 section 7; code.md: a research rule a run could break is a refusal in code). A steer run that
-    steered papers of the split's test part needs the filled pre-registration, the file must name a setting, the run
-    must have tested that setting, and the headline is that setting even when another +v setting has a larger
-    effect: picking the largest effect on test is selection on test. One test run per evaluation."""
+def test_a_test_run_heads_with_its_one_setting_or_the_pre_registered_one(toy):
+    """The test rule (docs/experiment_design.md step 7, user 2026-10-22; code.md: a refusal in code). A steer run that
+    steered papers of the split's test part heads with the one real +v setting it answered, no file needed; one that
+    answered two is refused unless a filled file names one of them, then that one is the headline even with the smaller
+    effect (the largest effect on test is selection on test); -v is never a tested setting. One test run per evaluation."""
     toy.use_split("toy_test", toy.split_df.assign(part=toy.split_df["part"].replace({"tune": "test"})))
-    other = _add_second_setting(toy)                      # effect 0, while v gains 7/8 on the known papers
     def run(prereg, name, steer=None):
         return pipeline.run_evaluate(steer or [str(toy.steer)], str(toy.label), split_tag="toy_test", prereg=prereg,
                                      run_dir=toy.dir / name, grid=GRID)
-    with pytest.raises(ConfigError, match="evaluated only against the pre-registration"):
+    card = runs.read_run_card(run(None, "t0"))                              # v alone: the headline, no file
+    assert card["settings"]["test_run"] == str(toy.steer.resolve()) and "prereg" not in card and f"{toy.v.setting_id} (the test run's one setting in the test run" in card["one_line_result"]
+    other = _add_second_setting(toy)                      # effect 0, while v gains 7/8 on the known papers
+    with pytest.raises(ConfigError, match="answered 2 real \\+v settings"):
         run(None, "t1")
     with pytest.raises(ConfigError, match="names no setting"):
         run(str(toy.prereg), "t2")                                              # filled, but no "Setting id:" line
@@ -200,16 +202,14 @@ def test_a_test_run_is_evaluated_only_against_its_pre_registered_setting(toy):
     assert not any((toy.dir / n).exists() for n in ("t1", "t2", "t3"))
     filled = toy.dir / "prereg_other.md"
     filled.write_text(f"- Setting id: `{other}`\n- Test rule: info on known papers, p < 0.05\n", encoding="utf-8")
-    out = run(str(filled), "t4")
-    card = runs.read_run_card(out)
+    card = runs.read_run_card(run(str(filled), "t4"))
     assert card["settings"]["test_run"] == str(toy.steer.resolve()) and card["prereg"]["setting_id"] == other
     assert f"{other} (the pre-registered setting in the test run" in card["one_line_result"] and toy.v.setting_id not in card["one_line_result"]
-    # two test runs in one evaluation: refused (the test runs once)
+    # two test runs in one evaluation: refused (an evaluation reads one test run)
     import shutil
-    second = toy.dir / "steer_toy_2"
-    shutil.copytree(toy.steer, second)
-    with pytest.raises(ConfigError, match="the test runs once"):
-        run(str(filled), "t5", [str(toy.steer), str(second)])
+    shutil.copytree(toy.steer, toy.dir / "steer_toy_2")
+    with pytest.raises(ConfigError, match="one test run"):
+        run(str(filled), "t5", [str(toy.steer), str(toy.dir / "steer_toy_2")])
 
 
 def test_steer_runs_of_another_split_or_label_run_are_refused(toy):

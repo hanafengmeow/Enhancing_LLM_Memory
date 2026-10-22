@@ -5,10 +5,11 @@ papers, the setting against the baseline and the controls of its own cell, ``plo
 sha256 of the pre-registration file and the setting it names, the papers behind the pooled result, and the proxy
 outcome; it also rebuilds data/INDEX.md) and README.md. Next to the headline the result sentences give the same setting's gain on the known
 papers minus its gain on the unknown papers and its pooled "push every paper, no oracle" result (plan v3 section 8). The headline of a test run is
-the pre-registered setting and nothing else (the pipeline refused the run otherwise; the largest effect on
-test would be selection on test); the headline of a tune evaluation is the pre-registered setting when one
-is named and tested, else the +v setting with the largest Info effect on the known papers (the tune ranking). -v is
-never tested as a setting (tables.tests_table), so it is never the headline."""
+the one real +v setting it answered, or the pre-registered setting when a file names one, and nothing else (the
+pipeline refused the run otherwise; the largest effect on test would be selection on test); the headline of a tune
+evaluation is the pre-registered setting when one is named and tested, else the +v setting with the largest Info
+effect on the known papers (the tune ranking). -v is never tested as a setting (tables.tests_table), so it is never
+the headline."""
 
 from __future__ import annotations
 
@@ -47,10 +48,11 @@ PROXY_README_COLUMNS = ("setting_id", "kind", "band", "rank", "s2_effect", "s2_z
 
 def headline_row(main: pd.DataFrame, setting_id: str | None = None, test_run: str | None = None):
     """The row of the known-group Info test the headline is about, or None. With ``test_run`` (the reference of
-    the run that steered test papers; the pipeline checked that the pre-registered ``setting_id`` was tested
-    there): that setting's row in that run and no other, None when it has no known-group row; never the
-    largest effect (selection on test). Otherwise (the tune evaluation), from the last steer run named: the
-    pre-registered setting when one is named and tested there, else the +v setting with the largest effect."""
+    the run that steered test papers; the pipeline chose ``setting_id``: the one real +v setting it answered, or
+    the pre-registered one, tested there): that setting's row in that run and no other, None when it has no
+    known-group row; never the largest effect (selection on test). Otherwise (the tune evaluation), from the last
+    steer run named: the pre-registered setting when one is named and tested there, else the +v setting with the
+    largest effect."""
     if not len(main):
         return None
     if test_run is not None:
@@ -169,12 +171,13 @@ def write_figures(run_dir: Path, intervals: pd.DataFrame) -> list[str]:
 
 def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: dict, model: str, upstream: list[str],
               prereg: dict | None, variant: str, proxy: dict | None = None, experiment: str | Path | None = None,
-              test_run: str | None = None, pooled: dict | None = None) -> dict:
+              test_run: str | None = None, pooled: dict | None = None, headline: str | None = None) -> dict:
     """The tables given (the four of every run, known_minus_unknown.csv, bin_intervals.csv with its figures,
     rescues.csv; ``proxy`` with the check), proxy_rule.json, the run card (status complete; ``prereg`` = the pre-registration entry {file, sha256,
     setting_id} the pipeline read; ``pooled`` = tables.pooled_summary; the proxy outcome and the experiment file
-    with its sha256) and README.md. ``test_run``: the run that steered test papers, whose headline is the
-    pre-registered setting only (``headline_row``). Returns the card."""
+    with its sha256) and README.md. ``test_run``: the run that steered test papers, whose headline is ``headline``
+    only (pipeline.test_headline: its one real +v setting, or the pre-registered one; ``headline_row``); without
+    ``headline`` the pre-registered setting, if any, names the tune headline. Returns the card."""
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     for key, name in FILES.items():
@@ -187,10 +190,11 @@ def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: di
     main = tests[(tests["comparison"] == BASELINE_COMPARISON) & (tests["group"] == KNOWN) & (tests["variant"] == variant)
                  & (tests["metric"] == KEY_METRIC)]
     n_papers = int(tables["papers"]["paper_id"].nunique())
-    wanted = (prereg or {}).get("setting_id")
+    wanted = headline or (prereg or {}).get("setting_id")
+    name = "the pre-registered setting" if wanted and wanted == (prereg or {}).get("setting_id") else "the test run's one setting"
     best = headline_row(main, wanted, test_run)
     if best is not None:
-        which = ("the pre-registered setting" if best["setting_id"] == wanted else "the best +v setting by the tune ranking")
+        which = name if best["setting_id"] == wanted else "the best +v setting by the tune ranking"
         where = f" in the test run {test_run}" if test_run else ""
         one_line = (f"{n_papers} papers; {best['setting_id']} ({which}{where}) on known papers: {KEY_METRIC} {best['statistic']:+.3f} vs "
                     f"baseline (p {best['p']:.3g}, CI [{best['ci_low']:+.3f}, {best['ci_high']:+.3f}], {_rank(best)}, helped "
@@ -201,8 +205,8 @@ def write_run(run_dir: str | Path, tables: dict[str, pd.DataFrame], settings: di
                      f"Its effect has {_rank(best)} (0 = beats them all); the other metrics, groups, bins and the leakage variant are in "
                      "the tables."]
     elif test_run:
-        one_line = f"{n_papers} papers; the pre-registered setting {wanted} has no known-group test in the test run {test_run}"
-        sentences = [f"{len(tests)} tests over {n_papers} papers; the pre-registered setting {wanted} has no known-group test in the "
+        one_line = f"{n_papers} papers; {name} {wanted} has no known-group test in the test run {test_run}"
+        sentences = [f"{len(tests)} tests over {n_papers} papers; {name} {wanted} has no known-group test in the "
                      f"test run {test_run} (no known paper answered), and no other setting stands in for it."]
     else:
         one_line = f"{n_papers} papers; no real setting on the known group"

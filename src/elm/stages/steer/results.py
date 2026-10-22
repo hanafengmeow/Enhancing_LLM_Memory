@@ -120,6 +120,12 @@ def load_grid(run: str | Path) -> list[dict]:
     return json.loads((resolve_run(run) / GRID_FILE).read_text(encoding="utf-8"))
 
 
+def eligible_ids(grid: list[dict]) -> set[str]:
+    """The ids of the real +v settings of a grid (``load_grid``): the settings a run tests, the only ones a test run
+    may name (the steer stage's test rule) and the evaluate stage's headline candidates; never a control or -v."""
+    return {g["setting_id"] for g in grid if g.get("kind") == REAL and g.get("sign") == PLUS}
+
+
 def iter_rows(run: str | Path, mode: str) -> Iterator[dict]:
     """The rows of a mode one at a time (the score shards, or the mode's rows file, plain or compressed)."""
     return iter_scores(run) if mode == SCORE else iter_jsonl_resume(resolve_run(run) / ROW_FILES[mode])

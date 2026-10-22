@@ -51,7 +51,16 @@ def test_write_run(tmp_dir):
     tables = _tables()
     tables["tests"] = tables["tests"].iloc[:1]
     card = report.write_run(tmp_dir / "run3", tables, settings, "tiny", [], load_prereg(prereg), variant="all", test_run="steer/x")
-    assert "has no known-group test in the test run steer/x" in card["one_line_result"] and "real-c1-mean" not in card["one_line_result"]
+    assert "the pre-registered setting real-c2-pca-L8-a0.2-p1gen-plus has no known-group test in the test run steer/x" in card["one_line_result"]
+    assert "real-c1-mean" not in card["one_line_result"]
+    # a test run without a file: ``headline`` (its one real +v setting, pipeline.test_headline) is the headline, no prereg recorded
+    card = report.write_run(tmp_dir / "run5", _tables(), settings, "tiny", [], None, variant="all", test_run="steer/x",
+                            headline="real-c2-pca-L8-a0.2-p1gen-plus")
+    assert "real-c2-pca-L8-a0.2-p1gen-plus (the test run's one setting in the test run steer/x)" in card["one_line_result"]
+    assert "prereg" not in card and "real-c1-mean" not in card["one_line_result"]
+    card = report.write_run(tmp_dir / "run6", tables, settings, "tiny", [], None, variant="all", test_run="steer/x",
+                            headline="real-c2-pca-L8-a0.2-p1gen-plus")
+    assert "the test run's one setting real-c2-pca-L8-a0.2-p1gen-plus has no known-group test" in card["one_line_result"]
     # a NaN rank (an effect without papers) is said, not a crash
     tables = _tables()
     tables["tests"].loc[0, "rank"] = float("nan")
@@ -72,10 +81,11 @@ def test_proxy_sentences_say_null_correlations_and_the_no_spread_reason():
     assert "z within the cell" in s[0] and "raw S2 effect (reported): delta Info 0.30" in s[0] and "on the z ranking" in s[2]
 
 
-def test_the_headline_of_a_test_run_is_its_pre_registered_setting_only():
-    """STE-F3: with tune and test evaluated together the headline describes the held-out test run, and there only the
-    pre-registered setting: the largest effect on test is never a fallback (that would be selection on test). The tune
-    evaluation alone keeps its own ranking (the largest effect of the last run named)."""
+def test_the_headline_of_a_test_run_is_its_one_setting_only():
+    """With tune and test evaluated together the headline describes the held-out test run, and there only the setting
+    the pipeline chose (the test run's one real +v setting, or the pre-registered one): the largest effect on test is
+    never a fallback (that would be selection on test). The tune evaluation alone keeps its own ranking (the largest
+    effect of the last run named)."""
     import pandas as pd
     main = pd.DataFrame([
         {"run": "steer/tune", "setting_id": "real-c1-mean-L4-a0.1-p1gen-plus", "statistic": 0.9, "n": 35},
