@@ -41,7 +41,7 @@ Enhancing_LLM_Memory/
 │   ├── splits/              one folder per split
 │   ├── runs/                one folder per run, by stage (vectors: by method)
 │   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
-├── docs/                    experiment_design.md (the design), next_steps.md (what to do next), decisions.md, cluster_explorer.md, offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment), jlens/ (the teammate's J-Lens project, read from its repo)
+├── docs/                    experiment_design.md (the design), next_steps.md (what to do next), decisions.md, cluster_explorer.md and cluster_jetstream2.md (the two clusters), offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment), jlens/ (the teammate's J-Lens project, read from its repo)
 ├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs) and offsite/ (the Hugging Face backup of data not in git)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
 │   ├── common/              settings and paths, run folders, file helpers
