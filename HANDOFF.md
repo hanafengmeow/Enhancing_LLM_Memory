@@ -27,9 +27,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
   steer/2026-10-19_qwen3-32b_full2_knr_h200 (H200, between submissions: at 13:47 EDT on 10-21 its shards stood at
   settings 317, 218, 305, 313 of 2,809, no task queued; finished in all 4: layers 26, 22, 60, 36; looked at: 26 and
   22 at 1x-6x only (look 12)). Its 4 shards and the layer-26 look were backed up to Hugging Face on 10-22 (410cdd0).
-- Analysis E6 (recall states): job 11285284 (partition gpu, pending 10 h) cancelled; resubmitted at 20:1x EDT on
-  10-21 as 11292065 (H200, gpu-short, code 7bc4cb0 with the review fixes: no CPU re-run needed); still pending
-  at 06:37 on 10-22 (2 of the 4 H200 nodes drained).
+- Analysis E6 (recall states) done 10-22 (analysis/2026-10-21_qwen3-32b_recall-states-known): before a name the
+  state does not beat the list-position baseline (AUC 0.685 vs 0.728); after it, 0.84 (docs/discussions/analysis/README.md).
 - The CAA test (step 7) submitted 06:3x EDT on 10-22: job 11298163 (H200, gpu-short, chain of 2), the one setting
   real-c1-mean-L24-a0.1544-p1gen-plus with 20 random directions + 1 shuffled on all 3,829 test papers
   (config/experiments/steer_test_full2_knr_L24.yaml; docs/runs/gpu_log.md). The test rule was changed the same
