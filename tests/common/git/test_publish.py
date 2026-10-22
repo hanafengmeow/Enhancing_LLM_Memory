@@ -232,7 +232,7 @@ def test_nothing_is_published_into_a_clone_in_the_middle_of_something(repos, mon
     with pytest.raises(publish.PublishError, match="index.lock exists"):
         publish.sync(cluster, index_of(cluster), jobs=no_jobs)
     assert sh(cluster, "rev-parse", "HEAD") == head                      # nothing was committed
-    (cluster / ".git" / git_cli.INDEX_LOCK).unlink()                     # docs/cluster.md f: removed by hand
+    (cluster / ".git" / git_cli.INDEX_LOCK).unlink()                     # docs/cluster_explorer.md f: removed by hand
     assert publish.publish_job(cluster, ["gap/2026-10-16_m_cand"], index_of(cluster))["pushed"]
 
 

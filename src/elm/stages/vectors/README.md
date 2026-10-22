@@ -164,7 +164,7 @@ the model is loaded).
 
 ## How to run
 
-GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). The full design's three paper combinations
+GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster_explorer.md). The full design's three paper combinations
 (docs/experiment_design.md step 4) are one experiment file each; the commands on the cluster and their checks are in
 docs/runs/full_design.md sections 4 and 4b. Smoke test first, on Qwen3-32B with its own tag:
 

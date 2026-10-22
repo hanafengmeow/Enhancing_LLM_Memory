@@ -71,7 +71,7 @@ it was made).
 ## The token
 A fine-grained Hugging Face token with write access to `hanafeng/elm-data` only, in `~/.config/elm/hf_token` on the
 cluster (folder mode 700, file mode 600), typed in by the user (never in git, never shown to Claude). It is the one
-exception to "no key goes to the cluster" (docs/cluster.md), allowed because it can reach nothing but this
+exception to "no key goes to the cluster" (docs/cluster_explorer.md), allowed because it can reach nothing but this
 repository (user, 2026-10-20).
 
 ## Code

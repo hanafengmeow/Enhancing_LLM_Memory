@@ -63,7 +63,7 @@ partition gpu gives a user 4 GPUs at once and takes 8 submitted jobs (QOS gpu, c
 about 4.4 days a source. On the A100 80GB for the whole run (user, 2026-10-18: the H200 queue put the shards about 2 days out, the A100 about 8 h; one card type: a paper's pushed and unpushed answers come from
 the same kind of card). Each submission is 4 single-GPU shard jobs x a chain of 2 tasks, the 8 submitted jobs
 partition gpu takes (its QOS allows 1 GPU per job, so `--pack` cannot run there; two shards on one node may kill each
-other when one ends, docs/cluster.md d: a chain's next task resumes; accepted, user 2026-10-18); the same command is submitted again when they end (the shards resume; the merge of an earlier
+other when one ends, docs/cluster_explorer.md d: a chain's next task resumes; accepted, user 2026-10-18); the same command is submitted again when they end (the shards resume; the merge of an earlier
 submission refuses while a shard is not complete, the last one merges). A shard ends without summaries (the
 merge computes them on every paper) and a task with nothing left loads no model. A complete shard compresses its answers
 (answers.jsonl.gz, about 0.3 GB a shard); the merged run's answers stay in the clone (about 1.1 GB compressed), the

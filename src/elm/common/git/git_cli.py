@@ -138,7 +138,7 @@ def check_clone_state(repo: Path, wait_s: float = INDEX_LOCK_WAIT_S, step_s: flo
     for name, what, undo in UNFINISHED:
         if (d / name).exists():
             raise GitError(f"{what} is unfinished in {repo}: `git -C {repo} {undo}` puts the clone back where it "
-                           "was (commits made before it are kept); then run again (docs/cluster.md f)")
+                           "was (commits made before it are kept); then run again (docs/cluster_explorer.md f)")
     lock, waited = d / INDEX_LOCK, 0.0
     while lock.exists() and waited < wait_s:
         sleep(step_s)
@@ -149,7 +149,7 @@ def check_clone_state(repo: Path, wait_s: float = INDEX_LOCK_WAIT_S, step_s: flo
             age = f", {time.time() - lock.stat().st_mtime:.0f} s old"
         raise GitError(f"{lock} exists{age}: another git command is running in this clone, or one was killed while "
                        "it ran. If none runs (`ps -u $USER -o pid,etime,args | grep '[g]it '` shows nothing), delete "
-                       f"it (rm {lock}) and run again (docs/cluster.md f)")
+                       f"it (rm {lock}) and run again (docs/cluster_explorer.md f)")
 
 
 def commit(repo: Path, message: str, paths: list[str]) -> bool:
@@ -161,7 +161,7 @@ def commit(repo: Path, message: str, paths: list[str]) -> bool:
     for key in ("user.name", "user.email"):
         if not git(repo, "config", key, check=False).stdout.strip():
             raise GitError(f"git config {key} is not set in {repo}: set the repository's identity once "
-                           "(docs/cluster.md section a)")
+                           "(docs/cluster_explorer.md section a)")
     git(repo, "commit", "-q", "-m", message, "--", *paths)
     return True
 

@@ -31,7 +31,7 @@ another run's differences; streamed cut-off table and merge; compressed answers;
 vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pass.
 
 ## Known limits of the code (from the review of 2026-10-18)
-- Research Computing's epilog kills every process of ours on a node when any job of ours there ends (docs/cluster.md):
+- Research Computing's epilog kills every process of ours on a node when any job of ours there ends (docs/cluster_explorer.md):
   the 4 steering shards would kill each other at every task end. `submit.sh --pack` (one job with 4 GPUs) cannot run on
   partition gpu: its QOS allows 1 GPU per job (2026-10-18), and submit.sh now refuses it there. Research Computing could fix
   the epilog (`--node=localhost` matches no node); whether to tell them is the user's.

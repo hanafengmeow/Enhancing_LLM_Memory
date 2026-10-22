@@ -97,7 +97,7 @@ Plan stages have names, not numbers, so they do not clash with the code's pipeli
 | Stage | What | GPU | Writes | Code (pipeline step) |
 |---|---|---|---|---|
 | Split v2 | dev 60% / test 40% per bin, 4 folds in dev, author blocks by full name; before any label | none | data/splits/v2/ | split |
-| Speed test | speeds at batch 1/8/32; batched = unbatched? | 0.5 h | speed table in docs/cluster.md | scripts/cluster/bench_model.py |
+| Speed test | speeds at batch 1/8/32; batched = unbatched? | 0.5 h | speed table in docs/cluster_explorer.md | scripts/cluster/bench_model.py |
 | Measure | open answers (2 prompts), multiple choice under 5 titles, likelihood of 20 candidate lists; all 9,108 papers | 4-6 h, 3 parallel jobs | data/runs/filter/, data/runs/gap/ | Step 1 filter + Step 1.5 gap |
 | Label | scores, nulls, q-values, groups (CPU) | none | data/runs/label/ | new step: label |
 | Vectors | per-paper differences (C1, C2; C3 diagnostic), vectors, checks, positive controls, small oracle check; folds 1-3 only | 1-2 h | data/runs/vectors/caa/ | Step 2 vectors |

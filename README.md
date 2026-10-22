@@ -41,7 +41,7 @@ Enhancing_LLM_Memory/
 │   ├── splits/              one folder per split
 │   ├── runs/                one folder per run, by stage (vectors: by method)
 │   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
-├── docs/                    experiment_design.md (the design), next_steps.md (what to do next), decisions.md, cluster.md, offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment), jlens/ (the teammate's J-Lens project, read from its repo)
+├── docs/                    experiment_design.md (the design), next_steps.md (what to do next), decisions.md, cluster_explorer.md, offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment), jlens/ (the teammate's J-Lens project, read from its repo)
 ├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs) and offsite/ (the Hugging Face backup of data not in git)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
 │   ├── common/              settings and paths, run folders, file helpers
@@ -82,7 +82,7 @@ python3.12 -m venv .venv
 ### Step 1 -- filter
 
 On the cluster (the answers later stages reuse must come from the original weights): see
-[docs/cluster.md](docs/cluster.md). In short, on a login node:
+[docs/cluster_explorer.md](docs/cluster_explorer.md). In short, on a login node:
 
 ```bash
 scripts/cluster/submit.sh --hours 1 --name smoke-measure scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure
@@ -130,7 +130,7 @@ python scripts/steer/run.py     --exp config/experiments/steer_full.yaml --vecto
 On the cluster, replace `python` with `scripts/cluster/submit.sh [--chain N | --shards N] --name NAME` in the same
 commands: `--shards N` runs a stage whose papers are independent (filter's measure path, gap, steer) as N GPU jobs
 at once (`--shard K/N` each) and merges them (`--merge-shards N`) into the one run the next stage reads
-(docs/cluster.md d; vectors is not sharded). The full design's sequence (gap, label, split, the vectors runs of the
+(docs/cluster_explorer.md d; vectors is not sharded). The full design's sequence (gap, label, split, the vectors runs of the
 three paper combinations, the steering run) is one experiment file each in `config/experiments/`
 (`vectors_full*.yaml`, `steer_full*.yaml`); its run sheet is docs/runs/full_design.md.
 

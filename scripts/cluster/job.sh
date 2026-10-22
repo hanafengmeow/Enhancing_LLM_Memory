@@ -7,7 +7,7 @@
 # (ELM_DATA_ROOT), so a pull into the clone while the job waits or runs changes nothing under it. Then commits
 # the complete run folders it wrote and pushes them if that is a fast-forward (push_results.py --job; otherwise
 # the next sync does), ends with a read-only check that this node reaches GitHub, and removes the snapshot when
-# the job (or its chain) ended well; a failed job keeps it for a look (docs/cluster.md f says how to remove it).
+# the job (or its chain) ended well; a failed job keeps it for a look (docs/cluster_explorer.md f says how to remove it).
 # In a job array (submit.sh --chain N) every task runs the same command and resumes the same run; the waiting
 # tasks are cancelled when the command ends and every run of the chain is complete, or when it fails with an error.
 # The partition, the GPU (--gres) and the time come from submit.sh's sbatch options: the merge job of a sharded
@@ -52,11 +52,11 @@ fi
 # The snapshot: one per job, or per chain (a job array's id), so every task of a chain runs the same code.
 SNAP="$ELM_JOBS/${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-local}}"
 if [ -e "$SNAP/.git" ]; then
-  HAS=$(git -C "$SNAP" rev-parse HEAD 2>/dev/null) || stop "$SNAP is not a git worktree: remove it (docs/cluster.md f) and submit again"
-  [ "$HAS" = "$ELM_HEAD" ] || stop "$SNAP holds commit ${HAS:0:7}, not ${ELM_HEAD:0:7} of this job: remove it (docs/cluster.md f) and submit again"
+  HAS=$(git -C "$SNAP" rev-parse HEAD 2>/dev/null) || stop "$SNAP is not a git worktree: remove it (docs/cluster_explorer.md f) and submit again"
+  [ "$HAS" = "$ELM_HEAD" ] || stop "$SNAP holds commit ${HAS:0:7}, not ${ELM_HEAD:0:7} of this job: remove it (docs/cluster_explorer.md f) and submit again"
   SNAP_HOW="reused (made by an earlier task of this chain)"
 else
-  [ ! -e "$SNAP" ] || stop "$SNAP exists but is not a git worktree: remove it (docs/cluster.md f) and submit again"
+  [ ! -e "$SNAP" ] || stop "$SNAP exists but is not a git worktree: remove it (docs/cluster_explorer.md f) and submit again"
   mkdir -p "$ELM_JOBS"
   git -C "$ELM_PROJECT" worktree add -q --detach --no-checkout "$SNAP" "$ELM_HEAD" \
     || stop "could not make the snapshot $SNAP of commit ${ELM_HEAD:0:7} (above)"
@@ -75,16 +75,16 @@ echo "python: $(command -v python) | run date: ${ELM_RUN_DATE:-today} | code: ${
 echo "code snapshot: $SNAP at ${ELM_HEAD:0:7}, $SNAP_HOW | results: $ELM_DATA_ROOT/data"
 [ -z "$PACK" ] || echo "packed shard job: $PACK shards at once, the command with --shard K/$PACK on the K-th of the job's GPUs (${GPUS[*]})"
 
-[ -x "$ELM_ENV/bin/python" ] || stop "no environment at $ELM_ENV: sbatch scripts/cluster/setup_env.sh (docs/cluster.md b)"
+[ -x "$ELM_ENV/bin/python" ] || stop "no environment at $ELM_ENV: sbatch scripts/cluster/setup_env.sh (docs/cluster_explorer.md b)"
 [ "$(command -v python)" = "$ELM_ENV/bin/python" ] || stop "python is $(command -v python), expected $ELM_ENV/bin/python"
 # The snapshot's src comes first on the path; this checks that python really imports elm from it (not the clone
 # the environment installed, not another copy) and shows which model cache it reads.
 ELM_SRC=$(cd "$SNAP/src" && pwd -P) || stop "no src folder in $SNAP"
 ELM_FILE=$(python -c 'import os, elm; print(os.path.realpath(elm.__file__))' 2>&1) \
-  || stop "python cannot import elm: $ELM_FILE (sbatch scripts/cluster/setup_env.sh installs this clone, docs/cluster.md b)"
+  || stop "python cannot import elm: $ELM_FILE (sbatch scripts/cluster/setup_env.sh installs this clone, docs/cluster_explorer.md b)"
 case "$ELM_FILE" in
   "$ELM_SRC"/*) ;;
-  *) stop "python imports elm from $ELM_FILE, not from the snapshot $ELM_SRC: another copy of the code comes first (sbatch scripts/cluster/setup_env.sh installs this clone, docs/cluster.md b)" ;;
+  *) stop "python imports elm from $ELM_FILE, not from the snapshot $ELM_SRC: another copy of the code comes first (sbatch scripts/cluster/setup_env.sh installs this clone, docs/cluster_explorer.md b)" ;;
 esac
 HUB_CACHE=$(python -c 'from huggingface_hub import constants; print(constants.HF_HUB_CACHE)' 2>&1) || HUB_CACHE="unknown: $HUB_CACHE"
 echo "elm: $ELM_FILE | model cache: $HUB_CACHE"
@@ -188,7 +188,7 @@ if [ "$RC" = 0 ] && [ "$CHAIN_ENDS" = 1 ]; then
   if git -C "$ELM_PROJECT" worktree remove --force "$SNAP"; then
     echo "code snapshot removed: $SNAP"
   else
-    echo "job.sh: the code snapshot $SNAP could not be removed (above); remove it by hand (docs/cluster.md f)"
+    echo "job.sh: the code snapshot $SNAP could not be removed (above); remove it by hand (docs/cluster_explorer.md f)"
   fi
 elif [ "$CHAIN_ENDS" = 1 ]; then
   echo "code snapshot kept for a look at the failure: $SNAP (remove it: git -C $ELM_PROJECT worktree remove --force $SNAP)"

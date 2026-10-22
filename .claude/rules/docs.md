@@ -17,7 +17,7 @@ paths:
 | Shared metric definitions | src/elm/authorship/metrics/README.md |
 | What one run contains | that run's generated README.md |
 | Project overview, how to run, folder map (folders only, not files) | README.md |
-| Cluster layout (where the clone, the environment, the models and the logs live) | docs/cluster.md |
+| Cluster layout (where the clone, the environment, the models and the logs live) | docs/cluster_explorer.md |
 | How one experiment runs on the cluster, segment by segment (configs, commands, outputs, what to check before the next segment) | docs/runs/<experiment>.md (2026-10-14: user) |
 | Data not in git: where its copy is (the Hugging Face backup), how it is made and fetched | docs/offsite_data.md; the list of objects in data/offsite.csv (2026-10-20: user) |
 | Every GPU job: what ran (script, config, overrides, commit), what was left out and why, its state and result | docs/runs/gpu_log.md, one row per job, written when it is submitted and updated when it ends (2026-10-15: user) |

@@ -27,7 +27,7 @@
 #   --pack       with --shards N (N up to env.sh's ELM_GPU_MAX_GPUS, 4): ONE GPU job with N GPUs (--gres=gpu:<G>:N);
 #                refused on partition gpu, whose QOS allows 1 GPU per job (env.sh ELM_GPU_MAX_PER_JOB, 2026-10-18)
 #                instead of N jobs, because Research Computing's epilog kills every process of ours on a node when one
-#                of our jobs there ends (docs/cluster.md d): a shard ending in its own job killed the shards next to
+#                of our jobs there ends (docs/cluster_explorer.md d): a shard ending in its own job killed the shards next to
 #                it. submit.sh passes N as ELM_PACK=N and the command without --shard; job.sh starts it N times at
 #                once, each with --shard K/N on the K-th GPU the job sees (CUDA_VISIBLE_DEVICES), its output in
 #                <name>_shard<K>_<jobid>.log (a chain: <name>_shard<K>_<arrayid>_<task>.log), waits for all, and

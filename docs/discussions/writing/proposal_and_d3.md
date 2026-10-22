@@ -54,7 +54,7 @@ entries were not checked one by one against DBLP (B, 06:03: the assistant stoppe
 | 7 | Template example files | Still in the project; the assistant listed which can go and waits for an explicit "delete". | B 04:54 |
 | 8 | Title | "Enhancing Memory of LLMs" is the project name; a more specific title was offered. | B 04:54 |
 | 9 | Steering flowchart | Asked whether to add one (contrast -> vector -> add -> evaluate); no answer. | B 09:35 |
-| 10 | Outdated facts in 3.4.5 | "one NVIDIA H200 GPU with 141 GB" and "interactive sessions on the cluster last at most two hours": docs/cluster.md says 143 GB and batch jobs on partition `gpu` up to 8 h. | proposal; docs/cluster.md |
+| 10 | Outdated facts in 3.4.5 | "one NVIDIA H200 GPU with 141 GB" and "interactive sessions on the cluster last at most two hours": docs/cluster_explorer.md says 143 GB and batch jobs on partition `gpu` up to 8 h. | proposal; docs/cluster_explorer.md |
 | 11 | Teammates' wording about our steering | Minyan's 3.3 says "all three method families are built, tuned, and evaluated with its labels" (ours come from our baseline knowledge check); Zhiqi uses "Step 1 recognition filter" and "Tune split" / "Test split", names the paper never defines. The user decided our parts stay as they are; changing theirs is for them. | B 07:45-08:59 |
 
 ## 4. Writing decisions the user made for the proposal (Decided (user, 2026-10-08), session B)

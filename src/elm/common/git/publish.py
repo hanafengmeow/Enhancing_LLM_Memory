@@ -1,4 +1,4 @@
-"""Run results reach GitHub through git (the cluster workflow, docs/cluster.md section e). The cluster clone
+"""Run results reach GitHub through git (the cluster workflow, docs/cluster_explorer.md section e). The cluster clone
 lives in the home folder; every job writes its run folders there and runs its code from its own snapshot
 (~/elm_jobs/<job id>, scripts/cluster/job.sh). Two calls (scripts/cluster/push_results.py):
 

@@ -1,6 +1,6 @@
 # Enter the project environment on Explorer:
 #   source scripts/cluster/env.sh
-# Every job and every interactive session does this first. Where things live (docs/cluster.md):
+# Every job and every interactive session does this first. Where things live (docs/cluster_explorer.md):
 #   ELM_PROJECT  the git clone of this repository, ~/Enhancing_LLM_Memory (home: private, never purged);
 #                every run folder is written here and reaches GitHub through git
 #   ELM_JOBS     the jobs' code snapshots, ~/elm_jobs/<job id> (home): each job runs the code of the commit it was

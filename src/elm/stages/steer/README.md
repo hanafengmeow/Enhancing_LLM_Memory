@@ -247,7 +247,7 @@ This stage's own:
 
 ## How to run
 
-GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). The full design's grid (docs/experiment_design.md step 5:
+GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster_explorer.md). The full design's grid (docs/experiment_design.md step 5:
 every layer, 6 strengths, 4 random directions and 1 label-shuffled vector per cell, every tune paper of split v3, the
 answers mode) is the experiment file `steer_full.yaml`; `steer_full_h200.yaml` is its H200 run (the layers the A100
 run did not finish, with its own baseline). Smoke test first, on Qwen3-32B with its own tag:
@@ -259,7 +259,7 @@ python scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-r
 python scripts/steer/run.py --exp config/experiments/steer_full_h200.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full2_knr_h200 --shard 1/4
 ```
 
-On the cluster a sharded run is one command, `scripts/cluster/submit.sh --shards N ...` (docs/cluster.md d); the
+On the cluster a sharded run is one command, `scripts/cluster/submit.sh --shards N ...` (docs/cluster_explorer.md d); the
 commands of the runs, their checks and the chains are in docs/runs/full_design.md section 5 and in the header of
 `steer_full_h200.yaml`. The pilot's files (`steer_v3_pilot.yaml`, `steer_v3_pilot_strength.yaml`) are the closed
 pilot's.

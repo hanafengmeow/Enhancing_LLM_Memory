@@ -2,7 +2,7 @@
 
 One row per GPU job on the Explorer cluster, newest round last: what ran (script, config, command-line
 overrides, code commit), what was left out and why, the state, and where the result is. A sharded run
-(`submit.sh --shards N`, docs/cluster.md d) is one row: its N shard job ids and the merge job id in the Job
+(`submit.sh --shards N`, docs/cluster_explorer.md d) is one row: its N shard job ids and the merge job id in the Job
 column (e.g. `11100001-11100003 + merge 11100004`), the state per shard when they differ, and the merged run
 folder as the result. Setup jobs (environment, model copy) are not listed; their logs are in ~/elm_logs. How
 each segment runs: docs/runs/caa_v3.md.
@@ -47,7 +47,7 @@ Rule drawn from the day (user): a GPU job does GPU work only; everything after i
 | 10-15 | 11105580 | strength sweep, source c_low: scripts/steer/run.py --exp config/experiments/steer_v3_pilot_strength.yaml --vectors-runs vectors/caa/2026-10-15_qwen3-32b_v3_pilot_c_low --tag v3_pilot_strength_c_low (mean and pca at layers 24 and 32, 4-32 x the natural norm; 56 settings x 70 papers) | -- | complete (pushed e66f227): the pushes act and break generation at 32x, but no gain on targets (analysis plan E3) | data/runs/steer/2026-10-15_qwen3-32b_v3_pilot_strength_c_low/ |
 | 10-15 | 11105659 / 11105660 | the a and c_mid vectors tails again, as CPU jobs on partition short with `--accept-code-change` (reason recorded in run.json: the GPU rows were complete when the tail was OOM-killed at 51da00d; the tail is recomputed at cd3bd10) | -- | c_mid complete 12:46 (checks of 945 papers in 801 s, peak 16.5 GB; pushed c0c9b95); a-tail2 running | the a and c_mid run folders |
 
-Leftover code snapshots in ~/elm_jobs (kept after failed or cancelled jobs; 8 on 2026-10-15 12:40): remove with `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>` once their logs are read (docs/cluster.md f).
+Leftover code snapshots in ~/elm_jobs (kept after failed or cancelled jobs; 8 on 2026-10-15 12:40): remove with `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>` once their logs are read (docs/cluster_explorer.md f).
 | 10-15 | 11105659 | the a vectors tail (CPU) | -- | CANCELLED at the 2 h time limit (14:32) while computing the checks of 2,840 papers (c_mid's 945 took 13 min); resubmit with a longer limit | the a run folder |
 
 ## Round 3: the full design (docs/experiment_design.md, from 2026-10-18)

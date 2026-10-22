@@ -120,7 +120,8 @@ def make(filter_run: str | Path, gap_run: str | Path | None = None, tag: str | N
     candidates = load_candidate_logp(gap_dir) if gap_dir else None
     if gap_dir is not None and not candidates:      # a missing file would silently give NaN margins for every paper
         raise runs.UpstreamError(f"gap run {gap_run} has no candidate rows ({gap_dir / CANDIDATE_LOGP_FILE} is missing "
-                                 "or empty); if it was too big for git, copy it from the cluster's clone (docs/cluster.md e)")
+                                 "or empty); if it was too big for git, copy it from the cluster's clone "
+                                 "(docs/cluster_explorer.md e)")
     df, checks = build_labels(load_open_rows(filter_dir), load_mc_rows(filter_dir), papers, candidates, rules,
                               mc_rows_b=load_mc_rows(filter_dir, kind=KIND_TEAM_B),
                               mc_rows_c=load_mc_rows(filter_dir, kind=KIND_COAUTHOR))

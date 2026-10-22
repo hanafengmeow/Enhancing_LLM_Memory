@@ -107,7 +107,7 @@ row 0 is "S. Wu;" (offsets [[0, 4]], the same first number), row 1 is "J. Park;"
 
 ## How to run
 
-GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster.md). Smoke test first on Qwen3-32B with `--limit 5`
+GPU (cluster: `scripts/cluster/submit.sh`, docs/cluster_explorer.md). Smoke test first on Qwen3-32B with `--limit 5`
 and its own tag (experiments.md; the 0.6B model is no longer kept on the cluster):
 
 ```bash
@@ -117,7 +117,7 @@ python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml --shar
 python scripts/gap/run.py --exp config/experiments/gap_v3_candidates.yaml --merge-shards 3             # then: merge the 3 shard folders (CPU)
 ```
 
-On the cluster the sharded run is one command, `scripts/cluster/submit.sh --shards 3 ...` (docs/cluster.md d).
+On the cluster the sharded run is one command, `scripts/cluster/submit.sh --shards 3 ...` (docs/cluster_explorer.md d).
 
 `filter_run` in the experiment file (or `--filter-run filter/<run id>`) names the measure run whose
 open answers give the own first names; fill it in before the run. `--batch-size` (`grid.batch_size`)

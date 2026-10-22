@@ -1,4 +1,4 @@
-"""Commit and push run results from the cluster clone (src/elm/common/git/publish.py; docs/cluster.md e).
+"""Commit and push run results from the cluster clone (src/elm/common/git/publish.py; docs/cluster_explorer.md e).
 
     python scripts/cluster/push_results.py --job [--label TEXT]   the end of job.sh: the runs listed in $ELM_JOB_RUNS
     python scripts/cluster/push_results.py --sync                 the laptop, or on the cluster a CPU job

@@ -202,7 +202,7 @@ the true list as D, so `correct_label` = D; `probs` {A 0.05, B 0.10, C 0.15, D 0
 ## How to run
 
 **Measure path (GPU, plan v3, the default; the results every later stage reuses, see experiments.md).**
-On the cluster through `scripts/cluster/submit.sh` (docs/cluster.md), or on any GPU machine:
+On the cluster through `scripts/cluster/submit.sh` (docs/cluster_explorer.md), or on any GPU machine:
 
 ```bash
 python scripts/filter/run_local.py --exp config/experiments/filter_v3_measure.yaml --limit 5 --tag smoke-measure   # smoke test (Qwen3-32B), own folder
@@ -213,7 +213,7 @@ python scripts/filter/run_local.py --limit 5 --tag smoke-team                   
 ```
 
 On the cluster the sharded run is one command, `scripts/cluster/submit.sh --shards 3 ...` (the N shard jobs at
-the same time and the merge job after them; docs/cluster.md d).
+the same time and the merge job after them; docs/cluster_explorer.md d).
 
 The experiment file sets `grid.kinds` (`[team, team_b, coauthor]`), `grid.orders` (4), the batch sizes
 and the noise re-run (`noise_rerun: 400`, `noise_batch_size: 1`); `grid.mass_check_orders` and

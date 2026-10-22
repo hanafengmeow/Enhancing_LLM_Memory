@@ -65,7 +65,7 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - job.sh cannot remove some jobs' code snapshots (~/elm_jobs/11284203, 11273838 on 10-21): by hand with the user's OK.
 
 ## Cluster (Explorer)
-- Layout (docs/cluster.md): ~/Enhancing_LLM_Memory (clone), ~/elm_logs, ~/elm_jobs; the course folder
+- Layout (docs/cluster_explorer.md): ~/Enhancing_LLM_Memory (clone), ~/elm_logs, ~/elm_jobs; the course folder
   /courses/CS7980.202710/students/feng.yi3 (envs/elm, hf_cache: Qwen3-32B). `submit.sh --gpu a100 | h200 | none`.
 - gpu-short: 2 hours a job, 2 GPUs at once per user; gpu: 8 hours, 1 GPU a job, 8 submitted jobs per user.
 - A job's push is rejected when the laptop pushed meanwhile: the results stay committed in the clone and

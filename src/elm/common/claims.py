@@ -209,7 +209,7 @@ def claim(file: str | Path, ref: str, job_alive: Callable[[str], bool | None] = 
             raise ClaimError(
                 f"{ref} is being written by {describe(holder)}{unknown}: two processes must never write one run "
                 f"folder. Wait for it to end, or use another --tag. If no process writes this run any more, delete "
-                f"{file} (docs/cluster.md f).")
+                f"{file} (docs/cluster_explorer.md f).")
         if not _take_over(file, stamp):
             sleep(pause_s)                          # another process is taking it over: look again
     raise ClaimError(f"the claim {file} on {ref} changed hands {tries} times while this process tried to take it; "

@@ -24,7 +24,7 @@ side stage: analysis (reads any finished run; not a step)
 | write or change code                          | code.md        | src/ scripts/ tests/                    |
 | read or write results, runs, splits           | data.md        | data/                                   |
 | plan or run an experiment (GPU, API)          | experiments.md | config/ scripts/cluster/                |
-| use the Explorer cluster                      | cluster.md     | scripts/cluster/ docs/cluster.md        |
+| use the Explorer cluster                      | cluster.md     | scripts/cluster/ docs/cluster_explorer.md |
 | write README, HANDOFF, decisions, stage docs  | docs.md        | any .md file                            |
 | start any task (skills, parallel agents, git) | working.md     | always loaded                           |
 | think about, plan or discuss the research     | research.md    | always loaded                           |

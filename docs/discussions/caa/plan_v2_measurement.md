@@ -37,7 +37,7 @@ Measures: tokens per second for multiple-choice letter probabilities, greedy gen
 at batch 1, 8 and 32; device_map "cuda" vs "auto"; GPU memory; and on 50 papers whether batched results equal
 unbatched ones (same greedy answers, letter probabilities and log p within a small tolerance).
 Decides: batch sizes; 19 or 9 likelihood candidates; every 4th layer or 8 layers in the screen.
-Code: scripts/cluster/bench_model.py (exists, extended). Results: a speed table in docs/cluster.md.
+Code: scripts/cluster/bench_model.py (exists, extended). Results: a speed table in docs/cluster_explorer.md.
 
 ## 3. Measure stage (all 9,108 papers, local weights, no steering)
 

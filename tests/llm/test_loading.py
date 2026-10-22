@@ -87,7 +87,7 @@ def test_free_memory_reports_the_gpu_memory_left(monkeypatch):
 def _snapshot(hub, model, tokenizer, commit: str):
     """Save ``model`` and ``tokenizer`` as the repository x/y at ``commit`` of the Hugging Face cache ``hub``
     (models--x--y/snapshots/<commit>/ and refs/main naming it: the layout download_models.sh, or the copy
-    of docs/cluster.md b, leaves in the course folder's hf_cache)."""
+    of docs/cluster_explorer.md b, leaves in the course folder's hf_cache)."""
     repo = hub / "models--x--y"
     folder = repo / "snapshots" / commit
     model.save_pretrained(folder)
