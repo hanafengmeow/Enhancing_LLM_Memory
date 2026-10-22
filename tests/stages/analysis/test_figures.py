@@ -1,0 +1,44 @@
+"""The figures of an analysis run (elm.stages.analysis.figures): the layer curves of an E5 run drawn from its own
+e5_settings.csv (the toy run of test_steer_partial.py), nothing for a run without E5, a refusal for a look without the
+intervals."""
+
+import pandas as pd
+import pytest
+
+from elm.stages.analysis import figures
+from elm.stages.analysis.results import SETTINGS, entry_file, layer_curves_name
+
+from .test_steer_partial import _run
+
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def test_an_e5_run_gets_its_layer_curves_from_its_own_tables(tmp_dir):
+    out = _run(tmp_dir)
+    files = [f"figures/{layer_curves_name(m, g)}" for m, g in (("m", "known"), ("info", "known"), ("m", "recalled"))]
+    assert all((out / f).read_bytes()[:8] == PNG and (out / f).stat().st_size > 10_000 for f in files)   # drawn by the pipeline
+    readme = (out / "figures" / "README.md").read_text(encoding="utf-8")
+    assert "Code commit that drew them" in readme and all(f"- `{f}`" in readme for f in files) and entry_file("E5", SETTINGS) in readme
+    for f in files:
+        (out / f).unlink()
+    assert figures.write_figures(out) == files and all((out / f).exists() for f in files)            # drawn again from the csv
+    # a settings table without the known group, or without any real vector, gives no figure of it
+    settings = pd.read_csv(out / entry_file("E5", SETTINGS))
+    assert not figures.plot_layer_curves(settings[settings["group"] != "known"], "m", "known", tmp_dir / "none.png")
+    assert not figures.plot_layer_curves(settings[settings["kind"] != "real"], "m", "known", tmp_dir / "none.png")
+    assert not (tmp_dir / "none.png").exists()
+
+
+def test_a_run_without_e5_or_without_the_intervals(tmp_dir):
+    run = tmp_dir / "other"
+    run.mkdir()
+    (run / "a1.csv").write_text("bin,n\nall,1\n", encoding="utf-8")
+    assert figures.write_figures(run) == [] and not (run / "figures").exists()
+    old = tmp_dir / "old"
+    old.mkdir()
+    (old / entry_file("E5")).write_text("group\n", encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="layer curves read"):
+        figures.write_figures(old)
+    pd.DataFrame(columns=["group", "metric", "setting_id", "effect"]).to_csv(old / entry_file("E5", SETTINGS), index=False)
+    with pytest.raises(ValueError, match="lacks \\['run', 'ci_low', 'ci_high'\\]"):
+        figures.write_figures(old)

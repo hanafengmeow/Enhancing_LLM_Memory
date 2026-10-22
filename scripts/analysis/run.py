@@ -5,8 +5,8 @@ or (E5) a partial look at a steer run still being written.
                                              [--filter-run filter/<run id>] [--compare-run filter/<run id>]
                                              [--entries A1 B2 ...] [--vectors-runs vectors/caa/<run id> ...]
                                              [--allow-partial] [--tag TAG] [--run-dir DIR]
-    .venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_steer_partial_full2_knr.yaml
-                                             [--steer-run steer/<run id>] [--shards N] [--tag TAG] [--run-dir DIR]
+    .venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_steer_partial_full2_knr_both.yaml
+                                             [--steer-run steer/<run id> --shards N] [--tag TAG] [--run-dir DIR]
     .venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_recall_states.yaml
                                              [--limit N] [--cpu-only] [--states-run analysis/<run id>] [--split-tag NAME]
                                              [--batch-size B] [--accept-code-change REASON] [--tag TAG] [--run-dir DIR]
@@ -14,9 +14,10 @@ or (E5) a partial look at a steer run still being written.
 
 One csv per entry (a1.csv, ...), examples.md (raw answers of example papers), README.md and run.json (the runs read
 and their files' sha256). An entry whose input is missing (no multiple choice yet, no noise file, no compare run) is
-skipped with a note. --allow-partial reads a filter run that is still being written (a first look). --steer-run with
---shards N reads the N shard folders of a steer run (E5: the settings and cells finished in every shard; its metrics
-and pool_layers come from the experiment file's grid). E6 (grid.entries [E6]) loads the filter run's model and reads
+skipped with a note. --allow-partial reads a filter run that is still being written (a first look). The experiment
+file's steer_runs (a list of {run, shards}), or --steer-run with --shards N for one run, reads the N shard folders of
+each steer run (E5: the settings and cells finished in every shard, every effect with its bootstrap interval, the
+figures of the effect by layer; its metrics and pool_layers come from the experiment file's grid). E6 (grid.entries [E6]) loads the filter run's model and reads
 its states at the names of its own mixed answers (recall_states/): --limit N reads N mixed answers (a smoke test),
 --cpu-only reruns the probes from the stored states without a model, --states-run reads a finished E6 run's states,
 --accept-code-change REASON continues the CPU part of a run whose states are stored across a code change that cannot
@@ -49,13 +50,13 @@ def main() -> None:
     args = ap.parse_args()
     with cli.clean_exit():
         o = cli.options(args, "analysis", {"filter_run": "filter_run", "compare_run": "compare_run", "vectors_runs": "vectors_runs", "entries": "grid.entries",
-                                           "allow_partial": "grid.allow_partial", "tag": "tag", "steer_run": "steer_run", "shards": "grid.shards",
+                                           "allow_partial": "grid.allow_partial", "tag": "tag", "steer_run": "steer_run", "shards": "grid.shards", "steer_runs": "steer_runs",
                                            "metrics": "grid.metrics", "pool_layers": "grid.pool_layers", "split_tag": "split", "parts": "papers.parts",
                                            "groups": "papers.groups", "limit": "papers.limit",
                                            **{k: f"grid.{k}" for k in pipeline.RECALL_OPTIONS}})
         pipeline.run_analysis(filter_run=o["filter_run"], compare_run=o["compare_run"], entries=o["entries"],
                               allow_partial=o["allow_partial"], vectors_runs=o["vectors_runs"], tag=o["tag"], run_dir=args.run_dir, experiment=o["experiment"],
-                              steer_run=o["steer_run"], shards=o["shards"], metrics=o["metrics"], pool_layers=o["pool_layers"],
+                              steer_run=o["steer_run"], shards=o["shards"], steer_runs=o["steer_runs"], metrics=o["metrics"], pool_layers=o["pool_layers"],
                               split_tag=o["split_tag"], parts=o["parts"], groups=o["groups"], limit=o["limit"],
                               recall={k: o[k] for k in pipeline.RECALL_OPTIONS}, cpu_only=args.cpu_only, states_run=args.states_run,
                               accept_code_change=args.accept_code_change)

@@ -1,0 +1,28 @@
+# Analysis plan E5 (docs/discussions/analysis/README.md, e5_steer_partial.md) on BOTH steering runs of known + notsure
+# + recalled read as one look (user, 2026-10-22): the A100 run steer/2026-10-18_qwen3-32b_full2_knr (stopped at its 12
+# layers) and the H200 run steer/2026-10-19_qwen3-32b_full2_knr_h200 (the other 52 layers), each from its 4 shard folders
+# data/runs/steer/<run id>.shard<K>of4/, each against its own baseline (the runs are on different cards; the tables'
+# `run` column says which run a row is from, the figures do not mark it). A layer finished in both runs is refused.
+# Each cell is judged against its own 5 controls only: no pooling over layers (pool_layers 0; user, 2026-10-19). Every
+# effect carries its bootstrap interval over the papers (base.yaml analysis.n_bootstrap, bootstrap_seed), and every
+# finished cell the condition `<cell>:controls` (the controls' mean per paper, with its interval), so the layer-curves
+# figures (figures/layer_curves_<metric>_<group>.png) carry error bars. The rows are in the cluster's clone only: run it
+# there as a CPU job; every look gets its own tag, named by the layers it adds (a finished analysis run is never rewritten):
+#   scripts/cluster/submit.sh --gpu none --hours 1 --mem 32G --name analysis-steer-partial scripts/analysis/run.py \
+#       --exp config/experiments/analysis_steer_partial_full2_knr_both.yaml --tag steer-partial-full2_knr-both-L<layers>
+description: >
+  E5 on steer/2026-10-18_qwen3-32b_full2_knr (A100, 12 layers) and steer/2026-10-19_qwen3-32b_full2_knr_h200 (H200,
+  still running), 4 shards each, read as one look: per finished setting the paired effect on info, m, h and n_names
+  against the run's own baseline with its bootstrap interval, over all tune papers and per group; per finished cell
+  each real vector's rank among its own 5 controls and the controls' mean per paper as a condition of its own; the
+  controls' effect per layer at each strength; the layer-curves figures. A partial look: no conclusion (tune ranks,
+  test confirms).
+stage: analysis
+tag: steer-partial-full2_knr-both   # -> data/runs/analysis/<date>_qwen3-32b_steer-partial-full2_knr-both/
+steer_runs:                         # each run and its number of shard folders; one effect per layer: no layer in both
+  - {run: steer/2026-10-18_qwen3-32b_full2_knr, shards: 4}
+  - {run: steer/2026-10-19_qwen3-32b_full2_knr_h200, shards: 4}
+grid:
+  entries: [E5]
+  metrics: [info, m, h, n_names]   # the panel's (steer/results.METRICS answers); the design's measure: M, Info, H, names
+  pool_layers: 0                   # each cell against its own controls only (user, 2026-10-19)

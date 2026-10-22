@@ -42,9 +42,9 @@ Enhancing_LLM_Memory/
 │   ├── runs/                one folder per run, by stage (vectors: by method)
 │   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
 ├── docs/                    experiment_design.md (the design), next_steps.md (what to do next), decisions.md, cluster_explorer.md and cluster_jetstream2.md (the two clusters), offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment), jlens/ (the teammate's J-Lens project, read from its repo)
-├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs) and offsite/ (the Hugging Face backup of data not in git)
+├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs), offsite/ (the Hugging Face backup of data not in git) and figures.py (any run's figures again from its own csv)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
-│   ├── common/              settings and paths, run folders, file helpers
+│   ├── common/              settings and paths, run folders, file helpers, the figure plumbing every stage's figures.py shares (plots.py)
 │   │   ├── git/             the git side of the runs: the git command line and how finished runs reach GitHub
 │   │   └── offsite/         the data not in git: its Hugging Face backup and the fetch back (docs/offsite_data.md)
 │   ├── llm/                 talking to a model: loading, batched generation and scoring, hidden states, steering hook, chat template, OpenRouter
@@ -147,6 +147,14 @@ this round, docs/experiment_design.md steps 6-7).
 
 ```bash
 .venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_v3_step1.yaml   # --allow-partial for a run still being written
+```
+
+### Figures of any run (laptop, CPU)
+
+Any run's figures are (re)drawn from its own csv by the stage's `figures.py`; `figures/README.md` names the commit that drew them:
+
+```bash
+.venv/bin/python scripts/figures.py analysis/<run id>      # or evaluate/<run id>, or a run folder
 ```
 
 ### Tests

@@ -116,14 +116,6 @@ def _intervals() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=list(BIN_INTERVAL_COLUMNS))
 
 
-def test_plot_bin_curves_writes_a_png(tmp_dir):
-    path = tmp_dir / "bins.png"
-    report.plot_bin_curves(_intervals(), V, "m", "known", path)
-    assert path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and path.stat().st_size > 1000
-    report.plot_bin_curves(_intervals().iloc[:0], V, "m", "known", tmp_dir / "empty.png")                  # no rows: still a figure
-    assert (tmp_dir / "empty.png").exists()
-
-
 def test_write_run_writes_the_intervals_the_rescues_and_the_figures(tmp_dir):
     tables = _tables()
     tables["bin_intervals"] = _intervals()
@@ -135,7 +127,7 @@ def test_write_run_writes_the_intervals_the_rescues_and_the_figures(tmp_dir):
     assert tuple(pd.read_csv(tmp_dir / "run" / BIN_INTERVALS_FILE).columns) == BIN_INTERVAL_COLUMNS
     assert tuple(pd.read_csv(tmp_dir / "run" / RESCUES_FILE).columns) == RESCUE_COLUMNS
     figures = sorted(p.name for p in (tmp_dir / "run" / "figures").iterdir())
-    assert figures == [f"bins_info_known_{V}.png", f"bins_m_known_{V}.png"]                  # no recalled rows: no recalled figure
+    assert figures == ["README.md", f"bins_info_known_{V}.png", f"bins_m_known_{V}.png"]     # no recalled rows: no recalled figure (test_figures.py)
     text = (tmp_dir / "run" / "README.md").read_text(encoding="utf-8")
     assert "## Rescued and lost known papers" in text and "## Figures" in text and f"- `figures/bins_m_known_{V}.png`" in text
     assert "rescued_L4" in text

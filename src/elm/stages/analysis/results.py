@@ -66,18 +66,22 @@ COLUMNS = {
     "D3": ("bin", "n_second_draw", "n_compared", "n_both", "n_one", "n_neither", "pass_agree_rate", "pass_kappa",
            "strong_both_share"),
     "E4": ("vectors_run", "vector", "kind", "layer", "subset", "n", "separation", "ci_low", "ci_high", "mean_projection"),
-    "E5": ("group", "metric", "position", "strength", "layer", "alpha", "setting_id", "method", "aggregation", "n", "effect",
-           "rank_in_cell", "n_controls_in_cell", "p_cell", "rank_pooled", "n_controls_pooled", "pooled_layers", "p_pooled"),
+    "E5": ("run", "group", "metric", "position", "strength", "layer", "alpha", "setting_id", "method", "aggregation", "n", "effect",
+           "ci_low", "ci_high", "rank_in_cell", "n_controls_in_cell", "p_cell", "rank_pooled", "n_controls_pooled", "pooled_layers",
+           "p_pooled"),
     "D4": (*PER_BIN, f"n_{KNOWN}", f"{KNOWN}_share", f"n_{KNOWN}_r0", f"n_{KNOWN}_r1", *(f"n_{g}" for g in D4_OTHER_GROUPS),
            f"n_{KNOWN}{TIGHT}", f"{KNOWN}_share{TIGHT}"),
     "E6": ("n_papers", "n_names", "n_true", "n_made_up", "n_repeat", "n_split_half", "n_weak", "n_not_in_text", "n_unlabelled",
            "n_no_token", "n_fallback", "n_retokenised", "n_papers_no_title", "n_lens_not_top1", "n_layers", "n_heads", "d_model"),
 }
 POSITION_COLUMNS = ("model_position", "true_position", "n_pairs")
-E5_SETTING_COLUMNS = ("group", "metric", "setting_id", "kind", "method", "aggregation", "seed", "layer", "alpha", "strength",
-                      "position", "sign", "n", "mean", "effect")
-E5_CONTROL_COLUMNS = ("group", "metric", "position", "strength", "layer", "alpha", "n_controls", "control_mean", "control_sd",
+# E5 (steer_partial.py; one or several steer runs, each row names its ``run``): every finished setting with the interval of
+# its effect, and the ``<cell>:controls`` conditions (kind controls); the controls per cell.
+E5_SETTING_COLUMNS = ("run", "group", "metric", "setting_id", "kind", "method", "aggregation", "seed", "layer", "alpha", "strength",
+                      "position", "sign", "n", "mean", "effect", "ci_low", "ci_high")
+E5_CONTROL_COLUMNS = ("run", "group", "metric", "position", "strength", "layer", "alpha", "n_controls", "control_mean", "control_sd",
                       "control_min", "control_max", "random_mean", "shuffled_mean")
+LAYER_CURVES = (("m", KNOWN), ("info", KNOWN), ("m", RECALLED))   # the layer-curves figures of an E5 run (figures.py): metric, group
 # E6 (recall_states/): one row per name of a mixed answer, the probes' AUC per subset of names, position, layer and
 # feature set, every attention head's AUC, the three baselines, and each maximum next to its shuffled-label null. A table
 # written by the GPU part of 2026-10-21 (commit 57634c2) has no ``panel_kind``: measure.load_states adds it.
@@ -97,6 +101,12 @@ WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
                    entry_file("E5", CONTROLS): E5_CONTROL_COLUMNS, entry_file("E6", NAMES): E6_NAME_COLUMNS,
                    entry_file("E6", AUC): E6_AUC_COLUMNS, entry_file("E6", HEADS): E6_HEAD_COLUMNS,
                    entry_file("E6", BASELINES): E6_BASELINE_COLUMNS, entry_file("E6", MAXIMA): E6_MAXIMA_COLUMNS}
+
+
+def layer_curves_name(metric: str, group: str) -> str:
+    """``layer_curves_<metric>_<group>.png``: the effect of every real vector and of the controls by layer, one panel per
+    strength, in an E5 run's figures folder (common/plots.FIGURES_DIR)."""
+    return f"layer_curves_{metric}_{group}.png"
 
 
 def load_entry(run: str | Path, entry: str, part: str | None = None) -> pd.DataFrame | None:

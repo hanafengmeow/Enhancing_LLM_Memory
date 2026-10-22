@@ -3,8 +3,9 @@ answers of the example papers: title, bin, true authors as stored and as shown t
 panel's counts and the entry's note), README.md (the question of each entry, its table, its files with every column's
 meaning read from the stage README's Metrics table, the skipped entries and why, "partial: N papers" for an unfinished
 filter run) and run.json (status complete; the runs read, every input file with its sha256, the skipped entries, the
-missing inputs, the counts of each entry). E5, a run of its own on a steer run's shards: ``write_steer_partial_run``
-(its three tables, run.json with ``partial``: how far the steer run was, and a short README)."""
+missing inputs, the counts of each entry). E5, a run of its own on the shards of one or several steer runs:
+``write_steer_partial_run`` (its three tables, then its figures from the written tables, figures.write_figures,
+run.json with ``partial``: how far each steer run was, and a short README)."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from pathlib import Path
 
 from ...authorship.names import initial_surnames
 from ...common import runs
+from .figures import write_figures
 from .inputs import EntryResult, Inputs
 from .results import CONTROLS, ENTRIES, EXAMPLE_ENTRIES, EXAMPLES_FILE, STAGE, WRITTEN_COLUMNS, entry_file
 
@@ -180,50 +182,64 @@ def readme_text(card: dict, results: dict[str, EntryResult], skipped: dict[str, 
 
 def write_steer_partial_run(run_dir: str | Path, result: EntryResult, settings: dict, model: str, upstream_runs: list[str],
                             inputs: dict, partial: dict, experiment: str | Path | None = None) -> dict:
-    """E5's three tables, the run card (status complete: this look is complete, the steer run is not; ``partial`` says
-    how far it was) and README.md. Returns the card."""
+    """E5's three tables, its figures (from the written tables: figures.write_figures), the run card (status complete:
+    this look is complete, the steer runs are not; ``partial`` says how far each was) and README.md. Returns the card."""
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     for name, table in result.tables.items():
         table.to_csv(run_dir / name, index=False, float_format="%.6g")
-    one_line = (f"E5 on {settings['steer_run']} (partial): {partial['n_finished']} of {partial['n_settings']} settings finished, "
+    figures = write_figures(run_dir)
+    names = ", ".join(r["run"] for r in settings["steer_runs"])
+    one_line = (f"E5 on {names} (partial): {partial['n_finished']} of {partial['n_settings']} settings finished, "
                 f"{partial['n_cells_finished']} of {partial['n_cells']} cells; {partial['n_being_written']} being written left out")
     card = runs.write_run_card(run_dir, date=runs.today(), step=STAGE, model=model, settings=settings, upstream_runs=upstream_runs,
                                inputs=inputs, status=runs.COMPLETE, one_line_result=one_line, entries_done=["E5"], skipped={},
                                missing_inputs={}, partial=partial, checks={"E5": result.checks}, **runs.experiment_entry(experiment))
-    (run_dir / "README.md").write_text(steer_partial_readme(card, result, partial), encoding="utf-8")
+    (run_dir / "README.md").write_text(steer_partial_readme(card, result, partial, figures), encoding="utf-8")
     return card
 
 
-def steer_partial_readme(card: dict, result: EntryResult, partial: dict) -> str:
-    """README.md of an E5 run: what was read, that it is partial (no conclusion), the papers per group, the finished
-    cells per position and strength, how many controls were pooled, and every file's columns."""
+def steer_partial_readme(card: dict, result: EntryResult, partial: dict, figures: list[str] = ()) -> str:
+    """README.md of an E5 run: what was read, that it is partial (no conclusion), per steer run its shards, papers per
+    group and finished cells per position and strength, how many controls were pooled, the intervals, the figures, and
+    every file's columns."""
     s = card["settings"]
     cells = result.tables.get(entry_file("E5"))
-    by_strength: dict[tuple, list] = {}
-    for c in partial["finished_cells"]:
-        by_strength.setdefault((c["position"], c["strength"]), []).append(c["layer"])
     pooled = cells["n_controls_pooled"] if cells is not None and len(cells) else None
     lines = [f"# Run `{card['run_id']}` -- analysis E5: a partial look at a steer run (not a pipeline step)", "",
              "Written by the code (`elm.stages.analysis.report`). Every file and column is defined in "
              "`src/elm/stages/analysis/README.md`; the runs read and every input file's sha256 are in `run.json`.", "",
-             f"**A partial look at an unfinished run, no conclusion.** Steer run `{s['steer_run']}` was still being written in "
-             f"{s['shards']} shards. Only the settings with a row for every paper in every shard are read: {partial['n_finished']} of "
-             f"{partial['n_settings']} (the baseline included); {partial['n_being_written']} still being written in some shard are left "
-             f"out, {partial['n_not_started']} had not started. A cell (layer x strength x position) is read only when all its settings "
-             f"are finished: {partial['n_cells_finished']} of {partial['n_cells']}. The ranks are among few controls and over part of "
-             "the grid; tune ranks the settings and test confirms them (docs/experiment_design.md steps 6-7).", "",
-             "| Shard | Status | Rows read | Repeated rows |", "|---|---|---|---|",
-             *[f"| `{x['run']}` | {x['status']} | {x['n_rows_read']} | {x['n_repeated']} |" for x in partial["shards"]], "",
-             f"Papers (split `{partial['split']}`): {partial['n_papers']}, "
-             + ", ".join(f"{g} {n}" for g, n in partial["n_papers_by_group"].items()) + f". Metrics: {', '.join(s['metrics'])}.", "",
-             "## Finished cells", "", "| Position | Strength | Layers finished (in the run's order) |", "|---|---|---|",
-             *[f"| {p} | {st:g} | {', '.join(str(L) for L in layers)} |" for (p, st), layers in by_strength.items()], "",
-             f"Controls pooled per real vector (`n_controls_pooled` in `{entry_file('E5')}`): the cell's own and those of the same "
-             f"strength and position at the finished layers within {s['pool_layers']}: "
-             + (" to ".join(dict.fromkeys(str(int(v)) for v in (pooled.min(), pooled.max()))) if pooled is not None
-                else "none (no finished cell)")
-             + f" (the design's 25 once the layers within 2 are finished). Check `{entry_file('E5', CONTROLS)}` first: the controls' "
-             "effect should not change with the layer before they are pooled.", ""]
+             f"**A partial look at unfinished runs, no conclusion.** {len(partial['runs'])} steer run(s) still being written "
+             f"(each read against its own baseline; the `run` column of every table says which). Only the settings with a row for "
+             f"every paper in every shard are read: {partial['n_finished']} of {partial['n_settings']} (the baselines included); "
+             f"{partial['n_being_written']} still being written in some shard are left out, {partial['n_not_started']} had not started. "
+             f"A cell (layer x strength x position) is read only when all its settings are finished: {partial['n_cells_finished']} of "
+             f"{partial['n_cells']}. The ranks are among few controls and over part of the grid; tune ranks the settings and test "
+             "confirms them (docs/experiment_design.md steps 6-7).", "",
+             f"Every effect carries its {s['n_bootstrap']}-resample percentile bootstrap interval over the papers (`ci_low`, `ci_high`; "
+             f"seed {s['bootstrap_seed']}), and every finished cell the condition `<cell>:controls` (kind `controls`): per paper the "
+             f"mean over the cell's controls, with its own interval. Metrics: {', '.join(s['metrics'])}.", ""]
+    for r in partial["runs"]:
+        by_strength: dict[tuple, list] = {}
+        for c in r["finished_cells"]:
+            by_strength.setdefault((c["position"], c["strength"]), []).append(c["layer"])
+        lines += [f"## Steer run `{r['run']}` ({len(r['shards'])} shards)", "",
+                  "| Shard | Status | Rows read | Repeated rows |", "|---|---|---|---|",
+                  *[f"| `{x['run']}` | {x['status']} | {x['n_rows_read']} | {x['n_repeated']} |" for x in r["shards"]], "",
+                  f"Papers (split `{r['split']}`): {r['n_papers']}, "
+                  + ", ".join(f"{g} {n}" for g, n in r["n_papers_by_group"].items())
+                  + f". Settings finished: {r['n_finished']} of {r['n_settings']}; cells finished: {r['n_cells_finished']} of {r['n_cells']}.", "",
+                  "| Position | Strength | Layers finished (in the run's order) |", "|---|---|---|",
+                  *[f"| {p} | {st:g} | {', '.join(str(L) for L in layers)} |" for (p, st), layers in by_strength.items()], ""]
+    lines += [f"Controls pooled per real vector (`n_controls_pooled` in `{entry_file('E5')}`): the cell's own and those of the same "
+              f"strength and position at the finished layers of the same run within {s['pool_layers']}: "
+              + (" to ".join(dict.fromkeys(str(int(v)) for v in (pooled.min(), pooled.max()))) if pooled is not None
+                 else "none (no finished cell)")
+              + f" (the design's 25 once the layers within 2 are finished). Check `{entry_file('E5', CONTROLS)}` first: the controls' "
+              "effect should not change with the layer before they are pooled.", ""]
+    if figures:
+        lines += ["## Figures (`figures/`: the effect by layer, one panel per strength, every real vector with its interval and the "
+                  "controls' mean as a dashed line; `figures/README.md` names the commit that drew them)", "",
+                  *[f"- `{f}`" for f in figures], ""]
     lines += files_text({"E5": result})
     return "\n".join(lines)

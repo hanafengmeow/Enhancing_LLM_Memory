@@ -16,7 +16,7 @@ import pandas as pd
 from ...authorship.papers import bins_in_order
 from ..steer.results import CONTROL_KINDS, PLUS
 from ..vectors.results import REAL
-from .results import BIN_INTERVAL_COLUMNS, CONTROLS, CONTROLS_SUFFIX, EFFECT_COLUMNS, METRIC_COLUMNS
+from .results import BIN_INTERVAL_COLUMNS, CONTROLS, CONTROLS_SUFFIX, EFFECT_COLUMNS, METRIC_COLUMNS, controls_mean
 from .stats import bootstrap_ci
 from .tables import cell_controls, with_groups
 
@@ -35,7 +35,7 @@ def controls_condition(papers: pd.DataFrame, cells: dict[str, str] | None = None
             if rows.empty:
                 continue
             values = [*METRIC_COLUMNS, *EFFECT_COLUMNS]
-            mean = rows[values].apply(pd.to_numeric, errors="coerce").groupby(rows["paper_id"], sort=False).mean()
+            mean = controls_mean(rows[values], rows["paper_id"])
             first = rows.drop_duplicates("paper_id").set_index("paper_id").drop(columns=values).loc[mean.index]
             out.append(first.join(mean).reset_index().assign(setting_id=f"{sid}{CONTROLS_SUFFIX}", kind=CONTROLS, sign=math.nan,
                                                               parse_class=None))

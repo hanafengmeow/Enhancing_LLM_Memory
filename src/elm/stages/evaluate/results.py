@@ -21,8 +21,12 @@ run (the pipeline tests read the files themselves).
 
 from __future__ import annotations
 
+import pandas as pd
+
 from ...authorship.metrics.panel import PANEL_METRICS
+from ...common.plots import FIGURES_DIR
 from ..label.results import KNOWN, UNKNOWN
+from .stats import bootstrap_ci   # noqa: F401 - the one bootstrap of the project; analysis E5 reads it through here (a stage reads another only through its results.py)
 
 STAGE = "evaluate"
 
@@ -36,7 +40,7 @@ PAPER_TABLE_FILE = "papers.csv"
 DIFFERENCE_FILE = f"{KNOWN}_minus_{UNKNOWN}.csv"   # the plan's "target gain minus control gain"
 BIN_INTERVALS_FILE = "bin_intervals.csv"
 RESCUES_FILE = "rescues.csv"
-FIGURES_DIR = "figures"                 # the run's figures (structure.md): the bin curves with error bars
+# FIGURES_DIR (common/plots, every run's figures folder) is imported above: here the bin curves with error bars (figures.py)
 PROXY_FILE = "proxy.csv"
 PROXY_RULE_FILE = "proxy_rule.json"
 
@@ -82,6 +86,14 @@ PROXY_RULE_KEYS = ("rule", "n_settings", "n_real", "spread", "top_by_delta",
 WRITTEN_COLUMNS = {TESTS_FILE: TEST_COLUMNS, GROUP_TABLE_FILE: GROUP_TABLE_COLUMNS, BINS_FILE: BIN_COLUMNS,
                    PAPER_TABLE_FILE: PAPER_TABLE_COLUMNS, DIFFERENCE_FILE: DIFFERENCE_COLUMNS, PROXY_FILE: PROXY_COLUMNS,
                    PROXY_RULE_FILE: PROXY_RULE_KEYS, BIN_INTERVALS_FILE: BIN_INTERVAL_COLUMNS, RESCUES_FILE: RESCUE_COLUMNS}
+
+
+def controls_mean(values: pd.DataFrame, paper_of) -> pd.DataFrame:
+    """The one rule of a ``<...>:controls`` condition (CONTROLS_SUFFIX): per paper, the mean over its control rows of
+    every column of ``values`` (one row per control answer, numeric or coerced to it; a NaN left out of its mean),
+    ``paper_of`` = the paper of each row. intervals.controls_condition (the controls of a real +v setting's cell) and
+    analysis E5 (the controls of a finished cell) both read it, so the controls' curve means the same in both."""
+    return values.apply(pd.to_numeric, errors="coerce").groupby(paper_of, sort=False).mean()
 
 
 def bins_figure_name(metric: str, group: str, setting_id: str) -> str:

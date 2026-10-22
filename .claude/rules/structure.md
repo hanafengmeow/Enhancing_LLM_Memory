@@ -23,7 +23,7 @@ Ask "what is it?", then use this table. If nothing fits, stop and ask the user; 
 | A new pipeline stage | src/elm/stages/<name>/ + scripts/<name>/ + tests/stages/<name>/ (use the new-stage skill) | |
 | A way to build a steering vector | src/elm/stages/vectors/methods/<method>.py + one registry line | BiPO → methods/bipo.py |
 | Comparing several runs of one stage | src/elm/stages/<stage>/compare.py; its output is a run of that stage | |
-| A figure | written by the stage's report.py or compare.py into that run's figures/ | |
+| A figure | drawn by the stage's figures.py from the run's own csv into that run's figures/ (never inside report.py; shared plumbing in common/plots.py; `scripts/figures.py <run>` redraws; user, 2026-10-22) | the layer curves of an E5 run → stages/analysis/figures.py |
 | A command-line entry | scripts/<stage>/<verb>.py | scripts/steer/run.py |
 | A test | same path under tests/, named test_<file>.py | |
 | One experiment's settings | config/experiments/<stage>_<what>.yaml | config/experiments/steer_first_look.yaml |

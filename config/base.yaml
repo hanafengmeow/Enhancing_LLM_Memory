@@ -165,5 +165,5 @@ analysis:                          # a side stage, not a step: tables of finishe
   n_examples: 3                    # papers whose raw answers examples.md shows per entry (evenly spaced through the entry's matching papers)
   top_names: 50                    # B2: the made-up names listed, by the number of papers that have them
   team_sizes: [[1, 1], [2, 3], [4, 8], [9, 20]]   # C1: the team-size bins (true authors, both ends included); a paper outside them is "other"
-  n_bootstrap: 2000                # E4: resamples of the papers for the 95% interval of a separation share
-  bootstrap_seed: 0                # E4: the seed of those resamples
+  n_bootstrap: 2000                # E4, E5: resamples of the papers for the 95% interval of a separation share (E4) or a mean paired effect (E5)
+  bootstrap_seed: 0                # E4, E5: the seed of those resamples

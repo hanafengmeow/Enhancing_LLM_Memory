@@ -76,7 +76,7 @@ def test_run_evaluate_writes_tables_tests_and_the_prereg_hash(toy):
     assert card["pooled"]["runs"][str(toy.steer.resolve())]["groups"] == {"known": 8, "recalled": 2, "unknown": 2}
     assert "## Known gain minus unknown gain" in (out / "README.md").read_text(encoding="utf-8")
     assert tuple(_table(out, BIN_INTERVALS_FILE).columns) == BIN_INTERVAL_COLUMNS and tuple(_table(out, RESCUES_FILE).columns) == RESCUE_COLUMNS
-    assert {p.name for p in (out / "figures").iterdir()} == {bins_figure_name(m, g, toy.v.setting_id) for m, g in (("m", "known"), ("info", "known"), ("m", "recalled"))}   # figure A (detail: test_intervals.py, test_rescues.py)
+    assert {p.name for p in (out / "figures").iterdir()} == {"README.md", *(bins_figure_name(m, g, toy.v.setting_id) for m, g in (("m", "known"), ("info", "known"), ("m", "recalled")))}   # figure A (detail: test_intervals.py, test_rescues.py, test_figures.py)
     with pytest.raises(runs.RunConfigError, match="different settings"):
         pipeline.run_evaluate([str(toy.steer)], str(toy.label), split_tag="toy", run_dir=toy.dir / "eval", grid={**GRID, "n_null_teams": 2})
 
