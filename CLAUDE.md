@@ -36,5 +36,6 @@ side stage: analysis (reads any finished run; not a step)
 - new-stage: whenever a new pipeline stage is added.
 - cluster: whenever work touches the Explorer cluster (connect, submit, watch, bring results back, rebuild after the purge).
 - feedback: whenever the user corrects Claude or repeats a complaint; makes the rule that failed concrete.
+- meeting-report: for the doc-slides session, whenever a meeting note, a progress deck or a course update is planned or written.
 
 Subagents may not receive these files: when delegating, name the files they must read first.

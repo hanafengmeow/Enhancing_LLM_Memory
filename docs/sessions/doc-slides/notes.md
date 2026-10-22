@@ -1,6 +1,6 @@
 # doc-slides: standing instructions (from the user)
 
-This session writes meeting docs and slides only. Each line: the instruction, then (date: source).
+This session writes meeting docs and slides only. Procedure: the skill .claude/skills/meeting-report/ (2026-10-22: user). Each line: the instruction, then (date: source).
 
 ## Scope
 - Docs and slides only: no code, no configs, no cluster jobs; code and cluster work go to the other sessions (2026-10-15: user, "不要管代码的事儿"). Read-only checks of data and of the cluster are allowed when the user asks (2026-10-22: user).
