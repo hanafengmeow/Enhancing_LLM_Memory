@@ -25,7 +25,7 @@ For every proposal, plan, experiment design and answer about the research. Sourc
 - Say what each stage outputs, where it is written, which later stage reads it, and what can run in parallel. (2026-10-13: user)
 
 ## Before running
-- Fix the selection rule (vector, layer, strength, position, metric) and the success threshold before seeing results; select on tune, confirm once on test. (2026-10-13: Nosek et al. 2018; Gelman & Loken 2013)
+- Fix the selection rule (vector, layer, strength, position, metric) and the success threshold before seeing results; select on tune, confirm once on test. (2026-10-13: Nosek et al. 2018; Gelman & Loken 2013) This governs the confirmatory step only (a chosen setting sent to test). An exploratory read (a diagnostic, a first look at a signal) gets no thresholds: lay out the distributions per bin and per group, read per paper, and let the shape decide the next design. Wrong (2026-10-22): "four criteria, all must pass, >= 15%" for the first reverse-scoring look (user: "探索性实验不能被这些限制"). Right: "plot the rank distributions forward vs reverse per bin and group; list the papers that flip; then design".
 - Estimate the smallest effect the data can detect (sizes, label noise); if the expected effect is smaller, enlarge the data or do not run. (2026-10-13: Card et al. 2020)
 - Check feasibility (GPU memory, time per item x items, queue, storage: home 75 GB, the course folder deleted when the course closes) and run the smallest version that answers the question; smoke-test that strength 0 reproduces the unsteered output and that outputs parse. (2026-10-13: Karpathy 2019; Dodge et al. 2019)
 
