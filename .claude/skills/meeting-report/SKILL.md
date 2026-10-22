@@ -1,6 +1,6 @@
 ---
 name: meeting-report
-description: Use whenever the doc-slides session is asked to plan, frame or write a meeting note, a progress slide deck or a course update report for the Enhancing_LLM_Memory project ("组会", "meeting note", "构思框架", "slides", "update report", "Oct 22 的 doc"; the user writes in Chinese). Gathers what changed since the last report from the repo, the other sessions, the last doc tab and the slides, builds a ledger of experiments, results, interpretations, decisions and open questions, picks the skeleton for the report type, shows a headings-only framework first, then fills it section by section with the user.
+description: Use whenever the doc-slides session is asked to plan, frame or write a meeting note, a progress slide deck or a course update report for the Enhancing_LLM_Memory project ("组会", "meeting note", "构思框架", "slides", "update report", "Oct 22 的 doc"; the user writes in Chinese). Gathers what changed since the last report from the repo, the other sessions, the last doc tab and the slides, builds a ledger of experiments, results, interpretations, decisions and open questions, picks the skeleton for the report type, shows a headings-only framework first, then, once the user approves the framework, writes every section itself, places the figures, and runs three reviewers in rounds (logic, concision and completeness, duplication) before reporting.
 ---
 
 # Meeting report: from "what changed" to a framework to the filled doc
@@ -53,14 +53,27 @@ Mark what the advisor already saw. Leave out what notes.md says the advisor know
 ## 5. Show the framework, headings only
 - One line per section saying what it syncs with the advisor; no details yet.
 - Check it against notes.md (concise, what the advisor knows is left out, English in the doc) and show it to the
-  user in Chinese; change it until the user says to write it; then write only the headings (layout of the tab
+  user in Chinese; change it until the user says to write it; then write the headings (layout of the tab
   Oct8: Arial, Heading 1 20pt, Heading 2 16pt, Heading 3 14pt, body 11pt).
 
-## 6. Fill it with the user, section by section
-- Before a section with statistics: propose which statistics, what each shows and which later step it serves;
-  write after the user picks.
-- Each table: one bold conclusion line above it; at most one line under it. Every number from the ledger's source,
-  checked again before typing. A screenshot after writing.
+## 6. Write it all, then review it in rounds
+Once the user approves the framework, write every section without asking section by section (user, 2026-10-22):
+- Statistics: pick those that answer what the section syncs, each from the ledger; one bold conclusion line above
+  each table or figure, at most one line under it; a real example from our data where a claim needs one. Numbers
+  checked against their file again before typing.
+- Figures: reuse figures already made (e.g. ELM_TrainningData/slides_<date>/, docs/meetings/) before drawing new
+  ones; choose which figure goes where yourself. The built-in browser cannot put a local image into a Google Doc
+  (tried on 2026-10-22: clipboard paste, copy from Slides, fetch from a localhost server, a page posting to the doc:
+  all blocked), so write a placeholder line `[figure: <file name>]` and give the user the file paths to drag in.
+- Write through an agent in the built-in browser; check every section by screenshot; read the whole tab back as
+  text with the Google Drive connector (read_file_content on the doc id) for the review.
+- Review loop: three independent reviewers in parallel, each with the note's text, what the advisor already saw and
+  notes.md: (1) logic and order (does each claim rest on a result, does each next step test a hypothesis, are
+  conclusions stronger than the numbers); (2) concision vs completeness (what can go, what the advisor needs and
+  lacks, terms used before defined); (3) duplication and consistency (the same fact twice, repeats of the last
+  entry, numbers against their source files). Apply the fixes that hold, rewrite, review again; stop when a round
+  finds no high or medium problem, or after 3 rounds. Then report to the user once: what was written, what the
+  reviewers changed, and what is left for the user (figures to drag in, open choices).
 - One session per tab: if another session works on the tab, stop and tell it what the tab holds.
 
 ## 7. After writing
