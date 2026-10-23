@@ -1,0 +1,42 @@
+{
+  "mode": "answers",
+  "metric": "info",
+  "note": null,
+  "rule": {
+    "rule": "top",
+    "metric": "info",
+    "beats_all_controls": false,
+    "require_above_bar": false,
+    "top_cells": null,
+    "top_settings": null,
+    "k_top": 4,
+    "k_middle": 4,
+    "k_bottom": 4,
+    "k_controls": 4
+  },
+  "bar": {
+    "c1": 0.0014651833852292128
+  },
+  "n_kept": 1,
+  "reason": null,
+  "settings": [
+    {
+      "setting_id": "real-c1-mean-L24-a0.1544-p1gen-plus",
+      "kind": "real",
+      "method": "c1",
+      "aggregation": "mean",
+      "seed": 0,
+      "layer": 24,
+      "alpha": 0.15444441513912702,
+      "position": "p1_and_generated",
+      "sign": 1,
+      "effect": 0.0023804132252611635,
+      "z_cell": 2.4570939896105015,
+      "z_pooled": 2.4570939896105015,
+      "rank": 1,
+      "band": null,
+      "bar": 0.0014651833852292128,
+      "above_bar": true
+    }
+  ]
+}

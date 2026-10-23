@@ -1,0 +1,169 @@
+{
+  "run_id": "2026-10-22_qwen3-32b_test_full2_knr_L24",
+  "created": "2026-10-22T20:37:31",
+  "date": "2026-10-22",
+  "step": "steer",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "steer",
+    "mode": "answers",
+    "model": "Qwen/Qwen3-32B",
+    "split_tag": "v3",
+    "vectors_runs": [
+      "vectors/caa/2026-10-18_qwen3-32b_full2_knr"
+    ],
+    "from_run": null,
+    "filter_run": null,
+    "grid": {
+      "mode": "answers",
+      "methods": [
+        "c1"
+      ],
+      "aggregations": [
+        "mean"
+      ],
+      "layers": [
+        24
+      ],
+      "alphas": "multiples",
+      "alpha_multiples": [
+        2
+      ],
+      "positions": [
+        "p1_and_generated"
+      ],
+      "signs": [
+        1
+      ],
+      "settings": [
+        "real-c1-mean-L24-a0.1544-p1gen-plus"
+      ],
+      "n_random_controls": 20,
+      "n_shuffled_controls": 1,
+      "batch_size": 128,
+      "order": "by_cell",
+      "keep": {
+        "metric": "info",
+        "top_cells": null,
+        "top_settings": null
+      }
+    },
+    "papers": {
+      "parts": [
+        "test"
+      ],
+      "groups": [
+        "known",
+        "notsure",
+        "recalled",
+        "unknown"
+      ],
+      "limit": null
+    },
+    "parts": [
+      "test"
+    ],
+    "limit": null,
+    "shard": null,
+    "keep": {
+      "rule": "top",
+      "metric": "info",
+      "beats_all_controls": false,
+      "require_above_bar": false,
+      "top_cells": null,
+      "top_settings": null,
+      "k_top": 4,
+      "k_middle": 4,
+      "k_bottom": 4,
+      "k_controls": 4
+    },
+    "defaults": {
+      "mode": "score",
+      "position": "p1_and_generated",
+      "alphas": "multiples",
+      "alpha_multiples": [
+        0.5,
+        1,
+        2,
+        4
+      ],
+      "alpha_reference": {
+        "method": "c1",
+        "aggregation": "mean"
+      },
+      "signs": [
+        1
+      ],
+      "n_random_controls": 10,
+      "n_shuffled_controls": 0,
+      "batch_size": 32,
+      "order": "by_setting",
+      "first_layers": [],
+      "max_new_tokens_first_name": 10,
+      "rerun_cut_off": null,
+      "keep": {
+        "rule": "top",
+        "metric": "margin_all",
+        "beats_all_controls": false,
+        "require_above_bar": false,
+        "top_cells": 16,
+        "top_settings": null,
+        "k_top": 4,
+        "k_middle": 4,
+        "k_bottom": 4,
+        "k_controls": 4
+      }
+    },
+    "split_sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f",
+    "prereg": null,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "status": "complete",
+  "upstream_runs": [
+    "vectors/caa/2026-10-18_qwen3-32b_full2_knr"
+  ],
+  "split_name": "v3",
+  "experiment": {
+    "file": "config/experiments/steer_test_full2_knr_L24.yaml",
+    "sha256": "4843567de6b772c2bc2577f1d5ce556041ec21794386be769815ce2ad3bed8d9"
+  },
+  "shard": null,
+  "segments": [
+    {
+      "git_commit": "6e027ded8eb5842644935e6d74b8db60151c6f6d",
+      "submitted_commit": "6e027ded8eb5842644935e6d74b8db60151c6f6d",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-10-22T20:37:31"
+    }
+  ],
+  "git_commit": "6e027ded8eb5842644935e6d74b8db60151c6f6d",
+  "submitted_commit": "6e027ded8eb5842644935e6d74b8db60151c6f6d",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-10-22T23:52:57",
+  "n_papers": 3829,
+  "n_known_papers": 2274,
+  "n_papers_by_group": {
+    "known": 2274,
+    "notsure": 398,
+    "recalled": 51,
+    "unknown": 1106
+  },
+  "n_settings": 22,
+  "n_settings_tried": 1,
+  "mode": "answers",
+  "n_kept": 1,
+  "kept_reason": null,
+  "keep_note": null,
+  "one_line_result": "answers: 22 settings on 3829 papers (2274 known); best by info on known papers: real-c1-mean-L24-a0.1544-p1gen-plus effect +0.002, z in cell 2.46, unknown-paper z -0.11; 1 kept (top); 1 settings tried",
+  "result_sentences": [
+    "Mode answers: 22 settings (1 eligible real +v; 1 eligible settings tried over this run and the runs it continued) on 3829 papers (2274 known, 398 notsure, 51 recalled, 1106 unknown), the baseline run in the same job; effects, z and the keep rule use the 2274 known papers only.",
+    "The best eligible setting by info is real-c1-mean-L24-a0.1544-p1gen-plus (effect +0.0024 against the baseline on known papers, z 2.46 against its own controls in its cell, 2.46 against them in every cell; its bar is 0.0015; on unknown papers its z is -0.11, a gain there above the nulls is a failure signature).",
+    "The keep rule ({'rule': 'top', 'metric': 'info', 'beats_all_controls': False, 'require_above_bar': False, 'top_cells': None, 'top_settings': None, 'k_top': 4, 'k_middle': 4, 'k_bottom': 4, 'k_controls': 4}) kept 1 settings for the next run (kept_settings.json); 0 rows set +v next to -v in summary_answers_sign.csv."
+  ]
+}
