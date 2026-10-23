@@ -22,6 +22,7 @@
 | Open | how many random directions a chosen cell gets at test (step 7) |
 
 ## Changes
+- 2026-10-23: the CAA test ran (steer/2026-10-22_qwen3-32b_test_full2_knr_L24, 3,829 test papers): on the 2,274 known papers the setting's effect on M is +0.48 per 100 papers (95% paired bootstrap over papers -0.66 to +1.58; tune +4.2, 2.1 to 6.9), +0.75 above the mean of its 21 controls (-0.08 to +1.59); it ranks above all 21 controls on M and Info; rescued 49 / lost 36 papers (controls 31-47 / 34-51); strict M +0.26 (-0.22 to +0.70). The tune gain did not replicate at its size (step 7).
 - 2026-10-22: the test rule replaced (user, 2026-10-22; steps 6 and 7): the test part of a split may be run by any
   experiment that names exactly one real +v setting in grid.settings, the same setting id is never run twice on the
   test part of the same split, and nothing else is required (no prereg.md, no success criterion fixed beforehand:
