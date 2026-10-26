@@ -10,3 +10,9 @@ Procedure: the meeting-report skill; figures: .claude/rules/figures.md. Each lin
 - The prior work is called "Dreaming Up Authors", never "Zhong et al." (2026-10-26: user).
 - No Gantt chart and no course report PDF from this session (2026-10-26: user, "不需要").
 - Figure B (the layer curve) shows the push strength plainly as multiples of the natural norm; captions never claim that early layers "do not work" (2026-10-26: user, via the main session).
+- Slides use plain words, never our shorthand: "N papers newly name a true author" and "no longer name any", not "rescued" / "lost"; no "advisor's idea" labels; every term defined on the page (2026-10-26: user, second time: "same problem again").
+- No speaker notes on slides; the presenter pill of the team template stays (2026-10-26: user).
+- Figures fill the page; the slide's own text may be smaller. In the layer curves each aggregation is shifted sideways so every error bar shows (2026-10-26: user, "I like the first version").
+- Every result page shows true authors named and HR2 (the prior work's main measure); the test page by citation bin comes right after the tune curves, with a tune-vs-test statistics table (2026-10-26: user).
+- In example tables the names that count as right are highlighted (2026-10-26: user).
+- A "next steps" page goes: what we found → the ways to improve that follow → the literature (paper names, method, result); an experiments page goes: what we ran → results → what it implies, with each method (ITI, BiPO) explained in one line (2026-10-26: user).
