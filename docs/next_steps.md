@@ -45,6 +45,15 @@ vectors_full_knr/_kn/_k.yaml and steer_full.yaml; the check renamed recalled_pas
   would halve the plain size (compression already makes it 12 times smaller).
 
 ## Ideas not in the design yet
+- Dynamic steering (advisor, meeting of about 2026-10-23): instead of one static CAA vector, (1) cluster the build
+  papers (field or title similarity), one vector per cluster, route a new paper to its cluster; or (2) keep one vector
+  per contrast pair and give a new paper the similarity-weighted average (weights sum to 1). Why it fits: at layers 24+
+  every aggregation gives one direction (cosine 0.99-1.00) and the test's rescues are the random directions' ones, so a
+  static vector carries nothing paper-specific. Literature and fit: docs/discussions/literature/report_dynamic_steering.md
+  (closest: MoSV, FineSteer's MoSE, prototype-based steering; none on long-tail name lists; factual gains +1 to +2.4 EM).
+  Risk found there: at layers 24+ an average of about 5 papers' differences already has cosine 0.96 with the static mean,
+  so idea 2 may collapse to CAA; a CPU check on the stored per-paper differences (diffs_c1.pt, 2.26 GB, in the cluster
+  clone and the Hugging Face backup; fetching it is the user's call) would show it first. Nothing decided.
 - **KEY (user, 2026-10-21): the goal is a method paper, not a validation of CAA.** The C1 (CAA) difference is read
   from a multiple-choice question (the true list against a false one, at the answer letter): whatever the
   aggregation or the weight (wmean's margin_all also measures recognition), it averages a recognition signal, which

@@ -1,4 +1,4 @@
-# Literature: four agent reports from 2026-10-08, copied in full so they are not lost
+# Literature: agent reports (2026-10-08, 2026-10-19, 2026-10-26), copied in full so they are not lost
 
 **Status:** Archived reference, not decisions. On 2026-10-08 (16:08 UTC, session B 16e4e147) the user asked the
 assistant to study all related papers carefully, check whether the "retrieve vs fabricate" plan is feasible, find
@@ -16,6 +16,7 @@ The agents marked what they could not check as UNVERIFIED; nobody re-checked the
 | [report_hallucination_probes.md](report_hallucination_probes.md) | Probes that detect hallucinated entities, and probes that gate generation | Probes on the entity itself reach AUROC 0.84-0.92, but nobody has probed the decision point just before a name (likely nearer 0.7) and nobody has gated steering name by name; go on only if a paired AUC of about 0.70+ beats the baselines and the direction raises the true authors' teacher-forced log-probability more than random or negated vectors. |
 | [report_closest_work.md](report_closest_work.md) | Author/citation hallucination, eliciting hidden knowledge, closest work | No published work uses steering to make a model state facts it recognises but cannot recall; 2026 papers say recall, not storage, is the bottleneck, and thinking mode or RL recover part of it, so reviewers will expect those baselines; Zhong et al.'s 93.9% "recognized" is likely inflated because their MC test had no options-only control. |
 | [report_reverse_scoring.md](report_reverse_scoring.md) | (2026-10-19) Has anyone scored author lists in the "authors first" direction, P(title \| authors)? | Not found for closed-book entity recall; close: UPR (same maths, passages), Berglund (both directions), Lin et al. and Calderon et al. (recognition vs recall by direction); risks: titles also come first in much text, the direction gap may be small; cheap check on the gap stage's 20 candidates. |
+| [report_dynamic_steering.md](report_dynamic_steering.md) | (2026-10-26) Dynamic, input-dependent steering, after the advisor's two suggestions (one vector per cluster of papers; a similarity-weighted average of per-pair vectors) | Crowded area (cluster-then-route: ACT, IDEEA, MoSV, FineSteer; retrieve-and-combine; input-generated: SADI, L2S, HyperSteer); closest to idea 1 MoSV, to idea 2 FineSteer's MoSE and prototype-based steering, none tested on long-tail name lists; factual gains small (+1 to +2.4 EM); at layers 24+ an average of about 5 papers' CAA differences already has cosine 0.96 with the static mean, so idea 2 may collapse to CAA there; a CPU check on the stored per-paper differences (diffs_c1.pt) would tell. |
 
 ## How the assistant used them (session B, 2026-10-08)
 

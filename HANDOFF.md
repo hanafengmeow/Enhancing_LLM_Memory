@@ -4,6 +4,9 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-18
+- 2026-10-26 (results session): evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24 (the CAA test's statistics: known M
+  +0.48, CI -0.58 to +1.52; rescued 49 = L1 10, L2 1, L4 38; lost 36); analysis/2026-10-26_qwen3-32b_steer-partial-full2_knr-both-L16
+  (both tune runs as one look, 16 layers x 6 strengths, with HR2); rules/figures.md (ColorBrewer, the advisor's figure rules).
 - Versions are named by method (user, 2026-10-21): version 3 = CAA (everything built so far); a new method = a new version.
 - Review fixes and refactor of 2026-10-21 (57634c2, 7bc4cb0; rules in .claude/rules/code.md). Waits for the H200
   run's end: config values still in code.
@@ -51,6 +54,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - The low citation bins' recognition is mostly a team preference (floor check failed: bin 0-2 passes 38.6%).
 
 ## Ideas under discussion
+- Dynamic steering (advisor, about 2026-10-23): one vector per cluster of papers, or a similarity-weighted average of
+  per-pair vectors; literature in docs/discussions/literature/report_dynamic_steering.md; docs/next_steps.md; nothing decided.
 - KEY (user, 2026-10-21): aim at a method paper; the next direction must come from the model's own generation, not
   from the multiple choice (docs/next_steps.md). Method ideas and the frontier survey: docs/discussions/codex/design/;
   the user stopped the method discussion in the session of 2026-10-21; nothing decided.
