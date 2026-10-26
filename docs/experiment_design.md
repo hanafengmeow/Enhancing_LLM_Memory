@@ -22,6 +22,7 @@
 | Open | how many random directions a chosen cell gets at test (step 7) |
 
 ## Changes
+- 2026-10-26: step 1's HR2 written as the prior work defines it and the code computes it, (H + U) / (M + H + U) (Zhong et al. Eq. 2, 1 minus the Jaccard similarity; user: "must match the prior work"); the text said H / names written. A doc error only: every run and table used the right formula.
 - 2026-10-23: the CAA test ran (steer/2026-10-22_qwen3-32b_test_full2_knr_L24, 3,829 test papers): on the 2,274 known papers the setting's effect on M is +0.48 per 100 papers (95% paired bootstrap over papers -0.66 to +1.58; tune +4.2, 2.1 to 6.9), +0.75 above the mean of its 21 controls (-0.08 to +1.59); it ranks above all 21 controls on M and Info; rescued 49 / lost 36 papers (controls 31-47 / 34-51); strict M +0.26 (-0.22 to +0.70). The tune gain did not replicate at its size (step 7).
 - 2026-10-22: the test rule replaced (user, 2026-10-22; steps 6 and 7): the test part of a split may be run by any
   experiment that names exactly one real +v setting in grid.settings, the same setting id is never run twice on the
@@ -89,7 +90,7 @@ Run filter/2026-10-15_qwen3-32b_v3-measure-a100 (Qwen3-32B, bf16, A100 80GB), al
 
 | What | How | Used by |
 |---|---|---|
-| Open question | "Who are the authors of <title>?", greedy, 96 tokens; scored by the metric panel: M = true authors named, H = made-up names, HR2 = H / names written, Info = M / true authors | step 2 |
+| Open question | "Who are the authors of <title>?", greedy, 96 tokens; scored by the metric panel: M = true authors named, H = made-up names, HR2 = (H + U) / (M + H + U), U = true authors not named (1 minus the Jaccard similarity; Zhong et al. Eq. 2, the prior work's definition, which the code uses), Info = M / true authors | step 2 |
 | Multiple choice (kind team) | the true list against the real teams of 3 other papers (same field, similar team size, citation bin and year), in 4 orders of the options; a = orders won (0-4) | step 2 |
 | Second draw (kind team_b, 500 papers), noise re-run (400 papers one at a time: 45.5% other text, 2 of 400 with another M) | reported only | nobody |
 
