@@ -31,9 +31,9 @@ CONTROL_STYLE = {"color": plots.CONTROL_GREY, "linestyle": "--", "marker": "x"}
 SCALE = 100
 AXIS_LABELS = {"m": "extra true authors named\nper 100 {group} papers", "info": "extra true authors per 100\ntrue authors (Info x 100), {group} papers",
                "hr2": "change in HR2 x 100,\n{group} papers (lower = better)"}
-FONT = {"title": 16, "label": 15, "tick": 12, "legend": 12, "suptitle": 15}   # readable on a slide (rules/figures.md: >= 11 pt shown)
+FONT = {"title": 21, "label": 20, "tick": 14, "ytick": 17, "legend": 17, "suptitle": 19}   # the 3-panel-wide figure is shown about 9 in wide on a slide: ~10 pt there (rules/figures.md)
 PANEL_COLUMNS = 3
-PANEL_WIDTH, PANEL_HEIGHT = 6.0, 4.0
+PANEL_WIDTH, PANEL_HEIGHT = 6.0, 3.6
 
 
 def _rows(settings: pd.DataFrame, group: str, metric: str) -> pd.DataFrame:
@@ -77,28 +77,28 @@ def plot_layer_curves(settings: pd.DataFrame, metric: str, group: str, path: str
         band = single.groupby("layer")["effect"].agg(["min", "max"]).reindex(layers) * SCALE
         if band["min"].notna().any():          # every single control of the cell, min to max: what "above all controls" means
             ax.fill_between(range(len(layers)), band["min"], band["max"], color=plots.CONTROL_BAND, alpha=0.9, lw=0,
-                            label="the cell's controls, one by one (min-max)")
+                            label="single controls (min-max)")
         c = part[part["kind"] == CONTROLS].sort_values("layer")
         if len(c):
-            _errorbar(ax, [x_of[int(L)] for L in c["layer"]], c, "the controls' mean (with its interval)", **CONTROL_STYLE)
+            _errorbar(ax, [x_of[int(L)] for L in c["layer"]], c, "controls' mean (95% interval)", **CONTROL_STYLE)
         ax.axhline(0, color="black", linewidth=0.8)
         ax.set_xticks(range(len(layers)), [str(L) for L in layers], fontsize=FONT["tick"])
-        ax.tick_params(axis="y", labelsize=FONT["tick"])
+        ax.tick_params(axis="y", labelsize=FONT["ytick"])
         ax.set_title(f"strength {strength:g}x natural norm", fontsize=FONT["title"])
         ax.grid(True, alpha=0.3)
     for ax in axes.flat[len(strengths):]:
         ax.set_visible(False)
     for ax in axes[-1]:
         ax.set_xlabel("layer", fontsize=FONT["label"])
-    for row in axes:
-        row[0].set_ylabel(AXIS_LABELS.get(metric, f"effect on {metric} x {SCALE}, {{group}} papers").format(group=group), fontsize=FONT["label"])
-    axes[0][0].legend(fontsize=FONT["legend"])
+    fig.supylabel(AXIS_LABELS.get(metric, f"effect on {metric} x {SCALE}, {{group}} papers").format(group=group), fontsize=FONT["label"])
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=FONT["legend"], frameon=False)   # below the panels: covers no data
     base = settings[(settings["group"] == group) & (settings["metric"] == metric) & (settings["setting_id"] == BASELINE)]
     n = int(base["n"].iloc[0]) if len(base) else int(rows["n"].max())
     baseline = f", no push {' / '.join(f'{v * SCALE:.1f}' for v in base['mean'])} per 100" if len(base) else ""
     fig.suptitle(f"Effect of the push by layer and strength: {metric} on {n} {group} papers{baseline} "
                  f"(one value per run read)", fontsize=FONT["suptitle"])
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     plots.save(fig, path)
     return True
 
