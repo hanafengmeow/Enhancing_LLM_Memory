@@ -23,10 +23,10 @@ from ..steer.results import BASELINE, PLUS
 from ..vectors.results import REAL
 from .results import LAYER_CURVES, SETTINGS, entry_file, layer_curves_name, load_entry
 
-# One colour and marker per aggregation, the same in every figure (the slide of 2026-10-19); an aggregation not here
-# gets matplotlib's next colour.
-AGGREGATIONS = {"mean": ("#2563EB", "o"), "median": ("#0D9488", "s"), "wmean": ("#EA580C", "D"), "pca": ("#7C3AED", "^")}
-CONTROL_STYLE = {"color": "#6b7280", "linestyle": "--", "marker": "x"}
+# One colour (ColorBrewer Dark2, common/plots.PALETTES) and marker per aggregation, the same in every figure; an
+# aggregation not here gets matplotlib's next colour.
+AGGREGATIONS = dict(zip(("mean", "median", "wmean", "pca"), zip(plots.PALETTES["qualitative"], ("o", "s", "D", "^"))))
+CONTROL_STYLE = {"color": plots.CONTROL_GREY, "linestyle": "--", "marker": "x"}
 SCALE = 100
 AXIS_LABELS = {"m": "extra true authors named per 100 {group} papers", "info": "extra true authors per 100 true authors (Info x 100), {group} papers"}
 PANEL_COLUMNS = 3

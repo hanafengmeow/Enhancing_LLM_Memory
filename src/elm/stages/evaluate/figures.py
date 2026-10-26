@@ -33,13 +33,15 @@ def plot_bin_curves(intervals: pd.DataFrame, setting_id: str, metric: str, group
     bins = bins_in_order(rows["bin"])
     fig = plots.figure(8, 4.5)
     ax = fig.subplots()
-    curves = ((BASELINE, "baseline (no push)"), (setting_id, setting_id), (f"{setting_id}{CONTROLS_SUFFIX}", "controls of its cell (mean)"))
-    for k, (sid, label) in enumerate(curves):
+    q = plots.PALETTES["qualitative"]
+    curves = ((BASELINE, "baseline (no push)", plots.CONTROL_GREY, "s"), (setting_id, setting_id, q[0], "o"),
+              (f"{setting_id}{CONTROLS_SUFFIX}", "controls of its cell (mean)", q[1], "^"))
+    for k, (sid, label, color, marker) in enumerate(curves):
         r = rows[rows["setting_id"] == sid].drop_duplicates("bin").set_index("bin").reindex(bins)
         if r["mean"].notna().any():
             err = np.vstack([(r["mean"] - r["ci_low"]).clip(lower=0).to_numpy(), (r["ci_high"] - r["mean"]).clip(lower=0).to_numpy()])
             x = [i + CURVE_OFFSET * (k - 1) for i in range(len(bins))]      # side by side, so curves that coincide stay visible
-            ax.errorbar(x, r["mean"].to_numpy(), yerr=err, marker="o", capsize=3, label=label)
+            ax.errorbar(x, r["mean"].to_numpy(), yerr=err, marker=marker, color=color, capsize=3, label=label)
     ax.set_xticks(range(len(bins)), bins, rotation=45, ha="right")
     ax.set_xlabel("citation bin")
     ax.set_ylabel(AXIS_LABELS.get(metric, metric))

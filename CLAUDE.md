@@ -25,6 +25,7 @@ side stage: analysis (reads any finished run; not a step)
 | read or write results, runs, splits           | data.md        | data/                                   |
 | plan or run an experiment (GPU, API)          | experiments.md | config/ scripts/cluster/                |
 | use the Explorer cluster                      | cluster.md     | scripts/cluster/ docs/cluster_explorer.md |
+| draw a figure (run, doc or slide)             | figures.md     | */figures.py common/plots.py scripts/figures.py |
 | write README, HANDOFF, decisions, stage docs  | docs.md        | any .md file                            |
 | start any task (skills, parallel agents, git) | working.md     | always loaded                           |
 | think about, plan or discuss the research     | research.md    | always loaded                           |
@@ -36,6 +37,6 @@ side stage: analysis (reads any finished run; not a step)
 - new-stage: whenever a new pipeline stage is added.
 - cluster: whenever work touches the Explorer cluster (connect, submit, watch, bring results back, rebuild after the purge).
 - feedback: whenever the user corrects Claude or repeats a complaint; makes the rule that failed concrete.
-- meeting-report: for the doc-slides session, whenever a meeting note, a progress deck or a course update is planned or written.
+- meeting-report: for the results session, whenever a meeting note, a progress deck or a course update is planned or written.
 
 Subagents may not receive these files: when delegating, name the files they must read first.

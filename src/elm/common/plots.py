@@ -19,6 +19,17 @@ FIGURES_DIR = "figures"          # the figures folder of every run (data.md), ne
 FIGURES_README = "README.md"     # written by ``stamp`` into FIGURES_DIR
 FIGURE_DPI = 150
 
+# Colours from colorbrewer2.org (the advisor's lectures, .claude/rules/figures.md): the one place their hex codes live.
+# Pick by the nature of the data: QUALITATIVE for categories (Dark2; with a marker per series), DIVERGING around a
+# meaningful 0 (RdBu), SEQUENTIAL for ordered values (BuGn, light = low; its lightest class is a fill only).
+PALETTES = {
+    "qualitative": ("#1b9e77", "#d95f02", "#7570b3", "#e7298a"),          # Dark2, 4 classes
+    "diverging": ("#ca0020", "#f4a582", "#f7f7f7", "#92c5de", "#0571b0"),  # RdBu, 5 classes
+    "sequential": ("#edf8fb", "#b2e2e2", "#66c2a4", "#2ca25f", "#006d2c"), # BuGn, 5 classes
+}
+CONTROL_GREY = "#737373"         # baselines and controls: grey, so the tested setting is the one in colour
+CONTROL_BAND = "#d9d9d9"
+
 
 def figure(width: float, height: float) -> Figure:
     """An empty Figure of ``width`` x ``height`` inches with the Agg canvas attached (no pyplot, no display)."""

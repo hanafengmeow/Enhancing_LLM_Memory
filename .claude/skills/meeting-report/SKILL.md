@@ -1,12 +1,25 @@
 ---
 name: meeting-report
-description: Use whenever the doc-slides session is asked to plan, frame or write a meeting note, a progress slide deck or a course update report for the Enhancing_LLM_Memory project ("组会", "meeting note", "构思框架", "slides", "update report", "Oct 22 的 doc"; the user writes in Chinese). Gathers what changed since the last report from the repo, the other sessions, the last doc tab and the slides, builds a ledger of experiments, results, interpretations, decisions and open questions, picks the skeleton for the report type, shows a headings-only framework first, then, once the user approves the framework, writes every section itself, places the figures, and runs three reviewers in rounds (logic, concision and completeness, duplication) before reporting.
+description: Use whenever the results session (results presentation: analyses, figures, docs, slides; it took over from doc-slides on 2026-10-26) is asked to plan, frame or write a meeting note, a progress slide deck or a course update report for the Enhancing_LLM_Memory project ("组会", "meeting note", "构思框架", "slides", "update report", "Oct 22 的 doc"; the user writes in Chinese). Gathers what changed since the last report from the repo, the other sessions, the last doc tab and the slides, builds a ledger of experiments, results, interpretations, decisions and open questions, picks the skeleton for the report type, shows a headings-only framework first, then, once the user approves the framework, writes every section itself, places the figures, and runs three reviewers in rounds (logic, concision and completeness, duplication) before reporting.
 ---
 
 # Meeting report: from "what changed" to a framework to the filled doc
 
-Read first: docs/sessions/doc-slides/notes.md (the user's rules for docs: they override anything below),
-docs/sessions/doc-slides/track.md (what was already written).
+Read first: docs/sessions/results/notes.md and docs/sessions/doc-slides/notes.md (the user's rules for docs, the
+second inherited from doc-slides: they override anything below), the two sessions' track.md (what was already
+written), and .claude/rules/figures.md for every figure.
+
+## 0. The advisor's guidance (CS 7980 lectures "5. Write a Paper" and "6. Present a Paper", read 2026-10-26)
+- Slides: 60-120 s per slide, few words, visuals over text; open with the problem (a hook: an example or a
+  question) before the method; order problem, background, method, results against the strongest baseline,
+  conclusions; lead with the key finding; at most three takeaways; define every acronym; backup slides for the
+  questions you expect; never read the slide.
+- Check before showing: is any material unnecessary? Is it clear to a mixed audience? Are the results explained with
+  their impact? Does it say why the work matters, and what the takeaways are?
+- Reports and docs: tell a story from the problem, not the solution; the setup (data, split, baselines, metrics),
+  figures and tables with a meaningful caption each, an ablation, the insight from each result, error bars or
+  significance, confounders, honest limitations; less important results to an appendix.
+- Course updates (Deliverable 4): data exploration, a prototype and its comparison with baselines.
 
 ## 1. Set the boundary
 - The boundary is the last entry in the team Google Doc (Team Tracker, tabs under Hana; the newest dated tab).
@@ -62,7 +75,8 @@ Once the user approves the framework, write every section without asking section
   each table or figure, at most one line under it; a real example from our data where a claim needs one. Numbers
   checked against their file again before typing.
 - Figures: reuse figures already made (e.g. ELM_TrainningData/slides_<date>/, docs/meetings/) before drawing new
-  ones; choose which figure goes where yourself. The built-in browser cannot put a local image into a Google Doc
+  ones, drawn by .claude/rules/figures.md (ColorBrewer, labelled axes, intervals, the prior work called "Dreaming Up
+  Authors"); choose which figure goes where yourself. The built-in browser cannot put a local image into a Google Doc
   (tried on 2026-10-22: clipboard paste, copy from Slides, fetch from a localhost server, a page posting to the doc:
   all blocked), so write a placeholder line `[figure: <file name>]` and give the user the file paths to drag in.
 - Write through an agent in the built-in browser; check every section by screenshot; read the whole tab back as
@@ -77,4 +91,4 @@ Once the user approves the framework, write every section without asking section
 - One session per tab: if another session works on the tab, stop and tell it what the tab holds.
 
 ## 7. After writing
-Update docs/sessions/doc-slides/track.md (what was written, where, what is left) and commit only that file.
+Update docs/sessions/results/track.md (what was written, where, what is left) and commit only that file.
