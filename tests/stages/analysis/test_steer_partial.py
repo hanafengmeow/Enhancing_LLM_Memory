@@ -147,7 +147,7 @@ def test_only_settings_and_cells_finished_in_every_shard_are_read(tmp_dir):
     settings = load_entry(out, "E5", SETTINGS)
     ids = set(settings["setting_id"])
     assert sid("real", "c1", "mean", 0, 2, 2) not in ids                        # written in shard 1 only: left out
-    assert sid("real", "c1", "mean", 0, 1, 2) in ids                            # finished, in a cell missing a control
+    assert sid("real", "c1", "mean", 0, 1, 2) not in ids                        # finished, but its cell misses a control: left out (2026-10-26)
     cells = load_entry(out, "E5")
     assert set(zip(cells["layer"], cells["strength"])) == {(0, 1), (0, 2), (2, 1), (1, 1)}   # not (1, 2): a control missing
     assert set(cells["aggregation"]) == {"mean", "pca"} and set(cells["group"]) == {ALL, *GROUPS.values()}
@@ -216,7 +216,7 @@ def test_the_experiment_files():
     e = load_experiment(both, "analysis")
     assert steer_partial.check_steer_runs(e["steer_runs"]) == [{"run": "steer/2026-10-18_qwen3-32b_full2_knr", "shards": 4},
                                                                {"run": "steer/2026-10-19_qwen3-32b_full2_knr_h200", "shards": 4}]
-    assert "steer_run" not in e and e["grid"] == {"entries": ["E5"], "metrics": ["info", "m", "h", "n_names"], "pool_layers": 0}
+    assert "steer_run" not in e and e["grid"] == {"entries": ["E5"], "metrics": ["info", "m", "hr2", "h", "n_names"], "pool_layers": 0}
     assert e["tag"] == "steer-partial-full2_knr-both" and entry_file("E5") == "e5.csv"
 
 
@@ -245,6 +245,22 @@ def test_two_runs_with_other_layers_are_read_as_one_look(tmp_dir):
     assert "2 steer run(s)" in readme and "## Steer run `" in readme and readme.count("| p1_and_generated | 1 |") == 2
     assert sorted(f.name for f in (out / "figures").iterdir()) == ["README.md", "layer_curves_info_known.png", "layer_curves_m_known.png",
                                                                     "layer_curves_m_recalled.png"]
+
+
+def test_a_layer_with_an_unfinished_cell_in_one_run_and_finished_in_the_other_is_read(tmp_dir):
+    """The A100 run of 2026-10-26: layer 36 had 6 settings finished but no finished cell, the H200 run had layer 36
+    complete. Such cut-off settings are no conflict and are left out; the layer comes from the run that finished it.
+    Toy: the first run loses the random direction of seed 2 at layer 1, 1x, so layer 1 keeps finished settings but no
+    finished cell (its 2x cell misses the same control); the second run is complete at layer 1."""
+    cut = sid("random", "none", "none", 2, 1, 1)
+    first = write_steer_run(tmp_dir / "a", rows_of=lambda k, rows: [r for r in rows if r["setting_id"] != cut])
+    second = write_steer_run(tmp_dir / "b", layers=(1,), complete=True, run_name="2026-10-19_qwen3-32b_toy_h200")
+    out = pipeline.run_analysis(steer_runs=[{"run": str(first), "shards": 2}, {"run": str(second), "shards": 2}], metrics=["m"],
+                                pool_layers=0, papers=toy_papers(), run_dir=tmp_dir / "out")
+    s = load_entry(out, "E5", SETTINGS)
+    real = s[s["setting_id"] != "baseline"]
+    assert set(real.loc[real["layer"] == 1, "run"]) == {str(second.resolve())}
+    assert set(real.loc[real["layer"] == 0, "run"]) == {str(first.resolve())}
 
 
 def test_a_layer_finished_in_two_runs_is_refused(tmp_dir):

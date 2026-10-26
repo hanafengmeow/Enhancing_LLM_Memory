@@ -265,15 +265,27 @@ def read_run(run: str, dirs: list[Path], cards: list[dict], metrics, n_boot: int
 
 # ── the entry ────────────────────────────────────────────────────────────────
 
-def check_disjoint_layers(tables: dict[str, pd.DataFrame]) -> None:
-    """UpstreamError when a layer holds a finished setting in two runs (``tables`` = {run: its settings table})."""
+def check_disjoint_layers(cells: dict[str, list[tuple]]) -> None:
+    """UpstreamError when a layer holds a finished cell in two runs (``cells`` = {run: its finished cells}). A layer with
+    finished settings but no finished cell in one run (a cell cut off when the run stopped) is no conflict: those
+    settings are left out of the look (``in_finished_cells``)."""
     seen: dict[int, str] = {}
-    for run, t in tables.items():
-        for L in sorted({int(v) for v in t.loc[t["setting_id"] != BASELINE, "layer"]}):
+    for run, cs in cells.items():
+        for L in sorted({int(c[0]) for c in cs}):
             if L in seen:
                 raise runs.UpstreamError(f"layer {L} is finished in both {seen[L]} and {run}: the runs read as one look must "
                                          "hold different layers (one effect per layer)")
             seen[L] = run
+
+
+def in_finished_cells(table: pd.DataFrame, cells: list[tuple]) -> pd.DataFrame:
+    """The rows of one run's settings table that belong to a finished cell of that run, and its baseline: a setting
+    whose cell is not finished has no controls to be judged against and is left out (user, 2026-10-26: "what did not
+    finish is not shown")."""
+    keys = {(int(L), float(a), p) for L, a, p in cells}
+    keep = [sid == BASELINE or (int(L), float(a), p) in keys
+            for sid, L, a, p in zip(table["setting_id"], table["layer"], table["alpha"], table["position"])]
+    return table[keep]
 
 
 def steer_partial(shards: list[tuple[str, list[Path], list[dict]]], metrics, pool_layers: int, n_boot: int, seed: int,
@@ -282,14 +294,14 @@ def steer_partial(shards: list[tuple[str, list[Path], list[dict]]], metrics, poo
     folders and their cards, check_shard_cards): the three tables, the ``partial`` record of run.json (per run under ``runs``: the shards read,
     the settings finished, being written and not started, the finished cells, the papers per group; the totals over the
     runs at the top, every finished cell with its run) and the files read. UpstreamError when a baseline is not finished
-    in every shard, or a layer is finished in two runs."""
+    in every shard, or a layer holds a finished cell in two runs. Settings outside a finished cell are left out."""
     tables, cells, partials, files = {}, {}, [], {}
     for run, dirs, cards in shards:
         table, finished, partial, read = read_run(run, dirs, cards, metrics, n_boot, seed, papers)
-        tables[partial["run"]], cells[partial["run"]] = table, finished
+        tables[partial["run"]], cells[partial["run"]] = in_finished_cells(table, finished), finished
         partials.append(partial)
         files.update(read)
-    check_disjoint_layers(tables)
+    check_disjoint_layers(cells)
     settings = ordered(pd.concat(tables.values(), ignore_index=True), metrics, [])   # the runs in order within group and metric
     totals = {k: sum(p[k] for p in partials) for k in ("n_settings", "n_finished", "n_being_written", "n_not_started", "n_cells", "n_cells_finished")}
     partial = {"runs": [{k: v for k, v in p.items() if k != "checks"} for p in partials], **totals,

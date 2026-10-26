@@ -24,5 +24,5 @@ steer_runs:                         # each run and its number of shard folders; 
   - {run: steer/2026-10-19_qwen3-32b_full2_knr_h200, shards: 4}
 grid:
   entries: [E5]
-  metrics: [info, m, h, n_names]   # the panel's (steer/results.METRICS answers); the design's measure: M, Info, H, names
+  metrics: [info, m, hr2, h, n_names]   # the panel's (steer/results.METRICS answers); the design's measure: M, Info, H, names; HR2 for the comparison with the prior work (user, 2026-10-26)
   pool_layers: 0                   # each cell against its own controls only (user, 2026-10-19)

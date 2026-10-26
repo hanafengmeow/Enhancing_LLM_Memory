@@ -81,7 +81,7 @@ E5_SETTING_COLUMNS = ("run", "group", "metric", "setting_id", "kind", "method", 
                       "position", "sign", "n", "mean", "effect", "ci_low", "ci_high")
 E5_CONTROL_COLUMNS = ("run", "group", "metric", "position", "strength", "layer", "alpha", "n_controls", "control_mean", "control_sd",
                       "control_min", "control_max", "random_mean", "shuffled_mean")
-LAYER_CURVES = (("m", KNOWN), ("info", KNOWN), ("m", RECALLED))   # the layer-curves figures of an E5 run (figures.py): metric, group
+LAYER_CURVES = (("m", KNOWN), ("hr2", KNOWN), ("info", KNOWN), ("m", RECALLED))   # the layer-curves figures of an E5 run (figures.py): metric, group; hr2 only when the look measured it
 # E6 (recall_states/): one row per name of a mixed answer, the probes' AUC per subset of names, position, layer and
 # feature set, every attention head's AUC, the three baselines, and each maximum next to its shuffled-label null. A table
 # written by the GPU part of 2026-10-21 (commit 57634c2) has no ``panel_kind``: measure.load_states adds it.

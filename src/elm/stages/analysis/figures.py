@@ -4,7 +4,8 @@ known papers, info on the known papers, m on the recalled papers), one PNG each 
 e5_settings.csv: one panel per strength of the runs read, x = every layer in the table in order (categorical ticks: the
 finished layers are not evenly spaced), y = the effect x 100 (extra true authors named per 100 papers of the group; for
 info, per 100 true authors), one line per real aggregation (mean, median, wmean, pca) with its interval as error bars,
-the cell's ``<cell>:controls`` condition as a dashed line with error bars, a line at 0, one y axis for all panels, the
+the cell's ``<cell>:controls`` condition as a dashed line with error bars, the cell's single controls (random and
+shuffled) as a grey band from the lowest to the highest effect, a line at 0, one y axis for all panels, the
 title naming the steer runs, the papers and the baseline. A run with another entry, or none, gets no figure ([]).
 figures/README.md records the commit that drew them (common/plots.stamp). Written by report.write_steer_partial_run
 after the tables."""
@@ -19,7 +20,7 @@ import pandas as pd
 
 from ...common import plots
 from ..evaluate.results import CONTROLS
-from ..steer.results import BASELINE, PLUS
+from ..steer.results import BASELINE, CONTROL_KINDS, PLUS
 from ..vectors.results import REAL
 from .results import LAYER_CURVES, SETTINGS, entry_file, layer_curves_name, load_entry
 
@@ -28,7 +29,9 @@ from .results import LAYER_CURVES, SETTINGS, entry_file, layer_curves_name, load
 AGGREGATIONS = dict(zip(("mean", "median", "wmean", "pca"), zip(plots.PALETTES["qualitative"], ("o", "s", "D", "^"))))
 CONTROL_STYLE = {"color": plots.CONTROL_GREY, "linestyle": "--", "marker": "x"}
 SCALE = 100
-AXIS_LABELS = {"m": "extra true authors named per 100 {group} papers", "info": "extra true authors per 100 true authors (Info x 100), {group} papers"}
+AXIS_LABELS = {"m": "extra true authors named\nper 100 {group} papers", "info": "extra true authors per 100\ntrue authors (Info x 100), {group} papers",
+               "hr2": "change in HR2 x 100,\n{group} papers (lower = better)"}
+FONT = {"title": 16, "label": 15, "tick": 12, "legend": 12, "suptitle": 15}   # readable on a slide (rules/figures.md: >= 11 pt shown)
 PANEL_COLUMNS = 3
 PANEL_WIDTH, PANEL_HEIGHT = 6.0, 4.0
 
@@ -50,6 +53,8 @@ def _errorbar(ax, x, rows: pd.DataFrame, label: str, **style) -> None:
 def plot_layer_curves(settings: pd.DataFrame, metric: str, group: str, path: str | Path) -> bool:
     """One PNG (module docstring) of ``metric`` on ``group`` from e5_settings.csv (``settings``, one or several runs).
     False, nothing drawn, when the group has no real vector in the table."""
+    if metric not in set(settings["metric"]):
+        return False
     rows = _rows(settings, group, metric)
     if rows.empty or not (rows["kind"] == REAL).any():
         return False
@@ -67,25 +72,32 @@ def plot_layer_curves(settings: pd.DataFrame, metric: str, group: str, path: str
             if len(r):
                 color, marker = AGGREGATIONS.get(agg, (None, "o"))
                 _errorbar(ax, [x_of[int(L)] for L in r["layer"]], r, agg, color=color, marker=marker)
+        single = settings[(settings["group"] == group) & (settings["metric"] == metric) & settings["kind"].isin(CONTROL_KINDS)
+                          & (settings["strength"] == strength)]
+        band = single.groupby("layer")["effect"].agg(["min", "max"]).reindex(layers) * SCALE
+        if band["min"].notna().any():          # every single control of the cell, min to max: what "above all controls" means
+            ax.fill_between(range(len(layers)), band["min"], band["max"], color=plots.CONTROL_BAND, alpha=0.9, lw=0,
+                            label="the cell's controls, one by one (min-max)")
         c = part[part["kind"] == CONTROLS].sort_values("layer")
         if len(c):
-            _errorbar(ax, [x_of[int(L)] for L in c["layer"]], c, "controls (mean of the cell's)", **CONTROL_STYLE)
+            _errorbar(ax, [x_of[int(L)] for L in c["layer"]], c, "the controls' mean (with its interval)", **CONTROL_STYLE)
         ax.axhline(0, color="black", linewidth=0.8)
-        ax.set_xticks(range(len(layers)), [str(L) for L in layers])
-        ax.set_title(f"strength {strength:g}x")
+        ax.set_xticks(range(len(layers)), [str(L) for L in layers], fontsize=FONT["tick"])
+        ax.tick_params(axis="y", labelsize=FONT["tick"])
+        ax.set_title(f"strength {strength:g}x natural norm", fontsize=FONT["title"])
         ax.grid(True, alpha=0.3)
     for ax in axes.flat[len(strengths):]:
         ax.set_visible(False)
     for ax in axes[-1]:
-        ax.set_xlabel("layer")
+        ax.set_xlabel("layer", fontsize=FONT["label"])
     for row in axes:
-        row[0].set_ylabel(AXIS_LABELS.get(metric, f"effect on {metric} x {SCALE}, {{group}} papers").format(group=group))
-    axes[0][0].legend(fontsize="small")
+        row[0].set_ylabel(AXIS_LABELS.get(metric, f"effect on {metric} x {SCALE}, {{group}} papers").format(group=group), fontsize=FONT["label"])
+    axes[0][0].legend(fontsize=FONT["legend"])
     base = settings[(settings["group"] == group) & (settings["metric"] == metric) & (settings["setting_id"] == BASELINE)]
     n = int(base["n"].iloc[0]) if len(base) else int(rows["n"].max())
-    baseline = f", baseline {base['mean'].iloc[0] * SCALE:.1f} per 100" if len(base) else ""
-    fig.suptitle(f"Steering effect by layer and strength: {metric} on {n} {group} papers{baseline}; "
-                 f"runs {', '.join(Path(str(r)).name for r in rows['run'].unique())}", fontsize=11)
+    baseline = f", no push {' / '.join(f'{v * SCALE:.1f}' for v in base['mean'])} per 100" if len(base) else ""
+    fig.suptitle(f"Effect of the push by layer and strength: {metric} on {n} {group} papers{baseline} "
+                 f"(one value per run read)", fontsize=FONT["suptitle"])
     fig.tight_layout()
     plots.save(fig, path)
     return True

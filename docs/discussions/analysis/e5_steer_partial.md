@@ -116,3 +116,14 @@ at most +0.007 over the best control; nothing at 2x; recalled papers barely move
 So 26 joins 20 and 28: layer 24's 2x gap does not appear next to it (on another card, so not a direct comparison;
 layer 24 is not run on the H200). Over these 10 cells 8 of 40 vectors above all controls (chance about 7).
 Next look: when layer 22's 8x and 16x and layer 60 are finished in all 4 shards.
+
+### Look 13: 2026-10-26, both runs as one look, 16 layers, with HR2
+Run: analysis/2026-10-26_qwen3-32b_steer-partial-full2_knr-both-L16 (config analysis_steer_partial_full2_knr_both.yaml,
+metrics now with hr2; run on the laptop from the shard folders fetched from the Hugging Face backup). 96 cells finished:
+A100 layers 0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56 and H200 layers 22, 26, 36, 60, each against its own baseline
+(known M 7.8 and 7.6 per 100, HR2 0.984 and 0.985). The A100 run's 6 finished settings at layer 36 (no finished cell) are
+left out (code change of 2026-10-26: overlap is judged on finished cells; settings outside a finished cell are dropped).
+New: HR2. At layers 24-40 every push, controls included, lowers HR2 by 0.2-1.4 points per 100 known papers; at layer 24
+2x the 4 vectors lower it by 0.6-0.7 (intervals below 0), the controls' mean by 0.2 (interval includes 0); layers 48+
+raise HR2 (broken answers). Known M as in looks 5-12: layer 24 at 2x +2.8 to +4.2 per 100 (controls' mean +0.9); the
+test of that setting: evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24 (+0.48, CI -0.58 to +1.52).
