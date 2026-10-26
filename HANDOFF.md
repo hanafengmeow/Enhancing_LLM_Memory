@@ -63,8 +63,6 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 
 ## Open points
 - The H200 run's next submission needs `--run-date 2026-10-19` and `--accept-code-change` (docs/next_steps.md 1).
-- Queues at 06:15 EDT on 10-22: short (CPU) 1,776 pending, a new CPU job estimated for 10-23 02:17; gpu-short 38 H200
-  jobs pending, 2 of 4 H200 nodes drained, a new H200 job estimated for 09:28; gpu: 10-23 07:03; d4053 is slow.
 - Hugging Face holds the backup of 10-20 (286 objects, 3.13 GB) plus the H200 shards and the layer-26 look (10-22;
   data/offsite.csv); not there: the pilot vectors b, c_low, c_mid (left out: user).
 - job.sh cannot remove some jobs' code snapshots (~/elm_jobs/11284203, 11273838 on 10-21): by hand with the user's OK.
