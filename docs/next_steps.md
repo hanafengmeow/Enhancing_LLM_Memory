@@ -21,7 +21,7 @@ Updated 2026-10-21.
    states (`--cpu-only --run-date <its date>`; src/elm/stages/analysis/README.md).
 3. After this round's results: whether to steer known and known + notsure at all (docs/experiment_design.md step 4).
 4. Jetstream2 (docs/cluster_jetstream2.md: no queue, no time limit, pay per VM hour): Qwen3-32B fits only on its H100;
-   before a run the PI must add H100 quota (0 on 10-22) and GPU SUs (31,969 left, 144 SU/h already burning); asking
+   before a run the allocation needs H100 quota (0 on 10-22; 121,601 GPU SUs left on 10-26); asking
    is the user's call. If Shifan Li's "NSF cluster" is not Jetstream2, the questions to ask remain (cards, time limit).
 5. MLflow or Trackio, when BiPO is coded (user, 2026-10-20): no migration; run.json stays the record and the checks.
    A hook in common/runs.py writes each run into MLflow or Trackio (search, charts, BiPO's training curves); its

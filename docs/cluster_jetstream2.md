@@ -6,14 +6,16 @@ running VM costs service units (SUs) every hour, busy or idle. Nothing of ours r
 is what was checked, what it means for our runs, and what must happen before a first run. The Explorer cluster we use
 now is described in docs/cluster_explorer.md.
 
-## Our access (checked in Exosphere, 2026-10-22)
+## Our access (checked in Exosphere and the ACCESS portal, 2026-10-22 and 2026-10-26)
 
 | | |
 |---|---|
 | Account | ACCESS id `hfeng6` (registered 2026-10-20; Duo at every login) |
-| Allocation | CIS240885 "Generative AI for Human-Centric Data Visualizations", the PI's (Prof. Yifan Hu, `yhu10`); shared with the PI's other students |
+| Allocation | CIS240885 "Generative AI for Human-Centric Data Visualizations", the PI's (Prof. Yifan Hu, `yhu10`); ACCESS Discover, 2026-07-30 to 2027-07-29; shared with the PI's other students |
+| Roles (ACCESS portal, 2026-10-26) | PI Yifan Hu; Allocation Managers Hana Feng (us), Xuefeng Li, Kefan Zhou; Users Yinghui Yang, Peng Zhang. A manager can exchange credits and add users |
+| ACCESS credits not yet exchanged | **360,120** (2026-10-26): they can buy time on any ACCESS resource (allocations.access-ci.org/exchange_calculator) |
 | Web console | Exosphere, https://jetstream2.exosphere.app/ (Add allocation, ACCESS CI) |
-| GPU SUs left | **31,969**, burning **144 SU/hour** on 2026-10-22 (other members' VMs: 2 x g3.xl, 1 x g3.medium running): about 222 hours, 9 days, at that rate (estimate) |
+| GPU SUs left | **121,601** on 2026-10-26 (the portal: about 120K of 415K, 29%), after an exchange approved on 10-21 (on 10-22 Exosphere still showed 31,969); burning **144 SU/hour** (other members' VMs: 2 x g3.xl, 1 x g3.medium running): about 35 days at that rate (estimate) |
 | GPU quota | A100 **2 of 2 in use** (by other members); L40S 0 of 0; **H100 0 of 0** |
 | Other quota | instances 6 of 25, cores 72 of 404, RAM 264 GB of 1.5 TB, volumes 6 of 10, **storage 820 of 1,000 GB** |
 | Other members' VMs and volumes | 6 VMs, 6 volumes: never touch them (stop, shelve, delete, attach) |
@@ -52,7 +54,7 @@ Usage reaches the balance 12-24 hours late, so keep your own count.
 Worked example: the H200 steering run (52 layers, 2,809 settings x 1,833 tune papers, about 5.15 million answers)
 measured 0.10 s an answer on the H200 and 0.20 s on the A100 80GB (docs/runs/gpu_log.md). An H100 is in between,
 about 0.13-0.15 s (estimate, not measured): 190-215 GPU hours, 24,000-27,500 SU, about 4 days on 2 H100. That is
-most of the 31,969 SU left, so a full steering run on Jetstream2 needs more SUs first (the PI: an ACCESS supplement).
+about a fifth of the 121,601 SU left on 2026-10-26.
 An idle g5.xl over a weekend costs 48 x 128 = 6,144 SU.
 
 ## How a run would differ from Explorer (not built)
@@ -91,7 +93,7 @@ Face before a VM is deleted.
 
 ## Before a first run (the PI and the user)
 
-1. The PI: H100 (g5) quota for CIS240885 (now 0), and more GPU SUs (31,969 left, 144 SU/hour already burning).
+1. H100 (g5) quota for CIS240885 (now 0): a request to help@jetstream-cloud.org.
 2. A volume of about 150 GB for the model, the environment and data/ (180 GB left in the allocation's 1 TB).
 3. A run sheet in docs/runs/ and a smoke test, as on Explorer (experiments.md).
 

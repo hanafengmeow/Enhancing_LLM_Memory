@@ -14,7 +14,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
   the other 52 on partition gpu-short (2-hour tasks), layers 26, 22, 60 first (docs/experiment_design.md).
 - Codex exchange: docs/discussions/codex/ (Claude's two messages and Codex's reply of 2026-10-21; nothing decided).
 - Jetstream2 (docs/cluster_jetstream2.md; docs/cluster.md is now docs/cluster_explorer.md): hfeng6 is in the PI's
-  allocation CIS240885; on 10-22 it had 31,969 GPU SUs at 144 SU/h (others' VMs), H100 quota 0, both A100 in use.
+  allocation CIS240885 (an Allocation Manager since 10-26); 121,601 GPU SUs on 10-26, H100 quota 0, both A100 in use;
+  360,120 ACCESS credits not exchanged, which can buy H200/H100 time elsewhere (trial on NCSA Delta proposed).
 
 ## State
 - Step 1 and the labels are done on Qwen3-32B (A100): filter/2026-10-15_qwen3-32b_v3-measure-a100,
