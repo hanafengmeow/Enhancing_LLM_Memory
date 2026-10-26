@@ -1,0 +1,69 @@
+{
+  "run_id": "2026-10-26_qwen3-32b_test_full2_knr_L24",
+  "created": "2026-10-26T12:15:13",
+  "date": "2026-10-26",
+  "step": "evaluate",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "evaluate",
+    "steer_runs": [
+      "steer/2026-10-22_qwen3-32b_test_full2_knr_L24"
+    ],
+    "label_run": "label/2026-10-18_qwen3-32b_v3",
+    "split_tag": "v3",
+    "group_column": "group",
+    "n_permutations": 10000,
+    "n_bootstrap": 2000,
+    "n_null_teams": 10,
+    "ci_level": 0.95,
+    "prereg": null,
+    "test_run": "steer/2026-10-22_qwen3-32b_test_full2_knr_L24",
+    "proxy": null
+  },
+  "upstream_runs": [
+    "label/2026-10-18_qwen3-32b_v3",
+    "steer/2026-10-22_qwen3-32b_test_full2_knr_L24"
+  ],
+  "n_papers": 3829,
+  "status": "complete",
+  "one_line_result": "3829 papers; real-c1-mean-L24-a0.1544-p1gen-plus (the test run's one setting in the test run steer/2026-10-22_qwen3-32b_test_full2_knr_L24) on known papers: info +0.002 vs baseline (p 0.184, CI [-0.001, +0.006], rank 0 of 21 controls of its cell L24-a0.1544-p1gen, helped 3%, hurt 2%)",
+  "result_sentences": [
+    "9152 tests over 3829 papers of 1 steer run(s), variants all and no_leak.",
+    "On the known group in the test run steer/2026-10-22_qwen3-32b_test_full2_knr_L24, the test run's one setting real-c1-mean-L24-a0.1544-p1gen-plus changes info by +0.0024 against the baseline (permutation p 0.184; 3% of papers helped, 2% hurt).",
+    "Its effect has rank 0 of 21 controls of its cell L24-a0.1544-p1gen (0 = beats them all); the other metrics, groups, bins and the leakage variant are in the tables.",
+    "Its gain on the known papers minus its gain on the unknown papers in info (a gain specific to recognised papers is above 0): over all papers +0.003 (CI [-0.001, +0.007]; known +0.002, unknown -0.000); matched within citation bins +0.004 (CI [-0.001, +0.013]; known +0.002, unknown -0.002).",
+    "Pooled over every paper the run steered (no oracle): info +0.002 (CI [-0.001, +0.004]), 2% of the papers hurt.",
+    "That pooled result holds 3829 papers (2274 known, 1106 unknown, 398 notsure, 51 recalled); 398 of the label run's 994 notsure papers (uncertain, a = 2) are among them."
+  ],
+  "pooled": {
+    "runs": {
+      "steer/2026-10-22_qwen3-32b_test_full2_knr_L24": {
+        "n_papers": 3829,
+        "groups": {
+          "known": 2274,
+          "unknown": 1106,
+          "notsure": 398,
+          "recalled": 51
+        },
+        "n_notsure_steered": 398
+      }
+    },
+    "n_notsure_label_run": 994
+  },
+  "segments": [
+    {
+      "git_commit": "76ff3a81beefee8874dedf372826b8ecdc18baf0",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-26T12:15:13"
+    }
+  ],
+  "git_commit": "76ff3a81beefee8874dedf372826b8ecdc18baf0",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-26T12:15:13"
+}
