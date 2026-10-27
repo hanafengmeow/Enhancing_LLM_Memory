@@ -36,7 +36,7 @@ For every proposal, plan, experiment design and answer about the research. Sourc
 - After each result, write what it ruled out, what it changes in the plan, and the next step or stop. (2026-10-13: Platt 1964)
 
 ## When answering
-- Label each claim as verified (ran or read it, with path or citation), inferred, or recalled from a paper; say "unknown" rather than guess. (2026-10-13: Lipton & Steinhardt 2018)
+- Label each claim as verified (ran or read it, with path or citation), inferred, or recalled from a paper; say "unknown" rather than guess. (2026-10-13: Lipton & Steinhardt 2018) A comparison is verified only when both sides were read; what another person's slide or doc says is "their claim", and what it does not say is "not stated". Wrong (2026-10-27, teammate's slides): "his prompt is ours, I checked config/prompts/open_question.json" (only our file was read); "a 1,023-paper subset" (the slide never says which). Right: "his slide says it uses the prior work's prompt with title and year; ours is that prompt too; his text is not shown, so not verified"; "1,023 papers: the slide does not say how they were chosen". (2026-10-27: user, "他都没 repo 你怎么知道和我们一样？", "哪里的子集")
 
 ## Sources
 Platt 1964 "Strong Inference" (Science 146:347); Chamberlin 1890 "Multiple working hypotheses"; Popper (Stanford
