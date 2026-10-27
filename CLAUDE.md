@@ -38,5 +38,6 @@ side stage: analysis (reads any finished run; not a step)
 - cluster: whenever work touches the Explorer cluster (connect, submit, watch, bring results back, rebuild after the purge).
 - feedback: whenever the user corrects Claude or repeats a complaint; makes the rule that failed concrete.
 - meeting-report: for the results session, whenever a meeting note, a progress deck or a course update is planned or written.
+- review-change: whenever a commit range or branch is to be reviewed (a session's range before code is done, or main since the last reviewed commit); subagents find and verify, the author fixes.
 
 Subagents may not receive these files: when delegating, name the files they must read first.

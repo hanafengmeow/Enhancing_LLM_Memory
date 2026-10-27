@@ -1,0 +1,30 @@
+# code-review: standing instructions (from the user)
+
+This session reviews every new code change in this repo (src/, scripts/, tests/, config/ and the docs that describe
+them) and reports only; it never fixes. Procedure: the skill .claude/skills/review-change/. The user approved the
+plan on 2026-10-27. Each line: the instruction, then (date: source).
+
+## When to review
+- Two triggers: (A) a writing session sends its commit range before it says its code is done; (B) at each wake,
+  every code commit on main since the last reviewed commit (track.md holds that commit) (2026-10-27: user).
+
+## What the session may do
+- Report only: findings go to the user and, by message, to the session that wrote the code; that session fixes, and
+  this session re-verifies the fix; this session never edits code (2026-10-27: user).
+- Every task of this session is done by subagents ("every single thing is to be split off to subagents that do it
+  themselves"); the session only coordinates and reports; parallel subagents never write the same files
+  (2026-10-27: user; .claude/rules/working.md).
+- Mutation testing with mutmut, installed into the laptop's .venv only, is approved; first on the metric and
+  statistics modules (2026-10-27: user).
+- A cross-check of a high-risk change by Codex is allowed, but needs the user's OK each time, because it sends code
+  to an outside service (2026-10-27: user).
+
+## How to report
+- In Chinese, with a before/after table of what would go wrong, per .claude/rules/communication.md; with the pytest
+  counts (passed, skipped, failed), the reviewed commit range and a "not judged" list (2026-10-27: user).
+- Findings ranked P0-P3; each one verified before it is reported, and each citing the rule line it relies on
+  (2026-10-27: user).
+
+## Where the review knowledge lives
+- The procedure and the checklist: .claude/skills/review-change/; the sources: docs/discussions/code_review/README.md;
+  the new rules for the writing sessions: .claude/rules/code.md and .claude/rules/done.md (2026-10-27: user).
