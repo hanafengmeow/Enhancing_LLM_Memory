@@ -65,9 +65,11 @@ Not done in this review:
   R6's test fails on cf7df5c; the R4 and R5 tests only strengthen the tests and rest on the mutation checks.
 - New P3, sent to results-present, open:
   - R8: analysis/vector_states.py:43-45, the docstring "(one of the 48 intervals of the test run changes)" has no
-    source (the 48 was the reviewer's scratch comparison, not a run).
+    source (the 48 was the reviewer's scratch comparison, not a run). Fixed in 17861d2, re-verified 2026-10-27:
+    docstring only; it names the case in test_vector_states.py (14 papers, seed 3), and two_sided recomputed
+    there gives 0.21250000000000313 against 0.21250000000000008; that file and the architecture test: 34 passed.
 
 ## Now
-- results-present: only R8 open; re-verify with its next code commit.
-- caa-next: PE-3, AC-1, CL-1, PE-1, AC-2, SE-3 and its P3s open; no fix range yet.
+- results-present: all findings closed (R8 fixed in 17861d2).
+- caa-next: PE-3, AC-1, CL-1, PE-1, AC-2, SE-3 and its P3s open; no range yet.
 - mutmut still waits for the user.
