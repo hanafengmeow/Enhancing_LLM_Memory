@@ -17,16 +17,18 @@ Priorities as defined in .claude/skills/review-change/SKILL.md (no P0 found); id
 
 | Id | Priority | Where | Introduced by | Sent to | State |
 |---|---|---|---|---|---|
-| PE-3 | P1 | steer/pipeline.py:137-147 + settings.py:172-182: the test-part guard checks grid.settings before expansion; from_run + positions/signs runs another or a second real setting on test | 6e027de (expansion cea8cc7) | caa-next | open, reframed: executed settings must equal the named ones; caa-next told 2026-10-27 |
-| AC-1 | P1 | steer/results.py:63-69, evaluate/tables.py:212-218, evaluate/stats.py:176, analysis/steer_tables.py:76-87: ranks and helped/hurt reversed for lower-is-better metrics (hr2, h, u); in finished tables of the CAA test evaluate run and E5 look 13; no reported result uses them | dc84ff6 (evaluate), f93a444 (E5 hr2) | caa-next | sent 2026-10-27, open |
-| CL-1 | P1 | scripts/cluster/elm.lock.txt, setup_env.sh:39: no matplotlib, so analysis and evaluate jobs on the cluster fail at import | 23ef562, 76ff3a8 | caa-next | sent 2026-10-27, open |
+| PE-3 | P1 | steer/pipeline.py:137-147 + settings.py:172-182: the test-part guard checks grid.settings before expansion; from_run + positions/signs runs another or a second real setting on test | 6e027de (expansion cea8cc7) | caa-next (coordinator, 2026-10-27) | open, reframed: executed settings must equal the named ones; caa-next told 2026-10-27 |
+| AC-1 | P1 | steer/results.py:63-69, evaluate/tables.py:212-218, evaluate/stats.py:176, analysis/steer_tables.py:76-87: ranks and helped/hurt reversed for lower-is-better metrics (hr2, h, u); in finished tables of the CAA test evaluate run and E5 look 13; no reported result uses them | dc84ff6 (evaluate), f93a444 (E5 hr2) | caa-next (coordinator, 2026-10-27) | sent 2026-10-27, open |
+| CL-1 | P1 | scripts/cluster/elm.lock.txt, setup_env.sh:39: no matplotlib, so analysis and evaluate jobs on the cluster fail at import | 23ef562, 76ff3a8 | caa-next (coordinator, 2026-10-27): the lock-file line only | open; the cluster environment rebuild is the user's call |
 | PE-1 | P2 | steer/pipeline.py:120-121: a test run with any limit is never counted | cea8cc7 (pre-existing) | caa-next | withdrawn 2026-10-27 (user kept the rule; only stricter than decided) |
-| AC-2 | P2 | evaluate/figures.py:66-74: figure names lack the run; two runs sharing a setting id overwrite each other | 76ff3a8 | caa-next | sent 2026-10-27, open |
-| SE-3 | P2 | evaluate/figures.py:36-38: the controls curve is orange, not grey | 614ab3a | caa-next | sent 2026-10-27, open |
+| AC-2 | P2 | evaluate/figures.py:66-74: figure names lack the run; two runs sharing a setting id overwrite each other | 76ff3a8 | results-present (coordinator, 2026-10-27; was caa-next) | open |
+| SE-3 | P2 | evaluate/figures.py:36-38: the controls curve is orange, not grey | 614ab3a | results-present (coordinator, 2026-10-27; was caa-next) | open |
 | AC-3 | P2 | analysis/steer_partial.py:104-116: a multi-run look checks only the model | 76ff3a8 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 | AC-5 | P2 | analysis/steer_effects.py:31: LEVEL 0.95 hard-coded | 76ff3a8 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 | AC-6a | P2 | analysis/figures.py:35-38: fonts under 11 pt at the shown size | 8d61d45 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
-| SE-4, SE-6, AC-11, AC-6b, DOC-1 | P3 | 5 minor findings (the review's report) | various | caa-next | sent 2026-10-27, open |
+| SE-4, SE-6 | P3 | 2 minor findings (the review's report) | various | caa-next (coordinator, 2026-10-27) | open |
+| AC-11, AC-6b | P3 | 2 minor findings (the review's report) | various | results-present (coordinator, 2026-10-27; was caa-next) | open |
+| DOC-1 | P3 | HANDOFF.md:36, docs/experiment_design.md:26: the CAA test's intervals (-0.66 to +1.58, strict -0.22 to +0.70) were an ad hoc paper bootstrap in no run file; tests.csv of evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24 has -0.58 to +1.52 and -0.11 to +0.59 (author blocks) | the 10-23 doc lines | coordinator (was caa-next) | fixed by the coordinator in b986e37, re-verified 2026-10-27 (below) |
 | SE-1, PE-2, PE-5 | P3 | 3 test-part guard findings (the review's report) | various | caa-next | withdrawn 2026-10-27 (user kept the rule; only stricter than decided) |
 | CL-4/AC-9, AC-7, AC-8, AC-10, CL-2, CL-3, CL-5, CL-6, AC-4 | P3 | 9 minor findings (the review's report) | various | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 
@@ -71,8 +73,31 @@ Not done in this review:
     docstring only; it names the case in test_vector_states.py (14 papers, seed 3), and two_sided recomputed
     there gives 0.21250000000000313 against 0.21250000000000008; that file and the architecture test: 34 passed.
 
+## Assignment by the coordinator (2026-10-27)
+- The coordinator says the 10-22 commits 23ef562, 6e027de and 76ff3a8 were written by the coordinator session itself
+  (then titled "Hugging Face backup list and handoff files"), not by caa-next.
+- caa-next: PE-3, AC-1, SE-4, SE-6 and CL-1's lock-file line (the cluster environment rebuild is the user's call).
+- results-present: AC-2, SE-3, AC-11, AC-6b.
+- DOC-1: fixed by the coordinator in b986e37.
+
+## Re-verification of DOC-1 (b986e37, 2026-10-27): fixed
+- tests.csv of evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24, rows known / all / baseline, x100: m 0.48, p 0.44,
+  CI -0.58 to +1.52 (1,520 author blocks); m_strict 0.26, CI -0.11 to +0.59. HANDOFF.md and the new 2026-10-27 line
+  of experiment_design.md quote exactly these.
+- The 2026-10-23 line of experiment_design.md keeps its numbers and is marked "Intervals superseded by the
+  2026-10-27 line"; HANDOFF.md's two mentions (lines 8 and 36) now agree.
+- Left: docs/discussions/literature/report_dynamic_steering.md:198 still quotes "CI -0.66 to +1.58" (citing
+  experiment_design.md); docs/discussions/codex/design/2026-10-26_codex_three_research_directions.md:27 too
+  (codex/ is written only when the user asks: noted only).
+- Not covered by the fix: the "+0.75 above the mean of its 21 controls" and its interval -0.08 to +1.59 are marked
+  superseded but get no replacement: tests.csv has no mean-of-controls comparison (only baseline, random-s1..s20,
+  shuffled-c1-s1), so no run file holds a number for it.
+
 ## Now
-- results-present: all findings closed (R8 fixed in 17861d2).
-- caa-next: PE-3 (reframed), AC-1, CL-1, AC-2, SE-3 and 5 P3s open; PE-1, PE-2, PE-5, SE-1 withdrawn; no range yet.
+- results-present: the first review's findings sent before 2026-10-27's assignment are all closed (R8 fixed in 17861d2).
+- caa-next (coordinator's assignment, 2026-10-27): PE-3 (reframed), AC-1, SE-4, SE-6, CL-1's lock-file line open;
+  PE-1, PE-2, PE-5, SE-1 withdrawn; no range yet.
+- results-present (same assignment): AC-2, SE-3, AC-11, AC-6b open.
+- DOC-1: fixed by the coordinator in b986e37, re-verified; one copy left in report_dynamic_steering.md:198.
 - mutmut cancelled (user, 2026-10-27): re-verification includes targeted manual mutations of the changed check
   (break it in a scratch worktree; its test must fail).
