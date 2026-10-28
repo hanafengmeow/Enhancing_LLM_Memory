@@ -1,15 +1,15 @@
-# gen-select Step 1, the first run (gen_select/config/experiments/sample_t07_qwen.yaml): 30 sampled answers per
+# gen-select Step 1, the first run (gen_select/config/experiments/sample_t07_p08_k20.yaml): 30 sampled answers per
 # paper at temperature 0.7, top-p 0.8, top-k 20 for each of the 9,108 papers = 273,240 answers on one H200 (no greedy
 # pass: the greedy step, scripts/greedy/run.py, is not run this round), about 7.6 H200 hours at batch 128 (estimate: 0.10 s an
 # answer, measured by CAA's H200 steering run, plus the model load). No --shard: one GPU job that resumes by batch with
 # the same command, so a chain; its waiting tasks are cancelled once the run is complete. Runs land in
-# gen_select/data/runs/sample/<date>_qwen3-32b_t07-qwen/.
+# gen_select/data/runs/sample/<date>_qwen3-32b_t07-p08-k20/.
 # Submit (scripts/cluster/submit.sh --help; docs/cluster_explorer.md d):
-#   partition gpu (8 h):        scripts/cluster/submit.sh --job gen_select/jobs/sample_t07_qwen.job --dry-run
-#   partition gpu-short (2 h):  scripts/cluster/submit.sh --partition gpu-short --hours 2 --chain 6 --job gen_select/jobs/sample_t07_qwen.job --dry-run
+#   partition gpu (8 h):        scripts/cluster/submit.sh --job gen_select/jobs/sample_t07_p08_k20.job --dry-run
+#   partition gpu-short (2 h):  scripts/cluster/submit.sh --partition gpu-short --hours 2 --chain 6 --job gen_select/jobs/sample_t07_p08_k20.job --dry-run
 JOB_SCRIPT=gen_select/scripts/sample/run.py
-JOB_ARGS=(--exp sample_t07_qwen.yaml)
+JOB_ARGS=(--exp sample_t07_p08_k20.yaml)
 JOB_GPU=h200
 JOB_HOURS=8
 JOB_CHAIN=3
-JOB_NAME=gen-select-sample-t07-qwen
+JOB_NAME=gen-select-sample-t07-p08-k20
