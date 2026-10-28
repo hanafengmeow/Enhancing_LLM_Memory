@@ -1,1 +1,1 @@
-"""The question types (copied from elm.authorship.questions; n-option type new)."""
+"""The question types (copied from elm.authorship.questions: mc4 and open)."""

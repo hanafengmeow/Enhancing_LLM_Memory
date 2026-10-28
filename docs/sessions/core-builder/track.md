@@ -9,7 +9,7 @@
 |---|---|
 | s.4 core/ file list | 86748cd (docstrings and two messages corrected beyond the build: commit message) |
 | s.5 CAA's tests copied, 53 adapted | 86748cd; test_files back on the experiment folders in 4826cc1 |
-| s.6 generate_sampled, mc_n | not in this commit by design (gen-select's) |
+| s.6 generate_sampled, mc_n | not here: gen-select's own folder until a second experiment needs them (user, 2026-10-28) |
 | s.7 experiments.txt | 86748cd |
 | s.8 tests/test_experiments.py | 86748cd (plus: the manifest file closed; `tests` refused for core and experiments) |
 | s.9 rule texts | 86748cd; the two ASK edits in 4826cc1 (user's yes, 2026-10-28) |
@@ -34,4 +34,6 @@
 ## Open
 - Noticed, not changed (the spec's wording): staging.is_results counts any `<x>/data/...` path as results, e.g.
   `docs/data/...` (no such folder exists today).
-- code-review's findings on 86748cd..4826cc1: waiting.
+- 27edbd7, 04add3b, and the questions docstring: structure.md 6 (experiment-only code stays in its folder; the core
+  row's example is the metric panel), per the user's correction of 2026-10-28.
+- code-review's findings on fa7bad2..HEAD: waiting.
