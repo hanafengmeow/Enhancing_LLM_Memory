@@ -8,9 +8,8 @@ description: Use whenever work touches the Explorer HPC cluster for the Enhancin
 The rules are in .claude/rules/cluster.md; read it first. This file is the procedure.
 
 ## 1. Connect
-1. Load the built-in-browser skill, then open https://ood.explorer.northeastern.edu/pun/sys/shell/ssh/default.
-2. Check that the browser pane is visible (tabs_context) and ask the user to type the password in the terminal. Never take the password in chat.
-3. If the login is refused: tell the user, wait a while, and try once more. If it keeps failing, use OOD Active Jobs and Files to watch jobs and read logs, and offer an OOD interactive app (Desktop or JupyterLab on a compute node) as a temporary terminal.
+1. Open (or reuse) the shared tmux session the user watches: `tmux has-session -t gpu-jobs || tmux new-session -d -s gpu-jobs`; in it `ssh -o BatchMode=yes explorer` (no password: RC's key). Send each command with `tmux send-keys -t gpu-jobs '<command>' Enter` and read the result with `tmux capture-pane -p -t gpu-jobs`; tell the user `tmux attach -t gpu-jobs` (in Warp) to watch.
+2. If the key login is refused: tell the user, wait a while and try once more. If it keeps failing, load the built-in-browser skill, open https://ood.explorer.northeastern.edu/pun/sys/shell/ssh/default and ask the user to log in there (never take or type the password); OOD Active Jobs and Files show jobs and logs, and an OOD interactive app (Desktop or JupyterLab on a compute node) gives a temporary terminal.
 
 ## 2. Check the state (light commands only; the layout is in docs/cluster_explorer.md, "Where things live")
 - `squeue -u feng.yi3`, `ls ~/Enhancing_LLM_Memory ~/elm_logs ~/elm_jobs`, `tail -n 20 ~/elm_logs/<log>`, `git -C ~/Enhancing_LLM_Memory status --short`, `git -C ~/Enhancing_LLM_Memory worktree list` (the jobs' code snapshots).

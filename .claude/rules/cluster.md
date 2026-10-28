@@ -6,8 +6,8 @@ paths:
 # Using the Explorer cluster (rules; the step-by-step procedure is the cluster skill)
 
 ## Access
-- Log in through the Open OnDemand shell (https://ood.explorer.northeastern.edu/pun/sys/shell/ssh/default) in the built-in browser. The user types the password in that terminal; never ask for it in chat and never type it.
-- The terminal is the default for all cluster work. If the login fails, wait a while and try once more (2026-10-08: a later login reached a healthy login node). Only if it keeps failing, use OOD Active Jobs and Files to watch jobs and read logs, or an OOD interactive app as a terminal on a compute node.
+- Reach Explorer from the laptop with `ssh -o BatchMode=yes explorer` (RC's key ~/.ssh/feng.yi3-20261027T134554Z, in the cluster's ~/.ssh/authorized_keys; from 2026-11-06 Explorer takes keys only). Run cluster commands in the shared tmux session `gpu-jobs`, so the user can watch them in Warp (`tmux attach -t gpu-jobs`). Never ask for, type or store a password. (2026-10-28: user, "以后你直接 ssh 去操作 gpu", "我需要看到你的 terminal 操作")
+- If the key login fails, the OOD shell (https://ood.explorer.northeastern.edu/pun/sys/shell/ssh/default) in the built-in browser is the fallback, where the user logs in; wait a while and try once more (2026-10-08: a later login reached a healthy login node); OOD Active Jobs and Files show jobs and logs, an OOD interactive app gives a terminal on a compute node.
 
 ## Login nodes
 - Login nodes are for light work only: editing files, submitting jobs, short checks. Run heavy commands (pip install/uninstall, mass deletes, downloads, loading models) inside a batch job. (RC policy: jobs on login nodes get terminated; 2026-10-08: our pip runs there were killed silently.)
