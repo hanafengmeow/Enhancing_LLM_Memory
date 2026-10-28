@@ -63,5 +63,6 @@ cannot change its rows (shared_core.common.runs). A complete run is left as it i
     .venv/bin/python -m pip install -e core --no-deps && .venv/bin/python -m pip install -e gen_select --no-deps
     python gen_select/scripts/sample/run.py --exp sample_t07_p08_k20.yaml     # the first run
 
-One chain on the cluster through the shared launcher (gpu-jobs), never shards (designdoc.md). The first run: 273,240
+On the cluster through the shared launcher (gpu-jobs): one chain, or N shards at once (`--shard K/N`, then
+`--merge-shards N`, common/shards.py); a sharded run is its own run under its own tag (designdoc.md). The first run: 273,240
 sampled answers, about 7.6 hours on one H200 at batch 128 (estimate at 0.10 s an answer, measured on the steering runs).

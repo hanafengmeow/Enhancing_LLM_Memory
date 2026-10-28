@@ -15,6 +15,7 @@ from pathlib import Path
 from shared_core.prompt import open_prompt
 
 from ..common.answer_run import finish_run, open_run
+from ..common.shards import merge_shards
 from ..common.batches import append_batches, plan_batches
 from ..common.experiment import load_experiment
 from .results import SAMPLES_FILE, STEP, run_readme
@@ -39,16 +40,28 @@ def sample_items(papers: list[dict], n_samples: int) -> list[tuple[dict, int]]:
     return [(p, j) for p in papers for j in range(n_samples)]
 
 
-def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None = None,
-               accept_code_change: str | None = None, model=None, tokenizer=None) -> Path:
-    """The sampled answers of every paper (the first ``limit`` with --limit). ``model``/``tokenizer``: an already
-    loaded model (the tests' tiny one); else the experiment's model is loaded. Returns the run folder."""
+def sample_settings(exp: dict) -> dict:
+    """The settings a sample run records besides the common ones."""
+    return {"n_samples": exp["n_samples"], "temperature": exp["temperature"], "top_p": exp["top_p"],
+            "top_k": exp["top_k"], "generate": sampling_kwargs(exp["temperature"], exp["top_p"], exp["top_k"]),
+            "seed": exp["seed"], "seed_rule": SEED_RULE}
+
+
+def merge_sample(exp_name: str | Path, n: int, limit: int | None = None, tag: str | None = None) -> Path:
+    """The merged run of the ``n`` shards of a sample run (common/shards.py), CPU only."""
     exp = load_sample_experiment(exp_name)
-    settings = {"n_samples": exp["n_samples"], "temperature": exp["temperature"], "top_p": exp["top_p"],
-                "top_k": exp["top_k"], "generate": sampling_kwargs(exp["temperature"], exp["top_p"], exp["top_k"]),
-                "seed": exp["seed"], "seed_rule": SEED_RULE}
+    return merge_shards(STEP, exp, n, limit, tag, exp["n_samples"], SAMPLES_FILE, True, sample_settings(exp), run_readme)
+
+
+def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None = None,
+               accept_code_change: str | None = None, model=None, tokenizer=None,
+               shard: tuple[int, int] | None = None) -> Path:
+    """The sampled answers of every paper (the first ``limit`` with --limit; shard K of N's share with ``shard``).
+    ``model``/``tokenizer``: an already loaded model (the tests' tiny one); else the experiment's model is loaded.
+    Returns the run folder."""
+    exp = load_sample_experiment(exp_name)
     papers, run_dir, done, model, tokenizer = open_run(STEP, exp, limit, tag, accept_code_change, model, tokenizer,
-                                                       exp["n_samples"], SAMPLES_FILE, True, settings)
+                                                       exp["n_samples"], SAMPLES_FILE, True, sample_settings(exp), shard)
     if done:
         return run_dir
     prompts = {p["paper_id"]: open_prompt(tokenizer, p["title"], p["year"]) for p in papers}

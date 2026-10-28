@@ -29,9 +29,11 @@ Ask the model the same open question many times for every paper and keep every a
   own top_k 20 / top_p 0.95 are not used.
 - Batches: large mixed batches (128 rows), one seed per batch from the base seed and the batch's first row (paper id,
   sample index), the library's own sampler (user, 2026-10-28: option A, not the Gumbel-max per-sample seed). Another batch_size or paper order forms other batches and so draws other samples, and a redraw on another GPU type may differ (inferred, not run on a GPU).
-- One chain, not shards: the run is one job continued task after task (resumable by batch), never split into
-  shards, because shards would form other batches and so, with one seed per batch, draw other samples
-  (experiments.md; code review, 2026-10-28).
+- Shards allowed (user, 2026-10-28; experiments.md): a run may also run as N shards at once (--shard K/N: papers K,
+  K+N, ...; each paper's answers in one shard), merged by --merge-shards N into one run (common/shards.py). A
+  sharded run is its own run under its own tag: its draws differ from an unsharded run's (other batches, other
+  seeds), from the same distribution, and are reproducible given the shard rule. The first run is queued unsharded
+  (job 11439657); the same experiment file also runs as 4 shards under the tag t07-p08-k20-shards4.
 - Baseline: the greedy answers of Step 1 of the steering experiment (filter/2026-10-15_qwen3-32b_v3-measure-a100,
   copied as data/inputs/step1_open_results.jsonl with its sha256; user, 2026-10-28). The step can also run greedy
   answers with this experiment's own code (the greedy step, greedy_full.yaml), separately from any sampled run;
@@ -77,6 +79,8 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes
+
+- 2026-10-28: shards allowed (user): --shard K/N and --merge-shards N in the sample and greedy steps (common/shards.py).
 
 - 2026-10-28: sample_t07_nocut.yaml removed (user): not planned; a no-cut run gets a new experiment file when wanted.
 

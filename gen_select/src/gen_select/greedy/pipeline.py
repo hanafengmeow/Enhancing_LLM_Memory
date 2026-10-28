@@ -15,6 +15,7 @@ from shared_core.llm.generation import generate_batch
 from shared_core.prompt import open_prompt
 
 from ..common.answer_run import finish_run, open_run
+from ..common.shards import merge_shards
 from ..common.batches import append_batches, plan_batches
 from ..common.experiment import load_experiment
 from .results import GREEDY_FILE, STEP, run_readme
@@ -23,12 +24,20 @@ KEYS = ("description", "step", "model", "tag", "papers", "batch_size", "max_new_
 POSITIVE_INTS = ("batch_size", "max_new_tokens")
 
 
+def merge_greedy(exp_name: str | Path, n: int, limit: int | None = None, tag: str | None = None) -> Path:
+    """The merged run of the ``n`` shards of a greedy run (common/shards.py), CPU only."""
+    exp = load_experiment(exp_name, STEP, KEYS, POSITIVE_INTS)
+    return merge_shards(STEP, exp, n, limit, tag, 1, GREEDY_FILE, False, {}, run_readme)
+
+
 def run_greedy(exp_name: str | Path, limit: int | None = None, tag: str | None = None,
-               accept_code_change: str | None = None, model=None, tokenizer=None) -> Path:
-    """One greedy answer per paper (the first ``limit`` with --limit). Returns the run folder."""
+               accept_code_change: str | None = None, model=None, tokenizer=None,
+               shard: tuple[int, int] | None = None) -> Path:
+    """One greedy answer per paper (the first ``limit`` with --limit; shard K of N's share with ``shard``). Returns the
+    run folder."""
     exp = load_experiment(exp_name, STEP, KEYS, POSITIVE_INTS)
     papers, run_dir, done, model, tokenizer = open_run(STEP, exp, limit, tag, accept_code_change, model, tokenizer, 1,
-                                                       GREEDY_FILE, False, {})
+                                                       GREEDY_FILE, False, {}, shard)
     if done:
         return run_dir
 

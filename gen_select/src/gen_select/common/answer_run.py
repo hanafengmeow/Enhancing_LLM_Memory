@@ -13,6 +13,7 @@ from shared_core.common.provenance import code_changes_lines
 from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, UpstreamError, check_settings, default_tag,
                                      experiment_entry, file_entry, finished_with_settings, new_run_dir, read_run_card,
                                      resolve_run, run_ref, write_run_card)
+from shared_core.common.shards import SHARD_FIELD, shard_card, shard_tag, take_shard
 from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
 
 from .batches import count_rows
@@ -27,20 +28,32 @@ def base_settings(exp: dict, papers_file: Path, n_papers: int, limit: int | None
             "batch_size": exp["batch_size"], "max_new_tokens": exp["max_new_tokens"]}
 
 
-def open_run(step: str, exp: dict, limit, tag, accept_code_change, model, tokenizer, per_paper: int, out_name: str,
-             compress: bool, step_settings: dict):
-    """``(papers, run_dir, done, model, tokenizer)``: the papers (the first ``limit`` with --limit, tag
-    ``<tag>-smoke<N>``), the run folder ``data/runs/<step>/<date>_<model>_<tag>/``, whether it is already complete
-    with these settings (then nothing else is done; a plain ``out_name`` left by a stop before the compression is
-    compressed, when ``compress``), and the model, loaded when none is given, with the run card written."""
+def run_papers(exp: dict, limit: int | None, shard: tuple[int, int] | None) -> tuple[Path, list[dict]]:
+    """The papers file and the papers a run (or shard) answers: the first ``limit`` with --limit, then shard K of N's
+    share (papers K, K+N, ...: shared_core.common.shards.take_shard; each paper's answers stay in one shard)."""
     papers_file = path("data").joinpath(*INPUTS, exp["papers"])
     papers = load_papers(papers_file)
     if limit is not None:
         default_tag(limit)                                     # refuses a limit below 1
         papers = papers[:limit]
-    tag = tag or (exp["tag"] if limit is None else f"{exp['tag']}-{default_tag(limit)}")
-    run_dir = new_run_dir(step, exp["model"], tag)
-    settings = {**base_settings(exp, papers_file, len(papers), limit), **step_settings}
+    return papers_file, take_shard(papers, shard)
+
+
+def run_tag(exp: dict, limit: int | None, tag: str | None) -> str:
+    """The run's tag: --tag, else the experiment file's; ``<tag>-smoke<N>`` with --limit (a shard adds its suffix)."""
+    return tag or (exp["tag"] if limit is None else f"{exp['tag']}-{default_tag(limit)}")
+
+
+def open_run(step: str, exp: dict, limit, tag, accept_code_change, model, tokenizer, per_paper: int, out_name: str,
+             compress: bool, step_settings: dict, shard: tuple[int, int] | None = None):
+    """``(papers, run_dir, done, model, tokenizer)``: the papers (the first ``limit`` with --limit, tag
+    ``<tag>-smoke<N>``; shard K of N: its share, folder ``<...>_<tag>.shard<K>of<N>/``), the run folder
+    ``data/runs/<step>/<date>_<model>_<tag>/``, whether it is already complete
+    with these settings (then nothing else is done; a plain ``out_name`` left by a stop before the compression is
+    compressed, when ``compress``), and the model, loaded when none is given, with the run card written."""
+    papers_file, papers = run_papers(exp, limit, shard)
+    run_dir = new_run_dir(step, exp["model"], shard_tag(run_tag(exp, limit, tag), shard))
+    settings = {**base_settings(exp, papers_file, len(papers), limit), **step_settings, SHARD_FIELD: shard_card(shard)}
     if finished_with_settings(run_dir, settings, ignore=IDENTITY_KEYS):
         if compress and (run_dir / out_name).exists():
             compress_jsonl(run_dir / out_name)
@@ -49,7 +62,8 @@ def open_run(step: str, exp: dict, limit, tag, accept_code_change, model, tokeni
     check_settings(run_dir, settings, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)
     write_run_card(run_dir, status=STARTED, settings={**(read_run_card(run_dir) or {}).get("settings", {}), **settings},
                    **experiment_entry(exp["file"]), inputs=[file_entry(papers_file)],
-                   expected={step: len(papers) * per_paper}, compressed=compress, upstream_runs=[])
+                   expected={step: len(papers) * per_paper}, compressed=compress, upstream_runs=[],
+                   **{SHARD_FIELD: shard_card(shard)})
     if model is None:
         model, tokenizer = load_model(model_spec(exp["model"])["hf_id"])
     identity = model_identity(model, tokenizer)
