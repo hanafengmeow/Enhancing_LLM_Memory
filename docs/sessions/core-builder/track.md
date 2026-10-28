@@ -36,4 +36,6 @@
   `docs/data/...` (no such folder exists today).
 - 27edbd7, 04add3b, and the questions docstring: structure.md 6 (experiment-only code stays in its folder; the core
   row's example is the metric panel), per the user's correction of 2026-10-28.
-- code-review's findings on fa7bad2..HEAD: waiting.
+- Review of fa7bad2..e3d61e5 (2026-10-28): no P0-P2; the P3 findings C1, C2, C5, C2-1, C2-2, C3-02, C3-04, C3-05 fixed
+  in fa9ac6b (full pytest on that tree 1,434 passed, 0 skipped, 0 failed; revert checks in its message); sent for
+  re-verification. Not mine yet: C4 (a .gitignore line for core/tests' .tmp_ folders) and two questions, with the user.
