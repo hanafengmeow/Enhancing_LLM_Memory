@@ -21,14 +21,14 @@ Priorities as defined in .claude/skills/review-change/SKILL.md (no P0 found); id
 | AC-1 | P1 | steer/results.py:63-69, evaluate/tables.py:212-218, evaluate/stats.py:176, analysis/steer_tables.py:76-87: ranks and helped/hurt reversed for lower-is-better metrics (hr2, h, u); in finished tables of the CAA test evaluate run and E5 look 13; no reported result uses them | dc84ff6 (evaluate), f93a444 (E5 hr2) | caa-next (coordinator, 2026-10-27) | sent 2026-10-27, open |
 | CL-1 | P1 | scripts/cluster/elm.lock.txt, setup_env.sh:39: no matplotlib, so analysis and evaluate jobs on the cluster fail at import | 23ef562, 76ff3a8 | caa-next (coordinator, 2026-10-27): the lock-file line only | open; the cluster environment rebuild is the user's call |
 | PE-1 | P2 | steer/pipeline.py:120-121: a test run with any limit is never counted | cea8cc7 (pre-existing) | caa-next | withdrawn 2026-10-27 (user kept the rule; only stricter than decided) |
-| AC-2 | P2 | evaluate/figures.py:66-74: figure names lack the run; two runs sharing a setting id overwrite each other | 76ff3a8 | results-present (coordinator, 2026-10-27; was caa-next) | open |
-| SE-3 | P2 | evaluate/figures.py:36-38: the controls curve is orange, not grey | 614ab3a | results-present (coordinator, 2026-10-27; was caa-next) | open |
+| AC-2 | P2 | evaluate/figures.py:66-74: figure names lack the run; two runs sharing a setting id overwrite each other | 76ff3a8 | results-present (coordinator, 2026-10-27; was caa-next) | fixed in 997979c and 78cb4a0 (range 0be2de6..1ba906d, results-present), re-verified 2026-10-27 |
+| SE-3 | P2 | evaluate/figures.py:36-38: the controls curve is orange, not grey | 614ab3a | results-present (coordinator, 2026-10-27; was caa-next) | fixed in 997979c and 78cb4a0 (range 0be2de6..1ba906d, results-present), re-verified 2026-10-27 |
 | AC-3 | P2 | analysis/steer_partial.py:104-116: a multi-run look checks only the model | 76ff3a8 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 | AC-5 | P2 | analysis/steer_effects.py:31: LEVEL 0.95 hard-coded | 76ff3a8 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 | AC-6a | P2 | analysis/figures.py:35-38: fonts under 11 pt at the shown size | 8d61d45 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 | SE-4, SE-6 | P3 | 2 minor findings (the review's report) | various | caa-next (coordinator, 2026-10-27) | open |
-| AC-11, AC-6b | P3 | 2 minor findings (the review's report) | various | results-present (coordinator, 2026-10-27; was caa-next) | open |
-| DOC-1 | P3 | HANDOFF.md:36, docs/experiment_design.md:26: the CAA test's intervals (-0.66 to +1.58, strict -0.22 to +0.70) were an ad hoc paper bootstrap in no run file; tests.csv of evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24 has -0.58 to +1.52 and -0.11 to +0.59 (author blocks) | the 10-23 doc lines | coordinator (was caa-next) | fixed by the coordinator in b986e37, re-verified 2026-10-27 (below) |
+| AC-11, AC-6b | P3 | 2 minor findings (the review's report) | various | results-present (coordinator, 2026-10-27; was caa-next) | fixed in 997979c and 78cb4a0 (range 0be2de6..1ba906d, results-present), re-verified 2026-10-27 |
+| DOC-1 | P3 | HANDOFF.md:36, docs/experiment_design.md:26: the CAA test's intervals (-0.66 to +1.58, strict -0.22 to +0.70) were an ad hoc paper bootstrap in no run file; tests.csv of evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24 has -0.58 to +1.52 and -0.11 to +0.59 (author blocks) | the 10-23 doc lines | coordinator (was caa-next) | fixed by the coordinator in b986e37, re-verified 2026-10-27 (below); its leftovers fixed in 0be2de6 (coordinator), re-verified |
 | SE-1, PE-2, PE-5 | P3 | 3 test-part guard findings (the review's report) | various | caa-next | withdrawn 2026-10-27 (user kept the rule; only stricter than decided) |
 | CL-4/AC-9, AC-7, AC-8, AC-10, CL-2, CL-3, CL-5, CL-6, AC-4 | P3 | 9 minor findings (the review's report) | various | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 
@@ -93,11 +93,30 @@ Not done in this review:
   superseded but get no replacement: tests.csv has no mean-of-controls comparison (only baseline, random-s1..s20,
   shuffled-c1-s1), so no run file holds a number for it.
 
+## Re-verification of 0be2de6..1ba906d (2026-10-27)
+- AC-2, SE-3, AC-11 and AC-6b are fixed in 997979c and 78cb4a0: the figure-name collision of two runs sharing a
+  setting id, reproduced before the fix, is gone; the targeted mutations are killed by their tests.
+- The redraw commits 3bd01aa and 0725c94 touch only the figures/ of the evaluate test run, and a redraw is
+  byte-identical; look 13 is unchanged.
+- DOC-1's leftovers are fixed in 0be2de6 (coordinator), re-verified.
+- Full pytest at 1ba906d in a clean worktree: 1,055 passed, 1 skipped (coauthors.jsonl is not unpacked in a
+  worktree), 0 failed; no architecture warning. The merge 1ba906d altered nothing of the range.
+- New findings, open:
+
+| Id | Priority | Where | Sent to | State |
+|---|---|---|---|---|
+| N1 | P2 | evaluate/figures.setting_words labels the push as a share of the hidden-state norm; .claude/rules/figures.md wants the multiple of the natural norm (recoverable from the vectors run's results, natural_norms / typical_norms: 0.154444 / 0.077222 = 2.0) | results-present | open |
+| N2 | P3 | two paths of setting_words have no test | results-present | open |
+| N3 | P3 | setting_words: the (-v) branch is unreachable | results-present | open |
+| N5 | P3 | the figures of two runs have identical titles | results-present | open |
+| N4 | P3 | docs/experiment_design.md:27: the +0.75 point estimate is the mean of tests.csv's 21 paired differences; only its interval is in no run file | coordinator | open |
+
 ## Now
-- results-present: the first review's findings sent before 2026-10-27's assignment are all closed (R8 fixed in 17861d2).
+- results-present: N1, N2, N3, N5 open (AC-2, SE-3, AC-11, AC-6b fixed in 997979c and 78cb4a0, re-verified).
+- coordinator: N4 open (DOC-1 and its leftovers fixed in b986e37 and 0be2de6, re-verified).
 - caa-next (coordinator's assignment, 2026-10-27): PE-3 (reframed), AC-1, SE-4, SE-6, CL-1's lock-file line open;
   PE-1, PE-2, PE-5, SE-1 withdrawn; no range yet.
-- results-present (same assignment): AC-2, SE-3, AC-11, AC-6b open.
-- DOC-1: fixed by the coordinator in b986e37, re-verified; one copy left in report_dynamic_steering.md:198.
+- Structure audit of 2026-10-27: reported to the user; waiting for the user's answers (briefs to gen-select and
+  bipo; docs/decisions.md line 33; housekeeping by the coordinator; a line-length rule).
 - mutmut cancelled (user, 2026-10-27): re-verification includes targeted manual mutations of the changed check
   (break it in a scratch worktree; its test must fail).
