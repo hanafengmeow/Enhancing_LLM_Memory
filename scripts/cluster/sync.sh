@@ -28,9 +28,10 @@ source "$PROJECT/scripts/cluster/env.sh"
 mkdir -p "$ELM_LOGS" "$ELM_JOBS"
 # --chdir is the snapshots' folder, not the clone: a job whose working folder is the clone would count as a job of
 # the old kind that runs the clone's code, and the sync would refuse itself (common/git/publish.py our_jobs).
-# the experiments first (each only commits), then CAA's sync (the one rebase and push); a failed step stops the rest (&&)
+# the experiments first (each only commits), then CAA's sync (the one rebase and push); a failed step stops the rest (&&).
+# shared_core and the experiment come from the clone's core/src and <name>/src (the environment need not install them).
 STEPS=""
-for e in $ELM_EXPERIMENTS; do STEPS+="python core/scripts/push_results.py --experiment $e --commit && "; done
+for e in $ELM_EXPERIMENTS; do STEPS+="PYTHONPATH=core/src:$e/src python core/scripts/push_results.py --experiment $e --commit && "; done
 CMD=(sbatch --partition="$ELM_CPU_PARTITION" --account="$ELM_ACCOUNT" --time=00:30:00 --cpus-per-task=2 --mem=8G --job-name=elm_sync
      --chdir="$ELM_JOBS" --output="$ELM_LOGS/sync_%j.log" --export="ALL,ELM_PROJECT=$PROJECT"
      --wrap "cd \"$PROJECT\" && source scripts/cluster/env.sh && ${STEPS}python scripts/cluster/push_results.py --sync")

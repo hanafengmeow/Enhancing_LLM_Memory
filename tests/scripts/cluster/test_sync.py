@@ -11,7 +11,7 @@ import subprocess
 from .conftest import EXP, EXP_STAGE
 
 CAA_SYNC = "python scripts/cluster/push_results.py --sync"
-EXP_COMMIT = f"python core/scripts/push_results.py --experiment {EXP} --commit"
+EXP_COMMIT = f"PYTHONPATH=core/src:{EXP}/src python core/scripts/push_results.py --experiment {EXP} --commit"
 
 
 def test_sync_sh_submits_the_python_publish_as_a_cpu_job(cluster):
@@ -39,9 +39,10 @@ def test_the_sync_job_commits_the_experiments_then_rebases_and_pushes_once(clust
     the laptop pushed meanwhile. The sync job's command commits the experiment's run, then CAA's sync commits CAA's
     run and rebases both onto the laptop's commit and pushes: GitHub has all three, the experiment's commit holds only
     the experiment's files, and the clone has nothing left to commit."""
-    for stage in ("scripts/fake/run.py", EXP_STAGE):
+    for stage, path in (("scripts/fake/run.py", ""), (EXP_STAGE, f"core/src:{EXP}/src")):
+        env = {k: v for k, v in cluster.env.items() if k not in ("ELM_COMMIT", "PYTHONPATH")}
         p = subprocess.run([str(cluster.store / "envs" / "elm" / "bin" / "python"), stage, "complete", "0"],
-                           cwd=cluster.clone, env={k: v for k, v in cluster.env.items() if k not in ("ELM_COMMIT", "PYTHONPATH")},
+                           cwd=cluster.clone, env={**env, **({"PYTHONPATH": path} if path else {})},
                            capture_output=True, text=True, timeout=120)
         assert p.returncode == 0, p.stdout + p.stderr
     laptop = cluster.push_from_laptop("docs/notes.md", "laptop\n", pull=False)

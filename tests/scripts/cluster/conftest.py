@@ -99,11 +99,12 @@ class FakeCluster:
     env: dict = field(default_factory=dict)
 
     def python_imports_elm_from(self, src: Path, first: bool = False) -> None:
-        """The environment's python ($ELM_STORE/envs/elm/bin/python): this interpreter with ``src`` and the clone's
-        core/src appended to PYTHONPATH, standing in for the editable installs (a PYTHONPATH set by job.sh comes
-        first, as it does on the cluster). ``first``: ``src`` goes before PYTHONPATH, an install that would shadow
-        the job's snapshot (a folder holding a copy of elm, or of shared_core)."""
-        q = shlex.quote(str(src)) + ":" + shlex.quote(str(self.clone / "core" / "src"))
+        """The environment's python ($ELM_STORE/envs/elm/bin/python): this interpreter with ``src`` appended to
+        PYTHONPATH, standing in for the editable install of elm (a PYTHONPATH set by job.sh comes first, as it does
+        on the cluster). shared_core and the experiments are not installed, as in the cluster's environment of
+        2026-10-14: a job and sync.sh put them on PYTHONPATH themselves. ``first``: ``src`` goes before PYTHONPATH,
+        an install that would shadow the job's snapshot (a folder holding a copy of elm, or of shared_core)."""
+        q = shlex.quote(str(src))
         path = f'PYTHONPATH={q}"${{PYTHONPATH:+:$PYTHONPATH}}" ' if first else f'PYTHONPATH="${{PYTHONPATH:+$PYTHONPATH:}}"{q} '
         executable(self.store / "envs" / "elm" / "bin" / "python",
                    f"#!/bin/sh\n{path}PYTHONDONTWRITEBYTECODE=1 exec {shlex.quote(sys.executable)} \"$@\"\n")

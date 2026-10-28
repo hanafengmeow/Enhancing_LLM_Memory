@@ -335,7 +335,8 @@ A GPU submission also queues a backup job that sends the complete runs to Huggin
 
    It submits `sbatch --partition=short --account=cs7980.202710 --time=00:30:00 --cpus-per-task=2 --mem=8G
    --job-name=elm_sync --chdir=$ELM_JOBS --output=$ELM_LOGS/sync_%j.log --wrap 'cd ~/Enhancing_LLM_Memory &&
-   source scripts/cluster/env.sh && python core/scripts/push_results.py --experiment <name> --commit && ... &&
+   source scripts/cluster/env.sh && PYTHONPATH=core/src:<name>/src python core/scripts/push_results.py --experiment
+   <name> --commit && ... &&
    python scripts/cluster/push_results.py --sync'`: first each registered experiment commits its own complete runs
    and its `offsite.csv` (no fetch, rebase or push), then CAA's sync commits every complete CAA run folder not
    committed yet, rebuilds `data/INDEX.md`, rebases every commit onto GitHub's `main` once and pushes once (so

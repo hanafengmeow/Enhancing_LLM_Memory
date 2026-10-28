@@ -28,7 +28,7 @@ def test_an_experiment_s_list_is_shared_core_s_code_paths(cluster):
     asked = subprocess.run([str(cluster.store / "envs" / "elm" / "bin" / "python"), "-c",
                             "from shared_core.common import provenance; print(' '.join(provenance.code_paths()))"],
                            cwd=cluster.clone, env={**{k: v for k, v in cluster.env.items() if k != "PYTHONPATH"},
-                                                   "CORE_EXPERIMENT": EXP},
+                                                   "CORE_EXPERIMENT": EXP, "PYTHONPATH": "core/src"},
                            capture_output=True, text=True, timeout=60)
     assert asked.returncode == 0, asked.stderr
     assert asked.stdout.strip() == experiment
