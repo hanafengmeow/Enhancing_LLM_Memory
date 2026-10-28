@@ -1,6 +1,7 @@
 """llm/generation.py: a left-padded batch equals the one-at-a-time runs (same token ids), the finish reason,
 the stop token and the token count are read from the stop ids, generate itself stops at the stop ids even
-when the generation config lacks <|im_end|>. Tiny random model, CPU. (The comparison of the first-token logits
+when the generation config lacks <|im_end|>, and decode_rows (the decoding tail an experiment's sampling shares)
+gives greedy decoding the answers it gave before it was split out. Tiny random model, CPU. (The comparison of the first-token logits
 with the teacher-forced ones needs the candidate log p, left out of the copy.)"""
 
 import pytest
@@ -9,7 +10,9 @@ torch = pytest.importorskip("torch", reason="optional: pip install torch")
 pytest.importorskip("transformers", reason="optional: pip install transformers")
 
 from shared_core.llm.batching import TURN_END_TOKEN, pad_token_id  # noqa: E402
-from shared_core.llm.generation import FINISH_REASONS, Generated, generate_batch, generate_greedy, split_at_stop, stop_token_ids  # noqa: E402
+from shared_core.llm.batching import pad_rows, token_ids  # noqa: E402
+from shared_core.llm.generation import (FINISH_REASONS, Generated, decode_rows, generate_batch, generate_greedy,  # noqa: E402
+                                        split_at_stop, stop_token_ids)
 
 HIDDEN = 32
 LAYER = 1
@@ -72,3 +75,30 @@ def test_generate_stops_at_im_end_even_when_the_generation_config_lacks_it(tiny_
         handle.remove()
     assert [(g.text, g.n_tokens, g.finish_reason, g.stop_token_id) for g in out] == [("", 0, "stop", im_end)] * len(prompts)
     assert len(passes) == 1                                   # one forward pass: generate stopped, not MAX_NEW of them
+
+
+def test_decode_rows_cuts_each_row_after_the_prompt_at_its_first_stop(tokenizer):
+    eos, pad = tokenizer.eos_token_id, pad_token_id(tokenizer)
+    gen = torch.tensor([[pad, 11, 12, 5, 6, eos, pad],                  # prompt width 3: left pad, two prompt tokens
+                        [10, 11, 12, 7, 8, 9, 13]])                     # no stop: cut by max_new_tokens
+    got = decode_rows(gen, 3, tokenizer, {eos})
+    assert [(g.token_ids, g.finish_reason, g.stop_token_id) for g in got] == [([5, 6], "stop", eos),
+                                                                            ([7, 8, 9, 13], "length", None)]
+    assert got[0].text == tokenizer.decode([5, 6], skip_special_tokens=True)
+
+
+def test_greedy_answers_are_the_ones_of_the_inline_tail_decode_rows_replaced(tiny_model, tokenizer, prompts):
+    """The loop _generate_rows held before decode_rows (2026-10-28), run on the same generate output, gives the same
+    text, tokens, finish reason and stop token for every answer."""
+    pad, stops = pad_token_id(tokenizer), stop_token_ids(tiny_model, tokenizer)
+    rows = [token_ids(tokenizer, p) for p in prompts]
+    input_ids, mask = pad_rows(rows, pad, "left", tiny_model.device)
+    gen = tiny_model.generate(input_ids=input_ids, attention_mask=mask, max_new_tokens=MAX_NEW, do_sample=False,
+                              temperature=None, top_p=None, top_k=None, pad_token_id=pad, eos_token_id=sorted(stops))
+    before = []
+    for ids in gen[:, input_ids.shape[1]:].tolist():
+        kept, why = split_at_stop(ids, stops)
+        before.append(Generated(tokenizer.decode(kept, skip_special_tokens=True), kept, why,
+                                ids[len(kept)] if why == "stop" else None))
+    assert generate_batch(tiny_model, tokenizer, prompts, MAX_NEW, batch_size=len(prompts)) == before
+

@@ -86,8 +86,15 @@ def _generate_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int,
             do_sample=False, temperature=None, top_p=None, top_k=None, pad_token_id=pad_id,
             eos_token_id=sorted(stops),
         )
+    return decode_rows(gen, input_ids.shape[1], tokenizer, stops)
+
+
+def decode_rows(gen: torch.Tensor, prompt_width: int, tokenizer, stops: set[int]) -> list[Generated]:
+    """The answers of one ``generate`` call: each row's tokens after the ``prompt_width`` columns of the padded
+    prompt, cut at its first stop id (``split_at_stop``) and decoded without special tokens; the stop token it wrote,
+    or None when cut by max_new_tokens. Shared by greedy decoding (``_generate_rows``) and an experiment's sampling."""
     out = []
-    for ids in gen[:, input_ids.shape[1]:].tolist():
+    for ids in gen[:, prompt_width:].tolist():
         kept, why = split_at_stop(ids, stops)
         out.append(Generated(tokenizer.decode(kept, skip_special_tokens=True), kept, why,
                              ids[len(kept)] if why == "stop" else None))
