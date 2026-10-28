@@ -12,8 +12,8 @@
   submitted by gpu-jobs.
 - Step 2 after review (2026-10-28, user "改"): same person by the prior matcher, rule A (group/people.py), shown text
   from an answer not cut (Q1), mean_logp in rankings/probability.py (F7), row schema of every step (common/rows.py);
-  sent to code-review.
+  sent to code-review (0a977f3..6dacb2d); self-review of the logic and an end-to-end group run on 60 real papers done.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
-  and the scoring. The Google Doc's Design Doc tab still has the old Step 2 wording (same person, shown text).
+  and the scoring. The Google Doc's Design Doc tab: Step 2 synced 2026-10-28 (b64b6e3); its Runs table lacks run 2.
