@@ -16,6 +16,10 @@ coordinator's shared notes folder). Each line: the instruction, then (date: sour
   the .gitignore line `*/data/**/.*.tmp`): approved by the user here (2026-10-28), done in 4826cc1.
 
 ## Process
+- Every code change is made in this session's own worktree, .claude/worktrees/core-builder (branch core-builder, cut
+  from origin/main), never in the shared main checkout: tests run there with the main checkout's .venv python;
+  `git commit -- <paths>`, `git fetch origin && git rebase origin/main`, `git push origin HEAD:main`; nothing of
+  this session's stays uncommitted in the main checkout (2026-10-28: user, via the coordinator).
 - Commit author Hana Feng, no Co-Authored-By trailer; push to origin; the commit range goes to the coordinator and to
   code-review, and this session fixes what code-review confirms (2026-10-28: coordinator; .claude/rules/working.md).
 - A copied test changed beyond the import moves, or cut, is named with its reason in the commit message
