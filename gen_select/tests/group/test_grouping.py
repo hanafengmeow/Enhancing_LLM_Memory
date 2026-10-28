@@ -35,6 +35,13 @@ def test_only_the_first_k_answers_count_and_a_missing_log_p_gives_null():
     assert [lst["samples"] for lst in g["lists"]] == [[0, 1]] and g["lists"][0]["mean_logp"] is None
 
 
+def test_a_paper_without_its_first_k_answers_is_refused():
+    with pytest.raises(ValueError):
+        group_paper(ROWS[:2], 3)                          # 2 answers, k 3
+    with pytest.raises(ValueError):
+        group_paper([ROWS[0], ROWS[2]], 2)                # sample index 1 missing
+
+
 def test_the_order_of_the_names_does_not_make_another_list():
     g = group_paper([_row(0, "G. Horowitz; V. Hubeny"), _row(1, "V. Hubeny; G. Horowitz")], 2)
     assert [lst["samples"] for lst in g["lists"]] == [[0, 1]]

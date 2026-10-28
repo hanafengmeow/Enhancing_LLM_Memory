@@ -32,8 +32,12 @@ SHOWN_JOIN = "; "
 
 
 def group_paper(rows: list[dict], k: int) -> dict:
-    """The groups of one paper's first ``k`` answers (``rows`` sorted by sample index, at least k of them)."""
+    """The groups of one paper's first ``k`` answers (``rows`` sorted by sample index): its sample indices 0..k-1,
+    every one of them, else ValueError (a paper with fewer answers, or a gap, is never grouped from fewer)."""
     rows = rows[:k]
+    if [row["sample_index"] for row in rows] != list(range(k)):
+        raise ValueError(f"paper {rows[0].get('paper_id') if rows else None}: sample indices "
+                         f"{[row['sample_index'] for row in rows]}, the first k = {k} must be 0..{k - 1}")
     named = [(row, answer_names(row["text"], row["finish_reason"])) for row in rows]
     no_names = [row["sample_index"] for row, names in named if not names]
     named = [(row, names) for row, names in named if names]
