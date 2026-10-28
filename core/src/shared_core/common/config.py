@@ -120,8 +120,8 @@ def experiment() -> str:
 
 
 def path(key: str) -> Path:
-    """A path from base.yaml -> paths (all of them are data: data/, prepared, external, the old team's repo),
-    resolved against ``data_root()``."""
+    """A path from base.yaml -> paths (the core's has one, ``data``: the experiment's data/), resolved against
+    ``data_root()``."""
     p = Path(load_config()["paths"][key])
     return p if p.is_absolute() else data_root() / p
 

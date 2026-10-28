@@ -9,7 +9,7 @@ import numpy as np
 
 
 def best_level(levels: list[float]) -> int | None:
-    """The best (lowest) match level of an answer's matched pairs as one of MATCH_LEVELS: 3.5 (the full given name
+    """The best (lowest) match level of an answer's matched pairs as one of 1-4: 3.5 (the full given name
     with its components swapped) counts as 4, as the strict match treats it (panel.STRICT_THRESHOLD); None without a pair."""
     return int(math.ceil(min(levels))) if levels else None
 

@@ -1,12 +1,9 @@
 """Probabilities read without generating: the letter probabilities of multiple-choice prompts (batched;
 ``letter_readout_batch`` also keeps each letter token's probability and the top next tokens, and refuses
-NaN or infinite values), and the per-token log-probability of candidate answers written after the open question (teacher
-forcing), with the prompt's key/value cache built once, unsteered, and shared by every candidate and
-every setting of a batch.
+NaN or infinite values).
 
-Tokens: a candidate is tokenised together with the prompt, and the prompt's own ids must come out
-unchanged (else the candidate is tokenised apart and ``fallback`` is set). In "S. Wu; J. Park" the ";"
-is its own token and belongs to the name before it; the space belongs to the name after it.
+(Copied from elm.llm.scoring lines 1-122; the per-token log-probability of candidate answers, teacher forcing, is
+left out.)
 """
 
 from __future__ import annotations
@@ -19,8 +16,6 @@ import torch
 
 from .batching import assistant_starts, pad_rows, pad_token_id, position_ids_of, token_ids
 from .hooks import Steer
-
-NAME_SEPARATOR = ";"
 
 
 # ── letter probabilities (multiple choice) ───────────────────────────────────
@@ -117,5 +112,3 @@ def letter_probs(model, tokenizer, prompt_text: str, letters) -> tuple[dict[str,
     """One prompt: ``(probs_dict, argmax_letter)`` (the filter stage's MC answer)."""
     return letter_probs_batch(model, tokenizer, [prompt_text], letters)[0]
 
-
-# ── candidate answers (teacher forcing) ──────────────────────────────────────

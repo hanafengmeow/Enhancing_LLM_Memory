@@ -79,8 +79,8 @@ def test_run_ref_and_resolve_run(tmp, monkeypatch):
 
 
 def test_a_job_writes_its_runs_into_the_data_root_without_an_index_and_names_files_from_it(tmp, monkeypatch):
-    monkeypatch.setenv(config.DATA_ROOT_ENV, str(tmp))                  # job.sh: the main clone; the code is elsewhere
-    data = tmp.resolve() / "data"
+    monkeypatch.setenv(config.DATA_ROOT_ENV, str(tmp / EXP))            # job.sh: <the main clone>/<experiment>
+    data = (tmp / EXP).resolve() / "data"
     run = runs.new_run_dir("filter", "m", "dataroot", "2026-10-16")
     assert run == data / "runs" / "filter" / "2026-10-16_m_dataroot" and runs.is_real_run(run)
     assert runs.run_ref(run) == "filter/2026-10-16_m_dataroot"
@@ -92,8 +92,20 @@ def test_a_job_writes_its_runs_into_the_data_root_without_an_index_and_names_fil
     copied = data / "inputs" / "papers.csv"
     copied.parent.mkdir(parents=True)
     copied.write_text("a\n", encoding="utf-8")
-    assert runs.file_entry(copied)["file"] == "data/inputs/papers.csv"                    # data: from the data root
-    assert runs.file_entry(config.CONFIG_DIR / "base.yaml")["file"] == "config/base.yaml"   # code: from ROOT (core/)
+    assert runs.file_entry(copied)["file"] == f"{EXP}/data/inputs/papers.csv"             # data: from the clone
+    assert runs.file_entry(config.CONFIG_DIR / "base.yaml")["file"] == "core/config/base.yaml"   # code: from REPO
+    assert runs.file_entry(config.ROOT / "data" / "inputs" / "papers_9108.csv")["file"] == "core/data/inputs/papers_9108.csv"
+
+
+def test_an_experiment_file_is_recorded_by_its_repository_path(tmp, monkeypatch):
+    """The form provenance.changes_outputs compares a changed file with (review of 2026-10-28, C1)."""
+    monkeypatch.setattr(runs, "REPO", tmp.resolve())
+    rel = f"{EXP}/config/experiments/select_small.yaml"
+    (tmp / rel).parent.mkdir(parents=True)
+    (tmp / rel).write_text("seed: 42\n", encoding="utf-8")
+    assert runs.experiment_entry(rel)["experiment"]["file"] == rel
+    assert runs.experiment_entry(tmp / rel)["experiment"]["file"] == rel
+    assert runs.experiment_entry(None) == {}
 
 
 def test_today_honours_the_run_date_of_a_chained_job(monkeypatch):

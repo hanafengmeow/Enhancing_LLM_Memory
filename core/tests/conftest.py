@@ -78,11 +78,9 @@ def core_data_root():
 @pytest.fixture(autouse=True)
 def registered_test_experiment(monkeypatch):
     """The test experiment counts as registered (experiments.txt lists only real folders)."""
-    from shared_core.common import config, provenance
+    from shared_core.common import config
     real = config.registered_experiments
-    both = lambda: {**real(), TEST_EXPERIMENT: "the core's tests"}  # noqa: E731
-    monkeypatch.setattr(config, "registered_experiments", both)
-    monkeypatch.setattr(provenance, "registered_experiments", both)
+    monkeypatch.setattr(config, "registered_experiments", lambda: {**real(), TEST_EXPERIMENT: "the core's tests"})
 
 
 @pytest.fixture(scope="session")

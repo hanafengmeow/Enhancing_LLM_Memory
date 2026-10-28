@@ -1,17 +1,17 @@
-"""What is backed up, target by target, and the packing of snapshots (docs/offsite_data.md).
+"""What of one experiment's data/ is backed up, target by target, and the packing of snapshots (docs/offsite_data.md).
 
-A target is a run folder (named by its run reference below data/runs/, e.g. ``gap/<run id>``) or one of the other
-parts of data/ that git holds (named by its path: ``data/prepared``, ``data/external``, ``data/splits/<name>``, and
-``data/_top`` for the files directly in data/, such as INDEX.md and offsite.csv). User, 2026-10-20: every run
-folder whole, and everything of data/ that is in git.
+A target is a run folder (named by its run reference below <experiment>/data/runs/, e.g. ``select/<run id>``) or one
+of the other parts of <experiment>/data/ that git holds (named by its repository path: ``<experiment>/data/inputs``,
+and ``<experiment>/data/_top`` for the files directly in <experiment>/data/, such as offsite.csv). Every path, in the
+manifest and on Hugging Face, is the repository path (<experiment>/data/...), so it never meets one of CAA's data/.
+User, 2026-10-20: every run folder whole, and everything of data/ that is in git.
 
 What never changes is backed up file by file, at its repository path: a complete run (run.json ``status: complete``),
-every file of it, in git or not; a split (frozen once a run used it, data.md); data/external (read only). What may
-change is backed up whole as one snapshot per backup: a run folder that is not complete (an unfinished steer run's
-shard, an old partial run), data/prepared (rebuilt only on purpose), the files directly in data/. Of the parts other
-than runs, only what git tracks is backed up (the unpacked co-author caches in data/prepared are git-ignored copies
-of the .tar.gz parts that are in git). A complete run whose not_in_git.txt names a file missing here is refused: this
-clone holds only part of it. Leftovers of a killed write (``.*.tmp``) and __pycache__ are never backed up.
+every file of it, in git or not; the copied inputs (copied once, never edited, data.md). What may change is backed up
+whole as one snapshot per backup: a run folder that is not complete, the files directly in <experiment>/data/. Of the
+parts other than runs, only what git tracks is backed up. A complete run whose not_in_git.txt names a file missing
+here is refused: this clone holds only part of it. Leftovers of a killed write (``.*.tmp``) and __pycache__ are
+never backed up.
 """
 
 from __future__ import annotations
@@ -115,8 +115,8 @@ def objects_of(ref: str) -> list[LocalObject]:
 
 
 def pack(files: tuple[Path, ...] | list[Path], out: Path) -> Path:
-    """The files as one .tar.gz whose members carry their repository paths (data/...), so ``unpack`` into the
-    project folder puts them back where they were."""
+    """The files as one .tar.gz whose members carry their repository paths (<experiment>/data/...), so ``unpack``
+    into the repository puts them back where they were."""
     out.parent.mkdir(parents=True, exist_ok=True)
     # gzip's header without a time or a name, and the members in sorted order: unchanged files pack to the same
     # bytes, so backing them up twice on one day is recognised by the sha256 (manifest.add).
@@ -128,7 +128,7 @@ def pack(files: tuple[Path, ...] | list[Path], out: Path) -> Path:
 
 
 def unpack(archive: Path, root: Path) -> tuple[list[str], list[str]]:
-    """Extract a snapshot into ``root`` (the project folder): ``(extracted, already there)``. A member whose file
+    """Extract a snapshot into ``root`` (the repository): ``(extracted, already there)``. A member whose file
     exists is never replaced; members outside <experiment>/data/, or links, are refused (tarfile's "data" filter)."""
     with tarfile.open(archive, "r:gz") as tar:
         members = tar.getmembers()

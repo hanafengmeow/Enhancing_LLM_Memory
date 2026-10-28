@@ -29,7 +29,7 @@ import os
 from pathlib import Path
 
 from . import claims
-from .config import ROOT, ConfigError, data_root, path, runs_dir
+from .config import REPO, ConfigError, data_root, path, runs_dir
 from .files import sha256_file, write_text_atomic
 from .provenance import ACCEPTED_FIELD, COMMIT_ENV, acceptance, environment_info, git_info, is_accepted, output_changes, segments_with
 
@@ -59,18 +59,20 @@ class RunClaimedError(RunConfigError):
 # ── names ────────────────────────────────────────────────────────────────────
 
 def file_entry(file: str | Path) -> dict:
-    """``{"file": path relative to the project, "sha256": ...}`` for run.json (data: to data_root(); code: to ROOT)."""
+    """``{"file": path relative to the repository, "sha256": ...}`` for run.json (<experiment>/data/inputs/x.csv; data:
+    to data_root().parent, the clone; code: to REPO, the job's snapshot), the same on the laptop and in a job."""
     file = Path(file)
-    base = next((b for b in (data_root(), ROOT) if b in file.resolve().parents), None)
+    base = next((b for b in (data_root().parent, REPO) if b in file.resolve().parents), None)
     return {"file": str(file.resolve().relative_to(base)) if base else str(file), "sha256": sha256_file(file)}
 
 
 def experiment_entry(experiment: str | Path | None) -> dict:
-    """``{"experiment": {"file", "sha256"}}`` for run.json when the run came from an experiment file, else {}."""
+    """``{"experiment": {"file", "sha256"}}`` for run.json when the run came from an experiment file, else {}; a
+    relative path is the repository's, the form provenance.changes_outputs compares with."""
     if not experiment:
         return {}
     p = Path(experiment)
-    return {"experiment": file_entry(p if p.is_absolute() or p.exists() else ROOT / p)}
+    return {"experiment": file_entry(p if p.is_absolute() else REPO / p)}
 
 
 def model_slug(model: str) -> str:
@@ -195,8 +197,8 @@ def check_settings(run_dir: str | Path, settings: dict, ignore=(), accept_code_c
 
 def check_code_commit(run_dir: str | Path, card: dict | None = None, accept: str | None = None) -> list[dict]:
     """Refuse (RunConfigError) to continue a run when a file that can change its rows (provenance ``output_changes``:
-    Python under src/ and scripts/ but not scripts/cluster/, base.yaml, models.yaml, the prompts, the run's experiment
-    file) differs between a commit its run.json records (``git_commit``, each segment's) and the current one; any other
+    Python under core/src/, <experiment>/src/ and <experiment>/scripts/, any file under core/config/ or
+    <experiment>/config/, the run's experiment file) differs between a commit its run.json records (``git_commit``, each segment's) and the current one; any other
     change is allowed, and so is one the card records as accepted (provenance.is_accepted). With ``accept`` (the user's
     reason, ``--accept-code-change``) such a change is returned as new acceptance entries (provenance.acceptance) for the
     caller to record instead; ``[]`` otherwise. A commit git cannot compare is refused (its files are unknown, so no

@@ -95,17 +95,19 @@ def _has_code(file: Path) -> bool:
 
 
 def _folders() -> list[tuple[str, tuple[str, ...], set[str]]]:
-    """(name, required parts, allowed entries) of the core (when it exists) and every registered experiment."""
-    core = [(CORE, CORE_REQUIRED, CORE_ALLOWED)] if (ROOT / CORE).is_dir() else []
-    return core + [(n, (*EXPERIMENT_REQUIRED, f"src/{n}/__init__.py"), EXPERIMENT_ALLOWED) for n in EXPERIMENTS]
+    """(name, required parts, allowed entries) of the core (always required) and every registered experiment."""
+    return [(CORE, CORE_REQUIRED, CORE_ALLOWED)] + [(n, (*EXPERIMENT_REQUIRED, f"src/{n}/__init__.py"), EXPERIMENT_ALLOWED) for n in EXPERIMENTS]
 
 
 # ── where folders are ────────────────────────────────────────────────────────
 
 def test_the_registry_exists_and_every_line_names_a_folder_and_a_reason():
     assert REGISTRY.exists(), f"{REGISTRY.name} is missing: the registry of experiment folders (structure.md section 6)"
-    bad = [f"{name!r}: {'not a lower_case package name' if not NAME.match(name) else 'no reason'}"
-           for name, reason in EXPERIMENTS.items() if not NAME.match(name) or not reason or name == CORE]
+    def why(name, reason):
+        if name == CORE:
+            return "the core, not an experiment: it is never listed"
+        return "not a lower_case package name" if not NAME.match(name) else "no reason" if not reason else None
+    bad = [f"{name!r}: {why(name, reason)}" for name, reason in EXPERIMENTS.items() if why(name, reason)]
     assert not bad, f"{REGISTRY.name}: " + "; ".join(bad)
 
 
@@ -119,7 +121,7 @@ def test_folders_have_their_required_parts_and_nothing_else():
     for name, required, allowed in _folders():
         folder = ROOT / name
         if not folder.is_dir():
-            bad.append(f"{name}/ is registered but missing")
+            bad.append(f"{name}/ is missing" if name == CORE else f"{name}/ is registered but missing")
             continue
         bad += [f"{name}/ lacks {p}" for p in required if not (folder / p).exists()]
         bad += [f"{name}/{p.name} is not one of {sorted(allowed)}" for p in _visible(folder) if p.name not in allowed]
@@ -175,7 +177,7 @@ def test_names_and_sizes():
 
 
 def test_modules_have_mirrored_test_files():
-    for name in ([CORE] if (ROOT / CORE).is_dir() else []) + list(EXPERIMENTS):
+    for name in [CORE, *EXPERIMENTS]:
         pkg = ROOT / name / "src" / (CORE_PACKAGE if name == CORE else name)
         for f in _py_files(pkg):
             rel = f.relative_to(pkg)
@@ -207,11 +209,12 @@ def test_every_copied_input_is_in_the_manifest_with_its_sha256():
 
 def test_imports_stay_on_their_side():
     """An experiment imports the core and itself; the core imports neither elm nor an experiment; neither imports the
-    root's tests package (whose helpers import elm: a copied test once did); src/elm, scripts/ (the shared launcher and
-    backup included: they act on paths) and tests/ import neither the core nor an experiment."""
+    root's tests package (whose helpers import elm: a copied test once did) nor src (``from src.elm...`` would run, a
+    namespace package); src/elm, scripts/ (the shared launcher and backup included: they act on paths) and tests/
+    import neither the core (also not as ``core.src.shared_core``) nor an experiment."""
     bad = []
     for name in EXPERIMENTS:
-        bad += _bad_imports([ROOT / name], {"elm", "tests", *EXPERIMENTS} - {name})
-    bad += _bad_imports([ROOT / CORE], {"elm", "tests", *EXPERIMENTS}) if (ROOT / CORE).is_dir() else []
-    bad += _bad_imports([ROOT / "src", ROOT / "scripts", ROOT / "tests"], {CORE_PACKAGE, *EXPERIMENTS})
+        bad += _bad_imports([ROOT / name], {"elm", "tests", "src", *EXPERIMENTS} - {name})
+    bad += _bad_imports([ROOT / CORE], {"elm", "tests", "src", *EXPERIMENTS})
+    bad += _bad_imports([ROOT / "src", ROOT / "scripts", ROOT / "tests"], {CORE_PACKAGE, CORE, *EXPERIMENTS})
     assert not bad, "\n".join(bad)

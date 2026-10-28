@@ -3,8 +3,9 @@
     git_info()          git_commit: the last commit that changed code (code_paths(): core/, experiments.txt and the
                         current experiment's folder, each without its data/), a laptop commit that is on GitHub;
                         results commits never count (a sync may rebase them, which changes their ids). code_warning:
-                        uncommitted changes to code_paths() (results change without changing how a run executes). In a cluster job also submitted_commit
-                        ($ELM_COMMIT, the code commit submit.sh pinned the job to)
+                        uncommitted changes to code_paths() (results change without changing how a run executes).
+                        In a cluster job also submitted_commit ($ELM_COMMIT, the code commit submit.sh pinned the job
+                        to). Without a named experiment (config.use_experiment) it raises ConfigError
     output_changes()    the files between two code commits that can change what a run writes (changes_outputs:
                         Python under core/src/, <experiment>/src/ and <experiment>/scripts/, any file under
                         core/config/ or <experiment>/config/, the run's own experiment file); runs.check_code_commit
@@ -32,21 +33,20 @@ import subprocess
 import sys
 from importlib import metadata
 
-from .config import REPO, ConfigError, experiment, registered_experiments
+from .config import REPO, ConfigError, experiment
 
 COMMIT_ENV = "ELM_COMMIT"       # set by scripts/cluster/submit.sh: the commit the job was submitted from
 SEGMENT_KEYS = ("git_commit", "submitted_commit", "torch_version", "transformers_version", "gpu")
-# What counts as code: the files that change how a run executes. Docs, notes, tests and data/ do not, so a HANDOFF
-# edit never blocks a run. scripts/cluster/env.sh holds the same list (ELM_CODE_PATHS) for job.sh and submit.sh.
+# What counts as code (code_paths): core/, the registry and the current experiment's folder, each without its data/,
+# so a results commit or a root doc (HANDOFF.md) never moves git_commit. scripts/cluster/env.sh's ELM_CODE_PATHS, for
+# job.sh and submit.sh, contains these paths (a superset, once it reads the registry: hand-over section 11).
 def code_paths() -> tuple[str, ...]:
-    """What counts as code for a run of the current experiment: the core and that folder, their data/ left out."""
+    """What counts as code for a run of the current experiment (config.experiment(), which use_experiment checked
+    against the registry): the core and that folder, their data/ left out."""
     name = experiment()
-    if name not in registered_experiments():
-        raise ConfigError(f"{name} is not in experiments.txt: its code version cannot be named")
     return ("core", ":(exclude)core/data", "experiments.txt", name, f":(exclude){name}/data")
-# Of those, what can change the rows a run writes (``changes_outputs``): besides the Python of the package and of
-# the stage scripts, the settings, the model list and the prompts. scripts/cluster/ only submits, checks and
-# publishes; READMEs, other experiment files and the install files leave the rows as they are.
+
+
 ACCEPTED_FIELD = "code_changes_accepted"     # run.json: the list of ``acceptance`` entries, appended per acceptance
 
 
@@ -61,12 +61,13 @@ def _git(*args: str) -> subprocess.CompletedProcess:
 def git_info() -> dict:
     """The code's commit, or null if the project is not a git repository (see the module docstring)."""
     submitted = {"submitted_commit": os.environ[COMMIT_ENV]} if os.environ.get(COMMIT_ENV) else {}
+    paths = code_paths()                 # outside the try: no named experiment is an error, not a git problem
     try:
         if not (REPO / ".git").exists():
             return {"git_commit": None, **submitted,
                     "code_warning": "the project is not a git repository: the code version is not recorded"}
-        commit = _git("log", "-1", "--format=%H", "--", *code_paths()).stdout.strip() or None
-        dirty = bool(_git("status", "--porcelain", "--untracked-files=no", "--", *code_paths()).stdout.strip())
+        commit = _git("log", "-1", "--format=%H", "--", *paths).stdout.strip() or None
+        dirty = bool(_git("status", "--porcelain", "--untracked-files=no", "--", *paths).stdout.strip())
         return {"git_commit": commit, **submitted,
                 "code_warning": DIRTY_WARNING if dirty else None}
     except Exception as e:  # noqa: BLE001 - git missing or broken: record it, do not fail the run

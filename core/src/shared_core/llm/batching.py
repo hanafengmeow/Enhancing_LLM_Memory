@@ -1,11 +1,10 @@
-"""Rows of token ids as one padded batch, so that every row equals its own single run, and the check of
-that on the real model.
+"""Rows of token ids as one padded batch, so that every row equals its own single run.
 
 Prompts are padded on the LEFT (the last prompt token stays at index -1, as ``generate`` wants);
 teacher-forced sequences on the RIGHT. Position ids come from the attention mask, so a padded row sees
 exactly the positions it would see alone ("content positions": 0, 1, 2, ... over its real tokens).
-The steering hook (hooks.py) keys on these positions, which is what makes a padded batch, a cached
-suffix pass and a single run steer the same tokens.
+The steering hook (hooks.py) keys on these positions, which is what makes a padded batch and a single run
+steer the same tokens.
 
 (Copied from elm.llm.batching lines 1-78; the speed test's checks are left out.)
 """

@@ -40,7 +40,7 @@ numbers are only the proof that the copy is exact (below); nothing of the CAA te
 | llm/loading.py, generation.py, hooks.py, chat.py | src/elm/llm/ | whole |
 | llm/batching.py | llm/batching.py lines 1-78 | the speed-test checks (lines 79-264) cut |
 | llm/scoring.py | llm/scoring.py lines 1-122 | the letter readout only; the candidate log p (gap) cut |
-| authorship/names.py, metrics/recall.py, panel.py, nonparametric.py, questions/open.py | src/elm/authorship/ | whole |
+| authorship/names.py, metrics/recall.py, panel.py, nonparametric.py, README.md (the metric definitions), questions/open.py | src/elm/authorship/ | whole (the metrics README's vendor path names shared_core/vendor/) |
 | authorship/questions/mc4.py | mc4.py | the no-title branch of shuffle_order cut |
 | authorship/papers.py | papers.py:67-82 | `load_papers(file)`: load_candidate_papers on the file given, no sampling |
 | vendor/ | src/elm/vendor/ | whole, never edited |

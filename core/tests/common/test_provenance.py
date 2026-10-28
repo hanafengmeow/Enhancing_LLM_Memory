@@ -80,14 +80,17 @@ def test_segment_keys_are_what_git_info_and_environment_info_give(monkeypatch):
 
 
 def test_the_code_paths_are_the_core_the_registry_and_the_experiment_without_their_data():
-    """The cluster's env.sh lists the same paths once gpu-jobs reads the registry there (hand-over section 11)."""
+    """The cluster's env.sh contains these paths (a superset) once gpu-jobs reads the registry there (hand-over
+    section 11)."""
     assert provenance.code_paths() == ("core", ":(exclude)core/data", "experiments.txt", EXP, f":(exclude){EXP}/data")
 
 
-def test_the_code_paths_refuse_an_unregistered_experiment(monkeypatch):
-    monkeypatch.setenv(config.EXPERIMENT_ENV, "not_registered")
-    with pytest.raises(config.ConfigError, match="not in experiments.txt"):
-        provenance.code_paths()
+def test_without_a_named_experiment_the_code_version_is_an_error_not_a_warning(monkeypatch):
+    """Review of 2026-10-28, C2: git_info's except used to turn it into git_commit None, which check_code_commit allows
+    outside a job."""
+    monkeypatch.delenv(config.EXPERIMENT_ENV)
+    with pytest.raises(config.ConfigError, match="use_experiment"):
+        provenance.git_info()
 
 
 MINE = f"{EXP}/config/experiments/select_small.yaml"
