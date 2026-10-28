@@ -27,6 +27,9 @@ Ask the model the same open question many times for every paper and keep every a
   top-k (only from the k most likely words) (user, 2026-10-28).
 - Batches: large mixed batches (128 rows), one seed per batch from the base seed and the batch's first row (paper id,
   sample index), the library's own sampler (user, 2026-10-28: option A, not the Gumbel-max per-sample seed). Another batch_size or paper order forms other batches and so draws other samples, and a redraw on another GPU type may differ (inferred, not run on a GPU).
+- One chain, not shards: the run is one job continued task after task (resumable by batch), never split into
+  shards, because shards would form other batches and so, with one seed per batch, draw other samples
+  (experiments.md; code review, 2026-10-28).
 - Baseline: one greedy answer per paper, run by this experiment's own code in the same run (no output of the
   steering experiment is used; user, 2026-10-27).
 - Recorded (the raw data of this experiment): one line per answer, 30 lines per paper: paper id, sample index, the
