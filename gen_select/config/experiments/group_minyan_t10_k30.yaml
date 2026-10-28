@@ -1,0 +1,9 @@
+# gen-select Step 2 on Minyan's answers (the converted sample run minyan-t10: T=1.0, no cut, 50 per paper; no log p,
+# so no probability rule): each paper's first 30 answers grouped and ranked (user, 2026-10-28: k = 20, 30, 50).
+description: Step 2 on Minyan's T=1.0 answers, first 30 of 50 per paper
+step: group
+model: qwen3-32b
+tag: minyan-t10-k30
+sample_run: sample/2026-10-28_qwen3-32b_minyan-t10
+k: 30
+rankings: [count_then_names, name_frequency]
