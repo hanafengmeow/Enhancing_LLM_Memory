@@ -17,3 +17,11 @@
 - .claude/rules/cluster.md still says "log in through the OOD shell, the user types the password": to be updated to
   `ssh explorer` through the add-rule skill.
 - A passphrase on the RC private key (the user's choice).
+
+## Notes for resubmission (2026-10-28)
+- 11439657 (unsharded, snapshot a29f557) and the shards 11450141/42/43/46 (snapshot d509a34) predate gen-select's
+  d41b5e4 (a row-schema check on write; rows unchanged, per gen-select). A resubmission from a newer snapshot resumes
+  with `--accept-code-change "d41b5e4: row schema check on write, rows unchanged"` (typed out: a job spec cannot carry it).
+- NCSA Delta: environment /projects/bjkt/hfeng6/envs/elm (= elm.lock.txt, checked), model hf_cache at 9216db57 (65.5 GB),
+  clone /u/hfeng6/Enhancing_LLM_Memory with a write deploy key; no smoke test on Delta (user, 2026-10-28): the first
+  real Delta job is the check. Next: trial jobs (arrays, afterok, the CPU partition), then platforms/delta.sh.
