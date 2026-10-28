@@ -78,3 +78,31 @@ def test_the_controls_curve_is_grey_and_the_text_readable_where_shown(tmp_dir, m
     assert legend[V] == plots.PALETTES["qualitative"][0]
     sizes = [t.get_fontsize() for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()]
     assert fig.get_figwidth() == plots.SLIDE_WIDTH and min(sizes) * plots.SLIDE_WIDTH / fig.get_figwidth() >= plots.MIN_FONT_PT
+
+
+def test_the_setting_is_named_in_words_from_its_steer_runs_grid(tmp_dir, monkeypatch):
+    """rules/figures.md (review of 2026-10-27, AC-6b): no setting id on a figure. With the steer run's grid.json here the
+    title and the legend name the setting from its fields; without it the id is kept and figures/README.md says so."""
+    import json
+
+    steer = tmp_dir / "steer_run"
+    steer.mkdir()
+    (steer / "grid.json").write_text(json.dumps([{"setting_id": V, "kind": "real", "method": "c1", "aggregation": "mean", "seed": 0,
+                                                    "layer": 4, "alpha": 0.1544, "position": "p1_and_generated", "sign": 1}]), encoding="utf-8")
+    words = "mean vector, layer 4, push 15.4% of the hidden-state norm"
+    assert figures.setting_words(str(steer), V) == (words, True)
+    assert figures.setting_words(str(tmp_dir / "nowhere"), V) == (V, False)
+    drawn = {}
+    monkeypatch.setattr(figures.plots, "save", lambda fig, path: drawn.setdefault("fig", fig))
+    run = tmp_dir / "run"
+    run.mkdir()
+    _intervals().assign(run=str(steer)).to_csv(run / BIN_INTERVALS_FILE, index=False)
+    figures.write_figures(run)
+    ax = drawn["fig"].axes[0]
+    texts = [ax.get_title(), *(t.get_text() for t in ax.get_legend().get_texts())]
+    assert words in ax.get_title() and words in texts and not any(V in t for t in texts)
+    other = tmp_dir / "other"
+    other.mkdir()
+    _intervals().to_csv(other / BIN_INTERVALS_FILE, index=False)                # run steer/x: no grid.json here
+    figures.write_figures(other)
+    assert f"Named by its id, the steer run's grid.json not being here: steer/x: {V}." in (other / "figures" / "README.md").read_text(encoding="utf-8")
