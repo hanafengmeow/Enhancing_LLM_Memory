@@ -30,6 +30,8 @@
 
 - 4826cc1: the ASK edits (.gitignore `*/data/**/.*.tmp`; CLAUDE.md core's vendor folder and the rules-table paths);
   revert check: with 86748cd's .gitignore the experiment's .tmp is not ignored, so test_files fails there.
+- 3265cb6: generation.decode_rows (the greedy decoding tail, public for gen-select's sampling; user, 2026-10-28);
+  greedy unchanged (tests; one-off 144/144 equal to elm); full pytest 1,437 passed, 0 skipped, 0 failed; sent to code-review.
 
 ## Open
 - Noticed, not changed (the spec's wording): staging.is_results counts any `<x>/data/...` path as results, e.g.
