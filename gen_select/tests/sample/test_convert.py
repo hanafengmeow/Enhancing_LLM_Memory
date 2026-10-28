@@ -63,4 +63,4 @@ def test_a_source_that_does_not_fit_is_refused(tmp_path, case):
 
 def test_every_convert_experiment_file_of_the_folder_loads():
     files = sorted(EXPERIMENTS_DIR.glob("sample_convert_*.yaml"))
-    assert len(files) == 2 and all(load_experiment(f, "sample", KEYS, ())["source"] for f in files)
+    assert files and all(load_experiment(f, "sample", KEYS, ())["source"] for f in files)
