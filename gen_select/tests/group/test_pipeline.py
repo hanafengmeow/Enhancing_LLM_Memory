@@ -10,6 +10,7 @@ from gen_select.group import pipeline
 from gen_select.group.results import iter_groups
 from gen_select.sample.results import SAMPLES_FILE
 from shared_core.common.config import ConfigError, runs_dir
+from shared_core.common.files import compress_jsonl, sha256_file
 from shared_core.common.runs import RunConfigError, UpstreamError, write_run_card
 
 TEXTS = ["Gary T. Horowitz; Veronika E. Hubeny", "G. Horowitz; V. Hubeny", "Gabor Kunstatter; James Louko"]
@@ -21,6 +22,7 @@ def _sample_run(name, model="qwen3-32b", n_papers=2):
     rows = [{"paper_id": p, "sample_index": j, "text": t, "finish_reason": "stop", "token_logp": [-1.0 - j], "end_logp": None}
             for p in ("p1", "p2") for j, t in enumerate(TEXTS)]
     (d / SAMPLES_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    compress_jsonl(d / SAMPLES_FILE)                                      # as the sample step leaves it
     write_run_card(d, status="complete", settings={"model": model, "n_samples": 3, "n_papers": n_papers})
     return f"sample/{name}"
 
@@ -40,7 +42,8 @@ def test_a_group_run_writes_every_rules_order(tmp_path):
     assert all(set(g["ranks"]) == {"count_then_names", "name_frequency", "probability"} for g in lines)
     assert lines[0]["ranks"]["count_then_names"][0] == 0                # the Horowitz list, written twice
     card = json.loads((run / "run.json").read_text(encoding="utf-8"))
-    assert {"people_rule", "list_rule", "tie_rule"} <= set(card["settings"]) and card["inputs"][0]["sha256"]
+    assert {"people_rule", "list_rule", "tie_rule"} <= set(card["settings"])
+    assert card["inputs"][0]["sha256"] == sha256_file(runs_dir("sample") / "ok" / (SAMPLES_FILE + ".gz"))
 
 
 @pytest.mark.parametrize("case, change, sample, error", [
