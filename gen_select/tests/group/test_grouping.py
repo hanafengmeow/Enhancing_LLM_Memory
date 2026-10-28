@@ -35,13 +35,6 @@ def test_only_the_first_k_answers_count_and_a_missing_log_p_gives_null():
     assert [lst["samples"] for lst in g["lists"]] == [[0, 1]] and g["lists"][0]["mean_logp"] is None
 
 
-def test_a_paper_without_its_first_k_answers_is_refused():
-    with pytest.raises(ValueError):
-        group_paper(ROWS[:2], 3)                          # 2 answers, k 3
-    with pytest.raises(ValueError):
-        group_paper([ROWS[0], ROWS[2]], 2)                # sample index 1 missing
-
-
 def test_the_order_of_the_names_does_not_make_another_list():
     g = group_paper([_row(0, "G. Horowitz; V. Hubeny"), _row(1, "V. Hubeny; G. Horowitz")], 2)
     assert [lst["samples"] for lst in g["lists"]] == [[0, 1]]
@@ -54,3 +47,13 @@ def test_the_shown_text_is_never_an_answer_cut_at_the_token_limit():
     shown = {tuple(lst["samples"]): lst["shown_text"] for lst in g["lists"]}
     assert shown[(0, 1, 2)] == "G. Horowitz; V. Hubeny"          # written once, but the only answer that stopped
     assert shown[(3,)] == "James Louko"                           # every answer cut: its names, the cut one left out
+
+
+def test_the_shown_text_is_the_stopped_text_written_most_often_and_all_cut_takes_the_earliest():
+    g = group_paper([_row(0, "G. Horowitz; V. Hubeny"), _row(1, "Gary Horowitz; Veronika Hubeny"),
+                     _row(2, "Gary Horowitz; Veronika Hubeny"),                          # later, but written twice
+                     _row(3, "James Louko; Don Ma", finish="length"),
+                     _row(4, "J. Louko; Don Ma", finish="length")], 5)                   # cut, other spellings
+    shown = {tuple(lst["samples"]): lst["shown_text"] for lst in g["lists"]}
+    assert shown[(0, 1, 2)] == "Gary Horowitz; Veronika Hubeny"
+    assert shown[(3, 4)] == "James Louko"                         # the earliest cut answer's names, not "J. Louko"

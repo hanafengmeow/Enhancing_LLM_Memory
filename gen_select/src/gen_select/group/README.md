@@ -33,16 +33,13 @@ Name frequency of a list: the mean, over its people, of the share of the k answe
 
 ## Writes
 
-`gen_select/data/runs/group/<date>_<model>_<tag>/`: `groups.jsonl` (one line per paper; fields in `results.FIELDS`:
-`paper_id`, `k`, `no_name_samples`, `lists`, `people`, `ranks`), `run.json`, `README.md`.
+`gen_select/data/runs/group/<date>_<model>_<tag>/`: `groups.jsonl` (one line per paper; fields in `results.py`),
+`run.json`, `README.md`.
 
 ## Columns
 
-`groups.jsonl`, one line per paper; the fields and their meanings are defined once, in `results.py` (`FIELDS`, and
-`LIST_FIELDS` / `PERSON_FIELDS` for the items of `lists` / `people`), and every run's README prints them. In short:
-`paper_id`, `k`, `no_name_samples`, `lists` (each: `list_id`, `people` as person numbers, `samples`, `n_answers`,
-`first_sample`, `shown_text`, `name_frequency`, `mean_logp`), `people` (each: `person`, `name` = its first spelling,
-`spellings`), `ranks` (`{rule: [list_id, ...]}`).
+`groups.jsonl`, one line per paper: the fields and their meanings are defined once, in `results.py` (`FIELDS`, and
+`LIST_FIELDS` / `PERSON_FIELDS` for the items of `lists` / `people`); every run's README prints them.
 
 `run.json` also records the rules (`people_rule`, `list_rule`, `tie_rule`) and the sha256 of the sample run's file read.
 

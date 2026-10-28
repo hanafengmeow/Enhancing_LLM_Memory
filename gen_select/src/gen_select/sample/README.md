@@ -38,20 +38,9 @@ are the shard's):
 
 ## Columns
 
-Defined once in `results.py` (`SAMPLE_COLUMNS`); the run's README lists them.
-
-| Column | Meaning |
-|---|---|
-| `paper_id` | the paper |
-| `sample_index` | which of the paper's `n_samples` answers (0 .. n_samples-1) |
-| `batch_index` | the batch that wrote the row (0, 1, ...) |
-| `batch_seed` | the seed set before that batch's generate |
-| `text` | the answer as the model wrote it, special tokens left out, cut at the first end token |
-| `finish_reason` | `stop` (the model ended the answer) or `length` (cut at `max_new_tokens`) |
-| `n_tokens` | the answer's tokens up to its end token |
-| `token_ids` | the answer's tokens, the end token left out |
-| `token_logp` | the log p of each token in `token_ids` under the model's own distribution (before the temperature and the top-p / top-k cut) |
-| `end_logp` | the same for the end token it stopped at; null when cut at `max_new_tokens` |
+Defined once in `results.py` (`SAMPLE_COLUMNS`: every column and its meaning, among them `token_logp` and
+`end_logp`, the log p under the model's own distribution); every run's README prints them, and every row written or
+read is checked against them (`../common/rows.py`).
 
 ## Resume
 

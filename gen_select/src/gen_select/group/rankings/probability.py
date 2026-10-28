@@ -16,10 +16,10 @@ NAME = "probability"
 
 def answer_logp(row: dict) -> float | None:
     """The mean log p per token of one answer, its end token included; None when the row has no log p."""
-    logp = row.get("token_logp")
+    logp = row["token_logp"]
     if logp is None:
         return None
-    every = list(logp) + ([row["end_logp"]] if row.get("end_logp") is not None else [])
+    every = list(logp) + ([row["end_logp"]] if row["end_logp"] is not None else [])
     return sum(every) / len(every) if every else None
 
 
@@ -31,6 +31,6 @@ def score(rows: list[dict]) -> float | None:
 
 
 def order_key(lst: dict) -> tuple:
-    if lst.get("mean_logp") is None:
+    if lst["mean_logp"] is None:
         raise ValueError("the probability rule needs the answers' log p (token_logp), which this sample run lacks")
     return (-lst["mean_logp"], lst["first_sample"])

@@ -56,10 +56,14 @@ def _matches(gt: tuple, other: tuple) -> bool:
     return found is not None and _level(found[0]) <= MAX_LEVEL
 
 
+def _same(fa: tuple, fb: tuple) -> bool:
+    """One person: the matcher matches the two parsed spellings either way round (neither is the truth)."""
+    return _matches(fa, fb) or _matches(fb, fa)
+
+
 def same_person(a: str, b: str) -> bool:
     """True when the matcher matches the spellings ``a`` and ``b`` at level 1-4, either way round."""
-    fa, fb = _forms(a), _forms(b)
-    return _matches(fa, fb) or _matches(fb, fa)
+    return _same(_forms(a), _forms(b))
 
 
 def assign_people(spellings: list[str]) -> list[int]:
@@ -69,7 +73,7 @@ def assign_people(spellings: list[str]) -> list[int]:
     out = []
     for s in spellings:
         forms = _forms(s)
-        person = next((i for i, f in enumerate(firsts) if _matches(f, forms) or _matches(forms, f)), None)
+        person = next((i for i, f in enumerate(firsts) if _same(f, forms)), None)
         if person is None:
             firsts.append(forms)
             person = len(firsts) - 1

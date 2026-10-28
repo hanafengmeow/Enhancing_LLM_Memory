@@ -25,9 +25,8 @@ shard's (../common/shards.py).
 
 ## Columns
 
-Defined once in `results.py` (`GREEDY_COLUMNS`): `paper_id`; `batch_index` (the batch that answered it); `text` (the
-answer as written, special tokens left out, cut at the first end token); `finish_reason` (`stop`, or `length` at
-`max_new_tokens`); `n_tokens`.
+Defined once in `results.py` (`GREEDY_COLUMNS`); every run's README prints them, and every row written or read is
+checked against them (`../common/rows.py`).
 
 ## How to run
 
