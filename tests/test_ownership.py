@@ -52,6 +52,7 @@ OWNED_ONCE = {
     r"^MARGIN_KEYS\s*=": {"authorship/metrics/margins.py"},
     r"^def candidate_texts\(": {"stages/gap/results.py"},                                  # the candidate texts
     r"^def papers_of\(": {"stages/split/results.py"},                                      # the paper selection
+    r"\bnat\w*\[L\]\s*/\s*typical\w*\[L\]": {"stages/vectors/results.py"},                  # natural / typical, steer's unit (relative_norms)
     r"^def (select_papers|papers_in_groups|iter_shard|load_split_sha256|names_per_candidate)\(": set(),   # retired copies
     r"^(PARTS)\s*=": {"stages/split/results.py"},
     r"^(SPLITS|N_FALSE_CANDIDATES|CI_LEVEL|DEFAULT_RULE|DEFAULT_KEEP|WMEAN_TAUS|MIN_EFFECTIVE_SHARE|N_TOP_BINS|"
