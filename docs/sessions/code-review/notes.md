@@ -33,6 +33,12 @@ plan on 2026-10-27. Each line: the instruction, then (date: source).
   fallback branches nobody needs. Never ask a writer for a defensive check beyond what code.md requires (refuse when
   a rule cannot be met; no silent fallback). (2026-10-27: user, via the coordinator)
 - Experiment-specific new code (e.g. gen-select's sampling, its n-option question) lives in that experiment's folder, not in core/; it moves to core/ only when a second experiment needs it. A review flags new code placed in core/ that only one experiment uses. (2026-10-28: user, via the coordinator; replaces the plan's "a change the core needs is made in core/ only")
+- Before raising a finding, read the authoring session's notes and the designdoc's decisions: a point the user
+  already decided is not a finding. Wrong (2026-10-28): GS-1/GN-3 asked gen_select to record the A100-vs-H200 / batch
+  difference of the baseline, although the user had said cross-card differences are not to be handled (user:
+  "之前不是说了不管跨卡问题吗" — earlier it was said not to deal with cross-card issues). Right: check
+  docs/sessions/<session>/notes.md and <name>/docs/designdoc.md first; at most mention a decided risk as context,
+  never as a fix. (2026-10-28: user)
 
 ## Where the review knowledge lives
 - The procedure and the checklist: .claude/skills/review-change/; the sources: docs/discussions/code_review/README.md;
