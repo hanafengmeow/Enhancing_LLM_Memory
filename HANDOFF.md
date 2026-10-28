@@ -1,9 +1,10 @@
-# Handoff (updated 2026-10-23, 00:15 EDT)
+# Handoff (updated 2026-10-28)
 
 The project's state: what exists, what was found, new ideas and tools, and what changed since the last update.
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-18
+- 2026-10-28: core/ (shared_core: src/elm's core copied for new methods; core/README.md), experiments.txt; 1,413 tests.
 - 2026-10-26 (results session): evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24 (the CAA test's statistics: known M
   +0.48, CI -0.58 to +1.52; rescued 49 = L1 10, L2 1, L4 38; lost 36); analysis/2026-10-26_qwen3-32b_steer-partial-full2_knr-both-L16
   (both tune runs as one look, 16 layers x 6 strengths, with HR2); rules/figures.md (ColorBrewer, the advisor's figure rules).
@@ -37,7 +38,6 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
   +1.52, p 0.44, evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24; tune +4.2), above all 21 controls but within noise; the tune gain did not replicate (experiment_design.md Changes).
 - The pilot is closed: split v2-pilot, vectors c_low / b / c_mid, steering pilots E1-E3 (no gain at 1x-32x on 40
   known tune papers). docs/discussions/analysis/README.md holds every result; every GPU job is in docs/runs/gpu_log.md.
-- 1,009 tests pass (2026-10-21).
 
 ## Findings worth keeping
 - Steering (analysis E5, docs/discussions/analysis/e5_steer_partial.md): only layer 24 (A100) shows the vectors

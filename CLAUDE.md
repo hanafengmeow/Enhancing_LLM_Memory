@@ -13,9 +13,10 @@ State: @HANDOFF.md | Design: @docs/experiment_design.md | Next steps: @docs/next
 - Never move, rename or delete project files without a plan the user approved.
 - Never install anything into the cluster home folder (~/.local), and never type the cluster password; see cluster.md.
 
-## Pipeline (same names in src/, scripts/, tests/ and data/)
+## Pipeline of version 3, CAA (same names in src/elm/stages/, scripts/, tests/ and data/)
 Step 0 prepare → Step 1 filter → label → split → Step 1.5 gap → Step 2 vectors → Step 3 steer → Step 4 evaluate;
 side stage: analysis (reads any finished run; not a step)
+New methods: core/ (package shared_core, a copy of src/elm's core) and one folder per experiment at the root, listed in experiments.txt (gen_select/; later bipo/, iti/), laid out by step, each importing shared_core only; src/elm is not changed for them (structure.md section 6).
 
 ## Rules by topic (.claude/rules/; each file loads by itself for the paths shown)
 | Before you…                                   | Read           | Loads by itself for                     |

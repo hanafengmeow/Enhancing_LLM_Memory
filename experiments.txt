@@ -1,0 +1,5 @@
+# The experiment folders at the repository root (.claude/rules/structure.md section 6), one line per folder:
+#   <folder name> <reason: what it is, who decided, date>
+# The folder name is also its package's name (<name>/src/<name>/). Read by tests/test_experiments.py,
+# scripts/cluster/env.sh and shared_core.common.config.registered_experiments. A line is added in the commit that
+# creates the folder, after the user's yes. core/ is not listed: it is the core, not an experiment.

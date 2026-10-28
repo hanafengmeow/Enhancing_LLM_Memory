@@ -1,0 +1,217 @@
+"""The core and the experiment folders (.claude/rules/structure.md section 6), checked on the repo itself: every new
+method's experiment is one folder at the repo root, registered in experiments.txt, laid out by step like src/elm; it
+imports the core (core/, package shared_core, a copy of src/elm's core) and itself, never src/elm; the core imports
+neither; src/elm, scripts/ and tests/ import neither.
+
+Fails on: a missing or malformed experiments.txt; a repo-root entry that is neither one of ROOT_ENTRIES nor the core nor a
+registered experiment; a folder
+without its required parts or with an entry outside its allowed ones; a package folder without an __init__.py
+docstring; in an experiment, a file directly in src/<package>/ other than __init__.py, a step folder without
+__init__.py / README.md / pipeline.py / results.py, a script that is not scripts/<step>/<verb>.py, a test outside
+tests/<step>/, an experiment file not named config/experiments/<step>_<what>.yaml; a numbered or forbidden name; a file
+over 1000 lines; a copied input missing from its manifest.csv, listed without its source, or with another sha256; an
+import across those lines.
+Warns on: a file over 300 lines, a folder over 10 files, a module of the core or an experiment without its mirrored
+test file.
+"""
+
+from __future__ import annotations
+
+import ast
+import csv
+import hashlib
+import re
+import warnings
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.real_data          # checks the project as it is (folders, code); writes nothing
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# The repo root's own entries (version 3, CAA, and the project files); hidden ones (.git, .venv, .claude, .env, the
+# caches) are not checked. A new top-level folder is an experiment: registered below, or the test fails.
+ROOT_ENTRIES = {"CLAUDE.md", "HANDOFF.md", "README.md", "SESSIONS.md", "config", "data", "docs", "experiments.txt",
+                "pyproject.toml", "requirements.txt", "requirements-gpu.txt", "scripts", "src", "tests"}
+CORE, CORE_PACKAGE = "core", "shared_core"  # the copied core (user, 2026-10-27): core/src/shared_core/
+# The one registry of experiment folders (also read by scripts/cluster/env.sh and shared_core.common.config): one line
+# per folder, "<name> <reason>", "#" comments; folder name = package name (<name>/src/<name>/). A line is added with the
+# user's approval in the commit that creates the folder.
+REGISTRY = ROOT / "experiments.txt"
+NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def _registry() -> dict[str, str]:
+    lines = REGISTRY.read_text(encoding="utf-8").splitlines() if REGISTRY.exists() else []
+    return dict(line.split("#", 1)[0].strip().partition(" ")[::2] for line in lines if line.split("#", 1)[0].strip())
+
+
+EXPERIMENTS = {name: reason.strip() for name, reason in _registry().items()}
+
+CORE_REQUIRED = ("README.md", "pyproject.toml", "config", "tests", f"src/{CORE_PACKAGE}/__init__.py")
+CORE_ALLOWED = {"README.md", "pyproject.toml", "config", "src", "tests", "scripts", "data"}
+EXPERIMENT_REQUIRED = ("README.md", "pyproject.toml", "docs/designdoc.md", "tests")     # + src/<name>/__init__.py
+EXPERIMENT_ALLOWED = {"README.md", "pyproject.toml", "docs", "src", "scripts", "tests", "config", "jobs", "data"}
+DATA_ALLOWED = {"inputs", "runs", "cache", "offsite.csv"}        # cache/: git-ignored claims and scratch files
+STEP_FILES = ("__init__.py", "README.md", "pipeline.py", "results.py")   # structure.md section 3, per step
+TEST_TOP_FILES = {"conftest.py"}
+MANIFEST = "manifest.csv"                  # <folder>/data/inputs/manifest.csv: file, source, sha256 of each copied input
+SOFT_LINES, HARD_LINES, SOFT_FILES = 300, 1000, 10                # as tests/test_architecture.py
+FORBIDDEN_NAMES = {"utils.py", "helpers.py", "misc.py", "common2.py"}
+NUMBERED = re.compile(r"(^\d)|(step\d)", re.IGNORECASE)
+
+
+class ExperimentLayoutWarning(UserWarning):
+    """A soft limit was passed or a mirrored test is missing: look at it, split or add the test."""
+
+
+def _visible(folder: Path) -> list[Path]:
+    return sorted(p for p in folder.iterdir() if not p.name.startswith(".") and p.name != "__pycache__") if folder.is_dir() else []
+
+
+def _py_files(*roots: Path) -> list[Path]:
+    return sorted(p for r in roots for p in r.rglob("*.py")
+                  if "__pycache__" not in p.parts and not any(part.startswith(".") for part in p.relative_to(r).parts))
+
+
+def _tops(file: Path) -> set[str]:
+    """The top-level packages a file's absolute imports name (a relative import stays inside its own package)."""
+    out = set()
+    for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            out |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            out.add(node.module.split(".")[0])
+    return out
+
+
+def _bad_imports(roots, refused: set[str]) -> list[str]:
+    return [f"{f.relative_to(ROOT)} imports {t}" for f in _py_files(*roots) for t in sorted(_tops(f) & refused)]
+
+
+def _has_code(file: Path) -> bool:
+    return any(isinstance(n, (ast.FunctionDef, ast.ClassDef)) for n in ast.parse(file.read_text(encoding="utf-8")).body)
+
+
+def _folders() -> list[tuple[str, tuple[str, ...], set[str]]]:
+    """(name, required parts, allowed entries) of the core (when it exists) and every registered experiment."""
+    core = [(CORE, CORE_REQUIRED, CORE_ALLOWED)] if (ROOT / CORE).is_dir() else []
+    return core + [(n, (*EXPERIMENT_REQUIRED, f"src/{n}/__init__.py"), EXPERIMENT_ALLOWED) for n in EXPERIMENTS]
+
+
+# ── where folders are ────────────────────────────────────────────────────────
+
+def test_the_registry_exists_and_every_line_names_a_folder_and_a_reason():
+    assert REGISTRY.exists(), f"{REGISTRY.name} is missing: the registry of experiment folders (structure.md section 6)"
+    bad = [f"{name!r}: {'not a lower_case package name' if not NAME.match(name) else 'no reason'}"
+           for name, reason in EXPERIMENTS.items() if not NAME.match(name) or not reason or name == CORE]
+    assert not bad, f"{REGISTRY.name}: " + "; ".join(bad)
+
+
+def test_root_holds_only_its_entries_the_core_and_the_registered_experiments():
+    unknown = sorted({p.name for p in _visible(ROOT)} - ROOT_ENTRIES - {CORE} - set(EXPERIMENTS))
+    assert not unknown, f"a new top-level folder is an experiment: register it in {REGISTRY.name} (user's approval): {unknown}"
+
+
+def test_folders_have_their_required_parts_and_nothing_else():
+    bad = []
+    for name, required, allowed in _folders():
+        folder = ROOT / name
+        if not folder.is_dir():
+            bad.append(f"{name}/ is registered but missing")
+            continue
+        bad += [f"{name}/ lacks {p}" for p in required if not (folder / p).exists()]
+        bad += [f"{name}/{p.name} is not one of {sorted(allowed)}" for p in _visible(folder) if p.name not in allowed]
+        bad += [f"{name}/data/{p.name} is not one of {sorted(DATA_ALLOWED)}" for p in _visible(folder / "data")
+                if p.name not in DATA_ALLOWED]
+        pkg = folder / "src" / (CORE_PACKAGE if name == CORE else name)
+        for d in [pkg, *(p for p in pkg.rglob("*") if p.is_dir() and p.name != "__pycache__")] if pkg.is_dir() else []:
+            init = d / "__init__.py"
+            if not init.exists() or not ast.get_docstring(ast.parse(init.read_text(encoding="utf-8"))):
+                bad.append(f"{d.relative_to(ROOT)}/ needs an __init__.py with a docstring (its one-line purpose)")
+    assert not bad, "\n".join(bad)
+
+
+def test_experiments_are_laid_out_by_step():
+    bad = []
+    for name in EXPERIMENTS:
+        pkg, folder = ROOT / name / "src" / name, ROOT / name
+        steps = {p.name for p in _visible(pkg) if p.is_dir()}
+        bad += [f"{p.relative_to(ROOT)}: only __init__.py lies directly in src/{name}/; code goes into a step folder"
+                for p in _visible(pkg) if p.is_file() and p.name != "__init__.py"]
+        for step in sorted(steps):
+            bad += [f"{name}/src/{name}/{step}/ lacks {f}" for f in STEP_FILES if not (pkg / step / f).exists()]
+        bad += [f"{p.relative_to(ROOT)}: a script is scripts/<step>/<verb>.py, <step> one of {sorted(steps)}"
+                for p in (folder / "scripts").rglob("*") if p.is_file() and "__pycache__" not in p.parts
+                and not (p.suffix == ".py" and len(p.relative_to(folder / "scripts").parts) == 2 and p.parent.name in steps)]
+        bad += [f"{p.relative_to(ROOT)}: a test is tests/<step>/test_<file>.py" for p in _py_files(folder / "tests")
+                if len(p.relative_to(folder / "tests").parts) == 1 and p.name not in TEST_TOP_FILES]
+        bad += [f"{p.relative_to(ROOT)}: an experiment file is config/experiments/<step>_<what>.yaml"
+                for p in _visible(folder / "config" / "experiments")
+                if p.suffix != ".yaml" or not any(p.name.startswith(s + "_") for s in steps)]
+    assert not bad, "\n".join(bad)
+
+
+def test_names_and_sizes():
+    bad, soft = [], []
+    for name, _, _ in _folders():
+        roots = [ROOT / name / part for part in ("src", "scripts", "tests") if (ROOT / name / part).is_dir()]
+        for root in roots:
+            for p in root.rglob("*"):
+                if "__pycache__" not in p.parts and (p.name in FORBIDDEN_NAMES or NUMBERED.search(p.name)):
+                    bad.append(f"{p.relative_to(ROOT)}: say what it does, no step numbers")
+            for d in [root, *(p for p in root.rglob("*") if p.is_dir() and "__pycache__" not in p.parts)]:
+                n = sum(1 for p in d.iterdir() if p.is_file() and p.suffix != ".pyc")
+                soft += [f"{d.relative_to(ROOT)}/: {n} files (soft limit {SOFT_FILES})"] if n > SOFT_FILES else []
+        for f in _py_files(*roots):
+            if "vendor" in f.relative_to(ROOT).parts:
+                continue                                   # the old team's code, copied and never split
+            n = len(f.read_text(encoding="utf-8").splitlines())
+            (bad if n > HARD_LINES else soft).extend([f"{f.relative_to(ROOT)}: {n} lines"] if n > SOFT_LINES else [])
+    for msg in soft:
+        warnings.warn(msg, ExperimentLayoutWarning)
+    assert not bad, "\n".join(bad)
+
+
+def test_modules_have_mirrored_test_files():
+    for name in ([CORE] if (ROOT / CORE).is_dir() else []) + list(EXPERIMENTS):
+        pkg = ROOT / name / "src" / (CORE_PACKAGE if name == CORE else name)
+        for f in _py_files(pkg):
+            rel = f.relative_to(pkg)
+            if (f.name == "__init__.py" and not _has_code(f)) or rel.parts[0] == "vendor":
+                continue
+            test = ROOT / name / "tests" / rel.parent / ("test_init.py" if f.name == "__init__.py" else f"test_{f.name}")
+            if not test.exists():
+                warnings.warn(f"missing test file {test.relative_to(ROOT)}", ExperimentLayoutWarning)
+
+
+# ── data and imports ─────────────────────────────────────────────────────────
+
+def test_every_copied_input_is_in_the_manifest_with_its_sha256():
+    """<folder>/data/inputs/manifest.csv (file, source, sha256) lists every copied file of inputs/: the repo path it
+    was copied from and the copy's sha256."""
+    bad = []
+    for name in (CORE, *EXPERIMENTS):
+        inputs = ROOT / name / "data" / "inputs"
+        files = {p.relative_to(inputs).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in inputs.rglob("*") if p.is_file() and p.name != MANIFEST} if inputs.is_dir() else {}
+        text = (inputs / MANIFEST).read_text(encoding="utf-8") if (inputs / MANIFEST).exists() else ""
+        rows = list(csv.DictReader(text.splitlines()))
+        listed = {r["file"]: r["sha256"] for r in rows if r.get("source")}
+        bad += [f"{name}/data/inputs/{f}: not in {MANIFEST} with its source and this sha256" for f in sorted(files)
+                if listed.get(f) != files[f]]
+        bad += [f"{name}/data/inputs/{MANIFEST} lists {f}, which is missing" for f in sorted(set(listed) - set(files))]
+    assert not bad, "\n".join(bad)
+
+
+def test_imports_stay_on_their_side():
+    """An experiment imports the core and itself; the core imports neither elm nor an experiment; neither imports the
+    root's tests package (whose helpers import elm: a copied test once did); src/elm, scripts/ (the shared launcher and
+    backup included: they act on paths) and tests/ import neither the core nor an experiment."""
+    bad = []
+    for name in EXPERIMENTS:
+        bad += _bad_imports([ROOT / name], {"elm", "tests", *EXPERIMENTS} - {name})
+    bad += _bad_imports([ROOT / CORE], {"elm", "tests", *EXPERIMENTS}) if (ROOT / CORE).is_dir() else []
+    bad += _bad_imports([ROOT / "src", ROOT / "scripts", ROOT / "tests"], {CORE_PACKAGE, *EXPERIMENTS})
+    assert not bad, "\n".join(bad)

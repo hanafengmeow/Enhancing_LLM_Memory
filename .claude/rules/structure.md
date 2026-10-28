@@ -4,11 +4,16 @@ paths:
   - "scripts/**"
   - "tests/**"
   - "config/**"
+  - "core/**"
+  - "*/src/**"
+  - "*/scripts/**"
+  - "*/tests/**"
+  - "*/config/**"
 ---
 # Where new things go
 
 ## 1. Find the home first
-Ask "what is it?", then use this table. If nothing fits, stop and ask the user; never invent a new top-level folder.
+Ask "what is it?", then use this table. If nothing fits, stop and ask the user; never invent a new top-level folder (the two kinds of top-level folder are the core and a method's experiment: section 6).
 
 | New thing | Home | Example |
 |---|---|---|
@@ -21,7 +26,9 @@ Ask "what is it?", then use this table. If nothing fits, stop and ask the user; 
 | Talks to an outside data service (Semantic Scholar, any API) | src/elm/stages/<stage>/fetch/<service>.py, in the stage that uses the data | coauthors_s2.py → stages/prepare/fetch/ (2026-10-14: the fetchers sat among the wrong-option methods in distractors/) |
 | Logic used by one stage only | src/elm/stages/<stage>/ | |
 | A new pipeline stage | src/elm/stages/<name>/ + scripts/<name>/ + tests/stages/<name>/ (use the new-stage skill) | |
-| A way to build a steering vector | src/elm/stages/vectors/methods/<method>.py + one registry line | BiPO → methods/bipo.py |
+| A new contrast for CAA's vectors (version 3) | src/elm/stages/vectors/methods/<method>.py + one registry line | the open-answer contrast → methods/open_answer.py |
+| A new method's experiment (gen-select, BiPO, ITI) | <name>/ at the repo root, one line in experiments.txt (section 6) | BiPO → bipo/ |
+| Code several experiments need (model, scoring, run records, push and backup, statistics) | core/src/shared_core/ (section 6) | a sampling generator → shared_core/llm/generation.py |
 | Comparing several runs of one stage | src/elm/stages/<stage>/compare.py; its output is a run of that stage | |
 | A figure | drawn by the stage's figures.py from the run's own csv into that run's figures/ (never inside report.py; shared plumbing in common/plots.py; `scripts/figures.py <run>` redraws; user, 2026-10-22) | the layer curves of an E5 run → stages/analysis/figures.py |
 | A command-line entry | scripts/<stage>/<verb>.py | scripts/steer/run.py |
@@ -29,7 +36,7 @@ Ask "what is it?", then use this table. If nothing fits, stop and ask the user; 
 | One experiment's settings | config/experiments/<stage>_<what>.yaml | config/experiments/steer_first_look.yaml |
 | A model | one entry in config/models.yaml | |
 | A prompt text | config/prompts/, one file per question type | |
-| Results | written by code only, under data/ (see data.md) | |
+| Results | written by code only: CAA's under data/, an experiment's under <name>/data/runs/ (see data.md) | |
 
 ## 2. File or folder?
 - Same job as an existing file → add it to that file. A new job → a new file.
@@ -49,3 +56,11 @@ Every src/elm/stages/<stage>/ has README.md, pipeline.py and results.py; report.
 - Give it a one-line purpose: the docstring of its __init__.py (code) or a README.md (other folders).
 - Add it to the folder map in README.md and add the matching tests/ folder.
 - A new top-level folder under src/elm/ needs the user's approval and an entry in the architecture test's allow-list.
+
+## 6. The core and the method experiments (folders at the root)
+- src/elm is version 3 (CAA) and stays as it is: no new method's code goes there, no experiment imports it, and its push and backup serve the root's data/ only. (2026-10-27/28: user)
+- core/ (package shared_core) is the one-time copy of src/elm's core that every experiment uses: model loading and generation, the scoring (the vendored splitter and matcher, the metric panel, names), the question types, the letter readout, the prompts, the run records, the push and the Hugging Face backup of an experiment's data/, the random control directions and the paired author-block tests; the last two so that every method's test uses the same 20 random directions and the same interval method as CAA's test. Layout: README.md (what was copied from which elm file, what was left out, the copy check), pyproject.toml, config/ (base.yaml, models.yaml, prompts/), src/shared_core/ (common/, llm/, authorship/, vendor/, stats/; every folder an __init__.py with its purpose), scripts/ (push_results.py, backup.py, fetch.py: what the shared launcher calls), tests/ (CAA's tests of the copied modules, copied, mirroring src/shared_core), data/inputs/. It imports nothing from elm or an experiment. (2026-10-27/28: user)
+- Every new method's experiment is one folder at the root, <name>/ (lower_case, also its package's name), laid out by step like src/elm: README.md; pyproject.toml; docs/designdoc.md (its design and change log); src/<name>/ holding only __init__.py and one sub-folder per step, each with __init__.py, README.md, pipeline.py, results.py (section 3); scripts/<step>/<verb>.py; tests/<step>/test_<file>.py mirroring src, and tests/conftest.py, which checks that `import <name>` comes from <name>/src/<name>/ (from the repo root an uninstalled package would be the folder itself, an empty namespace package); config/experiments/<step>_<what>.yaml; jobs/ (its job specs); data/inputs/ and data/runs/ (data.md). Nothing else, no flat pile of files; the limits of section 2 apply. Example: gen_select/src/gen_select/select/pipeline.py, scripts/select/run.py, tests/select/test_pipeline.py, config/experiments/select_small.yaml. Checked by tests/test_experiments.py. (2026-10-28: user)
+- A new experiment folder gets its line in experiments.txt (the one registry: "<name> <reason>", read by tests/test_experiments.py, scripts/cluster/env.sh and shared_core) in the commit that creates it, after the user's yes. Wrong: bipo/ created first, its line added later. Right: "bipo/: OK?", then the folder and its line in one commit. (2026-10-28: user)
+- A change the core needs (a sampling generator, an n-option question) is made in core/ only; src/elm's original stays as it was. Wrong: top-p sampling added to elm/llm/generation.py for gen-select. Right: shared_core/llm/generation.py gets generate_sampled; CAA's greedy path is untouched. (2026-10-27: user)
+- An experiment imports shared_core and itself only; src/elm, scripts/ and tests/ import neither shared_core nor an experiment; the shared launcher (scripts/cluster/) calls core/scripts/*.py as commands and never imports them. (2026-10-28: user)

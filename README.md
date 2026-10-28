@@ -35,6 +35,7 @@ The shared scores (M, H, U, HR2, perfect, ...) are defined in [src/elm/authorshi
 ```
 Enhancing_LLM_Memory/
 ├── config/                  settings: base.yaml (one section per stage), models.yaml, prompts/, experiments/
+├── core/                    the core every new method's experiment imports (package shared_core): a 2026-10-28 copy of src/elm's model, scoring, prompts, run records, push and backup, and statistics; src/elm is not changed (core/README.md)
 ├── data/                    everything the code writes and reads (see data/README.md)
 │   ├── external/            the old team's release files (read only)
 │   ├── prepared/            Step 0 output: papers and MC questions; its collaborators_cache/ (Semantic Scholar fetch of 2026-10-05, 279 files) and coauthors_cache/ are raw data, not caches
@@ -68,6 +69,7 @@ cd Enhancing_LLM_Memory
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m pip install -e . --no-deps           # the package elm, from src/
+.venv/bin/python -m pip install -e core --no-deps          # and one line per experiment folder
 ```
 
 ### Step 0 -- prepare (laptop; already done)
@@ -176,7 +178,7 @@ and run the model code on a tiny random model on the CPU. No test needs a GPU or
 - **Splits are made only by `scripts/split/make.py`** and frozen once a run used them.
 - **`data/external/` and `src/elm/vendor/` are never edited; the old repo is never written to.**
 - **Settings live in `config/`** (`base.yaml`, `models.yaml`, `experiments/`), not in the code. Same seed everywhere (`seed: 42`).
-- Where new files go, and the code rules, are checked by `tests/test_architecture.py`.
+- Where new files go, and the code rules, are checked by `tests/test_architecture.py`; the core and the experiment folders (structure.md 6; their registry is experiments.txt) by `tests/test_experiments.py`.
 
 ## Things worth knowing
 

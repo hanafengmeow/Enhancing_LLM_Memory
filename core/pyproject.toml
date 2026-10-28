@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shared_core"
+version = "0.1.0"
+description = "The core every experiment folder imports: a copy of src/elm's model, scoring and run-record code (2026-10-27)"
+requires-python = ">=3.11"
+# Install: .venv/bin/python -m pip install -e core --no-deps (the versions: requirements.txt, scripts/cluster/elm.lock.txt)
+dependencies = ["numpy", "pandas", "pyyaml", "nameparser", "Unidecode"]
+
+[project.optional-dependencies]
+gpu = ["torch", "transformers>=4.56", "accelerate>=0.34", "jinja2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+shared_core = ["**/*.md", "vendor/LICENSE.dreaming-up-authors"]

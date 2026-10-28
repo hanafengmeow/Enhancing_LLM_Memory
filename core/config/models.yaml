@@ -1,0 +1,25 @@
+# One entry per model. The key (e.g. qwen3-32b) is the model's name in this project.
+#   hf_id          Hugging Face id of the original weights (local runs: cluster, Colab)
+#   openrouter_id  id of the hosted model on OpenRouter (null: not hosted, or not checked)
+#   thinking       Qwen3 thinking mode; always off, like the old team's open-model runs
+# The OpenRouter ids of the 8B, 14B and 32B models were checked against OpenRouter's model list on 2026-10-02.
+
+qwen3-32b:
+  hf_id: Qwen/Qwen3-32B
+  openrouter_id: qwen/qwen3-32b
+  thinking: false
+
+qwen3-14b:
+  hf_id: Qwen/Qwen3-14B
+  openrouter_id: qwen/qwen3-14b
+  thinking: false
+
+qwen3-8b:
+  hf_id: Qwen/Qwen3-8B
+  openrouter_id: qwen/qwen3-8b
+  thinking: false
+
+qwen3-0.6b:                        # the unit tests' name for their tiny model; not kept on the cluster (smoke tests use qwen3-32b)
+  hf_id: Qwen/Qwen3-0.6B
+  openrouter_id: null
+  thinking: false

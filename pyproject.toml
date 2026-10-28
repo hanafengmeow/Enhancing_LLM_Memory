@@ -25,6 +25,6 @@ where = ["src"]
 elm = ["**/*.md", "vendor/LICENSE.dreaming-up-authors"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "*/tests"]   # and core/'s and each experiment folder's tests (structure.md 6)
 # Test files mirror src/elm, so several share a name (test_pipeline.py): import them by path.
 addopts = "--import-mode=importlib"

@@ -26,6 +26,8 @@ tests/**/.tmp_*/
 # its own raw responses in <run folder>/raw.tar.gz, which IS committed (the largest so
 # far is 12 MB; ignore a run's archive here by hand if one ever grows past 50 MB).
 data/cache/
+# The same for core/ and every experiment folder (their run claims and scratch files; structure.md section 6)
+*/data/cache/
 
 # Log of the background Semantic Scholar fetch (scripts/prepare/fetch_collaborators.py)
 data/prepared/collaborators_fetch.log
