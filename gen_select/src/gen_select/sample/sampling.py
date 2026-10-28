@@ -29,6 +29,7 @@ from shared_core.llm.generation import Generated, decode_rows, stop_token_ids
 from transformers import LogitsProcessor, LogitsProcessorList
 
 TOP_P_OFF, TOP_K_OFF = 1.0, 0          # the values with which transformers adds no top-p / top-k cut
+LOGP_DIGITS = 7                        # significant digits a log p is written with: float32's precision, nothing lost
 SEED_BITS = 63                         # torch.manual_seed takes a non-negative 64-bit integer
 SEED_RULE = ("torch.manual_seed(int.from_bytes(sha256('<seed>:<paper_id>:<sample_index>' of the batch's first row)[:8]) "
              ">> 1) right before each batch's generate; batches of batch_size rows in paper order, each paper's "
@@ -116,6 +117,12 @@ def generate_sampled(model, tokenizer, prompts: list[str], *, seed: int, max_new
     out = []
     for answer, row in zip(decode_rows(gen, width, tokenizer, stops), logp):
         n = answer.n_tokens
-        out.append(SampledAnswer(answer, [float(x) for x in row[:n]],
-                                 float(row[n]) if answer.finish_reason == "stop" and n < len(row) else None))
+        out.append(SampledAnswer(answer, [_short(x) for x in row[:n]],
+                                 _short(row[n]) if answer.finish_reason == "stop" and n < len(row) else None))
     return out
+
+
+def _short(x: float) -> float:
+    """A float32 log p written with LOGP_DIGITS significant digits (its own precision): the full double repr of a
+    float32 adds about 10 meaningless digits per token, which made the sampled file about 50% larger (estimate)."""
+    return float(f"{x:.{LOGP_DIGITS}g}")
