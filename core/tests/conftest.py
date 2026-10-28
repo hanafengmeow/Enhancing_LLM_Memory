@@ -1,6 +1,7 @@
 """Shared test setup of the core (copied from tests/conftest.py: the tokenizer, the tiny random Qwen3 model, tmp_dir,
 three real papers), with the core's own throwaway data root: $CORE_DATA_ROOT and $CORE_EXPERIMENT point at
-core/tests/.tmp_data_*/<experiment>/ for the whole session, so no test writes under an experiment's real data/."""
+core/tests/.tmp_data_*/<experiment>/ during each core test (and only then), so no test writes under an experiment's
+real data/."""
 
 import os
 import tempfile
@@ -59,20 +60,24 @@ def tmp_dir(request):
         yield Path(d)
 
 
-@pytest.fixture(scope="session", autouse=True)
-def core_data_root():
-    """$CORE_DATA_ROOT = core/tests/.tmp_data_*/<TEST_EXPERIMENT>, $CORE_EXPERIMENT = TEST_EXPERIMENT."""
-    from shared_core.common.config import DATA_ROOT_ENV, EXPERIMENT_ENV
-    before = {k: os.environ.get(k) for k in (DATA_ROOT_ENV, EXPERIMENT_ENV)}
+@pytest.fixture(scope="session")
+def core_tmp_root():
+    """The session's throwaway data root, core/tests/.tmp_data_*/<TEST_EXPERIMENT>, with its data/runs/."""
     with tempfile.TemporaryDirectory(dir=CORE / "tests", prefix=".tmp_data_") as d:
         root = Path(d).resolve() / TEST_EXPERIMENT
         (root / "data" / "runs").mkdir(parents=True)
-        os.environ[DATA_ROOT_ENV], os.environ[EXPERIMENT_ENV] = str(root), TEST_EXPERIMENT
-        try:
-            yield root
-        finally:
-            for k, v in before.items():
-                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        yield root
+
+
+@pytest.fixture(autouse=True)
+def core_data_root(core_tmp_root, monkeypatch):
+    """$CORE_DATA_ROOT = the throwaway root and $CORE_EXPERIMENT = TEST_EXPERIMENT for each core test only (monkeypatch
+    restores both after it), so no later test of the session, nor its subprocesses, inherits them: a push_results run
+    under a leaked root would act on the checkout the tests run from (review of 2026-10-28)."""
+    from shared_core.common.config import DATA_ROOT_ENV, EXPERIMENT_ENV
+    monkeypatch.setenv(DATA_ROOT_ENV, str(core_tmp_root))
+    monkeypatch.setenv(EXPERIMENT_ENV, TEST_EXPERIMENT)
+    return core_tmp_root
 
 
 @pytest.fixture(autouse=True)
