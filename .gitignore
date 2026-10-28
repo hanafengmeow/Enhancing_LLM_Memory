@@ -50,6 +50,8 @@ data/runs/vectors/**/states_tune.pt
 # write left by a killed process (common/files.write_text_atomic)
 slurm-*.out
 data/**/.*.tmp
+# The same under core/ and every experiment folder (<name>/data/: structure.md section 6)
+*/data/**/.*.tmp
 
 # Worktrees of isolated agents (throwaway copies of the repo)
 .claude/worktrees/

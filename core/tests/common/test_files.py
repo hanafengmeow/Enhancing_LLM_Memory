@@ -93,8 +93,10 @@ def test_a_killed_atomic_write_leaves_a_hidden_file_of_its_host_and_pid_that_git
     repo = Path(__file__).resolve().parents[3]
     ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "--no-index", f"data/runs/filter/x/{left[1]}"])
     assert ignored.returncode == 0                       # the data/**/.*.tmp rule keeps the leftover out of every commit
-    # Not yet under an experiment's <name>/data/: that needs the .gitignore line */data/**/.*.tmp, which waits for the
-    # user's yes (core-builder, 2026-10-28); until then a torn .tmp in an experiment's run folder is not ignored.
+    for folder in ("core_test_experiment", "core"):      # ... and */data/**/.*.tmp under an experiment's and core's data/
+        ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "--no-index",
+                                  f"{folder}/data/runs/select/x/{left[1]}"])
+        assert ignored.returncode == 0, folder
 
 
 def test_write_text_atomic_replaces_the_file_through_a_temporary_one(tmp_dir):

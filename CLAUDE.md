@@ -9,7 +9,7 @@ State: @HANDOFF.md | Design: @docs/experiment_design.md | Next steps: @docs/next
 - Never write under ../dataset/ (the old team's repo). Read only.
 - Never read, print or copy .env.
 - Never make a paid API call unless the user asked for that run in this conversation.
-- Never change data/external/, src/elm/vendor/, a finished run, or a split a run has used.
+- Never change data/external/, src/elm/vendor/, core/src/shared_core/vendor/, a finished run, or a split a run has used.
 - Never move, rename or delete project files without a plan the user approved.
 - Never install anything into the cluster home folder (~/.local), and never type the cluster password; see cluster.md.
 
@@ -21,9 +21,9 @@ New methods: core/ (package shared_core, a copy of src/elm's core) and one folde
 ## Rules by topic (.claude/rules/; each file loads by itself for the paths shown)
 | Before you…                                   | Read           | Loads by itself for                     |
 |-----------------------------------------------|----------------|-----------------------------------------|
-| create a file or folder                       | structure.md   | src/ scripts/ tests/ config/            |
-| write or change code                          | code.md        | src/ scripts/ tests/                    |
-| read or write results, runs, splits           | data.md        | data/                                   |
+| create a file or folder                       | structure.md   | src/ scripts/ tests/ config/ (and core/, each experiment's) |
+| write or change code                          | code.md        | src/ scripts/ tests/ (and core/, each experiment's) |
+| read or write results, runs, splits           | data.md        | data/ (and core/, each experiment's) |
 | plan or run an experiment (GPU, API)          | experiments.md | config/ scripts/cluster/                |
 | use the Explorer cluster                      | cluster.md     | scripts/cluster/ docs/cluster_explorer.md |
 | draw a figure (run, doc or slide)             | figures.md     | */figures.py common/plots.py scripts/figures.py |
