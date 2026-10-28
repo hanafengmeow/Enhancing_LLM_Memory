@@ -16,3 +16,4 @@ Procedure: the meeting-report skill; figures: .claude/rules/figures.md. Each lin
 - Every result page shows true authors named and HR2 (the prior work's main measure); the test page by citation bin comes right after the tune curves, with a tune-vs-test statistics table (2026-10-26: user).
 - In example tables the names that count as right are highlighted (2026-10-26: user).
 - A "next steps" page goes: what we found → the ways to improve that follow → the literature (paper names, method, result); an experiments page goes: what we ran → results → what it implies, with each method (ITI, BiPO) explained in one line (2026-10-26: user).
+- No edits under src/elm/stages/steer/ or src/elm/stages/vectors/: caa-next owns them; a figure that needs something there asks caa-next (2026-10-27: the coordinator, for the user).
