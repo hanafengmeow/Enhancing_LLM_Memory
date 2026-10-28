@@ -9,8 +9,9 @@ coordinator's shared notes folder). Each line: the instruction, then (date: sour
 - Build core/ exactly as approved, nothing more; the hand-over is the spec (2026-10-28: coordinator, code-review).
 - Never edit anything under src/elm, scripts/cluster/ or scripts/offsite/ (the latter two are gpu-jobs'), data/, or a
   finished run; gen_select/ is not created here (2026-10-28: coordinator).
-- generate_sampled and the n-option question are not part of this commit; gen-select writes them into core/ later
-  (2026-10-28: code-review).
+- generate_sampled and the n-option question are not part of this commit; gen-select writes them in its own folder,
+  and they move into core/ only when a second experiment needs them (2026-10-28: user, via the coordinator;
+  structure.md section 6).
 - The two edits marked ASK (the CLAUDE.md "Never" line naming core's vendor folder and the extra rules-table paths;
   the .gitignore line `*/data/**/.*.tmp`): approved by the user here (2026-10-28), done in 4826cc1.
 
