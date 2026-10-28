@@ -46,6 +46,8 @@ OUTPUT_FOLDERS = ("config/prompts/",)
 ACCEPTED_FIELD = "code_changes_accepted"     # run.json: the list of ``acceptance`` entries, appended per acceptance
 
 
+DIRTY_WARNING = "uncommitted code changes when the run card was written"   # git_info's code_warning for a dirty tree
+
 def _git(*args: str) -> subprocess.CompletedProcess:
     """git in the project (GIT_OPTIONAL_LOCKS=0: a status here never blocks another job's commit in the same clone)."""
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=10,
@@ -62,7 +64,7 @@ def git_info() -> dict:
         commit = _git("log", "-1", "--format=%H", "--", *CODE_PATHS).stdout.strip() or None
         dirty = bool(_git("status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHS).stdout.strip())
         return {"git_commit": commit, **submitted,
-                "code_warning": "uncommitted code changes when the run card was written" if dirty else None}
+                "code_warning": DIRTY_WARNING if dirty else None}
     except Exception as e:  # noqa: BLE001 - git missing or broken: record it, do not fail the run
         return {"git_commit": None, **submitted, "code_warning": f"could not read git state: {e}"}
 

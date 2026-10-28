@@ -44,10 +44,16 @@ def test_a_run_without_e5_or_without_the_intervals(tmp_dir):
         figures.write_figures(old)
 
 
-def test_the_layer_curves_are_readable_where_they_are_shown():
+def test_the_layer_curves_are_readable_where_they_are_shown(tmp_dir, monkeypatch):
     """rules/figures.md: every text >= 11 pt at the size the figure is shown. The canvas is drawn at SHOWN_WIDTH, the
-    width it takes on a 10 in slide, so a font's size on the slide is its size in the figure (review of 2026-10-27,
-    AC-6a: the 15 in canvas shown 9.6 in wide made the ticks 6.7-8.3 pt)."""
-    canvas = figures.PANEL_WIDTH * figures.PANEL_COLUMNS
-    assert canvas == pytest.approx(figures.SHOWN_WIDTH)
-    assert min(figures.FONT.values()) * figures.SHOWN_WIDTH / canvas >= 11
+    width it takes on a 10 in slide, so every visible text of the drawn figure, scaled to that width, must be >= 11 pt
+    (review of 2026-10-27, AC-6a and R5: the 15 in canvas shown 9.6 in wide made the ticks 6.7-8.3 pt)."""
+    from matplotlib.text import Text
+
+    drawn = {}
+    monkeypatch.setattr(figures.plots, "save", lambda fig, path: drawn.setdefault("fig", fig))
+    settings = pd.read_csv(_run(tmp_dir) / entry_file("E5", SETTINGS))
+    assert figures.plot_layer_curves(settings, "m", "known", tmp_dir / "x.png")
+    fig = drawn["fig"]
+    sizes = [t.get_fontsize() for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()]
+    assert len(sizes) > 10 and min(sizes) * figures.SHOWN_WIDTH / fig.get_figwidth() >= 11

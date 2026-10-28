@@ -13,7 +13,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from .files import write_text_atomic
-from .provenance import git_info
+from .provenance import DIRTY_WARNING, git_info
 from .runs import RUN_CARD, UpstreamError, read_run_card
 
 FIGURES_DIR = "figures"          # the figures folder of every run (data.md), next to its tables
@@ -47,6 +47,12 @@ def save(fig: Figure, path: str | Path, dpi: int = FIGURE_DPI) -> Path:
     return path
 
 
+def _figures_warning(warning: str) -> str:
+    """git_info's warning said of the figures: a dirty tree is "when the figures were drawn"; any other cause (no git
+    repository, git state unreadable) is printed as it is."""
+    return "uncommitted code changes when the figures were drawn" if warning == DIRTY_WARNING else warning
+
+
 def stamp(run_dir: str | Path, files: list[str], what: str) -> Path:
     """``figures/README.md`` of a run: ``what`` (one sentence: what the figures show and which table they are drawn
     from), the files drawn (relative to the run folder) and the code commit that drew them. Written atomically;
@@ -57,7 +63,7 @@ def stamp(run_dir: str | Path, files: list[str], what: str) -> Path:
     lines = [f"# Figures of `{Path(run_dir).name}`", "", what, "",
              "Drawn from the run's own tables by the stage's `figures.py` (`scripts/figures.py <run>` draws them again); "
              "the tables are the record, the figures may be redrawn by a later commit.", "",
-             f"- Code commit that drew them: `{commit}`" + (" (uncommitted code changes when the figures were drawn)" if warning else ""),
+             f"- Code commit that drew them: `{commit}`" + (f" ({_figures_warning(warning)})" if warning else ""),
              *[f"- `{f}`" for f in files], ""]
     out = Path(run_dir) / FIGURES_DIR / FIGURES_README
     out.parent.mkdir(parents=True, exist_ok=True)

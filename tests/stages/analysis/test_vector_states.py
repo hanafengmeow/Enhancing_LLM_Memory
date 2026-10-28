@@ -96,3 +96,16 @@ def test_check_vectors_runs_refuses_an_incomplete_run_and_another_model(tmp_path
     good, problems = pipeline.check_vectors_runs([str(ok), str(running), str(other)], "Qwen/Qwen3-32B")
     assert len(good) == 1 and set(problems) == {str(running), str(other)}
     assert "complete" in problems[str(running)] and "model" in problems[str(other)]
+
+
+def test_the_interval_ends_are_exact_quantiles_not_two_sided():
+    """quantiles(0.95) is exactly (0.025, 0.975); nonparametric.two_sided(0.95) gives 0.025000000000000022, which would
+    move E4's interpolated ends in the last digits (review of 2026-10-27, R4)."""
+    from elm.authorship.metrics.nonparametric import two_sided
+
+    assert vector_states.quantiles(0.95) == (0.025, 0.975)
+    assert two_sided(0.95) != (0.025, 0.975) and vector_states.quantiles(0.9) == (0.05, 0.95)
+    # a case where the two give other ends: 14 papers (seed 3), 2000 resamples (seed 1); the interval uses the exact ones
+    positive = np.random.default_rng(3).random(14) < 0.4
+    low, high = vector_states.bootstrap_interval(positive, 2000, np.random.default_rng(1), 0.95)
+    assert (low, high) == (0.21250000000000008, 0.7142857142857143) != (0.21250000000000313, 0.7142857142857143)

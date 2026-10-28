@@ -86,28 +86,28 @@ def toy_papers():
              "authors": ["A. B"]} for pid in GROUPS]
 
 
-def write_split(name: str) -> str:
+def write_split(name: str, part: str = "tune") -> str:
     folder = splits_dir() / name
     folder.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame([{"paper_id": p, "citation_bin": "0-2", "group": g, "block_id": i, "part": "tune"} for i, (p, g) in
+    pd.DataFrame([{"paper_id": p, "citation_bin": "0-2", "group": g, "block_id": i, "part": part} for i, (p, g) in
                   enumerate(GROUPS.items())], columns=list(PART_COLUMNS)).to_csv(folder / SPLIT_FILE, index=False)
     return sha256_file(folder / SPLIT_FILE)
 
 
-def write_steer_run(folder, rows_of=None, settings_of=None, layers=TOY_LAYERS, complete=False, run_name="2026-10-18_qwen3-32b_toy"):
+def write_steer_run(folder, rows_of=None, settings_of=None, layers=TOY_LAYERS, complete=False, run_name="2026-10-18_qwen3-32b_toy", part="tune"):
     """The two shard folders next to the plain run folder (not written: the run is not merged); returns the plain one.
     ``rows_of`` / ``settings_of`` (shard, rows or settings) -> what that shard holds instead; ``layers`` and ``complete``
-    (every setting written): the second toy run."""
+    (every setting written): the second toy run; ``part``: the split part of every paper and of the run (test_steer_runs.py)."""
     folder.mkdir(parents=True, exist_ok=True)
     name = f"toy-e5-{abs(hash(str(folder.resolve())))}"         # the throwaway splits folder is shared by the session
-    sha = write_split(name)
+    sha = write_split(name, part)
     plain = folder / "steer" / run_name
     grid = toy_grid(layers)
     for k in (1, 2):
         d = plain.with_name(f"{plain.name}.shard{k}of2")
         d.mkdir(parents=True)
-        settings = {"step": "steer", "mode": "answers", "split_tag": name, "split_sha256": sha, "parts": ["tune"], "limit": None,
-                    "papers": {"parts": ["tune"], "groups": ["known", "notsure", "recalled", "unknown"], "limit": None},
+        settings = {"step": "steer", "mode": "answers", "split_tag": name, "split_sha256": sha, "parts": [part], "limit": None,
+                    "papers": {"parts": [part], "groups": ["known", "notsure", "recalled", "unknown"], "limit": None},
                     "grid": {"alphas": "multiples", "alpha_multiples": [1, 2]}, "defaults": {"alphas": "multiples"},
                     "shard": {"k": k, "n": 2}}
         card = {"run_id": d.name, "step": "steer", "model": "Qwen/Qwen3-32B", "status": "started", "shard": {"k": k, "n": 2},

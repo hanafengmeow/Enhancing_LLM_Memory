@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 from elm.common import runs
-from elm.stages.analysis import pipeline, steer_effects
+from elm.stages.analysis import pipeline, steer_effects, steer_runs
 from elm.stages.analysis.results import ALL, SETTINGS, load_entry
 
 from .test_steer_partial import sid, toy_grid, toy_papers, write_steer_run
@@ -85,9 +85,13 @@ def test_runs_that_differ_in_split_papers_vectors_or_strengths_are_refused(tmp_d
     strength multiples was accepted and drawn on the same curve; each is refused now, naming the key."""
     first = write_steer_run(tmp_dir / "a")
     cases = {"split_sha256": lambda k, s: {**s, "split_sha256": "0" * 64},
+             "papers.parts": lambda k, s: {**s, "papers": {**s["papers"], "parts": ["tune", "build"]}},
              "papers.groups": lambda k, s: {**s, "papers": {**s["papers"], "groups": ["known"]}},
+             "papers.limit": lambda k, s: {**s, "papers": {**s["papers"], "limit": 3}},
              "vectors_runs": lambda k, s: {**s, "vectors_runs": ["vectors/caa/2026-10-18_qwen3-32b_other"]},
+             "grid.alphas": lambda k, s: {**s, "grid": {**s["grid"], "alphas": [0.01, 0.02]}},
              "grid.alpha_multiples": lambda k, s: {**s, "grid": {**s["grid"], "alpha_multiples": [3, 7]}}}
+    assert set(cases) == {".".join(k) if isinstance(k, tuple) else k for k in steer_runs.AGREE_KEYS}   # one case per key
     for i, (key, change) in enumerate(cases.items()):
         other = write_steer_run(tmp_dir / f"b{i}", layers=(4, 5), complete=True, settings_of=change, run_name=f"2026-10-19_qwen3-32b_toy_h200{i}")
         with pytest.raises(runs.UpstreamError, match=f"differ in {key}"):
@@ -98,8 +102,7 @@ def test_runs_that_differ_in_split_papers_vectors_or_strengths_are_refused(tmp_d
 def test_a_steer_run_of_the_test_part_is_refused(tmp_dir):
     """E5 resamples papers, the evaluate stage author blocks (2,274 known test papers in 1,520 blocks): a look at a run
     of the test part is refused (review of 2026-10-27, AC-8; docs/decisions.md)."""
-    test_part = lambda k, s: {**s, "parts": ["test"], "papers": {**s["papers"], "parts": ["test"]}}
-    run = write_steer_run(tmp_dir / "a", settings_of=test_part)
+    run = write_steer_run(tmp_dir / "a", part="test")          # its split, its card and its rows: test papers
     with pytest.raises(runs.UpstreamError, match="reads the test part"):
         pipeline.run_analysis(steer_runs=[{"run": str(run), "shards": 2}], metrics=["m"], pool_layers=1, papers=toy_papers(),
                               run_dir=tmp_dir / "out")

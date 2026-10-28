@@ -71,8 +71,8 @@ BIG_FOLDERS_ALLOWED: dict[str, str] = {
     "src/elm/stages/analysis": "one file per job (inputs, open_answers, mc, vector_states, report, results, pipeline), none mixing "
                                "two; E5 is three files by job since the intervals and the second run (2026-10-22): steer_partial.py "
                                "reads the shards, steer_effects.py holds the per-paper effects (intervals, the controls condition), "
-                               "steer_tables.py writes the tables; figures.py draws from the written tables (data.md); 13 files",
-    "tests/stages/analysis": "mirrors src/elm/stages/analysis file for file (11 modules) plus conftest.py; 12 files (2026-10-22)",
+                               "steer_tables.py writes the tables; figures.py draws from the written tables (data.md); steer_runs.py reads several runs as one look, out of steer_partial.py when it grew to two jobs (2026-10-27); 14 files",
+    "tests/stages/analysis": "mirrors src/elm/stages/analysis file for file (12 modules) plus conftest.py; 13 files (2026-10-22; test_steer_runs.py 2026-10-27)",
     "src/elm/common": "one file per job (claims, config, files, index, polite_http, provenance, runs, upstream, shards); the "
                       "11th, shard_merge.py, split from shards.py when the merge of shard folders began to stream (2026-10-18): "
                       "naming and taking a shard is one job, merging the folders another; the 12th, prereg.py, the "
