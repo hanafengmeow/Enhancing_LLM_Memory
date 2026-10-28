@@ -54,7 +54,10 @@ For every paper, turn its 30 answers into a ranked list of distinct author lists
 question) can take the top 2, 4 or 8 as its options by changing one setting.
 
 - Names: each answer is split into names with the prior work's splitter (the code that scores the answers). An
-  answer with no names ("I could not find a paper with this title") gives no list and is counted apart.
+  answer with no names ("I could not find a paper with this title") gives no list and is counted apart. Two entries
+  are not names and are dropped, as our scores of the greedy baseline drop them (since 2026-10-14; the prior team's
+  raw scores kept them): "et al.", and the last name of an answer cut at the 96-token limit, which may be
+  half-written ("Kim Le"), unless the answer ends with ";" or ","; the other names of a cut answer are kept.
 - Same person, as in the prior work: two spellings are one person when the prior work's matcher matches them at L1-L4
   (L4 = same surname and first initial; middle names are not compared; L5, surname only, is no match, as in the
   scores), its two rescues included ("Teplov A" = "Alexander Teplov"), either way round. Rule A (user, 2026-10-28):
