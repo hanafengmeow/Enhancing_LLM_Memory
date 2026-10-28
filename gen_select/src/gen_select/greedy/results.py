@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from shared_core.common.files import read_jsonl
+from shared_core.common.files import iter_jsonl_resume
 
 from ..common.answer_run import complete_run_dir, readme_text
 
@@ -24,8 +24,8 @@ GREEDY_COLUMNS = {
 
 
 def load_greedy(ref: str | Path) -> list[dict]:
-    """The greedy answers of a complete greedy run, one row per paper."""
-    return read_jsonl(complete_run_dir(ref, STEP, GREEDY_FILE) / GREEDY_FILE)
+    """The greedy answers of a complete greedy run, one row per paper (plain or compressed)."""
+    return list(iter_jsonl_resume(complete_run_dir(ref, STEP, GREEDY_FILE) / GREEDY_FILE))
 
 
 def run_readme(card: dict) -> str:

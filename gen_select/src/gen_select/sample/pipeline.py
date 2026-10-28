@@ -16,7 +16,7 @@ from shared_core.prompt import open_prompt
 
 from ..common.answer_run import finish_run, open_run
 from ..common.batches import append_batches, plan_batches
-from ..common.experiment import EXPERIMENTS_DIR, load_experiment  # noqa: F401 (EXPERIMENTS_DIR: the folder's files)
+from ..common.experiment import load_experiment
 from .results import SAMPLES_FILE, STEP, run_readme
 from .sampling import SEED_RULE, batch_seed, check_sampling, generate_sampled, sampling_kwargs
 

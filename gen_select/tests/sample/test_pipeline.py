@@ -8,6 +8,7 @@ import pytest
 pytest.importorskip("torch")
 
 from gen_select.common import answer_run  # noqa: E402
+from gen_select.common.experiment import EXPERIMENTS_DIR  # noqa: E402
 from gen_select.sample import pipeline  # noqa: E402
 from gen_select.sample.results import SAMPLES_FILE  # noqa: E402
 from gen_select.sample.sampling import batch_seed, generate_sampled  # noqa: E402
@@ -108,5 +109,5 @@ def test_a_wrong_sample_experiment_file_is_refused(tmp_path, change):
 
 
 def test_every_sample_experiment_file_of_the_folder_loads():
-    files = sorted(pipeline.EXPERIMENTS_DIR.glob("sample_*.yaml"))
+    files = sorted(EXPERIMENTS_DIR.glob("sample_*.yaml"))
     assert files and all(pipeline.load_sample_experiment(f)["step"] == "sample" for f in files)

@@ -35,9 +35,7 @@ Ask the model the same open question many times for every paper and keep every a
 - Baseline: the greedy answers of Step 1 of the steering experiment (filter/2026-10-15_qwen3-32b_v3-measure-a100,
   copied as data/inputs/step1_open_results.jsonl with its sha256; user, 2026-10-28). The step can also run greedy
   answers with this experiment's own code (the greedy step, greedy_full.yaml), separately from any sampled run;
-  not run this round. A known difference of the comparison: the copied greedy answers were made on an A100 at batch
-  16 (the Step 1 run card), the sampled answers on another card at batch 128; batching changed the text of 45.5% of
-  greedy answers but the true authors named (M) of only 2 of 400 papers (analysis C3, HANDOFF).
+  not run this round.
 - Recorded (the raw data of this experiment): one line per answer, 30 lines per paper: paper id, sample index, the
   batch and its seed, the text exactly as written, the finish reason (ended, or the 96-token limit), the number of
   tokens; a greedy run likewise, one line per paper. Nothing is grouped or counted here.
@@ -66,11 +64,14 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 
 | Run | Step | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
 |---|---|---|---|---|---|---|---|
-| 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_qwen.yaml | |
-| - | sample | 30 | 0.7 | none | all 9,108 | config/experiments/sample_t07.yaml | not planned |
+| 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20.yaml | |
+| - | sample | 30 | 0.7 | none | all 9,108 | config/experiments/sample_t07_nocut.yaml | not planned |
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes
+
+- 2026-10-28: the sample experiment files say their setting: sample_t07_p08_k20.yaml (the first run, tag
+  t07-p08-k20) and sample_t07_nocut.yaml (user: A). The note on the baseline's other card and batch is left out (user).
 
 - 2026-10-28: the steps sample and greedy, as the user approved, with the code they share one level up in
   src/gen_select/common/ (the batch writer, the experiment-file loader, the run folder; user: "共用的…抽一层"),

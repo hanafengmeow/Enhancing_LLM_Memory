@@ -58,7 +58,7 @@ cannot change its rows (shared_core.common.runs). A complete run is left as it i
 ## How to run
 
     .venv/bin/python -m pip install -e core --no-deps && .venv/bin/python -m pip install -e gen_select --no-deps
-    python gen_select/scripts/sample/run.py --exp sample_t07_qwen.yaml     # the first run
+    python gen_select/scripts/sample/run.py --exp sample_t07_p08_k20.yaml     # the first run
 
 One chain on the cluster through the shared launcher (gpu-jobs), never shards (designdoc.md). The first run: 273,240
 sampled answers, about 7.6 hours on one H200 at batch 128 (estimate at 0.10 s an answer, measured on the steering runs).

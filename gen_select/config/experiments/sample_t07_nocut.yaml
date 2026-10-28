@@ -1,9 +1,9 @@
 # gen-select Step 1, Runs table row "0.7, no cut" (gen_select/docs/designdoc.md): every paper, 30 sampled answers at
-# temperature 0.7 with no top-p or top-k cut (user, 2026-10-27/28). Not the first run: see sample_t07_qwen.yaml.
+# temperature 0.7 with no top-p or top-k cut (user, 2026-10-27/28). Not the first run: see sample_t07_p08_k20.yaml.
 description: Step 1 - 30 sampled answers per paper at temperature 0.7, no truncation
 step: sample
 model: qwen3-32b              # a key of core/config/models.yaml
-tag: t07
+tag: t07-nocut
 papers: papers_9108.csv       # a file of gen_select/data/inputs/
 n_samples: 30
 temperature: 0.7

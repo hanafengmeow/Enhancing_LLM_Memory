@@ -1,6 +1,5 @@
-"""The run folder of a run of answers to the open question (the greedy and the sample steps): the papers, the
-settings check, the run card and the model; the finish (rows written checked, README, status complete, an optional
-compression last); a complete run as an upstream; the run's README text."""
+"""The life of an answers run folder (the greedy and the sample steps): opened (papers, settings checked, run card,
+model), finished (rows checked, README, complete, compressed last), and later read back only when complete."""
 
 from __future__ import annotations
 

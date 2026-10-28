@@ -1,4 +1,4 @@
-"""Sampled answers to the open question, one left-padded batch at a time, and the seed of each batch.
+"""Sampled answers to the open question, one seed per batch.
 
 gen-select's own code (structure.md section 6: it moves into core/ only when a second experiment samples). The
 user's choice (2026-10-28, option A): the model library's own sampler (``model.generate(do_sample=True)``) in large

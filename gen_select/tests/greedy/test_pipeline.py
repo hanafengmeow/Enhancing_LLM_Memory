@@ -6,6 +6,7 @@ import pytest
 
 pytest.importorskip("torch")
 
+from gen_select.common.experiment import EXPERIMENTS_DIR  # noqa: E402
 from gen_select.greedy import pipeline  # noqa: E402
 from gen_select.greedy.results import GREEDY_FILE  # noqa: E402
 from shared_core.common.files import read_jsonl  # noqa: E402
@@ -32,5 +33,12 @@ def test_a_greedy_run_takes_max_new_tokens_from_its_experiment_file(tmp_path, ti
 
 
 def test_every_greedy_experiment_file_of_the_folder_loads():
-    files = sorted(pipeline.EXPERIMENTS_DIR.glob("greedy_*.yaml"))
+    files = sorted(EXPERIMENTS_DIR.glob("greedy_*.yaml"))
     assert files and all(pipeline.load_experiment(f, "greedy", pipeline.KEYS, pipeline.POSITIVE_INTS) for f in files)
+
+
+def test_a_greedy_experiment_file_with_a_sampling_key_is_refused(tmp_path):
+    f = tmp_path / "greedy_bad.yaml"
+    f.write_text(json.dumps({**EXP, "temperature": 0.7}), encoding="utf-8")
+    with pytest.raises(ValueError):                                     # ConfigError is a ValueError
+        pipeline.run_greedy(f)

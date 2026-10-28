@@ -7,9 +7,7 @@ of the steering experiment (`shared_core.prompt.open_prompt`, thinking off) is a
 (`shared_core.llm.generation.generate_batch`), in batches of `batch_size` papers, written one batch at a time and
 resumable by batch (../common/batches.py). This is the baseline when a run of this experiment's own code is wanted;
 this round's baseline is the copied Step 1 greedy answers, `data/inputs/step1_open_results.jsonl` (user, 2026-10-28),
-so the step is not run now. Those copied answers were made on an A100 at batch 16; a sampled run is made on another
-card at batch 128, and batching changed the text of 45.5% of greedy answers but M of only 2 of 400 papers (analysis
-C3): the comparison carries that much noise from the hardware and the batch.
+so the step is not run now.
 
 ## Reads
 

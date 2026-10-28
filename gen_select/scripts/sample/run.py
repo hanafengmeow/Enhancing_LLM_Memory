@@ -1,6 +1,6 @@
 """gen-select Step 1, sample: many sampled answers to the open question per paper (gen_select/src/gen_select/sample/).
 
-    python gen_select/scripts/sample/run.py --exp sample_t07_qwen.yaml
+    python gen_select/scripts/sample/run.py --exp sample_t07_p08_k20.yaml
 """
 
 from __future__ import annotations
