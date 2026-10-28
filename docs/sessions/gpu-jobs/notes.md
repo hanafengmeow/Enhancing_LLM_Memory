@@ -18,3 +18,4 @@
 - NCSA Delta: its platform file waits for more ACCESS credits and the trial (job arrays, afterok, CPU partition)
   (user, 2026-10-27).
 - A long GPU job: offer the whole chain and a sharded form side by side, with queue estimates; never replace a queued job, submit the shards beside it under another tag (user, 2026-10-28; .claude/rules/experiments.md).
+- Before a long job is submitted, check that its items are independent and its script takes --shard K/N and --merge-shards N; if not, ask the writing session to add them (CAA: elm.common.shards and shard_merge exist; a new experiment: shared_core.common.shards, and the merge moves from gen_select/src/gen_select/common/shards.py into core/ in the commit where the second experiment, e.g. bipo, needs it: structure.md section 6) (user, 2026-10-28).
