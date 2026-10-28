@@ -55,9 +55,11 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 
 - Names: each answer is split into names with the prior work's splitter (the code that scores the answers). An
   answer with no names ("I could not find a paper with this title") gives no list and is counted apart.
-- Same person, as in the prior work: two names of different answers are one person when the prior work's matcher
-  matches them at L1-L4 (L4 = same surname and first initial; middle names are not compared). Two names inside one
-  answer always stay two people.
+- Same person, as in the prior work: two spellings are one person when the prior work's matcher matches them at L1-L4
+  (L4 = same surname and first initial; middle names are not compared; L5, surname only, is no match, as in the
+  scores), its two rescues included ("Teplov A" = "Alexander Teplov"), either way round. Rule A (user, 2026-10-28):
+  each spelling, in the order written, joins the first person whose first spelling it matches. Two names inside one
+  answer stay two names of the list (group/people.py has the counts behind the choice).
 - Same list: two answers name the same people; the order of the names is ignored, as in the scores (M, H, HR2).
 - Ranking: three rules, one file each (rankings/), every one computed in a run; ties go to the earliest list.
   A, the main rule (user, 2026-10-28): by how many answers wrote the list, then by its people's name frequency (the
@@ -66,10 +68,18 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
   log p Step 1 records, so no GPU. On Minyan's 1,023-paper subset, A gave the best first list and the best random
   one of the top 4 at both temperatures; ranks 5-10 are told apart by A and B but not by counts (2026-10-28, scratch
   analysis, not a run). k (the first k answers) is a setting: 10, 20, 30 from the same Step 1 run.
-- Shown text: in Step 3 each list is shown as the model wrote it most often (a tie: the earliest).
+- Shown text: in Step 3 each list is shown as one of its answers that the model ended itself, the one written most
+  often (a tie: the earliest), so no option ends in a name cut at the token limit; when every answer of the list was
+  cut, its earliest answer's names joined by "; " (the cut last name left out) (user, 2026-10-28).
 - Recorded: one line per paper: the answers with no names; the ranked lists with their rank, the answers they cover
   (sample indices), the text shown in Step 3 and their people; for every person, the raw spellings merged into it and
-  where each occurred. The run record keeps the merge rule, the tie rule, the code commit and the Step 1 file's sha256.
+  where each occurred; every list's mean log p (null without log p), whatever rules the run names. The run record
+  keeps the merge rule, the tie rule, the code commit and the Step 1 file's sha256. The probability rule on a Step 1
+  run without log p is refused before the run starts.
+- Row schema (every step; user, 2026-10-28): each step's results.py lists the fields of its rows; a row with a field
+  missing or extra is refused when a step writes it and when a later step reads it (src/gen_select/common/rows.py).
+  So answers converted from another format (the teammate's: one row per paper with a list of texts, no log p) must
+  be written as this step's rows before Step 2 reads them.
 
 ## Runs
 
@@ -80,6 +90,10 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes
+
+- 2026-10-28: Step 2 after the review (user): same person by the prior matcher, rule A (group/people.py; the rule
+  before was surname + first initial only); the shown text from an answer that was not cut; the list's mean log p in
+  rankings/probability.py and written for every list; the row schema of every step (common/rows.py).
 
 - 2026-10-28: shards allowed (user): --shard K/N and --merge-shards N in the sample and greedy steps (common/shards.py).
 

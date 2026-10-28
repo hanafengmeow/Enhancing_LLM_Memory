@@ -1,7 +1,8 @@
 """Answers written one batch at a time, resumable by batch: the batches are planned from the item list alone, so a
 resumed run forms the same batches; a batch counts as done only when the file holds all of its rows; a batch cut off
 while it was written (a torn last line, or some of its rows) is removed and answered again; a row that does not fit
-the plan stops the run. Used by the greedy and the sampled answers alike (pipeline.py)."""
+the plan stops the run; a row whose fields are not the step's columns stops it before it is written (rows.py). Used by
+the greedy and the sampled answers alike (pipeline.py)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,8 @@ from pathlib import Path
 
 from shared_core.common.files import jsonl_line, read_jsonl_resume, temp_file_for
 from shared_core.common.runs import RunConfigError
+
+from .rows import check_row
 
 
 def plan_batches(items: list, batch_size: int) -> list[list]:
@@ -26,13 +29,14 @@ def count_rows(file: Path) -> int:
     return sum(1 for _ in read_jsonl_resume(file)) if file.exists() else 0
 
 
-def append_batches(file: Path, batches: list[list], key_of, answer, label: str) -> int:
+def append_batches(file: Path, batches: list[list], key_of, answer, label: str, columns: dict) -> int:
     """Append the rows of every batch not yet complete in ``file``; returns how many batches were answered now.
 
     ``key_of(item)`` is the key a row carries for an item (with its ``batch_index``); ``answer(index, batch)`` returns
     the rows of one batch, in the order of its items. A batch is complete when the file holds exactly its keys; a
     batch holding only some of them (a process stopped while writing it) is removed, through a temporary file and a
-    rename, and answered again. A row whose batch or key is not in the plan stops the run (RunConfigError)."""
+    rename, and answered again. A row whose batch or key is not in the plan stops the run (RunConfigError); a new row
+    whose fields are not ``columns`` (the step's results.py) stops it before its batch is written (RowSchemaError)."""
     planned = [[key_of(it) for it in batch] for batch in batches]
     rows = read_jsonl_resume(file)                        # a torn last line is cut off the file
     held: dict[int, list] = {}
@@ -57,7 +61,7 @@ def append_batches(file: Path, batches: list[list], key_of, answer, label: str) 
     start = time.time()
     with open(file, "a", encoding="utf-8") as f:
         for n, b in enumerate(todo, 1):
-            out = answer(b, batches[b])
+            out = [check_row(r, columns, f"{file.name} ({label})") for r in answer(b, batches[b])]
             f.write("".join(jsonl_line(r) for r in out))
             f.flush()
             if n % 10 == 0 or n == len(todo):

@@ -18,7 +18,7 @@ from ..common.answer_run import finish_run, open_run
 from ..common.shards import merge_shards
 from ..common.batches import append_batches, plan_batches
 from ..common.experiment import load_experiment
-from .results import GREEDY_FILE, STEP, run_readme
+from .results import GREEDY_COLUMNS, GREEDY_FILE, STEP, run_readme
 
 KEYS = ("description", "step", "model", "tag", "papers", "batch_size", "max_new_tokens")
 POSITIVE_INTS = ("batch_size", "max_new_tokens")
@@ -47,5 +47,6 @@ def run_greedy(exp_name: str | Path, limit: int | None = None, tag: str | None =
         return [{"paper_id": p["paper_id"], "batch_index": b, "text": g.text, "finish_reason": g.finish_reason,
                  "n_tokens": g.n_tokens} for p, g in zip(batch, out)]
 
-    append_batches(run_dir / GREEDY_FILE, plan_batches(papers, exp["batch_size"]), lambda p: (p["paper_id"],), greedy, STEP)
+    append_batches(run_dir / GREEDY_FILE, plan_batches(papers, exp["batch_size"]), lambda p: (p["paper_id"],), greedy, STEP,
+                   GREEDY_COLUMNS)
     return finish_run(STEP, run_dir, GREEDY_FILE, False, run_readme)

@@ -11,6 +11,7 @@ from pathlib import Path
 from shared_core.common.files import iter_jsonl_resume
 
 from ..common.answer_run import complete_run_dir, readme_text
+from ..common.rows import checked_rows
 
 STEP = "greedy"
 GREEDY_FILE = "greedy.jsonl"
@@ -25,8 +26,10 @@ GREEDY_COLUMNS = {
 
 
 def load_greedy(ref: str | Path) -> list[dict]:
-    """The greedy answers of a complete greedy run, one row per paper (plain or compressed)."""
-    return list(iter_jsonl_resume(complete_run_dir(ref, STEP, GREEDY_FILE) / GREEDY_FILE))
+    """The greedy answers of a complete greedy run, one row per paper (plain or compressed); a row whose fields are not
+    GREEDY_COLUMNS is refused (common/rows.py)."""
+    rows = iter_jsonl_resume(complete_run_dir(ref, STEP, GREEDY_FILE) / GREEDY_FILE)
+    return list(checked_rows(rows, GREEDY_COLUMNS, f"{ref}/{GREEDY_FILE}"))
 
 
 def run_readme(card: dict) -> str:

@@ -8,10 +8,12 @@
   share in src/gen_select/common/; data/inputs/step1_open_results.jsonl (the baseline); tests; docs/designdoc.md.
 
 ## Now
-- Step 1 (steps sample and greedy, shared code in common/): the first run is sample_t07_p08_k20.yaml (0.7, top-p 0.8, top-k 20; user, 2026-10-28);
-  greedy is its own step, not run (the baseline is the copied Step 1 greedy). Waits for code-review, then
-  gpu-jobs proposes the platform and submits after the user's yes.
+- Step 1: run 1 (job 11439657, unsharded) and run 2 (4 shards, 11450141/42/43/46, merge 11450147; snapshot d509a34)
+  submitted by gpu-jobs.
+- Step 2 after review (2026-10-28, user "改"): same person by the prior matcher, rule A (group/people.py), shown text
+  from an answer not cut (Q1), mean_logp in rankings/probability.py (F7), row schema of every step (common/rows.py);
+  sent to code-review.
 
 ## Next
-- Step 2 coded (group/: three ranking rules, one file each); its experiment file is written once Step 1's run
-  exists (it names the run). Then Step 3 (the multiple choice, GPU) and the scoring.
+- Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
+  and the scoring. The Google Doc's Design Doc tab still has the old Step 2 wording (same person, shown text).

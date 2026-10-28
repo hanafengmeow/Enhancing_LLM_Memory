@@ -1,6 +1,6 @@
 """pipeline.py: a group run over a complete sample run writes one line per paper with every rule's order and records
-its rules and input; a k above the sample run's answers per paper, an unknown rule, another model and a sample run
-whose papers do not match its card are refused."""
+its rules and input; a k above the sample run's answers per paper, an unknown rule, another model, a sample run whose
+papers do not match its card and the probability rule on a sample run without log p are refused."""
 
 import json
 
@@ -16,10 +16,11 @@ from shared_core.common.runs import RunConfigError, UpstreamError, write_run_car
 TEXTS = ["Gary T. Horowitz; Veronika E. Hubeny", "G. Horowitz; V. Hubeny", "Gabor Kunstatter; James Louko"]
 
 
-def _sample_run(name, model="qwen3-32b", n_papers=2):
+def _sample_run(name, model="qwen3-32b", n_papers=2, logp=-1.0):
     d = runs_dir("sample") / name
     d.mkdir(parents=True)
-    rows = [{"paper_id": p, "sample_index": j, "text": t, "finish_reason": "stop", "token_logp": [-1.0 - j], "end_logp": None}
+    rows = [{"paper_id": p, "sample_index": j, "batch_index": 0, "batch_seed": 1, "text": t, "finish_reason": "stop",
+             "n_tokens": 1, "token_ids": [7], "token_logp": None if logp is None else [logp - j], "end_logp": None}
             for p in ("p1", "p2") for j, t in enumerate(TEXTS)]
     (d / SAMPLES_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     compress_jsonl(d / SAMPLES_FILE)                                      # as the sample step leaves it
@@ -52,8 +53,11 @@ def test_a_group_run_writes_every_rules_order(tmp_path):
     ("norules", {"rankings": []}, {}, ConfigError),
     ("model", {}, {"model": "qwen3-8b"}, UpstreamError),
     ("papers", {}, {"n_papers": 3}, RunConfigError),
+    ("nologp", {}, {"logp": None}, UpstreamError),
 ])
 def test_a_wrong_group_experiment_or_upstream_is_refused(tmp_path, case, change, sample, error):
     ref = _sample_run(f"bad-{case}", **sample)
     with pytest.raises(error):
         pipeline.run_group(_exp(tmp_path, sample_run=ref, tag=f"bad-{case}", **change))
+    if case == "nologp":                                  # refused before the run folder is made, not at the first paper
+        assert not list(runs_dir("group").glob("*_bad-nologp"))

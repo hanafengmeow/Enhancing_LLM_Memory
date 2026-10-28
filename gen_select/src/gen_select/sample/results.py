@@ -12,6 +12,7 @@ from pathlib import Path
 from shared_core.common.files import iter_jsonl_resume
 
 from ..common.answer_run import complete_run_dir, readme_text
+from ..common.rows import checked_rows
 
 STEP = "sample"
 SAMPLES_FILE = "samples.jsonl"
@@ -34,8 +35,10 @@ SAMPLE_COLUMNS = {
 
 
 def iter_samples(ref: str | Path):
-    """The sampled answers of a complete sample run, streamed (plain or compressed), in the order written."""
-    yield from iter_jsonl_resume(complete_run_dir(ref, STEP, SAMPLES_FILE) / SAMPLES_FILE)
+    """The sampled answers of a complete sample run, streamed (plain or compressed), in the order written; a row whose
+    fields are not SAMPLE_COLUMNS is refused (common/rows.py)."""
+    rows = iter_jsonl_resume(complete_run_dir(ref, STEP, SAMPLES_FILE) / SAMPLES_FILE)
+    yield from checked_rows(rows, SAMPLE_COLUMNS, f"{ref}/{SAMPLES_FILE}")
 
 
 def run_readme(card: dict) -> str:

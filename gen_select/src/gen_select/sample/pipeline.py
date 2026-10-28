@@ -18,7 +18,7 @@ from ..common.answer_run import finish_run, open_run
 from ..common.shards import merge_shards
 from ..common.batches import append_batches, plan_batches
 from ..common.experiment import load_experiment
-from .results import SAMPLES_FILE, STEP, run_readme
+from .results import SAMPLE_COLUMNS, SAMPLES_FILE, STEP, run_readme
 from .sampling import SEED_RULE, batch_seed, check_sampling, generate_sampled, sampling_kwargs
 
 KEYS = ("description", "step", "model", "tag", "papers", "n_samples", "temperature", "top_p", "top_k", "seed",
@@ -76,5 +76,5 @@ def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None =
                  "token_logp": s.token_logp, "end_logp": s.end_logp} for (p, j), s in zip(batch, out)]
 
     append_batches(run_dir / SAMPLES_FILE, plan_batches(sample_items(papers, exp["n_samples"]), exp["batch_size"]),
-                   lambda it: (it[0]["paper_id"], it[1]), sampled, STEP)
+                   lambda it: (it[0]["paper_id"], it[1]), sampled, STEP, SAMPLE_COLUMNS)
     return finish_run(STEP, run_dir, SAMPLES_FILE, True, run_readme)

@@ -3,8 +3,9 @@ answers grouped into people and distinct lists (grouping.py) and the lists ranke
 names (rankings/). Changing k or a rule needs only this step again, no GPU.
 
 ``run_group`` reads the experiment file (every key required), checks the sample run (complete, the same model, at
-least k answers per paper), streams its answers paper by paper, writes groups.jsonl through a temporary file and a
-rename, and completes the run (papers written equal to the sample run's papers).
+least k answers per paper, and log p in its first answer when the probability rule is named), streams its answers
+paper by paper, writes groups.jsonl through a temporary file and a rename, each line checked against results.FIELDS
+(common/rows.py), and completes the run (papers written equal to the sample run's papers).
 """
 
 from __future__ import annotations
@@ -18,10 +19,12 @@ from shared_core.common.runs import (COMPLETE, RunConfigError, STARTED, Upstream
 from shared_core.common.upstream import check_upstream
 
 from ..common.experiment import load_experiment
+from ..common.rows import check_row
 from ..sample.results import SAMPLES_FILE, iter_samples
-from .grouping import LIST_RULE, PEOPLE_RULE, TIE_RULE, group_paper
-from .rankings import RANKINGS
-from .results import GROUPS_FILE, STEP, run_readme
+from .grouping import LIST_RULE, TIE_RULE, group_paper
+from .people import PEOPLE_RULE
+from .rankings import RANKINGS, probability
+from .results import FIELDS, GROUPS_FILE, NESTED, STEP, run_readme
 
 KEYS = ("description", "step", "model", "tag", "sample_run", "k", "rankings")
 
@@ -64,6 +67,8 @@ def run_group(exp_name: str | Path, tag: str | None = None, accept_code_change: 
         raise UpstreamError(f"{exp['sample_run']} was made with {up.get('model')!r}, this run names {exp['model']!r}")
     if int(up.get("n_samples", 0)) < exp["k"]:
         raise UpstreamError(f"{exp['sample_run']} has {up.get('n_samples')} answers per paper, k is {exp['k']}")
+    if probability.NAME in exp["rankings"] and next(iter_samples(exp["sample_run"]), {}).get("token_logp") is None:
+        raise UpstreamError(f"{exp['sample_run']} has no log p (token_logp null): the probability rule cannot rank it")
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
     settings = {"model": exp["model"], "sample_run": exp["sample_run"], "k": exp["k"], "rankings": exp["rankings"],
                 "people_rule": PEOPLE_RULE, "list_rule": LIST_RULE, "tie_rule": TIE_RULE}
@@ -77,7 +82,8 @@ def run_group(exp_name: str | Path, tag: str | None = None, accept_code_change: 
     out, tmp, n = run_dir / GROUPS_FILE, temp_file_for(run_dir / GROUPS_FILE), 0
     with open(tmp, "w", encoding="utf-8") as f:
         for paper_id, rows in papers_of(exp["sample_run"]):     # n_samples rows each (common/batches.py)
-            f.write(jsonl_line(group_line(paper_id, rows, exp["k"], exp["rankings"])))
+            line = group_line(paper_id, rows, exp["k"], exp["rankings"])
+            f.write(jsonl_line(check_row(line, FIELDS, f"{GROUPS_FILE} (group)", NESTED)))
             n += 1
     if n != up.get("n_papers"):
         tmp.unlink()

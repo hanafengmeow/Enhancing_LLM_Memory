@@ -12,6 +12,7 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.provenance import code_changes_lines
 
 from ..common.answer_run import complete_run_dir
+from ..common.rows import checked_rows
 
 STEP = "group"
 GROUPS_FILE = "groups.jsonl"
@@ -19,19 +20,35 @@ FIELDS = {
     "paper_id": "the paper",
     "k": "how many of the paper's answers were grouped (its first k sample indices)",
     "no_name_samples": "the sample indices of the answers that named nobody (a refusal, an empty answer): no list",
-    "lists": "the distinct lists: list_id, people (their keys, surname + first initial; a key twice = two people), "
-             "samples (the answers that wrote it), n_answers, first_sample, shown_text (as the model wrote it most "
-             "often; a tie: the earliest), name_frequency (mean over its people of the share of the k answers naming "
-             "that person), mean_logp (mean over its answers of their mean log p per token, end token included; null "
-             "without log p)",
-    "people": "every person: key and spellings ({spelling as written: [sample indices]})",
+    "lists": "the distinct lists, one object each (LIST_FIELDS)",
+    "people": "every person of the paper's answers, one object each (PERSON_FIELDS)",
     "ranks": "{rule: [list_id, ...]} the lists in the order of each ranking rule of the run (rankings/)",
 }
+LIST_FIELDS = {
+    "list_id": "the list's number within the paper (0, 1, ... in the order first written)",
+    "people": "its people (PERSON_FIELDS person numbers, sorted; a number twice = two names of one person in an answer)",
+    "samples": "the sample indices of the answers that wrote it",
+    "n_answers": "how many answers wrote it",
+    "first_sample": "the first of them (the tie rule)",
+    "shown_text": "the text of its answer that stopped by itself written most often (a tie: the earliest); when all were "
+                  "cut at the token limit, the earliest answer's names joined by '; '",
+    "name_frequency": "the mean, over its people, of the share of the k answers that name that person",
+    "mean_logp": "the mean over its answers of their mean log p per token, end token included "
+                 "(rankings/probability.score); null without log p",
+}
+PERSON_FIELDS = {
+    "person": "the person's number within the paper (0, 1, ... in the order first written; people.py, rule A)",
+    "name": "the person's first spelling, the one every later spelling was compared with",
+    "spellings": "{spelling as written: [sample indices]}",
+}
+NESTED = {"lists": LIST_FIELDS, "people": PERSON_FIELDS}
 
 
 def iter_groups(ref: str | Path):
-    """The groups of a complete group run, one dict per paper, in the order written."""
-    yield from iter_jsonl_resume(complete_run_dir(ref, STEP, GROUPS_FILE) / GROUPS_FILE)
+    """The groups of a complete group run, one dict per paper, in the order written; a line whose fields (or its lists'
+    or people's) are not FIELDS (LIST_FIELDS, PERSON_FIELDS) is refused (common/rows.py)."""
+    lines = iter_jsonl_resume(complete_run_dir(ref, STEP, GROUPS_FILE) / GROUPS_FILE)
+    yield from checked_rows(lines, FIELDS, f"{ref}/{GROUPS_FILE}", NESTED)
 
 
 def run_readme(card: dict) -> str:
@@ -45,6 +62,7 @@ def run_readme(card: dict) -> str:
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
         f"## `{GROUPS_FILE}`, one line per paper", "",
         "| Field | Meaning |", "|---|---|",
-        *(f"| {k} | {v} |" for k, v in FIELDS.items()), "",
+        *(f"| {k} | {v} |" for k, v in FIELDS.items()),
+        *(f"| {name}[].{k} | {v} |" for name, fields in NESTED.items() for k, v in fields.items()), "",
         *code_changes_lines(card),
     ])
