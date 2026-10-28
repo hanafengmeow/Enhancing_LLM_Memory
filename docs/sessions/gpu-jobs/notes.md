@@ -12,6 +12,7 @@
 - Explorer from the laptop: `ssh explorer` with RC's key (set up with the user's OK, 2026-10-28). Cluster work is done
   where the user can watch it: the shared tmux session `gpu-jobs` (the user attaches with `tmux attach -t gpu-jobs`
   in Warp; user, 2026-10-28).
+- Never `clear` the shared terminal: every command and its output stays on screen for the user (user, 2026-10-28).
 - Code is written in this session's own worktree (.claude/worktrees/gpu-jobs), committed with explicit paths
   (`git commit -- <paths>`), pushed with `git push origin HEAD:main` (user, 2026-10-28).
 - NCSA Delta: its platform file waits for more ACCESS credits and the trial (job arrays, afterok, CPU partition)
