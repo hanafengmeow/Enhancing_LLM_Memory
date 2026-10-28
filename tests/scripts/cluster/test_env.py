@@ -3,6 +3,7 @@ run's code commit (src/elm's CODE_PATHS for CAA; shared_core's code_paths for an
 own python), every registered experiment's code counts and its data/ does not, the registry's comments are skipped,
 and the platform file it sources sets the cluster's values; a platform without a file is refused."""
 
+import os
 import subprocess
 
 from elm.common import provenance
@@ -66,3 +67,16 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
     other = env_sh(cluster, "echo reached", ELM_PLATFORM="delta")
     assert other.returncode == 2 and "reached" not in other.stdout
     assert "no platform file scripts/cluster/platforms/delta.sh (written: explorer )" in other.stderr
+
+
+def test_the_stand_in_python_sees_elm_from_the_clone_and_no_shared_core(cluster):
+    """As the cluster's environment: elm comes from the clone (its editable install), shared_core only when a job or
+    sync.sh puts it on PYTHONPATH; nothing comes from the checkout that runs these tests."""
+    python = str(cluster.store / "envs" / "elm" / "bin" / "python")
+    env = {k: v for k, v in cluster.env.items() if k != "PYTHONPATH"}
+    elm = subprocess.run([python, "-c", "import os, elm; print(os.path.realpath(elm.__file__))"], cwd=cluster.root,
+                         env=env, capture_output=True, text=True, timeout=60)
+    assert elm.returncode == 0 and elm.stdout.strip() == os.path.realpath(cluster.clone / "src" / "elm" / "__init__.py")
+    core = subprocess.run([python, "-c", "import shared_core"], cwd=cluster.root, env=env, capture_output=True,
+                          text=True, timeout=60)
+    assert core.returncode == 1 and "No module named 'shared_core'" in core.stderr

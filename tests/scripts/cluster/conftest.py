@@ -76,6 +76,19 @@ sys.exit(int(code))
 '''
 
 
+# The stand-in python is this test's interpreter, whose environment installs elm, shared_core and the experiments in
+# editable form from THIS checkout (__editable__*.pth). Its sitecustomize takes those paths out of sys.path again, so
+# the stand-in sees only what it is given: elm from the clone's src (the editable install it stands in for) and,
+# as on the cluster, no shared_core unless a job or sync.sh puts it on PYTHONPATH; nothing can reach this checkout.
+NO_EDITABLE = """import glob, os, site, sys
+for d in site.getsitepackages():
+    for pth in glob.glob(os.path.join(d, "__editable__*.pth")):
+        for line in open(pth, encoding="utf-8").read().splitlines():
+            if line.strip() in sys.path:
+                sys.path.remove(line.strip())
+"""
+
+
 def sh(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
@@ -104,7 +117,10 @@ class FakeCluster:
         on the cluster). shared_core and the experiments are not installed, as in the cluster's environment of
         2026-10-14: a job and sync.sh put them on PYTHONPATH themselves. ``first``: ``src`` goes before PYTHONPATH,
         an install that would shadow the job's snapshot (a folder holding a copy of elm, or of shared_core)."""
-        q = shlex.quote(str(src))
+        site = self.root / "no_editable"
+        site.mkdir(exist_ok=True)
+        (site / "sitecustomize.py").write_text(NO_EDITABLE, encoding="utf-8")
+        q = shlex.quote(str(src)) + ":" + shlex.quote(str(site))
         path = f'PYTHONPATH={q}"${{PYTHONPATH:+:$PYTHONPATH}}" ' if first else f'PYTHONPATH="${{PYTHONPATH:+$PYTHONPATH:}}"{q} '
         executable(self.store / "envs" / "elm" / "bin" / "python",
                    f"#!/bin/sh\n{path}PYTHONDONTWRITEBYTECODE=1 exec {shlex.quote(sys.executable)} \"$@\"\n")
