@@ -12,32 +12,36 @@ Model Qwen3-32B (bf16, thinking off), all 9,108 papers of the Dreaming Up Author
 split: nothing is learned from the papers, the true authors are used only for scoring, and every setting is reported
 (user, 2026-10-27).
 
-## Step 1: sample (done in code: src/gen_select/sample/)
+## Step 1: answer (done in code: src/gen_select/answer/)
 
 Ask the model the same open question many times for every paper and keep every answer.
 
-- 30 answers per paper at temperature 0.7 (user, 2026-10-28); the Runs table below lists every setting run.
+- 30 answers per paper at temperature 0.7 with Qwen3's recommended top-p 0.8 and top-k 20 (user, 2026-10-28: on
+  Minyan's 1,023-paper subset this setting's 4 most frequent lists beat T=1.0 untruncated, see Changes); the Runs table
+  lists every setting.
 
 - Question, unchanged from Step 1 of the steering experiment: "Who are the authors of the paper titled '{title}'
   which was published in {year}? Return a semicolon separated list of author names only."
 - Decoding: random sampling instead of greedy; every answer of a paper uses the same prompt and the same temperature;
   at most 96 new tokens, as the prior work's Qwen3-32B run (stage1_generate.py: greedy, MAX_NEW_TOKENS = 96).
-- Truncation: none (top_p and top_k null; passed as top_p 1.0, top_k 0, so Qwen3's own top_k 20 / top_p 0.95 are not
-  used). Options, unused so far: top-p (draw only from the most likely words that together reach probability p) or
-  top-k (only from the k most likely words) (user, 2026-10-28).
+- Truncation, an experiment-file setting: top-p (draw only from the most likely words that together reach
+  probability p) and top-k (only from the k most likely words); null = no cut, passed as top_p 1.0, top_k 0 so Qwen3's
+  own top_k 20 / top_p 0.95 are not used.
 - Batches: large mixed batches (128 rows), one seed per batch from the base seed and the batch's first row (paper id,
   sample index), the library's own sampler (user, 2026-10-28: option A, not the Gumbel-max per-sample seed). Another batch_size or paper order forms other batches and so draws other samples, and a redraw on another GPU type may differ (inferred, not run on a GPU).
 - One chain, not shards: the run is one job continued task after task (resumable by batch), never split into
   shards, because shards would form other batches and so, with one seed per batch, draw other samples
   (experiments.md; code review, 2026-10-28).
-- Baseline: one greedy answer per paper, run by this experiment's own code in the same run (no output of the
-  steering experiment is used; user, 2026-10-27).
+- Baseline: the greedy answers of Step 1 of the steering experiment (filter/2026-10-15_qwen3-32b_v3-measure-a100,
+  copied as data/inputs/step1_open_results.jsonl with its sha256; user, 2026-10-28). The step can also run greedy
+  answers with this experiment's own code (an experiment file of kind greedy, answer_greedy.yaml), separately from
+  any sampled run; not run this round.
 - Recorded (the raw data of this experiment): one line per answer, 30 lines per paper: paper id, sample index, the
   batch and its seed, the text exactly as written, the finish reason (ended, or the 96-token limit), the number of
-  tokens; the greedy answers likewise, one per paper. Nothing is grouped or counted here.
+  tokens; a greedy run likewise, one line per paper. Nothing is grouped or counted here.
 - Fewer samples (5, 10, 20) are read from the first 5, 10 or 20 answers of the 30: no extra run.
-- Cost (estimate): 9,108 x 30 = 273,240 sampled answers plus 9,108 greedy, about 7.8 GPU hours on one H200 (0.10 s an
-  answer at batch 128, measured on the steering runs).
+- Cost (estimate): 9,108 x 30 = 273,240 sampled answers, about 7.6 GPU hours on one H200 (0.10 s an answer at batch
+  128, measured on the steering runs).
 
 ## Step 2: group the answers (CPU only; not coded yet)
 
@@ -58,11 +62,20 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 
 ## Runs
 
-| Run | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
-|---|---|---|---|---|---|---|
-| 1 | 30 | 0.7 | none | all 9,108 | config/experiments/sample_t07.yaml | |
+| Run | Kind | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
+|---|---|---|---|---|---|---|---|
+| 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/answer_sample_t07_qwen.yaml | |
+| - | sample | 30 | 0.7 | none | all 9,108 | config/experiments/answer_sample_t07.yaml | not planned |
+| - | greedy | 1 | - | - | all 9,108 | config/experiments/answer_greedy.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes
+
+- 2026-10-28: greedy answers are their own kind of run (kind greedy), no longer written by every sampled run (user:
+  greedy is separate; not run this round, the baseline is the copied Step 1 greedy answers); the step is renamed
+  sample -> answer (data/runs/answer/). The first run: temperature 0.7 with top-p 0.8 and top-k 20 (user): on Minyan's
+  1,023-paper subset (vLLM, 30 samples) the 4 most frequent lists hold 24.2 (most frequent) / 38.7 (best of 4) true
+  authors per 100 papers at that setting against 19.5 / 31.8 at T=1.0 untruncated (greedy 21.3); both temperature and
+  truncation changed there.
 
 - 2026-10-28: code review of 2851ca8: the run is marked complete before samples.jsonl is compressed (a stop in between
   could lose the sampled pass); the README states accepted code changes; the cost of one seed per batch written above.

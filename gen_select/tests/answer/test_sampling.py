@@ -5,7 +5,7 @@ import pytest
 
 pytest.importorskip("torch")
 
-from gen_select.sample.sampling import sampling_kwargs  # noqa: E402
+from gen_select.answer.sampling import sampling_kwargs  # noqa: E402
 
 
 def test_no_cut_overrides_the_models_own_top_k_and_top_p(tiny_model):

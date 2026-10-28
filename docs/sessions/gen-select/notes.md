@@ -12,9 +12,11 @@ gen_select/. Started by the coordinator on 2026-10-26. Each line: the instructio
 
 ## Design (the user's decisions)
 - All 9,108 papers; no build / tune / test split; every setting reported, none picked as "the" result (2026-10-27).
-- 30 samples per paper; temperature not 1 (0.7); no top-p / top-k cut, the options listed in the Runs table (2026-10-28).
+- 30 samples per paper; the first run at temperature 0.7 with top-p 0.8 and top-k 20 (Qwen3's recommendation); other
+  settings are new experiment files and Runs-table rows, no code change (2026-10-28).
 - At most 96 new tokens, as the prior work's Qwen3-32B run (2026-10-28).
-- The greedy baseline is run again by this experiment's own code (2026-10-27).
+- Greedy is its own kind of run, separate from sampling (single responsibility); this round's baseline is the copied
+  Step 1 greedy answers, not a new greedy run (2026-10-28).
 - Sampling: the library's sampler, large mixed batches, one seed per batch (option A, not Gumbel-max) (2026-10-28).
 - Step 2: same person as in the prior work (L1-L4 match) (2026-10-28).
 

@@ -1,2 +1,3 @@
 file,source,sha256
 papers_9108.csv,data/prepared/papers_9108.csv,86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079
+step1_open_results.jsonl,data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/open_results.jsonl,2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04

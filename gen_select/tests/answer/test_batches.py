@@ -1,0 +1,33 @@
+"""batches.py: a resume after a stop in the middle of a batch keeps the complete batches, answers the cut one again
+and writes no row twice; a row outside the plan stops the run."""
+
+import json
+
+import pytest
+
+from gen_select.answer import batches
+from gen_select.answer.results import SAMPLES_FILE
+
+
+def test_a_resume_redraws_a_batch_cut_in_the_middle_and_writes_no_row_twice(tmp_path):
+    planned = batches.plan_batches([({"paper_id": p}, j) for p in "xyz" for j in range(2)], 4)   # 4, 2 rows
+    key = lambda it: (it[0]["paper_id"], it[1])  # noqa: E731
+    calls = []
+
+    def answer(b, batch):
+        calls.append(b)
+        return [{"paper_id": p["paper_id"], "sample_index": j, "batch_index": b, "text": f"draw {len(calls)}"}
+                for p, j in batch]
+
+    file = tmp_path / SAMPLES_FILE
+    full, cut = answer(0, planned[0]), answer(1, planned[1])
+    file.write_text("".join(json.dumps(r) + "\n" for r in full) + json.dumps(cut[0]) + "\n" + '{"paper_id": "z", "sam',
+                    encoding="utf-8")                      # batch 0 complete, batch 1: one row and a torn line
+    calls.clear()
+    assert batches.append_batches(file, planned, key, answer, "test") == 1 and calls == [1]
+    rows = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]
+    assert sorted(key((r, r["sample_index"])) for r in rows) == sorted(key(it) for b in planned for it in b)
+    assert [r["text"] for r in rows if r["batch_index"] == 1] == ["draw 1", "draw 1"]    # drawn again, whole
+    file.write_text(file.read_text(encoding="utf-8") + json.dumps({**rows[0], "batch_index": 7}) + "\n", encoding="utf-8")
+    with pytest.raises(batches.RunConfigError):                                      # a row outside the plan
+        batches.append_batches(file, planned, key, answer, "test")

@@ -1,7 +1,8 @@
-# gen-select Step 1, run 1 of the Runs table (gen_select/docs/designdoc.md): every paper, 30 samples at temperature
-# 0.7, no top-p or top-k cut, plus one greedy answer per paper; batches of 128 (user, 2026-10-27/28).
-description: Step 1 run 1 - 30 sampled answers per paper at temperature 0.7, no truncation, and the greedy baseline
-step: sample
+# gen-select Step 1, Runs table row "0.7, no cut" (gen_select/docs/designdoc.md): every paper, 30 sampled answers at
+# temperature 0.7 with no top-p or top-k cut (user, 2026-10-27/28). Not the first run: see answer_sample_t07_qwen.yaml.
+description: Step 1 - 30 sampled answers per paper at temperature 0.7, no truncation
+step: answer
+kind: sample
 model: qwen3-32b              # a key of core/config/models.yaml
 tag: t07
 papers: papers_9108.csv       # a file of gen_select/data/inputs/
@@ -10,5 +11,5 @@ temperature: 0.7
 top_p: null                   # null = no top-p cut
 top_k: null                   # null = no top-k cut
 seed: 42                      # the base seed of the per-batch seed rule (sampling.SEED_RULE)
-batch_size: 128               # rows per batch, greedy and sampled alike
+batch_size: 128               # rows per batch
 max_new_tokens: 96            # as Step 1 of the steering experiment and the prior work's Qwen3-32B run

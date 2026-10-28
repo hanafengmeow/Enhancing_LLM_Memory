@@ -1,0 +1,16 @@
+# gen-select Step 1, the first run (gen_select/docs/designdoc.md, Runs table): every paper, 30 sampled answers at
+# Qwen3's recommended non-thinking settings (temperature 0.7, top-p 0.8, top-k 20; user, 2026-10-28: on Minyan's
+# 1,023-paper subset this setting's top-4 lists beat T=1.0 untruncated).
+description: Step 1 - 30 sampled answers per paper at temperature 0.7, top-p 0.8, top-k 20 (Qwen3's recommendation)
+step: answer
+kind: sample
+model: qwen3-32b              # a key of core/config/models.yaml
+tag: t07-qwen
+papers: papers_9108.csv       # a file of gen_select/data/inputs/
+n_samples: 30
+temperature: 0.7
+top_p: 0.8                    # keep the most likely words up to 0.8 of the probability
+top_k: 20                     # and at most the 20 most likely words
+seed: 42                      # the base seed of the per-batch seed rule (sampling.SEED_RULE)
+batch_size: 128               # rows per batch
+max_new_tokens: 96            # as Step 1 of the steering experiment and the prior work's Qwen3-32B run
