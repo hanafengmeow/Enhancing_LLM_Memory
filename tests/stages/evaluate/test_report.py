@@ -127,7 +127,7 @@ def test_write_run_writes_the_intervals_the_rescues_and_the_figures(tmp_dir):
     assert tuple(pd.read_csv(tmp_dir / "run" / BIN_INTERVALS_FILE).columns) == BIN_INTERVAL_COLUMNS
     assert tuple(pd.read_csv(tmp_dir / "run" / RESCUES_FILE).columns) == RESCUE_COLUMNS
     figures = sorted(p.name for p in (tmp_dir / "run" / "figures").iterdir())
-    assert figures == ["README.md", f"bins_info_known_{V}.png", f"bins_m_known_{V}.png"]     # no recalled rows: no recalled figure (test_figures.py)
+    assert figures == ["README.md", f"bins_m_known_{V}.png"]     # no recalled rows, no info rows: only the m figure of the known papers (AC-11)
     text = (tmp_dir / "run" / "README.md").read_text(encoding="utf-8")
     assert "## Rescued and lost known papers" in text and "## Figures" in text and f"- `figures/bins_m_known_{V}.png`" in text
     assert "rescued_L4" in text

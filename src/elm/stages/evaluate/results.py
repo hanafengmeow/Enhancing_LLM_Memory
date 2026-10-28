@@ -21,6 +21,8 @@ run (the pipeline tests read the files themselves).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
 
 from ...authorship.metrics.panel import PANEL_METRICS
@@ -96,7 +98,8 @@ def controls_mean(values: pd.DataFrame, paper_of) -> pd.DataFrame:
     return values.apply(pd.to_numeric, errors="coerce").groupby(paper_of, sort=False).mean()
 
 
-def bins_figure_name(metric: str, group: str, setting_id: str) -> str:
+def bins_figure_name(metric: str, group: str, setting_id: str, run: str | None = None) -> str:
     """``bins_<metric>_<group>_<setting id>.png``: the curve over citation bins of one metric and group, the setting
-    against the baseline and the controls of its cell, in the run's FIGURES_DIR."""
-    return f"bins_{metric}_{group}_{setting_id}.png"
+    against the baseline and the controls of its cell, in the run's FIGURES_DIR; ``run`` (when the evaluate run read
+    several steer runs): ``bins_<metric>_<group>_<steer run id>_<setting id>.png``."""
+    return f"bins_{metric}_{group}_{Path(run).name + '_' if run else ''}{setting_id}.png"

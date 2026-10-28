@@ -26,7 +26,7 @@ def test_the_script_draws_by_stage_and_refuses_what_it_cannot(tmp_dir):
              "mean": m, "ci_low": m - 0.1, "ci_high": m + 0.1} for sid, kind, m in (("baseline", "baseline", 0.1), (V, "real", 0.5), (f"{V}:controls", "controls", 0.2))]
     pd.DataFrame(rows, columns=list(BIN_INTERVAL_COLUMNS)).to_csv(run / BIN_INTERVALS_FILE, index=False)
     done = _script(str(run))
-    assert done.returncode == 0 and done.stdout.split() == [f"figures/bins_m_known_{V}.png", f"figures/bins_info_known_{V}.png"], done.stderr
+    assert done.returncode == 0 and done.stdout.split() == [f"figures/bins_m_known_{V}.png"], done.stderr          # no info rows: no info figure
     assert (run / "figures" / "README.md").exists() and (run / "figures" / f"bins_m_known_{V}.png").exists()
     (run / "run.json").write_text(json.dumps({"run_id": "run", "step": "label", "status": "complete"}), encoding="utf-8")
     refused = _script(str(run))

@@ -33,8 +33,8 @@ CONTROL_STYLE = {"color": plots.CONTROL_GREY, "linestyle": "--", "linewidth": 1.
 SCALE = 100
 AXIS_LABELS = {"m": "extra true authors named\nper 100 {group} papers", "info": "extra true authors per 100\ntrue authors (Info x 100), {group} papers",
                "hr2": "change in HR2 x 100,\n{group} papers (lower = better)"}
-SHOWN_WIDTH = 9.4               # inches: a 10 in wide slide less 0.3 in margins (the figure pages of the deck of 2026-10-26); the canvas is drawn at that size
-FONT = {"title": 12, "label": 11, "tick": 11, "legend": 11}   # so every text is >= 11 pt where it is shown (rules/figures.md)
+SHOWN_WIDTH = plots.SLIDE_WIDTH  # the canvas is drawn at the width it is shown on a slide
+FONT = {"title": 12, "label": plots.MIN_FONT_PT, "tick": plots.MIN_FONT_PT, "legend": plots.MIN_FONT_PT}   # every text >= 11 pt where shown
 AGG_OFFSET = 0.13               # the aggregations of a layer are drawn this far apart (in layers), so every error bar shows
 PANEL_COLUMNS = 3
 PANEL_WIDTH, PANEL_HEIGHT = SHOWN_WIDTH / PANEL_COLUMNS, 1.95

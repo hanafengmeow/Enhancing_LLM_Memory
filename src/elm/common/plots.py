@@ -29,6 +29,10 @@ PALETTES = {
     "sequential": ("#edf8fb", "#b2e2e2", "#66c2a4", "#2ca25f", "#006d2c"), # BuGn, 5 classes
 }
 CONTROL_GREY = "#737373"         # baselines and controls: grey, so the tested setting is the one in colour
+BASELINE_GREY = "#252525"        # the no-push curve, darker than the controls' so the two greys stay apart
+SLIDE_WIDTH = 9.4                # inches: a 10 in wide slide less 0.3 in margins (the figure pages of the deck of 2026-10-26);
+                                 # a figure for a slide is drawn at this width, so its text keeps its size there
+MIN_FONT_PT = 11                 # rules/figures.md: every text >= 11 pt at the size the figure is shown
 CONTROL_BAND = "#d9d9d9"
 
 

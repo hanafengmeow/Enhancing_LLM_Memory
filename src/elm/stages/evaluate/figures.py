@@ -23,55 +23,68 @@ from .results import ALL, BIN_INTERVALS_FILE, CONTROLS_SUFFIX, FIGURES_DIR, bins
 FIGURES = (("m", KNOWN), ("info", KNOWN), ("m", RECALLED))
 AXIS_LABELS = {"m": "true authors named per paper (M)", "info": "share of the true authors named (Info)"}
 CURVE_OFFSET = 0.12                     # the three curves of a figure are drawn this far apart on the x axis (in bins)
+FIG_HEIGHT = 4.2                        # inches; the width is plots.SLIDE_WIDTH, the size it is shown at, every text >= 11 pt there
 
 
-def plot_bin_curves(intervals: pd.DataFrame, setting_id: str, metric: str, group: str, path: str | Path) -> None:
-    """One PNG: the mean of ``metric`` per citation bin (in order) with its interval as error bars, for the baseline,
-    the setting and ``<setting_id>:controls`` (the mean of the controls of its cell), on ``group`` and variant ``all``
-    of ``intervals`` (bin_intervals.csv; one run). A curve without rows is left out of the figure."""
+def plot_bin_curves(intervals: pd.DataFrame, setting_id: str, metric: str, group: str, path: str | Path) -> bool:
+    """One PNG: the mean of ``metric`` per citation bin (in order) with its interval as error bars, for the baseline
+    (dark grey), the setting (in colour) and ``<setting_id>:controls`` (the mean of the controls of its cell, grey,
+    dashed: rules/figures.md), on ``group`` and variant ``all`` of ``intervals`` (bin_intervals.csv; one run). A curve
+    without rows is left out; with no curve at all nothing is drawn and False is returned (True when drawn). ValueError
+    when a curve holds two rows of one bin (bin_intervals.csv writes one per condition, group, variant, bin and metric)."""
     rows = intervals[(intervals["group"] == group) & (intervals["variant"] == ALL) & (intervals["metric"] == metric)]
     bins = bins_in_order(rows["bin"])
-    fig = plots.figure(8, 4.5)
-    ax = fig.subplots()
     q = plots.PALETTES["qualitative"]
-    curves = ((BASELINE, "baseline (no push)", plots.CONTROL_GREY, "s"), (setting_id, setting_id, q[0], "o"),
-              (f"{setting_id}{CONTROLS_SUFFIX}", "controls of its cell (mean)", q[1], "^"))
-    for k, (sid, label, color, marker) in enumerate(curves):
-        r = rows[rows["setting_id"] == sid].drop_duplicates("bin").set_index("bin").reindex(bins)
+    curves = ((BASELINE, "baseline (no push)", plots.BASELINE_GREY, "s", "-"), (setting_id, setting_id, q[0], "o", "-"),
+              (f"{setting_id}{CONTROLS_SUFFIX}", "controls of its cell (mean)", plots.CONTROL_GREY, "^", "--"))
+    drawn = []
+    for k, (sid, label, color, marker, style) in enumerate(curves):
+        r = rows[rows["setting_id"] == sid]
+        if r["bin"].duplicated().any():
+            raise ValueError(f"{sid}, {metric}, {group}: bins {sorted(set(r.loc[r['bin'].duplicated(), 'bin']))} hold two rows")
+        r = r.set_index("bin").reindex(bins)
         if r["mean"].notna().any():
-            err = np.vstack([(r["mean"] - r["ci_low"]).clip(lower=0).to_numpy(), (r["ci_high"] - r["mean"]).clip(lower=0).to_numpy()])
-            x = [i + CURVE_OFFSET * (k - 1) for i in range(len(bins))]      # side by side, so curves that coincide stay visible
-            ax.errorbar(x, r["mean"].to_numpy(), yerr=err, marker=marker, color=color, capsize=3, label=label)
-    ax.set_xticks(range(len(bins)), bins, rotation=45, ha="right")
-    ax.set_xlabel("citation bin")
-    ax.set_ylabel(AXIS_LABELS.get(metric, metric))
-    ax.set_title(f"{setting_id} on {group} papers")
-    if ax.get_legend_handles_labels()[0]:
-        ax.legend(fontsize="small")
+            drawn.append((k, r, label, color, marker, style))
+    if not drawn:
+        return False
+    fig = plots.figure(plots.SLIDE_WIDTH, FIG_HEIGHT)
+    ax = fig.subplots()
+    for k, r, label, color, marker, style in drawn:
+        err = np.vstack([(r["mean"] - r["ci_low"]).clip(lower=0).to_numpy(), (r["ci_high"] - r["mean"]).clip(lower=0).to_numpy()])
+        x = [i + CURVE_OFFSET * (k - 1) for i in range(len(bins))]      # side by side, so curves that coincide stay visible
+        ax.errorbar(x, r["mean"].to_numpy(), yerr=err, marker=marker, color=color, linestyle=style, capsize=3, label=label)
+    size = plots.MIN_FONT_PT
+    ax.set_xticks(range(len(bins)), bins, rotation=45, ha="right", fontsize=size)
+    ax.tick_params(axis="y", labelsize=size)
+    ax.set_xlabel("citation bin", fontsize=size)
+    ax.set_ylabel(AXIS_LABELS.get(metric, metric), fontsize=size)
+    ax.set_title(f"{setting_id} on {group} papers", fontsize=size + 1)
+    ax.legend(fontsize=size)
     fig.tight_layout()
     plots.save(fig, path)
+    return True
 
 
 def write_figures(run_dir: str | Path) -> list[str]:
     """The FIGURES of every real +v setting of every run in the run's bin_intervals.csv (the settings with a
-    ``:controls`` condition), one PNG each (``bins_figure_name``) into figures/, when the setting has rows on that
-    group, and figures/README.md (plots.stamp). Returns the files written, relative to the run folder; [] without the
-    table (a run that wrote none), nothing drawn then."""
+    ``:controls`` condition), one PNG each (``bins_figure_name``; with several runs in the table the run's id is in the
+    name, so two runs sharing a setting id do not overwrite each other) into figures/, when the setting has rows of that
+    metric on that group, and figures/README.md (plots.stamp). Returns the files written, relative to the run folder;
+    [] without the table (a run that wrote none), nothing drawn then."""
     run_dir = Path(run_dir)
     table = run_dir / BIN_INTERVALS_FILE
     if not table.exists():
         return []
     intervals = pd.read_csv(table, dtype={"bin": str})
     out = []
+    several = intervals["run"].nunique() > 1
     for run, part in intervals.groupby("run", sort=False):
         plus = sorted({s[:-len(CONTROLS_SUFFIX)] for s in part["setting_id"].unique() if s.endswith(CONTROLS_SUFFIX)})
         for sid in plus:
             for metric, group in FIGURES:
-                if not ((part["setting_id"] == sid) & (part["group"] == group) & (part["variant"] == ALL)).any():
-                    continue
-                name = bins_figure_name(metric, group, sid)
-                plot_bin_curves(part, sid, metric, group, run_dir / FIGURES_DIR / name)
-                out.append(f"{FIGURES_DIR}/{name}")
+                name = bins_figure_name(metric, group, sid, run if several else None)
+                if plot_bin_curves(part, sid, metric, group, run_dir / FIGURES_DIR / name):
+                    out.append(f"{FIGURES_DIR}/{name}")
     if out:
         plots.stamp(run_dir, out, f"Per real +v setting, the curve over citation bins with bootstrap error bars from `{BIN_INTERVALS_FILE}`: "
                                   "the baseline, the setting and the mean of the controls of its own cell.")

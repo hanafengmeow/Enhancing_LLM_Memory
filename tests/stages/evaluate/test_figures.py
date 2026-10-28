@@ -25,8 +25,8 @@ def test_plot_bin_curves_writes_a_png(tmp_dir):
     path = tmp_dir / "bins.png"
     figures.plot_bin_curves(_intervals(), V, "m", "known", path)
     assert path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and path.stat().st_size > 1000
-    figures.plot_bin_curves(_intervals().iloc[:0], V, "m", "known", tmp_dir / "empty.png")                  # no rows: still a figure
-    assert (tmp_dir / "empty.png").exists()
+    assert not figures.plot_bin_curves(_intervals().iloc[:0], V, "m", "known", tmp_dir / "empty.png")    # no rows: no figure (AC-11)
+    assert not (tmp_dir / "empty.png").exists()
 
 
 def test_write_figures_reads_the_csv_of_the_run_folder(tmp_dir):
@@ -35,8 +35,46 @@ def test_write_figures_reads_the_csv_of_the_run_folder(tmp_dir):
     assert figures.write_figures(run) == [] and not (run / "figures").exists()                      # no table: nothing drawn
     _intervals(("known", "recalled")).to_csv(run / BIN_INTERVALS_FILE, index=False)
     written = figures.write_figures(run)
-    assert written == [f"figures/bins_m_known_{V}.png", f"figures/bins_info_known_{V}.png", f"figures/bins_m_recalled_{V}.png"]
+    assert written == [f"figures/bins_m_known_{V}.png", f"figures/bins_m_recalled_{V}.png"]          # no info rows: no info figure (AC-11)
     assert all((run / f).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" for f in written)
     readme = (run / "figures" / "README.md").read_text(encoding="utf-8")
     assert "Code commit that drew them" in readme and f"- `figures/bins_m_recalled_{V}.png`" in readme and BIN_INTERVALS_FILE in readme
     assert figures.write_figures(run) == written                                                   # drawn again: the same files
+
+
+def test_no_figure_without_data_and_two_rows_of_a_bin_are_refused(tmp_dir):
+    """Review of 2026-10-27, AC-11: a metric without rows got an empty figure, and ``drop_duplicates("bin")`` kept the
+    first of two rows of one bin silently; now no figure is drawn without data and two rows of a bin are refused."""
+    import pytest
+
+    assert not figures.plot_bin_curves(_intervals(), V, "info", "known", tmp_dir / "info.png") and not (tmp_dir / "info.png").exists()
+    doubled = pd.concat([_intervals(), _intervals().iloc[:1].assign(mean=0.9)], ignore_index=True)
+    with pytest.raises(ValueError, match="hold two rows"):
+        figures.plot_bin_curves(doubled, V, "m", "known", tmp_dir / "d.png")
+
+
+def test_two_runs_sharing_a_setting_get_two_figures(tmp_dir):
+    """Review of 2026-10-27, AC-2: the figure name lacked the run, so two steer runs read by one evaluate run with the
+    same setting id overwrote each other; with several runs the steer run's id is in the name."""
+    run = tmp_dir / "run"
+    run.mkdir()
+    pd.concat([_intervals(), _intervals().assign(run="steer/y")], ignore_index=True).to_csv(run / BIN_INTERVALS_FILE, index=False)
+    assert figures.write_figures(run) == [f"figures/bins_m_known_x_{V}.png", f"figures/bins_m_known_y_{V}.png"]
+
+
+def test_the_controls_curve_is_grey_and_the_text_readable_where_shown(tmp_dir, monkeypatch):
+    """rules/figures.md (review of 2026-10-27, SE-3 and AC-6b): the controls and the baseline in grey, the setting in a
+    colour; every visible text >= 11 pt at the width the figure is shown (the canvas is drawn at plots.SLIDE_WIDTH)."""
+    from matplotlib.text import Text
+
+    from elm.common import plots
+
+    drawn = {}
+    monkeypatch.setattr(figures.plots, "save", lambda fig, path: drawn.setdefault("fig", fig))
+    assert figures.plot_bin_curves(_intervals(), V, "m", "known", tmp_dir / "x.png")
+    fig = drawn["fig"]
+    legend = {c.get_label(): c.lines[0].get_color() for c in fig.axes[0].containers}       # one errorbar container per curve
+    assert legend["controls of its cell (mean)"] == plots.CONTROL_GREY and legend["baseline (no push)"] == plots.BASELINE_GREY
+    assert legend[V] == plots.PALETTES["qualitative"][0]
+    sizes = [t.get_fontsize() for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()]
+    assert fig.get_figwidth() == plots.SLIDE_WIDTH and min(sizes) * plots.SLIDE_WIDTH / fig.get_figwidth() >= plots.MIN_FONT_PT
