@@ -44,10 +44,11 @@ POSITIVE_INTS = ("n_samples", "batch_size", "max_new_tokens")
 # ── the experiment file ──────────────────────────────────────────────────────
 
 def experiment_file(name: str | Path) -> Path:
-    """An experiment file given as a path, or by its name in gen_select/config/experiments/."""
+    """An experiment file given as a path (relative to the current folder), or by its name in
+    gen_select/config/experiments/; returned absolute, so run.json names exactly the file that was read."""
     p = Path(name)
     if p.is_file():
-        return p
+        return p.resolve()
     q = EXPERIMENTS_DIR / p.name
     if q.is_file():
         return q
