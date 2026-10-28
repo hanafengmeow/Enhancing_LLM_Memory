@@ -1,6 +1,6 @@
 """rows.py: a row with a field missing or extra, or a nested item that does not fit, is refused; a fitting row passes;
 the three readers of a step's rows (sample.iter_samples, greedy.load_greedy, group.iter_groups) refuse a row with a
-field missing."""
+field missing and read one with an extra field (the user, 2026-10-28)."""
 
 import json
 
@@ -22,6 +22,7 @@ def test_missing_extra_and_nested_fields_are_refused():
                 {"paper_id": "x", "lists": [{"list_id": 0, "people": []}]}, ["x"]):
         with pytest.raises(RowSchemaError):
             check_row(bad, FIELDS, "t", {"lists": ITEM})
+    assert check_row({"paper_id": "x", "lists": [], "texts": []}, FIELDS, "t", {"lists": ITEM}, extra_ok=True)
 
 
 READERS = [("sample", SAMPLES_FILE, SAMPLE_COLUMNS, lambda ref: list(iter_samples(ref))),
@@ -30,7 +31,7 @@ READERS = [("sample", SAMPLES_FILE, SAMPLE_COLUMNS, lambda ref: list(iter_sample
 
 
 @pytest.mark.parametrize("step, out_name, fields, read", READERS, ids=[r[0] for r in READERS])
-def test_a_row_with_a_field_missing_is_refused(step, out_name, fields, read):
+def test_a_row_with_a_field_missing_is_refused_one_with_an_extra_field_is_read(step, out_name, fields, read):
     d = runs_dir(step) / "missing-field"
     d.mkdir(parents=True)
     row = {key: [] for key in fields if key != "paper_id"}              # one field missing; nested lists empty
@@ -38,3 +39,9 @@ def test_a_row_with_a_field_missing_is_refused(step, out_name, fields, read):
     write_run_card(d, status="complete")
     with pytest.raises(RowSchemaError):
         read(f"{step}/missing-field")
+    d = runs_dir(step) / "extra-field"
+    d.mkdir(parents=True)
+    row = {**{key: [] for key in fields}, "paper_id": "x", "dropped_column": 1}     # a column no longer listed
+    (d / out_name).write_text(json.dumps(row) + "\n", encoding="utf-8")
+    write_run_card(d, status="complete")
+    assert read(f"{step}/extra-field") == [row]

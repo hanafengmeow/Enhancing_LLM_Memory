@@ -80,7 +80,8 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
   keeps the merge rule, the tie rule, the code commit and the Step 1 file's sha256. The probability rule on a Step 1
   run without log p is refused before the run starts.
 - Row schema (every step; user, 2026-10-28): each step's results.py lists the fields of its rows; a row with a field
-  missing or extra is refused when a step writes it and when a later step reads it (src/gen_select/common/rows.py).
+  missing or extra is refused when a step writes it, and a row with a field missing when a later step reads it (an
+  extra field is read, so a finished run stays readable if a column is dropped later; src/gen_select/common/rows.py).
   So answers converted from another format (the teammate's: one row per paper with a list of texts, no log p) must
   be written as this step's rows before Step 2 reads them.
 
