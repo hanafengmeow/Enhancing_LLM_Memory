@@ -32,6 +32,7 @@ plan on 2026-10-27. Each line: the instruction, then (date: source).
   happen, redundant checks, try/except that swallows errors, re-validating inputs an upstream stage already checked,
   fallback branches nobody needs. Never ask a writer for a defensive check beyond what code.md requires (refuse when
   a rule cannot be met; no silent fallback). (2026-10-27: user, via the coordinator)
+- Experiment-specific new code (e.g. gen-select's sampling, its n-option question) lives in that experiment's folder, not in core/; it moves to core/ only when a second experiment needs it. A review flags new code placed in core/ that only one experiment uses. (2026-10-28: user, via the coordinator; replaces the plan's "a change the core needs is made in core/ only")
 
 ## Where the review knowledge lives
 - The procedure and the checklist: .claude/skills/review-change/; the sources: docs/discussions/code_review/README.md;
