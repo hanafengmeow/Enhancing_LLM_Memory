@@ -42,7 +42,8 @@ def subsets(groups: list, consistent_wrong: list) -> dict[str, np.ndarray]:
 def quantiles(level: float) -> tuple[float, float]:
     """The two ends of a two-sided ``level`` interval, rounded to 12 digits: 0.95 gives exactly (0.025, 0.975). Not
     authorship/metrics/nonparametric.two_sided, whose 0.025000000000000022 for 0.95 moves the interpolated ends in the
-    last digits (one of the 48 intervals of the test run changes), so the finished E4 run of 2026-10-17 rebuilds the same."""
+    last digits (e.g. 14 papers, seed 3, in test_vector_states.py: 0.21250000000000313 instead of ...008), so the
+    finished E4 run of 2026-10-17 rebuilds the same."""
     tail = round((1 - level) / 2, 12)
     return tail, round(1 - tail, 12)
 
