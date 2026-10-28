@@ -45,7 +45,7 @@ def test_a_run_cut_after_one_batch_and_resumed_draws_what_one_run_draws(tmp_path
     monkeypatch.setattr(pipeline, "generate_sampled", cut_at_the_second_batch)
     with pytest.raises(KeyboardInterrupt):
         pipeline.run_sample(_exp(tmp_path), tag="resumed", model=tiny_model, tokenizer=tokenizer)
-    monkeypatch.undo()
+    monkeypatch.setattr(pipeline, "generate_sampled", real)                  # not undo(): it would drop the data root too
     resumed = pipeline.run_sample(_exp(tmp_path), tag="resumed", model=tiny_model, tokenizer=tokenizer)
 
     card = read_run_card(whole)
@@ -109,10 +109,11 @@ def test_a_stop_while_the_run_is_completed_loses_no_sampled_answer(where, tmp_pa
 
     target, fake = {"before the README": ("run_readme", stop), "after the README": ("write_run_card", stop_at_complete),
                     "after COMPLETE": ("compress_jsonl", stop)}[where]
+    original = getattr(pipeline, target)
     monkeypatch.setattr(pipeline, target, fake)
     with pytest.raises(KeyboardInterrupt):
         pipeline.run_sample(_exp(tmp_path), tag=where.replace(' ', '-'), model=tiny_model, tokenizer=tokenizer)
-    monkeypatch.undo()
+    monkeypatch.setattr(pipeline, target, original)
     run = pipeline.run_sample(_exp(tmp_path), tag=where.replace(' ', '-'), model=tiny_model, tokenizer=tokenizer)
     assert read_run_card(run)["status"] == "complete" and len(_rows(run, SAMPLES_FILE)) == 9
     assert not (run / SAMPLES_FILE).exists()                                  # compressed in the end
