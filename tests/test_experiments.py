@@ -175,7 +175,7 @@ def test_names_and_sizes():
                 if p.name in FORBIDDEN_NAMES or NUMBERED.search(p.name):
                     bad.append(f"{p.relative_to(ROOT)}: say what it does, no step numbers")
             for d in [root, *(p for p in _tree(root) if p.is_dir())]:
-                n = sum(1 for p in d.iterdir() if p.is_file() and p.suffix != ".pyc")
+                n = sum(1 for p in d.iterdir() if p.is_file() and p.suffix != ".pyc" and not p.name.startswith("."))
                 soft += [f"{d.relative_to(ROOT)}/: {n} files (soft limit {SOFT_FILES})"] if n > SOFT_FILES else []
         for f in _py_files(*roots):
             if "vendor" in f.relative_to(ROOT).parts:

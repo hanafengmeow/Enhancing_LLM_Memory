@@ -158,9 +158,9 @@ def test_save_tensor_atomic_writes_through_a_temporary_file_and_leaves_none_on_f
     def boom(data, path):
         open(path, "wb").write(b"half")                                     # half a file, then the disk is full
         raise OSError("disk full")
-    monkeypatch.setattr(torch, "save", boom)
-    with pytest.raises(OSError, match="disk full"):
-        files.save_tensor_atomic(tmp_dir / "t.pt", {"x": torch.arange(4)})
+    with monkeypatch.context() as m:                                    # only torch.save, not the conftest's CORE_*
+        m.setattr(torch, "save", boom)
+        with pytest.raises(OSError, match="disk full"):
+            files.save_tensor_atomic(tmp_dir / "t.pt", {"x": torch.arange(4)})
     assert [p.name for p in tmp_dir.iterdir()] == ["t.pt"]                  # the old file kept, no temporary file left
-    monkeypatch.undo()
     assert torch.load(tmp_dir / "t.pt")["x"].tolist() == [0, 1, 2]
