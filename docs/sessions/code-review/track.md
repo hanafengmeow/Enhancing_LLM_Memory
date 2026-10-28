@@ -46,7 +46,7 @@ Not done in this review:
 - Look 13's two steer runs agree on the 7 compared keys.
 - Full pytest at 936d68e in a clean worktree: 1,050 passed, 1 skipped (coauthors.jsonl is not unpacked in a
   worktree), 0 failed; no architecture warning.
-- New P3 findings, sent to results-present, open:
+- New P3 findings, sent to results-present, all fixed in de25fcb (range cf7df5c..de25fcb), re-verified 2026-10-27:
   - R1: the BIG_FOLDERS_ALLOWED counts are stale for src/elm/stages/analysis (14 files) and tests/stages/analysis (13);
   - R2: the AC-3 test covers 4 of the 7 keys;
   - R3: the AC-8 test is refused by another check;
@@ -55,7 +55,19 @@ Not done in this review:
   - R6: plots.stamp labels every git warning as uncommitted changes;
   - R7: the analysis README's hr2 row is ambiguous; line 49 says "95%".
 
+## Re-verification of cf7df5c..de25fcb (2026-10-27)
+- All 7 (R1-R7) are fixed in de25fcb.
+- Each mutation, re-run, is killed by its test: R2 per key; R3's toy is no longer caught by another refusal; R4 with
+  two_sided; R5 with four font mutations; R6 with the always/never mapping.
+- Full pytest at de25fcb in a clean worktree: 1,051 passed, 1 skipped (coauthors.jsonl is not unpacked in a
+  worktree), 0 failed; no architecture warning.
+- The commit message's claim that the R4, R5 and R6 tests fail on the parent is wrong (the session was told): only
+  R6's test fails on cf7df5c; the R4 and R5 tests only strengthen the tests and rest on the mutation checks.
+- New P3, sent to results-present, open:
+  - R8: analysis/vector_states.py:43-45, the docstring "(one of the 48 intervals of the test run changes)" has no
+    source (the 48 was the reviewer's scratch comparison, not a run).
+
 ## Now
-- Waiting for caa-next's fix range (PE-3, AC-1, CL-1, PE-1, AC-2, SE-3 and its P3s) and results-present's range for
-  R1-R7, then re-verify.
+- results-present: only R8 open; re-verify with its next code commit.
+- caa-next: PE-3, AC-1, CL-1, PE-1, AC-2, SE-3 and its P3s open; no fix range yet.
 - mutmut still waits for the user.
