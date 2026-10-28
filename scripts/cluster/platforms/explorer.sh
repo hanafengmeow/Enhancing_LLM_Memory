@@ -1,0 +1,36 @@
+# The Explorer cluster (Northeastern Research Computing; docs/cluster_explorer.md): what scripts/cluster/ needs to know
+# about it. env.sh sources the file of $ELM_PLATFORM (explorer when unset; submit.sh --platform sets it, and the jobs
+# inherit it through sbatch --export=ALL). Everything else in scripts/cluster/ is the same on every platform. A
+# platform file defines exactly these names; another platform (NCSA Delta) gets its own file once its trial has
+# checked job arrays, afterok and a partition for the CPU jobs.
+#   ELM_ACCOUNT          the Slurm account every job is charged to (the default account is cs5180.202710: never rely on it)
+#   ELM_STORE            where the environment envs/elm and the model cache hf_cache live (never purged monthly)
+#   ELM_CONDA_MODULE     the module setup_env.sh loads for conda
+#   ELM_GPU_PARTITION    the GPU partition a job runs on by default ...
+#   ELM_GPU_PARTITIONS   ... and every GPU partition submit.sh --partition takes, each NAME:MAX_HOURS
+#   ELM_CPU_PARTITION    the partition of the CPU jobs: a merge, the checks of a vectors run, a backup, sync.sh, --gpu none
+#   ELM_GPU_MAX_SUBMIT, ELM_GPU_MAX_GPUS, ELM_GPU_MAX_PER_JOB   the per-user limits submit.sh refuses beyond
+#   elm_gpu_args CARD N  prints the sbatch options asking for N cards of CARD (h200 or a100); fails for another card
+export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
+export ELM_STORE=${ELM_STORE:-/courses/CS7980.202710/students/$USER}
+export ELM_CONDA_MODULE=anaconda3/2024.06
+# gpu: up to 8 h; gpu-short: up to 2 h on the same nodes, its QOS has priority 2000 against gpu's 1000 and allows 2
+# running jobs and 2 GPUs per user, 8 submitted (sacctmgr, 2026-10-19), so a short job starts sooner.
+export ELM_GPU_PARTITION=gpu
+export ELM_GPU_PARTITIONS="gpu:8 gpu-short:2"
+export ELM_CPU_PARTITION=short
+# Partition gpu's QOS (sacctmgr show qos, 2026-10-18): at most 8 jobs submitted and 4 running per user, 4 GPUs; every
+# task of a job array counts. submit.sh refuses a submission of more GPU tasks than this, and a packed shard job
+# (submit.sh --shards N --pack: one job with N GPUs) with more GPUs than ELM_GPU_MAX_GPUS.
+export ELM_GPU_MAX_SUBMIT=${ELM_GPU_MAX_SUBMIT:-8}
+export ELM_GPU_MAX_GPUS=${ELM_GPU_MAX_GPUS:-4}
+# ... and at most 1 GPU per job (MaxTRES gres/gpu=1, checked 2026-10-18 after a packed 4-GPU job stayed pending with
+# reason QOSMaxGRESPerJob): submit.sh refuses --pack while this is 1.
+export ELM_GPU_MAX_PER_JOB=${ELM_GPU_MAX_PER_JOB:-1}
+elm_gpu_args() {
+  case "$1" in
+    h200) echo "--gres=gpu:h200:$2" ;;
+    a100) echo "--gres=gpu:a100:$2 --constraint=a100@80g" ;;   # the 80 GB A100 only: the 40 GB one cannot hold Qwen3-32B
+    *) return 1 ;;
+  esac
+}

@@ -6,6 +6,7 @@ clone has GitHub's code), while a failed fetch stops the submission."""
 
 import json
 
+from tests.scripts.cluster.conftest import EXP
 from tests.scripts.cluster.test_submit import job_calls
 
 STAGE = "scripts/fake/run.py"
@@ -123,3 +124,18 @@ def test_the_sync_skips_a_file_the_run_keeps_out_of_git(cluster):
     (d / "other.jsonl").write_text("{}\n", encoding="utf-8")
     p = submit(cluster)
     assert p.returncode == 1 and "complete runs in" in p.stderr and "data/runs/gap/2026-10-16_m_cand" in p.stderr
+
+
+def test_a_complete_experiment_run_nobody_committed_is_refused_and_one_being_written_is_not(cluster):
+    """The same refusal for an experiment's runs (<name>/data/runs/; experiments.txt): a complete one needs sync.sh, which
+    commits each experiment's runs first; a run a job is still writing goes through."""
+    d = cluster.clone / EXP / "data" / "runs" / "sample" / "2026-10-16_m_x"
+    d.mkdir(parents=True)
+    (d / "run.json").write_text(json.dumps({"run_id": d.name, "status": "started"}), encoding="utf-8")
+    p = submit(cluster)
+    assert p.returncode == 0 and f"{EXP}/data/runs/sample/2026-10-16_m_x" in p.stdout, p.stdout + p.stderr
+    (d / "run.json").write_text(json.dumps({"run_id": d.name, "status": "complete"}), encoding="utf-8")
+    before = len(job_calls(cluster))
+    p = submit(cluster)
+    assert p.returncode == 1 and f"complete runs in {cluster.clone} are not committed: {EXP}/data/runs/sample/2026-10-16_m_x" in p.stderr
+    assert "sync.sh" in p.stderr and len(job_calls(cluster)) == before

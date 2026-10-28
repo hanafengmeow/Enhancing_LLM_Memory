@@ -8,6 +8,8 @@ always publishes and ends with a read-only check that GitHub is reachable. A pac
 
 import os
 
+from .conftest import EXP, EXP_CODE_PATHS, EXP_STAGE
+
 ARRAY = {"SLURM_JOB_ID": "1001", "SLURM_ARRAY_JOB_ID": "1000", "SLURM_ARRAY_TASK_ID": "1",
          "SLURM_ARRAY_TASK_MAX": "2", "SLURM_JOB_NAME": "t"}
 TASK2 = {**ARRAY, "SLURM_JOB_ID": "1002", "SLURM_ARRAY_TASK_ID": "2"}
@@ -179,3 +181,50 @@ def test_a_packed_job_that_sees_fewer_gpus_than_shards_stops_before_anything_run
     p = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0", slurm={**PACKED, "CUDA_VISIBLE_DEVICES": "0,1"})
     assert p.returncode == 1 and "STOP" in p.stderr and "needs 3 GPUs and sees 2" in p.stderr
     assert not cluster.jobs.exists() and not (cluster.clone / "data" / "runs").exists() and cluster.calls() == []
+
+
+# ── an experiment's job (ELM_EXPERIMENT, set by submit.sh for a script in a registered folder) ─────────────────
+
+def experiment_job(cluster) -> dict:
+    """The variables submit.sh hands an experiment's job: its experiment and its own code commit (core/ and the folder)."""
+    return {**ARRAY, "ELM_EXPERIMENT": EXP,
+            "ELM_COMMIT": cluster.git("log", "-1", "--format=%H", "--", *EXP_CODE_PATHS.split())}
+
+
+def test_an_experiment_s_job_imports_the_core_and_the_experiment_from_the_snapshot_and_writes_into_the_clone(cluster):
+    p = cluster.run("scripts/cluster/job.sh", EXP_STAGE, "complete", "0", slurm=experiment_job(cluster))
+    assert p.returncode == 0, p.stdout + p.stderr
+    snap = os.path.join(os.path.realpath(cluster.jobs), "1000")
+    assert f"shared_core: {snap}/core/src/shared_core/__init__.py" in p.stdout
+    assert f"{EXP}: {snap}/{EXP}/src/{EXP}/__init__.py" in p.stdout
+    assert f"experiment stage: data {os.path.realpath(cluster.clone / EXP)} | core config {snap}/core/config" in p.stdout
+    run = f"{EXP}/data/runs/sample/2026-10-16_m_t-complete"
+    assert (cluster.clone / run / "run.json").is_file() and f"{run}/run.json" in cluster.remote_files()   # core's push
+    assert "sample/2026-10-16_m_t-complete" in (cluster.logs / "runs_1000.txt").read_text(encoding="utf-8")
+    assert cluster.calls() == [CANCEL] and "every run it wrote is complete" in p.stdout
+    assert "code snapshot removed" in p.stdout and not cluster.snapshot("1000").exists()
+
+
+def test_an_experiment_s_snapshot_has_no_data_of_the_core_or_the_experiments(cluster):
+    p = cluster.run("scripts/cluster/job.sh", EXP_STAGE, "partial", "0", slurm=experiment_job(cluster))   # the snapshot stays
+    assert p.returncode == 0, p.stdout + p.stderr
+    snap = cluster.snapshot("1000")
+    assert (snap / EXP / "src" / EXP).is_dir() and (snap / "core" / "src" / "shared_core").is_dir()
+    assert not (snap / "data").exists() and not (snap / EXP / "data").exists() and not (snap / "core" / "data").exists()
+    assert (cluster.clone / EXP / "data" / "inputs" / "copied.txt").is_file()              # the clone keeps them
+
+
+def test_an_experiment_s_job_stops_when_python_imports_shared_core_from_another_copy(cluster):
+    decoy = cluster.root / "old_core"
+    (decoy / "shared_core").mkdir(parents=True)
+    (decoy / "shared_core" / "__init__.py").write_text('"""An old copy."""\n', encoding="utf-8")
+    cluster.python_imports_elm_from(decoy, first=True)               # shadows the snapshot's core/src
+    p = cluster.run("scripts/cluster/job.sh", EXP_STAGE, "complete", "0", slurm=experiment_job(cluster))
+    assert p.returncode == 1 and "python imports shared_core from" in p.stderr and "not from the snapshot" in p.stderr
+    assert cluster.calls() == []
+
+
+def test_an_unregistered_experiment_stops(cluster):
+    p = cluster.run("scripts/cluster/job.sh", EXP_STAGE, "complete", "0", slurm={**experiment_job(cluster), "ELM_EXPERIMENT": "other"})
+    assert p.returncode == 1 and "ELM_EXPERIMENT=other is not in the snapshot's experiments.txt" in p.stderr
+    assert cluster.calls() == []

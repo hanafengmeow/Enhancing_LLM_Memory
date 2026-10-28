@@ -1,13 +1,22 @@
 #!/bin/bash
-# Submit a GPU job on Explorer (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
-#   scripts/cluster/submit.sh [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu h200|a100] [--mem SIZE]
-#                             [--partition gpu|gpu-short] [--run-date YYYY-MM-DD]
+# Submit a GPU job on the cluster (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
+#   scripts/cluster/submit.sh [--platform P] [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu h200|a100]
+#                             [--mem SIZE] [--partition gpu|gpu-short] [--run-date YYYY-MM-DD]
 #                             [--name NAME] [--after IDS] [--no-backup] [--mail] [--no-sync] [--dry-run] <script.py> [args]
+#   scripts/cluster/submit.sh [--platform P] --job <folder>/jobs/<name>.job [the options above, which override the job's]
 #
+#   --platform P the cluster: scripts/cluster/platforms/<P>.sh (default explorer, the only one written): the account,
+#                the partitions, the per-user limits, how to ask for a card (env.sh ELM_PLATFORM)
+#   --job FILE   a job spec, written once without anything of a platform: the script and its arguments, and the
+#                resources as the options below take them. Only comments, blank lines and these assignments:
+#                  JOB_SCRIPT=<script.py>  JOB_ARGS=(<its arguments>)  JOB_GPU=h200|a100|none  JOB_HOURS=H  JOB_CHAIN=N
+#                  JOB_SHARDS=N  JOB_PACK=1  JOB_CHECKS=1 (--checks-job)  JOB_MEM=SIZE  JOB_NAME=NAME
+#                an option given on the command line wins over the spec's value; the script's arguments come from the
+#                spec only. An experiment's specs live in its jobs/ folder (structure.md section 6), CAA's next to
+#                their experiment file in config/experiments/ (<name>.job)
 #   --hours H    time limit of each job, whole hours from 1 to 8 (default 8, the maximum of partition gpu; gpu-short: 2)
-#   --partition P  gpu (default, up to 8 h) or gpu-short (up to 2 h; the same nodes, its QOS has priority 2000
-#                against gpu's 1000 and allows 2 running jobs and 2 GPUs per user, 8 submitted: sacctmgr, 2026-10-19),
-#                so a short job starts sooner
+#   --partition P  a GPU partition of the platform with its limit of hours (ELM_GPU_PARTITIONS; Explorer: gpu, the
+#                default, up to 8 h, or gpu-short, up to 2 h, whose QOS gives a short job an earlier start)
 #   --run-date D the run date the job writes under (ELM_RUN_DATE, the <date> of <date>_<model>_<tag>; default today):
 #                the date a run was started, to continue it on another day (a run folder is named by its first day,
 #                so the same command submitted the next day would start a new run: 2026-10-19)
@@ -40,10 +49,11 @@
 #                model, from the same commit). The checks are 20 minutes and more of CPU work on 2,840 papers,
 #                during which a GPU would sit idle (Research Computing cancels idle GPU jobs, 2026-10-15). Logs:
 #                <name>_<jobid>.log and <name>_checks_<jobid>.log. Only scripts/vectors/build.py takes the flags
-#   --gpu G      h200 (default: --gres=gpu:h200:1, 143 GB) or a100 (--gres=gpu:a100:1 --constraint=a100@80g:
-#                an A100 with 80 GB, which Qwen3-32B also fits); the job log names it. none: a CPU job on partition
-#                short, no GPU (ELM_GPU=none), for CPU work on files only the clone holds (e.g. an analysis of
-#                states_tune.pt); a GPU job never does CPU-only work (Research Computing cancels idle GPUs)
+#   --gpu G      h200 (default) or a100, the 80 GB one that holds Qwen3-32B (the platform file's elm_gpu_args:
+#                Explorer --gres=gpu:h200:1, or --gres=gpu:a100:1 --constraint=a100@80g); the job log names it. none:
+#                a CPU job on the platform's CPU partition, no GPU (ELM_GPU=none), for CPU work on files only the
+#                clone holds (e.g. an analysis of states_tune.pt); a GPU job never does CPU-only work (Research
+#                Computing cancels idle GPUs)
 #   --mem SIZE   RAM of the GPU job, sbatch --mem (e.g. 64G; default: job.sh's 48G). The checks job keeps 16G
 #   --name NAME  job name and log name (default: <stage>_<script>, e.g. filter_run_local)
 #   --mail       e-mail to $USER@northeastern.edu when the job ends or fails
@@ -68,14 +78,19 @@
 # (ELM_HEAD; its last code commit is ELM_COMMIT): job.sh makes a snapshot of it, ~/elm_jobs/<job id> (a git
 # worktree without data/), runs python there and writes the results into this clone's data/, so later pulls
 # never change a queued or running job. <script.py> is relative to the project root, e.g.
-# scripts/filter/run_local.py. Every GPU job runs on partition gpu (or --partition gpu-short) under the account $ELM_ACCOUNT (env.sh). All tasks
-# share the submission date as their run date, so they write into the same run folder. Logs:
-# ~/elm_logs/<name>_<jobid>.log (job arrays: <name>_<arrayid>_<task>.log).
+# scripts/filter/run_local.py. A script in a registered experiment folder (experiments.txt: <name>/scripts/...) is an
+# experiment's job: its code commit is that of core/ and <name>/ (env.sh elm_job_code_paths), job.sh runs it with
+# shared_core and the experiment from the snapshot and its results in the clone's <name>/data/, and its runs are
+# published and backed up by core/scripts/ (structure.md section 6). Every GPU job runs on the platform's GPU partition
+# (or --partition) under the account $ELM_ACCOUNT (env.sh). All tasks share the submission date as their run date, so
+# they write into the same run folder. Logs: ~/elm_logs/<name>_<jobid>.log (job arrays: <name>_<arrayid>_<task>.log).
 set -eo pipefail
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; }   # the comment lines above
 unset ELM_PACK      # only a packed job's --export sets it (below): a stray one in the login shell never reaches a job
 
-HOURS=8; CHAIN=1; SHARDS=0; PACK=0; CHECKS=0; GPU=h200; PARTITION=gpu; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""; BACKUP=1
+# The resource options start unset: a job spec (--job) fills what the command line left out, then the defaults.
+HOURS=""; CHAIN=""; SHARDS=""; PACK=""; CHECKS=""; GPU=""; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""; BACKUP=1
+PLATFORM=""; SPEC=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours) HOURS="$2"; shift 2 ;;
@@ -93,13 +108,35 @@ while [ $# -gt 0 ]; do
     --partition) PARTITION_ASKED="$2"; shift 2 ;;
     --run-date) RUN_DATE="$2"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
+    --platform) PLATFORM="$2"; shift 2 ;;
+    --job) SPEC="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "submit.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
     *) break ;;
   esac
 done
+PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
+if [ -n "$SPEC" ]; then
+  [ $# -eq 0 ] || { echo "submit.sh: --job $SPEC names the script and its arguments; leave them off the command line: $*" >&2; exit 2; }
+  [ -f "$PROJECT/$SPEC" ] || { echo "submit.sh: no such job spec in the project: $SPEC" >&2; exit 2; }
+  # an assignment and nothing after it: no ; & | ` or $ (a second command or a substitution) on its line
+  BAD=$(grep -nvE '^[[:space:]]*(#.*)?$|^JOB_(SCRIPT|ARGS|GPU|HOURS|CHAIN|SHARDS|PACK|CHECKS|MEM|NAME)=[^;&|`$]*$' "$PROJECT/$SPEC" || true)
+  [ -z "$BAD" ] || { echo "submit.sh: $SPEC may hold only comments, blank lines and JOB_<NAME>= assignments (see --help): $BAD" >&2; exit 2; }
+  JOB_ARGS=()
+  source "$PROJECT/$SPEC"
+  [ -n "${JOB_SCRIPT:-}" ] || { echo "submit.sh: $SPEC sets no JOB_SCRIPT" >&2; exit 2; }
+  set -- "$JOB_SCRIPT" "${JOB_ARGS[@]}"
+  HOURS=${HOURS:-${JOB_HOURS:-}}; CHAIN=${CHAIN:-${JOB_CHAIN:-}}; SHARDS=${SHARDS:-${JOB_SHARDS:-}}; PACK=${PACK:-${JOB_PACK:-}}
+  CHECKS=${CHECKS:-${JOB_CHECKS:-}}; GPU=${GPU:-${JOB_GPU:-}}; MEM=${MEM:-${JOB_MEM:-}}; NAME=${NAME:-${JOB_NAME:-}}
+fi
 [ $# -ge 1 ] || { usage >&2; exit 2; }
 SCRIPT="$1"; shift
+# The platform's settings (the partitions and their hours, the limits, how to ask for a card) are needed to check the options.
+export ELM_PROJECT="$PROJECT"
+[ -z "$PLATFORM" ] || export ELM_PLATFORM="$PLATFORM"
+source "$PROJECT/scripts/cluster/env.sh"
+HOURS=${HOURS:-8}; CHAIN=${CHAIN:-1}; SHARDS=${SHARDS:-0}; PACK=${PACK:-0}; CHECKS=${CHECKS:-0}; GPU=${GPU:-h200}
+PARTITION=$ELM_GPU_PARTITION
 [[ "$HOURS" =~ ^[0-9]+$ ]] && [ "$HOURS" -ge 1 ] || { echo "submit.sh: --hours needs whole hours, got $HOURS" >&2; exit 2; }
 [[ "$CHAIN" =~ ^[0-9]+$ ]] && [ "$CHAIN" -ge 1 ] || { echo "submit.sh: --chain needs a number >= 1, got $CHAIN" >&2; exit 2; }
 [[ "$SHARDS" =~ ^[0-9]+$ ]] && { [ "$SHARDS" -eq 0 ] || [ "$SHARDS" -ge 2 ]; } || { echo "submit.sh: --shards needs a number >= 2, got $SHARDS" >&2; exit 2; }
@@ -109,22 +146,18 @@ SCRIPT="$1"; shift
 GPUS=1; [ "$PACK" -eq 0 ] || GPUS=$SHARDS    # GPUs per job: one, or one per shard of a packed job
 [ -z "$MEM" ] || [[ "$MEM" =~ ^[0-9]+[KMGTkmgt]?$ ]] || { echo "submit.sh: --mem needs a size sbatch takes, such as 64G, got $MEM" >&2; exit 2; }
 [ -z "$RUN_DATE" ] || [[ "$RUN_DATE" =~ ^20[0-9]{2}-[01][0-9]-[0-3][0-9]$ ]] || { echo "submit.sh: --run-date needs YYYY-MM-DD, got $RUN_DATE" >&2; exit 2; }
-case "${PARTITION_ASKED:-gpu}" in
-  gpu) MAX_HOURS=8 ;;
-  gpu-short) MAX_HOURS=2 ;;
-  *) echo "submit.sh: --partition must be gpu or gpu-short, got $PARTITION_ASKED" >&2; exit 2 ;;
-esac
-[ -z "$PARTITION_ASKED" ] || [ "$GPU" != none ] || { echo "submit.sh: --partition picks a GPU partition; --gpu none runs on partition short" >&2; exit 2; }
+MAX_HOURS=""
+for p in $ELM_GPU_PARTITIONS; do [ "${p%%:*}" != "${PARTITION_ASKED:-$ELM_GPU_PARTITION}" ] || MAX_HOURS=${p#*:}; done
+[ -n "$MAX_HOURS" ] || { echo "submit.sh: --partition must be $(for p in $ELM_GPU_PARTITIONS; do printf '%s\n' "${p%%:*}"; done | paste -sd ' ' - | sed 's/ / or /g'), got $PARTITION_ASKED" >&2; exit 2; }
+[ -z "$PARTITION_ASKED" ] || [ "$GPU" != none ] || { echo "submit.sh: --partition picks a GPU partition; --gpu none runs on partition $ELM_CPU_PARTITION" >&2; exit 2; }
 [ -z "$PARTITION_ASKED" ] || PARTITION="$PARTITION_ASKED"
 # Over the partition's limit Slurm accepts the job but keeps it pending for ever: refuse it here.
-[ "$HOURS" -le "$MAX_HOURS" ] || { echo "submit.sh: --hours $HOURS: partition ${PARTITION_ASKED:-gpu} allows at most $MAX_HOURS hours per job; use --chain N for longer work" >&2; exit 2; }
+[ "$HOURS" -le "$MAX_HOURS" ] || { echo "submit.sh: --hours $HOURS: partition ${PARTITION_ASKED:-$ELM_GPU_PARTITION} allows at most $MAX_HOURS hours per job; use --chain N for longer work" >&2; exit 2; }
 case "$GPU" in
-  h200) GPU_ARGS=(--gres=gpu:h200:$GPUS) ;;
-  a100) GPU_ARGS=(--gres=gpu:a100:$GPUS --constraint=a100@80g) ;;   # the 80 GB A100 only: the 40 GB one cannot hold Qwen3-32B
-  none) GPU_ARGS=(); PARTITION=short
+  none) GPU_ARGS=(); PARTITION=$ELM_CPU_PARTITION
         [ "$CHECKS" -eq 0 ] || { echo "submit.sh: --checks-job splits a GPU job from its CPU tail; with --gpu none there is no GPU job" >&2; exit 2; }
         [ "$PACK" -eq 0 ] || { echo "submit.sh: --pack runs N shards on the N GPUs of one job; with --gpu none there is no GPU" >&2; exit 2; } ;;
-  *) echo "submit.sh: --gpu must be h200, a100 or none, got $GPU" >&2; exit 2 ;;
+  *) GPU_ARGS=($(elm_gpu_args "$GPU" "$GPUS")) || { echo "submit.sh: --gpu must be h200, a100 or none, got $GPU" >&2; exit 2; } ;;
 esac
 for arg in "$@"; do
   case "$arg" in
@@ -135,10 +168,7 @@ for arg in "$@"; do
   esac
 done
 
-PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
 [ -f "$PROJECT/$SCRIPT" ] || { echo "submit.sh: no such script in the project: $SCRIPT" >&2; exit 2; }
-export ELM_PROJECT="$PROJECT"
-source "$PROJECT/scripts/cluster/env.sh"
 mkdir -p "$ELM_LOGS"
 if [ "$GPU" != none ]; then          # every task of a chain is a job for the QOS limit (env.sh ELM_GPU_MAX_SUBMIT)
   N_TASKS=$(( (SHARDS >= 2 && PACK == 0 ? SHARDS : 1) * CHAIN ))     # a packed job is one job: its chain's tasks only
@@ -153,7 +183,10 @@ if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's 
   [ -n "$MEM" ] || MEM="$((SHARDS * JOB_MEM))G"
   PACK_CPUS=$((SHARDS * JOB_CPUS))
 fi
-[ -n "$NAME" ] || NAME=$(echo "$SCRIPT" | sed -E 's#^(\./)?scripts/##; s#\.py$##; s#/#_#g')
+# An experiment's job: its script is in a registered folder (experiments.txt; read again after the pull below)
+experiment_of() { local e=${1%%/*}; case " $ELM_EXPERIMENTS " in *" $e "*) echo "$e" ;; esac; }
+EXP=$(experiment_of "$SCRIPT")
+[ -n "$NAME" ] || NAME=$(echo "$SCRIPT" | sed -E "s#^(\./)?${EXP:+$EXP/}scripts/##; s#\.py\$##; s#/#_#g")
 
 CHANGED=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)   # .nfs* = a file NFS keeps after a delete, not code
 [ -z "$CHANGED" ] || { echo "submit.sh: code files in $PROJECT differ from its commit (code is changed on the laptop and pulled): $CHANGED" >&2; exit 1; }
@@ -168,19 +201,21 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
     echo "submit.sh: data/INDEX.md was rewritten by a running job; the committed one is back (every publish rebuilds it)"
   fi
   # Uncommitted result files: a run a job is still writing (its run.json not "complete") is fine; a complete run that
-  # no job committed (its publish failed) needs the Python publish, which never runs here.
+  # no job committed (its publish failed) needs the Python publish, which never runs here. CAA's runs are under
+  # data/runs, an experiment's under <name>/data/runs.
   COMPLETE=(); WRITING=()
+  RUNS_DIRS=(data/runs); for e in $ELM_EXPERIMENTS; do RUNS_DIRS+=("$e/data/runs"); done
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     f=${line:3}; d=$(dirname "$f"); card=""
-    while [ "$d" != "data/runs" ] && [ "$d" != "." ] && [ "$d" != "/" ]; do
+    while [ "$d" != "data/runs" ] && [[ "$d" != */data/runs ]] && [ "$d" != "." ] && [ "$d" != "/" ]; do
       [ ! -f "$PROJECT/$d/run.json" ] || { card="$PROJECT/$d/run.json"; break; }
       d=$(dirname "$d")
     done
     # a file the run keeps out of git (over 95 MB: publish.py lists it in the run's not_in_git.txt) is not uncommitted
     if [ -n "$card" ] && [ -f "$PROJECT/$d/not_in_git.txt" ] && cut -f1 "$PROJECT/$d/not_in_git.txt" | grep -qxF -- "${f#"$d"/}"; then continue; fi
     if [ -n "$card" ] && grep -q '"status": *"complete"' "$card"; then COMPLETE+=("$d"); else WRITING+=("${d#data/runs/}"); fi
-  done < <(git -C "$PROJECT" status --porcelain --untracked-files=all -- data/runs | grep -v '/\.nfs[0-9a-f]*$' || true)
+  done < <(git -C "$PROJECT" status --porcelain --untracked-files=all -- "${RUNS_DIRS[@]}" | grep -v '/\.nfs[0-9a-f]*$' || true)
   unique() { printf '%s\n' "$@" | sort -u | tr '\n' ' '; }
   [ "${#COMPLETE[@]}" -eq 0 ] || refuse "complete runs in $PROJECT are not committed: $(unique "${COMPLETE[@]}")(a job's publish failed). A login node never runs our Python, so submit.sh cannot commit them: run $sync_results_sh (a CPU job that commits every complete run, rebases onto GitHub and pushes; log in \$ELM_LOGS/sync_<jobid>.log), wait for it, then submit again."
   [ "${#WRITING[@]}" -eq 0 ] || echo "submit.sh: runs still being written by jobs, not committed (fine): $(unique "${WRITING[@]}")"
@@ -201,7 +236,10 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
     echo "submit.sh: pulled $BEHIND commit(s) from GitHub; the clone is at $(git -C "$PROJECT" rev-parse --short HEAD)"
   fi
 fi
-COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- $ELM_CODE_PATHS)   # the last code commit: on GitHub, never rebased
+# The pull may have brought a new experiment folder: the registry as the job's commit holds it.
+elm_read_registry
+EXP=$(experiment_of "$SCRIPT")
+COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- $(elm_job_code_paths "$EXP"))   # the job's last code commit: on GitHub, never rebased
 HEAD_COMMIT=$(git -C "$PROJECT" rev-parse HEAD)   # what the job's snapshot holds: this code, and the docs as they are now
 mkdir -p "$ELM_JOBS"
 
@@ -209,6 +247,7 @@ mkdir -p "$ELM_JOBS"
 # old kind that runs the clone's own code (common/git/publish.py our_jobs).
 [ -n "$RUN_DATE" ] || RUN_DATE=$(date +%F)
 EXPORT="ALL,ELM_PROJECT=$PROJECT,ELM_JOBS=$ELM_JOBS,ELM_RUN_DATE=$RUN_DATE,ELM_COMMIT=$COMMIT,ELM_HEAD=$HEAD_COMMIT"
+[ -z "$EXP" ] || EXPORT+=",ELM_EXPERIMENT=$EXP"   # job.sh: shared_core and the experiment from the snapshot, results in <EXP>/data/
 COMMON=(--job-name="$NAME" --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS")
 [ "$MAIL" = 0 ] || COMMON+=(--mail-type=END,FAIL --mail-user="$USER@northeastern.edu")
 GPU_EXPORT="$EXPORT,ELM_GPU=$GPU"
@@ -253,9 +292,12 @@ submit() {
 BACKUP_NOTE=""
 backup_after() {
   [ "$BACKUP" = 1 ] && [ "$GPU" != none ] || return 0
-  local cmd=(sbatch --partition=short --time=02:00:00 --cpus-per-task=2 --mem=8G --job-name="${NAME}_backup"
+  # CAA's runs go to scripts/offsite/backup.py, an experiment's to core/scripts/backup.py (its <name>/data/ only)
+  local backup=(scripts/offsite/backup.py)
+  [ -z "$EXP" ] || backup=(core/scripts/backup.py --experiment "$EXP")
+  local cmd=(sbatch --partition="$ELM_CPU_PARTITION" --time=02:00:00 --cpus-per-task=2 --mem=8G --job-name="${NAME}_backup"
              --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS" --export="$EXPORT,ELM_GPU=none" --dependency="afterany:$1"
-             --output="$ELM_LOGS/${NAME}_backup_%j.log" "$PROJECT/scripts/cluster/job.sh" scripts/offsite/backup.py
+             --output="$ELM_LOGS/${NAME}_backup_%j.log" "$PROJECT/scripts/cluster/job.sh" "${backup[@]}"
              --runs-file "$ELM_LOGS/runs_$1.txt")
   if [ "$DRY" = 1 ]; then
     local shown; shown=$(printf '%q ' "${cmd[@]}"); echo "${shown% }"
@@ -291,7 +333,7 @@ if [ "$SHARDS" -ge 2 ]; then
   # the merge reads every row several times as a stream (a full-design steer run: about 17 million rows): chains get
   # the shards' time limit, a one-job shard run 2 hours
   MERGE_TIME=$([ "$CHAIN" -gt 1 ] && printf '%02d:00:00' "$HOURS" || echo 02:00:00)
-  submit sbatch --partition=short --time="$MERGE_TIME" --cpus-per-task=2 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
+  submit sbatch --partition="$ELM_CPU_PARTITION" --time="$MERGE_TIME" --cpus-per-task=2 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
     --dependency="$DEP" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_merge_%j.log" \
     "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --merge-shards "$SHARDS"
   MERGE_ID=$JOB_ID
@@ -308,7 +350,7 @@ if [ "$CHECKS" -eq 1 ]; then
   # left for the model and ends within a minute without loading one (vectors/pipeline.model_work).
   submit sbatch "${ARGS[@]}" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --no-checks
   GPU_ID=$JOB_ID
-  submit sbatch --partition=short --time=02:00:00 --cpus-per-task=4 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
+  submit sbatch --partition="$ELM_CPU_PARTITION" --time=02:00:00 --cpus-per-task=4 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
     --dependency="afterok:$GPU_ID" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_checks_%j.log" \
     "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --checks-only
   CHECKS_ID=$JOB_ID

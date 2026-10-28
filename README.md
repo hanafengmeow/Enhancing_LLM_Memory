@@ -44,7 +44,7 @@ Enhancing_LLM_Memory/
 │   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
 ├── gen_select/              gen-select, the advisor's generate-then-select experiment: many sampled answers per paper, the model picks one (gen_select/README.md, docs/designdoc.md)
 ├── docs/                    experiment_design.md (the design), next_steps.md (what to do next), decisions.md, cluster_explorer.md and cluster_jetstream2.md (the two clusters), offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment), jlens/ (the teammate's J-Lens project, read from its repo)
-├── scripts/                 command-line entries, one folder per stage, plus cluster/ (Explorer jobs), offsite/ (the Hugging Face backup of data not in git) and figures.py (any run's figures again from its own csv)
+├── scripts/                 command-line entries, one folder per stage, plus cluster/ (cluster jobs; cluster/platforms/: one settings file per cluster), offsite/ (the Hugging Face backup of data not in git) and figures.py (any run's figures again from its own csv)
 ├── src/elm/                 the Python package ("elm" = Enhancing LLM Memory)
 │   ├── common/              settings and paths, run folders, file helpers, the figure plumbing every stage's figures.py shares (plots.py)
 │   │   ├── git/             the git side of the runs: the git command line and how finished runs reach GitHub

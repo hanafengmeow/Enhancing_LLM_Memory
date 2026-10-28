@@ -1,4 +1,4 @@
-# Enter the project environment on Explorer:
+# Enter the project environment on the cluster (Explorer by default; the platform file below):
 #   source scripts/cluster/env.sh
 # Every job and every interactive session does this first. Where things live (docs/cluster_explorer.md):
 #   ELM_PROJECT  the git clone of this repository, ~/Enhancing_LLM_Memory (home: private, never purged);
@@ -18,7 +18,16 @@
 # comes from and prints the model cache.
 unset PYTHONPATH HF_HUB_CACHE TRANSFORMERS_CACHE HUGGINGFACE_HUB_CACHE
 export ELM_PROJECT=${ELM_PROJECT:-$HOME/Enhancing_LLM_Memory}
-export ELM_STORE=${ELM_STORE:-/courses/CS7980.202710/students/$USER}
+# The cluster: scripts/cluster/platforms/<ELM_PLATFORM>.sh (explorer when unset) sets the account, ELM_STORE, the
+# partitions, the per-user limits and how to ask for a card; everything else here is the same on every platform.
+export ELM_PLATFORM=${ELM_PLATFORM:-explorer}
+ELM_HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)    # the checkout this file is in: the clone or a job's snapshot
+if [ -f "$ELM_HERE/scripts/cluster/platforms/$ELM_PLATFORM.sh" ]; then
+  source "$ELM_HERE/scripts/cluster/platforms/$ELM_PLATFORM.sh"
+else
+  echo "env.sh: ERROR: no platform file scripts/cluster/platforms/$ELM_PLATFORM.sh (written: $(cd "$ELM_HERE/scripts/cluster/platforms" && ls *.sh | sed 's/\.sh$//' | tr '\n' ' '))" >&2
+  return 2 2>/dev/null || exit 2
+fi
 export ELM_LOGS=${ELM_LOGS:-$HOME/elm_logs}
 export ELM_JOBS=${ELM_JOBS:-$HOME/elm_jobs}
 export ELM_ENV=$ELM_STORE/envs/elm
@@ -29,19 +38,27 @@ export HF_TOKEN_PATH=$HOME/.cache/huggingface/token   # a Hugging Face login, if
 export GIT_OPTIONAL_LOCKS=0        # a `git status` never takes the index lock that another job's commit needs
 export PYTHONNOUSERSITE=1
 export PIP_NO_CACHE_DIR=1
-export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
-# Partition gpu's QOS (sacctmgr show qos, 2026-10-18): at most 8 jobs submitted and 4 running per user, 4 GPUs; every
-# task of a job array counts. submit.sh refuses a submission of more GPU tasks than this, and a packed shard job
-# (submit.sh --shards N --pack: one job with N GPUs) with more GPUs than ELM_GPU_MAX_GPUS.
-export ELM_GPU_MAX_SUBMIT=${ELM_GPU_MAX_SUBMIT:-8}
-export ELM_GPU_MAX_GPUS=${ELM_GPU_MAX_GPUS:-4}
-# ... and at most 1 GPU per job (MaxTRES gres/gpu=1, checked 2026-10-18 after a packed 4-GPU job stayed pending with
-# reason QOSMaxGRESPerJob): submit.sh refuses --pack while this is 1.
-export ELM_GPU_MAX_PER_JOB=${ELM_GPU_MAX_PER_JOB:-1}
-# The files that change how a run executes (common/provenance.py CODE_PATHS: the same list). submit.sh refuses to
-# submit while these differ from the clone's commit, and job.sh checks that its snapshot holds exactly these of
-# the submitted commit.
-export ELM_CODE_PATHS="src scripts config pyproject.toml requirements.txt requirements-gpu.txt"
+# The files that change how a run executes, in three lists:
+#   ELM_CAA_CODE_PATHS   CAA's code (src/elm's common/provenance.py CODE_PATHS: the same list): a CAA job's code commit
+#   elm_job_code_paths E an experiment E's code: core/ and E/, their data/ left out (shared_core.common.provenance
+#                        .code_paths: the same list); without E, CAA's
+#   ELM_CODE_PATHS       every code file of the repository: CAA's, experiments.txt, core/ and every registered
+#                        experiment folder, each without its data/ (a change under <name>/data/ is a result, not code)
+# submit.sh refuses to submit while a file of ELM_CODE_PATHS differs from the clone's commit, and gives a job the last
+# commit of its own list (ELM_COMMIT); job.sh checks that its snapshot holds exactly that commit's files of the list.
+# The experiment folders come from experiments.txt at the repository root, the one registry (structure.md section 6),
+# also read by tests/test_experiments.py and shared_core.common.config.registered_experiments.
+export ELM_CAA_CODE_PATHS="src scripts config pyproject.toml requirements.txt requirements-gpu.txt"
+elm_job_code_paths() {
+  if [ -z "${1:-}" ]; then echo "$ELM_CAA_CODE_PATHS"; else echo "core :(exclude)core/data experiments.txt $1 :(exclude)$1/data"; fi
+}
+# elm_read_registry: (re)reads experiments.txt into ELM_EXPERIMENTS (the folder names, space-separated) and
+# ELM_CODE_PATHS; submit.sh calls it again after its pull, which may have brought a new experiment.
+elm_read_registry() {
+  export ELM_EXPERIMENTS=$(sed -e 's/#.*//' "$ELM_HERE/experiments.txt" | awk 'NF {print $1}' | tr '\n' ' ')
+  export ELM_CODE_PATHS="$ELM_CAA_CODE_PATHS experiments.txt core :(exclude)core/data$(for e in $ELM_EXPERIMENTS; do printf ' %s :(exclude)%s/data' "$e" "$e"; done)"
+}
+elm_read_registry
 if [ "$(command -v python)" != "$ELM_ENV/bin/python" ]; then
   echo "env.sh: WARNING: python is $(command -v python), expected $ELM_ENV/bin/python" >&2
 fi

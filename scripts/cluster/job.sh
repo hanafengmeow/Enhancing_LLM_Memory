@@ -4,7 +4,9 @@
 # Runs the code of the commit submit.sh recorded, from the job's own snapshot: a git worktree of the clone at
 # $ELM_HEAD, without data/, in ~/elm_jobs/<job id> (made by the first task, reused by the later tasks of a chain).
 # python imports elm from the snapshot (PYTHONPATH) and writes every result into the clone's data/
-# (ELM_DATA_ROOT), so a pull into the clone while the job waits or runs changes nothing under it. Then commits
+# (ELM_DATA_ROOT), so a pull into the clone while the job waits or runs changes nothing under it. An experiment's job
+# (ELM_EXPERIMENT=<name>, set by submit.sh for a script in a registered folder) imports shared_core and <name> from the
+# snapshot and writes into the clone's <name>/data/ (CORE_DATA_ROOT); core/scripts/ publishes its runs. Then commits
 # the complete run folders it wrote and pushes them if that is a fast-forward (push_results.py --job; otherwise
 # the next sync does), ends with a read-only check that this node reaches GitHub, and removes the snapshot when
 # the job (or its chain) ended well; a failed job keeps it for a look (docs/cluster_explorer.md f says how to remove it).
@@ -60,9 +62,9 @@ else
   mkdir -p "$ELM_JOBS"
   git -C "$ELM_PROJECT" worktree add -q --detach --no-checkout "$SNAP" "$ELM_HEAD" \
     || stop "could not make the snapshot $SNAP of commit ${ELM_HEAD:0:7} (above)"
-  # Every file of the commit except data/: the results are read and written in the clone only (ELM_DATA_ROOT), so a
-  # relative path to data/ can never reach an old copy here.
-  git -C "$SNAP" checkout -q "$ELM_HEAD" -- . ':(exclude)data' \
+  # Every file of the commit except data/, core/data/ and each experiment's data/: the results are read and written
+  # in the clone only (ELM_DATA_ROOT, CORE_DATA_ROOT), so a relative path to data/ can never reach an old copy here.
+  git -C "$SNAP" checkout -q "$ELM_HEAD" -- . ':(exclude)data' ':(exclude,glob)*/data/**' \
     || stop "could not check out commit ${ELM_HEAD:0:7} into $SNAP (above)"
   SNAP_HOW="made now"
 fi
@@ -70,9 +72,16 @@ cd "$SNAP"
 source scripts/cluster/env.sh
 export PYTHONPATH="$SNAP/src"    # after env.sh, which drops the login shell's PYTHONPATH: elm comes from the snapshot
 export ELM_DATA_ROOT="$ELM_PROJECT"   # common/config.data_root(): every run folder, split and INDEX.md is the clone's
+EXP=${ELM_EXPERIMENT:-}
+if [ -n "$EXP" ]; then
+  case " $ELM_EXPERIMENTS " in *" $EXP "*) ;; *) stop "ELM_EXPERIMENT=$EXP is not in the snapshot's experiments.txt (registered: ${ELM_EXPERIMENTS:-none})" ;; esac
+  # the core and the experiment from the snapshot too; shared_core.common.config.data_root(): the clone's <EXP>/data/
+  export PYTHONPATH="$SNAP/core/src:$SNAP/$EXP/src:$PYTHONPATH"
+  export CORE_DATA_ROOT="$ELM_PROJECT/$EXP"
+fi
 export HF_HUB_OFFLINE=1          # a job never downloads: a missing model stops at once (download_models.sh)
 echo "python: $(command -v python) | run date: ${ELM_RUN_DATE:-today} | code: ${ELM_COMMIT:-?} | gpu asked: ${ELM_GPU:-h200} | command: python $*"
-echo "code snapshot: $SNAP at ${ELM_HEAD:0:7}, $SNAP_HOW | results: $ELM_DATA_ROOT/data"
+echo "code snapshot: $SNAP at ${ELM_HEAD:0:7}, $SNAP_HOW | results: ${CORE_DATA_ROOT:-$ELM_DATA_ROOT}/data"
 [ -z "$PACK" ] || echo "packed shard job: $PACK shards at once, the command with --shard K/$PACK on the K-th of the job's GPUs (${GPUS[*]})"
 
 [ -x "$ELM_ENV/bin/python" ] || stop "no environment at $ELM_ENV: sbatch scripts/cluster/setup_env.sh (docs/cluster_explorer.md b)"
@@ -86,11 +95,21 @@ case "$ELM_FILE" in
   "$ELM_SRC"/*) ;;
   *) stop "python imports elm from $ELM_FILE, not from the snapshot $ELM_SRC: another copy of the code comes first (sbatch scripts/cluster/setup_env.sh installs this clone, docs/cluster_explorer.md b)" ;;
 esac
+# An experiment's job: shared_core and the experiment's package from the snapshot as well, the same way.
+for pkg in ${EXP:+shared_core:core/src "$EXP:$EXP/src"}; do
+  PKG_SRC=$(cd "$SNAP/${pkg#*:}" && pwd -P) || stop "no ${pkg#*:} folder in $SNAP"
+  PKG_FILE=$(python -c "import os, ${pkg%%:*}; print(os.path.realpath(${pkg%%:*}.__file__))" 2>&1) \
+    || stop "python cannot import ${pkg%%:*}: $PKG_FILE"
+  case "$PKG_FILE" in
+    "$PKG_SRC"/*) echo "${pkg%%:*}: $PKG_FILE" ;;
+    *) stop "python imports ${pkg%%:*} from $PKG_FILE, not from the snapshot $PKG_SRC: another copy of the code comes first" ;;
+  esac
+done
 HUB_CACHE=$(python -c 'from huggingface_hub import constants; print(constants.HF_HUB_CACHE)' 2>&1) || HUB_CACHE="unknown: $HUB_CACHE"
 echo "elm: $ELM_FILE | model cache: $HUB_CACHE"
 # The snapshot holds exactly the submitted code: true by construction; this catches a snapshot edited by hand
 # between two tasks of a chain. Pulls into the clone no longer matter.
-git diff --quiet "$ELM_COMMIT" HEAD -- $ELM_CODE_PATHS \
+git diff --quiet "$ELM_COMMIT" HEAD -- $(elm_job_code_paths "$EXP") \
   || stop "the snapshot $SNAP does not hold the code of commit ${ELM_COMMIT:0:7}, which this job was submitted from"
 CHANGED=$(git status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)   # .nfs* = a file NFS keeps after a delete
 [ -z "$CHANGED" ] || stop "code files in the snapshot $SNAP differ from its commit (never edit them): $CHANGED"
@@ -147,6 +166,9 @@ run_pack() {
   [ "$err" = 0 ] || return "$err"
   return "$killed"
 }
+# The publish: CAA's runs with scripts/cluster/push_results.py, an experiment's with core's (its <EXP>/data/ only).
+PUSH=(scripts/cluster/push_results.py)
+[ -z "$EXP" ] || PUSH=(core/scripts/push_results.py --experiment "$EXP")
 set +e
 if [ -n "$PACK" ]; then
   run_pack "$@"
@@ -158,7 +180,7 @@ set -e
 CHAIN_ENDS=$LAST_TASK
 case "$RC" in
   0)
-    UNFINISHED=$(python scripts/cluster/push_results.py --unfinished) \
+    UNFINISHED=$(python "${PUSH[@]}" --unfinished) \
       || UNFINISHED="(the list of the runs this job wrote could not be read, above)"
     if [ -z "$UNFINISHED" ]; then
       cancel_waiting "the command finished and every run it wrote is complete"
@@ -174,7 +196,7 @@ case "$RC" in
     CHAIN_ENDS=1 ;;
 esac
 
-timeout 600 python scripts/cluster/push_results.py --job --label "${SLURM_JOB_NAME:-job} ${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-}}" \
+timeout 600 python "${PUSH[@]}" --job --label "${SLURM_JOB_NAME:-job} ${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-}}" \
   || echo "job.sh: the results are not on GitHub yet (above). They are safe in $ELM_PROJECT; the next submit.sh pushes them (plain git), or scripts/cluster/sync.sh (a CPU job) when GitHub has new commits meanwhile."
 # Whether this node reaches GitHub, also for a job that wrote no run (it pushes nothing, so the lines above
 # cannot show it): a read-only query of the remote's branches.

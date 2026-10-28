@@ -5,6 +5,10 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 
 ## Changed since 2026-10-18
 - 2026-10-28: core/ (shared_core: src/elm's core copied for new methods; core/README.md), experiments.txt; 1,414 tests pass.
+- 2026-10-28 (gpu-jobs): scripts/cluster/ runs experiments' jobs (a script under a registered folder: core's push and
+  backup, results in the clone's <name>/data/), sync.sh commits each experiment before CAA's one rebase and push,
+  `submit.sh --platform` (platforms/explorer.sh; Delta's file waits for its trial) and `--job <spec>`
+  (docs/cluster_explorer.md d); CAA's submissions unchanged byte for byte (`--dry-run`, 30 commands).
 - 2026-10-26 (results session): evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24 (the CAA test's statistics: known M
   +0.48, CI -0.58 to +1.52; rescued 49 = L1 10, L2 1, L4 38; lost 36); analysis/2026-10-26_qwen3-32b_steer-partial-full2_knr-both-L16
   (both tune runs as one look, 16 layers x 6 strengths, with HR2); rules/figures.md (ColorBrewer, the advisor's figure rules).

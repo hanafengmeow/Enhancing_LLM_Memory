@@ -1,0 +1,64 @@
+"""env.sh on a stand-in cluster (conftest.py): its code-path lists agree with the two provenance modules that name a
+run's code commit (src/elm's CODE_PATHS for CAA; shared_core's code_paths for an experiment, asked in the stand-in's
+own python), every registered experiment's code counts and its data/ does not, the registry's comments are skipped,
+and the platform file it sources sets the cluster's values; a platform without a file is refused."""
+
+import subprocess
+
+from elm.common import provenance
+
+from .conftest import CODE_PATHS, EXP, EXP_CODE_PATHS
+
+
+def env_sh(cluster, script: str, **extra) -> subprocess.CompletedProcess:
+    """``script`` run in bash after ``source scripts/cluster/env.sh`` in the clone."""
+    return subprocess.run(["bash", "-c", f"source scripts/cluster/env.sh && {script}"], cwd=cluster.clone,
+                          env={**cluster.env, **extra}, capture_output=True, text=True, timeout=60)
+
+
+def test_the_caa_list_is_src_elm_s_code_paths():
+    assert CODE_PATHS.split() == list(provenance.CODE_PATHS)
+
+
+def test_an_experiment_s_list_is_shared_core_s_code_paths(cluster):
+    shell = env_sh(cluster, f'elm_job_code_paths {EXP}; elm_job_code_paths ""')
+    assert shell.returncode == 0, shell.stderr
+    experiment, caa = shell.stdout.splitlines()
+    assert experiment == EXP_CODE_PATHS and caa == CODE_PATHS
+    asked = subprocess.run([str(cluster.store / "envs" / "elm" / "bin" / "python"), "-c",
+                            "from shared_core.common import provenance; print(' '.join(provenance.code_paths()))"],
+                           cwd=cluster.clone, env={**{k: v for k, v in cluster.env.items() if k != "PYTHONPATH"},
+                                                   "CORE_EXPERIMENT": EXP},
+                           capture_output=True, text=True, timeout=60)
+    assert asked.returncode == 0, asked.stderr
+    assert asked.stdout.strip() == experiment
+
+
+def test_every_code_file_counts_and_no_data(cluster):
+    """ELM_CODE_PATHS: CAA's code, the registry, core/ and each registered experiment, without their data/; a comment
+    line of experiments.txt names no folder."""
+    p = env_sh(cluster, 'echo "$ELM_EXPERIMENTS"; echo "$ELM_CODE_PATHS"')
+    assert p.returncode == 0, p.stderr
+    experiments, paths = p.stdout.splitlines()
+    assert experiments.split() == [EXP]
+    assert paths == f"{CODE_PATHS} experiments.txt core :(exclude)core/data {EXP} :(exclude){EXP}/data"
+    (cluster.clone / EXP / "data" / "runs").mkdir(parents=True)
+    (cluster.clone / EXP / "data" / "runs" / "r.json").write_text("{}\n", encoding="utf-8")
+    (cluster.clone / "core" / "data" / "inputs" / "new.txt").write_text("1\n", encoding="utf-8")
+    assert env_sh(cluster, 'git status --porcelain --untracked-files=all -- $ELM_CODE_PATHS').stdout == ""
+    (cluster.clone / EXP / "src" / EXP / "step.py").write_text("A = 1\n", encoding="utf-8")
+    (cluster.clone / "core" / "src" / "shared_core" / "new.py").write_text("B = 1\n", encoding="utf-8")
+    changed = env_sh(cluster, 'git status --porcelain --untracked-files=all -- $ELM_CODE_PATHS').stdout.splitlines()
+    assert changed == ["?? core/src/shared_core/new.py", f"?? {EXP}/src/{EXP}/step.py"]
+
+
+def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(cluster):
+    p = env_sh(cluster, 'echo "$ELM_PLATFORM $ELM_ACCOUNT $ELM_GPU_PARTITION $ELM_CPU_PARTITION | $ELM_GPU_PARTITIONS | '
+                        '$(elm_gpu_args h200 1) | $(elm_gpu_args a100 2)"; elm_gpu_args v100 1 || echo refused')
+    assert p.returncode == 0, p.stderr
+    assert p.stdout.splitlines() == [
+        "explorer cs7980.202710 gpu short | gpu:8 gpu-short:2 | --gres=gpu:h200:1 | --gres=gpu:a100:2 --constraint=a100@80g",
+        "refused"]
+    other = env_sh(cluster, "echo reached", ELM_PLATFORM="delta")
+    assert other.returncode == 2 and "reached" not in other.stdout
+    assert "no platform file scripts/cluster/platforms/delta.sh (written: explorer )" in other.stderr

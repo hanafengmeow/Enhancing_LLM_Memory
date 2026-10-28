@@ -41,14 +41,15 @@ write the data backup only, in `~/.config/elm/hf_token` (docs/offsite_data.md).
 
 | File in scripts/cluster/ | What it does |
 |---|---|
-| `env.sh` | Enter the environment: `source scripts/cluster/env.sh` (every job and every shell starts with it); defines the places above. |
-| `setup_env.sh` | Batch job: build the environment with the exact versions of `elm.lock.txt`, install this project into it, check that every package has all its files, `pip check` and the versions. |
+| `env.sh` | Enter the environment: `source scripts/cluster/env.sh` (every job and every shell starts with it); defines the places above, sources the platform file, and reads `experiments.txt` (the one registry of experiment folders) into the code-path lists. |
+| `platforms/explorer.sh` | What is particular to Explorer: the account, the course folder, the partitions and their hours, the per-user limits, how to ask for an H200 or the 80 GB A100. `submit.sh --platform P` picks `platforms/P.sh` (default explorer, the only one written; NCSA Delta's waits for its trial: job arrays, afterok, a partition for the CPU jobs). |
+| `setup_env.sh` | Batch job: build the environment with the exact versions of `elm.lock.txt`, install this project, `core/` (shared_core) and every registered experiment folder into it (editable), check that every package has all its files, `pip check` and the versions. |
 | `elm.lock.txt` | The environment's exact package versions (copied from the 2026-10-08 environment). |
 | `download_models.sh` | Batch job: download model weights into the course folder's `hf_cache` (default Qwen/Qwen3-32B). |
 | `check_gpu.py` | Short check of the environment, the GPU and the model cache (default `qwen3-32b`). |
 | `bench_model.py` | The speed test (plan v3; the full design runs none, docs/experiment_design.md step 5: the first job's log gives the real speed): seconds per letter question, open answer and candidate scoring, batched = unbatched check, on 50 real papers. |
 | `submit.sh` | Bring the clone up to date with plain git (section d), then submit a GPU job (or a chain of them) that runs one of our scripts, on an H200 or an 80 GB A100 (`--gpu`). |
-| `sync.sh` | Submit `push_results.py --sync` as a CPU job on partition short (section e): the Python publish never runs on a login node. |
+| `sync.sh` | Submit the Python publish as a CPU job on partition short (section e): each registered experiment's `core/scripts/push_results.py --experiment <name> --commit`, then `push_results.py --sync`; the Python publish never runs on a login node. |
 | `job.sh` | The body of every job that `submit.sh` submits (not called by hand): makes (or, in a chain, reuses) the job's code snapshot, checks the code and where python imports it from, runs, cancels a chain's waiting tasks when that is decided (section d), commits and pushes the results, checks that GitHub is reachable, removes the snapshot when the job ended well. |
 | `push_results.py` | Commit and push run results (`--job` at the end of a job, `--sync` on the laptop or in the CPU job of `sync.sh`, never on a login node; `--unfinished` lists a job's runs that are not complete, for job.sh). |
 
@@ -272,6 +273,35 @@ one continues, and a new merge job follows. On a later day, run the stage's scri
 Model names are the keys of `config/models.yaml` (`qwen3-32b`); everything else the run needs is in its
 experiment file (`config/experiments/`), and a flag on the command line overrides the file.
 
+**Job specs: a job written once, the platform chosen at submission.** `submit.sh --job <file>` reads the script, its
+arguments and the resources from a spec instead of the command line; an option given on the command line wins over the
+spec's value (`--partition`, `--run-date`, `--after`, `--no-backup` and `--platform` are typically the ones given there).
+A spec holds only comments, blank lines and `JOB_<NAME>=` assignments (submit.sh refuses anything else):
+
+```bash
+# an example, gen_select/jobs/greedy_baseline.job (an experiment's specs live in its jobs/; CAA's next to their experiment file)
+JOB_SCRIPT=gen_select/scripts/sample/run.py
+JOB_ARGS=(--exp gen_select/config/experiments/sample_greedy.yaml)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_MEM=48G
+JOB_NAME=gen-select-greedy
+```
+
+```bash
+scripts/cluster/submit.sh --partition gpu-short --job gen_select/jobs/greedy_baseline.job --dry-run
+```
+
+The sbatch commands are exactly those of the same options typed out (tests/scripts/cluster/test_submit.py checks it).
+
+**An experiment's jobs** (a script under a folder registered in `experiments.txt`, structure.md section 6). submit.sh
+tells the job its experiment (`ELM_EXPERIMENT`) and gives it the last commit of `core/` and that folder (their data/
+left out; a CAA job keeps CAA's code commit); job.sh puts the snapshot's `core/src` and `<name>/src` on the path,
+checks that `shared_core` and the experiment are imported from the snapshot, points `CORE_DATA_ROOT` at the clone's
+`<name>/`, so the results land in the clone's `<name>/data/runs/`, and publishes them with
+`core/scripts/push_results.py --experiment <name>`; the backup job runs `core/scripts/backup.py --experiment <name>`.
+The snapshot leaves out every `data/`: the root's, `core/`'s and each experiment's.
+
 Watch it (never keep an interactive session open just to wait):
 
 ```bash
@@ -305,8 +335,12 @@ A GPU submission also queues a backup job that sends the complete runs to Huggin
 
    It submits `sbatch --partition=short --account=cs7980.202710 --time=00:30:00 --cpus-per-task=2 --mem=8G
    --job-name=elm_sync --chdir=$ELM_JOBS --output=$ELM_LOGS/sync_%j.log --wrap 'cd ~/Enhancing_LLM_Memory &&
-   source scripts/cluster/env.sh && python scripts/cluster/push_results.py --sync'`: the job commits every
-   complete run folder not committed yet, rebuilds `data/INDEX.md`, rebases onto GitHub's `main` and pushes;
+   source scripts/cluster/env.sh && python core/scripts/push_results.py --experiment <name> --commit && ... &&
+   python scripts/cluster/push_results.py --sync'`: first each registered experiment commits its own complete runs
+   and its `offsite.csv` (no fetch, rebase or push), then CAA's sync commits every complete CAA run folder not
+   committed yet, rebuilds `data/INDEX.md`, rebases every commit onto GitHub's `main` once and pushes once (so
+   neither publish meets the other's uncommitted files; tests/scripts/cluster/test_sync.py runs it with a laptop
+   push meanwhile);
    the log's last lines say what was committed and whether it is on GitHub. It is needed when `submit.sh`
    refuses (complete runs not committed; both sides with new commits) and after a job's "NOT pushed" when
    GitHub has new commits meanwhile. On a login node, git alone: `git pull --ff-only origin main`, `git push

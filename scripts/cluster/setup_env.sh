@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build or rebuild the Python environment $ELM_ENV (in the course folder, see env.sh) with the exact versions
-# of scripts/cluster/elm.lock.txt, install this project into it (editable), and check the result:
+# of scripts/cluster/elm.lock.txt, install this project, core/ (shared_core) and every experiment folder of
+# experiments.txt into it (editable), and check the result:
 #   mkdir -p ~/elm_logs && sbatch scripts/cluster/setup_env.sh        (from the clone, ~/Enhancing_LLM_Memory)
 # Without the lock file it installs the newest versions and writes the lock file: commit it.
 # Safe to re-run after a timeout: an environment whose python has no pip (conda create cut off) is created again,
@@ -17,8 +18,9 @@
 #SBATCH -o /home/%u/elm_logs/env_%j.log
 set -eo pipefail
 ELM_PROJECT=${ELM_PROJECT:-$HOME/Enhancing_LLM_Memory}
-module load anaconda3/2024.06
 source "$ELM_PROJECT/scripts/cluster/env.sh"
+module load "$ELM_CONDA_MODULE"     # the platform file's (Explorer: anaconda3/2024.06)
+export PATH="$ELM_ENV/bin:$PATH"    # env.sh's order: the environment's python before the module's
 LOCK="$ELM_PROJECT/scripts/cluster/elm.lock.txt"
 TORCH_INDEX=https://download.pytorch.org/whl/cu128
 PY=$ELM_ENV/bin/python
@@ -78,8 +80,11 @@ if [ -n "$BAD" ]; then
   BAD=$(damaged)
   [ -z "$BAD" ] || { echo "ERROR: files still missing after the reinstall: $(echo $BAD)"; exit 1; }
 fi
-# The project itself, editable: its scripts import the package elm from src/ (not part of the lock file).
+# The project itself, editable: its scripts import the package elm from src/ (not part of the lock file); and so are
+# core/ (shared_core, which an experiment imports) and each registered experiment (env.sh ELM_EXPERIMENTS).
 "$PY" -m pip install --no-compile -e "$ELM_PROJECT" --no-deps
+"$PY" -m pip install --no-compile -e "$ELM_PROJECT/core" --no-deps
+for e in $ELM_EXPERIMENTS; do "$PY" -m pip install --no-compile -e "$ELM_PROJECT/$e" --no-deps; done
 "$PY" -m pip check || { echo "ERROR: pip check found packages whose requirements are not met (above)"; exit 1; }
 if diff <(grep -v '^#' "$LOCK" | sort -f) <("$PY" -m pip freeze --exclude-editable | sort -f); then
   echo "the installed versions are those of $LOCK"

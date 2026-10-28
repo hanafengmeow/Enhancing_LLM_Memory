@@ -1,8 +1,10 @@
 """A throwaway stand-in for the cluster, for the tests of the shell scripts in scripts/cluster/ (no Slurm, no GPU,
 no network): a bare "GitHub" remote, a clone that holds this project's package, config and cluster scripts plus a
-stand-in stage, a "laptop" clone that pushes new code, an environment whose python imports elm from the clone (the
-editable install; a job's PYTHONPATH, its snapshot's src, comes first), the folder of the jobs' code snapshots,
-and stand-ins for scancel, sbatch and timeout that record how they were called."""
+stand-in stage, the core (core/: shared_core, its config and scripts) and a stand-in experiment folder registered in
+experiments.txt (EXP, with its own stand-in stage), a "laptop" clone that pushes new code, an environment whose python
+imports elm and shared_core from the clone (the editable installs; a job's PYTHONPATH, its snapshot's src, comes
+first), the folder of the jobs' code snapshots, and stand-ins for scancel, sbatch and timeout that record how they
+were called."""
 
 import os
 import shlex
@@ -16,7 +18,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-CODE_PATHS = "src scripts config pyproject.toml requirements.txt requirements-gpu.txt"   # env.sh ELM_CODE_PATHS
+CODE_PATHS = "src scripts config pyproject.toml requirements.txt requirements-gpu.txt"   # env.sh ELM_CAA_CODE_PATHS
+EXP = "fake_exp"                          # the stand-in experiment folder, registered in the template's experiments.txt
+EXP_STAGE = f"{EXP}/scripts/sample/run.py"
+EXP_CODE_PATHS = f"core :(exclude)core/data experiments.txt {EXP} :(exclude){EXP}/data"   # env.sh elm_job_code_paths
 
 STAGE = '''"""A stand-in stage for the tests of scripts/cluster/: writes one run with the given status, then exits with the
 given code ("kill": SIGTERM, as at a time limit). With --shard K/N (a packed job runs N of them at once) it writes
@@ -55,6 +60,22 @@ sys.exit(int(code))
 '''
 
 
+EXP_STAGE_TEXT = f'''"""The stand-in experiment's stage: writes one run of {EXP} through shared_core with the given status, then
+exits with the given code."""
+import sys
+
+from shared_core.common import config, runs
+
+config.use_experiment("{EXP}")
+status, code = sys.argv[1:3]
+run = runs.new_run_dir("sample", "m", f"t-{{status}}")
+runs.check_settings(run, {{"a": 1}})
+runs.write_run_card(run, date=runs.today(), model="m", settings={{"a": 1}}, status=status)
+print(f"experiment stage: data {{config.data_root()}} | core config {{config.CONFIG_DIR}}")
+sys.exit(int(code))
+'''
+
+
 def sh(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
@@ -78,10 +99,11 @@ class FakeCluster:
     env: dict = field(default_factory=dict)
 
     def python_imports_elm_from(self, src: Path, first: bool = False) -> None:
-        """The environment's python ($ELM_STORE/envs/elm/bin/python): this interpreter with ``src`` appended to
-        PYTHONPATH, standing in for the editable install (a PYTHONPATH set by job.sh comes first, as it does on
-        the cluster). ``first``: ``src`` goes before PYTHONPATH, an install that would shadow the job's snapshot."""
-        q = shlex.quote(str(src))
+        """The environment's python ($ELM_STORE/envs/elm/bin/python): this interpreter with ``src`` and the clone's
+        core/src appended to PYTHONPATH, standing in for the editable installs (a PYTHONPATH set by job.sh comes
+        first, as it does on the cluster). ``first``: ``src`` goes before PYTHONPATH, an install that would shadow
+        the job's snapshot (a folder holding a copy of elm, or of shared_core)."""
+        q = shlex.quote(str(src)) + ":" + shlex.quote(str(self.clone / "core" / "src"))
         path = f'PYTHONPATH={q}"${{PYTHONPATH:+:$PYTHONPATH}}" ' if first else f'PYTHONPATH="${{PYTHONPATH:+$PYTHONPATH:}}"{q} '
         executable(self.store / "envs" / "elm" / "bin" / "python",
                    f"#!/bin/sh\n{path}PYTHONDONTWRITEBYTECODE=1 exec {shlex.quote(sys.executable)} \"$@\"\n")
@@ -147,6 +169,18 @@ def project_template():
         shutil.copy(ROOT / ".gitignore", t / ".gitignore")
         (t / "scripts" / "fake").mkdir()
         (t / "scripts" / "fake" / "run.py").write_text(STAGE, encoding="utf-8")
+        for part in ("src", "config", "scripts"):                      # the core, without its tests and data/
+            shutil.copytree(ROOT / "core" / part, t / "core" / part, ignore=shutil.ignore_patterns("__pycache__"))
+        (t / "core" / "data" / "inputs").mkdir(parents=True)
+        (t / "core" / "data" / "inputs" / "kept.txt").write_text("an input the core keeps\n", encoding="utf-8")
+        header = "".join(ln for ln in (ROOT / "experiments.txt").read_text(encoding="utf-8").splitlines(True) if ln.startswith("#"))
+        (t / "experiments.txt").write_text(header + f"{EXP} the stand-in experiment of the cluster tests\n", encoding="utf-8")
+        (t / EXP / "src" / EXP).mkdir(parents=True)
+        (t / EXP / "src" / EXP / "__init__.py").write_text('"""The stand-in experiment."""\n', encoding="utf-8")
+        (t / EXP / "scripts" / "sample").mkdir(parents=True)
+        (t / EXP / "scripts" / "sample" / "run.py").write_text(EXP_STAGE_TEXT, encoding="utf-8")
+        (t / EXP / "data" / "inputs").mkdir(parents=True)
+        (t / EXP / "data" / "inputs" / "copied.txt").write_text("an input copied into the experiment\n", encoding="utf-8")
         subprocess.run(["git", "init", "-q", "-b", "main", str(t)], check=True)
         sh(t, "config", "user.name", "Test User")
         sh(t, "config", "user.email", "test@example.com")

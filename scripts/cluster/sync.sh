@@ -8,9 +8,13 @@
 # rebases onto GitHub's main and pushes. Needed when submit.sh refuses (complete runs not committed, or both the
 # clone and GitHub have new commits) and when a job's end says "NOT pushed". Log: ~/elm_logs/sync_<jobid>.log; its
 # last lines say what was committed and whether it is on GitHub. Jobs may be queued or running meanwhile (a run they
-# are still writing is not complete, so it is not committed). --dry-run prints the sbatch command.
+# are still writing is not complete, so it is not committed). Each registered experiment's complete runs (experiments.txt)
+# are committed first, by core/scripts/push_results.py --experiment <name> --commit (its own <name>/data/ only: no
+# fetch, rebase or push); CAA's sync then commits CAA's runs and data/INDEX.md and does the one fetch, the one rebase of
+# every commit and the one push. So neither publish ever meets the other's uncommitted files (CAA's sync refuses
+# tracked changes outside its own results). --dry-run prints the sbatch command.
 set -eo pipefail
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
 DRY=0
 case "${1:-}" in
   "") ;;
@@ -24,9 +28,12 @@ source "$PROJECT/scripts/cluster/env.sh"
 mkdir -p "$ELM_LOGS" "$ELM_JOBS"
 # --chdir is the snapshots' folder, not the clone: a job whose working folder is the clone would count as a job of
 # the old kind that runs the clone's code, and the sync would refuse itself (common/git/publish.py our_jobs).
-CMD=(sbatch --partition=short --account="$ELM_ACCOUNT" --time=00:30:00 --cpus-per-task=2 --mem=8G --job-name=elm_sync
+# the experiments first (each only commits), then CAA's sync (the one rebase and push); a failed step stops the rest (&&)
+STEPS=""
+for e in $ELM_EXPERIMENTS; do STEPS+="python core/scripts/push_results.py --experiment $e --commit && "; done
+CMD=(sbatch --partition="$ELM_CPU_PARTITION" --account="$ELM_ACCOUNT" --time=00:30:00 --cpus-per-task=2 --mem=8G --job-name=elm_sync
      --chdir="$ELM_JOBS" --output="$ELM_LOGS/sync_%j.log" --export="ALL,ELM_PROJECT=$PROJECT"
-     --wrap "cd \"$PROJECT\" && source scripts/cluster/env.sh && python scripts/cluster/push_results.py --sync")
+     --wrap "cd \"$PROJECT\" && source scripts/cluster/env.sh && ${STEPS}python scripts/cluster/push_results.py --sync")
 if [ "$DRY" = 1 ]; then
   shown=$(printf '%q ' "${CMD[@]}"); echo "${shown% }"
   exit 0
