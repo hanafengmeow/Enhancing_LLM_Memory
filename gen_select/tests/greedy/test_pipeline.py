@@ -40,5 +40,5 @@ def test_every_greedy_experiment_file_of_the_folder_loads():
 def test_a_greedy_experiment_file_with_a_sampling_key_is_refused(tmp_path):
     f = tmp_path / "greedy_bad.yaml"
     f.write_text(json.dumps({**EXP, "temperature": 0.7}), encoding="utf-8")
-    with pytest.raises(ValueError):                                     # ConfigError is a ValueError
-        pipeline.run_greedy(f)
+    with pytest.raises(ValueError):                    # the loader alone: no test can reach a real model load
+        pipeline.load_experiment(f, "greedy", pipeline.KEYS, pipeline.POSITIVE_INTS)
