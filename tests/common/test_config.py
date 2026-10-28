@@ -89,8 +89,11 @@ def test_every_experiment_file_loads_and_every_cited_one_exists():
     cited = set()
     for doc in [*(config.ROOT / "docs" / "runs").glob("*.md"), *(config.ROOT / "src" / "elm" / "stages").glob("*/README.md"),
                 config.ROOT / "README.md", *files]:
-        cited |= set(re.findall(r"\b([a-z]+_[a-z0-9_]+\.yaml)\b", doc.read_text(encoding="utf-8")))
-    missing = sorted(c for c in cited if c not in {f.name for f in files} and c not in ("base.yaml", "models.yaml"))
+        cited |= set(re.findall(r"\b((?:[a-z_]+/config/experiments/)?[a-z]+_[a-z0-9_]+\.yaml)\b", doc.read_text(encoding="utf-8")))
+    # a bare name is one of CAA's (config/experiments/); an experiment folder's file is cited by its path from the root,
+    # <name>/config/experiments/<file>.yaml, and must exist there (the docs/runs/ sheets cite both kinds)
+    missing = sorted(c for c in cited if ("/" in c and not (config.ROOT / c).is_file())
+                     or ("/" not in c and c not in {f.name for f in files} and c not in ("base.yaml", "models.yaml")))
     assert not missing, f"cited experiment files that do not exist: {missing}"
     full = config.load_experiment(folder / "steer_full.yaml", "steer")
     assert full["split"] == "v3" and full["papers"] == {"parts": ["tune"], "groups": ["known", "notsure", "recalled", "unknown"], "limit": None}
