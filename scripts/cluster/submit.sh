@@ -79,7 +79,8 @@
 # worktree without data/), runs python there and writes the results into this clone's data/, so later pulls
 # never change a queued or running job. <script.py> is relative to the project root, e.g.
 # scripts/filter/run_local.py. A script in a registered experiment folder (experiments.txt: <name>/scripts/...) is an
-# experiment's job: its code commit is that of core/ and <name>/ (env.sh elm_job_code_paths), job.sh runs it with
+# experiment's job (so is core/scripts/<verb>.py --experiment <name>): its code commit is that of core/ and <name>/
+# (env.sh elm_job_code_paths), job.sh runs it with
 # shared_core and the experiment from the snapshot and its results in the clone's <name>/data/, and its runs are
 # published and backed up by core/scripts/ (structure.md section 6). Every GPU job runs on the platform's GPU partition
 # (or --partition) under the account $ELM_ACCOUNT (env.sh). All tasks share the submission date as their run date, so
@@ -183,10 +184,25 @@ if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's 
   [ -n "$MEM" ] || MEM="$((SHARDS * JOB_MEM))G"
   PACK_CPUS=$((SHARDS * JOB_CPUS))
 fi
-# An experiment's job: its script is in a registered folder (experiments.txt; read again after the pull below)
-experiment_of() { local e=${1%%/*}; case " $ELM_EXPERIMENTS " in *" $e "*) echo "$e" ;; esac; }
-EXP=$(experiment_of "$SCRIPT")
-[ -n "$NAME" ] || NAME=$(echo "$SCRIPT" | sed -E "s#^(\./)?${EXP:+$EXP/}scripts/##; s#\.py\$##; s#/#_#g")
+# The job's experiment (experiments.txt; read again after the pull below): none for CAA's scripts (scripts/...); the
+# folder of <name>/scripts/...; for core/scripts/... (push, backup, fetch of one experiment's data/) its --experiment
+# argument. Anything else names no registered folder and is refused.
+job_experiment() {
+  local script=$1 e=""; shift
+  case "$script" in
+    scripts/*|./scripts/*) return 0 ;;
+    core/scripts/*) while [ $# -gt 0 ]; do case "$1" in --experiment) e=${2:-}; shift ;; --experiment=*) e=${1#*=} ;; esac; shift; done
+                    [ -n "$e" ] || { echo "submit.sh: $script acts on one experiment's data/: give it --experiment <name>" >&2; return 2; } ;;
+    *) e=${script%%/*} ;;
+  esac
+  case " $ELM_EXPERIMENTS " in
+    *" $e "*) echo "$e" ;;
+    *) echo "submit.sh: $e is not an experiment folder of experiments.txt (registered: ${ELM_EXPERIMENTS:-none}), and $script is not one of CAA's scripts/" >&2; return 2 ;;
+  esac
+}
+EXP=$(job_experiment "$SCRIPT" "$@") || exit 2
+PREFIX="core/"; [ -z "$EXP" ] || PREFIX="core/|$EXP/"
+[ -n "$NAME" ] || NAME=$(echo "$SCRIPT" | sed -E "s#^(\./)?(${PREFIX})?scripts/##; s#\.py\$##; s#/#_#g")
 
 CHANGED=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)   # .nfs* = a file NFS keeps after a delete, not code
 [ -z "$CHANGED" ] || { echo "submit.sh: code files in $PROJECT differ from its commit (code is changed on the laptop and pulled): $CHANGED" >&2; exit 1; }
@@ -238,7 +254,7 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
 fi
 # The pull may have brought a new experiment folder: the registry as the job's commit holds it.
 elm_read_registry
-EXP=$(experiment_of "$SCRIPT")
+EXP=$(job_experiment "$SCRIPT" "$@") || exit 2
 COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- $(elm_job_code_paths "$EXP"))   # the job's last code commit: on GitHub, never rebased
 HEAD_COMMIT=$(git -C "$PROJECT" rev-parse HEAD)   # what the job's snapshot holds: this code, and the docs as they are now
 mkdir -p "$ELM_JOBS"

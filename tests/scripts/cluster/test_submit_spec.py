@@ -98,3 +98,24 @@ def test_an_experiment_s_job_gets_its_own_code_commit_backup_and_name(cluster):
     assert "job.sh scripts/offsite/backup.py --runs-file" in caa.stdout
     shards = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "2", EXP_STAGE, "complete", "0")
     assert shards.returncode == 0 and all(f"\\,ELM_EXPERIMENT={EXP}" in ln for ln in jobs(shards.stdout))   # the merge too
+
+
+def test_a_core_script_takes_its_experiment_from_its_argument_and_other_folders_must_be_registered(cluster):
+    """core/scripts/<verb>.py acts on one experiment's data/: its --experiment names the job's experiment (so job.sh
+    sets CORE_DATA_ROOT and imports shared_core from the snapshot), else it is refused; a script outside CAA's scripts/
+    whose folder is not registered is refused rather than run as a CAA job."""
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "none", "--hours", "1",
+                    "core/scripts/backup.py", "--experiment", EXP, "--runs", "sample/x")
+    assert p.returncode == 0, p.stdout + p.stderr
+    (job,) = jobs(p.stdout.replace("\\,", ","))
+    assert f",ELM_EXPERIMENT={EXP}," in job and "--job-name=backup " in job
+    for args, why in ((["core/scripts/backup.py", "--runs", "sample/x"], "give it --experiment <name>"),
+                      (["core/scripts/backup.py", "--experiment", "other"], "other is not an experiment folder"),
+                      (["core/scripts/fetch.py", "--experiment=other"], "other is not an experiment folder")):
+        p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "none", "--hours", "1", *args)
+        assert p.returncode == 2 and why in p.stderr and p.stdout == "", (args, p.stderr)
+    (cluster.clone / "other" / "scripts").mkdir(parents=True)
+    (cluster.clone / "other" / "scripts" / "run.py").write_text("print(1)\n", encoding="utf-8")
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "other/scripts/run.py")
+    assert p.returncode == 2 and "other is not an experiment folder of experiments.txt" in p.stderr
+    assert cluster.calls() == []
