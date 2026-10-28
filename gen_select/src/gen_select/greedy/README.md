@@ -19,6 +19,9 @@ so the step is not run now.
 ## Writes
 
 `gen_select/data/runs/greedy/<date>_<model>_<tag>/`: `greedy.jsonl` (one answer per paper), `run.json`, `README.md`.
+A shard (`--shard K/N`) writes `<date>_<model>_<tag>.shard<K>of<N>/` with the same files; `--merge-shards N` writes the
+merged run, whose run.json names the shards in `shards` and records `shard: {"merged_from": N}`; its batch_index is the
+shard's (../common/shards.py).
 
 ## Columns
 

@@ -53,3 +53,26 @@ def test_a_missing_shard_or_one_with_other_settings_is_refused(tmp_path, tiny_mo
                         shard=(2, 2))
     with pytest.raises(UpstreamError):                                   # shard 2 drawn at another temperature
         pipeline.merge_sample(_exp(tmp_path), 2, tag="half")
+
+
+def test_a_merge_never_writes_into_an_unsharded_run_in_progress(tmp_path, tiny_model, tokenizer, monkeypatch):
+    real, calls = pipeline.generate_sampled, []
+
+    def stop_after_one_batch(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "generate_sampled", stop_after_one_batch)
+    with pytest.raises(KeyboardInterrupt):
+        pipeline.run_sample(_exp(tmp_path), tag="live", model=tiny_model, tokenizer=tokenizer)   # unsharded, started
+    monkeypatch.setattr(pipeline, "generate_sampled", real)
+    for k in (1, 2):
+        pipeline.run_sample(_exp(tmp_path), tag="live", model=tiny_model, tokenizer=tokenizer, shard=(k, 2))
+    live = path("data") / "runs" / "sample" / next(d.name for d in (path("data") / "runs" / "sample").iterdir()
+                                                   if d.name.endswith("_live"))
+    before = (live / SAMPLES_FILE).read_bytes()
+    with pytest.raises(RunConfigError):
+        pipeline.merge_sample(_exp(tmp_path), 2, tag="live")
+    assert (live / SAMPLES_FILE).read_bytes() == before and read_run_card(live)["status"] == "started"

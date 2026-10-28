@@ -63,7 +63,7 @@ def merge_shards(step: str, exp: dict, n: int, limit, tag, per_paper: int, out_n
     out, tmp, written = run_dir / out_name, temp_file_for(run_dir / out_name), 0
     with open(tmp, "w", encoding="utf-8") as f:
         for p in papers:
-            lines = rows.get(p["paper_id"], [])
+            lines = rows[p["paper_id"]]
             f.write("".join(lines))
             written += len(lines)
     tmp.replace(out)
@@ -73,40 +73,4 @@ def merge_shards(step: str, exp: dict, n: int, limit, tag, per_paper: int, out_n
     if compress:
         compress_jsonl(out)
     print(f"[{step}] {run_ref(run_dir)} merged from {n} shards: {written} rows, file {stored_path(out).name}")
-    return run_dir
-    shards = [shard_dir(run_dir, k, n) for k in range(1, n + 1)]
-    cards = [read_run_card(d) for d in shards]
-    problems = [f"{d.name}: {'missing' if c is None else 'not complete'}" for d, c in zip(shards, cards)
-                if c is None or c.get("status") != COMPLETE]
-    if problems:
-        raise UpstreamError(f"cannot merge {run_ref(run_dir)}: " + "; ".join(problems))
-    identity = {key: cards[0]["settings"].get(key) for key in IDENTITY_KEYS}
-    for d, c in zip(shards, cards):
-        mine = {key: v for key, v in c["settings"].items() if key not in (SHARD_FIELD, "n_papers", *IDENTITY_KEYS)}
-        want = {key: v for key, v in settings.items() if key not in (SHARD_FIELD, "n_papers")}
-        if mine != want or {key: c["settings"].get(key) for key in IDENTITY_KEYS} != identity:
-            raise UpstreamError(f"{d.name} was run with other settings, model or chat template than {run_ref(run_dir)}")
-    rows: dict[str, list[dict]] = {}
-    for d in shards:
-        for row in iter_jsonl_resume(d / out_name):
-            rows.setdefault(row["paper_id"], []).append(row)
-    order = [p["paper_id"] for p in papers]
-    wrong = [p for p in order if len(rows.get(p, [])) != per_paper] + sorted(set(rows) - set(order))
-    if wrong:
-        raise RunConfigError(f"the shards of {run_ref(run_dir)} do not hold every paper once with {per_paper} rows: "
-                             f"{len(wrong)} papers, e.g. {wrong[:3]}")
-    write_run_card(run_dir, status=STARTED, settings={**settings, **identity}, **experiment_entry(exp["file"]),
-                   inputs=[file_entry(papers_file)], expected={step: len(papers) * per_paper}, compressed=compress,
-                   upstream_runs=[], **{SHARDS_FIELD: [run_ref(d) for d in shards]})
-    out, tmp = run_dir / out_name, temp_file_for(run_dir / out_name)
-    with open(tmp, "w", encoding="utf-8") as f:
-        for p in order:
-            f.write("".join(jsonl_line(r) for r in sorted(rows[p], key=lambda r: r.get("sample_index", 0))))
-    tmp.replace(out)
-    card = write_run_card(run_dir, written={step: len(order) * per_paper})
-    write_text_atomic(run_dir / "README.md", readme({**card, "status": COMPLETE}))
-    write_run_card(run_dir, status=COMPLETE)
-    if compress:
-        compress_jsonl(out)
-    print(f"[{step}] {run_ref(run_dir)} merged from {n} shards: {len(order)} papers, file {stored_path(out).name}")
     return run_dir
