@@ -5,8 +5,9 @@
 |---|---|---|---|
 | 2026-10-26 | Hana's part of Update 1 (course presentation of 10/26): 6 slides (data + HR2 vs the prior work; method; tune layer curve at 2x; tune vs test; rescued and lost papers vs 21 controls; takeaways) + 3 backup (all strengths; every group; citation bins) | ELM_TrainningData/slides_2026-10-26/hana_update1_2026-10-26.pptx (outside git; scripts and figures there; make_deck.py builds it) | given to the user to import into the team's Google Slides |
 | 2026-10-26 | evaluate run of the CAA test: per-bin intervals, rescues by match level, figures | data/runs/evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24 (65bea8b) | done |
-| 2026-10-26 | two E5 looks for figure B (A100 run, 12 layers; H200 run, layers 22, 26, 36, 60), read as two looks because layer 36 has 6 finished settings in the A100 run | the scratch data root of session dfbcec4a (not in data/ yet) | waiting for the user: put into data/runs/analysis/? |
+| 2026-10-26 | E5 look 13: both tune runs as one look, 16 layers x 6 strengths, with HR2 (the cut-off settings of layer 36 in the A100 run left out) | data/runs/analysis/2026-10-26_qwen3-32b_steer-partial-full2_knr-both-L16 | done |
+| 2026-10-27 | the code review's findings on my range 7bc4cb0..329a8d3 fixed (AC-3/4/5/6a/7/8/9/10, CL-2..6) | 974c10c, figures redrawn 936d68e; range 21c7f52..936d68e sent to code-review | waiting for its re-verification |
 | 2026-10-26 | rules: .claude/rules/figures.md, ColorBrewer palettes in common/plots.py, the advisor's guidance in the meeting-report skill | repo | done |
 
 ## In progress
-- Nothing running.
+- Waiting for code-review's re-verification of 21c7f52..936d68e. Slide-only figures and the deck builder still in ELM_TrainningData/slides_2026-10-26/ (the plan to move them into run folders waits for the user).
