@@ -21,7 +21,8 @@ from shared_core.common.upstream import check_upstream
 
 from ..common.experiment import load_experiment
 from ..common.rows import check_row
-from ..sample.results import SAMPLES_FILE, iter_samples
+from ..common.answer_run import complete_run_dir
+from ..sample.results import SAMPLES_FILE, STEP as SAMPLE_STEP, iter_samples
 from .grouping import LIST_RULE, TIE_RULE, group_paper
 from .people import PEOPLE_RULE
 from .rankings import RANKINGS, probability
@@ -63,6 +64,7 @@ def run_group(exp_name: str | Path, tag: str | None = None, accept_code_change: 
     """Step 2 for the experiment file ``exp_name``. Returns the run folder."""
     exp = load_group_experiment(exp_name)
     upstream = check_upstream(exp["sample_run"], None)
+    complete_run_dir(exp["sample_run"], SAMPLE_STEP, SAMPLES_FILE)   # its answers file here, before any folder is made
     up = (read_run_card(upstream) or {}).get("settings") or {}
     if up.get("model") != exp["model"]:
         raise UpstreamError(f"{exp['sample_run']} was made with {up.get('model')!r}, this run names {exp['model']!r}")

@@ -101,8 +101,9 @@ def complete_run_dir(ref: str | Path, step: str, out_name: str) -> Path:
     card = read_run_card(d)
     if not card or card.get("status") != COMPLETE:
         raise UpstreamError(f"{ref}: no complete {step} run there (run.json status {card.get('status') if card else None!r})")
-    if not stored_path(d / out_name).exists():
-        raise UpstreamError(f"{ref}: the complete run has no {out_name}")
+    if not stored_path(d / out_name).exists():                  # data files live on Hugging Face only (.gitignore)
+        raise UpstreamError(f"{ref}: the complete run has no {out_name} here; fetch it from Hugging Face: "
+                            f"python core/scripts/fetch.py --experiment gen_select --runs {run_ref(d)}")
     return d
 
 

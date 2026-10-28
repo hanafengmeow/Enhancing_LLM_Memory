@@ -70,3 +70,11 @@ def test_a_group_line_with_an_extra_field_is_never_written(tmp_path, monkeypatch
     monkeypatch.setattr(pipeline, "group_line", lambda *a: {**line(*a), "votes": 1})
     with pytest.raises(RowSchemaError):
         pipeline.run_group(_exp(tmp_path, sample_run=_sample_run("extra"), tag="extra"))
+
+
+def test_a_sample_run_whose_answers_are_not_here_is_refused_before_a_folder_is_made(tmp_path):
+    ref = _sample_run("not-fetched")
+    (runs_dir("sample") / "not-fetched" / (SAMPLES_FILE + ".gz")).unlink()       # on Hugging Face only, not fetched
+    with pytest.raises(UpstreamError, match="fetch.py"):
+        pipeline.run_group(_exp(tmp_path, sample_run=ref, tag="not-fetched", rankings=["count_then_names"]))
+    assert not list(runs_dir("group").glob("*_not-fetched"))
