@@ -17,6 +17,8 @@ def env_sh(cluster, script: str, **extra) -> subprocess.CompletedProcess:
 
 
 def test_the_caa_list_is_src_elm_s_code_paths():
+    """A guard of the stand-in (conftest.CODE_PATHS, which the next test compares env.sh with), not of env.sh itself:
+    tests/common/test_provenance.py reads env.sh's ELM_CAA_CODE_PATHS line against src/elm's CODE_PATHS."""
     assert CODE_PATHS.split() == list(provenance.CODE_PATHS)
 
 
@@ -59,6 +61,8 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
     assert p.stdout.splitlines() == [
         "explorer cs7980.202710 gpu short | gpu:8 gpu-short:2 | --gres=gpu:h200:1 | --gres=gpu:a100:2 --constraint=a100@80g",
         "refused"]
+    stray = env_sh(cluster, 'echo "${CORE_DATA_ROOT:-unset} ${CORE_EXPERIMENT:-unset}"', CORE_DATA_ROOT="/x", CORE_EXPERIMENT="y")
+    assert stray.stdout == "unset unset\n"                         # job.sh sets CORE_DATA_ROOT itself, after env.sh
     other = env_sh(cluster, "echo reached", ELM_PLATFORM="delta")
     assert other.returncode == 2 and "reached" not in other.stdout
     assert "no platform file scripts/cluster/platforms/delta.sh (written: explorer )" in other.stderr

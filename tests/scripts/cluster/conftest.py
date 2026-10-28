@@ -203,7 +203,10 @@ def cluster(project_template, tmp_dir):
                     jobs=home / "elm_jobs", stub_log=tmp_dir / "calls.txt")
     for name in ("scancel", "sbatch"):            # sbatch answers a new job id per call: 4243, 4244, ... (the calls so far)
         executable(bin_dir / name, f'#!/bin/sh\necho "{name} $*" >> "$STUB_LOG"\n'
-                                   + ('echo "Submitted batch job $((4242 + $(wc -l < "$STUB_LOG")))"\n' if name == "sbatch" else ""))
+                                   + ('echo "Submitted batch job $((4242 + $(wc -l < "$STUB_LOG")))"\n'
+                                      # what --export=ALL hands the job of the experiment's variables
+                                      'echo "ELM_EXPERIMENT=${ELM_EXPERIMENT:-} CORE_DATA_ROOT=${CORE_DATA_ROOT:-} '
+                                      'CORE_EXPERIMENT=${CORE_EXPERIMENT:-}" >> "$STUB_LOG.env"\n' if name == "sbatch" else ""))
     executable(bin_dir / "timeout", '#!/bin/sh\nshift\nexec "$@"\n')    # macOS has none; the limit is not tested
     c.python_imports_elm_from(clone / "src")
     decoy = tmp_dir / "old_clone" / "src"                               # another copy of elm on the login shell's path

@@ -16,7 +16,8 @@
 # copy of the code (PYTHONPATH) or read another model cache than $HF_HOME/hub below (the cache variables override
 # HF_HOME), while every git check passes; job.sh then sets PYTHONPATH to its snapshot's src, checks where elm
 # comes from and prints the model cache.
-unset PYTHONPATH HF_HUB_CACHE TRANSFORMERS_CACHE HUGGINGFACE_HUB_CACHE
+# CORE_DATA_ROOT and CORE_EXPERIMENT would point shared_core at another data/ than job.sh's (set after this file).
+unset PYTHONPATH HF_HUB_CACHE TRANSFORMERS_CACHE HUGGINGFACE_HUB_CACHE CORE_DATA_ROOT CORE_EXPERIMENT
 export ELM_PROJECT=${ELM_PROJECT:-$HOME/Enhancing_LLM_Memory}
 # The cluster: scripts/cluster/platforms/<ELM_PLATFORM>.sh (explorer when unset) sets the account, ELM_STORE, the
 # partitions, the per-user limits and how to ask for a card; everything else here is the same on every platform.
@@ -52,13 +53,9 @@ export ELM_CAA_CODE_PATHS="src scripts config pyproject.toml requirements.txt re
 elm_job_code_paths() {
   if [ -z "${1:-}" ]; then echo "$ELM_CAA_CODE_PATHS"; else echo "core :(exclude)core/data experiments.txt $1 :(exclude)$1/data"; fi
 }
-# elm_read_registry: (re)reads experiments.txt into ELM_EXPERIMENTS (the folder names, space-separated) and
-# ELM_CODE_PATHS; submit.sh calls it again after its pull, which may have brought a new experiment.
-elm_read_registry() {
-  export ELM_EXPERIMENTS=$(sed -e 's/#.*//' "$ELM_HERE/experiments.txt" | awk 'NF {print $1}' | tr '\n' ' ')
-  export ELM_CODE_PATHS="$ELM_CAA_CODE_PATHS experiments.txt core :(exclude)core/data$(for e in $ELM_EXPERIMENTS; do printf ' %s :(exclude)%s/data' "$e" "$e"; done)"
-}
-elm_read_registry
+# ELM_EXPERIMENTS: the folder names of experiments.txt, space-separated.
+export ELM_EXPERIMENTS=$(sed -e 's/#.*//' "$ELM_HERE/experiments.txt" | awk 'NF {print $1}' | tr '\n' ' ')
+export ELM_CODE_PATHS="$ELM_CAA_CODE_PATHS experiments.txt core :(exclude)core/data$(for e in $ELM_EXPERIMENTS; do printf ' %s :(exclude)%s/data' "$e" "$e"; done)"
 if [ "$(command -v python)" != "$ELM_ENV/bin/python" ]; then
   echo "env.sh: WARNING: python is $(command -v python), expected $ELM_ENV/bin/python" >&2
 fi

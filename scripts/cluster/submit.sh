@@ -11,9 +11,9 @@
 #                resources as the options below take them. Only comments, blank lines and these assignments:
 #                  JOB_SCRIPT=<script.py>  JOB_ARGS=(<its arguments>)  JOB_GPU=h200|a100|none  JOB_HOURS=H  JOB_CHAIN=N
 #                  JOB_SHARDS=N  JOB_PACK=1  JOB_CHECKS=1 (--checks-job)  JOB_MEM=SIZE  JOB_NAME=NAME
-#                an option given on the command line wins over the spec's value; the script's arguments come from the
-#                spec only. An experiment's specs live in its jobs/ folder (structure.md section 6), CAA's next to
-#                their experiment file in config/experiments/ (<name>.job)
+#                each value one word, JOB_ARGS one bracketed array. An option given on the command line wins over the
+#                spec's value (JOB_PACK=1 and JOB_CHECKS=1 have no command-line negation); the script's arguments come
+#                from the spec only. An experiment's specs live in its jobs/ folder (structure.md section 6)
 #   --hours H    time limit of each job, whole hours from 1 to 8 (default 8, the maximum of partition gpu; gpu-short: 2)
 #   --partition P  a GPU partition of the platform with its limit of hours (ELM_GPU_PARTITIONS; Explorer: gpu, the
 #                default, up to 8 h, or gpu-short, up to 2 h, whose QOS gives a short job an earlier start)
@@ -88,6 +88,7 @@
 set -eo pipefail
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; }   # the comment lines above
 unset ELM_PACK      # only a packed job's --export sets it (below): a stray one in the login shell never reaches a job
+unset ELM_EXPERIMENT CORE_DATA_ROOT CORE_EXPERIMENT   # the same: only an experiment's job gets them (--export, job.sh)
 
 # The resource options start unset: a job spec (--job) fills what the command line left out, then the defaults.
 HOURS=""; CHAIN=""; SHARDS=""; PACK=""; CHECKS=""; GPU=""; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""; BACKUP=1
@@ -120,8 +121,9 @@ PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ -n "$SPEC" ]; then
   [ $# -eq 0 ] || { echo "submit.sh: --job $SPEC names the script and its arguments; leave them off the command line: $*" >&2; exit 2; }
   [ -f "$PROJECT/$SPEC" ] || { echo "submit.sh: no such job spec in the project: $SPEC" >&2; exit 2; }
-  # an assignment and nothing after it: no ; & | ` or $ (a second command or a substitution) on its line
-  BAD=$(grep -nvE '^[[:space:]]*(#.*)?$|^JOB_(SCRIPT|ARGS|GPU|HOURS|CHAIN|SHARDS|PACK|CHECKS|MEM|NAME)=[^;&|`$]*$' "$PROJECT/$SPEC" || true)
+  # an assignment of one word or of one bracketed array, and nothing after it: no blank, ; & | ` $ < > outside the
+  # array's words (a second command, a substitution or a redirection)
+  BAD=$(grep -nvE '^[[:space:]]*(#.*)?$|^JOB_(SCRIPT|ARGS|GPU|HOURS|CHAIN|SHARDS|PACK|CHECKS|MEM|NAME)=(\([^();&|`$<>]*\)|[^[:space:];&|`$<>()]*)$' "$PROJECT/$SPEC" || true)
   [ -z "$BAD" ] || { echo "submit.sh: $SPEC may hold only comments, blank lines and JOB_<NAME>= assignments (see --help): $BAD" >&2; exit 2; }
   JOB_ARGS=()
   source "$PROJECT/$SPEC"
@@ -184,7 +186,7 @@ if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's 
   [ -n "$MEM" ] || MEM="$((SHARDS * JOB_MEM))G"
   PACK_CPUS=$((SHARDS * JOB_CPUS))
 fi
-# The job's experiment (experiments.txt; read again after the pull below): none for CAA's scripts (scripts/...); the
+# The job's experiment (experiments.txt): none for CAA's scripts (scripts/...); the
 # folder of <name>/scripts/...; for core/scripts/... (push, backup, fetch of one experiment's data/) its --experiment
 # argument. Anything else names no registered folder and is refused.
 job_experiment() {
@@ -252,9 +254,6 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
     echo "submit.sh: pulled $BEHIND commit(s) from GitHub; the clone is at $(git -C "$PROJECT" rev-parse --short HEAD)"
   fi
 fi
-# The pull may have brought a new experiment folder: the registry as the job's commit holds it.
-elm_read_registry
-EXP=$(job_experiment "$SCRIPT" "$@") || exit 2
 COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- $(elm_job_code_paths "$EXP"))   # the job's last code commit: on GitHub, never rebased
 HEAD_COMMIT=$(git -C "$PROJECT" rev-parse HEAD)   # what the job's snapshot holds: this code, and the docs as they are now
 mkdir -p "$ELM_JOBS"

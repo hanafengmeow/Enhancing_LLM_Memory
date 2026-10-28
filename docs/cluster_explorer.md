@@ -276,23 +276,25 @@ experiment file (`config/experiments/`), and a flag on the command line override
 **Job specs: a job written once, the platform chosen at submission.** `submit.sh --job <file>` reads the script, its
 arguments and the resources from a spec instead of the command line; an option given on the command line wins over the
 spec's value (`--partition`, `--run-date`, `--after`, `--no-backup` and `--platform` are typically the ones given there).
-A spec holds only comments, blank lines and `JOB_<NAME>=` assignments (submit.sh refuses anything else):
+A spec holds only comments, blank lines and `JOB_<NAME>=` assignments of one word, `JOB_ARGS` one bracketed array
+(submit.sh refuses anything else); `JOB_PACK=1` and `JOB_CHECKS=1` have no command-line negation. An experiment's specs
+live in its `jobs/` folder (structure.md section 6); CAA has none yet. gen_select/jobs/sample_t07.job, without its
+comments:
 
 ```bash
-# an example, gen_select/jobs/greedy_baseline.job (an experiment's specs live in its jobs/; CAA's next to their experiment file)
 JOB_SCRIPT=gen_select/scripts/sample/run.py
-JOB_ARGS=(--exp gen_select/config/experiments/sample_greedy.yaml)
+JOB_ARGS=(--exp sample_t07.yaml)
 JOB_GPU=h200
-JOB_HOURS=2
-JOB_MEM=48G
-JOB_NAME=gen-select-greedy
+JOB_HOURS=8
+JOB_CHAIN=3
+JOB_NAME=gen-select-sample-t07
 ```
 
 ```bash
-scripts/cluster/submit.sh --partition gpu-short --job gen_select/jobs/greedy_baseline.job --dry-run
+scripts/cluster/submit.sh --partition gpu-short --hours 2 --chain 6 --job gen_select/jobs/sample_t07.job --dry-run
 ```
 
-The sbatch commands are exactly those of the same options typed out (tests/scripts/cluster/test_submit.py checks it).
+The sbatch commands are exactly those of the same options typed out (tests/scripts/cluster/test_submit_spec.py checks it).
 
 **An experiment's jobs** (a script under a folder registered in `experiments.txt`, structure.md section 6). submit.sh
 tells the job its experiment (`ELM_EXPERIMENT`) and gives it the last commit of `core/` and that folder (their data/

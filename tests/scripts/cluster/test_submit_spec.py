@@ -4,12 +4,14 @@ the same commands as the same options on the command line, which win over the sp
 blank lines and JOB_<NAME>= assignments is refused), and an experiment's job (a script in a registered folder: its own
 code commit, ELM_EXPERIMENT, core's backup). The other options: test_submit.py; the sync: test_submit_sync.py."""
 
+import subprocess
+
 from .conftest import EXP, EXP_STAGE
 from .test_submit import STAGE, jobs
 
 def spec(cluster, text: str, name: str = "e5.job") -> str:
-    """A job spec ``text`` committed in the clone at config/experiments/<name> (CAA's specs sit next to their
-    experiment files); returns its path."""
+    """A job spec ``text`` committed in the stand-in's clone at config/experiments/<name> (a place for the tests only:
+    submit.sh takes a spec anywhere in the project); returns its path."""
     path = f"config/experiments/{name}"
     (cluster.clone / path).write_text(text, encoding="utf-8")
     cluster.git("add", "--", path)
@@ -71,6 +73,11 @@ def test_job_spec_refusals(cluster):
     typo = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_HOUR=2\n", "typo.job")
     p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", typo)
     assert p.returncode == 2 and "2:JOB_HOUR=2" in p.stderr
+    for line in ("JOB_GPU=h200 touch made.txt", "JOB_ARGS=--exp x.yaml", "JOB_NAME=a>made.txt", 'JOB_ARGS=(--exp "a;b")'):
+        bad = spec(cluster, f"JOB_SCRIPT={STAGE}\n{line}\n", "bad.job")
+        p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", bad)
+        assert p.returncode == 2 and f"2:{line}" in p.stderr, (line, p.stderr)
+        assert not (cluster.clone / "made.txt").exists()
     empty = spec(cluster, "JOB_GPU=h200\n", "empty.job")
     p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", empty)
     assert p.returncode == 2 and "sets no JOB_SCRIPT" in p.stderr
@@ -97,7 +104,9 @@ def test_an_experiment_s_job_gets_its_own_code_commit_backup_and_name(cluster):
     assert f"ELM_COMMIT={caa_commit}\\," in caa.stdout and "ELM_EXPERIMENT" not in caa.stdout
     assert "job.sh scripts/offsite/backup.py --runs-file" in caa.stdout
     shards = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "2", EXP_STAGE, "complete", "0")
-    assert shards.returncode == 0 and all(f"\\,ELM_EXPERIMENT={EXP}" in ln for ln in jobs(shards.stdout))   # the merge too
+    lines = jobs(shards.stdout)
+    assert shards.returncode == 0 and len(lines) == 3                    # 2 shards and the merge
+    assert all(f"\\,ELM_EXPERIMENT={EXP}" in ln for ln in lines)       # the merge too
 
 
 def test_a_core_script_takes_its_experiment_from_its_argument_and_other_folders_must_be_registered(cluster):
@@ -119,3 +128,20 @@ def test_a_core_script_takes_its_experiment_from_its_argument_and_other_folders_
     p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "other/scripts/run.py")
     assert p.returncode == 2 and "other is not an experiment folder of experiments.txt" in p.stderr
     assert cluster.calls() == []
+
+
+def test_a_stray_experiment_variable_of_the_login_shell_never_reaches_a_job(cluster):
+    """--export=ALL hands the login shell's variables to every job: an ELM_EXPERIMENT, CORE_DATA_ROOT or CORE_EXPERIMENT
+    left there would make a CAA job publish with core's push; submit.sh drops them, and an experiment's job gets only
+    its own ELM_EXPERIMENT (env.sh drops the CORE_* ones too; job.sh sets CORE_DATA_ROOT itself)."""
+    stray = {"ELM_EXPERIMENT": EXP, "CORE_DATA_ROOT": "/elsewhere", "CORE_EXPERIMENT": EXP}
+    for script, want in ((STAGE, "ELM_EXPERIMENT= CORE_DATA_ROOT= CORE_EXPERIMENT="),
+                         (EXP_STAGE, "ELM_EXPERIMENT= CORE_DATA_ROOT= CORE_EXPERIMENT=")):
+        (cluster.root / "calls.txt.env").unlink(missing_ok=True)
+        p = subprocess.run(["bash", str(cluster.clone / "scripts/cluster/submit.sh"), "--no-sync", "--no-backup", script,
+                            "complete", "0"], cwd=cluster.clone, env={**cluster.env, **stray}, capture_output=True,
+                           text=True, timeout=120)
+        assert p.returncode == 0, p.stdout + p.stderr
+        assert (cluster.root / "calls.txt.env").read_text(encoding="utf-8").splitlines() == [want]
+    exp_job = [c for c in cluster.calls() if EXP_STAGE in c][-1]
+    assert f",ELM_EXPERIMENT={EXP}," in exp_job                           # the experiment's own, through --export
