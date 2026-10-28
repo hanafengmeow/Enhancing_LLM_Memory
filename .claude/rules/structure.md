@@ -28,7 +28,7 @@ Ask "what is it?", then use this table. If nothing fits, stop and ask the user; 
 | A new pipeline stage | src/elm/stages/<name>/ + scripts/<name>/ + tests/stages/<name>/ (use the new-stage skill) | |
 | A new contrast for CAA's vectors (version 3) | src/elm/stages/vectors/methods/<method>.py + one registry line | the open-answer contrast → methods/open_answer.py |
 | A new method's experiment (gen-select, BiPO, ITI) | <name>/ at the repo root, one line in experiments.txt (section 6) | BiPO → bipo/ |
-| Code several experiments need (model, scoring, run records, push and backup, statistics) | core/src/shared_core/ (section 6) | a sampling generator → shared_core/llm/generation.py |
+| Code several experiments need (model, scoring, run records, push and backup, statistics) | core/src/shared_core/ (section 6) | the metric panel → shared_core/authorship/metrics/ |
 | Comparing several runs of one stage | src/elm/stages/<stage>/compare.py; its output is a run of that stage | |
 | A figure | drawn by the stage's figures.py from the run's own csv into that run's figures/ (never inside report.py; shared plumbing in common/plots.py; `scripts/figures.py <run>` redraws; user, 2026-10-22) | the layer curves of an E5 run → stages/analysis/figures.py |
 | A command-line entry | scripts/<stage>/<verb>.py | scripts/steer/run.py |
