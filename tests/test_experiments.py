@@ -7,7 +7,8 @@ Fails on: a missing or malformed experiments.txt; a repo-root entry that is neit
 registered experiment; a folder
 without its required parts or with an entry outside its allowed ones; a package folder without an __init__.py
 docstring; in an experiment, a file directly in src/<package>/ other than __init__.py, a step folder without
-__init__.py / README.md / pipeline.py / results.py, a script that is not scripts/<step>/<verb>.py, a test outside
+__init__.py / README.md / pipeline.py / results.py (common/, the code several steps share, is no step: it needs none
+of them and has no scripts or experiment files), a script that is not scripts/<step>/<verb>.py, a test outside
 tests/<step>/, an experiment file not named config/experiments/<step>_<what>.yaml; a numbered or forbidden name; a file
 over 1000 lines; a copied input missing from its manifest.csv, listed without its source, or with another sha256; an
 import across those lines.
