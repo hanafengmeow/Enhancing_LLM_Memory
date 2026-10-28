@@ -142,6 +142,11 @@ Not done in this review:
   worktree), 0 failed.
 - Noticed, P3, not tracked as open (only if those files are touched again): no OWNED_ONCE pattern for the
   natural/typical ratio; evaluate/README.md:18 does not mention the "multiple not known" line.
+  Both done in 03596f5, checked 2026-10-27: FIXED (the pattern matches steer/settings.py:299 at e691097 and the owner
+  vectors/results.py:167, nothing else under src/; an added `x = nat[L] / typical[L]` in analysis/steer_effects.py
+  fails test_ownership; README:18 now names the line figures.py:139 writes; test_ownership + test_architecture 28
+  passed at 03596f5). Limit: the test only forbids copies, it does not require the owner to match, and a copy
+  spelled with other names (e.g. `n[L] / t[L]`) passes.
 - All results-present findings are closed.
 
 ## Now
