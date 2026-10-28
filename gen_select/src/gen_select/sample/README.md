@@ -47,8 +47,9 @@ read is checked against them (`../common/rows.py`).
 `scripts/sample/convert.py --exp sample_convert_<what>.yaml --source-dir <folder>` writes another team's sampled
 answers (one line per paper with lists `texts`, `finish`, `n_tokens`: Minyan's format) as a sample run, one row per
 answer, so Step 2 reads them unchanged. No log p and no batches: those columns are null, and Step 2's probability rule
-refuses the run. Every row is read back and compared with the source before the run is completed; the run records
-the source and the sha256 of each source file (the source folder stays outside the repository).
+refuses the run. Every row is checked against `SAMPLE_COLUMNS` and the run completes only with papers x answers rows;
+the run records the source, how it says it was generated, and the sha256 of each source file (the source folder
+stays outside the repository).
 
 ## Resume
 

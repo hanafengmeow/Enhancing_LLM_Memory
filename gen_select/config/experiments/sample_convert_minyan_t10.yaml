@@ -7,6 +7,8 @@ model: qwen3-32b              # a key of core/config/models.yaml; the source sta
 tag: minyan-t10
 papers: papers_9108.csv       # a file of gen_select/data/inputs/: every source paper must be in it
 source: github.com/dd5993120-creator/cs7980 data/outputs/g4_bf16/samples/ (run_meta.json of 2026-10-26)
+generated_with: vLLM 0.32.0, torch 2.13.0+cu130, Qwen/Qwen3-32B bf16, one RTX PRO 6000 Blackwell; a seed per paper; two VMs (chunks 000-005 and 006-018); prompt not recorded
+max_new_tokens: 96
 temperature: 1.0
 top_p: null                   # no cut (the source: top_p 1.0, top_k off)
 top_k: null

@@ -15,11 +15,11 @@ from shared_core.common.config import path
 from shared_core.common.runs import RunConfigError, read_run_card
 
 
-def _exp(tmp_path):
+def _exp(tmp_path, tag="conv"):
     f = tmp_path / "sample_convert_test.yaml"
-    f.write_text(json.dumps({"description": "d", "step": "sample", "model": "qwen3-32b", "tag": "conv",
-                             "papers": "papers_9108.csv", "source": "a test", "temperature": 1.0, "top_p": None,
-                             "top_k": None}), encoding="utf-8")
+    f.write_text(json.dumps({"description": "d", "step": "sample", "model": "qwen3-32b", "tag": tag,
+                             "papers": "papers_9108.csv", "source": "a test", "generated_with": "a test",
+                             "max_new_tokens": 96, "temperature": 1.0, "top_p": None, "top_k": None}), encoding="utf-8")
     return f
 
 
@@ -43,22 +43,28 @@ def test_each_answer_becomes_a_row_in_the_papers_order(tmp_path):
     rows = list(iter_samples(f"sample/{run.name}"))
     assert [(r["paper_id"], r["sample_index"], r["text"], r["finish_reason"], r["n_tokens"]) for r in rows] == [
         (a, 0, "A. B", "stop", 4), (a, 1, "", "stop", 1), (b, 0, "X. Y", "stop", 4), (b, 1, "Q. R; S", "length", 96)]
-    assert all(r["token_logp"] is None and r["batch_seed"] is None for r in rows)
+    nulls = ("batch_index", "batch_seed", "token_ids", "token_logp", "end_logp")
+    assert all(r[c] is None for r in rows for c in nulls)
     s = read_run_card(run)["settings"]
     assert (s["n_papers"], s["n_samples"], s["source"]) == (2, 2, "a test") and len(s["source_files"]) == 1
 
 
-@pytest.mark.parametrize("case", ["lengths", "counts", "unknown", "twice", "finish"])
-def test_a_source_that_does_not_fit_is_refused(tmp_path, case):
+@pytest.mark.parametrize("case, message", [("fields", "fields"), ("lengths", "differ in length"),
+                                           ("counts", "answer counts"), ("none", "answer counts"),
+                                           ("unknown", "not in the papers file"), ("twice", "a second time"),
+                                           ("finish", "finish reason")])
+def test_a_source_that_does_not_fit_is_refused(tmp_path, case, message):
     a, b, _ = _ids()
     ok = {"paper_id": a, "texts": ["A. B"], "finish": ["stop"], "n_tokens": [4]}
-    lines = {"lengths": [{**ok, "n_tokens": [4, 5]}],
+    lines = {"fields": [{**ok, "logprobs": []}],
+             "lengths": [{**ok, "n_tokens": [4, 5]}],
              "counts": [ok, {"paper_id": b, "texts": ["A", "B"], "finish": ["stop", "stop"], "n_tokens": [1, 1]}],
+             "none": [],
              "unknown": [{**ok, "paper_id": "not-a-paper"}],
              "twice": [ok, ok],
              "finish": [{**ok, "finish": ["abort"]}]}[case]
-    with pytest.raises(RunConfigError):
-        convert_sample(_exp(tmp_path), _source(tmp_path, lines))
+    with pytest.raises(RunConfigError, match=message):                 # each case its own run: its own check refuses
+        convert_sample(_exp(tmp_path, tag=f"conv-{case}"), _source(tmp_path, lines))
 
 
 def test_every_convert_experiment_file_of_the_folder_loads():

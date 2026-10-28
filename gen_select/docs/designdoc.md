@@ -97,7 +97,9 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 ## Changes
 
 - 2026-10-28: Minyan's sampled answers can be read by Step 2 (user): sample/convert.py writes them as a sample run
-  (run M1), one row per answer, checked against the source row by row; no log p, so no probability rule. His
+  (run M1), one row per answer, every row checked against the step's columns and the row count against papers x
+  answers; an independent reader found the run equal to the source (0 of 455,400 rows differ); no log p, so no probability
+  rule. His
   T=0.7 answers (1,023 papers) were converted too and removed the same day: not needed (user).
 
 - 2026-10-28: Step 2 after the review (user): same person by the prior matcher, rule A (group/people.py; the rule
