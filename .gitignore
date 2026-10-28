@@ -55,3 +55,8 @@ data/**/.*.tmp
 
 # Worktrees of isolated agents (throwaway copies of the repo)
 .claude/worktrees/
+# gen-select's answer and group files (samples, greedy, groups: tens of MB each) live on Hugging Face only
+# (core/scripts/backup.py --experiment gen_select; fetched back with core/scripts/fetch.py); git keeps each run's
+# run.json and README.md and gen_select/data/offsite.csv (user, 2026-10-28: data to Hugging Face, git keeps the record)
+gen_select/data/runs/**/*.jsonl
+gen_select/data/runs/**/*.jsonl.gz

@@ -1,0 +1,53 @@
+{
+  "run_id": "2026-10-28_qwen3-32b_minyan-t10-k30",
+  "created": "2026-10-28T16:02:04",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "sample_run": "sample/2026-10-28_qwen3-32b_minyan-t10",
+    "k": 30,
+    "rankings": [
+      "count_then_names",
+      "name_frequency"
+    ],
+    "people_rule": "one person = spellings the prior matcher matches at level 1-4 either way round, its swap and surname-first rescues included; each spelling joins the first person whose first spelling it matches (spellings in sample order, then answer order); two names of one person in one answer stay two",
+    "list_rule": "one list = the same multiset of people, name order ignored; shown as its answer that stopped by itself written most often (a tie: the earliest), or, when all were cut, the earliest answer's names joined by '; '",
+    "tie_rule": "every ranking ends with the list's first sample index: a tie goes to the list that came first"
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/group_minyan_t10_k30.yaml",
+    "sha256": "ac9184a2ea54b5f946f5930a832b252cfc688eb817eba6d6ea8b5bb720ffa405"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/runs/sample/2026-10-28_qwen3-32b_minyan-t10/samples.jsonl.gz",
+      "sha256": "68f2a56020cdfafdb475b93369fe1e8dc5d26425e6a23cb4f4bb89565b52b185"
+    }
+  ],
+  "upstream_runs": [
+    "sample/2026-10-28_qwen3-32b_minyan-t10"
+  ],
+  "expected": {
+    "group": 9108
+  },
+  "compressed": true,
+  "segments": [
+    {
+      "git_commit": "973b94d94d049bdf4b018609fa9756c72704a389",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-28T16:02:04"
+    }
+  ],
+  "git_commit": "973b94d94d049bdf4b018609fa9756c72704a389",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-28T16:05:21",
+  "written": {
+    "group": 9108
+  }
+}
