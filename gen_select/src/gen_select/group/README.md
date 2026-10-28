@@ -32,6 +32,28 @@ Name frequency of a list: the mean, over its people, of the share of the k answe
 `gen_select/data/runs/group/<date>_<model>_<tag>/`: `groups.jsonl` (one line per paper; fields in `results.FIELDS`:
 `paper_id`, `k`, `no_name_samples`, `lists`, `people`, `ranks`), `run.json`, `README.md`.
 
+## Columns
+
+`groups.jsonl`, one line per paper (defined once in `results.FIELDS`):
+
+| Field | Meaning |
+|---|---|
+| `paper_id` | the paper |
+| `k` | how many of the paper's answers were grouped (sample indices 0..k-1) |
+| `no_name_samples` | the sample indices of the answers that named nobody: no list |
+| `lists[].list_id` | the list's number within the paper (0, 1, ... in the order first written) |
+| `lists[].people` | its people, keys surname + first initial (a key twice = two people) |
+| `lists[].samples` | the sample indices of the answers that wrote it |
+| `lists[].n_answers` | how many answers wrote it |
+| `lists[].first_sample` | the first of them (the tie rule) |
+| `lists[].shown_text` | the list as the model wrote it most often (a tie: the earliest) |
+| `lists[].name_frequency` | the mean, over its people, of the share of the k answers that name that person |
+| `lists[].mean_logp` | the mean, over its answers, of their mean log p per token, end token included; null without log p |
+| `people[].key`, `people[].spellings` | each person and its spellings as written, with the sample indices of each |
+| `ranks` | `{rule: [list_id, ...]}`, the lists in each rule's order |
+
+`run.json` also records the rules (`people_rule`, `list_rule`, `tie_rule`) and the sha256 of the sample run's file read.
+
 ## How to run
 
     python gen_select/scripts/group/run.py --exp group_<what>.yaml

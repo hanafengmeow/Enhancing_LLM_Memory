@@ -20,6 +20,11 @@ from collections import Counter
 from shared_core.authorship.metrics.panel import answer_names
 from shared_core.authorship.names import shown_key
 
+# The rules a group run records in run.json (designdoc Step 2), worded once here.
+PEOPLE_RULE = "one person = the same shown_key (surname + first initial) across answers; two names with one key in one answer stay two"
+LIST_RULE = "one list = the same multiset of people, name order ignored; shown as written most often, a tie: the earliest"
+TIE_RULE = "every ranking ends with the list's first sample index: a tie goes to the list that came first"
+
 
 def answer_logp(row: dict) -> float | None:
     """The mean log p per token of one answer, its end token included; None when the row has no log p."""

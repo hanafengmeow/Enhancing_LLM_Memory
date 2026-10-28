@@ -33,3 +33,14 @@ def test_the_worked_example():
 def test_only_the_first_k_answers_count_and_a_missing_log_p_gives_none():
     g = group_paper([{**r, "token_logp": None} for r in ROWS], 2)
     assert [lst["samples"] for lst in g["lists"]] == [[0, 1]] and g["lists"][0]["mean_logp"] is None
+
+
+def test_the_order_of_the_names_does_not_make_another_list():
+    g = group_paper([_row(0, "G. Horowitz; V. Hubeny"), _row(1, "V. Hubeny; G. Horowitz")], 2)
+    assert [lst["samples"] for lst in g["lists"]] == [[0, 1]]
+
+
+def test_mean_logp_is_the_mean_of_each_answers_mean_end_token_included():
+    rows = [{**_row(0, "A. One", [-1.0, -1.0, -1.0]), "end_logp": -1.0},       # answer mean -1
+            {**_row(1, "A. One", [-4.0]), "end_logp": -2.0}]                    # answer mean -3
+    assert group_paper(rows, 2)["lists"][0]["mean_logp"] == pytest.approx(-2.0)   # pooled tokens would give -10/6
