@@ -5,7 +5,8 @@ names (rankings/). Changing k or a rule needs only this step again, no GPU.
 ``run_group`` reads the experiment file (every key required), checks the sample run (complete, the same model, at
 least k answers per paper, and log p in its first answer when the probability rule is named), streams its answers
 paper by paper, writes groups.jsonl through a temporary file and a rename, each line checked against results.FIELDS
-(common/rows.py), and completes the run (papers written equal to the sample run's papers).
+(common/rows.py), completes the run (papers written equal to the sample run's papers) and compresses the file last
+(groups.jsonl.gz; iter_groups reads either).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from shared_core.common.config import ConfigError
-from shared_core.common.files import jsonl_line, stored_path, temp_file_for, write_text_atomic
+from shared_core.common.files import compress_jsonl, jsonl_line, stored_path, temp_file_for, write_text_atomic
 from shared_core.common.runs import (COMPLETE, RunConfigError, STARTED, UpstreamError, check_settings, experiment_entry,
                                      file_entry, finished_with_settings, new_run_dir, read_run_card, run_ref, write_run_card)
 from shared_core.common.upstream import check_upstream
@@ -73,12 +74,14 @@ def run_group(exp_name: str | Path, tag: str | None = None, accept_code_change: 
     settings = {"model": exp["model"], "sample_run": exp["sample_run"], "k": exp["k"], "rankings": exp["rankings"],
                 "people_rule": PEOPLE_RULE, "list_rule": LIST_RULE, "tie_rule": TIE_RULE}
     if finished_with_settings(run_dir, settings):
+        if (run_dir / GROUPS_FILE).exists():                   # stopped between COMPLETE and the compression
+            compress_jsonl(run_dir / GROUPS_FILE)
         print(f"[group] {run_ref(run_dir)} is complete with these settings: nothing to do")
         return run_dir
     check_settings(run_dir, settings, accept_code_change=accept_code_change)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    inputs=[file_entry(stored_path(upstream / SAMPLES_FILE))], upstream_runs=[exp["sample_run"]],
-                   expected={STEP: up.get("n_papers")})
+                   expected={STEP: up.get("n_papers")}, compressed=True)
     out, tmp, n = run_dir / GROUPS_FILE, temp_file_for(run_dir / GROUPS_FILE), 0
     with open(tmp, "w", encoding="utf-8") as f:
         for paper_id, rows in papers_of(exp["sample_run"]):     # n_samples rows each (common/batches.py)
@@ -92,5 +95,6 @@ def run_group(exp_name: str | Path, tag: str | None = None, accept_code_change: 
     card = write_run_card(run_dir, written={STEP: n})
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
     write_run_card(run_dir, status=COMPLETE)
-    print(f"[group] {run_ref(run_dir)} complete: {n} papers")
+    compress_jsonl(out)                                         # last, as Step 1: 9,108 papers at k 30 are 177 MB plain
+    print(f"[group] {run_ref(run_dir)} complete: {n} papers, file {stored_path(out).name}")
     return run_dir

@@ -33,7 +33,8 @@ Name frequency of a list: the mean, over its people, of the share of the k answe
 
 ## Writes
 
-`gen_select/data/runs/group/<date>_<model>_<tag>/`: `groups.jsonl` (one line per paper; fields in `results.py`),
+`gen_select/data/runs/group/<date>_<model>_<tag>/`: `groups.jsonl.gz` (one line per paper, compressed once the run
+is complete, as Step 1's answers; fields in `results.py`),
 `run.json`, `README.md`.
 
 ## Columns

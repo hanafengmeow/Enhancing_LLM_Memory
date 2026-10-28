@@ -40,6 +40,7 @@ def _exp(tmp_path, **change):
 def test_a_group_run_writes_every_rules_order(tmp_path):
     run = pipeline.run_group(_exp(tmp_path, sample_run=_sample_run("ok")))
     lines = list(iter_groups(f"group/{run.name}"))
+    assert (run / "groups.jsonl.gz").exists() and not (run / "groups.jsonl").exists()   # compressed last
     assert [g["paper_id"] for g in lines] == ["p1", "p2"]
     assert all(set(g["ranks"]) == {"count_then_names", "name_frequency", "probability"} for g in lines)
     assert lines[0]["ranks"]["count_then_names"][0] == 0                # the Horowitz list, written twice

@@ -1,7 +1,7 @@
 """What a group run writes and how Step 3 reads it: the file, every field with its meaning (the one definition), the
 loader ``iter_groups`` and the run's README.
 
-    data/runs/group/<date>_<model>_<tag>/groups.jsonl   one line per paper
+    data/runs/group/<date>_<model>_<tag>/groups.jsonl(.gz)   one line per paper, compressed once the run is complete
 """
 
 from __future__ import annotations
