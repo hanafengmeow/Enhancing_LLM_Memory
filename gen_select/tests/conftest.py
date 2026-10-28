@@ -53,20 +53,22 @@ def tiny_model(tokenizer):
     return model
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def data_root():
-    """$CORE_DATA_ROOT = a throwaway gen_select/ with the first three papers in data/inputs/papers_9108.csv."""
-    from shared_core.common.config import DATA_ROOT_ENV, EXPERIMENT_ENV
-    before = {k: os.environ.get(k) for k in (DATA_ROOT_ENV, EXPERIMENT_ENV)}
+    """A throwaway gen_select/ with the first three papers in data/inputs/papers_9108.csv, for the whole session."""
     with tempfile.TemporaryDirectory(dir=FOLDER / "tests", prefix=".tmp_data_") as d:
         root = Path(d).resolve() / EXPERIMENT
         inputs = root / "data" / "inputs"
         inputs.mkdir(parents=True)
         lines = (FOLDER / "data" / "inputs" / "papers_9108.csv").read_text(encoding="utf-8").splitlines(keepends=True)
         (inputs / "papers_9108.csv").write_text("".join(lines[:4]), encoding="utf-8")
-        os.environ[DATA_ROOT_ENV], os.environ[EXPERIMENT_ENV] = str(root), EXPERIMENT
-        try:
-            yield root
-        finally:
-            for k, v in before.items():
-                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        yield root
+
+
+@pytest.fixture(autouse=True)
+def use_data_root(data_root, monkeypatch):
+    """$CORE_DATA_ROOT and $CORE_EXPERIMENT point at the throwaway root for one test only (monkeypatch restores them),
+    so they never leak into later tests, core's or subprocesses."""
+    from shared_core.common.config import DATA_ROOT_ENV, EXPERIMENT_ENV
+    monkeypatch.setenv(DATA_ROOT_ENV, str(data_root))
+    monkeypatch.setenv(EXPERIMENT_ENV, EXPERIMENT)
