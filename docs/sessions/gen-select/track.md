@@ -4,7 +4,7 @@
 - Team Google Doc, Design Doc tab: Step 1, Step 2 and the Runs table (2026-10-27/28).
 - gen_select/ (2026-10-28): the folder and its experiments.txt line, data/inputs/papers_9108.csv with manifest.csv,
   Step 1 as two steps, `sample` (src/gen_select/sample/, scripts/sample/run.py, config/experiments/sample_t07_p08_k20.yaml
-  and sample_t07_nocut.yaml) and `greedy` (src/gen_select/greedy/, scripts/greedy/run.py, greedy_full.yaml), the code they
+ ) and `greedy` (src/gen_select/greedy/, scripts/greedy/run.py, greedy_full.yaml), the code they
   share in src/gen_select/common/; data/inputs/step1_open_results.jsonl (the baseline); tests; docs/designdoc.md.
 
 ## Now

@@ -74,10 +74,11 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 | Run | Step | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
 |---|---|---|---|---|---|---|---|
 | 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20.yaml | |
-| - | sample | 30 | 0.7 | none | all 9,108 | config/experiments/sample_t07_nocut.yaml | not planned |
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes
+
+- 2026-10-28: sample_t07_nocut.yaml removed (user): not planned; a no-cut run gets a new experiment file when wanted.
 
 - 2026-10-28: Step 2 coded (src/gen_select/group/: grouping.py; rankings/count_then_names.py, name_frequency.py,
   probability.py, one file each; user: all three rules, each in its own file).
