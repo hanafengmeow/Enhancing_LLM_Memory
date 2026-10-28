@@ -11,4 +11,5 @@ Check every line of a reply against this list before sending it.
 - Every sentence names its subject; every new idea gets a worked example from our data. (2026-10-07, 2026-10-08: user)
 - For every proposal: the alternatives considered, why this one, and what it gives up; the user decides only after seeing that. (2026-10-13: user, "You still haven't convinced me")
 - No timelines or schedules unless the user asks. (2026-10-13: user)
+- A risk, caveat or worry is raised only when our data show it or it changes the decision at hand; check the data before raising it, and if the data do not show it, leave it out. Wrong (2026-10-27): "the model may not answer the multiple choice with a letter; keep the top 10 tokens" (Step 1's letter mass: median 0.9996 over 36,432 orders). Right: check mc_results.jsonl first; mention nothing. (2026-10-28: user, second time, "你们很多时候给我找一堆不必要的担心 非常过度防御 像有被害妄想症… 你真的是在浪费 token")
 - When showing what a review or audit changed, give a before/after table of what would have gone wrong, not a list of items. (2026-10-13: user)
