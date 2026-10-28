@@ -1,0 +1,15 @@
+# gen-select Step 1, the first run's setting (gen_select/config/experiments/sample_t07_p08_k20.yaml) run again as 4 shards
+# beside the queued unsharded job 11439657, under its own tag, so it is another run folder:
+# gen_select/data/runs/sample/<date>_qwen3-32b_t07-p08-k20-shards4/ (user, 2026-10-28: "给分片换个标签", 4 shards).
+# Each shard: papers K, K+4, K+8, ... (2,277 papers, 68,310 answers, about 1.9 H200 hours at 0.10 s an answer, an
+# estimate), resumable by batch; a chain of 2 two-hour tasks per shard; then the CPU merge and the HF backup.
+# Its draws differ from the unsharded run's (other batches, one seed per batch), from the same distribution.
+# Submit on gpu-short (2 h tasks, at most 2 running at a time for us):
+#   scripts/cluster/submit.sh --partition gpu-short --job gen_select/jobs/sample_t07_p08_k20_shards4.job --dry-run
+JOB_SCRIPT=gen_select/scripts/sample/run.py
+JOB_ARGS=(--exp sample_t07_p08_k20.yaml --tag t07-p08-k20-shards4)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=2
+JOB_SHARDS=4
+JOB_NAME=gen-select-sample-t07-p08-k20-shards4
