@@ -56,6 +56,7 @@ EXPERIMENT_REQUIRED = ("README.md", "pyproject.toml", "docs/designdoc.md", "test
 EXPERIMENT_ALLOWED = {"README.md", "pyproject.toml", "docs", "src", "scripts", "tests", "config", "jobs", "data"}
 DATA_ALLOWED = {"inputs", "runs", "cache", "offsite.csv"}        # cache/: git-ignored claims and scratch files
 STEP_FILES = ("__init__.py", "README.md", "pipeline.py", "results.py")   # structure.md section 3, per step
+SHARED = "common"            # <name>/src/<name>/common/: code several steps of the experiment share; no step (user, 2026-10-28)
 TEST_TOP_FILES = {"conftest.py"}
 MANIFEST = "manifest.csv"                  # <folder>/data/inputs/manifest.csv: file, source, sha256 of each copied input
 SOFT_LINES, HARD_LINES, SOFT_FILES = 300, 1000, 10                # as tests/test_architecture.py
@@ -150,7 +151,7 @@ def test_experiments_are_laid_out_by_step():
     bad = []
     for name in EXPERIMENTS:
         pkg, folder = ROOT / name / "src" / name, ROOT / name
-        steps = {p.name for p in _visible(pkg) if p.is_dir()}
+        steps = {p.name for p in _visible(pkg) if p.is_dir()} - {SHARED}   # common/: no step files, scripts or configs
         bad += [f"{p.relative_to(ROOT)}: only __init__.py lies directly in src/{name}/; code goes into a step folder"
                 for p in _visible(pkg) if p.is_file() and p.name != "__init__.py"]
         for step in sorted(steps):
