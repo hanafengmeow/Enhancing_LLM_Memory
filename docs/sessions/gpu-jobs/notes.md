@@ -1,0 +1,18 @@
+# gpu-jobs: the user's standing instructions
+
+- Job: manage every GPU job submission of this project for all sessions (user, via the coordinator, 2026-10-27):
+  keep the jobs log (docs/runs/gpu_log.md), choose the platform (Explorer or NCSA Delta) from the accounts, quotas and
+  queues and tell the user where and why, submit only after the user's yes, record the job, check it on a schedule,
+  and check that the results reach GitHub and the Hugging Face backup (coordinator notes, 936c648).
+- Pipeline: a writing session's code goes to code-review through the coordinator; only after the review passes does
+  the coordinator hand the job here (user, 2026-10-27).
+- Owns scripts/cluster/ (launcher, platform files, setup_env.sh, elm.lock.txt) and every experiment's jobs/ specs
+  (coordinator's ownership table, 2026-10-28); src/elm and core/ are not this session's.
+- Never pass --mail; never type a password; the user logs in or approves (user, 2026-10-20 and 10-08).
+- Explorer from the laptop: `ssh explorer` with RC's key (set up with the user's OK, 2026-10-28). Cluster work is done
+  where the user can watch it: the shared tmux session `gpu-jobs` (the user attaches with `tmux attach -t gpu-jobs`
+  in Warp; user, 2026-10-28).
+- Code is written in this session's own worktree (.claude/worktrees/gpu-jobs), committed with explicit paths
+  (`git commit -- <paths>`), pushed with `git push origin HEAD:main` (user, 2026-10-28).
+- NCSA Delta: its platform file waits for more ACCESS credits and the trial (job arrays, afterok, CPU partition)
+  (user, 2026-10-27).
