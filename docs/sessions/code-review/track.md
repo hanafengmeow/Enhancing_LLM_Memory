@@ -8,9 +8,18 @@
 | 2026-10-27 | new rules for the writing sessions (from the failure modes of AI-written code) | .claude/rules/code.md, .claude/rules/done.md | written |
 | 2026-10-27 | the topic doc: the decided process, 14 failure modes of AI-written code, the sources read on 2026-10-26 | docs/discussions/code_review/README.md (row in docs/discussions/README.md) | written |
 
-## Last reviewed commit
-- 329a8d3 (first review, 2026-10-27, range 7bc4cb0..329a8d3; code at 135e577; full pytest at 135e577: 1,044 passed,
-  0 skipped, 0 failed, 1 new architecture warning).
+## Coverage
+- Reviewed: 7bc4cb0..329a8d3 (first review, 2026-10-27; code at 135e577; full pytest at 135e577: 1,044 passed,
+  0 skipped, 0 failed, 1 new architecture warning) and the session ranges listed below.
+
+### Not yet reviewed (code commits on main)
+Code commits (src/, scripts/, tests/, config/, core/, gen_select/, pyproject.toml, experiments.txt) on origin/main
+after 329a8d3 that are in no reviewed range of this track (checked at 947497c, 2026-10-28):
+
+| Commit | Session | Subject |
+|---|---|---|
+| b807f69 | gpu-jobs (stand-in; code-review's P3 on 173c060) | cluster tests' stand-in python: the venv's editable paths taken out (elm from the clone, no shared_core) |
+| 17861d2 | results-present (R8) | vector_states.quantiles docstring names the case compared; in no range, but re-verified 2026-10-27 (R8 above) |
 
 ## Findings of the first review
 Priorities as defined in .claude/skills/review-change/SKILL.md (no P0 found); ids are the review's own.
@@ -214,5 +223,10 @@ No P0/P1.
 - core: the re-verification of a27f8d1 + 1bbeef3 is running.
 - gpu-jobs: J7 revert (with a test), J5, the stand-in isolation and test_sync's order check open.
 - gen-select: cleared for the GPU run.
+- caa-next: PE-3 (reframed), AC-1, SE-4, SE-6 and CL-1's lock-file line open; fix range not received (no caa-next
+  fix commit on origin/main since 2026-10-27).
+- Structure audit of 2026-10-27: three questions wait for the user (briefs to gen-select and bipo; housekeeping by
+  the coordinator; a line-length rule); the decisions.md line 33 question is answered (the user changed it, 936c648).
+- mutmut cancelled (user, 2026-10-27): re-verification includes targeted manual mutations of the changed check.
 - Questions with the user: C4, C3, C3-03 (core/); test_results.py vs "no filler tests" (gen_select); where CAA job
   specs live (launcher).
