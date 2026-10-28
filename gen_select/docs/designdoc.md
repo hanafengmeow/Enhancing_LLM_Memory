@@ -39,8 +39,8 @@ Ask the model the same open question many times for every paper and keep every a
 - Recorded (the raw data of this experiment): one line per answer, 30 lines per paper: paper id, sample index, the
   batch and its seed, the text exactly as written, the finish reason (ended, or the 96-token limit), the number of
   tokens, the tokens, and the log probability of each token and of the end token under the model's own distribution
-  (before the temperature and the top-p / top-k cut), as data.md asks of a GPU stage, so a ranking by probability
-  (Step 2) needs no new GPU run. Nothing is grouped or counted here. The greedy step does not record log p yet (it
+  (before the temperature and the top-p / top-k cut), so that Step 2 can rank the lists by probability without a new
+  GPU run (this experiment's requirement, user, 2026-10-28; not a rule for other experiments). Nothing is grouped or counted here. The greedy step does not record log p yet (it
   is not run this round).
 - Fewer samples (5, 10, 20) are read from the first 5, 10 or 20 answers of the 30: no extra run.
 - Cost (estimate): 9,108 x 30 = 273,240 sampled answers, about 7.6 GPU hours on one H200 (0.10 s an answer at batch
@@ -82,8 +82,9 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 - 2026-10-28: Step 2 coded (src/gen_select/group/: grouping.py; rankings/count_then_names.py, name_frequency.py,
   probability.py, one file each; user: all three rules, each in its own file).
 
-- 2026-10-28: Step 1's sampled rows record the tokens and their log p (and the end token's), as data.md requires of
-  a GPU stage; missed when Step 1 was first written (user: "design doc 不是写了要存概率").
+- 2026-10-28: Step 1's sampled rows record the tokens and their log p (and the end token's), for Step 2's ranking by
+  probability; missed when Step 1 was first written (user: "design doc 不是写了要存概率"). It is gen-select's own
+  requirement, not added to data.md (user: option A).
 
 - 2026-10-28: the sample experiment files say their setting: sample_t07_p08_k20.yaml (the first run, tag
   t07-p08-k20) and sample_t07_nocut.yaml (user: A). The note on the baseline's other card and batch is left out (user).

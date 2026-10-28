@@ -14,8 +14,8 @@ default). ``top_p`` / ``top_k`` None means no cut, and it is passed to ``generat
 
 Each answer also carries the model's log probability of every token it wrote, under the model's own next-token
 distribution (before the temperature and the top-p / top-k cut: ``ChosenTokenLogp``, a logits processor that sees the
-raw logits), and of the end token it stopped at (data.md: a GPU stage writes every raw measurement it computes), so a
-later ranking by probability needs no new GPU run.
+raw logits), and of the end token it stopped at, so Step 2's ranking by probability needs no new GPU run (this
+experiment's requirement: designdoc.md).
 """
 
 from __future__ import annotations
