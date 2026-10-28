@@ -13,7 +13,7 @@ This file keeps the reasons: the failure modes of AI-written code and the source
 | Findings | Ranked P0-P3; each verified before it is reported (the value range, the input that breaks it); each cites the rule line it relies on. |
 | Order of reading | Test changes and check changes first (any weakening needs a reason), then the code. |
 | Tests | Revert check for every new test (undo the change: the new test must fail); the full pytest on the merged tree, with the counts in the report. |
-| Mutation testing | mutmut in the laptop's .venv only, first on the metric and statistics modules. |
+| Mutation testing | No tool (mutmut cancelled: the validators' manual mutations already found the weak tests, R2 and R5; a full tool is over-engineering here). Re-verification includes targeted manual mutations of the changed check (break it in a scratch worktree; its test must fail). |
 | Second model | A Codex cross-check of a high-risk change only with the user's OK each time (it sends code to an outside service). |
 | Knowledge | Stored in the skill .claude/skills/review-change/ (procedure, checklist), not in a session's memory. |
 

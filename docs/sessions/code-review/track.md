@@ -17,16 +17,17 @@ Priorities as defined in .claude/skills/review-change/SKILL.md (no P0 found); id
 
 | Id | Priority | Where | Introduced by | Sent to | State |
 |---|---|---|---|---|---|
-| PE-3 | P1 | steer/pipeline.py:137-147 + settings.py:172-182: the test-part guard checks grid.settings before expansion; from_run + positions/signs runs another or a second real setting on test | 6e027de (expansion cea8cc7) | caa-next | sent 2026-10-27, open |
+| PE-3 | P1 | steer/pipeline.py:137-147 + settings.py:172-182: the test-part guard checks grid.settings before expansion; from_run + positions/signs runs another or a second real setting on test | 6e027de (expansion cea8cc7) | caa-next | open, reframed: executed settings must equal the named ones; caa-next told 2026-10-27 |
 | AC-1 | P1 | steer/results.py:63-69, evaluate/tables.py:212-218, evaluate/stats.py:176, analysis/steer_tables.py:76-87: ranks and helped/hurt reversed for lower-is-better metrics (hr2, h, u); in finished tables of the CAA test evaluate run and E5 look 13; no reported result uses them | dc84ff6 (evaluate), f93a444 (E5 hr2) | caa-next | sent 2026-10-27, open |
 | CL-1 | P1 | scripts/cluster/elm.lock.txt, setup_env.sh:39: no matplotlib, so analysis and evaluate jobs on the cluster fail at import | 23ef562, 76ff3a8 | caa-next | sent 2026-10-27, open |
-| PE-1 | P2 | steer/pipeline.py:120-121: a test run with any limit is never counted | cea8cc7 (pre-existing) | caa-next | sent 2026-10-27, open |
+| PE-1 | P2 | steer/pipeline.py:120-121: a test run with any limit is never counted | cea8cc7 (pre-existing) | caa-next | withdrawn 2026-10-27 (user kept the rule; only stricter than decided) |
 | AC-2 | P2 | evaluate/figures.py:66-74: figure names lack the run; two runs sharing a setting id overwrite each other | 76ff3a8 | caa-next | sent 2026-10-27, open |
 | SE-3 | P2 | evaluate/figures.py:36-38: the controls curve is orange, not grey | 614ab3a | caa-next | sent 2026-10-27, open |
 | AC-3 | P2 | analysis/steer_partial.py:104-116: a multi-run look checks only the model | 76ff3a8 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 | AC-5 | P2 | analysis/steer_effects.py:31: LEVEL 0.95 hard-coded | 76ff3a8 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 | AC-6a | P2 | analysis/figures.py:35-38: fonts under 11 pt at the shown size | 8d61d45 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
-| SE-1, PE-2, PE-5, SE-4, SE-6, AC-11, AC-6b, DOC-1 | P3 | 8 minor findings (the review's report) | various | caa-next | sent 2026-10-27, open |
+| SE-4, SE-6, AC-11, AC-6b, DOC-1 | P3 | 5 minor findings (the review's report) | various | caa-next | sent 2026-10-27, open |
+| SE-1, PE-2, PE-5 | P3 | 3 test-part guard findings (the review's report) | various | caa-next | withdrawn 2026-10-27 (user kept the rule; only stricter than decided) |
 | CL-4/AC-9, AC-7, AC-8, AC-10, CL-2, CL-3, CL-5, CL-6, AC-4 | P3 | 9 minor findings (the review's report) | various | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 
 Pre-existing, noticed, not validated:
@@ -36,7 +37,8 @@ Pre-existing, noticed, not validated:
 
 Not done in this review:
 - revert checks of the new tests (not run);
-- mutation testing (mutmut not installed: the install was blocked by the permission classifier, waiting for the user);
+- mutation testing with mutmut (cancelled 2026-10-27, user; re-verification includes targeted manual mutations
+  of the changed check instead);
 - the live cluster environment (no access);
 - byte-for-byte rebuilds of the finished runs.
 
@@ -71,5 +73,6 @@ Not done in this review:
 
 ## Now
 - results-present: all findings closed (R8 fixed in 17861d2).
-- caa-next: PE-3, AC-1, CL-1, PE-1, AC-2, SE-3 and its P3s open; no range yet.
-- mutmut still waits for the user.
+- caa-next: PE-3 (reframed), AC-1, CL-1, AC-2, SE-3 and 5 P3s open; PE-1, PE-2, PE-5, SE-1 withdrawn; no range yet.
+- mutmut cancelled (user, 2026-10-27): re-verification includes targeted manual mutations of the changed check
+  (break it in a scratch worktree; its test must fail).

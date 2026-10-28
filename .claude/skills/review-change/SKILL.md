@@ -1,6 +1,6 @@
 ---
 name: review-change
-description: Use whenever a commit range or branch of the Enhancing_LLM_Memory repo is to be reviewed - a writing session sends its range before it calls code done, or the code-review session reviews every code commit on main since the last reviewed commit (recorded in docs/sessions/code-review/track.md) - and whenever the user says "review", "审查" or "code review" for this project. The reviewing session only coordinates; read-only subagents scope, find, run the tests and mutation checks, and try to refute every finding; only verified findings reach the user (in Chinese) and the authoring session, which fixes them. The reviewer never fixes code.
+description: Use whenever a commit range or branch of the Enhancing_LLM_Memory repo is to be reviewed - a writing session sends its range before it calls code done, or the code-review session reviews every code commit on main since the last reviewed commit (recorded in docs/sessions/code-review/track.md) - and whenever the user says "review", "审查" or "code review" for this project. The reviewing session only coordinates; read-only subagents scope, find, run the tests and revert checks, and try to refute every finding; only verified findings reach the user (in Chinese) and the authoring session, which fixes them. The reviewer never fixes code.
 ---
 
 # Reviewing a code change (approved by the user, 2026-10-27)
@@ -23,10 +23,12 @@ never commits anything but its own track.md (step 7).
   commit messages, the sending session's message or docs/next_steps.md), never the author's session transcript.
 - Parallel subagents never review or write the same files; give each its own list of paths.
 - Never: commit or push code; post to GitHub; send code to an outside service or a paid API (a Codex cross-check
-  of a high-risk change only after the user's OK, each time); install anything without the user's OK (mutmut
-  into .venv is approved, 2026-10-27); report a finding that was not verified; report style nits; push a fix
-  toward over-engineering (report correctness, rule and requirement gaps only); report a pre-existing problem as
-  new (list it under "pre-existing, noticed").
+  of a high-risk change only after the user's OK, each time); install anything without the user's OK; report a
+  finding that was not verified; report style nits; push a fix toward over-engineering (report correctness, rule
+  and requirement gaps only); report a pre-existing problem as new (list it under "pre-existing, noticed"); send
+  to a session as a defect a finding that would make a rule stricter than the user decided or add a new refusal
+  (it goes to the user as a question; user, 2026-10-27: PE-1 and PE-2 would have refused re-runs of crashed or
+  limited test runs).
 
 ## 1. Scope (one subagent)
 - `git fetch origin`. The range: what the writing session sent, or `<last reviewed>..origin/main` with the last
@@ -47,7 +49,7 @@ never commits anything but its own track.md (step 7).
 
 - Output: the range, the commit list with author session, the file list with risk, and a proposed split into
   2-4 reviewer areas (by stage or layer, no file in two areas; highest risk spread so each area has a share).
-- A docs-only range skips steps 3 and the mutation part; it still gets item M of checklist.md.
+- A docs-only range skips step 3; it still gets item M of checklist.md.
 
 ## 2. Find (2-4 parallel reviewer subagents, one per area)
 - Each reviewer walks checklist.md in its order over its own files only: A test and check changes first, then
@@ -76,13 +78,8 @@ new?:      new in this range | pre-existing (git blame shows <sha> before the ra
 - Revert check: for every new or changed test that claims to cover a fix (commit message or docstring says so),
   make a temporary worktree at the fix commit's parent, copy the new test file in, run only that test. It must
   fail there; report a test that passes there as a finding candidate (item O: the test does not show the fix).
-- Mutation testing only on changed metric or statistics modules (src/elm/authorship/metrics/,
-  stages/evaluate/stats.py, intervals.py, stages/steer/score.py and the like): in its own temporary worktree,
-  `.venv/bin/mutmut run` limited to that module and its mirrored tests (check `.venv/bin/mutmut --version`
-  first; if missing, install it into .venv only: approved. mutmut 2 takes `--paths-to-mutate <module>
-  --tests-dir tests/<mirrored path>`; mutmut 3 reads `[tool.mutmut]` from the worktree's own pyproject.toml,
-  edited there only), then `mutmut results`. Report each surviving mutant (file:line, the mutation) as a finding candidate. Nothing is
-  written in the shared checkout; remove the worktrees at the end.
+- No mutation tool (mutmut cancelled, user, 2026-10-27); targeted manual mutations are part of re-verification
+  (step 6). Nothing is written in the shared checkout; remove the worktrees at the end.
 
 ## 4. Verify (one validator subagent per finding, or per small group in one file)
 - The validator gets the candidate's block, the range and the rule files, and tries to refute it: re-read the
@@ -100,7 +97,7 @@ new?:      new in this range | pre-existing (git blame shows <sha> before the ra
 | 级别 | 问题 (file:line) | 不改会怎样 (with our data) | 改后 | 依据 (rule line) | 核实方式 |
 |---|---|---|---|---|---|
 
-4. 未判断: what was not checked and why (no GPU, a module mutmut cannot run, a doc outside the range).
+4. 未判断: what was not checked and why (no GPU, no cluster access, a doc outside the range).
 5. Pre-existing, noticed: verified problems older than the range, apart from the new ones.
 6. Each line labelled verified (ran or read, with the path) or inferred. "No findings" is a valid result; say
    how many candidates were refuted.
@@ -111,6 +108,8 @@ new?:      new in this range | pre-existing (git blame shows <sha> before the ra
   SendMessage (or `mcp__ccd_session_mgmt__send_message`). The authoring session fixes; the reviewer does not.
 - When the fix commit arrives, run step 4 again on it (the same validator brief, the fix commit as the range)
   plus step 3's revert check for the fix's test; report CONFIRMED FIXED or still open.
+- Re-verification includes targeted manual mutations of the changed check (break it in a scratch worktree; its
+  test must fail).
 
 ## 7. Record (one subagent, committed alone)
 - Update docs/sessions/code-review/track.md: the last reviewed commit, the range, the date, each finding (id,

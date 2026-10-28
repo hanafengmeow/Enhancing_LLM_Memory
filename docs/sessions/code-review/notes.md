@@ -14,8 +14,9 @@ plan on 2026-10-27. Each line: the instruction, then (date: source).
 - Every task of this session is done by subagents ("every single thing is to be split off to subagents that do it
   themselves"); the session only coordinates and reports; parallel subagents never write the same files
   (2026-10-27: user; .claude/rules/working.md).
-- Mutation testing with mutmut, installed into the laptop's .venv only, is approved; first on the metric and
-  statistics modules (2026-10-27: user).
+- No mutation tool (mutmut cancelled: the validators' targeted manual mutations already found the weak tests, R2
+  and R5; a full tool is over-engineering here). Re-verification includes targeted manual mutations of the changed
+  check (break it in a scratch worktree; its test must fail) (2026-10-27: user).
 - A cross-check of a high-risk change by Codex is allowed, but needs the user's OK each time, because it sends code
   to an outside service (2026-10-27: user).
 
@@ -24,6 +25,9 @@ plan on 2026-10-27. Each line: the instruction, then (date: source).
   counts (passed, skipped, failed), the reviewed commit range and a "not judged" list (2026-10-27: user).
 - Findings ranked P0-P3; each one verified before it is reported, and each citing the rule line it relies on
   (2026-10-27: user).
+- A finding that would make a rule stricter than the user decided, or add a new refusal, is asked to the user as a
+  question, never sent to a session as a defect (2026-10-27: user, "is there over-defensive programming... is there
+  over-engineering... research naturally has many experiments"; PE-1, PE-2, PE-5, SE-1 were withdrawn).
 
 ## Where the review knowledge lives
 - The procedure and the checklist: .claude/skills/review-change/; the sources: docs/discussions/code_review/README.md;
