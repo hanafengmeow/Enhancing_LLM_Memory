@@ -1,12 +1,14 @@
 """convert.py: the teammate's format (one line per paper, lists of texts) becomes one sample row per answer, in the
-papers file's order, readable by Step 2; a source line that does not fit is refused."""
+papers file's order, readable by Step 2; a source line that does not fit is refused; the converter's experiment
+files (sample_convert_*.yaml) load."""
 
 import gzip
 import json
 
 import pytest
 
-from gen_select.sample.convert import convert_sample
+from gen_select.common.experiment import EXPERIMENTS_DIR, load_experiment
+from gen_select.sample.convert import KEYS, convert_sample
 from gen_select.sample.results import iter_samples
 from shared_core.authorship.papers import load_papers
 from shared_core.common.config import path
@@ -57,3 +59,8 @@ def test_a_source_that_does_not_fit_is_refused(tmp_path, case):
              "finish": [{**ok, "finish": ["abort"]}]}[case]
     with pytest.raises(RunConfigError):
         convert_sample(_exp(tmp_path), _source(tmp_path, lines))
+
+
+def test_every_convert_experiment_file_of_the_folder_loads():
+    files = sorted(EXPERIMENTS_DIR.glob("sample_convert_*.yaml"))
+    assert len(files) == 2 and all(load_experiment(f, "sample", KEYS, ())["source"] for f in files)

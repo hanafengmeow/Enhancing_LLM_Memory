@@ -109,5 +109,5 @@ def test_a_wrong_sample_experiment_file_is_refused(tmp_path, change):
 
 
 def test_every_sample_experiment_file_of_the_folder_loads():
-    files = sorted(EXPERIMENTS_DIR.glob("sample_*.yaml"))
+    files = sorted(f for f in EXPERIMENTS_DIR.glob("sample_*.yaml") if not f.name.startswith("sample_convert_"))
     assert files and all(pipeline.load_sample_experiment(f)["step"] == "sample" for f in files)
