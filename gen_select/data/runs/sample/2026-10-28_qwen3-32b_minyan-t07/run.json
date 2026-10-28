@@ -1,0 +1,72 @@
+{
+  "run_id": "2026-10-28_qwen3-32b_minyan-t07",
+  "created": "2026-10-28T15:39:21",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "papers_file": "gen_select/data/inputs/papers_9108.csv",
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "n_papers": 1023,
+    "n_samples": 50,
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "source": "github.com/dd5993120-creator/cs7980 data/outputs/s2/samples_t07/ (run_meta.json of 2026-10-26)",
+    "source_files": [
+      {
+        "name": "chunk_000.jsonl.gz",
+        "sha256": "eed5553c7d65cff55722be26742b8269611a64fa7f37b8ae677ce08743f0d4f7"
+      },
+      {
+        "name": "chunk_001.jsonl.gz",
+        "sha256": "bf7f911f5048f201d31f611da660d123d64d605621178b9696f7979929887fce"
+      },
+      {
+        "name": "chunk_002.jsonl.gz",
+        "sha256": "30988e5e852d71e772ae1ca922f87c97eca3d24b94b42f5e1da3cbc3d75e861e"
+      },
+      {
+        "name": "chunk_003.jsonl.gz",
+        "sha256": "c0cc42919285c820f9505a7528577ed3622c57dae2abd9e48d8b1526d78e8deb"
+      },
+      {
+        "name": "chunk_004.jsonl.gz",
+        "sha256": "8e96ecce5dded1282469c2c4d4098c02e008ee557e82fa74d14fa972fa3ecd83"
+      }
+    ]
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/sample_convert_minyan_t07.yaml",
+    "sha256": "0b3e5222ef94cbefe45f612ff700f631903793c64cddfcb6ff3036dd9d0c3c28"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    }
+  ],
+  "expected": {
+    "sample": 51150
+  },
+  "compressed": true,
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "365fd893a1065d77c16b943c1b37a146d9883184",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-28T15:39:21"
+    }
+  ],
+  "git_commit": "365fd893a1065d77c16b943c1b37a146d9883184",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-28T15:39:22",
+  "written": {
+    "sample": 51150
+  }
+}
