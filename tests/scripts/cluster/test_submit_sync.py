@@ -5,8 +5,9 @@ sides have new commits (sync.sh rebases in a CPU job); a push that fails for ano
 clone has GitHub's code), while a failed fetch stops the submission."""
 
 import json
+import subprocess
 
-from tests.scripts.cluster.conftest import EXP
+from tests.scripts.cluster.conftest import EXP, EXP_STAGE
 from tests.scripts.cluster.test_submit import job_calls
 
 STAGE = "scripts/fake/run.py"
@@ -139,3 +140,19 @@ def test_a_complete_experiment_run_nobody_committed_is_refused_and_one_being_wri
     p = submit(cluster)
     assert p.returncode == 1 and f"complete runs in {cluster.clone} are not committed: {EXP}/data/runs/sample/2026-10-16_m_x" in p.stderr
     assert "sync.sh" in p.stderr and len(job_calls(cluster)) == before
+
+
+def test_an_experiment_folder_the_pull_removed_is_refused_before_anything_is_submitted(cluster):
+    """The registry is read again after the pull: a laptop that removed the folder and its experiments.txt line makes
+    the submission stop there (exit 2, no sbatch), not queue a GPU job that would stop in job.sh."""
+    laptop = cluster.root / "laptop"
+    cluster.push_from_laptop("docs/notes.md", "1\n", pull=False)              # makes the laptop clone
+    registry = (laptop / "experiments.txt").read_text(encoding="utf-8")
+    (laptop / "experiments.txt").write_text("".join(ln for ln in registry.splitlines(True) if not ln.startswith(EXP)),
+                                            encoding="utf-8")
+    subprocess.run(["git", "-C", str(laptop), "rm", "-rq", EXP], check=True)
+    subprocess.run(["git", "-C", str(laptop), "commit", "-qam", f"{EXP} removed"], check=True)
+    subprocess.run(["git", "-C", str(laptop), "push", "-q", "origin", "main"], check=True)
+    p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", "--no-backup", EXP_STAGE, "complete", "0")
+    assert p.returncode == 2 and f"{EXP} is not an experiment folder of experiments.txt" in p.stderr, p.stdout + p.stderr
+    assert job_calls(cluster) == []

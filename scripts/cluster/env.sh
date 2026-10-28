@@ -53,9 +53,13 @@ export ELM_CAA_CODE_PATHS="src scripts config pyproject.toml requirements.txt re
 elm_job_code_paths() {
   if [ -z "${1:-}" ]; then echo "$ELM_CAA_CODE_PATHS"; else echo "core :(exclude)core/data experiments.txt $1 :(exclude)$1/data"; fi
 }
-# ELM_EXPERIMENTS: the folder names of experiments.txt, space-separated.
-export ELM_EXPERIMENTS=$(sed -e 's/#.*//' "$ELM_HERE/experiments.txt" | awk 'NF {print $1}' | tr '\n' ' ')
-export ELM_CODE_PATHS="$ELM_CAA_CODE_PATHS experiments.txt core :(exclude)core/data$(for e in $ELM_EXPERIMENTS; do printf ' %s :(exclude)%s/data' "$e" "$e"; done)"
+# elm_read_registry: (re)reads experiments.txt into ELM_EXPERIMENTS (the folder names, space-separated) and
+# ELM_CODE_PATHS; submit.sh calls it again after its pull, which may have removed (or brought) an experiment folder.
+elm_read_registry() {
+  export ELM_EXPERIMENTS=$(sed -e 's/#.*//' "$ELM_HERE/experiments.txt" | awk 'NF {print $1}' | tr '\n' ' ')
+  export ELM_CODE_PATHS="$ELM_CAA_CODE_PATHS experiments.txt core :(exclude)core/data$(for e in $ELM_EXPERIMENTS; do printf ' %s :(exclude)%s/data' "$e" "$e"; done)"
+}
+elm_read_registry
 if [ "$(command -v python)" != "$ELM_ENV/bin/python" ]; then
   echo "env.sh: WARNING: python is $(command -v python), expected $ELM_ENV/bin/python" >&2
 fi

@@ -49,12 +49,13 @@ def test_the_sync_job_commits_the_experiments_then_rebases_and_pushes_once(clust
     wrap = shlex.split(cluster.run("scripts/cluster/sync.sh", "--dry-run").stdout.strip())[-1]
     p = subprocess.run(["bash", "-c", wrap], env=cluster.env, capture_output=True, text=True, timeout=300)
     assert p.returncode == 0, p.stdout + p.stderr
-    # both results commits on top of the laptop's (by ancestry, not by place in the log: commits made within one
-    # second have no fixed order there)
+    # exactly the two results commits on top of the laptop's, the experiment's first, then CAA's
     assert cluster.git("merge-base", "--is-ancestor", laptop, "origin/main") == ""
     on_top = cluster.git("log", "--format=%H %s", f"{laptop}..origin/main").splitlines()
+    assert len(on_top) == 2
     (exp_commit,) = [ln.split()[0] for ln in on_top if "sample/2026-10-16_m_t-complete (commit, " in ln]
-    assert any("filter/2026-10-16_m_t-complete" in ln for ln in on_top)
+    (caa_commit,) = [ln.split()[0] for ln in on_top if "filter/2026-10-16_m_t-complete" in ln]
+    assert cluster.git("merge-base", "--is-ancestor", exp_commit, caa_commit) == ""
     exp_files = cluster.git("show", "--name-only", "--format=", exp_commit).splitlines()
     assert exp_files and all(f.startswith(f"{EXP}/data/") for f in exp_files)      # the experiment's own paths only
     files = cluster.remote_files()

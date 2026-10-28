@@ -121,9 +121,12 @@ PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ -n "$SPEC" ]; then
   [ $# -eq 0 ] || { echo "submit.sh: --job $SPEC names the script and its arguments; leave them off the command line: $*" >&2; exit 2; }
   [ -f "$PROJECT/$SPEC" ] || { echo "submit.sh: no such job spec in the project: $SPEC" >&2; exit 2; }
-  # an assignment of one word or of one bracketed array, and nothing after it: no blank, ; & | ` $ < > outside the
-  # array's words (a second command, a substitution or a redirection)
-  BAD=$(grep -nvE '^[[:space:]]*(#.*)?$|^JOB_(SCRIPT|ARGS|GPU|HOURS|CHAIN|SHARDS|PACK|CHECKS|MEM|NAME)=(\([^();&|`$<>]*\)|[^[:space:];&|`$<>()]*)$' "$PROJECT/$SPEC" || true)
+  # an assignment of one word or of one bracketed array, and nothing after it, so no line joins the next: outside the
+  # array no blank, quote, backslash, ; & | ` $ < > ( ); inside it words and quotes closed on the same line
+  # ('...', or "..." without $ ` \), none of ; & | ` $ < > ( ) \ outside the quotes
+  WORD='[^][:space:];&|`$<>()\\"'"'"']*'
+  ARRAY='\(([^]();&|`$<>\\"'"'"']|'"'"'[^'"'"']*'"'"'|"[^"$`\\]*")*\)'
+  BAD=$(grep -nvE "^[[:space:]]*(#.*)?\$|^JOB_(SCRIPT|ARGS|GPU|HOURS|CHAIN|SHARDS|PACK|CHECKS|MEM|NAME)=($ARRAY|$WORD)\$" "$PROJECT/$SPEC" || true)
   [ -z "$BAD" ] || { echo "submit.sh: $SPEC may hold only comments, blank lines and JOB_<NAME>= assignments (see --help): $BAD" >&2; exit 2; }
   JOB_ARGS=()
   source "$PROJECT/$SPEC"
@@ -186,13 +189,13 @@ if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's 
   [ -n "$MEM" ] || MEM="$((SHARDS * JOB_MEM))G"
   PACK_CPUS=$((SHARDS * JOB_CPUS))
 fi
-# The job's experiment (experiments.txt): none for CAA's scripts (scripts/...); the
+# The job's experiment (experiments.txt; read again after the pull below): none for CAA's scripts (scripts/...); the
 # folder of <name>/scripts/...; for core/scripts/... (push, backup, fetch of one experiment's data/) its --experiment
 # argument. Anything else names no registered folder and is refused.
 job_experiment() {
-  local script=$1 e=""; shift
+  local script=${1#./} e=""; shift
   case "$script" in
-    scripts/*|./scripts/*) return 0 ;;
+    scripts/*) return 0 ;;
     core/scripts/*) while [ $# -gt 0 ]; do case "$1" in --experiment) e=${2:-}; shift ;; --experiment=*) e=${1#*=} ;; esac; shift; done
                     [ -n "$e" ] || { echo "submit.sh: $script acts on one experiment's data/: give it --experiment <name>" >&2; return 2; } ;;
     *) e=${script%%/*} ;;
@@ -254,6 +257,9 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
     echo "submit.sh: pulled $BEHIND commit(s) from GitHub; the clone is at $(git -C "$PROJECT" rev-parse --short HEAD)"
   fi
 fi
+# The registry as the job's commit holds it: a folder the pull removed is refused here, before anything is submitted.
+elm_read_registry
+EXP=$(job_experiment "$SCRIPT" "$@") || exit 2
 COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- $(elm_job_code_paths "$EXP"))   # the job's last code commit: on GitHub, never rebased
 HEAD_COMMIT=$(git -C "$PROJECT" rev-parse HEAD)   # what the job's snapshot holds: this code, and the docs as they are now
 mkdir -p "$ELM_JOBS"

@@ -73,11 +73,15 @@ def test_job_spec_refusals(cluster):
     typo = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_HOUR=2\n", "typo.job")
     p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", typo)
     assert p.returncode == 2 and "2:JOB_HOUR=2" in p.stderr
-    for line in ("JOB_GPU=h200 touch made.txt", "JOB_ARGS=--exp x.yaml", "JOB_NAME=a>made.txt", 'JOB_ARGS=(--exp "a;b")'):
+    for line in ("JOB_GPU=h200 touch made.txt", "JOB_ARGS=--exp x.yaml", "JOB_NAME=a>made.txt", "JOB_ARGS=(--exp a;touch made.txt)",
+                 'JOB_NAME="a b"', "JOB_NAME=x\\\n# touch made.txt",                 # a backslash joins the next line
+                 "JOB_ARGS=(')\n#'); touch made.txt", 'JOB_ARGS=(")\n#"); touch made.txt'):   # a quote left open
         bad = spec(cluster, f"JOB_SCRIPT={STAGE}\n{line}\n", "bad.job")
         p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", bad)
-        assert p.returncode == 2 and f"2:{line}" in p.stderr, (line, p.stderr)
+        assert p.returncode == 2 and f"2:{line.splitlines()[0]}" in p.stderr, (line, p.stderr)
         assert not (cluster.clone / "made.txt").exists()
+    quoted = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete 0 --tag 'a b' \"c;d\")\n", "quoted.job")
+    assert cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", quoted).returncode == 0
     empty = spec(cluster, "JOB_GPU=h200\n", "empty.job")
     p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", empty)
     assert p.returncode == 2 and "sets no JOB_SCRIPT" in p.stderr
@@ -118,6 +122,10 @@ def test_a_core_script_takes_its_experiment_from_its_argument_and_other_folders_
     assert p.returncode == 0, p.stdout + p.stderr
     (job,) = jobs(p.stdout.replace("\\,", ","))
     assert f",ELM_EXPERIMENT={EXP}," in job and "--job-name=backup " in job
+    for script in (f"./{EXP_STAGE}", "./core/scripts/backup.py"):          # a leading ./ names the same script
+        dotted = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--gpu", "none", "--hours", "1", script,
+                             "--experiment", EXP)
+        assert dotted.returncode == 0 and f"\\,ELM_EXPERIMENT={EXP}\\," in dotted.stdout, (script, dotted.stderr)
     for args, why in ((["core/scripts/backup.py", "--runs", "sample/x"], "give it --experiment <name>"),
                       (["core/scripts/backup.py", "--experiment", "other"], "other is not an experiment folder"),
                       (["core/scripts/fetch.py", "--experiment=other"], "other is not an experiment folder")):
