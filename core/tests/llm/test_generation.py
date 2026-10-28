@@ -79,12 +79,13 @@ def test_generate_stops_at_im_end_even_when_the_generation_config_lacks_it(tiny_
 
 def test_decode_rows_cuts_each_row_after_the_prompt_at_its_first_stop(tokenizer):
     eos, pad = tokenizer.eos_token_id, pad_token_id(tokenizer)
-    gen = torch.tensor([[pad, 11, 12, 5, 6, eos, pad],                  # prompt width 3: left pad, two prompt tokens
-                        [10, 11, 12, 7, 8, 9, 13]])                     # no stop: cut by max_new_tokens
+    im_start = tokenizer.convert_tokens_to_ids("<|im_start|>")          # a special token that is no stop
+    gen = torch.tensor([[pad, 11, 12, 5, im_start, 6, eos, pad],        # prompt width 3: left pad, two prompt tokens
+                        [10, 11, 12, 7, 8, 9, 13, 14]])                 # no stop: cut by max_new_tokens
     got = decode_rows(gen, 3, tokenizer, {eos})
-    assert [(g.token_ids, g.finish_reason, g.stop_token_id) for g in got] == [([5, 6], "stop", eos),
-                                                                            ([7, 8, 9, 13], "length", None)]
-    assert got[0].text == tokenizer.decode([5, 6], skip_special_tokens=True)
+    assert [(g.token_ids, g.finish_reason, g.stop_token_id) for g in got] == [([5, im_start, 6], "stop", eos),
+                                                                            ([7, 8, 9, 13, 14], "length", None)]
+    assert got[0].text == tokenizer.decode([5, 6]) and "<|im_start|>" not in got[0].text   # special tokens left out
 
 
 def test_greedy_answers_are_the_ones_of_the_inline_tail_decode_rows_replaced(tiny_model, tokenizer, prompts):
