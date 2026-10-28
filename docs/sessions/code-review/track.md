@@ -105,18 +105,38 @@ Not done in this review:
 
 | Id | Priority | Where | Sent to | State |
 |---|---|---|---|---|
-| N1 | P2 | evaluate/figures.setting_words labels the push as a share of the hidden-state norm; .claude/rules/figures.md wants the multiple of the natural norm (recoverable from the vectors run's results, natural_norms / typical_norms: 0.154444 / 0.077222 = 2.0) | results-present | open |
-| N2 | P3 | two paths of setting_words have no test | results-present | open |
-| N3 | P3 | setting_words: the (-v) branch is unreachable | results-present | open |
-| N5 | P3 | the figures of two runs have identical titles | results-present | open |
-| N4 | P3 | docs/experiment_design.md:27: the +0.75 point estimate is the mean of tests.csv's 21 paired differences; only its interval is in no run file | coordinator | open |
+| N1 | P2 | evaluate/figures.setting_words labels the push as a share of the hidden-state norm; .claude/rules/figures.md wants the multiple of the natural norm (recoverable from the vectors run's results, natural_norms / typical_norms: 0.154444 / 0.077222 = 2.0) | results-present | fixed in 3d1b65d (range e8a6d99..9fd521d, results-present), re-verified 2026-10-27 |
+| N2 | P3 | two paths of setting_words have no test | results-present | fixed in 3d1b65d (range e8a6d99..9fd521d, results-present), re-verified 2026-10-27 |
+| N3 | P3 | setting_words: the (-v) branch is unreachable | results-present | fixed in 3d1b65d (range e8a6d99..9fd521d, results-present), re-verified 2026-10-27 |
+| N5 | P3 | the figures of two runs have identical titles | results-present | fixed in 3d1b65d (range e8a6d99..9fd521d, results-present), re-verified 2026-10-27 |
+| N4 | P3 | docs/experiment_design.md:27: the +0.75 point estimate is the mean of tests.csv's 21 paired differences; only its interval is in no run file | coordinator | fixed in a8ec92b (coordinator), re-verified 2026-10-27 |
+
+## Re-verification of e8a6d99..9fd521d and a8ec92b (2026-10-27)
+- N1: setting_words now labels the setting "mean vector, layer 24, 2x natural norm"; the multiple is computed as
+  steer computes it (natural / typical norm, exactly 2.0 for the test run), and the share of the hidden-state norm
+  is given in the run's figures/README.md.
+- N2, N3, N5 fixed in 3d1b65d as well; the targeted mutations of the changed checks are killed by their tests.
+- Revert check: on the parent e8a6d99 only the N1 and N5 tests fail; the N2 test is a coverage test (passes on the
+  parent). 3d1b65d's message says otherwise; the session corrected it outside git.
+- 9fd521d only redraws the evaluate test run's figures; a redraw is byte-identical.
+- Full pytest at 9fd521d in a clean worktree: 1,057 passed, 1 skipped (coauthors.jsonl is not unpacked in a
+  worktree), 0 failed.
+- N4 (a8ec92b, coordinator): the +0.75 recomputed as the mean of the 21 paired statistics of tests.csv (0.0074967
+  per paper); the line now says only its interval is in no run file.
+- New P3, sent to results-present, open (to fold into its next commit touching evaluate/figures.py):
+
+| Id | Priority | Where | Sent to | State |
+|---|---|---|---|---|
+| NEW-1 | P3 | evaluate/figures.natural_multiple: the fallback when the vectors run is absent has no test; the README line about it is circular | results-present | open |
+| NEW-2 | P3 | evaluate/figures.natural_multiple re-reads the steer run.json by hand and recomputes steer's natural/typical ratio instead of reusing the steer/results loaders; the method match is untested | results-present | open |
 
 ## Now
-- results-present: N1, N2, N3, N5 open (AC-2, SE-3, AC-11, AC-6b fixed in 997979c and 78cb4a0, re-verified).
-- coordinator: N4 open (DOC-1 and its leftovers fixed in b986e37 and 0be2de6, re-verified).
+- results-present: NEW-1, NEW-2 open (P3, to fold into its next commit touching evaluate/figures.py); N1, N2, N3,
+  N5 fixed in 3d1b65d, re-verified.
+- coordinator: N4 fixed in a8ec92b, re-verified; nothing open.
 - caa-next (coordinator's assignment, 2026-10-27): PE-3 (reframed), AC-1, SE-4, SE-6, CL-1's lock-file line open;
   PE-1, PE-2, PE-5, SE-1 withdrawn; no range yet.
-- Structure audit of 2026-10-27: reported to the user; waiting for the user's answers (briefs to gen-select and
-  bipo; docs/decisions.md line 33; housekeeping by the coordinator; a line-length rule).
+- Structure audit of 2026-10-27: its four questions wait for the user (briefs to gen-select and bipo;
+  docs/decisions.md line 33; housekeeping by the coordinator; a line-length rule).
 - mutmut cancelled (user, 2026-10-27): re-verification includes targeted manual mutations of the changed check
   (break it in a scratch worktree; its test must fail).
