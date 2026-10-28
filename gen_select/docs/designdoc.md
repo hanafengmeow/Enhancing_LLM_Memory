@@ -46,7 +46,7 @@ Ask the model the same open question many times for every paper and keep every a
 - Cost (estimate): 9,108 x 30 = 273,240 sampled answers, about 7.6 GPU hours on one H200 (0.10 s an answer at batch
   128, measured on the steering runs).
 
-## Step 2: group the answers (CPU only; not coded yet)
+## Step 2: group the answers (CPU only; done in code: src/gen_select/group/)
 
 For every paper, turn its 30 answers into a ranked list of distinct author lists, so that Step 3 (the multiple-choice
 question) can take the top 2, 4 or 8 as its options by changing one setting.
@@ -57,7 +57,13 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
   matches them at L1-L4 (L4 = same surname and first initial; middle names are not compared). Two names inside one
   answer always stay two people.
 - Same list: two answers name the same people; the order of the names is ignored, as in the scores (M, H, HR2).
-- Ranking: by how many of the 30 answers a list covers, most first; a tie goes to the earliest sample index.
+- Ranking: three rules, one file each (rankings/), every one computed in a run; ties go to the earliest list.
+  A, the main rule (user, 2026-10-28): by how many answers wrote the list, then by its people's name frequency (the
+  mean share of the k answers naming each of its people). B: by name frequency alone (minimum Bayes risk). The
+  probability rule: by the mean log p per token the model gave the list's answers (Soft Self-Consistency), from the
+  log p Step 1 records, so no GPU. On Minyan's 1,023-paper subset, A gave the best first list and the best random
+  one of the top 4 at both temperatures; ranks 5-10 are told apart by A and B but not by counts (2026-10-28, scratch
+  analysis, not a run). k (the first k answers) is a setting: 10, 20, 30 from the same Step 1 run.
 - Shown text: in Step 3 each list is shown as the model wrote it most often (a tie: the earliest).
 - Recorded: one line per paper: the answers with no names; the ranked lists with their rank, the answers they cover
   (sample indices), the text shown in Step 3 and their people; for every person, the raw spellings merged into it and
@@ -72,6 +78,9 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes
+
+- 2026-10-28: Step 2 coded (src/gen_select/group/: grouping.py; rankings/count_then_names.py, name_frequency.py,
+  probability.py, one file each; user: all three rules, each in its own file).
 
 - 2026-10-28: Step 1's sampled rows record the tokens and their log p (and the end token's), as data.md requires of
   a GPU stage; missed when Step 1 was first written (user: "design doc 不是写了要存概率").

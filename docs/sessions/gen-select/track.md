@@ -13,4 +13,5 @@
   gpu-jobs proposes the platform and submits after the user's yes.
 
 ## Next
-- Step 2 (group the answers, CPU) once Step 1's run is in; then Step 3 (the multiple choice, GPU) and the scoring.
+- Step 2 coded (group/: three ranking rules, one file each); its experiment file is written once Step 1's run
+  exists (it names the run). Then Step 3 (the multiple choice, GPU) and the scoring.
