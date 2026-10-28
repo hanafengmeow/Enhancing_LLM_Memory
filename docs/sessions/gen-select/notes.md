@@ -1,0 +1,28 @@
+# gen-select: standing instructions
+
+This session runs the advisor's generate-then-select experiment (the teammate's direction, done by Hana) in
+gen_select/. Started by the coordinator on 2026-10-26. Each line: the instruction, then (date: source).
+
+## Scope and code
+- gen-select is its own experiment in its own top-level folder gen_select/; it imports shared_core and itself, never
+  src/elm; never edit core/ or src/elm (ask the coordinator; core-builder owns core/) (2026-10-27/28: user, coordinator).
+- Sampling and the n-option question live in gen_select/ (the step that uses them), not in core/ (2026-10-28: user).
+- Inputs are copied into gen_select/data/inputs/ with manifest.csv (source, sha256); no reading of the root's data/
+  (2026-10-28: user).
+
+## Design (the user's decisions)
+- All 9,108 papers; no build / tune / test split; every setting reported, none picked as "the" result (2026-10-27).
+- 30 samples per paper; temperature not 1 (0.7); no top-p / top-k cut, the options listed in the Runs table (2026-10-28).
+- At most 96 new tokens, as the prior work's Qwen3-32B run (2026-10-28).
+- The greedy baseline is run again by this experiment's own code (2026-10-27).
+- Sampling: the library's sampler, large mixed batches, one seed per batch (option A, not Gumbel-max) (2026-10-28).
+- Step 2: same person as in the prior work (L1-L4 match) (2026-10-28).
+
+## Process
+- No smoke test on the GPU: once code-review passes, the full run is submitted (2026-10-28: "谁说要冒烟了").
+- Only the tests that catch a real error; no filler tests (2026-10-28).
+- The design doc: the Design Doc tab of the team Google Doc (Team Tracker) and gen_select/docs/designdoc.md
+  (2026-10-27/28).
+- Raise a risk only when our data show it or it changes the decision (2026-10-28; communication.md).
+- Done: full pytest, push, the commit range to the coordinator; code-review checks; gpu-jobs proposes the platform and
+  submits after the user's yes (2026-10-28: coordinator).

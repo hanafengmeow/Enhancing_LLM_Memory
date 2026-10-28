@@ -3,3 +3,4 @@
 # The folder name is also its package's name (<name>/src/<name>/). Read by tests/test_experiments.py,
 # scripts/cluster/env.sh and shared_core.common.config.registered_experiments. A line is added in the commit that
 # creates the folder, after the user's yes. core/ is not listed: it is the core, not an experiment.
+gen_select the advisor's generate-then-select experiment (gen-select), the teammate's direction done by Hana: sample many answers per paper, let the model pick one (user, 2026-10-27/28)

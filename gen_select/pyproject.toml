@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gen_select"
+version = "0.1.0"
+description = "gen-select: the advisor's generate-then-select experiment (sample many answers, let the model pick one)"
+requires-python = ">=3.11"
+# Install: .venv/bin/python -m pip install -e gen_select --no-deps (it imports shared_core: pip install -e core first)
+dependencies = ["shared_core", "pyyaml"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gen_select = ["**/*.md"]

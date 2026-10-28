@@ -1,0 +1,72 @@
+"""gen_select's test setup: ``import gen_select`` must come from gen_select/src/gen_select/ (structure.md section 6),
+the Qwen3 tokenizer and a tiny random Qwen3 model (as core/tests/conftest.py), and a throwaway data root
+($CORE_DATA_ROOT = gen_select/tests/.tmp_data_*/gen_select/, with three papers in data/inputs/), so no test writes
+under gen_select/data/."""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+FOLDER = Path(__file__).resolve().parents[1]                 # gen_select/
+REPO = FOLDER.parent
+HF_CACHE = REPO / ".cache" / "huggingface"
+EXPERIMENT = "gen_select"
+
+# `python -m pytest` from the repo root puts the root first on sys.path, where gen_select/ (the folder) would be found
+# as an empty namespace package before the installed one: the package's own src/ goes first.
+sys.path.insert(0, str(FOLDER / "src"))
+if getattr(sys.modules.get(EXPERIMENT), "__file__", "") is None:
+    del sys.modules[EXPERIMENT]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def package_comes_from_its_folder():
+    import gen_select
+    assert Path(gen_select.__file__).resolve().parent == FOLDER / "src" / "gen_select", \
+        "install it: .venv/bin/python -m pip install -e gen_select --no-deps"
+
+
+@pytest.fixture(scope="session")
+def tokenizer():
+    os.environ.setdefault("HF_HOME", str(HF_CACHE))
+    try:
+        from transformers import AutoTokenizer
+        return AutoTokenizer.from_pretrained("Qwen/Qwen3-8B", cache_dir=HF_CACHE / "hub")
+    except Exception:  # noqa: BLE001
+        pytest.skip("optional test: needs transformers, jinja2 and the Qwen/Qwen3-8B tokenizer")
+
+
+@pytest.fixture(scope="session")
+def tiny_model(tokenizer):
+    torch = pytest.importorskip("torch")
+    from transformers import AutoConfig, AutoModelForCausalLM
+    cfg = AutoConfig.for_model(
+        "qwen3", vocab_size=len(tokenizer), hidden_size=32, intermediate_size=64, num_hidden_layers=3,
+        num_attention_heads=2, num_key_value_heads=2, head_dim=16, max_position_embeddings=2048,
+        eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id)
+    torch.manual_seed(0)
+    model = AutoModelForCausalLM.from_config(cfg).eval()
+    model.generation_config.top_k, model.generation_config.top_p = 20, 0.95   # as Qwen3's generation_config.json
+    return model
+
+
+@pytest.fixture(scope="session", autouse=True)
+def data_root():
+    """$CORE_DATA_ROOT = a throwaway gen_select/ with the first three papers in data/inputs/papers_9108.csv."""
+    from shared_core.common.config import DATA_ROOT_ENV, EXPERIMENT_ENV
+    before = {k: os.environ.get(k) for k in (DATA_ROOT_ENV, EXPERIMENT_ENV)}
+    with tempfile.TemporaryDirectory(dir=FOLDER / "tests", prefix=".tmp_data_") as d:
+        root = Path(d).resolve() / EXPERIMENT
+        inputs = root / "data" / "inputs"
+        inputs.mkdir(parents=True)
+        lines = (FOLDER / "data" / "inputs" / "papers_9108.csv").read_text(encoding="utf-8").splitlines(keepends=True)
+        (inputs / "papers_9108.csv").write_text("".join(lines[:4]), encoding="utf-8")
+        os.environ[DATA_ROOT_ENV], os.environ[EXPERIMENT_ENV] = str(root), EXPERIMENT
+        try:
+            yield root
+        finally:
+            for k, v in before.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
