@@ -1,0 +1,100 @@
+"""submit.sh on a stand-in cluster (conftest.py), what decides the sbatch options besides the flags: the platform
+(--platform: scripts/cluster/platforms/<P>.sh, explorer by default; one without a file is refused), a job spec (--job:
+the same commands as the same options on the command line, which win over the spec's values; anything but comments,
+blank lines and JOB_<NAME>= assignments is refused), and an experiment's job (a script in a registered folder: its own
+code commit, ELM_EXPERIMENT, core's backup). The other options: test_submit.py; the sync: test_submit_sync.py."""
+
+from .conftest import EXP, EXP_STAGE
+from .test_submit import STAGE, jobs
+
+def spec(cluster, text: str, name: str = "e5.job") -> str:
+    """A job spec ``text`` committed in the clone at config/experiments/<name> (CAA's specs sit next to their
+    experiment files); returns its path."""
+    path = f"config/experiments/{name}"
+    (cluster.clone / path).write_text(text, encoding="utf-8")
+    cluster.git("add", "--", path)
+    cluster.git("commit", "-q", "-m", f"spec {name}")
+    return path
+
+
+def test_platform_explorer_is_the_default_and_a_platform_without_a_file_is_refused(cluster):
+    args = ["--dry-run", "--shards", "2", "--chain", "2", "--name", "e5", STAGE, "complete", "0"]
+    default = cluster.run("scripts/cluster/submit.sh", *args)
+    explorer = cluster.run("scripts/cluster/submit.sh", "--platform", "explorer", *args)
+    assert default.returncode == 0 and explorer.stdout == default.stdout, explorer.stderr
+    delta = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", *args)
+    assert delta.returncode == 2 and "no platform file scripts/cluster/platforms/delta.sh" in delta.stderr
+    assert delta.stdout == "" and cluster.calls() == []
+
+
+def test_a_job_spec_submits_what_the_same_options_submit(cluster):
+    """The spec names the script, its arguments and the resources; the sbatch commands are those of the same options
+    on the command line, byte for byte (the comment and blank lines are skipped)."""
+    path = spec(cluster, f"""# the H200 steering run's form: 4 shards, each a chain of 2 two-hour tasks
+JOB_SCRIPT={STAGE}
+JOB_ARGS=(complete 0 --tag "two words")
+
+JOB_GPU=a100
+JOB_HOURS=2
+JOB_CHAIN=2
+JOB_SHARDS=4
+JOB_MEM=64G
+JOB_NAME=steer-full2-knr-h200
+""")
+    flags = ["--gpu", "a100", "--hours", "2", "--chain", "2", "--shards", "4", "--mem", "64G", "--name", "steer-full2-knr-h200"]
+    for where in ([], ["--partition", "gpu-short", "--run-date", "2026-10-19"]):
+        by_spec = cluster.run("scripts/cluster/submit.sh", "--dry-run", *where, "--job", path)
+        by_flags = cluster.run("scripts/cluster/submit.sh", "--dry-run", *where, *flags, STAGE, "complete", "0", "--tag", "two words")
+        assert by_spec.returncode == 0, by_spec.stdout + by_spec.stderr
+        assert by_spec.stdout == by_flags.stdout and len(jobs(by_spec.stdout)) == 5
+    # an option on the command line wins over the spec's
+    hours = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--hours", "1", "--shards", "2", "--job", path)
+    assert hours.returncode == 0 and len(jobs(hours.stdout)) == 3 and "--time=1:00:00" in hours.stdout
+    single = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete 0)\n", "single.job")
+    assert cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", single).stdout == \
+        cluster.run("scripts/cluster/submit.sh", "--dry-run", STAGE, "complete", "0").stdout
+    assert cluster.calls() == []
+
+
+def test_job_spec_refusals(cluster):
+    good = spec(cluster, f"JOB_SCRIPT={STAGE}\n", "good.job")
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", good, "complete", "0")
+    assert p.returncode == 2 and "leave them off the command line" in p.stderr
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", "config/experiments/none.job")
+    assert p.returncode == 2 and "no such job spec" in p.stderr
+    code = spec(cluster, f"JOB_SCRIPT={STAGE}\nrm -rf data\n", "code.job")
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", code)
+    assert p.returncode == 2 and "only comments, blank lines and JOB_<NAME>= assignments" in p.stderr and "2:rm -rf data" in p.stderr
+    second = spec(cluster, f"JOB_SCRIPT={STAGE}; rm -rf data\nJOB_ARGS=($(cat /etc/passwd))\n", "second.job")
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", second)
+    assert p.returncode == 2 and f"1:JOB_SCRIPT={STAGE}; rm -rf data" in p.stderr and "2:JOB_ARGS=($(cat" in p.stderr
+    typo = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_HOUR=2\n", "typo.job")
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", typo)
+    assert p.returncode == 2 and "2:JOB_HOUR=2" in p.stderr
+    empty = spec(cluster, "JOB_GPU=h200\n", "empty.job")
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", empty)
+    assert p.returncode == 2 and "sets no JOB_SCRIPT" in p.stderr
+    assert cluster.calls() == []
+
+
+def test_an_experiment_s_job_gets_its_own_code_commit_backup_and_name(cluster):
+    """A script in a registered folder: the job is told its experiment (ELM_EXPERIMENT), its code commit is the last
+    one of core/ and the folder (a later CAA commit does not move it, nor does a results commit under its data/), its
+    default name drops <folder>/scripts/, and its backup is core's for that folder. A CAA job's commit is CAA's."""
+    exp_commit = cluster.git("rev-parse", "HEAD")                     # the template's commit holds core/ and fake_exp/
+    caa_commit = cluster.push_from_laptop("src/elm/later.py", '"""A later CAA module."""\n')
+    (cluster.clone / EXP / "data" / "runs").mkdir(parents=True)
+    (cluster.clone / EXP / "data" / "runs" / "note.txt").write_text("a result\n", encoding="utf-8")
+    cluster.git("add", "-A")
+    cluster.git("commit", "-q", "-m", "a results commit of the experiment")
+    p = cluster.run("scripts/cluster/submit.sh", "--dry-run", EXP_STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    (job,) = jobs(p.stdout.replace("\\,", ","))                        # --dry-run prints the commas as \,
+    assert f"ELM_COMMIT={exp_commit}," in job and f",ELM_EXPERIMENT={EXP},ELM_GPU=h200 " in job and "--job-name=sample_run " in job
+    (backup,) = [ln for ln in p.stdout.splitlines() if "_backup_" in ln]
+    assert backup.endswith(f"job.sh core/scripts/backup.py --experiment {EXP} --runs-file {cluster.logs}/runs_dry.txt")
+    caa = cluster.run("scripts/cluster/submit.sh", "--dry-run", STAGE, "complete", "0")
+    assert f"ELM_COMMIT={caa_commit}\\," in caa.stdout and "ELM_EXPERIMENT" not in caa.stdout
+    assert "job.sh scripts/offsite/backup.py --runs-file" in caa.stdout
+    shards = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "2", EXP_STAGE, "complete", "0")
+    assert shards.returncode == 0 and all(f"\\,ELM_EXPERIMENT={EXP}" in ln for ln in jobs(shards.stdout))   # the merge too

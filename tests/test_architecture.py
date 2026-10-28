@@ -48,6 +48,10 @@ SOFT_LINES, HARD_LINES, SOFT_FILES = 300, 1000, 10
 LONG_FILES_ALLOWED: dict[str, str] = {}
 # Folders allowed past the soft file limit, with the reason (done.md: a new warning is split away or explained here).
 BIG_FOLDERS_ALLOWED: dict[str, str] = {
+    "tests/scripts/cluster": "one test file per script of scripts/cluster/ plus the stand-in cluster (conftest.py), with "
+                             "submit.sh's split by job: its options (test_submit.py), the platform, job specs and "
+                             "experiments' jobs (test_submit_spec.py, 2026-10-28) and the sync before a submission "
+                             "(test_submit_sync.py); the 11th file came with env.sh's own test (test_env.py, 2026-10-28)",
     "src/elm/stages/steer": "one file per job (settings, score, generate, keep, the score shards, the merge of paper shards, "
                             "report, results, pipeline), none mixing two; the 11th, merge.py, came with sharding (2026-10-15)",
     "tests/stages/steer": "mirrors src/elm/stages/steer file for file",

@@ -77,7 +77,7 @@ def test_segment_keys_are_what_git_info_and_environment_info_give(monkeypatch):
 def test_the_code_paths_are_the_same_for_python_and_the_cluster_scripts():
     import re
     env = (provenance.ROOT / "scripts" / "cluster" / "env.sh").read_text(encoding="utf-8")
-    listed = re.search(r'ELM_CODE_PATHS="([^"]+)"', env).group(1).split()
+    listed = re.search(r'ELM_CAA_CODE_PATHS="([^"]+)"', env).group(1).split()   # CAA's list (env.sh: also core/, experiments)
     assert tuple(listed) == provenance.CODE_PATHS
 
 
