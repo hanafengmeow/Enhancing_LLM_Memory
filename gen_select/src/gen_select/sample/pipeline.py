@@ -110,6 +110,8 @@ def append_batches(file: Path, batches: list[list], key_of, answer, label: str) 
         print(f"[{label}] batches {sorted(partial)} were written only in part: removed, drawn again")
     todo = [b for b in range(len(batches)) if b not in complete]
     print(f"[{label}] {len(todo)} of {len(batches)} batches to answer")
+    if not todo:
+        return 0                                          # never open (and so never create) the file with nothing to add
     start = time.time()
     with open(file, "a", encoding="utf-8") as f:
         for n, b in enumerate(todo, 1):
@@ -156,6 +158,8 @@ def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None =
     run_dir = new_run_dir(STEP, exp["model"], tag)
     settings = run_settings(exp, papers_file, len(papers), limit)
     if finished_with_settings(run_dir, settings, ignore=IDENTITY_KEYS):
+        if (run_dir / SAMPLES_FILE).exists():                  # stopped between COMPLETE and the compression
+            compress_jsonl(run_dir / SAMPLES_FILE)
         print(f"[sample] {run_ref(run_dir)} is complete with these settings: nothing to do")
         return run_dir
     check_settings(run_dir, settings, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)
@@ -194,9 +198,9 @@ def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None =
     written = {"greedy": count_rows(run_dir / GREEDY_FILE), "samples": count_rows(run_dir / SAMPLES_FILE)}
     if written != expected:
         raise RunConfigError(f"{run_ref(run_dir)}: rows written {written}, expected {expected}: the run is not complete")
-    compress_jsonl(run_dir / SAMPLES_FILE)
     card = write_run_card(run_dir, written=written)
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
     write_run_card(run_dir, status=COMPLETE)
+    compress_jsonl(run_dir / SAMPLES_FILE)                  # last: the plain file stays until the run is complete
     print(f"[sample] {run_ref(run_dir)} complete: {written}")
     return run_dir

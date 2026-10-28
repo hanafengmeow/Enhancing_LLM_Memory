@@ -48,8 +48,8 @@ def check_sampling(temperature, top_p, top_k) -> None:
 
 def sampling_kwargs(temperature: float, top_p: float | None, top_k: int | None) -> dict:
     """The decoding arguments given to ``generate``: sampling at ``temperature``; a top-p / top-k cut only when set
-    (None: the explicit off value, so the model's own generation config cannot add one); no min-p."""
-    check_sampling(temperature, top_p, top_k)
+    (None: the explicit off value, so the model's own generation config cannot add one); no min-p. The values were
+    checked when the experiment file was read (pipeline.load_experiment -> ``check_sampling``)."""
     return {"do_sample": True, "temperature": float(temperature),
             "top_p": TOP_P_OFF if top_p is None else float(top_p),
             "top_k": TOP_K_OFF if top_k is None else int(top_k), "min_p": None}

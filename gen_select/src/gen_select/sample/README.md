@@ -15,7 +15,7 @@ Both passes run in batches of `batch_size` rows (the sampled rows paper by paper
 order, so a batch mixes papers). Each sampled batch is drawn after `torch.manual_seed(batch_seed(seed, paper id,
 sample index of its first row))` (the user's choice, 2026-10-28: the library's sampler, large batches, one seed per
 batch). The same experiment file therefore draws the same samples again, and so does a resumed run (it forms the same
-batches). Nothing is grouped or scored here: Step 2 groups the answers (CPU), a later step scores them.
+batches). Another batch_size or paper order forms other batches and so draws other samples, and a redraw on another GPU type may differ (inferred, not run on a GPU). Nothing is grouped or scored here: Step 2 groups the answers (CPU), a later step scores them.
 
 ## Reads
 

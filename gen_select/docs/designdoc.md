@@ -24,7 +24,7 @@ Ask the model the same open question many times for every paper and keep every a
   used). Options, unused so far: top-p (draw only from the most likely words that together reach probability p) or
   top-k (only from the k most likely words) (user, 2026-10-28).
 - Batches: large mixed batches (128 rows), one seed per batch from the base seed and the batch's first row (paper id,
-  sample index), the library's own sampler (user, 2026-10-28: option A, not the Gumbel-max per-sample seed).
+  sample index), the library's own sampler (user, 2026-10-28: option A, not the Gumbel-max per-sample seed). Another batch_size or paper order forms other batches and so draws other samples, and a redraw on another GPU type may differ (inferred, not run on a GPU).
 - Baseline: one greedy answer per paper, run by this experiment's own code in the same run (no output of the
   steering experiment is used; user, 2026-10-27).
 - Recorded (the raw data of this experiment): one line per answer, 30 lines per paper: paper id, sample index, the
@@ -59,5 +59,7 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 
 ## Changes
 
+- 2026-10-28: code review of 2851ca8: the run is marked complete before samples.jsonl is compressed (a stop in between
+  could lose the sampled pass); the README states accepted code changes; the cost of one seed per batch written above.
 - 2026-10-28: Step 1 coded (src/gen_select/sample/, the experiment file sample_t07.yaml); the folder registered in
   experiments.txt. Step 1 and Step 2 written in the team Google Doc's Design Doc tab (2026-10-27/28).

@@ -59,3 +59,15 @@ def test_a_resume_redraws_a_batch_cut_in_the_middle_and_writes_no_row_twice(tmp_
     assert sorted(key((r, r["sample_index"])) for r in rows) == sorted(key(it) for b in batches for it in b)
     assert [r["text"] for r in rows if r["batch_index"] == 1] == ["draw 1", "draw 1"]    # drawn again, whole
 
+
+
+def test_a_stop_while_the_run_is_completed_loses_no_sampled_answer(tmp_path, tiny_model, tokenizer, monkeypatch):
+    def stop(card):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pipeline, "run_readme", stop)
+    with pytest.raises(KeyboardInterrupt):
+        pipeline.run_sample(_exp(tmp_path), tag="stopped", model=tiny_model, tokenizer=tokenizer)
+    monkeypatch.undo()
+    run = pipeline.run_sample(_exp(tmp_path), tag="stopped", model=tiny_model, tokenizer=tokenizer)
+    assert read_run_card(run)["status"] == "complete" and len(_rows(run, SAMPLES_FILE)) == 9

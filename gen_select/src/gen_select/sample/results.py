@@ -14,6 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from shared_core.common.files import iter_jsonl_resume, read_jsonl
+from shared_core.common.provenance import code_changes_lines
 from shared_core.common.runs import UpstreamError, read_run_card, resolve_run, COMPLETE
 
 STEP = "sample"
@@ -92,5 +93,6 @@ def run_readme(card: dict) -> str:
         *(f"| {GREEDY_FILE} | {k} | {v} |" for k, v in GREEDY_COLUMNS.items()),
         *(f"| {SAMPLES_FILE} | {k} | {v} |" for k, v in SAMPLE_COLUMNS.items()),
         "",
+        *code_changes_lines(card),
     ]
     return "\n".join(lines)
