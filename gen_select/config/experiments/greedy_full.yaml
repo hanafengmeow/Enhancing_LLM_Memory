@@ -1,9 +1,8 @@
-# gen-select Step 1, a greedy run (one answer per paper), when a baseline from this experiment's own code is wanted.
+# gen-select Step 1, greedy: a greedy run (one answer per paper), when a baseline from this experiment's own code is wanted.
 # Not run this round: the baseline is the copied Step 1 greedy answers (data/inputs/step1_open_results.jsonl; user,
 # 2026-10-28).
 description: Step 1 - one greedy answer per paper (the baseline, own code)
-step: answer
-kind: greedy
+step: greedy
 model: qwen3-32b              # a key of core/config/models.yaml
 tag: greedy
 papers: papers_9108.csv       # a file of gen_select/data/inputs/

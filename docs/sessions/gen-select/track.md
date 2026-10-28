@@ -3,12 +3,13 @@
 ## Made
 - Team Google Doc, Design Doc tab: Step 1, Step 2 and the Runs table (2026-10-27/28).
 - gen_select/ (2026-10-28): the folder and its experiments.txt line, data/inputs/papers_9108.csv with manifest.csv,
-  Step 1 `sample` (src/gen_select/sample/: sampling.py, pipeline.py, results.py; scripts/sample/run.py;
-  config/experiments/sample_t07.yaml; tests), docs/designdoc.md.
+  Step 1 as two steps, `sample` (src/gen_select/sample/, scripts/sample/run.py, config/experiments/sample_t07_qwen.yaml
+  and sample_t07.yaml) and `greedy` (src/gen_select/greedy/, scripts/greedy/run.py, greedy_full.yaml), the code they
+  share in src/gen_select/common/; data/inputs/step1_open_results.jsonl (the baseline); tests; docs/designdoc.md.
 
 ## Now
-- Step 1 (step answer): the first run is answer_sample_t07_qwen.yaml (0.7, top-p 0.8, top-k 20; user, 2026-10-28);
-  greedy split into its own kind, not run (the baseline is the copied Step 1 greedy). Waits for code-review, then
+- Step 1 (steps sample and greedy, shared code in common/): the first run is sample_t07_qwen.yaml (0.7, top-p 0.8, top-k 20; user, 2026-10-28);
+  greedy is its own step, not run (the baseline is the copied Step 1 greedy). Waits for code-review, then
   gpu-jobs proposes the platform and submits after the user's yes.
 
 ## Next

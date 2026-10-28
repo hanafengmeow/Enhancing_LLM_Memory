@@ -5,8 +5,7 @@ import json
 
 import pytest
 
-from gen_select.answer import batches
-from gen_select.answer.results import SAMPLES_FILE
+from gen_select.common import batches
 
 
 def test_a_resume_redraws_a_batch_cut_in_the_middle_and_writes_no_row_twice(tmp_path):
@@ -19,7 +18,7 @@ def test_a_resume_redraws_a_batch_cut_in_the_middle_and_writes_no_row_twice(tmp_
         return [{"paper_id": p["paper_id"], "sample_index": j, "batch_index": b, "text": f"draw {len(calls)}"}
                 for p, j in batch]
 
-    file = tmp_path / SAMPLES_FILE
+    file = tmp_path / "samples.jsonl"
     full, cut = answer(0, planned[0]), answer(1, planned[1])
     file.write_text("".join(json.dumps(r) + "\n" for r in full) + json.dumps(cut[0]) + "\n" + '{"paper_id": "z", "sam',
                     encoding="utf-8")                      # batch 0 complete, batch 1: one row and a torn line
@@ -31,3 +30,11 @@ def test_a_resume_redraws_a_batch_cut_in_the_middle_and_writes_no_row_twice(tmp_
     file.write_text(file.read_text(encoding="utf-8") + json.dumps({**rows[0], "batch_index": 7}) + "\n", encoding="utf-8")
     with pytest.raises(batches.RunConfigError):                                      # a row outside the plan
         batches.append_batches(file, planned, key, answer, "test")
+
+
+def test_a_row_of_another_paper_in_a_planned_batch_stops_the_run(tmp_path):
+    planned = batches.plan_batches([({"paper_id": "x"}, 0), ({"paper_id": "x"}, 1)], 2)
+    file = tmp_path / "samples.jsonl"
+    file.write_text(json.dumps({"paper_id": "q", "sample_index": 0, "batch_index": 0}) + "\n", encoding="utf-8")
+    with pytest.raises(batches.RunConfigError):
+        batches.append_batches(file, planned, lambda it: (it[0]["paper_id"], it[1]), lambda b, batch: [], "test")

@@ -12,7 +12,7 @@ Model Qwen3-32B (bf16, thinking off), all 9,108 papers of the Dreaming Up Author
 split: nothing is learned from the papers, the true authors are used only for scoring, and every setting is reported
 (user, 2026-10-27).
 
-## Step 1: answer (done in code: src/gen_select/answer/)
+## Step 1: answer the open question (done in code: src/gen_select/sample/ and greedy/)
 
 Ask the model the same open question many times for every paper and keep every answer.
 
@@ -34,8 +34,10 @@ Ask the model the same open question many times for every paper and keep every a
   (experiments.md; code review, 2026-10-28).
 - Baseline: the greedy answers of Step 1 of the steering experiment (filter/2026-10-15_qwen3-32b_v3-measure-a100,
   copied as data/inputs/step1_open_results.jsonl with its sha256; user, 2026-10-28). The step can also run greedy
-  answers with this experiment's own code (an experiment file of kind greedy, answer_greedy.yaml), separately from
-  any sampled run; not run this round.
+  answers with this experiment's own code (the greedy step, greedy_full.yaml), separately from any sampled run;
+  not run this round. A known difference of the comparison: the copied greedy answers were made on an A100 at batch
+  16 (the Step 1 run card), the sampled answers on another card at batch 128; batching changed the text of 45.5% of
+  greedy answers but the true authors named (M) of only 2 of 400 papers (analysis C3, HANDOFF).
 - Recorded (the raw data of this experiment): one line per answer, 30 lines per paper: paper id, sample index, the
   batch and its seed, the text exactly as written, the finish reason (ended, or the 96-token limit), the number of
   tokens; a greedy run likewise, one line per paper. Nothing is grouped or counted here.
@@ -62,13 +64,17 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 
 ## Runs
 
-| Run | Kind | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
+| Run | Step | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
 |---|---|---|---|---|---|---|---|
-| 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/answer_sample_t07_qwen.yaml | |
-| - | sample | 30 | 0.7 | none | all 9,108 | config/experiments/answer_sample_t07.yaml | not planned |
-| - | greedy | 1 | - | - | all 9,108 | config/experiments/answer_greedy.yaml | not planned (baseline: the copied Step 1 greedy answers) |
+| 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_qwen.yaml | |
+| - | sample | 30 | 0.7 | none | all 9,108 | config/experiments/sample_t07.yaml | not planned |
+| - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes
+
+- 2026-10-28: the steps sample and greedy, as the user approved, with the code they share one level up in
+  src/gen_select/common/ (the batch writer, the experiment-file loader, the run folder; user: "共用的…抽一层"),
+  replacing the single step answer of 6f940b1 (never run). Runs go under data/runs/sample/ and data/runs/greedy/.
 
 - 2026-10-28: greedy answers are their own kind of run (kind greedy), no longer written by every sampled run (user:
   greedy is separate; not run this round, the baseline is the copied Step 1 greedy answers); the step is renamed

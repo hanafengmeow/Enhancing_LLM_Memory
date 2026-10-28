@@ -1,0 +1,45 @@
+"""An experiment file of gen-select: found by path or by name, every key of its step required and checked."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+from shared_core.common.config import ConfigError, check_keys, model_spec
+
+FOLDER = Path(__file__).resolve().parents[3]                 # gen_select/
+EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
+
+
+def experiment_file(name: str | Path) -> Path:
+    """An experiment file given as a path (relative to the current folder), or by its name in
+    gen_select/config/experiments/; returned absolute, so run.json names exactly the file that was read."""
+    p = Path(name)
+    if p.is_file():
+        return p.resolve()
+    q = EXPERIMENTS_DIR / p.name
+    if q.is_file():
+        return q
+    raise ConfigError(f"no experiment file {name} (nor {q})")
+
+
+def load_experiment(name: str | Path, step: str, keys: tuple[str, ...], positive_ints: tuple[str, ...]) -> dict:
+    """The settings of an experiment file of ``step``: every key of ``keys`` present (the code holds no second
+    default), none other; ``step`` matching; each of ``positive_ints`` an integer of at least 1; ``model`` a key of
+    models.yaml. Returns the settings with ``file`` (the absolute path read)."""
+    file = experiment_file(name)
+    exp = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+    check_keys(exp, keys, file.name)
+    missing = [k for k in keys if k not in exp]
+    if missing:
+        raise ConfigError(f"{file.name}: missing keys {missing} (every key is required)")
+    blank = [k for k in ("description", "tag") if not isinstance(exp[k], str) or not exp[k].strip()]
+    if blank:
+        raise ConfigError(f"{file.name}: {blank} must be non-empty text (the tag names the run folder)")
+    if exp["step"] != step:
+        raise ConfigError(f"{file.name}: step is {exp['step']!r}, this is the {step!r} step")
+    bad = [k for k in positive_ints if isinstance(exp[k], bool) or not isinstance(exp[k], int) or exp[k] < 1]
+    if bad:
+        raise ConfigError(f"{file.name}: {bad} must be integers of at least 1")
+    model_spec(exp["model"])                                   # a key of models.yaml, else ConfigError
+    return {**exp, "file": file}

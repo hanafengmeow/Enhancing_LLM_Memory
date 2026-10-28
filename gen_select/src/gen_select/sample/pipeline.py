@@ -1,0 +1,66 @@
+"""Step 1, sample (gen_select/docs/designdoc.md): ``n_samples`` sampled answers to the open question per paper.
+
+``run_sample`` reads the experiment file (every key required, no default in code), opens the run folder
+``data/runs/sample/<date>_<model>_<tag>/`` (common/answer_run.py), draws the answers in batches of ``batch_size``
+rows, paper by paper and each paper's sample indices in order, each batch after
+``torch.manual_seed(batch_seed(seed, its first row))`` (sampling.py), written one batch at a time and resumable by
+batch (common/batches.py), and completes the run: rows written checked, README, status complete, then the answers
+compressed.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from shared_core.prompt import open_prompt
+
+from ..common.answer_run import finish_run, open_run
+from ..common.batches import append_batches, plan_batches
+from ..common.experiment import EXPERIMENTS_DIR, load_experiment  # noqa: F401 (EXPERIMENTS_DIR: the folder's files)
+from .results import SAMPLES_FILE, STEP, run_readme
+from .sampling import SEED_RULE, batch_seed, check_sampling, generate_sampled, sampling_kwargs
+
+KEYS = ("description", "step", "model", "tag", "papers", "n_samples", "temperature", "top_p", "top_k", "seed",
+        "batch_size", "max_new_tokens")
+POSITIVE_INTS = ("n_samples", "batch_size", "max_new_tokens")
+
+
+def load_sample_experiment(name: str | Path) -> dict:
+    """The settings of a sample experiment file, the seed and the sampling values checked as well."""
+    exp = load_experiment(name, STEP, KEYS, POSITIVE_INTS)
+    if isinstance(exp["seed"], bool) or not isinstance(exp["seed"], int):
+        raise ValueError(f"{exp['file'].name}: seed must be an integer")
+    check_sampling(exp["temperature"], exp["top_p"], exp["top_k"])
+    return exp
+
+
+def sample_items(papers: list[dict], n_samples: int) -> list[tuple[dict, int]]:
+    """Every (paper, sample index) of the run: paper by paper, each paper's indices 0..n_samples-1."""
+    return [(p, j) for p in papers for j in range(n_samples)]
+
+
+def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None = None,
+               accept_code_change: str | None = None, model=None, tokenizer=None) -> Path:
+    """The sampled answers of every paper (the first ``limit`` with --limit). ``model``/``tokenizer``: an already
+    loaded model (the tests' tiny one); else the experiment's model is loaded. Returns the run folder."""
+    exp = load_sample_experiment(exp_name)
+    settings = {"n_samples": exp["n_samples"], "temperature": exp["temperature"], "top_p": exp["top_p"],
+                "top_k": exp["top_k"], "generate": sampling_kwargs(exp["temperature"], exp["top_p"], exp["top_k"]),
+                "seed": exp["seed"], "seed_rule": SEED_RULE}
+    papers, run_dir, done, model, tokenizer = open_run(STEP, exp, limit, tag, accept_code_change, model, tokenizer,
+                                                       exp["n_samples"], SAMPLES_FILE, True, settings)
+    if done:
+        return run_dir
+    prompts = {p["paper_id"]: open_prompt(tokenizer, p["title"], p["year"]) for p in papers}
+
+    def sampled(b: int, batch: list[tuple[dict, int]]) -> list[dict]:
+        seed = batch_seed(exp["seed"], batch[0][0]["paper_id"], batch[0][1])
+        out = generate_sampled(model, tokenizer, [prompts[p["paper_id"]] for p, _ in batch], seed=seed,
+                               max_new_tokens=exp["max_new_tokens"], temperature=exp["temperature"], top_p=exp["top_p"],
+                               top_k=exp["top_k"])
+        return [{"paper_id": p["paper_id"], "sample_index": j, "batch_index": b, "batch_seed": seed, "text": g.text,
+                 "finish_reason": g.finish_reason, "n_tokens": g.n_tokens} for (p, j), g in zip(batch, out)]
+
+    append_batches(run_dir / SAMPLES_FILE, plan_batches(sample_items(papers, exp["n_samples"]), exp["batch_size"]),
+                   lambda it: (it[0]["paper_id"], it[1]), sampled, STEP)
+    return finish_run(STEP, run_dir, SAMPLES_FILE, True, run_readme)

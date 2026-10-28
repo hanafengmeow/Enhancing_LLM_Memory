@@ -1,14 +1,13 @@
-"""gen-select Step 1: the open question answered for every paper, as the experiment file says (``kind: sample``:
-many sampled answers per paper; ``kind: greedy``: one greedy answer per paper). gen_select/src/gen_select/answer/.
+"""gen-select Step 1, greedy: one greedy answer to the open question per paper (gen_select/src/gen_select/greedy/).
 
-    python gen_select/scripts/answer/run.py --exp answer_sample_t07_qwen.yaml
+    python gen_select/scripts/greedy/run.py --exp greedy_full.yaml
 """
 
 from __future__ import annotations
 
 import argparse
 
-from gen_select.answer.pipeline import run_answer
+from gen_select.greedy.pipeline import run_greedy
 from shared_core.common.config import use_experiment
 
 EXPERIMENT = "gen_select"
@@ -23,7 +22,7 @@ def main() -> None:
                     help="continue a run although files that can change its rows changed (recorded in run.json)")
     args = ap.parse_args()
     use_experiment(EXPERIMENT)
-    run_answer(args.exp, limit=args.limit, tag=args.tag, accept_code_change=args.accept_code_change)
+    run_greedy(args.exp, limit=args.limit, tag=args.tag, accept_code_change=args.accept_code_change)
 
 
 if __name__ == "__main__":
