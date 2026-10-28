@@ -38,7 +38,10 @@ Ask the model the same open question many times for every paper and keep every a
   not run this round.
 - Recorded (the raw data of this experiment): one line per answer, 30 lines per paper: paper id, sample index, the
   batch and its seed, the text exactly as written, the finish reason (ended, or the 96-token limit), the number of
-  tokens; a greedy run likewise, one line per paper. Nothing is grouped or counted here.
+  tokens, the tokens, and the log probability of each token and of the end token under the model's own distribution
+  (before the temperature and the top-p / top-k cut), as data.md asks of a GPU stage, so a ranking by probability
+  (Step 2) needs no new GPU run. Nothing is grouped or counted here. The greedy step does not record log p yet (it
+  is not run this round).
 - Fewer samples (5, 10, 20) are read from the first 5, 10 or 20 answers of the 30: no extra run.
 - Cost (estimate): 9,108 x 30 = 273,240 sampled answers, about 7.6 GPU hours on one H200 (0.10 s an answer at batch
   128, measured on the steering runs).
@@ -69,6 +72,9 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes
+
+- 2026-10-28: Step 1's sampled rows record the tokens and their log p (and the end token's), as data.md requires of
+  a GPU stage; missed when Step 1 was first written (user: "design doc 不是写了要存概率").
 
 - 2026-10-28: the sample experiment files say their setting: sample_t07_p08_k20.yaml (the first run, tag
   t07-p08-k20) and sample_t07_nocut.yaml (user: A). The note on the baseline's other card and batch is left out (user).

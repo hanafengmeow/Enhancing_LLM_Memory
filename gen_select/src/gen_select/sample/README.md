@@ -7,7 +7,7 @@ question of Step 1 of the steering experiment (`core/config/prompts/open_questio
 thinking off: `shared_core.prompt.open_prompt`) is answered `n_samples` times by sampling
 (`sampling.generate_sampled`: `model.generate(do_sample=True)` at `temperature`; a top-p / top-k cut only when the
 experiment file sets one; null = no cut, passed as top_p 1.0 and top_k 0 so that Qwen3's own top_k 20 / top_p 0.95
-are not used). The rows run paper by paper, each paper's sample indices in order, in batches of `batch_size` rows (a
+are not used), with the log p of every token it wrote (`sampling.ChosenTokenLogp`). The rows run paper by paper, each paper's sample indices in order, in batches of `batch_size` rows (a
 batch mixes papers); each batch is drawn after `torch.manual_seed(batch_seed(seed, paper id, sample index of its
 first row))` (the user's choice, 2026-10-28: the library's sampler, large batches, one seed per batch). The same
 experiment file draws the same samples again, and so does a resumed run (it forms the same batches). Another
@@ -46,6 +46,9 @@ Defined once in `results.py` (`SAMPLE_COLUMNS`); the run's README lists them.
 | `text` | the answer as the model wrote it, special tokens left out, cut at the first end token |
 | `finish_reason` | `stop` (the model ended the answer) or `length` (cut at `max_new_tokens`) |
 | `n_tokens` | the answer's tokens up to its end token |
+| `token_ids` | the answer's tokens, the end token left out |
+| `token_logp` | the log p of each token in `token_ids` under the model's own distribution (before the temperature and the top-p / top-k cut) |
+| `end_logp` | the same for the end token it stopped at; null when cut at `max_new_tokens` |
 
 ## Resume
 

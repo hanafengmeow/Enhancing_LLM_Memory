@@ -24,6 +24,10 @@ SAMPLE_COLUMNS = {
     "text": "the answer exactly as the model wrote it, special tokens left out, cut at the first end token",
     "finish_reason": "stop (the model ended the answer) or length (cut at max_new_tokens)",
     "n_tokens": "the answer's tokens, up to its end token",
+    "token_ids": "the answer's tokens (n_tokens of them), the end token left out",
+    "token_logp": "the natural-log probability of each token in token_ids under the model's own next-token "
+                  "distribution (before the temperature and the top-p / top-k cut), one number per token",
+    "end_logp": "the same for the end token the answer stopped at; null when it was cut at max_new_tokens",
 }
 
 

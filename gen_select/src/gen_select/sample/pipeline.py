@@ -58,8 +58,9 @@ def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None =
         out = generate_sampled(model, tokenizer, [prompts[p["paper_id"]] for p, _ in batch], seed=seed,
                                max_new_tokens=exp["max_new_tokens"], temperature=exp["temperature"], top_p=exp["top_p"],
                                top_k=exp["top_k"])
-        return [{"paper_id": p["paper_id"], "sample_index": j, "batch_index": b, "batch_seed": seed, "text": g.text,
-                 "finish_reason": g.finish_reason, "n_tokens": g.n_tokens} for (p, j), g in zip(batch, out)]
+        return [{"paper_id": p["paper_id"], "sample_index": j, "batch_index": b, "batch_seed": seed, "text": s.answer.text,
+                 "finish_reason": s.answer.finish_reason, "n_tokens": s.answer.n_tokens, "token_ids": s.answer.token_ids,
+                 "token_logp": s.token_logp, "end_logp": s.end_logp} for (p, j), s in zip(batch, out)]
 
     append_batches(run_dir / SAMPLES_FILE, plan_batches(sample_items(papers, exp["n_samples"]), exp["batch_size"]),
                    lambda it: (it[0]["paper_id"], it[1]), sampled, STEP)

@@ -71,7 +71,7 @@ def test_a_run_cut_after_one_batch_and_resumed_draws_what_one_run_draws(tmp_path
                for p in [x["paper_id"]]}
     again = generate_sampled(tiny_model, tokenizer, [prompts[r["paper_id"]] for r in second], seed=second[0]["batch_seed"],
                              max_new_tokens=EXP["max_new_tokens"], temperature=EXP["temperature"], top_p=None, top_k=None)
-    assert [g.text for g in again] == [r["text"] for r in second]
+    assert [s.answer.text for s in again] == [r["text"] for r in second]
     assert pipeline.run_sample(_exp(tmp_path), tag="whole", model=tiny_model, tokenizer=tokenizer) == whole   # complete: left as it is
 
 
