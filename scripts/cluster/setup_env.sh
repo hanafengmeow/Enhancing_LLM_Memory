@@ -92,5 +92,6 @@ else
   echo "ERROR: the installed versions differ from $LOCK (< the lock file, > installed)"
   exit 1
 fi
-"$PY" -c "import torch, transformers; print('torch', torch.__version__, 'cuda build', torch.version.cuda, 'transformers', transformers.__version__)"
+# on a compute node (this job): the packages the stages import at load, matplotlib included (code-review CL-1)
+"$PY" -c "import torch, transformers, matplotlib; print('torch', torch.__version__, 'cuda build', torch.version.cuda, 'transformers', transformers.__version__, 'matplotlib', matplotlib.__version__)"
 echo "done $(date)"
