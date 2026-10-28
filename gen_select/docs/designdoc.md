@@ -92,8 +92,13 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 | 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20.yaml (tag t07-p08-k20, one chain) | queued (job 11439657) |
 | 2 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | the same file, --tag t07-p08-k20-shards4, 4 shards merged | |
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
+| M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_minyan_t10.yaml: Minyan's answers (vLLM), no log p | |
+| M2 | sample (converted) | 50 | 0.7 | 0.8 / 20 | his 1,023-paper subset | config/experiments/sample_convert_minyan_t07.yaml: Minyan's answers (vLLM), no log p | |
 
 ## Changes
+
+- 2026-10-28: Minyan's sampled answers can be read by Step 2 (user): sample/convert.py writes them as a sample run
+  (runs M1, M2), one row per answer, checked against the source row by row; no log p, so no probability rule.
 
 - 2026-10-28: Step 2 after the review (user): same person by the prior matcher, rule A (group/people.py; the rule
   before was surname + first initial only); the shown text from an answer that was not cut; the list's mean log p in

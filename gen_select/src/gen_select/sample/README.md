@@ -42,6 +42,14 @@ Defined once in `results.py` (`SAMPLE_COLUMNS`: every column and its meaning, am
 `end_logp`, the log p under the model's own distribution); every run's README prints them, and every row written or
 read is checked against them (`../common/rows.py`).
 
+## Another team's answers (`convert.py`)
+
+`scripts/sample/convert.py --exp sample_convert_<what>.yaml --source-dir <folder>` writes another team's sampled
+answers (one line per paper with lists `texts`, `finish`, `n_tokens`: Minyan's format) as a sample run, one row per
+answer, so Step 2 reads them unchanged. No log p and no batches: those columns are null, and Step 2's probability rule
+refuses the run. Every row is read back and compared with the source before the run is completed; the run records
+the source and the sha256 of each source file (the source folder stays outside the repository).
+
 ## Resume
 
 The same command continues a stopped run (a cluster task at its time limit; ../common/batches.py): complete batches are

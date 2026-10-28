@@ -1,0 +1,59 @@
+"""convert.py: the teammate's format (one line per paper, lists of texts) becomes one sample row per answer, in the
+papers file's order, readable by Step 2; a source line that does not fit is refused."""
+
+import gzip
+import json
+
+import pytest
+
+from gen_select.sample.convert import convert_sample
+from gen_select.sample.results import iter_samples
+from shared_core.authorship.papers import load_papers
+from shared_core.common.config import path
+from shared_core.common.runs import RunConfigError, read_run_card
+
+
+def _exp(tmp_path):
+    f = tmp_path / "sample_convert_test.yaml"
+    f.write_text(json.dumps({"description": "d", "step": "sample", "model": "qwen3-32b", "tag": "conv",
+                             "papers": "papers_9108.csv", "source": "a test", "temperature": 1.0, "top_p": None,
+                             "top_k": None}), encoding="utf-8")
+    return f
+
+
+def _source(tmp_path, lines, name="src"):
+    d = tmp_path / name
+    d.mkdir()
+    with gzip.open(d / "chunk_000.jsonl.gz", "wt", encoding="utf-8") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in lines))
+    return d
+
+
+def _ids():
+    return [p["paper_id"] for p in load_papers(path("data") / "inputs" / "papers_9108.csv")]
+
+
+def test_each_answer_becomes_a_row_in_the_papers_order(tmp_path):
+    a, b, _ = _ids()
+    src = _source(tmp_path, [{"paper_id": b, "texts": ["X. Y", "Q. R; S"], "finish": ["stop", "length"], "n_tokens": [4, 96]},
+                             {"paper_id": a, "texts": ["A. B", ""], "finish": ["stop", "stop"], "n_tokens": [4, 1]}])
+    run = convert_sample(_exp(tmp_path), src)
+    rows = list(iter_samples(f"sample/{run.name}"))
+    assert [(r["paper_id"], r["sample_index"], r["text"], r["finish_reason"], r["n_tokens"]) for r in rows] == [
+        (a, 0, "A. B", "stop", 4), (a, 1, "", "stop", 1), (b, 0, "X. Y", "stop", 4), (b, 1, "Q. R; S", "length", 96)]
+    assert all(r["token_logp"] is None and r["batch_seed"] is None for r in rows)
+    s = read_run_card(run)["settings"]
+    assert (s["n_papers"], s["n_samples"], s["source"]) == (2, 2, "a test") and len(s["source_files"]) == 1
+
+
+@pytest.mark.parametrize("case", ["lengths", "counts", "unknown", "twice", "finish"])
+def test_a_source_that_does_not_fit_is_refused(tmp_path, case):
+    a, b, _ = _ids()
+    ok = {"paper_id": a, "texts": ["A. B"], "finish": ["stop"], "n_tokens": [4]}
+    lines = {"lengths": [{**ok, "n_tokens": [4, 5]}],
+             "counts": [ok, {"paper_id": b, "texts": ["A", "B"], "finish": ["stop", "stop"], "n_tokens": [1, 1]}],
+             "unknown": [{**ok, "paper_id": "not-a-paper"}],
+             "twice": [ok, ok],
+             "finish": [{**ok, "finish": ["abort"]}]}[case]
+    with pytest.raises(RunConfigError):
+        convert_sample(_exp(tmp_path), _source(tmp_path, lines))
