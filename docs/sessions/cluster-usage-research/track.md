@@ -10,6 +10,11 @@
 | 2026-10-26 | exchange of 800 ACCESS credits = 12 NCSA Delta GPU hours (about 4 H200 hours at charge factor 3) submitted by the user | ACCESS portal, CIS240885; approved 10-26 13:01 | done |
 
 ## In progress: the NCSA Delta trial
+State 2026-10-27 (read from the user's mail and the ACCESS portal): NCSA login name hfeng6 (mail of 10-26 19:39,
+"ready tomorrow"); NCSA Delta GPU active on CIS240885, 12 of 12 GPU hours, 4 users, ends 2027-07-29. Not yet known: the
+Slurm account name (`<code>-delta-gpu`, from `accounts` after login); whether a -delta-cpu account exists.
+Delta facts (docs, checked 10-27): SSH keys disabled for login (password + NCSA Duo every time); a job whose hours x SU
+exceed the balance pends forever (QOSGrpBillingMinutes); H200 partition gpuH200x8, 48 h, factor 3.0; A100s are 40 GB.
 1. The user adds hfeng6 as a user of NCSA Delta GPU (ACCESS portal, CIS240885, Users + Roles).
 2. NCSA finishes the setup (a few days); the NCSA username appears in the ACCESS profile ("Resource Provider Site
    Usernames"); password at identity.ncsa.illinois.edu; NCSA Duo at duo.security.ncsa.illinois.edu.
