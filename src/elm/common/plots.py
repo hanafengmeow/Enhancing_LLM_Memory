@@ -14,6 +14,7 @@ from matplotlib.figure import Figure
 
 from .files import write_text_atomic
 from .provenance import git_info
+from .runs import RUN_CARD, UpstreamError, read_run_card
 
 FIGURES_DIR = "figures"          # the figures folder of every run (data.md), next to its tables
 FIGURES_README = "README.md"     # written by ``stamp`` into FIGURES_DIR
@@ -56,9 +57,19 @@ def stamp(run_dir: str | Path, files: list[str], what: str) -> Path:
     lines = [f"# Figures of `{Path(run_dir).name}`", "", what, "",
              "Drawn from the run's own tables by the stage's `figures.py` (`scripts/figures.py <run>` draws them again); "
              "the tables are the record, the figures may be redrawn by a later commit.", "",
-             f"- Code commit that drew them: `{commit}`" + (f" ({warning})" if warning else ""),
+             f"- Code commit that drew them: `{commit}`" + (" (uncommitted code changes when the figures were drawn)" if warning else ""),
              *[f"- `{f}`" for f in files], ""]
     out = Path(run_dir) / FIGURES_DIR / FIGURES_README
     out.parent.mkdir(parents=True, exist_ok=True)
     write_text_atomic(out, "\n".join(lines))
     return out
+
+
+def stage_of(run_dir: str | Path, allowed) -> str:
+    """The stage whose figures.py draws the run (run.json ``step``): scripts/figures.py picks the writer by it.
+    UpstreamError without run.json, or for a stage not in ``allowed`` (the stages that have figures)."""
+    if (card := read_run_card(run_dir)) is None:
+        raise UpstreamError(f"{run_dir} is not a run (it has no {RUN_CARD})")
+    if card.get("step") not in allowed:
+        raise UpstreamError(f"{run_dir} is a run of stage {card.get('step')!r}, which has no figures (stages with figures: {', '.join(allowed)})")
+    return card.get("step")

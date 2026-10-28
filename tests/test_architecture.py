@@ -56,7 +56,7 @@ BIG_FOLDERS_ALLOWED: dict[str, str] = {
                                "condition behind the curves) and rescues.py (the rescued and lost papers by match level, which "
                                "re-scores the stored answers), came with figure A (2026-10-22); the 12th, figures.py, draws the "
                                "figures from the written tables, out of report.py (2026-10-22)",
-    "tests/stages/evaluate": "mirrors src/elm/stages/evaluate file for file (11 modules) plus conftest.py; 12 files (2026-10-22)",
+    "tests/stages/evaluate": "mirrors src/elm/stages/evaluate file for file (its 10 modules but __init__.py) plus conftest.py; 11 files (2026-10-22; count corrected 2026-10-27)",
     "src/elm/stages/vectors": "one file per job (negatives, diffs, aggregation, norms, checks, report, results, pipeline), none "
                               "mixing two; the 11th, assemble.py, is the CPU part after the model, which also runs as a job of "
                               "its own (2026-10-15: the checks left the GPU job); selection.py (which build papers) and "

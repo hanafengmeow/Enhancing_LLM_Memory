@@ -6,7 +6,9 @@ or (E5) a partial look at a steer run still being written.
                                              [--entries A1 B2 ...] [--vectors-runs vectors/caa/<run id> ...]
                                              [--allow-partial] [--tag TAG] [--run-dir DIR]
     .venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_steer_partial_full2_knr_both.yaml
-                                             [--steer-run steer/<run id> --shards N] [--tag TAG] [--run-dir DIR]
+                                             [--tag TAG] [--run-dir DIR]                     (E5: several runs, steer_runs)
+    .venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_steer_partial_full2_knr_h200.yaml
+                                             [--steer-run steer/<run id> --shards N] [--tag TAG] [--run-dir DIR]   (E5: one run)
     .venv/bin/python scripts/analysis/run.py --exp config/experiments/analysis_recall_states.yaml
                                              [--limit N] [--cpu-only] [--states-run analysis/<run id>] [--split-tag NAME]
                                              [--batch-size B] [--accept-code-change REASON] [--tag TAG] [--run-dir DIR]

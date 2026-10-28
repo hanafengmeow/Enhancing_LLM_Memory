@@ -8,7 +8,7 @@ of a stage without figures, or without the tables its figures read, writes nothi
 """
 
 from elm import cli
-from elm.common import runs
+from elm.common import plots, runs
 from elm.stages.analysis import figures as analysis_figures
 from elm.stages.evaluate import figures as evaluate_figures
 
@@ -21,15 +21,8 @@ def main() -> None:
     args = ap.parse_args()
     with cli.clean_exit():
         run_dir = runs.resolve_run(args.run)
-        card = runs.read_run_card(run_dir)
-        if card is None:
-            raise runs.UpstreamError(f"{args.run} is not a run ({run_dir} has no run.json)")
-        stage = card.get("step")
-        if stage not in WRITERS:
-            raise runs.UpstreamError(f"{args.run} is a run of stage {stage!r}, which has no figures (stages with figures: {', '.join(WRITERS)})")
-        files = WRITERS[stage](run_dir)
+        files = WRITERS[plots.stage_of(run_dir, WRITERS)](run_dir)
         print("\n".join(files) if files else f"[figures] nothing to draw in {run_dir} (no table the stage's figures read)")
-
 
 if __name__ == "__main__":
     main()

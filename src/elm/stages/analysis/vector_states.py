@@ -39,24 +39,27 @@ def subsets(groups: list, consistent_wrong: list) -> dict[str, np.ndarray]:
             UNKNOWN_OTHER: (g == UNKNOWN) & ~cw}
 
 
-# E4's interval: 95%, the 2.5% and 97.5% quantiles exactly (not two_sided(0.95), whose 0.025000000000000022 moves the
-# interpolated ends in the last digits), so the finished E4 run of 2026-10-17 rebuilds the same.
-E4_QUANTILES = (0.025, 0.975)
+def quantiles(level: float) -> tuple[float, float]:
+    """The two ends of a two-sided ``level`` interval, rounded to 12 digits: 0.95 gives exactly (0.025, 0.975), not
+    two_sided(0.95)'s 0.025000000000000022, which moves the interpolated ends in the last digits, so the finished E4 run
+    of 2026-10-17 rebuilds the same."""
+    tail = round((1 - level) / 2, 12)
+    return tail, round(1 - tail, 12)
 
 
-def bootstrap_interval(positive: np.ndarray, n_bootstrap: int, rng: np.random.Generator) -> tuple[float, float]:
-    """The 95% percentile interval of the share of True in ``positive`` over ``n_bootstrap`` resamples
+def bootstrap_interval(positive: np.ndarray, n_bootstrap: int, rng: np.random.Generator, level: float) -> tuple[float, float]:
+    """The two-sided ``level`` percentile interval of the share of True in ``positive`` over ``n_bootstrap`` resamples
     (authorship/metrics/nonparametric: all of them in one draw from ``rng``, as E4 always drew them; NaN, NaN when
     empty, with nothing drawn)."""
     if len(positive) == 0:
         return float("nan"), float("nan")
     n = len(positive)
     shares = [positive[idx].mean(axis=1) for idx in resamples(n, n_bootstrap, rng, chunk_cells=n * n_bootstrap)]
-    return quantile_interval(shares, *E4_QUANTILES)
+    return quantile_interval(shares, *quantiles(level))
 
 
 def run_rows(ref: str, states: dict, vectors: list[dict], masks: dict[str, np.ndarray], n_bootstrap: int,
-             rng: np.random.Generator) -> list[dict]:
+             rng: np.random.Generator, level: float) -> list[dict]:
     """One row per vector, layer and subset of one vectors run: papers, separation (share with a positive
     projection), its bootstrap interval and the mean projection."""
     rows = []
@@ -67,7 +70,7 @@ def run_rows(ref: str, states: dict, vectors: list[dict], masks: dict[str, np.nd
             proj = contrast @ v["vector"][L].numpy()
             for name, m in masks.items():
                 x = proj[m]
-                low, high = bootstrap_interval(x > 0, n_bootstrap, rng)
+                low, high = bootstrap_interval(x > 0, n_bootstrap, rng, level)
                 rows.append({"vectors_run": ref, "vector": v["name"], "kind": v["kind"], "layer": L, "subset": name,
                              "n": int(m.sum()), "separation": float((x > 0).mean()) if len(x) else float("nan"),
                              "ci_low": low, "ci_high": high, "mean_projection": float(x.mean()) if len(x) else float("nan")})
@@ -77,7 +80,7 @@ def run_rows(ref: str, states: dict, vectors: list[dict], masks: dict[str, np.nd
 def e4(inp: Inputs) -> EntryResult:
     """Per vectors run, vector, layer and subset (known papers; unknown papers that chose the same false team in >= 3
     orders; the other unknown papers): the separation of the tune papers' stored contrasts along the vector, with a bootstrap
-    interval (base.yaml analysis.n_bootstrap, analysis.bootstrap_seed). The subsets use the split's groups as the
+    interval (base.yaml analysis.n_bootstrap, analysis.bootstrap_seed, analysis.ci_level). The subsets use the split's groups as the
     states store them and the label stage's consistent_wrong of the filter run. No examples (no answer text)."""
     if not inp.vectors_runs:
         raise SkipEntry("no vectors run named (vectors_runs)")
@@ -96,7 +99,7 @@ def e4(inp: Inputs) -> EntryResult:
                             f"(e.g. {unlabelled[0]}): another filter run than the split's")
         masks = subsets(states["groups"], labels.loc[ids, "mc_team_consistent_wrong"].tolist())
         vectors = load_vectors(ref)
-        rows += run_rows(ref, states, vectors, masks, int(inp.settings["n_bootstrap"]), rng)
+        rows += run_rows(ref, states, vectors, masks, int(inp.settings["n_bootstrap"]), rng, float(inp.settings["ci_level"]))
         checks[ref] = {name: int(m.sum()) for name, m in masks.items()} | {"n_vectors": len(vectors),
                                                                           "n_real": sum(v["kind"] == REAL for v in vectors)}
         del states

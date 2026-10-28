@@ -4,16 +4,18 @@ that is no run or a stage without figures."""
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pandas as pd
 
 from elm.stages.evaluate.results import BIN_INTERVAL_COLUMNS, BIN_INTERVALS_FILE
 
 V = "real-c1-mean-L4-a0.1-p1gen-plus"
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "figures.py"     # found from the test, not from the working folder
 
 
 def _script(*args):
-    return subprocess.run([sys.executable, "scripts/figures.py", *args], capture_output=True, text=True)
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, cwd=Path(__file__).parent)
 
 
 def test_the_script_draws_by_stage_and_refuses_what_it_cannot(tmp_dir):
@@ -29,7 +31,7 @@ def test_the_script_draws_by_stage_and_refuses_what_it_cannot(tmp_dir):
     (run / "run.json").write_text(json.dumps({"run_id": "run", "step": "label", "status": "complete"}), encoding="utf-8")
     refused = _script(str(run))
     assert refused.returncode == 1 and "stage 'label', which has no figures" in refused.stderr
-    assert _script(str(tmp_dir / "nowhere")).returncode == 1 and "no run.json" in _script(str(tmp_dir / "nowhere")).stderr
+    assert _script(str(tmp_dir / "nowhere")).returncode == 1 and "has no run.json" in _script(str(tmp_dir / "nowhere")).stderr
     empty = tmp_dir / "empty"
     empty.mkdir()
     (empty / "run.json").write_text(json.dumps({"run_id": "empty", "step": "analysis", "status": "complete"}), encoding="utf-8")

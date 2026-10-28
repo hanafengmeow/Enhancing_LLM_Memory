@@ -21,9 +21,7 @@ controls of the same strength and position pooled over the finished cells of the
 (rank + 1) / (controls + 1). Per finished cell, its controls' effects, so that a change with the layer can be seen
 before the controls are pooled (steer_tables.py).
 
-Several runs (user, 2026-10-22: the A100 run and the H200 run of the same vectors are read as one look, each against
-its own baseline, no marking apart from the ``run`` column): a layer finished in two runs is refused (two effects at
-one layer, no rule to choose), the runs must be of one model. Strength = the multiple of the natural norm when the run's
+Several runs read as one look: steer_runs.py. Strength = the multiple of the natural norm when the run's
 alphas are multiples (``alpha_multiples``: the k-th smallest alpha of a layer is the k-th smallest multiple); else the
 alpha itself, the same at every layer.
 
@@ -45,10 +43,9 @@ from ...common.shard_merge import ShardMergeError, check_identical, check_shards
 from ...common.shards import shard_dir, take_shard
 from ..split.results import load_split, papers_of, split_file
 from ..steer.results import ANSWERS, BASELINE, GRID_FILE, METRICS, STAGE as STEER, accumulate_effects, iter_rows, load_grid
-from .inputs import EntryResult
-from .results import ALL, CONTROLS, SETTINGS, entry_file
-from .steer_effects import PaperEffects, controls_conditions, members_of, with_intervals
-from .steer_tables import cells_table, controls_table, finished_cells, ordered, settings_table
+from .results import ALL
+from .steer_effects import Bootstrap, PaperEffects, controls_conditions, members_of, with_intervals
+from .steer_tables import finished_cells, settings_table
 
 RUN_KEYS = ("run", "shards")          # one item of ``steer_runs``: the plain run reference and its number of shard folders
 
@@ -99,21 +96,6 @@ def runs_named(steer_run: str | None, shards, steer_runs) -> tuple[list[dict] | 
     if shards is not None:
         raise ConfigError("shards belongs to steer_run (one run); with steer_runs each item names its own shards")
     return steer_runs, None
-
-
-def open_runs(items: list[dict]) -> tuple[list[tuple[str, list[Path], list[dict]]], str]:
-    """Per item of ``check_steer_runs`` its plain reference (written back into the item), its shard folders and their
-    checked cards (check_shard_cards), and the runs' model (UpstreamError when they differ: the look is of one model)."""
-    shards, models = [], []
-    for item in items:
-        dirs = shard_folders(item["run"], item["shards"])
-        cards = check_shard_cards(dirs)
-        item["run"] = runs.run_ref(runs.resolve_run(item["run"]))
-        shards.append((item["run"], dirs, cards))
-        models.append(str(cards[0].get("model") or "unknown-model"))
-    if len({m.lower() for m in models}) > 1:
-        raise runs.UpstreamError(f"the steer runs are of different models {models}: they cannot be read as one look")
-    return shards, models[0]
 
 
 def shard_folders(steer_run: str | Path, n: int) -> list[Path]:
@@ -223,7 +205,7 @@ def _finished_rows(dirs: list[Path], finished: set[str]):
 
 # ── one run ──────────────────────────────────────────────────────────────────
 
-def read_run(run: str, dirs: list[Path], cards: list[dict], metrics, n_boot: int, seed: int, papers: list[dict] | None = None):
+def read_run(run: str, dirs: list[Path], cards: list[dict], metrics, boot: Bootstrap, papers: list[dict] | None = None):
     """One steer run (``run``: its plain reference) read: its settings table (steer_tables.settings_table, with the
     intervals and the ``<cell>:controls`` conditions), its finished cells, its ``partial`` record and the files read (its
     split, each shard's grid.json). Reads every shard's rows three times, as streams: the coverage, then the effects per
@@ -244,9 +226,9 @@ def read_run(run: str, dirs: list[Path], cards: list[dict], metrics, n_boot: int
     cells = finished_cells(grid, finished)
     cell_strength = {(int(g["layer"]), float(g["alpha"]), g["position"]): strength[g["setting_id"]] for g in grid
                      if g["setting_id"] != BASELINE}
-    conditions, fields = controls_conditions(store, grid, cells, members, n_boot, seed)
+    conditions, fields = controls_conditions(store, grid, cells, members, boot)
     strength.update({sid: cell_strength[(f["layer"], f["alpha"], f["position"])] for sid, f in fields.items()})   # the cell's
-    stats = with_intervals(stats, store, members, n_boot, seed)
+    stats = with_intervals(stats, store, members, boot)
     for g, extra in conditions.items():
         stats[g] = pd.concat([stats[g], extra], ignore_index=True)
     table = settings_table(run, stats, grid, fields, strength, metrics)
@@ -261,52 +243,3 @@ def read_run(run: str, dirs: list[Path], cards: list[dict], metrics, n_boot: int
                           "n_baseline_papers": len(baseline)}}
     files = {f"split:{run}": split, **{f"grid:{run}:shard{k}": d / GRID_FILE for k, d in enumerate(dirs, 1)}}
     return table, cells, partial, files
-
-
-# ── the entry ────────────────────────────────────────────────────────────────
-
-def check_disjoint_layers(cells: dict[str, list[tuple]]) -> None:
-    """UpstreamError when a layer holds a finished cell in two runs (``cells`` = {run: its finished cells}). A layer with
-    finished settings but no finished cell in one run (a cell cut off when the run stopped) is no conflict: those
-    settings are left out of the look (``in_finished_cells``)."""
-    seen: dict[int, str] = {}
-    for run, cs in cells.items():
-        for L in sorted({int(c[0]) for c in cs}):
-            if L in seen:
-                raise runs.UpstreamError(f"layer {L} is finished in both {seen[L]} and {run}: the runs read as one look must "
-                                         "hold different layers (one effect per layer)")
-            seen[L] = run
-
-
-def in_finished_cells(table: pd.DataFrame, cells: list[tuple]) -> pd.DataFrame:
-    """The rows of one run's settings table that belong to a finished cell of that run, and its baseline: a setting
-    whose cell is not finished has no controls to be judged against and is left out (user, 2026-10-26: "what did not
-    finish is not shown")."""
-    keys = {(int(L), float(a), p) for L, a, p in cells}
-    keep = [sid == BASELINE or (int(L), float(a), p) in keys
-            for sid, L, a, p in zip(table["setting_id"], table["layer"], table["alpha"], table["position"])]
-    return table[keep]
-
-
-def steer_partial(shards: list[tuple[str, list[Path], list[dict]]], metrics, pool_layers: int, n_boot: int, seed: int,
-                  papers: list[dict] | None = None) -> tuple[EntryResult, dict, dict[str, Path]]:
-    """E5 on the checked shard folders of one or several steer runs (``shards`` = per run its plain reference, its
-    folders and their cards, check_shard_cards): the three tables, the ``partial`` record of run.json (per run under ``runs``: the shards read,
-    the settings finished, being written and not started, the finished cells, the papers per group; the totals over the
-    runs at the top, every finished cell with its run) and the files read. UpstreamError when a baseline is not finished
-    in every shard, or a layer holds a finished cell in two runs. Settings outside a finished cell are left out."""
-    tables, cells, partials, files = {}, {}, [], {}
-    for run, dirs, cards in shards:
-        table, finished, partial, read = read_run(run, dirs, cards, metrics, n_boot, seed, papers)
-        tables[partial["run"]], cells[partial["run"]] = in_finished_cells(table, finished), finished
-        partials.append(partial)
-        files.update(read)
-    check_disjoint_layers(cells)
-    settings = ordered(pd.concat(tables.values(), ignore_index=True), metrics, [])   # the runs in order within group and metric
-    totals = {k: sum(p[k] for p in partials) for k in ("n_settings", "n_finished", "n_being_written", "n_not_started", "n_cells", "n_cells_finished")}
-    partial = {"runs": [{k: v for k, v in p.items() if k != "checks"} for p in partials], **totals,
-               "finished_cells": [c for p in partials for c in p["finished_cells"]]}
-    checks = {k: sum(p["checks"][k] for p in partials) for k in ("n_rows_read", "n_repeated", "n_baseline_papers")}
-    out = {entry_file("E5"): cells_table(settings, cells, pool_layers, metrics), entry_file("E5", SETTINGS): settings,
-           entry_file("E5", CONTROLS): controls_table(settings, cells, metrics)}
-    return EntryResult(out, checks=checks), partial, files

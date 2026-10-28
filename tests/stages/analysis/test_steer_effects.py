@@ -50,3 +50,23 @@ def test_the_controls_condition_is_the_per_paper_mean_of_the_cells_controls(tmp_
     assert (c.loc[c["setting_id"] == sid("real", "c1", "mean", 0, 1, 1), "rank_in_cell"] == 1).all()
 
 
+
+
+def test_the_interval_level_comes_from_the_config_and_is_recorded(tmp_dir, monkeypatch):
+    """base.yaml analysis.ci_level sets the level of every E5 interval and run.json records it (review of 2026-10-27,
+    AC-5: the level was a constant in the code): pca at layer 1 (p6 one above the rest) has a narrower 50% interval
+    than its 95% one."""
+    import json
+
+    from elm.stages.analysis import pipeline
+
+    wide = _run(tmp_dir / "wide")
+    assert json.loads((wide / "run.json").read_text())["settings"]["ci_level"] == 0.95
+    own = pipeline.analysis_settings
+    monkeypatch.setattr(pipeline, "analysis_settings", lambda: {**own(), "ci_level": 0.5})
+    narrow = _run(tmp_dir / "narrow")
+    assert json.loads((narrow / "run.json").read_text())["settings"]["ci_level"] == 0.5
+    key = (ALL, "m", sid("real", "c1", "pca", 0, 1, 1))
+    w = load_entry(wide, "E5", SETTINGS).set_index(["group", "metric", "setting_id"]).loc[key]
+    n = load_entry(narrow, "E5", SETTINGS).set_index(["group", "metric", "setting_id"]).loc[key]
+    assert w["ci_low"] <= n["ci_low"] <= n["ci_high"] <= w["ci_high"] and (n["ci_high"] - n["ci_low"]) < (w["ci_high"] - w["ci_low"])

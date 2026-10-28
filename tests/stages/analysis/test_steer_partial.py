@@ -10,7 +10,7 @@ are finished); the mean vector of strength 2 at layer 2 is written in shard 1 on
 has not started. Shard 1 holds a repeated row and a torn last line (the row being written); shard 2 is compressed.
 
 A second toy run (``layers`` 4 and 5, ``complete``: every setting written) stands for the H200 run read together with
-the first: the same papers, its own baseline, other layers."""
+the first: the same papers, its own baseline, other layers (test_steer_runs.py)."""
 
 import gzip
 import json
@@ -221,61 +221,3 @@ def test_the_experiment_files():
 
 
 # ── several steer runs in one look ───────────────────────────────────────────
-
-def test_two_runs_with_other_layers_are_read_as_one_look(tmp_dir):
-    """The first toy run (layers 0-3, cut in the middle) and a second, complete one at layers 4 and 5: every table
-    holds both runs, each against its own baseline; the second run's cells are all finished; the pooled controls of a
-    cell never cross a run (layer 4's pool within 1 is layers 4 and 5, not layer 3 of the other run)."""
-    first = write_steer_run(tmp_dir / "a")
-    second = write_steer_run(tmp_dir / "b", layers=(4, 5), complete=True, run_name="2026-10-19_qwen3-32b_toy_h200")
-    out = pipeline.run_analysis(steer_runs=[{"run": str(first), "shards": 2}, {"run": str(second), "shards": 2}], metrics=["m", "info"],
-                                pool_layers=1, papers=toy_papers(), run_dir=tmp_dir / "out")
-    card = json.loads((out / "run.json").read_text())
-    p = card["partial"]
-    assert [r["run"] for r in p["runs"]] == [str(first.resolve()), str(second.resolve())] and len(card["upstream_runs"]) == 4
-    assert (p["n_settings"], p["n_finished"], p["n_cells"], p["n_cells_finished"]) == (41 + 21, 25 + 21, 8 + 4, 4 + 4)
-    assert p["runs"][1]["n_cells_finished"] == 4 and {c["run"] for c in p["finished_cells"]} == {str(first.resolve()), str(second.resolve())}
-    s = load_entry(out, "E5", SETTINGS)
-    assert set(s["run"]) == {str(first.resolve()), str(second.resolve())} and (s[s["setting_id"] == "baseline"]["run"].value_counts() == 10).all()
-    c = load_entry(out, "E5").set_index(["run", "group", "metric", "setting_id"])
-    l4 = c.loc[(str(second.resolve()), ALL, "m", sid("real", "c1", "mean", 0, 4, 1))]
-    assert l4["effect"] == pytest.approx(0.3) and l4["pooled_layers"] == "4;5" and l4["n_controls_pooled"] == 6
-    assert sorted(set(c.reset_index()["layer"])) == [0, 1, 2, 4, 5]
-    readme = (out / "README.md").read_text()
-    assert "2 steer run(s)" in readme and "## Steer run `" in readme and readme.count("| p1_and_generated | 1 |") == 2
-    assert sorted(f.name for f in (out / "figures").iterdir()) == ["README.md", "layer_curves_info_known.png", "layer_curves_m_known.png",
-                                                                    "layer_curves_m_recalled.png"]
-
-
-def test_a_layer_with_an_unfinished_cell_in_one_run_and_finished_in_the_other_is_read(tmp_dir):
-    """The A100 run of 2026-10-26: layer 36 had 6 settings finished but no finished cell, the H200 run had layer 36
-    complete. Such cut-off settings are no conflict and are left out; the layer comes from the run that finished it.
-    Toy: the first run loses the random direction of seed 2 at layer 1, 1x, so layer 1 keeps finished settings but no
-    finished cell (its 2x cell misses the same control); the second run is complete at layer 1."""
-    cut = sid("random", "none", "none", 2, 1, 1)
-    first = write_steer_run(tmp_dir / "a", rows_of=lambda k, rows: [r for r in rows if r["setting_id"] != cut])
-    second = write_steer_run(tmp_dir / "b", layers=(1,), complete=True, run_name="2026-10-19_qwen3-32b_toy_h200")
-    out = pipeline.run_analysis(steer_runs=[{"run": str(first), "shards": 2}, {"run": str(second), "shards": 2}], metrics=["m"],
-                                pool_layers=0, papers=toy_papers(), run_dir=tmp_dir / "out")
-    s = load_entry(out, "E5", SETTINGS)
-    real = s[s["setting_id"] != "baseline"]
-    assert set(real.loc[real["layer"] == 1, "run"]) == {str(second.resolve())}
-    assert set(real.loc[real["layer"] == 0, "run"]) == {str(first.resolve())}
-
-
-def test_a_layer_finished_in_two_runs_is_refused(tmp_dir):
-    first = write_steer_run(tmp_dir / "a")
-    same = write_steer_run(tmp_dir / "b", layers=(1, 4), complete=True, run_name="2026-10-19_qwen3-32b_toy_h200")
-    with pytest.raises(runs.UpstreamError, match="layer 1 is finished in both"):
-        pipeline.run_analysis(steer_runs=[{"run": str(first), "shards": 2}, {"run": str(same), "shards": 2}], metrics=["m"],
-                              pool_layers=1, papers=toy_papers(), run_dir=tmp_dir / "out")
-    assert not (tmp_dir / "out").exists()
-    third = write_steer_run(tmp_dir / "c", layers=(4,), complete=True, run_name="2026-10-19_qwen3-32b_toy_other")
-    for k in (1, 2):
-        d = third.with_name(f"{third.name}.shard{k}of2")
-        card = json.loads((d / "run.json").read_text())
-        card["model"] = "Other/Model"
-        (d / "run.json").write_text(json.dumps(card))
-    with pytest.raises(runs.UpstreamError, match="different models"):
-        pipeline.run_analysis(steer_runs=[{"run": str(first), "shards": 2}, {"run": str(third), "shards": 2}], metrics=["m"],
-                              pool_layers=1, papers=toy_papers(), run_dir=tmp_dir / "out2")

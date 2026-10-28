@@ -1,15 +1,16 @@
 """The figures of an analysis run, drawn from its own tables (never from an in-memory table, so ``scripts/figures.py
-<run>`` draws the same ones again). An E5 run (e5.csv present): the layer curves (results.LAYER_CURVES: metric m on the
-known papers, info on the known papers, m on the recalled papers), one PNG each (results.layer_curves_name) from
+<run>`` draws the same ones again). An E5 run (e5.csv present): the layer curves (results.LAYER_CURVES: m, hr2 when the
+look measured it, and info on the known papers, m on the recalled papers), one PNG each (results.layer_curves_name) from
 e5_settings.csv: one panel per strength of the runs read, x = every layer in the table in order (categorical ticks: the
 finished layers are not evenly spaced), y = the effect x 100 (extra true authors named per 100 papers of the group; for
-info, per 100 true authors), one line per real aggregation (mean, median, wmean, pca) with its interval as error bars,
-the cell's ``<cell>:controls`` condition as a dashed line with error bars, the cell's single controls (random and
-shuffled) as a grey band from the lowest to the highest effect, a line at 0, one y axis for all panels, the
-no title (the caption or the slide names the runs, the papers and the baseline), each aggregation shifted
-sideways within its layer so every error bar shows. A run with another entry, or none, gets no figure ([]).
-figures/README.md records the commit that drew them (common/plots.stamp). Written by report.write_steer_partial_run
-after the tables."""
+info, per 100 true authors; for hr2, its change x 100), one line per real aggregation (mean, median, wmean, pca) with
+its interval as error bars, each aggregation shifted sideways within its layer so every error bar shows; the cell's
+``<cell>:controls`` condition (the controls' mean) as a dashed line without error bars, the cell's single controls
+(random and shuffled) as a grey band from the lowest to the highest effect; a line at 0, one y axis for all panels, the
+legend under the panels; no title (the caption or the slide names the runs, the papers and the baseline). The canvas
+is drawn at the width it is shown on a slide (SHOWN_WIDTH), so every text keeps its size there (rules/figures.md). A
+run with another entry, or none, gets no figure ([]). figures/README.md records the commit that drew them
+(common/plots.stamp). Written by report.write_steer_partial_run after the tables."""
 
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import pandas as pd
 
 from ...common import plots
 from ..evaluate.results import CONTROLS
-from ..steer.results import BASELINE, CONTROL_KINDS, PLUS
+from ..steer.results import CONTROL_KINDS, PLUS
 from ..vectors.results import REAL
 from .results import LAYER_CURVES, SETTINGS, entry_file, layer_curves_name, load_entry
 
@@ -32,10 +33,12 @@ CONTROL_STYLE = {"color": plots.CONTROL_GREY, "linestyle": "--", "linewidth": 1.
 SCALE = 100
 AXIS_LABELS = {"m": "extra true authors named\nper 100 {group} papers", "info": "extra true authors per 100\ntrue authors (Info x 100), {group} papers",
                "hr2": "change in HR2 x 100,\n{group} papers (lower = better)"}
-FONT = {"title": 15, "label": 14, "tick": 13, "xtick": 10.5, "legend": 11.5}   # shown about 9.6 in wide on a slide (rules/figures.md)
+SHOWN_WIDTH = 9.4               # inches: the width the figure is shown at on a 10 in slide; the canvas is drawn at that size
+FONT = {"title": 12, "label": 11, "tick": 11, "legend": 11}   # so every text is >= 11 pt where it is shown (rules/figures.md)
 AGG_OFFSET = 0.13               # the aggregations of a layer are drawn this far apart (in layers), so every error bar shows
 PANEL_COLUMNS = 3
-PANEL_WIDTH, PANEL_HEIGHT = 5.0, 3.4
+PANEL_WIDTH, PANEL_HEIGHT = SHOWN_WIDTH / PANEL_COLUMNS, 1.95
+LEGEND_HEIGHT = 0.35             # inches under the panels for the legend
 
 
 def _rows(settings: pd.DataFrame, group: str, metric: str) -> pd.DataFrame:
@@ -65,8 +68,8 @@ def plot_layer_curves(settings: pd.DataFrame, metric: str, group: str, path: str
     x_of = {L: i for i, L in enumerate(layers)}
     n_cols = min(PANEL_COLUMNS, len(strengths))
     n_rows = math.ceil(len(strengths) / n_cols)
-    fig = plots.figure(PANEL_WIDTH * n_cols, PANEL_HEIGHT * n_rows)
-    axes = fig.subplots(n_rows, n_cols, sharey=True, squeeze=False)
+    fig = plots.figure(PANEL_WIDTH * PANEL_COLUMNS, PANEL_HEIGHT * n_rows + LEGEND_HEIGHT)
+    axes = fig.subplots(n_rows, n_cols, sharey=True, sharex=True, squeeze=False)
     xs = np.arange(len(layers))
     for ax, strength in zip(axes.flat, strengths):
         part = rows[rows["strength"] == strength]
@@ -86,7 +89,7 @@ def plot_layer_curves(settings: pd.DataFrame, metric: str, group: str, path: str
                 x = [x_of[int(L)] + (k - (len(aggs) - 1) / 2) * AGG_OFFSET for L in r["layer"]]   # side by side within a layer
                 _errorbar(ax, x, r, agg, color=color, marker=marker)
         ax.axhline(0, color="black", linewidth=0.8)
-        ax.set_xticks(xs, [str(L) for L in layers], fontsize=FONT["xtick"])
+        ax.set_xticks(xs, [str(L) for L in layers], fontsize=FONT["tick"], rotation=90)
         ax.tick_params(axis="y", labelsize=FONT["tick"])
         ax.set_title(f"strength {strength:g}x natural norm", fontsize=FONT["title"])
         ax.grid(axis="y", alpha=0.3)
@@ -95,10 +98,13 @@ def plot_layer_curves(settings: pd.DataFrame, metric: str, group: str, path: str
         ax.set_visible(False)
     for ax in axes[-1]:
         ax.set_xlabel("layer", fontsize=FONT["label"])
-    for row in axes:
-        row[0].set_ylabel(AXIS_LABELS.get(metric, f"effect on {metric} x {SCALE}, {{group}} papers").format(group=group), fontsize=FONT["label"])
-    axes[0][0].legend(ncol=2, fontsize=FONT["legend"], frameon=False, loc="lower left")
-    fig.tight_layout()
+    for ax in axes[:-1].flat:
+        ax.tick_params(axis="x", labelbottom=False)     # the layers are named once, under the last row
+    fig.supylabel(AXIS_LABELS.get(metric, f"effect on {metric} x {SCALE}, {{group}} papers").format(group=group), fontsize=FONT["label"])
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=FONT["legend"], frameon=False,
+               handlelength=1.5, columnspacing=1.0)    # under the panels: it covers no data
+    fig.tight_layout(rect=(0, LEGEND_HEIGHT / (PANEL_HEIGHT * n_rows + LEGEND_HEIGHT), 1, 1), h_pad=0.4, w_pad=0.3)
     plots.save(fig, path)
     return True
 

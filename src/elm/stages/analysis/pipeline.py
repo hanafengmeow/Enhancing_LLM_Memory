@@ -14,7 +14,7 @@ E5 (steer_partial.py) is a run of its own: ``steer_runs`` (a list of ``{run, sha
 ``grid.shards``, the form before 2026-10-22) names the shard folders of each steer run still being written, and the run
 reads only them (no filter run); its refusals: a shard that has not started, is not shard K of N of an answers-mode steer
 run, or has other settings or another grid.json than shard 1; a split other than the run's; a baseline not finished in
-every shard; a layer finished in two runs; runs of two models. Its intervals take base.yaml analysis.n_bootstrap and bootstrap_seed.
+every shard; runs that do not agree or read the test part (steer_runs.py). Intervals: base.yaml analysis (n_bootstrap, bootstrap_seed, ci_level).
 
 E6 (recall_states/) is a run of its own too, and the one entry that loads the model: the filter run's open answers of
 the papers of ``split`` / ``papers`` (parts, groups, limit) that are mixed (a true author and a made-up name), teacher-forced,
@@ -36,6 +36,7 @@ from ..prepare.results import papers_file
 from ..vectors.results import STATES_FILE
 from . import mc, open_answers, steer_partial, vector_states
 from .inputs import COMPARE, MC, NOISE, OPEN, Inputs, SkipEntry, score_compare, score_open
+from .steer_runs import look, open_runs
 from .recall_states.run import OPTION_KEYS as RECALL_OPTIONS, run_recall_states
 from .report import write_run, write_steer_partial_run
 from .results import ENTRIES, FILTER_ENTRIES, MODEL_ENTRIES, STAGE, STEER_ENTRIES
@@ -44,7 +45,7 @@ TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "vectors
 GRID_KEYS = ("entries", "allow_partial", "shards", "metrics", "pool_layers", *RECALL_OPTIONS)
 PAPERS_KEYS = ("parts", "groups", "limit")                 # E6's papers section: which papers of the split
 STEER_OPTIONS = ("shards", "metrics", "pool_layers")      # E5's settings (grid.<key>): only with a steer run
-SETTING_KEYS = ("n_examples", "top_names", "team_sizes", "n_bootstrap", "bootstrap_seed")   # base.yaml -> analysis (E4 and E5 read the last two)
+SETTING_KEYS = ("n_examples", "top_names", "team_sizes", "n_bootstrap", "bootstrap_seed", "ci_level")   # base.yaml -> analysis (E4 and E5 read the last three)
 ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS, **vector_states.ENTRY_FUNCTIONS}
 
 
@@ -193,20 +194,19 @@ def load_inputs(filter_dir: Path, compare_dir: Path | None, compare_problem: str
 
 def run_steer_partial(steer_runs: list[dict], metrics, pool_layers, entries=None, tag: str | None = None,
                       run_dir: str | Path | None = None, experiment: str | Path | None = None, papers: list[dict] | None = None) -> Path:
-    """E5 on the shard folders of ``steer_runs`` (``[{run: steer/<date>_<model>_<tag>, shards: N}, ...]``), every check before
-    a row is read; the intervals' resamples and seed from base.yaml ``analysis``; written to data/runs/analysis/<date>_<model>_<tag>/
-    (``run_dir``: another folder; tag default steer-partial), its figures from the written tables (report.write_steer_partial_run)."""
+    """E5 on the shard folders of ``steer_runs`` (``[{run, shards}, ...]``), every check before a row is read, the intervals as base.yaml
+    ``analysis`` sets them; into data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another; tag default steer-partial), with its figures."""
     if entries is not None and check_entries(entries) != list(STEER_ENTRIES):
         raise ConfigError(f"a steer run is read by {', '.join(STEER_ENTRIES)} alone, a run of its own; asked {list(entries)}")
     items = steer_partial.check_steer_runs(steer_runs)
     metrics, pool_layers = steer_partial.check_options(metrics, pool_layers)
     cfg = analysis_settings()
-    shards, model = steer_partial.open_runs(items)
+    shards, model = open_runs(items)
     settings = {"step": STAGE, "steer_runs": items, "entries": list(STEER_ENTRIES), "metrics": metrics, "pool_layers": pool_layers,
-                "n_bootstrap": int(cfg["n_bootstrap"]), "bootstrap_seed": int(cfg["bootstrap_seed"])}
+                "n_bootstrap": int(cfg["n_bootstrap"]), "bootstrap_seed": int(cfg["bootstrap_seed"]), "ci_level": float(cfg["ci_level"])}
     out = Path(run_dir) if run_dir else runs_dir(STAGE) / runs.run_id(model, tag or "steer-partial")
     runs.check_not_finished(out)                # refused before the rows are read; the folder is made after (no empty one left)
-    result, partial, files = steer_partial.steer_partial(shards, metrics, pool_layers, settings["n_bootstrap"], settings["bootstrap_seed"], papers)
+    result, partial, files = look(shards, metrics, pool_layers, settings, papers)
     out.mkdir(parents=True, exist_ok=True)
     runs.check_settings(out, settings)
     write_steer_partial_run(out, result, settings, model=model, upstream_runs=[runs.run_ref(d) for _, dirs, _ in shards for d in dirs],

@@ -42,3 +42,12 @@ def test_a_run_without_e5_or_without_the_intervals(tmp_dir):
     pd.DataFrame(columns=["group", "metric", "setting_id", "effect"]).to_csv(old / entry_file("E5", SETTINGS), index=False)
     with pytest.raises(ValueError, match="lacks \\['run', 'ci_low', 'ci_high'\\]"):
         figures.write_figures(old)
+
+
+def test_the_layer_curves_are_readable_where_they_are_shown():
+    """rules/figures.md: every text >= 11 pt at the size the figure is shown. The canvas is drawn at SHOWN_WIDTH, the
+    width it takes on a 10 in slide, so a font's size on the slide is its size in the figure (review of 2026-10-27,
+    AC-6a: the 15 in canvas shown 9.6 in wide made the ticks 6.7-8.3 pt)."""
+    canvas = figures.PANEL_WIDTH * figures.PANEL_COLUMNS
+    assert canvas == pytest.approx(figures.SHOWN_WIDTH)
+    assert min(figures.FONT.values()) * figures.SHOWN_WIDTH / canvas >= 11

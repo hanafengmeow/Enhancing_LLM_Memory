@@ -26,7 +26,7 @@ entry of the plan, not here.
 | D3 | `d3.csv` | team vs team_b on the sampled papers: pass agreement and Cohen's kappa. | mc.py |
 | D4 | `d4.csv` | The known group (R0 or R1 and a pass) per bin, also under the tightened rule. | mc.py |
 | E4 | `e4.csv` | Per vectors run, vector, layer: the share of tune papers whose stored contrast lies along the vector, for known papers, unknown papers that chose the same false team in >= 3 orders, and the other unknown papers ("true" or "what the model picks"?). | vector_states.py |
-| E5 | `e5.csv`, `e5_settings.csv`, `e5_controls.csv`, `figures/layer_curves_<metric>_<group>.png` | A partial look at one or several steer runs still being written (a run of its own, below): per setting of a finished cell (a setting whose cell is not finished in every shard has no controls and is left out; user, 2026-10-26) the paired effect against the run's own baseline (all papers and per group) with its bootstrap interval over the papers; per finished cell the condition `<cell>:controls` (the controls' mean per paper, with its interval); per real vector of a finished cell its rank among the cell's own controls and among the controls of the same strength pooled over the finished layers of the same run within `pool_layers`; per finished cell the controls' effects (do they change with the layer?); the effect by layer drawn, one panel per strength (M, Info, HR2 when measured, on the known papers; M on the recalled papers). Several runs: a layer may hold a finished cell in one run only (`check_disjoint_layers`). | steer_partial.py (reads the shards), steer_effects.py (the per-paper effects: intervals, the controls condition), steer_tables.py (the tables), figures.py |
+| E5 | `e5.csv`, `e5_settings.csv`, `e5_controls.csv`, `figures/layer_curves_<metric>_<group>.png` | A partial look at one or several steer runs still being written (a run of its own, below): per setting of a finished cell (a setting whose cell is not finished in every shard has no controls and is left out; user, 2026-10-26) the paired effect against the run's own baseline (all papers and per group) with its bootstrap interval over the papers; per finished cell the condition `<cell>:controls` (the controls' mean per paper, with its interval); per real vector of a finished cell its rank among the cell's own controls and among the controls of the same strength pooled over the finished layers of the same run within `pool_layers`; per finished cell the controls' effects (do they change with the layer?); the effect by layer drawn, one panel per strength (M, Info, HR2 when measured, on the known papers; M on the recalled papers). Several runs: they must agree on model, split, papers, vectors runs and strengths, a layer may hold a finished cell in one run only, and a run of the test part is refused. | steer_partial.py (reads the shards of a run), steer_runs.py (opens and checks the runs, one look over several), steer_effects.py (the per-paper effects: intervals, the controls condition), steer_tables.py (the tables), figures.py |
 | E6 | `e6.csv`, `e6_names.csv`, `e6_auc.csv`, `e6_heads.csv`, `e6_baselines.csv`, `e6_maxima.csv`, `e6_hidden.pt`, `e6_readouts.pt` | Recall states (a GPU run of its own, below): in the model's own mixed answers (a true author named and a made-up name), per name and at three positions (the token before the name, its first and its last token) every layer's hidden state, every head's attention onto the title and the logit lens of the name's first token; then the AUC of true vs made-up names per layer under cross-validation grouped by paper, for every name and for the names at list position 2 or later, against three baselines and the shuffled-label null of every maximum. | recall_states/ (names.py, labels.py, measure.py, probe.py, tables.py, run.py, report.py) |
 
 `inputs.py` loads every input once (and records what is missing), `pipeline.py` checks the runs and calls the
@@ -36,8 +36,9 @@ entries, `report.py` writes the files.
 `steer/<date>_<model>_<tag>` and its N shard folders `<run id>.shard<K>of<N>/`; or one run as `steer_run` with
 `grid.shards`, the form before 2026-10-22, still read), names steer runs in answers mode that are still being written
 (common/shards.py). Several runs are read as one look (user, 2026-10-22: the A100 run and the H200 run of the same
-vectors), each against its own baseline, every row of every table naming its `run`; a layer finished in two runs is
-refused (one effect per layer), and so are runs of two models; the pooled controls of a cell never cross a run. Each
+vectors), each against its own baseline, every row of every table naming its `run`; a layer holding a finished cell in
+two runs is refused (one effect per layer), and so are runs that differ in model, split, papers, vectors runs or
+strengths (steer_runs.py); the pooled controls of a cell never cross a run. Each
 shard runs every setting on its share of the papers, the settings cell by cell (a cell
 = layer x strength x position: its real vectors, then its controls; the baseline first). A setting is **finished** when
 every shard holds a row for every paper of its share (the papers the steer run chose: its split, parts, groups and limit
@@ -48,11 +49,13 @@ paper; a (paper, setting) written twice counts once; a NaN value leaves that pap
 (`own_controls`, `rank_among_controls`). Every effect carries its 95% percentile bootstrap interval over the papers
 (`ci_low`, `ci_high`: the per-paper effects of the finished settings are kept in memory, steer_effects.py, and resampled
 with replacement by `evaluate/stats.bootstrap_ci`, the one bootstrap of the project, with no author blocks: the 566 known
-tune papers of split v3 fall in 564 blocks, so papers are the unit; base.yaml `analysis.n_bootstrap` resamples, seed
-`analysis.bootstrap_seed`), and every finished cell gets the condition `<cell>:controls` (e.g. `L24-a0.08-p1gen:controls`,
-kind `controls`): per paper the mean over the cell's controls (random directions and label-shuffled vectors) of their
+tune papers of split v3 fall in 564 blocks, so papers are the unit, and a look at a run of the test part is refused,
+steer_runs.py; base.yaml `analysis.n_bootstrap` resamples, seed `analysis.bootstrap_seed`, level `analysis.ci_level`), and every finished cell gets the condition `<cell>:controls` (e.g. `L24-a0.08-p1gen:controls`,
+kind `controls`): per paper the mean over the cell's controls (random directions and label-shuffled vectors; a cell whose
+shuffled vectors come from two methods is refused) of their
 value (`evaluate/results.controls_mean`, the rule of the evaluate stage's `<setting id>:controls`), its effect against
-the baseline and its interval, so the controls' curve carries error bars too. Worked example: at strength x1, layers 31-35 finished: the mean vector of
+the baseline and its interval (the figures draw it as a dashed line without error bars, next to the band of the single
+controls). Worked example: at strength x1, layers 31-35 finished: the mean vector of
 layer 33 is ranked among the 5 controls of its cell (`rank_in_cell` 0: none reaches it, `p_cell` 1/6) and among the
 25 controls of layers 31-35 (`rank_pooled` 1, `p_pooled` 2/26); with only layer 32 finished near it (the run goes
 0, 32, 16, 48, 8, ... and fills in the neighbours late), its pooled controls are its cell's 5. A partial look, no
@@ -145,10 +148,10 @@ by the same panel (no finish reason: the old runs stored none), so A2 compares a
 | The compare run (A2), by run id: its `open_results.jsonl` | `stages/filter/results.load_open_answers`; checked by `common/upstream.check_upstream` (complete, the same model), and its papers file |
 | Vectors runs (E4), by run id: `states_tune.pt` and `vectors_*.pt` | `stages/vectors/results.py` (`load_states`, `load_vectors`); checked by `common/upstream.check_upstream` (complete) and the filter run's model; `states_tune.pt` is not in git (about 1 GB): E4 runs where the clone holds it (the cluster, as a CPU job) |
 | `data/prepared/papers_9108.csv` | `authorship/papers.load_candidate_papers` (title, citation bin, field, true authors) |
-| `config/base.yaml` -> `analysis` | `n_examples`, `top_names`, `team_sizes`, `n_bootstrap`, `bootstrap_seed` (every key required, no other); the label thresholds come from `label` through the label stage |
+| `config/base.yaml` -> `analysis` | `n_examples`, `top_names`, `team_sizes`, `n_bootstrap`, `bootstrap_seed`, `ci_level` (every key required, no other); the label thresholds come from `label` through the label stage |
 | E5: the N shard folders of each steer run, by its plain run id: `run.json`, `grid.json`, `answers.jsonl` (or `.gz` once a shard is complete) | `stages/steer/results.py` (`load_grid`, `iter_rows`: a torn last line, the one being written, is left out); checked: every shard exists, is shard K of N (`common/shards.shard_of_card`) of a steer run in answers mode, has the settings of shard 1 but the shard and the same grid.json (`common/shard_merge.check_identical`); its rows are only of papers of its share; the baseline is finished in every shard |
 | E5: each steer run's split (`data/splits/<name>/split.csv`) | `stages/split/results.py` (`load_split`, `papers_of`); refused unless its sha256 is the run's `split_sha256` |
-| E5: `config/base.yaml` -> `analysis` | `n_bootstrap`, `bootstrap_seed` (the intervals; every key of the block required, no other) |
+| E5: `config/base.yaml` -> `analysis` | `n_bootstrap`, `bootstrap_seed`, `ci_level` (the intervals; every key of the block required, no other) |
 | E6: the filter run (`open_results.jsonl`), the split named by `split` (`stages/split/results.require_split`, `papers_of` with `papers.parts` and `papers.groups`), the split's label run (its `card.json`), the papers file | the filter run checked as above (complete, measure, today's papers file); the split's label run must name the filter run among its `upstream_runs` (or `settings.filter_run`): the groups were labelled from the answers read; the model is the filter run's (`run.json` `model`), loaded with `llm/loading.load_model`, and its identity (`model_identity`: weights revision, chat template) must be the one the filter run recorded (the keys compared are printed; none compared is printed too); the filter row's `n_tokens` is compared with the re-tokenised answer's count (`retokenised`); `--states-run`: a complete E6 run of the same model, filter run, split, parts, groups and limit |
 
 ## Writes
@@ -163,14 +166,15 @@ by the same panel (no finish reason: the old runs stored none), so A2 compares a
 | `run.json` | Settings (the runs, the entries, `allow_partial`, base.yaml `analysis`, the papers file's sha256), `upstream_runs`, `inputs` (every file read with its sha256), `entries_done`, `skipped`, `missing_inputs`, `partial` (null, or the filter run's status and the papers read), `checks` (`open_answers`: the rows read, those of no paper in the papers file, `n_rescore_mismatch`, the same three for the noise rows under `noise`; then each entry's counts). |
 
 An E5 run writes `e5.csv`, `e5_settings.csv`, `e5_controls.csv`, its figures (`figures/layer_curves_<metric>_<group>.png`
-for metric `m` and `info` on the known papers and `m` on the recalled papers, drawn by `figures.py` from the written
-`e5_settings.csv`: one panel per strength, x = every layer in the table in order, y = the effect x 100 with the
-interval as error bars, one line per real aggregation, the `<cell>:controls` condition dashed, a line at 0; a group
+for metric `m`, `hr2` (when the look measured it) and `info` on the known papers and `m` on the recalled papers, drawn
+by `figures.py` from the written `e5_settings.csv`: one panel per strength, x = every layer in the table in order, y =
+the effect x 100 with the interval as error bars, one line per real aggregation shifted sideways within its layer, the
+`<cell>:controls` condition dashed without error bars, the single controls as a grey band, a line at 0; a group
 without a real vector gets no figure; `figures/README.md` names the commit that drew them, common/plots.stamp;
 `scripts/figures.py <run>` draws them again), a short `README.md` (per steer run the shards read, the papers per group
 and the finished cells per position and strength; that it is a partial look with no conclusion, how many controls
 were pooled, the intervals, the figures, every column) and `run.json`: settings `steer_runs` (`[{run, shards}, ...]`,
-the plain ids), `entries` [E5], `metrics`, `pool_layers`, `n_bootstrap`, `bootstrap_seed`; `upstream_runs` = every
+the plain ids), `entries` [E5], `metrics`, `pool_layers`, `n_bootstrap`, `bootstrap_seed`, `ci_level`; `upstream_runs` = every
 shard folder; `inputs` = each run's split (`split:<run>`) and each shard's grid.json (`grid:<run>:shard<K>`) with their
 sha256 (the growing answers files have no fixed sha256: their rows read are in `partial`); `partial` = the totals over
 the runs `n_settings` (the baselines included), `n_finished`, `n_being_written` (rows in some shard, not finished),
@@ -255,12 +259,12 @@ the groups are the label stage's (`stages/label/README.md`).
 | `layer` | e4.csv | The layer of the state and of the vector (0-based). |
 | `subset` | e4.csv | `known` (known tune papers), `unknown_same_false_team` (unknown tune papers whose multiple choice chose the same false team in at least 3 orders: the label stage's `mc_team_consistent_wrong`), `unknown_other` (the other unknown tune papers); the groups are the split's, as states_tune.pt stores them. A run before 2026-10-18 wrote `target`, `control_same_false_team`, `control_other`; `results.load_entry` reads them as today's. |
 | `separation` | e4.csv | Share of the subset's papers whose contrast (pos - neg: the state at the answer letter when it names the true list, minus when it names a false list, averaged over the three false lists) has a positive dot product with the vector; 0.5 = chance. |
-| `ci_low`, `ci_high` | e4.csv | 95% percentile interval of `separation` over base.yaml `analysis.n_bootstrap` resamples of the subset's papers (seed `analysis.bootstrap_seed`). |
+| `ci_low`, `ci_high` | e4.csv | `analysis.ci_level` (95%) percentile interval of `separation` over base.yaml `analysis.n_bootstrap` resamples of the subset's papers (seed `analysis.bootstrap_seed`). |
 | `run` | e5.csv, e5_settings.csv, e5_controls.csv | The steer run the row is from (its plain reference, `steer/<date>_<model>_<tag>`): every effect is against that run's own baseline; a look may read several runs (the A100 and the H200 run), each holding other layers. |
-| `ci_low`, `ci_high` | e5.csv, e5_settings.csv | 95% percentile bootstrap interval of `effect` over base.yaml `analysis.n_bootstrap` resamples of the papers of the group with replacement (seed `analysis.bootstrap_seed`; papers are the unit, not author blocks: the 566 known tune papers of split v3 fall in 564 blocks); [0, 0] for the baseline. |
+| `ci_low`, `ci_high` | e5.csv, e5_settings.csv | `analysis.ci_level` (95%) percentile bootstrap interval of `effect` over base.yaml `analysis.n_bootstrap` resamples of the papers of the group with replacement (seed `analysis.bootstrap_seed`; papers are the unit, not author blocks: the 566 known tune papers of split v3 fall in 564 blocks); [0, 0] for the baseline. |
 | `mean_projection` | e4.csv | Mean dot product of the subset's contrasts with the vector (unit length). |
 | `group` | e5.csv, e5_settings.csv, e5_controls.csv | The papers of the row: `all` (every paper the steer run answers), or one paper group of the steer run's split (`known`, `notsure`, `recalled`, `unknown`). |
-| `metric` | e5.csv, e5_settings.csv, e5_controls.csv | The panel's measure of an answer that the row's numbers are about (experiment `grid.metrics`; shared metrics README): `info` (share of the true authors named), `m` (true authors named), `h` (made-up names), `n_names` (names written). |
+| `metric` | e5.csv, e5_settings.csv, e5_controls.csv | The panel's measure of an answer that the row's numbers are about (experiment `grid.metrics`; shared metrics README): `info` (share of the true authors named), `m` (true authors named), `hr2` ((made-up + missed) / all names, the prior work's measure), `h` (made-up names), `n_names` (names written). |
 | `setting_id` | e5.csv, e5_settings.csv | The steer setting (its grid.json), e.g. `real-c1-mean-L32-a0.06-p1gen-plus`; `baseline` = no push; in e5_settings.csv also `<cell>:controls` for every finished cell (`L24-a0.08-p1gen:controls`, the cell named as the steer stage names it): per paper the mean over the cell's controls (random directions and label-shuffled vectors; `evaluate/results.controls_mean`), a condition of its own with its mean, effect and interval, never a control of the ranks. |
 | `kind` | e5_settings.csv | What the setting pushes: `real` (a vector built from the labels), `random` (a random direction of the same norm, a control), `shuffled` (the vector built from shuffled labels, a control), `baseline` (no push), `controls` (the `<cell>:controls` condition). |
 | `method`, `aggregation` | e5.csv, e5_settings.csv | The vector's method (`c1`) and how the per-paper differences were averaged (`mean`, `wmean`, `median`, `pca`); `none` for a random direction, the baseline and a `<cell>:controls` condition. |

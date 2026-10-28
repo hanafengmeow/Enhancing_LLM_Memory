@@ -43,8 +43,8 @@ def test_subsets_read_the_stored_flag_as_text_or_bool():
 
 def test_bootstrap_interval_of_a_constant_share_is_that_share():
     rng = np.random.default_rng(0)
-    assert vector_states.bootstrap_interval(np.array([True] * 5), 100, rng) == (1.0, 1.0)
-    low, high = vector_states.bootstrap_interval(np.array([], dtype=bool), 100, rng)
+    assert vector_states.bootstrap_interval(np.array([True] * 5), 100, rng, 0.95) == (1.0, 1.0)
+    low, high = vector_states.bootstrap_interval(np.array([], dtype=bool), 100, rng, 0.95)
     assert np.isnan(low) and np.isnan(high)
 
 
@@ -58,7 +58,7 @@ def test_bootstrap_interval_is_the_one_drawn_before_the_shared_helper():
         old, new = np.random.default_rng(n), np.random.default_rng(n)
         shares = positive[old.integers(0, n, size=(2000, n))].mean(axis=1)
         expected = (float(np.percentile(shares, 2.5)), float(np.percentile(shares, 97.5)))
-        assert vector_states.bootstrap_interval(positive, 2000, new) == expected
+        assert vector_states.bootstrap_interval(positive, 2000, new, 0.95) == expected
         assert old.integers(0, 10**9) == new.integers(0, 10**9)
 
 
