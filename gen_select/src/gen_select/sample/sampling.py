@@ -23,13 +23,13 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from shared_core.llm.batching import pad_rows, pad_token_id, token_ids
 from shared_core.llm.generation import Generated, decode_rows, stop_token_ids
 from transformers import LogitsProcessor, LogitsProcessorList
 
 TOP_P_OFF, TOP_K_OFF = 1.0, 0          # the values with which transformers adds no top-p / top-k cut
-LOGP_DIGITS = 7                        # significant digits a log p is written with: float32's precision, nothing lost
 SEED_BITS = 63                         # torch.manual_seed takes a non-negative 64-bit integer
 SEED_RULE = ("torch.manual_seed(int.from_bytes(sha256('<seed>:<paper_id>:<sample_index>' of the batch's first row)[:8]) "
              ">> 1) right before each batch's generate; batches of batch_size rows in paper order, each paper's "
@@ -123,6 +123,6 @@ def generate_sampled(model, tokenizer, prompts: list[str], *, seed: int, max_new
 
 
 def _short(x: float) -> float:
-    """A float32 log p written with LOGP_DIGITS significant digits (its own precision): the full double repr of a
-    float32 adds about 10 meaningless digits per token, which made the sampled file about 50% larger (estimate)."""
-    return float(f"{x:.{LOGP_DIGITS}g}")
+    """A float32 log p in its shortest form that reads back as the same float32 (numpy's unique repr): nothing is lost,
+    and the about 10 extra digits a float32 gets as a Python float are not written."""
+    return float(np.format_float_positional(np.float32(x), unique=True))
