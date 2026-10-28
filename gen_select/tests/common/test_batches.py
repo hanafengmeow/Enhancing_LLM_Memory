@@ -43,11 +43,12 @@ def test_a_row_of_another_paper_in_a_planned_batch_stops_the_run(tmp_path):
         batches.append_batches(file, planned, lambda it: (it[0]["paper_id"], it[1]), lambda b, batch: [], "test", COLUMNS)
 
 
-def test_a_row_without_the_steps_columns_is_never_written(tmp_path):
+@pytest.mark.parametrize("row", [{"paper_id": "x", "sample_index": 0, "batch_index": 0, "texts": ["a"]},   # "text" renamed
+                                 {"paper_id": "x", "sample_index": 0, "batch_index": 0, "text": "a", "seed": 1}])  # extra
+def test_a_row_without_exactly_the_steps_columns_is_never_written(tmp_path, row):
     planned = batches.plan_batches([({"paper_id": "x"}, 0)], 1)
     file = tmp_path / "samples.jsonl"
-    with pytest.raises(RowSchemaError):                   # "text" missing, as a converter that renamed it would write
-        batches.append_batches(file, planned, lambda it: (it[0]["paper_id"], it[1]),
-                               lambda b, batch: [{"paper_id": "x", "sample_index": 0, "batch_index": 0, "texts": ["a"]}],
-                               "test", COLUMNS)
+    with pytest.raises(RowSchemaError):
+        batches.append_batches(file, planned, lambda it: (it[0]["paper_id"], it[1]), lambda b, batch: [row], "test",
+                               COLUMNS)
     assert file.read_text(encoding="utf-8") == ""

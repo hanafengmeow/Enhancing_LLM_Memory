@@ -11,6 +11,7 @@ from gen_select.group.results import iter_groups
 from gen_select.sample.results import SAMPLES_FILE
 from shared_core.common.config import ConfigError, runs_dir
 from shared_core.common.files import compress_jsonl, sha256_file
+from gen_select.common.rows import RowSchemaError
 from shared_core.common.runs import RunConfigError, UpstreamError, write_run_card
 
 TEXTS = ["Gary T. Horowitz; Veronika E. Hubeny", "G. Horowitz; V. Hubeny", "Gabor Kunstatter; James Louko"]
@@ -61,3 +62,10 @@ def test_a_wrong_group_experiment_or_upstream_is_refused(tmp_path, case, change,
         pipeline.run_group(_exp(tmp_path, sample_run=ref, tag=f"bad-{case}", **change))
     if case == "nologp":                                  # refused before the run folder is made, not at the first paper
         assert not list(runs_dir("group").glob("*_bad-nologp"))
+
+
+def test_a_group_line_with_an_extra_field_is_never_written(tmp_path, monkeypatch):
+    line = pipeline.group_line
+    monkeypatch.setattr(pipeline, "group_line", lambda *a: {**line(*a), "votes": 1})
+    with pytest.raises(RowSchemaError):
+        pipeline.run_group(_exp(tmp_path, sample_run=_sample_run("extra"), tag="extra"))

@@ -45,3 +45,15 @@ def test_a_row_with_a_field_missing_is_refused_one_with_an_extra_field_is_read(s
     (d / out_name).write_text(json.dumps(row) + "\n", encoding="utf-8")
     write_run_card(d, status="complete")
     assert read(f"{step}/extra-field") == [row]
+
+
+def test_a_group_line_read_with_extra_fields_in_its_lists_and_people_is_read():
+    from gen_select.group.results import LIST_FIELDS, PERSON_FIELDS
+    d = runs_dir("group") / "nested-extra"
+    d.mkdir(parents=True)
+    line = {**{key: [] for key in GROUP_FIELDS}, "paper_id": "x",
+            "lists": [{**{key: 0 for key in LIST_FIELDS}, "votes": 1}],
+            "people": [{**{key: 0 for key in PERSON_FIELDS}, "alias": "y"}]}
+    (d / GROUPS_FILE).write_text(json.dumps(line) + "\n", encoding="utf-8")
+    write_run_card(d, status="complete")
+    assert list(iter_groups("group/nested-extra")) == [line]
