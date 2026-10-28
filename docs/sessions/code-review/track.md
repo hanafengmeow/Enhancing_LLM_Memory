@@ -23,11 +23,11 @@ Priorities as defined in .claude/skills/review-change/SKILL.md (no P0 found); id
 | PE-1 | P2 | steer/pipeline.py:120-121: a test run with any limit is never counted | cea8cc7 (pre-existing) | caa-next | sent 2026-10-27, open |
 | AC-2 | P2 | evaluate/figures.py:66-74: figure names lack the run; two runs sharing a setting id overwrite each other | 76ff3a8 | caa-next | sent 2026-10-27, open |
 | SE-3 | P2 | evaluate/figures.py:36-38: the controls curve is orange, not grey | 614ab3a | caa-next | sent 2026-10-27, open |
-| AC-3 | P2 | analysis/steer_partial.py:104-116: a multi-run look checks only the model | 76ff3a8 | results-present | sent 2026-10-27, open |
-| AC-5 | P2 | analysis/steer_effects.py:31: LEVEL 0.95 hard-coded | 76ff3a8 | results-present | sent 2026-10-27, open |
-| AC-6a | P2 | analysis/figures.py:35-38: fonts under 11 pt at the shown size | 8d61d45 | results-present | sent 2026-10-27, open |
+| AC-3 | P2 | analysis/steer_partial.py:104-116: a multi-run look checks only the model | 76ff3a8 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
+| AC-5 | P2 | analysis/steer_effects.py:31: LEVEL 0.95 hard-coded | 76ff3a8 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
+| AC-6a | P2 | analysis/figures.py:35-38: fonts under 11 pt at the shown size | 8d61d45 | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 | SE-1, PE-2, PE-5, SE-4, SE-6, AC-11, AC-6b, DOC-1 | P3 | 8 minor findings (the review's report) | various | caa-next | sent 2026-10-27, open |
-| CL-4/AC-9, AC-7, AC-8, AC-10, CL-2, CL-3, CL-5, CL-6, AC-4 | P3 | 9 minor findings (the review's report) | various | results-present | sent 2026-10-27, open |
+| CL-4/AC-9, AC-7, AC-8, AC-10, CL-2, CL-3, CL-5, CL-6, AC-4 | P3 | 9 minor findings (the review's report) | various | results-present | fixed in 974c10c (range 21c7f52..936d68e), re-verified 2026-10-27 |
 
 Pre-existing, noticed, not validated:
 - common/files.py:193 save_tensor_atomic does not refuse non-finite values, although code.md says "a saver refuses
@@ -40,5 +40,22 @@ Not done in this review:
 - the live cluster environment (no access);
 - byte-for-byte rebuilds of the finished runs.
 
+## Re-verification of 21c7f52..936d68e (2026-10-27)
+- results-present's 12 findings (AC-3, AC-5, AC-6a and the 9 P3) are all fixed in 974c10c.
+- 936d68e only redraws look 13's figures; a redraw at 936d68e is byte-identical.
+- Look 13's two steer runs agree on the 7 compared keys.
+- Full pytest at 936d68e in a clean worktree: 1,050 passed, 1 skipped (coauthors.jsonl is not unpacked in a
+  worktree), 0 failed; no architecture warning.
+- New P3 findings, sent to results-present, open:
+  - R1: the BIG_FOLDERS_ALLOWED counts are stale for src/elm/stages/analysis (14 files) and tests/stages/analysis (13);
+  - R2: the AC-3 test covers 4 of the 7 keys;
+  - R3: the AC-8 test is refused by another check;
+  - R4: vector_states.quantiles has no test that can fail;
+  - R5: the font test checks constants only;
+  - R6: plots.stamp labels every git warning as uncommitted changes;
+  - R7: the analysis README's hr2 row is ambiguous; line 49 says "95%".
+
 ## Now
-- Waiting for the fix ranges from caa-next and results-present, then re-verify.
+- Waiting for caa-next's fix range (PE-3, AC-1, CL-1, PE-1, AC-2, SE-3 and its P3s) and results-present's range for
+  R1-R7, then re-verify.
+- mutmut still waits for the user.
