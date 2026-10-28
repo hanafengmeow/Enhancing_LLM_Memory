@@ -6,11 +6,12 @@ lives in the home folder; every job writes its run folders there and runs its co
                            the $ELM_JOB_RUNS file that runs.write_run_card fills) on top of what the clone holds now (a sync may have
                            pulled meanwhile), then push only if that is a fast-forward (else the next submit.sh or sync
                            does); it never fetches, merges or rebases.
-  sync(repo)               the laptop, or a CPU job on the cluster (scripts/cluster/sync.sh; never a login node, where
-                           submit.sh syncs with plain git): commit every complete run of the experiment not committed yet,
-                           with <experiment>/data/offsite.csv when it changed (the backup job writes the manifest; its own
+  sync(repo)               the laptop, or a CPU job on the cluster (never a login node, where submit.sh syncs with
+                           plain git): commit every complete run of the experiment not committed yet, with
+                           <experiment>/data/offsite.csv when it changed (the backup job writes the manifest; its own
                            commit can fail), rebase onto origin/main, push; if only the push failed: "not pushed".
-  commit_results(repo)     sync's commit part only (scripts/cluster/sync.sh, before the root's sync rebases and pushes).
+  commit_results(repo)     sync's commit part only, what scripts/cluster/sync.sh runs (--commit) for each experiment
+                           before the root's sync rebases and pushes every commit once.
 
 An experiment keeps no runs index (data/INDEX.md is CAA's only), so no conflict is solved by rebuilding a file.
 
@@ -177,21 +178,7 @@ def sync(repo: str | Path, max_bytes: int = MAX_FILE_BYTES,
                            "clone and run its code, so it must not change now: " + "; ".join(running)
                            + ". Wait for them, or submit next to them with submit.sh --no-sync")
     with lock(repo):                     # a job running from its snapshot may be publishing: wait as a job does
-        check_clone_state(repo)
-        code = [p for p in tracked_changes(repo) if not is_results(p)]   # CAA's and other experiments' results too
-        if code:
-            raise PublishError("files other than results differ from the last commit: " + ", ".join(code[:10])
-                               + (" ..." if len(code) > 10 else "") + ". Nothing was changed. On the laptop, commit or "
-                               "stash them first; on the cluster code is never edited: git restore <file>")
-        changed = changed_run_dirs(repo)
-        run_dirs = [d for d in changed if is_finished(d)]
-        root = (repo / runs_path()).resolve()
-        skipped = [(d.relative_to(root).as_posix(), "not complete") for d in changed if d not in run_dirs]
-        added, too_big = stage(repo, run_dirs, max_bytes)
-        added += stage_manifest(repo)
-        refs = [d.relative_to(root).as_posix() for d in run_dirs]
-        text = message(refs, too_big, f"sync, {socket.gethostname().split('.')[0]}")
-        committed = commit_in_parts(repo, text, added, part_bytes) > 0
+        run_dirs, skipped, added, too_big, committed = _commit_complete(repo, max_bytes, part_bytes, "sync")
         left = tracked_changes(repo)
         if left and all(is_results(p) for p in left):    # another folder's results (CAA's data/INDEX.md): git cannot rebase
             return _report(repo, run_dirs, skipped, added, too_big, committed, False,
@@ -224,18 +211,27 @@ def commit_results(repo: str | Path, max_bytes: int = MAX_FILE_BYTES, lock=repo_
     tracked files other than results differ from the last commit."""
     repo = Path(repo).resolve()
     with lock(repo):
-        check_clone_state(repo)
-        code = [p for p in tracked_changes(repo) if not is_results(p)]
-        if code:
-            raise PublishError("files other than results differ from the last commit: " + ", ".join(code[:10])
-                               + ". Nothing was changed")
-        changed = changed_run_dirs(repo)
-        run_dirs = [d for d in changed if is_finished(d)]
-        root = (repo / runs_path()).resolve()
-        skipped = [(d.relative_to(root).as_posix(), "not complete") for d in changed if d not in run_dirs]
-        added, too_big = stage(repo, run_dirs, max_bytes)
-        added += stage_manifest(repo)
-        refs = [d.relative_to(root).as_posix() for d in run_dirs]
-        text = message(refs, too_big, f"commit, {socket.gethostname().split('.')[0]}")
-        committed = commit_in_parts(repo, text, added, part_bytes) > 0
+        run_dirs, skipped, added, too_big, committed = _commit_complete(repo, max_bytes, part_bytes, "commit")
     return _report(repo, run_dirs, skipped, added, too_big, committed, False, "committed here; the root's sync pushes it")
+
+
+def _commit_complete(repo: Path, max_bytes: int, part_bytes: int, label: str):
+    """The commit both sync and commit_results make, called under the lock: refuse while the clone is in the middle
+    of something or tracked files other than results differ (nothing changed then); stage every complete run folder
+    of the experiment not committed yet and its offsite.csv; commit in parts. ``(run_dirs, skipped, added, too_big,
+    committed)``."""
+    check_clone_state(repo)
+    code = [p for p in tracked_changes(repo) if not is_results(p)]   # CAA's and other experiments' results too
+    if code:
+        raise PublishError("files other than results differ from the last commit: " + ", ".join(code[:10])
+                           + (" ..." if len(code) > 10 else "") + ". Nothing was changed. On the laptop, commit or "
+                           "stash them first; on the cluster code is never edited: git restore <file>")
+    changed = changed_run_dirs(repo)
+    run_dirs = [d for d in changed if is_finished(d)]
+    root = (repo / runs_path()).resolve()
+    skipped = [(d.relative_to(root).as_posix(), "not complete") for d in changed if d not in run_dirs]
+    added, too_big = stage(repo, run_dirs, max_bytes)
+    added += stage_manifest(repo)
+    refs = [d.relative_to(root).as_posix() for d in run_dirs]
+    text = message(refs, too_big, f"{label}, {socket.gethostname().split('.')[0]}")
+    return run_dirs, skipped, added, too_big, commit_in_parts(repo, text, added, part_bytes) > 0

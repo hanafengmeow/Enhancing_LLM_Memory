@@ -22,6 +22,8 @@ import csv
 import hashlib
 import os
 import re
+import subprocess
+import sys
 import warnings
 from pathlib import Path
 
@@ -230,3 +232,26 @@ def test_imports_stay_on_their_side():
     bad += _bad_imports([ROOT / CORE], {"elm", "tests", "src", *EXPERIMENTS})
     bad += _bad_imports([ROOT / "src", ROOT / "scripts", ROOT / "tests"], {CORE_PACKAGE, CORE, *EXPERIMENTS})
     assert not bad, "\n".join(bad)
+
+
+def _claim_file(package: str, env: dict) -> str:
+    """The backup claim path ``<package>.common.offsite.transfer.claim_file()`` gives in a fresh interpreter (so
+    nothing here imports elm or shared_core), run from the repository root with ``env`` added and every data-root
+    variable of the tests removed."""
+    clean = {k: v for k, v in os.environ.items() if k not in ("ELM_DATA_ROOT", "CORE_DATA_ROOT", "CORE_EXPERIMENT")}
+    code = f"from {package}.common.offsite.transfer import claim_file; print(claim_file().resolve())"
+    p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT, env={**clean, **env},
+                       timeout=120)
+    assert p.returncode == 0, p.stderr
+    return p.stdout.strip()
+
+
+def test_the_core_s_backup_claim_is_caa_s():
+    """One backup at a time, CAA's or an experiment's: core's transfer.claim_file() names the same file as elm's
+    (<repo>/data/cache/claims/offsite-backup.claim.json), built there from its own copies of the names (review of
+    2026-10-28, C5). The core's is asked as a cluster job would: $CORE_DATA_ROOT = <repo>/<experiment>."""
+    caa = _claim_file("elm", {})
+    core = _claim_file("shared_core", {"CORE_DATA_ROOT": str(ROOT / "core_test_experiment"),
+                                       "CORE_EXPERIMENT": "core_test_experiment"})
+    assert caa == core == str((ROOT / "data" / "cache" / "claims" / "offsite-backup.claim.json").resolve())
+
