@@ -15,6 +15,6 @@ This session coordinates the other sessions and writes no experiment code. Each 
    problems, and checks that the results reached the Hugging Face backup.
 
 ## Layout
-- Every new method's experiment lives in its own top-level folder (gen-select first; later bipo, iti, ...), using the shared
-  core (model loading, scoring, prompts, run records) and the shared infrastructure (cluster launcher, HF backup),
-  never CAA's stage code; its data files are copied into the folder (2026-10-27: user).
+- Every new method's experiment lives in its own top-level folder (gen-select first; later bipo, iti, ...), using a copy of
+  the core in its own top-level folder (src/elm untouched, kept for CAA) and the shared infrastructure (cluster
+  launcher, HF backup); its data files are copied into the folder (2026-10-27: user).
