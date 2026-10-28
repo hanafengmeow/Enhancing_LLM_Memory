@@ -8,14 +8,17 @@ calls it after the tables are written."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 
 from ...authorship.papers import bins_in_order
 from ...common import plots
+from ...common.runs import read_run_card, resolve_run
 from ..label.results import KNOWN, RECALLED
-from ..steer.results import BASELINE, MINUS, load_grid
+from ..steer.results import BASELINE, load_grid
+from ..vectors.results import natural_norms, typical_norms
 from .results import ALL, BIN_INTERVALS_FILE, CONTROLS_SUFFIX, FIGURES_DIR, bins_figure_name
 
 # The figures of every real +v setting (metric, group), on variant ``all``: M and Info on the known papers (the target
@@ -26,27 +29,58 @@ CURVE_OFFSET = 0.12                     # the three curves of a figure are drawn
 FIG_HEIGHT = 4.2                        # inches; the width is plots.SLIDE_WIDTH, the size it is shown at, every text >= 11 pt there
 
 
-def setting_words(run: str, setting_id: str) -> tuple[str, bool]:
+class Named(NamedTuple):
+    """How a figure names a setting: ``label`` in its title and legend, ``share`` (the push as a share of the
+    hidden-state norm, for the caption; None without the grid), ``by_id`` when it fell back to the id (recorded)."""
+    label: str
+    share: float | None
+    by_id: bool
+
+
+def natural_multiple(run: str, layer: int, alpha: float) -> float | None:
+    """The push ``alpha`` (a fraction of the typical hidden-state norm, steer/settings.py) as a multiple of the natural
+    norm of the steer run's reference vector at ``layer``: alpha / (natural / typical), the inverse of
+    steer/settings.layer_alphas, from the run's run.json (vectors_runs, defaults.alpha_reference) and the vectors run's
+    tables (vectors/results.natural_norms, typical_norms). None when the run card or the vectors run is not here."""
+    card = read_run_card(resolve_run(run))
+    if card is None:
+        return None
+    settings = card.get("settings") or {}
+    reference = (settings.get("defaults") or {}).get("alpha_reference") or {}
+    for ref in settings.get("vectors_runs") or []:
+        vcard = read_run_card(resolve_run(ref))
+        if vcard is not None and (vcard.get("settings") or {}).get("method") == reference.get("method"):
+            relative = natural_norms(ref, reference["aggregation"])[layer] / typical_norms(ref)[layer]
+            return float(alpha) / relative
+    return None
+
+
+def setting_words(run: str, setting_id: str) -> Named:
     """The setting named in words from its fields in the steer run's grid.json (rules/figures.md: never a setting id on
-    a figure): ``mean vector, layer 24, push 15.4% of the hidden-state norm`` (alpha is that fraction, steer/settings.py),
-    `` (-v)`` for the sign control. (the id, False) when the steer run's grid.json is not here (a test table or a run
-    not fetched): the figure then names the setting by its id and figures/README.md says so; (words, True) otherwise."""
+    a figure; the strength as a multiple of the natural norm, the share of the hidden-state norm in the caption):
+    ``mean vector, layer 24, 2x natural norm`` (``natural_multiple``; ``push 15.4% of the hidden-state norm`` when the
+    vectors run is not here). The id, recorded as such, when the steer run's grid.json is not here (a test table, a run
+    not fetched). ValueError when the grid is here but lacks the setting."""
     try:
         grid = {g["setting_id"]: g for g in load_grid(run)}
     except FileNotFoundError:
-        return setting_id, False
+        return Named(setting_id, None, True)
     g = grid.get(setting_id)
     if g is None:
         raise ValueError(f"{setting_id} is not a setting of {run}'s grid.json")
-    sign = " (-v)" if int(g["sign"]) == MINUS else ""
-    return f"{g['aggregation']} vector, layer {int(g['layer'])}, push {100 * float(g['alpha']):.1f}% of the hidden-state norm{sign}", True
+    share = float(g["alpha"])
+    k = natural_multiple(run, int(g["layer"]), share)
+    push = f"{k:.3g}x natural norm" if k is not None else f"push {100 * share:.1f}% of the hidden-state norm"
+    return Named(f"{g['aggregation']} vector, layer {int(g['layer'])}, {push}", share, False)
 
 
-def plot_bin_curves(intervals: pd.DataFrame, setting_id: str, metric: str, group: str, path: str | Path, label: str | None = None) -> bool:
+def plot_bin_curves(intervals: pd.DataFrame, setting_id: str, metric: str, group: str, path: str | Path, label: str | None = None,
+                    run_name: str | None = None) -> bool:
     """One PNG: the mean of ``metric`` per citation bin (in order) with its interval as error bars, for the baseline
     (dark grey), the setting (in colour) and ``<setting_id>:controls`` (the mean of the controls of its cell, grey,
     dashed: rules/figures.md), on ``group`` and variant ``all`` of ``intervals`` (bin_intervals.csv; one run); the
-    setting is named ``label`` (setting_words; default its id) in the legend and the title. A curve
+    setting is named ``label`` (setting_words; default its id) in the legend and the title, the title naming
+    ``run_name`` too (several steer runs in one table). A curve
     without rows is left out; with no curve at all nothing is drawn and False is returned (True when drawn). ValueError
     when a curve holds two rows of one bin (bin_intervals.csv writes one per condition, group, variant, bin and metric)."""
     rows = intervals[(intervals["group"] == group) & (intervals["variant"] == ALL) & (intervals["metric"] == metric)]
@@ -76,7 +110,7 @@ def plot_bin_curves(intervals: pd.DataFrame, setting_id: str, metric: str, group
     ax.tick_params(axis="y", labelsize=size)
     ax.set_xlabel("citation bin", fontsize=size)
     ax.set_ylabel(AXIS_LABELS.get(metric, metric), fontsize=size)
-    ax.set_title(f"{name}: {group} papers", fontsize=size + 1)
+    ax.set_title(f"{name}: {group} papers" + (f" ({run_name})" if run_name else ""), fontsize=size + 1)
     ax.legend(fontsize=size)
     fig.tight_layout()
     plots.save(fig, path)
@@ -94,20 +128,23 @@ def write_figures(run_dir: str | Path) -> list[str]:
     if not table.exists():
         return []
     intervals = pd.read_csv(table, dtype={"bin": str})
-    out, by_id = [], []
+    out, by_id, shares = [], [], []
     several = intervals["run"].nunique() > 1
     for run, part in intervals.groupby("run", sort=False):
         plus = sorted({s[:-len(CONTROLS_SUFFIX)] for s in part["setting_id"].unique() if s.endswith(CONTROLS_SUFFIX)})
         for sid in plus:
-            label, in_words = setting_words(run, sid)
-            if not in_words:
+            named = setting_words(run, sid)
+            if named.by_id:
                 by_id.append(f"{run}: {sid}")
+            if named.share is not None:
+                shares.append(f"{named.label} = a push of {100 * named.share:.1f}% of the hidden-state norm")
             for metric, group in FIGURES:
                 name = bins_figure_name(metric, group, sid, run if several else None)
-                if plot_bin_curves(part, sid, metric, group, run_dir / FIGURES_DIR / name, label):
+                if plot_bin_curves(part, sid, metric, group, run_dir / FIGURES_DIR / name, named.label, Path(run).name if several else None):
                     out.append(f"{FIGURES_DIR}/{name}")
     if out:
         plots.stamp(run_dir, out, f"Per real +v setting, the curve over citation bins with bootstrap error bars from `{BIN_INTERVALS_FILE}`: "
                                   "the baseline, the setting and the mean of the controls of its own cell." +
+                                  (f" The strength in the share of the hidden-state norm: {'; '.join(shares)}." if shares else "") +
                                   (f" Named by its id, the steer run's grid.json not being here: {'; '.join(by_id)}." if by_id else ""))
     return out

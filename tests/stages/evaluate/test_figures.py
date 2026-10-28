@@ -80,29 +80,85 @@ def test_the_controls_curve_is_grey_and_the_text_readable_where_shown(tmp_dir, m
     assert fig.get_figwidth() == plots.SLIDE_WIDTH and min(sizes) * plots.SLIDE_WIDTH / fig.get_figwidth() >= plots.MIN_FONT_PT
 
 
-def test_the_setting_is_named_in_words_from_its_steer_runs_grid(tmp_dir, monkeypatch):
-    """rules/figures.md (review of 2026-10-27, AC-6b): no setting id on a figure. With the steer run's grid.json here the
-    title and the legend name the setting from its fields; without it the id is kept and figures/README.md says so."""
+def _steer_run(folder, vectors=None, grid=None):
+    """A toy steer run folder: grid.json with V at layer 4, alpha 0.1544; with ``vectors`` (a toy vectors run folder)
+    a run.json naming it and the reference vector c1/mean."""
     import json
 
-    steer = tmp_dir / "steer_run"
-    steer.mkdir()
-    (steer / "grid.json").write_text(json.dumps([{"setting_id": V, "kind": "real", "method": "c1", "aggregation": "mean", "seed": 0,
-                                                    "layer": 4, "alpha": 0.1544, "position": "p1_and_generated", "sign": 1}]), encoding="utf-8")
-    words = "mean vector, layer 4, push 15.4% of the hidden-state norm"
-    assert figures.setting_words(str(steer), V) == (words, True)
-    assert figures.setting_words(str(tmp_dir / "nowhere"), V) == (V, False)
-    drawn = {}
-    monkeypatch.setattr(figures.plots, "save", lambda fig, path: drawn.setdefault("fig", fig))
+    folder.mkdir(parents=True)
+    (folder / "grid.json").write_text(json.dumps(grid if grid is not None else [{"setting_id": V, "kind": "real", "method": "c1",
+                                      "aggregation": "mean", "seed": 0, "layer": 4, "alpha": 0.1544, "position": "p1_and_generated", "sign": 1}]),
+                                      encoding="utf-8")
+    if vectors is not None:
+        (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "step": "steer", "settings": {
+            "vectors_runs": [str(vectors)], "defaults": {"alpha_reference": {"method": "c1", "aggregation": "mean"}}}}), encoding="utf-8")
+    return folder
+
+
+def _vectors_run(folder, natural=0.0386, typical=0.5):
+    """A toy vectors run: the c1 mean vector's natural norm and the typical norm at layer 4 (0.0386 / 0.5 = 0.0772, so
+    alpha 0.1544 is 2x the natural norm)."""
+    import json
+
+    folder.mkdir(parents=True)
+    (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "step": "vectors", "settings": {"method": "c1"}}), encoding="utf-8")
+    pd.DataFrame([{"file": "vectors_mean.pt", "method": "c1", "aggregation": "mean", "kind": "real", "seed": 0, "layer": 4,
+                   "natural_norm": natural}]).to_csv(folder / "manifest.csv", index=False)
+    pd.DataFrame([{"layer": 4, "typical_norm": typical}]).to_csv(folder / "typical_norm.csv", index=False)
+    return folder
+
+
+def test_the_setting_is_named_in_words_from_its_steer_runs_grid(tmp_dir, monkeypatch):
+    """rules/figures.md (review of 2026-10-27, AC-6b and N1): no setting id on a figure, the strength as a multiple of
+    the natural norm, the share of the hidden-state norm in the caption. With the steer run's grid.json and its vectors
+    run here: "mean vector, layer 4, 2x natural norm"; with the grid alone: the share; without the grid: the id,
+    recorded in figures/README.md."""
+    steer = _steer_run(tmp_dir / "steer_run", vectors=_vectors_run(tmp_dir / "vectors_run"))
+    named = figures.setting_words(str(steer), V)
+    assert named.label == "mean vector, layer 4, 2x natural norm" and named.share == 0.1544 and not named.by_id
+    grid_only = _steer_run(tmp_dir / "grid_only")
+    assert figures.setting_words(str(grid_only), V).label == "mean vector, layer 4, push 15.4% of the hidden-state norm"
+    assert figures.setting_words(str(tmp_dir / "nowhere"), V) == (V, None, True)
+    drawn = []
+    monkeypatch.setattr(figures.plots, "save", lambda fig, path: drawn.append(fig))
     run = tmp_dir / "run"
     run.mkdir()
     _intervals().assign(run=str(steer)).to_csv(run / BIN_INTERVALS_FILE, index=False)
     figures.write_figures(run)
-    ax = drawn["fig"].axes[0]
+    ax = drawn[0].axes[0]
     texts = [ax.get_title(), *(t.get_text() for t in ax.get_legend().get_texts())]
-    assert words in ax.get_title() and words in texts and not any(V in t for t in texts)
+    assert named.label in ax.get_title() and named.label in texts and not any(V in t for t in texts)
+    readme = (run / "figures" / "README.md").read_text(encoding="utf-8")
+    assert "mean vector, layer 4, 2x natural norm = a push of 15.4% of the hidden-state norm" in readme
     other = tmp_dir / "other"
     other.mkdir()
     _intervals().to_csv(other / BIN_INTERVALS_FILE, index=False)                # run steer/x: no grid.json here
     figures.write_figures(other)
     assert f"Named by its id, the steer run's grid.json not being here: steer/x: {V}." in (other / "figures" / "README.md").read_text(encoding="utf-8")
+
+
+def test_a_grid_that_does_not_fit_is_refused_not_named_by_id(tmp_dir):
+    """Review of 2026-10-27, N2: a present grid.json without the setting raises, and so does an unreadable one (only a
+    missing grid.json falls back to the id)."""
+    import json
+
+    import pytest
+
+    lacking = _steer_run(tmp_dir / "lacking", grid=[])
+    with pytest.raises(ValueError, match="is not a setting of"):
+        figures.setting_words(str(lacking), V)
+    broken = _steer_run(tmp_dir / "broken")
+    (broken / "grid.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(json.JSONDecodeError):
+        figures.setting_words(str(broken), V)
+
+
+def test_two_runs_sharing_a_setting_are_told_apart_in_the_title(tmp_dir, monkeypatch):
+    """Review of 2026-10-27, N5: two steer runs with the same setting give two figures whose titles name the run."""
+    drawn = []
+    monkeypatch.setattr(figures.plots, "save", lambda fig, path: drawn.append(fig.axes[0].get_title()))
+    run = tmp_dir / "run"
+    run.mkdir()
+    pd.concat([_intervals(), _intervals().assign(run="steer/y")], ignore_index=True).to_csv(run / BIN_INTERVALS_FILE, index=False)
+    figures.write_figures(run)
+    assert len(drawn) == 2 and drawn[0].endswith("(x)") and drawn[1].endswith("(y)")
