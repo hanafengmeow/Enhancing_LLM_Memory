@@ -215,14 +215,60 @@ No P0/P1.
 | test_sync | P3 | lost its order check (d21aaf7) | open |
 | question | - | where CAA job specs live (no structure rule) | with the user |
 
+## Review of gen_select after Step 1 (gen-select), 108fac2, 08a1b77, 68a9196, fd4b576, a29f557, 3c89abf (2026-10-28)
+
+**108fac2 + 08a1b77** (per-token log p in the sample step via ChosenTokenLogp): verified correct.
+- The draw is unchanged over 120 cases; the teacher-forced match has max error 5.95e-6.
+- Memory rises by about 0.16 GB and time by under 0.1%; the estimate of 7.6 H200 h (3 x 8 h) is unchanged.
+- The gz file may exceed 95 MB; not_in_git.txt handles it.
+
+| Id | Priority | Where | State |
+|---|---|---|---|
+| LP-1 | P2 | rounding the log p to 7 digits loses precision (88.9% of values do not round-trip) | fixed in 68a9196 (`_short` writes the shortest float32 round-trip form), re-verified |
+
+- 68a9196 verified: 11,005 values round-trip with 0 mismatches; a tiny pipeline run passed; 3 of 3 mutations killed
+  (end_logp always None; back to 7 digits; the processor consuming RNG); gen_select tests 52 passed, test_experiments
+  9 passed.
+
+**fd4b576**: reverts a7108fc's data.md sentence (the user withdrew it). Docstring-only change in sampling.py: the AST
+is identical to 68a9196's. Verified.
+
+**a29f557** (removes sample_t07_nocut.yaml): no code, config, input or launcher changes compared with fd4b576; no
+dangling references (the 2 remaining mentions are designdoc changelog lines); tests 52 passed, 9 skipped, 0 failed.
+This is the snapshot of the cluster job: gen-select Step 1 array 11439657 (1x H200, partition gpu, 8 h x chain 3)
+plus backup 11439658, submitted by gpu-jobs after code-review's OK and the user's yes on 2026-10-28, logged in
+docs/runs/gpu_log.md (9994420).
+
+**3c89abf** (Step 2 "group", CPU): full suite 1,299 passed, 188 skipped, 0 failed; mutations: 7 of 15 killed.
+Findings sent to gen-select on 2026-10-28, all open:
+
+| Id | Priority | Where | State |
+|---|---|---|---|
+| F1 | P2 | no test for "name order is ignored" (grouping.py:47) | open |
+| F2 | P2 | mean_logp is not pinned by any test; surviving mutations: end_logp dropped; mean over all tokens instead of the mean of per-answer means | open |
+| F4 | P3 | three untested checks in group/pipeline.py: model :63, papers-written :82, per-paper len<k :78. The :78 check is unreachable for pipeline-written runs (append_batches guarantees n_samples rows per paper); it fires only on a hand-edited file (checklist R). The test docstring claims an other-model case that does not exist; the tests share tag "g" | open |
+| F5 | P3 | run.json lacks the merge rule, the tie rule and the samples sha256 that the designdoc promises | open |
+| F6 | P3 | group/README.md has no Columns table | open |
+| F3 | P3 | "same person" in the designdoc and notes = matcher L1-L4, but the code uses shown_key equality. On Step 1 greedy, 20 of 1,193 matches (1.7%) are swapped or biblio rescues; "Sanghyun (Hugh) Kim" and "S. Kim" share a key but the matcher rejects them; the matcher is asymmetric. Recommended: reword the designdoc | waiting for the user |
+| F7 | P3 (debatable) | the probability aggregation lives in grouping.py, not rankings/probability.py | waiting for the user |
+| Q1 | question | shown text of answers cut at 96 tokens (743 of 9,108 greedy answers) | with the user |
+| Q2 | question | the rankings key vs "every rule in every run" | with the user |
+| Q3 | question | mean of per-answer means vs one mean over the list's tokens | with the user |
+| Q4 | question | the missing-log-p path, unreachable today | with the user |
+
+- Validator note: the F4a mechanism is append_batches, not finish_run; finish_run checks the total row count only.
+
 ## Lessons
 - 2026-10-28: J7 was a wrong finding (an over-defensive call made from reading, not from running the case in the
   stand-in); a finding that removes a check is validated by running the case before it is sent.
+- 2026-10-28: a quoted commit was not the job's snapshot (submit.sh's sync pulled a29f557); verify the snapshot commit
+  the job reports, not only the commit sent for review.
 
 ## Now
 - core: the re-verification of a27f8d1 + 1bbeef3 is running.
 - gpu-jobs: J7 revert (with a test), J5, the stand-in isolation and test_sync's order check open.
-- gen-select: cleared for the GPU run.
+- gen-select: cleared for the GPU run; Step 1 array 11439657 (+ backup 11439658) submitted at the snapshot a29f557,
+  verified. Step 2 (3c89abf): F1, F2, F4, F5, F6 open; F3, F7 and Q1-Q4 wait for the user.
 - caa-next: PE-3 (reframed), AC-1, SE-4, SE-6 and CL-1's lock-file line open; fix range not received (no caa-next
   fix commit on origin/main since 2026-10-27).
 - Structure audit of 2026-10-27: three questions wait for the user (briefs to gen-select and bipo; housekeeping by
