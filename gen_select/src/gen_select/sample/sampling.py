@@ -19,7 +19,7 @@ import hashlib
 
 import torch
 from shared_core.llm.batching import pad_rows, pad_token_id, token_ids
-from shared_core.llm.generation import Generated, split_at_stop, stop_token_ids
+from shared_core.llm.generation import Generated, decode_rows, stop_token_ids
 
 TOP_P_OFF, TOP_K_OFF = 1.0, 0          # the values with which transformers adds no top-p / top-k cut
 SEED_BITS = 63                         # torch.manual_seed takes a non-negative 64-bit integer
@@ -60,16 +60,11 @@ def generate_sampled(model, tokenizer, prompts: list[str], *, seed: int, max_new
                      top_p: float | None, top_k: int | None) -> list[Generated]:
     """One sampled answer per prompt (already in the chat template), all prompts in ONE left-padded batch, after
     ``torch.manual_seed(seed)``. Each answer is cut at the first end token, as the greedy answers are
-    (shared_core.llm.generation): text, tokens, ``finish_reason`` "stop" or "length", the end token."""
+    (shared_core.llm.generation.decode_rows): text, tokens, ``finish_reason`` "stop" or "length", the end token."""
     kwargs = sampling_kwargs(temperature, top_p, top_k)
     pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer)
     input_ids, mask = pad_rows([token_ids(tokenizer, p) for p in prompts], pad_id, "left", model.device)
     torch.manual_seed(int(seed))
     gen = model.generate(input_ids=input_ids, attention_mask=mask, max_new_tokens=int(max_new_tokens),
                          pad_token_id=pad_id, eos_token_id=sorted(stops), **kwargs)
-    out = []
-    for ids in gen[:, input_ids.shape[1]:].tolist():
-        kept, why = split_at_stop(ids, stops)
-        out.append(Generated(tokenizer.decode(kept, skip_special_tokens=True), kept, why,
-                             ids[len(kept)] if why == "stop" else None))
-    return out
+    return decode_rows(gen, input_ids.shape[1], tokenizer, stops)
