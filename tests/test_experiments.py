@@ -20,6 +20,7 @@ from __future__ import annotations
 import ast
 import csv
 import hashlib
+import os
 import re
 import warnings
 from pathlib import Path
@@ -70,9 +71,19 @@ def _visible(folder: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if not p.name.startswith(".") and p.name != "__pycache__") if folder.is_dir() else []
 
 
+def _tree(root: Path) -> list[Path]:
+    """Every folder and file under ``root`` (root itself left out), never entering a hidden folder or __pycache__:
+    another process's live .tmp_* test folders (run ids, .git objects) are neither read nor named, and one that
+    vanishes during the walk is not an error (os.walk ignores it) (review of 2026-10-28: a cross-process race)."""
+    out = []
+    for here, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__pycache__")
+        out += [Path(here) / d for d in dirs] + [Path(here) / f for f in sorted(files) if not f.startswith(".")]
+    return sorted(out)
+
+
 def _py_files(*roots: Path) -> list[Path]:
-    return sorted(p for r in roots for p in r.rglob("*.py")
-                  if "__pycache__" not in p.parts and not any(part.startswith(".") for part in p.relative_to(r).parts))
+    return sorted(p for r in roots for p in _tree(r) if p.suffix == ".py" and p.is_file())
 
 
 def _tops(file: Path) -> set[str]:
@@ -128,7 +139,7 @@ def test_folders_have_their_required_parts_and_nothing_else():
         bad += [f"{name}/data/{p.name} is not one of {sorted(DATA_ALLOWED)}" for p in _visible(folder / "data")
                 if p.name not in DATA_ALLOWED]
         pkg = folder / "src" / (CORE_PACKAGE if name == CORE else name)
-        for d in [pkg, *(p for p in pkg.rglob("*") if p.is_dir() and p.name != "__pycache__")] if pkg.is_dir() else []:
+        for d in [pkg, *(p for p in _tree(pkg) if p.is_dir())] if pkg.is_dir() else []:
             init = d / "__init__.py"
             if not init.exists() or not ast.get_docstring(ast.parse(init.read_text(encoding="utf-8"))):
                 bad.append(f"{d.relative_to(ROOT)}/ needs an __init__.py with a docstring (its one-line purpose)")
@@ -145,7 +156,7 @@ def test_experiments_are_laid_out_by_step():
         for step in sorted(steps):
             bad += [f"{name}/src/{name}/{step}/ lacks {f}" for f in STEP_FILES if not (pkg / step / f).exists()]
         bad += [f"{p.relative_to(ROOT)}: a script is scripts/<step>/<verb>.py, <step> one of {sorted(steps)}"
-                for p in (folder / "scripts").rglob("*") if p.is_file() and "__pycache__" not in p.parts
+                for p in _tree(folder / "scripts") if p.is_file()
                 and not (p.suffix == ".py" and len(p.relative_to(folder / "scripts").parts) == 2 and p.parent.name in steps)]
         bad += [f"{p.relative_to(ROOT)}: a test is tests/<step>/test_<file>.py" for p in _py_files(folder / "tests")
                 if len(p.relative_to(folder / "tests").parts) == 1 and p.name not in TEST_TOP_FILES]
@@ -160,10 +171,10 @@ def test_names_and_sizes():
     for name, _, _ in _folders():
         roots = [ROOT / name / part for part in ("src", "scripts", "tests") if (ROOT / name / part).is_dir()]
         for root in roots:
-            for p in root.rglob("*"):
-                if "__pycache__" not in p.parts and (p.name in FORBIDDEN_NAMES or NUMBERED.search(p.name)):
+            for p in _tree(root):
+                if p.name in FORBIDDEN_NAMES or NUMBERED.search(p.name):
                     bad.append(f"{p.relative_to(ROOT)}: say what it does, no step numbers")
-            for d in [root, *(p for p in root.rglob("*") if p.is_dir() and "__pycache__" not in p.parts)]:
+            for d in [root, *(p for p in _tree(root) if p.is_dir())]:
                 n = sum(1 for p in d.iterdir() if p.is_file() and p.suffix != ".pyc")
                 soft += [f"{d.relative_to(ROOT)}/: {n} files (soft limit {SOFT_FILES})"] if n > SOFT_FILES else []
         for f in _py_files(*roots):

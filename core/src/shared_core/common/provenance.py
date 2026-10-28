@@ -38,8 +38,8 @@ from .config import REPO, ConfigError, experiment
 COMMIT_ENV = "ELM_COMMIT"       # set by scripts/cluster/submit.sh: the commit the job was submitted from
 SEGMENT_KEYS = ("git_commit", "submitted_commit", "torch_version", "transformers_version", "gpu")
 # What counts as code (code_paths): core/, the registry and the current experiment's folder, each without its data/,
-# so a results commit or a root doc (HANDOFF.md) never moves git_commit. scripts/cluster/env.sh's ELM_CODE_PATHS, for
-# job.sh and submit.sh, contains these paths (a superset, once it reads the registry: hand-over section 11).
+# so a results commit or a root doc (HANDOFF.md) never moves git_commit. scripts/cluster/env.sh's elm_job_code_paths
+# gives an experiment's job the same list (tests/scripts/cluster/test_env.py), and ELM_CODE_PATHS contains it.
 def code_paths() -> tuple[str, ...]:
     """What counts as code for a run of the current experiment (config.experiment(), which use_experiment checked
     against the registry): the core and that folder, their data/ left out."""

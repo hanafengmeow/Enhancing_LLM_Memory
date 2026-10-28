@@ -80,8 +80,8 @@ def test_segment_keys_are_what_git_info_and_environment_info_give(monkeypatch):
 
 
 def test_the_code_paths_are_the_core_the_registry_and_the_experiment_without_their_data():
-    """The cluster's env.sh contains these paths (a superset) once gpu-jobs reads the registry there (hand-over
-    section 11)."""
+    """The cluster's env.sh gives an experiment's job the same list (elm_job_code_paths; checked in
+    tests/scripts/cluster/test_env.py)."""
     assert provenance.code_paths() == ("core", ":(exclude)core/data", "experiments.txt", EXP, f":(exclude){EXP}/data")
 
 

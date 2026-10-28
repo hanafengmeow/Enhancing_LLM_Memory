@@ -47,7 +47,7 @@ def inputs() -> str:
 @dataclass(frozen=True)
 class LocalObject:
     kind: str                 # file | snapshot
-    path: str                 # repository path: the file, the run folder, or the data/ target (data/_top)
+    path: str                 # repository path: the file, the run folder, or the data/ target (<experiment>/data/_top)
     files: tuple[Path, ...]   # the file itself (kind file), or the files packed into the snapshot
 
 

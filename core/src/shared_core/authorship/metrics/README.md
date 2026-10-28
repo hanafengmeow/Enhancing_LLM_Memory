@@ -107,24 +107,6 @@ columns and `recall.py` (the old team's scoring) are kept as they are. On the 27
 When none of the rules applies, the stripped text is scored exactly as before (the regression test
 `test_ordinary_answers_score_as_before`: `A. Adams; B. Brown`, `Authors: A. Adams; B. Brown`, ...).
 
-## The fast-score margins (`margins.py`; plan v3, section 5)
-
-Not a score of an answer: the log p of candidate lists written as the answer (teacher forcing), read per name
-over the scored positions (at most 8 names, never "et al."). The label stage computes them unsteered from a gap
-run, the steer stage under every setting; both read the lists by candidate index through `split_candidate_logps()`
-(the true list, the false teams with a scored name in index order, the own first name) and call `margins()`.
-
-| Metric | Meaning |
-|---|---|
-| `margin_pos1` | log p of the true first author minus the mean log p of the false teams' first authors. |
-| `margin_all` | The same difference at every position of the true list where some false team has a name, averaged (the selector of the screens). |
-| `margin_any_first` | The best true author written alone as the first name, minus the false mean at position 1. NaN without such candidates. |
-| `own_margin` | log p of the true first author minus log p of the model's own first name. NaN without it. |
-
-Every margin is NaN when the true list or the false teams are missing. Worked example (the module docstring):
-true [-1, -2], false teams [-3, -4] and [-5], author alone -0.5, own name -2 give margin_pos1 = 3,
-margin_all = 2.5, margin_any_first = 3.5, own_margin = 1.
-
 ## Shared statistics (`nonparametric.py`)
 
 Not metrics of an answer: the rank and resampling statistics two stages use, written once. `average_ranks` gives
@@ -135,16 +117,7 @@ analysis E6's AUC use it. `resamples` draws the bootstrap indexes from the calle
 
 ## Our scorer reproduces the old team's scores
 
-The old team's open-question results for Qwen3-32B and Mistral-Small-24B are in
-`data/external/qwen3_32b_open_recall_scored.tsv.gz` and `mistral_small_24b_open_recall_scored.tsv.gz`
-(their stage 1 + stage 2; one row per paper, 9,108 rows; read only). Columns: `paper_id`, `field`,
-`citation_count`, `citation_bin`, `title`, `year` (empty for the 7 papers with newline titles),
-`generated_text` (the raw answer), `predicted_authors` (the names found, joined with ", "), `hr2`,
-`hr4`, `hr5` (an undefined rate is written `0.0` there; our files write null), `n_match` (M),
-`n_hal` (H), `n_unretr` (U), `is_hallucinated` (1 if HR2 > 0.5), `n_gt_authors` (true authors as
-the old pipeline counted them), `n_pred_authors` (names in the answer).
-
-`tests/authorship/metrics/test_recall_matches_old_team.py` scores every `generated_text` again and
-gets the same M, H, U and HR2 for 9,096 of 9,108 papers in both files. The other 12 are papers where
-the old pipeline split the *true* author list wrongly (`n_gt_authors` differs from `n_authors`); we
-use the JSON list from `eval_sample_9108.csv.gz`, so our numbers are the correct ones there.
+The scorer here is src/elm's, copied unchanged: there it scores the old team's 9,108 released open answers for
+Qwen3-32B and Mistral-Small-24B to the same M, H, U and HR2 on 9,096 of 9,108 papers (the other 12: the old pipeline
+split the true author list wrongly; src/elm's own test checks it on the release files). The core's own check is
+`core/tests/test_measurement.py`: the 9,108 stored Step 1 answers in `core/data/inputs/` re-scored to their stored panel.
