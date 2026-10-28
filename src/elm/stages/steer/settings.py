@@ -23,7 +23,7 @@ import torch
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_keys, load_config
 from ...llm.hooks import Steer, mode_name
-from ..vectors.results import REAL, SHUFFLED, SHUFFLED_AGGREGATION, load_vectors, natural_norms, typical_norms
+from ..vectors.results import REAL, SHUFFLED, SHUFFLED_AGGREGATION, load_vectors, relative_norms, typical_norms
 from .results import BASELINE, CONTROL_KINDS, KINDS, MINUS, PLUS, RANDOM, SETTING_KEYS, SIGNS, cell_name
 
 NONE = "none"                      # method / aggregation of a random direction
@@ -293,8 +293,5 @@ def load_directions(vectors_runs: list[str], model: str | None, smoke: bool, ref
         raise runs.UpstreamError(f"no vectors_*.pt in {vectors_runs}")
     typical_run = dirs.get(reference["method"]) or next(iter(dirs.values()))
     typical = typical_norms(typical_run)
-    relative = None
-    if reference["method"] in dirs:
-        nat = natural_norms(dirs[reference["method"]], reference["aggregation"])
-        relative = {L: nat[L] / typical[L] for L in nat}
+    relative = relative_norms(dirs[reference["method"]], reference["aggregation"]) if reference["method"] in dirs else None
     return Directions(vectors, typical, relative, {m: runs.run_ref(d) for m, d in dirs.items()})

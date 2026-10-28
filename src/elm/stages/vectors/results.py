@@ -160,6 +160,19 @@ def typical_norms(run: str | Path) -> dict[int, float]:
     return out
 
 
+def relative_norms(run: str | Path, aggregation: str) -> dict[int, float]:
+    """``{layer: natural norm / typical hidden-state norm}`` of a run's real vector of ``aggregation``: the unit the
+    steer stage multiplies (steer/settings.layer_alphas) and the evaluate figures divide by to name a strength."""
+    nat, typical = natural_norms(run, aggregation), typical_norms(run)
+    return {L: nat[L] / typical[L] for L in nat}
+
+
+def run_methods(run: str | Path) -> set[str]:
+    """The methods of the vectors a run holds (its manifest's ``method``), as the steer stage matches a vectors run to
+    the reference method."""
+    return set(load_manifest(run)["method"].astype(str))
+
+
 def load_states(run: str | Path) -> dict:
     """states_tune.pt: ``paper_ids``, ``groups`` (today's names: a run before 2026-10-18 stores ``target`` /
     ``control``, read as ``known`` / ``unknown``), ``pos`` and ``neg`` (bf16 ``[n, n_layers, d]``), ``position``."""

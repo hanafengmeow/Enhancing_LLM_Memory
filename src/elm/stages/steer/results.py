@@ -174,6 +174,12 @@ def load_vectors_runs(run: str | Path) -> list[str]:
     return list(_setting(run, "vectors_runs") or [])
 
 
+def load_alpha_reference(run: str | Path) -> dict | None:
+    """The vector whose natural norm the run's strengths multiply (its settings' ``defaults.alpha_reference``:
+    {method, aggregation}), or None when the run card does not hold it."""
+    return (_setting(run, "defaults") or {}).get("alpha_reference")
+
+
 def run_mode(run: str | Path) -> str:
     """The mode of a steer run, from the files it holds (the first mode whose rows file, plain or compressed, or folder exists)."""
     d = resolve_run(run)

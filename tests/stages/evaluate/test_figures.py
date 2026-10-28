@@ -81,6 +81,7 @@ def test_the_controls_curve_is_grey_and_the_text_readable_where_shown(tmp_dir, m
 
 
 def _steer_run(folder, vectors=None, grid=None):
+    vectors = [vectors] if vectors is not None and not isinstance(vectors, list) else vectors
     """A toy steer run folder: grid.json with V at layer 4, alpha 0.1544; with ``vectors`` (a toy vectors run folder)
     a run.json naming it and the reference vector c1/mean."""
     import json
@@ -91,18 +92,18 @@ def _steer_run(folder, vectors=None, grid=None):
                                       encoding="utf-8")
     if vectors is not None:
         (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "step": "steer", "settings": {
-            "vectors_runs": [str(vectors)], "defaults": {"alpha_reference": {"method": "c1", "aggregation": "mean"}}}}), encoding="utf-8")
+            "vectors_runs": [str(v) for v in vectors], "defaults": {"alpha_reference": {"method": "c1", "aggregation": "mean"}}}}), encoding="utf-8")
     return folder
 
 
-def _vectors_run(folder, natural=0.0386, typical=0.5):
+def _vectors_run(folder, natural=0.0386, typical=0.5, method="c1"):
     """A toy vectors run: the c1 mean vector's natural norm and the typical norm at layer 4 (0.0386 / 0.5 = 0.0772, so
     alpha 0.1544 is 2x the natural norm)."""
     import json
 
     folder.mkdir(parents=True)
-    (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "step": "vectors", "settings": {"method": "c1"}}), encoding="utf-8")
-    pd.DataFrame([{"file": "vectors_mean.pt", "method": "c1", "aggregation": "mean", "kind": "real", "seed": 0, "layer": 4,
+    (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "step": "vectors", "settings": {"method": method}}), encoding="utf-8")
+    pd.DataFrame([{"file": "vectors_mean.pt", "method": method, "aggregation": "mean", "kind": "real", "seed": 0, "layer": 4,
                    "natural_norm": natural}]).to_csv(folder / "manifest.csv", index=False)
     pd.DataFrame([{"layer": 4, "typical_norm": typical}]).to_csv(folder / "typical_norm.csv", index=False)
     return folder
@@ -118,7 +119,7 @@ def test_the_setting_is_named_in_words_from_its_steer_runs_grid(tmp_dir, monkeyp
     assert named.label == "mean vector, layer 4, 2x natural norm" and named.share == 0.1544 and not named.by_id
     grid_only = _steer_run(tmp_dir / "grid_only")
     assert figures.setting_words(str(grid_only), V).label == "mean vector, layer 4, push 15.4% of the hidden-state norm"
-    assert figures.setting_words(str(tmp_dir / "nowhere"), V) == (V, None, True)
+    assert figures.setting_words(str(tmp_dir / "nowhere"), V) == (V, None, True, None)
     drawn = []
     monkeypatch.setattr(figures.plots, "save", lambda fig, path: drawn.append(fig))
     run = tmp_dir / "run"
@@ -162,3 +163,22 @@ def test_two_runs_sharing_a_setting_are_told_apart_in_the_title(tmp_dir, monkeyp
     pd.concat([_intervals(), _intervals().assign(run="steer/y")], ignore_index=True).to_csv(run / BIN_INTERVALS_FILE, index=False)
     figures.write_figures(run)
     assert len(drawn) == 2 and drawn[0].endswith("(x)") and drawn[1].endswith("(y)")
+
+
+def test_the_multiple_comes_from_the_reference_methods_vectors_run_and_its_absence_is_recorded(tmp_dir):
+    """Review of 2026-10-27, NEW-2: with two vectors runs (methods c2 and c1) the multiple is read from the run whose
+    vectors are of the reference method c1, as the steer stage chooses it (c2's norms would give 1x); NEW-1: with the
+    run card but not the vectors run the label keeps the share and figures/README.md says the multiple is not known and
+    why, instead of a line naming the share twice."""
+    other = _vectors_run(tmp_dir / "vectors_c2", natural=0.1544, method="c2")
+    steer = _steer_run(tmp_dir / "steer_run", vectors=[other, _vectors_run(tmp_dir / "vectors_c1")])
+    assert figures.setting_words(str(steer), V).label == "mean vector, layer 4, 2x natural norm"
+    lone = _steer_run(tmp_dir / "lone", vectors=[tmp_dir / "not_fetched"])
+    named = figures.setting_words(str(lone), V)
+    assert named.label == "mean vector, layer 4, push 15.4% of the hidden-state norm" and "no vectors run of method c1" in named.no_multiple
+    run = tmp_dir / "run"
+    run.mkdir()
+    _intervals().assign(run=str(lone)).to_csv(run / BIN_INTERVALS_FILE, index=False)
+    figures.write_figures(run)
+    readme = (run / "figures" / "README.md").read_text(encoding="utf-8")
+    assert "the multiple of the natural norm is not known (no vectors run of method c1" in readme and "= a push of" not in readme

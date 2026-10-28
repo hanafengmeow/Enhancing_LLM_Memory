@@ -74,6 +74,11 @@ def test_loaders(tmp_dir):
     assert results.load_from_run(tmp_dir) == "steer/earlier" and results.load_from_run(tmp_dir / "nowhere") is None
     assert results.load_vectors_runs(tmp_dir) == ["vectors/caa/a"]
     assert results.load_vectors_runs(tmp_dir / "nowhere") == []
+    assert results.load_alpha_reference(tmp_dir) is None and results.load_alpha_reference(tmp_dir / "nowhere") is None
+    card = json.loads((tmp_dir / "run.json").read_text(encoding="utf-8"))
+    card["settings"]["defaults"] = {"alpha_reference": {"method": "c1", "aggregation": "mean"}}
+    (tmp_dir / "run.json").write_text(json.dumps(card), encoding="utf-8")
+    assert results.load_alpha_reference(tmp_dir) == {"method": "c1", "aggregation": "mean"}      # the evaluate figures' unit (2026-10-27)
     assert results.list_shards(tmp_dir / "nowhere") == [] and results.load_rows(tmp_dir / "nowhere", "score").empty
 
 

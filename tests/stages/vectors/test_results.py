@@ -51,6 +51,7 @@ def test_manifest_and_norm_loaders(tmp_path):
     pd.DataFrame({"layer": [0, 1], "typical_norm": [10.0, 20.0], "last_prompt": [9.0, 19.0], "generated": [11.0, 21.0],
                   "n_papers": [2, 2], "n_positions": [8, 8]}).to_csv(tmp_path / results.TYPICAL_NORM_FILE, index=False)
     assert results.typical_norms(tmp_path) == {0: 10.0, 1: 20.0}
+    assert results.relative_norms(tmp_path, "mean") == {0: 0.2, 1: 0.2} and results.run_methods(tmp_path) == {"c1"}   # steer's unit (2026-10-27)
     assert results.load_states(tmp_path) == {}
     assert set(results.WRITTEN_COLUMNS) == {results.MANIFEST_FILE, results.TYPICAL_NORM_FILE, results.CHECKS_FILE,
                                             results.BUILD_FALSE_LISTS_FILE}
