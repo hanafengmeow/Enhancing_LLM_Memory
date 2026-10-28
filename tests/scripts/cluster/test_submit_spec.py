@@ -75,7 +75,10 @@ def test_job_spec_refusals(cluster):
     assert p.returncode == 2 and "2:JOB_HOUR=2" in p.stderr
     for line in ("JOB_GPU=h200 touch made.txt", "JOB_ARGS=--exp x.yaml", "JOB_NAME=a>made.txt", "JOB_ARGS=(--exp a;touch made.txt)",
                  'JOB_NAME="a b"', "JOB_NAME=x\\\n# touch made.txt",                 # a backslash joins the next line
-                 "JOB_ARGS=(')\n#'); touch made.txt", 'JOB_ARGS=(")\n#"); touch made.txt'):   # a quote left open
+                 "JOB_ARGS=(')\n#'); touch made.txt", 'JOB_ARGS=(")\n#"); touch made.txt',   # a quote left open
+                 "JOB_NAME='x\n#'; touch made.txt",                                 # ... outside the array too
+                 'JOB_ARGS=(complete 0 --tag "$(touch made.txt)")',                  # a substitution in "..."
+                 'JOB_ARGS=(complete 0 --tag "`touch made.txt`")'):
         bad = spec(cluster, f"JOB_SCRIPT={STAGE}\n{line}\n", "bad.job")
         p = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--job", bad)
         assert p.returncode == 2 and f"2:{line.splitlines()[0]}" in p.stderr, (line, p.stderr)

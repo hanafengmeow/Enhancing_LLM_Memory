@@ -77,6 +77,7 @@ def test_the_stand_in_python_sees_elm_from_the_clone_and_no_shared_core(cluster)
     elm = subprocess.run([python, "-c", "import os, elm; print(os.path.realpath(elm.__file__))"], cwd=cluster.root,
                          env=env, capture_output=True, text=True, timeout=60)
     assert elm.returncode == 0 and elm.stdout.strip() == os.path.realpath(cluster.clone / "src" / "elm" / "__init__.py")
-    core = subprocess.run([python, "-c", "import shared_core"], cwd=cluster.root, env=env, capture_output=True,
-                          text=True, timeout=60)
-    assert core.returncode == 1 and "No module named 'shared_core'" in core.stderr
+    for package in ("shared_core", "gen_select", EXP):     # the core, a registered experiment of this checkout, the stand-in's
+        p = subprocess.run([python, "-c", f"import {package}"], cwd=cluster.root, env=env, capture_output=True,
+                           text=True, timeout=60)
+        assert p.returncode == 1 and f"No module named '{package}'" in p.stderr, package
