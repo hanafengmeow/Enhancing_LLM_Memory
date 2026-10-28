@@ -173,3 +173,13 @@ the quoted line in its "relies on" field. Only correctness, rule and requirement
 - Rule (cluster.md): "The environment changes only through scripts/cluster/setup_env.sh, which installs the
   versions of scripts/cluster/elm.lock.txt (in git)." A job importing a package outside the lock fails on the
   cluster after the model load.
+
+## R. Over-defensive code (new code only; 2026-10-27: user)
+- Looks like: a check no reachable input can trigger; the same input validated again after an upstream stage or
+  check_upstream already refused it; try/except that swallows an error or returns a default; a fallback branch no
+  caller needs.
+- Catch: for each new check or branch, name the input that makes it fire and where that input comes from; if there
+  is none, it is a finding (P3; P2 when it hides an error).
+- Do not ask writers to add checks beyond code.md's (refuse when a rule cannot be met; no silent fallback).
+- Wrong (this review, 2026-10-27): asking to count killed or limited test runs in the test-part guard (PE-1, PE-2),
+  a stricter guard than the user decided.

@@ -54,7 +54,7 @@ never commits anything but its own track.md (step 7).
 ## 2. Find (2-4 parallel reviewer subagents, one per area)
 - Each reviewer walks checklist.md in its order over its own files only: A test and check changes first, then
   the rule items B-L (quoting the exact rule line), then research integrity (F, H), then docs drift (M), then
-  N-Q. It reads the diff (`git diff <range> -- <its files>`) and the whole changed functions at the range's end
+  N-R. It reads the diff (`git diff <range> -- <its files>`) and the whole changed functions at the range's end
   commit, and greps the rest of the repo only to answer a checklist question (duplicates, callers).
 - It returns candidate findings only, in this schema, one block each:
 

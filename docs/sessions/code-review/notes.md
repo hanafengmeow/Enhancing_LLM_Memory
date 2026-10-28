@@ -28,6 +28,10 @@ plan on 2026-10-27. Each line: the instruction, then (date: source).
 - A finding that would make a rule stricter than the user decided, or add a new refusal, is asked to the user as a
   question, never sent to a session as a defect (2026-10-27: user, "is there over-defensive programming... is there
   over-engineering... research naturally has many experiments"; PE-1, PE-2, PE-5, SE-1 were withdrawn).
+- Over-defensive code is a finding, in future code only (past code is left alone): checks for things that cannot
+  happen, redundant checks, try/except that swallows errors, re-validating inputs an upstream stage already checked,
+  fallback branches nobody needs. Never ask a writer for a defensive check beyond what code.md requires (refuse when
+  a rule cannot be met; no silent fallback). (2026-10-27: user, via the coordinator)
 
 ## Where the review knowledge lives
 - The procedure and the checklist: .claude/skills/review-change/; the sources: docs/discussions/code_review/README.md;
