@@ -15,6 +15,7 @@ to the user first.
 | src/elm llm, authorship, common, Step 0-1.5 stages | frozen, owner caa-next | changed only if CAA needs it; vendor/ never |
 | core/ | core-builder | only the copy of src/elm's common part; new code moves in only when a second experiment needs it, started by that experiment |
 | gen_select/ | gen-select | its sampling and n-option question live here |
+| <experiment>/jobs/ (job specs) | gpu-jobs | the experiment session says what to run; gpu-jobs writes the spec and submits |
 | bipo/ | bipo | its trainable hook lives here for now |
 | scripts/cluster/, scripts/offsite/ (CAA's backup) | gpu-jobs | core/scripts push and backup: code by core-builder, called by gpu-jobs |
 | .claude/rules/, the review-change skill | drafted by code-review, approved by the user | written into the repo by a writing session, never by code-review |
