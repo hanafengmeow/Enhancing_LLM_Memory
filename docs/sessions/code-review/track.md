@@ -149,12 +149,70 @@ Not done in this review:
   spelled with other names (e.g. `n[L] / t[L]`) passes.
 - All results-present findings are closed.
 
+## Review of core/ (core-builder), fa7bad2..e3d61e5 (2026-10-28)
+No P0-P2 in the range; a P2 found afterwards (env leak).
+
+| Id | Priority | Where | State |
+|---|---|---|---|
+| C1 | P3 | run.json paths | fixed in fa9ac6b, re-verified |
+| C2 | P3 | the registry re-check's error swallowed | fixed in fa9ac6b, re-verified |
+| C5 | P3 | docstrings | fixed in fa9ac6b, re-verified |
+| C2-1 | P3 | metrics README | fixed in fa9ac6b, re-verified |
+| C2-2 | P3 | cut text | fixed in fa9ac6b, re-verified |
+| C3-02 | P3 | core/ optional in the test | fixed in fa9ac6b, re-verified |
+| C3-04 | P3 | the src./core. import bypass | fixed in fa9ac6b, re-verified |
+| C3-05 | P3 | a message | fixed in fa9ac6b, re-verified |
+| N1 | P3 | metrics README: margins | fixed in 1bbeef3 |
+| N3 | P3 | comments | fixed in 1bbeef3 |
+| race | P3 | test_names_and_sizes: a cross-process race | fixed in 1bbeef3 |
+| env leak | P2 | core/tests/conftest.py: a session autouse fixture wrote CORE_* into os.environ; a leaked root made core's push act on the checkout the tests ran from | fixed in a27f8d1; re-verification running |
+| 3265cb6 | - | decode_rows: a pure move | verified (optional P3: skip_special_tokens unpinned) |
+| C4 | question | .gitignore line `**/tests/**/.tmp_*/` | with the user |
+| C3 | question | refuse when CORE_DATA_ROOT and CORE_EXPERIMENT name different experiments | with the user |
+| C3-03 | question | check tests/conftest.py in experiment folders | with the user |
+
+## Review of gen_select Step 1 (gen-select), a773a2f..2d1f49d (2026-10-28)
+Cleared for the GPU run (2026-10-28).
+
+| Id | Priority | Where | State |
+|---|---|---|---|
+| G1 | P1 | compress ran before status complete: a stop in the finishing writes made the next resume redraw the whole sampled pass (about 7.6 H200 hours) | fixed in 8905144, verified at 7 stop points |
+| G2 | P2 | README lacked the accepted code change | fixed in 8905144 |
+| G4, G6 | P3 | minor | fixed |
+| G2-01 | P2 | the per-batch seed rule untested (4 mutations survived) | fixed in 9d273a8, mutations killed |
+| G2-03, G2-05, G2-06 | P3 | minor | fixed |
+| resume (a), (b) | P3 | resume-test gaps | fixed in ce42da6 |
+| N2 | P3 | relative experiment path | fixed in 44c8e16 |
+| env leak | P2 | gen_select/tests/conftest.py | fixed in 5273e8c, 2d1f49d |
+| sharding | - | the sharding decision | recorded in 88a42e2 |
+| optional | P3 | no test of a relative experiment path | noted only |
+| question | - | test_results.py (layout warning) vs "no filler tests" | with the user |
+
+## Review of the launcher (gpu-jobs): 8f0245b, 125cc4a, d21aaf7, 45b373e, 173c060, e70305a (2026-10-28)
+No P0/P1.
+
+| Id | Priority | Where | State |
+|---|---|---|---|
+| J1 | P2 | sync.sh would fail at import on the cluster env and skip CAA's sync | fixed in 173c060 |
+| J2 | P2 | a ./ path gave a silent CAA job | fixed in d21aaf7 |
+| J3 | P3 | minor | fixed in d21aaf7 |
+| J4 | P3 | minor | fixed in e70305a |
+| J5 | P3 | the spec check: cross-line bypass | PARTLY fixed; the bypass open |
+| J6 | P3 | minor | fixed |
+| J7 | - | the review's finding was WRONG: the post-pull registry re-read refused early; e70305a removed it | gpu-jobs asked to restore it with a test; open |
+| tests (a)(b)(c) | P3 | test notes | fixed |
+| flaky sync test | - | cause: the core conftest env leak | fixed in 45b373e on the stand-in side |
+| stand-in | P3 | the stand-in python resolves shared_core to the main checkout through the venv's editable installs | open |
+| test_sync | P3 | lost its order check (d21aaf7) | open |
+| question | - | where CAA job specs live (no structure rule) | with the user |
+
+## Lessons
+- 2026-10-28: J7 was a wrong finding (an over-defensive call made from reading, not from running the case in the
+  stand-in); a finding that removes a check is validated by running the case before it is sent.
+
 ## Now
-- results-present: closed (NEW-1, NEW-2 fixed in bcca8d5, re-verified).
-- coordinator: N4 fixed in a8ec92b, re-verified; nothing open.
-- caa-next (coordinator's assignment, 2026-10-27): PE-3 (reframed), AC-1, SE-4, SE-6, CL-1's lock-file line open;
-  PE-1, PE-2, PE-5, SE-1 withdrawn; no range yet.
-- Structure audit of 2026-10-27: its four questions wait for the user (briefs to gen-select and bipo;
-  docs/decisions.md line 33; housekeeping by the coordinator; a line-length rule).
-- mutmut cancelled (user, 2026-10-27): re-verification includes targeted manual mutations of the changed check
-  (break it in a scratch worktree; its test must fail).
+- core: the re-verification of a27f8d1 + 1bbeef3 is running.
+- gpu-jobs: J7 revert (with a test), J5, the stand-in isolation and test_sync's order check open.
+- gen-select: cleared for the GPU run.
+- Questions with the user: C4, C3, C3-03 (core/); test_results.py vs "no filler tests" (gen_select); where CAA job
+  specs live (launcher).
