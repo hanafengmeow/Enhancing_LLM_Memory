@@ -26,7 +26,7 @@ def main() -> None:
                     help="continue a run although files that can change its rows changed (recorded in run.json)")
     args = ap.parse_args()
     use_experiment(EXPERIMENT)
-    if args.merge_shards:
+    if args.merge_shards is not None:
         merge_greedy(args.exp, args.merge_shards, limit=args.limit, tag=args.tag)
     else:
         run_greedy(args.exp, limit=args.limit, tag=args.tag, accept_code_change=args.accept_code_change,

@@ -116,7 +116,9 @@ def readme_text(card: dict, what: str, out_name: str, row: str, columns: dict) -
         f"written {card.get('written')}",
         f"- max_new_tokens {s.get('max_new_tokens')}; batch_size {s.get('batch_size')}",
         f"- model: {s.get('model')} (revision {s.get('model_revision')}); prompt sha256 {s.get('prompt_sha256')}",
-        f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
+        f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}",
+        *([f"- merged from {len(card['shards'])} shards ({', '.join(card['shards'])}); batch_index and batch_seed are the "
+           "shard's"] if card.get("shards") else []), "",
         "## Columns", "",
         f"`{out_name}`{' (.gz once complete)' if card.get('compressed') else ''}, one row per {row}:", "",
         "| Column | Meaning |", "|---|---|",

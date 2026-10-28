@@ -16,7 +16,8 @@ STEP = "greedy"
 GREEDY_FILE = "greedy.jsonl"
 GREEDY_COLUMNS = {
     "paper_id": "the paper (papers_9108.csv)",
-    "batch_index": "which batch answered it (0, 1, ...; batch_size papers each, in paper order)",
+    "batch_index": "which batch answered it (0, 1, ...; batch_size papers each, in paper order; in a run merged from "
+                   "shards, the batch of its shard)",
     "text": "the answer exactly as the model wrote it, special tokens left out, cut at the first end token",
     "finish_reason": "stop (the model ended the answer) or length (cut at max_new_tokens)",
     "n_tokens": "the answer's tokens, up to its end token",

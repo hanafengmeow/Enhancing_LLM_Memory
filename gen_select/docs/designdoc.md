@@ -75,7 +75,8 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 
 | Run | Step | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
 |---|---|---|---|---|---|---|---|
-| 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20.yaml | |
+| 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20.yaml (tag t07-p08-k20, one chain) | queued (job 11439657) |
+| 2 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | the same file, --tag t07-p08-k20-shards4, 4 shards merged | |
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 
 ## Changes

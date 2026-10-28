@@ -26,7 +26,10 @@ Nothing is grouped or scored here: Step 2 groups the answers (CPU), a later step
 
 ## Writes
 
-`gen_select/data/runs/sample/<date>_<model>_<tag>/` (tag from the experiment file; `<tag>-smoke<N>` with `--limit N`):
+`gen_select/data/runs/sample/<date>_<model>_<tag>/` (tag from the experiment file; `<tag>-smoke<N>` with `--limit N`;
+a shard writes `<date>_<model>_<tag>.shard<K>of<N>/` with the same files, and `--merge-shards N` writes the merged run
+whose run.json names the shards in `shards` and records `shard: {"merged_from": N}`; its batch_index and batch_seed
+are the shard's):
 
 | File | One row is |
 |---|---|

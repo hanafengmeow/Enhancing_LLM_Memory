@@ -12,7 +12,7 @@ from gen_select.sample.results import SAMPLES_FILE  # noqa: E402
 from shared_core.authorship.papers import load_papers  # noqa: E402
 from shared_core.common.config import path  # noqa: E402
 from shared_core.common.files import iter_jsonl_resume  # noqa: E402
-from shared_core.common.runs import UpstreamError, read_run_card  # noqa: E402
+from shared_core.common.runs import RunConfigError, UpstreamError, read_run_card  # noqa: E402
 
 EXP = dict(description="test", step="sample", model="qwen3-32b", tag="t", papers="papers_9108.csv", n_samples=2,
            temperature=1.0, top_p=None, top_k=None, seed=42, batch_size=3, max_new_tokens=4)
@@ -33,7 +33,16 @@ def test_two_shards_merge_into_one_run_in_paper_order(tmp_path, tiny_model, toke
     rows = list(iter_jsonl_resume(run / SAMPLES_FILE))
     assert card["status"] == "complete" and card["written"] == {"sample": 6} and len(card["shards"]) == 2
     assert [(r["paper_id"], r["sample_index"]) for r in rows] == [(p, j) for p in papers for j in range(2)]
-    assert card["settings"]["shard"] is None and card["settings"]["n_papers"] == 3
+    assert card["settings"]["shard"] == {"merged_from": 2} and card["settings"]["n_papers"] == 3
+    assert "merged from 2 shards" in (run / "README.md").read_text(encoding="utf-8")
+
+
+def test_a_merge_never_writes_into_an_unsharded_run_of_the_same_tag(tmp_path, tiny_model, tokenizer):
+    pipeline.run_sample(_exp(tmp_path), tag="both", model=tiny_model, tokenizer=tokenizer)              # unsharded
+    for k in (1, 2):
+        pipeline.run_sample(_exp(tmp_path), tag="both", model=tiny_model, tokenizer=tokenizer, shard=(k, 2))
+    with pytest.raises(RunConfigError):
+        pipeline.merge_sample(_exp(tmp_path), 2, tag="both")
 
 
 def test_a_missing_shard_or_one_with_other_settings_is_refused(tmp_path, tiny_model, tokenizer):
