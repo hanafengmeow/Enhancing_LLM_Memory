@@ -61,4 +61,4 @@ off while it was written is removed and drawn again with its own seed, rows that
     python gen_select/scripts/sample/run.py --exp sample_t07.yaml
 
 On the cluster through the shared launcher (gpu-jobs); about 273,240 sampled and 9,108 greedy answers for the
-whole run (estimate at 0.10 s an answer on an H200 at batch 128, measured on the steering runs: about 7.6 hours).
+whole run (estimate at 0.10 s an answer on an H200 at batch 128, measured on the steering runs: about 7.8 hours).

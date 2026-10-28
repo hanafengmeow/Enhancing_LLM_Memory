@@ -1,5 +1,5 @@
 """sampling.py: "no cut" really reaches generate as no cut (the model's own top_k 20 / top_p 0.95 are not used). Tiny
-random model, CPU. (That one seed draws the same samples again is tested by test_pipeline's second run.)"""
+random model, CPU. (The per-batch seed rule is tested in test_pipeline.py.)"""
 
 import pytest
 

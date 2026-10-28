@@ -1,5 +1,6 @@
-"""pipeline.py: a run writes exactly the planned rows and a second run draws the same samples; a resume after a stop
-in the middle of a batch keeps the complete batches, draws the cut one again and writes no row twice."""
+"""pipeline.py: a run cut after one batch and resumed draws exactly what one uninterrupted run draws (the per-batch
+seed rule); a resume after a stop in the middle of a batch keeps the complete batches, draws the cut one again and
+writes no row twice, and refuses rows outside the plan; a stop while the run is completed loses nothing."""
 
 import json
 
@@ -9,6 +10,7 @@ pytest.importorskip("torch")
 
 from gen_select.sample import pipeline  # noqa: E402
 from gen_select.sample.results import GREEDY_FILE, SAMPLES_FILE  # noqa: E402
+from gen_select.sample.sampling import batch_seed  # noqa: E402
 from shared_core.common.files import iter_jsonl_resume  # noqa: E402
 from shared_core.common.runs import read_run_card  # noqa: E402
 
@@ -26,17 +28,37 @@ def _rows(run_dir, name):
     return list(iter_jsonl_resume(run_dir / name))
 
 
-def test_a_run_writes_the_planned_rows_and_a_second_run_draws_the_same(tmp_path, tiny_model, tokenizer):
-    a = pipeline.run_sample(_exp(tmp_path), tag="a", model=tiny_model, tokenizer=tokenizer)
-    b = pipeline.run_sample(_exp(tmp_path), tag="b", model=tiny_model, tokenizer=tokenizer)
-    card = read_run_card(a)
+def test_a_run_cut_after_one_batch_and_resumed_draws_what_one_run_draws(tmp_path, tiny_model, tokenizer, monkeypatch):
+    """The decided seed rule (one seed per batch, from the batch's first row), worked example: 3 papers x 3 samples
+    in batches of 4 rows, paper by paper, so the batches start at (p0, 0), (p1, 1), (p2, 2)."""
+    whole = pipeline.run_sample(_exp(tmp_path), tag="whole", model=tiny_model, tokenizer=tokenizer)
+    real, calls = pipeline.generate_sampled, []
+
+    def cut_at_the_second_batch(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "generate_sampled", cut_at_the_second_batch)
+    with pytest.raises(KeyboardInterrupt):
+        pipeline.run_sample(_exp(tmp_path), tag="resumed", model=tiny_model, tokenizer=tokenizer)
+    monkeypatch.undo()
+    resumed = pipeline.run_sample(_exp(tmp_path), tag="resumed", model=tiny_model, tokenizer=tokenizer)
+
+    card = read_run_card(whole)
     assert card["status"] == "complete" and card["written"] == card["expected"] == {"greedy": 3, "samples": 9}
-    samples = _rows(a, SAMPLES_FILE)
-    assert sorted((r["paper_id"], r["sample_index"]) for r in samples) == sorted(
-        (p, j) for p in {r["paper_id"] for r in _rows(a, GREEDY_FILE)} for j in range(3))
-    assert [r["batch_index"] for r in samples] == [0] * 4 + [1] * 4 + [2]        # batches of 4 rows, paper order
-    assert [r["text"] for r in samples] == [r["text"] for r in _rows(b, SAMPLES_FILE)]
-    assert pipeline.run_sample(_exp(tmp_path), tag="a", model=tiny_model, tokenizer=tokenizer) == a   # complete: left as it is
+    rows = _rows(whole, SAMPLES_FILE)
+    papers = [r["paper_id"] for r in _rows(whole, GREEDY_FILE)]
+    assert [(r["paper_id"], r["sample_index"]) for r in rows] == [(p, j) for p in papers for j in range(3)]
+    assert [r["batch_index"] for r in rows] == [0] * 4 + [1] * 4 + [2]
+    first = {r["batch_index"]: r for r in reversed(rows)}                    # the first row of each batch
+    assert [(first[b]["paper_id"], first[b]["sample_index"]) for b in (0, 1, 2)] == [(papers[0], 0), (papers[1], 1), (papers[2], 2)]
+    assert all(r["batch_seed"] == batch_seed(42, first[r["batch_index"]]["paper_id"], first[r["batch_index"]]["sample_index"])
+               for r in rows)
+    triple = lambda run: [(r["paper_id"], r["sample_index"], r["text"]) for r in _rows(run, SAMPLES_FILE)]  # noqa: E731
+    assert triple(resumed) == triple(whole)
+    assert pipeline.run_sample(_exp(tmp_path), tag="whole", model=tiny_model, tokenizer=tokenizer) == whole   # complete: left as it is
 
 
 def test_a_resume_redraws_a_batch_cut_in_the_middle_and_writes_no_row_twice(tmp_path):
@@ -58,6 +80,9 @@ def test_a_resume_redraws_a_batch_cut_in_the_middle_and_writes_no_row_twice(tmp_
     rows = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]
     assert sorted(key((r, r["sample_index"])) for r in rows) == sorted(key(it) for b in batches for it in b)
     assert [r["text"] for r in rows if r["batch_index"] == 1] == ["draw 1", "draw 1"]    # drawn again, whole
+    file.write_text(file.read_text(encoding="utf-8") + json.dumps({**rows[0], "batch_index": 7}) + "\n", encoding="utf-8")
+    with pytest.raises(pipeline.RunConfigError):                                      # a row outside the plan
+        pipeline.append_batches(file, batches, key, answer, "test")
 
 
 

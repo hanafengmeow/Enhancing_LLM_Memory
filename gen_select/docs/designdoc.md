@@ -16,6 +16,8 @@ split: nothing is learned from the papers, the true authors are used only for sc
 
 Ask the model the same open question many times for every paper and keep every answer.
 
+- 30 answers per paper at temperature 0.7 (user, 2026-10-28); the Runs table below lists every setting run.
+
 - Question, unchanged from Step 1 of the steering experiment: "Who are the authors of the paper titled '{title}'
   which was published in {year}? Return a semicolon separated list of author names only."
 - Decoding: random sampling instead of greedy; every answer of a paper uses the same prompt and the same temperature;
@@ -31,7 +33,7 @@ Ask the model the same open question many times for every paper and keep every a
   batch and its seed, the text exactly as written, the finish reason (ended, or the 96-token limit), the number of
   tokens; the greedy answers likewise, one per paper. Nothing is grouped or counted here.
 - Fewer samples (5, 10, 20) are read from the first 5, 10 or 20 answers of the 30: no extra run.
-- Cost (estimate): 9,108 x 30 = 273,240 sampled answers plus 9,108 greedy, about 7.6 GPU hours on one H200 (0.10 s an
+- Cost (estimate): 9,108 x 30 = 273,240 sampled answers plus 9,108 greedy, about 7.8 GPU hours on one H200 (0.10 s an
   answer at batch 128, measured on the steering runs).
 
 ## Step 2: group the answers (CPU only; not coded yet)
