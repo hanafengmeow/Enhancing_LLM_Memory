@@ -267,8 +267,11 @@ complete"), and the other shards still finish and publish their folders (a packe
 takes at most 8 submitted jobs per user (every chain task counts; env.sh `ELM_GPU_MAX_SUBMIT`): submit.sh refuses more, and a submission whose sbatch
 fails half-way cancels what it had already submitted. Fix the cause, then
 submit the whole command again on the same day: the complete shards are reported and left alone, the failed
-one continues, and a new merge job follows. On a later day, run the stage's script by hand with `--run-dir` and
-`--shard K/N` for the missing shard, then `--run-dir <merged folder> --merge-shards N`.
+one continues, and a new merge job follows. On a later day, submit the same command (or the same `--job` spec) again
+with `--run-date <the run's first day>` (since 2026-10-19): it continues the same shard folders. A CAA stage that
+takes `--run-dir` can also be run by hand for the missing shard, then `--run-dir <merged folder> --merge-shards N`; an
+experiment's scripts (gen_select) take `--run-date` through submit.sh only. When code that can change the rows
+changed in between, the command is typed out with `--accept-code-change REASON` (a job spec cannot carry it).
 
 Model names are the keys of `config/models.yaml` (`qwen3-32b`); everything else the run needs is in its
 experiment file (`config/experiments/`), and a flag on the command line overrides the file.
