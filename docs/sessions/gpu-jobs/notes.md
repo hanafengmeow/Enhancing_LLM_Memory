@@ -17,3 +17,4 @@
   (`git commit -- <paths>`), pushed with `git push origin HEAD:main` (user, 2026-10-28).
 - NCSA Delta: its platform file waits for more ACCESS credits and the trial (job arrays, afterok, CPU partition)
   (user, 2026-10-27).
+- A long GPU job: offer the whole chain and a sharded form side by side, with queue estimates; never replace a queued job, submit the shards beside it under another tag (user, 2026-10-28; .claude/rules/experiments.md).
