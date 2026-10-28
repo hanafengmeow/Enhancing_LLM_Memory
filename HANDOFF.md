@@ -33,8 +33,8 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
   22 at 1x-6x only (look 12)). Its 4 shards and the layer-26 look were backed up to Hugging Face on 10-22 (410cdd0).
 - Analysis E6 (recall states) done 10-22 (analysis/2026-10-21_qwen3-32b_recall-states-known): before a name the
   state does not beat the list-position baseline (AUC 0.685 vs 0.728); after it, 0.84 (docs/discussions/analysis/README.md).
-- The CAA test ran 10-22/23 (steer/2026-10-22_qwen3-32b_test_full2_knr_L24): known M +0.48 per 100 papers (CI -0.66 to
-  +1.58; tune +4.2), above all 21 controls but within noise; the tune gain did not replicate (experiment_design.md Changes).
+- The CAA test ran 10-22/23 (steer/2026-10-22_qwen3-32b_test_full2_knr_L24): known M +0.48 per 100 papers (CI -0.58 to
+  +1.52, p 0.44, evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24; tune +4.2), above all 21 controls but within noise; the tune gain did not replicate (experiment_design.md Changes).
 - The pilot is closed: split v2-pilot, vectors c_low / b / c_mid, steering pilots E1-E3 (no gain at 1x-32x on 40
   known tune papers). docs/discussions/analysis/README.md holds every result; every GPU job is in docs/runs/gpu_log.md.
 - 1,009 tests pass (2026-10-21).
