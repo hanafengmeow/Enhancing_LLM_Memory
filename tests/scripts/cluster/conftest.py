@@ -208,7 +208,9 @@ def cluster(project_template, tmp_dir):
     decoy = tmp_dir / "old_clone" / "src"                               # another copy of elm on the login shell's path
     (decoy / "elm").mkdir(parents=True)
     (decoy / "elm" / "__init__.py").write_text('"""An old copy."""\n', encoding="utf-8")
-    keep = {k: v for k, v in os.environ.items() if not k.startswith(("SLURM_", "ELM_", "PYTHON", "GIT_", "HF_"))}
+    # nothing of the test process's own setup reaches the stand-in: CORE_DATA_ROOT or CORE_EXPERIMENT left by a core test
+    # would point core's push at this repository instead of the stand-in's clone
+    keep = {k: v for k, v in os.environ.items() if not k.startswith(("SLURM_", "ELM_", "CORE_", "PYTHON", "GIT_", "HF_"))}
     c.env = {**keep, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "HOME": str(home), "USER": "tester",
              "ELM_PROJECT": str(clone), "ELM_STORE": str(c.store), "ELM_LOGS": str(c.logs), "ELM_JOBS": str(c.jobs),
              "STUB_LOG": str(c.stub_log), "ELM_RUN_DATE": "2026-10-16", **c.submitted(), "GIT_CONFIG_NOSYSTEM": "1",
