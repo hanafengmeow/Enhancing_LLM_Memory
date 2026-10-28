@@ -278,20 +278,20 @@ arguments and the resources from a spec instead of the command line; an option g
 spec's value (`--partition`, `--run-date`, `--after`, `--no-backup` and `--platform` are typically the ones given there).
 A spec holds only comments, blank lines and `JOB_<NAME>=` assignments of one word, `JOB_ARGS` one bracketed array
 (submit.sh refuses anything else); `JOB_PACK=1` and `JOB_CHECKS=1` have no command-line negation. An experiment's specs
-live in its `jobs/` folder (structure.md section 6); CAA has none yet. gen_select/jobs/answer_sample_t07_qwen.job, without its
+live in its `jobs/` folder (structure.md section 6); CAA has none yet. gen_select/jobs/sample_t07_qwen.job, without its
 comments:
 
 ```bash
-JOB_SCRIPT=gen_select/scripts/answer/run.py
-JOB_ARGS=(--exp answer_sample_t07_qwen.yaml)
+JOB_SCRIPT=gen_select/scripts/sample/run.py
+JOB_ARGS=(--exp sample_t07_qwen.yaml)
 JOB_GPU=h200
 JOB_HOURS=8
 JOB_CHAIN=3
-JOB_NAME=gen-select-answer-t07-qwen
+JOB_NAME=gen-select-sample-t07-qwen
 ```
 
 ```bash
-scripts/cluster/submit.sh --partition gpu-short --hours 2 --chain 6 --job gen_select/jobs/answer_sample_t07_qwen.job --dry-run
+scripts/cluster/submit.sh --partition gpu-short --hours 2 --chain 6 --job gen_select/jobs/sample_t07_qwen.job --dry-run
 ```
 
 The sbatch commands are exactly those of the same options typed out (tests/scripts/cluster/test_submit_spec.py checks it).
