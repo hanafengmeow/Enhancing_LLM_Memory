@@ -127,12 +127,25 @@ Not done in this review:
 
 | Id | Priority | Where | Sent to | State |
 |---|---|---|---|---|
-| NEW-1 | P3 | evaluate/figures.natural_multiple: the fallback when the vectors run is absent has no test; the README line about it is circular | results-present | open |
-| NEW-2 | P3 | evaluate/figures.natural_multiple re-reads the steer run.json by hand and recomputes steer's natural/typical ratio instead of reusing the steer/results loaders; the method match is untested | results-present | open |
+| NEW-1 | P3 | evaluate/figures.natural_multiple: the fallback when the vectors run is absent has no test; the README line about it is circular | results-present | fixed in bcca8d5 (range e691097..15a804c, results-present), re-verified 2026-10-27 |
+| NEW-2 | P3 | evaluate/figures.natural_multiple re-reads the steer run.json by hand and recomputes steer's natural/typical ratio instead of reusing the steer/results loaders; the method match is untested | results-present | fixed in bcca8d5 (range e691097..15a804c, results-present), re-verified 2026-10-27 |
+
+## Re-verification of e691097..15a804c (2026-10-27)
+- NEW-1 and NEW-2 are fixed in bcca8d5. The fix also changed steer/settings.load_directions to use
+  vectors/results.relative_norms.
+- Relative norms, every alpha and the setting-id lists are bit-identical at e691097 and bcca8d5 for
+  steer_full_h200.yaml (2,808 settings), steer_test_full2_knr_L24.yaml (22) and steer_full.yaml (3,456); the CAA
+  test run's 22 recorded alphas match. So the H200 run's next --accept-code-change reason can say no setting changed.
+- The targeted mutations are killed by their tests; the revert check confirmed.
+- 15a804c changes the evaluate test run's figures/README.md only; a redraw is byte-identical.
+- Full pytest at 15a804c in a clean worktree: 1,058 passed, 1 skipped (coauthors.jsonl is not unpacked in a
+  worktree), 0 failed.
+- Noticed, P3, not tracked as open (only if those files are touched again): no OWNED_ONCE pattern for the
+  natural/typical ratio; evaluate/README.md:18 does not mention the "multiple not known" line.
+- All results-present findings are closed.
 
 ## Now
-- results-present: NEW-1, NEW-2 open (P3, to fold into its next commit touching evaluate/figures.py); N1, N2, N3,
-  N5 fixed in 3d1b65d, re-verified.
+- results-present: closed (NEW-1, NEW-2 fixed in bcca8d5, re-verified).
 - coordinator: N4 fixed in a8ec92b, re-verified; nothing open.
 - caa-next (coordinator's assignment, 2026-10-27): PE-3 (reframed), AC-1, SE-4, SE-6, CL-1's lock-file line open;
   PE-1, PE-2, PE-5, SE-1 withdrawn; no range yet.
