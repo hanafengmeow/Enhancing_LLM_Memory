@@ -41,3 +41,6 @@
 - Review of fa7bad2..e3d61e5 (2026-10-28): no P0-P2; the P3 findings C1, C2, C5, C2-1, C2-2, C3-02, C3-04, C3-05 fixed
   in fa9ac6b (full pytest on that tree 1,434 passed, 0 skipped, 0 failed; revert checks in its message); sent for
   re-verification. Not mine yet: C4 (a .gitignore line for core/tests' .tmp_ folders) and two questions, with the user.
+- Waiting for the user (2026-10-28, decisions.md a033e49): GPU run data go to Hugging Face, never into git; core's
+  push_results.py and backup.py still commit experiment run folders; gpu-jobs proposes the new path, no code change
+  before the user's choice.
