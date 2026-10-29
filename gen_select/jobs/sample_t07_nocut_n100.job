@@ -7,6 +7,9 @@
 # gen_select/data/runs/sample/<date>_qwen3-32b_t07-nocut-n100/ (shard folders .shard<K>of4).
 # Submit (scripts/cluster/submit.sh --help; docs/cluster_explorer.md d):
 #   scripts/cluster/submit.sh --job gen_select/jobs/sample_t07_nocut_n100.job --dry-run
+# A commit under gen_select/config/ or gen_select/src/ (or core/) between a run's start and its resubmission (a Step 2
+# config, say) can make the resume refuse (a changed code commit); --job cannot carry --accept-code-change, so type the
+# command out then: scripts/cluster/submit.sh --hours 8 --shards 4 --run-date <day> --name gen-select-sample-t07-nocut-n100 gen_select/scripts/sample/run.py --exp sample_t07_nocut_n100.yaml --accept-code-change REASON
 JOB_SCRIPT=gen_select/scripts/sample/run.py
 JOB_ARGS=(--exp sample_t07_nocut_n100.yaml)
 JOB_GPU=h200

@@ -4,12 +4,17 @@
 # longer answers at a high temperature cost little more). On partition gpu-short (2 h a task, 8 submitted and 2 running
 # per user): 4 shards (papers K, K+4, ...; 227,700 answers, about 5.5 h each), each a chain of 2 tasks = the 8 tasks
 # gpu-short allows; each chain does about 3.9 h of its shard (a task's time limit ends it mid-run, and the next task
-# resumes by batch). When those 8 tasks end, the same command with --chain 1 --run-date <the first day> finishes each
-# shard (about 1.6 h) and its merge job merges the 4 (the first merge refuses: shards not complete). Runs land in
+# resumes by batch). When those 8 tasks end, the same command with --run-date <the first day> (again a chain of 2 each,
+# 8 tasks: about 1.6 h left a shard at 0.086 s an answer, about 2.1-2.4 h at plus40's slowest 0.101 s, so 2 tasks; a
+# chain's unused task is cancelled once its shard is complete) finishes each shard, and its merge job merges the 4 (the
+# first merge refuses: shards not complete). The 8 tasks fill our gpu-short slots for at least 8 h of wall time. Runs land in
 # gen_select/data/runs/sample/<date>_qwen3-32b_t13-nocut-n100/ (shard folders .shard<K>of4).
 # Submit (scripts/cluster/submit.sh --help; docs/cluster_explorer.md d):
 #   scripts/cluster/submit.sh --partition gpu-short --job gen_select/jobs/sample_t13_nocut_n100.job --dry-run
-#   then: scripts/cluster/submit.sh --partition gpu-short --chain 1 --run-date <day> --job gen_select/jobs/sample_t13_nocut_n100.job --dry-run
+#   then: scripts/cluster/submit.sh --partition gpu-short --run-date <day> --job gen_select/jobs/sample_t13_nocut_n100.job --dry-run
+# A commit under gen_select/config/ or gen_select/src/ (or core/) between a run's start and its resubmission (a Step 2
+# config, say) can make the resume refuse (a changed code commit); --job cannot carry --accept-code-change, so type the
+# command out then: scripts/cluster/submit.sh --partition gpu-short --hours 2 --chain 2 --shards 4 --run-date <day> --name gen-select-sample-t13-nocut-n100 gen_select/scripts/sample/run.py --exp sample_t13_nocut_n100.yaml --accept-code-change REASON
 JOB_SCRIPT=gen_select/scripts/sample/run.py
 JOB_ARGS=(--exp sample_t13_nocut_n100.yaml)
 JOB_GPU=h200
