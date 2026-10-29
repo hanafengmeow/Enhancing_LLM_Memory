@@ -9,7 +9,7 @@ plan on 2026-10-27. Each line: the instruction, then (date: source).
   every code commit on main since the last reviewed commit (track.md holds that commit) (2026-10-27: user).
 
 ## What the session may do
-- Report only: findings go to the user and, by message, to the session that wrote the code; that session fixes, and
+- Report only: findings go to the user and, via the coordinator, to the session that wrote the code; that session fixes, and
   this session re-verifies the fix; this session never edits code (2026-10-27: user).
 - Every task of this session is done by subagents ("every single thing is to be split off to subagents that do it
   themselves"); the session only coordinates and reports; parallel subagents never write the same files
@@ -40,6 +40,7 @@ plan on 2026-10-27. Each line: the instruction, then (date: source).
   docs/sessions/<session>/notes.md and <name>/docs/designdoc.md first; at most mention a decided risk as context,
   never as a fix. (2026-10-28: user)
 - Data a GPU run produces goes straight to Hugging Face (hanafeng/elm-data), never into git; git keeps code, configs and docs. A commit that adds run data to git is a review finding. (2026-10-28: user, "Gpu 跑的数据都直接送 hf 不要进 Git", docs/decisions.md, a033e49)
+- Talking to sessions: answer the user only in this session. After each reply, send the coordinator ONE short line: what changed, and what waits for the user. Never message other sessions directly, including the author of a finding: tell the coordinator in one line (author, range, what to fix) and it forwards. This replaces the earlier step of sending findings to the author with SendMessage. (2026-10-28: user, via the coordinator)
 
 ## Where the review knowledge lives
 - The procedure and the checklist: .claude/skills/review-change/; the sources: docs/discussions/code_review/README.md;
