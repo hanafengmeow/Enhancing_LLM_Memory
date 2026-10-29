@@ -6,17 +6,17 @@ import json
 
 import pytest
 
-from gen_select.sample.combine import combine_samples
+from gen_select.sample.combine import SAME, combine_samples
 from gen_select.sample.results import SAMPLES_FILE, iter_samples
 from shared_core.common.config import ConfigError, runs_dir
 from shared_core.common.files import compress_jsonl
 from shared_core.common.runs import RunConfigError, UpstreamError, read_run_card, write_run_card
 
 SETTING = {"model": "qwen3-32b", "papers_file": "p.csv", "papers_sha256": "s", "n_papers": 2, "prompt_sha256": "q",
-           "temperature": 0.7, "top_p": 0.8, "top_k": 20, "max_new_tokens": 96, "seed_rule": "r"}
+           "temperature": 0.7, "top_p": 0.8, "top_k": 20, "max_new_tokens": 96, "seed_rule": "r", "batch_size": 128}
 
 
-def _run(name, n, seed, papers=("p1", "p2"), **change):
+def _run(name, n, seed, papers=("p1", "p2"), card=None, **change):
     d = runs_dir("sample") / name
     d.mkdir(parents=True)
     rows = [{"paper_id": p, "sample_index": j, "batch_index": 0, "batch_seed": seed, "text": f"{name} {p} {j}",
@@ -24,7 +24,7 @@ def _run(name, n, seed, papers=("p1", "p2"), **change):
             for p in papers for j in range(n)]
     (d / SAMPLES_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     compress_jsonl(d / SAMPLES_FILE)
-    write_run_card(d, status="complete", settings={**SETTING, "n_samples": n, "seed": seed, **change})
+    write_run_card(d, status="complete", settings={**SETTING, "n_samples": n, "seed": seed, **change}, **(card or {}))
     return f"sample/{name}"
 
 
@@ -43,15 +43,23 @@ def test_the_second_runs_answers_follow_the_first_runs(tmp_path):
     assert len(rows) == 10 and rows[2]["batch_seed"] == 43 and rows[2]["token_ids"] == [0]
     s = read_run_card(run)["settings"]
     assert s["n_samples"] == 5 and [c["first_index"] for c in s["combined_from"]] == [0, 2]
+    assert [c["batch_size"] for c in s["combined_from"]] == [128, 128] and len(read_run_card(run)["inputs"]) == 2
 
 
-@pytest.mark.parametrize("case, error", [("setting", UpstreamError), ("seed", UpstreamError),
-                                         ("order", RunConfigError), ("one", ConfigError)])
+@pytest.mark.parametrize("case, error", [("seed", UpstreamError), ("order", RunConfigError), ("one", ConfigError),
+                                         ("shard", UpstreamError)])
 def test_runs_that_cannot_be_one_run_are_refused(tmp_path, case, error):
     a = _run(f"a-{case}", 2, 42)
-    b = {"setting": lambda: _run(f"b-{case}", 3, 43, temperature=1.0),
-         "seed": lambda: _run(f"b-{case}", 3, 42),
+    b = {"seed": lambda: _run(f"b-{case}", 3, 42),
          "order": lambda: _run(f"b-{case}", 3, 43, papers=("p2", "p1")),
+         "shard": lambda: _run(f"b-{case}", 3, 43, card={"shard": {"k": 1, "n": 4}}),
          "one": lambda: None}[case]()
     with pytest.raises(error):
         combine_samples(_exp(tmp_path, [a] if b is None else [a, b], f"bad-{case}"))
+
+
+@pytest.mark.parametrize("key", [k for k in SAME if k in SETTING and k != "model"])
+def test_runs_of_another_setting_are_refused(tmp_path, key):
+    a, b = _run(f"set-a-{key}", 2, 42), _run(f"set-b-{key}", 3, 43, **{key: "other"})
+    with pytest.raises(UpstreamError):
+        combine_samples(_exp(tmp_path, [a, b], f"set-{key}"))

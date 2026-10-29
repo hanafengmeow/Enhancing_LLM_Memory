@@ -55,8 +55,11 @@ stays outside the repository).
 
 `scripts/sample/combine.py --exp sample_combine_<what>.yaml` writes two or more sample runs of one setting (the same
 model, papers, prompt, temperature, top-p, top-k, token limit and seed rule; different base seeds) as one run: each
-paper's answers of the first run keep their sample indices, the next run's follow (30 + 40 -> indices 0..69). Step 2
-then reads it as any sample run.
+paper's answers of the first run keep their sample indices, the next run's follow (30 + 40 -> indices 0..69); every
+other column is the source run's (batch_index, batch_seed: of the source run's batches). run.json's
+`settings.combined_from` lists each source with its answer count, base seed, batch size and first index (enough to
+rebuild its batches and seeds), and `inputs` the sha256 of each source's file. One shard of a sharded run is refused
+(merge the shards first). Step 2 then reads it as any sample run.
 
 ## Resume
 

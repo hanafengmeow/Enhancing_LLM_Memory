@@ -18,11 +18,12 @@ STEP = "sample"
 SAMPLES_FILE = "samples.jsonl"
 SAMPLE_COLUMNS = {
     "paper_id": "the paper (papers_9108.csv)",
-    "sample_index": "which of the paper's n_samples answers (0 .. n_samples-1)",
+    "sample_index": "which of the paper's n_samples answers (0 .. n_samples-1; in a combined run, the source run's index "
+                    "plus its first_index in settings.combined_from)",
     "batch_index": "which batch drew it (0, 1, ...; batch_size rows each, rows in paper order, then sample order; in a "
-                   "run merged from shards, the batch of its shard)",
+                   "run merged from shards, the batch of its shard; in a combined run, of its source run)",
     "batch_seed": "the seed set before that batch's generate (sampling.batch_seed of the batch's first row; run.json "
-                  "settings.seed_rule; in a merged run, of its shard's batch)",
+                  "settings.seed_rule; in a merged run, of its shard's batch; in a combined run, of its source run's batch)",
     "text": "the answer exactly as the model wrote it, special tokens left out, cut at the first end token",
     "finish_reason": "stop (the model ended the answer) or length (cut at max_new_tokens)",
     "n_tokens": "the answer's tokens, up to its end token",
