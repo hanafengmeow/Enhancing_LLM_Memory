@@ -2,7 +2,8 @@
 answers grouped into people and distinct lists (grouping.py) and the lists ranked by each rule the experiment file
 names (rankings/). Changing k or a rule needs only this step again, no GPU.
 
-``run_group`` reads the experiment file (every key required), checks the sample run (complete, the same model, at
+``run_group`` reads the experiment file (every key required), brings the sample run's answers here when they live on
+Hugging Face only (common/fetch.py: the user, 2026-10-28, every step), checks the sample run (complete, the same model, at
 least k answers per paper, and log p in its first answer when the probability rule is named), streams its answers
 paper by paper, writes groups.jsonl through a temporary file and a rename, each line checked against results.FIELDS
 (common/rows.py), completes the run (papers written equal to the sample run's papers) and compresses the file last
@@ -21,7 +22,7 @@ from shared_core.common.upstream import check_upstream
 
 from ..common.experiment import load_experiment
 from ..common.rows import check_row
-from ..common.answer_run import complete_run_dir
+from ..common.fetch import complete_run_here
 from ..sample.results import SAMPLES_FILE, STEP as SAMPLE_STEP, iter_paper_samples, iter_samples
 from .grouping import LIST_RULE, TIE_RULE, group_paper
 from .people import PEOPLE_RULE
@@ -51,7 +52,7 @@ def run_group(exp_name: str | Path, tag: str | None = None, accept_code_change: 
     """Step 2 for the experiment file ``exp_name``. Returns the run folder."""
     exp = load_group_experiment(exp_name)
     upstream = check_upstream(exp["sample_run"], None)
-    complete_run_dir(exp["sample_run"], SAMPLE_STEP, SAMPLES_FILE)   # its answers file here, before any folder is made
+    complete_run_here(exp["sample_run"], SAMPLE_STEP, SAMPLES_FILE)  # its answers here (fetched if not), before any folder
     up = (read_run_card(upstream) or {}).get("settings") or {}
     if up.get("model") != exp["model"]:
         raise UpstreamError(f"{exp['sample_run']} was made with {up.get('model')!r}, this run names {exp['model']!r}")

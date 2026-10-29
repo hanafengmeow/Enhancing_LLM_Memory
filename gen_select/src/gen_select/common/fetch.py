@@ -24,9 +24,10 @@ EXPERIMENT = "gen_select"
 FETCH_SCRIPT = Path(__file__).resolve().parents[4] / "core" / "scripts" / "fetch.py"
 
 
-def complete_run_here(ref: str | Path, step: str, out_name: str, run=subprocess.run) -> Path:
+def complete_run_here(ref: str | Path, step: str, out_name: str, run=None) -> Path:
     """The folder of a complete run of ``step`` holding ``out_name`` here, fetched first when only its file is
-    missing (module docstring). ``run``: the subprocess runner (the tests give their own)."""
+    missing (module docstring). ``run``: the subprocess runner (default ``subprocess.run``; the tests give their
+    own, directly or by replacing this module's ``subprocess``)."""
     try:
         return complete_run_dir(ref, step, out_name)
     except UpstreamError:
@@ -35,7 +36,7 @@ def complete_run_here(ref: str | Path, step: str, out_name: str, run=subprocess.
         if not card or card.get("status") != COMPLETE or not run_ref(d).startswith(f"{step}/"):
             raise
     print(f"[{step}] {run_ref(d)}: {out_name} is not here; fetching it from Hugging Face")
-    done = run([sys.executable, str(FETCH_SCRIPT), "--experiment", EXPERIMENT, "--runs", run_ref(d)])  # it goes online itself
+    done = (run or subprocess.run)([sys.executable, str(FETCH_SCRIPT), "--experiment", EXPERIMENT, "--runs", run_ref(d)])  # it goes online itself
     if done.returncode != 0:
         raise UpstreamError(f"{run_ref(d)}: the fetch from Hugging Face failed (exit {done.returncode})")
     return complete_run_dir(ref, step, out_name)

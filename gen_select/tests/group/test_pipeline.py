@@ -3,9 +3,11 @@ its rules and input; a k above the sample run's answers per paper, an unknown ru
 papers do not match its card and the probability rule on a sample run without log p are refused."""
 
 import json
+import types
 
 import pytest
 
+from gen_select.common import fetch
 from gen_select.group import pipeline
 from gen_select.group.results import iter_groups
 from gen_select.sample.results import SAMPLES_FILE
@@ -72,9 +74,11 @@ def test_a_group_line_with_an_extra_field_is_never_written(tmp_path, monkeypatch
         pipeline.run_group(_exp(tmp_path, sample_run=_sample_run("extra"), tag="extra"))
 
 
-def test_a_sample_run_whose_answers_are_not_here_is_refused_before_a_folder_is_made(tmp_path):
+def test_a_sample_run_whose_answers_are_not_here_is_fetched_and_refused_when_the_fetch_fails(tmp_path, monkeypatch):
     ref = _sample_run("not-fetched")
     (runs_dir("sample") / "not-fetched" / (SAMPLES_FILE + ".gz")).unlink()       # on Hugging Face only, not fetched
-    with pytest.raises(UpstreamError, match="fetch.py"):
+    calls = []
+    monkeypatch.setattr(fetch.subprocess, "run", lambda cmd: calls.append(cmd) or types.SimpleNamespace(returncode=1))
+    with pytest.raises(UpstreamError, match="fetch from Hugging Face failed"):
         pipeline.run_group(_exp(tmp_path, sample_run=ref, tag="not-fetched", rankings=["count_then_names"]))
-    assert not list(runs_dir("group").glob("*_not-fetched"))
+    assert calls and calls[0][-1] == ref and not list(runs_dir("group").glob("*_not-fetched"))
