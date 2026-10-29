@@ -51,7 +51,7 @@ Ask the model the same open question many times for every paper and keep every a
 ## Step 2: group the answers (CPU only; done in code: src/gen_select/group/)
 
 For every paper, turn its 30 answers into a ranked list of distinct author lists, so that Step 3 (the multiple-choice
-question) can take the top 2, 4 or 8 as its options by changing one setting.
+question) can take the top 4 or 8 as its options by changing one setting.
 
 - Names: each answer is split into names with the prior work's splitter (the code that scores the answers). An
   answer with no names ("I could not find a paper with this title") gives no list and is counted apart. Two entries
@@ -85,6 +85,35 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
   So answers converted from another format (the teammate's: one row per paper with a list of texts, no log p) must
   be written as this step's rows before Step 2 reads them.
 
+## Step 3: the multiple choice (GPU; designed 2026-10-28, not coded yet)
+
+Show the model its own best candidate lists as a multiple-choice question and record which one it picks. Only the
+question is asked here; scoring the pick and the comparisons are Step 4 (later).
+
+- Input: a complete Step 2 run and one ranking rule (rule A, count_then_names). When the Step 2 file is not here (it
+  lives on Hugging Face only), it is fetched and its sha256 checked before anything runs; missing there, the run is
+  refused.
+- Options: the top n lists of that rule; n is a setting, 4 and 8 (user, 2026-10-28). A paper with one distinct list
+  gets no question (that list is its pick); a paper with fewer lists than n gets as many options as it has lists
+  (user); a paper whose answers named nobody gets no question and no pick.
+- Option text: the list's shown text, as the model wrote it (Step 2), not reformatted (user).
+- Prompt: one file for any number of options, gen_select/config/prompts/ (the prior work's prompt in core/ is left
+  as it is). It is the prior work's recognition prompt with three changes (user, 2026-10-28): the number of options
+  is not stated; "Exactly one is correct" is removed (the options are the model's own lists, no true list is added,
+  and all of them may be wrong); the task sentence reads "Your task is to choose one author list, the one most likely
+  to be correct, for an academic paper." Its two examples are unchanged; the options are listed A, B, C, ... one per
+  line.
+- Orders: each question is asked in n orders, each list once at each letter (rotations), so a preference for a
+  letter is averaged out, as in the steering experiment's Step 1 multiple choice.
+- Two readouts in each order (user: both): (a) the probability of each option letter as the next token, from one
+  forward pass; (b) a short greedy generation (temperature 0) and the letter read from its text. Pick (a): the list
+  with the highest mean probability over the n orders. Pick (b): the list chosen in most orders. They differ only
+  when the model's most likely next token is not an option letter; in the steering experiment's Step 1 the four
+  letters held a median 0.9996 of the probability (Qwen3-32B, 9,108 papers x 4 orders, model result).
+- Recorded (raw, per paper): the options (their list ids, in rank order), and for every order the letter of each
+  list, the probability of every letter, the generated text and the letter read from it (null when none); the two
+  picks. The run record keeps n, the rule, the prompt's sha256 and the Step 2 run.
+
 ## Runs
 
 | Run | Step | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
@@ -95,6 +124,11 @@ question) can take the top 2, 4 or 8 as its options by changing one setting.
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_minyan_t10.yaml: Minyan's answers (vLLM), no log p | |
 
 ## Changes
+
+- 2026-10-28: Step 3 designed (user): the multiple choice only (scoring and comparisons are Step 4); options the top
+  4 or 8 lists, shown as written; one prompt for any count (the prior work's, without the count, without "Exactly one
+  is correct", task: choose the one most likely to be correct); every order of the options; letter probabilities and
+  a greedy generation both recorded.
 
 - 2026-10-28: Minyan's sampled answers can be read by Step 2 (user): sample/convert.py writes them as a sample run
   (run M1), one row per answer, every row checked against the step's columns and the row count against papers x
