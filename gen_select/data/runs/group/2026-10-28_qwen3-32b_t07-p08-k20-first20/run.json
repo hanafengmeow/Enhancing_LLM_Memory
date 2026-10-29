@@ -1,0 +1,54 @@
+{
+  "run_id": "2026-10-28_qwen3-32b_t07-p08-k20-first20",
+  "created": "2026-10-28T21:59:17",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "sample_run": "sample/2026-10-28_qwen3-32b_t07-p08-k20-shards4",
+    "k": 20,
+    "rankings": [
+      "count_then_names",
+      "name_frequency",
+      "probability"
+    ],
+    "people_rule": "one person = spellings the prior matcher matches at level 1-4 either way round, its swap and surname-first rescues included; each spelling joins the first person whose first spelling it matches (spellings in sample order, then answer order); two names of one person in one answer stay two",
+    "list_rule": "one list = the same multiset of people, name order ignored; shown as its answer that stopped by itself written most often (a tie: the earliest), or, when all were cut, the earliest answer's names joined by '; '",
+    "tie_rule": "every ranking ends with the list's first sample index: a tie goes to the list that came first"
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/group_t07_p08_k20_first20.yaml",
+    "sha256": "066e8c1d3d37169edc55124cb71e63adbdc9e8e3d7d9e8291a4ee5a0df80c7ee"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/runs/sample/2026-10-28_qwen3-32b_t07-p08-k20-shards4/samples.jsonl.gz",
+      "sha256": "301553750a953759bf0a83401ae0b3a18495b4bf8e533c4b3d17ef36fc91c08b"
+    }
+  ],
+  "upstream_runs": [
+    "sample/2026-10-28_qwen3-32b_t07-p08-k20-shards4"
+  ],
+  "expected": {
+    "group": 9108
+  },
+  "compressed": true,
+  "segments": [
+    {
+      "git_commit": "1bb172f26f2d5ba024f343f97980d83c5a0a90d3",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-10-28T21:59:17"
+    }
+  ],
+  "git_commit": "1bb172f26f2d5ba024f343f97980d83c5a0a90d3",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-10-28T22:00:15",
+  "written": {
+    "group": 9108
+  }
+}
