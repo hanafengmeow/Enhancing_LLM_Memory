@@ -6,6 +6,10 @@
 # gen_select/data/runs/sample/<date>_qwen3-32b_t07-p08-k20-plus40/.
 # Submit (scripts/cluster/submit.sh --help; docs/cluster_explorer.md d):
 #   partition gpu (8 h):  scripts/cluster/submit.sh --job gen_select/jobs/sample_t07_p08_k20_plus40.job --dry-run
+# As submitted (10-29, user: on gpu-short beside nothing else): 6 shards, one two-hour task each (60,720 answers, 1 h 27
+# to 1 h 42 each), merged into gen_select/data/runs/sample/2026-10-29_qwen3-32b_t07-p08-k20-plus40/:
+#   scripts/cluster/submit.sh --partition gpu-short --hours 2 --chain 1 --shards 6 --job gen_select/jobs/sample_t07_p08_k20_plus40.job
+# (docs/runs/gpu_log.md); a resubmission of that run adds --run-date 2026-10-29.
 # A chain that needs a third task (or a resubmission on a later day): the same command with --run-date <the run's first
 # day>, which resumes the run's folder instead of starting a new one and redrawing every answer. If code that can change
 # the rows changed in between, type the command out instead (submit.sh --hours 8 --chain 1 --run-date <day> --name ...
