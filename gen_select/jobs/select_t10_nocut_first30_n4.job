@@ -1,0 +1,15 @@
+# gen-select Step 3, the first select run (gen_select/config/experiments/select_t10_nocut_first30_n4.yaml): the top 4
+# lists of rule A from the Step 2 run group/2026-10-28_qwen3-32b_t10-nocut-first30 as a multiple-choice question in
+# every order, read once; 36,300 prompts on one H200, about 0.7 H200 hours (gen-select's estimate, uncertain by about
+# 2x). Planned on NCSA Delta (user, 2026-10-28): --platform delta, partition gpuH200x8, charged 3.0 GPU hours an H200
+# hour, so 2 hours asked = at most 6 of the allocation's hours (Delta charges the time used, not the time asked).
+# Its input groups.jsonl.gz is copied into the Delta clone beforehand (scp from the laptop, sha256 checked against
+# gen_select/data/offsite.csv): a job never downloads (job.sh sets HF_HUB_OFFLINE=1).
+# Runs land in gen_select/data/runs/select/<date>_qwen3-32b_t10-nocut-first30-n4/.
+# Submit (scripts/cluster/submit.sh --help; docs/cluster_explorer.md d):
+#   scripts/cluster/submit.sh --platform delta --job gen_select/jobs/select_t10_nocut_first30_n4.job --dry-run
+JOB_SCRIPT=gen_select/scripts/select/run.py
+JOB_ARGS=(--exp select_t10_nocut_first30_n4.yaml)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=gen-select-select-t10-nocut-first30-n4
