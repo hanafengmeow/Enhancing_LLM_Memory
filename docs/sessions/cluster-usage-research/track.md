@@ -9,7 +9,11 @@
 | 2026-10-24 | ACCESS GPU resources compared (Delta H200, Bridges-2, DeltaAI, Anvil AI, REPACSS, ACES) for our runs | this conversation only; a doc docs/cluster_access_options.md is proposed, not approved | open |
 | 2026-10-26 | exchange of 800 ACCESS credits = 12 NCSA Delta GPU hours (about 4 H200 hours at charge factor 3) submitted by the user | ACCESS portal, CIS240885; approved 10-26 13:01 | done |
 
-## In progress: the NCSA Delta trial
+## Handed over: the NCSA Delta setup
+From 2026-10-28 the Delta setup and runs belong to the gpu-jobs session (coordinator): env at
+/projects/bjkt/hfeng6/envs/elm, repo clone, GitHub key done; the model download next. This session keeps the cluster
+docs only. The notes below are the state this session found.
+
 State 2026-10-27 (read from the user's mail and the ACCESS portal): NCSA login name hfeng6 (mail of 10-26 19:39,
 "ready tomorrow"); NCSA Delta GPU active on CIS240885, 12 of 12 GPU hours, 4 users, ends 2027-07-29. Not yet known: the
 Slurm account name (`<code>-delta-gpu`, from `accounts` after login); whether a -delta-cpu account exists.
