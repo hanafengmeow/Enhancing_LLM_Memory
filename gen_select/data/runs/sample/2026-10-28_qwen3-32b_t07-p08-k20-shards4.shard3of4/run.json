@@ -1,0 +1,73 @@
+{
+  "run_id": "2026-10-28_qwen3-32b_t07-p08-k20-shards4.shard3of4",
+  "created": "2026-10-28T21:57:36",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "papers_file": "gen_select/data/inputs/papers_9108.csv",
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "n_papers": 2277,
+    "limit": null,
+    "prompt_sha256": "611c755bd69f014ed1a24427e0cf789c81577ec20149c12eb058778a34df1a61",
+    "batch_size": 128,
+    "max_new_tokens": 96,
+    "n_samples": 30,
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "generate": {
+      "do_sample": true,
+      "temperature": 0.7,
+      "top_p": 0.8,
+      "top_k": 20,
+      "min_p": null
+    },
+    "seed": 42,
+    "seed_rule": "torch.manual_seed(int.from_bytes(sha256('<seed>:<paper_id>:<sample_index>' of the batch's first row)[:8]) >> 1) right before each batch's generate; batches of batch_size rows in paper order, each paper's sample indices 0..n_samples-1 in order",
+    "shard": {
+      "k": 3,
+      "n": 4
+    },
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/sample_t07_p08_k20.yaml",
+    "sha256": "9956203cc7c10c6d6ebc3791fda59da5716ec37350e49db1e9d03f3a0b475e5d"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    }
+  ],
+  "expected": {
+    "sample": 68310
+  },
+  "compressed": true,
+  "upstream_runs": [],
+  "shard": {
+    "k": 3,
+    "n": 4
+  },
+  "segments": [
+    {
+      "git_commit": "d509a345f5f2b04697b3ed8b41228c4c6e4a3691",
+      "submitted_commit": "d509a345f5f2b04697b3ed8b41228c4c6e4a3691",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-10-28T21:57:36"
+    }
+  ],
+  "git_commit": "d509a345f5f2b04697b3ed8b41228c4c6e4a3691",
+  "submitted_commit": "d509a345f5f2b04697b3ed8b41228c4c6e4a3691",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-10-28T23:37:48",
+  "written": {
+    "sample": 68310
+  }
+}
