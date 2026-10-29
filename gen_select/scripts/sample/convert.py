@@ -1,7 +1,7 @@
 """gen-select Step 1 from another team's answers: their sampled answers written as a sample run, so Step 2 reads them
 (gen_select/src/gen_select/sample/convert.py). CPU only.
 
-    python gen_select/scripts/sample/convert.py --exp sample_convert_minyan_t10.yaml --source-dir <folder of *.jsonl.gz>
+    python gen_select/scripts/sample/convert.py --exp sample_convert_t10_nocut.yaml --source-dir <folder of *.jsonl.gz>
 """
 
 from __future__ import annotations

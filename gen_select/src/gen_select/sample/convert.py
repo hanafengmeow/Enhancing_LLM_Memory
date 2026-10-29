@@ -14,7 +14,7 @@ file's order through a temporary file, each checked against SAMPLE_COLUMNS, and 
 written equal papers x answers (finish_run). The run records the source (where it came from, how it says it was
 generated, the sampling settings it states) and the sha256 of every source file; the source folder itself stays
 outside the repository. Checked once on the real source by an independent reader (code review, 2026-10-28): 455,400
-rows of minyan-t10 equal the source, 0 mismatches.
+rows of the converted run (then named minyan-t10, now t10-nocut, rows byte-equal) equal the source, 0 mismatches.
 """
 
 from __future__ import annotations
