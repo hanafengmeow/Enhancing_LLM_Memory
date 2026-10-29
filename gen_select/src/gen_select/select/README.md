@@ -23,16 +23,20 @@ Nothing is scored here: the picks are scored and compared in Step 4.
 
 | Input | What |
 |---|---|
-| the experiment file (`config/experiments/select_<what>.yaml`) | every key required: `description`, `step` (select), `model`, `tag`, `group_run` (`group/<run id>`), `rule`, `papers` (a file of `data/inputs/`), `n_options` (2 to 8), `batch_size`, `max_new_tokens` |
+| the experiment file (`config/experiments/select_<what>.yaml`) | every key required: `description`, `step` (select), `model`, `tag`, `group_run` (`group/<run id>`), `rule`, `papers` (a file of `data/inputs/`), `n_options` (2 to 8), `batch_size`, `max_new_tokens`, `top_tokens` (next tokens kept per order) |
 | the Step 2 run | `group.results.iter_groups`; its file fetched from Hugging Face when it is not here (`../common/fetch.py`); checked: complete, the same model, `rule` among its rules, its sample run made from `papers` |
 | `papers` | each paper's title and year |
 
 ## Writes
 
 `gen_select/data/runs/select/<date>_<model>_<tag>/`: `choices.jsonl.gz` (one row per paper and order asked),
-`picks.jsonl.gz` (one row per paper), compressed once the run is complete; `run.json`, `README.md`. The columns and
-their meanings are defined once, in `results.py` (`CHOICE_COLUMNS`, `PICK_COLUMNS`); every run's README prints them.
-The data files go to Hugging Face, not git (`core/scripts/backup.py --experiment gen_select`).
+`picks.jsonl.gz` (one row per paper), compressed once the run is complete; `run.json`, `README.md`. The data files go
+to Hugging Face, not git (`core/scripts/backup.py --experiment gen_select`).
+
+## Columns
+
+Defined once in `results.py` (`CHOICE_COLUMNS`, `PICK_COLUMNS`); every run's README prints them, and every row written
+or read is checked against them (`../common/rows.py`).
 
 ## Resume
 

@@ -29,6 +29,12 @@ def test_ties_go_to_the_option_higher_in_the_rules_order_and_no_letter_gives_no_
     assert (p["pick_prob"], p["pick_gen"]) == (7, None)
 
 
+def test_a_tie_of_votes_goes_to_the_option_higher_in_the_rules_order():
+    votes = [{**ROWS[0], "generated_letter": "B"}, {**ROWS[1], "generated_letter": "C"},     # 2 once, 7 once
+             {**ROWS[2], "generated_letter": None}]
+    assert pick_of([7, 2, 5], votes)["votes"] == [1, 1, 0] and pick_of([7, 2, 5], votes)["pick_gen"] == 7
+
+
 def test_one_list_is_its_own_pick_and_no_list_no_pick():
     assert pick_of([4], [])["pick_prob"] == pick_of([4], [])["pick_gen"] == 4 and not pick_of([4], [])["asked"]
     assert pick_of([], [])["pick_prob"] is None

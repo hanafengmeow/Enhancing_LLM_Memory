@@ -108,9 +108,11 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
 - Two readouts in each order (user: both): (a) the probability of each option letter as the next token, from one
   forward pass; (b) a short greedy generation (temperature 0) and the letter read from its text. Pick (a): the list
   with the highest mean probability over the n orders. Pick (b): the list chosen in most orders (none when no order gave a letter). A tie, in either pick, goes to the
-  list higher in the rule's order. They differ only
-  when the model's most likely next token is not an option letter; in the steering experiment's Step 1 the four
-  letters held a median 0.9996 of the probability (Qwen3-32B, 9,108 papers x 4 orders, model result).
+  list higher in the rule's order. The two can differ
+  even when every answer is a letter: (a) averages the probabilities, (b) counts the most likely letter of each
+  order (over 3 orders, X at 0.9, 0.4, 0.4 and Y at 0.05, 0.55, 0.55 give (a) X and (b) Y); (b) also has no vote
+  when the answer is not a letter (in the steering experiment's Step 1 the four letters held a median 0.9996 of the
+  probability: Qwen3-32B, 9,108 papers x 4 orders, model result).
 - Recorded (raw, per paper): the options (their list ids, in rank order), and for every order the letter of each
   list, the probability of every letter, the generated text and the letter read from it (null when none); the two
   picks. The run record keeps n, the rule, the prompt's sha256 and the Step 2 run.
@@ -132,6 +134,8 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
   setting with base seed 43; sample/combine.py writes runs 1 and 3 as one run of 70 (run 3's answers as sample indices
   30..69). Steps 2 and 3 may run on run 1 alone first (k up to 30).
 
+- 2026-10-28: Step 3 review (code-review of 34a4691): the two picks' text corrected (they can differ when every
+  answer is a letter); top_tokens is a setting; tests tie each stored readout to its own prompt and cover the resume.
 - 2026-10-28: Step 3 coded (src/gen_select/select/: question.py, picks.py, pipeline.py, results.py; the prompt
   gen_select/config/prompts/mc_select.txt; a Step 2 file not here is fetched from Hugging Face, common/fetch.py).
 

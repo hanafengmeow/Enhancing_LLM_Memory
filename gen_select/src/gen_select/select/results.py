@@ -28,7 +28,7 @@ CHOICE_COLUMNS = {
                     "summed (shared_core.llm.scoring), the question's letters only",
     "letter_mass": "the question's letter probabilities summed (close to 1: the model answers with one of them)",
     "token_probs": "each letter token alone ('A', ' A', ...), the question's letters only, 6 significant digits",
-    "top_tokens": "the 5 most probable next tokens: [token id, text, probability]",
+    "top_tokens": "the top_tokens (run.json settings) most probable next tokens: [token id, text, probability]",
     "prob_letter": "the letter with the highest probability",
     "generated_text": "the greedy answer (temperature 0, at most max_new_tokens tokens), cut at the first end token",
     "generated_letter": "the letter read from it (question.parse_letter); null when it names none of the letters",

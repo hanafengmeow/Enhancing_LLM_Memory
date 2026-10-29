@@ -1,4 +1,4 @@
-"""fetch.py: a complete run whose data file is not here is fetched (core/scripts/fetch.py for that run, online) and
+"""fetch.py: a complete run whose data file is not here is fetched (core/scripts/fetch.py for that run) and
 checked again; a failed fetch, or a file still missing after it, is refused; a run that is not complete is never
 fetched."""
 
@@ -19,8 +19,8 @@ def _run(name, status="complete"):
 
 
 def _runner(calls, make=None, code=0):
-    def run(cmd, env):
-        calls.append((cmd, env["HF_HUB_OFFLINE"]))
+    def run(cmd):
+        calls.append(cmd)
         if make is not None:
             make.write_text("{}\n", encoding="utf-8")
         return types.SimpleNamespace(returncode=code)
@@ -30,7 +30,7 @@ def _runner(calls, make=None, code=0):
 def test_a_missing_file_is_fetched_then_read():
     d, calls = _run("on-hf"), []
     assert complete_run_here("group/on-hf", "group", "groups.jsonl", run=_runner(calls, d / "groups.jsonl")) == d
-    assert calls[0][0][-4:] == ["--experiment", "gen_select", "--runs", "group/on-hf"] and calls[0][1] == "0"
+    assert calls[0][-4:] == ["--experiment", "gen_select", "--runs", "group/on-hf"]
 
 
 @pytest.mark.parametrize("case", ["fails", "still-missing", "incomplete"])

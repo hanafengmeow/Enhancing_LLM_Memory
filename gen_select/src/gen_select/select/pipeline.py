@@ -20,7 +20,7 @@ from shared_core.authorship.papers import load_papers
 from shared_core.common.config import ConfigError, path
 from shared_core.common.files import (compress_jsonl, iter_jsonl_resume, jsonl_line, sha256_file, stored_path,
                                       temp_file_for)
-from shared_core.common.runs import (STARTED, RunConfigError, UpstreamError, check_settings, experiment_entry,
+from shared_core.common.runs import (STARTED, UpstreamError, check_settings, experiment_entry,
                                      file_entry, finished_with_settings, new_run_dir, read_run_card, resolve_run,
                                      run_ref, write_run_card)
 from shared_core.llm.generation import generate_batch
@@ -39,13 +39,12 @@ from .question import LETTERS, PROMPT_FILE, options_of, orders, question_prompt,
 from .results import CHOICE_COLUMNS, CHOICES_FILE, PICK_COLUMNS, PICKS_FILE, STEP, run_readme
 
 KEYS = ("description", "step", "model", "tag", "group_run", "rule", "papers", "n_options", "batch_size",
-        "max_new_tokens")
-TOP_TOKENS = 5                                   # next tokens kept per order (results.CHOICE_COLUMNS top_tokens)
+        "max_new_tokens", "top_tokens")
 
 
 def load_select_experiment(name: str | Path) -> dict:
     """The settings of a select experiment file; ``rule`` one of group/rankings, ``n_options`` 2 to 8."""
-    exp = load_experiment(name, STEP, KEYS, ("n_options", "batch_size", "max_new_tokens"))
+    exp = load_experiment(name, STEP, KEYS, ("n_options", "batch_size", "max_new_tokens", "top_tokens"))
     if exp["rule"] not in RANKINGS:
         raise ConfigError(f"{exp['file'].name}: rule must be one of {sorted(RANKINGS)}, got {exp['rule']!r}")
     if not 2 <= exp["n_options"] <= len(LETTERS):
@@ -72,7 +71,8 @@ def check_group_run(exp: dict, papers_file: Path) -> None:
         raise UpstreamError(f"{s['sample_run']} was made from another papers file than {papers_file.name}")
 
 
-def answered_rows(model, tokenizer, papers: dict, n: int, max_new_tokens: int, b: int, batch: list) -> list[dict]:
+def answered_rows(model, tokenizer, papers: dict, n: int, max_new_tokens: int, top_tokens: int, b: int,
+                  batch: list) -> list[dict]:
     """The rows of one batch of (paper id, its options, order k): letter readout and greedy answer per row."""
     prompts, shown = [], []
     for pid, opts, k in batch:
@@ -80,7 +80,7 @@ def answered_rows(model, tokenizer, papers: dict, n: int, max_new_tokens: int, b
         shown.append([opts[i]["list_id"] for i in idx])
         prompts.append(question_prompt(tokenizer, papers[pid]["title"], papers[pid]["year"],
                                        [opts[i]["shown_text"] for i in idx]))
-    reads = letter_readout_batch(model, tokenizer, prompts, LETTERS[:n], batch_size=len(prompts), top_k=TOP_TOKENS)
+    reads = letter_readout_batch(model, tokenizer, prompts, LETTERS[:n], batch_size=len(prompts), top_k=top_tokens)
     answers = generate_batch(model, tokenizer, prompts, max_new_tokens=max_new_tokens, batch_size=len(prompts))
     rows = []
     for (pid, opts, k), ids, read, ans in zip(batch, shown, reads, answers):
@@ -121,6 +121,7 @@ def run_select(exp_name: str | Path, tag: str | None = None, accept_code_change:
     options = paper_options(exp["group_run"], exp["rule"], exp["n_options"])
     settings = {"model": exp["model"], "group_run": exp["group_run"], "rule": exp["rule"],
                 "n_options": exp["n_options"], "batch_size": exp["batch_size"], "max_new_tokens": exp["max_new_tokens"],
+                "top_tokens": exp["top_tokens"],
                 "prompt_file": file_entry(PROMPT_FILE)["file"], "prompt_sha256": sha256_file(PROMPT_FILE),
                 "papers_file": file_entry(papers_file)["file"], "papers_sha256": sha256_file(papers_file),
                 "n_papers": len(options)}
@@ -139,12 +140,9 @@ def run_select(exp_name: str | Path, tag: str | None = None, accept_code_change:
                    expected={STEP: len(items)}, compressed=True, upstream_runs=[exp["group_run"]])
     model, tokenizer = model_for_run(run_dir, exp["model"], settings, model, tokenizer)
     papers = {p["paper_id"]: p for p in load_papers(papers_file)}
-    missing = [pid for pid, _, _ in options if pid not in papers]
-    if missing:
-        raise RunConfigError(f"{len(missing)} papers of {exp['group_run']} are not in {papers_file.name}: {missing[:3]}")
     append_batches(run_dir / CHOICES_FILE, plan_batches(items, exp["batch_size"]), lambda it: (it[0], it[2]),
                    lambda b, batch: answered_rows(model, tokenizer, papers, exp["n_options"], exp["max_new_tokens"],
-                                                  b, batch),
+                                                  exp["top_tokens"], b, batch),
                    STEP, CHOICE_COLUMNS, row_key=lambda r: (r["paper_id"], r["order"]))
     write_picks(run_dir, options)
     finish_run(STEP, run_dir, CHOICES_FILE, True, run_readme)

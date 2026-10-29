@@ -7,7 +7,8 @@
 - A paper with one list gets no question: both picks are that list. A paper whose answers named nobody has no list:
   no pick.
 Example, options [7, 2, 5] (list ids in rank order), 3 orders: mean probabilities 0.5, 0.3, 0.2 and votes 1, 2, 0
-give pick_prob 7 and pick_gen 2.
+give pick_prob 7 and pick_gen 2: the two picks can differ even when every answer is a letter (a mean of
+probabilities against a count of most likely letters).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ def pick_of(options: list[int], rows: list[dict]) -> dict:
     if len(options) < 2:
         only = options[0] if options else None
         return {"asked": False, "mean_prob": None, "votes": None, "pick_prob": only, "pick_gen": only}
-    if sorted(r["order"] for r in rows) != list(range(len(options))):
+    if sorted(r["order"] for r in rows) != list(range(len(options))):   # kept for Step 4, which may call it on rows it reads
         raise ValueError(f"orders {sorted(r['order'] for r in rows)} for {len(options)} options")
     prob = {i: 0.0 for i in options}
     votes = {i: 0 for i in options}

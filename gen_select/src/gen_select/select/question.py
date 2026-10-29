@@ -42,8 +42,6 @@ def orders(m: int) -> list[list[int]]:
 
 def question_text(title: str, year, texts: list[str]) -> str:
     """The question for options ``texts``, in the order shown (A first)."""
-    if not 1 <= len(texts) <= len(LETTERS):
-        raise ValueError(f"{len(texts)} options; a question has 1 to {len(LETTERS)}")
     options = "\n".join(f"{letter}: {text}" for letter, text in zip(LETTERS, texts))
     return PROMPT_FILE.read_text(encoding="utf-8").format(title=title, year=year, options=options)
 
