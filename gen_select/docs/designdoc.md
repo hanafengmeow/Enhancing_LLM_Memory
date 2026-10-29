@@ -139,6 +139,8 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
   answers per paper, each temperature against its own one-answer baseline (the advisor: HR2 as a function of the
   temperature); runs S0.7..S1.6, 1.3 and 1.0 first; greedy not rerun for now (user). Sharding is a submission
   parameter (--shard K/N, --merge-shards N), no code change.
+  Cost (estimate): 9,108 x 100 = 910,800 answers per temperature, about 22 to 25.5 H200 hours each (0.086 to 0.10 s
+  an answer, measured on the T=0.7 cut runs); the speed of uncut sampling at high temperature is not measured.
 
 - 2026-10-28: runs are named by their setting, not by the teammate (user): the converted run is t10-nocut and its Step
   2 runs t10-nocut-first20/30/40/50 ("first k answers", so k no longer reads as top-k); converted and grouped again
