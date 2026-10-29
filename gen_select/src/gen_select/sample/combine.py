@@ -81,7 +81,8 @@ def combine_samples(exp_name: str | Path, tag: str | None = None) -> Path:
     sources, first = checked_sources(exp)
     total = sum(s["n_samples"] for s in sources)
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
-    settings = {**{k: first.get(k) for k in SAME}, "n_samples": total,
+    sizes = sorted({s["batch_size"] for s in sources})
+    settings = {**{k: first.get(k) for k in SAME}, "n_samples": total, "batch_size": sizes[0] if len(sizes) == 1 else sizes,
                 "combined_from": [{k: v for k, v in s.items() if k != "file"} for s in sources]}
     if finished_with_settings(run_dir, settings):
         if (run_dir / SAMPLES_FILE).exists():
