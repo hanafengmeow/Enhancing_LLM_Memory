@@ -127,9 +127,14 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
 | 3 | sample | 40 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20_plus40.yaml (tag t07-p08-k20-plus40, base seed 43), 6 shards on gpu-short, merged | |
 | 2+3 | sample (combined) | 70 | 0.7 | 0.8 / 20 | all 9,108 | a sample_combine_*.yaml naming runs 2 and 3 (in that order: run 2's answers are indices 0..29), written once both merged runs exist (their folders' dates are known then; sample/combine.py) | |
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
-| M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_minyan_t10.yaml: Minyan's answers (vLLM), no log p | |
+| M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_t10_nocut.yaml (tag t10-nocut): the teammate's answers (vLLM), no log p; Step 2 on its first 20, 30, 40, 50 answers: group_t10_nocut_first20..50.yaml | done (on Hugging Face) |
 
 ## Changes
+
+- 2026-10-28: runs are named by their setting, not by the teammate (user): the converted run is t10-nocut and its Step
+  2 runs t10-nocut-first20/30/40/50 ("first k answers", so k no longer reads as top-k); converted and grouped again
+  from the same source files (sha256 equal), rows byte for byte equal to the earlier minyan-t10 runs, whose records
+  left git (their files stay on Hugging Face, listed in offsite.csv). Step 2 now fetches a missing sample file too.
 
 - 2026-10-28: run 1 (unsharded, job 11439657) cancelled before it started (user, via gpu-jobs); the 70 answers per
   paper are run 2 (4 shards, merged) followed by run 3 (40 more, 6 shards on gpu-short).

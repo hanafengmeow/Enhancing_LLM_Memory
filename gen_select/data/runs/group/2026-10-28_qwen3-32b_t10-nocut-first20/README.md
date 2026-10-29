@@ -1,9 +1,9 @@
-# 2026-10-28_qwen3-32b_minyan-t10-k50
+# 2026-10-28_qwen3-32b_t10-nocut-first20
 
 gen-select Step 2 (gen_select/docs/designdoc.md): each paper's sampled answers grouped into people and distinct author lists, the lists ranked by each rule. CPU only.
 
-- status: complete; papers {'group': 9108}; sample run sample/2026-10-28_qwen3-32b_minyan-t10; first k = 50 answers per paper; rules ['count_then_names', 'name_frequency']
-- experiment file: gen_select/config/experiments/group_minyan_t10_k50.yaml; code commit: 16d76c5c1538fb97aaab34e5da0aff26d94d2748
+- status: complete; papers {'group': 9108}; sample run sample/2026-10-28_qwen3-32b_t10-nocut; first k = 20 answers per paper; rules ['count_then_names', 'name_frequency']
+- experiment file: gen_select/config/experiments/group_t10_nocut_first20.yaml; code commit: 21b2ea629ed19afbc15aa3df2e5a27c2435d9cc2
 
 ## `groups.jsonl`, one line per paper
 

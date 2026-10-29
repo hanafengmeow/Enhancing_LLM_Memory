@@ -1,6 +1,6 @@
 {
-  "run_id": "2026-10-28_qwen3-32b_minyan-t10",
-  "created": "2026-10-28T15:39:25",
+  "run_id": "2026-10-28_qwen3-32b_t10-nocut",
+  "created": "2026-10-28T21:02:51",
   "status": "complete",
   "settings": {
     "model": "qwen3-32b",
@@ -8,10 +8,12 @@
     "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
     "n_papers": 9108,
     "n_samples": 50,
+    "max_new_tokens": 96,
     "temperature": 1.0,
     "top_p": null,
     "top_k": null,
     "source": "github.com/dd5993120-creator/cs7980 data/outputs/g4_bf16/samples/ (run_meta.json of 2026-10-26)",
+    "generated_with": "vLLM 0.32.0, torch 2.13.0+cu130, Qwen/Qwen3-32B bf16, one RTX PRO 6000 Blackwell; a seed per paper; two VMs (chunks 000-005 and 006-018); prompt not recorded",
     "source_files": [
       {
         "name": "chunk_000.jsonl.gz",
@@ -92,8 +94,8 @@
     ]
   },
   "experiment": {
-    "file": "gen_select/config/experiments/sample_convert_minyan_t10.yaml",
-    "sha256": "3f3163fcae78cd5af3833601d68ce8852fe01e5df1ef0347604b66b489d1a706"
+    "file": "gen_select/config/experiments/sample_convert_t10_nocut.yaml",
+    "sha256": "06545519bae61be88cbb76f5b192e62a49cde572254afa6ce2004d9c88fae783"
   },
   "inputs": [
     {
@@ -108,20 +110,20 @@
   "upstream_runs": [],
   "segments": [
     {
-      "git_commit": "365fd893a1065d77c16b943c1b37a146d9883184",
+      "git_commit": "21b2ea629ed19afbc15aa3df2e5a27c2435d9cc2",
       "submitted_commit": null,
       "torch_version": "2.14.1",
       "transformers_version": "5.18.0",
       "gpu": "cpu",
-      "time": "2026-10-28T15:39:25"
+      "time": "2026-10-28T21:02:51"
     }
   ],
-  "git_commit": "365fd893a1065d77c16b943c1b37a146d9883184",
+  "git_commit": "21b2ea629ed19afbc15aa3df2e5a27c2435d9cc2",
   "code_warning": null,
   "torch_version": "2.14.1",
   "transformers_version": "5.18.0",
   "gpu": "cpu",
-  "updated": "2026-10-28T15:39:29",
+  "updated": "2026-10-28T21:02:53",
   "written": {
     "sample": 455400
   }

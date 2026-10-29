@@ -1,11 +1,11 @@
 {
-  "run_id": "2026-10-28_qwen3-32b_minyan-t10-k20",
-  "created": "2026-10-28T16:02:04",
+  "run_id": "2026-10-28_qwen3-32b_t10-nocut-first50",
+  "created": "2026-10-28T21:03:08",
   "status": "complete",
   "settings": {
     "model": "qwen3-32b",
-    "sample_run": "sample/2026-10-28_qwen3-32b_minyan-t10",
-    "k": 20,
+    "sample_run": "sample/2026-10-28_qwen3-32b_t10-nocut",
+    "k": 50,
     "rankings": [
       "count_then_names",
       "name_frequency"
@@ -15,17 +15,17 @@
     "tie_rule": "every ranking ends with the list's first sample index: a tie goes to the list that came first"
   },
   "experiment": {
-    "file": "gen_select/config/experiments/group_minyan_t10_k20.yaml",
-    "sha256": "cfb936999055e6a00ff5b9622528f800b03b066db4e298caee1fde33c989ff81"
+    "file": "gen_select/config/experiments/group_t10_nocut_first50.yaml",
+    "sha256": "417b4734a12c80d9ee4654d6a4db51b51e0b1b548efc82840e65b3c73856e5d2"
   },
   "inputs": [
     {
-      "file": "gen_select/data/runs/sample/2026-10-28_qwen3-32b_minyan-t10/samples.jsonl.gz",
-      "sha256": "68f2a56020cdfafdb475b93369fe1e8dc5d26425e6a23cb4f4bb89565b52b185"
+      "file": "gen_select/data/runs/sample/2026-10-28_qwen3-32b_t10-nocut/samples.jsonl.gz",
+      "sha256": "436cb7fe955c4d5827c7bff88a193c47c2df79511405fcd9228dc9e9d0b7e6ec"
     }
   ],
   "upstream_runs": [
-    "sample/2026-10-28_qwen3-32b_minyan-t10"
+    "sample/2026-10-28_qwen3-32b_t10-nocut"
   ],
   "expected": {
     "group": 9108
@@ -33,20 +33,20 @@
   "compressed": true,
   "segments": [
     {
-      "git_commit": "973b94d94d049bdf4b018609fa9756c72704a389",
+      "git_commit": "21b2ea629ed19afbc15aa3df2e5a27c2435d9cc2",
       "submitted_commit": null,
       "torch_version": "2.14.1",
       "transformers_version": "5.18.0",
       "gpu": "cpu",
-      "time": "2026-10-28T16:02:04"
+      "time": "2026-10-28T21:03:08"
     }
   ],
-  "git_commit": "973b94d94d049bdf4b018609fa9756c72704a389",
+  "git_commit": "21b2ea629ed19afbc15aa3df2e5a27c2435d9cc2",
   "code_warning": null,
   "torch_version": "2.14.1",
   "transformers_version": "5.18.0",
   "gpu": "cpu",
-  "updated": "2026-10-28T16:03:51",
+  "updated": "2026-10-28T21:10:31",
   "written": {
     "group": 9108
   }
