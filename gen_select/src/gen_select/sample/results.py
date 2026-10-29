@@ -41,6 +41,20 @@ def iter_samples(ref: str | Path):
     yield from checked_rows(rows, SAMPLE_COLUMNS, f"{ref}/{SAMPLES_FILE}")
 
 
+def iter_paper_samples(ref: str | Path):
+    """The sampled answers of a complete sample run, one (paper id, its rows sorted by sample index) at a time, in the
+    order written (a run writes each paper's rows together: common/batches.py, common/shards.py)."""
+    paper, rows = None, []
+    for row in iter_samples(ref):
+        if row["paper_id"] != paper and rows:
+            yield paper, sorted(rows, key=lambda r: r["sample_index"])
+            rows = []
+        paper = row["paper_id"]
+        rows.append(row)
+    if rows:
+        yield paper, sorted(rows, key=lambda r: r["sample_index"])
+
+
 def run_readme(card: dict) -> str:
     s = card.get("settings") or {}
     what = (f"{s.get('n_samples')} sampled answers per paper, temperature {s.get('temperature')}, top_p {s.get('top_p')}, "

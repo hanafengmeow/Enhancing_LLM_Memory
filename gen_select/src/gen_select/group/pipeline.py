@@ -22,7 +22,7 @@ from shared_core.common.upstream import check_upstream
 from ..common.experiment import load_experiment
 from ..common.rows import check_row
 from ..common.answer_run import complete_run_dir
-from ..sample.results import SAMPLES_FILE, STEP as SAMPLE_STEP, iter_samples
+from ..sample.results import SAMPLES_FILE, STEP as SAMPLE_STEP, iter_paper_samples, iter_samples
 from .grouping import LIST_RULE, TIE_RULE, group_paper
 from .people import PEOPLE_RULE
 from .rankings import RANKINGS, probability
@@ -38,19 +38,6 @@ def load_group_experiment(name: str | Path) -> dict:
     if not isinstance(rules, list) or not rules or any(r not in RANKINGS for r in rules) or len(set(rules)) < len(rules):
         raise ConfigError(f"{exp['file'].name}: rankings must list rules of {sorted(RANKINGS)} once each, got {rules!r}")
     return exp
-
-
-def papers_of(sample_ref: str):
-    """The sample run's answers, one (paper id, rows sorted by sample index) at a time, in the order written."""
-    paper, rows = None, []
-    for row in iter_samples(sample_ref):
-        if row["paper_id"] != paper and rows:
-            yield paper, sorted(rows, key=lambda r: r["sample_index"])
-            rows = []
-        paper = row["paper_id"]
-        rows.append(row)
-    if rows:
-        yield paper, sorted(rows, key=lambda r: r["sample_index"])
 
 
 def group_line(paper_id: str, rows: list[dict], k: int, rules: list[str]) -> dict:
@@ -86,7 +73,7 @@ def run_group(exp_name: str | Path, tag: str | None = None, accept_code_change: 
                    expected={STEP: up.get("n_papers")}, compressed=True)
     out, tmp, n = run_dir / GROUPS_FILE, temp_file_for(run_dir / GROUPS_FILE), 0
     with open(tmp, "w", encoding="utf-8") as f:
-        for paper_id, rows in papers_of(exp["sample_run"]):     # n_samples rows each (common/batches.py)
+        for paper_id, rows in iter_paper_samples(exp["sample_run"]):     # n_samples rows each (common/batches.py)
             line = group_line(paper_id, rows, exp["k"], exp["rankings"])
             f.write(jsonl_line(check_row(line, FIELDS, f"{GROUPS_FILE} (group)", NESTED)))
             n += 1

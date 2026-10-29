@@ -1,0 +1,57 @@
+"""combine.py, the design's worked example: a run of 2 answers per paper and one of 3 give 5 per paper, the second
+run's answers as sample indices 2..4, every other column kept; runs of another setting, the same base seed, another
+paper order, or a single run are refused."""
+
+import json
+
+import pytest
+
+from gen_select.sample.combine import combine_samples
+from gen_select.sample.results import SAMPLES_FILE, iter_samples
+from shared_core.common.config import ConfigError, runs_dir
+from shared_core.common.files import compress_jsonl
+from shared_core.common.runs import RunConfigError, UpstreamError, read_run_card, write_run_card
+
+SETTING = {"model": "qwen3-32b", "papers_file": "p.csv", "papers_sha256": "s", "n_papers": 2, "prompt_sha256": "q",
+           "temperature": 0.7, "top_p": 0.8, "top_k": 20, "max_new_tokens": 96, "seed_rule": "r"}
+
+
+def _run(name, n, seed, papers=("p1", "p2"), **change):
+    d = runs_dir("sample") / name
+    d.mkdir(parents=True)
+    rows = [{"paper_id": p, "sample_index": j, "batch_index": 0, "batch_seed": seed, "text": f"{name} {p} {j}",
+             "finish_reason": "stop", "n_tokens": 1, "token_ids": [j], "token_logp": [-1.0], "end_logp": None}
+            for p in papers for j in range(n)]
+    (d / SAMPLES_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    compress_jsonl(d / SAMPLES_FILE)
+    write_run_card(d, status="complete", settings={**SETTING, "n_samples": n, "seed": seed, **change})
+    return f"sample/{name}"
+
+
+def _exp(tmp_path, runs, tag):
+    f = tmp_path / "sample_combine_test.yaml"
+    f.write_text(json.dumps({"description": "d", "step": "sample", "model": "qwen3-32b", "tag": tag, "runs": runs}),
+                 encoding="utf-8")
+    return f
+
+
+def test_the_second_runs_answers_follow_the_first_runs(tmp_path):
+    run = combine_samples(_exp(tmp_path, [_run("c30", 2, 42), _run("c40", 3, 43)], "c70"))
+    rows = list(iter_samples(f"sample/{run.name}"))
+    assert [(r["paper_id"], r["sample_index"], r["text"]) for r in rows[:5]] == [
+        ("p1", 0, "c30 p1 0"), ("p1", 1, "c30 p1 1"), ("p1", 2, "c40 p1 0"), ("p1", 3, "c40 p1 1"), ("p1", 4, "c40 p1 2")]
+    assert len(rows) == 10 and rows[2]["batch_seed"] == 43 and rows[2]["token_ids"] == [0]
+    s = read_run_card(run)["settings"]
+    assert s["n_samples"] == 5 and [c["first_index"] for c in s["combined_from"]] == [0, 2]
+
+
+@pytest.mark.parametrize("case, error", [("setting", UpstreamError), ("seed", UpstreamError),
+                                         ("order", RunConfigError), ("one", ConfigError)])
+def test_runs_that_cannot_be_one_run_are_refused(tmp_path, case, error):
+    a = _run(f"a-{case}", 2, 42)
+    b = {"setting": lambda: _run(f"b-{case}", 3, 43, temperature=1.0),
+         "seed": lambda: _run(f"b-{case}", 3, 42),
+         "order": lambda: _run(f"b-{case}", 3, 43, papers=("p2", "p1")),
+         "one": lambda: None}[case]()
+    with pytest.raises(error):
+        combine_samples(_exp(tmp_path, [a] if b is None else [a, b], f"bad-{case}"))

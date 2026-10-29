@@ -1,0 +1,16 @@
+# gen-select Step 1, 40 more answers per paper at the first run's setting (sample_t07_p08_k20.yaml), so that with the
+# queued 30-answer run each paper has 70 (user, 2026-10-28: keep the queued run, add 40, read them as 70 through
+# sample_combine_*.yaml). Only the tag, the answer count and the base seed differ: seed 43, not 42, so no batch of this
+# run repeats a batch of the first one (one seed per batch from the base seed and the batch's first paper and index).
+description: Step 1 - 40 more sampled answers per paper at temperature 0.7, top-p 0.8, top-k 20 (to combine with the 30)
+step: sample
+model: qwen3-32b              # a key of core/config/models.yaml
+tag: t07-p08-k20-plus40
+papers: papers_9108.csv       # a file of gen_select/data/inputs/
+n_samples: 40
+temperature: 0.7
+top_p: 0.8
+top_k: 20
+seed: 43                      # the first run's is 42
+batch_size: 128
+max_new_tokens: 96

@@ -51,6 +51,13 @@ refuses the run. Every row is checked against `SAMPLE_COLUMNS` and the run compl
 the run records the source, how it says it was generated, and the sha256 of each source file (the source folder
 stays outside the repository).
 
+## Several runs as one (`combine.py`)
+
+`scripts/sample/combine.py --exp sample_combine_<what>.yaml` writes two or more sample runs of one setting (the same
+model, papers, prompt, temperature, top-p, top-k, token limit and seed rule; different base seeds) as one run: each
+paper's answers of the first run keep their sample indices, the next run's follow (30 + 40 -> indices 0..69). Step 2
+then reads it as any sample run.
+
 ## Resume
 
 The same command continues a stopped run (a cluster task at its time limit; ../common/batches.py): complete batches are

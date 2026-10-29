@@ -121,10 +121,16 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
 |---|---|---|---|---|---|---|---|
 | 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20.yaml (tag t07-p08-k20, one chain) | queued (job 11439657) |
 | 2 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | the same file, --tag t07-p08-k20-shards4, 4 shards merged | |
+| 3 | sample | 40 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20_plus40.yaml (tag t07-p08-k20-plus40, base seed 43) | |
+| 1+3 | sample (combined) | 70 | 0.7 | 0.8 / 20 | all 9,108 | a sample_combine_*.yaml naming runs 1 and 3, once both are complete (sample/combine.py) | |
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_minyan_t10.yaml: Minyan's answers (vLLM), no log p | |
 
 ## Changes
+
+- 2026-10-28: 70 answers per paper without losing run 1's queue place (user): run 3 draws 40 more at the same
+  setting with base seed 43; sample/combine.py writes runs 1 and 3 as one run of 70 (run 3's answers as sample indices
+  30..69). Steps 2 and 3 may run on run 1 alone first (k up to 30).
 
 - 2026-10-28: Step 3 coded (src/gen_select/select/: question.py, picks.py, pipeline.py, results.py; the prompt
   gen_select/config/prompts/mc_select.txt; a Step 2 file not here is fetched from Hugging Face, common/fetch.py).
