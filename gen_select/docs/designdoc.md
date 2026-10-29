@@ -127,9 +127,18 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
 | 3 | sample | 40 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20_plus40.yaml (tag t07-p08-k20-plus40, base seed 43), 6 shards on gpu-short, merged: sample/2026-10-29_qwen3-32b_t07-p08-k20-plus40 | done 2026-10-29 (on Hugging Face) |
 | 2+3 | sample (combined) | 70 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_combine_t07_p08_k20_n70.yaml (tag t07-p08-k20-n70): run 2 (shards4) as indices 0..29, then run 3 (sample/2026-10-29_qwen3-32b_t07-p08-k20-plus40) as 30..69; sample/combine.py | done 2026-10-29: sample/2026-10-29_qwen3-32b_t07-p08-k20-n70, 637,560 rows, each equal to its source row (checked); on Hugging Face |
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
+| S0.7 | sample | 100 | 0.7 | none | all 9,108 | config/experiments/sample_t07_nocut_n100.yaml (tag t07-nocut-n100, seed 107) | |
+| S1.0 | sample | 100 | 1.0 | none | all 9,108 | config/experiments/sample_t10_nocut_n100.yaml (tag t10-nocut-n100, seed 110); first with S1.3 | |
+| S1.3 | sample | 100 | 1.3 | none | all 9,108 | config/experiments/sample_t13_nocut_n100.yaml (tag t13-nocut-n100, seed 113); first with S1.0 | |
+| S1.6 | sample | 100 | 1.6 | none | all 9,108 | config/experiments/sample_t16_nocut_n100.yaml (tag t16-nocut-n100, seed 116) | |
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_t10_nocut.yaml (tag t10-nocut): the teammate's answers (vLLM), no log p; Step 2 on its first 20, 30, 40, 50 answers: group_t10_nocut_first20..50.yaml | done (on Hugging Face) |
 
 ## Changes
+
+- 2026-10-29: temperature sweep (user, after the advisor's meeting): 0.7, 1.0, 1.3, 1.6, no top-p / top-k cut, 100
+  answers per paper, each temperature against its own one-answer baseline (the advisor: HR2 as a function of the
+  temperature); runs S0.7..S1.6, 1.3 and 1.0 first; greedy not rerun for now (user). Sharding is a submission
+  parameter (--shard K/N, --merge-shards N), no code change.
 
 - 2026-10-28: runs are named by their setting, not by the teammate (user): the converted run is t10-nocut and its Step
   2 runs t10-nocut-first20/30/40/50 ("first k answers", so k no longer reads as top-k); converted and grouped again
