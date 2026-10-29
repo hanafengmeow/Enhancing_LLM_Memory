@@ -25,3 +25,9 @@ This session coordinates the other sessions and writes no experiment code. Each 
   put gen-select's sampling into core/ and I relayed it to gen-select unchecked; results-present edited steer's
   load_directions before steer had an owner; review fixes were assigned by guess. Right: "sampling is used by
   gen-select only, so by the table it lives in gen_select/; core/ gets it when a second experiment needs it".
+
+## Messaging between sessions (2026-10-28: user)
+- Every session answers the user only in its own session, then sends the coordinator one short line (what changed,
+  what waits for the user). Sessions never message each other; anything one session needs from another goes
+  through the coordinator, which forwards only what the receiver must act on, in a few lines. The coordinator
+  tells the user only the outcome and the decisions waiting, not each session's full report.
