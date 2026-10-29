@@ -85,7 +85,7 @@ question) can take the top 4 or 8 as its options by changing one setting.
   So answers converted from another format (the teammate's: one row per paper with a list of texts, no log p) must
   be written as this step's rows before Step 2 reads them.
 
-## Step 3: the multiple choice (GPU; designed 2026-10-28, not coded yet)
+## Step 3: the multiple choice (GPU; coded: src/gen_select/select/, not run)
 
 Show the model its own best candidate lists as a multiple-choice question and record which one it picks. Only the
 question is asked here; scoring the pick and the comparisons are Step 4 (later).
@@ -107,7 +107,8 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
   letter is averaged out, as in the steering experiment's Step 1 multiple choice.
 - Two readouts in each order (user: both): (a) the probability of each option letter as the next token, from one
   forward pass; (b) a short greedy generation (temperature 0) and the letter read from its text. Pick (a): the list
-  with the highest mean probability over the n orders. Pick (b): the list chosen in most orders. They differ only
+  with the highest mean probability over the n orders. Pick (b): the list chosen in most orders (none when no order gave a letter). A tie, in either pick, goes to the
+  list higher in the rule's order. They differ only
   when the model's most likely next token is not an option letter; in the steering experiment's Step 1 the four
   letters held a median 0.9996 of the probability (Qwen3-32B, 9,108 papers x 4 orders, model result).
 - Recorded (raw, per paper): the options (their list ids, in rank order), and for every order the letter of each
@@ -124,6 +125,9 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_minyan_t10.yaml: Minyan's answers (vLLM), no log p | |
 
 ## Changes
+
+- 2026-10-28: Step 3 coded (src/gen_select/select/: question.py, picks.py, pipeline.py, results.py; the prompt
+  gen_select/config/prompts/mc_select.txt; a Step 2 file not here is fetched from Hugging Face, common/fetch.py).
 
 - 2026-10-28: Step 3 designed (user): the multiple choice only (scoring and comparisons are Step 4); options the top
   4 or 8 lists, shown as written; one prompt for any count (the prior work's, without the count, without "Exactly one

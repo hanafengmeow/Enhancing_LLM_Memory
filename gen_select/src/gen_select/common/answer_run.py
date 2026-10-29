@@ -64,15 +64,22 @@ def open_run(step: str, exp: dict, limit, tag, accept_code_change, model, tokeni
                    **experiment_entry(exp["file"]), inputs=[file_entry(papers_file)],
                    expected={step: len(papers) * per_paper}, compressed=compress, upstream_runs=[],
                    **{SHARD_FIELD: shard_card(shard)})
+    model, tokenizer = model_for_run(run_dir, exp["model"], settings, model, tokenizer)
+    return papers, run_dir, False, model, tokenizer
+
+
+def model_for_run(run_dir: Path, model_key: str, settings: dict, model=None, tokenizer=None):
+    """The model of a GPU run (loaded from models.yaml's ``model_key`` when none is given), refused when the run was
+    begun with another model or chat template; its identity is added to the run card's settings."""
     if model is None:
-        model, tokenizer = load_model(model_spec(exp["model"])["hf_id"])
+        model, tokenizer = load_model(model_spec(model_key)["hf_id"])
     identity = model_identity(model, tokenizer)
     stored = (read_run_card(run_dir) or {}).get("settings") or {}
     changed = {k: (stored[k], v) for k, v in identity.items() if k in stored and stored[k] != v}
     if changed:
         raise RunConfigError(f"{run_ref(run_dir)} was written with another model or chat template: {changed}; use a new --tag")
     write_run_card(run_dir, settings={**settings, **identity})
-    return papers, run_dir, False, model, tokenizer
+    return model, tokenizer
 
 
 def finish_run(step: str, run_dir: Path, out_name: str, compress: bool, readme) -> Path:

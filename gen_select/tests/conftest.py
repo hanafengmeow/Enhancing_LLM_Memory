@@ -10,6 +10,10 @@ from pathlib import Path
 
 import pytest
 
+# No test reaches the Hugging Face Hub: a run that loads the experiment's model (Qwen3-32B) when a test forgot its
+# tiny model fails at once instead of downloading 65 GB (2026-10-28: a refusal test with its check removed did).
+os.environ["HF_HUB_OFFLINE"] = "1"
+
 FOLDER = Path(__file__).resolve().parents[1]                 # gen_select/
 REPO = FOLDER.parent
 HF_CACHE = REPO / ".cache" / "huggingface"

@@ -29,10 +29,11 @@ def count_rows(file: Path) -> int:
     return sum(1 for _ in read_jsonl_resume(file)) if file.exists() else 0
 
 
-def append_batches(file: Path, batches: list[list], key_of, answer, label: str, columns: dict) -> int:
+def append_batches(file: Path, batches: list[list], key_of, answer, label: str, columns: dict, row_key=key_of_row) -> int:
     """Append the rows of every batch not yet complete in ``file``; returns how many batches were answered now.
 
-    ``key_of(item)`` is the key a row carries for an item (with its ``batch_index``); ``answer(index, batch)`` returns
+    ``key_of(item)`` is the key a row carries for an item (with its ``batch_index``), ``row_key(row)`` the same key read
+    from a written row (default ``key_of_row``: the greedy and the sample rows); ``answer(index, batch)`` returns
     the rows of one batch, in the order of its items. A batch is complete when the file holds exactly its keys; a
     batch holding only some of them (a process stopped while writing it) is removed, through a temporary file and a
     rename, and answered again. A row whose batch or key is not in the plan stops the run (RunConfigError); a new row
@@ -42,7 +43,7 @@ def append_batches(file: Path, batches: list[list], key_of, answer, label: str, 
     held: dict[int, list] = {}
     for r in rows:
         b = r.get("batch_index")
-        key = key_of_row(r)
+        key = row_key(r)
         if not isinstance(b, int) or not 0 <= b < len(planned) or key not in planned[b]:
             raise RunConfigError(f"{file}: a row ({key}, batch {b}) is not in this run's plan: the file was written with "
                                  "another paper list, batch size or sample count")
