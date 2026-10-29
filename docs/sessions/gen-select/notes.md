@@ -28,3 +28,6 @@ gen_select/. Started by the coordinator on 2026-10-26. Each line: the instructio
 - Raise a risk only when our data show it or it changes the decision (2026-10-28; communication.md).
 - Done: full pytest, push, the commit range to the coordinator; code-review checks; gpu-jobs proposes the platform and
   submits after the user's yes (2026-10-28: coordinator).
+- Messages (user, 2026-10-28, via the coordinator): answer the user only in this session; then send the coordinator
+  one short line (what changed, what waits for the user). Never message other sessions directly: what is needed from
+  another session goes to the coordinator in one line, and it forwards.
