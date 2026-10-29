@@ -11,9 +11,9 @@ For every paper of a complete Step 2 run, the top `n_options` lists of one ranki
   prompt without the number of options, without "Exactly one is correct", with the task "choose one author list, the
   one most likely to be correct"; its two examples unchanged; options listed `A: <text>`, one per line.
 - Orders: `m` options are asked in `m` orders (rotations: each option once at each letter).
-- Per order, two readouts: the probability of each option letter as the next token (one forward pass,
-  `shared_core.llm.scoring.letter_readout_batch`) and a greedy answer of at most `max_new_tokens` tokens
-  (`shared_core.llm.generation.generate_batch`) with the letter read from it (`question.parse_letter`).
+- Per order, two readouts from one greedy generation, the question read once (`readout.py`): the probability of each
+  option letter as the next token (the first generated step's logits) and the answer of at most `max_new_tokens`
+  tokens, with the letter read from it (`question.parse_letter`).
 - Picks (`picks.py`): by probability, the option with the highest mean letter probability over the orders; by
   generation, the option chosen in most orders; a tie goes to the option higher in the rule's order.
 

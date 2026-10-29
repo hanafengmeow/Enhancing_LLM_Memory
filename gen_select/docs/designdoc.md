@@ -105,8 +105,9 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
   line.
 - Orders: each question is asked in n orders, each list once at each letter (rotations), so a preference for a
   letter is averaged out, as in the steering experiment's Step 1 multiple choice.
-- Two readouts in each order (user: both): (a) the probability of each option letter as the next token, from one
-  forward pass; (b) a short greedy generation (temperature 0) and the letter read from its text. Pick (a): the list
+- Two readouts in each order (user: both), from one greedy generation (temperature 0), the question read once
+  (user, 2026-10-28): (a) the probability of each option letter as the next token (the first generated step); (b) the
+  letter read from the generated text. Pick (a): the list
   with the highest mean probability over the n orders. Pick (b): the list chosen in most orders (none when no order gave a letter). A tie, in either pick, goes to the
   list higher in the rule's order. The two can differ
   even when every answer is a letter: (a) averages the probabilities, (b) counts the most likely letter of each
@@ -129,6 +130,9 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_minyan_t10.yaml: Minyan's answers (vLLM), no log p | |
 
 ## Changes
+
+- 2026-10-28: Step 3 reads each question once (user): the letter probabilities come from the greedy generation's
+  first step (select/readout.py), not from a second forward pass; about half the GPU time, the same numbers (tested).
 
 - 2026-10-28: 70 answers per paper without losing run 1's queue place (user): run 3 draws 40 more at the same
   setting with base seed 43; sample/combine.py writes runs 1 and 3 as one run of 70 (run 3's answers as sample indices

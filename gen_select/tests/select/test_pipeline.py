@@ -103,7 +103,7 @@ def test_a_step2_run_that_does_not_fit_is_refused_before_a_folder_is_made(tmp_pa
 def test_a_run_stopped_after_one_batch_resumes_and_answers_every_order_once(tmp_path, tiny_model, tokenizer,
                                                                             monkeypatch):
     group_run, ids = _group_run(tmp_path, "resume")
-    real, calls = pipeline.letter_readout_batch, []
+    real, calls = pipeline.read_and_answer, []
 
     def stop_at_the_second_batch(*args, **kwargs):
         calls.append(1)
@@ -111,10 +111,10 @@ def test_a_run_stopped_after_one_batch_resumes_and_answers_every_order_once(tmp_
             raise KeyboardInterrupt
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(pipeline, "letter_readout_batch", stop_at_the_second_batch)
+    monkeypatch.setattr(pipeline, "read_and_answer", stop_at_the_second_batch)
     with pytest.raises(KeyboardInterrupt):
         pipeline.run_select(_exp(tmp_path, group_run, tag="resume", batch_size=1), model=tiny_model, tokenizer=tokenizer)
-    monkeypatch.setattr(pipeline, "letter_readout_batch", real)        # not undo(): it would drop the data root too
+    monkeypatch.setattr(pipeline, "read_and_answer", real)        # not undo(): it would drop the data root too
     run = pipeline.run_select(_exp(tmp_path, group_run, tag="resume", batch_size=1), model=tiny_model,
                               tokenizer=tokenizer)
     assert sorted((r["paper_id"], r["order"]) for r in iter_choices(f"select/{run.name}")) == [(ids[2], k) for k in range(3)]

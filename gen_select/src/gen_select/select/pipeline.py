@@ -1,7 +1,7 @@
 """Step 3 of gen-select (gen_select/docs/designdoc.md), GPU: for every paper of a complete Step 2 run, its top lists of
 one ranking rule as a multiple-choice question (question.py), asked in every order of the options; per order the
-letter probabilities (one forward pass, shared_core.llm.scoring) and a greedy answer (shared_core.llm.generation) are
-recorded; then each paper's two picks (picks.py). Nothing is scored here (Step 4).
+letter probabilities and a greedy answer are recorded from one generation, the question read once (readout.py); then
+each paper's two picks (picks.py). Nothing is scored here (Step 4).
 
 ``run_select`` reads the experiment file (every key required), brings the Step 2 run's file here when it lives on
 Hugging Face only (common/fetch.py), checks it (complete, the same model, the rule among its rules, its papers file the
@@ -23,9 +23,7 @@ from shared_core.common.files import (compress_jsonl, iter_jsonl_resume, jsonl_l
 from shared_core.common.runs import (STARTED, UpstreamError, check_settings, experiment_entry,
                                      file_entry, finished_with_settings, new_run_dir, read_run_card, resolve_run,
                                      run_ref, write_run_card)
-from shared_core.llm.generation import generate_batch
 from shared_core.llm.loading import IDENTITY_KEYS
-from shared_core.llm.scoring import letter_readout_batch
 
 from ..common.answer_run import finish_run, model_for_run
 from ..common.batches import append_batches, plan_batches
@@ -36,6 +34,7 @@ from ..group.rankings import RANKINGS
 from ..group.results import GROUPS_FILE, STEP as GROUP_STEP, iter_groups
 from .picks import pick_of
 from .question import LETTERS, PROMPT_FILE, options_of, orders, question_prompt, parse_letter
+from .readout import read_and_answer
 from .results import CHOICE_COLUMNS, CHOICES_FILE, PICK_COLUMNS, PICKS_FILE, STEP, run_readme
 
 KEYS = ("description", "step", "model", "tag", "group_run", "rule", "papers", "n_options", "batch_size",
@@ -73,17 +72,17 @@ def check_group_run(exp: dict, papers_file: Path) -> None:
 
 def answered_rows(model, tokenizer, papers: dict, n: int, max_new_tokens: int, top_tokens: int, b: int,
                   batch: list) -> list[dict]:
-    """The rows of one batch of (paper id, its options, order k): letter readout and greedy answer per row."""
+    """The rows of one batch of (paper id, its options, order k): letter readout and greedy answer per row, both from
+    one generation (readout.py)."""
     prompts, shown = [], []
     for pid, opts, k in batch:
         idx = orders(len(opts))[k]
         shown.append([opts[i]["list_id"] for i in idx])
         prompts.append(question_prompt(tokenizer, papers[pid]["title"], papers[pid]["year"],
                                        [opts[i]["shown_text"] for i in idx]))
-    reads = letter_readout_batch(model, tokenizer, prompts, LETTERS[:n], batch_size=len(prompts), top_k=top_tokens)
-    answers = generate_batch(model, tokenizer, prompts, max_new_tokens=max_new_tokens, batch_size=len(prompts))
+    both = read_and_answer(model, tokenizer, prompts, LETTERS[:n], max_new_tokens, top_tokens)   # one read per question
     rows = []
-    for (pid, opts, k), ids, read, ans in zip(batch, shown, reads, answers):
+    for (pid, opts, k), ids, (read, ans) in zip(batch, shown, both):
         letters = LETTERS[:len(opts)]
         probs = {L: read.probs[L] for L in letters}
         rows.append({"paper_id": pid, "order": k, "batch_index": b, "letters": list(letters), "shown": ids,
