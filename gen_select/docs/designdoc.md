@@ -125,7 +125,7 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
 | 1 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20.yaml (tag t07-p08-k20, one chain) | cancelled before it started (job 11439657; user, 2026-10-28) |
 | 2 | sample | 30 | 0.7 | 0.8 / 20 | all 9,108 | the same file, --tag t07-p08-k20-shards4 (base seed 42), 4 shards merged: sample/2026-10-28_qwen3-32b_t07-p08-k20-shards4 | running |
 | 3 | sample | 40 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_t07_p08_k20_plus40.yaml (tag t07-p08-k20-plus40, base seed 43), 6 shards on gpu-short, merged | |
-| 2+3 | sample (combined) | 70 | 0.7 | 0.8 / 20 | all 9,108 | a sample_combine_*.yaml naming runs 2 and 3 (in that order: run 2's answers are indices 0..29), written once both merged runs exist (their folders' dates are known then; sample/combine.py) | |
+| 2+3 | sample (combined) | 70 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/sample_combine_t07_p08_k20_n70.yaml (tag t07-p08-k20-n70): run 2 (shards4) as indices 0..29, then run 3 (sample/2026-10-29_qwen3-32b_t07-p08-k20-plus40) as 30..69; sample/combine.py | not run (waits for run 3's records in git) |
 | - | greedy | 1 | - | - | all 9,108 | config/experiments/greedy_full.yaml | not planned (baseline: the copied Step 1 greedy answers) |
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_t10_nocut.yaml (tag t10-nocut): the teammate's answers (vLLM), no log p; Step 2 on its first 20, 30, 40, 50 answers: group_t10_nocut_first20..50.yaml | done (on Hugging Face) |
 
