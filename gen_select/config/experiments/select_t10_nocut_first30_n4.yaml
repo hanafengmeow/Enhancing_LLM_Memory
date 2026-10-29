@@ -1,0 +1,15 @@
+# gen-select Step 3 on the T=1.0 no-cut answers (sample run t10-nocut), Step 2 on each paper's first 30 answers:
+# the top 4 lists of rule A as a multiple-choice question, every order of the options, the question read once
+# (designdoc Step 3). The first Step 3 run (user, 2026-10-28: Delta credits allow about 4 H200 hours; this run first,
+# its log gives the real speed before first 20, 40 and 50 are decided).
+description: Step 3 on the T=1.0 no-cut answers, first 30 of 50 per paper, top 4 lists of rule A
+step: select
+model: qwen3-32b
+tag: t10-nocut-first30-n4
+group_run: group/2026-10-28_qwen3-32b_t10-nocut-first30
+rule: count_then_names
+papers: papers_9108.csv
+n_options: 4
+batch_size: 128
+max_new_tokens: 8              # a letter, maybe a space or a word around it; the letter readout is the first step
+top_tokens: 5
