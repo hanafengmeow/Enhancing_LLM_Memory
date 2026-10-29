@@ -1,0 +1,16 @@
+# gen-select Step 1, temperature sweep at 1.6 (gen_select/config/experiments/sample_t16_nocut_n100.yaml): 100 answers per
+# paper, no top-p / top-k cut, base seed 116, for each of the 9,108 papers = 910,800 answers, about 22 H200 hours
+# (estimate: 0.086 s an answer, measured at temperature 0.7 by the shards4 run; a batch takes at most 96 decode steps).
+# On partition gpu (8 h a task; 8 submitted, 4 running and 4 GPUs per user): 4 shards (papers K, K+4, ...; 227,700
+# answers, about 5.5 h each), one eight-hour task each, all 4 at once, then the merge job. A shard that needs more:
+# the same command with --run-date <the first day>. Runs land in
+# gen_select/data/runs/sample/<date>_qwen3-32b_t16-nocut-n100/ (shard folders .shard<K>of4).
+# Submit (scripts/cluster/submit.sh --help; docs/cluster_explorer.md d):
+#   scripts/cluster/submit.sh --job gen_select/jobs/sample_t16_nocut_n100.job --dry-run
+JOB_SCRIPT=gen_select/scripts/sample/run.py
+JOB_ARGS=(--exp sample_t16_nocut_n100.yaml)
+JOB_GPU=h200
+JOB_HOURS=8
+JOB_CHAIN=1
+JOB_SHARDS=4
+JOB_NAME=gen-select-sample-t16-nocut-n100
