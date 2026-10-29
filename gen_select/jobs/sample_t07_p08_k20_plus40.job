@@ -1,0 +1,14 @@
+# gen-select Step 1, 40 more answers per paper (gen_select/config/experiments/sample_t07_p08_k20_plus40.yaml): the
+# first run's setting with base seed 43, for each of the 9,108 papers = 364,320 answers on one H200, to be combined with
+# the 30-answer run (sample/combine.py) into 70 per paper. About 8.7 H200 hours at batch 128 plus the model load
+# (estimate: 0.086 s an answer, measured by shard 1 of the shards4 run, 2026-10-28), so two eight-hour tasks: a chain of
+# 2, whose waiting task is cancelled once the run is complete. Runs land in
+# gen_select/data/runs/sample/<date>_qwen3-32b_t07-p08-k20-plus40/.
+# Submit (scripts/cluster/submit.sh --help; docs/cluster_explorer.md d):
+#   partition gpu (8 h):  scripts/cluster/submit.sh --job gen_select/jobs/sample_t07_p08_k20_plus40.job --dry-run
+JOB_SCRIPT=gen_select/scripts/sample/run.py
+JOB_ARGS=(--exp sample_t07_p08_k20_plus40.yaml)
+JOB_GPU=h200
+JOB_HOURS=8
+JOB_CHAIN=2
+JOB_NAME=gen-select-sample-t07-p08-k20-plus40
