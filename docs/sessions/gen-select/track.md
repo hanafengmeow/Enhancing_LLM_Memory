@@ -14,6 +14,12 @@
   from an answer not cut (Q1), mean_logp in rankings/probability.py (F7), row schema of every step (common/rows.py);
   sent to code-review (0a977f3..6dacb2d); self-review of the logic and an end-to-end group run on 60 real papers done.
 
+## Runs made (data on Hugging Face, records in git)
+- sample t10-nocut (the teammate's T=1.0 answers, 50 per paper, converted); group t10-nocut-first20/30/40/50.
+- sample t07-p08-k20-shards4 (30 per paper) and t07-p08-k20-plus40 (40, seed 43) by gpu-jobs; group
+  t07-p08-k20-first10/20/30; sample t07-p08-k20-n70 (the two combined, 637,560 rows, 2026-10-29).
+- Step 3 select_t10_nocut_first30_n4.yaml submitted on Delta by gpu-jobs (user's yes, 2026-10-28).
+
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
   and the scoring. The Google Doc's Design Doc tab: Step 2 synced 2026-10-28 (b64b6e3); its Runs table lacks run 2.
