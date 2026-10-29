@@ -55,25 +55,45 @@ def test_platform_delta_asks_for_h200_by_gpus_per_node_and_puts_cpu_jobs_on_one_
         assert ln.startswith("sbatch --partition=gpuA40x4 --gpus-per-node=1 --constraint=projects ")
         assert "--account=bjkt-delta-gpu" in ln
     a100 = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--gpu", "a100", STAGE, "complete", "0")
-    assert a100.returncode == 2 and "--gpu must be" in a100.stderr
+    assert a100.returncode == 2 and "--gpu must be h200 or none on delta, got a100" in a100.stderr
+    checks = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--hours", "1", "--checks-job", STAGE,
+                    "complete", "0")
+    assert checks.returncode == 0, checks.stderr
+    tail = [ln for ln in checks.stdout.splitlines() if ln.startswith("sbatch ")][1:]   # the checks job and the backup
+    assert len(tail) == 2 and all(ln.startswith("sbatch --partition=gpuA40x4 --gpus-per-node=1 --constraint=projects ")
+                                  for ln in tail)
     none = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--gpu", "none", STAGE, "complete", "0")
     assert none.returncode == 0 and jobs(none.stdout)[0].startswith(
         "sbatch --partition=gpuA40x4 --gpus-per-node=1 --constraint=projects ")
-    sync = cluster.run("scripts/cluster/sync.sh", "--dry-run", slurm={"ELM_PLATFORM": "delta"})
+    sync = cluster.run("scripts/cluster/sync.sh", "--platform", "delta", "--dry-run")
     assert sync.returncode == 0 and "--partition=gpuA40x4 --gpus-per-node=1 --constraint=projects " in sync.stdout
     assert cluster.calls() == []
 
 
 def test_delta_refuses_hours_that_could_exceed_the_allocations_balance(cluster):
-    """The hours asked (hours x GPUs x tasks, times the H200's charge of 3.0) must fit the balance `accounts` prints;
-    without a readable balance the submission is refused unless ELM_SKIP_BUDGET_CHECK=1 says to skip the check."""
+    """Every job of a submission at its time limit (the GPU tasks: hours x GPUs x tasks x the H200's 3.0; the CPU
+    jobs on one A40: hours x 0.5) must fit the balance `accounts` prints; without a readable balance the submission is
+    refused unless ELM_SKIP_BUDGET_CHECK=1 says to skip the check. sync.sh's CPU job is checked the same way."""
     run = ["scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--hours", "2", "--chain", "2", STAGE, "complete", "0"]
-    accounts(cluster, "12")                                      # 2 h x 2 tasks x 3.0 = 12.0: fits exactly
+    accounts(cluster, "13")                                      # 2 h x 2 tasks x 3.0 + the 2 h backup x 0.5 = 13.0
     assert cluster.run(*run).returncode == 0
-    accounts(cluster, "11")
+    accounts(cluster, "12")
     over = cluster.run(*run)
     assert over.returncode == 2 and over.stdout == ""
-    assert "up to 12.0 of bjkt-delta-gpu's hours asked (2 h x 2 GPUs x 3.0 for h200), above its balance of 11" in over.stderr
+    assert ("up to 13.0 of bjkt-delta-gpu's hours asked (2 h x 2 x 3.0 (h200) + 2 h x 1 x 0.5 (cpu)), above its "
+            "balance of 12") in over.stderr
+    accounts(cluster, "10")
+    shards = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--hours", "1", "--shards", "3",
+                         STAGE, "complete", "0")                 # 3 x 3.0 + (the 2 h merge + the 2 h backup) x 0.5 = 11.0
+    assert shards.returncode == 2 and "up to 11.0 of" in shards.stderr
+    accounts(cluster, "1")                                       # a CPU job alone: --gpu none's hours x 0.5
+    cpu = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--gpu", "none", "--hours", "4",
+                      STAGE, "complete", "0")
+    assert cpu.returncode == 2 and "up to 2.0 of bjkt-delta-gpu's hours asked (4 h x 1 x 0.5 (cpu))" in cpu.stderr
+    accounts(cluster, "0")
+    sync = cluster.run("scripts/cluster/sync.sh", "--platform", "delta", "--dry-run")
+    assert sync.returncode == 2 and "up to 0.5 of" in sync.stderr and "sbatch" not in sync.stdout
+    accounts(cluster, "12")
     (cluster.root / "bin" / "accounts").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     unread = cluster.run(*run)
     assert unread.returncode == 2 and "cannot read bjkt-delta-gpu's balance" in unread.stderr

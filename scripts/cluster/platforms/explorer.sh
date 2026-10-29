@@ -10,8 +10,10 @@
 #   ELM_CPU_PARTITION    the partition of the CPU jobs: a merge, the checks of a vectors run, a backup, sync.sh, --gpu none
 #   ELM_CPU_ARGS         sbatch options every CPU job adds (empty here; Delta: one A40, as its account takes GPU jobs only)
 #   ELM_GPU_MAX_SUBMIT, ELM_GPU_MAX_GPUS, ELM_GPU_MAX_PER_JOB   the per-user limits submit.sh refuses beyond
-#   elm_gpu_args CARD N  prints the sbatch options asking for N cards of CARD (h200 or a100); fails for another card
-#   elm_check_budget CARD HOURS GPUS   fails, saying why, when a submission could use more than the allocation holds
+#   ELM_GPU_CARDS        the cards --gpu takes here
+#   elm_gpu_args CARD N  prints the sbatch options asking for N cards of CARD (one of ELM_GPU_CARDS); fails for another
+#   elm_check_budget CARD HOURS GPUS [CARD HOURS GPUS ...]   fails, saying why, when a submission's jobs (cpu: the CPU
+#                        jobs) could use more hours than the allocation holds
 export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
 export ELM_STORE=${ELM_STORE:-/courses/CS7980.202710/students/$USER}
 export ELM_CONDA_MODULE=anaconda3/2024.06
@@ -29,6 +31,7 @@ export ELM_GPU_MAX_GPUS=${ELM_GPU_MAX_GPUS:-4}
 # ... and at most 1 GPU per job (MaxTRES gres/gpu=1, checked 2026-10-18 after a packed 4-GPU job stayed pending with
 # reason QOSMaxGRESPerJob): submit.sh refuses --pack while this is 1.
 export ELM_GPU_MAX_PER_JOB=${ELM_GPU_MAX_PER_JOB:-1}
+export ELM_GPU_CARDS="h200 a100"
 elm_gpu_args() {
   case "$1" in
     h200) echo "--gres=gpu:h200:$2" ;;

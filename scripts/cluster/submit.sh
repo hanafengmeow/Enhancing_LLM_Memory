@@ -163,7 +163,7 @@ case "$GPU" in
   none) GPU_ARGS=($ELM_CPU_ARGS); PARTITION=$ELM_CPU_PARTITION     # Delta: one A40 (its account takes GPU jobs only)
         [ "$CHECKS" -eq 0 ] || { echo "submit.sh: --checks-job splits a GPU job from its CPU tail; with --gpu none there is no GPU job" >&2; exit 2; }
         [ "$PACK" -eq 0 ] || { echo "submit.sh: --pack runs N shards on the N GPUs of one job; with --gpu none there is no GPU" >&2; exit 2; } ;;
-  *) GPU_ARGS=($(elm_gpu_args "$GPU" "$GPUS")) || { echo "submit.sh: --gpu must be h200, a100 or none, got $GPU" >&2; exit 2; } ;;
+  *) GPU_ARGS=($(elm_gpu_args "$GPU" "$GPUS")) || { echo "submit.sh: --gpu must be $(echo $ELM_GPU_CARDS | sed 's/ /, /g') or none on $ELM_PLATFORM, got $GPU" >&2; exit 2; } ;;
 esac
 for arg in "$@"; do
   case "$arg" in
@@ -181,8 +181,18 @@ if [ "$GPU" != none ]; then          # every task of a chain is a job for the QO
   [ "$N_TASKS" -le "$ELM_GPU_MAX_SUBMIT" ] || { echo "submit.sh: $N_TASKS GPU tasks (shards x chain; a packed job: its chain) exceed partition gpu's limit of $ELM_GPU_MAX_SUBMIT submitted jobs per user (env.sh ELM_GPU_MAX_SUBMIT): fewer shards or a shorter chain, and submit the rest when they end" >&2; exit 2; }
   [ "$GPUS" -le "$ELM_GPU_MAX_PER_JOB" ] || { echo "submit.sh: --pack asks for $GPUS GPUs in one job, but partition gpu's QOS allows $ELM_GPU_MAX_PER_JOB GPU per job (env.sh ELM_GPU_MAX_PER_JOB; sacctmgr MaxTRES gres/gpu=1): Slurm would keep it pending for ever (reason QOSMaxGRESPerJob, 2026-10-18); submit the shards without --pack" >&2; exit 2; }
   [ "$GPUS" -le "$ELM_GPU_MAX_GPUS" ] || { echo "submit.sh: --pack with $SHARDS shards asks for $GPUS GPUs in one job, above partition gpu's limit of $ELM_GPU_MAX_GPUS GPUs per user (env.sh ELM_GPU_MAX_GPUS): Slurm would never start it; use --shards $ELM_GPU_MAX_GPUS or fewer" >&2; exit 2; }
-  elm_check_budget "$GPU" "$HOURS" "$((GPUS * N_TASKS))" || exit 2     # the platform's hour budget (Delta; Explorer has none)
 fi
+# The platform's hour budget (Delta; Explorer has none): the GPU tasks, and the CPU jobs this submission adds at their
+# time limits below (a --gpu none job: its hours; a merge: 2 h, or a task's hours for chains; a checks job and a
+# backup: 2 h each). Each as CARD HOURS GPUS; cpu is the platform's CPU job (Delta: one A40).
+CPU_HOURS=0
+[ "$GPU" != none ] || CPU_HOURS=$HOURS
+[ "$SHARDS" -lt 2 ] || CPU_HOURS=$((CPU_HOURS + (CHAIN > 1 ? HOURS : 2)))
+[ "$CHECKS" -eq 0 ] || CPU_HOURS=$((CPU_HOURS + 2))
+[ "$BACKUP" != 1 ] || [ "$GPU" = none ] || CPU_HOURS=$((CPU_HOURS + 2))
+BUDGET=(cpu "$CPU_HOURS" 1)
+[ "$GPU" = none ] || BUDGET=("$GPU" "$HOURS" "$((GPUS * N_TASKS))" "${BUDGET[@]}")
+elm_check_budget "${BUDGET[@]}" || exit 2
 if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's own RAM (unless --mem) and CPUs (its #SBATCH lines)
   JOB_MEM=$(sed -nE 's/^#SBATCH --mem=([0-9]+)G$/\1/p' "$PROJECT/scripts/cluster/job.sh")
   JOB_CPUS=$(sed -nE 's/^#SBATCH --cpus-per-task=([0-9]+)$/\1/p' "$PROJECT/scripts/cluster/job.sh")

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Publish the clone's results from a CPU job (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
-#   scripts/cluster/sync.sh [--dry-run]
+#   scripts/cluster/sync.sh [--platform P] [--dry-run]
 #
 # A login node never runs our Python (user, 2026-10-15: the login node killed push_results.py --sync three times),
 # so the Python publish, python scripts/cluster/push_results.py --sync, runs here as a batch job on partition short
@@ -12,20 +12,25 @@
 # are committed first, by core/scripts/push_results.py --experiment <name> --commit (its own <name>/data/ only: no
 # fetch, rebase or push); CAA's sync then commits CAA's runs and data/INDEX.md and does the one fetch, the one rebase of
 # every commit and the one push. So neither publish ever meets the other's uncommitted files (CAA's sync refuses
-# tracked changes outside its own results). --dry-run prints the sbatch command.
+# tracked changes outside its own results). --platform P: the cluster's file scripts/cluster/platforms/P.sh (default
+# explorer; on NCSA Delta: delta, where the job runs on one A40 and is checked against the allocation's balance).
+# --dry-run prints the sbatch command.
 set -eo pipefail
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
 DRY=0
-case "${1:-}" in
-  "") ;;
-  --dry-run) DRY=1 ;;
-  -h|--help) usage; exit 0 ;;
-  *) echo "sync.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
-esac
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY=1; shift ;;
+    --platform) [ -n "${2:-}" ] || { echo "sync.sh: --platform needs a name" >&2; exit 2; }; export ELM_PLATFORM="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "sync.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
 PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
 export ELM_PROJECT="$PROJECT"
 source "$PROJECT/scripts/cluster/env.sh"
 mkdir -p "$ELM_LOGS" "$ELM_JOBS"
+elm_check_budget cpu 1 1 || exit 2     # the platform's hour budget (Delta; Explorer has none): 30 minutes, counted as 1 h
 # --chdir is the snapshots' folder, not the clone: a job whose working folder is the clone would count as a job of
 # the old kind that runs the clone's code, and the sync would refuse itself (common/git/publish.py our_jobs).
 # the experiments first (each only commits), then CAA's sync (the one rebase and push); a failed step stops the rest (&&).

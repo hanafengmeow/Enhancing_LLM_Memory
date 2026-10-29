@@ -70,6 +70,10 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
     assert delta.stdout.splitlines() == [
         "delta bjkt-delta-gpu gpuH200x8 gpuA40x4 | gpuH200x8:48 | --gpus-per-node=1 --constraint=projects | "
         "--gpus-per-node=1 --constraint=projects", "refused"]
+    store = env_sh(cluster, 'echo "$ELM_STORE $ELM_ENV $HF_HOME $CONDA_PKGS_DIRS | $ELM_GPU_CARDS"', ELM_PLATFORM="delta",
+                   ELM_STORE="")                                 # the stand-in sets ELM_STORE; Delta's own default
+    assert store.stdout == ("/projects/bjkt/tester /projects/bjkt/tester/envs/elm /projects/bjkt/tester/hf_cache "
+                            "/projects/bjkt/tester/conda_pkgs | h200\n"), store.stderr
     other = env_sh(cluster, "echo reached", ELM_PLATFORM="nowhere")
     assert other.returncode == 2 and "reached" not in other.stdout
     assert "no platform file scripts/cluster/platforms/nowhere.sh (written: delta explorer )" in other.stderr
