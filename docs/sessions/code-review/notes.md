@@ -39,6 +39,7 @@ plan on 2026-10-27. Each line: the instruction, then (date: source).
   "之前不是说了不管跨卡问题吗" — earlier it was said not to deal with cross-card issues). Right: check
   docs/sessions/<session>/notes.md and <name>/docs/designdoc.md first; at most mention a decided risk as context,
   never as a fix. (2026-10-28: user)
+- Data a GPU run produces goes straight to Hugging Face (hanafeng/elm-data), never into git; git keeps code, configs and docs. A commit that adds run data to git is a review finding. (2026-10-28: user, "Gpu 跑的数据都直接送 hf 不要进 Git", docs/decisions.md, a033e49)
 
 ## Where the review knowledge lives
 - The procedure and the checklist: .claude/skills/review-change/; the sources: docs/discussions/code_review/README.md;
