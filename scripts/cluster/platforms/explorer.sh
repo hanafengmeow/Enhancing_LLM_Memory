@@ -1,16 +1,17 @@
 # The Explorer cluster (Northeastern Research Computing; docs/cluster_explorer.md): what scripts/cluster/ needs to know
 # about it. env.sh sources the file of $ELM_PLATFORM (explorer when unset; submit.sh --platform sets it, and the jobs
 # inherit it through sbatch --export=ALL). Everything else in scripts/cluster/ is the same on every platform. A
-# platform file defines exactly these names; another platform (NCSA Delta) gets its own file once its trial has
-# checked job arrays, afterok and a partition for the CPU jobs.
+# platform file defines exactly these names (NCSA Delta: delta.sh).
 #   ELM_ACCOUNT          the Slurm account every job is charged to (the default account is cs5180.202710: never rely on it)
 #   ELM_STORE            where the environment envs/elm and the model cache hf_cache live (never purged monthly)
 #   ELM_CONDA_MODULE     the module setup_env.sh loads for conda
 #   ELM_GPU_PARTITION    the GPU partition a job runs on by default ...
 #   ELM_GPU_PARTITIONS   ... and every GPU partition submit.sh --partition takes, each NAME:MAX_HOURS
 #   ELM_CPU_PARTITION    the partition of the CPU jobs: a merge, the checks of a vectors run, a backup, sync.sh, --gpu none
+#   ELM_CPU_ARGS         sbatch options every CPU job adds (empty here; Delta: one A40, as its account takes GPU jobs only)
 #   ELM_GPU_MAX_SUBMIT, ELM_GPU_MAX_GPUS, ELM_GPU_MAX_PER_JOB   the per-user limits submit.sh refuses beyond
 #   elm_gpu_args CARD N  prints the sbatch options asking for N cards of CARD (h200 or a100); fails for another card
+#   elm_check_budget CARD HOURS GPUS   fails, saying why, when a submission could use more than the allocation holds
 export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
 export ELM_STORE=${ELM_STORE:-/courses/CS7980.202710/students/$USER}
 export ELM_CONDA_MODULE=anaconda3/2024.06
@@ -19,6 +20,7 @@ export ELM_CONDA_MODULE=anaconda3/2024.06
 export ELM_GPU_PARTITION=gpu
 export ELM_GPU_PARTITIONS="gpu:8 gpu-short:2"
 export ELM_CPU_PARTITION=short
+export ELM_CPU_ARGS=""
 # Partition gpu's QOS (sacctmgr show qos, 2026-10-18): at most 8 jobs submitted and 4 running per user, 4 GPUs; every
 # task of a job array counts. submit.sh refuses a submission of more GPU tasks than this, and a packed shard job
 # (submit.sh --shards N --pack: one job with N GPUs) with more GPUs than ELM_GPU_MAX_GPUS.
@@ -34,3 +36,5 @@ elm_gpu_args() {
     *) return 1 ;;
   esac
 }
+# Explorer's course account has no hour budget: the QOS limits above are the only ones.
+elm_check_budget() { return 0; }

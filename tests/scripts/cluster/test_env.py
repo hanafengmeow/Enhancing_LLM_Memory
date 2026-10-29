@@ -64,9 +64,15 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
         "refused"]
     stray = env_sh(cluster, 'echo "${CORE_DATA_ROOT:-unset} ${CORE_EXPERIMENT:-unset}"', CORE_DATA_ROOT="/x", CORE_EXPERIMENT="y")
     assert stray.stdout == "unset unset\n"                         # job.sh sets CORE_DATA_ROOT itself, after env.sh
-    other = env_sh(cluster, "echo reached", ELM_PLATFORM="delta")
+    delta = env_sh(cluster, 'echo "$ELM_PLATFORM $ELM_ACCOUNT $ELM_GPU_PARTITION $ELM_CPU_PARTITION | $ELM_GPU_PARTITIONS | '
+                            '$ELM_CPU_ARGS | $(elm_gpu_args h200 1)"; elm_gpu_args a100 1 || echo refused', ELM_PLATFORM="delta")
+    assert delta.returncode == 0, delta.stderr
+    assert delta.stdout.splitlines() == [
+        "delta bjkt-delta-gpu gpuH200x8 gpuA40x4 | gpuH200x8:48 | --gpus-per-node=1 --constraint=projects | "
+        "--gpus-per-node=1 --constraint=projects", "refused"]
+    other = env_sh(cluster, "echo reached", ELM_PLATFORM="nowhere")
     assert other.returncode == 2 and "reached" not in other.stdout
-    assert "no platform file scripts/cluster/platforms/delta.sh (written: explorer )" in other.stderr
+    assert "no platform file scripts/cluster/platforms/nowhere.sh (written: delta explorer )" in other.stderr
 
 
 def test_the_stand_in_python_sees_elm_from_the_clone_and_no_shared_core(cluster):

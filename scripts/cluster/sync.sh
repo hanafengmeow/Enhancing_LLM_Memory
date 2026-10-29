@@ -32,7 +32,7 @@ mkdir -p "$ELM_LOGS" "$ELM_JOBS"
 # shared_core and the experiment come from the clone's core/src and <name>/src (the environment need not install them).
 STEPS=""
 for e in $ELM_EXPERIMENTS; do STEPS+="PYTHONPATH=core/src:$e/src python core/scripts/push_results.py --experiment $e --commit && "; done
-CMD=(sbatch --partition="$ELM_CPU_PARTITION" --account="$ELM_ACCOUNT" --time=00:30:00 --cpus-per-task=2 --mem=8G --job-name=elm_sync
+CMD=(sbatch --partition="$ELM_CPU_PARTITION" $ELM_CPU_ARGS --account="$ELM_ACCOUNT" --time=00:30:00 --cpus-per-task=2 --mem=8G --job-name=elm_sync
      --chdir="$ELM_JOBS" --output="$ELM_LOGS/sync_%j.log" --export="ALL,ELM_PROJECT=$PROJECT"
      --wrap "cd \"$PROJECT\" && source scripts/cluster/env.sh && ${STEPS}python scripts/cluster/push_results.py --sync")
 if [ "$DRY" = 1 ]; then

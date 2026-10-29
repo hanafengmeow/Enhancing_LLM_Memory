@@ -160,7 +160,7 @@ for p in $ELM_GPU_PARTITIONS; do [ "${p%%:*}" != "${PARTITION_ASKED:-$ELM_GPU_PA
 # Over the partition's limit Slurm accepts the job but keeps it pending for ever: refuse it here.
 [ "$HOURS" -le "$MAX_HOURS" ] || { echo "submit.sh: --hours $HOURS: partition ${PARTITION_ASKED:-$ELM_GPU_PARTITION} allows at most $MAX_HOURS hours per job; use --chain N for longer work" >&2; exit 2; }
 case "$GPU" in
-  none) GPU_ARGS=(); PARTITION=$ELM_CPU_PARTITION
+  none) GPU_ARGS=($ELM_CPU_ARGS); PARTITION=$ELM_CPU_PARTITION     # Delta: one A40 (its account takes GPU jobs only)
         [ "$CHECKS" -eq 0 ] || { echo "submit.sh: --checks-job splits a GPU job from its CPU tail; with --gpu none there is no GPU job" >&2; exit 2; }
         [ "$PACK" -eq 0 ] || { echo "submit.sh: --pack runs N shards on the N GPUs of one job; with --gpu none there is no GPU" >&2; exit 2; } ;;
   *) GPU_ARGS=($(elm_gpu_args "$GPU" "$GPUS")) || { echo "submit.sh: --gpu must be h200, a100 or none, got $GPU" >&2; exit 2; } ;;
@@ -181,6 +181,7 @@ if [ "$GPU" != none ]; then          # every task of a chain is a job for the QO
   [ "$N_TASKS" -le "$ELM_GPU_MAX_SUBMIT" ] || { echo "submit.sh: $N_TASKS GPU tasks (shards x chain; a packed job: its chain) exceed partition gpu's limit of $ELM_GPU_MAX_SUBMIT submitted jobs per user (env.sh ELM_GPU_MAX_SUBMIT): fewer shards or a shorter chain, and submit the rest when they end" >&2; exit 2; }
   [ "$GPUS" -le "$ELM_GPU_MAX_PER_JOB" ] || { echo "submit.sh: --pack asks for $GPUS GPUs in one job, but partition gpu's QOS allows $ELM_GPU_MAX_PER_JOB GPU per job (env.sh ELM_GPU_MAX_PER_JOB; sacctmgr MaxTRES gres/gpu=1): Slurm would keep it pending for ever (reason QOSMaxGRESPerJob, 2026-10-18); submit the shards without --pack" >&2; exit 2; }
   [ "$GPUS" -le "$ELM_GPU_MAX_GPUS" ] || { echo "submit.sh: --pack with $SHARDS shards asks for $GPUS GPUs in one job, above partition gpu's limit of $ELM_GPU_MAX_GPUS GPUs per user (env.sh ELM_GPU_MAX_GPUS): Slurm would never start it; use --shards $ELM_GPU_MAX_GPUS or fewer" >&2; exit 2; }
+  elm_check_budget "$GPU" "$HOURS" "$((GPUS * N_TASKS))" || exit 2     # the platform's hour budget (Delta; Explorer has none)
 fi
 if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's own RAM (unless --mem) and CPUs (its #SBATCH lines)
   JOB_MEM=$(sed -nE 's/^#SBATCH --mem=([0-9]+)G$/\1/p' "$PROJECT/scripts/cluster/job.sh")
@@ -316,7 +317,7 @@ backup_after() {
   # CAA's runs go to scripts/offsite/backup.py, an experiment's to core/scripts/backup.py (its <name>/data/ only)
   local backup=(scripts/offsite/backup.py)
   [ -z "$EXP" ] || backup=(core/scripts/backup.py --experiment "$EXP")
-  local cmd=(sbatch --partition="$ELM_CPU_PARTITION" --time=02:00:00 --cpus-per-task=2 --mem=8G --job-name="${NAME}_backup"
+  local cmd=(sbatch --partition="$ELM_CPU_PARTITION" $ELM_CPU_ARGS --time=02:00:00 --cpus-per-task=2 --mem=8G --job-name="${NAME}_backup"
              --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS" --export="$EXPORT,ELM_GPU=none" --dependency="afterany:$1"
              --output="$ELM_LOGS/${NAME}_backup_%j.log" "$PROJECT/scripts/cluster/job.sh" "${backup[@]}"
              --runs-file "$ELM_LOGS/runs_$1.txt")
@@ -354,7 +355,7 @@ if [ "$SHARDS" -ge 2 ]; then
   # the merge reads every row several times as a stream (a full-design steer run: about 17 million rows): chains get
   # the shards' time limit, a one-job shard run 2 hours
   MERGE_TIME=$([ "$CHAIN" -gt 1 ] && printf '%02d:00:00' "$HOURS" || echo 02:00:00)
-  submit sbatch --partition="$ELM_CPU_PARTITION" --time="$MERGE_TIME" --cpus-per-task=2 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
+  submit sbatch --partition="$ELM_CPU_PARTITION" $ELM_CPU_ARGS --time="$MERGE_TIME" --cpus-per-task=2 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
     --dependency="$DEP" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_merge_%j.log" \
     "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --merge-shards "$SHARDS"
   MERGE_ID=$JOB_ID
@@ -371,7 +372,7 @@ if [ "$CHECKS" -eq 1 ]; then
   # left for the model and ends within a minute without loading one (vectors/pipeline.model_work).
   submit sbatch "${ARGS[@]}" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --no-checks
   GPU_ID=$JOB_ID
-  submit sbatch --partition="$ELM_CPU_PARTITION" --time=02:00:00 --cpus-per-task=4 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
+  submit sbatch --partition="$ELM_CPU_PARTITION" $ELM_CPU_ARGS --time=02:00:00 --cpus-per-task=4 --mem=16G "${COMMON[@]}" --export="$EXPORT,ELM_GPU=none" \
     --dependency="afterok:$GPU_ID" --kill-on-invalid-dep=yes --output="$ELM_LOGS/${NAME}_checks_%j.log" \
     "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --checks-only
   CHECKS_ID=$JOB_ID

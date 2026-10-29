@@ -24,9 +24,64 @@ def test_platform_explorer_is_the_default_and_a_platform_without_a_file_is_refus
     default = cluster.run("scripts/cluster/submit.sh", *args)
     explorer = cluster.run("scripts/cluster/submit.sh", "--platform", "explorer", *args)
     assert default.returncode == 0 and explorer.stdout == default.stdout, explorer.stderr
-    delta = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", *args)
-    assert delta.returncode == 2 and "no platform file scripts/cluster/platforms/delta.sh" in delta.stderr
-    assert delta.stdout == "" and cluster.calls() == []
+    other = cluster.run("scripts/cluster/submit.sh", "--platform", "nowhere", *args)
+    assert other.returncode == 2 and "no platform file scripts/cluster/platforms/nowhere.sh" in other.stderr
+    assert other.stdout == "" and cluster.calls() == []
+
+
+def accounts(cluster, balance: str) -> None:
+    """A stand-in for Delta's `accounts` (its table: the account, its balance in whole hours, the hours deposited)."""
+    path = cluster.root / "bin" / "accounts"
+    path.write_text("#!/bin/sh\necho 'Account   Balance(Hours)   Deposited(Hours)  Project'\necho '-------'\n"
+                    f"echo 'bjkt-delta-gpu   {balance}   12  generative ai'\necho 'bjkt-delta-cpu   50   50  x'\n",
+                    encoding="utf-8")
+    path.chmod(0o755)
+
+
+def test_platform_delta_asks_for_h200_by_gpus_per_node_and_puts_cpu_jobs_on_one_a40(cluster):
+    """Delta (platforms/delta.sh): the H200 partition, a card asked for with --gpus-per-node and every job on nodes
+    that mount /projects; its account takes GPU jobs only, so the merge and the backup ask for one A40."""
+    accounts(cluster, "11")
+    p = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--hours", "1", "--shards", "2",
+                    "--name", "e5", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stderr
+    lines = [ln for ln in p.stdout.splitlines() if ln.startswith("sbatch ")]
+    gpu, cpu = lines[:2], lines[2:]
+    assert len(gpu) == 2 and len(cpu) == 2                      # 2 shards; the merge and the backup
+    for ln in gpu:
+        assert ln.startswith("sbatch --partition=gpuH200x8 --gpus-per-node=1 --constraint=projects --time=1:00:00 ")
+        assert "--account=bjkt-delta-gpu" in ln
+    for ln in cpu:
+        assert ln.startswith("sbatch --partition=gpuA40x4 --gpus-per-node=1 --constraint=projects ")
+        assert "--account=bjkt-delta-gpu" in ln
+    a100 = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--gpu", "a100", STAGE, "complete", "0")
+    assert a100.returncode == 2 and "--gpu must be" in a100.stderr
+    none = cluster.run("scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--gpu", "none", STAGE, "complete", "0")
+    assert none.returncode == 0 and jobs(none.stdout)[0].startswith(
+        "sbatch --partition=gpuA40x4 --gpus-per-node=1 --constraint=projects ")
+    sync = cluster.run("scripts/cluster/sync.sh", "--dry-run", slurm={"ELM_PLATFORM": "delta"})
+    assert sync.returncode == 0 and "--partition=gpuA40x4 --gpus-per-node=1 --constraint=projects " in sync.stdout
+    assert cluster.calls() == []
+
+
+def test_delta_refuses_hours_that_could_exceed_the_allocations_balance(cluster):
+    """The hours asked (hours x GPUs x tasks, times the H200's charge of 3.0) must fit the balance `accounts` prints;
+    without a readable balance the submission is refused unless ELM_SKIP_BUDGET_CHECK=1 says to skip the check."""
+    run = ["scripts/cluster/submit.sh", "--platform", "delta", "--dry-run", "--hours", "2", "--chain", "2", STAGE, "complete", "0"]
+    accounts(cluster, "12")                                      # 2 h x 2 tasks x 3.0 = 12.0: fits exactly
+    assert cluster.run(*run).returncode == 0
+    accounts(cluster, "11")
+    over = cluster.run(*run)
+    assert over.returncode == 2 and over.stdout == ""
+    assert "up to 12.0 of bjkt-delta-gpu's hours asked (2 h x 2 GPUs x 3.0 for h200), above its balance of 11" in over.stderr
+    (cluster.root / "bin" / "accounts").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    unread = cluster.run(*run)
+    assert unread.returncode == 2 and "cannot read bjkt-delta-gpu's balance" in unread.stderr
+    skipped = cluster.run(*run, slurm={"ELM_SKIP_BUDGET_CHECK": "1"})
+    assert skipped.returncode == 0 and "budget check skipped" in skipped.stderr
+    explorer = cluster.run(*run[:1], "--dry-run", "--hours", "2", "--chain", "2", STAGE, "complete", "0")
+    assert explorer.returncode == 0                              # Explorer has no budget: `accounts` is never asked
+    assert cluster.calls() == []
 
 
 def test_a_job_spec_submits_what_the_same_options_submit(cluster):
