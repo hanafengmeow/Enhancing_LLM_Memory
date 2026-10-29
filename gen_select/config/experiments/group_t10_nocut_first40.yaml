@@ -1,0 +1,10 @@
+# gen-select Step 2 on the teammate's T=1.0 answers without a cut (the converted sample run t10-nocut: 50 per paper; no
+# log p, so no probability rule): each paper's first 40 answers grouped and ranked (user, 2026-10-28: first 20, 30, 40,
+# 50; "first" = the first k answers, not top-k).
+description: Step 2 on the T=1.0 no-cut answers, first 40 of 50 per paper
+step: group
+model: qwen3-32b
+tag: t10-nocut-first40
+sample_run: sample/2026-10-28_qwen3-32b_t10-nocut
+k: 40
+rankings: [count_then_names, name_frequency]

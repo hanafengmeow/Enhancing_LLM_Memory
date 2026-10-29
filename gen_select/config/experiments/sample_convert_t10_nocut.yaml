@@ -1,10 +1,10 @@
 # The teammate's (Minyan Xu's) sampled answers at temperature 1.0 without a cut, all 9,108 papers, 50 answers each,
-# written as a sample run for Step 2 (gen_select/scripts/sample/convert.py; user, 2026-10-28). The sampling values are
+# named by their setting, not by the teammate (user, 2026-10-28), written as a sample run for Step 2 (gen_select/scripts/sample/convert.py; user, 2026-10-28). The sampling values are
 # the source's own statement (its run_meta.json), not checked here.
-description: Minyan's 50 answers per paper at temperature 1.0, no cut (vLLM 0.32.0, bf16), as a sample run
+description: 50 answers per paper at temperature 1.0, no cut (the teammate's vLLM 0.32.0 run, bf16), as a sample run
 step: sample
 model: qwen3-32b              # a key of core/config/models.yaml; the source states Qwen/Qwen3-32B, bf16
-tag: minyan-t10
+tag: t10-nocut
 papers: papers_9108.csv       # a file of gen_select/data/inputs/: every source paper must be in it
 source: github.com/dd5993120-creator/cs7980 data/outputs/g4_bf16/samples/ (run_meta.json of 2026-10-26)
 generated_with: vLLM 0.32.0, torch 2.13.0+cu130, Qwen/Qwen3-32B bf16, one RTX PRO 6000 Blackwell; a seed per paper; two VMs (chunks 000-005 and 006-018); prompt not recorded
