@@ -1,0 +1,29 @@
+# paper: standing instructions
+
+This session owns the course final report: the Overleaf project "Enhancing Memory of LLM - First Draft"
+(https://www.overleaf.com/project/6acf18097ee758fe251923d8, sigconf.tex + references.bib), the paper deliverable of
+the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-30. Each line: the instruction, then
+(date: source).
+
+## Before writing
+- Before writing anything: search the web for recent research-paper-writing skills, work out which data and which
+  figures each part of the report needs, and list the questions the user must confirm; do not decide on my own
+  ("不要自作主张") (2026-10-30: user, via the coordinator).
+- Change nothing in Overleaf, the repo's docs or the skill folders until the user approves; then edit Overleaf one
+  section at a time, at the user's pace (2026-10-30: user, via the coordinator).
+- Install no skill until the user picks one; reject any that commits or pushes on its own, tells Claude not to ask
+  the user, sends files or keys outside, makes paid API calls or writes outside the project (2026-10-30: working.md).
+
+## Content
+- Zhiqi's and Minyan's sections keep their own wording and are never improved; gen-select results belong to Minyan's
+  section, not ours (2026-10-13: user; 2026-10-30: coordinator).
+- Never present a positive steering result: the CAA test is within noise (2026-10-30: coordinator).
+- Every number is read from the run files, with its run path, never from memory (2026-10-30: coordinator).
+- The report is in English; replies to the user are in Chinese and follow communication.md (2026-10-30: coordinator).
+- The prior work is named "Dreaming Up Authors"; HR2 = (H + U) / (M + H + U) as the prior work defines it
+  (2026-10-26: user, figures.md and results notes).
+- Figures are drawn by the results session (results-present), requested through the coordinator (2026-10-30: coordinator).
+- Write no code, configs or cluster jobs (2026-10-30: coordinator).
+
+## Reporting
+- Answer the user in this session; report to the coordinator only the outcome, in one line (2026-10-30: coordinator).
