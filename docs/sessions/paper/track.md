@@ -13,11 +13,15 @@
 - 2026-10-31: the results deck (Google Slides "Capstone-Research result", hana's slides 1-12) and the local decks
   read; they settle the framing (takeaways slide), the test's HR2 in the main table, the tune-choice caveat ("best of
   ~300"; tune baseline 7.8 vs test 13.4 per 100), E6 and dynamic steering as next steps. Only what was done is
-  updated (user). The CAA facts list sent to caa-next for checking (open: the deck's "~300 settings" vs 96 cells x 4
-  vectors = 384).
+  updated (user).
+- 2026-10-31: caa-next checked the CAA facts list (side-session notes, caa-next_check_for_paper_2026-10-31.md): items
+  1-3, 5 OK; tune grid = 96 cells, 384 real + 480 control settings (e5_settings.csv); the deck's "~300" = the 328 real
+  settings looked at when the test setting was chosen on 10-22; test HR2 is a mean change of -0.0021 in HR2 [-0.0042,
+  -0.0003], p 0.039, uncorrected, not "per 100 papers"; tests.csv's HR2 rank and share_helped/hurt are reversed (AC-1,
+  not fixed): use rank 0 of 21, fell for 4.0% / rose for 3.4% of known papers; strict M +0.26 per 100 [-0.11, +0.59].
 
 ## Doing now (2026-10-31)
-- Waiting for caa-next's check and for Overleaf access.
+- Waiting for Overleaf access.
 
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
