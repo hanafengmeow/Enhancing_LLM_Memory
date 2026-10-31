@@ -25,6 +25,9 @@ the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-3
 - Update only what has been done. What the proposal planned and we have not done (ITI, BiPO, the open-answer
   contrast, -v, prompting baselines) stays as written for now; 2.1's last paragraph is not changed for now
   (2026-10-31: user).
+- This round writes only what the assignment asks to update (Deliverable 4: the report's current state with
+  methods and results); the Introduction is not changed (2026-10-31: user). Canvas 261066, assignment 3273391:
+  unsubmitted on hana's account on 2026-10-31, no lock date, not a group assignment.
 - Never present a positive steering result: the CAA test is within noise (2026-10-30: coordinator).
 - Every number is read from the run files, with its run path, never from memory (2026-10-30: coordinator).
 - The report is in English; replies to the user are in Chinese and follow communication.md (2026-10-30: coordinator).
