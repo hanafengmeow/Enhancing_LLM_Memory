@@ -53,8 +53,13 @@
   Overleaf sigconf.tex (sha256 of the section = local draft), F2 redrawn and F6-F12 uploaded; compiles, 12 pages,
   no error. PDF: scratchpad paper/overleaf_2026-10-31.pdf.
 
+- 2026-10-31 (user): \clearpage at the end of the steering sections; F0-F12 redrawn by results-present with one
+  colour meaning per colour (Dark2 aggregations, the vector #1b9e77, controls grey, RdBu better/worse and true/made-up,
+  Purples reading points) and Libertine; F0 now a two-column method figure (figure*, panels a-c); all 13 uploaded,
+  Overleaf section = local draft (sha256 b09196c4...), compiles, 13 pages, no error.
+
 ## Doing now (2026-10-31)
-- Waiting for the user to read Results in Overleaf.
+- Waiting for the user to read Methods and Results in Overleaf.
 
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
