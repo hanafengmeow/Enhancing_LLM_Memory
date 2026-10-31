@@ -24,8 +24,15 @@
   number re-read from the run files) in this session's scratchpad, paper/methods_results.tex; figures F0-F5 requested
   from results-present through the coordinator.
 
+- 2026-10-31: Overleaf read (download zip, read only): sigconf.tex = the D3 text (Introduction, Related Work 2.1-2.5),
+  no Methods or Results yet; main_minyanxu.tex is Minyan's own document; references.bib has rimsky2024caa.
+- 2026-10-31: figures F0-F5 from results-present (ELM_TrainningData/paper_figures_2026-10-31/, outside git) put in the
+  draft; the draft compiles locally with acmart sigconf (4 pages, no overfull box; the test table is full width).
+- 2026-10-31: skills: the user wants no outside skill installed; extract their essentials into our own skill
+  (plan shown to the user, not written).
+
 ## Doing now (2026-10-31)
-- Waiting for Overleaf access and the figures.
+- Waiting for the user's yes on (1) Methods into sigconf.tex, (2) the own paper-check skill plan.
 
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
