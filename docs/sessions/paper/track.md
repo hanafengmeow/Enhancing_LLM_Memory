@@ -31,8 +31,14 @@
 - 2026-10-31: skills: the user wants no outside skill installed; extract their essentials into our own skill
   (plan shown to the user, not written).
 
+- 2026-10-31: skill paper-check written (ae65532); a fresh subagent ran it on the draft: about 285 numbers, 281
+  matched; 11 number/fact and 12 wording findings plus the missing hypothesis and "what it rules out", all fixed in
+  the draft (23 edits; the draft before the check: scratchpad paper/methods_results_before_check.tex).
+- 2026-10-31: Methods (section "Methods: Activation Steering") inserted into Overleaf sigconf.tex before the
+  bibliography; compiles, 6 pages; the only error is figures/f0_pipeline.pdf not yet uploaded.
+
 ## Doing now (2026-10-31)
-- Waiting for the user's yes on (1) Methods into sigconf.tex, (2) the own paper-check skill plan.
+- Waiting for the user to upload the 6 figure PDFs (figures/ folder in Overleaf) and to look at Methods; then Results.
 
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
