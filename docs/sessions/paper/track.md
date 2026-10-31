@@ -47,8 +47,14 @@
 - 2026-10-31: the user wants all our figures and tables: F6-F12 requested from results-present; tables T5-T8
   (examples, tune vs test, all 16 test measures, Step 1 per bin) to be written here.
 
+- 2026-10-31: Results with F1-F12 and 8 tables; second paper-check (about 300 numbers, 2 off; 6 claim and 2
+  caption findings), all fixed; the main one: the test HR2 drop comes mostly from the 104 papers whose M changes
+  (-3.86 of -4.87 summed), not from fewer made-up names (the draft had said the opposite). Methods + Results in
+  Overleaf sigconf.tex (sha256 of the section = local draft), F2 redrawn and F6-F12 uploaded; compiles, 12 pages,
+  no error. PDF: scratchpad paper/overleaf_2026-10-31.pdf.
+
 ## Doing now (2026-10-31)
-- Waiting for F6-F12; writing T5-T8; then Results with paper-check, then Overleaf.
+- Waiting for the user to read Results in Overleaf.
 
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
