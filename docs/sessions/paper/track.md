@@ -40,8 +40,15 @@
 - 2026-10-31: the 6 figure PDFs uploaded to Overleaf folder figures/ (Overleaf's upload endpoint from the built-in
   browser, files served once from a localhost server in the scratchpad, stopped after); recompiled: 6 pages, no error.
 
+- 2026-10-31: reread for logic (user): Methods fixed in the draft and in Overleaf (false lists defined, shuffled
+  control described as the code builds it, h(t) per text, natural norm defined, Dreaming Up Authors cited, US
+  spelling); Results: tune figure sentence, third reason reworded, a summary paragraph; Overleaf Methods = draft
+  (sha256 equal), compiles, 6 pages, no error.
+- 2026-10-31: the user wants all our figures and tables: F6-F12 requested from results-present; tables T5-T8
+  (examples, tune vs test, all 16 test measures, Step 1 per bin) to be written here.
+
 ## Doing now (2026-10-31)
-- Waiting for the user to look at Methods; then Results.
+- Waiting for F6-F12; writing T5-T8; then Results with paper-check, then Overleaf.
 
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
