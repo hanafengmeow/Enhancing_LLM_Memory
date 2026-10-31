@@ -2,6 +2,7 @@
 # Submit a GPU job on the cluster (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
 #   scripts/cluster/submit.sh [--platform P] [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu h200|a100]
 #                             [--mem SIZE] [--partition gpu|gpu-short] [--run-date YYYY-MM-DD]
+#                             [--only-shards K,... [--merge-after IDS]]
 #                             [--name NAME] [--after IDS] [--no-backup] [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #   scripts/cluster/submit.sh [--platform P] --job <folder>/jobs/<name>.job [the options above, which override the job's]
 #
@@ -33,6 +34,14 @@
 #                (afterany: a chain's waiting tasks are cancelled once its run is complete; the merge itself refuses
 #                shards that are not complete). Logs: <name>_shard<K>_<jobid>.log (chains: <name>_shard<K>_<arrayid>_<task>.log)
 #                and <name>_merge_<jobid>.log
+#   --only-shards K,...  with --shards N: submit only these shards of the N (e.g. 1,2,3), the same commands as --shards N
+#                gives them. For a run whose other shards are still queued or running: the next wave of a gpu-short run
+#                goes in for the shards that are free, so both of the partition's 2 running places stay used
+#                (2026-10-31: wave 2 of the temperature 1.3 sampling waited 1 h for shard 4 with one place idle). Without
+#                --merge-after no merge and no backup are queued (a merge before the other shards end would refuse);
+#                the submission of the last shards gives --merge-after with the ids of the ones before
+#   --merge-after IDS  with --only-shards: the merge also waits for these jobs to end, any outcome (afterany, IDS =
+#                job ids joined by ":", an array's id for all its tasks): the shards submitted earlier
 #   --pack       with --shards N (N up to env.sh's ELM_GPU_MAX_GPUS, 4): ONE GPU job with N GPUs (--gres=gpu:<G>:N);
 #                refused on partition gpu, whose QOS allows 1 GPU per job (env.sh ELM_GPU_MAX_PER_JOB, 2026-10-18)
 #                instead of N jobs, because Research Computing's epilog kills every process of ours on a node when one
@@ -92,6 +101,7 @@ unset ELM_EXPERIMENT CORE_DATA_ROOT CORE_EXPERIMENT   # the same: only an experi
 
 # The resource options start unset: a job spec (--job) fills what the command line left out, then the defaults.
 HOURS=""; CHAIN=""; SHARDS=""; PACK=""; CHECKS=""; GPU=""; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""; BACKUP=1
+ONLY=""; MERGE_AFTER=""
 PLATFORM=""; SPEC=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -107,6 +117,8 @@ while [ $# -gt 0 ]; do
     --no-sync) SYNC=0; shift ;;
     --no-backup) BACKUP=0; shift ;;
     --after) AFTER="$2"; shift 2 ;;
+    --only-shards) ONLY="$2"; shift 2 ;;
+    --merge-after) MERGE_AFTER="$2"; shift 2 ;;
     --partition) PARTITION_ASKED="$2"; shift 2 ;;
     --run-date) RUN_DATE="$2"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
@@ -150,6 +162,24 @@ PARTITION=$ELM_GPU_PARTITION
 [ -z "$AFTER" ] || [[ "$AFTER" =~ ^[0-9]+(:[0-9]+)*$ ]] || { echo "submit.sh: --after needs job ids joined by ':', got $AFTER" >&2; exit 2; }
 [ "$PACK" -eq 0 ] || [ "$SHARDS" -ge 2 ] || { echo "submit.sh: --pack needs --shards N: it puts the N shards of a run into one job with N GPUs" >&2; exit 2; }
 GPUS=1; [ "$PACK" -eq 0 ] || GPUS=$SHARDS    # GPUs per job: one, or one per shard of a packed job
+# The shards this submission queues (all N, or --only-shards) and whether it queues the merge (all N, or --merge-after)
+SHARD_LIST=(); MERGE=1
+[ "$SHARDS" -lt 2 ] || SHARD_LIST=($(seq 1 "$SHARDS"))
+if [ -n "$ONLY" ]; then
+  [ "$SHARDS" -ge 2 ] || { echo "submit.sh: --only-shards needs --shards N: it picks shards of the N" >&2; exit 2; }
+  [ "$PACK" -eq 0 ] || { echo "submit.sh: --only-shards and --pack do not go together: a packed job runs all N shards" >&2; exit 2; }
+  [[ "$ONLY" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "submit.sh: --only-shards needs shard numbers joined by ',', got $ONLY" >&2; exit 2; }
+  SHARD_LIST=()
+  for K in ${ONLY//,/ }; do
+    [ "$K" -ge 1 ] && [ "$K" -le "$SHARDS" ] || { echo "submit.sh: --only-shards $ONLY: shard $K is not one of 1..$SHARDS" >&2; exit 2; }
+    [[ " ${SHARD_LIST[*]} " != *" $K "* ]] || { echo "submit.sh: --only-shards $ONLY names shard $K twice" >&2; exit 2; }
+    SHARD_LIST+=("$K")
+  done
+  [ "${#SHARD_LIST[@]}" -eq "$SHARDS" ] || [ -n "$MERGE_AFTER" ] || MERGE=0
+fi
+[ -z "$MERGE_AFTER" ] || [ -n "$ONLY" ] || { echo "submit.sh: --merge-after goes with --only-shards (a full --shards N submission's merge waits for its own N shards)" >&2; exit 2; }
+[ -z "$MERGE_AFTER" ] || [[ "$MERGE_AFTER" =~ ^[0-9]+(:[0-9]+)*$ ]] || { echo "submit.sh: --merge-after needs job ids joined by ':', got $MERGE_AFTER" >&2; exit 2; }
+[ "$MERGE" = 1 ] || BACKUP=0     # the backup waits for the merge: none without it
 [ -z "$MEM" ] || [[ "$MEM" =~ ^[0-9]+[KMGTkmgt]?$ ]] || { echo "submit.sh: --mem needs a size sbatch takes, such as 64G, got $MEM" >&2; exit 2; }
 [ -z "$RUN_DATE" ] || [[ "$RUN_DATE" =~ ^20[0-9]{2}-[01][0-9]-[0-3][0-9]$ ]] || { echo "submit.sh: --run-date needs YYYY-MM-DD, got $RUN_DATE" >&2; exit 2; }
 MAX_HOURS=""
@@ -177,7 +207,7 @@ done
 [ -f "$PROJECT/$SCRIPT" ] || { echo "submit.sh: no such script in the project: $SCRIPT" >&2; exit 2; }
 mkdir -p "$ELM_LOGS"
 if [ "$GPU" != none ]; then          # every task of a chain is a job for the QOS limit (env.sh ELM_GPU_MAX_SUBMIT)
-  N_TASKS=$(( (SHARDS >= 2 && PACK == 0 ? SHARDS : 1) * CHAIN ))     # a packed job is one job: its chain's tasks only
+  N_TASKS=$(( (SHARDS >= 2 && PACK == 0 ? ${#SHARD_LIST[@]} : 1) * CHAIN ))     # a packed job is one job: its chain's tasks only
   [ "$N_TASKS" -le "$ELM_GPU_MAX_SUBMIT" ] || { echo "submit.sh: $N_TASKS GPU tasks (shards x chain; a packed job: its chain) exceed partition gpu's limit of $ELM_GPU_MAX_SUBMIT submitted jobs per user (env.sh ELM_GPU_MAX_SUBMIT): fewer shards or a shorter chain, and submit the rest when they end" >&2; exit 2; }
   [ "$GPUS" -le "$ELM_GPU_MAX_PER_JOB" ] || { echo "submit.sh: --pack asks for $GPUS GPUs in one job, but partition gpu's QOS allows $ELM_GPU_MAX_PER_JOB GPU per job (env.sh ELM_GPU_MAX_PER_JOB; sacctmgr MaxTRES gres/gpu=1): Slurm would keep it pending for ever (reason QOSMaxGRESPerJob, 2026-10-18); submit the shards without --pack" >&2; exit 2; }
   [ "$GPUS" -le "$ELM_GPU_MAX_GPUS" ] || { echo "submit.sh: --pack with $SHARDS shards asks for $GPUS GPUs in one job, above partition gpu's limit of $ELM_GPU_MAX_GPUS GPUs per user (env.sh ELM_GPU_MAX_GPUS): Slurm would never start it; use --shards $ELM_GPU_MAX_GPUS or fewer" >&2; exit 2; }
@@ -187,7 +217,7 @@ fi
 # backup: 2 h each). Each as CARD HOURS GPUS; cpu is the platform's CPU job (Delta: one A40).
 CPU_HOURS=0
 [ "$GPU" != none ] || CPU_HOURS=$HOURS
-[ "$SHARDS" -lt 2 ] || CPU_HOURS=$((CPU_HOURS + (CHAIN > 1 ? HOURS : 2)))
+[ "$SHARDS" -lt 2 ] || [ "$MERGE" = 0 ] || CPU_HOURS=$((CPU_HOURS + (CHAIN > 1 ? HOURS : 2)))
 [ "$CHECKS" -eq 0 ] || CPU_HOURS=$((CPU_HOURS + 2))
 [ "$BACKUP" != 1 ] || [ "$GPU" = none ] || CPU_HOURS=$((CPU_HOURS + 2))
 BUDGET=(cpu "$CPU_HOURS" 1)
@@ -351,7 +381,7 @@ if [ "$SHARDS" -ge 2 ]; then
     submit sbatch "${ARGS[@]}" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@"
     IDS+=("$JOB_ID")
   else
-    for K in $(seq 1 "$SHARDS"); do
+    for K in "${SHARD_LIST[@]}"; do
       if [ "$CHAIN" -gt 1 ]; then    # shard K as a chain of CHAIN tasks, one after the other, each resuming the shard run
         submit sbatch "${GPU_JOB[@]}" --array="1-$CHAIN%1" --output="$ELM_LOGS/${NAME}_shard${K}_%A_%a.log" "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@" --shard "$K/$SHARDS"
       else
@@ -360,8 +390,13 @@ if [ "$SHARDS" -ge 2 ]; then
       IDS+=("$JOB_ID")
     done
   fi
+  if [ "$MERGE" = 0 ]; then
+    [ "$DRY" = 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards ${SHARD_LIST[*]} of $SHARDS: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: none, no backup (--only-shards without --merge-after): the last shards' submission gives --merge-after $(IFS=:; echo "${IDS[*]}")"
+    exit 0
+  fi
   # a chain's waiting tasks are cancelled when its run is complete (job.sh), so afterok would never hold for it
   if [ "$CHAIN" -gt 1 ]; then DEP=$(IFS=:; echo "afterany:${IDS[*]}"); else DEP=$(IFS=:; echo "afterok:${IDS[*]}"); fi
+  [ -z "$MERGE_AFTER" ] || DEP+=",afterany:$MERGE_AFTER"     # Slurm: every listed dependency must hold
   # the merge reads every row several times as a stream (a full-design steer run: about 17 million rows): chains get
   # the shards' time limit, a one-job shard run 2 hours
   MERGE_TIME=$([ "$CHAIN" -gt 1 ] && printf '%02d:00:00' "$HOURS" || echo 02:00:00)
@@ -371,7 +406,7 @@ if [ "$SHARDS" -ge 2 ]; then
   MERGE_ID=$JOB_ID
   backup_after "$MERGE_ID"
   JOB_ID=$MERGE_ID
-  [ "$DRY" = 1 ] || [ "$PACK" -eq 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them ($ELM_LOGS/${NAME}_merge_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of each job or with the next submit.sh"
+  [ "$DRY" = 1 ] || [ "$PACK" -eq 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them${MERGE_AFTER:+ and $MERGE_AFTER} ($ELM_LOGS/${NAME}_merge_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of each job or with the next submit.sh"
   [ "$DRY" = 1 ] || [ "$PACK" -eq 0 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU x $SHARDS | mem: $MEM | packed shards: ${IDS[*]}, one job$([ "$CHAIN" -gt 1 ] && echo " (a chain of $CHAIN tasks)") running $SHARDS shards at once (log $ELM_LOGS/${NAME}_<jobid>.log, each shard's $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after it ($ELM_LOGS/${NAME}_merge_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of each job or with the next submit.sh"
   exit 0
 fi

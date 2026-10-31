@@ -83,6 +83,56 @@ def test_shards_that_are_chains_wait_for_every_task_before_the_merge(cluster):
     assert "--dependency=afterok:dry:dry" in one.stdout and "--array" not in one.stdout       # without --chain: as before
 
 
+def test_only_shards_submits_the_named_shards_and_the_last_wave_carries_the_merge(cluster):
+    """--shards 4 --only-shards 1,2,3 (wave 2 of a gpu-short run while shard 4's wave 1 still runs, 2026-10-31): the
+    three shard commands exactly as --shards 4 gives them, no merge and no backup, and the 6 tasks counted against the
+    limit of 8, not 8; the submission of shard 4 with --merge-after 11 (the earlier shards' ids) queues the merge, which
+    waits for its own shard and for 11 (afterany), and the backup after it. Listing all N is a plain --shards N."""
+    base = ["--partition", "gpu-short", "--hours", "2", "--chain", "2", "--shards", "4", "--name", "t13"]
+    full = jobs(cluster.run("scripts/cluster/submit.sh", "--dry-run", *base, STAGE, "complete", "0").stdout)
+    first = cluster.run("scripts/cluster/submit.sh", "--dry-run", *base, "--only-shards", "1,2,3", STAGE, "complete", "0")
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert first.stdout.splitlines() == full[:3] and "_backup_" not in first.stdout and "merge" not in first.stdout
+    last = cluster.run("scripts/cluster/submit.sh", "--dry-run", *base, "--only-shards", "4", "--merge-after", "11:12",
+                       STAGE, "complete", "0")
+    lines = last.stdout.splitlines()
+    assert lines[0] == full[3] and len(lines) == 3 and "_backup_" in lines[2]
+    # (--dry-run prints with printf %q, which escapes the comma; sbatch gets it plain, below)
+    assert lines[1] == full[4].replace("--dependency=afterany:dry:dry:dry:dry", "--dependency=afterany:dry\\,afterany:11:12")
+    every = cluster.run("scripts/cluster/submit.sh", "--dry-run", *base, "--only-shards", "4,3,2,1", STAGE, "complete", "0")
+    assert len(jobs(every.stdout)) == 5 and "--merge-shards 4" in every.stdout
+    # the QOS count is the shards submitted: 3 x 3 tasks are refused, 2 x 3 are not
+    over = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "4", "--chain", "3", "--only-shards", "1,2,3",
+                       STAGE, "complete", "0")
+    assert over.returncode == 2 and "9 GPU tasks" in over.stderr
+    assert cluster.run("scripts/cluster/submit.sh", "--dry-run", "--shards", "4", "--chain", "3", "--only-shards", "1,2",
+                       STAGE, "complete", "0").returncode == 0
+    # submitted for real: the note names the ids the last wave gives --merge-after
+    p = cluster.run("scripts/cluster/submit.sh", "--no-sync", *base, "--only-shards", "2,3", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert len(cluster.calls()) == 2 and "merge: none, no backup" in p.stdout and "--merge-after 4243:4244" in p.stdout
+    p = cluster.run("scripts/cluster/submit.sh", "--no-sync", *base, "--only-shards", "1,4", "--merge-after", "4243:4244",
+                    STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    merge = cluster.calls()[4]
+    assert "--dependency=afterany:4245:4246,afterany:4243:4244 " in merge and merge.endswith("--merge-shards 4")
+    assert "_backup_" in cluster.calls()[5] and "after all of them and 4243:4244" in p.stdout
+
+
+def test_only_shards_refusals(cluster):
+    for args, msg in ((["--only-shards", "1"], "--only-shards needs --shards N"),
+                      (["--shards", "4", "--only-shards", "5"], "shard 5 is not one of 1..4"),
+                      (["--shards", "4", "--only-shards", "0"], "shard 0 is not one of 1..4"),
+                      (["--shards", "4", "--only-shards", "2,2"], "names shard 2 twice"),
+                      (["--shards", "4", "--only-shards", "1-3"], "shard numbers joined by ','"),
+                      (["--shards", "2", "--pack", "--only-shards", "1"], "do not go together"),
+                      (["--shards", "4", "--merge-after", "7"], "--merge-after goes with --only-shards"),
+                      (["--shards", "4", "--only-shards", "4", "--merge-after", "7,8"], "--merge-after needs job ids")):
+        p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, STAGE, "complete", "0")
+        assert p.returncode == 2 and msg in p.stderr, (args, p.stderr)
+    assert cluster.calls() == []
+
+
 def test_more_gpu_tasks_than_the_qos_allows_are_refused_and_a_failed_sbatch_cancels_the_rest(cluster):
     """Partition gpu's QOS takes 8 submitted jobs per user, every chain task counted (env.sh ELM_GPU_MAX_SUBMIT): 4
     shards x 3 tasks are refused before anything is submitted; when sbatch fails half-way (another limit), the jobs
