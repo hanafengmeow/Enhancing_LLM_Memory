@@ -40,6 +40,6 @@ New methods: core/ (package shared_core, a copy of src/elm's core) and one folde
 - feedback: whenever the user corrects Claude or repeats a complaint; makes the rule that failed concrete.
 - meeting-report: for the results session, whenever a meeting note, a progress deck or a course update is planned or written.
 - review-change: whenever a commit range or branch is to be reviewed (a session's range before code is done, or main since the last reviewed commit); subagents find and verify, the author fixes.
-- paper-check: before report text goes into Overleaf or is called done; traces every number to its run file, checks claims against the statistics and citations against references.bib; read-only.
+- paper-check: before report text goes into Overleaf or is called done, and again after every rewrite (meaning changes); traces every number to its run file, checks claims against the statistics and citations against references.bib; read-only.
 
 Subagents may not receive these files: when delegating, name the files they must read first.
