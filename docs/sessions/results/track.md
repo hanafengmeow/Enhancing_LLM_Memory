@@ -9,6 +9,7 @@
 | 2026-10-27 | the code review's findings on my range 7bc4cb0..329a8d3 fixed (AC-3/4/5/6a/7/8/9/10, CL-2..6) | 974c10c, figures redrawn 936d68e; re-verified 12 fixed; its 7 new P3 (R1-R7) fixed in de25fcb, sent as cf7df5c..de25fcb | waiting for its re-verification |
 | 2026-10-26 | rules: .claude/rules/figures.md, ColorBrewer palettes in common/plots.py, the advisor's guidance in the meeting-report skill | repo | done |
 | 2026-10-27 | evaluate figures: review fixes AC-2, SE-3, AC-11, AC-6b (assigned by the coordinator) | 997979c + words label 78cb4a0, figures redrawn; range 0be2de6..HEAD sent to code-review | waiting for its re-verification |
+| 2026-10-31 | figures F0-F5 for the Deliverable 4 report (paper session's request, via the coordinator): pipeline, Step 1 HR2 vs the prior work, tune HR2 layer curves (s = 2, 8), test HR2 per bin, tune vs test with controls, recall-states AUC per layer; one column (3.33 in), PDF and PNG, 9 pt | ELM_TrainningData/paper_figures_2026-10-31/ (outside git; make_figures.py draws all six from the runs' csv) | sent to the paper session |
 
 ## In progress
 - Waiting for code-review's re-verification of 0be2de6..3bd01aa (R1-R8 re-verified fixed). The bin figures now name the setting in words (78cb4a0). Earlier: cf7df5c..de25fcb (de25fcb's message overstates the parent check: only R6's test fails on the parent; told code-review). Slide-only figures and the deck builder still in ELM_TrainningData/slides_2026-10-26/ (the plan to move them into run folders waits for the user).
