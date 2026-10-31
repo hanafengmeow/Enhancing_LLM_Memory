@@ -11,6 +11,11 @@ the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-3
   ("不要自作主张") (2026-10-30: user, via the coordinator).
 - Change nothing in Overleaf, the repo's docs or the skill folders until the user approves; then edit Overleaf one
   section at a time, at the user's pace (2026-10-30: user, via the coordinator).
+- Before asking the user anything about content, check the sources that already answer it: the results deck
+  "Capstone-Research result" (Google Slides 1jgHVAPlEy94u2kUxmH5vv_8N4vO_LdBlTTrrPSiFWCw, hana's slides 1-12 of
+  10-26: framing, test numbers with HR2, the tune-choice caveat, next steps), the local decks
+  (Capstone/slides/oct26/, ELM_TrainningData/slides_2026-10-19/ and _26/), and the CAA session caa-next; ask only
+  what none of them settles (2026-10-31: user, "你去和 caa session 核对", "你甚至可以核对下 slide").
 - Install no skill until the user picks one; reject any that commits or pushes on its own, tells Claude not to ask
   the user, sends files or keys outside, makes paid API calls or writes outside the project (2026-10-30: working.md).
 
