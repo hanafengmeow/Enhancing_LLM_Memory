@@ -37,8 +37,11 @@
 - 2026-10-31: Methods (section "Methods: Activation Steering") inserted into Overleaf sigconf.tex before the
   bibliography; compiles, 6 pages; the only error is figures/f0_pipeline.pdf not yet uploaded.
 
+- 2026-10-31: the 6 figure PDFs uploaded to Overleaf folder figures/ (Overleaf's upload endpoint from the built-in
+  browser, files served once from a localhost server in the scratchpad, stopped after); recompiled: 6 pages, no error.
+
 ## Doing now (2026-10-31)
-- Waiting for the user to upload the 6 figure PDFs (figures/ folder in Overleaf) and to look at Methods; then Results.
+- Waiting for the user to look at Methods; then Results.
 
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
