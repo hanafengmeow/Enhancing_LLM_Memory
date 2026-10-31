@@ -64,6 +64,10 @@
   checked in e5.csv); F12 caption colours fixed (blue/red). Overleaf section = local draft (sha256 1dc09169...),
   compiles, 13 pages, no error.
 
+- 2026-10-31: third paper-check on the rewritten text (about 470 values recomputed, no number changed by the
+  rewrite; 9 findings, 6 of them meaning changes the rewrite had introduced), all fixed; Overleaf section = local
+  draft (sha256 081af2a5...), compiles, 13 pages, no error.
+
 ## Doing now (2026-10-31)
 - Waiting for the user to read Methods and Results in Overleaf.
 
