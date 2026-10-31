@@ -58,6 +58,12 @@
   Purples reading points) and Libertine; F0 now a two-column method figure (figure*, panels a-c); all 13 uploaded,
   Overleaf section = local draft (sha256 b09196c4...), compiles, 13 pages, no error.
 
+- 2026-10-31 (user: reread for logic, AI-sounding and roundabout wording): Methods and Results rewritten sentence
+  by sentence (19 paragraph edits: shorter sentences, fewer colons, no run-file jargon, a repeated sentence removed,
+  the test choice now justified by the largest lead over controls of all 384 settings, 3.3 per 100 over their mean,
+  checked in e5.csv); F12 caption colours fixed (blue/red). Overleaf section = local draft (sha256 1dc09169...),
+  compiles, 13 pages, no error.
+
 ## Doing now (2026-10-31)
 - Waiting for the user to read Methods and Results in Overleaf.
 
