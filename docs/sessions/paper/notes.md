@@ -17,6 +17,9 @@ the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-3
 ## Content
 - Zhiqi's and Minyan's sections keep their own wording and are never improved; gen-select results belong to Minyan's
   section, not ours (2026-10-13: user; 2026-10-30: coordinator).
+- Update only what has been done. What the proposal planned and we have not done (ITI, BiPO, the open-answer
+  contrast, -v, prompting baselines) stays as written for now; 2.1's last paragraph is not changed for now
+  (2026-10-31: user).
 - Never present a positive steering result: the CAA test is within noise (2026-10-30: coordinator).
 - Every number is read from the run files, with its run path, never from memory (2026-10-30: coordinator).
 - The report is in English; replies to the user are in Chinese and follow communication.md (2026-10-30: coordinator).
