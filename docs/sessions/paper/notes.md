@@ -28,6 +28,8 @@ the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-3
 - This round writes only what the assignment asks to update (Deliverable 4: the report's current state with
   methods and results); the Introduction is not changed (2026-10-31: user). Canvas 261066, assignment 3273391:
   unsubmitted on hana's account on 2026-10-31, no lock date, not a group assignment.
+- Lead with HR2 (the prior work's measure) and write as many of our results as possible, with figures and
+  tables (2026-10-31: user). Leave the assignment's submission state to the user; wait for Overleaf (user).
 - Never present a positive steering result: the CAA test is within noise (2026-10-30: coordinator).
 - Every number is read from the run files, with its run path, never from memory (2026-10-30: coordinator).
 - The report is in English; replies to the user are in Chinese and follow communication.md (2026-10-30: coordinator).

@@ -20,8 +20,12 @@
   -0.0003], p 0.039, uncorrected, not "per 100 papers"; tests.csv's HR2 rank and share_helped/hurt are reversed (AC-1,
   not fixed): use rank 0 of 21, fell for 4.0% / rose for 3.4% of known papers; strict M +0.26 per 100 [-0.11, +0.59].
 
+- 2026-10-31: draft of the steering Methods and Results (LaTeX, English; 5 tables' worth of numbers, HR2 first, every
+  number re-read from the run files) in this session's scratchpad, paper/methods_results.tex; figures F0-F5 requested
+  from results-present through the coordinator.
+
 ## Doing now (2026-10-31)
-- Waiting for Overleaf access.
+- Waiting for Overleaf access and the figures.
 
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
