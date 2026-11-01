@@ -19,6 +19,11 @@ gen_select/. Started by the coordinator on 2026-10-26. Each line: the instructio
   Step 1 greedy answers, not a new greedy run (2026-10-28).
 - Sampling: the library's sampler, large mixed batches, one seed per batch (option A, not Gumbel-max) (2026-10-28).
 - Step 2: same person as in the prior work (L1-L4 match) (2026-10-28).
+- Step 3b choose, the advisor's selection variants 1 and 2 (2026-10-31): all deduplicated lists (choose one) and all
+  deduplicated names (choose every author) as numbered options; each paper's options shuffled once with a fixed seed,
+  then 3 rotations; the answer by greedy generation only, not truncated; the step records raw answers only (text,
+  order, the option at each number): no parsing, labels, votes or picks before the data are seen ("就让它跑了再看").
+  The advisor's variant 3 (top k by frequency) waits; top k names by count is a later CPU computation.
 
 ## Process
 - No smoke test on the GPU: once code-review passes, the full run is submitted (2026-10-28: "谁说要冒烟了").

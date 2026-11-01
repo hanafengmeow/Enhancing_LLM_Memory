@@ -20,6 +20,11 @@
   t07-p08-k20-first10/20/30; sample t07-p08-k20-n70 (the two combined, 637,560 rows, 2026-10-29).
 - Step 3 select_t10_nocut_first30_n4.yaml submitted on Delta by gpu-jobs (user's yes, 2026-10-28).
 
+- Step 3b choose (2026-10-31): coded 9a269c9, revised c8086e8 after the user's decisions; code-review cleared both
+  (re-review: no P0-P2; peak memory about 81 GiB lists, 85 GiB names at batch 16, so H200 only). Configs
+  choose_lists/names_t07_p08_k20_first30.yaml (26,761 and 27,128 questions); not submitted, waiting for the user
+  (time not measured: lists about 1 h, names unknown, the worst case if every answer ran to 2,048 tokens is far longer).
+
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
   and the scoring. The Google Doc's Design Doc tab: Step 2 synced 2026-10-28 (b64b6e3); its Runs table lacks run 2.
