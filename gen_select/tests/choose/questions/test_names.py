@@ -1,7 +1,6 @@
 """questions/names.py: the prompt's exact text for a 3-name paper (its examples: the correct names neither first nor
-consecutive); the options (every person in person order, by first spelling); the parse (every integer in 1..n,
-deduplicated; "none" as the first word: the empty set; neither: null); the pick (every person over half, maybe none);
-any options setting but all refused."""
+consecutive); the options (every person once, in person order, by first spelling, before the pipeline's shuffle); any
+options setting but all refused; nothing that reads an answer."""
 
 import pytest
 
@@ -68,24 +67,7 @@ def test_the_examples_teach_neither_the_first_numbers_nor_a_run():
 def test_the_options_every_person_in_person_order():
     assert QUESTIONS["names"] is names
     assert names.options_of(LINE, "all", None) == [{"id": 0, "text": "A. One"}, {"id": 1, "text": "B. Two"}]
-    assert names.n_candidates(LINE) == 2
-
-
-@pytest.mark.parametrize("text, n, want", [
-    ("2, 4", 5, ([2, 4], [])), ("3, 3", 5, ([3], [])), ("4, 9, 1", 5, ([4, 1], [9])),
-    ("None", 5, ([], [])), ("none.", 5, ([], [])), ("NONE of them", 5, ([], [])), ("None. 3", 5, ([], [])),
-    ("Nonetheless 2", 5, ([2], [])),                                     # "none" only as a word of its own
-    ("", 5, (None, [])), (None, 5, (None, [])), ("Smith", 5, (None, [])), ("9", 5, (None, [9])),
-])
-def test_the_parse(text, n, want):
-    assert names.parse(text, n) == want
-
-
-def test_the_pick_may_be_empty_and_a_paper_without_people_has_none():
-    assert names.pick([1, 2, 4], [4]) == ([4], "majority") and names.pick([1, 2], []) == ([], "majority")
-    assert names.unasked([]) == (None, "no_options")
-    with pytest.raises(ValueError):
-        names.unasked([3])
+    assert names.MIN_ASKED == 1
 
 
 @pytest.mark.parametrize("options, rule", [(4, None), (4, "count_then_names"), ("all", "count_then_names")])

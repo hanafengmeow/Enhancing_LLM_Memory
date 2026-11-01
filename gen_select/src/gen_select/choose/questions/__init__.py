@@ -1,6 +1,7 @@
 """The question types of the choose step, one file each plus one line in QUESTIONS (code.md: variants). Each module
-holds NAME, PROMPT_FILE, MIN_ASKED (the fewest options that make a question) and check_options, n_candidates,
-options_of, parse, pick, unasked; the orders, the numbers and the votes they share are in ../numbered.py."""
+holds NAME, PROMPT_FILE, MIN_ASKED (the fewest options that make a question), check_options and options_of; the
+seeded order, the rotations and the numbered text they share are in ../numbered.py. No module reads an answer: the
+step records the raw answers only (user, 2026-10-31)."""
 
 from . import lists, names
 

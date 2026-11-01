@@ -1,6 +1,5 @@
 """questions/lists.py: the prompt's exact text for a 3-option paper; the options (all: every list in list_id order,
-or the top k of a rule); the parse (the first integer in 1..n, out of range kept apart, none: null); the pick (more
-than half of the orders, else no majority; one list is its own pick, none no pick); the options settings refused."""
+or the top k of a rule, before the pipeline's shuffle); the options settings refused; nothing that reads an answer."""
 
 import pytest
 
@@ -58,23 +57,7 @@ def test_the_options_all_in_list_id_order_or_the_top_k_of_a_rule():
     assert lists.options_of(LINE, "all", None) == [{"id": 0, "text": "a"}, {"id": 1, "text": "b"},
                                                    {"id": 2, "text": "c"}]
     assert [o["id"] for o in lists.options_of(LINE, 2, "count_then_names")] == [2, 0]
-    assert lists.n_candidates(LINE) == 3
-
-
-@pytest.mark.parametrize("text, n, want", [
-    ("12", 30, ([12], [])), ("0, 31, 4", 30, ([4], [0, 31])), ("List 12 is correct", 30, ([12], [])),
-    ("3, 3", 5, ([3], [])), ("2, 3", 5, ([2], [])),                      # one number only: the first
-    ("I cannot tell", 30, (None, [])), ("", 30, (None, [])), (None, 30, (None, [])), ("45", 30, (None, [45])),
-    ("none", 30, (None, [])),                                             # no "none" for lists: unparsed
-])
-def test_the_parse(text, n, want):
-    assert lists.parse(text, n) == want
-
-
-def test_the_pick():
-    assert lists.pick([5, 9, 2], [5]) == (5, "majority")
-    assert lists.pick([5, 9, 2], []) == (None, "no_majority")
-    assert lists.unasked([4]) == (4, "only_option") and lists.unasked([]) == (None, "no_options")
+    assert lists.MIN_ASKED == 2
 
 
 @pytest.mark.parametrize("options, rule", [("all", "count_then_names"), (1, "count_then_names"), (4, None),

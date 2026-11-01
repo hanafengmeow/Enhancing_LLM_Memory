@@ -3,53 +3,61 @@
 ## What it does
 
 For every paper of a complete Step 2 run, the model sees all its own deduplicated candidates, numbered, and answers by
-generation only (the advisor's two selection variants; user, 2026-10-31/11-01). One question type per file in
-`questions/`, one line each in `questions/__init__.py`:
+generation only (the advisor's two selection variants; user, 2026-10-31). Every answer is recorded as written, with
+the order it was asked in and the option ids at its numbers; nothing is parsed, voted or picked here (user,
+2026-10-31: "record each answer, which order it was, and what that order maps to"): reading the answers is Step 4's.
+One question type per file in `questions/`, one line each in `questions/__init__.py`:
 
-| Question | Options | The model | Asked when | Pick |
-|---|---|---|---|---|
-| `lists` | the paper's distinct lists, shown by `shown_text` as written; `options: all` = every list in list_id order (`rule: null`), or an integer k = the top k of `rule` | chooses ONE number | 2 or more lists (1 list: it is the pick; none: no pick) | the list chosen by more than half of the orders, else none (`no_majority`) |
-| `names` | the paper's distinct people, shown by `name` (first spelling), in person order; `options: all`, `rule: null` only | chooses EVERY author's number, or "none" | 1 or more people | the people chosen by more than half of the orders (maybe none) |
+| Question | Options | The prompt asks the model to | Asked when |
+|---|---|---|---|
+| `lists` | the paper's distinct lists, shown by `shown_text` as written; `options: all` = every list (`rule: null`), or an integer k = the top k of `rule` | choose ONE number | 2 or more lists; a paper with 1 list or none is not asked and gets no row |
+| `names` | the paper's distinct people, each shown once by `name` (first spelling); `options: all`, `rule: null` only | choose EVERY author's number, or "none" | 1 or more people; a paper with none is not asked and gets no row |
 
-- Labels: numbers, "1: <text>" one per line (`numbered.py`): more than 26 options occur.
-- Orders: the base order rotated by the shifts (j * n) // n_orders, j = 0 .. n_orders - 1, distinct shifts only, so
-  every option stands early, in the middle and late (n = 30, 3 orders: shifts 0, 10, 20; n = 2: 2 orders; n = 1: 1).
-- Parse (`questions/<question>.parse`): lists, the first integer in 1..n, else null; names, "none" as the first word
-  is the empty set, else every integer in 1..n (deduplicated, in order), else null. Integers outside 1..n are kept
-  apart in `out_of_range`.
-- Votes (`numbered.tally`): per option, the orders whose answer chose it; an unparsed order votes for nothing but
-  counts among the orders asked. The votes are stored, so Step 4 can use another threshold.
+- Labels: numbers, "1: <text>" one per line (`numbered.py`): more than 26 options occur (up to 30 lists and 329
+  people a paper in group/2026-10-28_qwen3-32b_t07-p08-k20-first30).
+- Base order: a seeded random permutation of each paper's options, the options sorted by sha256("<seed>|<paper
+  id>|<option id>") (`numbered.shuffled`; setting `seed`). Why: in the order first written the most frequent list
+  stood first in 21.4% of the 3,297 papers with one most frequent list (chance 6.5%; seed 42: 6.9%; code-review P2,
+  recounted on t07-p08-k20-first30), so position and frequency were confounded.
+- Orders: the base order rotated by the shifts (j * n) // n_orders, j = 0 .. n_orders - 1, distinct shifts only (n =
+  30, 3 orders: shifts 0, 10, 20; n = 2: 2 orders; n = 1: 1). Each option stands once in each third of the numbers,
+  but within a third the options keep their base order, so a position preference is spread, not averaged out.
+- Batches: the planned questions sorted by prompt token length, longest first (`pipeline.by_length`), then cut into
+  batches of `batch_size`, so a batch holds prompts of about one length (little padding) and the largest batch
+  comes first.
+- `max_new_tokens` lets the longest possible answer through (names: every number of the paper with the most people;
+  the derivation is in the config); `finish_reason` records any answer cut anyway.
 - Prompts: `gen_select/config/prompts/mc_choose_lists.txt` (mc_select.txt with numbers instead of letters) and
   `mc_choose_names.txt` (the same frame: choose every author, numbers separated by commas, or "none"; its examples'
   correct names are neither the first numbers nor consecutive). Neither states the number of options or that one is
   correct.
 
-Nothing is scored here: the picks are scored and compared in Step 4.
-
 ## Reads
 
 | Input | What |
 |---|---|
-| the experiment file (`config/experiments/choose_<what>.yaml`) | every key required: `description`, `step` (choose), `model`, `tag`, `group_run` (`group/<run id>`), `question` (lists, names), `options` (all, or k for lists), `rule` (null with all), `papers` (a file of `data/inputs/`), `n_orders`, `batch_size`, `max_new_tokens` |
+| the experiment file (`config/experiments/choose_<what>.yaml`) | every key required: `description`, `step` (choose), `model`, `tag`, `group_run` (`group/<run id>`), `question` (lists, names), `options` (all, or k for lists), `rule` (null with all), `papers` (a file of `data/inputs/`), `seed` (integer >= 0), `n_orders`, `batch_size`, `max_new_tokens` |
 | the Step 2 run | `group.results.iter_groups`; checked by `../common/group_run.py` (fetched from Hugging Face when not here; complete, the same model, `rule` among its rankings when named, its sample run made from `papers`) |
 | `papers` | each paper's title and year |
 
 ## Writes
 
 `gen_select/data/runs/choose/<date>_<model>_<tag>/`: `choices.jsonl.gz` (one row per paper and order asked),
-`picks.jsonl.gz` (one row per paper of the Step 2 run), compressed once the run is complete; `run.json`, `README.md`.
-The data files go to Hugging Face, not git (`core/scripts/backup.py --experiment gen_select`).
+compressed once the run is complete; `run.json`, `README.md`. The data file goes to Hugging Face, not git
+(`core/scripts/backup.py --experiment gen_select`).
 
 ## Columns
 
-Defined once in `results.py` (`CHOICE_COLUMNS`, `PICK_COLUMNS`); every run's README prints them, and every row written
-or read is checked against them (`../common/rows.py`).
+Defined once in `results.py` (`CHOICE_COLUMNS`); every run's README prints them, and every row written or read is
+checked against them (`../common/rows.py`). `shown[x - 1]` is the option id behind number x of an answer.
 
 ## Resume
 
-The orders are planned from the Step 2 run alone (papers in its order, each asked paper's orders 0, 1, ...), cut into
-batches of `batch_size`; a stopped run continues at the first batch not complete (`../common/batches.py`). The run is
-complete only when the rows written equal the orders planned (a plan with no question is refused).
+The questions are planned from the Step 2 run and the settings alone (papers in its order, each asked paper's orders
+0, 1, ...), sorted by prompt length with the run's tokenizer (ties in plan order) and cut into batches of
+`batch_size`; a stopped run builds the same batches and continues at the first batch not complete
+(`../common/batches.py`). The run is complete only when the rows written equal the questions planned (a plan with no
+question is refused).
 
 ## How to run
 

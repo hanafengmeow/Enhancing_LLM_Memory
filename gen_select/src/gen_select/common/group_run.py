@@ -2,7 +2,7 @@
 file is here (fetched from Hugging Face when only its card is: fetch.py), the run is complete, it was made with the
 same model, it ranked its lists by the rule the step names (when the step names one), and its sample run was made
 from the papers file the step reads titles and years from (sha256 equal). Used by the select step and the choose step
-(moved here from select/pipeline.py on 2026-11-01, so the two never hold two copies: code.md "Reuse").
+(moved here from select/pipeline.py on 2026-10-31, so the two never hold two copies: code.md "Reuse").
 
 It reads the group run through the group step's results.py (its file name and step name), the one way to read a
 step's output (code.md "Layers")."""

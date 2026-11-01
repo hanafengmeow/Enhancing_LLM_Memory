@@ -1,21 +1,27 @@
-"""What the two questions of the choose step share (gen_select/docs/designdoc.md, Step 3b): numbered options, their
-orders, the numbers read from a generated answer and the votes of a paper's orders. A question type (questions/)
-decides which options it shows, how many numbers an answer may give and what the votes make its pick.
+"""What the two questions of the choose step share (gen_select/docs/designdoc.md, Step 3b): the numbered options, the
+seeded base order of a paper's options, its rotations and the question text. A question type (questions/) decides
+which options it shows. Nothing here reads an answer: the step records the raw answers only (user, 2026-10-31).
 
-- Labels are numbers 1..n, "1: <text>" one per line (user, 2026-11-01): a paper has up to about 30 lists and up to
-  329 people (Step 2 run t07-p08-k20-first30), more than 26 letters.
-- Orders: the base order rotated by the shifts (j * n) // n_orders, j = 0 .. n_orders - 1, distinct shifts only (user,
-  2026-11-01: 3 orders, not every rotation, since n rotations of 30 lists, or of 329 names, would cost n questions a
-  paper). Shift s shows base option (i + s) mod n at number i + 1, so with 3 orders every option stands once early,
-  once in the middle and once late, and a preference for a position is averaged out. Example, n = 30: shifts 0, 10,
-  20 (base option 0 at numbers 1, 21, 11); n = 2: shifts 0, 0, 1, so 2 orders; n = 1: 1 order.
-- Numbers in an answer: every run of digits, in order; the ones in 1..n are the answer's numbers (deduplicated, in
-  order), the others are kept apart (out of range) and never read as a choice. Example, n = 5: "3, 7, 3, 0" gives
-  [3] in range and [7, 0] out of range.
-- Votes: per option, the orders whose parsed answer chose it; an unparsed order votes for nothing. The majority: the
-  options chosen by more than half of the orders asked (unparsed orders count among the orders asked, so an answer
-  the model did not give in a readable form never helps an option win). Votes are stored, so Step 4 can use another
-  threshold without a new GPU run.
+- Labels are numbers 1..n, "1: <text>" one per line (user, 2026-10-31): a paper has up to 30 lists and up to 329
+  people (Step 2 run t07-p08-k20-first30, counted 2026-10-31), more than 26 letters.
+- Base order: a seeded random permutation of the paper's options (user, 2026-10-31). Each option gets the key
+  sha256("<seed>|<paper id>|<option id>") and the options are sorted by it, so the order depends only on the seed,
+  the paper and the option ids (hashlib, never Python's hash(), which changes between processes, nor the random
+  module), every paper gets its own order, and a resumed or repeated run builds the same one. Why: in the order first
+  written (list_id order) the list the model wrote most often stood first in 21.4% of the 3,297 papers with one most
+  frequent list (Step 2 run t07-p08-k20-first30; chance 1/n: 6.5%; code-review P2, recounted 2026-10-31), so a
+  preference for number 1 would have looked like a preference for the frequent list; in the seeded order (seed 42)
+  it stands first in 6.9%.
+  What it gives up: nothing recorded is lost, since every row keeps the option ids at numbers 1..n (``shown``).
+- Orders: the base order rotated by the shifts (j * n) // n_orders, j = 0 .. n_orders - 1, distinct shifts only
+  (user, 2026-10-31: 3 orders, not every rotation, since n rotations of 30 lists, or of 329 names, would cost n
+  questions a paper). Shift s shows base option (i + s) mod n at number i + 1. Example, n = 30: shifts 0, 10, 20, so
+  base option 0 stands at numbers 1, 21, 11; n = 2: shifts 0, 0, 1, so 2 orders; n = 1: 1 order. What the rotations
+  do and do not do: each option stands once in each third of the numbers, but the rotations move whole thirds, so
+  within a third the options keep their base order and their neighbours; a preference for one position (number 1,
+  say) is therefore not averaged out, only spread over 3 options per paper. The seeded base order is what breaks the
+  link between that position and how often the model wrote an option; the position effect itself stays for Step 4
+  to measure from ``shown``.
 - The question text: the question type's prompt file with {title}, {year} and {options}, sent as one user message in
   the model's chat template (shared_core: mc_messages, render_chat; thinking as in models.yaml), as every
   multiple-choice question of this project.
@@ -23,19 +29,23 @@ decides which options it shows, how many numbers an answer may give and what the
 
 from __future__ import annotations
 
-import re
+import hashlib
 from pathlib import Path
 
 from shared_core.authorship.questions.mc4 import mc_messages
 from shared_core.llm.chat import render_chat
 
-DIGITS = re.compile(r"\d+")
+
+def shuffled(options: list[dict], seed: int, paper_id: str) -> list[dict]:
+    """``options`` (each with an ``id``) in the paper's seeded base order: sorted by sha256 of seed, paper id and option
+    id (module docstring); a complete permutation of the input, the same for the same seed and paper."""
+    def key(o: dict) -> str:
+        return hashlib.sha256(f"{seed}|{paper_id}|{o['id']}".encode("utf-8")).hexdigest()
+    return sorted(options, key=key)
 
 
 def shifts(n: int, n_orders: int) -> list[int]:
     """The distinct shifts (j * n) // n_orders, j = 0 .. n_orders - 1, in that order (module docstring)."""
-    if n < 1 or n_orders < 1:
-        raise ValueError(f"shifts of {n} options in {n_orders} orders: both must be at least 1")
     out: list[int] = []
     for j in range(n_orders):
         s = (j * n) // n_orders
@@ -63,30 +73,3 @@ def question_text(prompt_file: Path, title: str, year, texts: list[str]) -> str:
 def question_prompt(tokenizer, prompt_file: Path, title: str, year, texts: list[str]) -> str:
     """The question in the model's chat template, ending where the answer begins."""
     return render_chat(tokenizer, mc_messages(question_text(prompt_file, title, year, texts)))
-
-
-def split_numbers(text: str | None, n: int) -> tuple[list[int], list[int]]:
-    """``(in_range, out_of_range)``: the integers of ``text`` in 1..n and the others, each deduplicated, in the order
-    written. Example, n = 5: "3, 7, 3, 0" gives ([3], [7, 0]); None or "" gives ([], [])."""
-    inside: list[int] = []
-    outside: list[int] = []
-    for m in DIGITS.findall(text or ""):
-        x = int(m)
-        bucket = inside if 1 <= x <= n else outside
-        if x not in bucket:
-            bucket.append(x)
-    return inside, outside
-
-
-def tally(option_ids: list, rows: list[dict], n_orders: int) -> tuple[list[int], list]:
-    """``(votes, majority)`` of one paper: ``votes[i]`` the orders whose ``chosen`` holds ``option_ids[i]``; the
-    majority the options with votes > n_orders / 2, in the base order. ``rows`` must be the paper's orders 0 ..
-    n_orders - 1, once each (else ValueError: a vote count over missing or doubled orders would be wrong)."""
-    if sorted(r["order"] for r in rows) != list(range(n_orders)):
-        raise ValueError(f"orders {sorted(r['order'] for r in rows)} for {n_orders} orders planned")
-    votes = {i: 0 for i in option_ids}
-    for r in rows:
-        for i in r["chosen"] or []:
-            votes[i] += 1
-    counts = [votes[i] for i in option_ids]
-    return counts, [i for i, v in zip(option_ids, counts) if 2 * v > n_orders]
