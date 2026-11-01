@@ -60,6 +60,14 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-01 | step1-comma-split-names | [matching.md](matching.md) | 65 of our Step 1 clean_list answers split "Surname, Initials" into two names; none changes a recalled label |
+| 2026-11-01 | jlens-dua-matcher-l4 | [matching.md](matching.md) | the prior work's matcher at L4 gives our (m, h, u) for 9,095 of 9,108 papers (their claim) |
+| 2026-11-01 | jlens-name-prior | [recognition.md](recognition.md) | target minus control on true names: +0.047 with no paper, +0.087 with no title, +0.247 with the title (their claim) |
+| 2026-11-01 | jlens-title-state-task-independent | [internals.md](internals.md) | title-token states from a year or field prompt restore the author score (R 0.92-0.99 at L24-L40) (their claim) |
+| 2026-11-01 | jlens-author-chain | [internals.md](internals.md) | after the earlier true authors, later ones score +0.17 to +0.23 higher, with a smaller title-specific part (their claim) |
+| 2026-11-01 | jlens-attn-mlp-tail | [internals.md](internals.md) | one component patched: attention 0.23 at L48, MLP 0.18-0.22 at L52-L56, about 0 at L8-L44 (their claim) |
+| 2026-11-01 | jlens-title-knockout | [internals.md](internals.md) | blocking attention to the title loses 0.71 from L24, 0.06 from L48, about 0 from L52 (their claim) |
+| 2026-11-01 | jlens-target-below-control-l48 | [internals.md](internals.md) | under J-Lens, target minus control is below 0 at L48-L54 (-0.04 to -0.05); the logit lens is not (their claim) |
 | 2026-11-01 | h200-sampling-speed-t13 | [runs.md](runs.md) | one H200, batch 128, 96 tokens: 83,136 answers per 2-h task (0.087 s each, load included); one shard 56,320 |
 | 2026-11-01 | choose-order-recount | [selection.md](selection.md) | most frequent list first in list-id order 21.4% of 3,297 papers; chance 6.5%; seeded order 6.9% |
 | 2026-10-31 | caa-test-hr2 | [interventions.md](interventions.md) | test HR2 x 100 -0.21 (CI -0.42 to -0.03, p 0.039), below all 21 controls; tune -0.73 |
@@ -74,8 +82,8 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 | 2026-11-01 | coverage-greedy-miss | [generation.md](generation.md) | greedy names no true author but some sample does: 23.6% (T=0.7, 30) to 32.2% (T=1.0, 50) of papers |
 | 2026-11-01 | l4-chance-example | [matching.md](matching.md) | "Maria Aparecida dos Santos" counts as a match for M. E. Santos at L4 |
 | 2026-11-01 | caa-test-rescues-random | [interventions.md](interventions.md) | 46 of the 49 rescued test papers are also rescued by a random direction; each random direction rescues 31-47 |
-| 2026-10-31 | jlens-name-patching | [internals.md](internals.md) | patching name positions recovers 0.61 (L48), 0.85 (L52), 0.88 (L56) of the gap (their claim) |
-| 2026-10-31 | jlens-late-title-signal | [internals.md](internals.md) | title-specific name signal is near 0 up to L48 and appears from L56 (their claim) |
+| 2026-10-31 | jlens-name-patching | [internals.md](internals.md) | patching name positions recovers 0.61 (L48), 0.85 (L52), 0.88 (L56) of the gap; the whole tail 0.08 at L24 (their claim) |
+| 2026-10-31 | jlens-late-title-signal | [internals.md](internals.md) | title-specific name signal is near 0 up to L48, rises from L50, steepest at L57-L61 (their claim) |
 | 2026-10-31 | jlens-mc-first-of-4 | [recognition.md](recognition.md) | the true list scores first of 4 for 77.1% of target and 40.6% of control papers (their claim) |
 | 2026-10-31 | push-share-of-state | [internals.md](internals.md) | 2x the natural norm is 0.12% of the hidden state at L16, 15.4% at L24, 125% at L48 |
 | 2026-10-26 | caa-test-effect | [interventions.md](interventions.md) | known M +0.48 per 100 papers on test (CI -0.58 to +1.52), +4.2 on tune |

@@ -3,6 +3,23 @@
 Position preference, floors with a swapped or hidden title, labels and groups, self-assessed confidence. Format and
 rules: [README.md](README.md).
 
+### 2026-11-01 jlens-name-prior
+- What was seen: the model's output score for the true authors' names (log10(1/rank)), target minus control within citation bin, under three prompts:
+
+  | Prompt | Target minus control |
+  |---|---|
+  | No paper at all ("The following is the name of a researcher.\nName:") | +0.047 [+0.031, +0.062] |
+  | The author prompt with the title deleted | +0.087 [+0.070, +0.103] |
+  | The true title | +0.247 [+0.229, +0.266] |
+
+  Their CPU decomposition of the target-minus-control gap: prior +0.087, topic -0.047, paper-specific +0.207.
+- Data: Zhiqi's repo at 181fd86, experiment_files/371_stage12/reports/stage12_report.md table N2 and 371_stage12/reports/stage12_cpu_report.md part A (decomposition); Qwen3-32B; target = group_tight, control = 1 or 0 of 4 orders right.
+- Reproduce: their Stage 12 N2 and CPU part A.
+- Checked: their claim (Zhiqi); read in both reports by zhiqi-progress (2026-11-01); decomposition row all_tokens: +0.087 [+0.070, +0.103], -0.047 [-0.055, -0.038], +0.207 [+0.195, +0.220].
+- Not measured: with our chat template; the same split on our known and unknown groups of split v3.
+- Tags: name prior, target, control
+- See also: recognition.md 2026-10-31 jlens-mc-first-of-4
+
 ### 2026-11-01 neighbour-self-confidence
 - What was seen: when the model rates its own answers to the open authorship question, its stated confidence is lower than how well those answers do.
 - Data: a neighbouring group's result, relayed by the bipo session on 2026-11-01; model, papers and method not stated.
@@ -13,8 +30,11 @@ rules: [README.md](README.md).
 - See also: generation.md 2026-11-01 neighbour-search-tool-use
 
 ### 2026-10-31 jlens-mc-first-of-4
-- What was seen: scored by probability, the true list ranks first of 4 options for 77.1% of target papers and 40.6% of control papers, and about 25% with no title.
-- Data: Zhiqi's repo github.com/ZhiQ1/jlens-authorship-recall at 181fd86, test N1; Qwen3-32B; all 9,108 papers, target = group_tight, control = 1 or 0 of 4 right; a plain completion prompt, not our chat template.
+- What was seen: scored by the mean log10(1/rank) of a list's tokens, the true list scores highest of the 4 multiple-choice options for:
+  - with the true title: 77.1% of target and 40.6% of control papers (all: 62.5%);
+  - with the title deleted: 26.9% and 24.8% (all: 25.5%).
+  Target-minus-control margin within bin: +0.236 with the true title, +0.032 with the title deleted.
+- Data: Zhiqi's repo github.com/ZhiQ1/jlens-authorship-recall at 181fd86, experiment_files/371_stage12/reports/stage12_report.md table N1. Qwen3-32B. Papers: "R0/R1", i.e. every paper but the 214 recalled ones (8,894 of 9,108). Target = group_tight (4,621); control = 1 or 0 of 4 orders right (2,220). A plain completion prompt, not our chat template.
 - Reproduce: their N1 table.
 - Checked: their claim (Zhiqi), read by zhiqi-progress.
 - Not measured: the same score on split v3's known papers with our prompt.

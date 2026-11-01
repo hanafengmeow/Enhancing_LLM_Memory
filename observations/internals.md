@@ -3,6 +3,73 @@
 Hidden states, attention, logit lens and J-Lens, probes, layer-wise readouts, vector norms and cosines. Format and
 rules: [README.md](README.md).
 
+### 2026-11-01 jlens-target-below-control-l48
+- What was seen: at name positions, the J-Lens target-minus-control title-specific signal (within citation bin) is below 0 at L48-L54:
+  - L48: -0.037 (fitA), -0.044 (public), -0.054 (self100), every 95% interval below 0;
+  - public J-Lens: -0.050 (L50), -0.043 (L52), -0.023 (L54);
+  - it crosses 0 at L55-L56 and reaches +0.23 at L62.
+  Under the logit lens the same difference is never below 0 at L24-L62 (+0.003 to +0.007 at L24-L50).
+  A lens fitted on 40 author prompts (Stage 12 F2) gives -0.041 to -0.062 at L44-L52, -0.001 at L56 and +0.238 at L62.
+- Data: Zhiqi's repo at 181fd86, experiment_files/351_stage10/summary_title/B_spec_target_vs_control_within_bin.csv (3,734 target and 2,182 control papers in 10 bins); 371_stage12/reports/stage12_report.md table F2 (a sample).
+- Reproduce: column spec_mean_nlr_diff by readout and layer.
+- Checked: their claim (Zhiqi); read in the CSV and the report by zhiqi-progress (2026-11-01).
+- Not measured: why the J-Lens readouts and the logit lens differ at L48-L54.
+- Tags: J-Lens, logit lens, L48-L54, target, control
+- See also: internals.md 2026-10-31 jlens-late-title-signal
+
+### 2026-11-01 jlens-title-knockout
+- What was seen: when every position after the title is blocked from attending to the title tokens from layer l to the end, the share of the title-specific signal lost is 0.83 (from L0), 0.71 (L24), 0.37 (L32), 0.14 (L40), 0.06 (L48), 0.02 (L50) and at most 0.007 from L52.
+  When only the name positions (":" and names) are blocked, 0.15 is lost from L0, 0.12 (L24), 0.05 (L48) and at most 0.007 from L52.
+- Data: Zhiqi's repo at 181fd86, experiment_files/361_stage11/reports/stage11_report.md tables E2 and E2n (column "all"; 593 target + 593 control papers).
+- Reproduce: their Stage 11 E2, E2n.
+- Checked: their claim (Zhiqi); read in the report by zhiqi-progress (2026-11-01).
+- Not measured: with our chat template.
+- Tags: attention knockout, title
+- See also: internals.md 2026-10-31 jlens-name-patching
+
+### 2026-11-01 jlens-attn-mlp-tail
+- What was seen: copying ONE component's output at one layer, over the whole post-title tail, from the true-title run into the false-title run, the share of the score gap recovered:
+
+  | Layer | Attention | MLP |
+  |---|---|---|
+  | L8-L44 | at most 0.023 (L24) | at most 0.009 |
+  | L48 | 0.231 | 0.068 |
+  | L52 | 0.109 | 0.178 |
+  | L56 | 0.058 | 0.224 |
+
+- Data: Zhiqi's repo at 181fd86, experiment_files/371_stage12/reports/stage12_report.md table P2 ("all papers" per its heading; the count is not stated).
+- Reproduce: their Stage 12 P2.
+- Checked: their claim (Zhiqi); read in the report by zhiqi-progress (2026-11-01).
+- Not measured: the name positions alone; layers between the listed ones.
+- Tags: patching, attention, MLP
+- See also: internals.md 2026-10-31 jlens-name-patching
+
+### 2026-11-01 jlens-author-chain
+- What was seen: scoring the authors as a chain ("Authors: A1, A2, ...") instead of each alone after "Authors:":
+  - Author 2: target +0.173, control +0.118.
+  - Author 3: target +0.229, control +0.164.
+  - Authors 4 and later: target +0.234, control +0.183.
+  - Their title-specific signal (true title minus the mean of 5 false titles) falls at the same time. Target: 0.454 -> 0.405 (author 2), 0.421 -> 0.260 (4th and later). Target minus control: 0.194 -> 0.151 (author 2), 0.169 -> 0.114 (4th and later).
+  - Author 1: unchanged by construction (target spec 0.531).
+- Data: Zhiqi's repo at 181fd86, experiment_files/361_stage11/reports/stage11_report.md table E3 (model output, log10(1/rank), teacher-forced true authors).
+- Reproduce: their Stage 11 E3.
+- Checked: their claim (Zhiqi); read in the report by zhiqi-progress (2026-11-01).
+- Not measured: chains whose earlier names are wrong (the model's own answers).
+- Tags: author order, teacher forcing
+- See also: internals.md 2026-10-22 e6-pre-post-name
+
+### 2026-11-01 jlens-title-state-task-independent
+- What was seen: Stage 13 M3, 9,108 papers, prompts asking for authors, year or field. Probes read from the last title token transfer between prompts with ratio T (cross-prompt over within-prompt):
+  - L16-L40: 0.92-0.95 for year, 0.92-0.96 for log citations, 0.99 for field;
+  - at ":", T for year and log citations is at most +0.04 at every layer L4-L63, mostly below 0; for field, 0.24-0.58.
+  Stage 13 X1, their test part of 582 papers: the first author's score is restored when A's title states are taken from a prompt asking for the year or field, R 0.92-0.99 at L24-L40 (authors prompt 0.92-0.99, a random other paper -0.10 to -0.01). At L48 R falls to 0.40-0.42.
+- Data: Zhiqi's repo at 181fd86, experiment_files/381_stage13/reports/m3_report.md (tables title_last, colon) and x1_report.md (test).
+- Reproduce: their Stage 13 M3, X1.
+- Checked: their claim (Zhiqi); read in the reports by zhiqi-progress (2026-11-01).
+- Not measured: with our chat template; whether the probes read the same features on our prompt.
+- Tags: title position, probes, transfer
+- See also: internals.md 2026-10-31 jlens-name-patching
+
 ### 2026-10-31 shuffled-vectors-orthogonal
 - What was seen: each of the 10 label-shuffled vectors of the known + notsure + recalled vectors run has cosine within 1e-6 of 0 with that run's mean vector, at every layer 0-63.
 - Data: data/runs/vectors/caa/2026-10-18_qwen3-32b_full2_knr/vectors_mean.pt, vectors_shuffled1.pt ... vectors_shuffled10.pt; the run's README (manifest.csv natural_norm: "a shuffled vector's after its real component was removed").
@@ -13,19 +80,28 @@ rules: [README.md](README.md).
 - See also: internals.md 2026-10-18 vector-cosines
 
 ### 2026-10-31 jlens-name-patching
-- What was seen: patching the true-title state into the name positions recovers 0.612 (L48), 0.847 (L52) and 0.878 (L56) of the score gap; patching every position after the title at L24 recovers 0.08; patching ":" alone recovers 0.005 at L32, 0.074 at L48, 0.17 at L52.
-- Data: Zhiqi's repo at 181fd86, stage12_report.md, table P1; Qwen3-32B; score = log10(1/rank) of the true name token under teacher forcing; a plain completion prompt ending in "Authors:".
-- Reproduce: their Stage 12.
+- What was seen: copying one layer's state from the true-title run into the run with a false title (false_0), the share of the score gap recovered:
+  - name positions only: 0.612 (L48), 0.847 (L52), 0.878 (L56);
+  - every position after the title (the "aligned tail"): 0.077 (L24), 0.291 (L40), 0.825 (L48), 0.996 (L52);
+  - ":" alone: 0.005 (L32), 0.074 (L48), 0.172 (L52), 0.130 (L56).
+- Data: Zhiqi's repo at 181fd86, experiment_files/371_stage12/reports/stage12_report.md table P1 (name positions, ":") and 361_stage11/reports/stage11_report.md table E1 (aligned tail, column "all"; 593 target + 593 control papers). Qwen3-32B; score = log10(1/rank) of the true name token under teacher forcing; a plain completion prompt ending in "Authors:".
+- Reproduce: their Stage 11 E1 and Stage 12 P1.
 - Checked: their claim (Zhiqi), read by zhiqi-progress.
 - Not measured: with our chat template; on names the model writes itself.
 - Tags: patching, L48, L52, L56, name position
 - See also: interventions.md 2026-10-26 late-layer-push-breaks
 
 ### 2026-10-31 jlens-late-title-signal
-- What was seen: the title-specific signal (true title minus the mean of 5 false titles) is about 0 for both groups up to L48 and rises from L56; at L62, target +0.56, control +0.24; target minus control within citation bin +0.21 to +0.23 at L62 and at the output; under the logit lens +0.007 at L50, +0.07 at L56, +0.18 at L60, +0.23 at L62.
-- Data: Zhiqi's slides 22-25 in the deck "Capstone-Research result" and his repo's summary_title/ files; all 9,108 papers; target 4,621, control 2,220.
-- Reproduce: their summary_title/A_group_layer.csv and B_spec_target_vs_control_within_bin.csv.
-- Checked: their claim (Zhiqi); the L62 target-control +0.207 [0.196, 0.220] read by zhiqi-progress in their summary CSV.
+- What was seen: the title-specific signal at name positions (true title minus the mean of 5 false titles, per group) at L24-L48:
+  - logit lens: at most 0.007;
+  - public J-Lens: at most 0.038.
+  It rises from L50 (logit lens 0.02 in both groups) and climbs most at L57-L61. At L62 (public J-Lens): target +0.56, control +0.24.
+  Target minus control within citation bin:
+  - logit lens: +0.007 (L50), +0.065 (L56), +0.178 (L60), +0.229 (L62);
+  - model output: +0.207 [0.196, 0.220].
+- Data: Zhiqi's repo at 181fd86, experiment_files/351_stage10/summary_title/A_group_layer.csv (readouts logit, jlens_public) and B_spec_target_vs_control_within_bin.csv; also his slides 22-25 in the deck "Capstone-Research result"; all 9,108 papers; target 4,621, control 2,220.
+- Reproduce: the two CSVs, columns spec_mean_nlr_mean and spec_mean_nlr_diff.
+- Checked: their claim (Zhiqi); the values above read in the two summary CSVs by zhiqi-progress (2026-11-01), not recomputed from raw rows (not in their repo).
 - Not measured: the same signal on made-up or misattributed names.
 - Tags: J-Lens, title-specific, late layers
 - See also: internals.md 2026-10-22 e6-pre-post-name
