@@ -11,10 +11,12 @@ and not read here (user, 2026-10-31: reading it belongs to Step 4).
   NAME_JOIN), so one option is one complete list on one line. The names are those Step 2 grouped the list by: its
   ``shown_text`` split as the scores split an answer (shared_core panel.answer_names, an answer that stopped), or,
   when Step 2 showed the names of a list whose answers were all cut (``shown_text`` = those names joined by
-  group.results.SHOWN_JOIN), that text split at SHOWN_JOIN; either way their number equals the list's people, which
-  is checked, and a list where neither gives it is refused (none on the two Step 2 runs of the configs: 3 of
+  group.results.SHOWN_JOIN), that text split at SHOWN_JOIN; the number of names is checked against the list's people
+  (not each name: 9 of 436,527 lists of t10-nocut-first50, all-cut garbage answers, re-split to the right count with
+  a closing quote dropped; Step 4 reads list ids, not this text), and a list where neither split gives it is refused
+  (it can only happen if the scores' splitter changes after Step 2) (none on the two Step 2 runs of the configs: 3 of
   436,527 lists of t10-nocut-first50 take the second way, counted 2026-11-01). Example: shown_text "The authors
-  are:\n\nJosé Luis Reynoso; Carlos Sáinz." -> "José Luis Reynoso, Carlos Sáinz." (the names as the scores split them, final full stop included).
+  are:\n\nJosé Luis Reynoso; Carlos Sáinz." -> "José Luis Reynoso, Carlos Sáinz" (the names as the scores split them, the final full stop removed).
 - Asked when the paper has 2 or more options; a paper with one list or none is not asked and gets no row (a question
   with one option has only one answer to give).
 """

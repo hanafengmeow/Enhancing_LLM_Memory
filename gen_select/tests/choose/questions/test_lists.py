@@ -76,7 +76,7 @@ def test_a_list_option_is_its_names_on_one_line_joined_by_commas():
     # names and the model's line breaks are not shown; a name's own spaces are made single
     lst = {"list_id": 0, "people": [0, 1],
            "shown_text": "The authors of the paper, published in 1969, are:\n\nJosé Luis  Reynoso; Carlos\nSáinz."}
-    assert lists.list_text(lst) == "José Luis Reynoso, Carlos Sáinz."    # the names as the scores split them
+    assert lists.list_text(lst) == "José Luis Reynoso, Carlos Sáinz"     # the closing full stop removed
     assert "\n" not in lists.list_text(lst)
 
 

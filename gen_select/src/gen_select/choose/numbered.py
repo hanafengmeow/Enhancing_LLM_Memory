@@ -24,7 +24,10 @@ which options it shows. Nothing here reads an answer: the step records the raw a
   to measure from ``shown``.
 - One option, one line (user, 2026-11-01: "1: the complete list", "name, name", no line breaks, no extra spaces):
   every name is written on one line with single spaces (``one_line``: its whitespace runs, line breaks included,
-  become one space; leading and trailing space removed) and a list is its names joined by ", " (``NAME_JOIN``).
+  become one space; leading and trailing space removed) and without a final full stop (user, 2026-11-01: the scores'
+  splitter leaves the answer's closing "." on its last name, "Carlos Sáinz."; the final dots are removed ("S. N. .." -> "S. N"), the
+  dots of initials inside a name stay; a "name" of dots only, the splitter's junk (9 at T=1.0), is shown as written; on the configs' Step 2 runs it touched 2,240 / 14,141 list options and 1,622 / 13,030
+  name options at T=0.7 / T=1.0, code-review's count; a name ending in an initial or "Jr." loses that dot too) and a list is its names joined by ", " (``NAME_JOIN``).
   Why: the model's own texts carry line breaks and words around the names (on Step 2 run t10-nocut-first50, 2,348
   lists' shown_text hold a line break, 11 of them their own "1." lines; names with a line break in 471 papers), which
   broke the one-option-per-line layout. What it gives up: the model's own separators and any words around the names
@@ -48,8 +51,10 @@ NAME_JOIN = ", "                       # between the names of a list option
 
 
 def one_line(name: str) -> str:
-    """``name`` on one line with single spaces (module docstring): "Sharon L. Tan  \nChen" -> "Sharon L. Tan Chen"."""
-    return " ".join(name.split())
+    """``name`` on one line with single spaces and without a final full stop (module docstring): "Sharon L. Tan
+    \nChen" -> "Sharon L. Tan Chen"; "Carlos Sáinz." -> "Carlos Sáinz"; "..." stays "..."."""
+    text = " ".join(name.split())
+    return text.rstrip(". ") or text          # a "name" of dots only (the splitter's junk) is shown as written
 
 
 def shuffled(options: list[dict], seed: int, paper_id: str) -> list[dict]:

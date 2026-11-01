@@ -80,3 +80,9 @@ def test_any_options_setting_but_all_is_refused(options, rule):
 def test_a_name_option_has_no_line_break_and_no_extra_space():
     line = {"people": [{"person": 0, "name": "Sharon L. Tan  \nChen", "spellings": {"Sharon L. Tan  \nChen": [0]}}]}
     assert names.options_of(line, "all", None) == [{"id": 0, "text": "Sharon L. Tan Chen"}]
+
+
+def test_a_name_option_loses_its_final_full_stop_but_not_its_initials():
+    line = {"people": [{"person": i, "name": n, "spellings": {n: [0]}}
+                       for i, n in enumerate(["M. A. Khan.", "B. Two", "S. N. ..", "..."])]}
+    assert [o["text"] for o in names.options_of(line, "all", None)] == ["M. A. Khan", "B. Two", "S. N", "..."]

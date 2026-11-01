@@ -196,6 +196,10 @@ maps to; once the data are recorded it can all be analysed later").
 
 ## Changes
 
+- 2026-11-01: Step 3b option names lose their final full stops (user): the scores' splitter leaves the answer's closing
+  "." on its last name ("Carlos Sáinz."); initials inside a name keep their dots; a name of dots only (9 at T=1.0) is
+  shown as written (choose/numbered.one_line). Not run, so the tags stay.
+
 - 2026-11-01: Step 3b options on one line each (user: "1: the complete list", "name, name", no line breaks, no extra
   spaces): a list option is its names joined by ", " (the names Step 2 grouped it by, split from its shown_text), a
   name option the person's first spelling, both with whitespace runs made one space (choose/numbered.one_line;
