@@ -31,6 +31,9 @@ the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-3
 - Lead with HR2 (the prior work's measure) and write as many of our results as possible, with figures and
   tables (2026-10-31: user). Leave the assignment's submission state to the user; wait for Overleaf (user).
 - Never present a positive steering result: the CAA test is within noise (2026-10-30: coordinator).
+- observations/ (root folder, commit 5bf225a) is the shared log of objective observations from the data, each
+  with its numbers and source file: read it for facts, never write in it; every number taken from it is still
+  traced to its run file by paper-check before it goes into Overleaf (2026-11-01: user, via the coordinator).
 - Every number is read from the run files, with its run path, never from memory (2026-10-30: coordinator).
 - The report is in English; replies to the user are in Chinese and follow communication.md (2026-10-30: coordinator).
 - The prior work is named "Dreaming Up Authors"; HR2 = (H + U) / (M + H + U) as the prior work defines it
