@@ -21,7 +21,7 @@ Steering vectors, random directions, dose, rescued and lost papers. Format and r
 - See also: interventions.md 2026-11-01 caa-test-rescues-random
 
 ### 2026-10-26 late-layer-push-breaks
-- What was seen: at L48, L56 and L60, from 2x the natural norm, every push (vectors and controls alike) takes known M to about 0 (change -0.065 to -0.078 per paper, baseline 0.078) and recalled papers lose all their names.
+- What was seen: at L48 and L56 from 4x the natural norm, and at L60 from 6x, every push (vectors and controls alike) takes known M to 0 (change -0.074 to -0.078 per paper; baseline 0.078 on the A100 run, 0.076 on the H200 run) and recalled papers lose all their names (baseline 1.69 and 1.63). At 2x, known M falls by 0.064-0.073 per paper at L48 and L56 and by 0.035-0.059 at L60; recalled papers lose 1.24-1.52 names each. At 1x at L60 the 4 vectors change known M by +0.002 to +0.023 per paper and the 5 controls by at most +0.004.
 - Data: data/runs/analysis/2026-10-26_qwen3-32b_steer-partial-full2_knr-both-L16, e5.csv and e5_controls.csv; 566 known and 54 recalled tune papers.
 - Reproduce: e5.csv rows of those layers, strengths 2-16.
 - Checked: recomputed by caa-next (2026-10-30).

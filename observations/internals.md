@@ -22,7 +22,7 @@ rules: [README.md](README.md).
 - See also: internals.md 2026-10-22 e6-pre-post-name
 
 ### 2026-10-31 push-share-of-state
-- What was seen: as a share of the layer's typical hidden-state norm, 2x the natural norm of the full2_knr mean vector is 0.12% at L16, 15.4% at L24 and 125% at L48; 1x is 63% at L48, 47% at L56, 46% at L60; layers 0-20 never got more than 6.7% at any strength, layers 43-63 never less than 34%.
+- What was seen: as a share of the layer's typical hidden-state norm, 2x the natural norm of the full2_knr mean vector is 0.12% at L16, 15.4% at L24 and 125% at L48; 1x is 63% at L48, 47% at L56, 46% at L60; layers 0-20 never got more than 6.7% at any strength, layers 43-63 never less than 33.5% (L43 at 1x).
 - Data: data/runs/vectors/caa/2026-10-18_qwen3-32b_full2_knr, manifest.csv and typical_norm.csv.
 - Reproduce: strength x natural norm / typical norm, per layer.
 - Checked: computed by Codex (docs/discussions/codex/design/2026-10-26_codex_three_research_directions.md 1.2) and recomputed by caa-next (2026-11-01).

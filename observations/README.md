@@ -76,7 +76,7 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 | 2026-10-31 | push-share-of-state | [internals.md](internals.md) | 2x the natural norm is 0.12% of the hidden state at L16, 15.4% at L24, 125% at L48 |
 | 2026-10-26 | caa-test-effect | [interventions.md](interventions.md) | known M +0.48 per 100 papers on test (CI -0.58 to +1.52), +4.2 on tune |
 | 2026-10-26 | caa-test-rescues-l4 | [matching.md](matching.md) | of the 49 rescued known test papers: L1 10, L2 1, L4 38 |
-| 2026-10-26 | late-layer-push-breaks | [interventions.md](interventions.md) | at L48, L56, L60 from 2x every push, controls included, takes known M to about 0 |
+| 2026-10-26 | late-layer-push-breaks | [interventions.md](interventions.md) | at L48, L56 from 4x and L60 from 6x every push, controls included, takes known M to 0; at 2x it falls by 0.035-0.073 per paper |
 | 2026-10-26 | minyan-sample-coverage | [generation.md](generation.md) | 50, 100, 200 samples reach 24%, 30%, 36% of true authors (their claim) |
 | 2026-10-26 | minyan-swapped-title-floor | [recognition.md](recognition.md) | with another paper's title, 16% of papers still pass the multiple choice (their claim) |
 | 2026-10-26 | minyan-selector-aucs | [selection.md](selection.md) | counting AUC 0.74, P(True) 0.61 (their claim) |
