@@ -13,7 +13,7 @@ rule: null                     # no ranking with `options: all`
 papers: papers_9108.csv
 seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<list id>")
 n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
-batch_size: 16                 # prompts up to 5,013 tokens (median 1,833; measured 2026-11-01, Qwen3-32B tokenizer); peak about
-                               # 61 GiB weights + 16 x 5,013 tokens x (0.25 MiB KV + about 0.15 MiB prefill activations) =
+batch_size: 16                 # prompts up to 4,998 tokens (median 1,821; measured 2026-11-01, Qwen3-32B tokenizer); peak about
+                               # 61 GiB weights + 16 x 4,998 tokens x (0.25 MiB KV + about 0.15 MiB prefill activations) =
                                # about 92 GiB (estimate): an H200 only; batches are cut after sorting by prompt length
 max_new_tokens: 16             # one number: at most 50 lists, "50" is 2 tokens; the rest is room for a word around it

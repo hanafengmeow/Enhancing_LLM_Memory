@@ -4,7 +4,8 @@ recorded as written and not read here (user, 2026-10-31: reading it belongs to S
 
 - Options (setting ``options``): ``all`` only, with ``rule`` null: every person of the Step 2 line (PERSON_FIELDS),
   each shown ONCE by ``name``, the person's first spelling (the one every later spelling was matched against), so a
-  person written "Alexander Teplov" and "A. Teplov" is one option, not two. No ranking of people is designed, so a top
+  person written "Alexander Teplov" and "A. Teplov" is one option, not two; on one line with single spaces
+  (numbered.one_line; user, 2026-11-01: no line breaks, no extra spaces). No ranking of people is designed, so a top
   k is refused rather than guessed. The pipeline shuffles the people with the run's seed (numbered.shuffled).
 - Asked whenever the paper has at least 1 person (one person is still a yes-or-no question: is this name an author?);
   a paper with no person (every answer named nobody) is not asked and gets no row.
@@ -15,6 +16,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from shared_core.common.config import ConfigError
+
+from ..numbered import one_line
 
 NAME = "names"
 PROMPT_FILE = Path(__file__).resolve().parents[4] / "config" / "prompts" / "mc_choose_names.txt"
@@ -30,4 +33,4 @@ def check_options(options, rule, where: str) -> None:
 
 def options_of(line: dict, options, rule) -> list[dict]:
     """The options of one paper, ``{"id": person, "text": name}``, in person order; the pipeline shuffles them."""
-    return [{"id": p["person"], "text": p["name"]} for p in sorted(line["people"], key=lambda p: p["person"])]
+    return [{"id": p["person"], "text": one_line(p["name"])} for p in sorted(line["people"], key=lambda p: p["person"])]

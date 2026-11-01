@@ -7,7 +7,14 @@ and not read here (user, 2026-10-31: reading it belongs to Step 4).
   (group/rankings/), for a later run that compares the full candidate set with a cut one (user, 2026-10-31: the
   configs use ``all`` for now, the top-k variant is kept). Either way the pipeline then shuffles the options with the
   run's seed (numbered.shuffled), so the order the model sees is neither the order first written nor the rule's.
-- Shown text: each list's ``shown_text`` as Step 2 wrote it (an answer the model ended itself), not reformatted.
+- Shown text (user, 2026-11-01): the list's names only, each on one line, joined by ", " (numbered.one_line,
+  NAME_JOIN), so one option is one complete list on one line. The names are those Step 2 grouped the list by: its
+  ``shown_text`` split as the scores split an answer (shared_core panel.answer_names, an answer that stopped), or,
+  when Step 2 showed the names of a list whose answers were all cut (``shown_text`` = those names joined by
+  group.results.SHOWN_JOIN), that text split at SHOWN_JOIN; either way their number equals the list's people, which
+  is checked, and a list where neither gives it is refused (none on the two Step 2 runs of the configs: 3 of
+  436,527 lists of t10-nocut-first50 take the second way, counted 2026-11-01). Example: shown_text "The authors
+  are:\n\nJosé Luis Reynoso; Carlos Sáinz." -> "José Luis Reynoso, Carlos Sáinz." (the names as the scores split them, final full stop included).
 - Asked when the paper has 2 or more options; a paper with one list or none is not asked and gets no row (a question
   with one option has only one answer to give).
 """
@@ -16,9 +23,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.authorship.metrics.panel import answer_names
 from shared_core.common.config import ConfigError
 
 from ...group.rankings import RANKINGS
+from ...group.results import SHOWN_JOIN
+from ..numbered import NAME_JOIN, one_line
 
 NAME = "lists"
 PROMPT_FILE = Path(__file__).resolve().parents[4] / "config" / "prompts" / "mc_choose_lists.txt"
@@ -37,9 +47,25 @@ def check_options(options, rule, where: str) -> None:
         raise ConfigError(f"{where}: options {options} takes the top lists of a rule of {sorted(RANKINGS)}, got {rule!r}")
 
 
+def list_names(lst: dict) -> list[str]:
+    """The names of one Step 2 list, in the order written (module docstring)."""
+    names = answer_names(lst["shown_text"], "stop")
+    if len(names) != len(lst["people"]):
+        names = lst["shown_text"].split(SHOWN_JOIN)
+    if len(names) != len(lst["people"]):
+        raise ValueError(f"list {lst['list_id']}: its shown_text gives {len(names)} names, the list has "
+                         f"{len(lst['people'])} people")
+    return names
+
+
+def list_text(lst: dict) -> str:
+    """The option text of one list: its names on one line joined by NAME_JOIN."""
+    return NAME_JOIN.join(one_line(n) for n in list_names(lst))
+
+
 def options_of(line: dict, options, rule) -> list[dict]:
-    """The options of one paper, ``{"id": list_id, "text": shown_text}``: every list (list_id order) or the top k of
+    """The options of one paper, ``{"id": list_id, "text": list_text}``: every list (list_id order) or the top k of
     ``rule`` (the rule's order); the pipeline shuffles them before they are shown."""
     by_id = {lst["list_id"]: lst for lst in line["lists"]}
     ids = sorted(by_id) if options == "all" else line["ranks"][rule][:options]
-    return [{"id": i, "text": by_id[i]["shown_text"]} for i in ids]
+    return [{"id": i, "text": list_text(by_id[i])} for i in ids]

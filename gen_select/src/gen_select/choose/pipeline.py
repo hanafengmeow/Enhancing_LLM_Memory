@@ -75,7 +75,7 @@ def planned_questions(exp: dict, options: list[tuple[str, list[dict]]]) -> list[
 def by_length(tokenizer, question: str, papers: dict, planned: list) -> list[tuple[str, int, int, list, str]]:
     """The planned questions as (paper id, order, shift, shown ids, prompt), sorted by the prompt's token length, longest
     first, ties in plan order. Why: a batch is padded to its longest prompt, and on Step 2 run t07-p08-k20-first30 the
-    prompts (Qwen3-32B tokenizer, measured 2026-10-31) have medians of 1,152 tokens (lists) and 1,053 (names) but
+    prompts (Qwen3-32B tokenizer, measured 2026-11-01 with the one-line options) have medians of 1,149 tokens (lists) and 1,056 (names) but
     reach 3,228 and 3,816, so batches cut in paper order would be mostly padding; longest first also puts the largest batch first, so a run that does not fit in memory fails at once,
     not hours in. The order depends only on the plan and the tokenizer (the model's identity is checked on resume),
     so a resumed run cuts the same batches."""

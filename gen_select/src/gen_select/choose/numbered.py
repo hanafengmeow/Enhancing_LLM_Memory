@@ -22,6 +22,14 @@ which options it shows. Nothing here reads an answer: the step records the raw a
   say) is therefore not averaged out, only spread over 3 options per paper. The seeded base order is what breaks the
   link between that position and how often the model wrote an option; the position effect itself stays for Step 4
   to measure from ``shown``.
+- One option, one line (user, 2026-11-01: "1: the complete list", "name, name", no line breaks, no extra spaces):
+  every name is written on one line with single spaces (``one_line``: its whitespace runs, line breaks included,
+  become one space; leading and trailing space removed) and a list is its names joined by ", " (``NAME_JOIN``).
+  Why: the model's own texts carry line breaks and words around the names (on Step 2 run t10-nocut-first50, 2,348
+  lists' shown_text hold a line break, 11 of them their own "1." lines; names with a line break in 471 papers), which
+  broke the one-option-per-line layout. What it gives up: the model's own separators and any words around the names
+  (the names themselves are unchanged); a name that holds a comma ("William A. Ricci, Jr.": 64 lists at T=0.7, 285 at
+  T=1.0) reads as two names in a list option.
 - The question text: the question type's prompt file with {title}, {year} and {options}, sent as one user message in
   the model's chat template (shared_core: mc_messages, render_chat; thinking as in models.yaml), as every
   multiple-choice question of this project.
@@ -34,6 +42,14 @@ from pathlib import Path
 
 from shared_core.authorship.questions.mc4 import mc_messages
 from shared_core.llm.chat import render_chat
+
+
+NAME_JOIN = ", "                       # between the names of a list option
+
+
+def one_line(name: str) -> str:
+    """``name`` on one line with single spaces (module docstring): "Sharon L. Tan  \nChen" -> "Sharon L. Tan Chen"."""
+    return " ".join(name.split())
 
 
 def shuffled(options: list[dict], seed: int, paper_id: str) -> list[dict]:

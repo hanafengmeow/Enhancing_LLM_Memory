@@ -40,8 +40,9 @@ Question: Which of the following is the author list of the paper titled 'A title
 Answer:
 """
 
-LINE = {"lists": [{"list_id": 0, "shown_text": "a"}, {"list_id": 1, "shown_text": "b"},
-                  {"list_id": 2, "shown_text": "c"}],
+LINE = {"lists": [{"list_id": 0, "shown_text": "Ann Adams; Bob Brown", "people": [0, 1]},
+                  {"list_id": 1, "shown_text": "Cy Chen", "people": [2]},
+                  {"list_id": 2, "shown_text": "Di Diaz; Ann Adams", "people": [0, 3]}],
         "ranks": {"count_then_names": [2, 0, 1]}}
 
 
@@ -54,8 +55,9 @@ def test_the_prompt_for_three_lists_exactly():
 
 def test_the_options_all_in_list_id_order_or_the_top_k_of_a_rule():
     assert QUESTIONS["lists"] is lists
-    assert lists.options_of(LINE, "all", None) == [{"id": 0, "text": "a"}, {"id": 1, "text": "b"},
-                                                   {"id": 2, "text": "c"}]
+    assert lists.options_of(LINE, "all", None) == [{"id": 0, "text": "Ann Adams, Bob Brown"},
+                                                   {"id": 1, "text": "Cy Chen"},
+                                                   {"id": 2, "text": "Di Diaz, Ann Adams"}]
     assert [o["id"] for o in lists.options_of(LINE, 2, "count_then_names")] == [2, 0]
     assert lists.MIN_ASKED == 2
 
@@ -67,3 +69,26 @@ def test_options_settings_that_do_not_fit_are_refused(options, rule):
         lists.check_options(options, rule, "x.yaml")
     lists.check_options("all", None, "x.yaml")
     lists.check_options(4, "count_then_names", "x.yaml")
+
+
+def test_a_list_option_is_its_names_on_one_line_joined_by_commas():
+    # the user's rule (2026-11-01): one option, one complete list on one line, "name, name"; the words around the
+    # names and the model's line breaks are not shown; a name's own spaces are made single
+    lst = {"list_id": 0, "people": [0, 1],
+           "shown_text": "The authors of the paper, published in 1969, are:\n\nJosé Luis  Reynoso; Carlos\nSáinz."}
+    assert lists.list_text(lst) == "José Luis Reynoso, Carlos Sáinz."    # the names as the scores split them
+    assert "\n" not in lists.list_text(lst)
+
+
+def test_a_list_of_cut_answers_is_split_where_step_2_joined_it():
+    # Step 2 shows a list whose answers were all cut as their names joined by SHOWN_JOIN; when splitting that text as
+    # an answer does not give the list's people, it is split at SHOWN_JOIN (the way it was built)
+    from gen_select.group.results import SHOWN_JOIN
+    sentence = "I could not find the author names for the paper titled X"
+    lst = {"list_id": 4, "people": [0], "shown_text": SHOWN_JOIN.join([sentence])}
+    assert lists.list_names(lst) == [sentence]
+
+
+def test_a_list_whose_names_do_not_match_its_people_is_refused():
+    with pytest.raises(ValueError, match="list 7"):
+        lists.list_names({"list_id": 7, "people": [0, 1, 2], "shown_text": "Ann Adams; Bob Brown"})

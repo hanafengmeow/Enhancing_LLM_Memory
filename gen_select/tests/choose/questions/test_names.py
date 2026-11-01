@@ -75,3 +75,8 @@ def test_any_options_setting_but_all_is_refused(options, rule):
     with pytest.raises(ConfigError):
         names.check_options(options, rule, "x.yaml")
     names.check_options("all", None, "x.yaml")
+
+
+def test_a_name_option_has_no_line_break_and_no_extra_space():
+    line = {"people": [{"person": 0, "name": "Sharon L. Tan  \nChen", "spellings": {"Sharon L. Tan  \nChen": [0]}}]}
+    assert names.options_of(line, "all", None) == [{"id": 0, "text": "Sharon L. Tan Chen"}]

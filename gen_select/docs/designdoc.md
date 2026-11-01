@@ -130,10 +130,12 @@ maps to; once the data are recorded it can all be analysed later").
   model, its sample run made from the papers file named here (sha256), and the ranking rule among its rules when one
   is named (common/group_run.py, shared with Step 3).
 - Two question types, one file each (choose/questions/):
-  - lists: options = the paper's distinct lists, each shown by its shown_text as written. `options: all` = every list
+  - lists: options = the paper's distinct lists, each shown on one line as its names joined by ", " (user,
+    2026-11-01; questions/lists.list_text). `options: all` = every list
     (`rule: null`); a later config may say an integer k = the top k lists of a ranking rule (kept for that variant).
     The prompt asks for ONE number. A paper with 1 list or none: no question, no row.
-  - names: options = the paper's distinct people (Step 2's people, rule A), each shown once by its first spelling;
+  - names: options = the paper's distinct people (Step 2's people, rule A), each shown once by its first spelling
+    on one line with single spaces (user, 2026-11-01);
     `options: all` only. The prompt asks for EVERY author's number, or "none". Asked whenever the paper has at least
     1 person; none: no question, no row.
 - Labels: numbers 1..n ("1: <text>", one per line), not letters: more than 26 options occur (up to 30 lists and 329
@@ -153,7 +155,7 @@ maps to; once the data are recorded it can all be analysed later").
 - No truncation of the answer: max_new_tokens lets the longest possible answer through. names: the paper with the
   most people has 329; "1, 2, ..., 329" is 1,535 tokens with the Qwen3-32B tokenizer (1,536 with the end token), so
   2048. lists: one number of at most 2 digits, so 16. finish_reason is recorded, so an answer cut anyway is seen.
-- Memory: batch 16 (the prompts reach 3,228 tokens for lists and 3,816 for names, medians 1,152 and 1,053, Qwen3-32B
+- Memory: batch 16 (the prompts reach 3,228 tokens for lists and 3,816 for names, medians 1,149 and 1,056, Qwen3-32B
   tokenizer, measured 2026-10-31; batch 64 would not fit an H200, code-review's estimate). The planned questions are
   sorted by prompt token length, longest first (ties in plan order), before they are cut into batches, so a batch is
   padded little and the largest batch runs first; the sort depends only on the plan and the tokenizer, so a resume
@@ -189,10 +191,19 @@ maps to; once the data are recorded it can all be analysed later").
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_t10_nocut.yaml (tag t10-nocut): the teammate's answers (vLLM), no log p; Step 2 on its first 20, 30, 40, 50 answers: group_t10_nocut_first20..50.yaml | done (on Hugging Face) |
 | C-lists | choose (lists) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_lists_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-lists): every distinct list, seeded order (seed 42), 3 orders, batch 16, 16 new tokens | not submitted |
 | C-names | choose (names) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_names_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-names): every distinct person, seeded order (seed 42), 3 orders, batch 16, 2048 new tokens | not submitted |
-| C-lists-T1 | choose (lists) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_lists_t10_nocut_first50.yaml (tag t10-nocut-first50-lists): every distinct list (at most 50), seeded order (seed 42), 3 orders, batch 16, 16 new tokens; 27,269 questions, prompts median 1,833 and at most 5,013 tokens | not submitted |
-| C-names-T1 | choose (names) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_names_t10_nocut_first50.yaml (tag t10-nocut-first50-names): every distinct person (at most 734), seeded order (seed 42), 3 orders, batch 16, 4,800 new tokens; 27,302 questions, prompts median 2,199 and at most 7,167 tokens | not submitted |
+| C-lists-T1 | choose (lists) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_lists_t10_nocut_first50.yaml (tag t10-nocut-first50-lists): every distinct list (at most 50), seeded order (seed 42), 3 orders, batch 16, 16 new tokens; 27,269 questions, prompts median 1,821 and at most 4,998 tokens | not submitted |
+| C-names-T1 | choose (names) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_names_t10_nocut_first50.yaml (tag t10-nocut-first50-names): every distinct person (at most 734), seeded order (seed 42), 3 orders, batch 16, 4,800 new tokens; 27,302 questions, prompts median 2,199 and at most 7,166 tokens | not submitted |
 
 ## Changes
+
+- 2026-11-01: Step 3b options on one line each (user: "1: the complete list", "name, name", no line breaks, no extra
+  spaces): a list option is its names joined by ", " (the names Step 2 grouped it by, split from its shown_text), a
+  name option the person's first spelling, both with whitespace runs made one space (choose/numbered.one_line;
+  questions/lists.list_text). Before, a list showed the model's text as written: 2,348 lists of t10-nocut-first50 held
+  a line break (11 their own "1." lines), names with a line break in 471 papers (found by an independent check,
+  2026-11-01). On the four configs' Step 2 runs no option holds a line break or a double space (3,467,884 options,
+  checked); prompt lengths remeasured (lists median 1,149 / 1,821, names 1,056 / 2,199; maxima 3,228, 4,998, 3,816,
+  7,166). Not run, so the run tags stay.
 
 - 2026-11-01: Step 3b on the teammate's T=1.0 answers too, all 50 per paper (user): runs C-lists-T1 and C-names-T1,
   configs only, no code change; their limits measured on group/2026-10-28_qwen3-32b_t10-nocut-first50 with the Qwen3-32B

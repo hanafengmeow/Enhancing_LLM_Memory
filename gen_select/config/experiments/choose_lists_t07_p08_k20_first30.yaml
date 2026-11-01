@@ -13,6 +13,6 @@ rule: null                     # no ranking with `options: all`
 papers: papers_9108.csv
 seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<list id>")
 n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
-batch_size: 16                 # prompts up to 3,228 tokens (median 1,152; measured 2026-10-31); 64 would not fit an H200
+batch_size: 16                 # prompts up to 3,228 tokens (median 1,149; measured 2026-11-01); 64 would not fit an H200
                                # (code-review's estimate); batches are cut after sorting by prompt length
 max_new_tokens: 16             # one number: at most 30 lists, "30" is 2 tokens; the rest is room for a word around it
