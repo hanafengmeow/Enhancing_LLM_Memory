@@ -2,6 +2,24 @@
 
 Steering vectors, random directions, dose, rescued and lost papers. Format and rules: [README.md](README.md).
 
+### 2026-10-31 tune-cells-vectors-above-controls
+- What was seen: on 566 known tune papers, over 16 layers x 6 strengths, the cells where all 4 vectors (mean, median, wmean, pca of known + notsure + recalled) beat all 5 of the cell's controls: on HR2 (lower than the lowest control) L24 at 2x, 4x, 6x, 8x, 16x, L48 and L60 at 2x, L40 at 16x; on M (higher than the highest control) L24 at 2x and 16x, L48 and L60 at 2x, L20 and L28 at 8x. At L48 and L60, 2x, every vector and control lowers M (about -6 per 100 papers).
+- Data: data/runs/analysis/2026-10-26_qwen3-32b_steer-partial-full2_knr-both-L16/e5_settings.csv and e5_controls.csv (both tune runs, each against its own baseline).
+- Reproduce: per cell, the 4 real +v settings' effect against control_min / control_max of e5_controls.csv; figure F7 of ELM_TrainningData/paper_figures_2026-10-31/make_figures.py.
+- Checked: recomputed by results (2026-10-31).
+- Not measured: the other 48 layers (not in this look); cells pooled over neighbouring layers.
+- Tags: tune, known, layers 0-60, strengths 1x-16x, HR2, M
+- See also: interventions.md 2026-10-26 late-layer-push-breaks
+
+### 2026-10-31 caa-test-hr2
+- What was seen: on 2,274 known test papers the setting real-c1-mean-L24-a0.1544-p1gen-plus changes HR2 by -0.21 x 100 (95% CI -0.42 to -0.03, p 0.039, paired bootstrap over 1,520 author blocks; one setting, no correction); against each of its 21 controls the difference is -0.31 to -0.04 x 100 (21 of 21 below 0). On 566 known tune papers: -0.73 x 100 (95% CI -1.42 to -0.23, bootstrap over papers). Papers whose HR2 goes down: 91 (controls 71-93); up: 77 (controls 70-98). Papers that newly name a true author: 49 (controls 31-47); that no longer name any: 36 (controls 34-51).
+- Data: data/runs/evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24/tests.csv (metric hr2, columns statistic, p, ci_low, ci_high only) and papers.csv (m, d_m, d_hr2); tune: data/runs/analysis/2026-10-26_qwen3-32b_steer-partial-full2_knr-both-L16/e5_settings.csv.
+- Reproduce: tests.csv rows group known, variant all, metric hr2; papers.csv known rows per setting: baseline M = m - d_m, counts of d_hr2 < 0 and > 0. Figures F4, F11 of ELM_TrainningData/paper_figures_2026-10-31/make_figures.py.
+- Checked: recomputed by results (2026-10-31); tests.csv's hr2 rank and share columns not read (reversed, AC-1).
+- Not measured: HR2 change per citation bin as a paired difference (bin_intervals.csv holds each setting's own interval only).
+- Tags: L24, test, tune, HR2, known
+- See also: interventions.md 2026-10-26 caa-test-effect; interventions.md 2026-11-01 caa-test-rescues-random
+
 ### 2026-11-01 caa-test-rescues-random
 - What was seen: of the 49 known test papers rescued (M 0 -> M > 0) by the chosen setting, 46 are also rescued by at least one of the 20 random directions and 42 by at least 3 of them; each random direction alone rescues 31-47 papers.
 - Data: data/runs/evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24/papers.csv; split v3 test, 2,274 known papers.

@@ -62,6 +62,9 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 |---|---|---|---|
 | 2026-11-01 | h200-sampling-speed-t13 | [runs.md](runs.md) | one H200, batch 128, 96 tokens: 83,136 answers per 2-h task (0.087 s each, load included); one shard 56,320 |
 | 2026-11-01 | choose-order-recount | [selection.md](selection.md) | most frequent list first in list-id order 21.4% of 3,297 papers; chance 6.5%; seeded order 6.9% |
+| 2026-10-31 | caa-test-hr2 | [interventions.md](interventions.md) | test HR2 x 100 -0.21 (CI -0.42 to -0.03, p 0.039), below all 21 controls; tune -0.73 |
+| 2026-10-31 | tune-cells-vectors-above-controls | [interventions.md](interventions.md) | all 4 vectors beat all 5 controls on HR2 at L24 for 5 of 6 strengths; on M at L24 2x and 16x |
+| 2026-10-31 | shuffled-vectors-orthogonal | [internals.md](internals.md) | the label-shuffled vectors have cosine 0 (within 1e-6) with the mean vector at every layer |
 | 2026-11-01 | neighbour-search-tool-use | [generation.md](generation.md) | given an optional search tool, the model always uses it on our questions (their claim) |
 | 2026-11-01 | neighbour-self-confidence | [recognition.md](recognition.md) | the model's stated confidence in its open answers is below their accuracy (their claim) |
 | 2026-11-01 | choose-first-written-order | [selection.md](selection.md) | the most frequent list is written first: option 1 in 21% of papers against about 3% by chance |

@@ -3,6 +3,15 @@
 Hidden states, attention, logit lens and J-Lens, probes, layer-wise readouts, vector norms and cosines. Format and
 rules: [README.md](README.md).
 
+### 2026-10-31 shuffled-vectors-orthogonal
+- What was seen: each of the 10 label-shuffled vectors of the known + notsure + recalled vectors run has cosine within 1e-6 of 0 with that run's mean vector, at every layer 0-63.
+- Data: data/runs/vectors/caa/2026-10-18_qwen3-32b_full2_knr/vectors_mean.pt, vectors_shuffled1.pt ... vectors_shuffled10.pt; the run's README (manifest.csv natural_norm: "a shuffled vector's after its real component was removed").
+- Reproduce: cosine per layer of the stored vectors (largest |cosine| 8.2e-07).
+- Checked: recomputed by results (2026-10-31).
+- Not measured: cosine of the shuffled vectors with the median, wmean and pca vectors.
+- Tags: vectors, shuffled, cosine
+- See also: internals.md 2026-10-18 vector-cosines
+
 ### 2026-10-31 jlens-name-patching
 - What was seen: patching the true-title state into the name positions recovers 0.612 (L48), 0.847 (L52) and 0.878 (L56) of the score gap; patching every position after the title at L24 recovers 0.08; patching ":" alone recovers 0.005 at L32, 0.074 at L48, 0.17 at L52.
 - Data: Zhiqi's repo at 181fd86, stage12_report.md, table P1; Qwen3-32B; score = log10(1/rank) of the true name token under teacher forcing; a plain completion prompt ending in "Authors:".
