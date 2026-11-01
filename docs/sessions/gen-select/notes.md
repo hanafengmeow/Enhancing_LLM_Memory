@@ -26,6 +26,10 @@ gen_select/. Started by the coordinator on 2026-10-26. Each line: the instructio
   The advisor's variant 3 (top k by frequency) waits; top k names by count is a later CPU computation.
 
 ## Process
+- observations/ (user, 2026-11-01, via the coordinator): before designing an experiment read the "Newest entries"
+  table of observations/README.md; when our data show something, add an entry (README format) to generation.md or
+  selection.md and a row at the top of the README table; commit only those files and push. Objective only: what the
+  data showed, with numbers and source, never what it means.
 - No smoke test on the GPU: once code-review passes, the full run is submitted (2026-10-28: "谁说要冒烟了").
 - Only the tests that catch a real error; no filler tests (2026-10-28).
 - The design doc: the Design Doc tab of the team Google Doc (Team Tracker) and gen_select/docs/designdoc.md
