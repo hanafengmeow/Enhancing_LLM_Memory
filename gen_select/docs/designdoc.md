@@ -197,7 +197,7 @@ maps to; once the data are recorded it can all be analysed later").
 - 2026-11-01: Step 3b on the teammate's T=1.0 answers too, all 50 per paper (user): runs C-lists-T1 and C-names-T1,
   configs only, no code change; their limits measured on group/2026-10-28_qwen3-32b_t10-nocut-first50 with the Qwen3-32B
   tokenizer (at most 734 people: "1, ..., 734" is 3,561 tokens, so 4,800 new tokens; prompts up to 7,167 tokens; peak
-  about 108 GiB at batch 16, estimate: H200 only).
+  about 114 GiB at batch 16, code-review's estimate: H200 only).
 
 - 2026-10-31: Step 3b changed before any run (user, 2026-10-31, after code-review): (1) raw answers only: the number
   parsing, the votes, the majority picks and picks.jsonl are removed; choices.jsonl keeps per (paper, order) the
