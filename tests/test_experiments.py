@@ -37,7 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # The repo root's own entries (version 3, CAA, and the project files); hidden ones (.git, .venv, .claude, .env, the
 # caches) are not checked. A new top-level folder is an experiment: registered below, or the test fails.
 ROOT_ENTRIES = {"CLAUDE.md", "HANDOFF.md", "README.md", "SESSIONS.md", "config", "data", "docs", "experiments.txt",
-                "pyproject.toml", "requirements.txt", "requirements-gpu.txt", "scripts", "src", "tests"}
+                "pyproject.toml", "requirements.txt", "requirements-gpu.txt", "scripts", "src", "tests",
+                "observations"}           # observations/: the Markdown-only log of objective observations (user, 2026-11-01)
 CORE, CORE_PACKAGE = "core", "shared_core"  # the copied core (user, 2026-10-27): core/src/shared_core/
 # The one registry of experiment folders (also read by scripts/cluster/env.sh and shared_core.common.config): one line
 # per folder, "<name> <reason>", "#" comments; folder name = package name (<name>/src/<name>/). A line is added with the
