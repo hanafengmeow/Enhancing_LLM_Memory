@@ -189,8 +189,15 @@ maps to; once the data are recorded it can all be analysed later").
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_t10_nocut.yaml (tag t10-nocut): the teammate's answers (vLLM), no log p; Step 2 on its first 20, 30, 40, 50 answers: group_t10_nocut_first20..50.yaml | done (on Hugging Face) |
 | C-lists | choose (lists) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_lists_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-lists): every distinct list, seeded order (seed 42), 3 orders, batch 16, 16 new tokens | not submitted |
 | C-names | choose (names) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_names_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-names): every distinct person, seeded order (seed 42), 3 orders, batch 16, 2048 new tokens | not submitted |
+| C-lists-T1 | choose (lists) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_lists_t10_nocut_first50.yaml (tag t10-nocut-first50-lists): every distinct list (at most 50), seeded order (seed 42), 3 orders, batch 16, 16 new tokens; 27,269 questions, prompts median 1,833 and at most 5,013 tokens | not submitted |
+| C-names-T1 | choose (names) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_names_t10_nocut_first50.yaml (tag t10-nocut-first50-names): every distinct person (at most 734), seeded order (seed 42), 3 orders, batch 16, 4,800 new tokens; 27,302 questions, prompts median 2,199 and at most 7,167 tokens | not submitted |
 
 ## Changes
+
+- 2026-11-01: Step 3b on the teammate's T=1.0 answers too, all 50 per paper (user): runs C-lists-T1 and C-names-T1,
+  configs only, no code change; their limits measured on group/2026-10-28_qwen3-32b_t10-nocut-first50 with the Qwen3-32B
+  tokenizer (at most 734 people: "1, ..., 734" is 3,561 tokens, so 4,800 new tokens; prompts up to 7,167 tokens; peak
+  about 108 GiB at batch 16, estimate: H200 only).
 
 - 2026-10-31: Step 3b changed before any run (user, 2026-10-31, after code-review): (1) raw answers only: the number
   parsing, the votes, the majority picks and picks.jsonl are removed; choices.jsonl keeps per (paper, order) the
