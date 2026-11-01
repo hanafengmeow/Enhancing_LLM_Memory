@@ -4,11 +4,11 @@ letter probabilities and a greedy answer are recorded from one generation, the q
 each paper's two picks (picks.py). Nothing is scored here (Step 4).
 
 ``run_select`` reads the experiment file (every key required), brings the Step 2 run's file here when it lives on
-Hugging Face only (common/fetch.py), checks it (complete, the same model, the rule among its rules, its papers file the
-one named here), opens the run folder ``data/runs/select/<date>_<model>_<tag>/`` and asks the questions in batches of
-``batch_size`` rows, resumable by batch (common/batches.py), each row checked against results.CHOICE_COLUMNS; then it
-writes picks.jsonl (one row per paper, through a temporary file), completes the run (rows written equal the orders
-planned) and compresses both files last.
+Hugging Face only and checks it (common/group_run.py: complete, the same model, the rule among its rules, its papers
+file the one named here), opens the run folder ``data/runs/select/<date>_<model>_<tag>/`` and asks the questions in
+batches of ``batch_size`` rows, resumable by batch (common/batches.py), each row checked against
+results.CHOICE_COLUMNS; then it writes picks.jsonl (one row per paper, through a temporary file), completes the run
+(rows written equal the orders planned) and compresses both files last.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from shared_core.authorship.papers import load_papers
 from shared_core.common.config import ConfigError, path
 from shared_core.common.files import (compress_jsonl, iter_jsonl_resume, jsonl_line, sha256_file, stored_path,
                                       temp_file_for)
-from shared_core.common.runs import (STARTED, UpstreamError, check_settings, experiment_entry,
+from shared_core.common.runs import (STARTED, check_settings, experiment_entry,
                                      file_entry, finished_with_settings, new_run_dir, read_run_card, resolve_run,
                                      run_ref, write_run_card)
 from shared_core.llm.loading import IDENTITY_KEYS
@@ -28,10 +28,10 @@ from shared_core.llm.loading import IDENTITY_KEYS
 from ..common.answer_run import finish_run, model_for_run
 from ..common.batches import append_batches, plan_batches
 from ..common.experiment import load_experiment
-from ..common.fetch import complete_run_here
+from ..common.group_run import check_group_run
 from ..common.rows import check_row
 from ..group.rankings import RANKINGS
-from ..group.results import GROUPS_FILE, STEP as GROUP_STEP, iter_groups
+from ..group.results import GROUPS_FILE, iter_groups
 from .picks import pick_of
 from .question import LETTERS, PROMPT_FILE, options_of, orders, question_prompt, parse_letter
 from .readout import read_and_answer
@@ -54,20 +54,6 @@ def load_select_experiment(name: str | Path) -> dict:
 def paper_options(group_run: str, rule: str, n: int) -> list[tuple[str, int, list[dict]]]:
     """Every paper of the Step 2 run, in its order: (paper id, its number of lists, its options)."""
     return [(g["paper_id"], len(g["lists"]), options_of(g, rule, n)) for g in iter_groups(group_run)]
-
-
-def check_group_run(exp: dict, papers_file: Path) -> None:
-    """The Step 2 run fits this experiment: its file here (fetched if needed), the same model, the rule among its
-    rules, and its sample run made from the papers file named here."""
-    d = complete_run_here(exp["group_run"], GROUP_STEP, GROUPS_FILE)
-    s = (read_run_card(d) or {}).get("settings") or {}
-    if s.get("model") != exp["model"]:
-        raise UpstreamError(f"{exp['group_run']} was made with {s.get('model')!r}, this run names {exp['model']!r}")
-    if exp["rule"] not in (s.get("rankings") or []):
-        raise UpstreamError(f"{exp['group_run']} ranked by {s.get('rankings')}, not by {exp['rule']!r}")
-    sample = (read_run_card(resolve_run(s["sample_run"])) or {}).get("settings") or {}
-    if sample.get("papers_sha256") != sha256_file(papers_file):
-        raise UpstreamError(f"{s['sample_run']} was made from another papers file than {papers_file.name}")
 
 
 def answered_rows(model, tokenizer, papers: dict, n: int, max_new_tokens: int, top_tokens: int, b: int,
@@ -115,7 +101,7 @@ def run_select(exp_name: str | Path, tag: str | None = None, accept_code_change:
     one); else the experiment's model is loaded. Returns the run folder."""
     exp = load_select_experiment(exp_name)
     papers_file = path("data").joinpath("inputs", exp["papers"])
-    check_group_run(exp, papers_file)
+    check_group_run(exp["group_run"], exp["model"], exp["rule"], papers_file)
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
     options = paper_options(exp["group_run"], exp["rule"], exp["n_options"])
     settings = {"model": exp["model"], "group_run": exp["group_run"], "rule": exp["rule"],

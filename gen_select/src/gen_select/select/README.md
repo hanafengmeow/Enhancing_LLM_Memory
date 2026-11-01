@@ -24,7 +24,7 @@ Nothing is scored here: the picks are scored and compared in Step 4.
 | Input | What |
 |---|---|
 | the experiment file (`config/experiments/select_<what>.yaml`) | every key required: `description`, `step` (select), `model`, `tag`, `group_run` (`group/<run id>`), `rule`, `papers` (a file of `data/inputs/`), `n_options` (2 to 8), `batch_size`, `max_new_tokens`, `top_tokens` (next tokens kept per order) |
-| the Step 2 run | `group.results.iter_groups`; its file fetched from Hugging Face when it is not here (`../common/fetch.py`); checked: complete, the same model, `rule` among its rules, its sample run made from `papers` |
+| the Step 2 run | `group.results.iter_groups`; its file fetched from Hugging Face when it is not here and checked by `../common/group_run.py`: complete, the same model, `rule` among its rules, its sample run made from `papers` |
 | `papers` | each paper's title and year |
 
 ## Writes

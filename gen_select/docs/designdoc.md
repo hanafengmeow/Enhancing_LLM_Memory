@@ -118,6 +118,51 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
   list, the probability of every letter, the generated text and the letter read from it (null when none); the two
   picks. The run record keeps n, the rule, the prompt's sha256 and the Step 2 run.
 
+## Step 3b: choose among all own candidates (GPU; coded: src/gen_select/choose/, not run)
+
+The advisor's two selection variants (decided with the user, 2026-10-31/11-01): the model sees ALL its own
+deduplicated candidates of a paper, numbered, and answers by generation only. Step 3 (select/) stays as it is; the
+user decides about it later. Only the question is asked here; scoring is Step 4.
+
+- Input: a complete Step 2 run (fetched from Hugging Face when only its card is here), checked: complete, the same
+  model, its sample run made from the papers file named here (sha256), and the ranking rule among its rules when one
+  is named (common/group_run.py, shared with Step 3).
+- Two question types, one file each (choose/questions/):
+  - lists: options = the paper's distinct lists, each shown by its shown_text as written. `options: all` = every list
+    in list_id order (first written; `rule: null`); a later config may say an integer k = the top k lists of a ranking
+    rule. The model chooses ONE. A paper with no list: no question, no pick; with exactly 1 list: no question, that
+    list is the pick (as Step 3).
+  - names: options = the paper's distinct people (Step 2's people, rule A), each shown by its first spelling, in
+    person order; `options: all` only. The model chooses EVERY name it thinks is an author, or none. Asked whenever
+    the paper has at least 1 person.
+- Labels: numbers 1..n ("1: <text>", one per line), not letters: more than 26 options occur (up to about 30 lists and
+  329 people a paper in group/2026-10-28_qwen3-32b_t07-p08-k20-first30).
+- Readout: the greedy generated answer only; no number probabilities, no top tokens.
+- Orders: each question in n_orders (a setting; 3) rotations of the base order, shifts (j * n) // n_orders for j = 0,
+  1, 2, distinct shifts only, so every option appears early, in the middle and late. Example: n = 30 gives shifts 0,
+  10, 20 (list 0 at numbers 1, 21, 11); n = 2 gives 2 orders; n = 1 gives 1.
+- Parse: lists, the first integer of the answer in 1..n, else null (unparsed). names, an answer whose first word is
+  "none" (any case) is the empty set; else every integer in 1..n, deduplicated, in order ("3, 3" -> [3]); else null.
+  Integers outside 1..n are recorded apart and never read as a choice.
+- Picks per paper (CPU, after all orders): votes per option = the orders whose parsed answer chose it (an unparsed
+  order counts among the orders asked and votes for nothing). lists: the list chosen by more than half of the orders
+  asked, else no pick (recorded as no_majority); 3 orders choosing 5, 5, 9 pick list 5; 5, 9, 2 pick none. names: the
+  people chosen by more than half of the orders asked (maybe none). The votes are stored, so Step 4 can use other
+  thresholds without a GPU run.
+- Prompts (gen_select/config/prompts/): mc_choose_lists.txt = mc_select.txt with the options of its two examples
+  numbered 1..4 (answers 1 and 2), "labelled with a number" and "Respond with a single number". mc_choose_names.txt =
+  the same frame, task: choose every name that is an author; answer with the numbers separated by commas, or "none";
+  its two examples are mc_select.txt's, all names of their 4 lists in a fixed order where the correct names are
+  neither the first numbers nor consecutive (answers "3, 7, 10" and "3"). Neither states the number of options or
+  that exactly one is correct.
+- Recorded (raw): one row per (paper, order) in choices.jsonl: the order and its shift, the batch, the option ids
+  shown at numbers 1..n, the generated text, the finish reason, the numbers read, the option ids chosen, the
+  out-of-range integers; picks.jsonl one row per paper of the Step 2 run (options, orders asked, unparsed orders,
+  votes, pick, how it was made). The run record keeps the question, options, rule, n_orders, batch_size,
+  max_new_tokens, the prompt file and its sha256, the papers file and its sha256.
+- Runs (not submitted): choose_lists_t07_p08_k20_first30.yaml and choose_names_t07_p08_k20_first30.yaml on
+  group/2026-10-28_qwen3-32b_t07-p08-k20-first30, 3 orders, batch 64, at most 8 new tokens (lists) and 128 (names).
+
 ## Runs
 
 | Run | Step | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
@@ -132,8 +177,16 @@ question is asked here; scoring the pick and the comparisons are Step 4 (later).
 | S1.3 | sample | 100 | 1.3 | none | all 9,108 | config/experiments/sample_t13_nocut_n100.yaml (tag t13-nocut-n100, seed 113); first with S1.0 | |
 | S1.6 | sample | 100 | 1.6 | none | all 9,108 | config/experiments/sample_t16_nocut_n100.yaml (tag t16-nocut-n100, seed 116) | |
 | M1 | sample (converted) | 50 | 1.0 | none | all 9,108 | config/experiments/sample_convert_t10_nocut.yaml (tag t10-nocut): the teammate's answers (vLLM), no log p; Step 2 on its first 20, 30, 40, 50 answers: group_t10_nocut_first20..50.yaml | done (on Hugging Face) |
+| C-lists | choose (lists) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_lists_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-lists): every distinct list, 3 orders | not submitted |
+| C-names | choose (names) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_names_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-names): every distinct person, 3 orders | not submitted |
 
 ## Changes
+
+- 2026-11-01: Step 3b, choose, coded (src/gen_select/choose/; user, 2026-10-31/11-01, the advisor's two selection
+  variants): all of a paper's own distinct lists (choose one) or distinct names (choose every author), numbered 1..n,
+  3 rotations (shifts (j * n) // 3), the greedy answer only, picks by more than half of the orders asked; prompts
+  mc_choose_lists.txt and mc_choose_names.txt; configs choose_lists/names_t07_p08_k20_first30.yaml, not submitted.
+  The Step 2 run check moved from select/pipeline.py to common/group_run.py (no copy); Step 3 unchanged otherwise.
 
 - 2026-10-29: temperature sweep (user, after the advisor's meeting): 0.7, 1.0, 1.3, 1.6, no top-p / top-k cut, 100
   answers per paper, each temperature against its own one-answer baseline (the advisor: HR2 as a function of the

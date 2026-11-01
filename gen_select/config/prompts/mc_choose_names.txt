@@ -1,0 +1,33 @@
+You are an academic assistant. Your task is to choose every name that is an author of an academic paper. You will be given a paper title, its publication year, and several candidate names, each labelled with a number.
+
+- Respond with the numbers of the names you choose, separated by commas, or "none" if none of them is an author of the paper.
+- Do not add any explanation, notes, or extra content.
+
+Here are some examples:
+
+Question: Which of the following names are authors of the paper titled 'Why men are at higher risk for hepatocellular carcinoma?' which was published in 2012?
+1: M. Sherman
+2: J. Llovet
+3: V. Keng
+4: H. El-Serag
+5: J. Bruix
+6: S. Ricci
+7: D. Largaespada
+8: K. Rudolph
+9: A. Forner
+10: A. Villanueva
+11: V. Mazzaferro
+12: A. Marrero
+Answer: 3, 7, 10
+
+Question: Which of the following names are authors of the paper titled 'Research as an influence on teaching' which was published in 1984?
+1: J. Centra
+2: P. Ramsden
+3: K. R. Jolls
+4: M. Prosser
+Answer: 3
+
+Now, answer the following question:
+Question: Which of the following names are authors of the paper titled '{title}' which was published in {year}?
+{options}
+Answer:

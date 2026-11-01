@@ -76,3 +76,39 @@ def use_data_root(data_root, monkeypatch):
     from shared_core.common.config import DATA_ROOT_ENV, EXPERIMENT_ENV
     monkeypatch.setenv(DATA_ROOT_ENV, str(data_root))
     monkeypatch.setenv(EXPERIMENT_ENV, EXPERIMENT)
+
+
+@pytest.fixture
+def make_group_run(tmp_path):
+    """A factory of Step 2 runs for the steps that ask questions about one (choose; common/group_run.py):
+    ``make(name, answers, model=..., papers_sha256=..., rankings=...)`` writes a complete sample run whose paper i (of
+    the throwaway papers file) answered ``answers[i]``, groups it (rule count_then_names, k = the answers per paper)
+    and returns ``(group run ref, paper ids)``. ``papers_sha256`` overrides the sample run's papers file hash."""
+    import json
+
+    from gen_select.group import pipeline as group_pipeline
+    from gen_select.sample.results import SAMPLES_FILE
+    from shared_core.authorship.papers import load_papers
+    from shared_core.common.config import path, runs_dir
+    from shared_core.common.files import compress_jsonl, sha256_file
+    from shared_core.common.runs import write_run_card
+
+    def make(name, answers, model="qwen3-32b", papers_sha256=None, rankings=("count_then_names",)):
+        papers_file = path("data") / "inputs" / "papers_9108.csv"
+        ids = [p["paper_id"] for p in load_papers(papers_file)][:len(answers)]
+        k = len(answers[0])
+        d = runs_dir("sample") / name
+        d.mkdir(parents=True)
+        rows = [{"paper_id": pid, "sample_index": j, "batch_index": 0, "batch_seed": 0, "text": t,
+                 "finish_reason": "stop", "n_tokens": 3, "token_ids": [1], "token_logp": [-1.0], "end_logp": None}
+                for pid, texts in zip(ids, answers) for j, t in enumerate(texts)]
+        (d / SAMPLES_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        compress_jsonl(d / SAMPLES_FILE)
+        write_run_card(d, status="complete", settings={"model": model, "n_samples": k, "n_papers": len(ids),
+                                                       "papers_sha256": papers_sha256 or sha256_file(papers_file)})
+        f = tmp_path / f"group_{name}.yaml"
+        f.write_text(json.dumps({"description": "d", "step": "group", "model": model, "tag": name,
+                                 "sample_run": f"sample/{name}", "k": k, "rankings": list(rankings)}), encoding="utf-8")
+        return f"group/{group_pipeline.run_group(f).name}", ids
+
+    return make

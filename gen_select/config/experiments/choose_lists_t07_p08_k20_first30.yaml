@@ -1,0 +1,16 @@
+# gen-select Step 3b, question lists, on the T=0.7 top-p 0.8 top-k 20 answers (sample run t07-p08-k20-shards4), Step 2 on
+# each paper's first 30 answers: ALL the paper's distinct author lists, numbered in the order first written, the model
+# chooses one by its number; asked in 3 rotations (every list once early, middle and late); the greedy answer only
+# (designdoc Step 3b; user, 2026-11-01). Not submitted.
+description: Step 3b lists on the T=0.7 p0.8 k20 answers, first 30 per paper, every distinct list, 3 orders
+step: choose
+model: qwen3-32b
+tag: t07-p08-k20-first30-lists
+group_run: group/2026-10-28_qwen3-32b_t07-p08-k20-first30
+question: lists
+options: all                   # every distinct list, in list_id order; an integer k would take the top k of `rule`
+rule: null                     # no ranking with `options: all`
+papers: papers_9108.csv
+n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
+batch_size: 64                 # long prompts: about 30 lists x 24 tokens median a question
+max_new_tokens: 8              # one number, maybe a word around it
