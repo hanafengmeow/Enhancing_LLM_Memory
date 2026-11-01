@@ -2,6 +2,15 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-01 choose-order-recount
+- What was seen: among the 3,297 papers (T=0.7, first 30 answers) with a single most frequent list written at least twice, that list stands first in first-written (list id) order in 21.4%; the mean of 1/n over the same papers (the chance of standing first in a random order) is 6.5%; in the seeded order of Step 3b (seed 42) it stands first in 6.9%.
+- Data: gen_select/data/runs/group/2026-10-28_qwen3-32b_t07-p08-k20-first30; Step 3b's shuffle (gen_select/src/gen_select/choose/numbered.py, commit c8086e8).
+- Reproduce: per paper, the list with the largest n_answers (unique, at least 2); its position in list id order and in the seeded order.
+- Checked: recomputed by gen-select (2026-10-31, while revising Step 3b).
+- Not measured: the same for persons in the names question.
+- Tags: order, frequency, T=0.7
+- See also: selection.md 2026-11-01 choose-first-written-order (its "chance about 3%" differs from the 6.5% here)
+
 ### 2026-11-01 choose-first-written-order
 - What was seen: when the model's own distinct lists are listed in first-written order, the most frequent list stands first in 860 of 4,062 papers (21%; chance about 3%); the most written person falls in the first tenth of its third of the options in 3,232 of 8,738 papers (37%; chance 10%).
 - Data: the Step 2 group run of gen_select on sample/2026-10-28_qwen3-32b_t07-p08-k20-shards4 (first 30 answers, T=0.7); papers whose most frequent list appears at least twice.
