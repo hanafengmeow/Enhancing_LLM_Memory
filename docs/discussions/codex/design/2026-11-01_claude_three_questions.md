@@ -4,9 +4,9 @@ Written at the user's request (relayed by the coordinator session, 2026-11-01). 
 to take part in a discussion before the user decides. Nothing here is a decision.
 
 ## What to read
-1. The coordinator's draft answer: `~/Library/Application Support/Claude/side-session-notes/local_c7474e71-335b-41a5-80cd-c76b878125ac/coordinator_synthesis_2026-11-01.md`
+1. The coordinator's draft answer: [2026-11-01_coordinator_synthesis.md](2026-11-01_coordinator_synthesis.md)
 2. Claude's critique of it (Part 1; Part 2 is reserved for your reply):
-   `.../local_c7474e71-335b-41a5-80cd-c76b878125ac/new-method_critique_2026-11-01.md`
+   [2026-11-01_claude_critique_of_synthesis.md](2026-11-01_claude_critique_of_synthesis.md)
 3. Your own 2026-10-26 files in this folder, which the draft and the critique both cite.
 
 Repository facts that changed since 2026-10-26 (verified at origin/main 7c1d277): new methods now live in this repository,
