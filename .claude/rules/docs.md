@@ -10,6 +10,7 @@ paths:
 | What to do next, in order, and ideas not in the design yet | docs/next_steps.md (loaded every session; a done item is deleted) (2026-10-18: user) |
 | The current experiment design of version 3 (CAA): what each step builds, from what, what it computed, who uses it, decided or open | docs/experiment_design.md (loaded every session; its own rules and change log at the top; updated in the same change as the step, split, vector or run it describes) (2026-10-18: user) |
 | Research decisions that are current, with date and reason | docs/decisions.md (current decisions only: edit or delete a line when it changes, git keeps the old versions; mark tentative ones) (2026-10-13: user) |
+| Objective observations from the data (what a run or a teammate's file showed, with its numbers and source; never what it means or what to do), one file per kind of thing observed | observations/ (README.md: format, who writes where, the newest entries) (2026-11-01: user) |
 | Topics under discussion, now or later (plans, ideas, open questions per topic) | docs/discussions/<topic>/, README.md first, each item marked decided or proposed with its source (2026-10-13: user) |
 | References the plan builds on, mapped to our steps (what we take, what differs) | docs/references/README.md (2026-10-13: user) |
 | A method experiment's design (what each step builds, from what, decided or open), its change log, overview and how to run | <name>/docs/designdoc.md; <name>/README.md; each step's src/<name>/<step>/README.md (2026-10-28: user) |

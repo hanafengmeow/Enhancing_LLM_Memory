@@ -1,0 +1,90 @@
+# Observations: what the data showed (not what we conclude)
+
+A shared log of objective observations from our runs and our teammates' runs, sorted by what was observed, so that
+every session can see the newest ones before designing an experiment (user, 2026-11-01).
+
+## What goes here and what does not
+
+An observation states what a file or a table shows, with the numbers and where they come from. It never says what that
+means, why it happens, or what to do next. Those belong in docs/discussions/ (ideas), docs/decisions.md (decisions) or
+HANDOFF.md (findings the project acts on).
+
+| Observation (write it) | Conclusion (do not write it) |
+|---|---|
+| 49 of 2,274 known test papers go from M = 0 to M > 0 under the L24 2x mean vector; 38 of the 49 match only at L4 (surname + first initial). | "The vector carries no paper-specific content." |
+| At layers 24+ the four aggregations' vectors have cosine 0.99-1.00 with the mean vector. | "Every paper's difference points one way, so dynamic steering is useless." |
+
+Words that do not belong in an entry: means, suggests, shows that, because, so, therefore, should, we need.
+
+## The files (one per kind of thing observed)
+
+| File | What is observed | Usually written by |
+|---|---|---|
+| [data.md](data.md) | the dataset itself: papers, citation bins, team sizes, name formats, fields, years | anyone |
+| [recognition.md](recognition.md) | the multiple choice and recognition: position preference, floors with a swapped or hidden title, labels and groups, self-assessed confidence | caa-next, gen-select, zhiqi-progress |
+| [generation.md](generation.md) | the model's own open answers: greedy and sampled, number of names, invented names, temperature, coverage across samples, tool use | gen-select |
+| [matching.md](matching.md) | scoring and name matching: match levels L1-L4, chance matches, metric behaviour | anyone |
+| [internals.md](internals.md) | hidden states, attention, logit lens and J-Lens, probes, layer-wise readouts, vector norms and cosines | caa-next, zhiqi-progress |
+| [interventions.md](interventions.md) | what happens under a push or a patch: steering vectors, random directions, dose, rescued and lost papers | caa-next, bipo |
+| [selection.md](selection.md) | choosing among candidates: counting, token probability, multiple choice over own lists or names, ties | gen-select |
+| [runs.md](runs.md) | run-level facts that bear on design: batching effects, speed, memory, reproducibility | gpu-jobs |
+
+Any session may write in any file; the last column says who usually does. paper and code-review only read.
+
+## One entry
+
+Newest entries at the top of each file. Entries are in English, like the rest of the repository.
+
+```
+### 2026-10-26 caa-test-rescues-l4
+- What was seen: 49 of 2,274 known test papers go from M = 0 to M > 0 under the L24 2x mean vector; 38 of the 49 match only at L4.
+- Data: data/runs/evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24/rescues.csv; Qwen3-32B; split v3 test, known; open question.
+- Reproduce: count the known rows of rescues.csv by match level.
+- Checked: recomputed by <session> | read in <doc or file>, not recomputed | their claim (<whose slide, doc or repo>)
+- Not measured: <what the data do not cover, e.g. the chance rate of L4 matches on these papers>
+- Tags: <layers, groups, splits, bins, temperature>
+- See also: <other entries, by file and title>
+```
+
+- The title is the date and a short name, never a running number, so two sessions can add entries at once.
+- Every entry names a file or a table it was read from. A number without a source is not added.
+- When newer data disagree with an entry, the entry stays and a new one is added; each links the other in "See also".
+- A teammate's result is "their claim" until one of us recomputes it from their files.
+
+## Adding one
+1. Write the entry at the top of its file.
+2. Add one row at the top of the table below.
+3. Commit only these two files (`git commit -- observations/<file>.md observations/README.md`) and push to main.
+
+## Newest entries
+
+| Date | Entry | File | In one line |
+|---|---|---|---|
+| 2026-11-01 | neighbour-search-tool-use | [generation.md](generation.md) | given an optional search tool, the model always uses it on our questions (their claim) |
+| 2026-11-01 | neighbour-self-confidence | [recognition.md](recognition.md) | the model's stated confidence in its open answers is below their accuracy (their claim) |
+| 2026-11-01 | choose-first-written-order | [selection.md](selection.md) | the most frequent list is written first: option 1 in 21% of papers against about 3% by chance |
+| 2026-11-01 | name-score-auc-per-person | [selection.md](selection.md) | within a paper, per person: counting AUC 0.705, token probability 0.694, both 0.749 |
+| 2026-11-01 | list-count-ties | [selection.md](selection.md) | the 4th and 5th most frequent lists tie in count for 93.0% (T=0.7) and 99.4% (T=1.0) of papers |
+| 2026-11-01 | top-list-per-100 | [selection.md](selection.md) | true authors per 100 papers: greedy 13.1, best gold-free top list 16.3, best single sample 44.9 |
+| 2026-11-01 | coverage-greedy-miss | [generation.md](generation.md) | greedy names no true author but some sample does: 23.6% (T=0.7, 30) to 32.2% (T=1.0, 50) of papers |
+| 2026-11-01 | l4-chance-example | [matching.md](matching.md) | "Maria Aparecida dos Santos" counts as a match for M. E. Santos at L4 |
+| 2026-11-01 | caa-test-rescues-random | [interventions.md](interventions.md) | 46 of the 49 rescued test papers are also rescued by a random direction; each random direction rescues 31-47 |
+| 2026-10-31 | jlens-name-patching | [internals.md](internals.md) | patching name positions recovers 0.61 (L48), 0.85 (L52), 0.88 (L56) of the gap (their claim) |
+| 2026-10-31 | jlens-late-title-signal | [internals.md](internals.md) | title-specific name signal is near 0 up to L48 and appears from L56 (their claim) |
+| 2026-10-31 | jlens-mc-first-of-4 | [recognition.md](recognition.md) | the true list scores first of 4 for 77.1% of target and 40.6% of control papers (their claim) |
+| 2026-10-31 | push-share-of-state | [internals.md](internals.md) | 2x the natural norm is 0.12% of the hidden state at L16, 15.4% at L24, 125% at L48 |
+| 2026-10-26 | caa-test-effect | [interventions.md](interventions.md) | known M +0.48 per 100 papers on test (CI -0.58 to +1.52), +4.2 on tune |
+| 2026-10-26 | caa-test-rescues-l4 | [matching.md](matching.md) | of the 49 rescued known test papers: L1 10, L2 1, L4 38 |
+| 2026-10-26 | late-layer-push-breaks | [interventions.md](interventions.md) | at L48, L56, L60 from 2x every push, controls included, takes known M to about 0 |
+| 2026-10-26 | minyan-sample-coverage | [generation.md](generation.md) | 50, 100, 200 samples reach 24%, 30%, 36% of true authors (their claim) |
+| 2026-10-26 | minyan-swapped-title-floor | [recognition.md](recognition.md) | with another paper's title, 16% of papers still pass the multiple choice (their claim) |
+| 2026-10-26 | minyan-selector-aucs | [selection.md](selection.md) | counting AUC 0.74, P(True) 0.61 (their claim) |
+| 2026-10-22 | e6-pre-post-name | [internals.md](internals.md) | hidden state before a name AUC 0.685 (list position 0.728); after it 0.84 |
+| 2026-10-18 | vector-cosines | [internals.md](internals.md) | at L24+ the aggregations' vectors have cosine 0.99-1.00 with the mean; at L0-16 they spread |
+| 2026-10-18 | gap-true-list-best | [recognition.md](recognition.md) | the true list has the best log p of 20 candidate lists for 38.1% of papers (17.0% in bin 0-2, 88.5% in 4097+) |
+| 2026-10-15 | label-groups | [recognition.md](recognition.md) | recalled 214, known 5,680, notsure 994, unknown 2,220 of 9,108 papers |
+| 2026-10-15 | low-bin-pass-rate | [recognition.md](recognition.md) | bin 0-2 passes 38.6% under group (a >= 3) and 25.5% under group_tight |
+| 2026-10-15 | step1-matches-prior | [generation.md](generation.md) | 1,193 true names named vs the old team's 1,202; HR2 0.970 vs 0.969 |
+| 2026-10-15 | pilot-strong-push-breaks | [interventions.md](interventions.md) | at 32x, 70-81% of answers are no longer a clean list |
+| 2026-10-15 | batching-changes-text | [runs.md](runs.md) | batching changes the text of 45.5% of greedy answers but M of 2 of 400 |
+| 2026-10-08 | list-lengths | [data.md](data.md) | true lists 3.56 names on average, the model's answers 4.90 |

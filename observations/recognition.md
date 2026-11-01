@@ -1,0 +1,58 @@
+# Recognition: the multiple choice, labels and groups
+
+Position preference, floors with a swapped or hidden title, labels and groups, self-assessed confidence. Format and
+rules: [README.md](README.md).
+
+### 2026-11-01 neighbour-self-confidence
+- What was seen: when the model rates its own answers to the open authorship question, its stated confidence is lower than how well those answers do.
+- Data: a neighbouring group's result, relayed by the bipo session on 2026-11-01; model, papers and method not stated.
+- Reproduce: unknown.
+- Checked: their claim (neighbouring group); source document not named.
+- Not measured: anything on our runs.
+- Tags: self-assessment, open question
+- See also: generation.md 2026-11-01 neighbour-search-tool-use
+
+### 2026-10-31 jlens-mc-first-of-4
+- What was seen: scored by probability, the true list ranks first of 4 options for 77.1% of target papers and 40.6% of control papers, and about 25% with no title.
+- Data: Zhiqi's repo github.com/ZhiQ1/jlens-authorship-recall at 181fd86, test N1; Qwen3-32B; all 9,108 papers, target = group_tight, control = 1 or 0 of 4 right; a plain completion prompt, not our chat template.
+- Reproduce: their N1 table.
+- Checked: their claim (Zhiqi), read by zhiqi-progress.
+- Not measured: the same score on split v3's known papers with our prompt.
+- Tags: multiple choice, target, control
+- See also: generation.md 2026-10-15 step1-matches-prior
+
+### 2026-10-26 minyan-swapped-title-floor
+- What was seen: with another paper's title, 16% of papers still pick the true list in at least 3 of 4 orders; with the title hidden, 24%; with wrong teams from the same years, the hidden-title rate is 18%. With the model's own most frequent wrong lists as options, known falls from 70% to 41% (2,009 of 6,179 known papers become unknown).
+- Data: Minyan's slide 14 in the deck "Capstone-Research result"; her labels (recalled 222, known 6,179, notsure 924, unknown 1,783); controls on 1,023 papers.
+- Reproduce: her runs, not in our repo.
+- Checked: their claim (Minyan).
+- Not measured: the floor on split v3 with our labels.
+- Tags: multiple choice, floor
+- See also: recognition.md 2026-10-15 low-bin-pass-rate
+
+### 2026-10-18 gap-true-list-best
+- What was seen: among 20 candidate lists (the true one and 19 real teams of other papers), the true list has the best log p for 38.1% of papers (chance 5%), from 17.0% in bin 0-2 to 88.5% in bin 4097+.
+- Data: data/runs/gap/2026-10-18_qwen3-32b_v3-candidates; Qwen3-32B; all 9,108 papers; open question followed by each candidate list.
+- Reproduce: per paper, the rank of the true list's log p among its 20 candidates.
+- Checked: read in HANDOFF.md and docs/experiment_design.md step 3.5, not recomputed.
+- Not measured: the same with the model's own wrong answers as candidates.
+- Tags: log p, citation bin
+- See also: recognition.md 2026-10-31 jlens-mc-first-of-4
+
+### 2026-10-15 label-groups
+- What was seen: of 9,108 papers, recalled 214 (HR2 <= 0.5), known 5,680 (HR2 > 0.5, a >= 3), notsure 994 (a = 2), unknown 2,220 (a <= 1); a = orders of the 4-option multiple choice won.
+- Data: data/runs/label/2026-10-15_qwen3-32b_v3_pilot, column group; Qwen3-32B.
+- Reproduce: count the column group.
+- Checked: read in HANDOFF.md and docs/experiment_design.md step 2, not recomputed.
+- Not measured: -
+- Tags: groups, labels
+- See also: recognition.md 2026-10-15 low-bin-pass-rate
+
+### 2026-10-15 low-bin-pass-rate
+- What was seen: in citation bin 0-2, 38.6% of papers pass under group (a >= 3) and 25.5% under group_tight (a = 4 and p_true >= 0.5); a fixed preference for one team gives a = 4 for 25% of papers.
+- Data: data/runs/label/2026-10-15_qwen3-32b_v3_pilot; Qwen3-32B; multiple choice.
+- Reproduce: pass rates per citation_bin.
+- Checked: read in docs/discussions/analysis/README.md F1, not recomputed.
+- Not measured: -
+- Tags: citation bin, floor
+- See also: recognition.md 2026-10-26 minyan-swapped-title-floor
