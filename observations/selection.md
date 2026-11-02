@@ -2,6 +2,15 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-02 choose-names-enumerates
+- What was seen: in the 96 answers Delta job 23392962 wrote (the 32 papers with the most options, 601-734 people each, 3 orders each; Step 3b names question, T=1.0 first 50 answers), 51 answers name more than 80% of the options, 29 name fewer than 5% (7 of them answer "none"), 16 lie in between; every answer lists its numbers in ascending order, and in the answers naming more than 80% the median share of consecutive numbers (n, n+1) is 0.99; several in-between answers step by a fixed gap (530, 535, 540, ...); answers that name more than 50 options take a median of 4.85 tokens per number (2,046-3,455 new tokens). Per paper the three orders behave alike in 12 of 32 (9 all three name more than 80%, 3 all three fewer than 5%); the median Jaccard of the options picked by two orders of one paper is 0.33. In the answers naming fewer than 5%, 2 of 7 picks (9c982063, order 0) and 1 of 3 (ab723f82, order 2) are true authors, where random picks of that size would hit 0.04 and 0.03.
+- Data: Delta job 23392962 (code 85b9888, config choose_names_t10_nocut_first50.yaml), its choices.jsonl (96 rows, copied by gpu-jobs outside the repo, sha256 checked); options from group/2026-10-28_qwen3-32b_t10-nocut-first50; true options = people whose first spelling the prior matcher pairs with a true author.
+- Reproduce: per row, the numbers in generated_text, mapped through shown to person ids; share = distinct valid numbers / n_options.
+- Checked: computed by gen-select (2026-11-02).
+- Not measured: the 9,076 papers with fewer options (the run sorts papers longest prompt first, so these 32 are the largest); the lists question.
+- Tags: choose, names question, enumeration, order, T=1.0
+- See also: runs.md (gpu-jobs' speed of job 23392962)
+
 ### 2026-11-01 choose-order-recount
 - What was seen: among the 3,297 papers (T=0.7, first 30 answers) with a single most frequent list written at least twice, that list stands first in first-written (list id) order in 21.4%; the mean of 1/n over the same papers (the chance of standing first in a random order) is 6.5%; in the seeded order of Step 3b (seed 42) it stands first in 6.9%.
 - Data: gen_select/data/runs/group/2026-10-28_qwen3-32b_t07-p08-k20-first30; Step 3b's shuffle (gen_select/src/gen_select/choose/numbered.py, commit c8086e8).

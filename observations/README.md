@@ -60,6 +60,7 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-02 | choose-names-enumerates | [selection.md](selection.md) | Step 3b names question, 32 papers with 601-734 options: 51 of 96 answers name >80% of the options in ascending order, 29 name <5%; orders of one paper agree in 12 of 32 |
 | 2026-11-01 | h200-sampling-speed-t07-t16 | [runs.md](runs.md) | one H200, batch 128, 96 tokens, 227,700 answers a shard: 4 h 46-51 m at T=0.7, 5 h 19-39 m at T=1.6; answers file 53 vs 179 MB a shard |
 | 2026-11-01 | step1-comma-split-names | [matching.md](matching.md) | 65 of our Step 1 clean_list answers split "Surname, Initials" into two names; none changes a recalled label |
 | 2026-11-01 | jlens-dua-matcher-l4 | [matching.md](matching.md) | the prior work's matcher at L4 gives our (m, h, u) for 9,095 of 9,108 papers (their claim) |
