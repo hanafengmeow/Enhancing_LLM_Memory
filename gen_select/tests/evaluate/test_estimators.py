@@ -70,3 +70,11 @@ def test_pooled_m_is_the_union_of_the_answers_matches_and_u_the_rest():
     answers = [("Ada Lovelace", "stop"), ("A. Lovelace; John Smith", "stop")]
     v = paper_values(TRUE, score_paper(TRUE, answers), [2], [[0, 1]])[(POOLED, 2)]
     assert (v["m"], v["u"], v["h"]) == (1, 1, 1)
+
+
+def test_u_comes_from_the_true_authors_named_not_from_the_people():
+    """Two true authors whose names are one person under rule A (same surname and first initial) are still two true
+    authors named: M 2, U 0 (code-review, 2026-11-02)."""
+    true = ["Ada Lovelace", "Alan Lovelace"]
+    v = paper_values(true, score_paper(true, [("Ada Lovelace; Alan Lovelace", "stop")]), [1], [[0]])[(POOLED, 1)]
+    assert (v["m"], v["u"]) == (2, 0)
