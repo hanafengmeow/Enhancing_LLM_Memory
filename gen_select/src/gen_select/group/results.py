@@ -14,6 +14,7 @@ from shared_core.common.provenance import code_changes_lines
 from ..common.answer_run import complete_run_dir
 from ..common.rows import checked_rows
 from .grouping import SHOWN_JOIN  # noqa: F401  (how a list of cut answers is shown; read by choose)
+from .people import PEOPLE_RULE, assign_people  # noqa: F401  (the people rule; evaluate pools answers with it)
 
 STEP = "group"
 GROUPS_FILE = "groups.jsonl"

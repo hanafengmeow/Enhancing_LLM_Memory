@@ -175,6 +175,22 @@ maps to; once the data are recorded it can all be analysed later").
   group/2026-10-28_qwen3-32b_t07-p08-k20-first30, seed 42, 3 orders, batch 16, at most 16 new tokens (lists) and 2048
   (names); 8,939 papers asked for lists (26,761 rows), 9,096 for names (27,128 rows; counted 2026-10-31).
 
+## Step 4: the sampling statistics (CPU; coded: src/gen_select/evaluate/)
+Every answer of the greedy baseline and of each sample run scored with the prior work's metrics (n_names, M, H, U,
+HR2, HR4, HR5, perfect; user, 2026-11-01: "hr2 必须要的 m 也要的", the prior work's metrics). Per paper three values:
+(a) the mean per answer, (b) the pooled deduplicated list of k answers (people by Step 2's rule A over those k answers
+only), (c) the best of k answers (the maximum-M oracle: most M, then fewest H; needs the answer key, an upper bound); k = 1, 10, 20, ... up to the run's answers (user:
+"greedy，1，10, 20 ,30 这样排下去 没有的 k 就空着"); (b) and (c) averaged over 20 orders of the paper's answers, so a
+value is the mean over draws of k answers, not the first k only. Means over papers (every paper weighs the same) for
+all papers, cold (0-32 citations) / mid (33-512) / hot (513+) and each of the 13 bins (user: "正常的划分冷门 中等 热门"),
+95% percentile bootstrap intervals over papers (pointwise), and each temperature minus greedy paper by paper with a paired
+interval (contrasts.csv; Codex's review of 2026-11-02, with the people of (b) from the k answers only and the interval
+drawn apart from the mean). Figures: (1) rows names written, M, HR2, one column per temperature,
+x = bins on a cold / mid / hot background, lines greedy, (a), (b) per k; (2) the same for (c); (3) M and U, H, HR2 of
+(b) against k per group; (4) per bin, among the papers greedy named no true author for, the share k answers name one.
+Experiment file: config/experiments/evaluate_temperature_sweep.yaml (greedy, S0.7, M1 for T = 1.0 until S1.0 is
+complete, S1.3, S1.6).
+
 ## Runs
 
 | Run | Step | Samples per paper | Temperature | Truncation (top-p / top-k) | Papers | Experiment file | Ran? |
@@ -195,6 +211,9 @@ maps to; once the data are recorded it can all be analysed later").
 | C-names-T1 | choose (names) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_names_t10_nocut_first50.yaml (tag t10-nocut-first50-names): every distinct person (at most 734), seeded order (seed 42), 3 orders, batch 16, 4,800 new tokens; 27,302 questions, prompts median 2,199 and at most 7,166 tokens | not submitted |
 
 ## Changes
+
+- 2026-11-02: Step 4's sampling statistics coded (user, 2026-11-02: the plan of 11-01 with (a), (b), (c), four
+  figures, Minyan's T = 1.0 not marked apart): src/gen_select/evaluate/, evaluate_temperature_sweep.yaml.
 
 - 2026-11-01: Step 3b option names lose their final full stops (user): the scores' splitter leaves the answer's closing
   "." on its last name ("Carlos Sáinz."); initials inside a name keep their dots; a name of dots only (9 at T=1.0) is

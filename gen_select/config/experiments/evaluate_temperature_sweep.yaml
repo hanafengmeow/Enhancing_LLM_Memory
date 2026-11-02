@@ -1,0 +1,28 @@
+# gen-select Step 4, the sampling statistics of the temperature sweep (user, 2026-11-01/02): the Step 1 greedy answers
+# and the no-cut sample runs at T = 0.7, 1.3, 1.6 (100 answers per paper) and the teammate's T = 1.0 (50 per paper; our
+# own T = 1.0 run of 100 replaces it when it is complete). Every paper's answers scored with the prior work's metrics;
+# per paper (a) the mean per answer, (b) the pooled list of k answers, (c) the best of k; means per citation bin and
+# group with 95% bootstrap intervals over papers (designdoc Step 4).
+description: Step 4 sampling statistics of greedy and the no-cut temperature sweep
+step: evaluate
+model: qwen3-32b
+tag: temperature-sweep
+papers: papers_9108.csv
+greedy_file: step1_open_results.jsonl
+sample_runs:
+  - sample/2026-10-29_qwen3-32b_t07-nocut-n100
+  - sample/2026-10-28_qwen3-32b_t10-nocut
+  - sample/2026-10-29_qwen3-32b_t13-nocut-n100
+  - sample/2026-10-29_qwen3-32b_t16-nocut-n100
+ks: [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]      # k answers per paper (user: 1, 10, 20, ...; a k above a run's n is left out)
+n_orders: 20                 # orders of each paper's answers that (b) and (c) are averaged over (order 0 = sample order)
+seed: 1
+n_boot: 2000                 # bootstrap resamples of the papers
+ci_level: 0.95
+bins: [0-2, 3-4, 5-8, 9-16, 17-32, 33-64, 65-128, 129-256, 257-512, 513-1024, 1025-2048, 2049-4096, 4097+]
+groups:                      # the prior work's 13 bins; cold < 33 citations ("78.6% fewer than 33"), mid 33-512, hot 513+
+  cold: [0-2, 3-4, 5-8, 9-16, 17-32]
+  mid: [33-64, 65-128, 129-256, 257-512]
+  hot: [513-1024, 1025-2048, 2049-4096, 4097+]
+figure_ks: [1, 10, 30, 50, 100]  # the k drawn as lines in the bin figures (all ks are in the tables); k = 1 shows the pooled
+                             # list of one answer, so (a) vs (b) at k = 1 separates the dedup from the extra answers
