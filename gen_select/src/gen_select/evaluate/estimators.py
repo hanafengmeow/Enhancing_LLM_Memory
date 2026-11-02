@@ -15,7 +15,9 @@ scoring.py (gen_select/docs/designdoc.md, Step 4):
 k answers drawn from n: (b) and (c) at k are averaged over ``n_orders`` orders of the n answers (order 0 = sample
 order, the others random permutations seeded by the paper), each order taking its first k. Every order is a draw
 of k answers without replacement, so the average estimates the expected value over all draws of k from these n
-answers, not the value of whichever k came first; at k = n every order gives the same value. Why orders rather than
+answers, not the value of whichever k came first. At k = n every order takes the same answers, so M is the same in
+every order, but the pooled people (H, n_names, HR2, HR4) may differ, since rule A depends on the order (code-review,
+2026-11-02: 11 of 40 T=1.0 papers). Why orders rather than
 the closed forms (1 - C(n - c, k) / C(n, k) for "named at least once"): one method serves every metric, the
 ratios (HR2 of the pooled list) and the best answer included, and order 0 alone reproduces "the first k".
 

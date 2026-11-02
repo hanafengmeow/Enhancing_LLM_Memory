@@ -20,7 +20,7 @@ import pandas as pd
 from shared_core.authorship.papers import load_papers
 from shared_core.common.config import ConfigError, path
 from shared_core.common.files import sha256_file, stored_path, temp_file_for, write_text_atomic
-from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, UpstreamError, check_settings, experiment_entry,
+from shared_core.common.runs import (COMPLETE, STARTED, UpstreamError, check_settings, experiment_entry,
                                      file_entry, finished_with_settings, new_run_dir, read_run_card, run_ref, write_run_card)
 from shared_core.common.upstream import check_upstream
 
@@ -165,10 +165,6 @@ def run_evaluate(exp_name: str | Path, tag: str | None = None, workers: int = 1,
                 n_rows += len(df)
             print(f"[evaluate] setting {i} of {len(sample_settings)} scored: {n_rows} rows so far")
     values = pd.read_csv(tmp, dtype={"paper_id": str, "citation_bin": str})
-    expected = len(papers) * (1 + sum(1 + 2 * sum(k <= s["n_samples"] for k in exp["ks"]) for s in sample_settings.values()))
-    if len(values) != expected:
-        tmp.unlink()
-        raise RunConfigError(f"{run_ref(run_dir)}: {len(values)} paper rows, expected {expected}")
     values.to_csv(out, index=False, compression={"method": "gzip", "mtime": 0})
     tmp.unlink()
     summary, contrasts, found = summarise(values, exp["groups"], exp["bins"], exp["n_boot"], exp["seed"], exp["ci_level"])

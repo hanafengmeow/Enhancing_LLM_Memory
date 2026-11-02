@@ -63,3 +63,10 @@ def test_people_come_from_the_k_answers_taken_only():
     scored = score_paper(TRUE, answers)
     assert paper_values(TRUE, scored, [2], [[1, 2, 0]])[(POOLED, 2)]["h"] == 2
     assert paper_values(TRUE, scored, [3], [[0, 1, 2]])[(POOLED, 3)]["h"] == 1
+
+
+def test_pooled_m_is_the_union_of_the_answers_matches_and_u_the_rest():
+    """Two answers naming the same true author count it once (a union, not a sum); U = true authors - M."""
+    answers = [("Ada Lovelace", "stop"), ("A. Lovelace; John Smith", "stop")]
+    v = paper_values(TRUE, score_paper(TRUE, answers), [2], [[0, 1]])[(POOLED, 2)]
+    assert (v["m"], v["u"], v["h"]) == (1, 1, 1)

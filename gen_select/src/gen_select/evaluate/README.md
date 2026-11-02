@@ -35,7 +35,7 @@ A, X, B: M 2, H 1, U 0, HR2 1/3; at k = 3: M 2, H 2 (X and Y); (c) at k = 2: "A;
 | perfect | 1 when H = 0 and U = 0 |
 | named_any | 1 when M > 0 |
 
-Every column of the run's files: `results.py` (PAPER_COLUMNS, SUMMARY_COLUMNS, FOUND_COLUMNS) and the run's README.
+Every column of the run's files: `results.py` (PAPER_COLUMNS, SUMMARY_COLUMNS, CONTRAST_COLUMNS, FOUND_COLUMNS) and the run's README.
 
 ## Reads
 
@@ -48,7 +48,8 @@ Every column of the run's files: `results.py` (PAPER_COLUMNS, SUMMARY_COLUMNS, F
 ## Writes
 
 `data/runs/evaluate/<date>_<model>_<tag>/`: `paper_values.csv.gz` (setting x way x k x paper), `summary.csv`
-(setting x way x k x group x metric, mean and interval), `found.csv` (among the papers greedy named no true author
+(setting x way x k x group x metric, mean and interval), `contrasts.csv` (the same, each temperature minus
+greedy paper by paper, with a paired interval), `found.csv` (among the papers greedy named no true author
 for, the share k answers name one), `figures/` (pooled, best, cost, found), `README.md`, `run.json`.
 
     python gen_select/scripts/evaluate/run.py --exp evaluate_temperature_sweep.yaml --workers 10

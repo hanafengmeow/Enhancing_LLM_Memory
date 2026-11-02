@@ -26,7 +26,7 @@ def test_means_counts_and_found():
     s, c, f = summarise(pd.DataFrame(rows), {"cold": ["0-2", "3-4"]}, ["0-2", "3-4"], 200, 1, 0.95)
     one = s[(s.setting == "T=1") & (s.group == ALL_PAPERS)].set_index("metric")
     assert one.loc["m", "mean"] == pytest.approx(1.0) and one.loc["m", "n_papers"] == 3
-    assert one.loc["hr4", "n_papers"] == 2                                   # p1's NaN left out
+    assert one.loc["hr4", "n_papers"] == 2 and one.loc["hr4", "mean"] == 0.5   # p1's NaN left out of the mean
     assert one.loc["m", "ci_low"] <= 1.0 <= one.loc["m", "ci_high"]
     assert set(s.group) == {ALL_PAPERS, "cold", "0-2", "3-4"}
     diff = c[(c.group == ALL_PAPERS) & (c.metric == "m")].iloc[0]
