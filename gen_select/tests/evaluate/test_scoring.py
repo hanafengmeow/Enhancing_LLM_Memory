@@ -24,5 +24,12 @@ def test_an_answer_with_no_name_has_no_hr4_and_misses_everyone():
     assert not s["matched"] and s["named_any"] == 0.0
 
 
+def test_a_paired_name_is_the_panel_name_even_when_the_matcher_strips_its_closing_quote():
+    # cut off: "Kim" is dropped, so the matcher scores "John Smith; Ada Lovelace'" and its cleaning strips the quote
+    s = score_answer(TRUE, "John Smith; Ada Lovelace', Kim", "length")
+    assert s["names"] == ["John Smith", "Ada Lovelace'"] and s["m"] == 1
+    assert s["matched_names"] == {"Ada Lovelace'"} and s["matched_names"] <= set(s["names"])
+
+
 def test_perfect_needs_every_true_author_and_nothing_made_up():
     assert rates(2, 2, 0, 0)["perfect"] == 1.0 and rates(3, 2, 1, 0)["perfect"] == 0.0
