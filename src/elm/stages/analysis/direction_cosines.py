@@ -44,7 +44,7 @@ from .recall_states.tables import SWEEP_SUBSETS, subset_rows
 from .results import RECALL, entry_file
 from .vector_states import quantiles
 
-BIN, GROUP = "bin", "group"          # e7_bins.csv ``subset_kind``: a citation bin of the papers file, or a group of the differences file
+BIN, GROUP = "bin", "group"          # e7.csv ``subset_kind``: a citation bin of the papers file, or a group of the differences file
 RECALL_STATES = "recall_states_run"  # the input of part (2) (Inputs.missing names it when it is not there)
 
 
@@ -78,7 +78,7 @@ def random_subsets(n_papers: int, size: int, n_draws: int, rng: np.random.Genera
 
 def bin_rows(vectors_run: str, diffs_run: str, data: dict, papers: dict[str, dict], n_draws: int, rng: np.random.Generator,
              level: float) -> tuple[list[dict], dict]:
-    """The rows of e7_bins.csv for one differences file (``data``: load_diffs) and the counts for run.json. The random
+    """The rows of e7.csv for one differences file (``data``: load_diffs) and the counts for run.json. The random
     subsets are drawn once per subset (before the layers), so every layer's null uses the same draws."""
     diff, ids = data["diff"], list(data["paper_ids"])
     n_papers, n_layers = diff.shape[0], diff.shape[1]
@@ -146,13 +146,14 @@ def recall_rows(recall_run: str, vectors_run: str, vectors: list[dict], table: p
 
 def e7(inp: Inputs) -> EntryResult:
     """Both parts for every vectors run named (base.yaml analysis.n_bootstrap draws, analysis.bootstrap_seed,
-    analysis.ci_level): e7_bins.csv from the differences each run was built from, when the clone holds them; e7_recall.csv
-    from the E6 run named by ``recall_states_run`` and the runs' real vectors. A part that cannot be computed is noted in
-    checks; SkipEntry when neither can."""
+    analysis.ci_level): e7.csv from the differences each run was built from, when the clone holds them; e7_recall.csv
+    from the E6 run named by ``recall_states_run`` and the runs' real vectors. A part whose input is not there is noted in
+    checks and left out; an input that does not fit (another papers file, states of another width) skips the entry, so a
+    run never holds one table in place of two by mistake; SkipEntry too when neither part has its input."""
     if not inp.vectors_runs:
         raise SkipEntry("no vectors run named (vectors_runs)")
     n_draws, level = int(inp.settings["n_bootstrap"]), float(inp.settings["ci_level"])
-    rng = np.random.default_rng(int(inp.settings["bootstrap_seed"]))
+    rng_bins, rng_recall = np.random.default_rng(int(inp.settings["bootstrap_seed"])).spawn(2)   # one stream per part: part 2's draws do not depend on part 1 running
     bins, recall, checks = [], [], {"bins": {}, "recall": {}}
     for ref in inp.vectors_runs:
         data = load_diffs(ref)
@@ -160,10 +161,9 @@ def e7(inp: Inputs) -> EntryResult:
             checks["bins"][ref] = "the differences file is not here (git-ignored; fetch it from the backup, docs/offsite_data.md)"
             continue
         try:
-            rows, counts = bin_rows(ref, diffs_run_of(ref), data, inp.papers, n_draws, rng, level)
-        except ValueError as e:
-            checks["bins"][ref] = str(e)
-            continue
+            rows, counts = bin_rows(ref, diffs_run_of(ref), data, inp.papers, n_draws, rng_bins, level)
+        except ValueError as e:                       # another papers file: the whole entry is skipped, never one table written
+            raise SkipEntry(f"{ref}: {e}") from None
         bins += rows
         checks["bins"][ref] = counts
         del data
@@ -174,10 +174,9 @@ def e7(inp: Inputs) -> EntryResult:
         for ref in inp.vectors_runs:
             try:
                 rows, counts = recall_rows(inp.recall_states_run, ref, load_vectors(ref, kind=REAL), table, tensors["hidden"],
-                                           n_draws, rng, level)
-            except ValueError as e:
-                checks["recall"][ref] = str(e)
-                continue
+                                           n_draws, rng_recall, level)
+            except ValueError as e:                   # states of another width or layer count: the whole entry is skipped
+                raise SkipEntry(f"{inp.recall_states_run} with {ref}: {e}") from None
             recall += rows
             checks["recall"][ref] = counts
         del tensors

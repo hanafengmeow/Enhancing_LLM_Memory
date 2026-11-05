@@ -27,6 +27,8 @@ entries [E6], e6_hidden.pt here; a problem is noted and that part left out)."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 from pathlib import Path
 
 import pandas as pd
@@ -144,8 +146,10 @@ def check_recall_states_run(ref: str | None, model: str) -> tuple[str | None, st
     if not ref:
         return None, "no recall_states_run named"
     try:
-        run_dir = upstream.check_upstream(ref, model or None)
+        with contextlib.redirect_stdout(io.StringIO()):   # check_upstream prints "Stopping." before it raises; this run goes on without that part
+            run_dir = upstream.check_upstream(ref, model or None)
     except runs.UpstreamError as e:
+        print(f"[analysis] E7: the E6 run cannot be read, that part is left out: {e}")
         return None, str(e)
     entries = list(((runs.read_run_card(run_dir) or {}).get("settings") or {}).get("entries") or [])
     if entries != list(MODEL_ENTRIES):
