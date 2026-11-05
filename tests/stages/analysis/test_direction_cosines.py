@@ -173,6 +173,10 @@ def test_e7_writes_both_tables_or_the_part_it_can(toy_inputs, tmp_path):
     assert list(result.tables[entry_file("E7", RECALL)].columns) == list(E7_RECALL_COLUMNS)
     assert result.checks["bins"][toy_inputs.vectors_runs[0]]["n_papers"] == 8 and result.checks["recall"][toy_inputs.vectors_runs[0]]["d"] == D
     both = result.tables[entry_file("E7", RECALL)]
+    # the bins part draws from default_rng(bootstrap_seed), as the finished run of 2026-11-05 did (its null columns rebuild)
+    direct, _ = direction_cosines.bin_rows(toy_inputs.vectors_runs[0], toy_inputs.vectors_runs[0], load_diffs(toy_inputs.vectors_runs[0]), toy_inputs.papers,
+                                           50, np.random.default_rng(int(toy_inputs.settings["bootstrap_seed"])), float(toy_inputs.settings["ci_level"]))
+    assert result.tables[entry_file("E7")].to_csv(index=False) == pd.DataFrame(direct).to_csv(index=False)
     # no differences file: the recall part alone, with the same null draws as when both parts ran
     toy_inputs.vectors_runs = [str(vectors_run(tmp_path / "nodiffs", ["p_near"], ["known"], [1]))]
     alone = direction_cosines.e7(toy_inputs)

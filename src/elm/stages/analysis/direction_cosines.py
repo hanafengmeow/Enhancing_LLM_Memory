@@ -36,7 +36,6 @@ from ...common.runs import resolve_run, run_ref
 from ..label.results import GROUPS
 from ..vectors.results import REAL, diffs_source, load_diffs, load_vectors
 from .inputs import EntryResult, Inputs, SkipEntry
-from .recall_states.labels import PROBED
 from .recall_states.measure import READ_AT, load_states
 from .recall_states.names import TRUE
 from .recall_states.probe import shuffled_labels
@@ -153,7 +152,9 @@ def e7(inp: Inputs) -> EntryResult:
     if not inp.vectors_runs:
         raise SkipEntry("no vectors run named (vectors_runs)")
     n_draws, level = int(inp.settings["n_bootstrap"]), float(inp.settings["ci_level"])
-    rng_bins, rng_recall = np.random.default_rng(int(inp.settings["bootstrap_seed"])).spawn(2)   # one stream per part: part 2's draws do not depend on part 1 running
+    seed = int(inp.settings["bootstrap_seed"])
+    rng_bins = np.random.default_rng(seed)             # the stream the finished run 2026-11-05 drew its bins null from (unchanged)
+    rng_recall = np.random.default_rng([seed, 1])      # part 2's own stream: its draws do not depend on part 1 running
     bins, recall, checks = [], [], {"bins": {}, "recall": {}}
     for ref in inp.vectors_runs:
         data = load_diffs(ref)
