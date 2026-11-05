@@ -216,21 +216,19 @@ def plot_bin_cosines(table: pd.DataFrame, path: str | Path) -> bool:
 
 def plot_recall_cosines(table: pd.DataFrame, path: str | Path, vector: str = "mean") -> bool:
     """One PNG from e7_recall.csv: one panel per read position, the cosine of the true-minus-invented direction with the
-    ``vector`` by layer, one line per subset of names with its own shuffled-label null (a band for every name, dotted
-    lines for the names at position 2+). False when the table has no row of that vector."""
+    ``vector`` by layer, one line per subset of names present (E7 leaves out a subset with one kind of names only) with its
+    own shuffled-label null (a band for every name, dotted lines for the names at position 2+). False when the table has
+    no row of that vector."""
     rows = table[table["vector"] == vector]
     if rows.empty:
         return False
-    missing = [f"{p}/{s}" for p in READ_AT for s in SUBSET_STYLE if not ((rows["read_at"] == p) & (rows["subset"] == s)).any()]
-    if missing:
-        raise ValueError(f"{entry_file('E7', RECALL)} lacks the rows {missing} of vector {vector!r}: the figure draws every read position and subset")
-    positions = list(READ_AT)
+    positions = [p for p in READ_AT if p in set(rows["read_at"])]      # a subset with one kind of names only is not in the table (E7 skips it)
     legend_height = 2 * LEGEND_HEIGHT
     fig = plots.figure(SHOWN_WIDTH, 2.9 + legend_height)
     axes = fig.subplots(1, len(positions), sharey=True, squeeze=False)[0]
     for ax, pos in zip(axes, positions):
         part = rows[rows["read_at"] == pos]
-        for subset in SUBSET_STYLE:
+        for subset in [sub for sub in SUBSET_STYLE if sub in set(part["subset"])]:
             r = part[part["subset"] == subset].sort_values("layer")
             colour, marker, label = SUBSET_STYLE[subset]
             if subset == ALL:

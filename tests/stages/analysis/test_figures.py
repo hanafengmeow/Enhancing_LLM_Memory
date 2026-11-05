@@ -69,13 +69,21 @@ def _e7_tables(layers=range(4)):
     table cosine 0.1 L (+0.05 at position 2+, +0.2 at the last token), 2 true and 3 invented names."""
     bins = [{"vectors_run": "v", "diffs_run": "v", "subset_kind": k, "subset": sub, "n": 3, "n_papers": 8, "layer": L,
              "cosine_leave_out": round(0.5 + 0.1 * L + 0.01 * i, 4), "cosine_all": 0.9, "null_mean": round(0.6 + 0.001 * L + 0.01 * i, 4),
-             "null_low": round(0.4 + 0.001 * L + 0.01 * i, 4), "null_high": round(0.8 + 0.001 * L + 0.01 * i, 4), "n_null": 10}
+             "null_low": toy_null_low(i, L), "null_high": round(0.8 + 0.001 * L + 0.01 * i, 4), "n_null": 10}
             for i, (k, sub) in enumerate(SUBSETS) for L in layers]
     recall = [{"recall_states_run": "r", "vectors_run": "v", "vector": v, "subset": sub, "read_at": pos, "layer": L, "n_true": 2, "n_made_up": 3,
-               "cosine": round(0.1 * L + (0.05 if sub == "pos2plus" else 0) + (0.2 if pos == "last" else 0), 4), "null_mean": 0.0,
-               "null_low": -0.2 - 0.01 * L, "null_high": 0.2 + 0.01 * L, "n_null": 10, "direction_norm": 1.0, "natural_norm": 1.0}
+               "cosine": round(0.1 * L + (0.05 if sub == "pos2plus" else 0) + (0.2 if pos == "last" else 0) + (0.3 if v == "pca" else 0), 4),
+               "null_mean": 0.0, "null_low": -0.2 - 0.01 * L, "null_high": 0.2 + 0.01 * L, "n_null": 10, "direction_norm": 1.0, "natural_norm": 1.0}
               for v in ("mean", "pca") for sub in ("all", "pos2plus") for pos in ("before", "first", "last") for L in layers]
     return pd.DataFrame(bins), pd.DataFrame(recall)
+
+
+def toy_null_low(i: int, L: int) -> float:
+    """The toy null's 2.5% quantile: 0.4 + 0.001 L + 0.01 i, except the last subset at odd layers, whose cosine lies 0.002
+    below it (so a caption's "bars below their own null" count and gap are tested)."""
+    if i == 3 and L % 2 == 1:
+        return round(0.5 + 0.1 * L + 0.01 * i + 0.002, 4)
+    return round(0.4 + 0.001 * L + 0.01 * i, 4)
 
 
 def _lines(ax) -> dict:
@@ -97,8 +105,12 @@ def test_an_e7_run_gets_its_two_cosine_figures(tmp_dir):
     readme = (run / "figures" / "README.md").read_text(encoding="utf-8")
     assert all(f"- `{f}`" in readme for f in files) and "8 build papers" in readme and "2 true and 3 invented names" in readme
     assert "contrastive activation addition" in readme and "recall-states run" in readme
-    assert "Reading: at those layers every subset's cosine with the rest is 0.800-0.830, and 0 of the 4" in readme   # both zoom layers map to layer 3 of the toy
-    assert "Reading: with the mean vector the cosine stays between 0.00 and 0.55" in readme
+    # both zoom layers map to layer 3 of the toy; there the last subset lies 0.002 below its own null; the recall reading counts the
+    # mean vector's cells outside their null (the pca rows, 0.3 higher, would give other numbers)
+    assert "Reading: at those layers every subset's cosine with the rest is 0.800-0.830, and 1 of the 4 (subset, layer) bars lie below their own null's 2.5% quantile, by at most 0.002." in readme
+    m = recall[recall["vector"] == "mean"]
+    outside = int(((m["cosine"] > m["null_high"]) | (m["cosine"] < m["null_low"])).sum())
+    assert 0 < outside < len(m) and f"Reading: with the mean vector the cosine stays between 0.00 and 0.55 over every layer, read position and subset, outside its own shuffled null in {outside} of {len(m)} cells." in readme
     only = tmp_dir / "bins_only"
     only.mkdir()
     bins.to_csv(only / entry_file("E7"), index=False)
@@ -124,7 +136,7 @@ def test_the_bins_figure_draws_every_subset_and_its_own_null(tmp_dir, monkeypatc
         assert ax.get_title() == f"layer {L}: each subset against its own null"
         assert [round(float(b.get_height()), 4) for b in ax.patches] == [expect(sub, L) for _, sub in SUBSETS]
         segments = [[round(float(y), 4) for y in l.get_ydata()] for l in ax.get_lines() if len(l.get_ydata()) == 2 and l.get_xdata()[0] == l.get_xdata()[1]]
-        assert segments == [[round(0.4 + 0.001 * L + 0.01 * i, 4), round(0.8 + 0.001 * L + 0.01 * i, 4)] for i in range(4)]
+        assert segments == [[toy_null_low(i, L), round(0.8 + 0.001 * L + 0.01 * i, 4)] for i in range(4)]
         ticks = [round(float(l.get_ydata()[0]), 4) for l in ax.get_lines() if len(l.get_ydata()) == 2 and l.get_xdata()[0] != l.get_xdata()[1]]
         assert ticks == [round(0.6 + 0.001 * L + 0.01 * i, 4) for i in range(4)]
         assert {l.get_color() for l in ax.get_lines()} == {figures.plots.CONTROL_GREY} and ax.get_ylim() == figures.ZOOM_YLIM
@@ -149,8 +161,8 @@ def test_the_recall_figure_draws_each_subset_against_its_own_null(tmp_dir, monke
         band = ax.collections[0].get_paths()[0].vertices[:, 1]
         assert {round(float(v), 4) for v in band} >= {-0.2, -0.23, 0.2, 0.23}            # every name's own null_low and null_high
         assert all("pca" not in l for l in lines)
-    with pytest.raises(ValueError, match="lacks the rows"):
-        figures.plot_recall_cosines(recall[recall["subset"] == "all"], tmp_dir / "z.png")
+    assert figures.plot_recall_cosines(recall[recall["subset"] == "all"], tmp_dir / "z.png")      # a subset E7 left out: drawn without it
+    assert set(_lines(drawn[-1].axes[0])) == {"every true and invented name"}
 
 
 def test_the_e7_figures_are_readable_where_they_are_shown(tmp_dir, monkeypatch):
