@@ -11,7 +11,7 @@ import pytest
 from elm.common.config import ConfigError
 from elm.common.runs import UpstreamError, read_run_card
 from elm.stages.analysis import pipeline
-from elm.stages.analysis.results import EXAMPLES_FILE, FILTER_ENTRIES, RECALL, VECTORS_ENTRIES, entry_file, load_entry
+from elm.stages.analysis.results import E7_FIGURES, EXAMPLES_FILE, FILTER_ENTRIES, RECALL, VECTORS_ENTRIES, entry_file, load_entry
 from elm.stages.filter.results import MC_FILE, OPEN_FILE
 
 from .conftest import open_row, toy_files, toy_papers, write_run
@@ -49,6 +49,7 @@ def test_every_entry_is_written(tmp_dir):
     assert all(len(v["sha256"]) == 64 for v in card["inputs"].values())
     assert len(card["upstream_runs"]) == 4 and card["checks"]["open_answers"]["n_rescore_mismatch"] == 0
     assert (out / entry_file("E7", RECALL)).exists() and card["settings"]["recall_states_run"].endswith("recall")
+    assert all((out / "figures" / f).exists() for f in E7_FIGURES.values())      # drawn by write_run from the written tables
     examples = (out / EXAMPLES_FILE).read_text()
     assert "## B3" in examples and "J. Smith (true: A. Smith)" in examples and "Title of p_near" in examples
     assert "## C1" not in examples                           # the C entries show no examples

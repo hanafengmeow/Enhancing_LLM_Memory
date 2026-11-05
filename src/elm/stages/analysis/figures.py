@@ -13,11 +13,12 @@ run with another entry, or none, gets no figure ([]). figures/README.md records 
 (common/plots.stamp). Written by report.write_steer_partial_run after the tables.
 
 An E7 run (e7.csv, e7_recall.csv; results.E7_FIGURES): (1) the cosine of every citation bin's mean difference with the
-other build papers' mean by layer, the bins on a sequential scale (light = few citations), and the same for the groups,
-each panel with the random-subset null (the lowest 2.5% to the highest 97.5% quantile over its subsets) as a grey band;
-(2) the cosine of the true-minus-invented direction with the CAA mean vector by layer, one panel per read position, for
-every probed name and for the names at list position 2+, with the shuffled-label null of each as a band and dotted lines.
-Written by report.write_run after the tables."""
+other build papers' mean by layer, the bins on a sequential scale (light = few citations), and the same for the groups
+(upper row, no null: the nulls differ by subset size), then at ZOOM_LAYERS one bar per subset with its own null's interval
+and mean over it, y 0.9-1 (lower row: the gaps between a bin and its null are a few thousandths, invisible on the full
+axis; review of 2026-11-05); (2) the cosine of the true-minus-invented direction with the CAA mean vector by layer, one
+panel per read position, for every probed name and for the names at list position 2+, each with its own shuffled-label
+null (a band, dotted lines). Written by report.write_run after the tables."""
 
 from __future__ import annotations
 
@@ -31,6 +32,9 @@ from ...common import plots
 from ..evaluate.results import CONTROLS
 from ..steer.results import CONTROL_KINDS, PLUS
 from ..vectors.results import REAL
+from ..label.results import GROUPS
+from .recall_states.measure import READ_AT
+from .recall_states.tables import ALL, POS2PLUS
 from .results import E7_FIGURES, LAYER_CURVES, RECALL, SETTINGS, entry_file, layer_curves_name, load_entry
 
 # One colour (ColorBrewer Dark2, common/plots.PALETTES) and marker per aggregation, the same in every figure; an
@@ -46,13 +50,16 @@ AGG_OFFSET = 0.13               # the aggregations of a layer are drawn this far
 PANEL_COLUMNS = 3
 PANEL_WIDTH, PANEL_HEIGHT = SHOWN_WIDTH / PANEL_COLUMNS, 1.95
 LEGEND_HEIGHT = 0.35             # inches under the panels for the legend
-# E7: the groups' colours and markers (qualitative), the bins on the sequential scale (its lightest class left out: a fill only)
-GROUP_STYLE = dict(zip(("known", "notsure", "recalled"), zip(plots.PALETTES["qualitative"], ("o", "s", "D"))))
-SUBSET_STYLE = {"all": (plots.PALETTES["qualitative"][0], "o", "every true and invented name"),
-                "pos2plus": (plots.PALETTES["qualitative"][1], "s", "names at list position 2 or later")}
-READ_AT_TITLES = {"before": "token before the name", "first": "name's first token", "last": "name's last token"}
+# E7: the groups' colours and markers (qualitative, label/results.GROUPS order), the bins on the sequential scale (its two
+# lightest classes left out: a fill only, and the lightest line is invisible on white), the subsets of the recall table.
+GROUP_STYLE = dict(zip(GROUPS, zip(plots.PALETTES["qualitative"], ("o", "s", "^", "D"))))
+SUBSET_STYLE = {ALL: (plots.PALETTES["qualitative"][0], "o", "every true and invented name"),
+                POS2PLUS: (plots.PALETTES["qualitative"][1], "s", "names at list position 2 or later")}
+READ_AT_TITLES = dict(zip(READ_AT, ("token before the name", "name's first token", "name's last token")))
 MARK_EVERY = 4
-
+ZOOM_LAYERS = (24, 48)           # the bins figure's lower row: each subset against its own null at these layers (the nearest present)
+ZOOM_YLIM = (0.9, 1.0)
+CAA = "CAA (contrastive activation addition)"
 
 def _rows(settings: pd.DataFrame, group: str, metric: str) -> pd.DataFrame:
     """The real +v vectors and the ``:controls`` conditions of one group and metric, with a strength."""
@@ -123,89 +130,113 @@ def plot_layer_curves(settings: pd.DataFrame, metric: str, group: str, path: str
 
 
 def _bin_colours(bins: list[str]) -> list:
-    """One colour per bin on the sequential scale, light = few citations, the lightest class skipped (a fill only)."""
+    """One colour per bin on the sequential scale, light = few citations, its light end left out (invisible on white)."""
     from matplotlib.colors import LinearSegmentedColormap
 
     cmap = LinearSegmentedColormap.from_list("bins", plots.PALETTES["sequential"][1:])
-    return [cmap(t) for t in np.linspace(0, 1, max(len(bins), 2))]
-
-
-def _null_band(ax, rows: pd.DataFrame, label: str) -> None:
-    """The null's envelope over the panel's subsets: the lowest 2.5% to the highest 97.5% quantile per layer."""
-    band = rows.groupby("layer")[["null_low", "null_high"]].agg({"null_low": "min", "null_high": "max"})
-    if band["null_low"].notna().any():
-        ax.fill_between(band.index, band["null_low"], band["null_high"], color=plots.CONTROL_BAND, alpha=0.9, lw=0, label=label or "_nolegend_")
+    return [cmap(t) for t in np.linspace(0.35, 1, max(len(bins), 2))]
 
 
 def _finish_cosine_axis(ax, title: str) -> None:
     ax.axhline(0, color="black", linewidth=0.8)
     ax.set_title(title, fontsize=FONT["title"])
-    ax.set_xlabel("layer", fontsize=FONT["label"])
     ax.tick_params(labelsize=FONT["tick"])
     ax.grid(axis="y", alpha=0.3)
     ax.spines[["top", "right"]].set_visible(False)
 
 
+def _nearest_layer(layers: list[int], target: int) -> int:
+    return min(layers, key=lambda L: (abs(L - target), L))
+
+
+def _own_null_bars(ax, rows: pd.DataFrame, layer: int, colours: dict) -> None:
+    """One bar per subset (its cosine with the rest) with its own null drawn over it: a black segment from the null's
+    2.5% to its 97.5% quantile and a tick at the null's mean."""
+    part = rows[rows["layer"] == layer]
+    names = list(dict.fromkeys(part["subset"]))
+    xs = np.arange(len(names))
+    values = [float(part.loc[part["subset"] == n, "cosine_leave_out"].iloc[0]) for n in names]
+    ax.bar(xs, values, color=[colours[n] for n in names], width=0.7, label="the subset's cosine with the rest")
+    for x, n in zip(xs, names):
+        r = part[part["subset"] == n].iloc[0]
+        ax.plot([x, x], [r["null_low"], r["null_high"]], color="black", linewidth=1.6, label="its own null, 2.5-97.5%" if x == 0 else "_nolegend_")
+        ax.plot([x - 0.2, x + 0.2], [r["null_mean"]] * 2, color="black", linewidth=1.0, label="null mean" if x == 0 else "_nolegend_")
+    ax.set_xticks(xs, names, fontsize=FONT["tick"], rotation=90)
+    ax.set_ylim(*ZOOM_YLIM)
+    ax.set_title(f"layer {layer}: each subset against its own null", fontsize=FONT["title"])
+    ax.tick_params(axis="y", labelsize=FONT["tick"])
+    ax.grid(axis="y", alpha=0.3)
+    ax.spines[["top", "right"]].set_visible(False)
+
+
 def plot_bin_cosines(table: pd.DataFrame, path: str | Path) -> bool:
-    """One PNG from e7.csv: left the citation bins, right the groups, each line a subset's cosine_leave_out by layer, the
-    grey band the random-subset null over the panel's subsets. False when the table holds no bin and no group."""
+    """One PNG from e7.csv. Upper row: every layer, left the citation bins (sequential colours), right the groups, each
+    line a subset's cosine with the other papers' mean (no null there: the nulls differ by subset size). Lower row: at
+    ZOOM_LAYERS (the nearest layers present) one bar per subset with its own null's 2.5-97.5% interval and mean over it,
+    y from 0.9 to 1 (the gaps are a few thousandths). False when the table holds no bin and no group."""
     bins = table[table["subset_kind"] == "bin"]
     groups = table[table["subset_kind"] == "group"]
     if bins.empty and groups.empty:
         return False
-    legend_height = 3.5 * LEGEND_HEIGHT                                  # up to 17 entries in 6 columns: 3 rows and a title
-    fig = plots.figure(SHOWN_WIDTH, 3.4 + legend_height)
-    axes = fig.subplots(1, 2, sharey=True)
     names = list(dict.fromkeys(bins["subset"]))                      # the table's order: base.yaml's bin order
-    for name, colour in zip(names, _bin_colours(names)):
+    colours = {**dict(zip(names, _bin_colours(names))), **{g: GROUP_STYLE[g][0] for g in dict.fromkeys(groups["subset"])}}
+    legend_height = 3 * LEGEND_HEIGHT
+    fig = plots.figure(SHOWN_WIDTH, 6.4 + legend_height)
+    axes = fig.subplots(2, 2, sharey="row")
+    for name in names:
         r = bins[bins["subset"] == name].sort_values("layer")
-        axes[0].plot(r["layer"], r["cosine_leave_out"], color=colour, linewidth=1.3, label=name)
-    _null_band(axes[0], bins, "random subsets of the subset's size (2.5-97.5%)")
-    _finish_cosine_axis(axes[0], "citation bins")
+        axes[0][0].plot(r["layer"], r["cosine_leave_out"], color=colours[name], linewidth=1.3, label=name)
+    _finish_cosine_axis(axes[0][0], "citation bins, every layer")
     for name in dict.fromkeys(groups["subset"]):
         r = groups[groups["subset"] == name].sort_values("layer")
-        colour, marker = GROUP_STYLE.get(name, (None, "o"))
-        axes[1].plot(r["layer"], r["cosine_leave_out"], color=colour, marker=marker, markevery=MARK_EVERY, markersize=4.5, linewidth=1.4, label=name)
-    _null_band(axes[1], groups, None)                                   # the same null, named once in the legend
-    _finish_cosine_axis(axes[1], "groups")
-    axes[0].set_ylabel("cosine with the other\nbuild papers' mean", fontsize=FONT["label"])
+        colour, marker = GROUP_STYLE[name]
+        axes[0][1].plot(r["layer"], r["cosine_leave_out"], color=colour, marker=marker, markevery=MARK_EVERY, markersize=4.5, linewidth=1.4, label=name)
+    _finish_cosine_axis(axes[0][1], "groups, every layer")
+    for ax in axes[0]:
+        ax.set_xlabel("layer", fontsize=FONT["label"])
+    axes[0][0].set_ylabel("cosine with the other\nbuild papers' mean", fontsize=FONT["label"])
+    layers = sorted(int(L) for L in table["layer"].unique())
+    for ax, target in zip(axes[1], ZOOM_LAYERS):
+        _own_null_bars(ax, table, _nearest_layer(layers, target), colours)
+    axes[1][0].set_ylabel("cosine with the other\nbuild papers' mean", fontsize=FONT["label"])
     handles, labels = [], []
-    for ax in axes:
+    for ax in (axes[0][0], axes[0][1], axes[1][0]):
         h, l = ax.get_legend_handles_labels()
         handles += h
         labels += l
     fig.legend(handles, labels, loc="lower center", ncol=6, fontsize=FONT["legend"], frameon=False, handlelength=1.5, columnspacing=0.8,
-               title="citation bins (light = few citations), groups, and the null", title_fontsize=FONT["legend"])
-    fig.tight_layout(rect=(0, legend_height / (3.4 + legend_height), 1, 1), w_pad=0.5)
+               title="citation bins (light = few citations), groups; lower row: the bars and their own nulls", title_fontsize=FONT["legend"])
+    fig.tight_layout(rect=(0, legend_height / (6.4 + legend_height), 1, 1), w_pad=0.5, h_pad=1.0)
     plots.save(fig, path)
     return True
 
 
 def plot_recall_cosines(table: pd.DataFrame, path: str | Path, vector: str = "mean") -> bool:
     """One PNG from e7_recall.csv: one panel per read position, the cosine of the true-minus-invented direction with the
-    ``vector`` by layer, one line per subset of names with its shuffled-label null (a band for the first subset, dotted
-    lines for the others). False when the table has no row of that vector."""
+    ``vector`` by layer, one line per subset of names with its own shuffled-label null (a band for every name, dotted
+    lines for the names at position 2+). False when the table has no row of that vector."""
     rows = table[table["vector"] == vector]
     if rows.empty:
         return False
-    positions = [p for p in READ_AT_TITLES if p in set(rows["read_at"])] or sorted(set(rows["read_at"]))
-    legend_height = 2 * LEGEND_HEIGHT                                    # 4 entries in 2 columns
+    positions = [p for p in READ_AT if p in set(rows["read_at"])]
+    legend_height = 2 * LEGEND_HEIGHT
     fig = plots.figure(SHOWN_WIDTH, 2.9 + legend_height)
     axes = fig.subplots(1, len(positions), sharey=True, squeeze=False)[0]
     for ax, pos in zip(axes, positions):
         part = rows[rows["read_at"] == pos]
-        for k, subset in enumerate(dict.fromkeys(part["subset"])):
+        for subset in [s for s in SUBSET_STYLE if s in set(part["subset"])]:
             r = part[part["subset"] == subset].sort_values("layer")
-            colour, marker, label = SUBSET_STYLE.get(subset, (None, "o", subset))
-            if k == 0:
+            colour, marker, label = SUBSET_STYLE[subset]
+            if subset == ALL:
                 ax.fill_between(r["layer"], r["null_low"], r["null_high"], color=plots.CONTROL_BAND, alpha=0.9, lw=0,
                                 label=f"shuffled labels (2.5-97.5%), {label}")
             else:
-                for q, lab in (("null_low", f"shuffled labels (2.5-97.5%), {label}"), ("null_high", None)):
+                for q, lab in (("null_low", f"shuffled labels (2.5-97.5%), {label}"), ("null_high", "_nolegend_")):
                     ax.plot(r["layer"], r[q], color=plots.CONTROL_GREY, linestyle=":", linewidth=1.0, label=lab)
             ax.plot(r["layer"], r["cosine"], color=colour, marker=marker, markevery=MARK_EVERY, markersize=4.5, linewidth=1.4, label=label)
-        _finish_cosine_axis(ax, READ_AT_TITLES.get(pos, pos))
-    axes[0].set_ylabel(f"cosine with the\nCAA {vector} vector", fontsize=FONT["label"])
+        _finish_cosine_axis(ax, READ_AT_TITLES[pos])
+        ax.set_xlabel("layer", fontsize=FONT["label"])
+    axes[0].set_ylabel(f"cosine with the CAA\n{vector} steering vector", fontsize=FONT["label"])   # CAA spelt out in figures/README.md
     handles, labels = axes[0].get_legend_handles_labels()
     order = [labels.index(l) for l in sorted(labels, key=lambda l: l.startswith("shuffled"))]   # the lines first, their nulls under them
     fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="lower center", ncol=2, fontsize=FONT["legend"], frameon=False,
@@ -239,12 +270,16 @@ def write_figures(run_dir: str | Path) -> list[str]:
     bins, recall = load_entry(run_dir, "E7"), load_entry(run_dir, "E7", RECALL)
     if bins is not None and plot_bin_cosines(bins, run_dir / plots.FIGURES_DIR / E7_FIGURES["bins"]):
         out.append(f"{plots.FIGURES_DIR}/{E7_FIGURES['bins']}")
-        what.append(f"`{E7_FIGURES['bins']}`: each citation bin's (left) and group's (right) mean difference against the other build "
-                    f"papers' mean, cosine by layer (`{entry_file('E7')}` cosine_leave_out), the grey band the random-subset null.")
+        what.append(f"`{E7_FIGURES['bins']}`: the mean {CAA} difference of each citation bin and each group of the {int(bins['n_papers'].max()):,} "
+                    f"build papers against the other papers' mean, cosine by layer (`{entry_file('E7')}` cosine_leave_out; upper row), and at "
+                    f"layers {', '.join(str(L) for L in ZOOM_LAYERS)} each subset's cosine next to its own random-subset null (lower row).")
     if recall is not None and plot_recall_cosines(recall, run_dir / plots.FIGURES_DIR / E7_FIGURES["recall"]):
         out.append(f"{plots.FIGURES_DIR}/{E7_FIGURES['recall']}")
-        what.append(f"`{E7_FIGURES['recall']}`: the true-minus-invented direction of the E6 states against the CAA mean vector, cosine by "
-                    f"layer and read position (`{entry_file('E7', RECALL)}`), the shuffled-label null as a band (every name) and dotted lines (position 2+).")
+        n = recall[recall["subset"] == ALL].iloc[0] if (recall["subset"] == ALL).any() else recall.iloc[0]
+        what.append(f"`{E7_FIGURES['recall']}`: mean hidden state before (at, after) a true name minus before an invented name in the model's own "
+                    f"answers (the recall-states run, {int(n['n_true']):,} true and {int(n['n_made_up']):,} invented names) against the {CAA} mean "
+                    f"vector, cosine by layer and read position (`{entry_file('E7', RECALL)}`), each subset's shuffled-label null as a band (every name) "
+                    f"or dotted lines (position 2+).")
     if out:
         plots.stamp(run_dir, out, " ".join(what))
     return out
