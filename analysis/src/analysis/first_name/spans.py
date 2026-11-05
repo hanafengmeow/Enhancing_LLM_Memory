@@ -44,6 +44,8 @@ def first_name_of(row: dict, tokenizer) -> tuple[dict | None, str]:
     names = answer_names(text, row["finish_reason"])
     if not names:
         return None, NO_NAME
+    if SEPARATOR not in text and (row["finish_reason"] != STOP or row["end_logp"] is None):
+        return None, CUT        # cut at the token limit before any ';': the segment may be unfinished (a long text the panel splits at commas)
     segment = text.split(SEPARATOR, 1)[0]
     if not is_the_first_names(segment, names):
         return None, PREAMBLE
@@ -54,8 +56,6 @@ def first_name_of(row: dict, tokenizer) -> tuple[dict | None, str]:
         k = tokens_to_separator(ids, tokenizer)
         return {"segment": segment.strip(), "logp": math.fsum(logp[:k]), "n_tokens": k, "tokens": tuple(ids[:k]),
                 "ended_by": "separator"}, OK
-    if row["finish_reason"] != STOP or row["end_logp"] is None:
-        return None, CUT        # no ';' and cut at the token limit: the segment may be unfinished (a long text the panel splits at commas)
     return {"segment": segment.strip(), "logp": math.fsum(logp) + row["end_logp"], "n_tokens": len(ids) + 1,
             "tokens": (*ids, None), "ended_by": "end"}, OK
 
