@@ -1,0 +1,188 @@
+{
+  "run_id": "2026-11-04_qwen3-32b_temperature-sweep",
+  "created": "2026-11-04T11:27:13",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "papers": "papers_9108.csv",
+    "greedy_file": "step1_open_results.jsonl",
+    "ks": [
+      1,
+      10,
+      20,
+      30,
+      40,
+      50,
+      60,
+      70,
+      80,
+      90,
+      100
+    ],
+    "n_orders": 20,
+    "seed": 1,
+    "n_boot": 2000,
+    "ci_level": 0.95,
+    "groups": {
+      "cold": [
+        "0-2",
+        "3-4",
+        "5-8",
+        "9-16",
+        "17-32"
+      ],
+      "mid": [
+        "33-64",
+        "65-128",
+        "129-256",
+        "257-512"
+      ],
+      "hot": [
+        "513-1024",
+        "1025-2048",
+        "2049-4096",
+        "4097+"
+      ]
+    },
+    "bins": [
+      "0-2",
+      "3-4",
+      "5-8",
+      "9-16",
+      "17-32",
+      "33-64",
+      "65-128",
+      "129-256",
+      "257-512",
+      "513-1024",
+      "1025-2048",
+      "2049-4096",
+      "4097+"
+    ],
+    "figure_ks": [
+      1,
+      10,
+      30,
+      50,
+      100
+    ],
+    "sample_runs": [
+      {
+        "sample_run": "sample/2026-10-29_qwen3-32b_t07-nocut-n100",
+        "temperature": 0.7,
+        "top_p": null,
+        "top_k": null,
+        "n_samples": 100
+      },
+      {
+        "sample_run": "sample/2026-10-28_qwen3-32b_t10-nocut",
+        "temperature": 1.0,
+        "top_p": null,
+        "top_k": null,
+        "n_samples": 50
+      },
+      {
+        "sample_run": "sample/2026-10-29_qwen3-32b_t13-nocut-n100",
+        "temperature": 1.3,
+        "top_p": null,
+        "top_k": null,
+        "n_samples": 100
+      },
+      {
+        "sample_run": "sample/2026-10-29_qwen3-32b_t16-nocut-n100",
+        "temperature": 1.6,
+        "top_p": null,
+        "top_k": null,
+        "n_samples": 100
+      }
+    ],
+    "order_rule": "pooled and best at k: averaged over n_orders orders of the paper's n answers (order 0 = sample order, the others random permutations seeded by seed and the paper id), each taking its first k",
+    "pool_rule": "pooled list of k answers: people = distinct people written (rule A over these k answers only, in the order taken); M = true authors named by at least one answer; U = true authors - M; H = people none of whose spellings in the k answers matched a true author; n_names = people",
+    "best_rule": "best of k answers, the maximum-M oracle: the most true authors (M), a tie to the fewest made-up names (H), then the earliest"
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/evaluate_temperature_sweep.yaml",
+    "sha256": "032d9ab87436bceb1d32dbf8b099db0edea0fcb32fa27e222018e9f4fc881e97"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    {
+      "file": "gen_select/data/inputs/step1_open_results.jsonl",
+      "sha256": "2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04"
+    },
+    {
+      "file": "gen_select/data/runs/sample/2026-10-29_qwen3-32b_t07-nocut-n100/samples.jsonl.gz",
+      "sha256": "9bd750e97f0cb9b48d5c8f1634080fc407ed396201105c1ce8ddaddbdba6fa7b"
+    },
+    {
+      "file": "gen_select/data/runs/sample/2026-10-28_qwen3-32b_t10-nocut/samples.jsonl.gz",
+      "sha256": "436cb7fe955c4d5827c7bff88a193c47c2df79511405fcd9228dc9e9d0b7e6ec"
+    },
+    {
+      "file": "gen_select/data/runs/sample/2026-10-29_qwen3-32b_t13-nocut-n100/samples.jsonl.gz",
+      "sha256": "9ec733fb8913585cc2a7935f0bd325f0a5d03478710af417b8243a5b01016457"
+    },
+    {
+      "file": "gen_select/data/runs/sample/2026-10-29_qwen3-32b_t16-nocut-n100/samples.jsonl.gz",
+      "sha256": "075dfdd40050390b5d4b35babf53c0edbe1a3fe8eb954fc931346c213761a4ae"
+    }
+  ],
+  "upstream_runs": [
+    "sample/2026-10-29_qwen3-32b_t07-nocut-n100",
+    "sample/2026-10-28_qwen3-32b_t10-nocut",
+    "sample/2026-10-29_qwen3-32b_t13-nocut-n100",
+    "sample/2026-10-29_qwen3-32b_t16-nocut-n100"
+  ],
+  "segments": [
+    {
+      "git_commit": "df278f503c13a75b446e6c4f32340574a39583e0",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-04T11:27:13"
+    },
+    {
+      "git_commit": "8f989001d46e59a8e66a0f4a6235524f0be4ad95",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-04T14:24:19"
+    },
+    {
+      "git_commit": "fbeac6f8a61dbb333666df6c586ee61144f83ccf",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-04T18:22:59"
+    }
+  ],
+  "git_commit": "fbeac6f8a61dbb333666df6c586ee61144f83ccf",
+  "code_warning": "uncommitted code changes when the run card was written",
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-04T18:22:59",
+  "code_changes_accepted": [
+    {
+      "from": "df278f503c13a75b446e6c4f32340574a39583e0",
+      "to": "8f989001d46e59a8e66a0f4a6235524f0be4ad95",
+      "files": [
+        "gen_select/src/gen_select/evaluate/scoring.py"
+      ],
+      "reason": "8f98900: a paired name mapped back to the panel name (the first attempt stopped at T=1.6 with a KeyError); not resumable, so every setting is scored again",
+      "date": "2026-11-04T14:24:19"
+    }
+  ],
+  "written": {
+    "evaluate": 755964,
+    "summary": 12699,
+    "contrasts": 12546,
+    "found": 663
+  }
+}
