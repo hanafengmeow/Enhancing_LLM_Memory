@@ -36,7 +36,7 @@ One question type per file in `questions/`, one line each in `questions/__init__
 
 | Input | What |
 |---|---|
-| the experiment file (`config/experiments/choose_<what>.yaml`) | every key required: `description`, `step` (choose), `model`, `tag`, `group_run` (`group/<run id>`), `question` (lists, names), `options` (all, or k for lists), `rule` (null with all), `papers` (a file of `data/inputs/`), `seed` (integer >= 0), `n_orders`, `batch_size`, `max_new_tokens` |
+| the experiment file (`config/experiments/choose_<what>.yaml`) | every key required: `description`, `step` (choose), `model`, `tag`, `group_run` (`group/<run id>`), `question` (lists, names), `options` (all, or k for lists), `rule` (null with all), `papers` (a file of `data/inputs/`), `paper_fraction` (null = every paper; f in (0, 1] = the same share f of every citation bin, `pipeline.bin_share`), `seed` (integer >= 0; also orders the papers of `bin_share`), `n_orders`, `batch_size`, `max_new_tokens` |
 | the Step 2 run | `group.results.iter_groups`; checked by `../common/group_run.py` (fetched from Hugging Face when not here; complete, the same model, `rule` among its rankings when named, its sample run made from `papers`) |
 | `papers` | each paper's title and year |
 

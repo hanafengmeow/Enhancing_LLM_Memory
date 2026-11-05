@@ -1,0 +1,21 @@
+# gen-select Step 3b, question lists, on the T=1.0 no-cut answers (sample run t10-nocut, the teammate's, 50 per paper), Step 2 on
+# each paper's 50 answers: ALL the paper's distinct author lists, numbered in a seeded random order, the model
+# chooses one by its number; asked in 3 rotations of that order; the greedy answer recorded as written, nothing parsed
+# (designdoc Step 3b; user, 2026-10-31). A small run on 5% of every citation bin, to see whether the model answers one
+# number (user, 2026-11-04: the names question on Delta answered hundreds); otherwise as choose_lists_t10_nocut_first50.yaml. Not submitted.
+description: Step 3b lists on the T=1.0 no-cut answers, all 50 per paper, every distinct list, seeded order, 3 orders; 5% of every citation bin
+step: choose
+model: qwen3-32b
+tag: t10-nocut-first50-lists-frac05
+group_run: group/2026-10-28_qwen3-32b_t10-nocut-first50
+question: lists
+options: all                   # every distinct list; an integer k would take the top k of `rule`
+rule: null                     # no ranking with `options: all`
+papers: papers_9108.csv
+paper_fraction: 0.05            # 5% of every citation bin, seeded by seed: 455 papers (40 of each bin of 800, 33, 16, 6), 1,365 questions
+seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<list id>"); the papers: sha256("42|paper|<paper id>")
+n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
+batch_size: 16                 # prompts up to 4,998 tokens (median 1,821; measured 2026-11-01, Qwen3-32B tokenizer); peak about
+                               # 61 GiB weights + 16 x 4,998 tokens x (0.25 MiB KV + about 0.15 MiB prefill activations) =
+                               # about 92 GiB (estimate): an H200 only; batches are cut after sorting by prompt length
+max_new_tokens: 16             # one number: at most 50 lists, "50" is 2 tokens; the rest is room for a word around it

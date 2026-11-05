@@ -33,7 +33,7 @@ def _exp(tmp_path, group_run, question="lists", **change):
     f = tmp_path / f"choose_{question}.yaml"
     f.write_text(json.dumps({"description": "d", "step": "choose", "model": "qwen3-32b", "tag": f"ch-{question}",
                              "group_run": group_run, "question": question, "options": "all", "rule": None,
-                             "papers": "papers_9108.csv", "seed": 42, "n_orders": 3, "batch_size": 2,
+                             "papers": "papers_9108.csv", "paper_fraction": None, "seed": 42, "n_orders": 3, "batch_size": 2,
                              "max_new_tokens": 4, **change}), encoding="utf-8")
     return f
 
@@ -156,7 +156,8 @@ def test_a_run_stopped_after_one_batch_resumes_and_answers_every_order_once(tmp_
 
 @pytest.mark.parametrize("change", [{"n_order": 3}, {"seeds": 42}, {"seed": -1}, {"seed": "42"}, {"seed": True},
                                     {"options": 4}, {"rule": "count_then_names"}, {"question": "people"},
-                                    {"n_orders": 0}])
+                                    {"n_orders": 0}, {"paper_fraction": 0}, {"paper_fraction": -0.1},
+                                    {"paper_fraction": 1.5}, {"paper_fraction": True}, {"paper_fraction": "0.05"}])
 def test_a_misspelt_key_or_a_setting_the_question_does_not_take_is_refused(tmp_path, change, tiny_model, tokenizer):
     exp = json.loads(_exp(tmp_path, "group/x", "names").read_text(encoding="utf-8"))
     for missing, spelt in (("n_orders", "n_order"), ("seed", "seeds")):
@@ -202,3 +203,38 @@ def test_a_row_that_is_not_the_steps_columns_is_never_written(tmp_path, make_gro
         pipeline.run_choose(_exp(tmp_path, group_run, tag="ch-schema"), model=tiny_model, tokenizer=tokenizer)
     run = next(runs_dir("choose").glob("*_ch-schema"))
     assert not (run / "choices.jsonl").exists() or not (run / "choices.jsonl").read_text(encoding="utf-8")
+
+
+def _bins(sizes):
+    return [{"paper_id": f"{b}-{i}", "citation_bin": b} for b, n in sizes.items() for i in range(n)]
+
+
+def test_bin_share_takes_the_same_share_of_every_bin_rounded_half_up_and_seeded():
+    papers = _bins({"0-2": 800, "2049-4096": 326, "4097+": 122, "small": 10})
+    keep = pipeline.bin_share(papers, 0.05, 42)
+    per_bin = {b: sum(pid.startswith(b + "-") for pid in keep) for b in ("0-2", "2049-4096", "4097+", "small")}
+    assert per_bin == {"0-2": 40, "2049-4096": 16, "4097+": 6, "small": 1}      # 0.5 of the 10 rounds up to 1
+    assert pipeline.bin_share(list(reversed(papers)), 0.05, 42) == keep        # the input order does not matter
+    assert pipeline.bin_share(papers, 0.05, 7) != keep                          # the seed does
+    assert pipeline.bin_share(papers, 1, 42) == {p["paper_id"] for p in papers}
+
+
+def test_bin_share_refuses_a_bin_left_with_no_paper():
+    with pytest.raises(ConfigError, match="bin small"):
+        pipeline.bin_share(_bins({"big": 800, "small": 10}), 0.04, 42)
+
+
+def test_paper_fraction_asks_only_the_papers_of_bin_share(tmp_path, make_group_run, monkeypatch, tiny_model, tokenizer):
+    group_run, ids = make_group_run("ch-frac", [ANSWERS[2], ANSWERS[2], ANSWERS[2]])
+    picked = {}
+
+    def share(papers, fraction, seed):
+        picked["args"] = (fraction, seed)
+        return {ids[1]}
+    monkeypatch.setattr(pipeline, "bin_share", share)
+    run = pipeline.run_choose(_exp(tmp_path, group_run, tag="ch-frac", paper_fraction=0.05), model=tiny_model,
+                              tokenizer=tokenizer)
+    rows = list(iter_choices(f"choose/{run.name}"))
+    s = read_run_card(run)["settings"]
+    assert picked["args"] == (0.05, 42) and {r["paper_id"] for r in rows} == {ids[1]} and len(rows) == 3
+    assert (s["paper_fraction"], s["n_papers"], s["n_papers_asked"]) == (0.05, 1, 1)

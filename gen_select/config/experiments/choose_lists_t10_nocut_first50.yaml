@@ -11,6 +11,7 @@ question: lists
 options: all                   # every distinct list; an integer k would take the top k of `rule`
 rule: null                     # no ranking with `options: all`
 papers: papers_9108.csv
+paper_fraction: null           # every paper (a number f: the same share f of every citation bin, choose.pipeline.bin_share)
 seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<list id>")
 n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
 batch_size: 16                 # prompts up to 4,998 tokens (median 1,821; measured 2026-11-01, Qwen3-32B tokenizer); peak about

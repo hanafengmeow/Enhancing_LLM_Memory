@@ -12,7 +12,8 @@ it, and the written answer is what Step 4 scores.
 ``run_choose`` reads the experiment file (every key required and checked), brings the Step 2 run's file here when it
 lives on Hugging Face only and checks it (common/group_run.py: complete, the same model, the rule among its rankings
 when one is named, its sample run made from the papers file named here), plans every question from the Step 2 run
-and the settings alone (a plan with no question is refused; the expected row count is the plan's length), opens the
+and the settings alone (``paper_fraction``: every paper, or the same share of every citation bin, ``bin_share``;
+a plan with no question is refused; the expected row count is the plan's length), opens the
 run folder ``data/runs/choose/<date>_<model>_<tag>/``, sorts the planned questions by prompt length (``by_length``)
 and asks them in batches of ``batch_size`` rows, resumable by batch (common/batches.py), each row checked against
 results.CHOICE_COLUMNS; then it completes the run (rows written equal the questions planned) and compresses the file.
@@ -20,6 +21,9 @@ results.CHOICE_COLUMNS; then it completes the run (rows written equal the questi
 
 from __future__ import annotations
 
+import hashlib
+import math
+from collections import defaultdict
 from pathlib import Path
 
 from shared_core.authorship.papers import load_papers
@@ -40,21 +44,41 @@ from .numbered import question_prompt, rotated, shifts, shuffled
 from .questions import QUESTIONS
 from .results import CHOICE_COLUMNS, CHOICES_FILE, STEP, run_readme
 
-KEYS = ("description", "step", "model", "tag", "group_run", "question", "options", "rule", "papers", "seed",
-        "n_orders", "batch_size", "max_new_tokens")
+KEYS = ("description", "step", "model", "tag", "group_run", "question", "options", "rule", "papers", "paper_fraction",
+        "seed", "n_orders", "batch_size", "max_new_tokens")
 
 
 def load_choose_experiment(name: str | Path) -> dict:
     """The settings of a choose experiment file: ``question`` one of questions.QUESTIONS, ``options`` and ``rule`` as
-    that question allows (its check_options), ``seed`` an integer >= 0, ``n_orders``, ``batch_size`` and
-    ``max_new_tokens`` integers >= 1."""
+    that question allows (its check_options), ``paper_fraction`` null (every paper) or a number above 0 and at most 1,
+    ``seed`` an integer >= 0, ``n_orders``, ``batch_size`` and ``max_new_tokens`` integers >= 1."""
     exp = load_experiment(name, STEP, KEYS, ("n_orders", "batch_size", "max_new_tokens"))
+    f = exp["paper_fraction"]
+    if f is not None and (isinstance(f, bool) or not isinstance(f, (int, float)) or not 0 < f <= 1):
+        raise ConfigError(f"{exp['file'].name}: paper_fraction must be null or above 0 and at most 1, got {f!r}")
     if isinstance(exp["seed"], bool) or not isinstance(exp["seed"], int) or exp["seed"] < 0:
         raise ConfigError(f"{exp['file'].name}: seed must be an integer of at least 0, got {exp['seed']!r}")
     if exp["question"] not in QUESTIONS:
         raise ConfigError(f"{exp['file'].name}: question must be one of {sorted(QUESTIONS)}, got {exp['question']!r}")
     QUESTIONS[exp["question"]].check_options(exp["options"], exp["rule"], exp["file"].name)
     return exp
+
+
+def bin_share(papers: list[dict], fraction: float, seed: int) -> set[str]:
+    """The same share of every citation bin (a small run, user 2026-11-04): per bin, fraction x its papers rounded half
+    up, those first when the bin's papers are sorted by sha256("<seed>|paper|<paper id>") (hashlib: the same papers in
+    every process and on resume; "paper" keeps this order apart from the options' order, numbered.shuffled). A bin left
+    with no paper is refused. Example: fraction 0.05 of bins of 800, 326 and 122 papers takes 40, 16 and 6."""
+    by_bin = defaultdict(list)
+    for p in papers:
+        by_bin[p["citation_bin"]].append(p["paper_id"])
+    out = set()
+    for b, ids in by_bin.items():
+        n = math.floor(fraction * len(ids) + 0.5)
+        if n < 1:
+            raise ConfigError(f"paper_fraction {fraction} takes no paper of bin {b} ({len(ids)} papers)")
+        out |= set(sorted(ids, key=lambda pid: hashlib.sha256(f"{seed}|paper|{pid}".encode()).hexdigest())[:n])
+    return out
 
 
 def paper_options(exp: dict) -> list[tuple[str, list[dict]]]:
@@ -107,13 +131,18 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
     q = QUESTIONS[exp["question"]]
     papers_file = path("data").joinpath("inputs", exp["papers"])
     group_dir = check_group_run(exp["group_run"], exp["model"], exp["rule"], papers_file)
+    papers = {p["paper_id"]: p for p in load_papers(papers_file)}
     options = paper_options(exp)
+    if exp["paper_fraction"] is not None:
+        keep = bin_share(list(papers.values()), exp["paper_fraction"], exp["seed"])
+        options = [(pid, opts) for pid, opts in options if pid in keep]
     planned = planned_questions(exp, options)
     if not planned:                                       # an empty expectation would let any run pass as complete
         raise RunConfigError(f"{exp['group_run']}: no paper has the {q.MIN_ASKED}+ options the {q.NAME} question needs")
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
     settings = {"model": exp["model"], "group_run": exp["group_run"], "question": exp["question"],
-                "options": exp["options"], "rule": exp["rule"], "seed": exp["seed"], "n_orders": exp["n_orders"],
+                "options": exp["options"], "rule": exp["rule"], "paper_fraction": exp["paper_fraction"],
+                "seed": exp["seed"], "n_orders": exp["n_orders"],
                 "batch_size": exp["batch_size"], "max_new_tokens": exp["max_new_tokens"],
                 "prompt_file": file_entry(q.PROMPT_FILE)["file"], "prompt_sha256": sha256_file(q.PROMPT_FILE),
                 "papers_file": file_entry(papers_file)["file"], "papers_sha256": sha256_file(papers_file),
@@ -129,7 +158,6 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
                    file_entry(stored_path(group_dir / GROUPS_FILE))],
                    expected={STEP: len(planned)}, compressed=True, upstream_runs=[exp["group_run"]])
     model, tokenizer = model_for_run(run_dir, exp["model"], settings, model, tokenizer)
-    papers = {p["paper_id"]: p for p in load_papers(papers_file)}
     items = by_length(tokenizer, exp["question"], papers, planned)
     append_batches(run_dir / CHOICES_FILE, plan_batches(items, exp["batch_size"]), lambda it: (it[0], it[1]),
                    lambda b, batch: answered_rows(model, tokenizer, exp["max_new_tokens"], b, batch),

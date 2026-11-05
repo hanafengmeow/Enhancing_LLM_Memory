@@ -11,6 +11,7 @@ question: names
 options: all                   # every person of the paper (the names question takes no top k)
 rule: null
 papers: papers_9108.csv
+paper_fraction: null           # every paper (a number f: the same share f of every citation bin, choose.pipeline.bin_share)
 seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<person>")
 n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
 batch_size: 16                 # prompts up to 7,166 tokens (median 2,199; measured 2026-11-01, Qwen3-32B tokenizer); peak about

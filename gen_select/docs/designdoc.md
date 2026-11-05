@@ -138,6 +138,9 @@ maps to; once the data are recorded it can all be analysed later").
     on one line with single spaces (user, 2026-11-01);
     `options: all` only. The prompt asks for EVERY author's number, or "none". Asked whenever the paper has at least
     1 person; none: no question, no row.
+- Papers: `paper_fraction` null = every paper of the Step 2 run; a number f = the same share f of every citation bin
+  (pipeline.bin_share: per bin f x its papers rounded half up, those first by sha256("<seed>|paper|<paper id>"); a bin
+  left with none is refused), for a small run first (user, 2026-11-04).
 - Labels: numbers 1..n ("1: <text>", one per line), not letters: more than 26 options occur (up to 30 lists and 329
   people a paper in group/2026-10-28_qwen3-32b_t07-p08-k20-first30, counted 2026-10-31).
 - Base order: a seeded random permutation of each paper's options: the options sorted by sha256("<seed>|<paper
@@ -208,9 +211,16 @@ complete, S1.3, S1.6).
 | C-lists | choose (lists) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_lists_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-lists): every distinct list, seeded order (seed 42), 3 orders, batch 16, 16 new tokens | not submitted |
 | C-names | choose (names) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_names_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-names): every distinct person, seeded order (seed 42), 3 orders, batch 16, 2048 new tokens | not submitted |
 | C-lists-T1 | choose (lists) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_lists_t10_nocut_first50.yaml (tag t10-nocut-first50-lists): every distinct list (at most 50), seeded order (seed 42), 3 orders, batch 16, 16 new tokens; 27,269 questions, prompts median 1,821 and at most 4,998 tokens | not submitted |
-| C-names-T1 | choose (names) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_names_t10_nocut_first50.yaml (tag t10-nocut-first50-names): every distinct person (at most 734), seeded order (seed 42), 3 orders, batch 16, 4,800 new tokens; 27,302 questions, prompts median 2,199 and at most 7,166 tokens | not submitted |
+| C-names-T1 | choose (names) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_names_t10_nocut_first50.yaml (tag t10-nocut-first50-names): every distinct person (at most 734), seeded order (seed 42), 3 orders, batch 16, 4,800 new tokens; 27,302 questions, prompts median 2,199 and at most 7,166 tokens | Delta job 23392962 (2026-11-01): stopped at its 3-hour limit after 32 papers (96 answers, median 2,876 new tokens, numbers in ascending order), not resumed |
+| C-lists-T1-frac05 | choose (lists) | all 50 of M1 | 1.0 | none | 5% of every bin: 455 | config/experiments/choose_lists_t10_nocut_first50_frac05.yaml (tag t10-nocut-first50-lists-frac05): as C-lists-T1 on `paper_fraction` 0.05 (40 papers of each bin of about 800, 33, 16, 6); 1,365 questions | not submitted |
 
 ## Changes
+
+- 2026-11-04: Step 3b's setting `paper_fraction` (user, 2026-11-04: the same share of every citation bin, a small run, to
+  see whether it also answers many numbers): the names question on Delta (job 23392962, 32 papers) wrote a median 591 numbers
+  of 658 options, in ascending order, so the lists question is tried first on 5% of every bin (C-lists-T1-frac05,
+  455 papers, 1,365 questions; counted with the code). The four configs say `paper_fraction: null`: their runs are
+  unchanged (the Delta names run is not resumed).
 
 - 2026-11-02: Step 4's sampling statistics coded (user, 2026-11-02: the plan of 11-01 with (a), (b), (c), four
   figures, Minyan's T = 1.0 not marked apart): src/gen_select/evaluate/, evaluate_temperature_sweep.yaml.
