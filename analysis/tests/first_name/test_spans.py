@@ -1,6 +1,6 @@
 """spans.py: the first name of a sampled answer is its text up to the first ';' with the ';' token's log p included; an
 answer without ';' that stopped adds its end token; no name (a cut single name included) or a preamble gives no first
-name with the reason; a 'Surname, Given' first name is one segment; missing log p and text and tokens that disagree are refused."""
+name with the reason; a comma name the panel reorders ('Iqbal, S.') is one name, while a comma list, a two-name 'Surname, Given' and a preamble are not; missing log p and text and tokens that disagree are refused."""
 
 import pytest
 
@@ -38,12 +38,17 @@ def test_a_text_without_separator_cut_at_the_limit_is_no_first_name(fake_tokeniz
     assert spans.first_name_of(_row(fake_tokenizer, text, finish="length", end_logp=None), fake_tokenizer) == (None, spans.CUT)
 
 
-def test_a_surname_comma_given_first_name_is_one_segment_the_panel_splits(fake_tokenizer):
-    first, reason = spans.first_name_of(_row(fake_tokenizer, "Falagas, M. E.; Ann Lee"), fake_tokenizer)
-    assert reason == spans.OK and first["segment"] == "Falagas, M. E." and first["n_tokens"] == 4   # "Falagas," " M." " E." + ";"
-    assert spans.is_the_first_names("Falagas, M. E.", ["Falagas", "M. E.", "Ann Lee"])
-    assert not spans.is_the_first_names("The authors are: Ann Lee", ["Ann Lee", "Bo Chen"])
-    assert not spans.is_the_first_names("I could not find it", [])
+def test_a_comma_name_the_panel_reorders_is_one_name(fake_tokenizer):
+    first, reason = spans.first_name_of(_row(fake_tokenizer, "Iqbal, S.; Ann Lee"), fake_tokenizer)
+    assert reason == spans.OK and first["segment"] == "Iqbal, S." and first["n_tokens"] == 3   # "Iqbal," " S." + ";"
+    assert spans.is_one_name("Iqbal, S.", ["S. Iqbal", "Ann Lee"])
+
+
+@pytest.mark.parametrize("text", ["Falagas, M. E.; Ann Lee",            # the panel splits it in two names
+                                  "A. Kumar, B. Lee, C. Chen",          # a comma list without ';': three names
+                                  "The authors are: Ann Lee; Bo Chen"]) # a preamble: words in no name
+def test_a_first_segment_that_is_not_exactly_one_name_gives_none(fake_tokenizer, text):
+    assert spans.first_name_of(_row(fake_tokenizer, text), fake_tokenizer) == (None, spans.NOT_ONE_NAME)
 
 
 def test_a_first_name_before_a_separator_counts_even_when_the_answer_was_cut_later(fake_tokenizer):
@@ -54,11 +59,6 @@ def test_a_first_name_before_a_separator_counts_even_when_the_answer_was_cut_lat
 def test_an_answer_naming_nobody_is_no_first_name(fake_tokenizer):
     row = _row(fake_tokenizer, "I could not find a paper with that title in standard academic databases.")
     assert spans.first_name_of(row, fake_tokenizer) == (None, spans.NO_NAME)
-
-
-def test_a_preamble_before_the_list_is_no_first_name(fake_tokenizer):
-    row = _row(fake_tokenizer, "The authors are: Larry K. Michaelsen; Charles P. Knight")
-    assert spans.first_name_of(row, fake_tokenizer) == (None, spans.PREAMBLE)
 
 
 def test_missing_or_short_log_p_is_refused(fake_tokenizer):

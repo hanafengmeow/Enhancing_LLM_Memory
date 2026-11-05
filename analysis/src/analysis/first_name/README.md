@@ -15,7 +15,7 @@ more often?
 
 | Part | Code | Reads | Writes |
 |---|---|---|---|
-| first names and their log p | `spans.py` (`first_name_of`: the text up to the first `;`, its tokens' log p summed, the `;` or end token included; no name or a preamble gives no first name) | the sample run, through `gen_select.sample.results.iter_paper_samples` inside `reading` | |
+| first names and their log p | `spans.py` (`first_name_of`: the text up to the first `;`, its tokens' log p summed, the `;` or end token included; no name, a segment that is not exactly one name, or a text cut before any `;` gives no first name) | the sample run, through `gen_select.sample.results.iter_paper_samples` inside `reading` | |
 | per paper | `pipeline.paper_row` (the distinct first names, each scored by the panel against the true authors: `fa1` = the true first author, `first_is_any_true` = any true author; the greedy first name's log p when it was sampled; log10 ratios) | the papers, labels and greedy answers of `analysis/data/inputs/` | `papers.csv` |
 | the chain question | `chain.py` (`later_names`, `chain_tables`: later true names = m minus first_is_any_true, capped; the shares' difference with a bootstrap interval) | the greedy answers and labels | `greedy_chain.csv`, `greedy_chain_bins.csv` |
 | summary | `pipeline.summary_rows` (per group, and per group and bin: how many greedy first names are wrong, how many of those have the true first author among the sampled first names, the distribution of the log10 ratio) | `papers.csv` rows | `summary.csv` |

@@ -119,7 +119,7 @@ def paper_row(paper: dict, label: dict, greedy_row: dict, samples: list[dict], t
     return {
         "paper_id": paper["paper_id"], "group": label["group"], "citation_bin": label["citation_bin"],
         "n_authors": len(paper["authors"]), "n_samples": len(samples), "n_first": sum(d["count"] for d in distinct),
-        "n_no_name": counts[spans.NO_NAME], "n_preamble": counts[spans.PREAMBLE], "n_cut": counts[spans.CUT],
+        "n_no_name": counts[spans.NO_NAME], "n_not_one_name": counts[spans.NOT_ONE_NAME], "n_cut": counts[spans.CUT],
         "n_distinct_first": len(distinct),
         "sampled_first_mass": math.fsum(math.exp(d["logp"]) for d in distinct),
         "max_logp_spread": max((d["spread"] for d in distinct), default=0.0),

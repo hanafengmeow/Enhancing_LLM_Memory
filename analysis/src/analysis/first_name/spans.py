@@ -15,24 +15,24 @@ import math
 from shared_core.authorship.metrics.panel import answer_names
 
 SEPARATOR = ";"
-RULE = ("the first name of a sampled answer = its text up to the first ';', when the panel reads that text as the answer's "
-        "first name(s) and nothing else ('Surname, Given' is one segment the panel splits in two: kept, scored as the panel "
-        "scores it); its log p = the sum of the log p of the tokens up to and including the ';' token (an answer without "
+RULE = ("the first name of a sampled answer = its text up to the first ';', when the panel reads that text as exactly one "
+        "name, the answer's first, spelt with the segment's letters ('Iqbal, S.' = 'S. Iqbal'); its log p = the sum of the log p of the tokens up to and including the ';' token (an answer without "
         "';', one name that stopped by itself: every token plus the end token); no first name when the answer names nobody "
-        "(a cut single name included), words of its first segment are in no name (a preamble), or it has no ';' and was cut at "
-        "the token limit (the segment may be unfinished)")
-NO_NAME, PREAMBLE, CUT, OK = "no_name", "preamble", "cut", "ok"
-REASONS = (NO_NAME, PREAMBLE, CUT)
+        "(a cut single name included), its first segment is not one name (a preamble, a comma list without ';', a sentence, "
+        "'Surname, Given' the panel splits in two), or it has no ';' and was cut at the token limit (the segment may be unfinished)")
+NO_NAME, NOT_ONE_NAME, CUT, OK = "no_name", "not_one_name", "cut", "ok"
+REASONS = (NO_NAME, NOT_ONE_NAME, CUT)
 STOP = "stop"
 DROPPED = str.maketrans("", "", " \t\n,")      # what the panel's splitting removes between a segment and its names
 
 
-def is_the_first_names(segment: str, names: list[str]) -> bool:
-    """True when the panel reads ``segment`` as the first name(s) of the answer whose names are ``names`` and nothing
-    else: its own names start ``names`` and, spaces and commas apart, spell the whole segment ("Falagas, M. E." gives
-    the panel's "Falagas" and "M. E."; "The authors are: A" gives "A" and leaves words over: a preamble)."""
+def is_one_name(segment: str, names: list[str]) -> bool:
+    """True when the panel reads ``segment`` as exactly one name, the answer's first (``names[0]``), spelt with the
+    segment's own letters: "Iqbal, S." is the panel's "S. Iqbal" (the same letters, reordered); "Falagas, M. E." gives two
+    names, "A, B, C" three, a refusal sentence none, and "The authors are: A" gives "A" with words left over (a preamble)."""
     own = answer_names(segment)
-    return bool(own) and names[:len(own)] == own and segment.translate(DROPPED) == "".join(own).translate(DROPPED)
+    return (len(own) == 1 and own[0] == names[0]
+            and sorted(segment.translate(DROPPED)) == sorted(own[0].translate(DROPPED)))
 
 
 def first_name_of(row: dict, tokenizer) -> tuple[dict | None, str]:
@@ -47,8 +47,8 @@ def first_name_of(row: dict, tokenizer) -> tuple[dict | None, str]:
     if SEPARATOR not in text and (row["finish_reason"] != STOP or row["end_logp"] is None):
         return None, CUT        # cut at the token limit before any ';': the segment may be unfinished (a long text the panel splits at commas)
     segment = text.split(SEPARATOR, 1)[0]
-    if not is_the_first_names(segment, names):
-        return None, PREAMBLE
+    if not is_one_name(segment, names):
+        return None, NOT_ONE_NAME
     ids, logp = row["token_ids"], row["token_logp"]
     if logp is None or len(logp) != len(ids):
         raise ValueError(f"{row['paper_id']} sample {row['sample_index']}: token_logp missing or not one per token")

@@ -34,10 +34,10 @@ PAPER_COLUMNS = {
     "citation_bin": "its citation bin",
     "n_authors": "its true authors",
     "n_samples": "the sampled answers read (gen-select Step 1)",
-    "n_first": "the sampled answers with a first name (spans.py: text up to the first ';'; 'Surname, Given' is one segment that "
-               "the panel splits in two and scores as two names)",
+    "n_first": "the sampled answers with a first name (spans.py: text up to the first ';', exactly one name as the panel reads it)",
     "n_no_name": "sampled answers naming nobody (a refusal, an empty answer, a single name cut at the token limit)",
-    "n_preamble": "sampled answers whose first segment holds words that are in none of its names (a preamble before the list)",
+    "n_not_one_name": "sampled answers whose first segment is not exactly one name as the panel reads it (a preamble before the "
+                      "list, a comma list without ';', a sentence, 'Surname, Given' that the panel splits in two)",
     "n_cut": "sampled answers without ';' cut at the token limit (the segment may be unfinished; at T=1.3 mostly long texts the panel splits at commas)",
     "n_distinct_first": "distinct first names among the n_first answers (exact text)",
     "sampled_first_mass": "the sum of the probabilities of the distinct first names (each written as the first name "
