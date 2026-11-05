@@ -69,8 +69,8 @@ def sibling_folder(name: str) -> str:
 def reading(folder: str):
     """Inside the block the core's data root is the sibling experiment folder ``folder`` (its data/runs/ is where run
     references resolve, so its results loaders read its runs); afterwards the variables are exactly as before. A
-    cluster job's $CORE_DATA_ROOT (<the clone>/<experiment>) is moved to <the clone>/<folder> likewise."""
-    sibling_folder(folder)
+    cluster job's $CORE_DATA_ROOT (<the clone>/<experiment>) is moved to <the clone>/<folder> likewise. ``folder`` is
+    checked where the experiment file is read (``sibling_folder``)."""
     before = {k: os.environ.get(k) for k in (EXPERIMENT_ENV, DATA_ROOT_ENV)}
     try:
         use_experiment(folder)

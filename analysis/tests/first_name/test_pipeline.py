@@ -111,6 +111,42 @@ def test_a_first_name_written_by_two_token_sequences_sums_their_probabilities(pa
     assert row["max_logp_spread"] == 0.0
 
 
+def test_true_first_means_the_first_author_not_any_true_author(papers, fake_tokenizer):
+    """A sampled first name that is a true author but not the first one counts for any_true only (the decision rests on
+    the first author: 294 vs 676 known papers on the real data)."""
+    second = papers[0]["authors"][1]
+    rows = [{"paper_id": "p", "sample_index": 0, "text": f"{second}; Ann Lee", "finish_reason": "stop",
+             "token_ids": fake_tokenizer.encode(f"{second}; Ann Lee"), "token_logp": [-1.0] * len(fake_tokenizer.encode(f"{second}; Ann Lee")), "end_logp": -0.1}]
+    greedy = {"paper_id": "p", "generated_text": "Cumhur; Cem", "finish_reason": "stop", "names": ["Cumhur", "Cem"],
+              "m": 0, "n_names": 2, "fa1": 0, "first_is_any_true": 0}
+    row = pipeline.paper_row(papers[0], {"group": "known", "citation_bin": "0-2"}, greedy, rows, fake_tokenizer)
+    assert (row["true_first_sampled"], row["n_true_first_spellings"], row["logp_true_first"]) == (0, 0, None)
+    assert row["any_true_sampled"] == 1 and row["logp_any_true"] is not None
+    assert row["log10_ratio_true_first"] is None and row["greedy_sampled"] == 0 and row["log10_ratio_any_true"] is None
+
+
+def test_summary_shares_are_over_the_wrong_first_papers_and_thresholds_are_inclusive():
+    """Worked example: 5 papers, one greedy first name true, one greedy answer without names, three wrong; of the three,
+    the true first author was sampled for two, with log10 ratios exactly -1 (a tenth) and log10(0.5) (a half), and the
+    third's greedy first name was never sampled."""
+    def paper(**kw):
+        base = {"greedy_first": "X", "greedy_first_true_any": 0, "greedy_sampled": 1, "true_first_sampled": 0,
+                "any_true_sampled": 0, "log10_ratio_true_first": None}
+        return {**base, **kw}
+    rows = [paper(greedy_first_true_any=1), paper(greedy_first=None, greedy_first_true_any=None),
+            paper(true_first_sampled=1, any_true_sampled=1, log10_ratio_true_first=-1.0),
+            paper(true_first_sampled=1, any_true_sampled=1, log10_ratio_true_first=math.log10(0.5)),
+            paper(greedy_sampled=0, any_true_sampled=1)]
+    s = pipeline.summary_row("known", "all", rows)
+    assert (s["papers"], s["greedy_first_true_any"], s["greedy_first_wrong"], s["greedy_no_name"]) == (5, 1, 3, 1)
+    assert s["greedy_not_sampled"] == 1 and s["true_first_sampled"] == 2 and s["any_true_sampled"] == 3
+    assert s["share_true_first_sampled"] == pytest.approx(2 / 3) and s["share_any_true_sampled"] == pytest.approx(1.0)
+    assert s["n_ratio"] == 2 and s["ratio_q50"] == pytest.approx((-1.0 + math.log10(0.5)) / 2)
+    assert s["share_ratio_ge_tenth"] == 1.0          # -1.0 is a tenth exactly: counted
+    assert s["share_ratio_ge_half"] == 0.5           # log10(0.5) is a half exactly: counted
+    assert s["share_ratio_ge_hundredth"] == 1.0
+
+
 def test_logsumexp():
     assert pipeline.logsumexp([]) is None
     assert pipeline.logsumexp([math.log(0.2), math.log(0.3)]) == pytest.approx(math.log(0.5))

@@ -1,6 +1,6 @@
 """spans.py: the first name of a sampled answer is its text up to the first ';' with the ';' token's log p included; an
 answer without ';' that stopped adds its end token; no name (a cut single name included) or a preamble gives no first
-name with the reason; missing log p, a single name without its end token, and text and tokens that disagree are refused."""
+name with the reason; a 'Surname, Given' first name is one segment; missing log p and text and tokens that disagree are refused."""
 
 import pytest
 
@@ -31,9 +31,12 @@ def test_a_single_name_cut_at_the_token_limit_is_no_name(fake_tokenizer):
     assert spans.first_name_of(_row(fake_tokenizer, "J. Hollifi", finish="length", end_logp=None), fake_tokenizer) == (None, spans.NO_NAME)
 
 
-def test_a_single_name_without_an_end_token_is_refused(fake_tokenizer):
-    with pytest.raises(ValueError):
-        spans.first_name_of(_row(fake_tokenizer, "J. Hollifield", end_logp=None), fake_tokenizer)
+def test_a_surname_comma_given_first_name_is_one_segment_the_panel_splits(fake_tokenizer):
+    first, reason = spans.first_name_of(_row(fake_tokenizer, "Falagas, M. E.; Ann Lee"), fake_tokenizer)
+    assert reason == spans.OK and first["segment"] == "Falagas, M. E." and first["n_tokens"] == 4   # "Falagas," " M." " E." + ";"
+    assert spans.is_the_first_names("Falagas, M. E.", ["Falagas", "M. E.", "Ann Lee"])
+    assert not spans.is_the_first_names("The authors are: Ann Lee", ["Ann Lee", "Bo Chen"])
+    assert not spans.is_the_first_names("I could not find it", [])
 
 
 def test_a_first_name_before_a_separator_counts_even_when_the_answer_was_cut_later(fake_tokenizer):

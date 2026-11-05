@@ -15,27 +15,35 @@ import math
 from shared_core.authorship.metrics.panel import answer_names
 
 SEPARATOR = ";"
-RULE = ("the first name of a sampled answer = its text up to the first ';', when that text is exactly the panel's first "
-        "name; its log p = the sum of the log p of the tokens up to and including the ';' token (an answer without ';' "
-        "that stopped by itself: every token plus the end token); no first name when the answer names nobody (a cut single "
-        "name included) or its first segment is not the panel's first name (a preamble)")
+RULE = ("the first name of a sampled answer = its text up to the first ';', when the panel reads that text as the answer's "
+        "first name(s) and nothing else ('Surname, Given' is one segment the panel splits in two: kept, scored as the panel "
+        "scores it); its log p = the sum of the log p of the tokens up to and including the ';' token (an answer without "
+        "';', one name that stopped by itself: every token plus the end token); no first name when the answer names nobody "
+        "(a cut single name included) or words of its first segment are in no name (a preamble)")
 NO_NAME, PREAMBLE, OK = "no_name", "preamble", "ok"
 REASONS = (NO_NAME, PREAMBLE)
-STOP = "stop"
+DROPPED = str.maketrans("", "", " \t\n,")      # what the panel's splitting removes between a segment and its names
+
+
+def is_the_first_names(segment: str, names: list[str]) -> bool:
+    """True when the panel reads ``segment`` as the first name(s) of the answer whose names are ``names`` and nothing
+    else: its own names start ``names`` and, spaces and commas apart, spell the whole segment ("Falagas, M. E." gives
+    the panel's "Falagas" and "M. E."; "The authors are: A" gives "A" and leaves words over: a preamble)."""
+    own = answer_names(segment)
+    return bool(own) and names[:len(own)] == own and segment.translate(DROPPED) == "".join(own).translate(DROPPED)
 
 
 def first_name_of(row: dict, tokenizer) -> tuple[dict | None, str]:
     """``({"segment", "logp", "n_tokens", "tokens", "ended_by"}, "ok")`` for a sample row (``tokens``: the token ids that
     wrote it, the end token as None; one text can come from several token sequences, each a path of its own) (gen_select.sample.results.SAMPLE_COLUMNS),
     or ``(None, reason)`` with the reason in REASONS. A row without log p, or whose log p and tokens differ in length,
-    whose text holds ';' while its tokens decode to none, or that has no ';' and did not stop by itself although the
-    panel read a name in it, is refused (ValueError): no silent fallback."""
-    text, finish = row["text"], row["finish_reason"]
-    names = answer_names(text, finish)
+    or whose text holds ';' while its tokens decode to none, is refused (ValueError): no silent fallback."""
+    text = row["text"]
+    names = answer_names(text, row["finish_reason"])
     if not names:
         return None, NO_NAME
     segment = text.split(SEPARATOR, 1)[0]
-    if segment.strip() != names[0]:
+    if not is_the_first_names(segment, names):
         return None, PREAMBLE
     ids, logp = row["token_ids"], row["token_logp"]
     if logp is None or len(logp) != len(ids):
@@ -44,8 +52,7 @@ def first_name_of(row: dict, tokenizer) -> tuple[dict | None, str]:
         k = tokens_to_separator(ids, tokenizer)
         return {"segment": segment.strip(), "logp": math.fsum(logp[:k]), "n_tokens": k, "tokens": tuple(ids[:k]),
                 "ended_by": "separator"}, OK
-    if finish != STOP or row["end_logp"] is None:        # a cut single name has no end token; the panel also drops it
-        raise ValueError(f"{row['paper_id']} sample {row['sample_index']}: a name without ';' that did not stop by itself")
+    # no ';': one name that stopped by itself (the panel drops a single name cut at the token limit, NO_NAME above)
     return {"segment": segment.strip(), "logp": math.fsum(logp) + row["end_logp"], "n_tokens": len(ids) + 1,
             "tokens": (*ids, None), "ended_by": "end"}, OK
 
