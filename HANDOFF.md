@@ -5,8 +5,9 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 
 ## Changed since 2026-10-18
 - 2026-11-05 (caa-next): analysis E7 direction cosines (analysis/2026-11-05_qwen3-32b_direction-cosines): at layers 24+ each citation bin's
-  mean C1 difference has cosine 0.961-0.999 with the other build papers' at layers 24-48 (per-bin steering = the shared direction, within 2-16 degrees); the E6
-  true-minus-made-up direction is nearly orthogonal to CAA's vectors (before the name, L24-48: cosine -0.04 to 0.15). docs/discussions/analysis/README.md E7.
+  mean C1 difference has cosine 0.961-0.999 with the other build papers' at layers 24-48 (within 2-16 degrees of the shared direction; the
+  three lowest bins lie below their own random-subset null at every layer from 24, by at most 0.028); the E6 true-minus-made-up
+  direction is nearly orthogonal to CAA's vectors (before the name, L24-48: cosine -0.05 to 0.16). docs/discussions/analysis/README.md E7.
 - 2026-11-04 (caa-next): analysis/ at the root, the fourth kind of folder (cross-method data analysis; structure.md 6, analysis/README.md); its first analysis first_name ran on gen-select's T=0.7 and T=1.3 samples against Step 1's greedy answers (analysis/data/runs/first_name/2026-11-04_qwen3-32b_t07-v3, _t13-v3 after two code-review rounds; observations/generation.md 2026-11-04 first-name-probability-vs-greedy-v3: the true first author is within sampling reach for 5-13% of the known papers with a wrong greedy first name; a true greedy first name goes with another true name later in 25.0% vs 5.4%).
 - 2026-10-28: core/ (shared_core: src/elm's core copied for new methods; core/README.md), experiments.txt; 1,414 tests pass.
 - 2026-10-28 (gpu-jobs): scripts/cluster/ runs experiments' jobs (a script under a registered folder: core's push and

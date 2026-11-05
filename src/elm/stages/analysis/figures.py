@@ -32,7 +32,8 @@ from ...common import plots
 from ..evaluate.results import CONTROLS
 from ..steer.results import CONTROL_KINDS, PLUS
 from ..vectors.results import REAL
-from ..label.results import GROUPS
+from ..label.results import GROUPS, KNOWN, NOTSURE, RECALLED, UNKNOWN
+from .direction_cosines import BIN, GROUP
 from .recall_states.measure import READ_AT
 from .recall_states.tables import ALL, POS2PLUS
 from .results import E7_FIGURES, LAYER_CURVES, RECALL, SETTINGS, entry_file, layer_curves_name, load_entry
@@ -52,7 +53,9 @@ PANEL_WIDTH, PANEL_HEIGHT = SHOWN_WIDTH / PANEL_COLUMNS, 1.95
 LEGEND_HEIGHT = 0.35             # inches under the panels for the legend
 # E7: the groups' colours and markers (qualitative, label/results.GROUPS order), the bins on the sequential scale (its two
 # lightest classes left out: a fill only, and the lightest line is invisible on white), the subsets of the recall table.
-GROUP_STYLE = dict(zip(GROUPS, zip(plots.PALETTES["qualitative"], ("o", "s", "^", "D"))))
+_Q = plots.PALETTES["qualitative"]
+GROUP_STYLE = {RECALLED: (_Q[2], "D"), KNOWN: (_Q[1], "s"), NOTSURE: (_Q[3], "o"), UNKNOWN: (_Q[0], "^")}   # no green bar next to the BuGn bins
+assert set(GROUP_STYLE) == set(GROUPS)
 SUBSET_STYLE = {ALL: (plots.PALETTES["qualitative"][0], "o", "every true and invented name"),
                 POS2PLUS: (plots.PALETTES["qualitative"][1], "s", "names at list position 2 or later")}
 READ_AT_TITLES = dict(zip(READ_AT, ("token before the name", "name's first token", "name's last token")))
@@ -159,8 +162,8 @@ def _own_null_bars(ax, rows: pd.DataFrame, layer: int, colours: dict) -> None:
     ax.bar(xs, values, color=[colours[n] for n in names], width=0.7, label="the subset's cosine with the rest")
     for x, n in zip(xs, names):
         r = part[part["subset"] == n].iloc[0]
-        ax.plot([x, x], [r["null_low"], r["null_high"]], color="black", linewidth=1.6, label="its own null, 2.5-97.5%" if x == 0 else "_nolegend_")
-        ax.plot([x - 0.2, x + 0.2], [r["null_mean"]] * 2, color="black", linewidth=1.0, label="null mean" if x == 0 else "_nolegend_")
+        ax.plot([x, x], [r["null_low"], r["null_high"]], color=plots.CONTROL_GREY, linewidth=1.8, label="its own null, 2.5-97.5%" if x == 0 else "_nolegend_")
+        ax.plot([x - 0.25, x + 0.25], [r["null_mean"]] * 2, color=plots.CONTROL_GREY, linewidth=1.2, label="null mean" if x == 0 else "_nolegend_")
     ax.set_xticks(xs, names, fontsize=FONT["tick"], rotation=90)
     ax.set_ylim(*ZOOM_YLIM)
     ax.set_title(f"layer {layer}: each subset against its own null", fontsize=FONT["title"])
@@ -174,8 +177,8 @@ def plot_bin_cosines(table: pd.DataFrame, path: str | Path) -> bool:
     line a subset's cosine with the other papers' mean (no null there: the nulls differ by subset size). Lower row: at
     ZOOM_LAYERS (the nearest layers present) one bar per subset with its own null's 2.5-97.5% interval and mean over it,
     y from 0.9 to 1 (the gaps are a few thousandths). False when the table holds no bin and no group."""
-    bins = table[table["subset_kind"] == "bin"]
-    groups = table[table["subset_kind"] == "group"]
+    bins = table[table["subset_kind"] == BIN]
+    groups = table[table["subset_kind"] == GROUP]
     if bins.empty and groups.empty:
         return False
     names = list(dict.fromkeys(bins["subset"]))                      # the table's order: base.yaml's bin order
@@ -218,13 +221,16 @@ def plot_recall_cosines(table: pd.DataFrame, path: str | Path, vector: str = "me
     rows = table[table["vector"] == vector]
     if rows.empty:
         return False
-    positions = [p for p in READ_AT if p in set(rows["read_at"])]
+    missing = [f"{p}/{s}" for p in READ_AT for s in SUBSET_STYLE if not ((rows["read_at"] == p) & (rows["subset"] == s)).any()]
+    if missing:
+        raise ValueError(f"{entry_file('E7', RECALL)} lacks the rows {missing} of vector {vector!r}: the figure draws every read position and subset")
+    positions = list(READ_AT)
     legend_height = 2 * LEGEND_HEIGHT
     fig = plots.figure(SHOWN_WIDTH, 2.9 + legend_height)
     axes = fig.subplots(1, len(positions), sharey=True, squeeze=False)[0]
     for ax, pos in zip(axes, positions):
         part = rows[rows["read_at"] == pos]
-        for subset in [s for s in SUBSET_STYLE if s in set(part["subset"])]:
+        for subset in SUBSET_STYLE:
             r = part[part["subset"] == subset].sort_values("layer")
             colour, marker, label = SUBSET_STYLE[subset]
             if subset == ALL:
@@ -244,6 +250,24 @@ def plot_recall_cosines(table: pd.DataFrame, path: str | Path, vector: str = "me
     fig.tight_layout(rect=(0, legend_height / (2.9 + legend_height), 1, 1), w_pad=0.4)
     plots.save(fig, path)
     return True
+
+
+def bins_reading(table: pd.DataFrame) -> str:
+    """What the bins figure shows, from the table: the cosines at the zoom layers and how many subsets lie below their own null."""
+    layers = sorted(int(L) for L in table["layer"].unique())
+    at = table[table["layer"].isin({_nearest_layer(layers, L) for L in ZOOM_LAYERS})]
+    below = int((at["cosine_leave_out"] < at["null_low"]).sum())
+    return (f"Reading: at those layers every subset's cosine with the rest is {at['cosine_leave_out'].min():.3f}-{at['cosine_leave_out'].max():.3f}, "
+            f"and {below} of the {len(at)} (subset, layer) bars lie below their own null's 2.5% quantile, by at most "
+            f"{max(0.0, float((at['null_low'] - at['cosine_leave_out']).max())):.3f}.")
+
+
+def recall_reading(table: pd.DataFrame) -> str:
+    """What the recall figure shows, from the mean vector's rows: the range of the cosine and the cells outside the null."""
+    m = table[table["vector"] == "mean"]
+    outside = int(((m["cosine"] > m["null_high"]) | (m["cosine"] < m["null_low"])).sum())
+    return (f"Reading: with the mean vector the cosine stays between {m['cosine'].min():.2f} and {m['cosine'].max():.2f} over every layer, "
+            f"read position and subset, outside its own shuffled null in {outside} of {len(m)} cells.")
 
 
 def write_figures(run_dir: str | Path) -> list[str]:
@@ -272,14 +296,16 @@ def write_figures(run_dir: str | Path) -> list[str]:
         out.append(f"{plots.FIGURES_DIR}/{E7_FIGURES['bins']}")
         what.append(f"`{E7_FIGURES['bins']}`: the mean {CAA} difference of each citation bin and each group of the {int(bins['n_papers'].max()):,} "
                     f"build papers against the other papers' mean, cosine by layer (`{entry_file('E7')}` cosine_leave_out; upper row), and at "
-                    f"layers {', '.join(str(L) for L in ZOOM_LAYERS)} each subset's cosine next to its own random-subset null (lower row).")
+                    f"layers {', '.join(str(L) for L in ZOOM_LAYERS)} each subset's cosine next to its own random-subset null (lower row). "
+                    + bins_reading(bins))
     if recall is not None and plot_recall_cosines(recall, run_dir / plots.FIGURES_DIR / E7_FIGURES["recall"]):
         out.append(f"{plots.FIGURES_DIR}/{E7_FIGURES['recall']}")
-        n = recall[recall["subset"] == ALL].iloc[0] if (recall["subset"] == ALL).any() else recall.iloc[0]
-        what.append(f"`{E7_FIGURES['recall']}`: mean hidden state before (at, after) a true name minus before an invented name in the model's own "
-                    f"answers (the recall-states run, {int(n['n_true']):,} true and {int(n['n_made_up']):,} invented names) against the {CAA} mean "
-                    f"vector, cosine by layer and read position (`{entry_file('E7', RECALL)}`), each subset's shuffled-label null as a band (every name) "
-                    f"or dotted lines (position 2+).")
+        n = recall[recall["subset"] == ALL].iloc[0]
+        what.append(f"`{E7_FIGURES['recall']}`: the mean hidden state at the token before a true name (and at the name's first and last token) "
+                    f"minus the same before an invented name, in the model's own answers (the recall-states run, {int(n['n_true']):,} true and "
+                    f"{int(n['n_made_up']):,} invented names), against the {CAA} mean vector: cosine by layer and read position "
+                    f"(`{entry_file('E7', RECALL)}`), each subset's shuffled-label null as a band (every name) or dotted lines (position 2+). "
+                    + recall_reading(recall))
     if out:
         plots.stamp(run_dir, out, " ".join(what))
     return out

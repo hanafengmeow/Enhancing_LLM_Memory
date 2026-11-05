@@ -60,12 +60,18 @@ def test_the_layer_curves_are_readable_where_they_are_shown(tmp_dir, monkeypatch
     assert len(sizes) > 10 and min(sizes) * figures.SHOWN_WIDTH / fig.get_figwidth() >= 11
 
 
+SUBSETS = (("bin", "0-2"), ("bin", "4097+"), ("group", "known"), ("group", "notsure"))
+
+
 def _e7_tables(layers=range(4)):
+    """Toy tables whose values depend on the layer and the subset: cosine 0.5 + 0.1 L + 0.01 i (i the subset's index) for the
+    bins table, its null 0.4 + 0.001 L + 0.01 i to 0.8 + 0.001 L + 0.01 i (mean 0.6 + 0.001 L + 0.01 i); for the recall
+    table cosine 0.1 L (+0.05 at position 2+, +0.2 at the last token), 2 true and 3 invented names."""
     bins = [{"vectors_run": "v", "diffs_run": "v", "subset_kind": k, "subset": sub, "n": 3, "n_papers": 8, "layer": L,
-             "cosine_leave_out": round(0.5 + 0.1 * L + 0.01 * i, 4), "cosine_all": 0.9, "null_mean": 0.6 + 0.01 * i, "null_low": 0.4 + 0.01 * i,
-             "null_high": 0.8 + 0.01 * i, "n_null": 10}
-            for i, (k, sub) in enumerate((("bin", "0-2"), ("bin", "4097+"), ("group", "known"), ("group", "notsure"))) for L in layers]
-    recall = [{"recall_states_run": "r", "vectors_run": "v", "vector": v, "subset": sub, "read_at": pos, "layer": L, "n_true": 2, "n_made_up": 2,
+             "cosine_leave_out": round(0.5 + 0.1 * L + 0.01 * i, 4), "cosine_all": 0.9, "null_mean": round(0.6 + 0.001 * L + 0.01 * i, 4),
+             "null_low": round(0.4 + 0.001 * L + 0.01 * i, 4), "null_high": round(0.8 + 0.001 * L + 0.01 * i, 4), "n_null": 10}
+            for i, (k, sub) in enumerate(SUBSETS) for L in layers]
+    recall = [{"recall_states_run": "r", "vectors_run": "v", "vector": v, "subset": sub, "read_at": pos, "layer": L, "n_true": 2, "n_made_up": 3,
                "cosine": round(0.1 * L + (0.05 if sub == "pos2plus" else 0) + (0.2 if pos == "last" else 0), 4), "null_mean": 0.0,
                "null_low": -0.2 - 0.01 * L, "null_high": 0.2 + 0.01 * L, "n_null": 10, "direction_norm": 1.0, "natural_norm": 1.0}
               for v in ("mean", "pca") for sub in ("all", "pos2plus") for pos in ("before", "first", "last") for L in layers]
@@ -89,8 +95,10 @@ def test_an_e7_run_gets_its_two_cosine_figures(tmp_dir):
     assert figures.write_figures(run) == files
     assert all((run / f).read_bytes()[:8] == PNG and (run / f).stat().st_size > 10_000 for f in files)
     readme = (run / "figures" / "README.md").read_text(encoding="utf-8")
-    assert all(f"- `{f}`" in readme for f in files) and "8 build papers" in readme and "2 true and 2 invented names" in readme
+    assert all(f"- `{f}`" in readme for f in files) and "8 build papers" in readme and "2 true and 3 invented names" in readme
     assert "contrastive activation addition" in readme and "recall-states run" in readme
+    assert "Reading: at those layers every subset's cosine with the rest is 0.800-0.830, and 0 of the 4" in readme   # both zoom layers map to layer 3 of the toy
+    assert "Reading: with the mean vector the cosine stays between 0.00 and 0.55" in readme
     only = tmp_dir / "bins_only"
     only.mkdir()
     bins.to_csv(only / entry_file("E7"), index=False)
@@ -99,26 +107,29 @@ def test_an_e7_run_gets_its_two_cosine_figures(tmp_dir):
 
 
 def test_the_bins_figure_draws_every_subset_and_its_own_null(tmp_dir, monkeypatch):
-    """Upper row: one line per bin (left) and per group (right) with exactly the table's cosine_leave_out by layer, in the
-    table's order; lower row: at the nearest layers to ZOOM_LAYERS (3 and 3 of a 4-layer toy) one bar per subset at its
-    cosine and a black segment from its own null_low to its own null_high (not an envelope over the subsets)."""
+    """Upper row: one line per bin (left) and per group (right) with exactly the table's cosine_leave_out by layer (x = the
+    layers), in the table's order; lower row: at layers 24 and 48 (present in a 50-layer toy) one bar per subset at that
+    layer's cosine, a grey segment from that layer's own null_low to null_high and a tick at its null_mean (another layer's
+    null, or an envelope over the subsets, would give other numbers)."""
     drawn = []
     monkeypatch.setattr(figures.plots, "save", lambda fig, path: drawn.append(fig))
-    bins, _ = _e7_tables()
+    bins, _ = _e7_tables(layers=range(50))
     assert figures.plot_bin_cosines(bins, tmp_dir / "x.png")
-    (top_bins, top_groups), (bar_a, bar_b) = [list(row) for row in np.array(drawn[0].axes).reshape(2, 2)]
-    expect = lambda sub: [round(0.5 + 0.1 * L + 0.01 * i, 4) for L in range(4) for i in [["0-2", "4097+", "known", "notsure"].index(sub)]]
-    assert _lines(top_bins) == {"0-2": expect("0-2"), "4097+": expect("4097+")}
-    assert _lines(top_groups) == {"known": expect("known"), "notsure": expect("notsure")}
-    assert [l.get_xdata().tolist() for l in top_bins.get_lines() if l.get_label() == "0-2"] == [[0, 1, 2, 3]]
-    for ax in (bar_a, bar_b):
-        assert ax.get_title().startswith("layer 3:")
-        heights = [round(float(b.get_height()), 4) for b in ax.patches]
-        assert heights == [expect(s)[3] for s in ("0-2", "4097+", "known", "notsure")]
+    (top_bins, top_groups), bars = [list(row) for row in np.array(drawn[0].axes).reshape(2, 2)]
+    expect = lambda sub, L: round(0.5 + 0.1 * L + 0.01 * [s for _, s in SUBSETS].index(sub), 4)
+    assert _lines(top_bins) == {sub: [expect(sub, L) for L in range(50)] for sub in ("0-2", "4097+")}
+    assert _lines(top_groups) == {sub: [expect(sub, L) for L in range(50)] for sub in ("known", "notsure")}
+    assert [l.get_xdata().tolist() for l in top_bins.get_lines() if l.get_label() == "0-2"] == [list(range(50))]
+    for ax, L in zip(bars, (24, 48)):
+        assert ax.get_title() == f"layer {L}: each subset against its own null"
+        assert [round(float(b.get_height()), 4) for b in ax.patches] == [expect(sub, L) for _, sub in SUBSETS]
         segments = [[round(float(y), 4) for y in l.get_ydata()] for l in ax.get_lines() if len(l.get_ydata()) == 2 and l.get_xdata()[0] == l.get_xdata()[1]]
-        assert segments == [[round(0.4 + 0.01 * i, 4), round(0.8 + 0.01 * i, 4)] for i in range(4)]   # each subset's own null
-        assert ax.get_ylim() == figures.ZOOM_YLIM
-    assert "the subset's cosine with the rest" in [h.get_label() for h in bar_a.containers]
+        assert segments == [[round(0.4 + 0.001 * L + 0.01 * i, 4), round(0.8 + 0.001 * L + 0.01 * i, 4)] for i in range(4)]
+        ticks = [round(float(l.get_ydata()[0]), 4) for l in ax.get_lines() if len(l.get_ydata()) == 2 and l.get_xdata()[0] != l.get_xdata()[1]]
+        assert ticks == [round(0.6 + 0.001 * L + 0.01 * i, 4) for i in range(4)]
+        assert {l.get_color() for l in ax.get_lines()} == {figures.plots.CONTROL_GREY} and ax.get_ylim() == figures.ZOOM_YLIM
+    assert "the subset's cosine with the rest" in [h.get_label() for h in bars[0].containers]
+    assert bars[0].patches[2].get_facecolor() != bars[0].patches[0].get_facecolor()       # a group's bar is not a bin colour
 
 
 def test_the_recall_figure_draws_each_subset_against_its_own_null(tmp_dir, monkeypatch):
@@ -130,6 +141,7 @@ def test_the_recall_figure_draws_each_subset_against_its_own_null(tmp_dir, monke
     assert [ax.get_title() for ax in axes] == ["token before the name", "name's first token", "name's last token"]
     for ax, pos in zip(axes, ("before", "first", "last")):
         lines = _lines(ax)
+        assert all(l.get_xdata().tolist() == [0, 1, 2, 3] for l in ax.get_lines() if not l.get_label().startswith("_"))   # x = the layers
         bump = 0.2 if pos == "last" else 0
         assert lines["every true and invented name"] == [round(0.1 * L + bump, 4) for L in range(4)]
         assert lines["names at list position 2 or later"] == [round(0.1 * L + 0.05 + bump, 4) for L in range(4)]
@@ -137,6 +149,8 @@ def test_the_recall_figure_draws_each_subset_against_its_own_null(tmp_dir, monke
         band = ax.collections[0].get_paths()[0].vertices[:, 1]
         assert {round(float(v), 4) for v in band} >= {-0.2, -0.23, 0.2, 0.23}            # every name's own null_low and null_high
         assert all("pca" not in l for l in lines)
+    with pytest.raises(ValueError, match="lacks the rows"):
+        figures.plot_recall_cosines(recall[recall["subset"] == "all"], tmp_dir / "z.png")
 
 
 def test_the_e7_figures_are_readable_where_they_are_shown(tmp_dir, monkeypatch):
