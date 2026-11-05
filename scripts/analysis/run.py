@@ -36,7 +36,8 @@ def main() -> None:
     cli.add_exp_option(ap)
     ap.add_argument("--filter-run", default=None, help="the filter (measure) run to analyse, by run id (filter/<run id>)")
     ap.add_argument("--compare-run", default=None, help="the filter run A2 compares with, by run id")
-    ap.add_argument("--vectors-runs", nargs="+", default=None, help="E4: the vectors runs whose tune states are read (vectors/caa/<run id> ...)")
+    ap.add_argument("--vectors-runs", nargs="+", default=None, help="E4, E7: the vectors runs read (vectors/caa/<run id> ...; E4 their tune states, E7 their differences and real vectors)")
+    ap.add_argument("--recall-states-run", default=None, help="E7: the finished E6 run whose hidden states are read (analysis/<run id>)")
     ap.add_argument("--steer-run", default=None, help="E5: the steer run being written, by its plain run id (steer/<run id>, no .shard suffix)")
     ap.add_argument("--shards", type=int, default=None, help="E5: the number of shard folders of the steer run (<run id>.shard<K>of<N>)")
     ap.add_argument("--entries", nargs="+", default=None, help="entry ids, e.g. A1 B2 D4 (default: all that read a filter run)")
@@ -51,13 +52,13 @@ def main() -> None:
     cli.add_code_change_option(ap)
     args = ap.parse_args()
     with cli.clean_exit():
-        o = cli.options(args, "analysis", {"filter_run": "filter_run", "compare_run": "compare_run", "vectors_runs": "vectors_runs", "entries": "grid.entries",
+        o = cli.options(args, "analysis", {"filter_run": "filter_run", "compare_run": "compare_run", "vectors_runs": "vectors_runs", "recall_states_run": "recall_states_run", "entries": "grid.entries",
                                            "allow_partial": "grid.allow_partial", "tag": "tag", "steer_run": "steer_run", "shards": "grid.shards", "steer_runs": "steer_runs",
                                            "metrics": "grid.metrics", "pool_layers": "grid.pool_layers", "split_tag": "split", "parts": "papers.parts",
                                            "groups": "papers.groups", "limit": "papers.limit",
                                            **{k: f"grid.{k}" for k in pipeline.RECALL_OPTIONS}})
         pipeline.run_analysis(filter_run=o["filter_run"], compare_run=o["compare_run"], entries=o["entries"],
-                              allow_partial=o["allow_partial"], vectors_runs=o["vectors_runs"], tag=o["tag"], run_dir=args.run_dir, experiment=o["experiment"],
+                              allow_partial=o["allow_partial"], vectors_runs=o["vectors_runs"], recall_states_run=o["recall_states_run"], tag=o["tag"], run_dir=args.run_dir, experiment=o["experiment"],
                               steer_run=o["steer_run"], shards=o["shards"], steer_runs=o["steer_runs"], metrics=o["metrics"], pool_layers=o["pool_layers"],
                               split_tag=o["split_tag"], parts=o["parts"], groups=o["groups"], limit=o["limit"],
                               recall={k: o[k] for k in pipeline.RECALL_OPTIONS}, cpu_only=args.cpu_only, states_run=args.states_run,

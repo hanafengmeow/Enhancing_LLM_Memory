@@ -17,30 +17,15 @@ import torch
 from tqdm import tqdm
 
 from ...common.files import save_tensor_atomic
-from ..label.results import new_group_name
 from .methods import method_module
-from .results import STATES_FILE
+from .results import STATES_FILE, diffs_file, load_collected  # noqa: F401  (diffs_file, load_collected: the loaders' home is results.py; pipeline.py and reuse.py import them from here)
 
 DIFF, POS, NEG = "diff", "pos", "neg"
 STORED_DTYPE = torch.bfloat16
 
 
-def diffs_file(run_dir: str | Path, method: str) -> Path:
-    return Path(run_dir) / f"diffs_{method}.pt"
-
-
 def states_file(run_dir: str | Path) -> Path:
     return Path(run_dir) / STATES_FILE
-
-
-def load_collected(file: str | Path) -> dict:
-    """The stored dict (``paper_ids``, ``groups``, ``skipped``, ``n_fallback``, ``position``, the tensors), or {}.
-    ``groups`` with today's names (a file written before 2026-10-18 holds ``target`` / ``control``)."""
-    file = Path(file)
-    data = torch.load(file) if file.exists() else {}
-    if "groups" in data:
-        data["groups"] = [new_group_name(g) for g in data["groups"]]
-    return data
 
 
 def no_states() -> dict:

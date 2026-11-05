@@ -44,7 +44,9 @@ EXPERIMENT_KEYS = ("description", "stage", "model", "tag", "backend", "split", "
                    # steer run whose shard folders E5 reads while it is being written
                    "compare_run", "steer_run",
                    # the vectors stage (2026-10-18): the vectors run whose differences a smaller paper combination reads
-                   "diffs_run")
+                   "diffs_run",
+                   # the analysis stage (2026-11-05): the finished E6 run whose states E7 reads
+                   "recall_states_run")
 
 
 class ConfigError(ValueError):

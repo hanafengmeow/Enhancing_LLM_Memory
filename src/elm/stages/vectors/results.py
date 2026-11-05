@@ -22,7 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 from ...common.files import read_jsonl, save_tensor_atomic
-from ...common.runs import resolve_run
+from ...common.runs import read_run_card, resolve_run
 from ..label.results import new_group_name
 from ..split.results import ALL_BINS
 
@@ -173,16 +173,50 @@ def run_methods(run: str | Path) -> set[str]:
     return set(load_manifest(run)["method"].astype(str))
 
 
-def load_states(run: str | Path) -> dict:
-    """states_tune.pt: ``paper_ids``, ``groups`` (today's names: a run before 2026-10-18 stores ``target`` /
-    ``control``, read as ``known`` / ``unknown``), ``pos`` and ``neg`` (bf16 ``[n, n_layers, d]``), ``position``."""
+def load_collected(file: str | Path) -> dict:
+    """The stored dict of a collected file (diffs.collect: ``paper_ids``, ``groups``, ``skipped``, ``n_fallback``,
+    ``position``, the tensors), or {} without the file. ``groups`` with today's names (a file written before
+    2026-10-18 holds ``target`` / ``control``, read as ``known`` / ``unknown``)."""
     import torch
 
-    f = resolve_run(run) / STATES_FILE
-    data = torch.load(f) if f.exists() else {}
+    file = Path(file)
+    data = torch.load(file) if file.exists() else {}
     if "groups" in data:
         data["groups"] = [new_group_name(g) for g in data["groups"]]
     return data
+
+
+def load_states(run: str | Path) -> dict:
+    """states_tune.pt: ``paper_ids``, ``groups`` (today's names), ``pos`` and ``neg`` (bf16 ``[n, n_layers, d]``),
+    ``position``; {} without the file."""
+    return load_collected(resolve_run(run) / STATES_FILE)
+
+
+def diffs_file(run_dir: str | Path, method: str) -> Path:
+    """``diffs_<method>.pt`` of a run folder: the build papers' per-paper differences (git-ignored, about 2.3 GB for
+    3,446 papers of a 32B model: only the clone that computed them and the Hugging Face backup hold the file)."""
+    return Path(run_dir) / f"diffs_{method}.pt"
+
+
+def diffs_source(run: str | Path) -> tuple[Path, str]:
+    """``(folder, method)`` of the per-paper differences a vectors run was built from: the run it names in
+    ``settings.diffs_run`` (a run built from another run's differences, reuse.py), else its own folder; the method
+    from the run card (``settings.method``). ValueError when the card lacks the method."""
+    run_dir = resolve_run(run)
+    settings = (read_run_card(run_dir) or {}).get("settings") or {}
+    method = settings.get("method")
+    if not method:
+        raise ValueError(f"vectors run {run_dir.name} records no settings.method: its differences file cannot be named")
+    source = resolve_run(settings["diffs_run"]) if settings.get("diffs_run") else run_dir
+    return source, str(method)
+
+
+def load_diffs(run: str | Path) -> dict:
+    """The per-paper differences a vectors run was built from (``diffs_source``, then ``load_collected``): ``paper_ids``,
+    ``groups``, ``diff`` (bf16 ``[n_papers, n_layers, d]``, the scaled pos - neg of each build paper), ...; {} when
+    the file is not here (git-ignored: fetch it from the backup, docs/offsite_data.md)."""
+    source, method = diffs_source(run)
+    return load_collected(diffs_file(source, method))
 
 
 def load_build_false_lists(run: str | Path) -> dict[str, dict]:

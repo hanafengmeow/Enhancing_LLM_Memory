@@ -17,10 +17,12 @@ STAGE = "analysis"
 # know; C: data quality of Step 1; D: recognition (the multiple choice) and the groups; E: the steering vectors (E1-E3
 # are steering results concluded by hand; E4 reads finished vectors runs; E5 reads the shards of a steer run that is
 # still being written, a run of its own: steer_partial.py; E6 loads the model and reads its states at the names of
-# its own answers, a run of its own: recall_states/).
-ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4", "E4", "E5", "E6")
+# its own answers, a run of its own: recall_states/; E7 reads the per-paper differences of a vectors run and the
+# states of a finished E6 run: direction_cosines.py).
+ENTRIES = ("A1", "A2", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "D1", "D2", "D3", "D4", "E4", "E5", "E6", "E7")
 STEER_ENTRIES = ("E5",)                                        # the entries that read a steer run, not a filter run
 MODEL_ENTRIES = ("E6",)                                        # the entries that load the model (a GPU run of its own)
+VECTORS_ENTRIES = ("E4", "E7")                                 # the entries that read vectors runs (``vectors_runs``)
 FILTER_ENTRIES = tuple(e for e in ENTRIES if e not in STEER_ENTRIES and e not in MODEL_ENTRIES)
 EXAMPLE_ENTRIES = tuple(e for e in ENTRIES if e[0] in "ABD")   # the entries whose raw answers examples.md shows
 EXAMPLES_FILE = "examples.md"
@@ -38,6 +40,7 @@ POSITIONS = "positions"   # the second table of B4
 SETTINGS, CONTROLS = "settings", "controls"   # E5's tables next to e5.csv (the cells): every finished setting, the controls per layer
 # E6's tables next to e6.csv (the counts): recall_states/
 NAMES, AUC, HEADS, BASELINES, MAXIMA = "names", "auc", "heads", "baselines", "maxima"
+RECALL = "recall"         # E7's second table, e7_recall.csv (the E6 states against the vectors), next to e7.csv (the bins)
 # The subsets of E4 (column ``subset``): the known tune papers, and the unknown ones split by consistent_wrong (the same
 # false team chosen in >= 3 orders). A run before 2026-10-18 wrote target / control_same_false_team / control_other.
 E4_SUBSETS = (KNOWN, f"{UNKNOWN}_same_false_team", f"{UNKNOWN}_other")
@@ -73,7 +76,13 @@ COLUMNS = {
            f"n_{KNOWN}{TIGHT}", f"{KNOWN}_share{TIGHT}"),
     "E6": ("n_papers", "n_names", "n_true", "n_made_up", "n_repeat", "n_split_half", "n_weak", "n_not_in_text", "n_unlabelled",
            "n_no_token", "n_fallback", "n_retokenised", "n_papers_no_title", "n_lens_not_top1", "n_layers", "n_heads", "d_model"),
+    "E7": ("vectors_run", "diffs_run", "subset_kind", "subset", "n", "n_papers", "layer", "cosine_leave_out", "cosine_all",
+           "null_mean", "null_low", "null_high", "n_null"),
 }
+# E7 (direction_cosines.py): per subset of the E6 names, read position, layer and real vector, the cosine of the
+# true-minus-made-up direction with the vector and its within-paper shuffled null.
+E7_RECALL_COLUMNS = ("recall_states_run", "vectors_run", "vector", "subset", "read_at", "layer", "n_true", "n_made_up", "cosine",
+                     "null_mean", "null_low", "null_high", "n_null", "direction_norm", "natural_norm")
 POSITION_COLUMNS = ("model_position", "true_position", "n_pairs")
 # E5 (steer_partial.py; one or several steer runs, each row names its ``run``): every finished setting with the interval of
 # its effect, and the ``<cell>:controls`` conditions (kind controls); the controls per cell.
@@ -100,7 +109,8 @@ WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
                    entry_file("B4", POSITIONS): POSITION_COLUMNS, entry_file("E5", SETTINGS): E5_SETTING_COLUMNS,
                    entry_file("E5", CONTROLS): E5_CONTROL_COLUMNS, entry_file("E6", NAMES): E6_NAME_COLUMNS,
                    entry_file("E6", AUC): E6_AUC_COLUMNS, entry_file("E6", HEADS): E6_HEAD_COLUMNS,
-                   entry_file("E6", BASELINES): E6_BASELINE_COLUMNS, entry_file("E6", MAXIMA): E6_MAXIMA_COLUMNS}
+                   entry_file("E6", BASELINES): E6_BASELINE_COLUMNS, entry_file("E6", MAXIMA): E6_MAXIMA_COLUMNS,
+                   entry_file("E7", RECALL): E7_RECALL_COLUMNS}
 
 
 def layer_curves_name(metric: str, group: str) -> str:

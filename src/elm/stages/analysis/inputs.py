@@ -58,7 +58,8 @@ class Inputs:
     mc: dict[str, pd.DataFrame] = field(default_factory=dict)   # kind -> its orders (an absent kind: not asked)
     noise: pd.DataFrame | None = None                 # the noise re-run's rows (NOISE_KEYS of the filter stage)
     compare: pd.DataFrame | None = None               # the compare run's answers (score_compare)
-    vectors_runs: list[str] = field(default_factory=list)   # E4: the vectors runs read (references, checked complete)
+    vectors_runs: list[str] = field(default_factory=list)   # E4, E7: the vectors runs read (references, checked complete)
+    recall_states_run: str | None = None              # E7: the finished E6 run whose states are read (reference, checked), or None
     missing: dict[str, str] = field(default_factory=dict)   # input -> why it is not there
     _labels: tuple | None = None
 

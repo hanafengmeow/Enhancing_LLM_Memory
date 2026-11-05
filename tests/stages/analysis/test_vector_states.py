@@ -12,14 +12,15 @@ import torch
 from elm.stages.analysis import pipeline, vector_states
 from elm.stages.analysis.inputs import SkipEntry
 from elm.stages.analysis.results import entry_file
-from elm.stages.vectors.results import REAL, SHUFFLED, STATES_FILE, save_vector
+from elm.stages.vectors.results import REAL, SHUFFLED, STATES_FILE, diffs_file, save_vector
 
 N_LAYERS, D = 2, 4
 
 
-def vectors_run(folder, ids, groups, signs, model="Qwen/Qwen3-32B", status="complete"):
+def vectors_run(folder, ids, groups, signs, model="Qwen/Qwen3-32B", status="complete", diffs=None):
     """A vectors run folder: the real mean vector e0 and a shuffled vector e1 at every layer; each tune paper's
-    contrast pos - neg = sign * e0."""
+    contrast pos - neg = sign * e0; with ``diffs`` ({paper_id: (group, [N_LAYERS, D] difference)}) also the build papers'
+    differences file (E7 reads it), the card recording the method c1 and no diffs_run."""
     folder.mkdir(parents=True)
     e0, e1 = torch.zeros(N_LAYERS, D), torch.zeros(N_LAYERS, D)
     e0[:, 0], e1[:, 1] = 1, 1
@@ -28,7 +29,12 @@ def vectors_run(folder, ids, groups, signs, model="Qwen/Qwen3-32B", status="comp
     pos = torch.stack([s * e0 for s in signs]).to(torch.bfloat16)
     torch.save({"paper_ids": ids, "groups": groups, "pos": pos, "neg": torch.zeros_like(pos), "position": "letter"},
                folder / STATES_FILE)
-    (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "model": model, "status": status}))
+    if diffs:
+        torch.save({"paper_ids": list(diffs), "groups": [g for g, _ in diffs.values()], "skipped": [], "n_fallback": 0,
+                    "position": "letter", "diff": torch.stack([torch.as_tensor(d, dtype=torch.float32) for _, d in diffs.values()]).to(torch.bfloat16)},
+                   diffs_file(folder, "c1"))
+    (folder / "run.json").write_text(json.dumps({"run_id": folder.name, "model": model, "status": status,
+                                                 "settings": {"method": "c1", "diffs_run": None}}))
     return folder
 
 

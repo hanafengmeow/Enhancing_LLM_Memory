@@ -18,7 +18,12 @@ every shard; runs that do not agree or read the test part (steer_runs.py). Inter
 
 E6 (recall_states/) is a run of its own too, and the one entry that loads the model: the filter run's open answers of
 the papers of ``split`` / ``papers`` (parts, groups, limit) that are mixed (a true author and a made-up name), teacher-forced,
-their states read at the names, and the probes on the CPU (its own options in ``grid``: recall_states/run.OPTION_KEYS)."""
+their states read at the names, and the probes on the CPU (its own options in ``grid``: recall_states/run.OPTION_KEYS).
+
+E7 (direction_cosines.py) is a filter-run entry like E4, with two more inputs: the per-paper differences of each run of
+``vectors_runs`` (vectors/results.load_diffs; a run whose differences the clone does not hold is noted and left out) and
+``recall_states_run``, a finished E6 run of the filter run's model holding its states (checked: complete, the model,
+entries [E6], e6_hidden.pt here; a problem is noted and that part left out)."""
 
 from __future__ import annotations
 
@@ -33,20 +38,22 @@ from ...common.files import sha256_file
 from ..filter.results import (MC_FILE, NOISE_FILE, OPEN_FILE, is_measure_run, load_measure_mc, load_measure_open,
                               load_noise_rows, load_open_answers)
 from ..prepare.results import papers_file
-from ..vectors.results import STATES_FILE
-from . import mc, open_answers, steer_partial, vector_states
+from ..vectors.results import STATES_FILE, diffs_file, diffs_source
+from . import direction_cosines, mc, open_answers, steer_partial, vector_states
 from .inputs import COMPARE, MC, NOISE, OPEN, Inputs, SkipEntry, score_compare, score_open
 from .steer_runs import look, open_runs
+from .recall_states.measure import HIDDEN_FILE, has_states
 from .recall_states.run import OPTION_KEYS as RECALL_OPTIONS, run_recall_states
 from .report import write_run, write_steer_partial_run
-from .results import ENTRIES, FILTER_ENTRIES, MODEL_ENTRIES, STAGE, STEER_ENTRIES
+from .results import ENTRIES, FILTER_ENTRIES, MODEL_ENTRIES, NAMES, STAGE, STEER_ENTRIES, VECTORS_ENTRIES, entry_file
 
-TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "vectors_runs", "steer_run", "steer_runs", "split", "papers", "grid")
+TOP_KEYS = ("description", "stage", "tag", "filter_run", "compare_run", "vectors_runs", "recall_states_run", "steer_run", "steer_runs",
+            "split", "papers", "grid")
 GRID_KEYS = ("entries", "allow_partial", "shards", "metrics", "pool_layers", *RECALL_OPTIONS)
 PAPERS_KEYS = ("parts", "groups", "limit")                 # E6's papers section: which papers of the split
 STEER_OPTIONS = ("shards", "metrics", "pool_layers")      # E5's settings (grid.<key>): only with a steer run
-SETTING_KEYS = ("n_examples", "top_names", "team_sizes", "n_bootstrap", "bootstrap_seed", "ci_level")   # base.yaml -> analysis (E4 and E5 read the last three)
-ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS, **vector_states.ENTRY_FUNCTIONS}
+SETTING_KEYS = ("n_examples", "top_names", "team_sizes", "n_bootstrap", "bootstrap_seed", "ci_level")   # base.yaml -> analysis (E4, E5 and E7 read the last three)
+ENTRY_FUNCTIONS = {**open_answers.ENTRY_FUNCTIONS, **mc.ENTRY_FUNCTIONS, **vector_states.ENTRY_FUNCTIONS, **direction_cosines.ENTRY_FUNCTIONS}
 
 
 def check_experiment(experiment: str | Path | None) -> None:
@@ -130,8 +137,26 @@ def check_compare_run(ref: str | None, model: str, papers_sha: str) -> tuple[Pat
     return run_dir, None
 
 
+def check_recall_states_run(ref: str | None, model: str) -> tuple[str | None, str | None]:
+    """(the reference, None) of the E6 run E7 reads when it can be read: exists, complete, the filter run's model
+    (common/upstream.check_upstream, which also asks for its files that are not in git), an E6 run (settings.entries) that
+    holds its states (recall_states/measure.has_states); else (None, why not): that part of E7 is then left out."""
+    if not ref:
+        return None, "no recall_states_run named"
+    try:
+        run_dir = upstream.check_upstream(ref, model or None)
+    except runs.UpstreamError as e:
+        return None, str(e)
+    entries = list(((runs.read_run_card(run_dir) or {}).get("settings") or {}).get("entries") or [])
+    if entries != list(MODEL_ENTRIES):
+        return None, f"run {ref} computed the entries {entries}, not {list(MODEL_ENTRIES)}: it holds no recall states"
+    if not has_states(run_dir):
+        return None, f"E6 run {ref} holds no states here ({HIDDEN_FILE} and the names table; fetch them from the backup, docs/offsite_data.md)"
+    return runs.run_ref(run_dir), None
+
+
 def check_vectors_runs(refs, model: str) -> tuple[list[str], dict[str, str]]:
-    """(the references that can be read, {reference: why not}) of the vectors runs E4 reads: each complete
+    """(the references that can be read, {reference: why not}) of the vectors runs E4 and E7 read: each complete
     (common/upstream.check_upstream) and made with the filter run's model (run.json ``model``)."""
     ok, problems = [], {}
     for ref in refs or []:
@@ -218,12 +243,13 @@ def run_steer_partial(steer_runs: list[dict], metrics, pool_layers, entries=None
 
 def run_analysis(filter_run: str | None = None, compare_run: str | None = None, entries=None,
                  allow_partial: bool | None = None, vectors_runs: list[str] | None = None, tag: str | None = None, run_dir: str | Path | None = None,
-                 experiment: str | Path | None = None, papers: list[dict] | None = None, steer_run: str | None = None,
+                 recall_states_run: str | None = None, experiment: str | Path | None = None, papers: list[dict] | None = None, steer_run: str | None = None,
                  shards=None, steer_runs: list[dict] | None = None, metrics=None, pool_layers=None, split_tag: str | None = None, parts=None, groups=None,
                  limit: int | None = None, recall: dict | None = None, cpu_only: bool = False, states_run: str | None = None,
                  loaded=None, accept_code_change: str | None = None) -> Path:
     """The entry point of scripts/analysis/run.py: the entries asked (default all of FILTER_ENTRIES) on ``filter_run``
-    (and ``compare_run`` for A2), written to data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another folder);
+    (``compare_run`` for A2, ``vectors_runs`` for E4 and E7, ``recall_states_run`` for E7), written to
+    data/runs/analysis/<date>_<model>_<tag>/ (``run_dir``: another folder);
     with ``steer_runs`` (or one run as ``steer_run`` with ``shards``), E5 alone (run_steer_partial); with E6 among the
     entries, E6 alone (recall_states/run.py: the filter run's answers of the papers of ``split_tag`` / ``parts`` / ``groups`` / ``limit``, ``recall`` its grid options,
     ``cpu_only`` and ``states_run`` its CPU-only ways, ``accept_code_change`` the user's reason to continue its CPU part
@@ -250,7 +276,7 @@ def run_analysis(filter_run: str | None = None, compare_run: str | None = None, 
         raise ConfigError(f"{', '.join(given)} belong to {', '.join(MODEL_ENTRIES)}: ask for that entry alone (grid.entries: [E6])")
     if steer_runs:
         other = [k for k, v in (("filter_run", filter_run), ("compare_run", compare_run), ("vectors_runs", vectors_runs),
-                                ("allow_partial", allow_partial)) if v]
+                                ("recall_states_run", recall_states_run), ("allow_partial", allow_partial)) if v]
         if other:
             raise ConfigError(f"{', '.join(STEER_ENTRIES)} reads the steer runs alone: {', '.join(other)} belong to a filter-run analysis")
         return run_steer_partial(steer_runs, metrics, pool_layers, entries, tag, run_dir, experiment, papers)
@@ -269,16 +295,22 @@ def run_analysis(filter_run: str | None = None, compare_run: str | None = None, 
     model = str(card.get("model") or "unknown-model")
     compare_dir, compare_problem = (check_compare_run(compare_run, model, papers_sha) if "A2" in entries
                                     else (None, "A2 not asked"))
-    vectors_ok, vectors_problems = check_vectors_runs(vectors_runs if "E4" in entries else [], model)
+    vectors_ok, vectors_problems = check_vectors_runs(vectors_runs if set(entries) & set(VECTORS_ENTRIES) else [], model)
+    recall_ok, recall_problem = (check_recall_states_run(recall_states_run, model) if "E7" in entries
+                                 else (None, "E7 not asked"))
     filter_ref = runs.run_ref(filter_dir)
     settings = {"step": STAGE, "filter_run": filter_ref, "compare_run": runs.run_ref(compare_dir) if compare_dir else compare_run,
-                "vectors_runs": list(vectors_runs or []), "entries": entries, "allow_partial": allow_partial, **settings_cfg, "papers_sha256": papers_sha}
+                "vectors_runs": list(vectors_runs or []), "recall_states_run": recall_states_run, "entries": entries,
+                "allow_partial": allow_partial, **settings_cfg, "papers_sha256": papers_sha}
     out = Path(run_dir) if run_dir else runs.new_run_dir(STAGE, model, tag or "full")
     runs.check_settings(out, settings)          # a finished run or other settings in the folder: refused before any table
 
     inp, counts = load_inputs(filter_dir, compare_dir, compare_problem, papers or load_candidate_papers(), settings_cfg)
     inp.vectors_runs = vectors_ok
     inp.missing.update({f"vectors run {ref}": why for ref, why in vectors_problems.items()})
+    inp.recall_states_run = recall_ok
+    if recall_problem:
+        inp.missing[direction_cosines.RECALL_STATES] = recall_problem
     results, skipped = {}, {}
     for e in entries:
         try:
@@ -287,12 +319,16 @@ def run_analysis(filter_run: str | None = None, compare_run: str | None = None, 
             skipped[e] = str(why)
     files = {"papers": papers_file(), "open": filter_dir / OPEN_FILE, "mc": filter_dir / MC_FILE, "noise": filter_dir / NOISE_FILE,
              **({"compare_open": compare_dir / OPEN_FILE} if compare_dir else {}),
-             **{f"states:{ref}": runs.resolve_run(ref) / STATES_FILE for ref in vectors_ok}}
+             **{f"states:{ref}": runs.resolve_run(ref) / STATES_FILE for ref in vectors_ok},
+             **({f"diffs:{ref}": diffs_file(*diffs_source(ref)) for ref in vectors_ok} if "E7" in entries else {}),
+             **({f"recall_states:{recall_ok}": runs.resolve_run(recall_ok) / HIDDEN_FILE,
+                 f"recall_names:{recall_ok}": runs.resolve_run(recall_ok) / entry_file("E6", NAMES)} if recall_ok else {})}
     inputs = {k: runs.file_entry(f) for k, f in files.items() if f.exists()}
     n_open = 0 if inp.open is None else len(inp.open)
     partial_info = {"filter_status": card.get("status"), "n_papers": n_open} if partial else None
     write_run(out, inp, results, skipped, settings, model=model,
-              upstream_runs=[filter_ref, *([runs.run_ref(compare_dir)] if compare_dir else []), *vectors_ok], inputs=inputs,
+              upstream_runs=[filter_ref, *([runs.run_ref(compare_dir)] if compare_dir else []), *vectors_ok, *([recall_ok] if recall_ok else [])],
+              inputs=inputs,
               checks={"open_answers": counts, **{e: r.checks for e, r in results.items() if r.checks}},
               partial=partial_info, missing=inp.missing, experiment=experiment)
     print(f"[analysis] {len(results)} entries, {len(skipped)} skipped, {n_open} papers"

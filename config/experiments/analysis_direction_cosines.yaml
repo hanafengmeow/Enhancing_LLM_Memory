@@ -1,0 +1,29 @@
+# Analysis plan E7 (docs/discussions/analysis/README.md; user, 2026-11-05): two cosine checks on stored tensors, no
+# model. (1) Per citation bin and per group of the 3,446 build papers of known + notsure + recalled: the mean of the
+# bin's own C1 differences against the mean of the other build papers' (and against the mean of all), per layer,
+# with a null of random subsets of the same size. The differences are those the vectors run full2_knr was built from
+# (its settings.diffs_run: vectors/caa/2026-10-18_qwen3-32b_full_knr, diffs_c1.pt, 2.26 GB, git-ignored: in the
+# cluster's clone and the Hugging Face backup). (2) In the model's own mixed answers (the E6 run: 259 known build
+# papers, 345 true and 1,239 made-up names): mean state before (and at the first and last token of) a true name minus
+# the same of a made-up name, per layer, against full2_knr's four real vectors, with the kinds shuffled within each
+# paper as the null; the E6 states (e6_hidden.pt, 3.18 GB) are in the clone and the backup too. Both files are not in
+# git, so a CPU job on the cluster (the filter run's answers are rescored first, as in every filter-run analysis):
+#   scripts/cluster/submit.sh --gpu none --hours 2 --mem 32G --name analysis-direction-cosines scripts/analysis/run.py \
+#       --exp config/experiments/analysis_direction_cosines.yaml
+# The null draws: base.yaml analysis.n_bootstrap (2,000) random subsets per bin and per group, and 2,000 within-paper
+# shuffles of the kinds, seed analysis.bootstrap_seed, the quantiles of analysis.ci_level.
+description: >
+  E7 on the second build of known + notsure + recalled (vectors/caa/2026-10-18_qwen3-32b_full2_knr, split v3): per
+  citation bin and per group the cosine of the subset's mean difference with the other build papers' mean and with the
+  mean of all, per layer, against random subsets of the same size; and the true-minus-made-up direction of the model's
+  own answers (analysis/2026-10-21_qwen3-32b_recall-states-known) against the run's real vectors, per read position
+  and layer, against the kinds shuffled within each paper.
+stage: analysis
+tag: direction-cosines             # -> data/runs/analysis/<date>_qwen3-32b_direction-cosines/
+filter_run: filter/2026-10-15_qwen3-32b_v3-measure-a100
+compare_run: null
+vectors_runs: [vectors/caa/2026-10-18_qwen3-32b_full2_knr]
+recall_states_run: analysis/2026-10-21_qwen3-32b_recall-states-known
+grid:
+  entries: [E7]
+  allow_partial: false

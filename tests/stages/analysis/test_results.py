@@ -2,17 +2,18 @@
 listed; the loader gives None for a skipped entry (run.json -> skipped says why)."""
 
 from elm.stages.analysis.results import (AUC, BASELINES, COLUMNS, CONTROLS, ENTRIES, EXAMPLE_ENTRIES, FILTER_ENTRIES, HEADS,
-                                         MAXIMA, MODEL_ENTRIES, NAMES, POSITIONS, SETTINGS, STEER_ENTRIES, WRITTEN_COLUMNS,
+                                         MAXIMA, MODEL_ENTRIES, NAMES, POSITIONS, SETTINGS, STEER_ENTRIES, VECTORS_ENTRIES, WRITTEN_COLUMNS,
                                          entry_file, load_entry)
 
 
 def test_one_file_per_entry():
     assert entry_file("A1") == "a1.csv" and entry_file("B4", POSITIONS) == "b4_positions.csv"
-    assert set(COLUMNS) == set(ENTRIES) and len(WRITTEN_COLUMNS) == len(ENTRIES) + 8     # b4_positions, e5_settings, e5_controls, e6_names, _auc, _heads, _baselines, _maxima
+    assert set(COLUMNS) == set(ENTRIES) and len(WRITTEN_COLUMNS) == len(ENTRIES) + 9     # b4_positions, e5_settings, e5_controls, e6_names, _auc, _heads, _baselines, _maxima, e7_recall
     assert entry_file("E5", SETTINGS) == "e5_settings.csv" and entry_file("E5", CONTROLS) == "e5_controls.csv"
     assert [entry_file("E6", p) for p in (NAMES, AUC, HEADS, BASELINES, MAXIMA)] == ["e6_names.csv", "e6_auc.csv", "e6_heads.csv",
                                                                                       "e6_baselines.csv", "e6_maxima.csv"]
-    assert FILTER_ENTRIES + STEER_ENTRIES + MODEL_ENTRIES == ENTRIES and MODEL_ENTRIES == ("E6",)
+    assert sorted(FILTER_ENTRIES + STEER_ENTRIES + MODEL_ENTRIES) == sorted(ENTRIES) and MODEL_ENTRIES == ("E6",)
+    assert FILTER_ENTRIES[-1] == "E7" and VECTORS_ENTRIES == ("E4", "E7")   # E7 is a filter-run entry after E5 and E6
     assert EXAMPLE_ENTRIES == tuple(e for e in ENTRIES if e[0] in "ABD")   # C and E entries show no answer text
 
 

@@ -43,6 +43,7 @@ QUESTIONS = {
     "E4": "Does the C1 direction mean 'the true list' or 'the option the model picks'? Separation of the tune contrasts on known papers, on unknown papers that chose the same false team, and on the other unknown papers.",
     "E5": "A partial look at a steer run still being written: per finished setting the effect against the baseline, per finished cell each real vector's rank among its own controls and among the controls of the same strength pooled over the layers within pool_layers, and the controls' effect per layer.",
     "E6": "Inside the model, where do recalling a true name and inventing a name differ, in its own answers? At the token before each name, its first and its last token: per layer the hidden state (a probe), the attention of every head onto the title, and the logit lens of the name's first token; the AUC of true vs made-up names under cross-validation grouped by paper, against three baselines.",
+    "E7": "Does a citation bin's (or a group's) own mean difference point where the other build papers' does, per layer, against random subsets of the same size? And does the true-minus-made-up direction of the model's own answers (the E6 states) point along the real vectors, against the kinds shuffled within each paper?",
 }
 
 
