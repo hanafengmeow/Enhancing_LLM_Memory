@@ -3,6 +3,24 @@
 Hidden states, attention, logit lens and J-Lens, probes, layer-wise readouts, vector norms and cosines. Format and
 rules: [README.md](README.md).
 
+### 2026-11-05 per-bin-diff-means-vs-the-rest
+- What was seen: over the 3,446 build papers of known + notsure + recalled (per-paper C1 differences of full_knr), the cosine between a citation bin's mean difference and the mean of the other papers is, at layer 24, 0.975 (bin 0-2, 221 papers), 0.982 (3-4), 0.987 (5-8), 0.996-0.999 (9-16 to 1025-2048), 0.997 (2049-4096, 159), 0.992 (4097+, 62); at layer 48, 0.980-0.999; at layer 63, 0.939 (4097+) to 0.999. The same cosine for 2,000 random subsets of a bin's size has mean 0.995-0.999 and 2.5% quantile 0.977-0.997 at layers 24-48; a bin sits below that quantile in 442 of the 1,024 (subset, layer) cells, the bins 0-2, 3-4 and 5-8 from layer 23 or 24 on, the others from layers 41-46 on. The groups at layer 24: known (2,840) 0.993, recalled (109) 0.982, notsure (497) 0.958; notsure at layer 20: 0.463. At layers 0-20 the random subsets' cosine with the rest is -0.56 to 0.08 (layer 8: -0.40; layer 16: 0.05) and passes 0.9 at layer 21; the bins at layer 16: 0.06 to 0.61, all above the random subsets' 97.5% quantile (0.24-0.30).
+- Data: data/runs/analysis/2026-11-05_qwen3-32b_direction-cosines/e7.csv (columns cosine_leave_out, null_mean, null_low, null_high; cosine_all is the cosine with the mean of all papers, 0.977-1.000 at layer 24); differences from vectors/caa/2026-10-18_qwen3-32b_full_knr/diffs_c1.pt (the run full2_knr was built from), bins from data/prepared/papers_9108.csv, groups from the differences file; Qwen3-32B; split v3 build; the two-option question's answer letter.
+- Reproduce: scripts/analysis/run.py --exp config/experiments/analysis_direction_cosines.yaml (job 11650229, code e556b2e; a CPU job on the cluster: the differences are git-ignored).
+- Checked: recomputed by caa-next (2026-11-05) from the run's table.
+- Not measured: cosines between two bins directly (every row is one bin against the rest); the bins of the tune or test papers; whether a per-bin vector steers differently (no steering run).
+- Tags: layers 0-63, citation bins, known, notsure, recalled, build, cosine, C1
+- See also: internals.md 2026-11-05 recall-direction-vs-caa-vectors; docs/discussions/literature/report_dynamic_steering.md (the first build's wmean vs the mean, cosine 0.96 at L24); analysis/2026-10-17_qwen3-32b_v3-belief (the pilot's low- and mid-bin vectors, 0.993-1.000 at L24/32/48)
+
+### 2026-11-05 recall-direction-vs-caa-vectors
+- What was seen: in the E6 states of 259 known build papers' mixed answers (345 true names, 1,239 made-up names; 217 and 1,110 at list position 2 or later), the direction mean(hidden state of the true names) - mean(hidden state of the made-up names) has a cosine with the full2_knr mean vector between -0.10 and +0.23 at every one of 64 layers and 3 read positions: at the token before the name, 0.020 (layer 24), -0.006 (32), 0.108 (40), 0.152 (48); at the name's first token, -0.009 (24), 0.067 (40); at its last token, 0.067 (24), 0.118 (40), 0.225 (layer 4, the largest). The four real vectors agree to 0.005 (layer 24 before: mean 0.020, median 0.023, pca 0.022, wmean 0.020). Under 2,000 within-paper permutations of the kinds, the cosine's mean is -0.10 to +0.20 by cell and its 97.5% quantile reaches 0.152 (before, layer 48), 0.209 (last, layer 56, position 2+); the real cosine is above that quantile in 81 of 384 cells of the mean vector (by at most 0.08: last token layer 4, 0.225 vs 0.145) and below the 2.5% quantile in 28. The direction's norm against the vector's natural norm: 2.8 (layer 24, before), 3.1 (40), 0.44 (48), 0.37 (56).
+- Data: data/runs/analysis/2026-11-05_qwen3-32b_direction-cosines/e7_recall.csv (cosine, null_mean, null_low, null_high, direction_norm, natural_norm); states from analysis/2026-10-21_qwen3-32b_recall-states-known/e6_hidden.pt, vectors from vectors/caa/2026-10-18_qwen3-32b_full2_knr; Qwen3-32B; split v3 build, known; the open question's own greedy answers, teacher-forced.
+- Reproduce: as the entry above (the same job writes both tables).
+- Checked: recomputed by caa-next (2026-11-05) from the run's table.
+- Not measured: the direction against a vector built from these states themselves; its separation of true from made-up names (E6's probes: AUC 0.685 before the name, internals of 2026-10-22 in docs/discussions/analysis/README.md); any push along it.
+- Tags: layers 0-63, before / first / last token, true vs made-up names, known, build, cosine, E6
+- See also: internals.md 2026-11-05 per-bin-diff-means-vs-the-rest; docs/discussions/analysis/README.md E6, E7
+
 ### 2026-11-01 jlens-target-below-control-l48
 - What was seen: at name positions, the J-Lens target-minus-control title-specific signal (within citation bin) is below 0 at L48-L54:
   - L48: -0.037 (fitA), -0.044 (public), -0.054 (self100), every 95% interval below 0;
