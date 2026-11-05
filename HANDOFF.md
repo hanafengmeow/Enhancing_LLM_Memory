@@ -70,7 +70,7 @@ The design is in docs/experiment_design.md, what to do next in docs/next_steps.m
 - The H200 run's next submission needs `--run-date 2026-10-19` and `--accept-code-change` (docs/next_steps.md 1).
 - Hugging Face holds the backup of 10-20 (286 objects, 3.13 GB) plus the H200 shards and the layer-26 look (10-22;
   data/offsite.csv); not there: the pilot vectors b, c_low, c_mid (left out: user).
-- job.sh cannot remove some jobs' code snapshots (~/elm_jobs/11284203, 11273838 on 10-21): by hand with the user's OK.
+- job.sh cannot always remove a job's code snapshot (Directory not empty): leftovers are deleted by hand with the user's OK (all 44 in ~/elm_jobs on 2026-11-04).
 
 ## Cluster (Explorer)
 - Layout (docs/cluster_explorer.md): ~/Enhancing_LLM_Memory (clone), ~/elm_logs, ~/elm_jobs; the course folder
