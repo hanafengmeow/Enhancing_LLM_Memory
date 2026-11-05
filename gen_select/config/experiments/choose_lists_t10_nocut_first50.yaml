@@ -14,6 +14,7 @@ papers: papers_9108.csv
 paper_fraction: null           # every paper (a number f: the same share f of every citation bin, choose.pipeline.bin_share)
 seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<list id>")
 n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
+batch_order: length            # batches cut from the questions sorted by prompt length, longest first (pipeline.by_length)
 batch_size: 16                 # prompts up to 4,998 tokens (median 1,821; measured 2026-11-01, Qwen3-32B tokenizer); peak about
                                # 61 GiB weights + 16 x 4,998 tokens x (0.25 MiB KV + about 0.15 MiB prefill activations) =
                                # about 92 GiB (estimate): an H200 only; batches are cut after sorting by prompt length

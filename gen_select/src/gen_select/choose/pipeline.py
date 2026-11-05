@@ -14,9 +14,10 @@ lives on Hugging Face only and checks it (common/group_run.py: complete, the sam
 when one is named, its sample run made from the papers file named here), plans every question from the Step 2 run
 and the settings alone (``paper_fraction``: every paper, or the same share of every citation bin, ``bin_share``;
 a plan with no question is refused; the expected row count is the plan's length), opens the
-run folder ``data/runs/choose/<date>_<model>_<tag>/``, sorts the planned questions by prompt length (``by_length``)
-and asks them in batches of ``batch_size`` rows, resumable by batch (common/batches.py), each row checked against
-results.CHOICE_COLUMNS; then it completes the run (rows written equal the questions planned) and compresses the file.
+run folder ``data/runs/choose/<date>_<model>_<tag>/``, sorts the planned questions by prompt length (``by_length``;
+``batch_order`` bins: then paper by paper in turns over the citation bins, ``by_bins``) and asks them in batches of
+``batch_size`` rows, resumable by batch (common/batches.py), each row checked against results.CHOICE_COLUMNS; then it
+completes the run (rows written equal the questions planned) and compresses the file.
 """
 
 from __future__ import annotations
@@ -45,19 +46,23 @@ from .questions import QUESTIONS
 from .results import CHOICE_COLUMNS, CHOICES_FILE, STEP, run_readme
 
 KEYS = ("description", "step", "model", "tag", "group_run", "question", "options", "rule", "papers", "paper_fraction",
-        "seed", "n_orders", "batch_size", "max_new_tokens")
+        "seed", "n_orders", "batch_order", "batch_size", "max_new_tokens")
+BATCH_ORDERS = ("length", "bins")               # by_length alone; by_length then by_bins
 
 
 def load_choose_experiment(name: str | Path) -> dict:
     """The settings of a choose experiment file: ``question`` one of questions.QUESTIONS, ``options`` and ``rule`` as
     that question allows (its check_options), ``paper_fraction`` null (every paper) or a number above 0 and at most 1,
-    ``seed`` an integer >= 0, ``n_orders``, ``batch_size`` and ``max_new_tokens`` integers >= 1."""
+    ``seed`` an integer >= 0, ``batch_order`` one of BATCH_ORDERS, ``n_orders``, ``batch_size`` and ``max_new_tokens``
+    integers >= 1."""
     exp = load_experiment(name, STEP, KEYS, ("n_orders", "batch_size", "max_new_tokens"))
     f = exp["paper_fraction"]
     if f is not None and (isinstance(f, bool) or not isinstance(f, (int, float)) or not 0 < f <= 1):
         raise ConfigError(f"{exp['file'].name}: paper_fraction must be null or above 0 and at most 1, got {f!r}")
     if isinstance(exp["seed"], bool) or not isinstance(exp["seed"], int) or exp["seed"] < 0:
         raise ConfigError(f"{exp['file'].name}: seed must be an integer of at least 0, got {exp['seed']!r}")
+    if exp["batch_order"] not in BATCH_ORDERS:
+        raise ConfigError(f"{exp['file'].name}: batch_order must be one of {BATCH_ORDERS}, got {exp['batch_order']!r}")
     if exp["question"] not in QUESTIONS:
         raise ConfigError(f"{exp['file'].name}: question must be one of {sorted(QUESTIONS)}, got {exp['question']!r}")
     QUESTIONS[exp["question"]].check_options(exp["options"], exp["rule"], exp["file"].name)
@@ -114,6 +119,24 @@ def by_length(tokenizer, question: str, papers: dict, planned: list) -> list[tup
     return [items[i] for i in sorted(range(len(items)), key=lambda i: (-lengths[i], i))]
 
 
+def by_bins(items: list, papers: dict) -> list:
+    """The length-sorted questions (``by_length``) taken paper by paper in turns over the citation bins: turn 1 the
+    first paper of every bin with all its orders, turn 2 the second, ...; within a bin the papers keep their length
+    order, and the bins take their turns in the order of their first paper, so the longest prompt stays first (a run
+    that does not fit in memory still fails at once). Why (user, 2026-11-04): a run stopped at a time limit then holds
+    the same number of papers of every bin, a smaller sample of the same design, and every bin is in the first turn.
+    Cost: a batch mixes prompt lengths, so more padding (measured in the designdoc). Example: bins x (papers a, b) and
+    y (c) in length order a, c, b give a, c, b's turns as x: a, y: c, then x: b."""
+    papers_of, rows = defaultdict(list), defaultdict(list)
+    for it in items:
+        if it[0] not in rows:
+            papers_of[papers[it[0]]["citation_bin"]].append(it[0])
+        rows[it[0]].append(it)
+    queues = list(papers_of.values())
+    return [it for turn in range(max(map(len, queues), default=0)) for q in queues if turn < len(q)
+            for it in rows[q[turn]]]
+
+
 def answered_rows(model, tokenizer, max_new_tokens: int, b: int, batch: list) -> list[dict]:
     """The rows of one batch of (paper id, order, shift, shown ids, prompt): the greedy answer of each, as written."""
     answers = generate_batch(model, tokenizer, [it[4] for it in batch], max_new_tokens=max_new_tokens,
@@ -141,6 +164,7 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
         raise RunConfigError(f"{exp['group_run']}: no paper has the {q.MIN_ASKED}+ options the {q.NAME} question needs")
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
     settings = {"model": exp["model"], "group_run": exp["group_run"], "question": exp["question"],
+                "batch_order": exp["batch_order"],
                 "options": exp["options"], "rule": exp["rule"], "paper_fraction": exp["paper_fraction"],
                 "seed": exp["seed"], "n_orders": exp["n_orders"],
                 "batch_size": exp["batch_size"], "max_new_tokens": exp["max_new_tokens"],
@@ -159,6 +183,8 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
                    expected={STEP: len(planned)}, compressed=True, upstream_runs=[exp["group_run"]])
     model, tokenizer = model_for_run(run_dir, exp["model"], settings, model, tokenizer)
     items = by_length(tokenizer, exp["question"], papers, planned)
+    if exp["batch_order"] == "bins":
+        items = by_bins(items, papers)
     append_batches(run_dir / CHOICES_FILE, plan_batches(items, exp["batch_size"]), lambda it: (it[0], it[1]),
                    lambda b, batch: answered_rows(model, tokenizer, exp["max_new_tokens"], b, batch),
                    STEP, CHOICE_COLUMNS, row_key=lambda r: (r["paper_id"], r["order"]))

@@ -141,6 +141,11 @@ maps to; once the data are recorded it can all be analysed later").
 - Papers: `paper_fraction` null = every paper of the Step 2 run; a number f = the same share f of every citation bin
   (pipeline.bin_share: per bin f x its papers rounded half up, those first by sha256("<seed>|paper|<paper id>"); a bin
   left with none is refused), for a small run first (user, 2026-11-04).
+- Batch order: `batch_order` length = the questions sorted by prompt length, longest first (below); bins = then paper
+  by paper in turns over the citation bins, each paper with all its orders (pipeline.by_bins; user, 2026-11-04), so a
+  run stopped at a time limit holds the same number of papers of every bin and the first turn holds every bin. Cost on
+  C-lists-T1-frac05: 3,133,076 padded prompt tokens against 2,746,486 sorted by length (+14%; 2,711,064 unpadded;
+  counted 2026-11-04 with the code and the Qwen3-32B tokenizer); the longest prompt is still in the first batch.
 - Labels: numbers 1..n ("1: <text>", one per line), not letters: more than 26 options occur (up to 30 lists and 329
   people a paper in group/2026-10-28_qwen3-32b_t07-p08-k20-first30, counted 2026-10-31).
 - Base order: a seeded random permutation of each paper's options: the options sorted by sha256("<seed>|<paper
@@ -212,9 +217,13 @@ complete, S1.3, S1.6).
 | C-names | choose (names) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_names_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-names): every distinct person, seeded order (seed 42), 3 orders, batch 16, 2048 new tokens | not submitted |
 | C-lists-T1 | choose (lists) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_lists_t10_nocut_first50.yaml (tag t10-nocut-first50-lists): every distinct list (at most 50), seeded order (seed 42), 3 orders, batch 16, 16 new tokens; 27,269 questions, prompts median 1,821 and at most 4,998 tokens | not submitted |
 | C-names-T1 | choose (names) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_names_t10_nocut_first50.yaml (tag t10-nocut-first50-names): every distinct person (at most 734), seeded order (seed 42), 3 orders, batch 16, 4,800 new tokens; 27,302 questions, prompts median 2,199 and at most 7,166 tokens | Delta job 23392962 (2026-11-01): stopped at its 3-hour limit after 32 papers (96 answers, median 2,876 new tokens, numbers in ascending order), not resumed |
-| C-lists-T1-frac05 | choose (lists) | all 50 of M1 | 1.0 | none | 5% of every bin: 455 | config/experiments/choose_lists_t10_nocut_first50_frac05.yaml (tag t10-nocut-first50-lists-frac05): as C-lists-T1 on `paper_fraction` 0.05 (40 papers of each bin of about 800, 33, 16, 6); 1,365 questions | not submitted |
+| C-lists-T1-frac05 | choose (lists) | all 50 of M1 | 1.0 | none | 5% of every bin: 455 | config/experiments/choose_lists_t10_nocut_first50_frac05.yaml (tag t10-nocut-first50-lists-frac05): as C-lists-T1 on `paper_fraction` 0.05 (40 papers of each bin of about 800, 33, 16, 6) and `batch_order` bins (all 13 bins in the first 39 questions); 1,365 questions, prompts median 1,819 and at most 4,960 tokens; fits the 40 minutes of H200 left on Delta (estimate: 8 min model load + 18-30 min in all, not measured) | not submitted |
 
 ## Changes
+
+- 2026-11-04: Step 3b's setting `batch_order` (user, 2026-11-04: run in citation order, so that at least every bin
+  gets a question): bins = turns over the citation bins, paper by paper (by_bins), for C-lists-T1-frac05, which has 40
+  minutes of H200 on Delta; the four other configs say `length`, the order they had.
 
 - 2026-11-04: Step 3b's setting `paper_fraction` (user, 2026-11-04: the same share of every citation bin, a small run, to
   see whether it also answers many numbers): the names question on Delta (job 23392962, 32 papers) wrote a median 591 numbers

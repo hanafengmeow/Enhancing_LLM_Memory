@@ -24,7 +24,8 @@ One question type per file in `questions/`, one line each in `questions/__init__
   but within a third the options keep their base order, so a position preference is spread, not averaged out.
 - Batches: the planned questions sorted by prompt token length, longest first (`pipeline.by_length`), then cut into
   batches of `batch_size`, so a batch holds prompts of about one length (little padding) and the largest batch
-  comes first.
+  comes first. With `batch_order: bins` the sorted questions are then taken paper by paper in turns over the citation
+  bins (`pipeline.by_bins`): a run stopped at a time limit holds the same number of papers of every bin.
 - `max_new_tokens` lets the longest possible answer through (names: every number of the paper with the most people;
   the derivation is in the config); `finish_reason` records any answer cut anyway.
 - Prompts: `gen_select/config/prompts/mc_choose_lists.txt` (mc_select.txt with numbers instead of letters) and
@@ -36,7 +37,7 @@ One question type per file in `questions/`, one line each in `questions/__init__
 
 | Input | What |
 |---|---|
-| the experiment file (`config/experiments/choose_<what>.yaml`) | every key required: `description`, `step` (choose), `model`, `tag`, `group_run` (`group/<run id>`), `question` (lists, names), `options` (all, or k for lists), `rule` (null with all), `papers` (a file of `data/inputs/`), `paper_fraction` (null = every paper; f in (0, 1] = the same share f of every citation bin, `pipeline.bin_share`), `seed` (integer >= 0; also orders the papers of `bin_share`), `n_orders`, `batch_size`, `max_new_tokens` |
+| the experiment file (`config/experiments/choose_<what>.yaml`) | every key required: `description`, `step` (choose), `model`, `tag`, `group_run` (`group/<run id>`), `question` (lists, names), `options` (all, or k for lists), `rule` (null with all), `papers` (a file of `data/inputs/`), `paper_fraction` (null = every paper; f in (0, 1] = the same share f of every citation bin, `pipeline.bin_share`), `seed` (integer >= 0; also orders the papers of `bin_share`), `n_orders`, `batch_order` (length, or bins: then paper by paper in turns over the citation bins, `pipeline.by_bins`), `batch_size`, `max_new_tokens` |
 | the Step 2 run | `group.results.iter_groups`; checked by `../common/group_run.py` (fetched from Hugging Face when not here; complete, the same model, `rule` among its rankings when named, its sample run made from `papers`) |
 | `papers` | each paper's title and year |
 

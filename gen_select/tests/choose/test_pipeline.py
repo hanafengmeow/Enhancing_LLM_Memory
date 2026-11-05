@@ -33,7 +33,8 @@ def _exp(tmp_path, group_run, question="lists", **change):
     f = tmp_path / f"choose_{question}.yaml"
     f.write_text(json.dumps({"description": "d", "step": "choose", "model": "qwen3-32b", "tag": f"ch-{question}",
                              "group_run": group_run, "question": question, "options": "all", "rule": None,
-                             "papers": "papers_9108.csv", "paper_fraction": None, "seed": 42, "n_orders": 3, "batch_size": 2,
+                             "papers": "papers_9108.csv", "paper_fraction": None, "seed": 42, "n_orders": 3,
+                             "batch_order": "length", "batch_size": 2,
                              "max_new_tokens": 4, **change}), encoding="utf-8")
     return f
 
@@ -157,7 +158,8 @@ def test_a_run_stopped_after_one_batch_resumes_and_answers_every_order_once(tmp_
 @pytest.mark.parametrize("change", [{"n_order": 3}, {"seeds": 42}, {"seed": -1}, {"seed": "42"}, {"seed": True},
                                     {"options": 4}, {"rule": "count_then_names"}, {"question": "people"},
                                     {"n_orders": 0}, {"paper_fraction": 0}, {"paper_fraction": -0.1},
-                                    {"paper_fraction": 1.5}, {"paper_fraction": True}, {"paper_fraction": "0.05"}])
+                                    {"paper_fraction": 1.5}, {"paper_fraction": True}, {"paper_fraction": "0.05"},
+                                    {"batch_order": "random"}, {"batch_order": None}])
 def test_a_misspelt_key_or_a_setting_the_question_does_not_take_is_refused(tmp_path, change, tiny_model, tokenizer):
     exp = json.loads(_exp(tmp_path, "group/x", "names").read_text(encoding="utf-8"))
     for missing, spelt in (("n_orders", "n_order"), ("seed", "seeds")):
@@ -238,3 +240,21 @@ def test_paper_fraction_asks_only_the_papers_of_bin_share(tmp_path, make_group_r
     s = read_run_card(run)["settings"]
     assert picked["args"] == (0.05, 42) and {r["paper_id"] for r in rows} == {ids[1]} and len(rows) == 3
     assert (s["paper_fraction"], s["n_papers"], s["n_papers_asked"]) == (0.05, 1, 1)
+
+
+def test_by_bins_takes_one_paper_of_every_bin_per_turn_with_all_its_orders():
+    papers = {"a": {"citation_bin": "x"}, "b": {"citation_bin": "x"}, "c": {"citation_bin": "y"}}
+    items = [("a", 0, 0), ("a", 1, 1), ("c", 0, 0), ("b", 0, 0), ("c", 1, 1), ("b", 1, 1)]   # length order
+    assert pipeline.by_bins(items, papers) == [("a", 0, 0), ("a", 1, 1), ("c", 0, 0), ("c", 1, 1), ("b", 0, 0),
+                                               ("b", 1, 1)]
+    assert pipeline.by_bins([], papers) == []
+
+
+def test_batch_order_bins_asks_every_question_once(tmp_path, make_group_run, tiny_model, tokenizer):
+    group_run, ids = make_group_run("ch-bins", [ANSWERS[2], ANSWERS[2], ANSWERS[2]])
+    run = pipeline.run_choose(_exp(tmp_path, group_run, tag="ch-bins", batch_order="bins"), model=tiny_model,
+                              tokenizer=tokenizer)
+    card = read_run_card(run)
+    assert card["settings"]["batch_order"] == "bins" and card["written"] == card["expected"] == {"choose": 9}
+    assert sorted((r["paper_id"], r["order"]) for r in iter_choices(f"choose/{run.name}")) == \
+        sorted((pid, k) for pid in ids for k in range(3))

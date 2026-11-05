@@ -14,6 +14,7 @@ papers: papers_9108.csv
 paper_fraction: null           # every paper (a number f: the same share f of every citation bin, choose.pipeline.bin_share)
 seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<person>")
 n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
+batch_order: length            # batches cut from the questions sorted by prompt length, longest first (pipeline.by_length)
 batch_size: 16                 # prompts up to 3,816 tokens (median 1,056; measured 2026-11-01); 64 would not fit an H200
                                # (code-review's estimate); batches are cut after sorting by prompt length
 max_new_tokens: 2048           # no truncation (user, 2026-10-31): the paper with the most people has 329 (group run
