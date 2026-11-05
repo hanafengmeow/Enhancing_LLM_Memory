@@ -65,6 +65,7 @@ def write_run(run_dir: str | Path, inp: Inputs, results: dict[str, EntryResult],
                                entries_done=done, skipped=skipped, missing_inputs=missing, partial=partial, checks=checks,
                                **runs.experiment_entry(experiment))
     (run_dir / "README.md").write_text(readme_text(card, results, skipped, partial), encoding="utf-8")
+    write_figures(run_dir)                       # E7's figures from the written tables; nothing for the other entries
     return card
 
 

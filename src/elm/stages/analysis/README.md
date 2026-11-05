@@ -167,6 +167,8 @@ by the same panel (no finish reason: the old runs stored none), so A2 compares a
 | `README.md` | Written by the code: the runs read, partial or not, the skipped entries and why, each entry's question and table, and every file written with each column's meaning (read from the Metrics table below, the one place they are defined). |
 | `run.json` | Settings (the runs, the entries, `allow_partial`, base.yaml `analysis`, the papers file's sha256), `upstream_runs`, `inputs` (every file read with its sha256), `entries_done`, `skipped`, `missing_inputs`, `partial` (null, or the filter run's status and the papers read), `checks` (`open_answers`: the rows read, those of no paper in the papers file, `n_rescore_mismatch`, the same three for the noise rows under `noise`; then each entry's counts). |
 
+An E7 run also writes `figures/direction_cosines_bins.png` (each citation bin's and each group's cosine with the other build papers by layer, the random-subset null as a grey band) and `figures/direction_cosines_recall.png` (the true-minus-invented direction against the CAA mean vector by layer, one panel per read position, the shuffled-label null), drawn by figures.py from `e7.csv` and `e7_recall.csv` (`scripts/figures.py <run>` redraws them).
+
 An E5 run writes `e5.csv`, `e5_settings.csv`, `e5_controls.csv`, its figures (`figures/layer_curves_<metric>_<group>.png`
 for metric `m`, `hr2` (when the look measured it) and `info` on the known papers and `m` on the recalled papers, drawn
 by `figures.py` from the written `e5_settings.csv`: one panel per strength, x = every layer in the table in order, y =

@@ -113,6 +113,9 @@ WRITTEN_COLUMNS = {**{entry_file(e): cols for e, cols in COLUMNS.items()},
                    entry_file("E7", RECALL): E7_RECALL_COLUMNS}
 
 
+E7_FIGURES = {"bins": "direction_cosines_bins.png", "recall": "direction_cosines_recall.png"}   # an E7 run's figures (figures.py), from e7.csv and e7_recall.csv
+
+
 def layer_curves_name(metric: str, group: str) -> str:
     """``layer_curves_<metric>_<group>.png``: the effect of every real vector and of the controls by layer, one panel per
     strength, in an E5 run's figures folder (common/plots.FIGURES_DIR)."""
