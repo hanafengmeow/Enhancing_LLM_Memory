@@ -1,0 +1,64 @@
+{
+  "run_id": "2026-11-04_qwen3-32b_t13-v3",
+  "created": "2026-11-04T19:03:14",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "sample_folder": "gen_select",
+    "sample_run": "sample/2026-10-29_qwen3-32b_t13-nocut-n100",
+    "greedy_answers": "step1_open_results.jsonl",
+    "labels": "paper_labels_v3.csv",
+    "papers": "papers_9108.csv",
+    "n_boot": 2000,
+    "seed": 0,
+    "first_name_rule": "the first name of a sampled answer = its text up to the first ';', when the panel reads that text as exactly one name, the answer's first, spelt with the segment's letters ('Iqbal, S.' = 'S. Iqbal'); its log p = the sum of the log p of the tokens up to and including the ';' token (an answer without ';', one name that stopped by itself: every token plus the end token); no first name when the answer names nobody (a cut single name included), its first segment is not one name (a preamble, a comma list without ';', a sentence, 'Surname, Given' the panel splits in two), or it has no ';' and was cut at the token limit (the segment may be unfinished)",
+    "chain_rule": "greedy answers with at least 2 names; later true names = m - first_is_any_true, capped at the later names' count (capped rows counted as n_inconsistent); the difference of the shares with a later true name gets a percentile bootstrap interval over papers, each side resampled on its own"
+  },
+  "experiment": {
+    "file": "analysis/config/experiments/first_name_t13.yaml",
+    "sha256": "58cde92eebd11f3ce20d67180b5256ac1e7756302c1a9b4a564055fc389f7da8"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/runs/sample/2026-10-29_qwen3-32b_t13-nocut-n100/samples.jsonl.gz",
+      "sha256": "9ec733fb8913585cc2a7935f0bd325f0a5d03478710af417b8243a5b01016457"
+    },
+    {
+      "file": "analysis/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    {
+      "file": "analysis/data/inputs/step1_open_results.jsonl",
+      "sha256": "2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04"
+    },
+    {
+      "file": "analysis/data/inputs/paper_labels_v3.csv",
+      "sha256": "d7235db2f8b7b4ce6c8483e15d1f890421a5603a8e0c94715b9333aa987a6896"
+    }
+  ],
+  "upstream_runs": [
+    "sample/2026-10-29_qwen3-32b_t13-nocut-n100"
+  ],
+  "expected": {
+    "first_name": 9108
+  },
+  "segments": [
+    {
+      "git_commit": "5f055f01168a28b33cf8abbbf6ea30efcaea9d8b",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-04T19:03:14"
+    }
+  ],
+  "git_commit": "5f055f01168a28b33cf8abbbf6ea30efcaea9d8b",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-04T19:11:13",
+  "written": {
+    "first_name": 9108
+  }
+}
