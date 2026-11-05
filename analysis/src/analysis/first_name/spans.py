@@ -19,9 +19,11 @@ RULE = ("the first name of a sampled answer = its text up to the first ';', when
         "first name(s) and nothing else ('Surname, Given' is one segment the panel splits in two: kept, scored as the panel "
         "scores it); its log p = the sum of the log p of the tokens up to and including the ';' token (an answer without "
         "';', one name that stopped by itself: every token plus the end token); no first name when the answer names nobody "
-        "(a cut single name included) or words of its first segment are in no name (a preamble)")
-NO_NAME, PREAMBLE, OK = "no_name", "preamble", "ok"
-REASONS = (NO_NAME, PREAMBLE)
+        "(a cut single name included), words of its first segment are in no name (a preamble), or it has no ';' and was cut at "
+        "the token limit (the segment may be unfinished)")
+NO_NAME, PREAMBLE, CUT, OK = "no_name", "preamble", "cut", "ok"
+REASONS = (NO_NAME, PREAMBLE, CUT)
+STOP = "stop"
 DROPPED = str.maketrans("", "", " \t\n,")      # what the panel's splitting removes between a segment and its names
 
 
@@ -52,7 +54,8 @@ def first_name_of(row: dict, tokenizer) -> tuple[dict | None, str]:
         k = tokens_to_separator(ids, tokenizer)
         return {"segment": segment.strip(), "logp": math.fsum(logp[:k]), "n_tokens": k, "tokens": tuple(ids[:k]),
                 "ended_by": "separator"}, OK
-    # no ';': one name that stopped by itself (the panel drops a single name cut at the token limit, NO_NAME above)
+    if row["finish_reason"] != STOP or row["end_logp"] is None:
+        return None, CUT        # no ';' and cut at the token limit: the segment may be unfinished (a long text the panel splits at commas)
     return {"segment": segment.strip(), "logp": math.fsum(logp) + row["end_logp"], "n_tokens": len(ids) + 1,
             "tokens": (*ids, None), "ended_by": "end"}, OK
 

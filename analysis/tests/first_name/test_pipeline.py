@@ -46,7 +46,7 @@ def test_a_run_writes_the_tables_and_the_worked_example_numbers(papers, make_sam
     assert r1["true_first_sampled"] == 1 and r1["greedy_first_is_first_author"] == 0 and r1["greedy_sampled"] == 1
     assert r1["logp_true_first"] == pytest.approx(-(len(fake_tokenizer.encode(papers[1]["authors"][0])) + 0.1))  # end token
     r2 = rows.loc[papers[2]["paper_id"]]
-    assert pd.isna(r2["greedy_first"]) and r2["n_no_name"] == 1 and r2["n_first"] == 2   # the cut answer keeps its first name
+    assert pd.isna(r2["greedy_first"]) and r2["n_no_name"] == 1 and r2["n_first"] == 2 and r2["n_cut"] == 0   # a cut answer with ';' keeps its first name
     summary = load_table(ref, SUMMARY_FILE)
     assert summary["papers"].iloc[0] >= 1 and set(summary["citation_bin"]) >= {"all"}
     total = summary[summary["citation_bin"] == "all"]

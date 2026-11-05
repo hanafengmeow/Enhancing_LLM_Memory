@@ -31,6 +31,13 @@ def test_a_single_name_cut_at_the_token_limit_is_no_name(fake_tokenizer):
     assert spans.first_name_of(_row(fake_tokenizer, "J. Hollifi", finish="length", end_logp=None), fake_tokenizer) == (None, spans.NO_NAME)
 
 
+def test_a_text_without_separator_cut_at_the_limit_is_no_first_name(fake_tokenizer):
+    """At T=1.3 a long explanation cut at 96 tokens is split by the panel at its commas into 'names': no ';' and no end
+    token, so its first segment may be unfinished (found on the real data, 2026-11-04)."""
+    text = "To provide accurate information about the paper, I would have accessed PubMed, Google Scholar"
+    assert spans.first_name_of(_row(fake_tokenizer, text, finish="length", end_logp=None), fake_tokenizer) == (None, spans.CUT)
+
+
 def test_a_surname_comma_given_first_name_is_one_segment_the_panel_splits(fake_tokenizer):
     first, reason = spans.first_name_of(_row(fake_tokenizer, "Falagas, M. E.; Ann Lee"), fake_tokenizer)
     assert reason == spans.OK and first["segment"] == "Falagas, M. E." and first["n_tokens"] == 4   # "Falagas," " M." " E." + ";"

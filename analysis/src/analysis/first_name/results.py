@@ -38,6 +38,7 @@ PAPER_COLUMNS = {
                "the panel splits in two and scores as two names)",
     "n_no_name": "sampled answers naming nobody (a refusal, an empty answer, a single name cut at the token limit)",
     "n_preamble": "sampled answers whose first segment holds words that are in none of its names (a preamble before the list)",
+    "n_cut": "sampled answers without ';' cut at the token limit (the segment may be unfinished; at T=1.3 mostly long texts the panel splits at commas)",
     "n_distinct_first": "distinct first names among the n_first answers (exact text)",
     "sampled_first_mass": "the sum of the probabilities of the distinct first names (each written as the first name "
                           "then ';' or the end; at most 1)",
