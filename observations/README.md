@@ -60,6 +60,7 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-04 | first-name-probability-vs-greedy-corrected | [generation.md](generation.md) | the same read on the review-fixed runs (t07-v2, t13-v2): 294 / 726 of 5,409 wrong-first known papers have the true first author first in some sample; median p(greedy first) 0.022 over 4,770 papers (T=0.7), 0.099 over 2,128 (T=1.3) |
 | 2026-11-04 | first-name-probability-vs-greedy | [generation.md](generation.md) | known papers with a wrong greedy first name: the true first author is written first in some sample for 5.4% (30 at T=0.7) and 13.4% (100 at T=1.3, no cut); where both are sampled, median p(true)/p(greedy) 0.6 (T=0.7) and 0.1 (T=1.3) |
 | 2026-11-04 | greedy-first-name-chain | [generation.md](generation.md) | known greedy answers: a true first name goes with another true name later in 25.0% of papers vs 5.4% when the first is wrong (248 vs 5,374; holds within bins) |
 | 2026-11-02 | choose-names-enumerates | [selection.md](selection.md) | Step 3b names question, 32 papers with 601-734 options: 51 of 96 answers name >80% of the options in ascending order, 29 name <5%; orders of one paper agree in 12 of 32 |
