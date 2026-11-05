@@ -4,3 +4,4 @@
 # scripts/cluster/env.sh and shared_core.common.config.registered_experiments. A line is added in the commit that
 # creates the folder, after the user's yes. core/ is not listed: it is the core, not an experiment.
 gen_select the advisor's generate-then-select experiment (gen-select), the teammate's direction done by Hana: sample many answers per paper, let the model pick one (user, 2026-10-27/28)
+analysis cross-method data analysis: reads the finished runs of CAA (copied inputs) and of every experiment, writes its own runs under analysis/data/runs/; not a method (user, 2026-11-04)

@@ -4,6 +4,7 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-18
+- 2026-11-04 (caa-next): analysis/ at the root, the fourth kind of folder (cross-method data analysis; structure.md 6, analysis/README.md); its first analysis first_name ran on gen-select's T=0.7 and T=1.3 samples against Step 1's greedy answers (analysis/data/runs/first_name/2026-11-04_qwen3-32b_t07, _t13; observations/generation.md 2026-11-04: the true first author is within sampling reach for 5-13% of the known papers with a wrong greedy first name; a true greedy first name goes with another true name later in 25.0% vs 5.4%).
 - 2026-10-28: core/ (shared_core: src/elm's core copied for new methods; core/README.md), experiments.txt; 1,414 tests pass.
 - 2026-10-28 (gpu-jobs): scripts/cluster/ runs experiments' jobs (a script under a registered folder: core's push and
   backup, results in the clone's <name>/data/), sync.sh commits each experiment before CAA's one rebase and push,

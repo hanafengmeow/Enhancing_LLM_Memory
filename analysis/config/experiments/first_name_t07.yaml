@@ -1,0 +1,15 @@
+# analysis first_name on gen-select's T=0.7 answers (sample run t07-p08-k20-shards4: 30 answers per paper, temperature
+# 0.7, top-p 0.8, top-k 20, with per-token log p) against CAA's Step 1 greedy answers (the same prompt, sha256
+# 611c755b...; filter/2026-10-15_qwen3-32b_v3-measure-a100) and the groups of label/2026-10-18_qwen3-32b_v3
+# (user, 2026-11-04: the read that decides whether a vector from "true list vs the model's greedy answer" is worth building).
+description: first names of the T=0.7 samples vs the Step 1 greedy first name, every paper, groups of split v3's labels
+step: first_name
+model: qwen3-32b
+tag: t07
+sample_folder: gen_select                                  # the experiment folder whose run is read
+sample_run: sample/2026-10-28_qwen3-32b_t07-p08-k20-shards4
+greedy_answers: step1_open_results.jsonl                   # files of analysis/data/inputs/ (manifest.csv: their sources)
+labels: paper_labels_v3.csv
+papers: papers_9108.csv
+n_boot: 2000                                               # resamples of the chain difference's interval
+seed: 0

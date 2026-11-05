@@ -1,6 +1,7 @@
 """The core and the experiment folders (.claude/rules/structure.md section 6), checked on the repo itself: every new
 method's experiment is one folder at the repo root, registered in experiments.txt, laid out by step like src/elm; it
-imports the core (core/, package shared_core, a copy of src/elm's core) and itself, never src/elm; the core imports
+imports the core (core/, package shared_core, a copy of src/elm's core) and itself, never src/elm (analysis/, the
+cross-method analysis folder, also imports the experiments' <name>.<step>.results modules); the core imports
 neither; src/elm, scripts/ and tests/ import neither.
 
 Fails on: a missing or malformed experiments.txt; a repo-root entry that is neither one of ROOT_ENTRIES nor the core nor a
@@ -40,6 +41,7 @@ ROOT_ENTRIES = {"CLAUDE.md", "HANDOFF.md", "README.md", "SESSIONS.md", "config",
                 "pyproject.toml", "requirements.txt", "requirements-gpu.txt", "scripts", "src", "tests",
                 "observations"}           # observations/: the Markdown-only log of objective observations (user, 2026-11-01)
 CORE, CORE_PACKAGE = "core", "shared_core"  # the copied core (user, 2026-10-27): core/src/shared_core/
+ANALYSIS = "analysis"                       # cross-method analysis (user, 2026-11-04): registered like an experiment, reads the others' results modules
 # The one registry of experiment folders (also read by scripts/cluster/env.sh and shared_core.common.config): one line
 # per folder, "<name> <reason>", "#" comments; folder name = package name (<name>/src/<name>/). A line is added with the
 # user's approval in the commit that creates the folder.
@@ -104,6 +106,19 @@ def _tops(file: Path) -> set[str]:
 
 def _bad_imports(roots, refused: set[str]) -> list[str]:
     return [f"{f.relative_to(ROOT)} imports {t}" for f in _py_files(*roots) for t in sorted(_tops(f) & refused)]
+
+
+def _not_results_imports(root: Path, experiments: set[str]) -> list[str]:
+    """Imports from ``experiments`` that are not a step's results module (<name>.<step>.results): analysis/ reads
+    another folder's run only through its results loader (structure.md section 6, code.md)."""
+    out = []
+    for f in _py_files(root):
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            names = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                     else [node.module] if isinstance(node, ast.ImportFrom) and not node.level and node.module else [])
+            out += [f"{f.relative_to(ROOT)} imports {m}: analysis reads an experiment through <name>.<step>.results only"
+                    for m in names if m.split(".")[0] in experiments and not (len(m.split(".")) == 3 and m.endswith(".results"))]
+    return out
 
 
 def _has_code(file: Path) -> bool:
@@ -230,7 +245,11 @@ def test_imports_stay_on_their_side():
     import neither the core (also not as ``core.src.shared_core``) nor an experiment."""
     bad = []
     for name in EXPERIMENTS:
-        bad += _bad_imports([ROOT / name], {"elm", "tests", "src", *EXPERIMENTS} - {name})
+        others = {"elm", "tests", "src", *EXPERIMENTS} - {name}
+        if name == ANALYSIS:            # analysis/ reads the experiments' runs through their results modules only
+            others -= set(EXPERIMENTS)
+            bad += _not_results_imports(ROOT / name, set(EXPERIMENTS) - {name})
+        bad += _bad_imports([ROOT / name], others)
     bad += _bad_imports([ROOT / CORE], {"elm", "tests", "src", *EXPERIMENTS})
     bad += _bad_imports([ROOT / "src", ROOT / "scripts", ROOT / "tests"], {CORE_PACKAGE, CORE, *EXPERIMENTS})
     assert not bad, "\n".join(bad)

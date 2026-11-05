@@ -1,0 +1,14 @@
+# analysis first_name on gen-select's T=1.3 no-cut answers (sample run t13-nocut-n100: 100 answers per paper,
+# temperature 1.3, no top-p or top-k cut, with per-token log p): the same read as first_name_t07.yaml with a wider net,
+# so a true first author of low probability is seen more often (the recorded log p does not depend on the temperature).
+description: first names of the T=1.3 no-cut 100-sample answers vs the Step 1 greedy first name, every paper, groups of split v3's labels
+step: first_name
+model: qwen3-32b
+tag: t13
+sample_folder: gen_select
+sample_run: sample/2026-10-29_qwen3-32b_t13-nocut-n100
+greedy_answers: step1_open_results.jsonl
+labels: paper_labels_v3.csv
+papers: papers_9108.csv
+n_boot: 2000
+seed: 0
