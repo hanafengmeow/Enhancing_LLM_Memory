@@ -249,6 +249,12 @@ def test_by_bins_takes_one_paper_of_every_bin_per_turn_with_all_its_orders():
                                                ("b", 1, 1)]                       # grouping by bin would give a, b, c
 
 
+def test_by_bins_takes_the_bins_in_the_order_of_their_first_paper_so_the_longest_prompt_stays_first():
+    papers = {"a": {"citation_bin": "y"}, "b": {"citation_bin": "y"}, "c": {"citation_bin": "x"}}
+    items = [("a", 0, 0), ("b", 0, 0), ("c", 0, 0)]                                       # length order a, b, c
+    assert pipeline.by_bins(items, papers) == [("a", 0, 0), ("c", 0, 0), ("b", 0, 0)]   # bin-name order: c, a, b
+
+
 def test_batch_order_bins_asks_every_question_once(tmp_path, make_group_run, tiny_model, tokenizer):
     group_run, ids = make_group_run("ch-bins", [ANSWERS[2], ANSWERS[2], ANSWERS[2]])
     run = pipeline.run_choose(_exp(tmp_path, group_run, tag="ch-bins", batch_order="bins"), model=tiny_model,
