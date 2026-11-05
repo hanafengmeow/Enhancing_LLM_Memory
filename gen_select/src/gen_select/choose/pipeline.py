@@ -123,17 +123,18 @@ def by_bins(items: list, papers: dict) -> list:
     """The length-sorted questions (``by_length``) taken paper by paper in turns over the citation bins: turn 1 the
     first paper of every bin with all its orders, turn 2 the second, ...; within a bin the papers keep their length
     order, and the bins take their turns in the order of their first paper, so the longest prompt stays first (a run
-    that does not fit in memory still fails at once). Why (user, 2026-11-04): a run stopped at a time limit then holds
-    the same number of papers of every bin, a smaller sample of the same design, and every bin is in the first turn.
+    that does not fit in memory still fails at once). Why (user, 2026-11-04): every bin is in the first turn, and a run
+    stopped after t turns holds min(t, its papers) papers of every bin, so the same number of every bin until the
+    smallest bin runs out (C-lists-T1-frac05: bin 4097+'s 6 papers, the first 234 questions, about 15 of 86 batches).
     Cost: a batch mixes prompt lengths, so more padding (measured in the designdoc). Example: bins x (papers a, b) and
-    y (c) in length order a, c, b give a, c, b's turns as x: a, y: c, then x: b."""
+    y (c) in length order a, b, c give a, c, b: turn 1 x: a, y: c; turn 2 x: b."""
     papers_of, rows = defaultdict(list), defaultdict(list)
     for it in items:
         if it[0] not in rows:
             papers_of[papers[it[0]]["citation_bin"]].append(it[0])
         rows[it[0]].append(it)
     queues = list(papers_of.values())
-    return [it for turn in range(max(map(len, queues), default=0)) for q in queues if turn < len(q)
+    return [it for turn in range(max(map(len, queues))) for q in queues if turn < len(q)
             for it in rows[q[turn]]]
 
 

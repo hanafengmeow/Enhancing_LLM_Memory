@@ -25,7 +25,8 @@ One question type per file in `questions/`, one line each in `questions/__init__
 - Batches: the planned questions sorted by prompt token length, longest first (`pipeline.by_length`), then cut into
   batches of `batch_size`, so a batch holds prompts of about one length (little padding) and the largest batch
   comes first. With `batch_order: bins` the sorted questions are then taken paper by paper in turns over the citation
-  bins (`pipeline.by_bins`): a run stopped at a time limit holds the same number of papers of every bin.
+  bins (`pipeline.by_bins`): every bin is in the first turn, and a run stopped at a time limit holds the same number
+  of papers of every bin until the smallest bin runs out (then each bin until it runs out).
 - `max_new_tokens` lets the longest possible answer through (names: every number of the paper with the most people;
   the derivation is in the config); `finish_reason` records any answer cut anyway.
 - Prompts: `gen_select/config/prompts/mc_choose_lists.txt` (mc_select.txt with numbers instead of letters) and
@@ -55,8 +56,9 @@ checked against them (`../common/rows.py`). `shown[x - 1]` is the option id behi
 ## Resume
 
 The questions are planned from the Step 2 run and the settings alone (papers in its order, each asked paper's orders
-0, 1, ...), sorted by prompt length with the run's tokenizer (ties in plan order) and cut into batches of
-`batch_size`; a stopped run builds the same batches and continues at the first batch not complete
+0, 1, ...), sorted by prompt length with the run's tokenizer (ties in plan order), with `batch_order: bins` then taken
+in turns over the citation bins (`pipeline.by_bins`, which depends only on that order and the papers file), and cut
+into batches of `batch_size`; a stopped run builds the same batches and continues at the first batch not complete
 (`../common/batches.py`). The run is complete only when the rows written equal the questions planned (a plan with no
 question is refused).
 

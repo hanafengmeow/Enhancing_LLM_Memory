@@ -244,10 +244,9 @@ def test_paper_fraction_asks_only_the_papers_of_bin_share(tmp_path, make_group_r
 
 def test_by_bins_takes_one_paper_of_every_bin_per_turn_with_all_its_orders():
     papers = {"a": {"citation_bin": "x"}, "b": {"citation_bin": "x"}, "c": {"citation_bin": "y"}}
-    items = [("a", 0, 0), ("a", 1, 1), ("c", 0, 0), ("b", 0, 0), ("c", 1, 1), ("b", 1, 1)]   # length order
+    items = [("a", 0, 0), ("a", 1, 1), ("b", 0, 0), ("b", 1, 1), ("c", 0, 0), ("c", 1, 1)]   # length order a, b, c
     assert pipeline.by_bins(items, papers) == [("a", 0, 0), ("a", 1, 1), ("c", 0, 0), ("c", 1, 1), ("b", 0, 0),
-                                               ("b", 1, 1)]
-    assert pipeline.by_bins([], papers) == []
+                                               ("b", 1, 1)]                       # grouping by bin would give a, b, c
 
 
 def test_batch_order_bins_asks_every_question_once(tmp_path, make_group_run, tiny_model, tokenizer):

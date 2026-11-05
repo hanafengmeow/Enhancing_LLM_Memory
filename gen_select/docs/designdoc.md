@@ -143,7 +143,9 @@ maps to; once the data are recorded it can all be analysed later").
   left with none is refused), for a small run first (user, 2026-11-04).
 - Batch order: `batch_order` length = the questions sorted by prompt length, longest first (below); bins = then paper
   by paper in turns over the citation bins, each paper with all its orders (pipeline.by_bins; user, 2026-11-04), so a
-  run stopped at a time limit holds the same number of papers of every bin and the first turn holds every bin. Cost on
+  run stopped at a time limit holds the same number of papers of every bin until the smallest bin runs out
+  (C-lists-T1-frac05: bin 4097+'s 6 papers, the first 234 questions, about 15 of 86 batches), then each bin until it
+  runs out; the first turn holds every bin. Cost on
   C-lists-T1-frac05: 3,133,076 padded prompt tokens against 2,746,486 sorted by length (+14%; 2,711,064 unpadded;
   counted 2026-11-04 with the code and the Qwen3-32B tokenizer); the longest prompt is still in the first batch.
 - Labels: numbers 1..n ("1: <text>", one per line), not letters: more than 26 options occur (up to 30 lists and 329
