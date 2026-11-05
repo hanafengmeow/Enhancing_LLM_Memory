@@ -1,0 +1,167 @@
+{
+  "run_id": "2026-11-05_qwen3-32b_direction-cosines",
+  "created": "2026-11-05T12:57:53",
+  "date": "2026-11-05",
+  "step": "analysis",
+  "model": "Qwen/Qwen3-32B",
+  "settings": {
+    "step": "analysis",
+    "filter_run": "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "compare_run": null,
+    "vectors_runs": [
+      "vectors/caa/2026-10-18_qwen3-32b_full2_knr"
+    ],
+    "recall_states_run": "analysis/2026-10-21_qwen3-32b_recall-states-known",
+    "entries": [
+      "E7"
+    ],
+    "allow_partial": false,
+    "n_examples": 3,
+    "top_names": 50,
+    "team_sizes": [
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        8
+      ],
+      [
+        9,
+        20
+      ]
+    ],
+    "n_bootstrap": 2000,
+    "bootstrap_seed": 0,
+    "ci_level": 0.95,
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+  },
+  "upstream_runs": [
+    "filter/2026-10-15_qwen3-32b_v3-measure-a100",
+    "vectors/caa/2026-10-18_qwen3-32b_full2_knr",
+    "analysis/2026-10-21_qwen3-32b_recall-states-known"
+  ],
+  "inputs": {
+    "papers": {
+      "file": "data/prepared/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    "open": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/open_results.jsonl",
+      "sha256": "2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04"
+    },
+    "mc": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/mc_results.jsonl",
+      "sha256": "f0a28062ae9bc055d550d604079253819fb2fcc4596ae976d9ca7698b525d9b0"
+    },
+    "noise": {
+      "file": "data/runs/filter/2026-10-15_qwen3-32b_v3-measure-a100/open_results_noise.jsonl",
+      "sha256": "8ed1dc231aa589fe3c1e52bad659678bf8712fa49e4ecf80bbbef62b709ea490"
+    },
+    "diffs:vectors/caa/2026-10-18_qwen3-32b_full2_knr": {
+      "file": "data/runs/vectors/caa/2026-10-18_qwen3-32b_full_knr/diffs_c1.pt",
+      "sha256": "973e1a798a7ed854ac5d1141d6dd45039db8f1a51fb9f6e859f9dd33647ada09"
+    },
+    "recall_states:analysis/2026-10-21_qwen3-32b_recall-states-known": {
+      "file": "data/runs/analysis/2026-10-21_qwen3-32b_recall-states-known/e6_hidden.pt",
+      "sha256": "ed011612dc6bbda4bdfe26d7967df6b29853a6e3e5593f70929865c09bc3f7cb"
+    },
+    "recall_names:analysis/2026-10-21_qwen3-32b_recall-states-known": {
+      "file": "data/runs/analysis/2026-10-21_qwen3-32b_recall-states-known/e6_names.csv",
+      "sha256": "375049b9ab0460291f66f491a7f3a9e7bbffc8d0d06c162b96db6ba7edee3f07"
+    }
+  },
+  "status": "complete",
+  "one_line_result": "1 entries (E7), 0 skipped",
+  "entries_done": [
+    "E7"
+  ],
+  "skipped": {},
+  "missing_inputs": {
+    "compare run": "A2 not asked"
+  },
+  "partial": null,
+  "checks": {
+    "open_answers": {
+      "n_rows": 9108,
+      "n_without_paper": 0,
+      "n_rescore_mismatch": 0,
+      "noise": {
+        "n_rows": 400,
+        "n_without_paper": 0,
+        "n_rescore_mismatch": 0
+      }
+    },
+    "E7": {
+      "bins": {
+        "vectors/caa/2026-10-18_qwen3-32b_full2_knr": {
+          "n_papers": 3446,
+          "n_layers": 64,
+          "d": 5120,
+          "subsets": {
+            "bin:0-2": 221,
+            "bin:3-4": 222,
+            "bin:5-8": 234,
+            "bin:9-16": 262,
+            "bin:17-32": 284,
+            "bin:33-64": 308,
+            "bin:65-128": 318,
+            "bin:129-256": 337,
+            "bin:257-512": 348,
+            "bin:513-1024": 373,
+            "bin:1025-2048": 318,
+            "bin:2049-4096": 159,
+            "bin:4097+": 62,
+            "group:recalled": 109,
+            "group:known": 2840,
+            "group:notsure": 497
+          },
+          "n_null": 2000
+        }
+      },
+      "recall": {
+        "vectors/caa/2026-10-18_qwen3-32b_full2_knr": {
+          "all": {
+            "n_names": 1584,
+            "n_true": 345,
+            "n_made_up": 1239
+          },
+          "pos2plus": {
+            "n_names": 1327,
+            "n_true": 217,
+            "n_made_up": 1110
+          },
+          "n_layers": 64,
+          "d": 5120,
+          "n_vectors": 4
+        }
+      }
+    }
+  },
+  "experiment": {
+    "file": "config/experiments/analysis_direction_cosines.yaml",
+    "sha256": "33e241743a8df7d694afc329b0ebf640f97073bf86bb0c41e9b468a97dac331f"
+  },
+  "segments": [
+    {
+      "git_commit": "e556b2e2a189056e9ccaa5268dc80e8a731b003d",
+      "submitted_commit": "e556b2e2a189056e9ccaa5268dc80e8a731b003d",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-05T12:57:53"
+    }
+  ],
+  "git_commit": "e556b2e2a189056e9ccaa5268dc80e8a731b003d",
+  "submitted_commit": "e556b2e2a189056e9ccaa5268dc80e8a731b003d",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-05T12:57:53"
+}
