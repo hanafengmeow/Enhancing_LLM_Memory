@@ -24,6 +24,14 @@
   (re-review: no P0-P2; peak memory about 81 GiB lists, 85 GiB names at batch 16, so H200 only). Configs
   choose_lists/names_t07_p08_k20_first30.yaml (26,761 and 27,128 questions); not submitted, waiting for the user
   (time not measured: lists about 1 h, names unknown, the worst case if every answer ran to 2,048 tokens is far longer).
+- 2026-11-11: read of choose/2026-11-04_qwen3-32b_t10-nocut-first50-lists-frac05 (scratch, not a run; 455 papers,
+  1,365 answers): 1,364 single numbers; number 1 chosen in 33.6% (chance 2.2%); the same list in all 3 orders for 32
+  papers; chosen list HR2 0.970 vs greedy 0.973 (difference -0.002, CI -0.012 to +0.007). Then 86b7148 (user's yes):
+  Step 2's total_probability rule of the lists, the people's rules answer_count (A) and total_probability (C), the
+  names question's top k; group_t07/t10/t13/t16_nocut_n100_first100.yaml; range d4f4d89..86b7148 sent to code-review
+  through the coordinator. Not run: the 4 group runs (CPU, about 20 minutes each by 0.134 s a paper on 60 papers) and
+  the choose runs (top 20 / 30 lists by total probability, top 30 / 50 people by A and by C, 3 orders) wait for the
+  user's yes; how many papers (the 455 of the 5% run, or all 9,108) is the user's.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
