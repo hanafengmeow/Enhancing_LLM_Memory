@@ -1,0 +1,12 @@
+# gen-select Step 2 on our own T=1.3 answers without a cut (sample run t13-nocut-n100: 100 per paper, with log p): each
+# paper's 100 answers grouped, its lists ranked by every rule and its people by both people's rules (user, 2026-11-11:
+# the next choose runs show the top 20 or 30 lists by total probability and the top 30 or 50 people by rule A, the
+# answer count, and by rule C, the total probability; every temperature, 0.7 and 1.0 first). CPU only. Not run.
+description: Step 2 on the T=1.3 no-cut answers, all 100 per paper, with the total-probability rule and the people's rules
+step: group
+model: qwen3-32b
+tag: t13-nocut-n100-first100
+sample_run: sample/2026-10-29_qwen3-32b_t13-nocut-n100
+k: 100
+rankings: [count_then_names, name_frequency, probability, total_probability]
+people_rankings: [answer_count, total_probability]

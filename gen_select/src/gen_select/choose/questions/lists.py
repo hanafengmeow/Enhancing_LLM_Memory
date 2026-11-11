@@ -29,12 +29,13 @@ from shared_core.authorship.metrics.panel import answer_names
 from shared_core.common.config import ConfigError
 
 from ...group.rankings import RANKINGS
-from ...group.results import SHOWN_JOIN
+from ...group.results import RANKED_LISTS, SHOWN_JOIN
 from ..numbered import NAME_JOIN, one_line
 
 NAME = "lists"
 PROMPT_FILE = Path(__file__).resolve().parents[4] / "config" / "prompts" / "mc_choose_lists.txt"
 MIN_ASKED = 2                                           # one list leaves nothing to choose
+RANKED = RANKED_LISTS                                   # ``rule`` is a rule of the lists (group/rankings/)
 
 
 def check_options(options, rule, where: str) -> None:

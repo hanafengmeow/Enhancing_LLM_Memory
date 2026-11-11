@@ -43,7 +43,8 @@ def _group_run(tmp_path, name, model="qwen3-32b", papers_sha256=None):
                                                    "papers_sha256": papers_sha256 or sha256_file(_papers())})
     f = tmp_path / f"group_{name}.yaml"
     f.write_text(json.dumps({"description": "d", "step": "group", "model": model, "tag": name,
-                             "sample_run": f"sample/{name}", "k": 3, "rankings": ["count_then_names"]}), encoding="utf-8")
+                             "sample_run": f"sample/{name}", "k": 3, "rankings": ["count_then_names"],
+                             "people_rankings": []}), encoding="utf-8")
     return f"group/{group_pipeline.run_group(f).name}", ids
 
 

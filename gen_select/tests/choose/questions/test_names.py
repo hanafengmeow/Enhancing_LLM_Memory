@@ -1,6 +1,7 @@
 """questions/names.py: the prompt's exact text for a 3-name paper (its examples: the correct names neither first nor
-consecutive); the options (every person once, in person order, by first spelling, before the pipeline's shuffle); any
-options setting but all refused; nothing that reads an answer."""
+consecutive); the options (every person once, in person order, by first spelling, before the pipeline's shuffle; or
+the top k of a people's rule, in the rule's order); an options setting that is neither refused; nothing that reads an
+answer."""
 
 import pytest
 
@@ -70,11 +71,24 @@ def test_the_options_every_person_in_person_order():
     assert names.MIN_ASKED == 1
 
 
-@pytest.mark.parametrize("options, rule", [(4, None), (4, "count_then_names"), ("all", "count_then_names")])
-def test_any_options_setting_but_all_is_refused(options, rule):
+@pytest.mark.parametrize("options, rule", [(4, None), (4, "count_then_names"), ("all", "count_then_names"),
+                                           ("all", "answer_count"), (0, "answer_count"), (True, "answer_count"),
+                                           ("30", "answer_count"), (2.0, "answer_count")])
+def test_an_options_setting_that_is_neither_all_nor_a_top_k_of_a_peoples_rule_is_refused(options, rule):
     with pytest.raises(ConfigError):
         names.check_options(options, rule, "x.yaml")
     names.check_options("all", None, "x.yaml")
+    names.check_options(30, "answer_count", "x.yaml")
+    names.check_options(1, "total_probability", "x.yaml")
+
+
+def test_the_top_k_people_of_a_rule_in_the_rules_order_and_fewer_people_than_k_are_all_shown():
+    line = {"people": [{"person": i, "name": n} for i, n in enumerate(["A. One", "B. Two", "C. Three"])],
+            "people_ranks": {"answer_count": [2, 0, 1], "total_probability": [1, 2, 0]}}
+    assert names.options_of(line, 2, "answer_count") == [{"id": 2, "text": "C. Three"}, {"id": 0, "text": "A. One"}]
+    assert [o["id"] for o in names.options_of(line, 2, "total_probability")] == [1, 2]
+    assert [o["id"] for o in names.options_of(line, 50, "answer_count")] == [2, 0, 1]
+    assert names.RANKED == "people_rankings"
 
 
 def test_a_name_option_has_no_line_break_and_no_extra_space():

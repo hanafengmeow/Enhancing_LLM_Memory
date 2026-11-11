@@ -8,3 +8,4 @@ tag: t10-nocut-first40
 sample_run: sample/2026-10-28_qwen3-32b_t10-nocut
 k: 40
 rankings: [count_then_names, name_frequency]
+people_rankings: []            # no people's rule (the key is required since 2026-11-11; the run was made before it)

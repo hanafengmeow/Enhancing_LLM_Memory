@@ -11,7 +11,7 @@ One question type per file in `questions/`, one line each in `questions/__init__
 | Question | Options | The prompt asks the model to | Asked when |
 |---|---|---|---|
 | `lists` | the paper's distinct lists, shown on one line as its names joined by ", " (questions/lists.list_text; user, 2026-11-01); `options: all` = every list (`rule: null`), or an integer k = the top k of `rule` | choose ONE number | 2 or more lists; a paper with 1 list or none is not asked and gets no row |
-| `names` | the paper's distinct people, each shown once by `name` (first spelling) on one line with single spaces (user, 2026-11-01); `options: all`, `rule: null` only | choose EVERY author's number, or "none" | 1 or more people; a paper with none is not asked and gets no row |
+| `names` | the paper's distinct people, each shown once by `name` (first spelling) on one line with single spaces (user, 2026-11-01); `options: all` = every person (`rule: null`), or an integer k = the top k people of the people's rule `rule` (user, 2026-11-11; a paper with fewer people shows them all) | choose EVERY author's number, or "none" | 1 or more people; a paper with none is not asked and gets no row |
 
 - Labels: numbers, "1: <text>" one per line (`numbered.py`): more than 26 options occur (up to 30 lists and 329
   people a paper in group/2026-10-28_qwen3-32b_t07-p08-k20-first30).
@@ -38,8 +38,8 @@ One question type per file in `questions/`, one line each in `questions/__init__
 
 | Input | What |
 |---|---|
-| the experiment file (`config/experiments/choose_<what>.yaml`) | every key required: `description`, `step` (choose), `model`, `tag`, `group_run` (`group/<run id>`), `question` (lists, names), `options` (all, or k for lists), `rule` (null with all), `papers` (a file of `data/inputs/`), `paper_fraction` (null = every paper; f in (0, 1] = the same share f of every citation bin, `pipeline.bin_share`), `seed` (integer >= 0; also orders the papers of `bin_share`), `n_orders`, `batch_order` (length, or bins: then paper by paper in turns over the citation bins, `pipeline.by_bins`), `batch_size`, `max_new_tokens` |
-| the Step 2 run | `group.results.iter_groups`; checked by `../common/group_run.py` (fetched from Hugging Face when not here; complete, the same model, `rule` among its rankings when named, its sample run made from `papers`) |
+| the experiment file (`config/experiments/choose_<what>.yaml`) | every key required: `description`, `step` (choose), `model`, `tag`, `group_run` (`group/<run id>`), `question` (lists, names), `options` (all, or k = the top k of `rule`), `rule` (null with all; with k a rule of the lists for `lists`, of the people for `names`), `papers` (a file of `data/inputs/`), `paper_fraction` (null = every paper; f in (0, 1] = the same share f of every citation bin, `pipeline.bin_share`), `seed` (integer >= 0; also orders the papers of `bin_share`), `n_orders`, `batch_order` (length, or bins: then paper by paper in turns over the citation bins, `pipeline.by_bins`), `batch_size`, `max_new_tokens` |
+| the Step 2 run | `group.results.iter_groups`; checked by `../common/group_run.py` (fetched from Hugging Face when not here; complete, the same model, `rule` among its `rankings` (lists) or `people_rankings` (names) when named, its sample run made from `papers`) |
 | `papers` | each paper's title and year |
 
 ## Writes

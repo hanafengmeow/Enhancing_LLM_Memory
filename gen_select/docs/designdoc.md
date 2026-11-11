@@ -64,13 +64,27 @@ question) can take the top 4 or 8 as its options by changing one setting.
   each spelling, in the order written, joins the first person whose first spelling it matches. Two names inside one
   answer stay two names of the list (group/people.py has the counts behind the choice).
 - Same list: two answers name the same people; the order of the names is ignored, as in the scores (M, H, HR2).
-- Ranking: three rules, one file each (rankings/), every one computed in a run; ties go to the earliest list.
+- Ranking: four rules of the lists, one file each (rankings/), and two of the people (people_rankings/), every one
+  named in the experiment file computed in a run; ties go to the earliest list (the person written first). The
+  total-probability rule of the lists and the two people's rules were added on 2026-11-11 (the last paragraph of this
+  item). The first three:
   A, the main rule (user, 2026-10-28): by how many answers wrote the list, then by its people's name frequency (the
   mean share of the k answers naming each of its people). B: by name frequency alone (minimum Bayes risk). The
   probability rule: by the mean log p per token the model gave the list's answers (Soft Self-Consistency), from the
   log p Step 1 records, so no GPU. On Minyan's 1,023-paper subset, A gave the best first list and the best random
   one of the top 4 at both temperatures; ranks 5-10 are told apart by A and B but not by counts (2026-10-28, scratch
   analysis, not a run). k (the first k answers) is a setting: 10, 20, 30 from the same Step 1 run.
+  Total probability (user, 2026-11-11, for the options of the next choose runs): an answer's total log p is the SUM
+  of its tokens' log p, end token included (the probability that the model writes exactly this answer; the model's
+  own distribution before the temperature, so every temperature is scored on one scale); a list's `total_logp` is the
+  log of the summed probability of its distinct answers (the same tokens count once: how often an answer was sampled
+  is the count rules' measure), and a person's is the same over the distinct answers that name the person (people's
+  rule C); people's rule A ranks by the number of the k answers that name the person. Example: answers of total log p
+  -12 and -15 give log(e^-12 + e^-15) = -11.95. Which rule fills the options is not chosen by reading the scores of
+  the lists it picks (user, 2026-11-11: that would be selecting with the answer key); the choose runs are made with
+  the rules named beforehand. Seen on the first 60 papers of the T=0.7 run at k = 100 (a check, no run): every paper's
+  100 answers are close to 100 distinct lists (median 100), a paper has a median 356 people, and the top 30 people of
+  rules A and C share 39% on average, so the two rules show different options.
 - Shown text: in Step 3 each list is shown as one of its answers that the model ended itself, the one written most
   often (a tie: the earliest), so no option ends in a name cut at the token limit; when every answer of the list was
   cut, its earliest answer's names joined by "; " (the cut last name left out) (user, 2026-10-28).
@@ -128,7 +142,8 @@ maps to; once the data are recorded it can all be analysed later").
 
 - Input: a complete Step 2 run (fetched from Hugging Face when only its card is here), checked: complete, the same
   model, its sample run made from the papers file named here (sha256), and the ranking rule among its rules when one
-  is named (common/group_run.py, shared with Step 3).
+  is named (the lists' rules for the lists question, the people's rules for the names question; common/group_run.py,
+  shared with Step 3).
 - Two question types, one file each (choose/questions/):
   - lists: options = the paper's distinct lists, each shown on one line as its names joined by ", " (user,
     2026-11-01; questions/lists.list_text). `options: all` = every list
@@ -136,7 +151,9 @@ maps to; once the data are recorded it can all be analysed later").
     The prompt asks for ONE number. A paper with 1 list or none: no question, no row.
   - names: options = the paper's distinct people (Step 2's people, rule A), each shown once by its first spelling
     on one line with single spaces (user, 2026-11-01);
-    `options: all` only. The prompt asks for EVERY author's number, or "none". Asked whenever the paper has at least
+    `options: all` = every person (`rule: null`), or an integer k = the top k people of a people's rule of Step 2
+    (answer_count, total_probability; user, 2026-11-11; a paper with fewer people shows them all). The prompt asks
+    for EVERY author's number, or "none". Asked whenever the paper has at least
     1 person; none: no question, no row.
 - Papers: `paper_fraction` null = every paper of the Step 2 run; a number f = the same share f of every citation bin
   (pipeline.bin_share: per bin f x its papers rounded half up, those first by sha256("<seed>|paper|<paper id>"); a bin
@@ -222,6 +239,17 @@ complete, S1.3, S1.6).
 | C-lists-T1-frac05 | choose (lists) | all 50 of M1 | 1.0 | none | 5% of every bin: 455 | config/experiments/choose_lists_t10_nocut_first50_frac05.yaml (tag t10-nocut-first50-lists-frac05): as C-lists-T1 on `paper_fraction` 0.05 (40 papers of each bin of about 800, 33, 16, 6) and `batch_order` bins (all 13 bins in the first 39 questions); 1,365 questions, prompts median 1,819 and at most 4,960 tokens; fits the 40 minutes of H200 left on Delta (estimate: 8 min model load + 18-30 min in all, not measured) | not submitted |
 
 ## Changes
+
+- 2026-11-11: Step 2 ranks the lists by total probability too (rankings/total_probability.py) and ranks the people
+  (people_rankings/: A answer_count, C total_probability; new setting `people_rankings`, new fields `people_ranks`, a
+  list's `total_logp`, a person's `n_answers` and `total_logp`); Step 3b's names question takes `options: k` = the
+  top k people of a people's rule (user, 2026-11-11). Why: the lists question on 5% of every bin
+  (choose/2026-11-04_qwen3-32b_t10-nocut-first50-lists-frac05, 455 papers, a median 50 options) chose number 1 in
+  33.6% of 1,365 answers (chance 2.2%) and the same list in all 3 orders for 32 papers only, and the names question
+  with every person answered most of the numbers; the advisor (2026-11-05) asked for fewer options, ranked by the
+  model's probability. The 7 group runs made before stay readable (results.ADDED); their experiment files got
+  `people_rankings: []`, the key being required. New experiment files group_t07/t10/t13/t16_nocut_n100_first100.yaml
+  (our own 100 answers per paper at each temperature, every rule). Not run.
 
 - 2026-11-04: Step 3b's setting `batch_order` (user, 2026-11-04: run in citation order, so that at least every bin
   gets a question): bins = turns over the citation bins, paper by paper (by_bins), for C-lists-T1-frac05, which has 40

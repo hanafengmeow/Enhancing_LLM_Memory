@@ -263,3 +263,24 @@ def test_batch_order_bins_asks_every_question_once(tmp_path, make_group_run, tin
     assert card["settings"]["batch_order"] == "bins" and card["written"] == card["expected"] == {"choose": 9}
     assert sorted((r["paper_id"], r["order"]) for r in iter_choices(f"choose/{run.name}")) == \
         sorted((pid, k) for pid in ids for k in range(3))
+
+
+def test_names_with_a_top_k_shows_only_the_top_people_of_the_rule(tmp_path, make_group_run, tiny_model, tokenizer):
+    answers = [["A. One; B. Two", "A. One; C. Three", "A. One; B. Two; D. Four"]] * 2    # One 3 answers, Two 2, others 1
+    group_run, ids = make_group_run("ch-topk", answers, people_rankings=("answer_count", "total_probability"))
+    run = pipeline.run_choose(_exp(tmp_path, group_run, "names", tag="ch-topk", options=2, rule="answer_count"),
+                              model=tiny_model, tokenizer=tokenizer)
+    rows = list(iter_choices(f"choose/{run.name}"))
+    assert {r["paper_id"] for r in rows} == set(ids[:2]) and all(r["n_options"] == 2 for r in rows)
+    assert all(sorted(r["shown"]) == [0, 1] for r in rows)                   # persons 0 (One) and 1 (Two), shuffled
+    s = read_run_card(run)["settings"]
+    assert (s["options"], s["rule"]) == (2, "answer_count")
+
+
+def test_names_with_a_rule_the_step2_run_did_not_rank_its_people_by_is_refused(tmp_path, make_group_run, tiny_model,
+                                                                              tokenizer):
+    group_run, _ = make_group_run("ch-norule", ANSWERS, rankings=("count_then_names", "total_probability"))
+    with pytest.raises(UpstreamError):          # the run ranked its LISTS by total_probability, its people by answer_count
+        pipeline.run_choose(_exp(tmp_path, group_run, "names", tag="ch-norule", options=2, rule="total_probability"),
+                            model=tiny_model, tokenizer=tokenizer)
+    assert not list(runs_dir("choose").glob("*_ch-norule"))

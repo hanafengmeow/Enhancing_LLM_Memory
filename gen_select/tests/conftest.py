@@ -81,9 +81,9 @@ def use_data_root(data_root, monkeypatch):
 @pytest.fixture
 def make_group_run(tmp_path):
     """A factory of Step 2 runs for the steps that ask questions about one (choose; common/group_run.py):
-    ``make(name, answers, model=..., papers_sha256=..., rankings=...)`` writes a complete sample run whose paper i (of
-    the throwaway papers file) answered ``answers[i]``, groups it (rule count_then_names, k = the answers per paper)
-    and returns ``(group run ref, paper ids)``. ``papers_sha256`` overrides the sample run's papers file hash."""
+    ``make(name, answers, model=..., papers_sha256=..., rankings=..., people_rankings=...)`` writes a complete sample
+    run whose paper i (of the throwaway papers file) answered ``answers[i]``, groups it (rule count_then_names, people's
+    rule answer_count, k = the answers per paper) and returns ``(group run ref, paper ids)``. ``papers_sha256`` overrides the sample run's papers file hash."""
     import json
 
     from gen_select.group import pipeline as group_pipeline
@@ -93,7 +93,8 @@ def make_group_run(tmp_path):
     from shared_core.common.files import compress_jsonl, sha256_file
     from shared_core.common.runs import write_run_card
 
-    def make(name, answers, model="qwen3-32b", papers_sha256=None, rankings=("count_then_names",)):
+    def make(name, answers, model="qwen3-32b", papers_sha256=None, rankings=("count_then_names",),
+             people_rankings=("answer_count",)):
         papers_file = path("data") / "inputs" / "papers_9108.csv"
         ids = [p["paper_id"] for p in load_papers(papers_file)][:len(answers)]
         k = len(answers[0])
@@ -108,7 +109,8 @@ def make_group_run(tmp_path):
                                                        "papers_sha256": papers_sha256 or sha256_file(papers_file)})
         f = tmp_path / f"group_{name}.yaml"
         f.write_text(json.dumps({"description": "d", "step": "group", "model": model, "tag": name,
-                                 "sample_run": f"sample/{name}", "k": k, "rankings": list(rankings)}), encoding="utf-8")
+                                 "sample_run": f"sample/{name}", "k": k, "rankings": list(rankings),
+                                 "people_rankings": list(people_rankings)}), encoding="utf-8")
         return f"group/{group_pipeline.run_group(f).name}", ids
 
     return make

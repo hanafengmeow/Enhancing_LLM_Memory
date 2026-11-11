@@ -8,3 +8,4 @@ tag: t07-p08-k20-first20
 sample_run: sample/2026-10-28_qwen3-32b_t07-p08-k20-shards4
 k: 20
 rankings: [count_then_names, name_frequency, probability]
+people_rankings: []            # no people's rule (the key is required since 2026-11-11; the run was made before it)

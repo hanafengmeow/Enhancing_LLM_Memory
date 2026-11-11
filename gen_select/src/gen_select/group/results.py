@@ -25,6 +25,7 @@ FIELDS = {
     "lists": "the distinct lists, one object each (LIST_FIELDS)",
     "people": "every person of the paper's answers, one object each (PERSON_FIELDS)",
     "ranks": "{rule: [list_id, ...]} the lists in the order of each ranking rule of the run (rankings/)",
+    "people_ranks": "{rule: [person, ...]} the people in the order of each people's rule of the run (people_rankings/)",
 }
 LIST_FIELDS = {
     "list_id": "the list's number within the paper (0, 1, ... in the order first written)",
@@ -37,20 +38,38 @@ LIST_FIELDS = {
     "name_frequency": "the mean, over its people, of the share of the k answers that name that person",
     "mean_logp": "the mean over its answers of their mean log p per token, end token included "
                  "(rankings/probability.score); null without log p",
+    "total_logp": "the log of the summed probability of its distinct answers, each the sum of its tokens' log p, end "
+                  "token included (rankings/total_probability.score); null without log p",
 }
 PERSON_FIELDS = {
     "person": "the person's number within the paper (0, 1, ... in the order first written; people.py, rule A)",
     "name": "the person's first spelling, the one every later spelling was compared with",
     "spellings": "{spelling as written: [sample indices]}",
+    "n_answers": "how many of the k answers name the person (an answer that names the person twice counts once)",
+    "total_logp": "the log of the summed probability of the distinct answers that name the person "
+                  "(rankings/total_probability.score); null without log p",
 }
 NESTED = {"lists": LIST_FIELDS, "people": PERSON_FIELDS}
+# The run settings that name the rules of ``ranks`` and of ``people_ranks`` (pipeline.py; a step that takes the top of
+# a rule checks the rule against them: common/group_run.py).
+RANKED_LISTS, RANKED_PEOPLE = "rankings", "people_rankings"
+# Fields added on 2026-11-11 (the total-probability rule; the people's rules): every line written has them, a run made
+# before does not, so reading does not ask for them. A step that reads one names its rule, and common/group_run.py
+# refuses a run that did not rank by that rule before any line is read.
+ADDED = {None: ("people_ranks",), "lists": ("total_logp",), "people": ("n_answers", "total_logp")}
+
+
+def _without_added(fields: dict, name: str | None) -> dict:
+    return {k: v for k, v in fields.items() if k not in ADDED[name]}
 
 
 def iter_groups(ref: str | Path):
-    """The groups of a complete group run, one dict per paper, in the order written; a line whose fields (or its lists'
-    or people's) are not FIELDS (LIST_FIELDS, PERSON_FIELDS) is refused (common/rows.py)."""
+    """The groups of a complete group run, one dict per paper, in the order written; a line that lacks a field of
+    FIELDS (or its lists or people one of LIST_FIELDS, PERSON_FIELDS) is refused (common/rows.py), the fields of ADDED
+    apart: a run made before them is still read."""
     lines = iter_jsonl_resume(complete_run_dir(ref, STEP, GROUPS_FILE) / GROUPS_FILE)
-    yield from checked_rows(lines, FIELDS, f"{ref}/{GROUPS_FILE}", NESTED)
+    yield from checked_rows(lines, _without_added(FIELDS, None), f"{ref}/{GROUPS_FILE}",
+                            {name: _without_added(fields, name) for name, fields in NESTED.items()})
 
 
 def run_readme(card: dict) -> str:
@@ -60,7 +79,7 @@ def run_readme(card: dict) -> str:
         "gen-select Step 2 (gen_select/docs/designdoc.md): each paper's sampled answers grouped into people and distinct "
         "author lists, the lists ranked by each rule. CPU only.", "",
         f"- status: {card.get('status')}; papers {card.get('written')}; sample run {s.get('sample_run')}; first k = "
-        f"{s.get('k')} answers per paper; rules {s.get('rankings')}",
+        f"{s.get('k')} answers per paper; rules {s.get(RANKED_LISTS)}; people's rules {s.get(RANKED_PEOPLE)}",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
         f"## `{GROUPS_FILE}`, one line per paper", "",
         "| Field | Meaning |", "|---|---|",
