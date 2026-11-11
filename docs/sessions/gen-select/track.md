@@ -32,6 +32,9 @@
   through the coordinator. Not run: the 4 group runs (CPU, about 20 minutes each by 0.134 s a paper on 60 papers) and
   the choose runs (top 20 / 30 lists by total probability, top 30 / 50 people by A and by C, 3 orders) wait for the
   user's yes; how many papers (the 455 of the 5% run, or all 9,108) is the user's.
+  Code-review cleared d4f4d89..86b7148 on 2026-11-11 (relayed by the coordinator): no confirmed finding; two optional
+  P3s left as they are unless the user asks (the `end_logp is None` half of the distinct-answer key covers a case that
+  cannot occur; the comments of the two choose_names configs still say the names question takes no top k).
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
