@@ -65,3 +65,8 @@ question is refused).
 ## How to run
 
     python gen_select/scripts/choose/run.py --exp choose_<what>.yaml
+    python gen_select/scripts/choose/run.py --exp choose_<a>.yaml --exp choose_<b>.yaml
+
+With `--exp` given several times (`pipeline.run_choose_many`) the runs are made one after another in one process,
+the model loaded once, by the first run that is not complete; each is its own run (folder, settings, resume), a
+complete one is passed over. The files must name one model and each its own tag; `--tag` goes with one file only.

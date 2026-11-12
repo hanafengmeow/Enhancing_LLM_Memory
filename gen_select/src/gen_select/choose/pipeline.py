@@ -17,7 +17,9 @@ a plan with no question is refused; the expected row count is the plan's length)
 run folder ``data/runs/choose/<date>_<model>_<tag>/``, sorts the planned questions by prompt length (``by_length``;
 ``batch_order`` bins: then paper by paper in turns over the citation bins, ``by_bins``) and asks them in batches of
 ``batch_size`` rows, resumable by batch (common/batches.py), each row checked against results.CHOICE_COLUMNS; then it
-completes the run (rows written equal the questions planned) and compresses the file.
+completes the run (rows written equal the questions planned) and compresses the file. ``run_choose_many`` runs
+several experiment files in one process with the model loaded once (scripts/choose/run.py with --exp given several
+times).
 """
 
 from __future__ import annotations
@@ -151,6 +153,36 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
                tokenizer=None) -> Path:
     """Step 3b for the experiment file ``exp_name``. ``model``/``tokenizer``: an already loaded model (the tests' tiny
     one); else the experiment's model is loaded. Returns the run folder."""
+    return choose_run(exp_name, tag, accept_code_change, model, tokenizer)[0]
+
+
+def run_choose_many(exp_names: list[str | Path], tag: str | None = None, accept_code_change: str | None = None,
+                    model=None, tokenizer=None) -> list[Path]:
+    """Step 3b for several experiment files in one process, one after another in the order given, the model loaded
+    once: by the first run that is not yet complete, and passed on to the later ones (a job of 2026-11-11's round runs
+    several small runs of 1,365 questions; each run alone would queue and load the 65 GB model by itself). Every file
+    is read and checked before the first run starts; the files must name one model and each its own tag (two files of
+    one tag would write one run folder), and ``tag`` (--tag) is taken with one file only. Each run is a run of
+    ``run_choose``: its own folder, settings, resume and completion; a file whose run is complete is passed over
+    without loading the model. Returns the run folders."""
+    exps = [load_choose_experiment(name) for name in exp_names]
+    if not exps:
+        raise ConfigError("no experiment file named")
+    if len(exps) > 1 and tag is not None:
+        raise ConfigError(f"--tag {tag!r} names one run, {len(exps)} experiment files were given")
+    if len({e["model"] for e in exps}) > 1 or len({e["tag"] for e in exps}) < len(exps):
+        raise ConfigError(f"the experiment files of one process must name one model and each its own tag, got "
+                          f"{[(e['file'].name, e['model'], e['tag']) for e in exps]}")
+    run_dirs = []
+    for name in exp_names:
+        run_dir, model, tokenizer = choose_run(name, tag, accept_code_change, model, tokenizer)
+        run_dirs.append(run_dir)
+    return run_dirs
+
+
+def choose_run(exp_name: str | Path, tag: str | None, accept_code_change: str | None, model, tokenizer) -> tuple:
+    """One run of Step 3b (``run_choose``): (the run folder, the model, the tokenizer); the last two are those given,
+    or those this run loaded, or None when none was given and the run was already complete (nothing loaded)."""
     exp = load_choose_experiment(exp_name)
     q = QUESTIONS[exp["question"]]
     papers_file = path("data").joinpath("inputs", exp["papers"])
@@ -176,7 +208,7 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
         if (run_dir / CHOICES_FILE).exists():             # stopped between COMPLETE and the compression
             compress_jsonl(run_dir / CHOICES_FILE)
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
-        return run_dir
+        return run_dir, model, tokenizer
     check_settings(run_dir, settings, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)
     write_run_card(run_dir, status=STARTED, settings={**(read_run_card(run_dir) or {}).get("settings", {}), **settings},
                    **experiment_entry(exp["file"]), inputs=[file_entry(papers_file), file_entry(q.PROMPT_FILE),
@@ -190,4 +222,4 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
                    lambda b, batch: answered_rows(model, tokenizer, exp["max_new_tokens"], b, batch),
                    STEP, CHOICE_COLUMNS, row_key=lambda r: (r["paper_id"], r["order"]))
     finish_run(STEP, run_dir, CHOICES_FILE, True, run_readme)
-    return run_dir
+    return run_dir, model, tokenizer

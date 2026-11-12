@@ -284,3 +284,33 @@ def test_names_with_a_rule_the_step2_run_did_not_rank_its_people_by_is_refused(t
         pipeline.run_choose(_exp(tmp_path, group_run, "names", tag="ch-norule", options=2, rule="total_probability"),
                             model=tiny_model, tokenizer=tokenizer)
     assert not list(runs_dir("choose").glob("*_ch-norule"))
+
+
+def test_several_experiment_files_run_one_after_another_with_the_model_loaded_once(tmp_path, make_group_run, monkeypatch,
+                                                                                   tiny_model, tokenizer):
+    from gen_select.common import answer_run
+    group_run, _ = make_group_run("ch-many", ANSWERS)
+    loads = []
+    monkeypatch.setattr(answer_run, "load_model", lambda hf_id: loads.append(hf_id) or (tiny_model, tokenizer))
+    exps = [_exp(tmp_path, group_run, "lists", tag="ch-many-lists"), _exp(tmp_path, group_run, "names", tag="ch-many-names")]
+    runs = pipeline.run_choose_many(exps)
+    assert [r.name.split("_")[-1] for r in runs] == ["ch-many-lists", "ch-many-names"]          # the order given
+    assert len(loads) == 1                                              # the second run got the first run's model
+    for run, question in zip(runs, ("lists", "names")):
+        card = read_run_card(run)
+        assert card["status"] == "complete" and card["written"] == {"choose": _expected_rows(group_run, question)}
+        assert card["settings"]["question"] == question
+    before = [sha256_file(r / "choices.jsonl.gz") for r in runs]
+    assert pipeline.run_choose_many(exps) == runs                       # both complete: passed over ...
+    assert len(loads) == 1 and before == [sha256_file(r / "choices.jsonl.gz") for r in runs]   # ... nothing loaded
+
+
+def test_several_experiment_files_must_name_one_run_each_and_take_no_tag(tmp_path, make_group_run, tiny_model, tokenizer):
+    group_run, _ = make_group_run("ch-many-bad", ANSWERS)
+    lists, names = _exp(tmp_path, group_run, "lists", tag="ch-bad"), _exp(tmp_path, group_run, "names", tag="ch-bad")
+    other = tmp_path / "choose_names_2.yaml"                            # a second run of its own, for the --tag case
+    other.write_text(names.read_text(encoding="utf-8").replace('"ch-bad"', '"ch-bad-2"'), encoding="utf-8")
+    for exps, tag in (([lists, names], None), ([lists, lists], None), ([], None), ([lists, other], "one-tag")):
+        with pytest.raises(ConfigError):
+            pipeline.run_choose_many(exps, tag=tag, model=tiny_model, tokenizer=tokenizer)
+    assert not list(runs_dir("choose").glob("*_ch-bad*")) and not list(runs_dir("choose").glob("*_one-tag"))

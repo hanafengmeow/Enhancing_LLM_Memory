@@ -240,6 +240,10 @@ complete, S1.3, S1.6).
 
 ## Changes
 
+- 2026-11-11: Step 3b's command takes `--exp` several times and makes the runs one after another with the model
+  loaded once (choose/pipeline.run_choose_many). Why: the round of 24 small runs (455 papers, 1,365 questions each)
+  would queue and load the 65 GB model 24 times as single jobs; the queue wait on Explorer's gpu-short was about 1.5 h
+  a job that day (gpu-jobs' check). No run's rows or settings change: each file is still one run of run_choose.
 - 2026-11-11: Step 2 ranks the lists by total probability too (rankings/total_probability.py) and ranks the people
   (people_rankings/: A answer_count, C total_probability; new setting `people_rankings`, new fields `people_ranks`, a
   list's `total_logp`, a person's `n_answers` and `total_logp`); Step 3b's names question takes `options: k` = the
