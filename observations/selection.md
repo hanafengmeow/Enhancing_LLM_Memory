@@ -2,6 +2,22 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-12 choose-lists-best-hit-t07-all
+- What was seen: Step 3b lists question on all papers at T=0.7 (9,078 papers with more than one distinct list; options = top 20 or top 30 distinct lists by total probability among 100 sampled answers, 3 shuffled orders). "A best list" = a shown list with the paper's lowest HR2 among the shown lists (ties count); "top list" = the list ranked first by total probability.
+
+  | Shown | papers where a shown list has a true name | of those: chosen is a best list (mean over 3 orders) | a random shown list is | the top list is | chosen has a true name | a random shown list has | the top list has | HR2 chosen / best (these papers) | rank of the best list by total probability: median (quartiles) | chosen is a best list in 0 / 1 / 2 / 3 of 3 orders |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | 20 | 2,632 (29.0%) | 18.2% | 9.2% | 21.8% | 41.2% | 26.4% | 32.8% | 0.858 / 0.654 | 5 (2-11) | 1,770 / 444 / 256 / 159 (3 papers with 2 parsed orders) |
+  | 30 | 2,997 (33.0%) | 13.8% | 6.7% | 18.6% | 36.2% | 22.7% | 28.8% | 0.880 / 0.669 | 7 (2-17) | 2,241 / 417 / 185 / 150 (4 papers with 2 parsed orders) |
+
+  Papers whose best list is one list only (1,914 at 20 shown, 2,157 at 30): chosen is it in 14.7% / 11.3%, a random shown list 5.7% / 4.1%, the top list 17.8% / 15.2%. In the other 6,446 (20 shown) and 6,081 (30 shown) papers no shown list has a true name.
+- Data: gen_select/data/runs/choose/2026-11-12_qwen3-32b_t07-nocut-n100-lists-totalprob20 and -totalprob30 (choices.jsonl.gz on Hugging Face); options from group/2026-11-11_qwen3-32b_t07-nocut-n100-first100; Qwen3-32B.
+- Reproduce: gen-select's scratch script hit_best.py (outside the repo): every shown list's shown_text scored by gen_select.evaluate.scoring.score_answer; the chosen list = the number in generated_text mapped through shown; "random" = the share of shown lists that tie for the lowest HR2 (or have HR2 below 1), mean over papers.
+- Checked: computed by gen-select (2026-11-12) from the Hugging Face copies, once.
+- Not measured: the other temperatures; intervals; M instead of HR2 as the measure of "best".
+- Tags: choose, lists question, best shown list, total probability, T=0.7
+- See also: selection.md 2026-11-12 choose-lists-top20-30-frac10
+
 ### 2026-11-12 choose-names-top30-50-frac10
 - What was seen: Step 3b names question on 912 papers (10% of every citation bin), options = a paper's top 30 or top 50 people by answer count or by total probability among 100 sampled answers, 3 shuffled orders, greedy choice; the chosen names scored as one answer (HR2 = (H + U) / (M + H + U); M and H per paper, mean over the 3 orders). Step 1's greedy answer on the same papers: HR2 0.970, M 0.121, H 4.99.
 
