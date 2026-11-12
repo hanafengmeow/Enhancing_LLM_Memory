@@ -1,0 +1,105 @@
+"""submit.sh --hq on a stand-in cluster (conftest.py): the job goes on HyperQueue's task list instead of to sbatch. The
+hq command carries the task's priority, the time a worker must have left, the crash limit, one card and the card's
+memory (--gpu a100: 80 GiB, which an H200's worker has too; --gpu h200: 141), and hands job.sh the variables an sbatch
+job gets plus the task's key and, unless --no-backup, the backup at the task's end. What belongs to sbatch (hours, a
+chain, a partition, shards, a checks job, --after, a CPU job) is refused, never dropped; a job spec's hours and chain
+are left unused and said so; a platform without HyperQueue (Delta) refuses --hq. The task itself: test_job_hq.py."""
+
+import re
+
+from .conftest import EXP, EXP_STAGE, executable
+from .test_submit import STAGE
+from .test_submit_spec import spec
+
+SUBMIT = "scripts/cluster/submit.sh"
+
+
+def hq_line(out: str) -> str:
+    (line,) = [ln for ln in out.splitlines() if " submit --name " in ln]
+    return line
+
+
+def test_hq_builds_one_task_with_its_priority_time_card_and_the_job_s_variables(cluster):
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--priority", "7", "--min-minutes", "45", "--crash-limit", "3",
+                    "--name", "e5", "--run-date", "2026-11-12", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    line = hq_line(p.stdout)
+    assert line.startswith(f"{cluster.env['HOME']}/bin/hq-v0.27.0/hq submit --name e5 --priority 7 --time-request 45m --crash-limit 3 ")
+    assert "--resource gpus/nvidia=1 --resource vram=141 " in line                    # the default card: the H200 only
+    key = re.search(r"ELM_JOB_KEY=(hq_\d{8}-\d{6}_e5) ", line).group(1)
+    assert f"--cwd {cluster.jobs} --stdout {cluster.logs}/e5_{key}_%\\{{INSTANCE_ID\\}}.log --stderr none " in line
+    sub = cluster.submitted()
+    for pair in (f"ELM_PROJECT={cluster.clone}", f"ELM_JOBS={cluster.jobs}", "ELM_RUN_DATE=2026-11-12",
+                 f"ELM_COMMIT={sub['ELM_COMMIT']}", f"ELM_HEAD={sub['ELM_HEAD']}", "ELM_GPU=h200",
+                 "ELM_PLATFORM=explorer", f"ELM_JOB_KEY={key}", "ELM_BACKUP=1"):
+        assert f"--env {pair} " in line, pair
+    assert "ELM_EXPERIMENT" not in line                                              # one of CAA's scripts
+    assert line.endswith(f"-- bash {cluster.clone}/scripts/cluster/job.sh {STAGE} complete 0")
+    assert "sbatch" not in p.stdout and cluster.calls() == []                         # no job of sbatch's, no backup job
+
+
+def test_hq_defaults_the_a100_s_memory_no_backup_and_an_experiment_s_task(cluster):
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--gpu", "a100", "--no-backup", EXP_STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    line = hq_line(p.stdout)
+    assert "--priority 0 --time-request 20m --crash-limit 10 " in line
+    assert "--resource vram=80 " in line and "--env ELM_GPU=a100 " in line            # an H200's worker has 80 too
+    assert f"--env ELM_EXPERIMENT={EXP} " in line and "ELM_BACKUP" not in line
+    assert line.endswith(f"job.sh {EXP_STAGE} complete 0")
+
+
+def test_hq_refuses_what_belongs_to_sbatch(cluster):
+    for option in (["--hours", "2"], ["--chain", "2"], ["--partition", "gpu-short"], ["--shards", "2"],
+                   ["--shards", "2", "--pack"], ["--checks-job"], ["--after", "1"], ["--mail"],
+                   ["--shards", "2", "--only-shards", "1"]):
+        p = cluster.run(SUBMIT, "--hq", "--dry-run", *option, STAGE, "complete", "0")
+        assert p.returncode == 2 and "does not go with --hq" in p.stderr and p.stdout == "", option
+        assert option[0] in p.stderr
+    cpu = cluster.run(SUBMIT, "--hq", "--dry-run", "--gpu", "none", STAGE, "complete", "0")
+    assert cpu.returncode == 2 and "--gpu none does not go with --hq" in cpu.stderr and cpu.stdout == ""
+    mem = cluster.run(SUBMIT, "--hq", "--dry-run", "--mem", "64G", STAGE, "complete", "0")
+    assert mem.returncode == 2 and "--mem does not go with --hq" in mem.stderr
+    card = cluster.run(SUBMIT, "--hq", "--dry-run", "--gpu", "v100", STAGE, "complete", "0")
+    assert card.returncode == 2 and card.stdout == ""
+    for name, value in (("--priority", "high"), ("--min-minutes", "0"), ("--min-minutes", "1.5"), ("--crash-limit", "0")):
+        p = cluster.run(SUBMIT, "--hq", "--dry-run", name, value, STAGE, "complete", "0")
+        assert p.returncode == 2 and name in p.stderr and p.stdout == "", (name, value)
+    for name in ("--priority", "--min-minutes", "--crash-limit"):                     # hq's options without --hq
+        p = cluster.run(SUBMIT, "--dry-run", name, "5", STAGE, "complete", "0")
+        assert p.returncode == 2 and "go with --hq" in p.stderr and p.stdout == ""
+    assert cluster.calls() == []
+
+
+def test_hq_is_refused_on_a_platform_without_it(cluster):
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "delta", STAGE, "complete", "0")
+    assert p.returncode == 2 and "no HyperQueue on platform delta" in p.stderr and p.stdout == ""
+
+
+def test_hq_leaves_a_spec_s_hours_and_chain_unused_and_refuses_its_shards(cluster):
+    path = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete 0)\nJOB_GPU=a100\nJOB_HOURS=2\nJOB_CHAIN=3\nJOB_NAME=t07\n")
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--priority", "2", "--job", path)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "leaves the spec's JOB_HOURS=2 and JOB_CHAIN=3 unused" in p.stdout
+    line = hq_line(p.stdout)
+    assert " submit --name t07 --priority 2 " in line and "--resource vram=80 " in line
+    assert line.endswith(f"job.sh {STAGE} complete 0") and "--array" not in line
+    shards = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete 0)\nJOB_SHARDS=4\n", "shards.job")
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--job", shards)
+    assert p.returncode == 2 and "JOB_SHARDS, JOB_PACK or JOB_CHECKS" in p.stderr and "submit --name" not in p.stdout
+
+
+def test_hq_submits_the_task_and_a_failed_hq_puts_nothing_on_the_list(cluster):
+    hq = executable(cluster.root / "bin" / "hq", '#!/bin/sh\necho "hq $*" >> "$STUB_LOG"\necho "Job submitted successfully, job ID: 7"\n')
+    cluster.env["ELM_HQ"] = str(hq)
+    p = cluster.run(SUBMIT, "--hq", "--no-sync", "--name", "e5", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    (call,) = cluster.calls()                                                         # one hq call, no sbatch at all
+    assert call.startswith("hq submit --name e5 --priority 0 ") and call.endswith(f"job.sh {STAGE} complete 0")
+    key = re.search(r"ELM_JOB_KEY=(\S+)", call).group(1)
+    assert "Job submitted successfully, job ID: 7" in p.stdout
+    assert f"snapshot of {cluster.submitted()['ELM_HEAD'][:7]} in {cluster.jobs}/{key}" in p.stdout
+    assert "gpu: h200 (a worker with at least 141 GiB) | priority: 0 | needs 20 min left" in p.stdout
+    assert f"log: {cluster.logs}/e5_{key}_<start>.log | backup: at the end of the task" in p.stdout
+    executable(hq, '#!/bin/sh\necho "hq: error: the server is not running" >&2\nexit 1\n')
+    p = cluster.run(SUBMIT, "--hq", "--no-sync", STAGE, "complete", "0")
+    assert p.returncode == 1 and "hq submit failed" in p.stderr and "nothing was put on the list" in p.stderr

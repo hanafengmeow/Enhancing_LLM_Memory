@@ -28,6 +28,9 @@ elm_gpu_args() {
     *) return 1 ;;
   esac
 }
+# No HyperQueue here: Delta charges every GPU hour, so each job is submitted by hand (submit.sh --hq is refused).
+export ELM_HQ=""
+elm_hq_vram() { return 1; }
 # Delta charges the allocation per GPU hour used, times the partition's factor (H200 3.0; A40 0.5, seen on 4 test jobs,
 # billing=500 per GPU, 2026-10-28). Refuse a submission whose jobs could use more than the balance, each at its time
 # limit: CARD HOURS GPUS, repeated (cpu: a CPU job, on one A40). `accounts` prints whole hours, rounded down.

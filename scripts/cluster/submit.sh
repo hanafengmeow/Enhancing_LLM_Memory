@@ -5,6 +5,8 @@
 #                             [--only-shards K,... [--merge-after IDS]]
 #                             [--name NAME] [--after IDS] [--no-backup] [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #   scripts/cluster/submit.sh [--platform P] --job <folder>/jobs/<name>.job [the options above, which override the job's]
+#   scripts/cluster/submit.sh --hq [--priority N] [--min-minutes M] [--crash-limit N] [--gpu h200|a100] [--name NAME]
+#                             [--run-date YYYY-MM-DD] [--no-backup] [--no-sync] [--dry-run] (<script.py> [args] | --job FILE)
 #
 #   --platform P the cluster: scripts/cluster/platforms/<P>.sh (default explorer, the only one written): the account,
 #                the partitions, the per-user limits, how to ask for a card (env.sh ELM_PLATFORM)
@@ -78,6 +80,23 @@
 #                2026-10-20). A run that is not complete is not backed up. Log: <name>_backup_<jobid>.log. A backup
 #                job that cannot be queued is reported and the experiment stays queued. --gpu none queues none
 #   --dry-run    print the sbatch command(s) instead of submitting (no sync)
+#   --hq         put the job on HyperQueue's task list instead of calling sbatch (the platform's ELM_HQ; Explorer, tried
+#                2026-11-12; docs/cluster_explorer.md d): hq's allocation queues hold workers on the GPU partitions, and a
+#                worker that gets a card takes the waiting task of the highest --priority that fits it. The task is
+#                this same job.sh: the same snapshot, publish and run date. A task its worker's time limit cuts goes
+#                back on the list and the next worker resumes the run, so a chain, hours and a partition mean nothing
+#                here: --hours, --chain and --partition are refused (a job spec's JOB_HOURS and JOB_CHAIN are left
+#                unused, and said so), and so are --shards, --pack, --checks-job, --after, --mail and --gpu none.
+#                --gpu a100: any worker with at least the A100's 80 GB, the H200 too, whichever comes first; --gpu h200
+#                (default): the H200 only (the platform's elm_hq_vram). The backup runs at the end of the task itself
+#                (job.sh, ELM_BACKUP), since hq queues no job after another; --no-backup leaves it out. Log:
+#                <name>_<key>_<start>.log, <key> = hq_<date>-<time>_<name>, <start> counting the task's starts from 0
+#   --priority N     with --hq: the task's priority, a whole number, the higher first (default 0)
+#   --min-minutes M  with --hq: the time a worker must have left to take the task (default 20: a run that resumes needs
+#                the model load and some batches; a command that cannot resume needs its whole time)
+#   --crash-limit N  with --hq: how often the task may lose its worker unexpectedly before hq marks it failed (default
+#                10). A worker that ends at its time limit does not count; a worker killed with our other processes
+#                when one of our jobs on its node ends (Research Computing's epilog, docs/cluster_explorer.md d) does
 #
 # First the clone is brought up to date with plain git only (a login node never runs our Python: user, 2026-10-15,
 # after the login node killed push_results.py --sync three times): git fetch; refuse while code files or complete
@@ -103,6 +122,7 @@ unset ELM_EXPERIMENT CORE_DATA_ROOT CORE_EXPERIMENT   # the same: only an experi
 # The resource options start unset: a job spec (--job) fills what the command line left out, then the defaults.
 HOURS=""; CHAIN=""; SHARDS=""; PACK=""; CHECKS=""; GPU=""; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""; BACKUP=1
 ONLY=""; MERGE_AFTER=""
+HQ=0; PRIORITY=""; MIN_MINUTES=""; CRASH_LIMIT=""
 PLATFORM=""; SPEC=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -125,11 +145,25 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1; shift ;;
     --platform) PLATFORM="$2"; shift 2 ;;
     --job) SPEC="$2"; shift 2 ;;
+    --hq) HQ=1; shift ;;
+    --priority) PRIORITY="$2"; shift 2 ;;
+    --min-minutes) MIN_MINUTES="$2"; shift 2 ;;
+    --crash-limit) CRASH_LIMIT="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "submit.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
     *) break ;;
   esac
 done
+# A task on HyperQueue's list has no chain, hours or partition of its own (its workers' allocation queues have them), and
+# the options that add jobs or change the command are sbatch's: refused, not dropped.
+if [ "$HQ" = 1 ]; then
+  for o in "--hours:$HOURS" "--chain:$CHAIN" "--shards:$SHARDS" "--pack:$PACK" "--checks-job:$CHECKS" "--after:$AFTER" \
+           "--partition:$PARTITION_ASKED" "--only-shards:$ONLY" "--merge-after:$MERGE_AFTER" "--mail:${MAIL#0}"; do
+    [ -z "${o#*:}" ] || { echo "submit.sh: ${o%%:*} does not go with --hq: a task on HyperQueue's list runs in whatever worker takes it and resumes in the next one (see --help)" >&2; exit 2; }
+  done
+elif [ -n "$PRIORITY$MIN_MINUTES$CRASH_LIMIT" ]; then
+  echo "submit.sh: --priority, --min-minutes and --crash-limit go with --hq" >&2; exit 2
+fi
 PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ -n "$SPEC" ]; then
   [ $# -eq 0 ] || { echo "submit.sh: --job $SPEC names the script and its arguments; leave them off the command line: $*" >&2; exit 2; }
@@ -147,6 +181,11 @@ if [ -n "$SPEC" ]; then
   set -- "$JOB_SCRIPT" "${JOB_ARGS[@]}"
   HOURS=${HOURS:-${JOB_HOURS:-}}; CHAIN=${CHAIN:-${JOB_CHAIN:-}}; SHARDS=${SHARDS:-${JOB_SHARDS:-}}; PACK=${PACK:-${JOB_PACK:-}}
   CHECKS=${CHECKS:-${JOB_CHECKS:-}}; GPU=${GPU:-${JOB_GPU:-}}; MEM=${MEM:-${JOB_MEM:-}}; NAME=${NAME:-${JOB_NAME:-}}
+  if [ "$HQ" = 1 ]; then
+    [ -z "$SHARDS$PACK$CHECKS" ] || { echo "submit.sh: $SPEC sets JOB_SHARDS, JOB_PACK or JOB_CHECKS, which do not go with --hq (see --help)" >&2; exit 2; }
+    [ -z "$HOURS$CHAIN" ] || echo "submit.sh: --hq leaves the spec's JOB_HOURS=${JOB_HOURS:-} and JOB_CHAIN=${JOB_CHAIN:-} unused: a cut task resumes in the next worker"
+    HOURS=""; CHAIN=""
+  fi
 fi
 [ $# -ge 1 ] || { usage >&2; exit 2; }
 SCRIPT="$1"; shift
@@ -154,6 +193,14 @@ SCRIPT="$1"; shift
 export ELM_PROJECT="$PROJECT"
 [ -z "$PLATFORM" ] || export ELM_PLATFORM="$PLATFORM"
 source "$PROJECT/scripts/cluster/env.sh"
+if [ "$HQ" = 1 ]; then
+  [ -n "${ELM_HQ:-}" ] || { echo "submit.sh: --hq: no HyperQueue on platform $ELM_PLATFORM (its platform file sets no ELM_HQ)" >&2; exit 2; }
+  PRIORITY=${PRIORITY:-0}; MIN_MINUTES=${MIN_MINUTES:-20}; CRASH_LIMIT=${CRASH_LIMIT:-10}
+  [[ "$PRIORITY" =~ ^-?[0-9]+$ ]] || { echo "submit.sh: --priority needs a whole number, got $PRIORITY" >&2; exit 2; }
+  [[ "$MIN_MINUTES" =~ ^[0-9]+$ ]] && [ "$MIN_MINUTES" -ge 1 ] || { echo "submit.sh: --min-minutes needs whole minutes >= 1, got $MIN_MINUTES" >&2; exit 2; }
+  [[ "$CRASH_LIMIT" =~ ^[0-9]+$ ]] && [ "$CRASH_LIMIT" -ge 1 ] || { echo "submit.sh: --crash-limit needs a number >= 1, got $CRASH_LIMIT" >&2; exit 2; }
+  [ -z "$MEM" ] || { echo "submit.sh: --mem does not go with --hq: the RAM is that of the worker's allocation (its queue's sbatch options)" >&2; exit 2; }
+fi
 HOURS=${HOURS:-8}; CHAIN=${CHAIN:-1}; SHARDS=${SHARDS:-0}; PACK=${PACK:-0}; CHECKS=${CHECKS:-0}; GPU=${GPU:-h200}
 PARTITION=$ELM_GPU_PARTITION
 [[ "$HOURS" =~ ^[0-9]+$ ]] && [ "$HOURS" -ge 1 ] || { echo "submit.sh: --hours needs whole hours, got $HOURS" >&2; exit 2; }
@@ -196,6 +243,10 @@ case "$GPU" in
         [ "$PACK" -eq 0 ] || { echo "submit.sh: --pack runs N shards on the N GPUs of one job; with --gpu none there is no GPU" >&2; exit 2; } ;;
   *) GPU_ARGS=($(elm_gpu_args "$GPU" "$GPUS")) || { echo "submit.sh: --gpu must be $(echo $ELM_GPU_CARDS | sed 's/ /, /g') or none on $ELM_PLATFORM, got $GPU" >&2; exit 2; } ;;
 esac
+if [ "$HQ" = 1 ]; then
+  [ "$GPU" != none ] || { echo "submit.sh: --gpu none does not go with --hq: its workers hold cards; a CPU job goes through sbatch (--gpu none without --hq)" >&2; exit 2; }
+  VRAM=$(elm_hq_vram "$GPU") || { echo "submit.sh: --hq: no HyperQueue workers on card $GPU on $ELM_PLATFORM (elm_hq_vram)" >&2; exit 2; }
+fi
 for arg in "$@"; do
   case "$arg" in
     --shard|--shard=*|--merge-shards|--merge-shards=*)
@@ -314,6 +365,28 @@ EXPORT="ALL,ELM_PROJECT=$PROJECT,ELM_JOBS=$ELM_JOBS,ELM_RUN_DATE=$RUN_DATE,ELM_C
 COMMON=(--job-name="$NAME" --account="$ELM_ACCOUNT" --chdir="$ELM_JOBS")
 [ "$MAIL" = 0 ] || COMMON+=(--mail-type=END,FAIL --mail-user="$USER@northeastern.edu")
 GPU_EXPORT="$EXPORT,ELM_GPU=$GPU"
+if [ "$HQ" = 1 ]; then
+  # One task on HyperQueue's list: job.sh with the variables sbatch --export would hand it (no value holds a comma),
+  # the platform, and the key that names its snapshot, list of runs and log through every start (job.sh ELM_JOB_KEY).
+  # It asks for one card and for the card's memory, so only a worker with as much takes it.
+  KEY="hq_$(date +%Y%m%d-%H%M%S)_$NAME"
+  IFS=, read -r -a PAIRS <<< "${GPU_EXPORT#ALL,}"
+  PAIRS+=("ELM_PLATFORM=$ELM_PLATFORM" "ELM_JOB_KEY=$KEY")
+  [ "$BACKUP" != 1 ] || PAIRS+=("ELM_BACKUP=1")
+  HQ_ENV=(); for pair in "${PAIRS[@]}"; do HQ_ENV+=(--env "$pair"); done
+  HQ_CMD=("$ELM_HQ" submit --name "$NAME" --priority "$PRIORITY" --time-request "${MIN_MINUTES}m" --crash-limit "$CRASH_LIMIT"
+          --resource "gpus/nvidia=1" --resource "vram=$VRAM" --cwd "$ELM_JOBS" --stdout "$ELM_LOGS/${NAME}_${KEY}_%{INSTANCE_ID}.log"
+          --stderr none "${HQ_ENV[@]}" -- bash "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@")
+  if [ "$DRY" = 1 ]; then
+    shown=$(printf '%q ' "${HQ_CMD[@]}"); echo "${shown% }"
+    exit 0
+  fi
+  mkdir -p "$ELM_LOGS"
+  OUT=$("${HQ_CMD[@]}") || { echo "submit.sh: hq submit failed (above): nothing was put on the list. Is the server running (tmux session hq; docs/cluster_explorer.md d)?" >&2; exit 1; }
+  echo "$OUT"
+  echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/$KEY) | gpu: $GPU (a worker with at least $VRAM GiB) | priority: $PRIORITY | needs $MIN_MINUTES min left | log: $ELM_LOGS/${NAME}_${KEY}_<start>.log | backup: $([ "$BACKUP" = 1 ] && echo "at the end of the task" || echo none) | results reach GitHub at the end of the task or with the next submit.sh"
+  exit 0
+fi
 GPU_JOB=(--partition="$PARTITION" "${GPU_ARGS[@]}" --time="$HOURS:00:00")
 [ -z "$AFTER" ] || GPU_JOB+=(--dependency="afterok:$AFTER" --kill-on-invalid-dep=yes)   # the job's own jobs wait; a merge or checks job waits for them
 [ -z "$MEM" ] || GPU_JOB+=(--mem="$MEM")        # else job.sh's own #SBATCH --mem=48G (a packed job: N x 48G, above)

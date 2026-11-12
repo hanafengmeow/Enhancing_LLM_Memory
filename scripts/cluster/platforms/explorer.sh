@@ -14,6 +14,9 @@
 #   elm_gpu_args CARD N  prints the sbatch options asking for N cards of CARD (one of ELM_GPU_CARDS); fails for another
 #   elm_check_budget CARD HOURS GPUS [CARD HOURS GPUS ...]   fails, saying why, when a submission's jobs (cpu: the CPU
 #                        jobs) could use more hours than the allocation holds
+#   ELM_HQ               the HyperQueue program submit.sh --hq calls (empty: no HyperQueue on this platform)
+#   elm_hq_vram CARD     the GPU memory in GiB a HyperQueue worker on CARD declares as its resource "vram", and a task
+#                        of --gpu CARD asks for; fails for a card HyperQueue has no workers on
 export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
 export ELM_STORE=${ELM_STORE:-/courses/CS7980.202710/students/$USER}
 export ELM_CONDA_MODULE=anaconda3/2024.06
@@ -40,6 +43,20 @@ elm_gpu_args() {
   case "$1" in
     h200) echo "--gres=gpu:h200:$2" ;;
     a100) echo "--gres=gpu:a100:$2 --constraint=a100@80g" ;;   # the 80 GB A100 only: the 40 GB one cannot hold Qwen3-32B
+    *) return 1 ;;
+  esac
+}
+# HyperQueue (hq; docs/cluster_explorer.md d, "HyperQueue"): one static binary in the home folder (v0.27.0, its
+# tarball's sha256 checked against the GitHub release, 2026-11-12; not a Python package, nothing in ~/.local). Its
+# server runs in the tmux session hq on a login node; its allocation queues hold workers on the GPU partitions, each
+# declaring the card's memory: a task runs on any worker with at least the memory it asks for, so --gpu a100 takes
+# the 80 GB A100 or the H200, whichever comes first, and --gpu h200 the H200 only (user, 2026-11-11: cards may mix;
+# only the memory decides).
+export ELM_HQ=${ELM_HQ-$HOME/bin/hq-v0.27.0/hq}
+elm_hq_vram() {
+  case "$1" in
+    h200) echo 141 ;;
+    a100) echo 80 ;;
     *) return 1 ;;
   esac
 }

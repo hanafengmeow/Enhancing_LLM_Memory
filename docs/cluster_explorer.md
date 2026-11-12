@@ -320,6 +320,36 @@ The other stages run the same way (`scripts/gap/run.py`, `scripts/vectors/build.
 A GPU submission also queues a backup job that sends the complete runs to Hugging Face when the last job ends
 (`--no-backup` leaves it out; docs/offsite_data.md).
 
+**HyperQueue: one task list for every partition** (user, 2026-11-12: get cards on every partition at once, and
+whoever gets a card runs the most urgent job; tried on CPU nodes that day, not yet on a GPU). HyperQueue (`hq`,
+v0.27.0, one static binary in `~/bin/hq-v0.27.0/`; no Python package, nothing in `~/.local`) keeps a list of tasks and
+submits Slurm jobs itself ("allocation queues", one per partition and card) while tasks wait; the worker inside such a
+job takes the waiting task of the highest priority that fits it, runs it, takes the next, and leaves after a short
+idle time. `submit.sh --hq [--priority N] [--min-minutes M] [--gpu h200|a100] ...` puts a job on the list instead of
+calling sbatch (its `--help`): the task is the same job.sh with the same snapshot, publish and run date, named by a
+key (`hq_<date>-<time>_<name>`: snapshot `~/elm_jobs/<key>`, log `~/elm_logs/<name>_<key>_<start>.log`), and its
+backup runs at the end of the task. A task cut by its worker's time limit goes back on the list and the next worker
+resumes the run, so a 1-hour partition can carry a long resumable run in pieces; `--min-minutes` keeps a task away
+from a worker with less time left. `--gpu a100` asks for 80 GiB, which an H200's worker has too; `--gpu h200` for
+141, the H200 only (platforms/explorer.sh `elm_hq_vram`; a queue's workers declare `--resource "vram=sum(141)"` or
+`sum(80)`).
+
+| Step | Command (login node; `HQ=~/bin/hq-v0.27.0/hq`) |
+|---|---|
+| The server, once (it stays in tmux; `--journal` restores waiting tasks and queues after a restart) | `tmux new -d -s hq "$HQ server start --journal ~/hq/journal.bin"` |
+| A queue, e.g. the H200 on gpu-short (never without `--no-dry-run`: hq would submit a test job) | `$HQ alloc add slurm --name gpu-short-h200 --time-limit 2h --backlog 1 --max-worker-count 2 --idle-timeout 2m --resource "vram=sum(141)" --no-dry-run -- --partition=gpu-short --gres=gpu:h200:1 --account=cs7980.202710 --cpus-per-task=4 --mem=48G` |
+| What waits and runs | `$HQ job list`, `$HQ worker list`, `$HQ alloc list`, `$HQ alloc info <queue>` |
+| Stop it taking cards | `$HQ alloc remove <queue>` (`--force` while one of its jobs runs); `$HQ job cancel <id>` |
+
+Found in the CPU trial (partition short, 2026-11-12): a worker on a compute node reaches the server on a login node,
+and the client works from both login nodes; a task cut at its worker's time limit started again in the next
+allocation; of two waiting tasks the one of higher priority ran first; a task asking for more time than the queue's
+limit stayed waiting and caused no further allocation; after a server restart the waiting tasks and the queues were
+back (finished tasks are no longer listed). Not tried yet: a GPU queue (whether the worker finds its card when the
+queue declares `vram`), and a real job through `submit.sh --hq`. The queue's `--max-worker-count` and `--backlog`
+stay at or under the partition's per-user limits (gpu-short 2 running and 8 submitted, gpu-interactive 2 and 4,
+sharing 2 and 4, gpu 4 and 8). Not on Delta, which charges every GPU hour.
+
 ## e. Results: from the job to GitHub to the laptop
 
 1. Every run folder is written in the clone, in the home folder, which is never purged.

@@ -16,6 +16,10 @@
 # run (submit.sh --shards N) runs this same file on partition short without a GPU. A packed shard job (submit.sh
 # --shards N --pack, ELM_PACK=N) runs the command N times at once in this one job, with --shard K/N on its K-th GPU,
 # and decides the chain and the publish once from the N exit statuses (run_pack below).
+# A task on HyperQueue's list (submit.sh --hq, ELM_JOB_KEY) runs this same file inside a worker's allocation: its
+# snapshot, its list of runs and its log are named by the key submit.sh made, not by the Slurm job (one allocation
+# runs many tasks, and a task cut by its worker's time limit starts again in another allocation and resumes the run
+# from the same snapshot); no chain exists there, and the backup runs here, at the end of the task (ELM_BACKUP).
 #SBATCH -p gpu
 #SBATCH -A cs7980.202710
 #SBATCH --time=08:00:00
@@ -32,6 +36,14 @@ stop() { echo "job.sh: STOP: $*" >&2; exit 1; }
 # Slurm runs the copy of this file it stored at submission; everything else it reads comes from the snapshot, so
 # up to the snapshot only the variables submit.sh exported are used.
 ELM_PROJECT=${ELM_PROJECT:-$HOME/Enhancing_LLM_Memory}
+if [ -n "${ELM_JOB_KEY:-}" ]; then
+  exec 2>&1                # hq keeps a task's stdout and stderr apart: one log, as sbatch --output gives
+  # the Slurm job here is the worker's allocation, hq's own: never a chain of ours, whatever it was submitted as
+  unset SLURM_ARRAY_JOB_ID SLURM_ARRAY_TASK_ID SLURM_ARRAY_TASK_MAX
+  echo "hq task $ELM_JOB_KEY (hq job ${HQ_JOB_ID:-none}, start ${HQ_INSTANCE_ID:-none}) in the worker's allocation ${SLURM_JOB_ID:-none}"
+fi
+# What names the snapshot and the list of runs: the Slurm job (a chain: its array), or the hq task's key.
+JOB_KEY=${ELM_JOB_KEY:-${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-local}}}
 echo "job ${SLURM_JOB_ID:-none} (array ${SLURM_ARRAY_JOB_ID:-none}, task ${SLURM_ARRAY_TASK_ID:-none}) on $(hostname), $(date)"
 for v in ELM_COMMIT ELM_HEAD ELM_JOBS; do
   [ -n "${!v:-}" ] || stop "$v is not set: submit jobs with scripts/cluster/submit.sh"
@@ -52,11 +64,12 @@ if [ -n "$PACK" ]; then
 fi
 
 # The snapshot: one per job, or per chain (a job array's id), so every task of a chain runs the same code.
-SNAP="$ELM_JOBS/${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-local}}"
+SNAP="$ELM_JOBS/$JOB_KEY"
 if [ -e "$SNAP/.git" ]; then
   HAS=$(git -C "$SNAP" rev-parse HEAD 2>/dev/null) || stop "$SNAP is not a git worktree: remove it (docs/cluster_explorer.md f) and submit again"
   [ "$HAS" = "$ELM_HEAD" ] || stop "$SNAP holds commit ${HAS:0:7}, not ${ELM_HEAD:0:7} of this job: remove it (docs/cluster_explorer.md f) and submit again"
   SNAP_HOW="reused (made by an earlier task of this chain)"
+  [ -z "${ELM_JOB_KEY:-}" ] || SNAP_HOW="reused (made by an earlier start of this hq task)"
 else
   [ ! -e "$SNAP" ] || stop "$SNAP exists but is not a git worktree: remove it (docs/cluster_explorer.md f) and submit again"
   mkdir -p "$ELM_JOBS"
@@ -113,7 +126,7 @@ git diff --quiet "$ELM_COMMIT" HEAD -- $(elm_job_code_paths "$EXP") \
   || stop "the snapshot $SNAP does not hold the code of commit ${ELM_COMMIT:0:7}, which this job was submitted from"
 CHANGED=$(git status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)   # .nfs* = a file NFS keeps after a delete
 [ -z "$CHANGED" ] || stop "code files in the snapshot $SNAP differ from its commit (never edit them): $CHANGED"
-export ELM_JOB_RUNS="$ELM_LOGS/runs_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-local}}.txt"   # filled by runs.write_run_card
+export ELM_JOB_RUNS="$ELM_LOGS/runs_$JOB_KEY.txt"   # filled by runs.write_run_card
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
 
 # The command's exit status (a packed job: the one status run_pack forms from its N) decides what happens to the
@@ -177,7 +190,7 @@ else
 fi
 RC=$?
 set -e
-CHAIN_ENDS=$LAST_TASK
+CHAIN_ENDS=$LAST_TASK; LEFT_OPEN=0
 case "$RC" in
   0)
     UNFINISHED=$(python "${PUSH[@]}" --unfinished) \
@@ -185,6 +198,11 @@ case "$RC" in
     if [ -z "$UNFINISHED" ]; then
       cancel_waiting "the command finished and every run it wrote is complete"
       CHAIN_ENDS=1
+    elif [ -n "${ELM_JOB_KEY:-}" ]; then
+      # hq starts a task again only when its worker was lost; a command that ends by itself with a run left open
+      # would be shown as finished: the task ends as failed instead (status 3), the runs stay to be resumed
+      echo "job.sh: the command ended but left runs that are not complete, and hq does not start a task that ended again: submit it again with --run-date ${ELM_RUN_DATE:-<its date>}: $UNFINISHED" >&2
+      LEFT_OPEN=1
     else
       echo "job.sh: not complete (a waiting task of a chain, or the checks job of submit.sh --checks-job, continues it): $UNFINISHED"
     fi ;;
@@ -196,7 +214,9 @@ case "$RC" in
     CHAIN_ENDS=1 ;;
 esac
 
-timeout 600 python "${PUSH[@]}" --job --label "${SLURM_JOB_NAME:-job} ${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-}}" \
+LABEL="${SLURM_JOB_NAME:-job} ${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-}}"
+[ -z "${ELM_JOB_KEY:-}" ] || LABEL="hq task $ELM_JOB_KEY"
+timeout 600 python "${PUSH[@]}" --job --label "$LABEL" \
   || echo "job.sh: the results are not on GitHub yet (above). They are safe in $ELM_PROJECT; the next submit.sh pushes them (plain git), or scripts/cluster/sync.sh (a CPU job) when GitHub has new commits meanwhile."
 # Whether this node reaches GitHub, also for a job that wrote no run (it pushes nothing, so the lines above
 # cannot show it): a read-only query of the remote's branches.
@@ -204,6 +224,16 @@ if REMOTE_OUT=$(timeout 60 git -C "$ELM_PROJECT" ls-remote --heads origin 2>&1);
   echo "GitHub: reachable from $(hostname) (git ls-remote origin)"
 else
   echo "GitHub: NOT reachable from $(hostname) (git ls-remote origin): $(printf '%s\n' "$REMOTE_OUT" | tail -n 1)"
+fi
+# An hq task's backup (submit.sh --hq without --no-backup): hq queues no job after another, so the complete runs this
+# task listed go to Hugging Face here, after the publish, as the backup job of an sbatch submission would send them
+# (CAA's runs: scripts/offsite/backup.py; an experiment's: core/scripts/backup.py). The card waits meanwhile; a
+# second backup at the same time waits for the first (the claim offsite-backup), at most the 30 minutes given here.
+if [ -n "${ELM_BACKUP:-}" ] && [ "$RC" = 0 ]; then
+  BACKUP_CMD=(scripts/offsite/backup.py)
+  [ -z "$EXP" ] || BACKUP_CMD=(core/scripts/backup.py --experiment "$EXP")
+  timeout 1800 python "${BACKUP_CMD[@]}" --runs-file "$ELM_JOB_RUNS" \
+    || echo "job.sh: the backup to Hugging Face did not go through (above); the runs are in $ELM_PROJECT: back them up by hand (docs/offsite_data.md)"
 fi
 cd "$ELM_PROJECT"
 if [ "$RC" = 0 ] && [ "$CHAIN_ENDS" = 1 ]; then
@@ -218,4 +248,5 @@ else
   echo "code snapshot kept for the next task of the chain: $SNAP"
 fi
 echo "done $(date)"
+[ "$RC" != 0 ] || [ "$LEFT_OPEN" = 0 ] || exit 3
 exit "$RC"
