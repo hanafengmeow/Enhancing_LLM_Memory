@@ -80,7 +80,11 @@
   T=1.3 (6 runs, on Hugging Face, GitHub after the next sync; scratchpad round1112/out_t13): lists HR2 chosen 0.959
   (top 20 and 30) vs greedy 0.970 and the top list by total probability 0.961, M 0.159 / 0.157 vs 0.121 and 0.124;
   names HR2 0.968-0.976, M 0.16-0.26, H 6.9-8.3. Reported to the user.
-  Waits: T=1.6; then the entry in observations/ and the table for Friday's meeting.
+  T=1.6 (6 runs; scratchpad round1112/out_t16): lists HR2 chosen 0.969 = greedy 0.970 = the top list 0.969, M 0.105 vs
+  0.121; names HR2 0.976-0.981 (above greedy, intervals exclude 0 for three of four), H 3.7-4.8 vs 5.0. The 10% round
+  is complete (24 runs, all on Hugging Face; T=1.3 and 1.6 on GitHub after gpu-jobs' next sync); the two entries are
+  in observations/selection.md (2026-11-12 choose-lists-top20-30-frac10, choose-names-top30-50-frac10) and the
+  four-temperature table went to the user. Next: the all-papers runs with the same script as they complete.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)

@@ -24,7 +24,7 @@ Counting, token probability, multiple choice over own lists or names, ties. Form
   | T=1.6 | count 50 | 0.980 | +0.011 [0.004, 0.018] | 0.119 | 4.29 | 0.209 | 56.9% / 8.6% | 45.2% |
   | T=1.6 | total prob 50 | 0.981 | +0.011 [0.005, 0.019] | 0.110 | 3.73 | 0.214 | 51.4% / 7.5% | 61.7% |
 
-  At T=0.7 the option at position 1 is chosen in 72% (count 30) and 47% (count 50) of the answers that give numbers, positions 3-30 in 33-40% and 20-27%. Every answer ends by itself; the longest is 112 tokens (top 30) and 192 (top 50); 0-7 of 2,732-2,736 answers per run are neither numbers nor "none" (after dropping a leading "Answer:", written in up to 78 answers of a run).
+  Among the answers that give numbers to a question with the full 30 or 50 options, the option at position 1 is chosen in 77-88% (T=0.7-1.3, top 30), 67-83% (T=0.7-1.3, top 50) and 39-68% (T=1.6); position 2 in 51-61%, 42-61% and 19-42%; positions 3 to the last in 34-42%, 27-38% and 16-29% on average (per run: T=0.7 count 30: 87.7%, 60.6%, 42.2%; T=1.6 count 50: 39.0%, 19.2%, 15.6%). Every answer ends by itself; the longest is 112 tokens (top 30) and 192 (top 50); 0-7 of 2,732-2,736 answers per run are neither numbers nor "none" (after dropping a leading "Answer:", written in up to 79 answers of a run).
 - Data: the 16 runs gen_select/data/runs/choose/2026-11-12_qwen3-32b_<t07|t10|t13|t16>-nocut-n100-names-<count30|totalprob30|count50|totalprob50>-frac10 (choices.jsonl.gz on Hugging Face); options from group/2026-11-11_qwen3-32b_<t>-nocut-n100-first100; Qwen3-32B; greedy = gen_select/data/inputs/step1_open_results.jsonl.
 - Reproduce: gen-select's scratch script read_round.py (outside the repo): numbers in generated_text mapped through shown to people, their names joined with "; " and scored by gen_select.evaluate.scoring.score_answer; "kept" = sum of chosen M (H) over papers / sum of M (H) of all shown names.
 - Checked: computed by gen-select (2026-11-12) from the Hugging Face copies.
@@ -33,7 +33,7 @@ Counting, token probability, multiple choice over own lists or names, ties. Form
 - See also: selection.md 2026-11-12 choose-lists-top20-30-frac10; selection.md 2026-11-02 choose-names-enumerates
 
 ### 2026-11-12 choose-lists-top20-30-frac10
-- What was seen: Step 3b lists question on 912 papers (10% of every citation bin; 907 at T=0.7), options = a paper's top 20 or top 30 distinct lists by total probability among 100 sampled answers, 3 shuffled orders, greedy choice, one number per answer in all 21,836 answers but 1. HR2 and M (true authors per paper), mean over the 3 orders; "top list" = the list ranked first by total probability, no question asked; "best" = the shown list with the lowest HR2 (highest M).
+- What was seen: Step 3b lists question on 912 papers (10% of every citation bin; 907 at T=0.7), options = a paper's top 20 or top 30 distinct lists by total probability among 100 sampled answers, 3 shuffled orders, greedy choice, one number per answer in all 21,852 answers but 1. HR2 and M (true authors per paper), mean over the 3 orders; "top list" = the list ranked first by total probability, no question asked; "best" = the shown list with the lowest HR2 (highest M).
 
   | Options from | Shown | HR2 chosen | greedy | top list | random shown list | best | HR2 chosen - greedy (95% bootstrap over papers) | HR2 chosen - top list | M chosen | M greedy | M top list | M best | M chosen - top list | papers M up / down vs greedy | option 1 chosen (chance) | same list in all 3 orders |
   |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
