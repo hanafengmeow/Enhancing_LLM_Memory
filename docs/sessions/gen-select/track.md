@@ -51,8 +51,11 @@
   yes there): T=0.7 11828431 and T=1.0 11828433 on gpu-interactive (chain 2), T=1.3 11828435 and T=1.6 11828437 on
   gpu-short (chain 3), a backup job after each; run date 2026-11-12. Read script ready in the scratchpad
   (round1111/read_round.py; its lists part reproduces the 50-option run's numbers, its names part is untested).
-  After the round's runs are complete (not before: a change under gen_select/ would stop a resubmission): two doc
-  fixes from code-review (pipeline.py's docstring still says 1,365 questions; designdoc has no line for the 10%).
+- 2026-11-12, later: the all-papers scope prepared and pushed (user: push now, a 10% resubmission takes
+  --accept-code-change; the packing only has to resume): 24 files choose_{lists,names}_<t>_nocut_n100_<what>.yaml
+  (27,214-27,324 questions a run, 655,288 in all) and 12 specs choose_<t>_nocut_n100_{lists,names30,names50}.job
+  (fd8ab1c); code-review's two wording fixes done (20de21b); range 5a86762..20de21b sent to the coordinator; gpu-jobs
+  has the hash and asks the user before submitting. Estimate, not measured: 45-60 H200 hours for the 12 specs.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
