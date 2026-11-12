@@ -60,6 +60,7 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-12 | true-name-lists-in-100-samples-t07 | [selection.md](selection.md) | T=0.7, 100 answers, 9,078 papers: no sampled list holds a true name in 56.0% of papers, one among the top 20 by total probability in 29.0%, one only below rank 20 in 15.0% (median rank 45, 1 answer of 100) |
 | 2026-11-12 | choose-lists-best-hit-t07-all | [selection.md](selection.md) | Step 3b lists question, all papers, T=0.7: a shown list has a true name in 29.0% (top 20) / 33.0% (top 30) of 9,078 papers; there the chosen list is a best shown list in 18.2% / 13.8% of answers (random 9.2% / 6.7%, the top list by total probability 21.8% / 18.6%) |
 | 2026-11-12 | choose-names-top30-50-frac10 | [selection.md](selection.md) | Step 3b names question, 912 papers, top 30 / 50 people by count or total probability, T=0.7-1.6: HR2 chosen 0.966-0.981 vs greedy 0.970 (no cell below greedy outside its interval; T=1.6 above it); M 0.11-0.31 vs 0.121, H 3.7-10.6 vs 4.99; 44-70% of shown true names kept, 8-36% of false ones |
 | 2026-11-12 | choose-lists-top20-30-frac10 | [selection.md](selection.md) | Step 3b lists question, 912 papers, top 20 / 30 lists by total probability: HR2 chosen 0.956-0.964 at T=0.7-1.3 vs greedy 0.970-0.973 and the top list by total probability 0.958-0.961; 0.969 at T=1.6; option 1 chosen in 10.6-19.2% (chance 3.3-5.1%) |

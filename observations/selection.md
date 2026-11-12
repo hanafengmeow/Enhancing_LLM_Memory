@@ -2,6 +2,24 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-12 true-name-lists-in-100-samples-t07
+- What was seen: at T=0.7, 100 sampled answers per paper, every distinct list scored against the true authors (a "true-name list" = a list with HR2 below 1, at least one true author matched), lists ranked by total probability; the 9,078 papers with more than one distinct list (1 paper has no named list, 29 have one). The median paper has 99 distinct lists among its 100 answers (quartiles 92-100).
+
+  | Papers | Count | Share of 9,078 |
+  |---|---|---|
+  | no true-name list among the 100 answers | 5,082 | 56.0% |
+  | a true-name list among the top 20 | 2,632 | 29.0% |
+  | a true-name list only below rank 20 | 1,364 | 15.0% |
+  | (a true-name list among the top 30 / only below rank 30) | 2,997 / 999 | 33.0% / 11.0% |
+
+  Papers with a true-name list only below rank 20: the first one ranks 45 at the median (quartiles 30-67), and the median paper has 1 answer of 100 with a true name (quartiles 1-3; exactly 1 in 50.1%). Papers with one among the top 20: 13 answers of 100 hold a true name at the median (quartiles 5-36), in 9 distinct lists. Over all 9,078 papers, 8.0% of the sampled answers hold a true name. Share of papers with any true-name list by citation bin: 0-2 18.8%, 3-4 20.7%, 5-8 23.2%, 9-16 31.2%, 17-32 35.8%, 33-64 41.1%, 65-128 49.6%, 129-256 51.8%, 257-512 58.5%, 513-1024 66.1%, 1025-2048 71.4%, 2049-4096 80.6%, 4097+ 88.0%. Mean of the lowest HR2 per paper: 0.871 over all sampled lists, 0.900 over the top 20; mean of the highest M: 0.668 and 0.436.
+- Data: gen_select/data/runs/group/2026-11-11_qwen3-32b_t07-nocut-n100-first100 (groups.jsonl.gz; rule total_probability); Qwen3-32B.
+- Reproduce: gen-select's scratch script true_in_samples.py (outside the repo): each list's shown_text scored by gen_select.evaluate.scoring.score_answer.
+- Checked: computed by gen-select (2026-11-12), once; the top-20 and top-30 counts equal those of selection.md 2026-11-12 choose-lists-best-hit-t07-all; evaluate/2026-11-05_qwen3-32b_temperature-sweep-n100 found.csv gives 38.7% of the 8,298 papers greedy named no true author for (about 3,211 papers), in line with 3,996 of 9,078.
+- Not measured: the other temperatures; the ranks under the other rules (count, probability); which match level (full name, surname + initial) the true names have.
+- Tags: sample, lists, true names, total probability, rank, citation bin, T=0.7
+- See also: selection.md 2026-11-12 choose-lists-best-hit-t07-all; selection.md 2026-11-01 top-list-per-100
+
 ### 2026-11-12 choose-lists-best-hit-t07-all
 - What was seen: Step 3b lists question on all papers at T=0.7 (9,078 papers with more than one distinct list; options = top 20 or top 30 distinct lists by total probability among 100 sampled answers, 3 shuffled orders). "A best list" = a shown list with the paper's lowest HR2 among the shown lists (ties count); "top list" = the list ranked first by total probability.
 
