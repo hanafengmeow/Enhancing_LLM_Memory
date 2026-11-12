@@ -56,6 +56,12 @@
   (27,214-27,324 questions a run, 655,288 in all) and 12 specs choose_<t>_nocut_n100_{lists,names30,names50}.job
   (fd8ab1c); code-review's two wording fixes done (20de21b); range 5a86762..20de21b sent to the coordinator; gpu-jobs
   has the hash and asks the user before submitting. Estimate, not measured: 45-60 H200 hours for the 12 specs.
+- 2026-11-12: code-review cleared 5a86762..20de21b. gpu-jobs' plan for the all-papers scope: the 12 specs as hq tasks
+  (submit.sh --hq), priority t07 > t10 > t13 > t16, after the user's yes and one GPU trial (the t07 lists spec); I asked
+  it to fetch the 4 group files into the cluster clone first (two tasks fetching one file at once: the second fails,
+  read in core's fetch, not observed). Left for the next code commit (code-review, not urgent): run_choose_many's
+  docstring names only the 10% scope; designdoc's "1,365 questions each" should read 1,358-1,365. When the first 10%
+  names run is in: its n_tokens per row tell how long a chain the names specs need (coordinator's question).
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
