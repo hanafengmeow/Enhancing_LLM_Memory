@@ -35,6 +35,16 @@
   Code-review cleared d4f4d89..86b7148 on 2026-11-11 (relayed by the coordinator): no confirmed finding; two optional
   P3s left as they are unless the user asks (the `end_logp is None` half of the distinct-answer key covers a case that
   cannot occur; the comments of the two choose_names configs still say the names question takes no top k).
+- 2026-11-11, later (user: both scopes run, the 455 papers first, before Friday's group meeting; settle the platform
+  with gpu-jobs): the 4 group runs group/2026-11-11_qwen3-32b_{t07,t10,t13,t16}-nocut-n100-first100 made on the laptop
+  (12-28 min each, 4 at once) and uploaded to Hugging Face (6b16b40; T=1.6's card has the dirty-tree warning, no group
+  file was changed); the choose command takes --exp several times, model loaded once (d467ea5, code-review cleared
+  5da7486..d467ea5; its three follow-ups in 4ff4b19, pushed after the submission); 24 experiment files and 4 job specs
+  choose_<t>_nocut_n100_frac05_all.job (2bfbb36): per temperature lists top 20 / 30 by total probability, names top
+  30 / 50 by answer count and by total probability, 1,358-1,365 questions a run, prompts up to 3,147 tokens (H200).
+  gpu-jobs' plan: Explorer gpu-short, H200, one job per temperature, chain of 2, T=0.7 and 1.0 first; it asks the user
+  for the yes. Waits: the submission; then the read of the 24 runs against greedy and the 50-option run; then the
+  second scope (all 9,108 papers, 20 times the questions), sized from this round's measured speeds.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
