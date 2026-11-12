@@ -240,8 +240,14 @@ complete, S1.3, S1.6).
 
 ## Changes
 
+- 2026-11-12: Step 3b's round is asked on two scopes (user): first 10% of every citation bin (`paper_fraction: 0.10`,
+  seed 42: 912 papers, which contain the 455 of the 5% run as a consequence of the seed; files `*_frac10.yaml`, 24
+  runs of 2,720-2,736 questions, 65,612 in all), to see results before the group meeting; then every paper (the same
+  24 setups without the suffix, 27,214-27,324 questions a run, 655,288 in all). The 5% files of 2026-11-11 were
+  renamed to the 10% ones before anything was submitted. Per temperature (0.7, 1.0, 1.3, 1.6) the six setups: lists
+  top 20 and top 30 by total probability; names top 30 and top 50 by answer count and by total probability.
 - 2026-11-11: Step 3b's command takes `--exp` several times and makes the runs one after another with the model
-  loaded once (choose/pipeline.run_choose_many). Why: the round of 24 small runs (455 papers, 1,365 questions each)
+  loaded once (choose/pipeline.run_choose_many). Why: the round of 24 small runs (then planned on 455 papers, 1,365 questions each; 912 papers since 2026-11-12)
   would queue and load the 65 GB model 24 times as single jobs; the queue wait on Explorer's gpu-short was about 1.5 h
   a job that day (gpu-jobs' check). No run's rows or settings change: each file is still one run of run_choose.
 - 2026-11-11: Step 2 ranks the lists by total probability too (rankings/total_probability.py) and ranks the people

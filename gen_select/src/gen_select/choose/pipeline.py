@@ -160,8 +160,8 @@ def run_choose_many(exp_names: list[str | Path], tag: str | None = None, accept_
                     model=None, tokenizer=None) -> list[Path]:
     """Step 3b for several experiment files in one process, one after another in the order given, the model loaded
     once: by the first run that is not yet complete, and passed on to the later ones (a job of 2026-11-11's round runs
-    several small runs of 1,365 questions; each run alone would queue and load the 65 GB model by itself). Before the
-    first run starts, every file's keys and values are read and checked (``load_choose_experiment``), the files must
+    several runs, about 2,730 questions each on 10% of the papers; each run alone would queue and load the 65 GB
+    model by itself). Before the first run starts, every file's keys and values are read and checked (``load_choose_experiment``), the files must
     name one model and each its own tag (two files of one tag would write one run folder), and ``tag`` (--tag) is
     taken with one file only. A file's Step 2 run, its plan and its settings against a run folder already there are
     checked when its turn comes (``run_choose``'s own checks), so a later file that does not fit stops the process
