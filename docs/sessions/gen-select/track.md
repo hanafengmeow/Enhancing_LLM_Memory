@@ -77,7 +77,10 @@
   papers) HR2 chosen 0.956 / 0.957 vs greedy 0.970 and the top list by total probability 0.958, M 0.178 / 0.186 vs
   0.121 and 0.134, option 1 in 14.7% / 17.1%; names HR2 0.966-0.975 vs 0.970, M 0.21-0.31 (best: top 30 by answer
   count, 0.312), H 8.9-10.4 vs 5.0. Both reported to the user.
-  Waits: T=1.3, 1.6; then the entry in observations/ and the table for Friday's meeting.
+  T=1.3 (6 runs, on Hugging Face, GitHub after the next sync; scratchpad round1112/out_t13): lists HR2 chosen 0.959
+  (top 20 and 30) vs greedy 0.970 and the top list by total probability 0.961, M 0.159 / 0.157 vs 0.121 and 0.124;
+  names HR2 0.968-0.976, M 0.16-0.26, H 6.9-8.3. Reported to the user.
+  Waits: T=1.6; then the entry in observations/ and the table for Friday's meeting.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
