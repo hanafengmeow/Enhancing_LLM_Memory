@@ -73,7 +73,11 @@
   same list in all 3 orders for 9% / 7% of papers. Names (912 papers): HR2 0.968-0.975 vs greedy 0.970; M 0.23-0.27 vs
   0.121, H 9.1-10.6 vs 5.0; of the shown true names 56-57% kept (top 30) / 44-46% (top 50), of the false ones 31-36% /
   20-22%; "none" in 17% / 42% of answers; position 1 chosen in 72% / 47% of answers (other positions about 35% / 21%).
-  Waits: T=1.0, 1.3, 1.6; then the entry in observations/ and the table for Friday's meeting.
+  T=1.0 (6 runs, on GitHub since sync job 11830719; read the same way, scratchpad round1112/out_t10): lists (912
+  papers) HR2 chosen 0.956 / 0.957 vs greedy 0.970 and the top list by total probability 0.958, M 0.178 / 0.186 vs
+  0.121 and 0.134, option 1 in 14.7% / 17.1%; names HR2 0.966-0.975 vs 0.970, M 0.21-0.31 (best: top 30 by answer
+  count, 0.312), H 8.9-10.4 vs 5.0. Both reported to the user.
+  Waits: T=1.3, 1.6; then the entry in observations/ and the table for Friday's meeting.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
