@@ -69,4 +69,7 @@ question is refused).
 
 With `--exp` given several times (`pipeline.run_choose_many`) the runs are made one after another in one process,
 the model loaded once, by the first run that is not complete; each is its own run (folder, settings, resume), a
-complete one is passed over. The files must name one model and each its own tag; `--tag` goes with one file only.
+complete one is passed over. The files must name one model and each its own tag, and `--tag` goes with one file
+only: this and every file's keys and values are checked before the first run starts; a file's Step 2 run, its plan and
+its settings are checked when its turn comes, so a later file that does not fit stops the process there, the earlier
+runs complete.

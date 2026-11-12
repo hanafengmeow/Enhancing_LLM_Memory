@@ -160,11 +160,13 @@ def run_choose_many(exp_names: list[str | Path], tag: str | None = None, accept_
                     model=None, tokenizer=None) -> list[Path]:
     """Step 3b for several experiment files in one process, one after another in the order given, the model loaded
     once: by the first run that is not yet complete, and passed on to the later ones (a job of 2026-11-11's round runs
-    several small runs of 1,365 questions; each run alone would queue and load the 65 GB model by itself). Every file
-    is read and checked before the first run starts; the files must name one model and each its own tag (two files of
-    one tag would write one run folder), and ``tag`` (--tag) is taken with one file only. Each run is a run of
-    ``run_choose``: its own folder, settings, resume and completion; a file whose run is complete is passed over
-    without loading the model. Returns the run folders."""
+    several small runs of 1,365 questions; each run alone would queue and load the 65 GB model by itself). Before the
+    first run starts, every file's keys and values are read and checked (``load_choose_experiment``), the files must
+    name one model and each its own tag (two files of one tag would write one run folder), and ``tag`` (--tag) is
+    taken with one file only. A file's Step 2 run, its plan and its settings against a run folder already there are
+    checked when its turn comes (``run_choose``'s own checks), so a later file that does not fit stops the process
+    there, the earlier runs complete. Each run is a run of ``run_choose``: its own folder, settings, resume and
+    completion; a file whose run is complete is passed over without loading the model. Returns the run folders."""
     exps = [load_choose_experiment(name) for name in exp_names]
     if not exps:
         raise ConfigError("no experiment file named")

@@ -114,3 +114,22 @@ def make_group_run(tmp_path):
         return f"group/{group_pipeline.run_group(f).name}", ids
 
     return make
+
+
+@pytest.fixture
+def choose_exp(tmp_path):
+    """A factory of choose experiment files (tests/choose/): ``write(group_run, question="lists", **change)`` writes
+    ``choose_<question>_<tag>.yaml`` with every key of the step (all options, seed 42, 3 orders, batch 2, 4 new
+    tokens; tag ``ch-<question>``), ``change`` replacing or adding keys, and returns its path."""
+    import json
+
+    def write(group_run, question="lists", **change):
+        exp = {"description": "d", "step": "choose", "model": "qwen3-32b", "tag": f"ch-{question}",
+               "group_run": group_run, "question": question, "options": "all", "rule": None,
+               "papers": "papers_9108.csv", "paper_fraction": None, "seed": 42, "n_orders": 3,
+               "batch_order": "length", "batch_size": 2, "max_new_tokens": 4, **change}
+        f = tmp_path / f"choose_{question}_{exp['tag']}.yaml"
+        f.write_text(json.dumps(exp), encoding="utf-8")
+        return f
+
+    return write
