@@ -1,0 +1,71 @@
+{
+  "run_id": "2026-11-12_qwen3-32b_t13-nocut-n100-names-count30-frac10",
+  "created": "2026-11-12T04:53:43",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "group_run": "group/2026-11-11_qwen3-32b_t13-nocut-n100-first100",
+    "question": "names",
+    "batch_order": "length",
+    "options": 30,
+    "rule": "answer_count",
+    "paper_fraction": 0.1,
+    "seed": 42,
+    "n_orders": 3,
+    "batch_size": 16,
+    "max_new_tokens": 160,
+    "prompt_file": "gen_select/config/prompts/mc_choose_names.txt",
+    "prompt_sha256": "145ad70c741fa72c097980c06700c0e9c0bba1724b438e7006d568d1469a7c78",
+    "papers_file": "gen_select/data/inputs/papers_9108.csv",
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "n_papers": 912,
+    "n_papers_asked": 912,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/choose_names_t13_nocut_n100_count30_frac10.yaml",
+    "sha256": "ff72951ad590ab072d1de381e4bc4680c8021e13a9961a90d5f91d96b5d5a692"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    {
+      "file": "gen_select/config/prompts/mc_choose_names.txt",
+      "sha256": "145ad70c741fa72c097980c06700c0e9c0bba1724b438e7006d568d1469a7c78"
+    },
+    {
+      "file": "gen_select/data/runs/group/2026-11-11_qwen3-32b_t13-nocut-n100-first100/groups.jsonl.gz",
+      "sha256": "da9fde51cb9d672c580c4d8ae6039ac4e10ca4303d51e7da70ca8e1d416118cd"
+    }
+  ],
+  "expected": {
+    "choose": 2736
+  },
+  "compressed": true,
+  "upstream_runs": [
+    "group/2026-11-11_qwen3-32b_t13-nocut-n100-first100"
+  ],
+  "segments": [
+    {
+      "git_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "submitted_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200 NVL",
+      "time": "2026-11-12T04:53:43"
+    }
+  ],
+  "git_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+  "submitted_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200 NVL",
+  "updated": "2026-11-12T05:12:18",
+  "written": {
+    "choose": 2736
+  }
+}
