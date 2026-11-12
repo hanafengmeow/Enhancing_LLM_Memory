@@ -85,6 +85,12 @@
   is complete (24 runs, all on Hugging Face; T=1.3 and 1.6 on GitHub after gpu-jobs' next sync); the two entries are
   in observations/selection.md (2026-11-12 choose-lists-top20-30-frac10, choose-names-top30-50-frac10) and the
   four-temperature table went to the user. Next: the all-papers runs with the same script as they complete.
+- 2026-11-12, all-papers scope, first task (t07 lists; both runs on Hugging Face, read from the scratchpad download,
+  round1112/full_t07): 9,078 papers (30 have one distinct list). HR2 chosen 0.959 (top 20) / 0.960 (top 30) vs greedy
+  0.972 and the top list by total probability 0.959; chosen - greedy -0.013 [-0.015, -0.011], chosen - top list
+  0.000 [-0.002, 0.002]; M 0.188 / 0.187 vs 0.127 and 0.141 (up 958, down 382 papers); option 1 in 14.0% / 18.3%;
+  bin 4097+ (117 papers): chosen 0.654, top list 0.592, greedy 0.712. Reported to the user. Running: t07 names30,
+  t07 names50, t10 lists; 8 tasks wait. The observations entry for the all-papers scope: when all 24 runs are in.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
