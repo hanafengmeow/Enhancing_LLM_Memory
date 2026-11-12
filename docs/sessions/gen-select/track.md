@@ -62,6 +62,18 @@
   read in core's fetch, not observed). Left for the next code commit (code-review, not urgent): run_choose_many's
   docstring names only the 10% scope; designdoc's "1,365 questions each" should read 1,358-1,365. When the first 10%
   names run is in: its n_tokens per row tell how long a chain the names specs need (coordinator's question).
+- 2026-11-12, morning: gpu-jobs put all 12 all-papers specs and the 10% round's T=1.3 / 1.6 on HyperQueue (user's yes
+  there; docs/runs/gpu_log.md); measured about 5.4 s per batch of 16 on the longest prompts (all-papers t07 lists).
+  The 10% round's T=0.7 task ended 07:45 EST: its 6 runs are complete and on Hugging Face, not yet on GitHub (the
+  push was refused, sync.sh is the user's call in gpu-jobs' session). First read, from a scratchpad download
+  (round1112/dl, out/; read_round.py now also reads "Answer: 2, 7" and loads the groups of every run's papers):
+  every answer stopped by itself; names answers at most 112 tokens (top 30) and 192 (top 50), under the limits 160
+  and 256. Lists (907 papers): HR2 chosen 0.963 (top 20) / 0.964 (top 30) vs greedy 0.973 and the top list by total
+  probability 0.958; M 0.185 / 0.182 vs 0.115 and 0.152; option 1 chosen in 14.5% / 19.2% (chance 5.1% / 3.5%); the
+  same list in all 3 orders for 9% / 7% of papers. Names (912 papers): HR2 0.968-0.975 vs greedy 0.970; M 0.23-0.27 vs
+  0.121, H 9.1-10.6 vs 5.0; of the shown true names 56-57% kept (top 30) / 44-46% (top 50), of the false ones 31-36% /
+  20-22%; "none" in 17% / 42% of answers; position 1 chosen in 72% / 47% of answers (other positions about 35% / 21%).
+  Waits: T=1.0, 1.3, 1.6; then the entry in observations/ and the table for Friday's meeting.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
