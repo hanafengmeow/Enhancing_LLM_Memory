@@ -1,0 +1,26 @@
+# gen-select Step 3b, question names, on our own T=1.3 no-cut answers (sample run t13-nocut-n100, 100 per paper), Step 2
+# on each paper's 100 answers: the paper's top 30 people by
+# the summed probability of the distinct answers that name the person (Step 2 people's rule total_probability, rule C),
+# numbered in a seeded random order and shown by their first spelling, the model chooses every author by number (or
+# "none"); asked in 3 rotations of that order; the greedy answer recorded as written, nothing parsed (designdoc Step
+# 3b). Why (user, 2026-11-11): with every person shown (601-734 options a paper, job 23392962) the model listed most of
+# the numbers; the top 30 and the top 50, by rule A and by rule C ("A 和 C都跑"). The same 455 papers as the lists runs
+# (5% of every citation bin, seed 42). Not submitted.
+description: Step 3b names on the T=1.3 no-cut answers, 100 per paper, the top 30 people by total probability (rule C), seeded order, 3 orders; 5% of every citation bin
+step: choose
+model: qwen3-32b
+tag: t13-nocut-n100-names-totalprob30-frac05
+group_run: group/2026-11-11_qwen3-32b_t13-nocut-n100-first100
+question: names
+options: 30                     # the top 30 people of `rule` (a paper with fewer people shows them all: 1 of the 455 papers)
+rule: total_probability         # Step 2's rule of the people (group/people_rankings/)
+papers: papers_9108.csv
+paper_fraction: 0.05            # 5% of every citation bin, seeded by seed: 455 papers, 455 asked, 1,365 questions
+seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<person>"); the papers: sha256("42|paper|<paper id>")
+n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
+batch_order: length            # batches cut from the questions sorted by prompt length, longest first (pipeline.by_length)
+batch_size: 16                 # as the run it is compared with; prompts up to 753 tokens (median 606; measured
+                               # 2026-11-11, Qwen3-32B tokenizer); peak about 61 GiB weights + 16 x 913 tokens x about 0.40 MiB
+                               # (KV + prefill activations) = about 67 GiB (estimate, the formula of choose_lists_t10_nocut_first50_frac05.yaml)
+max_new_tokens: 160            # no truncation (user, 2026-10-31): "1, 2, ..., 30" is 111 tokens with the end token (Qwen3-32B tokenizer,
+                               # counted 2026-11-11); 160 leaves about a third for words or other separators

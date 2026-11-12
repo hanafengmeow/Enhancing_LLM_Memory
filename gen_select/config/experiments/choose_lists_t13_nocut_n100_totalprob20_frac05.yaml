@@ -1,0 +1,25 @@
+# gen-select Step 3b, question lists, on our own T=1.3 no-cut answers (sample run t13-nocut-n100, 100 per paper), Step 2
+# on each paper's 100 answers: the paper's top 20 distinct author lists by the model's total probability (Step 2 rule
+# total_probability: the summed probability of the list's distinct answers), numbered in a seeded random order, the
+# model chooses one by its number; asked in 3 rotations of that order; the greedy answer recorded as written, nothing
+# parsed (designdoc Step 3b). Why (user, 2026-11-11, after the advisor's suggestion of 11-05): with every list shown (a
+# median of 50 options, run t10-nocut-first50-lists-frac05) the model chose number 1 in 33.6% of its answers; fewer
+# options, chosen by the model's own probability. The same 455 papers as that run (5% of every citation bin, seed 42),
+# so the two are compared paper by paper. Not submitted.
+description: Step 3b lists on the T=1.3 no-cut answers, 100 per paper, the top 20 lists by total probability, seeded order, 3 orders; 5% of every citation bin
+step: choose
+model: qwen3-32b
+tag: t13-nocut-n100-lists-totalprob20-frac05
+group_run: group/2026-11-11_qwen3-32b_t13-nocut-n100-first100
+question: lists
+options: 20                     # the top 20 lists of `rule` (a paper with fewer lists shows them all: 1 of the 455 papers)
+rule: total_probability         # Step 2's rule of the lists (group/rankings/): the summed probability of the list's distinct answers
+papers: papers_9108.csv
+paper_fraction: 0.05            # 5% of every citation bin, seeded by seed: 455 papers, 455 asked, 1,365 questions
+seed: 42                       # the base order: options sorted by sha256("42|<paper id>|<list id>"); the papers: sha256("42|paper|<paper id>")
+n_orders: 3                    # rotations by (j * n) // 3, j = 0, 1, 2 (distinct shifts only)
+batch_order: length            # batches cut from the questions sorted by prompt length, longest first (pipeline.by_length)
+batch_size: 16                 # as the run it is compared with; prompts up to 1,420 tokens (median 702; measured
+                               # 2026-11-11, Qwen3-32B tokenizer); peak about 61 GiB weights + 16 x 1,436 tokens x about 0.40 MiB
+                               # (KV + prefill activations) = about 70 GiB (estimate, the formula of choose_lists_t10_nocut_first50_frac05.yaml)
+max_new_tokens: 16             # one number: at most 20 lists, "20" is 2 tokens; the rest is room for a word around it
