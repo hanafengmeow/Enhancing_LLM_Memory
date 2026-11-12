@@ -338,7 +338,7 @@ from a worker with less time left. `--gpu a100` asks for 80 GiB, which an H200's
 | Step | Command (login node; `HQ=~/bin/hq-v0.27.0/hq`) |
 |---|---|
 | The server, once (it stays in tmux; `--journal` restores waiting tasks and queues after a restart) | `tmux new -d -s hq "$HQ server start --journal ~/hq/journal.bin"` |
-| A queue, e.g. the H200 on gpu-short (never without `--no-dry-run`: hq would submit a test job) | `$HQ alloc add slurm --name gpu-short-h200 --time-limit 2h --backlog 1 --max-worker-count 2 --idle-timeout 2m --resource "vram=sum(141)" --no-dry-run -- --partition=gpu-short --gres=gpu:h200:1 --account=cs7980.202710 --cpus-per-task=4 --mem=48G` |
+| A queue, e.g. the H200 on gpu-short (never without `--no-dry-run`: hq would submit a test job) | `$HQ alloc add slurm --name gpu-short-h200 --time-limit 2h --backlog 1 --max-worker-count 2 --idle-timeout 2m --cpus 4 --resource "gpus/nvidia=[0]" --resource "vram=sum(141)" --no-dry-run -- --partition=gpu-short --gres=gpu:h200:1 --account=cs7980.202710 --cpus-per-task=4 --mem=48G` (declare the card and the CPUs: a queue that declares only vram submits one allocation until its first worker connects, 2026-11-12) |
 | What waits and runs | `$HQ job list`, `$HQ worker list`, `$HQ alloc list`, `$HQ alloc info <queue>` |
 | Stop it taking cards | `$HQ alloc remove <queue>` (`--force` while one of its jobs runs); `$HQ job cancel <id>` |
 
@@ -346,8 +346,8 @@ Found in the CPU trial (partition short, 2026-11-12): a worker on a compute node
 and the client works from both login nodes; a task cut at its worker's time limit started again in the next
 allocation; of two waiting tasks the one of higher priority ran first; a task asking for more time than the queue's
 limit stayed waiting and caused no further allocation; after a server restart the waiting tasks and the queues were
-back (finished tasks are no longer listed). Not tried yet: a GPU queue (whether the worker finds its card when the
-queue declares `vram`), and a real job through `submit.sh --hq`. The queue's `--max-worker-count` and `--backlog`
+back (finished tasks are no longer listed). On a GPU (2026-11-12, partition sharing's H200s): the worker found its card, 16 tasks ran through `submit.sh --hq`, and the
+10% round's four tasks finished after two cuts each (docs/runs/gpu_log.md). The queue's `--max-worker-count` and `--backlog`
 stay at or under the partition's per-user limits (gpu-short 2 running and 8 submitted, gpu-interactive 2 and 4,
 sharing 2 and 4, gpu 4 and 8). Not on Delta, which charges every GPU hour.
 
