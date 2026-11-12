@@ -45,6 +45,14 @@
   gpu-jobs' plan: Explorer gpu-short, H200, one job per temperature, chain of 2, T=0.7 and 1.0 first; it asks the user
   for the yes. Waits: the submission; then the read of the 24 runs against greedy and the 50-option run; then the
   second scope (all 9,108 papers, 20 times the questions), sized from this round's measured speeds.
+- 2026-11-12: the round widened to 10% of every citation bin (user): 912 papers (they contain the 455), 2,720-2,736
+  questions a run, 65,612 in all; files *_frac10.yaml and choose_<t>_nocut_n100_frac10_all.job (ddaebe4, 782d82e:
+  chain 3); code-review cleared 1cdf28d (the three follow-ups) and ddaebe4. Submitted by gpu-jobs on Explorer (user's
+  yes there): T=0.7 11828431 and T=1.0 11828433 on gpu-interactive (chain 2), T=1.3 11828435 and T=1.6 11828437 on
+  gpu-short (chain 3), a backup job after each; run date 2026-11-12. Read script ready in the scratchpad
+  (round1111/read_round.py; its lists part reproduces the 50-option run's numbers, its names part is untested).
+  After the round's runs are complete (not before: a change under gen_select/ would stop a resubmission): two doc
+  fixes from code-review (pipeline.py's docstring still says 1,365 questions; designdoc has no line for the 10%).
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
