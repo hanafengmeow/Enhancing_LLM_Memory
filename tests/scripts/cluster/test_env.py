@@ -60,7 +60,7 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
                         '$(elm_gpu_args h200 1) | $(elm_gpu_args a100 2)"; elm_gpu_args v100 1 || echo refused')
     assert p.returncode == 0, p.stderr
     assert p.stdout.splitlines() == [
-        "explorer cs7980.202710 gpu short | gpu:8 gpu-short:2 | --gres=gpu:h200:1 | --gres=gpu:a100:2 --constraint=a100@80g",
+        "explorer cs7980.202710 gpu short | gpu:8 gpu-short:2 gpu-interactive:2 | --gres=gpu:h200:1 | --gres=gpu:a100:2 --constraint=a100@80g",
         "refused"]
     stray = env_sh(cluster, 'echo "${CORE_DATA_ROOT:-unset} ${CORE_EXPERIMENT:-unset}"', CORE_DATA_ROOT="/x", CORE_EXPERIMENT="y")
     assert stray.stdout == "unset unset\n"                         # job.sh sets CORE_DATA_ROOT itself, after env.sh

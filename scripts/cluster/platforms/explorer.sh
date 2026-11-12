@@ -19,8 +19,12 @@ export ELM_STORE=${ELM_STORE:-/courses/CS7980.202710/students/$USER}
 export ELM_CONDA_MODULE=anaconda3/2024.06
 # gpu: up to 8 h; gpu-short: up to 2 h on the same nodes, its QOS has priority 2000 against gpu's 1000 and allows 2
 # running jobs and 2 GPUs per user, 8 submitted (sacctmgr, 2026-10-19), so a short job starts sooner.
+# gpu-interactive: up to 2 h on the same nodes, its own QOS (priority 2000, 2 running and 4 submitted jobs per user,
+# 1 GPU a job; sacctmgr, 2026-11-11), so its jobs run beside gpu-short's 2. Research Computing made it for Open
+# OnDemand and interactive sessions (rc.northeastern.edu/partitions); Slurm takes sbatch there, and the user chose to
+# use it for batch jobs too (2026-11-12). submit.sh checks ELM_GPU_MAX_SUBMIT (8) only: keep to 4 tasks there by hand.
 export ELM_GPU_PARTITION=gpu
-export ELM_GPU_PARTITIONS="gpu:8 gpu-short:2"
+export ELM_GPU_PARTITIONS="gpu:8 gpu-short:2 gpu-interactive:2"
 export ELM_CPU_PARTITION=short
 export ELM_CPU_ARGS=""
 # Partition gpu's QOS (sacctmgr show qos, 2026-10-18): at most 8 jobs submitted and 4 running per user, 4 GPUs; every

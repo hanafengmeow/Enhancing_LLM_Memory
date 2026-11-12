@@ -1,7 +1,7 @@
 #!/bin/bash
 # Submit a GPU job on the cluster (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
 #   scripts/cluster/submit.sh [--platform P] [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu h200|a100]
-#                             [--mem SIZE] [--partition gpu|gpu-short] [--run-date YYYY-MM-DD]
+#                             [--mem SIZE] [--partition gpu|gpu-short|gpu-interactive] [--run-date YYYY-MM-DD]
 #                             [--only-shards K,... [--merge-after IDS]]
 #                             [--name NAME] [--after IDS] [--no-backup] [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #   scripts/cluster/submit.sh [--platform P] --job <folder>/jobs/<name>.job [the options above, which override the job's]
@@ -17,7 +17,8 @@
 #                from the spec only. An experiment's specs live in its jobs/ folder (structure.md section 6)
 #   --hours H    time limit of each job, whole hours from 1 to 8 (default 8, the maximum of partition gpu; gpu-short: 2)
 #   --partition P  a GPU partition of the platform with its limit of hours (ELM_GPU_PARTITIONS; Explorer: gpu, the
-#                default, up to 8 h, or gpu-short, up to 2 h, whose QOS gives a short job an earlier start)
+#                default, up to 8 h, or gpu-short, up to 2 h, whose QOS gives a short job an earlier start, or
+#                gpu-interactive, up to 2 h, with its own limit of 2 running and 4 submitted jobs)
 #   --run-date D the run date the job writes under (ELM_RUN_DATE, the <date> of <date>_<model>_<tag>; default today):
 #                the date a run was started, to continue it on another day (a run folder is named by its first day,
 #                so the same command submitted the next day would start a new run: 2026-10-19)

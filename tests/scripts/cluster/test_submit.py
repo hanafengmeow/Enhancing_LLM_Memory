@@ -273,8 +273,13 @@ def test_gpu_short_takes_jobs_of_at_most_two_hours(cluster):
     assert long.returncode == 2 and "gpu-short allows at most 2 hours" in long.stderr
     default_hours = cluster.run("scripts/cluster/submit.sh", "--partition", "gpu-short", STAGE, "complete", "0")
     assert default_hours.returncode == 2 and "at most 2 hours" in default_hours.stderr
-    wrong = cluster.run("scripts/cluster/submit.sh", "--partition", "gpu-interactive", "--hours", "2", STAGE, "complete", "0")
-    assert wrong.returncode == 2 and "gpu or gpu-short" in wrong.stderr
+    wrong = cluster.run("scripts/cluster/submit.sh", "--partition", "multigpu", "--hours", "2", STAGE, "complete", "0")
+    assert wrong.returncode == 2 and "gpu or gpu-short or gpu-interactive" in wrong.stderr
+    # gpu-interactive (2026-11-12): taken like gpu-short, 2 hours at most
+    inter = cluster.run("scripts/cluster/submit.sh", "--dry-run", "--partition", "gpu-interactive", "--hours", "2", STAGE, "complete", "0")
+    assert inter.returncode == 0 and "--partition=gpu-interactive --gres=gpu:h200:1 --time=2:00:00 " in inter.stdout, inter.stdout + inter.stderr
+    inter_long = cluster.run("scripts/cluster/submit.sh", "--partition", "gpu-interactive", "--hours", "3", STAGE, "complete", "0")
+    assert inter_long.returncode == 2 and "gpu-interactive allows at most 2 hours" in inter_long.stderr
     cpu = cluster.run("scripts/cluster/submit.sh", "--partition", "gpu-short", "--hours", "2", "--gpu", "none", STAGE, "complete", "0")
     assert cpu.returncode == 2 and "partition short" in cpu.stderr and cluster.calls() == []
     plain = cluster.run("scripts/cluster/submit.sh", "--dry-run", STAGE, "complete", "0")
