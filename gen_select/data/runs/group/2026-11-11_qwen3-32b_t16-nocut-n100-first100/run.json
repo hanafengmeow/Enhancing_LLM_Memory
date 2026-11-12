@@ -1,0 +1,59 @@
+{
+  "run_id": "2026-11-11_qwen3-32b_t16-nocut-n100-first100",
+  "created": "2026-11-11T22:50:20",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "sample_run": "sample/2026-10-29_qwen3-32b_t16-nocut-n100",
+    "k": 100,
+    "rankings": [
+      "count_then_names",
+      "name_frequency",
+      "probability",
+      "total_probability"
+    ],
+    "people_rankings": [
+      "answer_count",
+      "total_probability"
+    ],
+    "people_rule": "one person = spellings the prior matcher matches at level 1-4 either way round, its swap and surname-first rescues included; each spelling joins the first person whose first spelling it matches (spellings in sample order, then answer order); two names of one person in one answer stay two",
+    "list_rule": "one list = the same multiset of people, name order ignored; shown as its answer that stopped by itself written most often (a tie: the earliest), or, when all were cut, the earliest answer's names joined by '; '",
+    "tie_rule": "every ranking ends with the list's first sample index: a tie goes to the list that came first"
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/group_t16_nocut_n100_first100.yaml",
+    "sha256": "b7dd3e07c0ba7e741023738c25e5d4e822cdc84fac6d8013c2f13a19aa6b9158"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/runs/sample/2026-10-29_qwen3-32b_t16-nocut-n100/samples.jsonl.gz",
+      "sha256": "075dfdd40050390b5d4b35babf53c0edbe1a3fe8eb954fc931346c213761a4ae"
+    }
+  ],
+  "upstream_runs": [
+    "sample/2026-10-29_qwen3-32b_t16-nocut-n100"
+  ],
+  "expected": {
+    "group": 9108
+  },
+  "compressed": true,
+  "segments": [
+    {
+      "git_commit": "86b714817093e60024d961fbcaed63b65d188bfc",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-11T22:50:20"
+    }
+  ],
+  "git_commit": "86b714817093e60024d961fbcaed63b65d188bfc",
+  "code_warning": "uncommitted code changes when the run card was written",
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-11T23:02:53",
+  "written": {
+    "group": 9108
+  }
+}
