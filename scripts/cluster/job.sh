@@ -226,10 +226,11 @@ else
   echo "GitHub: NOT reachable from $(hostname) (git ls-remote origin): $(printf '%s\n' "$REMOTE_OUT" | tail -n 1)"
 fi
 # An hq task's backup (submit.sh --hq without --no-backup): hq queues no job after another, so the complete runs this
-# task listed go to Hugging Face here, after the publish, as the backup job of an sbatch submission would send them
-# (CAA's runs: scripts/offsite/backup.py; an experiment's: core/scripts/backup.py). The card waits meanwhile; a
+# task listed go to Hugging Face here, after the publish, whatever the command's outcome, as the backup job of an
+# sbatch submission sends them (afterany: a command that failed after one complete run still has that run backed up;
+# CAA's runs: scripts/offsite/backup.py; an experiment's: core/scripts/backup.py). The card waits meanwhile; a
 # second backup at the same time waits for the first (the claim offsite-backup), at most the 30 minutes given here.
-if [ -n "${ELM_BACKUP:-}" ] && [ "$RC" = 0 ]; then
+if [ -n "${ELM_BACKUP:-}" ]; then
   BACKUP_CMD=(scripts/offsite/backup.py)
   [ -z "$EXP" ] || BACKUP_CMD=(core/scripts/backup.py --experiment "$EXP")
   timeout 1800 python "${BACKUP_CMD[@]}" --runs-file "$ELM_JOB_RUNS" \
@@ -239,6 +240,7 @@ cd "$ELM_PROJECT"
 if [ "$RC" = 0 ] && [ "$CHAIN_ENDS" = 1 ]; then
   if git -C "$ELM_PROJECT" worktree remove --force "$SNAP"; then
     echo "code snapshot removed: $SNAP"
+    [ -z "${ELM_JOB_KEY:-}" ] || rm -f "$ELM_LOGS/job_$ELM_JOB_KEY.sh"    # the hq task's own copy of this file (submit.sh --hq)
   else
     echo "job.sh: the code snapshot $SNAP could not be removed (above); remove it by hand (docs/cluster_explorer.md f)"
   fi

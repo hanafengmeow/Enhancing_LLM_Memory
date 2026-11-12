@@ -327,8 +327,9 @@ submits Slurm jobs itself ("allocation queues", one per partition and card) whil
 job takes the waiting task of the highest priority that fits it, runs it, takes the next, and leaves after a short
 idle time. `submit.sh --hq [--priority N] [--min-minutes M] [--gpu h200|a100] ...` puts a job on the list instead of
 calling sbatch (its `--help`): the task is the same job.sh with the same snapshot, publish and run date, named by a
-key (`hq_<date>-<time>_<name>`: snapshot `~/elm_jobs/<key>`, log `~/elm_logs/<name>_<key>_<start>.log`), and its
-backup runs at the end of the task. A task cut by its worker's time limit goes back on the list and the next worker
+key (`hq_<date>-<time>_<name>_<pid>`: snapshot `~/elm_jobs/<key>`, log `~/elm_logs/<name>_<key>_<start>.log`, its own
+copy of job.sh `~/elm_logs/job_<key>.sh`, taken at submission and removed with the snapshot), and its backup runs at
+the end of the task, whatever the command's outcome. A task cut by its worker's time limit goes back on the list and the next worker
 resumes the run, so a 1-hour partition can carry a long resumable run in pieces; `--min-minutes` keeps a task away
 from a worker with less time left. `--gpu a100` asks for 80 GiB, which an H200's worker has too; `--gpu h200` for
 141, the H200 only (platforms/explorer.sh `elm_hq_vram`; a queue's workers declare `--resource "vram=sum(141)"` or

@@ -88,9 +88,11 @@
 #                here: --hours, --chain and --partition are refused (a job spec's JOB_HOURS and JOB_CHAIN are left
 #                unused, and said so), and so are --shards, --pack, --checks-job, --after, --mail and --gpu none.
 #                --gpu a100: any worker with at least the A100's 80 GB, the H200 too, whichever comes first; --gpu h200
-#                (default): the H200 only (the platform's elm_hq_vram). The backup runs at the end of the task itself
-#                (job.sh, ELM_BACKUP), since hq queues no job after another; --no-backup leaves it out. Log:
-#                <name>_<key>_<start>.log, <key> = hq_<date>-<time>_<name>, <start> counting the task's starts from 0
+#                (default): the H200 only (the platform's elm_hq_vram). The backup runs at the end of the task itself,
+#                whatever the command's outcome (job.sh, ELM_BACKUP), since hq queues no job after another;
+#                --no-backup leaves it out. Log:
+#                <name>_<key>_<start>.log, <key> = hq_<date>-<time>_<name>_<pid>, <start> counting the task's starts
+#                from 0; the task runs its own copy of job.sh, job_<key>.sh in the logs' folder, taken at submission
 #   --priority N     with --hq: the task's priority, a whole number, the higher first (default 0)
 #   --min-minutes M  with --hq: the time a worker must have left to take the task (default 20: a run that resumes needs
 #                the model load and some batches; a command that cannot resume needs its whole time)
@@ -368,21 +370,25 @@ GPU_EXPORT="$EXPORT,ELM_GPU=$GPU"
 if [ "$HQ" = 1 ]; then
   # One task on HyperQueue's list: job.sh with the variables sbatch --export would hand it (no value holds a comma),
   # the platform, and the key that names its snapshot, list of runs and log through every start (job.sh ELM_JOB_KEY).
-  # It asks for one card and for the card's memory, so only a worker with as much takes it.
-  KEY="hq_$(date +%Y%m%d-%H%M%S)_$NAME"
+  # It asks for one card and for the card's memory, so only a worker with as much takes it. The key ends with this
+  # submission's process id: two tasks of one name put on the list in the same second must not share a snapshot.
+  KEY="hq_$(date +%Y%m%d-%H%M%S)_${NAME}_$$"
+  # The task runs its own copy of job.sh, taken now, at every start (as Slurm runs the copy sbatch stored): a pull
+  # into the clone while the task waits or between two of its starts never changes the file it runs.
+  JOB_COPY="$ELM_LOGS/job_$KEY.sh"
   IFS=, read -r -a PAIRS <<< "${GPU_EXPORT#ALL,}"
   PAIRS+=("ELM_PLATFORM=$ELM_PLATFORM" "ELM_JOB_KEY=$KEY")
   [ "$BACKUP" != 1 ] || PAIRS+=("ELM_BACKUP=1")
   HQ_ENV=(); for pair in "${PAIRS[@]}"; do HQ_ENV+=(--env "$pair"); done
   HQ_CMD=("$ELM_HQ" submit --name "$NAME" --priority "$PRIORITY" --time-request "${MIN_MINUTES}m" --crash-limit "$CRASH_LIMIT"
           --resource "gpus/nvidia=1" --resource "vram=$VRAM" --cwd "$ELM_JOBS" --stdout "$ELM_LOGS/${NAME}_${KEY}_%{INSTANCE_ID}.log"
-          --stderr none "${HQ_ENV[@]}" -- bash "$PROJECT/scripts/cluster/job.sh" "$SCRIPT" "$@")
+          --stderr none "${HQ_ENV[@]}" -- bash "$JOB_COPY" "$SCRIPT" "$@")
   if [ "$DRY" = 1 ]; then
     shown=$(printf '%q ' "${HQ_CMD[@]}"); echo "${shown% }"
     exit 0
   fi
-  mkdir -p "$ELM_LOGS"
-  OUT=$("${HQ_CMD[@]}") || { echo "submit.sh: hq submit failed (above): nothing was put on the list. Is the server running (tmux session hq; docs/cluster_explorer.md d)?" >&2; exit 1; }
+  cp "$PROJECT/scripts/cluster/job.sh" "$JOB_COPY"
+  OUT=$("${HQ_CMD[@]}") || { rm -f "$JOB_COPY"; echo "submit.sh: hq submit failed (above): nothing was put on the list. Is the server running (tmux session hq; docs/cluster_explorer.md d)?" >&2; exit 1; }
   echo "$OUT"
   echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/$KEY) | gpu: $GPU (a worker with at least $VRAM GiB) | priority: $PRIORITY | needs $MIN_MINUTES min left | log: $ELM_LOGS/${NAME}_${KEY}_<start>.log | backup: $([ "$BACKUP" = 1 ] && echo "at the end of the task" || echo none) | results reach GitHub at the end of the task or with the next submit.sh"
   exit 0

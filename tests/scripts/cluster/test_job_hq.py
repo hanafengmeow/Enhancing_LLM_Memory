@@ -4,7 +4,8 @@ runs and its publish are named by the key submit.sh made (ELM_JOB_KEY), never by
 worker's time limit starts again in another allocation and finds its snapshot; nothing of the allocation is a chain
 of ours (no scancel); a command that ends by itself with a run left open ends the task as failed, since hq starts a
 task again only after it lost its worker; and the backup runs at the end of the task (ELM_BACKUP), after the publish,
-for a command that ended well only. The sbatch jobs: test_job.py."""
+whatever the command's outcome (as an sbatch submission's backup job, afterany). The task's own copy of job.sh
+(submit.sh --hq) goes with the snapshot. The sbatch jobs: test_job.py."""
 
 import os
 
@@ -22,8 +23,12 @@ RECORDER = ('import os, sys\nwith open(os.environ["STUB_LOG"], "a", encoding="ut
 
 
 def test_an_hq_task_is_named_by_its_key_and_the_worker_s_slurm_job_is_not_its_chain(cluster):
+    cluster.logs.mkdir(parents=True, exist_ok=True)
+    copy = cluster.logs / f"job_{KEY}.sh"                                 # submit.sh --hq's copy of job.sh for this task
+    copy.write_text("# the task's copy\n", encoding="utf-8")
     p = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0", slurm=TASK)
     assert p.returncode == 0, p.stdout + p.stderr
+    assert not copy.exists()                                              # removed with the snapshot
     assert f"hq task {KEY} (hq job 12, start 0) in the worker's allocation 7001" in p.stdout
     assert f"code snapshot: {os.path.realpath(cluster.jobs)}/{KEY} at " in p.stdout.replace(str(cluster.jobs), os.path.realpath(cluster.jobs))
     assert cluster.calls() == []                                          # no scancel of the allocation's array
@@ -36,8 +41,12 @@ def test_an_hq_task_is_named_by_its_key_and_the_worker_s_slurm_job_is_not_its_ch
 
 
 def test_an_hq_task_cut_by_its_worker_starts_again_in_another_allocation_from_its_snapshot(cluster):
+    cluster.logs.mkdir(parents=True, exist_ok=True)
+    copy = cluster.logs / f"job_{KEY}.sh"
+    copy.write_text("# the task's copy\n", encoding="utf-8")
     first = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "kill", slurm=TASK)   # python killed: the time limit
     assert first.returncode == 143 and "made now" in first.stdout and cluster.snapshot(KEY).is_dir()
+    assert copy.exists()                                                  # kept for the next start
     # (another run than the first start's, by its date: the stand-in's stage cannot resume a run)
     again = {**TASK, "SLURM_JOB_ID": "7105", "SLURM_ARRAY_JOB_ID": "7105", "HQ_INSTANCE_ID": "1", "ELM_RUN_DATE": "2026-10-17"}
     second = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0", slurm=again)
@@ -62,7 +71,7 @@ def test_an_hq_task_whose_command_ends_with_a_run_left_open_ends_as_failed(clust
     assert cluster.run("scripts/cluster/job.sh", STAGE, "partial", "0", slurm=sbatch).returncode == 0
 
 
-def test_the_backup_of_an_hq_task_runs_at_its_end_for_a_command_that_ended_well_only(cluster):
+def test_the_backup_of_an_hq_task_runs_at_its_end_whatever_the_command_s_outcome(cluster):
     cluster.push_from_laptop("scripts/offsite/backup.py", RECORDER)
     task = {**TASK, **cluster.submitted(), "ELM_BACKUP": "1"}
     p = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0", slurm=task)
@@ -71,7 +80,9 @@ def test_the_backup_of_an_hq_task_runs_at_its_end_for_a_command_that_ended_well_
     assert f"{RUNS}/2026-10-16_m_t-complete/run.json" in cluster.remote_files()        # published before the backup ran
     cluster.stub_log.unlink()
     failed = cluster.run("scripts/cluster/job.sh", STAGE, "partial", "1", slurm={**task, "ELM_JOB_KEY": KEY + "b"})
-    assert failed.returncode == 1 and cluster.calls() == []               # a Python error: nothing to back up
+    assert failed.returncode == 1                                         # a Python error: the task fails, and the
+    assert cluster.calls() == [f"backup --runs-file {cluster.logs}/runs_{KEY}b.txt"]   # backup still gets its list
+    cluster.stub_log.unlink()
     no_backup = {k: v for k, v in task.items() if k != "ELM_BACKUP"}      # submit.sh --hq --no-backup
     p = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0",
                     slurm={**no_backup, "ELM_JOB_KEY": KEY + "c", "ELM_RUN_DATE": "2026-10-17"})
