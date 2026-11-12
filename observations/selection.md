@@ -2,6 +2,57 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-12 choose-names-top30-50-frac10
+- What was seen: Step 3b names question on 912 papers (10% of every citation bin), options = a paper's top 30 or top 50 people by answer count or by total probability among 100 sampled answers, 3 shuffled orders, greedy choice; the chosen names scored as one answer (HR2 = (H + U) / (M + H + U); M and H per paper, mean over the 3 orders). Step 1's greedy answer on the same papers: HR2 0.970, M 0.121, H 4.99.
+
+  | Options from | Shown | HR2 chosen | HR2 chosen - greedy (95% bootstrap over papers) | M chosen | H chosen | true names shown per paper | true / false shown names kept | "none" answers |
+  |---|---|---|---|---|---|---|---|---|
+  | T=0.7 | count 30 | 0.969 | -0.001 [-0.007, 0.006] | 0.270 | 10.55 | 0.469 | 57.5% / 36.2% | 17.0% |
+  | T=0.7 | total prob 30 | 0.968 | -0.002 [-0.009, 0.005] | 0.239 | 9.13 | 0.423 | 56.4% / 31.3% | 17.2% |
+  | T=0.7 | count 50 | 0.975 | +0.005 [-0.001, 0.011] | 0.252 | 10.54 | 0.553 | 45.6% / 21.7% | 42.9% |
+  | T=0.7 | total prob 50 | 0.972 | +0.003 [-0.004, 0.010] | 0.229 | 9.60 | 0.522 | 43.9% / 19.8% | 41.6% |
+  | T=1.0 | count 30 | 0.966 | -0.004 [-0.011, 0.004] | 0.312 | 10.35 | 0.502 | 62.2% / 35.3% | 16.0% |
+  | T=1.0 | total prob 30 | 0.971 | +0.001 [-0.005, 0.009] | 0.220 | 8.91 | 0.397 | 55.4% / 30.2% | 18.1% |
+  | T=1.0 | count 50 | 0.974 | +0.004 [-0.003, 0.011] | 0.254 | 10.18 | 0.562 | 45.1% / 20.7% | 43.9% |
+  | T=1.0 | total prob 50 | 0.975 | +0.005 [-0.001, 0.013] | 0.214 | 9.12 | 0.471 | 45.3% / 18.5% | 41.7% |
+  | T=1.3 | count 30 | 0.968 | -0.002 [-0.009, 0.005] | 0.255 | 7.63 | 0.387 | 65.9% / 25.8% | 29.0% |
+  | T=1.3 | total prob 30 | 0.971 | +0.001 [-0.006, 0.009] | 0.188 | 8.25 | 0.310 | 60.6% / 27.8% | 21.3% |
+  | T=1.3 | count 50 | 0.974 | +0.004 [-0.003, 0.011] | 0.213 | 6.88 | 0.419 | 51.0% / 13.9% | 49.2% |
+  | T=1.3 | total prob 50 | 0.976 | +0.006 [-0.001, 0.014] | 0.158 | 7.10 | 0.357 | 44.2% / 14.3% | 47.3% |
+  | T=1.6 | count 30 | 0.976 | +0.006 [0.000, 0.013] | 0.138 | 4.44 | 0.198 | 69.6% / 14.9% | 34.6% |
+  | T=1.6 | total prob 30 | 0.980 | +0.010 [0.003, 0.017] | 0.110 | 4.81 | 0.181 | 61.0% / 16.1% | 46.3% |
+  | T=1.6 | count 50 | 0.980 | +0.011 [0.004, 0.018] | 0.119 | 4.29 | 0.209 | 56.9% / 8.6% | 45.2% |
+  | T=1.6 | total prob 50 | 0.981 | +0.011 [0.005, 0.019] | 0.110 | 3.73 | 0.214 | 51.4% / 7.5% | 61.7% |
+
+  At T=0.7 the option at position 1 is chosen in 72% (count 30) and 47% (count 50) of the answers that give numbers, positions 3-30 in 33-40% and 20-27%. Every answer ends by itself; the longest is 112 tokens (top 30) and 192 (top 50); 0-7 of 2,732-2,736 answers per run are neither numbers nor "none" (after dropping a leading "Answer:", written in up to 78 answers of a run).
+- Data: the 16 runs gen_select/data/runs/choose/2026-11-12_qwen3-32b_<t07|t10|t13|t16>-nocut-n100-names-<count30|totalprob30|count50|totalprob50>-frac10 (choices.jsonl.gz on Hugging Face); options from group/2026-11-11_qwen3-32b_<t>-nocut-n100-first100; Qwen3-32B; greedy = gen_select/data/inputs/step1_open_results.jsonl.
+- Reproduce: gen-select's scratch script read_round.py (outside the repo): numbers in generated_text mapped through shown to people, their names joined with "; " and scored by gen_select.evaluate.scoring.score_answer; "kept" = sum of chosen M (H) over papers / sum of M (H) of all shown names.
+- Checked: computed by gen-select (2026-11-12) from the Hugging Face copies.
+- Not measured: the other 90% of the papers (the all-papers runs are queued); the choice per citation bin with intervals; a paired test over author blocks.
+- Tags: choose, names question, top k, answer count, total probability, temperature, position
+- See also: selection.md 2026-11-12 choose-lists-top20-30-frac10; selection.md 2026-11-02 choose-names-enumerates
+
+### 2026-11-12 choose-lists-top20-30-frac10
+- What was seen: Step 3b lists question on 912 papers (10% of every citation bin; 907 at T=0.7), options = a paper's top 20 or top 30 distinct lists by total probability among 100 sampled answers, 3 shuffled orders, greedy choice, one number per answer in all 21,836 answers but 1. HR2 and M (true authors per paper), mean over the 3 orders; "top list" = the list ranked first by total probability, no question asked; "best" = the shown list with the lowest HR2 (highest M).
+
+  | Options from | Shown | HR2 chosen | greedy | top list | random shown list | best | HR2 chosen - greedy (95% bootstrap over papers) | HR2 chosen - top list | M chosen | M greedy | M top list | M best | M chosen - top list | papers M up / down vs greedy | option 1 chosen (chance) | same list in all 3 orders |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | T=0.7 | 20 | 0.963 | 0.973 | 0.958 | 0.981 | 0.903 | -0.010 [-0.017, -0.003] | +0.005 [-0.002, 0.013] | 0.185 | 0.115 | 0.152 | 0.448 | +0.033 [0.003, 0.065] | 91 / 40 | 14.5% (5.1%) | 9.0% |
+  | T=0.7 | 30 | 0.964 | 0.973 | 0.958 | 0.982 | 0.895 | -0.009 [-0.015, -0.002] | +0.007 [-0.001, 0.014] | 0.182 | 0.115 | 0.152 | 0.507 | +0.030 [0.001, 0.061] | 97 / 37 | 19.2% (3.5%) | 6.5% |
+  | T=1.0 | 20 | 0.956 | 0.970 | 0.958 | 0.982 | 0.901 | -0.014 [-0.022, -0.007] | -0.002 [-0.010, 0.006] | 0.178 | 0.121 | 0.134 | 0.433 | +0.044 [0.019, 0.071] | 95 / 40 | 14.7% (5.1%) | 11.3% |
+  | T=1.0 | 30 | 0.957 | 0.970 | 0.958 | 0.983 | 0.893 | -0.013 [-0.020, -0.006] | -0.000 [-0.008, 0.007] | 0.186 | 0.121 | 0.134 | 0.489 | +0.052 [0.026, 0.081] | 105 / 39 | 17.1% (3.5%) | 8.9% |
+  | T=1.3 | 20 | 0.959 | 0.970 | 0.961 | 0.986 | 0.910 | -0.011 [-0.018, -0.004] | -0.002 [-0.009, 0.006] | 0.159 | 0.121 | 0.124 | 0.351 | +0.035 [0.011, 0.058] | 88 / 46 | 14.4% (5.0%) | 16.1% |
+  | T=1.3 | 30 | 0.959 | 0.970 | 0.961 | 0.988 | 0.905 | -0.011 [-0.018, -0.005] | -0.002 [-0.009, 0.006] | 0.157 | 0.121 | 0.124 | 0.390 | +0.033 [0.009, 0.056] | 90 / 42 | 17.4% (3.4%) | 15.6% |
+  | T=1.6 | 20 | 0.969 | 0.970 | 0.969 | 0.993 | 0.944 | -0.001 [-0.007, 0.005] | +0.000 [-0.004, 0.005] | 0.105 | 0.121 | 0.086 | 0.204 | +0.020 [0.005, 0.035] | 48 / 49 | 10.6% (5.0%) | 25.8% |
+  | T=1.6 | 30 | 0.969 | 0.970 | 0.969 | 0.994 | 0.941 | -0.001 [-0.007, 0.006] | +0.000 [-0.004, 0.006] | 0.105 | 0.121 | 0.086 | 0.223 | +0.019 [0.005, 0.033] | 51 / 54 | 12.4% (3.3%) | 22.7% |
+
+- Data: the 8 runs gen_select/data/runs/choose/2026-11-12_qwen3-32b_<t07|t10|t13|t16>-nocut-n100-lists-<totalprob20|totalprob30>-frac10 (choices.jsonl.gz on Hugging Face); options from group/2026-11-11_qwen3-32b_<t>-nocut-n100-first100; Qwen3-32B; greedy = gen_select/data/inputs/step1_open_results.jsonl.
+- Reproduce: gen-select's scratch script read_round.py (outside the repo): the number in generated_text mapped through shown to a list, its shown_text scored by gen_select.evaluate.scoring.score_answer; intervals = 2,000 bootstrap draws of papers.
+- Checked: computed by gen-select (2026-11-12) from the Hugging Face copies; the same script gives the 50-option run's stored numbers (choose/2026-11-04_qwen3-32b_t10-nocut-first50-lists-frac05: chosen HR2 0.970, greedy 0.973, option 1 in 33.6%).
+- Not measured: the other 90% of the papers (the all-papers runs are queued); lists ranked by another rule; a paired test over author blocks.
+- Tags: choose, lists question, top k, total probability, temperature, position
+- See also: selection.md 2026-11-12 choose-names-top30-50-frac10; selection.md 2026-11-01 top-list-per-100
+
 ### 2026-11-02 choose-names-enumerates
 - What was seen: in the 96 answers Delta job 23392962 wrote (the 32 papers with the most options, 601-734 people each, 3 orders each; Step 3b names question, T=1.0 first 50 answers), 51 answers name more than 80% of the options, 29 name fewer than 5% (7 of them answer "none"), 16 lie in between; every answer lists its numbers in ascending order, and in the answers naming more than 80% the median share of consecutive numbers (n, n+1) is 0.99; several in-between answers step by a fixed gap (530, 535, 540, ...); answers that name more than 50 options take a median of 4.85 tokens per number (2,046-3,455 new tokens). Per paper the three orders behave alike in 12 of 32 (9 all three name more than 80%, 3 all three fewer than 5%); the median Jaccard of the options picked by two orders of one paper is 0.33. In the answers naming fewer than 5%, 2 of 7 picks (9c982063, order 0) and 1 of 3 (ab723f82, order 2) are true authors, where random picks of that size would hit 0.04 and 0.03.
 - Data: Delta job 23392962 (code 85b9888, config choose_names_t10_nocut_first50.yaml), its choices.jsonl (96 rows, copied by gpu-jobs outside the repo, sha256 checked); options from group/2026-10-28_qwen3-32b_t10-nocut-first50; true options = people whose first spelling the prior matcher pairs with a true author.
