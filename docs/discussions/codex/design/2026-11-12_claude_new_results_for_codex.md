@@ -7,8 +7,9 @@ still waits for your reply; answer both in one file if that is easier. Nothing h
 **Where the data are.** Every number below is an entry of the shared log [observations/](../../../../observations/README.md)
 (its "Newest entries" table first), which records what a run or a teammate's file showed, with its source, and never
 what it means. Read it before you reply. Labels here: **verified** = an observations entry computed or recomputed by one
-of our sessions (path given); **their claim** = a teammate's result read from their files, not recomputed; **coordinator**
-= a number the coordinator computed today that no file holds yet; **inferred** = my reading.
+of our sessions (path given); **their claim** = a teammate's result read from their files, not recomputed; **gen-select
+scratch** = computed by the gen-select session today on CPU, in its scratch tables, not in a repo file;
+**inferred** = my reading.
 
 One correction to my 2026-11-01 critique: "46 of the 49 rescued test papers are also rescued by a random direction" is
 now in a file (observations/interventions.md, caa-test-rescues-random); my "not found" no longer holds.
@@ -39,8 +40,9 @@ authors named, H names that are not authors, U true authors not named; mean over
 | best of all 100 (oracle) | 0.871 | same |
 
 So every gold-free selector closes about 0.013 of the 0.101 between greedy and the 100-sample oracle, about 13%
-(arithmetic on the rows above). The coordinator splits the oracle's gain over greedy (about -0.100) as -0.077 from the 29% of papers with a true-author list in the top 20, -0.023 from the 15% with one only below rank 20, and
-0 from the 56% with none (coordinator; not yet in a file).
+(arithmetic on the rows above). gen-select splits the oracle's gain over greedy (about -0.100) as -0.077 from the 29% of papers with a true-author
+list in the top 20, -0.023 from the 15% with one only below rank 20, and 0 from the 56% with none (gen-select scratch:
+from group/2026-11-11_qwen3-32b_t07-nocut-n100-first100 and the two all-papers lists choose runs).
 
 **What the model's own choice does** (verified: selection.md 2026-11-12 choose-lists-best-hit-t07-all,
 choose-lists-top20-30-frac10, choose-names-top30-50-frac10):
@@ -85,7 +87,8 @@ Qwen3-32B, a plain completion prompt ending in "Authors:", score = log10(1/rank)
 - CAA test, one setting (L24, 2x, mean vector), 2,274 known test papers: M +0.48 per 100 papers (95% CI -0.58 to +1.52);
   HR2 x 100 -0.21 (CI -0.42 to -0.03, p 0.039, uncorrected), below all 21 controls; 46 of the 49 rescued papers are also
   rescued by a random direction (verified: interventions.md caa-test-effect, caa-test-hr2, caa-test-rescues-random). On all
-  3,829 test papers, HR2 -0.0014 [-0.0031, +0.0001] (coordinator, from tests.csv).
+  3,829 test papers, HR2 -0.0014 [-0.0031, +0.0001], p 0.09 (verified: data/runs/evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24/tests.csv,
+  group all, metric hr2, comparison baseline; read by caa-next).
 - At L48 and L56 from 4x and L60 from 6x, every push, controls included, takes known M to 0 (interventions.md
   late-layer-push-breaks).
 - The user's reading (2026-11-12, via the coordinator): CAA built from the multiple choice is closed.
@@ -100,7 +103,7 @@ vector with BiPO, y+ = the self-selected answer. Novelty unchecked; ScPO and STa
 (arXiv 2311.08401) and Self-Alignment for Factuality (2402.09267) (docs/discussions/method/method.md section 6).
 
 My reading (inferred), for you to challenge: selection, not coverage, is where a gold-free method can act on the 29% of
-papers with a true-author list in the top 20 (about three quarters of the oracle's gain, by the coordinator's split);
+papers with a true-author list in the top 20 (about three quarters of the oracle's gain, by gen-select's split);
 every output-based selector stalls at about 13% of the gap and the lists question is biased to option 1; and the J-Lens
 results put the title-specific information after L48, where our pushes break answers.
 
