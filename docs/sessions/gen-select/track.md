@@ -108,6 +108,15 @@
   0.005]; M 0.261 / 0.233 vs 0.131, H 10.33 / 9.20 vs 5.01; "none" in 42.2% / 41.2% of answers (top 30: 17%); kept
   46.8% / 46.1% of the shown true names and 21.3% / 19.0% of the false ones. So at T=0.7 on all papers the top 30
   lower HR2 by 0.003-0.004 and the top 50 do not. 9 of 24 runs complete; running t10 names30 and names50; 6 tasks wait.
+- 2026-11-13, all-papers scope, task 5 of 12 (t10 names top 30; the two run folders copied from the cluster clone,
+  Hugging Face still unreachable from the laptop): 9,108 papers; HR2 chosen 0.966 (by answer count) / 0.967 (by total
+  probability) vs greedy 0.970, chosen - greedy -0.004 [-0.006, -0.001] / -0.002 [-0.004, 0.000]; M 0.295 / 0.238 vs
+  0.131, H 10.07 / 8.80 vs 5.01; "none" 18.3% / 18.2%: as at T=0.7. State at 05:50 EST (gpu-jobs): 11 of 24 runs
+  complete (t07 all six, t10 lists and names top 30, t13 lists top 20); running t10 names50, t13 lists, t13 names30;
+  waiting t13 names50 (resubmitted with --accept-code-change after d62cd6c: rows unchanged, 368 kept) and t16 x3.
+  The group-meeting page (Artifact "Choice Step Options", built from scratch tables by report/build_info.py): steps
+  1-5 written with the user (the setup, the two "offer everything" trials, the new menus, the options' quality, the
+  run status); the choice results are the next step, on the user's narrative.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
