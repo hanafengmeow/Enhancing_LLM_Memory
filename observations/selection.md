@@ -24,7 +24,7 @@ Counting, token probability, multiple choice over own lists or names, ties. Form
 - Checked: computed by gen-select (2026-11-13), once. CAA's intervals here are over papers; its official ones (tests.csv, over author blocks) are -0.0021 [-0.0042, -0.0003] for known HR2.
 - Not measured: the names question on these papers; intervals over author blocks for gen-select; T=1.3 and 1.6.
 - Tags: choose, lists question, CAA, test papers, known, recalled, groups
-- See also: selection.md 2026-11-12 choose-lists-best-hit-t07-all; steering.md (CAA's test)
+- See also: selection.md 2026-11-12 choose-lists-best-hit-t07-all; interventions.md (CAA's test)
 
 ### 2026-11-12 true-name-lists-in-100-samples-4temps
 - What was seen: the count of selection.md 2026-11-12 true-name-lists-in-100-samples-t07 at all four temperatures (100 sampled answers per paper, every distinct list scored; a "true-name list" has HR2 below 1; lists ranked by total probability; papers with more than one distinct list).
