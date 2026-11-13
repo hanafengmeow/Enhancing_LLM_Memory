@@ -5,7 +5,7 @@ rewriting makes), token counts.
 A name style (``style``): ``initials`` when every name's first name is an initial ("H. Ahn"), ``full`` when every
 first name is written out ("Heping Zhang"), ``mixed`` when both occur, ``none`` when there are no names. The dataset
 writes most true lists with initials and the model most answers with full names (3,446 build papers of split v3:
-the two sides differ in style in 2,687, 78%), so the style is noted per side and the two writings are both kept: the
+the two sides differ in style in 2,691, 78%), so the style is noted per side and the two writings are both kept: the
 difference of states on the given texts holds a format part, the one on the rewritten texts does not, and the
 rewritten y- is no longer what the model wrote. Nothing here decides which one a later step uses.
 """
@@ -18,14 +18,15 @@ from shared_core.authorship.names import SEPARATOR, has_full_first_name, initial
 from shared_core.prompt import open_prompt
 from shared_core.vendor.matcher import NameMatcher
 
-from .results import (AND_PREFIX, COMMA_FORM, CORRECTION, EXTRACTED, FULL, INITIALS, MIXED, NONE, NOT_NAMES, RULE, Y_MINUS,
-                      Y_PLUS)
+from .results import (AND_PREFIX, COMMA_FORM, CORRECTION, EXTRACTED, FULL, INITIALS, MIXED, NONE, NOT_NAMES, RULE,
+                      TRAILING_PERIOD, Y_MINUS, Y_PLUS)
 
 # The words of the surname particles the matcher knows ("de", "van", "der", "los", ...): a lower-case word of a name that
 # is one of these is part of the surname, not a sign that the string is a sentence.
 PARTICLE_WORDS = frozenset(w for p in NameMatcher().surname_particles for w in p.split())
 _NAMED_AT_END = re.compile(r"\b(?:are|is)\s+([A-Z][\w.\-' ]{2,60}?)\.?$")   # "... are Robert D. Horowitz."
 _AND_SPLIT = re.compile(r"\s+and\s+")
+_PERIOD_AFTER_WORD = re.compile(r"(?<=[^\W\d_]{3})\.$")           # "Morozova." ; not "A.", "Yu.", "Jr." (1-2 letters: an initial or a suffix)
 
 
 class StaleCorrection(ValueError):
@@ -108,8 +109,11 @@ def repaired(text: str, names: list[str]) -> tuple[list[str], str]:
     (a leading "and " and a trailing "." removed: "and Rainer Hell." -> "Rainer Hell"), ``not_names`` (a sentence is
     dropped, ``is_sentence``, and so is a name that Step 1 cut off a sentence item of the text at " and ": "on behalf
     of the CHARM Investigators and Committees" -> neither part; no name is invented, the verbatim text stays),
-    ``extracted`` (the name a dropped sentence ends with after "are" / "is" is kept, ``name_at_end``). The string:
-    "comma_form:3; and_prefix:1; not_names:2; extracted:1" (counts of names each touched), in this order."""
+    ``extracted`` (the name a dropped sentence ends with after "are" / "is" is kept, ``name_at_end``),
+    ``trailing_period`` (the period after a last word of three or more letters removed, "Elena V. Morozova." ->
+    "Elena V. Morozova"; "E. Yu." and "Jr." keep theirs; the user, 2026-11-12: in the rewritten versions only). The
+    string: "comma_form:3; and_prefix:1; not_names:2; extracted:1; trailing_period:1" (counts of names each touched), in
+    this order."""
     notes = []
     from_text = comma_form(text)
     if from_text is not None and from_text[0] != names:
@@ -117,7 +121,7 @@ def repaired(text: str, names: list[str]) -> tuple[list[str], str]:
         notes.append(f"{COMMA_FORM}:{hits}")
     cut_off_sentences = {piece.strip() for item in text.split(";") if is_sentence(item)
                          for piece in _AND_SPLIT.split(item) if piece.strip()}
-    out, n_and, n_not, n_extracted = [], 0, 0, 0
+    out, n_and, n_not, n_extracted, n_period = [], 0, 0, 0, 0
     for n in names:
         if _AND.match(n):
             n, n_and = _AND.sub("", n).rstrip(".").strip(), n_and + 1
@@ -128,8 +132,10 @@ def repaired(text: str, names: list[str]) -> tuple[list[str], str]:
                 out.append(named)
                 n_extracted += 1
             continue
+        if _PERIOD_AFTER_WORD.search(n):
+            n, n_period = n[:-1], n_period + 1
         out.append(n)
-    for count, code in ((n_and, AND_PREFIX), (n_not, NOT_NAMES), (n_extracted, EXTRACTED)):
+    for count, code in ((n_and, AND_PREFIX), (n_not, NOT_NAMES), (n_extracted, EXTRACTED), (n_period, TRAILING_PERIOD)):
         if count:
             notes.append(f"{code}:{count}")
     return out, "; ".join(notes)

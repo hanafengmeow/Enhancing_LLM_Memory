@@ -184,6 +184,32 @@ def test_select_papers_keeps_the_papers_file_order_and_summarize_orders_bins_num
     assert summarize(rows)["citation_bin"].tolist() == ["0-2", "9-16", "4097+", "all", "all"]
 
 
+def test_every_row_of_the_real_table_is_current():
+    """caa2/config/rewrite_corrections.csv against the real inputs of caa2/data/inputs/: every row's paper exists, its
+    side is one of the two, and its produced value is what the code produces now (else the build would refuse it as
+    stale)."""
+    import csv
+    from pathlib import Path
+
+    from shared_core.authorship.papers import load_papers
+
+    from caa2.pairs.writing import joined, repaired, rewritten
+    folder = Path(__file__).resolve().parents[2]
+    papers = {p["paper_id"]: p for p in load_papers(folder / "data" / "inputs" / "papers_9108.csv")}
+    open_rows = {r["paper_id"]: r for r in read_jsonl(folder / "data" / "inputs" / "step1_open_results.jsonl")}
+    table = list(csv.DictReader(open(folder / "config" / "rewrite_corrections.csv", encoding="utf-8")))
+    assert table, "the table has rows since 2026-11-12"
+    for r in table:
+        assert r["paper_id"] in papers and r["side"] in ("y_plus", "y_minus") and r["reason"]
+        if r["side"] == "y_plus":
+            names, _ = repaired(joined(papers[r["paper_id"]]["authors"]), papers[r["paper_id"]]["authors"])
+        else:
+            o = open_rows[r["paper_id"]]
+            names, _ = repaired(o["generated_text"], o["names"])
+        assert rewritten(names) == r["produced"], f"{r['paper_id']} {r['side']}: the table's produced value is stale"
+        assert r["corrected"] != r["produced"]
+
+
 def test_every_pairs_experiment_file_of_the_folder_loads():
     files = sorted(EXPERIMENTS_DIR.glob("pairs_*.yaml"))
     assert files, "no pairs experiment file"

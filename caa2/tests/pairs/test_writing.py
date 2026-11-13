@@ -98,6 +98,15 @@ def test_a_sentence_is_dropped_and_nothing_is_invented():
     assert not writing.is_sentence("Fu granted") and not writing.is_sentence("Héctor M. de los Santos-Ávalos")
 
 
+def test_a_trailing_period_after_a_last_name_is_removed_but_an_initial_or_suffix_keeps_it():
+    names, notes = writing.repaired("Ivan Petrov; Elena V. Morozova.", ["Ivan Petrov", "Elena V. Morozova."])
+    assert (names, notes) == (["Ivan Petrov", "Elena V. Morozova"], "trailing_period:1")
+    assert writing.rewritten(names) == "I. Petrov; E. Morozova"
+    assert writing.repaired("E. Yu. Korchagina; Martin Luther King Jr.; Hesham A. El-Sayed.", ["E. Yu.", "Martin Luther King Jr.", "Hesham A. El-Sayed."])[0] == [
+        "E. Yu.", "Martin Luther King Jr.", "Hesham A. El-Sayed"]
+    assert writing.repaired("Jörg Walter.", ["Jörg Walter."]) == (["Jörg Walter"], "trailing_period:1")   # non-ASCII letters count
+
+
 def test_a_correction_replaces_the_rule_s_value_only_when_its_produced_value_is_current():
     row = {"paper_id": "p", "side": "y_minus", "produced": "A. Hell.", "corrected": "R. Hell", "reason": "r"}
     assert writing.corrected("y_minus", "A. Hell.", {"y_minus": row}) == ("R. Hell", "correction")

@@ -20,8 +20,9 @@ SUMMARY_FILE = "summary.csv"
 ALL = "all"                                                   # the summary's row over every bin or every group
 INITIALS, FULL, MIXED, NONE = "initials", "full", "mixed", "none"   # a side's name style (writing.style)
 STYLES = (INITIALS, FULL, MIXED, NONE)
-COMMA_FORM, AND_PREFIX, NOT_NAMES, EXTRACTED = "comma_form", "and_prefix", "not_names", "extracted"   # the repairs (writing.repaired)
-REPAIRS = (COMMA_FORM, AND_PREFIX, NOT_NAMES, EXTRACTED)
+COMMA_FORM, AND_PREFIX, NOT_NAMES, EXTRACTED, TRAILING_PERIOD = ("comma_form", "and_prefix", "not_names", "extracted",
+                                                                 "trailing_period")   # the repairs (writing.repaired)
+REPAIRS = (COMMA_FORM, AND_PREFIX, NOT_NAMES, EXTRACTED, TRAILING_PERIOD)
 RULE, CORRECTION = "rule", "correction"                       # where a rewritten value came from (rewrite_source columns)
 Y_PLUS, Y_MINUS = "y_plus", "y_minus"                         # the sides, as the corrections table names them
 CORRECTION_COLUMNS = ("paper_id", "side", "produced", "corrected", "reason")   # config/rewrite_corrections.csv
@@ -56,7 +57,9 @@ PAIR_COLUMNS = {
                        "removed: 'and Rainer Hell.' -> 'R. Hell'), not_names:<n> (a sentence dropped, and a name cut "
                        "off a sentence item at ' and '; nothing invented: an answer that is all sentences has an "
                        "empty y_minus_rewritten), extracted:<n> (the name a dropped sentence ends with after 'are' / "
-                       "'is' is kept: '... are Robert D. Horowitz.' -> 'R. Horowitz')",
+                       "'is' is kept: '... are Robert D. Horowitz.' -> 'R. Horowitz'), trailing_period:<n> (a period "
+                       "after a name's last word that is not an initial removed: 'Elena V. Morozova.' -> 'E. Morozova'; "
+                       "'E. Yu.' and 'Jr.' keep theirs)",
     "y_minus_rewrite_source": "rule or correction, as y_plus_rewrite_source",
     "y_minus_style": "the name style of the greedy answer's names after the repairs (as y_plus_style)",
     "n_dup_y_minus": "how many names of the greedy answer (after the repairs) repeat an earlier one exactly: the "

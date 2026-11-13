@@ -26,11 +26,11 @@ file"). Per paper:
   surname" (shared_core.authorship.names.initial_surnames). Example, 'Tree-structured proportional hazards regression
   modeling.' (known, bin 65-128, greedy M 0): y+ "H. Ahn; Wei-Yin Loh" / "H. Ahn; W. Loh"; y- "Heping Zhang; David C.
   Thomas" / "H. Zhang; D. Thomas". Why both: the dataset writes most true lists with initials and the model most
-  answers with full names (the 3,446 build papers of split v3: the two sides differ in style in 2,687, 78%), so the
+  answers with full names (the 3,446 build papers of split v3: the two sides differ in style in 2,691, 78%), so the
   difference of states on the given texts holds a format part; the rewritten texts remove it, but the rewritten y- is
-  no longer what the model wrote. Repeated names (after the repairs): 363 of the 3,446 greedy answers repeat a name
-  as written (the model's own repeats, "Edward McAuley" twice), and the rewriting adds a repeat in 221 (two names that
-  share an initial and surname become one string; 85 of these have both kinds), 499 answers with a repeat in all. Each
+  no longer what the model wrote. Repeated names (after the repairs): 364 of the 3,446 greedy answers repeat a name
+  as written (the model's own repeats, "Edward McAuley" twice), and the rewriting adds a repeat in 224 (two names that
+  share an initial and surname become one string; 85 of these have both kinds), 503 answers with a repeat in all. Each
   row notes each
   side's style (initials / full / mixed / none), whether they differ, the model's own repeats (n_dup_y_minus) and the
   rewriting's (n_dup_rewriting), so the format part can be measured instead of assumed.
@@ -46,8 +46,9 @@ file"). Per paper:
   Horowitz"); 5 answers: 2 that are all sentences get an empty y_minus_rewritten, 1 keeps the extracted name, 2 lose
   one item. Against the first version's rewriting 39 rows change (26 + 8 + 5), no other; the true lists hit none of
   the repairs (y_plus_repairs '' on every build paper). The name style of a side is read from the repaired names.
-  Not repaired (reported, the user's call): 22 answers whose last name ends with a period ("Elena V. Morozova." ->
-  "E. Morozova.").
+  (4) The period after a name's last word of three or more letters is removed in the rewritten versions only ("Elena
+  V. Morozova." -> "E. Morozova"; "E. Yu." and "Jr." keep theirs; the user, 2026-11-12: "都要"): 22 answers, the
+  verbatim texts untouched.
 - The corrections table (the user, 2026-11-12: "同意加更正表"): after the build every row is checked by hand (name
   counts, each rewritten surname found in the verbatim text, the initials); a one-off case the rules cannot handle
   goes into config/rewrite_corrections.csv (paper_id, side y_plus / y_minus, the value the code produced, the
@@ -56,7 +57,12 @@ file"). Per paper:
   reproducible. Each row says where its rewritten value came from (y_plus_rewrite_source, y_minus_rewrite_source:
   rule or correction), run.json counts the corrections applied and the table's rows this run did not use, and a
   correction whose produced value is not what the code produces now is refused (a stale one never applies silently).
-  The table is empty until the check.
+  Its first three rows (the user, 2026-11-12: "都要") correct three defects of the dataset's own author lists, side
+  y_plus: 1d8b7095 (one author stored as "R. P." and "Briddon": joined to "R. Briddon"), 4b726ba2 ("Stig Stenholm
+  Royal Institute of Technology" and "Stockholm": "S. Stenholm", the affiliation dropped), dc61463a (after six
+  authors, "585 co-authors Leiden Observatory" and five affiliations: the six names kept, the rest dropped). The
+  verbatim y+ of these rows stays the dataset's; the test test_every_row_of_the_real_table_is_current checks each row's
+  produced value against the code on the real inputs.
 - Kept per pair (information rather than a filter): the paper's bin, field, group and split block; Step 1's
   finish_reason, parse_class, M, H, U, HR2; the true author count and the greedy name count; the token counts of x and
   of the four y texts (the text alone, no end token: whether an end token is appended is the reading step's choice).
@@ -97,6 +103,7 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
   (Horowitz); a name cut off a sentence item at " and " is dropped too (Committees); the style columns read the
   repaired names; the comma-form note only where the names change; the stale-table refusal comes before any run card;
   the table under config/; the dead .gitignore line (a trailing comment) fixed and tested; the particle words built in
-  writing.py (core unchanged).
+  writing.py (core unchanged). Then (the user: "都要"): the trailing-period rule (22 rows change against 32556dd's
+  build, all y-) and the three y+ corrections in the table (3 rows); nothing else changes.
 - 2026-11-12: Step 1 written (the user: option A, both writings, the 11 no-name papers kept). The folder caa2/ and its
   line in experiments.txt in the same commit.
