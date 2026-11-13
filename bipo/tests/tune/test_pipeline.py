@@ -149,8 +149,12 @@ def test_bad_settings_are_refused(exp_file, tokenizer, tiny_model, change, match
 def test_the_experiment_file_loads_and_the_scripts_run(exp_file, tokenizer, tiny_model):
     import importlib.util
     from pathlib import Path
-    exp = pipeline.load_experiment("tune_rewritten_L24.yaml")
-    assert exp["multipliers"] == [0.5, 1, 2] and exp["epochs"] == ["best", 10, 20] and exp["groups"] is None
+    runs = {"rewritten_L24": "rewritten-wb-L24", "verbatim_L24": "verbatim-L24", "rewritten_L52": "rewritten-L52",
+            "verbatim_L52": "verbatim-L52"}  # one tune file per trained vector, each naming its own train run and tag
+    for name, run in runs.items():
+        exp = pipeline.load_experiment(f"tune_{name}.yaml")
+        assert exp["multipliers"] == [0.5, 1, 2] and exp["epochs"] == ["best", 10, 20] and exp["groups"] is None
+        assert exp["train_run"] == f"train/2026-11-13_qwen3-32b_{run}" and exp["tag"] == name.replace("_", "-")
     mods = {}
     for name in ("run", "summarize"):
         spec = importlib.util.spec_from_file_location(name, Path(pipeline.FOLDER) / "scripts" / "tune" / f"{name}.py")

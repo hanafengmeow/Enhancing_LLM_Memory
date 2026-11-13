@@ -61,6 +61,10 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: every running training gets its complete chain (user): tune configs and job specs for the verbatim
+  vector at layer 24 and both versions at layer 52 (tune_verbatim_L24, tune_rewritten_L52, tune_verbatim_L52; the
+  settings of tune_rewritten_L24), and tune_rewritten_L24.yaml names its train run (rewritten-wb-L24). Order of the
+  GPU work (user): the layer-24 rewritten chain, then the other three chains, then the new layers 32, 16, 40.
 - 2026-11-13: job specs for three more layers of the rewritten version, 16, 32 and 40 (bipo/jobs/train_rewritten_L16.job,
   _L32, _L40; with 24 and 52 they cover a quarter to four fifths of the 64 layers), on the user's question whether
   to add layers while the four trainings (rewritten and verbatim at 24 and 52) ran; submitted only after the user's yes.

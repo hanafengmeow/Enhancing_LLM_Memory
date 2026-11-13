@@ -1,0 +1,12 @@
+# BiPO, the tune answers of the layer-52 rewritten vector (after train_rewritten_L52.job is complete; the user,
+# 2026-11-13: every running training gets its complete chain, after the layer-24 rewritten chain and before the new
+# layers 32, 16, 40): 22 settings x 1,833 tune papers = 40,326 answers, 2 shards, then the CPU merge and
+# bipo/scripts/tune/summarize.py --run tune/<the merged run>. As tune_rewritten_L24.job.
+#   scripts/cluster/submit.sh --job bipo/jobs/tune_rewritten_L52.job --dry-run
+JOB_SCRIPT=bipo/scripts/tune/run.py
+JOB_ARGS=(--exp tune_rewritten_L52.yaml)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=2
+JOB_SHARDS=2
+JOB_NAME=bipo-tune-rewritten-L52
