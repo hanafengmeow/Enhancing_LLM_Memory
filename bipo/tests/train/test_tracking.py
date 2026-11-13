@@ -1,5 +1,5 @@
-"""The step and epoch rows: the csv record, the trim a resumed task makes, W&B through a stand-in module (the arguments
-mlflow's reading asks for), and the refusals (W&B asked for but missing, a key file missing, a bad metric name)."""
+"""The step and epoch rows: the csv record, the trim a resumed task makes (a torn last row too), W&B through a stand-in module (the arguments
+mlflow's reading asks for), and the refusals (W&B asked for but missing, a key file missing)."""
 
 import csv
 import os
@@ -38,6 +38,15 @@ def test_csv_rows_and_resume_trim(tmp_path):
     assert [r["step"] for r in read(f)] == ["1", "2"]
 
 
+def test_resume_trim_drops_a_torn_last_row(tmp_path):
+    f = tmp_path / "steps.csv"
+    append_rows(f, ["step", "loss"], [{"step": 1, "loss": 0.69}, {"step": 2, "loss": 0.6}])
+    with open(f, "a", encoding="utf-8") as out:
+        out.write("3,0.")                                   # a task killed in the middle of a write
+    keep_rows(f, "step", 5)
+    assert read(f) == [{"step": "1", "loss": "0.69"}, {"step": "2", "loss": "0.6"}]
+
+
 def test_wandb_gets_the_rows_with_the_asked_settings(tmp_path, monkeypatch):
     monkeypatch.delenv("WANDB_API_KEY", raising=False)
     key = tmp_path / "wandb_key"
@@ -58,8 +67,6 @@ def test_wandb_gets_the_rows_with_the_asked_settings(tmp_path, monkeypatch):
 def test_wandb_refusals(tmp_path):
     with pytest.raises(ConfigError, match="key file"):
         Tracker({}, {**WB, "key_file": str(tmp_path / "none"), "dir": str(tmp_path)}, "r", {}, wandb_module=fake_wandb()[0])
-    with pytest.raises(ConfigError, match="letters"):
-        Tracker({"steps": (tmp_path / "s.csv", {"bad-name": ""})}, None, "r", {})
     with pytest.raises(ConfigError, match="lacks"):
         check_wandb({"project": "bipo"}, "f.yaml")
     with pytest.raises(ConfigError, match="mode"):

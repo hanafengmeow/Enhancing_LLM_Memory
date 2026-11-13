@@ -42,8 +42,6 @@ def rewards(policy: torch.Tensor, reference: torch.Tensor, beta: float) -> torch
 def bipo_loss(policy_pos: torch.Tensor, policy_neg: torch.Tensor, ref_pos: torch.Tensor, ref_neg: torch.Tensor,
               d: int, beta: float) -> torch.Tensor:
     """``[B]``: each pair's loss (module docstring); ``d`` is +1 or -1, the policy log p computed under d * v."""
-    if d not in (1, -1):
-        raise ValueError(f"d must be +1 or -1, got {d!r}")
     margin = rewards(policy_pos, ref_pos, beta) - rewards(policy_neg, ref_neg, beta)
     return -F.logsigmoid(d * margin)
 

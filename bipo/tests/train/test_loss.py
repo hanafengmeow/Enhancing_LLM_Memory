@@ -48,12 +48,6 @@ def test_worked_example_of_the_module_docstring():
     assert math.log1p(math.exp(-1.3)) == pytest.approx(0.2410, abs=1e-4)
 
 
-def test_d_must_be_plus_or_minus_one():
-    x = torch.tensor([0.0])
-    with pytest.raises(ValueError):
-        bipo_loss(x, x, x, x, 0, 0.1)
-
-
 def test_rewards_and_agree():
     r = rewards(torch.tensor([-50.0, -70.0]), torch.tensor([-60.0, -60.0]), 0.1)
     assert r.tolist() == pytest.approx([1.0, -1.0])

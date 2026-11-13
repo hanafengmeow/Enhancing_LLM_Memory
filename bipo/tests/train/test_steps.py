@@ -74,3 +74,19 @@ def test_the_gradient_is_clipped_to_its_maximum_length(tokenizer, tiny_model):
         row, _ = train_step(tiny_model, tokenizer, v, opt, sched, PAIRS, 1, 0.1, 1e-6)
     assert row["grad_norm"] > 1e-5                                   # the length before clipping, as recorded
     assert v.vec.grad.norm().item() == pytest.approx(1e-6, rel=1e-3)  # the gradient the optimizer used
+
+
+@pytest.mark.parametrize("d", [1, -1])
+def test_the_step_s_forward_runs_under_d_times_v(tokenizer, tiny_model, d):
+    """The policy log p a step records are those of the pairs under d * v (the vector before the step), not +v."""
+    freeze(tiny_model)
+    v = SteeringVector(32, init=torch.linspace(-0.5, 0.5, 32))
+    opt = torch.optim.AdamW([v.vec], lr=0.01)
+    sched = get_cosine_schedule_with_warmup(opt, 0, 10)
+    with attached(tiny_model, 1, v):
+        expected = eval_logps(tiny_model, tokenizer, v, PAIRS, d, 8)
+        other = eval_logps(tiny_model, tokenizer, v, PAIRS, -d, 8)
+        _, per_pair = train_step(tiny_model, tokenizer, v, opt, sched, PAIRS, d, 0.1, 1.0)
+    for e, o, p in zip(expected, other, per_pair):
+        assert p["logp_pos"] == pytest.approx(e["logp_pos"], abs=1e-4) and p["logp_neg"] == pytest.approx(e["logp_neg"], abs=1e-4)
+        assert abs(p["logp_pos"] - o["logp_pos"]) > 1e-3

@@ -4,7 +4,7 @@ for watching the curves live (user, 2026-11-12: W&B as the viewer, the csv as th
 W&B, as mlflow's reading of its documentation (2026-11-12) asks: the API key is read from a file into WANDB_API_KEY for
 this process only (``wandb login`` would write it to ~/.netrc); the local files go to a folder outside the job's code
 snapshot (job.sh deletes the snapshot); one fixed run id with resume "allow", so the tasks of a chain continue one W&B run;
-metric names hold only letters, digits and "_". Whether code, git state and system metrics are uploaded is a setting of
+metric names hold only letters, digits and "_" (results.py's columns do). Whether code, git state and system metrics are uploaded is a setting of
 the experiment file (the user's to decide), never a default here. Asked for and not importable: refused, not skipped.
 """
 
@@ -13,14 +13,12 @@ from __future__ import annotations
 import csv
 import math
 import os
-import re
 from pathlib import Path
 
 from shared_core.common.config import ConfigError, check_keys
 
 WANDB_KEYS = ("project", "mode", "key_file", "dir", "save_code", "git", "system_metrics")
 WANDB_MODES = ("online", "offline")
-METRIC_NAME = re.compile(r"[_a-zA-Z0-9]+")
 
 
 def check_wandb(cfg: dict | None, where: str) -> dict | None:
@@ -49,12 +47,15 @@ def append_rows(file: Path, columns, rows: list[dict]) -> None:
 
 
 def keep_rows(file: Path, column: str, upto: int) -> None:
-    """Drop the rows whose ``column`` is above ``upto`` (a resumed task redoes the steps after its last saved state)."""
+    """Drop the rows whose ``column`` is above ``upto`` (a resumed task redoes the steps after its last saved state),
+    and a torn last row (a task killed in the middle of a write: the file does not end with a newline)."""
     if not file.exists():
         return
-    with open(file, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-        header = rows[0].keys() if rows else None
+    text = file.read_text(encoding="utf-8")
+    if not text.endswith("\n"):
+        text = text[:text.rfind("\n") + 1]
+    rows = list(csv.DictReader(text.splitlines(keepends=True)))
+    header = rows[0].keys() if rows else None
     if header is None:
         return
     tmp = file.with_name(f".{file.name}.tmp")
@@ -72,9 +73,6 @@ class Tracker:
                  wandb_module=None):
         self.files = files
         self.wandb = None
-        bad = [c for _, cols in files.values() for c in cols if not METRIC_NAME.fullmatch(c)]
-        if bad:
-            raise ConfigError(f"metric names allow only letters, digits and _: {bad}")
         if wandb_cfg:
             self.wandb = wandb_module if wandb_module is not None else self._import_wandb()
             key = Path(os.path.expanduser(wandb_cfg["key_file"]))

@@ -19,7 +19,8 @@ import numpy as np
 import torch
 import yaml
 from shared_core.common.config import ConfigError, check_keys, model_spec, path
-from shared_core.common.files import jsonl_line, read_jsonl, save_tensor_atomic, sha256_file, write_jsonl, write_text_atomic
+from shared_core.common.files import (jsonl_line, read_jsonl, read_jsonl_resume, save_tensor_atomic, sha256_file, write_jsonl,
+                                      write_text_atomic)
 from shared_core.common.runs import (COMPLETE, STARTED, check_settings, default_tag, experiment_entry, file_entry,
                                      finished_with_settings, new_run_dir, read_run_card, run_ref, write_run_card)
 from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
@@ -97,8 +98,9 @@ def cosine(a: torch.Tensor | None, b: torch.Tensor | None) -> float | None:
 
 
 def keep_jsonl(file: Path, column: str, upto: int) -> None:
+    """Keep the complete rows with ``column`` at most ``upto`` (a killed task's torn last line is cut off first)."""
     if file.exists():
-        write_jsonl(file, [r for r in read_jsonl(file) if r[column] <= upto])
+        write_jsonl(file, [r for r in read_jsonl_resume(file) if r[column] <= upto])
 
 
 def run_train(exp_name: str | Path, layer: int | None = None, limit: int | None = None, tag: str | None = None,

@@ -71,6 +71,46 @@ def test_a_stopped_run_resumes_to_the_same_vector(exp_file, tokenizer, tiny_mode
     assert (part / STEPS_FILE).exists() and len(load_epochs(f"train/{part.name}")) == 2
 
 
+def test_the_epoch_check_runs_under_plus_and_minus_v(exp_file, tokenizer, tiny_model):
+    """eval_pairs.jsonl's sign -1 rows are the eval pairs under -v of the saved vector, sign +1 under +v (checked by
+    recomputing them on the model), so eval_loss_minus and best_epoch read the right numbers."""
+    from bipo.train.pairs import read_pairs, select_pairs
+    from bipo.train.steps import eval_logps
+    from bipo.train.vector import SteeringVector, attached
+    d = run_train(exp_file(), model=tiny_model, tokenizer=tokenizer)
+    rows = [r for r in read_jsonl(d / EVAL_FILE) if r["epoch"] == 2]
+    pairs, _ = select_pairs(read_pairs(pipeline.input_file("pairs_tune.jsonl")), ["known"], "rewritten")
+    v = SteeringVector(32, init=load_vector(f"train/{d.name}", 2)["vector"])
+    with attached(tiny_model, 1, v):
+        for sign in (1, -1):
+            again = eval_logps(tiny_model, tokenizer, v, pairs, sign, 4)
+            stored = [r for r in rows if r["sign"] == sign]
+            assert [r["paper_id"] for r in stored] == [r["paper_id"] for r in again]
+            assert all(a["logp_pos"] == pytest.approx(b["logp_pos"], abs=1e-4) for a, b in zip(stored, again))
+
+
+def test_a_torn_last_line_does_not_stop_the_resume(exp_file, tokenizer, tiny_model, monkeypatch):
+    whole = run_train(exp_file(tag="w"), model=tiny_model, tokenizer=tokenizer)
+    real, calls = pipeline.train_step, {"n": 0}
+
+    def stop(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 5:
+            raise RuntimeError("killed")
+        return real(*a, **k)
+    monkeypatch.setattr(pipeline, "train_step", stop)
+    with pytest.raises(RuntimeError):
+        run_train(exp_file(tag="x"), model=tiny_model, tokenizer=tokenizer)
+    monkeypatch.setattr(pipeline, "train_step", real)
+    part = next((pipeline.path("data") / "runs" / "train").glob("*_x-L1"))
+    for f, torn in ((PAIR_LOG_FILE, '{"step": 5, "epo'), (STEPS_FILE, "5,2,1,0.0")):
+        with open(part / f, "a", encoding="utf-8") as out:
+            out.write(torn)
+    run_train(exp_file(tag="x"), model=tiny_model, tokenizer=tokenizer)
+    assert torch.equal(torch.load(vector_file(whole, 2))["vector"], torch.load(vector_file(part, 2))["vector"])
+    assert len(read_jsonl(part / PAIR_LOG_FILE)) == 12 and len(load_steps(f"train/{part.name}")) == 6
+
+
 def test_layer_override_names_the_run(exp_file, tokenizer, tiny_model):
     d = run_train(exp_file(epochs=1), layer=2, limit=4, model=tiny_model, tokenizer=tokenizer)
     assert d.name.endswith("_t-L2-smoke4") and read_run_card(d)["settings"]["layer"] == 2
@@ -81,7 +121,8 @@ def test_epoch_plan_depends_on_the_seed_and_epoch_only():
     a = epoch_plan(7, 2, 11, 3)
     assert a == epoch_plan(7, 2, 11, 3) and a != epoch_plan(7, 2, 11, 4)
     assert sorted(i for b, _ in a for i in b) == list(range(7)) and len(a) == 4
-    assert {d for _, d in a} <= {1, -1}
+    ds = [d for _, d in epoch_plan(400, 4, 11, 1)]                       # 100 batches: both signs, about half each
+    assert set(ds) == {1, -1} and 30 < ds.count(1) < 70
 
 
 @pytest.mark.parametrize("change, match", [({"positions": "p1_and_generated"}, "positions"),
