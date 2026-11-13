@@ -60,7 +60,12 @@ for dist in md.distributions():
     if not name:
         print(f"WARNING: a dist-info folder without a name: {getattr(dist, '_path', '?')}", file=sys.stderr)
         continue
-    if name.lower() == "elm":
+    # an editable project (this project, core/, each experiment) is installed again below in any case; its source
+    # tree holds setuptools' <name>.egg-info, which has no RECORD and is on sys.path through the editable install
+    # (2026-11-13, job 11847935: gen_select and shared_core were listed, then "No matching distribution found for
+    # gen_select==0.1.0" from PyPI)
+    path = str(getattr(dist, "_path", ""))
+    if name.lower() == "elm" or path.endswith(".egg-info") or '"editable": true' in (dist.read_text("direct_url.json") or ""):
         continue
     record = dist.read_text("RECORD")
     if record is None:
