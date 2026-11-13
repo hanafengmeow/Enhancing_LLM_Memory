@@ -95,15 +95,23 @@ def write_pairs():
 @pytest.fixture
 def data_root(tmp_path_factory):
     """A throwaway bipo/ with data/inputs/pairs_build.jsonl (6 known + 1 notsure pairs) and pairs_tune.jsonl (3 known) and
-    pairs_tune_all.jsonl (the 3 known and 2 unknown: the tune step's papers)."""
+    pairs_tune_all.jsonl (the 3 known and 2 unknown: the tune step's papers), pairs_test.jsonl (3 known and 2 unknown of
+    the test part), pairs_test_some.jsonl (2 of them) and split.csv (the split's table of all of these)."""
     with tempfile.TemporaryDirectory(dir=FOLDER / "tests", prefix=".tmp_data_") as d:
         root = Path(d).resolve() / EXPERIMENT
         inputs = root / "data" / "inputs"
         inputs.mkdir(parents=True)
         _write_pairs(inputs / "pairs_build.jsonl", [_pair_row(i) for i in range(6)] + [_pair_row(9, group="notsure")])
         _write_pairs(inputs / "pairs_tune.jsonl", [_pair_row(i, part="tune") for i in range(20, 23)])
-        _write_pairs(inputs / "pairs_tune_all.jsonl", [_pair_row(i, part="tune") for i in range(20, 23)]
-                     + [_pair_row(i, part="tune", group="unknown") for i in range(30, 32)])
+        tune_all = [_pair_row(i, part="tune") for i in range(20, 23)] + [_pair_row(i, part="tune", group="unknown") for i in range(30, 32)]
+        test_all = [_pair_row(i, part="test") for i in range(40, 43)] + [_pair_row(i, part="test", group="unknown") for i in range(50, 52)]
+        _write_pairs(inputs / "pairs_tune_all.jsonl", tune_all)
+        _write_pairs(inputs / "pairs_test.jsonl", test_all)                    # every test paper of the split below
+        _write_pairs(inputs / "pairs_test_some.jsonl", test_all[:2])           # a part of the test part
+        build = [_pair_row(i) for i in range(6)] + [_pair_row(9, group="notsure")]
+        (inputs / "split.csv").write_text("paper_id,citation_bin,group,block_id,part\n" + "".join(
+            f"{r['paper_id']},{r['citation_bin']},{r['group']},{r['block_id']},{r['part']}\n" for r in build + tune_all + test_all),
+            encoding="utf-8")
         yield root
 
 

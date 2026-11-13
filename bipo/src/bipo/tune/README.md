@@ -21,7 +21,8 @@ random directions (84,238 answers); a second file naming the same train run, epo
 | `results.py` | the files and every column (`ANSWER_COLUMNS`, `SUMMARY_COLUMNS`), the loaders, the READMEs |
 
 Reads: the experiment file; `data/inputs/<papers>` (a copy of CAA-2's pairs run on the experiment's part: question, true
-authors, group, author block); the train run (`train/<run>`) through `train/results.py`.
+authors, group, author block, part); `data/inputs/<split>` (a copy of the split's table: each paper's part); the train
+run (`train/<run>`) through `train/results.py`.
 Writes: `data/runs/tune/<date>_<model>_<tag>/answers.jsonl` (shards: `<tag>.shard<K>of<N>/`), and
 `data/runs/tune/<date>_<model>_<tag>-summary/summary.csv`.
 
@@ -40,7 +41,8 @@ Every column is defined in `results.py`. The summary's main ones:
 | rescued, lost, rescued_l1..l4 | papers going from M 0 to above 0 and the reverse; the rescued by their best match level |
 | controls_above | for a vector: how many random directions of the same strength and group reach its effect_m |
 
-Refusals: a key missing or unknown in the experiment file; on the test part more than one epoch or strength, a group
-list, a `--limit`, or a setting a complete test run already holds; an epoch the train run did not save; a train run not complete
+Refusals: a key missing or unknown in the experiment file; a paper whose part in the file or in the split is not the
+experiment's; on the test part more than one epoch or strength, a group list, a `--limit`, a papers file without every
+test paper of the split, or a setting a complete test run already holds; an epoch the train run did not save; a train run not complete
 or of another model; a paper row without a needed field, a paper twice, a group the file lacks; rows in the file that are
 not in the plan (another paper list or batch size); a summary of a shard or of a run not complete.

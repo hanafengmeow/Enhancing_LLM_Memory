@@ -60,16 +60,19 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 | Choice | Value | Source |
 |---|---|---|
 | Where | the tune step with `part: test`, runs under data/runs/tune/ with a `test-` tag | as CAA, whose steer stage runs its tune and its test part (steer/2026-10-22_qwen3-32b_test_full2_knr_L24) |
-| Rule | one epoch and one strength per experiment, every test paper, no `--limit`, the same vector at the same strength answered once (a refusal in code: pipeline.check_test_part) | docs/experiment_design.md step 7 (user 2026-10-22) |
+| Rule | one epoch and one strength per experiment, every test paper, no `--limit`, the same vector (train run, epoch) at the same strength answered once on a split's test part (a refusal in code: pipeline.check_test_part, keyed on the split's sha256 as CAA's) | docs/experiment_design.md step 7 (user 2026-10-22) |
 | Settings prepared | layer 24, epoch 20, strength 1 (the paper's own choice: the last epoch as trained), the verbatim and the rewritten vector; 20 random directions (seeds 1-20, CAA's test) and the baseline in the same job; 84,238 answers each | user 2026-11-13 ("要不要快速跑个 24 的 test?"); submitted only after the user's yes |
-| Papers | bipo/data/inputs/pairs_test_v3.jsonl, a copy of CAA-2's pairs run on the test part (asked of caa-next on 2026-11-13; not there yet) | user 2026-11-13 |
+| Papers | bipo/data/inputs/pairs_test_v3.jsonl, a copy of CAA-2's pairs run on the test part (asked of caa-next on 2026-11-13; not there yet); checked against the split's table (bipo/data/inputs/split_v3.csv, a copy of data/splits/v3/split.csv): every row of the test part, and every test paper of the split in the file | user 2026-11-13; code-review 2026-11-13 (CAA takes the test part from the split itself) |
 
 ## Open
 - The layers of the first GPU job; which epochs the tune step compares (proposed: the best by eval loss, 10 and 20).
-- The test step: not coded yet.
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13 (code-review of 84f032f..62c98b0): the papers file is checked against the split's table (experiment key `split`;
+  rows of another part and a test file short of a test paper are refused); the test rule is keyed on the split, not on the
+  papers file; a run card written before the part and the split were recorded (the four first tune runs) is read as a tune
+  run on today's split, so it resumes and a complete one says nothing to do; split_v3.csv copied into bipo/data/inputs.
 - 2026-11-13: tune files and job specs for the rewritten vectors at layers 32, 16 and 40 (user: "要"), the settings of the
   other tune files; each is submitted when its training is complete.
 - 2026-11-13: the test part coded inside the tune step (experiment key `part`; check_test_part refuses a second run of a

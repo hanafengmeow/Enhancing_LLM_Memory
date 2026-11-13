@@ -19,7 +19,7 @@ only, never `src/elm` (structure.md section 6).
 | `jobs/` | the job specs the cluster launcher reads |
 | `config/experiments/` | `train_rewritten.yaml`, `train_verbatim.yaml` (one per version of the pairs, the known build papers), `train_rewritten_all.yaml` (every build paper: prepared, not decided), `tune_<version>_L<layer>.yaml` (one per trained vector: rewritten and verbatim at layers 24 and 52, rewritten at 16, 32 and 40), `tune_test_<version>_L24.yaml` (the tune step on the test part: one setting, once) |
 | `tests/train/` | the tests (tiny random model, no GPU), mirroring `src/` |
-| `data/inputs/` | the copied inputs and `manifest.csv` (source, sha256): CAA-2's pairs files and CAA's mean vectors |
+| `data/inputs/` | the copied inputs and `manifest.csv` (source, sha256): CAA-2's pairs files, split v3's table and CAA's mean vectors |
 | `data/runs/train/`, `data/runs/tune/` | the results, one folder per run (written by code only) |
 
 ## How to run

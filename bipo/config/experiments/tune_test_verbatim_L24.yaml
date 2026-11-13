@@ -13,6 +13,7 @@ model: qwen3-32b
 tag: test-verbatim-L24         # -> data/runs/tune/<date>_qwen3-32b_test-verbatim-L24/
 train_run: train/2026-11-13_qwen3-32b_verbatim-L24
 papers: pairs_test_v3.jsonl          # data/inputs/ copy of CAA-2's pairs run on the test part: question, authors, group
+split: split_v3.csv                  # data/inputs/ copy of split v3's table: the papers file is checked against its part
 groups: null                         # every group of the test part
 epochs: [20]                         # the last epoch, as the paper reports (appendix A.3; README --ckp_epoch 20)
 reference_epoch: 20                  # the push has this epoch's vector's length x the strength

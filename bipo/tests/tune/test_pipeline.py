@@ -21,7 +21,7 @@ TRAIN = {"description": "d", "step": "train", "model": "qwen3-32b", "tag": "t", 
          "adam_betas": [0.9, 0.999], "adam_epsilon": 1.0e-8, "warmup_steps": 1, "max_grad_norm": 1.0, "batch_size": 2,
          "eval_batch_size": 4, "epochs": 2, "seed": 11, "wandb": None}
 TUNE = {"description": "d", "step": "tune", "part": "tune", "model": "qwen3-32b", "tag": "u", "train_run": None,
-        "papers": "pairs_tune_all.jsonl", "groups": None, "epochs": ["best", 2], "reference_epoch": 2,
+        "papers": "pairs_tune_all.jsonl", "split": "split.csv", "groups": None, "epochs": ["best", 2], "reference_epoch": 2,
         "multipliers": [1, 4], "n_random": 2, "batch_size": 1, "max_new_tokens": 4}
 
 
@@ -137,10 +137,10 @@ def test_a_merge_of_one_shard_is_refused_and_leaves_no_folder(exp_file):
     assert not list((pipeline.path("data") / "runs" / "tune").glob("*_m"))
 
 
-TEST = {"part": "test", "epochs": [2], "multipliers": [1]}          # the test part: one epoch, one strength, every group
+TEST = {"part": "test", "papers": "pairs_test.jsonl", "epochs": [2], "multipliers": [1]}   # one epoch, one strength, every test paper
 
 
-def test_a_setting_is_answered_once_on_the_test_part(exp_file, tokenizer, tiny_model, monkeypatch):
+def test_a_setting_is_answered_once_on_the_test_part(exp_file, tokenizer, tiny_model, monkeypatch, tmp_path):
     """The design's rule (as CAA's test): the vector of one epoch at one strength is answered once on the test papers.
     The same command again does nothing; the same setting under another name is refused; another strength or another
     epoch is another setting; and the tune part takes the same setting under any number of names."""
@@ -158,6 +158,10 @@ def test_a_setting_is_answered_once_on_the_test_part(exp_file, tokenizer, tiny_m
     assert not list((pipeline.path("data") / "runs" / "tune").glob("*_t2*"))             # a refusal leaves no folder
     run_tune(exp_file(tag="t3", **{**TEST, "multipliers": [4]}), model=tiny_model, tokenizer=tokenizer)
     run_tune(exp_file(tag="t4", **{**TEST, "epochs": [1]}), model=tiny_model, tokenizer=tokenizer)
+    other = tmp_path / "train_o.yaml"                                           # the same epoch and strength of another train run
+    other.write_text(yaml.safe_dump({**TRAIN, "tag": "o", "seed": 12}), encoding="utf-8")
+    run_tune(exp_file(tag="t5", **{**TEST, "train_run": f"train/{run_train(other, model=tiny_model, tokenizer=tokenizer).name}"}),
+             model=tiny_model, tokenizer=tokenizer)
     same_on_tune = {"epochs": [2], "multipliers": [1]}
     run_tune(exp_file(tag="u1", **same_on_tune), model=tiny_model, tokenizer=tokenizer)
     run_tune(exp_file(tag="u2", **same_on_tune), model=tiny_model, tokenizer=tokenizer)
@@ -177,6 +181,65 @@ def test_the_shards_of_one_test_run_all_run(exp_file, tokenizer, tiny_model, mon
 def test_the_test_part_takes_one_setting_on_every_paper(exp_file, tokenizer, tiny_model, change, match):
     with pytest.raises(ConfigError, match=match):
         run_tune(exp_file(tag="tb", **{**TEST, **change}), model=tiny_model, tokenizer=tokenizer)
+
+
+@pytest.mark.parametrize("change, match", [({"papers": "pairs_tune_all.jsonl"}, "is of part 'tune'"),          # tune rows as a test run
+                                           ({"papers": "pairs_test_some.jsonl"}, "holds 2 of the 5 test papers"),
+                                           ({"part": "tune", "papers": "pairs_test.jsonl"}, "is of part 'test'")])
+def test_the_papers_are_those_of_the_part_in_the_split(exp_file, tokenizer, tiny_model, change, match):
+    """CAA takes the test part from the split; here the papers file is a copy, so it is checked against the split: a
+    test run on tune rows, on 2 of the 5 test papers, or a tune run on test rows is refused."""
+    from shared_core.common.runs import RunConfigError
+    with pytest.raises(RunConfigError, match=match):
+        run_tune(exp_file(tag="tp", **{**TEST, **change}), model=tiny_model, tokenizer=tokenizer)
+
+
+def test_a_paper_the_split_does_not_have_is_refused(exp_file, tokenizer, tiny_model, write_pairs, pair_row):
+    from shared_core.common.runs import RunConfigError
+    write_pairs(pipeline.path("data") / "inputs" / "pairs_stray.jsonl", [pair_row(77, part="tune")])
+    with pytest.raises(RunConfigError, match="None in split.csv"):
+        run_tune(exp_file(tag="ts2", papers="pairs_stray.jsonl"), model=tiny_model, tokenizer=tokenizer)
+
+
+def test_a_row_that_names_another_part_than_the_split_is_refused(exp_file, tokenizer, tiny_model, write_pairs, pair_row):
+    """The five test papers of the split, in a file whose rows call themselves tune rows: the file's own part is
+    checked too, not only the split's."""
+    from shared_core.common.runs import RunConfigError
+    rows = [pair_row(i, part="tune") for i in range(40, 43)] + [pair_row(i, part="tune", group="unknown") for i in range(50, 52)]
+    write_pairs(pipeline.path("data") / "inputs" / "pairs_mislabelled.jsonl", rows)
+    with pytest.raises(RunConfigError, match="is of part 'tune' in the file and 'test' in split.csv"):
+        run_tune(exp_file(tag="tm", **{**TEST, "papers": "pairs_mislabelled.jsonl"}), model=tiny_model, tokenizer=tokenizer)
+
+
+def test_a_card_from_before_the_part_was_recorded_is_a_tune_run(exp_file, tokenizer, tiny_model, monkeypatch):
+    """The first tune runs' cards hold no part and no split. Such a run, stopped, resumes; complete, the same command
+    does nothing; and a test experiment in its folder is still refused."""
+    import json
+    from shared_core.common.runs import RunConfigError
+
+    def strip(d):
+        card = json.loads((d / "run.json").read_text(encoding="utf-8"))
+        for k in ("part", "split_file", "split_sha256"):
+            del card["settings"][k]
+        (d / "run.json").write_text(json.dumps(card), encoding="utf-8")
+    real, calls = pipeline.answer_rows, {"n": 0}
+
+    def stop(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise RuntimeError("killed")
+        return real(*a, **k)
+    monkeypatch.setattr(pipeline, "answer_rows", stop)
+    with pytest.raises(RuntimeError):
+        run_tune(exp_file(tag="old"), model=tiny_model, tokenizer=tokenizer)
+    monkeypatch.setattr(pipeline, "answer_rows", real)
+    d = next((pipeline.path("data") / "runs" / "tune").glob("*_old"))
+    strip(d)
+    assert run_tune(exp_file(tag="old"), model=tiny_model, tokenizer=tokenizer) == d and read_run_card(d)["status"] == "complete"
+    strip(d)
+    assert run_tune(exp_file(tag="old"), model=tiny_model, tokenizer=tokenizer) == d            # complete: nothing to do
+    with pytest.raises((ConfigError, RunConfigError)):
+        run_tune(exp_file(tag="old", **TEST), model=tiny_model, tokenizer=tokenizer)
 
 
 def test_the_test_part_takes_no_limit(exp_file, tokenizer, tiny_model):
@@ -212,11 +275,13 @@ def test_the_experiment_file_loads_and_the_scripts_run(exp_file, tokenizer, tiny
         exp = pipeline.load_experiment(f"tune_{name}.yaml")
         assert exp["multipliers"] == [0.5, 1, 2] and exp["epochs"] == ["best", 10, 20] and exp["groups"] is None
         assert exp["part"] == "tune" and exp["papers"] == "pairs_tune_v3.jsonl" and exp["n_random"] == 4
+        assert exp["split"] == "split_v3.csv"
         assert exp["train_run"] == f"train/2026-11-13_qwen3-32b_{run}" and exp["tag"] == name.replace("_", "-")
     for version in ("verbatim", "rewritten"):       # the test part: the last epoch at strength 1 (the paper's choice), 20 controls
         exp = pipeline.load_experiment(f"tune_test_{version}_L24.yaml")
         assert (exp["part"], exp["epochs"], exp["multipliers"], exp["n_random"]) == ("test", [20], [1], 20)
-        assert exp["papers"] == "pairs_test_v3.jsonl" and exp["groups"] is None and exp["tag"] == f"test-{version}-L24"
+        assert (exp["papers"], exp["split"]) == ("pairs_test_v3.jsonl", "split_v3.csv") and exp["groups"] is None
+        assert exp["tag"] == f"test-{version}-L24"
         assert exp["train_run"] == "train/2026-11-13_qwen3-32b_" + runs[f"{version}_L24"]
     mods = {}
     for name in ("run", "summarize"):

@@ -2,3 +2,4 @@ file,source,sha256
 pairs_build_v3.jsonl,caa2/data/runs/pairs/2026-11-13_qwen3-32b_build-v3d/pairs.jsonl,9f876a87bb6d76a8e155c8bd13b89be88f33fe32ea00c4e26945fee0f0e16a05
 pairs_tune_v3.jsonl,caa2/data/runs/pairs/2026-11-13_qwen3-32b_tune-v3b/pairs.jsonl,1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9
 caa_vectors_mean_full2_knr.pt,data/runs/vectors/caa/2026-10-18_qwen3-32b_full2_knr/vectors_mean.pt,f14b0d23024d8abba4c2cf317ea0b329c0ee7a1817c3c6ce062e70a1b539aab4
+split_v3.csv,data/splits/v3/split.csv,81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f
