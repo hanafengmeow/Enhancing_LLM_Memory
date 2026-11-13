@@ -1,0 +1,107 @@
+{
+  "run_id": "2026-11-13_qwen3-32b_build-tune-own-answers-read",
+  "created": "2026-11-13T17:40:28",
+  "status": "complete",
+  "settings": {
+    "run": "name_state/2026-11-13_qwen3-32b_build-tune-own-answers",
+    "folds": 5,
+    "probe_l2": 1.0,
+    "probe_iters": 200,
+    "shuffles": 2,
+    "auc_bootstrap": 500,
+    "seed": 11
+  },
+  "upstream_runs": [
+    "name_state/2026-11-13_qwen3-32b_build-tune-own-answers"
+  ],
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/name_state/answers.jsonl",
+      "sha256": "ad9655259bfd24015141178d04a394ed8104d8ba98a63af1a8982deba847102c"
+    },
+    {
+      "file": "experimental/data/inputs/name_state/papers.jsonl",
+      "sha256": "b211f19a18e640ee0368c083fbe8686510d40a0621083743f24edbe59e995054"
+    }
+  ],
+  "segments": [
+    {
+      "git_commit": "2d6238bff8022a39dfda97d49d86284d8e10d3ba",
+      "submitted_commit": "2d6238bff8022a39dfda97d49d86284d8e10d3ba",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200 NVL",
+      "time": "2026-11-13T17:40:28"
+    }
+  ],
+  "git_commit": "2d6238bff8022a39dfda97d49d86284d8e10d3ba",
+  "submitted_commit": "2d6238bff8022a39dfda97d49d86284d8e10d3ba",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200 NVL",
+  "updated": "2026-11-13T17:46:48",
+  "written": {
+    "names": 87367,
+    "stored": 91056
+  },
+  "layers": [
+    40,
+    44,
+    48,
+    52,
+    56,
+    60
+  ],
+  "probe_null": [
+    {
+      "layer": 40,
+      "auc": 0.6655556385890092,
+      "auc_shuffled": [
+        0.6250144843916292,
+        0.6176434488343662
+      ]
+    },
+    {
+      "layer": 44,
+      "auc": 0.7292635355320831,
+      "auc_shuffled": [
+        0.6548656269919036,
+        0.6554101735704937
+      ]
+    },
+    {
+      "layer": 48,
+      "auc": 0.7613605434560525,
+      "auc_shuffled": [
+        0.6690360112791205,
+        0.6642134657600013
+      ]
+    },
+    {
+      "layer": 52,
+      "auc": 0.7633368603066758,
+      "auc_shuffled": [
+        0.6742253893039962,
+        0.6673721744944732
+      ]
+    },
+    {
+      "layer": 56,
+      "auc": 0.7517059462864082,
+      "auc_shuffled": [
+        0.6648280579512356,
+        0.6612616961762166
+      ]
+    },
+    {
+      "layer": 60,
+      "auc": 0.7473226050214317,
+      "auc_shuffled": [
+        0.6592665708994184,
+        0.6545193902298941
+      ]
+    }
+  ],
+  "device": "cuda"
+}
