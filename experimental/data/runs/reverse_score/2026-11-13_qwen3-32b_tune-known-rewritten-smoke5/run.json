@@ -1,0 +1,71 @@
+{
+  "run_id": "2026-11-13_qwen3-32b_tune-known-rewritten-smoke5",
+  "created": "2026-11-13T14:23:43",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "pairs": "reverse_score/pairs_tune_v3.jsonl",
+    "pairs_sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9",
+    "forward": "reverse_score/bipo_forward_epoch0.jsonl",
+    "titles": "reverse_score/titles_build_tune.jsonl",
+    "group": "known",
+    "version": "rewritten",
+    "template": "Authors: {candidate}\nTitle:\n",
+    "control_titles": 3,
+    "seed": 11,
+    "batch_size": 16,
+    "limit": 5,
+    "n_papers": 5,
+    "n_examples": 40,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "experimental/config/reverse_score.yaml",
+    "sha256": "dcff465c4081a995f9b6ef9886ef5008337454d93a27c535a2f2c3764971c76f"
+  },
+  "controls": {
+    "asked": 3,
+    "papers_with_all": 5,
+    "papers_with_fewer": 0,
+    "papers_with_none": 0,
+    "control_titles": 15,
+    "control_titles_of_the_same_block": 0
+  },
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/reverse_score/pairs_tune_v3.jsonl",
+      "sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9"
+    },
+    {
+      "file": "experimental/data/inputs/reverse_score/bipo_forward_epoch0.jsonl",
+      "sha256": "4b02099f3cf80ab5054e2486b644e87821757c532fdffe726e5242f77f679844"
+    },
+    {
+      "file": "experimental/data/inputs/reverse_score/titles_build_tune.jsonl",
+      "sha256": "6697ab81f536fd5eb6f5ebe8752c4ce893c8e5c8c8a4029b24a630359e764656"
+    }
+  ],
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "c9a5ffae0900531c221eed3b67b87d6e12800b22",
+      "submitted_commit": "c9a5ffae0900531c221eed3b67b87d6e12800b22",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-13T14:23:43"
+    }
+  ],
+  "git_commit": "c9a5ffae0900531c221eed3b67b87d6e12800b22",
+  "submitted_commit": "c9a5ffae0900531c221eed3b67b87d6e12800b22",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-13T14:23:47",
+  "written": {
+    "rows": 40,
+    "papers": 5
+  }
+}
