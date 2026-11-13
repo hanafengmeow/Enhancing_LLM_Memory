@@ -107,13 +107,14 @@ def fake_generation(monkeypatch, calls):
 def test_every_setting_uses_the_baseline_s_batches_and_answers_are_scored_against_the_authors(
         exp_file, tokenizer, tiny_model, monkeypatch):
     """Batch size 2 on 5 papers: the baseline and every pushed setting are generated in the same groups of papers at the
-    same batch size; "Ann Lee; Zed Quux" scores M 1, H 1 against the paper's authors (Ann Lee, Bo Park), which the
-    rewritten y+ of the pairs file ("A. Lee20; B. Park") would not give."""
+    same batch size. "Ann Lee; Zed Quux" against the paper's authors (Ann Lee, Bo Park) scores M 1, H 1 and strict M 1
+    (the full name matches). Against the pairs file's rewritten y+ ("A. Lee20; B. Park") M and H would be the same
+    (the panel matches surname + initial at L4), but strict M would be 0: strict M is what tells the two apart."""
     calls = []
     fake_generation(monkeypatch, calls)
     d = run_tune(exp_file(tag="b", batch_size=2), model=tiny_model, tokenizer=tokenizer)
     rows = load_answers(f"tune/{d.name}")
-    assert {(r["m"], r["h"]) for r in rows} == {(1, 1)}
+    assert {(r["m"], r["h"], r["m_strict"]) for r in rows} == {(1, 1, 1)}
     base = [(c["prompts"], c["batch_size"]) for c in calls if not c["pushed"]]
     assert [len(p) for p, _ in base] == [2, 2, 1] and {b for _, b in base} == {2}
     n_settings = len({r["setting"] for r in rows})
