@@ -206,7 +206,8 @@ def test_the_experiment_file_loads_and_the_scripts_run(exp_file, tokenizer, tiny
     import importlib.util
     from pathlib import Path
     runs = {"rewritten_L24": "rewritten-wb-L24", "verbatim_L24": "verbatim-L24", "rewritten_L52": "rewritten-L52",
-            "verbatim_L52": "verbatim-L52"}  # one tune file per trained vector, each naming its own train run and tag
+            "verbatim_L52": "verbatim-L52", "rewritten_L32": "rewritten-L32", "rewritten_L16": "rewritten-L16",
+            "rewritten_L40": "rewritten-L40"}  # one tune file per trained vector, each naming its own train run and tag
     for name, run in runs.items():
         exp = pipeline.load_experiment(f"tune_{name}.yaml")
         assert exp["multipliers"] == [0.5, 1, 2] and exp["epochs"] == ["best", 10, 20] and exp["groups"] is None

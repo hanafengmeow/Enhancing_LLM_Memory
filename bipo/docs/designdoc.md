@@ -70,6 +70,8 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: tune files and job specs for the rewritten vectors at layers 32, 16 and 40 (user: "要"), the settings of the
+  other tune files; each is submitted when its training is complete.
 - 2026-11-13: the test part coded inside the tune step (experiment key `part`; check_test_part refuses a second run of a
   setting on the test papers), two test experiment files and job specs for layer 24; the four tune files say `part: tune`.
 - 2026-11-13: how the authors pick the vector they report, read again (appendix A.3 and E, README, prompting_with_steering.py:13-16, 74):
