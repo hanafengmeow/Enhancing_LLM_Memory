@@ -1,0 +1,72 @@
+{
+  "run_id": "2026-11-13_qwen3-32b_rewritten-L52",
+  "created": "2026-11-13T08:21:51",
+  "status": "complete",
+  "settings": {
+    "kind": "answers",
+    "model": "qwen3-32b",
+    "train_run": "train/2026-11-13_qwen3-32b_rewritten-L52",
+    "layer": 52,
+    "version": "rewritten",
+    "position": "all",
+    "epochs": [
+      20,
+      10
+    ],
+    "best_epoch": 20,
+    "reference_epoch": 20,
+    "reference_norm": 23.750947952270508,
+    "multipliers": [
+      0.5,
+      1,
+      2
+    ],
+    "n_random": 4,
+    "batch_size": 128,
+    "max_new_tokens": 96,
+    "groups": null,
+    "papers_file": "bipo/data/inputs/pairs_tune_v3.jsonl",
+    "papers_sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9",
+    "limit": null,
+    "n_papers": 1833,
+    "shard": null,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "bipo/config/experiments/tune_rewritten_L52.yaml",
+    "sha256": "5a5e4c63b61445ae48f3b3519586b0383c6461d97a17b521e5ec920c42a07e42"
+  },
+  "inputs": [
+    {
+      "file": "bipo/data/inputs/pairs_tune_v3.jsonl",
+      "sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9"
+    }
+  ],
+  "expected": {
+    "tune": 34827
+  },
+  "upstream_runs": [
+    "train/2026-11-13_qwen3-32b_rewritten-L52"
+  ],
+  "segments": [
+    {
+      "git_commit": "8fdf6f766ad68761f42b61b5b07618d7ab666c52",
+      "submitted_commit": "8fdf6f766ad68761f42b61b5b07618d7ab666c52",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-13T08:21:51"
+    }
+  ],
+  "git_commit": "8fdf6f766ad68761f42b61b5b07618d7ab666c52",
+  "submitted_commit": "8fdf6f766ad68761f42b61b5b07618d7ab666c52",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-13T09:19:56",
+  "written": {
+    "tune": 34827
+  }
+}
