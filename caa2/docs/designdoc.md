@@ -103,10 +103,16 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
 | pairs/2026-11-12_qwen3-32b_build-v3 | the first build of the build part (8 corrections); superseded. pairs.jsonl sha256 829f9b636a6dcd977dbb9ead83fe9177dc6d34038b92744c04ac2fd9e6910e3a |
 | pairs/2026-11-13_qwen3-32b_build-v3c | the build part with 12 corrections; superseded. pairs.jsonl sha256 bab04f71d3c72bf10ca99abba95089071900085963f2d8006658d330645399b4 |
 | pairs/2026-11-13_qwen3-32b_build-v3d | the build part with every correction (16 sides): the file later steps and BiPO read. pairs.jsonl sha256 9f876a87bb6d76a8e155c8bd13b89be88f33fe32ea00c4e26945fee0f0e16a05 |
-| pairs/2026-11-13_qwen3-32b_tune-v3 | the tune part, every tune paper of split v3 (1,833: known 566, notsure 99, recalled 54, unknown 1,114; 14 corrections): read by BiPO's checks and tune step and by CAA-2's later steps on tune. pairs.jsonl sha256 e51eea4bb86a4ccb9c88178fe9defb0879d93f6f1b75b863a3244fb47dd785c1 |
+| pairs/2026-11-13_qwen3-32b_tune-v3 | the first build of the tune part (14 corrections); superseded. pairs.jsonl sha256 e51eea4bb86a4ccb9c88178fe9defb0879d93f6f1b75b863a3244fb47dd785c1 |
+| pairs/2026-11-13_qwen3-32b_tune-v3b | the tune part, every tune paper of split v3 (1,833: known 566, notsure 99, recalled 54, unknown 1,114; 17 corrections): read by BiPO's checks and tune step and by CAA-2's later steps on tune. pairs.jsonl sha256 1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9 (also in its run.json) |
 
 ## Changes
 
+- 2026-11-13: the tune part's rewritten names were checked by hand (the coordinator session) and 3 rows went into the
+  table (user, 2026-11-13; 33 rows): a model answer ending with two group authors, kept unrewritten; two compound
+  given names read as surname particles ('Paulo de Tarso S. G. Fernandes', 'María de Los Ángeles Mejías Manzano').
+  Rebuilt as pairs/2026-11-13_qwen3-32b_tune-v3b (17 corrections applied): exactly those 3 rows differ from tune-v3,
+  which is kept as it is; the build part's file is unaffected (build-v3d).
 - 2026-11-13: a pairs run records the sha256 of pairs.jsonl and summary.csv in run.json (output_sha256) and in its
   README, from the next run on (code-review: pairs.jsonl is git-ignored, so a copy such as BiPO's could not be checked
   against git). The four finished runs' cards are not rewritten: their pairs.jsonl sha256 values are in the Runs
