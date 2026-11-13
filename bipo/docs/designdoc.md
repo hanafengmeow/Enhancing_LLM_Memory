@@ -55,12 +55,23 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 | Summary | a CPU run of its own: effects on M (and strict M, H, HR2, Info, names written) against the baseline per group, intervals and test over author blocks with CAA's settings, rescued and lost papers by match level, the controls that reach a vector's effect | experiment_design.md step 5 "Measure"; shared_core.stats |
 | Not coded | the label-shuffled BiPO control (one more training), added if this run shows a gain | user 2026-11-12 ("好") |
 
+## The test part (coded 2026-11-13, in the tune step)
+
+| Choice | Value | Source |
+|---|---|---|
+| Where | the tune step with `part: test`, runs under data/runs/tune/ with a `test-` tag | as CAA, whose steer stage runs its tune and its test part (steer/2026-10-22_qwen3-32b_test_full2_knr_L24) |
+| Rule | one epoch and one strength per experiment, every test paper, no `--limit`, the same vector at the same strength answered once (a refusal in code: pipeline.check_test_part) | docs/experiment_design.md step 7 (user 2026-10-22) |
+| Settings prepared | layer 24, epoch 20, strength 1 (the paper's own choice: the last epoch as trained), the verbatim and the rewritten vector; 20 random directions (seeds 1-20, CAA's test) and the baseline in the same job; 84,238 answers each | user 2026-11-13 ("要不要快速跑个 24 的 test?"); submitted only after the user's yes |
+| Papers | bipo/data/inputs/pairs_test_v3.jsonl, a copy of CAA-2's pairs run on the test part (asked of caa-next on 2026-11-13; not there yet) | user 2026-11-13 |
+
 ## Open
 - The layers of the first GPU job; which epochs the tune step compares (proposed: the best by eval loss, 10 and 20).
 - The test step: not coded yet.
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: the test part coded inside the tune step (experiment key `part`; check_test_part refuses a second run of a
+  setting on the test papers), two test experiment files and job specs for layer 24; the four tune files say `part: tune`.
 - 2026-11-13: how the authors pick the vector they report, read again (appendix A.3 and E, README, prompting_with_steering.py:13-16, 74):
   a fixed number of epochs per data set (20, 5, 10 or 1), the last epoch's vector, multiplier x that vector (1 and 2 shown), no
   held-out selection; train.py's default of 100 epochs is not what the paper reports. Our tune covers it (epoch 20 at 1x and 2x).

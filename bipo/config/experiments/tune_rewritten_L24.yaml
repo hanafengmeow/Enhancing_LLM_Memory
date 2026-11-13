@@ -8,6 +8,7 @@ description: >
   rewritten BiPO vector of three epochs at three strengths, and four random directions of the same length per strength;
   the vector added at every position (user, 2026-11-12).
 step: tune
+part: tune                           # the tune part of split v3: settings are compared here
 model: qwen3-32b
 tag: rewritten-L24                   # -> data/runs/tune/<date>_qwen3-32b_rewritten-L24/
 train_run: train/2026-11-13_qwen3-32b_rewritten-wb-L24   # the train run with W&B (hq task 29); not the stopped rewritten-L24 folder

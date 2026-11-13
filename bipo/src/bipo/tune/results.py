@@ -1,4 +1,5 @@
-"""What a tune run writes and how it is read back.
+"""What a run of the tune step writes and how it is read back (the step answers on the tune part or, to confirm one
+setting, on the test part: settings["part"]).
 
     data/runs/tune/<date>_<model>_<tag>/            the answers run (a shard: <tag>.shard<K>of<N>; the merged run: <tag>)
         answers.jsonl     one row per setting and paper (ANSWER_COLUMNS): the answer and its panel
@@ -100,7 +101,8 @@ def run_readme(card: dict) -> str:
         f"BiPO tune step (bipo/docs/designdoc.md): the vectors of train run {s.get('train_run')} (epochs "
         f"{s.get('epochs')}) at strengths {s.get('multipliers')} x the epoch-{s.get('reference_epoch')} vector's length "
         f"({s.get('reference_norm')}), {s.get('n_random')} random directions per strength, and the unpushed baseline, on "
-        f"{s.get('n_papers')} tune papers (shard: {s.get('shard')}); pushed at every position of layer {s.get('layer')}.",
+        f"{s.get('n_papers')} {s.get('part')} papers (shard: {s.get('shard')}); pushed at every position of layer "
+        f"{s.get('layer')}.",
         "", f"- status: {card.get('status')}; rows expected {card.get('expected')}, written {card.get('written')}; "
         f"code commit: {card.get('git_commit')}", "",
         f"## {ANSWERS_FILE}", "", "| Column | Meaning |", "|---|---|", *(f"| {k} | {v} |" for k, v in ANSWER_COLUMNS.items()),

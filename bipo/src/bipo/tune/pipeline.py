@@ -11,8 +11,14 @@ Three commands (scripts/tune/):
 - ``merge_tune``: the shards merged into the run later commands read (answer_runs.shard_merge), CPU.
 - ``summarize_tune``: the summary run ``<answers run>-summary`` (summary.summarize), CPU.
 
-The papers are read from a copy of CAA-2's pairs file on the tune part (its question text, true authors, group and
-author block); the vectors from the train run through train.results.
+The papers are read from a copy of CAA-2's pairs file on the experiment's part (its question text, true authors, group
+and author block); the vectors from the train run through train.results.
+
+The step answers on either part of the split, as CAA's steer stage does (experiment key ``part``). ``part: tune`` compares
+settings. ``part: test`` confirms one: the experiment names exactly one epoch and one strength, runs on every paper of
+the file, takes no ``--limit``, and the same vector at the same strength is never answered twice on the same test
+papers (``check_test_part``: a complete run of another name that holds it refuses the run), as CAA's test rule
+(docs/experiment_design.md step 7).
 """
 
 from __future__ import annotations
@@ -28,7 +34,7 @@ from shared_core.common.files import read_jsonl, sha256_file, write_text_atomic
 from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, default_tag, experiment_entry,
                                      file_entry, finished_with_settings, new_run_dir, read_run_card, run_ref,
                                      write_run_card)
-from shared_core.common.shards import SHARD_FIELD, shard_card, shard_tag, take_shard
+from shared_core.common.shards import SHARD_FIELD, plain_name, shard_card, shard_tag, take_shard
 from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
 
 from ..train import results as train_results
@@ -40,8 +46,10 @@ from .summary import summarize
 
 FOLDER = Path(__file__).resolve().parents[3]                 # bipo/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
-KEYS = ("description", "step", "model", "tag", "train_run", "papers", "groups", "epochs", "reference_epoch",
+KEYS = ("description", "step", "part", "model", "tag", "train_run", "papers", "groups", "epochs", "reference_epoch",
         "multipliers", "n_random", "batch_size", "max_new_tokens")
+TUNE_PART, TEST_PART = "tune", "test"                          # the experiment's part of the split
+TEST_SETTING = ("train_run", "epochs", "multipliers", "papers_sha256")   # what makes two test runs the same setting
 PAPER_FIELDS = ("x_text", "authors", *PAPER_COLUMNS)           # what a paper's row of the pairs file must hold
 
 
@@ -71,6 +79,14 @@ def load_experiment(name: str | Path) -> dict:
             raise ConfigError(f"{file.name}: {k} must be a non-empty list")
     if not all(isinstance(m, (int, float)) and not isinstance(m, bool) and m > 0 for m in exp["multipliers"]):
         raise ConfigError(f"{file.name}: multipliers must be numbers above 0")
+    if exp["part"] not in (TUNE_PART, TEST_PART):
+        raise ConfigError(f"{file.name}: part is {exp['part']!r}; it is {TUNE_PART!r} or {TEST_PART!r}")
+    if exp["part"] == TEST_PART:
+        one_epoch = len(exp["epochs"]) == 1 and isinstance(exp["epochs"][0], int) and not isinstance(exp["epochs"][0], bool)
+        if not one_epoch or len(exp["multipliers"]) != 1 or exp["groups"] is not None:
+            raise ConfigError(f"{file.name}: the test part takes exactly one epoch (a number), one multiplier and every "
+                              f"group (groups: null); it has epochs {exp['epochs']}, multipliers {exp['multipliers']}, "
+                              f"groups {exp['groups']}")
     for k in ("reference_epoch", "n_random", "batch_size", "max_new_tokens"):
         if not isinstance(exp[k], int) or isinstance(exp[k], bool) or exp[k] < 1:
             raise ConfigError(f"{file.name}: {k} must be a whole number, at least 1")
@@ -79,7 +95,7 @@ def load_experiment(name: str | Path) -> dict:
 
 
 def load_papers(file: Path, groups: list[str] | None) -> list[dict]:
-    """The tune papers of the asked groups (null: all), in file order; a row without a field of PAPER_FIELDS, a paper
+    """The file's papers of the asked groups (null: all), in file order; a row without a field of PAPER_FIELDS, a paper
     twice, a group the file lacks and an empty selection are refused."""
     rows, seen = read_jsonl(file), set()
     for r in rows:
@@ -118,7 +134,7 @@ def train_vectors(exp: dict) -> tuple[dict, list[int], dict, float]:
 def run_settings(exp: dict, papers_file: Path, n_papers: int, limit, card: dict, epochs: list[int],
                  reference: float) -> dict:
     """The settings an answers run records (all but its shard and the model identity)."""
-    return {"kind": KIND_ANSWERS, "model": exp["model"], "train_run": exp["train_run"],
+    return {"kind": KIND_ANSWERS, "part": exp["part"], "model": exp["model"], "train_run": exp["train_run"],
             "layer": card["settings"]["layer"], "version": card["settings"]["version"], "position": POSITION,
             "epochs": epochs, "best_epoch": card["best_epoch"], "reference_epoch": exp["reference_epoch"],
             "reference_norm": reference, "multipliers": list(exp["multipliers"]), "n_random": exp["n_random"],
@@ -131,12 +147,30 @@ def prepare(exp_name, limit, tag):
     """The pieces every command of an experiment needs: the experiment, the papers file and papers, the run tag, the
     train run's card, epochs, vectors and reference length."""
     exp = load_experiment(exp_name)
+    if exp["part"] == TEST_PART and limit is not None:
+        raise ConfigError(f"{exp['file'].name}: the test part takes no --limit (try the command on the tune part)")
     papers_file = path("data") / "inputs" / exp["papers"]
     papers = load_papers(papers_file, exp["groups"])
     suffix = "" if limit is None else f"-{default_tag(limit)}"      # default_tag refuses a limit below 1
     papers = papers if limit is None else papers[:limit]
     run_tag = (tag or exp["tag"]) + suffix
     return exp, papers_file, papers, run_tag, *train_vectors(exp)
+
+
+def check_test_part(run_dir: Path, settings: dict) -> None:
+    """Refuses a test-part run whose setting (TEST_SETTING: the train run, the epoch, the strength, the papers file's
+    content) a complete answers run of another name already holds; the run's own folder and its shards may go on."""
+    if settings["part"] != TEST_PART:
+        return
+    for d in sorted(p for p in run_dir.parent.glob("*") if p.is_dir()):
+        s = (read_run_card(d) or {}).get("settings") or {}
+        held = (read_run_card(d) or {}).get("status") == COMPLETE and s.get("kind") == KIND_ANSWERS \
+            and s.get("part") == TEST_PART and all(s.get(k) == settings[k] for k in TEST_SETTING)
+        if held and plain_name(d.name) != plain_name(run_dir.name):
+            if not any(run_dir.iterdir()):
+                run_dir.rmdir()                                    # the folder made for this run: a refusal leaves none
+            raise RunConfigError(f"{run_ref(d)} already answered this setting on these test papers "
+                                 f"({ {k: settings[k] for k in TEST_SETTING[:3]} }): a setting is run once on the test part")
 
 
 def run_tune(exp_name: str | Path, shard: tuple[int, int] | None = None, limit: int | None = None,
@@ -152,6 +186,7 @@ def run_tune(exp_name: str | Path, shard: tuple[int, int] | None = None, limit: 
     if finished_with_settings(run_dir, settings, ignore=IDENTITY_KEYS):
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
         return run_dir
+    check_test_part(run_dir, settings)
     check_settings(run_dir, settings, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)
     if model is None:
         model, tokenizer = load_model(model_spec(exp["model"])["hf_id"])

@@ -20,7 +20,7 @@ TRAIN = {"description": "d", "step": "train", "model": "qwen3-32b", "tag": "t", 
          "version": "rewritten", "layer": 1, "positions": "all", "beta": 0.1, "learning_rate": 0.05, "weight_decay": 0.05,
          "adam_betas": [0.9, 0.999], "adam_epsilon": 1.0e-8, "warmup_steps": 1, "max_grad_norm": 1.0, "batch_size": 2,
          "eval_batch_size": 4, "epochs": 2, "seed": 11, "wandb": None}
-TUNE = {"description": "d", "step": "tune", "model": "qwen3-32b", "tag": "u", "train_run": None,
+TUNE = {"description": "d", "step": "tune", "part": "tune", "model": "qwen3-32b", "tag": "u", "train_run": None,
         "papers": "pairs_tune_all.jsonl", "groups": None, "epochs": ["best", 2], "reference_epoch": 2,
         "multipliers": [1, 4], "n_random": 2, "batch_size": 1, "max_new_tokens": 4}
 
@@ -137,6 +137,62 @@ def test_a_merge_of_one_shard_is_refused_and_leaves_no_folder(exp_file):
     assert not list((pipeline.path("data") / "runs" / "tune").glob("*_m"))
 
 
+TEST = {"part": "test", "epochs": [2], "multipliers": [1]}          # the test part: one epoch, one strength, every group
+
+
+def test_a_setting_is_answered_once_on_the_test_part(exp_file, tokenizer, tiny_model, monkeypatch):
+    """The design's rule (as CAA's test): the vector of one epoch at one strength is answered once on the test papers.
+    The same command again does nothing; the same setting under another name is refused; another strength or another
+    epoch is another setting; and the tune part takes the same setting under any number of names."""
+    from shared_core.common.runs import RunConfigError
+    fake_generation(monkeypatch, [])
+    d = run_tune(exp_file(tag="t1", **TEST), model=tiny_model, tokenizer=tokenizer)
+    card = read_run_card(d)
+    assert card["settings"]["part"] == "test" and card["status"] == "complete"
+    assert {r["setting"] for r in load_answers(f"tune/{d.name}")} == {"baseline", "bipo-ep2-m1", "random-s1-m1", "random-s2-m1"}
+    assert run_tune(exp_file(tag="t1", **TEST), model=tiny_model, tokenizer=tokenizer) == d
+    with pytest.raises(RunConfigError, match="once on the test part"):
+        run_tune(exp_file(tag="t2", **TEST), model=tiny_model, tokenizer=tokenizer)
+    with pytest.raises(RunConfigError, match="once on the test part"):                  # nor as a shard of another name
+        run_tune(exp_file(tag="t2", **TEST), shard=(1, 2), model=tiny_model, tokenizer=tokenizer)
+    assert not list((pipeline.path("data") / "runs" / "tune").glob("*_t2*"))             # a refusal leaves no folder
+    run_tune(exp_file(tag="t3", **{**TEST, "multipliers": [4]}), model=tiny_model, tokenizer=tokenizer)
+    run_tune(exp_file(tag="t4", **{**TEST, "epochs": [1]}), model=tiny_model, tokenizer=tokenizer)
+    same_on_tune = {"epochs": [2], "multipliers": [1]}
+    run_tune(exp_file(tag="u1", **same_on_tune), model=tiny_model, tokenizer=tokenizer)
+    run_tune(exp_file(tag="u2", **same_on_tune), model=tiny_model, tokenizer=tokenizer)
+
+
+def test_the_shards_of_one_test_run_all_run(exp_file, tokenizer, tiny_model, monkeypatch):
+    fake_generation(monkeypatch, [])
+    run_tune(exp_file(tag="ts", **TEST), shard=(1, 2), model=tiny_model, tokenizer=tokenizer)
+    run_tune(exp_file(tag="ts", **TEST), shard=(2, 2), model=tiny_model, tokenizer=tokenizer)   # its own second shard
+    merged = merge_tune(exp_file(tag="ts", **TEST), 2)
+    assert len(load_answers(f"tune/{merged.name}")) == 4 * 5
+
+
+@pytest.mark.parametrize("change, match", [({"epochs": [1, 2]}, "exactly one epoch"), ({"epochs": ["best"]}, "exactly one epoch"),
+                                           ({"multipliers": [1, 4]}, "one multiplier"), ({"groups": ["known"]}, "every"),
+                                           ({"part": "build"}, "part")])
+def test_the_test_part_takes_one_setting_on_every_paper(exp_file, tokenizer, tiny_model, change, match):
+    with pytest.raises(ConfigError, match=match):
+        run_tune(exp_file(tag="tb", **{**TEST, **change}), model=tiny_model, tokenizer=tokenizer)
+
+
+def test_the_test_part_takes_no_limit(exp_file, tokenizer, tiny_model):
+    with pytest.raises(ConfigError, match="no --limit"):
+        run_tune(exp_file(tag="tl", **TEST), limit=2, model=tiny_model, tokenizer=tokenizer)
+
+
+def test_a_file_without_part_is_refused(exp_file, tokenizer, tiny_model, tmp_path):
+    f = exp_file(tag="np")
+    exp = yaml.safe_load(f.read_text(encoding="utf-8"))
+    del exp["part"]
+    f.write_text(yaml.safe_dump(exp), encoding="utf-8")
+    with pytest.raises(ConfigError, match="part"):
+        run_tune(f, model=tiny_model, tokenizer=tokenizer)
+
+
 @pytest.mark.parametrize("change, match", [({"epochs": [3]}, "epoch"), ({"reference_epoch": 5}, "epoch"),
                                            ({"multipliers": [0]}, "multipliers"), ({"step": "train"}, "step"),
                                            ({"groups": ["knwon"]}, "group")])
@@ -154,7 +210,13 @@ def test_the_experiment_file_loads_and_the_scripts_run(exp_file, tokenizer, tiny
     for name, run in runs.items():
         exp = pipeline.load_experiment(f"tune_{name}.yaml")
         assert exp["multipliers"] == [0.5, 1, 2] and exp["epochs"] == ["best", 10, 20] and exp["groups"] is None
+        assert exp["part"] == "tune" and exp["papers"] == "pairs_tune_v3.jsonl" and exp["n_random"] == 4
         assert exp["train_run"] == f"train/2026-11-13_qwen3-32b_{run}" and exp["tag"] == name.replace("_", "-")
+    for version in ("verbatim", "rewritten"):       # the test part: the last epoch at strength 1 (the paper's choice), 20 controls
+        exp = pipeline.load_experiment(f"tune_test_{version}_L24.yaml")
+        assert (exp["part"], exp["epochs"], exp["multipliers"], exp["n_random"]) == ("test", [20], [1], 20)
+        assert exp["papers"] == "pairs_test_v3.jsonl" and exp["groups"] is None and exp["tag"] == f"test-{version}-L24"
+        assert exp["train_run"] == "train/2026-11-13_qwen3-32b_" + runs[f"{version}_L24"]
     mods = {}
     for name in ("run", "summarize"):
         spec = importlib.util.spec_from_file_location(name, Path(pipeline.FOLDER) / "scripts" / "tune" / f"{name}.py")
