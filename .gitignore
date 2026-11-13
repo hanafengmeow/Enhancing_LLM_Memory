@@ -72,3 +72,4 @@ bipo/data/runs/**/*.pt
 experimental/data/runs/**/*.jsonl
 experimental/data/runs/**/*.jsonl.gz
 experimental/data/runs/**/*.csv
+experimental/data/runs/**/*.pt

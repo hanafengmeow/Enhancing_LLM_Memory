@@ -1,0 +1,11 @@
+# Study name_state, the read (experimental/scripts/name_state/read.py), after the full pass is complete: labels every
+# stored name, fits the logistic probes (6 layers x 5 folds x the real labels and 2 shuffles = 90 fits on about 80,000
+# names of 5,120 features) and writes names.csv, auc.csv, kinds.csv. On a GPU because of the fits (minutes there, hours
+# on a CPU job's 4 cores); no model is loaded, about 6 GB of states are read. Assumes the full pass was submitted on
+# 2026-11-13 (another date: another run id, change JOB_ARGS). Time: under 30 minutes by estimate (not measured).
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/name_state_read.job --dry-run
+JOB_SCRIPT=experimental/scripts/name_state/read.py
+JOB_ARGS=(--run name_state/2026-11-13_qwen3-32b_build-tune-own-answers)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=experimental-name-state-read

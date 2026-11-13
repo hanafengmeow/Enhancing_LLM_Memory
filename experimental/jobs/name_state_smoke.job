@@ -1,0 +1,10 @@
+# Study name_state, the smoke run: the first 64 answers on the real model (experimental/config/name_state.yaml), one
+# forward pass each with hidden states at 6 blocks. Checks before the full pass: every segment has its state row, the
+# states are finite and in the model's dtype, the run is complete, published and backed up (the state file is a .pt:
+# not in git). About 5 minutes, nearly all of it loading the model (estimate).
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/name_state_smoke.job --dry-run
+JOB_SCRIPT=experimental/scripts/name_state/run.py
+JOB_ARGS=(--limit 64)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=experimental-name-state-smoke

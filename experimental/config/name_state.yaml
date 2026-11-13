@@ -1,0 +1,16 @@
+# Study name_state (experimental/src/experimental/name_state/README.md): the hidden state at the last token of every
+# name of the model's own answers (greedy and sampled), build and tune papers. Every value is recorded in run.json.
+model: qwen3-32b
+answers: name_state/answers.jsonl        # under experimental/data/inputs/ (manifest.csv): the chosen answers
+papers: name_state/papers.jsonl          # the open question per paper (and, for the CPU read only, the true authors)
+layers: [40, 44, 48, 52, 56, 60]         # decoder blocks whose output is kept (E6: best after-name layer 50; J-Lens: 44-56)
+batch_size: 32
+part_names: 20000                        # names per state file (about 1.2 GB at 6 layers, d 5120, bf16)
+tag: build-tune-own-answers
+# the CPU read (scripts/name_state/read.py)
+folds: 5                                 # cross-validation folds over author blocks
+probe_l2: 1.0                            # L2 penalty of the logistic probe (scikit-learn's C = 1)
+probe_iters: 200
+shuffles: 2                              # label shuffles within papers, the null of every probe AUC
+auc_bootstrap: 500                       # resamples over papers for an AUC's interval
+seed: 11
