@@ -131,6 +131,12 @@
   [-0.001, +0.004]: no gain at T=1.3, where T=0.7 and 1.0 gave -0.003 to -0.004; M 0.254 / 0.201 vs 0.131, H 7.59 /
   7.97 vs 5.01; "none" 28.0% / 22.0%. State at 14:09 EST (gpu-jobs): 16 of 24 runs complete (t07 six, t10 five, t13
   four, t16 lists top 20). The meeting page: the T=1.3 lists table added to section 6 (user), the status grid at 16.
+- 2026-11-13, all-papers scope, task 8 of 12 (t10 names top 50, from Hugging Face): 9,108 papers; HR2 chosen 0.973 (by
+  answer count) / 0.973 (by total probability) vs greedy 0.970, chosen - greedy +0.003 [+0.001, +0.005] / +0.003
+  [+0.001, +0.006]: slightly worse than greedy, as the top 50 at T=0.7 (+0.002); M 0.264 / 0.222 vs 0.131, H 10.51 /
+  8.94 vs 5.01; "none" 42.5% / 41.3%. T=0.7 and T=1.0 are complete (12 runs). State at 15:13 EST (gpu-jobs): 19 of 24
+  runs complete; left: t13 names top 50 by total probability, t16 lists top 30, t16 names top 30 by total
+  probability, t16 names top 50 (both). The meeting page: status grid at 19, the T=1.0 names table complete.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
