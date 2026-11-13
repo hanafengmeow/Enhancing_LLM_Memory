@@ -7,30 +7,40 @@ policy (the authors load a second copy of the model, train.py:172-175; the same 
 
 Recorded besides the loss (user, 2026-11-12), never part of it: the KL of the next-token distribution with the push
 against without it, over the answers' scored tokens (how much the vector changes the model there, not only the two
-lists), and the hidden states' mean length at the layer (the relative push = the vector's length / it).
+lists), and the layer's median hidden-state length over two sets of positions (batches.position_masks), each with the
+relative push = the vector's length / it.
 """
 
 from __future__ import annotations
 
 import torch
 
-from .batches import pair_batch
+from .batches import ALL, CAA_UNIT, pair_batch, position_masks
 from .loss import IGNORE, agree, bipo_loss, rewards, sequence_logps
 from .vector import SteeringVector
 
 
-def batch_forward(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign: int) -> tuple[torch.Tensor, torch.Tensor]:
+def batch_forward(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign: int,
+                  measure: bool = False) -> tuple[torch.Tensor, torch.Tensor]:
     """``(logits, labels)`` of the pairs' batch (batches.pair_batch: y+ rows, then y- rows) under ``sign * v`` (the
-    vector must be attached); sets ``vector.hidden_norm`` for this batch."""
+    vector must be attached); with ``measure`` the layer's unpushed hidden-state lengths at batches.position_masks'
+    positions are added to ``vector.norms``."""
     b = pair_batch(tokenizer, pairs, device=next(model.parameters()).device)
     vector.set_sign(sign)
-    vector.mask = b["attention_mask"]
+    vector.masks = position_masks(b["labels"], b["attention_mask"]) if measure else None
     try:
         logits = model(input_ids=b["input_ids"], attention_mask=b["attention_mask"], use_cache=False).logits
     finally:
         vector.set_sign(0)
-        vector.mask = None
+        vector.masks = None
     return logits, b["labels"]
+
+
+def relative_norms(v_norm: float, hidden: dict[str, float]) -> dict:
+    """The four columns of results.STEP_COLUMNS / EPOCH_COLUMNS: the two median hidden-state lengths and the vector's
+    length over each."""
+    return {"hidden_norm": hidden[CAA_UNIT], "hidden_norm_all": hidden[ALL],
+            "rel_norm": v_norm / hidden[CAA_UNIT], "rel_norm_all": v_norm / hidden[ALL]}
 
 
 def split(rows: torch.Tensor, n: int) -> tuple[torch.Tensor, torch.Tensor]:
@@ -62,9 +72,9 @@ def train_step(model, tokenizer, vector: SteeringVector, optimizer, scheduler, p
     step and epoch) and the per-pair rows (results.PAIR_LOG_COLUMNS but step, epoch and d)."""
     n = len(pairs)
     with torch.no_grad():
-        ref_logits, labels = batch_forward(model, tokenizer, vector, pairs, 0)
+        ref_logits, labels = batch_forward(model, tokenizer, vector, pairs, 0, measure=True)
         ref_pos, ref_neg = split(sequence_logps(ref_logits, labels), n)
-    hidden_norm = vector.hidden_norm
+    hidden = vector.median_norms()
     with torch.enable_grad():
         logits, _ = batch_forward(model, tokenizer, vector, pairs, d)
         pol_pos, pol_neg = split(sequence_logps(logits, labels), n)
@@ -87,8 +97,7 @@ def train_step(model, tokenizer, vector: SteeringVector, optimizer, scheduler, p
            "reward_pos": float(r_pos.mean()), "reward_neg": float(r_neg.mean()), "margin": float(margin.mean()),
            "agree": float(agree(margin, d).float().mean()), "margin_positive": float((margin > 0).float().mean()),
            "v_norm": float(vector.vec.detach().norm()), "grad_norm": float(grad_norm),
-           "kl": float(kl_sum.sum() / kl_count.sum()), "hidden_norm": hidden_norm,
-           "rel_norm": float(vector.vec.detach().norm()) / hidden_norm}
+           "kl": float(kl_sum.sum() / kl_count.sum()), **relative_norms(float(vector.vec.detach().norm()), hidden)}
     per_pair = [{"paper_id": p["paper_id"], "logp_pos": float(a), "logp_neg": float(b), "ref_logp_pos": float(c),
                  "ref_logp_neg": float(e)} for p, a, b, c, e in zip(pairs, pol_pos, pol_neg, ref_pos, ref_neg)]
     return row, per_pair
@@ -99,7 +108,8 @@ def eval_logps(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign
                with_kl: bool = False) -> list[dict]:
     """Per pair ``{paper_id, logp_pos, logp_neg}`` under ``sign * v``, in batches of ``batch_size`` pairs; with
     ``with_kl`` also ``kl`` (token_kl against no push, over the pair's two answers' scored tokens: one more forward
-    without the vector per batch) and ``hidden_norm`` (the batch's, the same value for each of its pairs)."""
+    without the vector per batch, which also measures the hidden-state lengths into ``vector.norms``; the caller
+    reads their pooled medians with ``vector.median_norms()``)."""
     out = []
     for i in range(0, len(pairs), batch_size):
         chunk = pairs[i:i + batch_size]
@@ -107,13 +117,12 @@ def eval_logps(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign
         pos, neg = split(sequence_logps(logits, labels), len(chunk))
         rows = [{"paper_id": p["paper_id"], "logp_pos": float(a), "logp_neg": float(b)} for p, a, b in zip(chunk, pos, neg)]
         if with_kl:
-            hidden_norm = vector.hidden_norm
-            ref_logits, _ = batch_forward(model, tokenizer, vector, chunk, 0)
+            ref_logits, _ = batch_forward(model, tokenizer, vector, chunk, 0, measure=True)
             total, count = token_kl(logits, ref_logits, labels)
             kl_pos, kl_neg = split(total, len(chunk))
             n_pos, n_neg = split(count, len(chunk))
             for r, a, b, c, e in zip(rows, kl_pos, kl_neg, n_pos, n_neg):
-                r.update(kl=float((a + b) / (c + e)), hidden_norm=hidden_norm)
+                r.update(kl=float((a + b) / (c + e)))
         out += rows
     return out
 

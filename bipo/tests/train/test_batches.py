@@ -7,7 +7,7 @@ torch = pytest.importorskip("torch")
 
 from shared_core.llm.batching import TURN_END_TOKEN, token_ids  # noqa: E402
 
-from bipo.train.batches import answer_row, pair_batch  # noqa: E402
+from bipo.train.batches import ALL, CAA_UNIT, answer_row, pair_batch, position_masks  # noqa: E402
 from bipo.train.loss import IGNORE, sequence_logps  # noqa: E402
 
 X = ("<|im_start|>system\nYou are a knowledgeable assistant.<|im_end|>\n<|im_start|>user\nWho are the authors of "
@@ -43,3 +43,16 @@ def test_a_padded_row_scores_as_the_row_alone(tokenizer, tiny_model):
         ids, labels = answer_row(tokenizer, X, "A. Lee")
         alone = sequence_logps(tiny_model(input_ids=torch.tensor([ids])).logits, torch.tensor([labels]))
     assert both[0].item() == pytest.approx(alone.item(), abs=1e-4)
+
+
+def test_position_masks_name_their_positions(tokenizer):
+    """CAA's unit = the last question token and the answer's tokens without the end token; all = every real token."""
+    pairs = [{"x": X, "y_pos": "A. Lee", "y_neg": "Carl Diaz; Dora Evans"}]
+    b = pair_batch(tokenizer, pairs)
+    masks = position_masks(b["labels"], b["attention_mask"])
+    q = len(token_ids(tokenizer, X))
+    for row, text in enumerate(("A. Lee", "Carl Diaz; Dora Evans")):
+        a = len(token_ids(tokenizer, text))
+        assert masks[CAA_UNIT][row].nonzero().flatten().tolist() == list(range(q - 1, q + a))      # q-1 .. last answer token
+        assert masks[ALL][row].nonzero().flatten().tolist() == list(range(q + a + 1))             # with the end token
+    assert not masks[ALL][0, -1]                                                               # the shorter row's pad

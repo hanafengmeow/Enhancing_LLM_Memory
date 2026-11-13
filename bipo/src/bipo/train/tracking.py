@@ -21,6 +21,10 @@ from shared_core.common.config import ConfigError, check_keys
 WANDB_KEYS = ("entity", "project", "mode", "key_file", "dir", "save_code", "git", "system_metrics", "console",
               "requirements", "metadata")
 UPLOADS = ("save_code", "git", "system_metrics", "console", "requirements", "metadata")   # each true or false
+# The run's settings W&B is given (its config panel): the training hyperparameters only, never the paths, file names,
+# hashes or the key file's place that run.json records (user, 2026-11-12: only the training numbers go to W&B).
+HYPERPARAMETERS = ("version", "layer", "learning_rate", "beta", "batch_size", "epochs", "warmup_steps", "weight_decay",
+                   "seed")
 WANDB_MODES = ("online", "offline")
 
 
@@ -83,7 +87,8 @@ def upload_settings(cfg: dict) -> dict:
 
 
 class Tracker:
-    """``log(kind, row)``: the row to its csv and, with W&B on, to W&B under ``<kind>/<column>`` at the row's step."""
+    """``log(kind, row)``: the row to its csv and, with W&B on, to W&B under ``<kind>/<column>`` at the row's step.
+    ``config``: the run's settings, of which W&B gets HYPERPARAMETERS only."""
 
     def __init__(self, files: dict[str, tuple[Path, dict]], wandb_cfg: dict | None, run_id: str, config: dict,
                  wandb_module=None):
@@ -99,7 +104,8 @@ class Tracker:
             folder = Path(os.path.expanduser(wandb_cfg["dir"]))
             folder.mkdir(parents=True, exist_ok=True)
             self.wandb.init(entity=wandb_cfg["entity"], project=wandb_cfg["project"], id=run_id, name=run_id,
-                            resume="allow", dir=str(folder), mode=wandb_cfg["mode"], config=config,
+                            resume="allow", dir=str(folder), mode=wandb_cfg["mode"],
+                            config={k: config[k] for k in HYPERPARAMETERS},
                             save_code=wandb_cfg["save_code"], settings=self.wandb.Settings(**upload_settings(wandb_cfg)))
             self.wandb.define_metric("epochs/eval_loss", summary="min")      # the run's summary shows the best epoch
 

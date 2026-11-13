@@ -10,7 +10,7 @@ from shared_core.common.config import ConfigError
 
 from bipo.train.tracking import Tracker, append_rows, check_wandb, keep_rows
 
-WB = {"entity": "hanameow-yf", "project": "bipo", "mode": "online", "key_file": None, "dir": None, "save_code": False,
+WB = {"entity": "test-entity", "project": "bipo", "mode": "online", "key_file": None, "dir": None, "save_code": False,
       "git": False, "system_metrics": False, "console": False, "requirements": False, "metadata": False}
 
 
@@ -54,13 +54,16 @@ def test_wandb_gets_the_rows_with_the_asked_settings(tmp_path, monkeypatch):
     key.write_text("abc123\n")
     cfg = {**WB, "key_file": str(key), "dir": str(tmp_path / "wb")}
     m, calls = fake_wandb()
-    t = Tracker({"steps": (tmp_path / "s.csv", {"step": "", "loss": ""})}, cfg, "run-1", {"beta": 0.1}, wandb_module=m)
+    from bipo.train.tracking import HYPERPARAMETERS
+    settings = {**{k: 1 for k in HYPERPARAMETERS}, "pairs_sha256": "ab" * 32, "wandb": cfg, "pairs": "pairs_build.jsonl"}
+    t = Tracker({"steps": (tmp_path / "s.csv", {"step": "", "loss": ""})}, cfg, "run-1", settings, wandb_module=m)
     t.log("steps", [{"step": 7, "loss": 0.4}])
     t.finish()
     assert os.environ["WANDB_API_KEY"] == "abc123"
     init = calls["init"]
     assert (init["id"], init["resume"], init["mode"], init["save_code"]) == ("run-1", "allow", "online", False)
-    assert init["dir"] == str(tmp_path / "wb") and init["entity"] == "hanameow-yf"
+    assert init["dir"] == str(tmp_path / "wb") and init["entity"] == "test-entity"
+    assert init["config"] == {k: 1 for k in HYPERPARAMETERS}         # no path, file name, hash or key file
     # the user's choice: nothing but the logged numbers (wandb 0.31.0's field names)
     assert init["settings"] == {"disable_git": True, "x_disable_stats": True, "console": "off",
                                 "x_save_requirements": False, "x_disable_meta": True}

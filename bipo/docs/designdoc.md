@@ -32,11 +32,11 @@ beta 0.1: the margin is 1.0 + 0.3 = 1.3 and the loss -log sigmoid(1.3) = 0.2410;
 | Seed | 11; each epoch's order and d draws from the seed and the epoch | train.py:149; the per-epoch rule makes a resumed run equal an uninterrupted one |
 | Reference log p | the same model with the vector off, in the same batch | the authors load a second copy (train.py:172-175): the same numbers without 65 GB more |
 | Precision | the model in bf16, the vector in float32 (added in bf16), log softmax in float32 | the authors' fp32 does not fit 32B on one card |
-| Every epoch | the vector saved (as bipo_trainer.py:1584-1593), the eval pairs' log p under +v and -v, the change of log p(y+) and of log p(y-) separately, the KL under +v, the relative push (vector length / the layer's hidden-state length), cosines with the previous epoch and with CAA's mean vector, a new-best flag on eval loss | user 2026-11-12 (the logging list; KL, the separate changes, the relative push and the flag added the same day) |
-| Every step | the loss, both log p with and without the push, rewards, margin, agree (d * margin > 0), the KL with against without the push over the answers' tokens, the vector's and the gradient's length, the relative push | user 2026-11-12; KL and the relative push are recorded only, never part of the loss |
+| Every epoch | the vector saved (as bipo_trainer.py:1584-1593), the eval pairs' log p under +v and -v, the change of log p(y+) and of log p(y-) separately, the KL under +v, the relative push in two units (vector length / the median hidden-state length over CAA's positions, and over every position), cosines with the previous epoch and with CAA's mean vector, a new-best flag on eval loss | user 2026-11-12 (the logging list; KL, the separate changes, the relative push and the flag added the same day) |
+| Every step | the loss, both log p with and without the push, rewards, margin, agree (d * margin > 0), the KL with against without the push over the answers' tokens, the vector's and the gradient's length, the relative push in the two units | user 2026-11-12; KL and the relative push are recorded only, never part of the loss |
 | Best epoch | lowest eval loss, recorded as a pointer; the epoch actually used is chosen by M in the tune step | user 2026-11-12 |
 | M, H, HR2 | not during training (it generates nothing); in the tune step with its controls | user 2026-11-12 |
-| W&B | the step and epoch rows live, the csv the record; the user's account (entity hanameow-yf, a setting); key read into WANDB_API_KEY (never `wandb login`), files under ~/elm_logs/wandb, fixed run id with resume "allow"; nothing else uploaded: code, git state, system metrics, console output, package list and machine metadata all off (settings) | user 2026-11-12; mlflow's reading of the W&B docs and of wandb 0.31.0's source |
+| W&B | the step and epoch rows live, the csv the record; the user's account (entity hanameow-yf, a setting); key read into WANDB_API_KEY (never `wandb login`), files under ~/elm_logs/wandb, fixed run id with resume "allow"; nothing else uploaded but the logged numbers and the training hyperparameters (never paths, file names, hashes or the key file's place): code, git state, system metrics, console output, package list and machine metadata all off (settings) | user 2026-11-12; mlflow's reading of the W&B docs and of wandb 0.31.0's source |
 
 Checked against the authors' code (scratchpad, 2026-11-12): their get_batch_logps and dpo_loss, copied verbatim and run
 next to loss.py on the same random tensors: log p identical, the loss within 1.2e-7 for d = +1 and -1.
@@ -47,6 +47,12 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: the relative push recorded in two units (user: "好"): rel_norm against the median hidden-state length at
+  the last question token and the answer tokens (CAA's typical-norm positions) and rel_norm_all against the median over
+  every position the vector is added to; the first version divided by a mean over every token and called it CAA's unit.
+- 2026-11-12: code-review of bf7b5c0: W&B gets only the training hyperparameters as its config (it was given the whole
+  settings, paths and hashes included); tests of the KL's direction and weighting, the hidden length before the push,
+  the epoch's relative push and the new-best flag after a resume.
 - 2026-11-12: recorded besides (user): KL with the push against without it (every step, every epoch under +v), the
   change of log p(y+) and log p(y-) separately on the eval pairs, the relative push, the eval-loss new-best flag (also
   W&B's summary minimum). The loss is unchanged.

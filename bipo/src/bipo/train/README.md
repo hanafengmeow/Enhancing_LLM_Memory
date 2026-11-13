@@ -30,7 +30,8 @@ each run's README. The two that need a word here:
 | eval_loss | mean of the eval pairs' loss under +v and under -v (the authors' held-out check, both directions); the run's `best_epoch` is the epoch with the lowest one, a pointer only: the epoch used is chosen by M in the later tune step |
 | best_so_far | 1 for an epoch whose eval_loss is below every earlier one; W&B shows the same minimum in the run's summary |
 | kl | KL(with the push \|\| without it) of the next-token distribution over the answers' scored tokens: how much the vector changes the model there; recorded, not part of the loss |
-| rel_norm | the vector's length / the layer's mean hidden-state length: the push in the unit CAA's doses are compared in |
+| rel_norm | the vector's length / the median length of the layer's unpushed states at the last question token and the answer tokens (no end token): CAA's unit (its typical norm's positions; here on the teacher-forced y+ and y- answers), so it reads next to CAA's doses |
+| rel_norm_all | the vector's length / the median over every real token, where the vector is added (mostly question tokens); our own measure, not CAA's unit |
 | eval_dlogp_pos_plus, eval_dlogp_neg_plus | how much +v moved log p(y+) and log p(y-) on the eval pairs: a loss can improve by lowering the model's own answer alone |
 
 Refusals: a key of the experiment file missing or unknown, a value out of range, positions other than `all`, W&B asked

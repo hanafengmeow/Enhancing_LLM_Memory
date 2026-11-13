@@ -29,7 +29,7 @@ from transformers import get_cosine_schedule_with_warmup
 from .pairs import read_pairs, select_pairs
 from .results import (EPOCH_COLUMNS, EPOCHS_FILE, EVAL_FILE, PAIR_LOG_FILE, STATE_FILE, STEP, STEP_COLUMNS, STEPS_FILE,
                       VECTORS_DIR, run_readme, vector_file)
-from .steps import eval_logps, eval_summary, train_step
+from .steps import eval_logps, eval_summary, relative_norms, train_step
 from .tracking import Tracker, check_wandb, keep_rows
 from .vector import SteeringVector, attached, freeze
 
@@ -186,9 +186,8 @@ def run_train(exp_name: str | Path, layer: int | None = None, limit: int | None 
             write_jsonl_append(run_dir / EVAL_FILE, [{"epoch": epoch, "sign": s, **r}
                                                      for s, rows in ((1, plus), (-1, minus)) for r in rows])
             summary = eval_summary(reference, plus, minus, exp["beta"])
-            hidden = sum(r["hidden_norm"] for r in plus) / len(plus)
             tracker.log("epochs", [{"epoch": epoch, "step": step, "v_norm": float(current.norm()), **summary,
-                                    "rel_norm": float(current.norm()) / hidden,
+                                    **relative_norms(float(current.norm()), vector.median_norms()),
                                     "best_so_far": new_best(summary["eval_loss"], best),
                                     "cos_previous": cosine(current, previous), "cos_caa": cosine(current, caa)}])
             best = summary["eval_loss"] if best is None else min(best, summary["eval_loss"])

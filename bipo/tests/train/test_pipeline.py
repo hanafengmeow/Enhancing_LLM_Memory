@@ -163,5 +163,59 @@ def test_the_script_runs_the_step(exp_file, tokenizer, tiny_model, monkeypatch):
     assert EPOCHS_FILE == "epochs.csv"
 
 
+def test_the_epoch_s_relative_pushes_use_medians_pooled_over_the_eval_pairs(exp_file, tokenizer, tiny_model):
+    """rel_norm = v_norm / the median hidden length over the eval pairs' last question tokens and answer tokens (no end
+    token), rel_norm_all = v_norm / the median over their every real token; pooled over all eval pairs (eval batch 2
+    here, 3 pairs: not a mean of batch medians), recomputed here from the model."""
+    from bipo.train.batches import ALL, CAA_UNIT, pair_batch, position_masks
+    from bipo.train.pairs import read_pairs, select_pairs
+    d = run_train(exp_file(tag="r", eval_batch_size=2), model=tiny_model, tokenizer=tokenizer)
+    pairs, _ = select_pairs(read_pairs(pipeline.input_file("pairs_tune.jsonl")), ["known"], "rewritten")
+    pooled = {CAA_UNIT: [], ALL: []}
+    for p in pairs:
+        seen = {}
+        h = tiny_model.model.layers[1].register_forward_hook(
+            lambda m, a, o: seen.__setitem__("h", (o[0] if isinstance(o, tuple) else o).detach().float()))
+        b = pair_batch(tokenizer, [p])
+        with torch.no_grad():
+            tiny_model(input_ids=b["input_ids"], attention_mask=b["attention_mask"])
+        h.remove()
+        for name, mask in position_masks(b["labels"], b["attention_mask"]).items():
+            pooled[name].append(seen["h"].norm(dim=-1)[mask])
+    caa, every = (float(torch.cat(pooled[k]).median()) for k in (CAA_UNIT, ALL))
+    for _, e in load_epochs(f"train/{d.name}").iterrows():
+        assert e["hidden_norm"] == pytest.approx(caa, rel=1e-4) and e["hidden_norm_all"] == pytest.approx(every, rel=1e-4)
+        assert e["rel_norm"] == pytest.approx(e["v_norm"] / caa, rel=1e-4)
+        assert e["rel_norm_all"] == pytest.approx(e["v_norm"] / every, rel=1e-4)
+
+
+def test_new_best_after_a_resume_reads_the_earlier_epochs(exp_file, tokenizer, tiny_model, monkeypatch):
+    """With eval losses 0.5, 0.6, 0.4 the flags are 1, 0, 1, also when the run is cut in epoch 2 and resumed (the
+    resumed task must take the best so far from epochs.csv, not start afresh: that would flag 0.6 as a new best)."""
+    real_summary, real_step = pipeline.eval_summary, pipeline.train_step
+
+    def fixed(losses):
+        it = iter(losses)
+        return lambda *a, **k: {**real_summary(*a, **k), "eval_loss": next(it)}
+    monkeypatch.setattr(pipeline, "eval_summary", fixed([0.5, 0.6, 0.4]))
+    whole = run_train(exp_file(tag="u", epochs=3), model=tiny_model, tokenizer=tokenizer)
+    calls = {"n": 0}
+
+    def stop(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 4:                                    # epoch 2's first batch
+            raise RuntimeError("killed")
+        return real_step(*a, **k)
+    monkeypatch.setattr(pipeline, "eval_summary", fixed([0.5, 0.6, 0.4]))
+    monkeypatch.setattr(pipeline, "train_step", stop)
+    with pytest.raises(RuntimeError):
+        run_train(exp_file(tag="c", epochs=3), model=tiny_model, tokenizer=tokenizer)
+    monkeypatch.setattr(pipeline, "train_step", real_step)
+    monkeypatch.setattr(pipeline, "eval_summary", fixed([0.6, 0.4]))           # epochs 2 and 3, after the resume
+    cut = run_train(exp_file(tag="c", epochs=3), model=tiny_model, tokenizer=tokenizer)
+    assert load_epochs(f"train/{whole.name}")["best_so_far"].tolist() == [1, 0, 1]
+    assert load_epochs(f"train/{cut.name}")["best_so_far"].tolist() == [1, 0, 1]
+
+
 def test_new_best_marks_only_a_lower_loss():
     assert [new_best(0.6, None), new_best(0.5, 0.6), new_best(0.6, 0.5), new_best(0.5, 0.5)] == [1, 1, 0, 0]

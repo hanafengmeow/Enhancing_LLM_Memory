@@ -33,3 +33,22 @@ def pair_batch(tokenizer, pairs: list[dict], device=None) -> dict[str, torch.Ten
     ids, mask = pad_rows([r[0] for r in rows], pad_token_id(tokenizer), side="right", device=device)
     labels, _ = pad_rows([r[1] for r in rows], IGNORE, side="right", device=device)
     return {"input_ids": ids, "attention_mask": mask, "labels": labels}
+
+
+CAA_UNIT, ALL = "caa_unit", "all"          # the two sets of positions the hidden states' length is measured over
+
+
+def position_masks(labels: torch.Tensor, attention_mask: torch.Tensor) -> dict[str, torch.Tensor]:
+    """``[rows, T]`` boolean masks of a batch (pair_batch's labels and attention mask):
+
+    - CAA_UNIT: the last question token and the answer's tokens, without the end-of-turn token: the positions CAA's
+      typical norm is taken over (elm.stages.vectors.norms.typical_norm_table: the last prompt token and the answer's
+      tokens), here on the teacher-forced y+ and y- answers instead of the model's generated ones;
+    - ALL: every real token (question, answer, end token; no pads): where the vector is added.
+
+    Example: question tokens q0..q98, answer "S. Wu" = a0 a1 a2, then <|im_end|>: CAA_UNIT = {q98, a0, a1, a2},
+    ALL = {q0..q98, a0, a1, a2, <|im_end|>}."""
+    scored = labels != IGNORE                   # the answer's tokens and its end token
+    # a position whose next token is scored: the last question token, and every answer token but the end token
+    next_scored = torch.cat([scored[:, 1:], torch.zeros_like(scored[:, :1])], dim=1)
+    return {CAA_UNIT: next_scored, ALL: attention_mask.bool()}

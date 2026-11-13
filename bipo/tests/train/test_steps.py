@@ -31,7 +31,7 @@ def test_first_step_is_log2_and_moves_nothing_then_the_vector_moves(tokenizer, t
         assert row["loss"] == pytest.approx(math.log(2), abs=1e-6) and row["lr"] == 0.0
         assert v.vec.detach().abs().sum() == 0                       # lr 0 at the first step
         assert row["margin"] == pytest.approx(0, abs=1e-6) and row["agree"] == 0.0
-        assert row["kl"] == 0.0 and row["hidden_norm"] > 0 and row["rel_norm"] == 0.0
+        assert row["kl"] == 0.0 and row["hidden_norm"] > 0 and (row["rel_norm"], row["rel_norm_all"]) == (0.0, 0.0)
         assert [p["paper_id"] for p in per_pair] == ["p0", "p1", "p2"]
         assert all(p["logp_pos"] == pytest.approx(p["ref_logp_pos"], abs=1e-6) for p in per_pair)
         row2, _ = train_step(tiny_model, tokenizer, v, opt, sched, PAIRS, d, 0.1, 1.0)
@@ -40,6 +40,7 @@ def test_first_step_is_log2_and_moves_nothing_then_the_vector_moves(tokenizer, t
     # step 3 runs with a non-zero vector: the policy (under d * v) and the reference (no vector) now differ
     assert all(abs(p["logp_pos"] - p["ref_logp_pos"]) > 1e-6 for p in per3) and row3["loss"] != pytest.approx(math.log(2))
     assert row3["kl"] > 0 and row3["rel_norm"] == pytest.approx(row3["v_norm"] / row3["hidden_norm"])
+    assert row3["rel_norm_all"] == pytest.approx(row3["v_norm"] / row3["hidden_norm_all"])
     assert all(torch.equal(before[k], t) for k, t in tiny_model.state_dict().items())
 
 
@@ -110,27 +111,90 @@ def test_token_kl_by_hand():
     assert total.item() == pytest.approx(expected, abs=1e-6) and count.tolist() == [1]
 
 
-def test_hidden_norm_counts_the_real_tokens_only(tokenizer, tiny_model):
-    """The recorded mean length is over the unpadded positions of the layer's output (computed here from a hook)."""
+def layer_lengths(model, tokenizer, pairs, layer=1):
+    """The lengths of the layer's output at every position of the pairs' batch, and the batch (no vector attached)."""
     from bipo.train.batches import pair_batch
-    from bipo.train.steps import batch_forward
-    v = SteeringVector(32)
-    pairs = PAIRS[:2]
     seen = {}
-    h = tiny_model.model.layers[1].register_forward_hook(lambda m, a, o: seen.__setitem__("h", (o[0] if isinstance(o, tuple) else o).detach()))
-    with attached(tiny_model, 1, v), torch.no_grad():
-        batch_forward(tiny_model, tokenizer, v, pairs, 0)
+    h = model.model.layers[layer].register_forward_hook(
+        lambda m, a, o: seen.__setitem__("h", (o[0] if isinstance(o, tuple) else o).detach().float()))
+    b = pair_batch(tokenizer, pairs)
+    with torch.no_grad():
+        model(input_ids=b["input_ids"], attention_mask=b["attention_mask"])
     h.remove()
-    mask = pair_batch(tokenizer, pairs)["attention_mask"].bool()
-    assert (~mask).any()                                             # the batch has pads
-    assert v.hidden_norm == pytest.approx(float(seen["h"].norm(dim=-1)[mask].mean()), rel=1e-5)
+    return seen["h"].norm(dim=-1), b
+
+
+def test_the_step_s_two_hidden_lengths_are_medians_over_their_positions(tokenizer, tiny_model):
+    """hidden_norm = the median over the last question token and the answer tokens (no end token, CAA's positions);
+    hidden_norm_all = the median over every real token; both of the unpushed states, pads left out."""
+    from bipo.train.batches import ALL, CAA_UNIT, position_masks
+    freeze(tiny_model)
+    pairs = [PAIRS[0], {**PAIRS[1], "y_neg": "C. Diaz1; D. Evans; E. Fox; G. Hu"}]
+    lengths, b = layer_lengths(tiny_model, tokenizer, pairs)
+    masks = position_masks(b["labels"], b["attention_mask"])
+    assert (~b["attention_mask"].bool()).any()                                   # the batch has pads
+    v = SteeringVector(32, init=torch.full((32,), 5.0))                          # a push that would change the lengths
+    opt = torch.optim.AdamW([v.vec], lr=0.01)
+    sched = get_cosine_schedule_with_warmup(opt, 0, 10)
+    with attached(tiny_model, 1, v):
+        row, _ = train_step(tiny_model, tokenizer, v, opt, sched, pairs, 1, 0.1, 1.0)
+    caa, every = float(lengths[masks[CAA_UNIT]].median()), float(lengths[masks[ALL]].median())
+    assert caa != pytest.approx(every, rel=1e-6)                                 # the two definitions differ here
+    assert row["hidden_norm"] == pytest.approx(caa, rel=1e-5) and row["hidden_norm_all"] == pytest.approx(every, rel=1e-5)
+    assert v.norms == {}                                                         # read and emptied
 
 
 def test_eval_kl_is_zero_without_a_vector_and_positive_with_one(tokenizer, tiny_model):
     zero, some = SteeringVector(32), SteeringVector(32, init=torch.full((32,), 0.2))
     with attached(tiny_model, 1, zero):
         rows = eval_logps(tiny_model, tokenizer, zero, PAIRS, 1, 2, with_kl=True)
-    assert all(r["kl"] == 0.0 and r["hidden_norm"] > 0 for r in rows)
+    assert all(r["kl"] == 0.0 for r in rows) and set(zero.median_norms()) == {"caa_unit", "all"}
     with attached(tiny_model, 1, some):
         rows = eval_logps(tiny_model, tokenizer, some, PAIRS, 1, 2, with_kl=True)
     assert all(r["kl"] > 0 for r in rows)
+
+
+def sharpen(model):
+    """The tiny random model's next-token distributions are nearly flat, so KL(p || q) and KL(q || p) agree to 1e-6;
+    larger output weights make them peaked and the two directions apart."""
+    with torch.no_grad():
+        model.lm_head.weight.mul_(200.0)
+
+
+def test_the_step_kl_is_with_against_without_the_push_weighted_by_token(tokenizer, tiny_model):
+    """The step's kl = KL(pushed || unpushed) summed over every scored token of the batch / their number (not the
+    other direction, not a mean of per-row means); computed here from the two forwards before the step."""
+    from bipo.train.steps import batch_forward
+    sharpen(tiny_model)
+    freeze(tiny_model)
+    v = SteeringVector(32, init=torch.linspace(-3.0, 3.0, 32))
+    pairs = [PAIRS[0], {**PAIRS[1], "y_neg": "C. Diaz1; D. Evans; E. Fox; G. Hu; I. Jo"}]     # rows of other lengths
+    opt = torch.optim.AdamW([v.vec], lr=0.01)
+    sched = get_cosine_schedule_with_warmup(opt, 0, 10)
+    with attached(tiny_model, 1, v), torch.no_grad():
+        pushed, labels = batch_forward(tiny_model, tokenizer, v, pairs, -1)
+        plain, _ = batch_forward(tiny_model, tokenizer, v, pairs, 0)
+    forward_sum, n = token_kl(pushed, plain, labels)
+    backward_sum, _ = token_kl(plain, pushed, labels)
+    weighted = float(forward_sum.sum() / n.sum())
+    assert abs(weighted - float(backward_sum.sum() / n.sum())) > 1e-4                 # the direction matters here
+    assert abs(weighted - float((forward_sum / n).mean())) > 1e-5                     # and so does the weighting
+    with attached(tiny_model, 1, v):
+        row, _ = train_step(tiny_model, tokenizer, v, opt, sched, pairs, -1, 0.1, 1.0)
+    assert row["kl"] == pytest.approx(weighted, rel=1e-4)
+
+
+def test_eval_kl_per_pair_over_both_answers_and_its_direction(tokenizer, tiny_model):
+    from bipo.train.steps import batch_forward
+    sharpen(tiny_model)
+    v = SteeringVector(32, init=torch.linspace(-3.0, 3.0, 32))
+    pairs = [PAIRS[0], {**PAIRS[1], "y_neg": "C. Diaz1; D. Evans; E. Fox"}]
+    with attached(tiny_model, 1, v), torch.no_grad():
+        pushed, labels = batch_forward(tiny_model, tokenizer, v, pairs, 1)
+        plain, _ = batch_forward(tiny_model, tokenizer, v, pairs, 0)
+        rows = eval_logps(tiny_model, tokenizer, v, pairs, 1, 2, with_kl=True)
+    total, n = token_kl(pushed, plain, labels)
+    reverse, _ = token_kl(plain, pushed, labels)
+    assert (total - reverse).abs().max() > 1e-3                      # the direction is visible on these numbers
+    for i, r in enumerate(rows):                       # rows i (y+) and i + 2 (y-) belong to pair i
+        assert r["kl"] == pytest.approx(float((total[i] + total[i + 2]) / (n[i] + n[i + 2])), rel=1e-4)
