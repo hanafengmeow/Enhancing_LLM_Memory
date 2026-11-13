@@ -1,0 +1,42 @@
+# BiPO train step (bipo/docs/designdoc.md): one vector, version rewritten, trained on EVERY build paper of split v3
+# (known + notsure + recalled: user, 2026-11-13), at the layer below (--layer overrides it).
+# The training settings are the authors' (Cao et al. 2024, appendix A.3; their train.py and transformers' defaults).
+#   python bipo/scripts/train/run.py --exp train_rewritten_all.yaml [--layer L]
+description: >
+  BiPO vector, version rewritten (y+ = the true author list, y- = the model's own greedy Step 1 answer), trained on
+  the pairs of every build paper of split v3 (known 2,829, notsure 492, recalled 55 usable pairs = 3,376), checked every
+  epoch on the known tune pairs; the vector added at every position.
+step: train
+model: qwen3-32b
+tag: rewritten-all                          # -> data/runs/train/<date>_qwen3-32b_rewritten-all-L<layer>/
+pairs: pairs_build_v3.jsonl          # data/inputs/ copy of CAA-2's pairs run on the build part (manifest.csv)
+eval_pairs: pairs_tune_v3.jsonl      # data/inputs/ copy of CAA-2's pairs run on the tune part
+caa_vector: caa_vectors_mean_full2_knr.pt   # CAA's mean vectors (vectors/caa/2026-10-18_qwen3-32b_full2_knr), for cos_caa
+groups: [known, notsure, recalled]   # training pairs: every build paper (3,446; 3,376 usable pairs), as CAA's vector source
+eval_groups: [known]                 # eval pairs: the known tune papers (566)
+version: rewritten                          # verbatim (as written) | rewritten ('initial. surname')
+layer: 24                            # the decoder layer (output of model.model.layers[24]); to be decided before the GPU job
+positions: all                       # every position, training and inference (user, 2026-11-12)
+beta: 0.1                            # appendix A.3
+learning_rate: 5.0e-4                # appendix A.3; train.py:75
+weight_decay: 0.05                   # appendix A.3; train.py:78
+adam_betas: [0.9, 0.999]             # transformers' default, which the authors' Trainer used
+adam_epsilon: 1.0e-8                 # transformers' default
+warmup_steps: 100                    # appendix A.3; train.py:77 (cosine schedule after it)
+max_grad_norm: 1.0                   # transformers' default, which the authors' Trainer applied
+batch_size: 4                        # pairs per step: appendix A.3; train.py:81
+eval_batch_size: 16                  # pairs per forward pass when checking the eval pairs (speed only)
+epochs: 20                           # appendix A.3 (AI persona and hallucination on Llama-2)
+seed: 11                             # train.py:149
+wandb:                               # live curves on W&B (user, 2026-11-13); the csv stays the record
+  entity: hanameow-yf-northeastern-university   # the team under the user's W&B account (mlflow, 2026-11-13)
+  project: bipo
+  mode: online                       # or offline, synced later
+  key_file: ~/.config/elm/wandb_key  # written by the user; read into WANDB_API_KEY, never `wandb login`
+  dir: ~/elm_logs/wandb              # outside the job's code snapshot
+  save_code: false                   # the user's choice: only the training numbers go to W&B
+  git: false
+  system_metrics: false
+  console: false
+  requirements: false
+  metadata: false

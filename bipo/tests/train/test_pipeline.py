@@ -147,7 +147,7 @@ def test_unknown_and_missing_keys_are_refused(tmp_path, data_root):
 
 
 def test_the_experiment_files_load():
-    for name in ("train_rewritten.yaml", "train_verbatim.yaml"):
+    for name in ("train_rewritten.yaml", "train_verbatim.yaml", "train_rewritten_all.yaml"):
         exp = pipeline.load_experiment(name)
         assert exp["version"] in name and exp["positions"] == "all" and exp["beta"] == 0.1
 
