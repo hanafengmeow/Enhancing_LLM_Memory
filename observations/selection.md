@@ -2,6 +2,29 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-13 reverse-and-forward-title-specific-known-tune
+- What was seen: 560 known tune pairs (split v3; both sides "initial. surname"): the true author list (gold) and the model's own greedy answer, each scored under the paper's own title and under 3 control titles of the same field and citation bin (2 papers got 2 and 1; 1 control of the paper's own author block left out). Reverse R = summed log p of the title after "Authors: <list>\nTitle:\n" (plain completion); forward F = summed log p of the list plus the end-of-turn token after the open question (own-title F is BiPO's saved value; recomputed here it differs by at most 2.2e-5 over 1,120 scores). D = gold minus greedy; "specific" = D under the own title minus the mean D under the control titles. Means with 95% bootstrap intervals over author blocks, and the share of papers above 0:
+
+  | Quantity | all 560 | lists of equal length (120) | greedy list longer (312) | greedy list shorter (128) |
+  |---|---|---|---|---|
+  | D_R, own title | +2.18 [+1.52, +2.84], 56.4% | +2.19 [+0.75, +3.78], 55.0% | +1.58 [+0.77, +2.38], 54.5% | +3.64 [+2.15, +5.19], 62.5% |
+  | D_R, control titles | +0.21 [-0.13, +0.53], 49.5% | +0.14 [-0.59, +0.88], 45.0% | +0.61 [+0.20, +1.03], 55.8% | -0.72 [-1.42, -0.04], 38.3% |
+  | reverse specific | +1.97 [+1.13, +2.78], 54.1% | +2.05 [+0.25, +3.98], 51.7% | +0.97 [-0.05, +1.95], 51.3% | +4.36 [+2.46, +6.29], 63.3% |
+  | reverse specific, per title token | +0.153 [+0.089, +0.217], 53.2% | +0.166 [+0.031, +0.311], 51.7% | +0.083 [-0.001, +0.163], 49.7% | +0.312 [+0.177, +0.450], 63.3% |
+  | D_F, own title | -1.64 [-4.50, +1.26], 46.4% | -6.51 [-9.93, -3.53], 35.8% | +12.05 [+8.85, +15.66], 63.5% | -30.44 [-36.57, -24.91], 14.8% |
+  | D_F, control titles | +0.28 [-3.08, +3.79], 49.5% | -8.27 [-11.24, -5.41], 30.8% | +19.72 [+16.15, +23.38], 76.0% | -39.07 [-45.13, -33.49], 2.3% |
+  | forward specific | -1.92 [-3.68, -0.18], 44.6% | +1.76 [-1.27, +4.72], 55.8% | -7.66 [-9.73, -5.44], 34.6% | +8.63 [+5.03, +12.56], 58.6% |
+  | forward specific, per answer token | +0.330 [+0.219, +0.443], 57.3% | +0.111 [-0.088, +0.299], 53.3% | +0.769 [+0.619, +0.941], 71.5% | -0.534 [-0.705, -0.362], 26.6% |
+
+  By citation bin, the mean and the share above 0 of reverse specific / forward specific: 0-2 (28 papers) +0.20, 46.4% / -13.72, 28.6%; 3-4 (31) -1.56, 41.9% / -11.21, 16.1%; 5-8 (33) -0.30, 54.5% / -3.39, 36.4%; 9-16 (39) +0.44, 59.0% / -6.43, 28.2%; 17-32 (45) -0.88, 26.7% / -12.56, 22.2%; 33-64 (51) +2.50, 60.8% / -3.79, 45.1%; 65-128 (55) +0.68, 45.5% / -4.90, 30.9%; 129-256 (59) +0.86, 49.2% / -3.87, 44.1%; 257-512 (62) +3.63, 64.5% / +1.77, 54.8%; 513-1024 (66) +5.60, 66.7% / +0.31, 53.0%; 1025-2048 (56) +3.10, 58.9% / +11.05, 73.2%; 2049-4096 (27) +8.88, 74.1% / +14.87, 77.8%; 4097+ (8) -5.30, 25.0% / +15.59, 87.5%. The intervals of reverse specific exclude 0 in the bins 257-512, 513-1024, 1025-2048, 2049-4096 (above) and 4097+ (below); every bin up to 129-256 has an interval that includes 0.
+  Papers by which specific part is above 0 (forward, reverse): both 179, forward only 71, reverse only 124, neither 186. The 43 pairs whose greedy answer already names a true author: reverse specific -0.17 [-2.42, +2.23]; the other 517: +2.15 [+1.30, +3.01], 54.9%.
+- Data: experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-read-both (summary.csv, cross.csv, papers.csv; run.json in git, the tables on Hugging Face), from reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten (4,474 rows) and its -forward run (4,474 rows); Qwen3-32B; inputs experimental/data/inputs/reverse_score/ (BiPO's pairs_tune_v3.jsonl and its epoch-0 forward scores).
+- Reproduce: experimental/scripts/reverse_score/read.py --run reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten --forward-run reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-forward (experimental/jobs/reverse_score_read.job); the rows above are summary.csv's groups all, lists of equal length, greedy list longer, greedy list shorter and bin <b>, quantities D_R, D_R_ctrl, specific, specific_tok, D_F, D_F_ctrl, F_specific, F_specific_tok.
+- Checked: computed by method-v4 (2026-11-13) on the cluster (CPU job 11854470); the reverse rows recomputed on the laptop from the run's rows with the same code, the same numbers.
+- Not measured: each list's own-title minus control-title score by itself (in the tables only as differences between the two lists); single names instead of whole lists; real-but-misattributed names; other templates; other control counts; build papers; the notsure, unknown and recalled groups.
+- Tags: reverse likelihood, forward likelihood, title swap, gold vs greedy, known, tune, citation bin, list length
+- See also: selection.md 2026-11-12 true-name-lists-in-100-samples-t07; recognition.md 2026-10-18 gap-true-list-best; internals.md 2026-10-31 jlens-late-title-signal
+
 ### 2026-11-13 choose-lists-on-caa-test-papers
 - What was seen: the lists question's all-papers runs restricted to the 3,829 test papers of split v3 (the papers of CAA's test), next to CAA's own numbers on those papers. HR2 / M (true authors per paper) / H (made-up names per paper), means over papers.
 
