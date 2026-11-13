@@ -2,6 +2,24 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-12 true-name-lists-in-100-samples-4temps
+- What was seen: the count of selection.md 2026-11-12 true-name-lists-in-100-samples-t07 at all four temperatures (100 sampled answers per paper, every distinct list scored; a "true-name list" has HR2 below 1; lists ranked by total probability; papers with more than one distinct list).
+
+  | Options from | Papers | no true-name list in 100 answers | one among the top 20 | one only below rank 20 | one among the top 30 | sampled answers holding a true name | distinct lists per paper (median) | lowest HR2 per paper, mean: all lists / top 20 | highest M per paper, mean: all lists / top 20 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | T=0.7 | 9,078 | 5,082 (56.0%) | 2,632 (29.0%) | 1,364 (15.0%) | 2,997 (33.0%) | 7.9% | 99 | 0.871 / 0.900 | 0.668 / 0.436 |
+  | T=1.0 | 9,099 | 4,958 (54.5%) | 2,711 (29.8%) | 1,430 (15.7%) | 3,046 (33.5%) | 6.5% | 100 | 0.868 / 0.894 | 0.661 / 0.437 |
+  | T=1.3 | 9,108 | 5,500 (60.4%) | 2,446 (26.9%) | 1,162 (12.8%) | 2,758 (30.3%) | 4.3% | 100 | 0.887 / 0.907 | 0.535 / 0.367 |
+  | T=1.6 | 9,108 | 6,927 (76.1%) | 1,491 (16.4%) | 690 (7.6%) | 1,662 (18.2%) | 1.9% | 94 | 0.923 / 0.940 | 0.297 / 0.211 |
+
+  At every temperature, in the papers with a true-name list only below rank 20 the first one ranks 43-48 at the median and the median paper has 1 answer of 100 with a true name. All papers, T=0.7 (9,078): HR2 greedy 0.972, top list by total probability 0.959, lowest HR2 among all sampled lists 0.871 (difference to the top list -0.088, 95% bootstrap over papers -0.091 to -0.084); the 5,082 papers with no true-name list contribute +0.0001 to (top list - greedy), the 2,632 with one among the top 20 contribute -0.013.
+- Data: gen_select/data/runs/group/2026-11-11_qwen3-32b_<t07|t10|t13|t16>-nocut-n100-first100 (groups.jsonl.gz; rule total_probability); greedy = gen_select/data/inputs/step1_open_results.jsonl; Qwen3-32B.
+- Reproduce: gen-select's scratch script true_in_samples.py (outside the repo; a copy in the sessions' shared notes folder, gen-select_scratch_scripts/): each list's shown_text scored by gen_select.evaluate.scoring.score_answer.
+- Checked: computed by gen-select (2026-11-12); T=0.7 computed twice with the same counts.
+- Not measured: the ranks under the other rules (count, probability); the match level of the true names; intervals for the shares.
+- Tags: sample, lists, true names, total probability, rank, temperature, oracle
+- See also: selection.md 2026-11-12 true-name-lists-in-100-samples-t07; selection.md 2026-11-12 choose-lists-best-hit-t07-all
+
 ### 2026-11-12 true-name-lists-in-100-samples-t07
 - What was seen: at T=0.7, 100 sampled answers per paper, every distinct list scored against the true authors (a "true-name list" = a list with HR2 below 1, at least one true author matched), lists ranked by total probability; the 9,078 papers with more than one distinct list (1 paper has no named list, 29 have one). The median paper has 99 distinct lists among its 100 answers (quartiles 92-100).
 

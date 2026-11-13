@@ -91,6 +91,17 @@
   0.000 [-0.002, 0.002]; M 0.188 / 0.187 vs 0.127 and 0.141 (up 958, down 382 papers); option 1 in 14.0% / 18.3%;
   bin 4097+ (117 papers): chosen 0.654, top list 0.592, greedy 0.712. Reported to the user. Running: t07 names30,
   t07 names50, t10 lists; 8 tasks wait. The observations entry for the all-papers scope: when all 24 runs are in.
+- 2026-11-12 (late), all-papers scope, tasks 2 and 3 of 12 (t07 names top 30, t10 lists; read from Hugging Face):
+  t07 names (9,107 papers): HR2 chosen 0.966 (by answer count) / 0.967 (by total probability) vs greedy 0.970,
+  chosen - greedy -0.004 [-0.006, -0.002] / -0.003 [-0.005, -0.001] (the 10% round's intervals held 0); M 0.284 /
+  0.245 vs 0.131, H 10.10 / 8.96 vs 5.01; "none" 17.3% / 17.5%. t10 lists (9,099 papers): HR2 chosen 0.956 (top 20) /
+  0.957 (top 30) vs greedy 0.970 and the top list 0.958; chosen - greedy -0.015 [-0.017, -0.012] / -0.014; chosen -
+  top list -0.002 [-0.005, 0.000] / -0.001 [-0.004, 0.001]; chosen is a best shown list in 20.4% / 16.4% of answers
+  where one has a true name (random 8.5% / 6.0%, top list 21.1% / 18.4%). Also read on CPU from the group runs:
+  where true-name lists sit among the 100 samples at the four temperatures and the oracle ceilings (observations/
+  selection.md, three entries of 2026-11-12); the ceiling numbers went to the coordinator for the user's question
+  whether to turn to CAA and BiPO. The scratchpad was emptied about 19:19 PST: the scripts were rebuilt from the
+  transcript, a copy is in the sessions' shared notes folder (gen-select_scratch_scripts/).
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
