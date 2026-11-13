@@ -1,13 +1,16 @@
 # BiPO, the first chain's training (user, 2026-11-12/13: layer 24, the rewritten version, highest priority):
-# bipo/config/experiments/train_rewritten.yaml at layer 24 -> bipo/data/runs/train/<date>_qwen3-32b_rewritten-L24/.
+# bipo/config/experiments/train_rewritten.yaml at layer 24.
 # One vector, 20 epochs of 2,829 pairs (708 steps an epoch), every epoch checked on the known tune pairs.
 # Time (estimate, not measured): 2-4 H200 hours; memory about 77 GB by estimate, so an H200. Not sharded (one vector is
 # trained step after step). Cut by a time limit or moved to another card, the next task continues after the last
 # finished epoch and reaches the vector an uninterrupted run would (the cut epoch is redone, about 5-10 minutes).
 # Needs bipo/data/inputs/pairs_tune_v3.jsonl (the eval pairs) besides the files already there.
+# Run again from the start with W&B on (user, 2026-11-13), under its own tag: --tag rewritten-wb gives the folder
+# bipo/data/runs/train/<date>_qwen3-32b_rewritten-wb-L24/ (also the W&B run's id). The first start of that day (hq task
+# 28, W&B off) wrote <date>_qwen3-32b_rewritten-L24/, which holds other settings and is left as it is, incomplete.
 #   scripts/cluster/submit.sh --job bipo/jobs/train_rewritten_L24.job --dry-run
 JOB_SCRIPT=bipo/scripts/train/run.py
-JOB_ARGS=(--exp train_rewritten.yaml --layer 24)
+JOB_ARGS=(--exp train_rewritten.yaml --layer 24 --tag rewritten-wb)
 JOB_GPU=h200
 JOB_HOURS=2
 JOB_CHAIN=3

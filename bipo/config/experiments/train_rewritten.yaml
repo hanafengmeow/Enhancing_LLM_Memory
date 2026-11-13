@@ -26,15 +26,15 @@ batch_size: 4                        # pairs per step: appendix A.3; train.py:81
 eval_batch_size: 16                  # pairs per forward pass when checking the eval pairs (speed only)
 epochs: 20                           # appendix A.3 (AI persona and hallucination on Llama-2)
 seed: 11                             # train.py:149
-wandb: null                          # off until mlflow's network check; then this mapping (user, 2026-11-12):
-#  entity: hanameow-yf-northeastern-university   # the team under the user's W&B account (mlflow, 2026-11-13)
-#  project: bipo
-#  mode: online                       # or offline, synced later
-#  key_file: ~/.config/elm/wandb_key  # written by the user; read into WANDB_API_KEY, never `wandb login`
-#  dir: ~/elm_logs/wandb              # outside the job's code snapshot
-#  save_code: false                   # the user's choice: only the training numbers go to W&B
-#  git: false
-#  system_metrics: false
-#  console: false
-#  requirements: false
-#  metadata: false
+wandb:                               # live curves on W&B (user, 2026-11-13); the csv stays the record
+  entity: hanameow-yf-northeastern-university   # the team under the user's W&B account (mlflow, 2026-11-13)
+  project: bipo
+  mode: online                       # or offline, synced later
+  key_file: ~/.config/elm/wandb_key  # written by the user; read into WANDB_API_KEY, never `wandb login`
+  dir: ~/elm_logs/wandb              # outside the job's code snapshot
+  save_code: false                   # the user's choice: only the training numbers go to W&B
+  git: false
+  system_metrics: false
+  console: false
+  requirements: false
+  metadata: false
