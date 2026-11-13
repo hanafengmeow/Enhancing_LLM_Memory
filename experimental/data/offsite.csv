@@ -1,0 +1,4 @@
+path,kind,bytes,sha256,hf_path,uploaded
+experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-smoke5/controls.jsonl,file,1105,26fa989b75cd47c4cec8184db150bdbc3b983c3e4bc3e89c5db44c98a622e359,experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-smoke5/controls.jsonl,2026-11-13
+experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-smoke5/rows.jsonl.gz,file,13746,ef2e317ce3a608be1d5e3e1fe0a311469990aec79bdff09a4f090886afb1151b,experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-smoke5/rows.jsonl.gz,2026-11-13
+experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-smoke5/run.json,file,2360,a9cf93352da8307da355b184f9f854c7c1dfb820c7a41cc279138d628a261a01,experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-smoke5/run.json,2026-11-13
