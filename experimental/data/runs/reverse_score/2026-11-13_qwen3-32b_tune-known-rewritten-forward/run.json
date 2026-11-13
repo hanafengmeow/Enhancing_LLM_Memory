@@ -1,0 +1,62 @@
+{
+  "run_id": "2026-11-13_qwen3-32b_tune-known-rewritten-forward",
+  "created": "2026-11-13T15:15:51",
+  "status": "complete",
+  "settings": {
+    "reverse_run": "reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten",
+    "model": "qwen3-32b",
+    "batch_size": 16,
+    "n_papers": 560,
+    "n_examples": 4474,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "upstream_runs": [
+    "reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten"
+  ],
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/reverse_score/pairs_tune_v3.jsonl",
+      "sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9"
+    },
+    {
+      "file": "experimental/data/inputs/reverse_score/bipo_forward_epoch0.jsonl",
+      "sha256": "4b02099f3cf80ab5054e2486b644e87821757c532fdffe726e5242f77f679844"
+    },
+    {
+      "file": "experimental/data/inputs/reverse_score/titles_build_tune.jsonl",
+      "sha256": "6697ab81f536fd5eb6f5ebe8752c4ce893c8e5c8c8a4029b24a630359e764656"
+    },
+    {
+      "file": "experimental/data/inputs/reverse_score/years_build_tune.jsonl",
+      "sha256": "e6809649d037bfa97673c9420286a1431d02412058ca71d9ef3dd0919fd7b5fa"
+    }
+  ],
+  "segments": [
+    {
+      "git_commit": "c76ab145cfc1d440cc9e58efbf205cdb19e107bd",
+      "submitted_commit": "c76ab145cfc1d440cc9e58efbf205cdb19e107bd",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-13T15:15:51"
+    }
+  ],
+  "git_commit": "c76ab145cfc1d440cc9e58efbf205cdb19e107bd",
+  "submitted_commit": "c76ab145cfc1d440cc9e58efbf205cdb19e107bd",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-13T15:18:14",
+  "written": {
+    "rows": 4474,
+    "papers": 560
+  },
+  "own_title_vs_saved": {
+    "compared": 1120,
+    "mean_abs_diff": 1.4307216000756082e-06,
+    "max_abs_diff": 2.1709348857257282e-05,
+    "over_0.5": 0
+  }
+}
