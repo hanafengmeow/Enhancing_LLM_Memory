@@ -25,15 +25,22 @@ from ..runs import (COMPLETE, STARTED, RunConfigError, UpstreamError, check_sett
 from ..shards import SHARD_FIELD, SHARDS_FIELD, shard_dir
 
 
-def merge_shards(step: str, run_dir: Path, run_settings: dict, papers: list[dict], papers_file: Path, experiment_file,
-                 n: int, per_paper: int, out_name: str, compress: bool, readme) -> Path:
-    """The merged run ``run_dir`` (made by runs.new_run_dir, as gen_select made it here) of the ``n`` shards of a run
-    (see the module docstring). ``run_settings``: the settings
-    every shard recorded but its shard (the run's settings and the step's; without the model identity); ``papers``: the
-    run's papers in order, read from ``papers_file``; ``experiment_file``: the experiment file the run came from.
-    Returns ``run_dir``."""
+def check_shard_count(n: int) -> None:
+    """Refuse (RunConfigError) a merge of fewer than 2 shards. A caller checks it BEFORE making the merged run's folder
+    (runs.new_run_dir), so a refused merge leaves no empty folder; merge_shards checks it again."""
     if n < 2:
         raise RunConfigError(f"--merge-shards takes the number of shards, at least 2 (got {n})")
+
+
+def merge_shards(step: str, run_dir: Path, run_settings: dict, papers: list[dict], papers_file: Path, experiment_file,
+                 n: int, per_paper: int, out_name: str, compress: bool, readme) -> Path:
+    """The merged run ``run_dir`` of the ``n`` shards of a run (see the module docstring). The caller checks ``n`` with
+    ``check_shard_count`` and then makes ``run_dir`` with runs.new_run_dir (gen_select did both here). ``run_settings``:
+    the settings every shard recorded but its shard (the run's settings and the step's; without the model identity);
+    ``papers``: the run's papers in order, read from ``papers_file``, and the shards' rows must be exactly theirs,
+    ``per_paper`` rows each, else the merge is refused before anything is written; ``experiment_file``: the experiment
+    file the run came from. Returns ``run_dir``."""
+    check_shard_count(n)
     # The merge is in the settings, so a folder of an unsharded run under the same tag is refused, never written into.
     settings = {**run_settings, SHARD_FIELD: {"merged_from": n}}
     if finished_with_settings(run_dir, settings, ignore=IDENTITY_KEYS):
@@ -60,6 +67,13 @@ def merge_shards(step: str, run_dir: Path, run_settings: dict, papers: list[dict
     for d in shards:
         for row in iter_jsonl_resume(d / out_name):
             rows.setdefault(row["paper_id"], []).append(jsonl_line(row))
+    ids = [p["paper_id"] for p in papers]
+    extra = sorted(set(rows) - set(ids))
+    short = [i for i in ids if len(rows.get(i, [])) != per_paper]
+    if extra or short:                     # papers given by the caller that do not fit the shards' rows: never merged
+        raise UpstreamError(f"cannot merge {run_ref(run_dir)}: the shards hold rows of {len(extra)} papers not in the "
+                            f"paper list {extra[:3]}, and {len(short)} papers of the list do not have {per_paper} rows "
+                            f"{short[:3]}: the paper list is not the one the shards were run on")
     write_run_card(run_dir, status=STARTED, settings={**settings, **identity}, **experiment_entry(experiment_file),
                    inputs=[file_entry(papers_file)], expected={step: len(papers) * per_paper}, compressed=compress,
                    upstream_runs=[], **{SHARDS_FIELD: [run_ref(d) for d in shards]})
