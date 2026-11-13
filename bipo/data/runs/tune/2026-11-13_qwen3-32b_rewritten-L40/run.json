@@ -1,0 +1,80 @@
+{
+  "run_id": "2026-11-13_qwen3-32b_rewritten-L40",
+  "created": "2026-11-13T15:19:01",
+  "status": "complete",
+  "settings": {
+    "kind": "answers",
+    "part": "tune",
+    "model": "qwen3-32b",
+    "train_run": "train/2026-11-13_qwen3-32b_rewritten-L40",
+    "layer": 40,
+    "version": "rewritten",
+    "position": "all",
+    "epochs": [
+      17,
+      10,
+      20
+    ],
+    "best_epoch": 17,
+    "reference_epoch": 20,
+    "reference_norm": 25.028385162353516,
+    "multipliers": [
+      0.5,
+      1,
+      2
+    ],
+    "n_random": 4,
+    "batch_size": 128,
+    "max_new_tokens": 96,
+    "groups": null,
+    "papers_file": "bipo/data/inputs/pairs_tune_v3.jsonl",
+    "papers_sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9",
+    "split_file": "bipo/data/inputs/split_v3.csv",
+    "split_sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f",
+    "limit": null,
+    "n_papers": 1833,
+    "shard": null,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "bipo/config/experiments/tune_rewritten_L40.yaml",
+    "sha256": "d3c62988831ce8505676ada379532e29afce0fd19292406c7987f109e5c1179c"
+  },
+  "inputs": [
+    {
+      "file": "bipo/data/inputs/pairs_tune_v3.jsonl",
+      "sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9"
+    },
+    {
+      "file": "bipo/data/inputs/split_v3.csv",
+      "sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f"
+    }
+  ],
+  "expected": {
+    "tune": 40326
+  },
+  "upstream_runs": [
+    "train/2026-11-13_qwen3-32b_rewritten-L40"
+  ],
+  "segments": [
+    {
+      "git_commit": "b42123171adee9908a53fb5525af7db5f1f84942",
+      "submitted_commit": "b42123171adee9908a53fb5525af7db5f1f84942",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-13T15:19:01"
+    }
+  ],
+  "git_commit": "b42123171adee9908a53fb5525af7db5f1f84942",
+  "submitted_commit": "b42123171adee9908a53fb5525af7db5f1f84942",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-13T16:26:06",
+  "written": {
+    "tune": 40326
+  }
+}
