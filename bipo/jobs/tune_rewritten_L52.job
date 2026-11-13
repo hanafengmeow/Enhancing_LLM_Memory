@@ -1,12 +1,15 @@
-# BiPO, the tune answers of the layer-52 rewritten vector (after train_rewritten_L52.job is complete; the user,
-# 2026-11-13: every running training gets its complete chain, after the layer-24 rewritten chain and before the new
-# layers 32, 16, 40): 22 settings x 1,833 tune papers = 40,326 answers, 2 shards, then the CPU merge and
-# bipo/scripts/tune/summarize.py --run tune/<the merged run>. As tune_rewritten_L24.job.
-#   scripts/cluster/submit.sh --job bipo/jobs/tune_rewritten_L52.job --dry-run
+# BiPO, the tune answers of the layer-52 rewritten vector (bipo/config/experiments/tune_rewritten_L52.yaml; after
+# train_rewritten_L52.job is complete): 22 settings x 1,833 tune papers = 40,326 answers in ONE task, resumable by
+# batch: a task its worker's time limit cuts resumes in the next worker. No shards: submit.sh --hq takes none, and with
+# every card busy two shards would add no answers per hour (2026-11-13). Time: about 1.1 H200 hours (an estimate from
+# gen-select's 0.09-0.10 s an answer on an H200 at batch 128). The run is complete without a merge; afterwards the
+# CPU summary: bipo/scripts/tune/summarize.py --run tune/<the run>. Order of the GPU work (user, 2026-11-13): the
+# layer-24 rewritten chain, then the other three running trainings' chains, then the new layers 32, 16, 40.
+# Sharded instead, through sbatch only: submit.sh --shards 2 ... bipo/scripts/tune/run.py --exp tune_rewritten_L52.yaml
+#   scripts/cluster/submit.sh --hq --priority N --job bipo/jobs/tune_rewritten_L52.job --dry-run
 JOB_SCRIPT=bipo/scripts/tune/run.py
 JOB_ARGS=(--exp tune_rewritten_L52.yaml)
 JOB_GPU=h200
 JOB_HOURS=2
 JOB_CHAIN=2
-JOB_SHARDS=2
 JOB_NAME=bipo-tune-rewritten-L52
