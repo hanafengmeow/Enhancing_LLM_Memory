@@ -1,0 +1,14 @@
+# Study reverse_score, the forward direction over the full reverse pass's examples
+# (experimental/scripts/reverse_score/run_forward.py): the same 560 papers x 2 sides x (own title + 3 control titles) =
+# 4,480 short texts, now the answer after the open question; forward passes only, batch 16. Needs the complete run
+# reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten (reverse_score.job submitted on 2026-11-13; another submission
+# date gives another run id: change JOB_ARGS). Writes <that run id>-forward/ (rows.jsonl.gz to Hugging Face, run.json to
+# git; run.json's own_title_vs_saved compares the own-title scores with BiPO's saved ones).
+# Time: under 15 minutes by estimate (the reverse smoke took about 2 minutes after the model load for 40 texts' setup;
+# the texts here are about twice as long: the chat prompt). Either card fits.
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/reverse_score_forward.job --dry-run
+JOB_SCRIPT=experimental/scripts/reverse_score/run_forward.py
+JOB_ARGS=(--reverse-run reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=experimental-reverse-score-forward

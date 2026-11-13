@@ -1,0 +1,11 @@
+# Study reverse_score, the read on the CPU (experimental/scripts/reverse_score/read.py), after the reverse pass and its
+# forward pass are complete: per paper D_F, D_R, their control-title means and the title-specific parts; per group of
+# papers the mean, median, share above 0 and a bootstrap interval over author blocks. Writes
+# reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-read-both/ (papers.csv, summary.csv, cross.csv to Hugging
+# Face, run.json to git). A minute or two; no GPU.
+#   scripts/cluster/submit.sh --gpu none --job experimental/jobs/reverse_score_read.job --dry-run
+JOB_SCRIPT=experimental/scripts/reverse_score/read.py
+JOB_ARGS=(--run reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten --forward-run reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-forward)
+JOB_GPU=none
+JOB_HOURS=1
+JOB_NAME=experimental-reverse-score-read
