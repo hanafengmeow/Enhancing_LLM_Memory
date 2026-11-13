@@ -26,7 +26,7 @@ beta 0.1: the margin is 1.0 + 0.3 = 1.3 and the loss -log sigmoid(1.3) = 0.2410;
 | Left out, counted | a pair whose two sides are the same text, or with an empty side (a refusal has no names to rewrite) | this code: such a pair cannot move the vector |
 | Positions | every position, training and inference | train.py:51-54; paper footnote to Eq. 2; user 2026-11-12 |
 | Layer | one per run, a setting (`layer`, or `--layer`); which ones: decided before the GPU job | paper 4.1 and appendix A.2 (CAA's layer); user 2026-11-12 |
-| beta, lr, weight decay, batch, warm-up, epochs | 0.1, 5e-4, 0.05, 4 pairs, 100 steps then cosine, 20 | appendix A.3; train.py:68-92 |
+| beta, lr, weight decay, batch, warm-up, epochs | 0.1, 5e-4, 0.05, 4 pairs, 100 steps then cosine, 20 | appendix A.3; train.py:68-92 (train.py's own default is 100 epochs, line 92; the 20 is appendix A.3's for the persona and hallucination sets on Llama-2 and the README's `--ckp_epoch 20`) |
 | Adam betas and epsilon, gradient clipping | 0.9, 0.999, 1e-8; length 1.0 | transformers' TrainingArguments defaults, which the authors' Trainer applied (train.py:197-216 sets none of them) |
 | Start | zeros | Algorithm 1 line 1; train.py:49 |
 | Seed | 11; each epoch's order and d draws from the seed and the epoch | train.py:149; the per-epoch rule makes a resumed run equal an uninterrupted one |
@@ -61,6 +61,9 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: how the authors pick the vector they report, read again (appendix A.3 and E, README, prompting_with_steering.py:13-16, 74):
+  a fixed number of epochs per data set (20, 5, 10 or 1), the last epoch's vector, multiplier x that vector (1 and 2 shown), no
+  held-out selection; train.py's default of 100 epochs is not what the paper reports. Our tune covers it (epoch 20 at 1x and 2x).
 - 2026-11-13: every running training gets its complete chain (user): tune configs and job specs for the verbatim
   vector at layer 24 and both versions at layer 52 (tune_verbatim_L24, tune_rewritten_L52, tune_verbatim_L52; the
   settings of tune_rewritten_L24), and tune_rewritten_L24.yaml names its train run (rewritten-wb-L24). Order of the
