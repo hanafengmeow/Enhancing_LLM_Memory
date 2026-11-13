@@ -26,11 +26,11 @@ file"). Per paper:
   surname" (shared_core.authorship.names.initial_surnames). Example, 'Tree-structured proportional hazards regression
   modeling.' (known, bin 65-128, greedy M 0): y+ "H. Ahn; Wei-Yin Loh" / "H. Ahn; W. Loh"; y- "Heping Zhang; David C.
   Thomas" / "H. Zhang; D. Thomas". Why both: the dataset writes most true lists with initials and the model most
-  answers with full names (the 3,446 build papers of split v3: the two sides differ in style in 2,691, 78%), so the
+  answers with full names (the 3,446 build papers of split v3: the two sides differ in style in 2,685, 78%), so the
   difference of states on the given texts holds a format part; the rewritten texts remove it, but the rewritten y- is
   no longer what the model wrote. Repeated names (after the repairs): 364 of the 3,446 greedy answers repeat a name
-  as written (the model's own repeats, "Edward McAuley" twice), and the rewriting adds a repeat in 224 (two names that
-  share an initial and surname become one string; 85 of these have both kinds), 503 answers with a repeat in all. Each
+  as written (the model's own repeats, "Edward McAuley" twice), and the rewriting adds a repeat in 222 (two names that
+  share an initial and surname become one string; 85 of these have both kinds), 501 answers with a repeat in all. Each
   row notes each
   side's style (initials / full / mixed / none), whether they differ, the model's own repeats (n_dup_y_minus) and the
   rewriting's (n_dup_rewriting), so the format part can be measured instead of assumed.
@@ -48,9 +48,13 @@ file"). Per paper:
   the repairs (y_plus_repairs '' on every build paper). The name style of a side is read from the repaired names.
   (4) The period after a name's last word of three or more letters is removed in the rewritten versions only ("Elena
   V. Morozova." -> "E. Morozova"; "E. Yu." and "Jr." keep theirs; the user, 2026-11-12: "都要"): 22 answers, the
-  verbatim texts untouched. (5) A name written "Surname Initials" without a comma is turned round before rewriting
-  ("Ivanov A.A." -> "A.A. Ivanov" -> "A. Ivanov", where the core's initial_surname alone gave "I. A."; the review of
-  2026-11-12): 6 answers.
+  verbatim texts untouched. (5) A name written "Surname Initials" without a comma is turned round before rewriting,
+  the initials dotted or not ("Ivanov A.A." -> "A.A. Ivanov" -> "A. Ivanov"; "Tremblay MS" -> "M. S. Tremblay" -> "M.
+  Tremblay"; "Houari M S A" -> "M. Houari"; "Smith III" is a suffix, not turned), where the core's initial_surname alone
+  gave "I. A." or "T. MS" (the review of 2026-11-12): 18 answers, 6 dotted and 12 in the Vancouver form (117 names).
+  (6) A check after the corrections: a rewritten name on either side whose surname is only initials ("F. P", "D. H.")
+  refuses the build, naming the paper, side and name, so a lost surname becomes a table row, never a wrong row in
+  the file (writing.lost_surname, pipeline.build_rows).
 - The corrections table (the user, 2026-11-12: "同意加更正表"): after the build every row is checked by hand (name
   counts, each rewritten surname found in the verbatim text, the initials); a one-off case the rules cannot handle
   goes into config/rewrite_corrections.csv (paper_id, side y_plus / y_minus, the value the code produced, the
@@ -65,7 +69,10 @@ file"). Per paper:
   authors, "585 co-authors Leiden Observatory" and five affiliations: the six names kept, the rest dropped). The
   verbatim y+ of these rows stays the dataset's. Two rows, side y_minus, correct a limit of the core's initial_surname,
   which drops a two-letter surname after a middle initial ("David H. Ma" -> "D. H.", "John H. Chi" -> "J. H."; 64297495,
-  90e5ef74): the core is not changed, since finished runs use it (reported to core-builder by the coordinator). The
+  90e5ef74): the core is not changed, since finished runs use it (reported to core-builder by the coordinator). One row
+  for 9ea250d6, whose answer is written "Surname Given Initial" ("Christakis David F"), which rule (5) reads as "Surname
+  Initials" ("F. David"); two more y_plus rows for dataset entries with a stray trailing initial ("C. Giachini C",
+  "A. Khayum M"; d86c91a1, 7993d308). Eight rows in all, every one applied by the build. The
   test test_every_row_of_the_real_table_is_current checks each row's produced value against the code on the real
   inputs.
 - Kept per pair (information rather than a filter): the paper's bin, field, group and split block; Step 1's
@@ -112,6 +119,9 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
   build, all y-) and the three y+ corrections in the table (3 rows); nothing else changes. Third review round
   (32556dd..a61896b): the surname-initials rule (6 rows change against a61896b's build), two y- table rows for the
   two-letter surnames, the leftover PARTICLE_WORDS removed from core (core now equal to before caa2), tests that the
-  styles read the repaired names and that the verbatim y- keeps its period.
+  styles read the repaired names and that the verbatim y- keeps its period. Fourth round (a61896b..7799b47): the
+  surname-initials rule reads undotted initials too (12 rows change, 117 names), the lost-surname check refuses the
+  build, three table rows (9ea250d6, d86c91a1, 7993d308; 15 rows change against 7799b47's build in all), the figures
+  recounted on the full build with every correction applied (2,685 styles differ; repeats 364 / 222 / 501).
 - 2026-11-12: Step 1 written (the user: option A, both writings, the 11 no-name papers kept). The folder caa2/ and its
   line in experiments.txt in the same commit.

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 import yaml
+from shared_core.authorship.names import SEPARATOR
 from shared_core.authorship.papers import load_papers
 from shared_core.authorship.questions.open import PROMPT_FILE
 from shared_core.common.config import ConfigError, check_keys, model_spec, path, prompt_path
@@ -25,7 +26,7 @@ from shared_core.llm.loading import model_identity, weights_revision
 
 from .results import (ALL, CORRECTION, CORRECTION_COLUMNS, PAIR_COLUMNS, PAIRS_FILE, STEP, SUMMARY_COLUMNS, SUMMARY_FILE,
                       Y_MINUS, Y_PLUS, run_readme)
-from .writing import StaleCorrection, pair_texts
+from .writing import StaleCorrection, lost_surname, pair_texts
 
 FOLDER = Path(__file__).resolve().parents[3]                 # caa2/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
@@ -146,8 +147,10 @@ def build_rows(tokenizer, selected: list[tuple[dict, dict]], open_rows: dict[str
                corrections: dict[str, dict[str, dict]] | None = None) -> list[dict]:
     """One row per selected paper, the columns of PAIR_COLUMNS in order, the corrections table applied (writing
     .corrected; a stale one is refused); a selected paper without a Step 1 row is refused (every build paper was
-    answered in Step 1)."""
-    out = []
+    answered in Step 1). Refused too, after the corrections: a rewritten name on either side whose surname is only
+    initials (writing.lost_surname: "F. P", "D. H."), naming every such paper, side and name, so the table gets a row
+    instead of the file a wrong rewriting."""
+    out, lost = [], []
     for paper, s in selected:
         r = open_rows.get(paper["paper_id"])
         if r is None:
@@ -162,7 +165,14 @@ def build_rows(tokenizer, selected: list[tuple[dict, dict]], open_rows: dict[str
                **{c: r[c] for c in OPEN_COLUMNS_OUT}, "n_authors": len(paper["authors"]),
                "n_y_minus_names": len(r["names"])}
         row["block_id"] = int(row["block_id"])
+        for side in (Y_PLUS, Y_MINUS):
+            bad = [n for n in row[f"{side}_rewritten"].split(SEPARATOR) if n and lost_surname(n)]
+            if bad:
+                lost.append(f"{paper['paper_id']} {side}: {bad}")
         out.append({c: row[c] for c in PAIR_COLUMNS})
+    if lost:
+        raise RunConfigError(f"{len(lost)} rewritten side(s) lost a surname (a name that is only initials); correct them in "
+                             f"config/rewrite_corrections.csv:\n  " + "\n  ".join(lost))
     return out
 
 

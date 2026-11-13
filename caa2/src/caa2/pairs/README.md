@@ -23,7 +23,7 @@ Writes: `data/runs/pairs/<date>_<model>_<tag>/pairs.jsonl`, `summary.csv`, `run.
 |---|---|
 | y_plus_style, y_minus_style | initials (every first name an initial, "H. Ahn"), full (every first name written out, "Heping Zhang"), mixed, none (no names); per name by shared_core.authorship.names.has_full_first_name |
 | styles_differ | 1 when the two sides' styles differ |
-| y_plus_repairs, y_minus_repairs | what changed the names before rewriting, '' when nothing: comma_form:n (an answer "Surname, Given; ..." re-read from the text where Step 1's splitter cut such items at the comma), surname_initials:n (a name "Surname Initials" without a comma turned round), and_prefix:n (a leading "and " and a trailing period removed), not_names:n (a sentence dropped, and a name cut off a sentence item at " and "; nothing invented), extracted:n (the name a dropped sentence ends with after "are" / "is" kept), trailing_period:n (the period after a last word of 3+ letters removed; "E. Yu." and "Jr." keep theirs); writing.repaired |
+| y_plus_repairs, y_minus_repairs | what changed the names before rewriting, '' when nothing: comma_form:n (an answer "Surname, Given; ..." re-read from the text where Step 1's splitter cut such items at the comma), surname_initials:n (a name "Surname Initials" without a comma turned round, the initials dotted or not), and_prefix:n (a leading "and " and a trailing period removed), not_names:n (a sentence dropped, and a name cut off a sentence item at " and "; nothing invented), extracted:n (the name a dropped sentence ends with after "are" / "is" kept), trailing_period:n (the period after a last word of 3+ letters removed; "E. Yu." and "Jr." keep theirs); writing.repaired |
 | y_plus_style, y_minus_style | read from the repaired names |
 | y_plus_rewrite_source, y_minus_rewrite_source | rule (the code's value) or correction (the table's) |
 | n_dup_y_minus | names of the greedy answer (after the repairs) that repeat an earlier one exactly, as the model wrote them |
@@ -33,4 +33,5 @@ Writes: `data/runs/pairs/<date>_<model>_<tag>/pairs.jsonl`, `summary.csv`, `run.
 
 Refusals: a key missing or unknown in the experiment file; a part or group the split lacks; a selected paper without a
 Step 1 row; a paper twice in the split or in the open rows; a run folder holding other settings; a corrections table
-with other columns, an unknown side or paper, a paper and side twice, an empty produced or reason, or a stale row.
+with other columns, an unknown side or paper, a paper and side twice, an empty reason, or a stale row; a rewritten name
+on either side whose surname is only initials ("F. P", "D. H."), until the table corrects it.

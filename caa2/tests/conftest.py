@@ -67,8 +67,9 @@ def tokenizer():
 
 
 def _write_inputs(inputs: Path, papers=PAPERS) -> None:
-    """papers_9108.csv, step1_open_results.jsonl and split_v3.csv of ``papers`` in ``inputs`` (<root>/data/inputs/), and
-    an empty corrections table beside the root (<root>/../rewrite_corrections.csv, where use_data_root points)."""
+    """papers_9108.csv, step1_open_results.jsonl and split_v3.csv of ``papers`` (PAPERS, or a test's own list in the same
+    shape) in ``inputs`` (<root>/data/inputs/), and an empty corrections table beside the root
+    (<root>/../rewrite_corrections.csv, where use_data_root points)."""
     inputs.mkdir(parents=True, exist_ok=True)
     (inputs.parents[2] / "rewrite_corrections.csv").write_text("paper_id,side,produced,corrected,reason\n", encoding="utf-8")
     with open(inputs / "papers_9108.csv", "w", encoding="utf-8", newline="") as f:

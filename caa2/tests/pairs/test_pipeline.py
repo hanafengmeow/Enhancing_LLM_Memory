@@ -175,6 +175,24 @@ def test_a_stale_wrong_or_doubled_correction_is_refused(pairs_exp, tokenizer, tm
         pipeline.run_pairs(pairs_exp(tag="tc"), tokenizer=tokenizer)
 
 
+def test_a_rewritten_name_that_lost_its_surname_refuses_the_build_until_the_table_corrects_it(pairs_exp, tokenizer, tmp_path, monkeypatch, write_inputs):
+    """'David H. Ma' -> 'D. H.' (the core's initial_surname drops a two-letter surname after a middle initial): the build
+    names the paper, side and name and stops; a table row with that produced value lets it through."""
+    from shared_core.common.config import DATA_ROOT_ENV
+    p6 = ("p6", "Two-letter surnames", 2001, "medicine", 4, "3-4", ["D. Ma"],
+          ("David A. Snow; David H. Ma", "stop", "clean_list", ["David A. Snow", "David H. Ma"], 1, 1, 0, 0.5), ("known", 6, "build"))
+    root = tmp_path / "caa2"
+    write_inputs(root / "data" / "inputs", papers=[p6])
+    monkeypatch.setenv(DATA_ROOT_ENV, str(root))
+    with pytest.raises(RunConfigError, match=r"(?s)lost a surname.*p6 y_minus: \['D\. H\.'\]"):
+        pipeline.run_pairs(pairs_exp(), tokenizer=tokenizer)
+    assert not list((root / "data" / "runs").glob("pairs/*/run.json"))
+    _table(tmp_path, [("p6", "y_minus", "D. Snow; D. H.", "D. Snow; D. Ma", "two-letter surname dropped by initial_surname")])
+    run = pipeline.run_pairs(pairs_exp(), tokenizer=tokenizer)
+    r = read_jsonl(run / PAIRS_FILE)[0]
+    assert (r["y_minus_rewritten"], r["y_minus_rewrite_source"]) == ("D. Snow; D. Ma", "correction")
+
+
 def test_select_papers_keeps_the_papers_file_order_and_summarize_orders_bins_numerically():
     split = pd.DataFrame([{"paper_id": "b", "citation_bin": "4097+", "group": "known", "block_id": 1, "part": "build"},
                           {"paper_id": "a", "citation_bin": "9-16", "group": "known", "block_id": 2, "part": "build"}])

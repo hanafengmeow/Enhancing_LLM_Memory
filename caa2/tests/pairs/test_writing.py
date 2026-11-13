@@ -76,8 +76,20 @@ def test_a_surname_comma_initials_answer_is_re_read_from_the_text():
 
 def test_a_surname_then_initials_name_is_turned_round():
     assert writing.surname_initials("Ivanov A.A.") == "A.A. Ivanov" and writing.surname_initials("Suresh Babu P. V.") == "P. V. Suresh Babu"
-    for other in ("S. S. Suresh", "David H. Ma", "Martin Luther King Jr.", "Hamilton, Andrew J. S.", "Heping Zhang"):
+    for other in ("S. S. Suresh", "David H. Ma", "Martin Luther King Jr.", "Hamilton, Andrew J. S.", "Heping Zhang", "Smith III", "Jones II"):
         assert writing.surname_initials(other) is None
+    # the Vancouver form, initials without periods (the review of 2026-11-12: 12 answers, 117 names)
+    assert writing.surname_initials("Tremblay MS") == "M. S. Tremblay" and writing.surname_initials("Kato K") == "K. Kato"
+    assert writing.surname_initials("Houari M S A") == "M. S. A. Houari"
+    assert writing.rewritten(["Tremblay MS", "LeBlanc AG", "Houari M S A"]) == "T. MS; L. AG; H. A"            # without the turn
+    assert writing.rewritten(writing.repaired("Tremblay MS; LeBlanc AG; Houari M S A", ["Tremblay MS", "LeBlanc AG", "Houari M S A"])[0]) == "M. Tremblay; A. LeBlanc; M. Houari"
+
+
+def test_lost_surname_flags_a_rewritten_name_that_is_only_initials():
+    for lost in ("F. P", "Y. MB", "D. H.", "R. P.", "MS"):
+        assert writing.lost_surname(lost), lost
+    for fine in ("N. Xu", "G. Lo", "H. Ahn", "Arndt", "J. van Ommen", "C. Giachini"):
+        assert not writing.lost_surname(fine), fine
     names, notes = writing.repaired("Ivanov A.A.; Petrov B.B.; Sidorov C.C.", ["Ivanov A.A.", "Petrov B.B.", "Sidorov C.C."])
     assert (notes, writing.rewritten(names)) == ("surname_initials:3", "A. Ivanov; B. Petrov; C. Sidorov")   # was "I. A.; P. B.; S. C."
 

@@ -5,7 +5,7 @@ rewriting makes), token counts.
 A name style (``style``): ``initials`` when every name's first name is an initial ("H. Ahn"), ``full`` when every
 first name is written out ("Heping Zhang"), ``mixed`` when both occur, ``none`` when there are no names. The dataset
 writes most true lists with initials and the model most answers with full names (3,446 build papers of split v3:
-the two sides differ in style in 2,691, 78%), so the style is noted per side and the two writings are both kept: the
+the two sides differ in style in 2,685, 78%), so the style is noted per side and the two writings are both kept: the
 difference of states on the given texts holds a format part, the one on the rewritten texts does not, and the
 rewritten y- is no longer what the model wrote. Nothing here decides which one a later step uses.
 """
@@ -26,7 +26,12 @@ from .results import (AND_PREFIX, COMMA_FORM, CORRECTION, EXTRACTED, FULL, INITI
 PARTICLE_WORDS = frozenset(w for p in NameMatcher().surname_particles for w in p.split())
 _NAMED_AT_END = re.compile(r"\b(?:are|is)\s+([A-Z][\w.\-' ]{2,60}?)\.?$")   # "... are Robert D. Horowitz."
 _AND_SPLIT = re.compile(r"\s+and\s+")
-_SURNAME_INITIALS = re.compile(r"^(?P<sur>[A-Z][^\s.,]+(?:\s[A-Z][^\s.,]+){0,2})\s(?P<ini>[A-Z]\.(?:\s?[A-Z]\.){0,3})$")   # "Ivanov A.A.", "Suresh Babu P. V."
+# "Ivanov A.A.", "Suresh Babu P. V." (dotted initials), "Tremblay MS", "Kato K", "Houari M S A" (the Vancouver form: 1-3
+# capitals without periods, together or spaced); "Smith II" / "III" / "IV" are suffixes, not initials.
+_SURNAME_INITIALS = re.compile(r"^(?P<sur>[A-Z][^\s.,]+(?:\s[A-Z][^\s.,]+){0,2})\s"
+                               r"(?P<ini>[A-Z]\.(?:\s?[A-Z]\.){0,3}|[A-Z]{1,3}|[A-Z](?:\s[A-Z]){1,2})$")
+_SUFFIXES = {"II", "III", "IV"}
+_LOST_SURNAME = re.compile(r"^(?:[A-Z]\.\s)?(?:[A-Z]\.|[A-Z]{1,3})$")   # a rewritten name whose "surname" is initials: "F. P", "Y. MB", "D. H."
 _PERIOD_AFTER_WORD = re.compile(r"(?<=[^\W\d_]{3})\.$")           # "Morozova." ; not "A.", "Yu.", "Jr." (1-2 letters: an initial or a suffix)
 
 
@@ -96,10 +101,23 @@ def name_at_end(sentence: str) -> str | None:
 
 def surname_initials(name: str) -> str | None:
     """A name written "Surname Initials" without a comma turned round ("Ivanov A.A." -> "A.A. Ivanov", "Suresh Babu
-    P. V." -> "P. V. Suresh Babu"), so initial_surname reads the surname; None for any other name ("S. S. Suresh",
-    "David H. Ma", "Martin Luther King Jr."). Without it initial_surname takes the initials for the surname: "I. A."."""
+    P. V." -> "P. V. Suresh Babu", "Tremblay MS" -> "M. S. Tremblay", "Houari M S A" -> "M. S. A. Houari"), so initial_surname
+    reads the surname; None for any other name ("S. S. Suresh", "David H. Ma", "Martin Luther King Jr.", "Smith III").
+    Without it initial_surname takes the initials for the surname: "I. A.", "T. MS"."""
     m = _SURNAME_INITIALS.match(name.strip())
-    return f"{m.group('ini')} {m.group('sur')}" if m else None
+    if not m or m.group("ini") in _SUFFIXES:
+        return None
+    ini = m.group("ini")
+    if "." not in ini:                                        # "MS", "M S A" -> "M. S.", "M. S. A." (the parser reads "MS" as a degree)
+        ini = " ".join(f"{c}." for c in ini if c.isalpha())
+    return f"{ini} {m.group('sur')}"
+
+
+def lost_surname(rewritten_name: str) -> bool:
+    """True for a rewritten name whose surname is only initials ("F. P", "Y. MB", "D. H.", "R. P."): a surname was lost
+    on the way (a form the repairs do not read, or the core's initial_surname dropping a two-letter surname). The build
+    refuses such a row until the corrections table corrects it (pipeline.build_rows)."""
+    return bool(_LOST_SURNAME.match(rewritten_name.strip()))
 
 
 def is_sentence(name: str) -> bool:
