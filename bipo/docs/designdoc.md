@@ -1,0 +1,50 @@
+# BiPO: design and change log
+
+The BiPO experiment (Cao et al. 2024, "Personalized Steering of Large Language Models: Versatile Steering Vectors
+Through Bi-directional Preference Optimization", NeurIPS 2024, arXiv 2406.00045; code CaoYuanpu/BiPO at cef1d00, read
+in full on 2026-11-12). Its role: the supervised baseline of a new method (decisions.md 2026-10-26/27). Every choice
+below names its source: the paper (section, equation), the authors' code (file:line), or the user's decision (date).
+
+## The method, as the authors define and code it
+
+For a question x, a wanted answer y+ and an unwanted one y-, a vector v at layer L, and d drawn as +1 or -1 per batch:
+
+    loss = -log sigmoid( d * beta * [ (log p_{dv}(y+) - log p_0(y+)) - (log p_{dv}(y-) - log p_0(y-)) ] )
+
+(Eq. 3; Algorithm 1; bipo_trainer.py:1134, 1145-1146, 1153). log p of an answer = the sum over its tokens, the end
+token included (bipo_trainer.py:1282, 897-902). Worked example: log p(y+) -60 -> -50 and log p(y-) -25 -> -28 under +v,
+beta 0.1: the margin is 1.0 + 0.3 = 1.3 and the loss -log sigmoid(1.3) = 0.2410; at v = 0 the loss is log 2 = 0.6931.
+
+## Step: train (coded 2026-11-12)
+
+| Choice | Value | Source |
+|---|---|---|
+| Pairs | y+ = the true author list, y- = the model's own greedy Step 1 answer (filter/2026-10-15_qwen3-32b_v3-measure-a100) | decisions.md 2026-10-07; user 2026-11-01 |
+| Two versions, one vector each | verbatim (both as written) and rewritten (both "initial. surname") | user 2026-11-12 ("可以都有") |
+| Pairs file | a copy of CAA-2's pairs run (one file for both experiments); the build part for training, the tune part for the epoch checks | user 2026-11-12 |
+| Training papers | the known build papers of split v3 | proposed; the experiment file's `groups` |
+| Left out, counted | a pair whose two sides are the same text, or with an empty side (a refusal has no names to rewrite) | this code: such a pair cannot move the vector |
+| Positions | every position, training and inference | train.py:51-54; paper footnote to Eq. 2; user 2026-11-12 |
+| Layer | one per run, a setting (`layer`, or `--layer`); which ones: decided before the GPU job | paper 4.1 and appendix A.2 (CAA's layer); user 2026-11-12 |
+| beta, lr, weight decay, batch, warm-up, epochs | 0.1, 5e-4, 0.05, 4 pairs, 100 steps then cosine, 20 | appendix A.3; train.py:68-92 |
+| Adam betas and epsilon, gradient clipping | 0.9, 0.999, 1e-8; length 1.0 | transformers' TrainingArguments defaults, which the authors' Trainer applied (train.py:197-216 sets none of them) |
+| Start | zeros | Algorithm 1 line 1; train.py:49 |
+| Seed | 11; each epoch's order and d draws from the seed and the epoch | train.py:149; the per-epoch rule makes a resumed run equal an uninterrupted one |
+| Reference log p | the same model with the vector off, in the same batch | the authors load a second copy (train.py:172-175): the same numbers without 65 GB more |
+| Precision | the model in bf16, the vector in float32 (added in bf16), log softmax in float32 | the authors' fp32 does not fit 32B on one card |
+| Every epoch | the vector saved (as bipo_trainer.py:1584-1593), the eval pairs' log p under +v and -v, cosines with the previous epoch and with CAA's mean vector | user 2026-11-12 (the logging list) |
+| Best epoch | lowest eval loss, recorded as a pointer; the epoch actually used is chosen by M in the tune step | user 2026-11-12 |
+| M, H, HR2 | not during training (it generates nothing); in the tune step with its controls | user 2026-11-12 |
+| W&B | the step and epoch rows live, the csv the record; key read into WANDB_API_KEY (never `wandb login`), files under ~/elm_logs/wandb, fixed run id with resume "allow"; uploads of code, git state and system metrics are settings | user 2026-11-12; mlflow's reading of the W&B docs |
+
+Checked against the authors' code (scratchpad, 2026-11-12): their get_batch_logps and dpo_loss, copied verbatim and run
+next to loss.py on the same random tensors: log p identical, the loss within 1.2e-7 for d = +1 and -1.
+
+## Open
+- The layers of the first GPU job; which epochs the tune step compares (proposed: the best by eval loss, 10 and 20).
+- The tune step (generation with the vector, its controls) and the test step: not coded yet.
+- W&B: the cluster's network and the upload settings (mlflow session, user).
+
+## Changes
+- 2026-11-12: the train step coded (loss, vector, batches, pairs, steps, tracking, pipeline, results), its tests and
+  13 deliberate mistakes each caught by a test.
