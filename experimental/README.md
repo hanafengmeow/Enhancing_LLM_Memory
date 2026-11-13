@@ -30,7 +30,7 @@ A test placed under `tests/` runs with the whole repository's tests, so it must 
 
 | Study | Question | State |
 |---|---|---|
-| [reverse_score](src/experimental/reverse_score/README.md) | Does the reverse likelihood of a known title, given a candidate author list, carry evidence specific to that title? | inputs copied and checked (2026-11-13); scoring function and run not written |
+| [reverse_score](src/experimental/reverse_score/README.md) | Does the reverse likelihood of a known title, given a candidate author list, carry evidence specific to that title? | code complete and tested on a tiny model (2026-11-13); the smoke run and the full pass on the real model are next |
 
 ## Install and test
 

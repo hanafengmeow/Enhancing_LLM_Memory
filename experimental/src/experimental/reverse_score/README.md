@@ -43,7 +43,7 @@ name in 49, was cut at the token limit in 43, and already names a true author in
 | Part | File | Writer | State |
 |---|---|---|---|
 | inputs and their checks | inputs.py, config/reverse_score.yaml, tests/reverse_score/test_inputs.py | Claude | done |
-| the reverse score, which tokens are scored, the control-title rule | scoring.py, tests/reverse_score/test_scoring.py | Codex | written and tested by Codex (branch codex/reverse-score-scoring, e3389d1); to be merged into main by Codex |
+| the reverse score, which tokens are scored, the control-title rule | scoring.py, tests/reverse_score/test_scoring.py | Codex | written and tested by Codex (26 tests); its commit e3389d1 put on main by Claude on 2026-11-13, unchanged, when Codex's session reached its limit (user: Claude takes its work over) |
 | the examples a run scores and the checks of what the scorer returns | examples.py, tests/reverse_score/test_reading.py | Claude | done, tested on hand-made scores |
 | the run: load, score, write rows and run.json | scripts/reverse_score/run.py, tests/reverse_score/test_run.py, jobs/reverse_score_smoke.job, jobs/reverse_score.job | Claude | done; run end to end on a tiny model with Codex's scoring.py (4 papers, 32 rows, then the read) |
 | the read: D_F, D_R, the title-specific part, by citation bin and by the strata above | reading.py, scripts/reverse_score/read.py, tests/reverse_score/test_reading.py | Claude | done, tested on hand-made scores; waits for a run |
