@@ -1,5 +1,6 @@
 # BiPO train step (bipo/docs/designdoc.md): one vector, version rewritten, trained on EVERY build paper of split v3
-# (known + notsure + recalled: user, 2026-11-13), at the layer below (--layer overrides it).
+# (known + notsure + recalled), at the layer below (--layer overrides it). Prepared 2026-11-13, not decided: the user
+# keeps the known-only training for now.
 # The training settings are the authors' (Cao et al. 2024, appendix A.3; their train.py and transformers' defaults).
 #   python bipo/scripts/train/run.py --exp train_rewritten_all.yaml [--layer L]
 description: >

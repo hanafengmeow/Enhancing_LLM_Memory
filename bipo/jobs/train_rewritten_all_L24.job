@@ -1,4 +1,5 @@
-# BiPO training on every build paper (known + notsure + recalled: user, 2026-11-13), version rewritten, layer 24:
+# NOT DECIDED, do not submit without the user's word: BiPO training on every build paper (known + notsure + recalled),
+# version rewritten, layer 24. The user keeps the known-only training for now (2026-11-13).
 # bipo/config/experiments/train_rewritten_all.yaml -> bipo/data/runs/train/<date>_qwen3-32b_rewritten-all-L24/ (also
 # the W&B run's id). 3,376 pairs, 844 steps an epoch, 20 epochs; at the 0.85 s a step measured on the known-only run
 # (W&B, 2026-11-13) about 12 minutes an epoch, about 4.5 H200 hours with the epoch checks (estimate).
