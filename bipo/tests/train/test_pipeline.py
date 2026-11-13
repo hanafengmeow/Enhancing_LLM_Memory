@@ -13,7 +13,7 @@ from shared_core.common.files import read_jsonl  # noqa: E402
 from shared_core.common.runs import read_run_card  # noqa: E402
 
 import bipo.train.pipeline as pipeline  # noqa: E402
-from bipo.train.pipeline import epoch_plan, run_train  # noqa: E402
+from bipo.train.pipeline import epoch_plan, new_best, run_train  # noqa: E402
 from bipo.train.results import (EPOCHS_FILE, EVAL_FILE, PAIR_LOG_FILE, STEPS_FILE, load_epochs, load_steps,  # noqa: E402
                                 load_vector, vector_file)
 
@@ -44,7 +44,10 @@ def test_a_run_writes_every_file_and_completes(exp_file, tokenizer, tiny_model):
     assert len(load_steps(f"train/{d.name}")) == 6                                  # 2 epochs x 3 batches of 2
     epochs = load_epochs(f"train/{d.name}")
     assert epochs["epoch"].tolist() == [1, 2] and epochs["cos_previous"].isna().tolist() == [True, False]
-    assert epochs["cos_caa"].notna().all()
+    assert epochs["cos_caa"].notna().all() and (epochs["eval_kl_plus"] > 0).all() and (epochs["rel_norm"] > 0).all()
+    running = epochs["eval_loss"].cummin()
+    expected = [1] + [int(a < b) for a, b in zip(epochs["eval_loss"][1:], running[:-1])]
+    assert epochs["best_so_far"].tolist() == expected
     assert len(read_jsonl(d / PAIR_LOG_FILE)) == 12 and len(read_jsonl(d / EVAL_FILE)) == 3 + 2 * 2 * 3
     v = load_vector(f"train/{d.name}", 2)
     assert v["epoch"] == 2 and v["vector"].dtype == torch.float32 and v["norm"] > 0
@@ -158,3 +161,7 @@ def test_the_script_runs_the_step(exp_file, tokenizer, tiny_model, monkeypatch):
     run.main(["--exp", str(exp_file(epochs=1)), "--layer", "0"], model=tiny_model, tokenizer=tokenizer)
     assert json.loads(next((pipeline.path("data") / "runs" / "train").glob("*_t-L0/run.json")).read_text())["status"] == "complete"
     assert EPOCHS_FILE == "epochs.csv"
+
+
+def test_new_best_marks_only_a_lower_loss():
+    assert [new_best(0.6, None), new_best(0.5, 0.6), new_best(0.6, 0.5), new_best(0.5, 0.5)] == [1, 1, 0, 0]

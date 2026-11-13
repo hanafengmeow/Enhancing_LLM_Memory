@@ -10,16 +10,17 @@ from shared_core.common.config import ConfigError
 
 from bipo.train.tracking import Tracker, append_rows, check_wandb, keep_rows
 
-WB = {"project": "bipo", "mode": "online", "key_file": None, "dir": None, "save_code": False, "git": False,
-      "system_metrics": False}
+WB = {"entity": "hanameow-yf", "project": "bipo", "mode": "online", "key_file": None, "dir": None, "save_code": False,
+      "git": False, "system_metrics": False, "console": False, "requirements": False, "metadata": False}
 
 
 def fake_wandb():
-    calls = {"init": None, "log": [], "finish": 0}
+    calls = {"init": None, "log": [], "finish": 0, "define": []}
     m = types.SimpleNamespace(
         init=lambda **kw: calls.__setitem__("init", kw),
         log=lambda data, step: calls["log"].append((step, data)),
         finish=lambda: calls.__setitem__("finish", calls["finish"] + 1),
+        define_metric=lambda name, **kw: calls["define"].append((name, kw)),
         Settings=lambda **kw: kw)
     return m, calls
 
@@ -59,8 +60,12 @@ def test_wandb_gets_the_rows_with_the_asked_settings(tmp_path, monkeypatch):
     assert os.environ["WANDB_API_KEY"] == "abc123"
     init = calls["init"]
     assert (init["id"], init["resume"], init["mode"], init["save_code"]) == ("run-1", "allow", "online", False)
-    assert init["dir"] == str(tmp_path / "wb") and init["settings"] == {"disable_git": True, "x_disable_stats": True}
+    assert init["dir"] == str(tmp_path / "wb") and init["entity"] == "hanameow-yf"
+    # the user's choice: nothing but the logged numbers (wandb 0.31.0's field names)
+    assert init["settings"] == {"disable_git": True, "x_disable_stats": True, "console": "off",
+                                "x_save_requirements": False, "x_disable_meta": True}
     assert calls["log"] == [(7, {"steps/loss": 0.4})] and calls["finish"] == 1
+    assert calls["define"] == [("epochs/eval_loss", {"summary": "min"})]
     assert read(tmp_path / "s.csv") == [{"step": "7", "loss": "0.4"}]
 
 
@@ -71,6 +76,8 @@ def test_wandb_refusals(tmp_path):
         check_wandb({"project": "bipo"}, "f.yaml")
     with pytest.raises(ConfigError, match="mode"):
         check_wandb({**WB, "mode": "cloud"}, "f.yaml")
+    with pytest.raises(ConfigError, match="true or false"):
+        check_wandb({**WB, "console": "off"}, "f.yaml")
     assert check_wandb(None, "f.yaml") is None
 
 

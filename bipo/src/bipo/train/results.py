@@ -42,6 +42,10 @@ STEP_COLUMNS = {
     "margin_positive": "share with margin > 0 whatever d is: the authors' rewards/accuracies (bipo_trainer.py:1430)",
     "v_norm": "the vector's length after the step",
     "grad_norm": "the gradient's length before clipping",
+    "kl": "KL(with the push || without it) of the next-token distribution, averaged over the batch's scored answer tokens "
+          "(y+ and y- rows): how much d * v changes the model there; recorded, not part of the loss (user, 2026-11-12)",
+    "hidden_norm": "the mean length of the layer's output over the batch's real tokens, before the push",
+    "rel_norm": "v_norm / hidden_norm: how hard the vector pushes, comparable across layers and with CAA's doses",
 }
 EPOCH_COLUMNS = {
     "epoch": "the epoch, 1 = the first",
@@ -52,11 +56,18 @@ EPOCH_COLUMNS = {
     "eval_loss": "the mean of the two: the authors' check on held-out pairs, both directions (bipo_trainer.py:1680-1686)",
     "eval_agree_plus": "share of eval pairs with margin > 0 under +v",
     "eval_agree_minus": "share of eval pairs with margin < 0 under -v",
+    "eval_dlogp_pos_plus": "mean change of the eval pairs' log p(y+) under +v against no vector: did +v raise the true list",
+    "eval_dlogp_neg_plus": "the same for log p(y-): did +v lower the model's own answer (a loss can improve by this alone)",
+    "eval_dlogp_pos_minus": "mean change of log p(y+) under -v",
+    "eval_dlogp_neg_minus": "mean change of log p(y-) under -v",
+    "eval_kl_plus": "the eval pairs' mean KL (as the step's kl) under +v",
+    "rel_norm": "v_norm / the layer's mean hidden-state length on the eval pairs",
+    "best_so_far": "1 when eval_loss is the lowest of the epochs so far (the first epoch: 1), else 0 (user, 2026-11-12)",
     "cos_previous": "cosine of this epoch's vector with the previous epoch's (empty for epoch 1)",
     "cos_caa": "cosine with CAA's mean vector at the same layer (the copied caa_vector input; empty without one)",
 }
 PAIR_LOG_COLUMNS = ("step", "epoch", "d", "paper_id", "logp_pos", "logp_neg", "ref_logp_pos", "ref_logp_neg")
-EVAL_COLUMNS = ("epoch", "sign", "paper_id", "logp_pos", "logp_neg")
+EVAL_COLUMNS = ("epoch", "sign", "paper_id", "logp_pos", "logp_neg", "kl", "hidden_norm")   # kl, hidden_norm: sign +1 rows
 
 
 def vector_file(run_dir: Path, epoch: int) -> Path:

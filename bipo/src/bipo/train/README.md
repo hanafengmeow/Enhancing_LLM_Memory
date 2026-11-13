@@ -28,6 +28,10 @@ each run's README. The two that need a word here:
 |---|---|
 | agree | share of a batch's pairs the push moved the way this step's d asks (d * margin > 0); higher is better under +v and -v alike (user, 2026-11-12) |
 | eval_loss | mean of the eval pairs' loss under +v and under -v (the authors' held-out check, both directions); the run's `best_epoch` is the epoch with the lowest one, a pointer only: the epoch used is chosen by M in the later tune step |
+| best_so_far | 1 for an epoch whose eval_loss is below every earlier one; W&B shows the same minimum in the run's summary |
+| kl | KL(with the push \|\| without it) of the next-token distribution over the answers' scored tokens: how much the vector changes the model there; recorded, not part of the loss |
+| rel_norm | the vector's length / the layer's mean hidden-state length: the push in the unit CAA's doses are compared in |
+| eval_dlogp_pos_plus, eval_dlogp_neg_plus | how much +v moved log p(y+) and log p(y-) on the eval pairs: a loss can improve by lowering the model's own answer alone |
 
 Refusals: a key of the experiment file missing or unknown, a value out of range, positions other than `all`, W&B asked
 for but not installed or its key file missing, a pairs row without a needed column, a paper twice, an unknown group or

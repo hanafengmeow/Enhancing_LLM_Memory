@@ -4,8 +4,9 @@ for watching the curves live (user, 2026-11-12: W&B as the viewer, the csv as th
 W&B, as mlflow's reading of its documentation (2026-11-12) asks: the API key is read from a file into WANDB_API_KEY for
 this process only (``wandb login`` would write it to ~/.netrc); the local files go to a folder outside the job's code
 snapshot (job.sh deletes the snapshot); one fixed run id with resume "allow", so the tasks of a chain continue one W&B run;
-metric names hold only letters, digits and "_" (results.py's columns do). Whether code, git state and system metrics are uploaded is a setting of
-the experiment file (the user's to decide), never a default here. Asked for and not importable: refused, not skipped.
+metric names hold only letters, digits and "_" (results.py's columns do). Whether code, git state, system metrics,
+the console output, the package list and the machine's metadata are uploaded are settings of the experiment file (the
+user's to decide: none of them, 2026-11-12), never a default here. Asked for and not importable: refused, not skipped.
 """
 
 from __future__ import annotations
@@ -17,7 +18,9 @@ from pathlib import Path
 
 from shared_core.common.config import ConfigError, check_keys
 
-WANDB_KEYS = ("project", "mode", "key_file", "dir", "save_code", "git", "system_metrics")
+WANDB_KEYS = ("entity", "project", "mode", "key_file", "dir", "save_code", "git", "system_metrics", "console",
+              "requirements", "metadata")
+UPLOADS = ("save_code", "git", "system_metrics", "console", "requirements", "metadata")   # each true or false
 WANDB_MODES = ("online", "offline")
 
 
@@ -31,6 +34,9 @@ def check_wandb(cfg: dict | None, where: str) -> dict | None:
         raise ConfigError(f"{where}: wandb lacks {missing} (every key is required, or wandb: null)")
     if cfg["mode"] not in WANDB_MODES:
         raise ConfigError(f"{where}: wandb.mode must be one of {WANDB_MODES}")
+    bad = [k for k in UPLOADS if not isinstance(cfg[k], bool)]
+    if bad:
+        raise ConfigError(f"{where}: wandb {bad} must be true or false")
     return cfg
 
 
@@ -66,6 +72,16 @@ def keep_rows(file: Path, column: str, upto: int) -> None:
     os.replace(tmp, file)
 
 
+def upload_settings(cfg: dict) -> dict:
+    """wandb.Settings fields (wandb 0.31.0's wandb_settings.py, read by mlflow 2026-11-12) for what else W&B would upload
+    beside the logged numbers (the code is init's save_code): the git state, the system metrics, the console output (output.log), the installed
+    packages (requirements.txt) and the machine's metadata (hostname, command, OS, Python, hardware). The user's choice
+    (2026-11-12): only the training numbers, so every one of them false in the experiment files."""
+    return {"disable_git": not cfg["git"], "x_disable_stats": not cfg["system_metrics"],
+            "console": "auto" if cfg["console"] else "off", "x_save_requirements": cfg["requirements"],
+            "x_disable_meta": not cfg["metadata"]}
+
+
 class Tracker:
     """``log(kind, row)``: the row to its csv and, with W&B on, to W&B under ``<kind>/<column>`` at the row's step."""
 
@@ -82,10 +98,10 @@ class Tracker:
                 os.environ["WANDB_API_KEY"] = key.read_text(encoding="utf-8").strip()
             folder = Path(os.path.expanduser(wandb_cfg["dir"]))
             folder.mkdir(parents=True, exist_ok=True)
-            self.wandb.init(project=wandb_cfg["project"], id=run_id, name=run_id, resume="allow", dir=str(folder),
-                            mode=wandb_cfg["mode"], config=config, save_code=bool(wandb_cfg["save_code"]),
-                            settings=self.wandb.Settings(disable_git=not wandb_cfg["git"],
-                                                         x_disable_stats=not wandb_cfg["system_metrics"]))
+            self.wandb.init(entity=wandb_cfg["entity"], project=wandb_cfg["project"], id=run_id, name=run_id,
+                            resume="allow", dir=str(folder), mode=wandb_cfg["mode"], config=config,
+                            save_code=wandb_cfg["save_code"], settings=self.wandb.Settings(**upload_settings(wandb_cfg)))
+            self.wandb.define_metric("epochs/eval_loss", summary="min")      # the run's summary shows the best epoch
 
     @staticmethod
     def _import_wandb():

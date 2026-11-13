@@ -4,6 +4,10 @@ A step (Algorithm 1 lines 3-6; bipo_trainer.py:1367-1451): the batch's reference
 gradient, then its policy log p under sign d with one, the mean BiPO loss, backward into the vector only, the gradient
 clipped to its maximum length, one AdamW step and one schedule step. The reference is computed in the same batch as the
 policy (the authors load a second copy of the model, train.py:172-175; the same numbers without a second 65 GB copy).
+
+Recorded besides the loss (user, 2026-11-12), never part of it: the KL of the next-token distribution with the push
+against without it, over the answers' scored tokens (how much the vector changes the model there, not only the two
+lists), and the hidden states' mean length at the layer (the relative push = the vector's length / it).
 """
 
 from __future__ import annotations
@@ -11,30 +15,59 @@ from __future__ import annotations
 import torch
 
 from .batches import pair_batch
-from .loss import agree, bipo_loss, rewards, sequence_logps
+from .loss import IGNORE, agree, bipo_loss, rewards, sequence_logps
 from .vector import SteeringVector
 
 
-def batch_logps(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign: int) -> tuple[torch.Tensor, torch.Tensor]:
-    """``(log p(y+), log p(y-))``, each ``[B]``, of the pairs under ``sign * v`` (the vector must be attached)."""
+def batch_forward(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """``(logits, labels)`` of the pairs' batch (batches.pair_batch: y+ rows, then y- rows) under ``sign * v`` (the
+    vector must be attached); sets ``vector.hidden_norm`` for this batch."""
     b = pair_batch(tokenizer, pairs, device=next(model.parameters()).device)
     vector.set_sign(sign)
+    vector.mask = b["attention_mask"]
     try:
         logits = model(input_ids=b["input_ids"], attention_mask=b["attention_mask"], use_cache=False).logits
     finally:
         vector.set_sign(0)
-    logps = sequence_logps(logits, b["labels"])
-    return logps[:len(pairs)], logps[len(pairs):]
+        vector.mask = None
+    return logits, b["labels"]
+
+
+def split(rows: torch.Tensor, n: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """A batch's per-row values as ``(the y+ rows, the y- rows)``."""
+    return rows[:n], rows[n:]
+
+
+def batch_logps(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """``(log p(y+), log p(y-))``, each ``[B]``, of the pairs under ``sign * v``."""
+    logits, labels = batch_forward(model, tokenizer, vector, pairs, sign)
+    return split(sequence_logps(logits, labels), len(pairs))
+
+
+def token_kl(logits_p: torch.Tensor, logits_q: torch.Tensor, labels: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """``(sum, count)`` per row: the KL(p || q) of the next-token distributions summed over the row's scored tokens (the
+    positions sequence_logps scores) and their number; p = with the push, q = without it. In float32."""
+    scored = labels[:, 1:] != IGNORE
+    p = logits_p[:, :-1][scored].float().log_softmax(-1)
+    q = logits_q[:, :-1][scored].float().log_softmax(-1)
+    per_token = (p.exp() * (p - q)).sum(-1)
+    rows = torch.arange(labels.shape[0], device=labels.device).unsqueeze(1).expand_as(scored)[scored]
+    total = torch.zeros(labels.shape[0], dtype=per_token.dtype, device=per_token.device).index_add_(0, rows, per_token)
+    return total, scored.sum(-1)
 
 
 def train_step(model, tokenizer, vector: SteeringVector, optimizer, scheduler, pairs: list[dict], d: int,
                beta: float, max_grad_norm: float) -> tuple[dict, list[dict]]:
     """One step on a batch of pairs with direction ``d``; returns the step's row values (results.STEP_COLUMNS but
     step and epoch) and the per-pair rows (results.PAIR_LOG_COLUMNS but step, epoch and d)."""
+    n = len(pairs)
     with torch.no_grad():
-        ref_pos, ref_neg = batch_logps(model, tokenizer, vector, pairs, 0)
+        ref_logits, labels = batch_forward(model, tokenizer, vector, pairs, 0)
+        ref_pos, ref_neg = split(sequence_logps(ref_logits, labels), n)
+    hidden_norm = vector.hidden_norm
     with torch.enable_grad():
-        pol_pos, pol_neg = batch_logps(model, tokenizer, vector, pairs, d)
+        logits, _ = batch_forward(model, tokenizer, vector, pairs, d)
+        pol_pos, pol_neg = split(sequence_logps(logits, labels), n)
         losses = bipo_loss(pol_pos, pol_neg, ref_pos, ref_neg, d, beta)
         loss = losses.mean()
         optimizer.zero_grad(set_to_none=True)
@@ -43,6 +76,9 @@ def train_step(model, tokenizer, vector: SteeringVector, optimizer, scheduler, p
     lr = optimizer.param_groups[0]["lr"]
     optimizer.step()
     scheduler.step()
+    with torch.no_grad():
+        kl_sum, kl_count = token_kl(logits.detach(), ref_logits, labels)
+    del logits, ref_logits
     pol_pos, pol_neg = pol_pos.detach(), pol_neg.detach()
     r_pos, r_neg = rewards(pol_pos, ref_pos, beta), rewards(pol_neg, ref_neg, beta)
     margin = r_pos - r_neg
@@ -50,20 +86,35 @@ def train_step(model, tokenizer, vector: SteeringVector, optimizer, scheduler, p
            "logp_neg": float(pol_neg.mean()), "ref_logp_pos": float(ref_pos.mean()), "ref_logp_neg": float(ref_neg.mean()),
            "reward_pos": float(r_pos.mean()), "reward_neg": float(r_neg.mean()), "margin": float(margin.mean()),
            "agree": float(agree(margin, d).float().mean()), "margin_positive": float((margin > 0).float().mean()),
-           "v_norm": float(vector.vec.detach().norm()), "grad_norm": float(grad_norm)}
+           "v_norm": float(vector.vec.detach().norm()), "grad_norm": float(grad_norm),
+           "kl": float(kl_sum.sum() / kl_count.sum()), "hidden_norm": hidden_norm,
+           "rel_norm": float(vector.vec.detach().norm()) / hidden_norm}
     per_pair = [{"paper_id": p["paper_id"], "logp_pos": float(a), "logp_neg": float(b), "ref_logp_pos": float(c),
                  "ref_logp_neg": float(e)} for p, a, b, c, e in zip(pairs, pol_pos, pol_neg, ref_pos, ref_neg)]
     return row, per_pair
 
 
 @torch.no_grad()
-def eval_logps(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign: int, batch_size: int) -> list[dict]:
-    """Per pair ``{paper_id, logp_pos, logp_neg}`` under ``sign * v``, in batches of ``batch_size`` pairs."""
+def eval_logps(model, tokenizer, vector: SteeringVector, pairs: list[dict], sign: int, batch_size: int,
+               with_kl: bool = False) -> list[dict]:
+    """Per pair ``{paper_id, logp_pos, logp_neg}`` under ``sign * v``, in batches of ``batch_size`` pairs; with
+    ``with_kl`` also ``kl`` (token_kl against no push, over the pair's two answers' scored tokens: one more forward
+    without the vector per batch) and ``hidden_norm`` (the batch's, the same value for each of its pairs)."""
     out = []
     for i in range(0, len(pairs), batch_size):
         chunk = pairs[i:i + batch_size]
-        pos, neg = batch_logps(model, tokenizer, vector, chunk, sign)
-        out += [{"paper_id": p["paper_id"], "logp_pos": float(a), "logp_neg": float(b)} for p, a, b in zip(chunk, pos, neg)]
+        logits, labels = batch_forward(model, tokenizer, vector, chunk, sign)
+        pos, neg = split(sequence_logps(logits, labels), len(chunk))
+        rows = [{"paper_id": p["paper_id"], "logp_pos": float(a), "logp_neg": float(b)} for p, a, b in zip(chunk, pos, neg)]
+        if with_kl:
+            hidden_norm = vector.hidden_norm
+            ref_logits, _ = batch_forward(model, tokenizer, vector, chunk, 0)
+            total, count = token_kl(logits, ref_logits, labels)
+            kl_pos, kl_neg = split(total, len(chunk))
+            n_pos, n_neg = split(count, len(chunk))
+            for r, a, b, c, e in zip(rows, kl_pos, kl_neg, n_pos, n_neg):
+                r.update(kl=float((a + b) / (c + e)), hidden_norm=hidden_norm)
+        out += rows
     return out
 
 
@@ -79,5 +130,9 @@ def eval_summary(reference: list[dict], plus: list[dict], minus: list[dict], bet
         margin = rewards(pos, ref_pos, beta) - rewards(neg, ref_neg, beta)
         out[f"eval_loss_{name}"] = float(bipo_loss(pos, neg, ref_pos, ref_neg, d, beta).mean())
         out[f"eval_agree_{name}"] = float(agree(margin, d).double().mean())
+        out[f"eval_dlogp_pos_{name}"] = float((pos - ref_pos).mean())
+        out[f"eval_dlogp_neg_{name}"] = float((neg - ref_neg).mean())
     out["eval_loss"] = (out["eval_loss_plus"] + out["eval_loss_minus"]) / 2
+    if all("kl" in r for r in plus):
+        out["eval_kl_plus"] = sum(r["kl"] for r in plus) / len(plus)
     return out

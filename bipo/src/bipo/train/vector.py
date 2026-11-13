@@ -26,6 +26,8 @@ class SteeringVector(torch.nn.Module):
             raise ValueError(f"the vector must have shape ({hidden_size},), got {tuple(start.shape)}")
         self.vec = torch.nn.Parameter(start)
         self.sign = 0
+        self.mask = None              # the batch's attention mask, set around a forward to measure the hidden states
+        self.hidden_norm = None       # mean length of the layer's output over the real tokens, before the push
 
     def set_sign(self, sign: int) -> None:
         if sign not in SIGNS:
@@ -33,7 +35,12 @@ class SteeringVector(torch.nn.Module):
         self.sign = sign
 
     def push(self, hidden: torch.Tensor) -> torch.Tensor:
-        """``hidden + sign * vec`` at every position (vec cast to the hidden states' dtype; the cast keeps the gradient)."""
+        """``hidden + sign * vec`` at every position (vec cast to the hidden states' dtype; the cast keeps the gradient).
+        With ``mask`` set, first records ``hidden_norm``: the mean length of the unpushed states over the real tokens (the
+        unit of the relative push, results.STEP_COLUMNS rel_norm)."""
+        if self.mask is not None:
+            real = self.mask.to(hidden.device).bool()
+            self.hidden_norm = float(hidden.detach().float().norm(dim=-1)[real].mean())
         if self.sign == 0:
             return hidden
         return hidden + self.sign * self.vec.to(dtype=hidden.dtype, device=hidden.device)

@@ -170,6 +170,7 @@ def run_train(exp_name: str | Path, layer: int | None = None, limit: int | None 
         evals = read_jsonl(run_dir / EVAL_FILE)
         reference = [{k: r[k] for k in ("paper_id", "logp_pos", "logp_neg")} for r in evals if r["epoch"] == 0]
         previous = torch.load(vector_file(run_dir, start - 1), weights_only=True)["vector"] if start > 1 else None
+        best = best_eval_loss(run_dir / EPOCHS_FILE)
         for epoch in range(start, exp["epochs"] + 1):
             for idx, d in epoch_plan(len(pairs), exp["batch_size"], exp["seed"], epoch):
                 step += 1
@@ -180,18 +181,36 @@ def run_train(exp_name: str | Path, layer: int | None = None, limit: int | None 
             current = vector.vec.detach().cpu().clone()
             save_tensor_atomic(vector_file(run_dir, epoch), {"vector": current, "layer": layer, "epoch": epoch,
                                                               "step": step, "norm": float(current.norm())})
-            plus = eval_logps(model, tokenizer, vector, eval_pairs, 1, exp["eval_batch_size"])
+            plus = eval_logps(model, tokenizer, vector, eval_pairs, 1, exp["eval_batch_size"], with_kl=True)
             minus = eval_logps(model, tokenizer, vector, eval_pairs, -1, exp["eval_batch_size"])
             write_jsonl_append(run_dir / EVAL_FILE, [{"epoch": epoch, "sign": s, **r}
                                                      for s, rows in ((1, plus), (-1, minus)) for r in rows])
-            tracker.log("epochs", [{"epoch": epoch, "step": step, "v_norm": float(current.norm()),
-                                    **eval_summary(reference, plus, minus, exp["beta"]),
+            summary = eval_summary(reference, plus, minus, exp["beta"])
+            hidden = sum(r["hidden_norm"] for r in plus) / len(plus)
+            tracker.log("epochs", [{"epoch": epoch, "step": step, "v_norm": float(current.norm()), **summary,
+                                    "rel_norm": float(current.norm()) / hidden,
+                                    "best_so_far": new_best(summary["eval_loss"], best),
                                     "cos_previous": cosine(current, previous), "cos_caa": cosine(current, caa)}])
+            best = summary["eval_loss"] if best is None else min(best, summary["eval_loss"])
             previous = current
             save_tensor_atomic(run_dir / STATE_FILE, {"vector": current, "optimizer": optimizer.state_dict(),
                                                       "scheduler": scheduler.state_dict(), "epoch": epoch, "step": step})
     tracker.finish()
     return complete(run_dir, exp)
+
+
+def new_best(loss: float, best: float | None) -> int:
+    """1 when ``loss`` is below every earlier epoch's (``best``, None before the first epoch), else 0."""
+    return int(best is None or loss < best)
+
+
+def best_eval_loss(epochs_file: Path) -> float | None:
+    """The lowest eval_loss of the epochs already recorded (a resumed run's), None before the first epoch."""
+    if not epochs_file.exists():
+        return None
+    import pandas as pd
+    losses = pd.read_csv(epochs_file)["eval_loss"]
+    return float(losses.min()) if len(losses) else None
 
 
 def write_jsonl_append(file: Path, rows: list[dict]) -> None:
