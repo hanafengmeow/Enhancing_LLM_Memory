@@ -27,7 +27,7 @@ eval_batch_size: 16                  # pairs per forward pass when checking the 
 epochs: 20                           # appendix A.3 (AI persona and hallucination on Llama-2)
 seed: 11                             # train.py:149
 wandb: null                          # off until mlflow's network check; then this mapping (user, 2026-11-12):
-#  entity: hanameow-yf                # the user's W&B account (Free plan)
+#  entity: hanameow-yf-northeastern-university   # the team under the user's W&B account (mlflow, 2026-11-13)
 #  project: bipo
 #  mode: online                       # or offline, synced later
 #  key_file: ~/.config/elm/wandb_key  # written by the user; read into WANDB_API_KEY, never `wandb login`

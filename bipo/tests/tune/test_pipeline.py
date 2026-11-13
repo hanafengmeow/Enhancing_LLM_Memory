@@ -1,0 +1,125 @@
+"""The tune step end to end on the tiny model: the answers run's rows, a killed run resumed to the same rows, shards merged
+to the unsharded run's answers, the summary run, and the refusals."""
+
+import pytest
+import yaml
+
+torch = pytest.importorskip("torch")
+
+from shared_core.common.config import ConfigError  # noqa: E402
+from shared_core.common.files import read_jsonl  # noqa: E402
+from shared_core.common.runs import UpstreamError, read_run_card  # noqa: E402
+
+import bipo.tune.pipeline as pipeline  # noqa: E402
+from bipo.train.pipeline import run_train  # noqa: E402
+from bipo.tune.pipeline import merge_tune, run_tune, summarize_tune  # noqa: E402
+from bipo.tune.results import ANSWERS_FILE, load_answers, load_summary  # noqa: E402
+
+TRAIN = {"description": "d", "step": "train", "model": "qwen3-32b", "tag": "t", "pairs": "pairs_build.jsonl",
+         "eval_pairs": "pairs_tune.jsonl", "caa_vector": None, "groups": ["known"], "eval_groups": ["known"],
+         "version": "rewritten", "layer": 1, "positions": "all", "beta": 0.1, "learning_rate": 0.05, "weight_decay": 0.05,
+         "adam_betas": [0.9, 0.999], "adam_epsilon": 1.0e-8, "warmup_steps": 1, "max_grad_norm": 1.0, "batch_size": 2,
+         "eval_batch_size": 4, "epochs": 2, "seed": 11, "wandb": None}
+TUNE = {"description": "d", "step": "tune", "model": "qwen3-32b", "tag": "u", "train_run": None,
+        "papers": "pairs_tune_all.jsonl", "groups": None, "epochs": ["best", 2], "reference_epoch": 2,
+        "multipliers": [1, 4], "n_random": 2, "batch_size": 1, "max_new_tokens": 4}
+
+
+@pytest.fixture
+def exp_file(tmp_path, data_root, tokenizer, tiny_model):
+    f = tmp_path / "train_t.yaml"
+    f.write_text(yaml.safe_dump(TRAIN), encoding="utf-8")
+    train = run_train(f, model=tiny_model, tokenizer=tokenizer)
+
+    def write(**change):
+        g = tmp_path / f"tune_{change.get('tag', 'u')}.yaml"
+        g.write_text(yaml.safe_dump({**TUNE, "train_run": f"train/{train.name}", **change}), encoding="utf-8")
+        return g
+    return write
+
+
+def texts(rows):
+    return {(r["setting"], r["paper_id"]): (r["text"], r["m"], r["h"]) for r in rows}
+
+
+def test_the_answers_run_holds_every_setting_and_paper(exp_file, tokenizer, tiny_model):
+    d = run_tune(exp_file(), model=tiny_model, tokenizer=tokenizer)
+    card = read_run_card(d)
+    n_settings = 1 + len(card["settings"]["epochs"]) * 2 + 2 * 2
+    rows = load_answers(f"tune/{d.name}")
+    assert card["status"] == "complete" and len(rows) == n_settings * 5 == card["written"]["tune"]
+    assert card["upstream_runs"] == [card["settings"]["train_run"]] and card["settings"]["reference_norm"] > 0
+    assert {r["setting"] for r in rows} >= {"baseline", "bipo-ep2-m1", "bipo-ep2-m4", "random-s1-m1", "random-s2-m4"}
+    assert [r["paper_id"] for r in rows[:5]] == ["p20", "p21", "p22", "p30", "p31"]       # baseline first, file order
+    assert run_tune(exp_file(), model=tiny_model, tokenizer=tokenizer) == d                # complete: nothing to do
+
+
+def test_a_killed_run_resumes_to_the_same_rows(exp_file, tokenizer, tiny_model, monkeypatch):
+    whole = run_tune(exp_file(tag="w"), model=tiny_model, tokenizer=tokenizer)
+    real, calls = pipeline.answer_rows, {"n": 0}
+
+    def stop(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 8:
+            raise RuntimeError("killed")
+        return real(*a, **k)
+    monkeypatch.setattr(pipeline, "answer_rows", stop)
+    with pytest.raises(RuntimeError):
+        run_tune(exp_file(tag="k"), model=tiny_model, tokenizer=tokenizer)
+    monkeypatch.setattr(pipeline, "answer_rows", real)
+    part = next((pipeline.path("data") / "runs" / "tune").glob("*_k"))
+    with open(part / ANSWERS_FILE, "a", encoding="utf-8") as f:
+        f.write('{"setting": "bipo')                                              # a torn last line
+    done = run_tune(exp_file(tag="k"), model=tiny_model, tokenizer=tokenizer)
+    assert read_jsonl(done / ANSWERS_FILE) == read_jsonl(whole / ANSWERS_FILE)
+
+
+def test_shards_merge_to_the_unsharded_answers_and_the_summary_reads_them(exp_file, tokenizer, tiny_model):
+    whole = run_tune(exp_file(tag="w"), model=tiny_model, tokenizer=tokenizer)
+    for k in (1, 2):
+        s = run_tune(exp_file(tag="s"), shard=(k, 2), model=tiny_model, tokenizer=tokenizer)
+        assert s.name.endswith(f"_s.shard{k}of2")
+        with pytest.raises(UpstreamError):
+            summarize_tune(f"tune/{s.name}")                                       # a shard is merged first
+    merged = merge_tune(exp_file(tag="s"), 2)
+    rows = load_answers(f"tune/{merged.name}")
+    assert texts(rows) == texts(load_answers(f"tune/{whole.name}"))                 # batch 1: the same answers
+    assert [r["paper_id"] for r in rows[:2]] == ["p20", "p20"]                     # merged paper by paper, file order
+    out = summarize_tune(f"tune/{merged.name}")
+    assert out.name == merged.name + "-summary"
+    summary = load_summary(f"tune/{out.name}")
+    n_pushed = len({r["setting"] for r in rows}) - 1
+    assert len(summary) == n_pushed * 3 and set(summary["group"]) == {"all", "known", "unknown"}
+    assert summarize_tune(f"tune/{merged.name}") == out                             # complete: nothing to do
+
+
+def test_a_merge_of_one_shard_is_refused_and_leaves_no_folder(exp_file):
+    from shared_core.common.runs import RunConfigError
+    with pytest.raises(RunConfigError, match="at least 2"):
+        merge_tune(exp_file(tag="m"), 1)
+    assert not list((pipeline.path("data") / "runs" / "tune").glob("*_m"))
+
+
+@pytest.mark.parametrize("change, match", [({"epochs": [3]}, "epoch"), ({"reference_epoch": 5}, "epoch"),
+                                           ({"multipliers": [0]}, "multipliers"), ({"step": "train"}, "step"),
+                                           ({"groups": ["knwon"]}, "group")])
+def test_bad_settings_are_refused(exp_file, tokenizer, tiny_model, change, match):
+    from shared_core.common.runs import RunConfigError
+    with pytest.raises((ConfigError, RunConfigError), match=match):
+        run_tune(exp_file(**change), model=tiny_model, tokenizer=tokenizer)
+
+
+def test_the_experiment_file_loads_and_the_scripts_run(exp_file, tokenizer, tiny_model):
+    import importlib.util
+    from pathlib import Path
+    exp = pipeline.load_experiment("tune_rewritten_L24.yaml")
+    assert exp["multipliers"] == [0.5, 1, 2] and exp["epochs"] == ["best", 10, 20] and exp["groups"] is None
+    mods = {}
+    for name in ("run", "summarize"):
+        spec = importlib.util.spec_from_file_location(name, Path(pipeline.FOLDER) / "scripts" / "tune" / f"{name}.py")
+        mods[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mods[name])
+    mods["run"].main(["--exp", str(exp_file(tag="c")), "--limit", "2"], model=tiny_model, tokenizer=tokenizer)
+    d = next((pipeline.path("data") / "runs" / "tune").glob("*_c-smoke2"))
+    mods["summarize"].main(["--run", f"tune/{d.name}"])
+    assert (d.parent / (d.name + "-summary") / "summary.csv").exists()

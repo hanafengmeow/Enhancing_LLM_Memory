@@ -1,0 +1,9 @@
+# BiPO training, version verbatim at layer 24 (queued after the layer-24 rewritten chain: user, 2026-11-12):
+# bipo/config/experiments/train_verbatim.yaml -> bipo/data/runs/train/<date>_qwen3-32b_verbatim-L24/. As train_rewritten_L24.job.
+#   scripts/cluster/submit.sh --job bipo/jobs/train_verbatim_L24.job --dry-run
+JOB_SCRIPT=bipo/scripts/train/run.py
+JOB_ARGS=(--exp train_verbatim.yaml --layer 24)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=3
+JOB_NAME=bipo-train-verbatim-L24

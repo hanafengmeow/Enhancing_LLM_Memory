@@ -1,0 +1,13 @@
+# BiPO, the first chain's tune answers (after train_rewritten_L24.job is complete and
+# bipo/config/experiments/tune_rewritten_L24.yaml names its run): 22 settings x 1,833 tune papers = 40,326 answers,
+# as 2 shards at once, each resumable by batch, then the CPU merge. Time (estimate from CAA's 0.24 s an answer on an
+# A100 at batch 64 and gen-select's 0.09-0.10 s on an H200 at batch 128): 1-3 H200 hours in all.
+# Afterwards the CPU summary: bipo/scripts/tune/summarize.py --run tune/<the merged run>.
+#   scripts/cluster/submit.sh --job bipo/jobs/tune_rewritten_L24.job --dry-run
+JOB_SCRIPT=bipo/scripts/tune/run.py
+JOB_ARGS=(--exp tune_rewritten_L24.yaml)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=2
+JOB_SHARDS=2
+JOB_NAME=bipo-tune-rewritten-L24

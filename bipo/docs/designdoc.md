@@ -36,17 +36,33 @@ beta 0.1: the margin is 1.0 + 0.3 = 1.3 and the loss -log sigmoid(1.3) = 0.2410;
 | Every step | the loss, both log p with and without the push, rewards, margin, agree (d * margin > 0), the KL with against without the push over the answers' tokens, the vector's and the gradient's length, the relative push in the two units | user 2026-11-12; KL and the relative push are recorded only, never part of the loss |
 | Best epoch | lowest eval loss, recorded as a pointer; the epoch actually used is chosen by M in the tune step | user 2026-11-12 |
 | M, H, HR2 | not during training (it generates nothing); in the tune step with its controls | user 2026-11-12 |
-| W&B | the step and epoch rows live, the csv the record; the user's account (entity hanameow-yf, a setting); key read into WANDB_API_KEY (never `wandb login`), files under ~/elm_logs/wandb, fixed run id with resume "allow"; nothing else uploaded but the logged numbers and the training hyperparameters (never paths, file names, hashes or the key file's place): code, git state, system metrics, console output, package list and machine metadata all off (settings) | user 2026-11-12; mlflow's reading of the W&B docs and of wandb 0.31.0's source |
+| W&B | the step and epoch rows live, the csv the record; the team under the user's account (entity hanameow-yf-northeastern-university, a setting); key read into WANDB_API_KEY (never `wandb login`), files under ~/elm_logs/wandb, fixed run id with resume "allow"; nothing else uploaded but the logged numbers and the training hyperparameters (never paths, file names, hashes or the key file's place): code, git state, system metrics, console output, package list and machine metadata all off (settings) | user 2026-11-12; mlflow's reading of the W&B docs and of wandb 0.31.0's source |
 
 Checked against the authors' code (scratchpad, 2026-11-12): their get_batch_logps and dpo_loss, copied verbatim and run
 next to loss.py on the same random tensors: log p identical, the loss within 1.2e-7 for d = +1 and -1.
 
+## Step: tune (coded 2026-11-13)
+
+| Choice | Value | Source |
+|---|---|---|
+| Papers | every tune paper of split v3 (known 566, notsure 99, recalled 54, unknown 1,114), from a copy of CAA-2's pairs run on the tune part | user 2026-11-12 ("全部") |
+| Settings | the unpushed baseline; the vector of epochs best (lowest eval loss), 10 and 20; strengths 0.5, 1, 2; 4 random directions per strength (seeds 1-4, shared_core.stats.directions: CAA's controls) | user 2026-11-12 (option A for the epochs: more are added after training if cos_previous shows the vector still moving) |
+| Length of a push | strength x the epoch-20 vector's length, the same for every setting of a strength, so the epochs differ in direction only and share one set of controls | proposed with the settings (one control set per strength, not per epoch) |
+| Position | every position of the layer, as trained | user 2026-11-12 |
+| Answers | greedy, at most 96 tokens, batch 128, scored by the metric panel; the baseline in the same job with the same batches | as CAA's tune (experiment_design.md step 5) |
+| No CAA setting beside it | not run | user 2026-11-13 ("暂时不做") |
+| Cut, resumed, sharded | resumable by batch and mergeable from shards with shared_core.common.answer_runs (gen_select's code, moved to core for this) | user 2026-11-12 |
+| Summary | a CPU run of its own: effects on M (and strict M, H, HR2, Info, names written) against the baseline per group, intervals and test over author blocks with CAA's settings, rescued and lost papers by match level, the controls that reach a vector's effect | experiment_design.md step 5 "Measure"; shared_core.stats |
+| Not coded | the label-shuffled BiPO control (one more training), added if this run shows a gain | user 2026-11-12 ("好") |
+
 ## Open
 - The layers of the first GPU job; which epochs the tune step compares (proposed: the best by eval loss, 10 and 20).
-- The tune step (generation with the vector, its controls) and the test step: not coded yet.
+- The test step: not coded yet.
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: the tune step coded (settings, answers, pipeline with shards and resume, summary); the training inputs
+  copied (CAA-2's final build pairs, CAA's mean vectors).
 - 2026-11-13: the relative push recorded in two units (user: "好"): rel_norm against the median hidden-state length at
   the last question token and the answer tokens (CAA's typical-norm positions) and rel_norm_all against the median over
   every position the vector is added to; the first version divided by a mean over every token and called it CAA's unit.

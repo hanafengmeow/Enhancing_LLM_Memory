@@ -69,7 +69,8 @@ def _pair_row(i: int, group: str = "known", part: str = "build", **change) -> di
     """One row of a CAA-2 pairs file with the columns bipo reads (pairs.COLUMNS)."""
     x = ("<|im_start|>system\nYou are a knowledgeable assistant.<|im_end|>\n<|im_start|>user\nWho are the authors of "
          f"paper {i}?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n")
-    return {"paper_id": f"p{i}", "part": part, "group": group, "x_text": x,
+    return {"paper_id": f"p{i}", "part": part, "group": group, "x_text": x, "authors": ["Ann Lee", "Bo Park"],
+            "block_id": i, "citation_bin": "0-2",
             "y_plus": f"Ann Lee{i}; B. Park", "y_minus": f"Carl Diaz{i}; Dora Evans",
             "y_plus_rewritten": f"A. Lee{i}; B. Park", "y_minus_rewritten": f"C. Diaz{i}; D. Evans", **change}
 
@@ -93,13 +94,16 @@ def write_pairs():
 
 @pytest.fixture
 def data_root(tmp_path_factory):
-    """A throwaway bipo/ with data/inputs/pairs_build.jsonl (6 known + 1 notsure pairs) and pairs_tune.jsonl (3 known)."""
+    """A throwaway bipo/ with data/inputs/pairs_build.jsonl (6 known + 1 notsure pairs) and pairs_tune.jsonl (3 known) and
+    pairs_tune_all.jsonl (the 3 known and 2 unknown: the tune step's papers)."""
     with tempfile.TemporaryDirectory(dir=FOLDER / "tests", prefix=".tmp_data_") as d:
         root = Path(d).resolve() / EXPERIMENT
         inputs = root / "data" / "inputs"
         inputs.mkdir(parents=True)
         _write_pairs(inputs / "pairs_build.jsonl", [_pair_row(i) for i in range(6)] + [_pair_row(9, group="notsure")])
         _write_pairs(inputs / "pairs_tune.jsonl", [_pair_row(i, part="tune") for i in range(20, 23)])
+        _write_pairs(inputs / "pairs_tune_all.jsonl", [_pair_row(i, part="tune") for i in range(20, 23)]
+                     + [_pair_row(i, part="tune", group="unknown") for i in range(30, 32)])
         yield root
 
 

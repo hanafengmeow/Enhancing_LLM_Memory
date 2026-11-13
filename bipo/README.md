@@ -14,11 +14,13 @@ only, never `src/elm` (structure.md section 6).
 |---|---|
 | `docs/designdoc.md` | the design, step by step, and its change log |
 | `src/bipo/train/` | the train step: the loss, the trainable vector, the batches, the pairs, the records |
-| `scripts/train/run.py` | the command of the train step |
-| `config/experiments/` | `train_rewritten.yaml`, `train_verbatim.yaml`: one per version of the pairs |
+| `src/bipo/tune/` | the tune step: answers with the vector pushed in, the baseline and random directions, the summary |
+| `scripts/train/run.py`, `scripts/tune/run.py`, `scripts/tune/summarize.py` | the commands |
+| `jobs/` | the job specs the cluster launcher reads |
+| `config/experiments/` | `train_rewritten.yaml`, `train_verbatim.yaml` (one per version of the pairs), `tune_rewritten_L24.yaml` |
 | `tests/train/` | the tests (tiny random model, no GPU), mirroring `src/` |
 | `data/inputs/` | the copied inputs and `manifest.csv` (source, sha256): CAA-2's pairs files and CAA's mean vectors |
-| `data/runs/train/` | the results, one folder per version and layer (written by code only) |
+| `data/runs/train/`, `data/runs/tune/` | the results, one folder per run (written by code only) |
 
 ## How to run
 

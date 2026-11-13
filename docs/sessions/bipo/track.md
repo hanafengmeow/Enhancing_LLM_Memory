@@ -13,13 +13,15 @@
   get_batch_logps and dpo_loss give the same numbers (scratchpad faithful.py).
 
 ## Now
-- Train step: reviewed twice (357dcd1..1db33a6 cleared after 0448df4; bf7b5c0's fixes in 8ee7595, with code-review).
-- bipo/data/inputs/ (user, 2026-11-13: "先进 git 之后 hf"): pairs_build_v3.jsonl (CAA-2's final build pairs run
-  pairs/2026-11-13_qwen3-32b_build-v3c, 3,446 rows: 2,829 rewritten and 2,840 verbatim known pairs) and
-  caa_vectors_mean_full2_knr.pt, with manifest.csv. In git now; the Hugging Face copy follows (core/scripts/backup.py
-  --experiment bipo) once Hugging Face answers again.
-- Tune step: settings, answers and summary written with tests (scratchpad, not committed); its pipeline (shards, resume,
-  merge) waits for core-builder's move of gen_select's batches/shards helpers into core.
+- Train step: code-done (code-review cleared 357dcd1..1db33a6 with 0448df4, bf7b5c0 with 8ee7595).
+- Tune step (2026-11-13): src/bipo/tune/ (settings, answers, pipeline with shards, resume and merge on
+  shared_core.common.answer_runs, summary), scripts/tune/run.py and summarize.py, tune_rewritten_L24.yaml, tests; its
+  commit range is with code-review.
+- bipo/data/inputs/ (in git; user: "先进 git 之后 hf"): pairs_build_v3.jsonl = CAA-2's final build pairs
+  (pairs/2026-11-13_qwen3-32b_build-v3d, 3,446 rows), pairs_tune_v3.jsonl = its tune pairs
+  (pairs/2026-11-13_qwen3-32b_tune-v3, 1,833 rows; a v3b with 2 corrected rows may follow), caa_vectors_mean_full2_knr.pt,
+  manifest.csv. The Hugging Face copy waits for Hugging Face to answer from the laptop (blocked by the network there).
+- bipo/jobs/: train_rewritten_L24 (first), tune_rewritten_L24, and the three trainings queued after.
 
 ## Decided by the user for the first GPU job (2026-11-12/13)
 - Layer 24, the rewritten version, the whole chain (train on build, then tune) at the highest priority; the other
@@ -28,7 +30,7 @@
   vector still changes (cos_previous); 4 random directions per strength; all 1,833 tune papers; no CAA setting beside.
 
 ## Waits for others
-- caa-next: the tune-part pairs run (all 1,833 tune papers), then its copy as bipo/data/inputs/pairs_tune_v3.jsonl.
-- core-builder: batches/shards in core.
-- mlflow: wandb in the cluster environment, the network check (W&B stays off in the configs until then).
-- gpu-jobs: submission after the user's yes.
+- The user's answer on the 2 tune rows (coordinator); then the final tune pairs replace the copy.
+- mlflow: wandb installed in the cluster environment (the lock has it since 3553cf8); then `wandb:` in the train configs
+  is switched on (entity hanameow-yf-northeastern-university, online through the cluster's proxy).
+- gpu-jobs: submission after the user's yes. After the training: its run id into tune_rewritten_L24.yaml's train_run.

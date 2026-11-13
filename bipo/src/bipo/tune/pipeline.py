@@ -1,0 +1,220 @@
+"""The tune step of BiPO (bipo/docs/designdoc.md): answers to the open question on the tune papers under every setting
+of settings.plan (the unpushed baseline, a train run's vectors of the compared epochs at each strength, the random
+controls of each strength), then a CPU summary.
+
+Three commands (scripts/tune/):
+- ``run_tune``: the answers run, written one batch at a time and resumable by batch
+  (shared_core.common.answer_runs.batches: a batch is one setting on a fixed group of papers; a batch a killed task left
+  half-written is removed and answered again; greedy decoding, so a resumed run writes the rows an uninterrupted one
+  would). With ``--shard K/N`` it answers papers K, K+N, ... into ``<tag>.shard<K>of<N>/`` (shared_core.common.shards);
+  every setting of a shard, the baseline among them, is answered in that shard's job with the same batches of papers.
+- ``merge_tune``: the shards merged into the run later commands read (answer_runs.shard_merge), CPU.
+- ``summarize_tune``: the summary run ``<answers run>-summary`` (summary.summarize), CPU.
+
+The papers are read from a copy of CAA-2's pairs file on the tune part (its question text, true authors, group and
+author block); the vectors from the train run through train.results.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+import yaml
+from shared_core.common.answer_runs.batches import append_batches, count_rows, plan_batches
+from shared_core.common.answer_runs.shard_merge import check_shard_count, merge_shards
+from shared_core.common.config import ConfigError, check_keys, model_spec, path
+from shared_core.common.files import read_jsonl, sha256_file, write_text_atomic
+from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, default_tag, experiment_entry,
+                                     file_entry, finished_with_settings, new_run_dir, read_run_card, run_ref,
+                                     write_run_card)
+from shared_core.common.shards import SHARD_FIELD, shard_card, shard_tag, take_shard
+from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
+
+from ..train import results as train_results
+from .answers import PAPER_COLUMNS, POSITION, answer_rows
+from .results import (ANSWER_COLUMNS, ANSWERS_FILE, KIND_ANSWERS, KIND_SUMMARY, STEP, SUMMARY_FILE, SUMMARY_SUFFIX,
+                      complete_run_dir, load_answers, run_readme)
+from .settings import Setting, plan, push, resolve_epochs
+from .summary import summarize
+
+FOLDER = Path(__file__).resolve().parents[3]                 # bipo/
+EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
+KEYS = ("description", "step", "model", "tag", "train_run", "papers", "groups", "epochs", "reference_epoch",
+        "multipliers", "n_random", "batch_size", "max_new_tokens")
+PAPER_FIELDS = ("x_text", "authors", *PAPER_COLUMNS)           # what a paper's row of the pairs file must hold
+
+
+def experiment_file(name: str | Path) -> Path:
+    p = Path(name)
+    if p.is_file():
+        return p.resolve()
+    if (EXPERIMENTS_DIR / p.name).is_file():
+        return EXPERIMENTS_DIR / p.name
+    raise ConfigError(f"no experiment file {name} (nor {EXPERIMENTS_DIR / p.name})")
+
+
+def load_experiment(name: str | Path) -> dict:
+    """Every key of KEYS present and none other (no default in code), each checked; returns them with ``file``."""
+    file = experiment_file(name)
+    exp = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+    check_keys(exp, KEYS, file.name)
+    missing = [k for k in KEYS if k not in exp]
+    if missing:
+        raise ConfigError(f"{file.name}: missing keys {missing} (every key is required)")
+    if exp["step"] != STEP:
+        raise ConfigError(f"{file.name}: step is {exp['step']!r}, this is the {STEP!r} step")
+    if exp["groups"] is not None and not (isinstance(exp["groups"], list) and exp["groups"]):
+        raise ConfigError(f"{file.name}: groups must be null (every group) or a non-empty list")
+    for k in ("epochs", "multipliers"):
+        if not (isinstance(exp[k], list) and exp[k]):
+            raise ConfigError(f"{file.name}: {k} must be a non-empty list")
+    if not all(isinstance(m, (int, float)) and not isinstance(m, bool) and m > 0 for m in exp["multipliers"]):
+        raise ConfigError(f"{file.name}: multipliers must be numbers above 0")
+    for k in ("reference_epoch", "n_random", "batch_size", "max_new_tokens"):
+        if not isinstance(exp[k], int) or isinstance(exp[k], bool) or exp[k] < 1:
+            raise ConfigError(f"{file.name}: {k} must be a whole number, at least 1")
+    model_spec(exp["model"])
+    return {**exp, "file": file}
+
+
+def load_papers(file: Path, groups: list[str] | None) -> list[dict]:
+    """The tune papers of the asked groups (null: all), in file order; a row without a field of PAPER_FIELDS, a paper
+    twice, a group the file lacks and an empty selection are refused."""
+    rows, seen = read_jsonl(file), set()
+    for r in rows:
+        missing = [c for c in PAPER_FIELDS if c not in r]
+        if missing:
+            raise RunConfigError(f"{file}: the row of paper {r.get('paper_id')!r} lacks {missing}")
+        if r["paper_id"] in seen:
+            raise RunConfigError(f"{file}: paper {r['paper_id']} has two rows")
+        seen.add(r["paper_id"])
+    unknown = sorted(set(groups or []) - {r["group"] for r in rows})
+    if unknown:
+        raise RunConfigError(f"{file} has no group {unknown}; it has {sorted({r['group'] for r in rows})}")
+    out = [r for r in rows if groups is None or r["group"] in groups]
+    if not out:
+        raise RunConfigError(f"{file}: no paper of groups {groups}")
+    return out
+
+
+def train_vectors(exp: dict) -> tuple[dict, list[int], dict, float]:
+    """``(the train run's card, the epochs compared, {epoch: vector}, the reference length)`` of the experiment's train
+    run (complete, the same model; its vectors read through train.results)."""
+    card = read_run_card(train_results.complete_run_dir(exp["train_run"]))
+    ts = card["settings"]
+    if ts["model"] != exp["model"]:
+        raise RunConfigError(f"{exp['train_run']} was trained on {ts['model']}, this run asks {exp['model']}")
+    try:
+        epochs = resolve_epochs(exp["epochs"], card["best_epoch"], ts["epochs"])
+        resolve_epochs([exp["reference_epoch"]], card["best_epoch"], ts["epochs"])
+    except ValueError as e:
+        raise ConfigError(str(e)) from None
+    vectors = {e: train_results.load_vector(exp["train_run"], e)["vector"] for e in epochs}
+    reference = float(train_results.load_vector(exp["train_run"], exp["reference_epoch"])["vector"].float().norm())
+    return card, epochs, vectors, reference
+
+
+def run_settings(exp: dict, papers_file: Path, n_papers: int, limit, card: dict, epochs: list[int],
+                 reference: float) -> dict:
+    """The settings an answers run records (all but its shard and the model identity)."""
+    return {"kind": KIND_ANSWERS, "model": exp["model"], "train_run": exp["train_run"],
+            "layer": card["settings"]["layer"], "version": card["settings"]["version"], "position": POSITION,
+            "epochs": epochs, "best_epoch": card["best_epoch"], "reference_epoch": exp["reference_epoch"],
+            "reference_norm": reference, "multipliers": list(exp["multipliers"]), "n_random": exp["n_random"],
+            "batch_size": exp["batch_size"], "max_new_tokens": exp["max_new_tokens"], "groups": exp["groups"],
+            "papers_file": file_entry(papers_file)["file"], "papers_sha256": sha256_file(papers_file), "limit": limit,
+            "n_papers": n_papers}
+
+
+def prepare(exp_name, limit, tag):
+    """The pieces every command of an experiment needs: the experiment, the papers file and papers, the run tag, the
+    train run's card, epochs, vectors and reference length."""
+    exp = load_experiment(exp_name)
+    papers_file = path("data") / "inputs" / exp["papers"]
+    papers = load_papers(papers_file, exp["groups"])
+    if limit is not None:
+        default_tag(limit)
+        papers = papers[:limit]
+    run_tag = (tag or exp["tag"]) + ("" if limit is None else f"-{default_tag(limit)}")
+    return exp, papers_file, papers, run_tag, *train_vectors(exp)
+
+
+def run_tune(exp_name: str | Path, shard: tuple[int, int] | None = None, limit: int | None = None,
+             tag: str | None = None, accept_code_change: str | None = None, model=None, tokenizer=None) -> Path:
+    """The answers run of an experiment file, or one shard of it (module docstring); the same command on a complete
+    run does nothing, on a stopped one it answers the batches still missing. Returns the run folder."""
+    exp, papers_file, all_papers, run_tag, card, epochs, vectors, reference = prepare(exp_name, limit, tag)
+    papers = take_shard(all_papers, shard)
+    settings_list = plan(epochs, exp["multipliers"], exp["n_random"])
+    run_dir = new_run_dir(STEP, exp["model"], shard_tag(run_tag, shard))
+    settings = {**run_settings(exp, papers_file, len(papers), limit, card, epochs, reference),
+                SHARD_FIELD: shard_card(shard)}
+    if finished_with_settings(run_dir, settings, ignore=IDENTITY_KEYS):
+        print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
+        return run_dir
+    check_settings(run_dir, settings, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)
+    if model is None:
+        model, tokenizer = load_model(model_spec(exp["model"])["hf_id"])
+    identity = model_identity(model, tokenizer)
+    stored = (read_run_card(run_dir) or {}).get("settings") or {}
+    changed = [k for k in IDENTITY_KEYS if k in stored and stored[k] != identity[k]]
+    if changed:
+        raise ConfigError(f"{run_ref(run_dir)} was begun with other {changed}: use a new --tag")
+    expected = {STEP: len(settings_list) * len(papers)}
+    write_run_card(run_dir, status=STARTED, settings={**settings, **identity}, **experiment_entry(exp["file"]),
+                   inputs=[file_entry(papers_file)], expected=expected, upstream_runs=[exp["train_run"]])
+    layer, n_layers = card["settings"]["layer"], len(model.model.layers)
+    by_id = {s.id: s for s in settings_list}
+    batches = [b for s in settings_list for b in plan_batches([(s.id, p) for p in papers], exp["batch_size"])]
+
+    def answer(index: int, batch: list) -> list[dict]:
+        setting = by_id[batch[0][0]]
+        rows = answer_rows(model, tokenizer, setting.id, [p for _, p in batch], push(setting, vectors, reference, layer, n_layers),
+                           layer, exp["batch_size"], exp["max_new_tokens"])
+        return [{**r, "batch_index": index} for r in rows]
+
+    out = run_dir / ANSWERS_FILE
+    append_batches(out, batches, key_of=lambda it: (it[0], it[1]["paper_id"]), answer=answer, label=STEP,
+                   columns=ANSWER_COLUMNS, row_key=lambda r: (r["setting"], r["paper_id"]))
+    written = {STEP: count_rows(out)}
+    if written != expected:
+        raise RuntimeError(f"{run_ref(run_dir)}: {written} rows written, {expected} expected; not complete")
+    done = write_run_card(run_dir, written=written)
+    write_text_atomic(run_dir / "README.md", run_readme({**done, "status": COMPLETE}))
+    write_run_card(run_dir, status=COMPLETE)
+    print(f"[{STEP}] {run_ref(run_dir)} complete: {written}")
+    return run_dir
+
+
+def merge_tune(exp_name: str | Path, n: int, limit: int | None = None, tag: str | None = None) -> Path:
+    """The ``n`` shards of an experiment's answers run merged into ``<date>_<model>_<tag>/`` (CPU)."""
+    check_shard_count(n)                                       # before the folder is made: a refusal leaves none
+    exp, papers_file, papers, run_tag, card, epochs, _, reference = prepare(exp_name, limit, tag)
+    settings = run_settings(exp, papers_file, len(papers), limit, card, epochs, reference)
+    n_settings = len(plan(epochs, exp["multipliers"], exp["n_random"]))
+    return merge_shards(STEP, new_run_dir(STEP, exp["model"], run_tag), settings, papers, papers_file, exp["file"], n,
+                        n_settings, ANSWERS_FILE, False, run_readme)
+
+
+def summarize_tune(answers_run: str) -> Path:
+    """The summary run of a whole, complete answers run: ``<its folder>-summary/summary.csv`` (CPU)."""
+    answers = load_answers(answers_run)
+    source = complete_run_dir(answers_run)
+    s = read_run_card(source)["settings"]
+    date, _, rest = source.name.partition("_")
+    run_dir = new_run_dir(STEP, s["model"], rest.split("_", 1)[1] + SUMMARY_SUFFIX, date=date)
+    settings = {"kind": KIND_SUMMARY, "model": s["model"], "answers_run": run_ref(source),
+                "answers_sha256": sha256_file(source / ANSWERS_FILE)}
+    if finished_with_settings(run_dir, settings):
+        print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
+        return run_dir
+    check_settings(run_dir, settings)
+    write_run_card(run_dir, status=STARTED, settings=settings, inputs=[], upstream_runs=[run_ref(source)])
+    plan_list: list[Setting] = plan(s["epochs"], s["multipliers"], s["n_random"])
+    summarize(pd.DataFrame(answers), plan_list).to_csv(run_dir / SUMMARY_FILE, index=False)
+    card = write_run_card(run_dir, written={"settings": len(plan_list) - 1})
+    write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
+    write_run_card(run_dir, status=COMPLETE)
+    print(f"[{STEP}] {run_ref(run_dir)} complete")
+    return run_dir
