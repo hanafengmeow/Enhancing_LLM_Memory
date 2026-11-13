@@ -60,6 +60,7 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-13 | post-name-state-by-citation-band | [internals.md](internals.md) | probe on the state at a written name's last token, true vs made-up, known papers: within paper 0.653 (<=32 citations, 337 papers), 0.672 (33-256), 0.722 (>=257); within one answer in the <=32 band 0.653 against 0.687 for the sampled-answer count and 0.645 for the name's token log p |
 | 2026-11-13 | reverse-and-forward-title-specific-known-tune | [selection.md](selection.md) | 560 known tune pairs, true list minus the model's greedy answer, own title minus 3 control titles: reverse +1.97 nats [+1.13, +2.78], above 0 for 54.1% of papers; forward -1.92 [-3.68, -0.18], 44.6%; in the bins up to 17-32 reverse 26.7-59.0% and forward 16.1-36.4% of papers above 0, from 257 citations on reverse 58.9-74.1% (4097+: 25.0% of 8) |
 | 2026-11-13 | bipo-tune-known-m-hr2 | [interventions.md](interventions.md) | BiPO epoch-20 vectors at strength 1 on 566 known tune papers: M per 100 papers +3.9 (rewritten L24), +3.4 (rewritten L52), +6.4 (verbatim L24), +3.0 (verbatim L52), HR2 0.984-0.986 -> 0.955-0.972; 4 random directions +0.2 to +4.8; all 1,833 papers +0.0 to +1.3; recalled papers lose names |
 | 2026-11-13 | bipo-tune-strength-epoch | [interventions.md](interventions.md) | BiPO on known tune papers by strength (0.5 / 1 / 2: +1.2 / +3.9 / +2.5 rewritten L24) and by epoch at strength 1 (+2.7 to +3.9 rewritten L24, +4.1 to +6.4 verbatim L24) |
