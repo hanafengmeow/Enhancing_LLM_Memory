@@ -143,8 +143,9 @@ def test_a_complete_experiment_run_nobody_committed_is_refused_and_one_being_wri
 
 
 def test_an_experiment_folder_the_pull_removed_is_refused_before_anything_is_submitted(cluster):
-    """The registry is read again after the pull: a laptop that removed the folder and its experiments.txt line makes
-    the submission stop there (exit 2, no sbatch), not queue a GPU job that would stop in job.sh."""
+    """submit.sh starts again from the pulled commit (and reads the registry again after any pull): a laptop that
+    removed the folder and its experiments.txt line makes the submission stop there (exit 2, no sbatch), not queue a
+    GPU job that would stop in job.sh."""
     laptop = cluster.root / "laptop"
     cluster.push_from_laptop("docs/notes.md", "1\n", pull=False)              # makes the laptop clone
     registry = (laptop / "experiments.txt").read_text(encoding="utf-8")
@@ -154,5 +155,21 @@ def test_an_experiment_folder_the_pull_removed_is_refused_before_anything_is_sub
     subprocess.run(["git", "-C", str(laptop), "commit", "-qam", f"{EXP} removed"], check=True)
     subprocess.run(["git", "-C", str(laptop), "push", "-q", "origin", "main"], check=True)
     p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", "--no-backup", EXP_STAGE, "complete", "0")
-    assert p.returncode == 2 and f"{EXP} is not an experiment folder of experiments.txt" in p.stderr, p.stdout + p.stderr
+    # submit.sh starts again from the pulled commit, whose first check finds the script gone with its folder
+    assert p.returncode == 2 and "starting again from" in p.stdout, p.stdout + p.stderr
+    assert f"no such script in the project: {EXP_STAGE}" in p.stderr, p.stdout + p.stderr
     assert job_calls(cluster) == []
+
+
+def test_after_a_pull_the_job_spec_is_read_from_the_pulled_commit(cluster):
+    """2026-11-13: a spec changed on GitHub was read before the pull, so the job got the new code with the old spec's
+    arguments (hq task 29: no --tag, refused on the old run folder). After a pull submit.sh starts again from the
+    pulled commit, so the spec's arguments and the code are of one commit."""
+    path = "config/experiments/e5.job"
+    cluster.push_from_laptop(path, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete old-args)\n")           # the clone has it
+    new = cluster.push_from_laptop(path, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete new-args)\n", pull=False)
+    p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", "--job", path)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "pulled 1 commit(s)" in p.stdout and "starting again from" in p.stdout
+    (call,) = job_calls(cluster)
+    assert "new-args" in call and "old-args" not in call and f"ELM_HEAD={new}" in call

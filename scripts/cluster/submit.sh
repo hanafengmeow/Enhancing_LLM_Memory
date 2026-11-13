@@ -132,6 +132,7 @@ HOURS=""; CHAIN=""; SHARDS=""; PACK=""; CHECKS=""; GPU=""; MEM=""; NAME=""; MAIL
 ONLY=""; MERGE_AFTER=""
 HQ=0; PRIORITY=""; MIN_MINUTES=""; CRASH_LIMIT=""; POOL=""
 PLATFORM=""; SPEC=""
+ORIG_ARGS=("$@")   # every option as given: submit.sh starts again with them after a pull (below)
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours) HOURS="$2"; shift 2 ;;
@@ -364,6 +365,11 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
   if [ "$BEHIND" -gt 0 ]; then
     git -C "$PROJECT" pull -q --ff-only origin main || refuse "git pull --ff-only origin main failed (above): GitHub's $BEHIND new commit(s) could not be brought in."
     echo "submit.sh: pulled $BEHIND commit(s) from GitHub; the clone is at $(git -C "$PROJECT" rev-parse --short HEAD)"
+    # Everything above was read from the old commit: a job spec's arguments, the registry, this script itself. Start
+    # again from the pulled commit with the same options, without a second sync (the clone has GitHub's code now).
+    # 2026-11-13: hq task 29 got the new code with the old spec's arguments (no --tag) and failed on the old run folder.
+    echo "submit.sh: starting again from $(git -C "$PROJECT" rev-parse --short HEAD), so the job spec and this script are the pulled ones"
+    exec bash "$PROJECT/scripts/cluster/submit.sh" --no-sync "${ORIG_ARGS[@]}"
   fi
 fi
 # The registry as the job's commit holds it: a folder the pull removed is refused here, before anything is submitted.
