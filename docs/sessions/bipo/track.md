@@ -13,13 +13,22 @@
   get_batch_logps and dpo_loss give the same numbers (scratchpad faithful.py).
 
 ## Now
-- The train step's commit range goes to the coordinator for code-review.
+- Train step: reviewed twice (357dcd1..1db33a6 cleared after 0448df4; bf7b5c0's fixes in 8ee7595, with code-review).
+- bipo/data/inputs/ (user, 2026-11-13: "先进 git 之后 hf"): pairs_build_v3.jsonl (CAA-2's final build pairs run
+  pairs/2026-11-13_qwen3-32b_build-v3c, 3,446 rows: 2,829 rewritten and 2,840 verbatim known pairs) and
+  caa_vectors_mean_full2_knr.pt, with manifest.csv. In git now; the Hugging Face copy follows (core/scripts/backup.py
+  --experiment bipo) once Hugging Face answers again.
+- Tune step: settings, answers and summary written with tests (scratchpad, not committed); its pipeline (shards, resume,
+  merge) waits for core-builder's move of gen_select's batches/shards helpers into core.
 
-## Waits for the user
-- .gitignore lines for bipo/data/runs/ data files (jsonl, csv, pt), as gen_select's (the user's rule: ask first).
-- The layers of the first GPU job; which epochs the tune step compares.
-- W&B: the cluster's network check and the upload settings (mlflow session, user).
+## Decided by the user for the first GPU job (2026-11-12/13)
+- Layer 24, the rewritten version, the whole chain (train on build, then tune) at the highest priority; the other
+  trainings (layer 24 verbatim, layer 52 both versions) queued after it.
+- Tune: strengths 0.5, 1, 2 x the epoch-20 vector's length; epochs best-by-eval-loss, 10 and 20 first, more if the
+  vector still changes (cos_previous); 4 random directions per strength; all 1,833 tune papers; no CAA setting beside.
 
 ## Waits for others
-- CAA-2's pairs runs on the build part (training) and the tune part (the epoch checks), copied into bipo/data/inputs/
-  with CAA's mean vectors (vectors/caa/2026-10-18_qwen3-32b_full2_knr/vectors_mean.pt) and manifest.csv.
+- caa-next: the tune-part pairs run (all 1,833 tune papers), then its copy as bipo/data/inputs/pairs_tune_v3.jsonl.
+- core-builder: batches/shards in core.
+- mlflow: wandb in the cluster environment, the network check (W&B stays off in the configs until then).
+- gpu-jobs: submission after the user's yes.
