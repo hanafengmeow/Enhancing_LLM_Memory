@@ -69,6 +69,10 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: job specs and tune files for the verbatim version at layers 32 and 40 (the user asked whether the verbatim
+  version should get other layers: its layer-24 vector has the largest tune gain, +6.4 per 100 known papers, and among the
+  rewritten vectors the eval loss is lowest at layers 40 and 32); the tune files name train/2026-11-13_qwen3-32b_verbatim-L<N>
+  and are corrected if the trainings start on another day. Submitted only after the user's yes.
 - 2026-11-13: the test settings decided (user: "可以"): both layer-24 vectors, epoch 20, strength 1 (the test part's table).
 - 2026-11-13 (code-review of 84f032f..62c98b0): the papers file is checked against the split's table (experiment key `split`;
   rows of another part and a test file short of a test paper are refused); the test rule is keyed on the split, not on the
