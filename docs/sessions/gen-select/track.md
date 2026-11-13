@@ -117,6 +117,15 @@
   The group-meeting page (Artifact "Choice Step Options", built from scratch tables by report/build_info.py): steps
   1-5 written with the user (the setup, the two "offer everything" trials, the new menus, the options' quality, the
   run status); the choice results are the next step, on the user's narrative.
+- 2026-11-13, all-papers scope, task 6 of 12 (t13 lists, from Hugging Face): 9,108 papers; HR2 chosen 0.960 (top 20) /
+  0.961 (top 30) vs greedy 0.970 and the top list 0.959; chosen - greedy -0.010 [-0.012, -0.007] / -0.009 [-0.011,
+  -0.006]; chosen - top list 0.000 [-0.002, 0.003] / +0.002 [-0.001, 0.004]; M 0.160 / 0.160 vs 0.131 and 0.126; H
+  3.49 / 3.74 vs 5.01 and 2.37. State at 12:11 EST (gpu-jobs): 14 of 24 runs complete (t07 six, t10 five, t13 three).
+  The meeting page (Artifact "Choice Step Options") is shared with bipo since version 19: sections 1-8 are built here
+  (report/build_info.py; lists and names tables with HR2, M, H; HR2 by citation bin; CAA and gen-select on the same
+  test papers), sections 9-13 are bipo's; before each publish the live page is read and bipo's part carried over
+  (report/merge_live.py); bipo's section 12 parses the tables of sections 6 and 8, so their structure and labels
+  change only after telling bipo; this session's comment watch on the page is off (bipo answers its own threads).
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
