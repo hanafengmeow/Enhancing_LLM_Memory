@@ -108,6 +108,10 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
 
 ## Changes
 
+- 2026-11-13: the pairs.jsonl of build-v3c, build-v3d, tune-v3 and tune-v3b are in git for now (the user: "连不上不行就
+  git 先上去"; `git add -f`, .gitignore unchanged), 18 MB together, because the laptop's network did not reach
+  huggingface.co and the files existed in one worktree only. The Hugging Face backup stays to be done
+  (data/offsite.csv lists only the first build so far); whether the files leave git afterwards is the user's call.
 - 2026-11-13: the tune part's rewritten names were checked by hand (the coordinator session) and 3 rows went into the
   table (user, 2026-11-13; 33 rows): a model answer ending with two group authors, kept unrewritten; two compound
   given names read as surname particles ('Paulo de Tarso S. G. Fernandes', 'María de Los Ángeles Mejías Manzano').
