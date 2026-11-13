@@ -8,7 +8,7 @@ and the token counts; no weights.
 | File | What |
 |---|---|
 | `pipeline.py` | `run_pairs`: the experiment file, the copied inputs, the paper selection (parts, groups), the rows, the summary, the run record |
-| `writing.py` | the texts of one pair: x, the two writings of each side, the name style, repeated names, token counts |
+| `writing.py` | the texts of one pair: x, the two writings of each side, the name style, the model's own and the rewriting's repeated names, token counts |
 | `results.py` | the files and every column (`PAIR_COLUMNS`, `SUMMARY_COLUMNS`), `load_pairs`, `load_summary`, the README |
 
 Reads: `data/inputs/papers_9108.csv`, `data/inputs/step1_open_results.jsonl`, `data/inputs/split_v3.csv` (the copies
@@ -21,7 +21,8 @@ Writes: `data/runs/pairs/<date>_<model>_<tag>/pairs.jsonl`, `summary.csv`, `run.
 |---|---|
 | y_plus_style, y_minus_style | initials (every first name an initial, "H. Ahn"), full (every first name written out, "Heping Zhang"), mixed, none (no names); per name by shared_core.authorship.names.has_full_first_name |
 | styles_differ | 1 when the two sides' styles differ |
-| n_dup_rewritten | names of the rewritten y- that repeat an earlier one ("Wei Zhang; W. Zhang" -> "W. Zhang; W. Zhang": 1) |
+| n_dup_y_minus | names of the greedy answer that repeat an earlier one exactly, as the model wrote them |
+| n_dup_rewriting | repeats the rewriting adds: duplicates of the rewritten names minus the model's own ("Wei Zhang; W. Zhang" -> "W. Zhang; W. Zhang": 1) |
 | same_text | 1 when y+ and y- are the same text (a zero difference) |
 | n_tokens_* | tokens of the text alone under the model's tokenizer, no special tokens added, no end token |
 

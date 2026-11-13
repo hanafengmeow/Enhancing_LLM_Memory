@@ -46,9 +46,17 @@ def test_pair_texts_holds_x_both_writings_styles_and_counts(tokenizer):
     assert (t["y_plus"], t["y_plus_rewritten"], t["y_plus_style"]) == ("H. Ahn; Wei-Yin Loh", "H. Ahn; W. Loh", MIXED)
     assert (t["y_minus"], t["y_minus_rewritten"], t["y_minus_style"]) == ("Heping Zhang; David C. Thomas", "H. Zhang; D. Thomas", FULL)
     assert t["authors"] == AHN and t["y_minus_names"] == ZHANG
-    assert (t["n_dup_rewritten"], t["styles_differ"], t["same_text"]) == (0, 1, 0)
+    assert (t["n_dup_y_minus"], t["n_dup_rewriting"], t["styles_differ"], t["same_text"]) == (0, 0, 1, 0)
     assert t["n_tokens_x"] > t["n_tokens_y_minus"] > t["n_tokens_y_minus_rewritten"] > 0
     assert t["n_tokens_y_plus"] == len(tokenizer("H. Ahn; Wei-Yin Loh", add_special_tokens=False)["input_ids"])
+
+
+def test_the_two_duplicate_counts_separate_the_models_repeats_from_the_rewritings(tokenizer):
+    paper = {"title": "T", "year": 2000, "authors": ["A. B"]}
+    both = writing.pair_texts(tokenizer, paper, {"generated_text": "x", "names": ["Edward McAuley", "Edward McAuley", "Wei Zhang", "W. Zhang"]})
+    assert (both["n_dup_y_minus"], both["n_dup_rewriting"]) == (1, 1)
+    own = writing.pair_texts(tokenizer, paper, {"generated_text": "x", "names": ["W. Zhang", "W. Zhang"]})
+    assert (own["n_dup_y_minus"], own["n_dup_rewriting"]) == (1, 0)
 
 
 def test_pair_texts_of_a_refusal_and_of_identical_sides(tokenizer):

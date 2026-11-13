@@ -26,11 +26,13 @@ file"). Per paper:
   surname" (shared_core.authorship.names.initial_surnames). Example, 'Tree-structured proportional hazards regression
   modeling.' (known, bin 65-128, greedy M 0): y+ "H. Ahn; Wei-Yin Loh" / "H. Ahn; W. Loh"; y- "Heping Zhang; David C.
   Thomas" / "H. Zhang; D. Thomas". Why both: the dataset writes most true lists with initials and the model most
-  answers with full names (3,446 build papers: the two sides differ in style in about two thirds), so the difference
-  of states on the given texts holds a format part; the rewritten texts remove it, but the rewritten y- is no longer
-  what the model wrote, and in 500 of the 3,446 build answers two names collapse to one string. Each row notes each
-  side's style (initials / full / mixed / none), whether they differ, and the rewritten y-'s repeated names, so the
-  format part can be measured instead of assumed.
+  answers with full names (the 3,446 build papers of split v3: the two sides differ in style in 2,687, 78%), so the
+  difference of states on the given texts holds a format part; the rewritten texts remove it, but the rewritten y- is
+  no longer what the model wrote. Repeated names: 364 of the 3,446 greedy answers repeat a name as written (the
+  model's own repeats, "Edward McAuley" twice), and the rewriting adds a repeat in 221 (two names that share an initial
+  and surname become one string; 85 of these have both kinds), 500 answers with a repeat in all. Each row notes each
+  side's style (initials / full / mixed / none), whether they differ, the model's own repeats (n_dup_y_minus) and the
+  rewriting's (n_dup_rewriting), so the format part can be measured instead of assumed.
 - Kept per pair (information rather than a filter): the paper's bin, field, group and split block; Step 1's
   finish_reason, parse_class, M, H, U, HR2; the true author count and the greedy name count; the token counts of x and
   of the four y texts (the text alone, no end token: whether an end token is appended is the reading step's choice).
@@ -47,7 +49,10 @@ file"). Per paper:
 One forward pass per paper and side: x + y+ and x + y-, the hidden states at the answer tokens at every layer; then on
 the CPU the per-paper difference, the direction of the mean, the per-paper agreement with it (does it collapse as
 CAA's did), the format part (the given against the rewritten writing), the cosine with CAA's vectors, split by group,
-greedy M and bin. Decided before any steering (the user, 2026-11-12). Its design is written when Step 1's file exists.
+greedy M and bin. Decided before any steering (the user, 2026-11-12). Its design is written when Step 1's file exists. Known already:
+re-tokenizing y- gives one token fewer than Step 1's n_tokens for 14 of the 3,446 build answers (names with accented
+letters or an odd spelling, "Edward M.cauley": the generated token sequence is not the one the tokenizer picks for the
+text), so the states of Step 2 are read on the re-tokenized text, which is what the row's token counts describe.
 
 ## Runs
 
@@ -57,5 +62,11 @@ greedy M and bin. Decided before any steering (the user, 2026-11-12). Its design
 
 ## Changes
 
+- 2026-11-12: the review's fixes (code-review, range 9e04e13..c759e5c): the build command registers the experiment
+  itself (it ran only under the tests' environment); the repeated-name count split into the model's own repeats and
+  the rewriting's (one count could not tell the format part); 78% styles differ, not "about two thirds"; run.json
+  records the tokenizer's revision and chat template hash as Step 1 did; the 14 re-tokenization differences noted for
+  Step 2. Open (the user's call): 23 rewritten y- are wrong because Step 1's parsed names are rewritten as they are
+  (12 answers in "Surname, Initials" form, 8 names starting with "and ", 3 names that are sentences).
 - 2026-11-12: Step 1 written (the user: option A, both writings, the 11 no-name papers kept). The folder caa2/ and its
   line in experiments.txt in the same commit.

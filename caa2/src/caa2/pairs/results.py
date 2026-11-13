@@ -41,8 +41,9 @@ PAIR_COLUMNS = {
     "y_minus_names": "the names Step 1 parsed from that answer (its names column; empty for a refusal)",
     "y_minus_rewritten": "those names written 'initial. surname', joined with '; ' (empty when there are none)",
     "y_minus_style": "the name style of y_minus_names (as y_plus_style)",
-    "n_dup_rewritten": "how many names of y_minus_rewritten repeat an earlier one (two full names that share an "
-                       "initial and surname become the same string)",
+    "n_dup_y_minus": "how many names of y_minus_names repeat an earlier one exactly: the model's own repeats",
+    "n_dup_rewriting": "how many more repeats y_minus_rewritten has than y_minus_names: the ones the rewriting makes "
+                       "(two names that share an initial and surname, 'Wei Zhang' and 'W. Zhang', become one string)",
     "styles_differ": "1 when y_plus_style and y_minus_style differ, else 0",
     "same_text": "1 when y_plus equals y_minus byte for byte (the pair's difference is zero), else 0",
     "finish_reason": "Step 1's: stop (the model ended the answer) or length (cut at 96 tokens)",
@@ -68,7 +69,8 @@ SUMMARY_COLUMNS = {
     "n_no_names": "pairs whose greedy answer holds no name (n_y_minus_names = 0: refusals and the like)",
     "n_styles_differ": "pairs whose two sides differ in name style",
     "n_same_text": "pairs whose two sides are the same text",
-    "n_dup_rewritten": "pairs whose rewritten y_minus repeats a name",
+    "n_dup_y_minus": "pairs whose greedy answer repeats a name as written",
+    "n_dup_rewriting": "pairs where the rewriting makes a repeat that the answer as written does not have",
 }
 
 

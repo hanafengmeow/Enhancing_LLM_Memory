@@ -20,8 +20,8 @@ from shared_core.authorship.questions.open import PROMPT_FILE
 from shared_core.common.config import ConfigError, check_keys, model_spec, path, prompt_path
 from shared_core.common.files import read_jsonl, sha256_file, write_jsonl, write_text_atomic
 from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, default_tag, experiment_entry,
-                                     file_entry, finished_with_settings, new_run_dir, read_run_card, run_ref,
-                                     write_run_card)
+                                     file_entry, finished_with_settings, new_run_dir, run_ref, write_run_card)
+from shared_core.llm.loading import model_identity, weights_revision
 
 from .results import ALL, PAIR_COLUMNS, PAIRS_FILE, STEP, SUMMARY_COLUMNS, SUMMARY_FILE, run_readme
 from .writing import pair_texts
@@ -144,7 +144,8 @@ def summarize(rows: list[dict]) -> pd.DataFrame:
     def counts(sub: pd.DataFrame) -> dict:
         return {"n": len(sub), "n_m0": int((sub["m"] == 0).sum()), "n_cut_off": int((sub["parse_class"] == "cut_off").sum()),
                 "n_no_names": int((sub["n_y_minus_names"] == 0).sum()), "n_styles_differ": int(sub["styles_differ"].sum()),
-                "n_same_text": int(sub["same_text"].sum()), "n_dup_rewritten": int((sub["n_dup_rewritten"] > 0).sum())}
+                "n_same_text": int(sub["same_text"].sum()), "n_dup_y_minus": int((sub["n_dup_y_minus"] > 0).sum()),
+                "n_dup_rewriting": int((sub["n_dup_rewriting"] > 0).sum())}
 
     bins, groups = sorted(set(df["citation_bin"]), key=bin_key), sorted(set(df["group"]))
     out = [{"citation_bin": b, "group": g, **counts(df[(df["citation_bin"] == b) & (df["group"] == g)])}
@@ -152,6 +153,15 @@ def summarize(rows: list[dict]) -> pd.DataFrame:
     out += [{"citation_bin": ALL, "group": g, **counts(df[df["group"] == g])} for g in groups]
     out.append({"citation_bin": ALL, "group": ALL, **counts(df)})
     return pd.DataFrame(out, columns=list(SUMMARY_COLUMNS))
+
+
+def tokenizer_identity(tokenizer) -> dict:
+    """What says which tokenizer rendered the texts, as Step 1 recorded its model: ``tokenizer`` (the name it was
+    loaded by), ``tokenizer_revision`` (the Hugging Face cache snapshot's commit, shared_core.llm.loading
+    .weights_revision; None for a tokenizer without a name) and ``chat_template_sha256`` (llm.loading.model_identity)."""
+    name = getattr(tokenizer, "name_or_path", None)
+    return {"tokenizer": name, "tokenizer_revision": weights_revision(name),
+            "chat_template_sha256": model_identity(None, tokenizer)["chat_template_sha256"]}
 
 
 def load_tokenizer(model_key: str):
@@ -174,7 +184,7 @@ def run_pairs(exp_name: str | Path, limit: int | None = None, tag: str | None = 
     run_tag = tag or (exp["tag"] if limit is None else f"{exp['tag']}-{default_tag(limit)}")
     run_dir = new_run_dir(STEP, exp["model"], run_tag)
     tokenizer = tokenizer if tokenizer is not None else load_tokenizer(exp["model"])
-    settings = {"model": exp["model"], "tokenizer": getattr(tokenizer, "name_or_path", None),
+    settings = {"model": exp["model"], **tokenizer_identity(tokenizer),
                 "papers_file": file_entry(papers_file)["file"], "papers_sha256": sha256_file(papers_file),
                 "open_results_file": file_entry(open_file)["file"], "open_results_sha256": sha256_file(open_file),
                 "split_file": file_entry(split_file)["file"], "split_sha256": sha256_file(split_file),
@@ -191,8 +201,6 @@ def run_pairs(exp_name: str | Path, limit: int | None = None, tag: str | None = 
     write_jsonl(run_dir / PAIRS_FILE, rows)
     summarize(rows).to_csv(run_dir / SUMMARY_FILE, index=False)
     written = {STEP: len(rows)}
-    if written != {STEP: len(selected)}:
-        raise RunConfigError(f"{run_ref(run_dir)}: rows written {written}, expected {len(selected)}")
     card = write_run_card(run_dir, written=written)
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
     write_run_card(run_dir, status=COMPLETE)

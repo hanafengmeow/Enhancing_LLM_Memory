@@ -19,6 +19,7 @@ def test_a_run_writes_one_pair_per_build_paper_with_every_column(pairs_exp, toke
     rows = read_jsonl(run / PAIRS_FILE)
     assert [r["paper_id"] for r in rows] == ["p1", "p2"]                      # p3 is in tune
     assert all(list(r) == list(PAIR_COLUMNS) for r in rows)
+    card = read_run_card(run)
     r1 = rows[0]
     assert (r1["group"], r1["part"], r1["block_id"], r1["citation_bin"], r1["field"], r1["year"]) == ("known", "build", 1, "65-128", "mathematics", 1994)
     assert (r1["y_plus"], r1["y_plus_rewritten"], r1["y_minus"], r1["y_minus_rewritten"]) == (
@@ -26,8 +27,9 @@ def test_a_run_writes_one_pair_per_build_paper_with_every_column(pairs_exp, toke
     assert (r1["m"], r1["h"], r1["u"], r1["hr2"], r1["finish_reason"], r1["parse_class"]) == (0, 2, 2, 1.0, "stop", "clean_list")
     assert (r1["n_authors"], r1["n_y_minus_names"], r1["styles_differ"], r1["same_text"]) == (2, 2, 1, 0)
     r2 = rows[1]
-    assert (r2["parse_class"], r2["n_dup_rewritten"], r2["y_minus_rewritten"]) == ("cut_off", 1, "W. Zhang; W. Zhang; S. Siljan")
-    card = read_run_card(run)
+    assert (r2["parse_class"], r2["n_dup_y_minus"], r2["n_dup_rewriting"], r2["y_minus_rewritten"]) == ("cut_off", 0, 1, "W. Zhang; W. Zhang; S. Siljan")
+    assert card["settings"]["tokenizer"] == "Qwen/Qwen3-8B" and len(card["settings"]["tokenizer_revision"]) == 40
+    assert len(card["settings"]["chat_template_sha256"]) == 64
     assert card["status"] == "complete" and card["written"] == {"pairs": 2} == card["expected"]
     assert card["settings"]["parts"] == ["build"] and card["settings"]["groups"] is None and card["settings"]["n_papers"] == 2
     assert [e["file"].rsplit("/", 1)[-1] for e in card["inputs"]] == ["papers_9108.csv", "step1_open_results.jsonl", "split_v3.csv"]
@@ -41,7 +43,8 @@ def test_the_summary_counts_per_bin_and_group_then_per_group_then_all(pairs_exp,
     assert list(s.columns) == list(SUMMARY_COLUMNS)
     assert s[["citation_bin", "group"]].values.tolist() == [["0-2", "notsure"], ["65-128", "known"], ["all", "known"], ["all", "notsure"], ["all", "all"]]
     total = s[(s["citation_bin"] == "all") & (s["group"] == "all")].iloc[0]
-    assert (total["n"], total["n_m0"], total["n_cut_off"], total["n_no_names"], total["n_styles_differ"], total["n_same_text"], total["n_dup_rewritten"]) == (2, 1, 1, 0, 1, 0, 1)   # p2: both sides mixed
+    assert (total["n"], total["n_m0"], total["n_cut_off"], total["n_no_names"], total["n_styles_differ"], total["n_same_text"],
+            total["n_dup_y_minus"], total["n_dup_rewriting"]) == (2, 1, 1, 0, 1, 0, 0, 1)   # p2: both sides mixed; W. Zhang twice only after rewriting
 
 
 def test_the_same_command_again_does_nothing_and_other_settings_are_refused(pairs_exp, tokenizer, capsys):
