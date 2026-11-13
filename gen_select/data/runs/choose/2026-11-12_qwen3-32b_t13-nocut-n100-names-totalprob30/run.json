@@ -1,0 +1,79 @@
+{
+  "run_id": "2026-11-12_qwen3-32b_t13-nocut-n100-names-totalprob30",
+  "created": "2026-11-13T09:20:33",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "group_run": "group/2026-11-11_qwen3-32b_t13-nocut-n100-first100",
+    "question": "names",
+    "batch_order": "length",
+    "options": 30,
+    "rule": "total_probability",
+    "paper_fraction": null,
+    "seed": 42,
+    "n_orders": 3,
+    "batch_size": 16,
+    "max_new_tokens": 160,
+    "prompt_file": "gen_select/config/prompts/mc_choose_names.txt",
+    "prompt_sha256": "145ad70c741fa72c097980c06700c0e9c0bba1724b438e7006d568d1469a7c78",
+    "papers_file": "gen_select/data/inputs/papers_9108.csv",
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "n_papers": 9108,
+    "n_papers_asked": 9108,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/choose_names_t13_nocut_n100_totalprob30.yaml",
+    "sha256": "7bba69032006e00f1bcfe4f03c766a15550d46b5da620a7ed75ef02ee3996978"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    {
+      "file": "gen_select/config/prompts/mc_choose_names.txt",
+      "sha256": "145ad70c741fa72c097980c06700c0e9c0bba1724b438e7006d568d1469a7c78"
+    },
+    {
+      "file": "gen_select/data/runs/group/2026-11-11_qwen3-32b_t13-nocut-n100-first100/groups.jsonl.gz",
+      "sha256": "da9fde51cb9d672c580c4d8ae6039ac4e10ca4303d51e7da70ca8e1d416118cd"
+    }
+  ],
+  "expected": {
+    "choose": 27324
+  },
+  "compressed": true,
+  "upstream_runs": [
+    "group/2026-11-11_qwen3-32b_t13-nocut-n100-first100"
+  ],
+  "segments": [
+    {
+      "git_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "submitted_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "time": "2026-11-13T09:20:33"
+    },
+    {
+      "git_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "submitted_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-13T13:40:07"
+    }
+  ],
+  "git_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+  "submitted_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-13T14:02:53",
+  "written": {
+    "choose": 27324
+  }
+}
