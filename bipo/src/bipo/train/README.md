@@ -1,7 +1,8 @@
 # train: one BiPO vector at one layer
 
-Trains the vector on the training pairs (the known build papers' pairs from CAA-2), every epoch saves it and checks it on
-the eval pairs (the known tune papers' pairs) under +v and -v, and records every step. One run = one version (verbatim
+Trains the vector on the training pairs (the pairs of the build papers of the experiment file's `groups`, from CAA-2's
+pairs file: every build paper, or the known ones), every epoch saves it and checks it on the eval pairs (the tune papers
+of `eval_groups`: the known ones) under +v and -v, and records every step. One run = one version (verbatim
 or rewritten) x one layer.
 
 | File | What |

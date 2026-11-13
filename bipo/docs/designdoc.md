@@ -22,7 +22,7 @@ beta 0.1: the margin is 1.0 + 0.3 = 1.3 and the loss -log sigmoid(1.3) = 0.2410;
 | Pairs | y+ = the true author list, y- = the model's own greedy Step 1 answer (filter/2026-10-15_qwen3-32b_v3-measure-a100) | decisions.md 2026-10-07; user 2026-11-01 |
 | Two versions, one vector each | verbatim (both as written) and rewritten (both "initial. surname") | user 2026-11-12 ("可以都有") |
 | Pairs file | a copy of CAA-2's pairs run (one file for both experiments); the build part for training, the tune part for the epoch checks | user 2026-11-12 |
-| Training papers | the known build papers of split v3 | proposed; the experiment file's `groups` |
+| Training papers | a setting, the experiment file's `groups`. Every build paper of split v3, known + notsure + recalled (3,376 usable rewritten pairs of 3,446 papers): train_rewritten_all.yaml. The known build papers only (2,829 pairs): train_rewritten.yaml, train_verbatim.yaml | the user, 2026-11-13: every build paper ("不是用所有 build 的来训练？"). Known only was the assistant's proposal, never confirmed; the first layer-24 run (rewritten-wb-L24) was trained that way and is kept as a comparison (user: "先不停") |
 | Left out, counted | a pair whose two sides are the same text, or with an empty side (a refusal has no names to rewrite) | this code: such a pair cannot move the vector |
 | Positions | every position, training and inference | train.py:51-54; paper footnote to Eq. 2; user 2026-11-12 |
 | Layer | one per run, a setting (`layer`, or `--layer`); which ones: decided before the GPU job | paper 4.1 and appendix A.2 (CAA's layer); user 2026-11-12 |
@@ -61,6 +61,10 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: training papers. The user expected every build paper; the running layer-24 run uses the known ones
+  only (the assistant's unconfirmed proposal). train_rewritten_all.yaml trains on known + notsure + recalled; the
+  known-only run is not stopped. Which pairs the per-epoch check uses and what to do with the recalled pairs (their y-
+  is mostly right: 63.8% true names on average, code-review) are with the user.
 - 2026-11-13: the tune step coded (settings, answers, pipeline with shards and resume, summary); the training inputs
   copied (CAA-2's final build pairs, CAA's mean vectors).
 - 2026-11-13: the relative push recorded in two units (user: "好"): rel_norm against the median hidden-state length at
