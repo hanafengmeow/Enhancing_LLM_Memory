@@ -53,8 +53,8 @@ export ELM_CAA_CODE_PATHS="src scripts config pyproject.toml requirements.txt re
 elm_job_code_paths() {
   if [ -z "${1:-}" ]; then echo "$ELM_CAA_CODE_PATHS"; else echo "core :(exclude)core/data experiments.txt $1 :(exclude)$1/data"; fi
 }
-# elm_read_registry: (re)reads experiments.txt into ELM_EXPERIMENTS (the folder names, space-separated) and
-# ELM_CODE_PATHS; submit.sh calls it again after its pull, which may have removed (or brought) an experiment folder.
+# elm_read_registry: reads experiments.txt into ELM_EXPERIMENTS (the folder names, space-separated) and ELM_CODE_PATHS
+# (submit.sh pulls first and starts again from the pulled commit, so it reads the pulled registry).
 elm_read_registry() {
   export ELM_EXPERIMENTS=$(sed -e 's/#.*//' "$ELM_HERE/experiments.txt" | awk 'NF {print $1}' | tr '\n' ' ')
   export ELM_CODE_PATHS="$ELM_CAA_CODE_PATHS experiments.txt core :(exclude)core/data$(for e in $ELM_EXPERIMENTS; do printf ' %s :(exclude)%s/data' "$e" "$e"; done)"

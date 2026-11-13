@@ -143,9 +143,9 @@ def test_a_complete_experiment_run_nobody_committed_is_refused_and_one_being_wri
 
 
 def test_an_experiment_folder_the_pull_removed_is_refused_before_anything_is_submitted(cluster):
-    """submit.sh starts again from the pulled commit (and reads the registry again after any pull): a laptop that
-    removed the folder and its experiments.txt line makes the submission stop there (exit 2, no sbatch), not queue a
-    GPU job that would stop in job.sh."""
+    """submit.sh starts again from the pulled commit, so it reads the pulled registry: a laptop that removed the folder
+    and its experiments.txt line makes the submission stop there (exit 2, no sbatch), not queue a GPU job that would
+    stop in job.sh."""
     laptop = cluster.root / "laptop"
     cluster.push_from_laptop("docs/notes.md", "1\n", pull=False)              # makes the laptop clone
     registry = (laptop / "experiments.txt").read_text(encoding="utf-8")
@@ -173,3 +173,39 @@ def test_after_a_pull_the_job_spec_is_read_from_the_pulled_commit(cluster):
     assert "pulled 1 commit(s)" in p.stdout and "starting again from" in p.stdout
     (call,) = job_calls(cluster)
     assert "new-args" in call and "old-args" not in call and f"ELM_HEAD={new}" in call
+
+
+def test_a_job_spec_that_is_only_on_github_is_pulled_before_it_is_read(cluster):
+    """code-review of ac8f21b: a spec pushed from the laptop and not yet in the clone was refused ("no such job spec")
+    before the pull. The sync now comes first, so the spec is found in the pulled commit."""
+    path = "config/experiments/only_on_github.job"
+    new = cluster.push_from_laptop(path, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete from-github)\n", pull=False)
+    p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", "--job", path)
+    assert p.returncode == 0, p.stdout + p.stderr
+    (call,) = job_calls(cluster)
+    assert "from-github" in call and f"ELM_HEAD={new}" in call
+
+
+def test_a_pulled_change_of_the_platform_s_settings_is_used(cluster):
+    """code-review of ac8f21b: the platform file exports its defaults (export X=${X:-default}); the first process's
+    values reached the re-exec, so a pulled change of the account was ignored. The sync runs in a subshell now."""
+    platform = (cluster.clone / "scripts/cluster/platforms/explorer.sh").read_text(encoding="utf-8")
+    assert "export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}" in platform
+    cluster.push_from_laptop("scripts/cluster/platforms/explorer.sh",
+                             platform.replace("${ELM_ACCOUNT:-cs7980.202710}", "${ELM_ACCOUNT:-new.account}"), pull=False)
+    p = submit(cluster)
+    assert p.returncode == 0, p.stdout + p.stderr
+    (call,) = job_calls(cluster)
+    assert "--account=new.account" in call and "cs7980.202710" not in call
+
+
+def test_the_restart_keeps_every_option_and_syncs_once(cluster):
+    """After a pull submit.sh starts again with --no-sync and the options as given: an argument with a space stays one
+    argument, and the sync's messages appear once (a second sync would print them again)."""
+    finished_run(cluster, "steer/2026-10-16_m_screen", status="started")       # the sync names it each time it runs
+    cluster.push_from_laptop("docs/notes.md", "1\n", pull=False)
+    p = cluster.run("scripts/cluster/submit.sh", "--hours", "1", "--name", "two words", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert p.stdout.count("still being written by jobs") == 1 and p.stdout.count("starting again from") == 1
+    (call,) = job_calls(cluster)
+    assert "--job-name=two words" in call
