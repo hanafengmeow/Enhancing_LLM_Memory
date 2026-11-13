@@ -100,13 +100,17 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
 
 | Run | What |
 |---|---|
-| pairs/2026-11-12_qwen3-32b_build-v3 | the first build of the build part (8 corrections); superseded |
-| pairs/2026-11-13_qwen3-32b_build-v3c | the build part with 12 corrections; superseded |
-| pairs/2026-11-13_qwen3-32b_build-v3d | the build part with every correction (16 sides): the file later steps and BiPO read |
-| pairs/2026-11-13_qwen3-32b_tune-v3 | the tune part, every tune paper of split v3 (1,833: known 566, notsure 99, recalled 54, unknown 1,114; 14 corrections): read by BiPO's checks and tune step and by CAA-2's later steps on tune |
+| pairs/2026-11-12_qwen3-32b_build-v3 | the first build of the build part (8 corrections); superseded. pairs.jsonl sha256 829f9b636a6dcd977dbb9ead83fe9177dc6d34038b92744c04ac2fd9e6910e3a |
+| pairs/2026-11-13_qwen3-32b_build-v3c | the build part with 12 corrections; superseded. pairs.jsonl sha256 bab04f71d3c72bf10ca99abba95089071900085963f2d8006658d330645399b4 |
+| pairs/2026-11-13_qwen3-32b_build-v3d | the build part with every correction (16 sides): the file later steps and BiPO read. pairs.jsonl sha256 9f876a87bb6d76a8e155c8bd13b89be88f33fe32ea00c4e26945fee0f0e16a05 |
+| pairs/2026-11-13_qwen3-32b_tune-v3 | the tune part, every tune paper of split v3 (1,833: known 566, notsure 99, recalled 54, unknown 1,114; 14 corrections): read by BiPO's checks and tune step and by CAA-2's later steps on tune. pairs.jsonl sha256 e51eea4bb86a4ccb9c88178fe9defb0879d93f6f1b75b863a3244fb47dd785c1 |
 
 ## Changes
 
+- 2026-11-13: a pairs run records the sha256 of pairs.jsonl and summary.csv in run.json (output_sha256) and in its
+  README, from the next run on (code-review: pairs.jsonl is git-ignored, so a copy such as BiPO's could not be checked
+  against git). The four finished runs' cards are not rewritten: their pairs.jsonl sha256 values are in the Runs
+  table above.
 - 2026-11-13: the formal build pairs/2026-11-12_qwen3-32b_build-v3 (3,446 rows, the table's 8 rows applied) was checked
   by hand, every rewritten name against its verbatim text (the coordinator session: 12,677 y+ and 17,110 y- names); 4
   one-off defects went into config/rewrite_corrections.csv (user, 2026-11-13): footnote digits on the surnames of a
@@ -142,7 +146,7 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
   two-letter surnames, the leftover PARTICLE_WORDS removed from core (core now equal to before caa2), tests that the
   styles read the repaired names and that the verbatim y- keeps its period. Fourth round (a61896b..7799b47): the
   surname-initials rule reads undotted initials too (12 rows change, 117 names), the lost-surname check refuses the
-  build, three table rows (9ea250d6, d86c91a1, 7993d308; 15 rows change against 7799b47's build in all), the figures
+  build, three table rows (9ea250d6, d86c91a1, 7993d308; 14 rows change against 7799b47's build in all: 12 by the rule and 2 y+ table rows, 9ea250d6 being both a rule row and a table row), the figures
   recounted on the full build with every correction applied (2,685 styles differ; repeats 364 / 222 / 501).
 - 2026-11-12: Step 1 written (the user: option A, both writings, the 11 no-name papers kept). The folder caa2/ and its
   line in experiments.txt in the same commit.

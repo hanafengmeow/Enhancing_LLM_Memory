@@ -147,6 +147,7 @@ def run_readme(card: dict) -> str:
         f"- corrections applied: {card.get('corrections_applied')} (rows of the table not used by this run: "
         f"{card.get('corrections_unused')})",
         "- inputs: " + ", ".join(f"{e['file']} ({e['sha256'][:8]})" for e in card.get("inputs", [])),
+        *(f"- {f} sha256: {h}" for f, h in (card.get("output_sha256") or {}).items()),
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
         "## Columns", "",
         f"`{PAIRS_FILE}`, one row per paper:", "",

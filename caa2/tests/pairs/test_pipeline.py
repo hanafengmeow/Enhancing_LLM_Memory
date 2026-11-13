@@ -154,6 +154,9 @@ def test_a_correction_is_applied_recorded_and_counted(pairs_exp, tokenizer, tmp_
     assert [e["file"].rsplit("/", 1)[-1] for e in card["inputs"]][-1] == "rewrite_corrections.csv"
     assert load_summary(f"pairs/{run.name}").iloc[-1]["n_corrected"] == 1
     assert "corrections applied: 1" in (run / "README.md").read_text(encoding="utf-8")
+    sha = {f: __import__("hashlib").sha256((run / f).read_bytes()).hexdigest() for f in (PAIRS_FILE, SUMMARY_FILE)}
+    assert card["output_sha256"] == sha                        # the git-ignored pairs.jsonl: a copy is checked against the card
+    assert f"- {PAIRS_FILE} sha256: {sha[PAIRS_FILE]}" in (run / "README.md").read_text(encoding="utf-8")
 
 
 def test_a_stale_wrong_or_doubled_correction_is_refused(pairs_exp, tokenizer, tmp_path, monkeypatch, write_inputs):
@@ -237,3 +240,5 @@ def test_every_pairs_experiment_file_of_the_folder_loads():
         assert part in ("build", "tune"), f.name
         assert exp["parts"] == [part] and exp["open_results"] == "step1_open_results.jsonl"
         assert exp["corrections"] == "rewrite_corrections.csv"  # one table for every part
+        assert exp["groups"] is None                            # every group of the part: subsets are cut from the rows
+        assert (exp["split"], exp["papers"]) == ("split_v3.csv", "papers_9108.csv")

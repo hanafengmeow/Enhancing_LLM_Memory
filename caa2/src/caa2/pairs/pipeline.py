@@ -254,7 +254,9 @@ def run_pairs(exp_name: str | Path, limit: int | None = None, tag: str | None = 
     write_jsonl(run_dir / PAIRS_FILE, rows)
     summarize(rows).to_csv(run_dir / SUMMARY_FILE, index=False)
     written = {STEP: len(rows)}
-    card = write_run_card(run_dir, written=written, corrections_applied=applied, corrections_unused=n_table - applied)
+    output_sha256 = {f: sha256_file(run_dir / f) for f in (PAIRS_FILE, SUMMARY_FILE)}   # pairs.jsonl is not in git: a copy is checked against this
+    card = write_run_card(run_dir, written=written, corrections_applied=applied, corrections_unused=n_table - applied,
+                          output_sha256=output_sha256)
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
     write_run_card(run_dir, status=COMPLETE)
     print(f"[{STEP}] {run_ref(run_dir)} complete: {written}")
