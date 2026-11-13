@@ -1,0 +1,10 @@
+# BiPO training, version rewritten at layer 16 (a further layer beside 24 and 52; proposed by the assistant on the user's
+# question of 2026-11-13 "要不要再增加点别的 layer 的 job"; submitted only after the user's yes):
+# bipo/config/experiments/train_rewritten.yaml -> bipo/data/runs/train/<date>_qwen3-32b_rewritten-L16/. As train_rewritten_L52.job.
+#   scripts/cluster/submit.sh --job bipo/jobs/train_rewritten_L16.job --dry-run
+JOB_SCRIPT=bipo/scripts/train/run.py
+JOB_ARGS=(--exp train_rewritten.yaml --layer 16)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=3
+JOB_NAME=bipo-train-rewritten-L16

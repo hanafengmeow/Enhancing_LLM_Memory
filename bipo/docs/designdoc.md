@@ -61,6 +61,9 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: job specs for three more layers of the rewritten version, 16, 32 and 40 (bipo/jobs/train_rewritten_L16.job,
+  _L32, _L40; with 24 and 52 they cover a quarter to four fifths of the 64 layers), on the user's question whether
+  to add layers while the four trainings (rewritten and verbatim at 24 and 52) ran; submitted only after the user's yes.
 - 2026-11-13: training papers stay the known build papers (user: "暂时不改 保持现在这样"). The assistant had read the
   user's question about it as a wish for every build paper and prepared train_rewritten_all.yaml and its job spec
   (c8f0848); they stay as an option, not decided, not submitted.
