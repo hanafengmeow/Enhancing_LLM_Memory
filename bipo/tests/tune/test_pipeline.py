@@ -93,6 +93,42 @@ def test_shards_merge_to_the_unsharded_answers_and_the_summary_reads_them(exp_fi
     assert summarize_tune(f"tune/{merged.name}") == out                             # complete: nothing to do
 
 
+def fake_generation(monkeypatch, calls):
+    """generate_batch replaced: every answer is "Ann Lee; Zed Quux", and each call's prompts and batch size are kept."""
+    import bipo.tune.answers as answers
+    from shared_core.llm.generation import Generated
+
+    def fake(model, tok, prompts, max_new_tokens, steer=None, batch_size=8):
+        calls.append({"prompts": list(prompts), "batch_size": batch_size, "pushed": steer is not None})
+        return [Generated("Ann Lee; Zed Quux", [1, 2, 3], "stop", 0) for _ in prompts]
+    monkeypatch.setattr(answers, "generate_batch", fake)
+
+
+def test_every_setting_uses_the_baseline_s_batches_and_answers_are_scored_against_the_authors(
+        exp_file, tokenizer, tiny_model, monkeypatch):
+    """Batch size 2 on 5 papers: the baseline and every pushed setting are generated in the same groups of papers at the
+    same batch size; "Ann Lee; Zed Quux" scores M 1, H 1 against the paper's authors (Ann Lee, Bo Park), which the
+    rewritten y+ of the pairs file ("A. Lee20; B. Park") would not give."""
+    calls = []
+    fake_generation(monkeypatch, calls)
+    d = run_tune(exp_file(tag="b", batch_size=2), model=tiny_model, tokenizer=tokenizer)
+    rows = load_answers(f"tune/{d.name}")
+    assert {(r["m"], r["h"]) for r in rows} == {(1, 1)}
+    base = [(c["prompts"], c["batch_size"]) for c in calls if not c["pushed"]]
+    assert [len(p) for p, _ in base] == [2, 2, 1] and {b for _, b in base} == {2}
+    n_settings = len({r["setting"] for r in rows})
+    pushed = [(c["prompts"], c["batch_size"]) for c in calls if c["pushed"]]
+    assert pushed == base * (n_settings - 1)                                   # the same paper groups, the same size
+
+
+def test_a_shard_takes_every_nth_paper(exp_file, tokenizer, tiny_model, monkeypatch):
+    fake_generation(monkeypatch, [])
+    s1 = run_tune(exp_file(tag="i", batch_size=2), shard=(1, 2), model=tiny_model, tokenizer=tokenizer)
+    s2 = run_tune(exp_file(tag="i", batch_size=2), shard=(2, 2), model=tiny_model, tokenizer=tokenizer)
+    ids = lambda d: [r["paper_id"] for r in read_jsonl(d / ANSWERS_FILE) if r["setting"] == "baseline"]  # noqa: E731
+    assert ids(s1) == ["p20", "p22", "p31"] and ids(s2) == ["p21", "p30"]         # papers 1, 3, 5 and 2, 4 of the file
+
+
 def test_a_merge_of_one_shard_is_refused_and_leaves_no_folder(exp_file):
     from shared_core.common.runs import RunConfigError
     with pytest.raises(RunConfigError, match="at least 2"):

@@ -47,7 +47,7 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 |---|---|---|
 | Papers | every tune paper of split v3 (known 566, notsure 99, recalled 54, unknown 1,114), from a copy of CAA-2's pairs run on the tune part | user 2026-11-12 ("全部") |
 | Settings | the unpushed baseline; the vector of epochs best (lowest eval loss), 10 and 20; strengths 0.5, 1, 2; 4 random directions per strength (seeds 1-4, shared_core.stats.directions: CAA's controls) | user 2026-11-12 (option A for the epochs: more are added after training if cos_previous shows the vector still moving) |
-| Length of a push | strength x the epoch-20 vector's length, the same for every setting of a strength, so the epochs differ in direction only and share one set of controls | proposed with the settings (one control set per strength, not per epoch) |
+| Length of a push | strength x the epoch-20 vector's length, the same for every setting of a strength, so the epochs differ in direction only and share one set of controls | the assistant's choice when coding (2026-11-13), reported to the user, not yet confirmed by them: one control set per strength instead of one per epoch. The alternative, each epoch's vector at its own trained length as the paper applies it, needs controls per epoch |
 | Position | every position of the layer, as trained | user 2026-11-12 |
 | Answers | greedy, at most 96 tokens, batch 128, scored by the metric panel; the baseline in the same job with the same batches | as CAA's tune (experiment_design.md step 5) |
 | No CAA setting beside it | not run | user 2026-11-13 ("暂时不做") |

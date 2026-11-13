@@ -26,7 +26,8 @@
 ## Decided by the user for the first GPU job (2026-11-12/13)
 - Layer 24, the rewritten version, the whole chain (train on build, then tune) at the highest priority; the other
   trainings (layer 24 verbatim, layer 52 both versions) queued after it.
-- Tune: strengths 0.5, 1, 2 x the epoch-20 vector's length; epochs best-by-eval-loss, 10 and 20 first, more if the
+- Tune: strengths 0.5, 1, 2 (the user); that every push of a strength has the epoch-20 vector's length x the strength is
+  the assistant's choice, put to the user on 2026-11-13; epochs best-by-eval-loss, 10 and 20 first, more if the
   vector still changes (cos_previous); 4 random directions per strength; all 1,833 tune papers; no CAA setting beside.
 
 ## Waits for others

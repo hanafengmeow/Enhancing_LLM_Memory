@@ -133,10 +133,9 @@ def prepare(exp_name, limit, tag):
     exp = load_experiment(exp_name)
     papers_file = path("data") / "inputs" / exp["papers"]
     papers = load_papers(papers_file, exp["groups"])
-    if limit is not None:
-        default_tag(limit)
-        papers = papers[:limit]
-    run_tag = (tag or exp["tag"]) + ("" if limit is None else f"-{default_tag(limit)}")
+    suffix = "" if limit is None else f"-{default_tag(limit)}"      # default_tag refuses a limit below 1
+    papers = papers if limit is None else papers[:limit]
+    run_tag = (tag or exp["tag"]) + suffix
     return exp, papers_file, papers, run_tag, *train_vectors(exp)
 
 
