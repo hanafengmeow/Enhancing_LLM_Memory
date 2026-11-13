@@ -1,0 +1,73 @@
+{
+  "run_id": "2026-11-12_qwen3-32b_build-v3",
+  "created": "2026-11-12T23:21:16",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "tokenizer": "Qwen/Qwen3-32B",
+    "tokenizer_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+    "papers_file": "caa2/data/inputs/papers_9108.csv",
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "open_results_file": "caa2/data/inputs/step1_open_results.jsonl",
+    "open_results_sha256": "2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04",
+    "split_file": "caa2/data/inputs/split_v3.csv",
+    "split_sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f",
+    "corrections_file": "caa2/config/rewrite_corrections.csv",
+    "corrections_sha256": "87381034955d07fe9faed52f54bfb63986bfd1651302a50c273d650a2170137a",
+    "parts": [
+      "build"
+    ],
+    "groups": null,
+    "limit": null,
+    "n_papers": 3446,
+    "prompt_sha256": "611c755bd69f014ed1a24427e0cf789c81577ec20149c12eb058778a34df1a61"
+  },
+  "experiment": {
+    "file": "caa2/config/experiments/pairs_build_v3.yaml",
+    "sha256": "66a79de68d61c99ddccf11ca2152cff3b18fa52d5ea938b06e780b0c3f511f85"
+  },
+  "inputs": [
+    {
+      "file": "caa2/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    {
+      "file": "caa2/data/inputs/step1_open_results.jsonl",
+      "sha256": "2df45b29ebaf78de629536b6bf57af8cda1a21451b55f8752c40e1597c2b0a04"
+    },
+    {
+      "file": "caa2/data/inputs/split_v3.csv",
+      "sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f"
+    },
+    {
+      "file": "caa2/config/rewrite_corrections.csv",
+      "sha256": "87381034955d07fe9faed52f54bfb63986bfd1651302a50c273d650a2170137a"
+    }
+  ],
+  "expected": {
+    "pairs": 3446
+  },
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "adddf2fa43a7eb9cc229bde9a2e5ea9afe1283ea",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-12T23:21:16"
+    }
+  ],
+  "git_commit": "adddf2fa43a7eb9cc229bde9a2e5ea9afe1283ea",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-12T23:21:16",
+  "written": {
+    "pairs": 3446
+  },
+  "corrections_applied": 8,
+  "corrections_unused": 0
+}

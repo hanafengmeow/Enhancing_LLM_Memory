@@ -1,0 +1,5 @@
+path,kind,bytes,sha256,hf_path,uploaded
+caa2/data/runs/pairs/2026-11-12_qwen3-32b_build-v3/README.md,file,6376,5abb737a9e04fb5f94e4cd3f41cf08f0fa18ef757e05d3914ddeb1faf3199694,caa2/data/runs/pairs/2026-11-12_qwen3-32b_build-v3/README.md,2026-11-12
+caa2/data/runs/pairs/2026-11-12_qwen3-32b_build-v3/pairs.jsonl,file,6064657,829f9b636a6dcd977dbb9ead83fe9177dc6d34038b92744c04ac2fd9e6910e3a,caa2/data/runs/pairs/2026-11-12_qwen3-32b_build-v3/pairs.jsonl,2026-11-12
+caa2/data/runs/pairs/2026-11-12_qwen3-32b_build-v3/run.json,file,2534,82e6882199d963b9995c6945f51bdd9836539c91003952f2e253ffdf4c729348,caa2/data/runs/pairs/2026-11-12_qwen3-32b_build-v3/run.json,2026-11-12
+caa2/data/runs/pairs/2026-11-12_qwen3-32b_build-v3/summary.csv,file,1849,20253e5c7e37b0f9f3a6e001704bec25f64e6dc6a632f3db4e6a16084f0aa05b,caa2/data/runs/pairs/2026-11-12_qwen3-32b_build-v3/summary.csv,2026-11-12
