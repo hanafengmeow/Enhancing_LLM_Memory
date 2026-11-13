@@ -1,0 +1,112 @@
+{
+  "run_id": "2026-11-12_qwen3-32b_t13-nocut-n100-names-count50",
+  "created": "2026-11-13T05:24:12",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "group_run": "group/2026-11-11_qwen3-32b_t13-nocut-n100-first100",
+    "question": "names",
+    "batch_order": "length",
+    "options": 50,
+    "rule": "answer_count",
+    "paper_fraction": null,
+    "seed": 42,
+    "n_orders": 3,
+    "batch_size": 16,
+    "max_new_tokens": 256,
+    "prompt_file": "gen_select/config/prompts/mc_choose_names.txt",
+    "prompt_sha256": "145ad70c741fa72c097980c06700c0e9c0bba1724b438e7006d568d1469a7c78",
+    "papers_file": "gen_select/data/inputs/papers_9108.csv",
+    "papers_sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079",
+    "n_papers": 9108,
+    "n_papers_asked": 9108,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "gen_select/config/experiments/choose_names_t13_nocut_n100_count50.yaml",
+    "sha256": "001917c05b4b7eb6c3d497934a7ac73ecc60c640057139caed0b02684e430c26"
+  },
+  "inputs": [
+    {
+      "file": "gen_select/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    },
+    {
+      "file": "gen_select/config/prompts/mc_choose_names.txt",
+      "sha256": "145ad70c741fa72c097980c06700c0e9c0bba1724b438e7006d568d1469a7c78"
+    },
+    {
+      "file": "gen_select/data/runs/group/2026-11-11_qwen3-32b_t13-nocut-n100-first100/groups.jsonl.gz",
+      "sha256": "da9fde51cb9d672c580c4d8ae6039ac4e10ca4303d51e7da70ca8e1d416118cd"
+    }
+  ],
+  "expected": {
+    "choose": 27324
+  },
+  "compressed": true,
+  "upstream_runs": [
+    "group/2026-11-11_qwen3-32b_t13-nocut-n100-first100"
+  ],
+  "segments": [
+    {
+      "git_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "submitted_commit": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-13T05:24:12"
+    },
+    {
+      "git_commit": "b57423f95c22385c0c68326115ac2df6fb8b322e",
+      "submitted_commit": "b57423f95c22385c0c68326115ac2df6fb8b322e",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-13T11:28:49"
+    }
+  ],
+  "git_commit": "b57423f95c22385c0c68326115ac2df6fb8b322e",
+  "submitted_commit": "b57423f95c22385c0c68326115ac2df6fb8b322e",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-13T14:51:12",
+  "code_changes_accepted": [
+    {
+      "from": "20de21bd211ab8354eea40e9564a7da4e98d943f",
+      "to": "b57423f95c22385c0c68326115ac2df6fb8b322e",
+      "files": [
+        "core/src/shared_core/common/answer_runs/__init__.py",
+        "core/src/shared_core/common/answer_runs/batches.py",
+        "core/src/shared_core/common/answer_runs/rows.py",
+        "core/src/shared_core/common/answer_runs/shard_merge.py",
+        "core/src/shared_core/common/files.py",
+        "gen_select/src/gen_select/choose/pipeline.py",
+        "gen_select/src/gen_select/choose/results.py",
+        "gen_select/src/gen_select/common/__init__.py",
+        "gen_select/src/gen_select/common/answer_run.py",
+        "gen_select/src/gen_select/common/batches.py",
+        "gen_select/src/gen_select/common/rows.py",
+        "gen_select/src/gen_select/common/shards.py",
+        "gen_select/src/gen_select/greedy/pipeline.py",
+        "gen_select/src/gen_select/greedy/results.py",
+        "gen_select/src/gen_select/group/grouping.py",
+        "gen_select/src/gen_select/group/pipeline.py",
+        "gen_select/src/gen_select/group/results.py",
+        "gen_select/src/gen_select/sample/combine.py",
+        "gen_select/src/gen_select/sample/convert.py",
+        "gen_select/src/gen_select/sample/pipeline.py",
+        "gen_select/src/gen_select/sample/results.py",
+        "gen_select/src/gen_select/select/pipeline.py",
+        "gen_select/src/gen_select/select/results.py"
+      ],
+      "reason": "d62cd6c: batches, rows and the shard merge moved to shared_core.common.answer_runs, imports only on the choose path; core's compress_jsonl header change; rows unchanged (gen-select, 2026-11-13)",
+      "date": "2026-11-13T11:28:49"
+    }
+  ],
+  "written": {
+    "choose": 27324
+  }
+}
