@@ -23,13 +23,14 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_se
                                      file_entry, finished_with_settings, new_run_dir, run_ref, write_run_card)
 from shared_core.llm.loading import model_identity, weights_revision
 
-from .results import ALL, PAIR_COLUMNS, PAIRS_FILE, STEP, SUMMARY_COLUMNS, SUMMARY_FILE, run_readme
-from .writing import pair_texts
+from .results import (ALL, CORRECTION, CORRECTION_COLUMNS, PAIR_COLUMNS, PAIRS_FILE, STEP, SUMMARY_COLUMNS, SUMMARY_FILE,
+                      Y_MINUS, Y_PLUS, run_readme)
+from .writing import StaleCorrection, pair_texts
 
 FOLDER = Path(__file__).resolve().parents[3]                 # caa2/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
 INPUTS = ("inputs",)                                          # under data/: the copied input files (data.md)
-KEYS = ("description", "step", "model", "tag", "papers", "open_results", "split", "parts", "groups")
+KEYS = ("description", "step", "model", "tag", "papers", "open_results", "split", "corrections", "parts", "groups")
 SPLIT_COLUMNS = ("paper_id", "citation_bin", "group", "block_id", "part")
 OPEN_COLUMNS = ("paper_id", "generated_text", "finish_reason", "parse_class", "names", "m", "h", "u", "hr2")
 SPLIT_COLUMNS_OUT = ("group", "part", "block_id")
@@ -58,7 +59,7 @@ def load_experiment(name: str | Path) -> dict:
     missing = [k for k in KEYS if k not in exp]
     if missing:
         raise ConfigError(f"{file.name}: missing keys {missing} (every key is required)")
-    blank = [k for k in ("description", "tag", "papers", "open_results", "split") if not isinstance(exp[k], str) or not exp[k].strip()]
+    blank = [k for k in ("description", "tag", "papers", "open_results", "split", "corrections") if not isinstance(exp[k], str) or not exp[k].strip()]
     if blank:
         raise ConfigError(f"{file.name}: {blank} must be non-empty text")
     if exp["step"] != STEP:
@@ -101,6 +102,28 @@ def load_open_rows(file: Path) -> dict[str, dict]:
     return out
 
 
+def load_corrections(file: Path, paper_ids: set[str]) -> dict[str, dict[str, dict]]:
+    """The hand corrections of rewritten values (CORRECTION_COLUMNS; the user, 2026-11-12: every one-off fix in one
+    table the build applies, so the data stay reproducible): ``{paper_id: {side: row}}``. Refused: other columns, a
+    side other than y_plus / y_minus, a paper not in the papers file, a paper and side twice, an empty ``produced`` or
+    ``reason`` (``corrected`` may be empty: no rewritable names)."""
+    df = pd.read_csv(file, dtype=str, keep_default_na=False)
+    if tuple(df.columns) != CORRECTION_COLUMNS:
+        raise RunConfigError(f"{file}: the columns are {CORRECTION_COLUMNS}, not {tuple(df.columns)}")
+    out: dict[str, dict[str, dict]] = {}
+    for r in df.to_dict("records"):
+        if r["side"] not in (Y_PLUS, Y_MINUS):
+            raise RunConfigError(f"{file}: paper {r['paper_id']}: side must be {Y_PLUS} or {Y_MINUS}, not {r['side']!r}")
+        if r["paper_id"] not in paper_ids:
+            raise RunConfigError(f"{file}: paper {r['paper_id']} is not in the papers file")
+        if not r["produced"] or not r["reason"]:
+            raise RunConfigError(f"{file}: paper {r['paper_id']}, {r['side']}: produced and reason must be given")
+        if r["side"] in out.setdefault(r["paper_id"], {}):
+            raise RunConfigError(f"{file}: paper {r['paper_id']}, {r['side']} is corrected twice")
+        out[r["paper_id"]][r["side"]] = r
+    return out
+
+
 def select_papers(papers: list[dict], split: pd.DataFrame, parts: list[str], groups: list[str] | None) -> list[tuple[dict, dict]]:
     """``(paper, its split row)`` for every paper of the asked parts (and groups, when given), in the papers file's
     order; a part or group the split does not have is refused (a misspelling would select nothing silently)."""
@@ -113,17 +136,23 @@ def select_papers(papers: list[dict], split: pd.DataFrame, parts: list[str], gro
     return [(p, by_id[p["paper_id"]]) for p in papers if p["paper_id"] in by_id]
 
 
-def build_rows(tokenizer, selected: list[tuple[dict, dict]], open_rows: dict[str, dict]) -> list[dict]:
-    """One row per selected paper, the columns of PAIR_COLUMNS in order; a selected paper without a Step 1 row is
-    refused (every build paper was answered in Step 1)."""
+def build_rows(tokenizer, selected: list[tuple[dict, dict]], open_rows: dict[str, dict],
+               corrections: dict[str, dict[str, dict]] | None = None) -> list[dict]:
+    """One row per selected paper, the columns of PAIR_COLUMNS in order, the corrections table applied (writing
+    .corrected; a stale one is refused); a selected paper without a Step 1 row is refused (every build paper was
+    answered in Step 1)."""
     out = []
     for paper, s in selected:
         r = open_rows.get(paper["paper_id"])
         if r is None:
             raise RunConfigError(f"paper {paper['paper_id']} ({paper['title'][:40]!r}) has no Step 1 open row")
+        try:
+            texts = pair_texts(tokenizer, paper, r, (corrections or {}).get(paper["paper_id"]))
+        except StaleCorrection as e:
+            raise RunConfigError(f"the corrections table is stale: {e}") from None
         row = {"paper_id": paper["paper_id"], "title": paper["title"], "year": paper["year"],
                "citation_bin": paper["citation_bin"], "field": paper["field"],
-               **{c: s[c] for c in SPLIT_COLUMNS_OUT}, **pair_texts(tokenizer, paper, r),
+               **{c: s[c] for c in SPLIT_COLUMNS_OUT}, **texts,
                **{c: r[c] for c in OPEN_COLUMNS_OUT}, "n_authors": len(paper["authors"]),
                "n_y_minus_names": len(r["names"])}
         row["block_id"] = int(row["block_id"])
@@ -145,7 +174,9 @@ def summarize(rows: list[dict]) -> pd.DataFrame:
         return {"n": len(sub), "n_m0": int((sub["m"] == 0).sum()), "n_cut_off": int((sub["parse_class"] == "cut_off").sum()),
                 "n_no_names": int((sub["n_y_minus_names"] == 0).sum()), "n_styles_differ": int(sub["styles_differ"].sum()),
                 "n_same_text": int(sub["same_text"].sum()), "n_dup_y_minus": int((sub["n_dup_y_minus"] > 0).sum()),
-                "n_dup_rewriting": int((sub["n_dup_rewriting"] > 0).sum())}
+                "n_dup_rewriting": int((sub["n_dup_rewriting"] > 0).sum()), "n_repaired": int((sub["y_minus_repairs"] != "").sum()),
+                "n_no_rewritten": int(((sub["n_y_minus_names"] > 0) & (sub["y_minus_rewritten"] == "")).sum()),
+                "n_corrected": int(((sub["y_plus_rewrite_source"] == CORRECTION) | (sub["y_minus_rewrite_source"] == CORRECTION)).sum())}
 
     bins, groups = sorted(set(df["citation_bin"]), key=bin_key), sorted(set(df["group"]))
     out = [{"citation_bin": b, "group": g, **counts(df[(df["citation_bin"] == b) & (df["group"] == g)])}
@@ -176,8 +207,10 @@ def run_pairs(exp_name: str | Path, limit: int | None = None, tag: str | None = 
     ``<tag>-smoke<N>``), the folder ``data/runs/pairs/<date>_<model>_<tag>/``; the same command again on a complete
     run does nothing. Returns the run folder."""
     exp = load_experiment(exp_name)
-    papers_file, open_file, split_file = (input_file(exp, k) for k in ("papers", "open_results", "split"))
-    selected = select_papers(load_papers(papers_file), load_split(split_file), exp["parts"], exp["groups"])
+    papers_file, open_file, split_file, corr_file = (input_file(exp, k) for k in ("papers", "open_results", "split", "corrections"))
+    papers = load_papers(papers_file)
+    corrections = load_corrections(corr_file, {p["paper_id"] for p in papers})
+    selected = select_papers(papers, load_split(split_file), exp["parts"], exp["groups"])
     if limit is not None:
         default_tag(limit)                                     # refuses a limit below 1
         selected = selected[:limit]
@@ -188,6 +221,7 @@ def run_pairs(exp_name: str | Path, limit: int | None = None, tag: str | None = 
                 "papers_file": file_entry(papers_file)["file"], "papers_sha256": sha256_file(papers_file),
                 "open_results_file": file_entry(open_file)["file"], "open_results_sha256": sha256_file(open_file),
                 "split_file": file_entry(split_file)["file"], "split_sha256": sha256_file(split_file),
+                "corrections_file": file_entry(corr_file)["file"], "corrections_sha256": sha256_file(corr_file),
                 "parts": list(exp["parts"]), "groups": exp["groups"], "limit": limit, "n_papers": len(selected),
                 "prompt_sha256": sha256_file(prompt_path(PROMPT_FILE))}
     if finished_with_settings(run_dir, settings):
@@ -195,13 +229,15 @@ def run_pairs(exp_name: str | Path, limit: int | None = None, tag: str | None = 
         return run_dir
     check_settings(run_dir, settings, accept_code_change=accept_code_change)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
-                   inputs=[file_entry(f) for f in (papers_file, open_file, split_file)], expected={STEP: len(selected)},
+                   inputs=[file_entry(f) for f in (papers_file, open_file, split_file, corr_file)], expected={STEP: len(selected)},
                    upstream_runs=[])
-    rows = build_rows(tokenizer, selected, load_open_rows(open_file))
+    rows = build_rows(tokenizer, selected, load_open_rows(open_file), corrections)
+    applied = sum((r["y_plus_rewrite_source"] == CORRECTION) + (r["y_minus_rewrite_source"] == CORRECTION) for r in rows)
+    n_table = sum(len(v) for v in corrections.values())
     write_jsonl(run_dir / PAIRS_FILE, rows)
     summarize(rows).to_csv(run_dir / SUMMARY_FILE, index=False)
     written = {STEP: len(rows)}
-    card = write_run_card(run_dir, written=written)
+    card = write_run_card(run_dir, written=written, corrections_applied=applied, corrections_unused=n_table - applied)
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
     write_run_card(run_dir, status=COMPLETE)
     print(f"[{STEP}] {run_ref(run_dir)} complete: {written}")

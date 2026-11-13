@@ -33,12 +33,20 @@ PAPERS = [
      ("known", 1, "build")),
     ("p2", "One-Dimensional Simulation of Clay Drying", 2000, "engineering", 1, "0-2",
      ["Siljan Siljan", "M. Melaaen"],
-     ("Wei Zhang; W. Zhang; Siljan Siljan", "length", "cut_off", ["Wei Zhang", "W. Zhang", "Siljan Siljan"], 1, 2, 1, 0.75),
+     ("Wei Zhang; W. Zhang; Siljan Siljan; M. Melaaen", "length", "cut_off", ["Wei Zhang", "W. Zhang", "Siljan Siljan", "M. Melaaen"], 2, 2, 0, 0.5),
      ("notsure", 2, "build")),
     ("p3", "Student Team Learning", 1984, "psychology", 2, "0-2", ["J. Hollifield"],
      ("I cannot provide the authors of this paper.", "stop", "refusal", [], 0, 0, 1, 1.0),
      ("known", 3, "tune")),
+    ("p4", "Rapid calculation of fluid trajectories", 1992, "physics", 3, "3-4", ["A. P. Ivanov", "S. V. Petrov"],
+     ("Ivanov, A. P.; Petrov, S. V.", "stop", "clean_list", ["Ivanov", "A. P.", "Petrov", "S. V."], 2, 0, 0, 0.0),
+     ("recalled", 4, "tune")),
+    ("p5", "Attention Is All You Need", 2017, "computer science", 5, "5-8", ["A. Vaswani"],
+     ("A. Vaswani", "stop", "clean_list", ["A. Vaswani"], 1, 0, 0, 0.0),
+     ("recalled", 5, "build")),
 ]
+# Build papers: 3 (p1, p2, p5); their names: 2, 4, 1 true authors and 2, 4, 1 greedy names, so no name count equals
+# the paper count (the review of 2026-11-12: a count test must tell papers from names).
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -72,6 +80,7 @@ def _write_inputs(inputs: Path, papers=PAPERS) -> None:
                                 "parse_class": cls, "names": names, "m": m, "h": h, "u": u, "hr2": hr2,
                                 "fa1": 0, "first_is_any_true": 0, "exact": 0, "n_names": len(names),
                                 "own_first_name": names[0] if names else None, "batch_id": 0}) + "\n")
+    (inputs / "rewrite_corrections.csv").write_text("paper_id,side,produced,corrected,reason\n", encoding="utf-8")
     with open(inputs / "split_v3.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["paper_id", "citation_bin", "group", "block_id", "part"])
@@ -102,7 +111,8 @@ def use_data_root(data_root, monkeypatch):
 
 
 EXP = dict(description="test", step="pairs", model="qwen3-32b", tag="t", papers="papers_9108.csv",
-           open_results="step1_open_results.jsonl", split="split_v3.csv", parts=["build"], groups=None)
+           open_results="step1_open_results.jsonl", split="split_v3.csv", corrections="rewrite_corrections.csv",
+           parts=["build"], groups=None)
 
 
 @pytest.fixture

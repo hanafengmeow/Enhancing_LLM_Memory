@@ -12,15 +12,36 @@ rewritten y- is no longer what the model wrote. Nothing here decides which one a
 
 from __future__ import annotations
 
-from shared_core.authorship.names import SEPARATOR, has_full_first_name, initial_surnames
+import re
+
+from shared_core.authorship.names import PARTICLE_WORDS, SEPARATOR, has_full_first_name, initial_surnames
 from shared_core.prompt import open_prompt
 
-from .results import FULL, INITIALS, MIXED, NONE
+from .results import AND_PREFIX, COMMA_FORM, CORRECTION, FULL, INITIALS, MIXED, NONE, NOT_NAMES, RULE, Y_MINUS, Y_PLUS
 
 
-def joined(names: list[str]) -> str:
-    """The names as answer text, in order and uncapped: "H. Ahn; Wei-Yin Loh"."""
-    return SEPARATOR.join(names)
+class StaleCorrection(ValueError):
+    """A correction whose ``produced`` is not what the code produces now: it would apply to another value."""
+
+
+def corrected(side: str, produced: str, corrections: dict[str, dict]) -> tuple[str, str]:
+    """``(rewritten value, source)``: the corrections table's ``corrected`` for ``side`` (Y_PLUS or Y_MINUS) with source
+    CORRECTION when the table has a row for this paper and side, else ``produced`` with source RULE. StaleCorrection
+    when the row's ``produced`` differs from what the code produced, so a correction written against an older
+    rewriting never applies silently."""
+    row = corrections.get(side)
+    if row is None:
+        return produced, RULE
+    if row["produced"] != produced:
+        raise StaleCorrection(f"paper {row['paper_id']}, {side}: the table's produced value {row['produced']!r} is not what "
+                              f"the code produces now, {produced!r}: check and rewrite the correction")
+    return row["corrected"], CORRECTION
+
+_INITIALS = re.compile(r"(?:[A-Z][a-z]?\.?\s*)+\.?")                 # "V. A.", "E. Yu.", "W.Q."
+_GIVEN_WORD = re.compile(r"[A-Z][a-zA-Z\-']+\.?|[A-Z]\.?")           # "James", "Hee-Jong", "A."
+_SINGLE_INITIAL = re.compile(r"[A-Z]\.?")
+_AND = re.compile(r"(?i)^and\s+")
+_STRIP = "'\",.()"
 
 
 def rewritten(names: list[str]) -> str:
@@ -28,6 +49,68 @@ def rewritten(names: list[str]) -> str:
     "J. W. H. van Ommen" -> "J. van Ommen", "P S Aleksandrov" -> "P. Aleksandrov", a name already so unchanged),
     joined: "H. Ahn; W. Loh". Empty for no names."""
     return joined(initial_surnames(names))
+
+
+def comma_form(text: str) -> tuple[list[str], int] | None:
+    """The names of an answer written "Surname, Given; Surname, Given" ("Ivanov, V. A.; Kovalenko, A. I." ->
+    ["V. A. Ivanov", "A. I. Kovalenko"]; "Thomson, James A.; Kalishman, Joseph" -> ["James A. Thomson", "Joseph
+    Kalishman"]), read from the text itself: Step 1's splitter cut such an item at the comma too, so its names hold
+    the surname and the initials as two names. An item is of the form when its one comma has a surname (1-3 words,
+    none an initial) before it and a given part (initials, or 1-2 capitalised words) after it; the answer is of the form
+    when at least half of its items are, and its other items stay as they are; returns the names and how many items
+    were of the form. None for any other answer."""
+    items = [i.strip() for i in text.split(";") if i.strip()]
+    out, hits = [], 0
+    for item in items:
+        before, comma, after = item.partition(",")
+        sur, given = before.strip().split(), after.strip()
+        is_form = (comma and "," not in after and 1 <= len(sur) <= 3 and not any(_SINGLE_INITIAL.fullmatch(w) for w in sur)
+                   and (_INITIALS.fullmatch(given) or (1 <= len(given.split()) <= 2
+                                                       and all(_GIVEN_WORD.fullmatch(w) for w in given.split()))))
+        hits += bool(is_form)
+        out.append(f"{given} {' '.join(sur)}" if is_form else item)
+    return (out, hits) if hits and 2 * hits >= len(items) else None
+
+
+def is_sentence(name: str) -> bool:
+    """True for a "name" Step 1's splitter cut out of a sentence: it holds a double quote, or two or more lower-case
+    words of two or more letters that are not surname particles ("does not have individual author names listed",
+    "N in ancient materials"; not "J. W. H. van Ommen", not "D. kumar", not "Fu granted")."""
+    if '"' in name:
+        return True
+    words = [w.strip(_STRIP) for w in name.split()]
+    return sum(1 for w in words if w.islower() and len(w) >= 2 and w not in PARTICLE_WORDS) >= 2
+
+
+def repaired(text: str, names: list[str]) -> tuple[list[str], str]:
+    """The names a side is rewritten from, and the repairs applied, "" when none (the user, 2026-11-12: "改写的纠正好"):
+    ``comma_form`` (the names re-read from the text, ``comma_form``), ``and_prefix`` (a leading "and " and a trailing
+    "." removed: "and Rainer Hell." -> "Rainer Hell"), ``not_names`` (a sentence is dropped, ``is_sentence``; no
+    name is invented, the verbatim text stays). The string: "comma_form:3; and_prefix:1; not_names:2" (counts of
+    names each touched), in this order."""
+    notes = []
+    from_text = comma_form(text)
+    if from_text is not None:
+        names, hits = from_text
+        notes.append(f"{COMMA_FORM}:{hits}")
+    out, n_and, n_not = [], 0, 0
+    for n in names:
+        if _AND.match(n):
+            n, n_and = _AND.sub("", n).rstrip(".").strip(), n_and + 1
+        if is_sentence(n):
+            n_not += 1
+            continue
+        out.append(n)
+    if n_and:
+        notes.append(f"{AND_PREFIX}:{n_and}")
+    if n_not:
+        notes.append(f"{NOT_NAMES}:{n_not}")
+    return out, "; ".join(notes)
+
+
+def joined(names: list[str]) -> str:
+    """The names as answer text, in order and uncapped: "H. Ahn; Wei-Yin Loh"."""
+    return SEPARATOR.join(names)
 
 
 def style(names: list[str]) -> str:
@@ -49,20 +132,29 @@ def n_tokens(tokenizer, text: str) -> int:
     return len(tokenizer(text, add_special_tokens=False)["input_ids"])
 
 
-def pair_texts(tokenizer, paper: dict, row: dict) -> dict:
+def pair_texts(tokenizer, paper: dict, row: dict, corrections: dict[str, dict] | None = None) -> dict:
     """The text columns of a pair from a paper (title, year, authors) and its Step 1 open row (generated_text, names):
-    x_text, authors, y_plus, y_plus_rewritten, y_plus_style, y_minus, y_minus_names, y_minus_rewritten,
-    y_minus_style, n_dup_y_minus (the model's own exact repeats), n_dup_rewriting (the repeats the rewriting adds),
-    styles_differ, same_text and the five token counts."""
+    x_text, authors, y_plus, y_plus_rewritten, y_plus_repairs, y_plus_style, y_minus, y_minus_names, y_minus_rewritten,
+    y_minus_repairs, y_minus_style, n_dup_y_minus (the model's own exact repeats, after the repairs), n_dup_rewriting
+    (the repeats the rewriting adds), styles_differ, same_text and the five token counts. Both sides go through the
+    same ``repaired`` (the dataset's lists hit none of the repairs on split v3's build papers). ``corrections``: the
+    table's rows for this paper by side (``corrected``); the rewritten values and their token counts are the corrected
+    ones, the repairs and the duplicate counts stay the rule's."""
+    corrections = corrections or {}
     authors, names = list(paper["authors"]), list(row["names"])
     x = open_prompt(tokenizer, paper["title"], paper["year"])
-    y_plus, y_plus_rw = joined(authors), rewritten(authors)
-    y_minus, y_minus_rw = row["generated_text"], rewritten(names)
+    y_plus, y_minus = joined(authors), row["generated_text"]
+    plus_names, plus_repairs = repaired(y_plus, authors)
+    minus_names, minus_repairs = repaired(y_minus, names)
+    y_plus_rw, plus_source = corrected(Y_PLUS, rewritten(plus_names), corrections)
+    y_minus_rw, minus_source = corrected(Y_MINUS, rewritten(minus_names), corrections)
     plus_style, minus_style = style(authors), style(names)
     return {
-        "x_text": x, "authors": authors, "y_plus": y_plus, "y_plus_rewritten": y_plus_rw, "y_plus_style": plus_style,
-        "y_minus": y_minus, "y_minus_names": names, "y_minus_rewritten": y_minus_rw, "y_minus_style": minus_style,
-        "n_dup_y_minus": duplicates(names), "n_dup_rewriting": duplicates(initial_surnames(names)) - duplicates(names),
+        "x_text": x, "authors": authors, "y_plus": y_plus, "y_plus_rewritten": y_plus_rw, "y_plus_repairs": plus_repairs,
+        "y_plus_rewrite_source": plus_source, "y_plus_style": plus_style, "y_minus": y_minus, "y_minus_names": names,
+        "y_minus_rewritten": y_minus_rw, "y_minus_repairs": minus_repairs, "y_minus_rewrite_source": minus_source,
+        "y_minus_style": minus_style,
+        "n_dup_y_minus": duplicates(minus_names), "n_dup_rewriting": duplicates(initial_surnames(minus_names)) - duplicates(minus_names),
         "styles_differ": int(plus_style != minus_style), "same_text": int(y_plus == y_minus),
         "n_tokens_x": n_tokens(tokenizer, x), "n_tokens_y_plus": n_tokens(tokenizer, y_plus),
         "n_tokens_y_plus_rewritten": n_tokens(tokenizer, y_plus_rw), "n_tokens_y_minus": n_tokens(tokenizer, y_minus),

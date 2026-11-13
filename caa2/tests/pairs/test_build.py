@@ -33,4 +33,4 @@ def test_the_command_runs_without_the_tests_environment(pairs_exp, tokenizer, da
     monkeypatch.setattr(config, "REGISTRY", repo / "experiments.txt")
     load_script().main(["--exp", str(pairs_exp(tag="cmd"))], tokenizer=tokenizer)
     runs = list((repo / "caa2" / "data" / "runs" / "pairs").glob("*_cmd"))
-    assert len(runs) == 1 and len(read_jsonl(runs[0] / PAIRS_FILE)) == 2
+    assert len(runs) == 1 and len(read_jsonl(runs[0] / PAIRS_FILE)) == 3

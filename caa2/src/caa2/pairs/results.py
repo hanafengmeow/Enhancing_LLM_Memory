@@ -20,6 +20,11 @@ SUMMARY_FILE = "summary.csv"
 ALL = "all"                                                   # the summary's row over every bin or every group
 INITIALS, FULL, MIXED, NONE = "initials", "full", "mixed", "none"   # a side's name style (writing.style)
 STYLES = (INITIALS, FULL, MIXED, NONE)
+COMMA_FORM, AND_PREFIX, NOT_NAMES = "comma_form", "and_prefix", "not_names"   # the repairs before rewriting (writing.repaired)
+REPAIRS = (COMMA_FORM, AND_PREFIX, NOT_NAMES)
+RULE, CORRECTION = "rule", "correction"                       # where a rewritten value came from (rewrite_source columns)
+Y_PLUS, Y_MINUS = "y_plus", "y_minus"                         # the sides, as the corrections table names them
+CORRECTION_COLUMNS = ("paper_id", "side", "produced", "corrected", "reason")   # data/inputs/rewrite_corrections.csv
 PAIR_COLUMNS = {
     "paper_id": "the paper (papers_9108.csv)",
     "title": "its title, as the question shows it",
@@ -35,13 +40,25 @@ PAIR_COLUMNS = {
     "y_plus": "the true author list as given, joined with '; ' (the separator the question asks for)",
     "y_plus_rewritten": "the true author list with every name written 'initial. surname' "
                         "(shared_core.authorship.names.initial_surnames), joined with '; '",
+    "y_plus_repairs": "the repairs applied to the true list before rewriting (as y_minus_repairs; '' on every build "
+                      "paper of split v3)",
+    "y_plus_rewrite_source": "rule (y_plus_rewritten is what the code produced) or correction (replaced by the row of "
+                             "the corrections table for this paper and side, after its 'produced' matched the code's)",
     "y_plus_style": "the name style of y_plus: initials (every first name an initial), full (every first name in "
                     "full), mixed, or none (no names)",
     "y_minus": "the model's greedy answer of Step 1, exactly as generated (a cut-off answer stays cut)",
     "y_minus_names": "the names Step 1 parsed from that answer (its names column; empty for a refusal)",
-    "y_minus_rewritten": "those names written 'initial. surname', joined with '; ' (empty when there are none)",
+    "y_minus_rewritten": "those names written 'initial. surname', joined with '; ' (empty when there are none), after "
+                         "the repairs of y_minus_repairs",
+    "y_minus_repairs": "what was repaired before rewriting, '' when nothing: comma_form:<n> (an answer written "
+                       "'Surname, Given; ...' re-read from the text, since Step 1's splitter cut such items at the "
+                       "comma: 'Ivanov, V. A.' -> 'V. Ivanov'), and_prefix:<n> (a leading 'and ' and a trailing '.' "
+                       "removed: 'and Rainer Hell.' -> 'R. Hell'), not_names:<n> (a sentence dropped, nothing "
+                       "invented: an answer that is all sentences has an empty y_minus_rewritten)",
+    "y_minus_rewrite_source": "rule or correction, as y_plus_rewrite_source",
     "y_minus_style": "the name style of y_minus_names (as y_plus_style)",
-    "n_dup_y_minus": "how many names of y_minus_names repeat an earlier one exactly: the model's own repeats",
+    "n_dup_y_minus": "how many names of the greedy answer (after the repairs) repeat an earlier one exactly: the "
+                     "model's own repeats",
     "n_dup_rewriting": "how many more repeats y_minus_rewritten has than y_minus_names: the ones the rewriting makes "
                        "(two names that share an initial and surname, 'Wei Zhang' and 'W. Zhang', become one string)",
     "styles_differ": "1 when y_plus_style and y_minus_style differ, else 0",
@@ -71,6 +88,10 @@ SUMMARY_COLUMNS = {
     "n_same_text": "pairs whose two sides are the same text",
     "n_dup_y_minus": "pairs whose greedy answer repeats a name as written",
     "n_dup_rewriting": "pairs where the rewriting makes a repeat that the answer as written does not have",
+    "n_repaired": "pairs whose y_minus_repairs is not empty",
+    "n_no_rewritten": "pairs whose greedy answer holds names but whose y_minus_rewritten is empty (all its items "
+                      "dropped as sentences)",
+    "n_corrected": "pairs where a side's rewritten value came from the corrections table",
 }
 
 
@@ -116,6 +137,8 @@ def run_readme(card: dict) -> str:
         f"- status: {card.get('status')}; papers: {s.get('n_papers')} (parts {s.get('parts')}, groups "
         f"{s.get('groups') or 'all'}); rows expected {card.get('expected')}, written {card.get('written')}",
         f"- model: {s.get('model')} (tokenizer {s.get('tokenizer')}); prompt sha256 {s.get('prompt_sha256')}",
+        f"- corrections applied: {card.get('corrections_applied')} (rows of the table not used by this run: "
+        f"{card.get('corrections_unused')})",
         "- inputs: " + ", ".join(f"{e['file']} ({e['sha256'][:8]})" for e in card.get("inputs", [])),
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
         "## Columns", "",

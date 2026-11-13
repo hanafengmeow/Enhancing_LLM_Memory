@@ -7,6 +7,15 @@ from caa2.pairs import writing
 from caa2.pairs.results import FULL, INITIALS, MIXED, NONE
 from shared_core.prompt import open_prompt
 
+# Real Step 1 answers of build papers (the review of 2026-11-12, P2: the 23 wrong rewritings) with Step 1's parsed names.
+ASCO = ('The paper titled "Join ASCO in Welcoming Dr John Cox As Editor-in-Chief," published in 2008, does not have '
+        'individual author names listed; it is an editorial or announcement issued by the American Society of Clinical '
+        'Oncology (ASCO). Therefore, there are no individual authors to list.',
+        ['The paper titled "Join ASCO in Welcoming Dr John Cox As Editor-in-Chief', '" published in 2008',
+         'does not have individual author names listed',
+         'it is an editorial or announcement issued by the American Society of Clinical Oncology (ASCO). Therefore',
+         'there are no individual authors to list.'])
+
 AHN = ["H. Ahn", "Wei-Yin Loh"]
 ZHANG = ["Heping Zhang", "David C. Thomas"]
 
@@ -45,10 +54,51 @@ def test_pair_texts_holds_x_both_writings_styles_and_counts(tokenizer):
     assert t["x_text"].endswith("<|im_start|>assistant\n<think>\n\n</think>\n\n")       # thinking off, the answer begins
     assert (t["y_plus"], t["y_plus_rewritten"], t["y_plus_style"]) == ("H. Ahn; Wei-Yin Loh", "H. Ahn; W. Loh", MIXED)
     assert (t["y_minus"], t["y_minus_rewritten"], t["y_minus_style"]) == ("Heping Zhang; David C. Thomas", "H. Zhang; D. Thomas", FULL)
+    assert (t["y_plus_repairs"], t["y_minus_repairs"]) == ("", "")
     assert t["authors"] == AHN and t["y_minus_names"] == ZHANG
     assert (t["n_dup_y_minus"], t["n_dup_rewriting"], t["styles_differ"], t["same_text"]) == (0, 0, 1, 0)
     assert t["n_tokens_x"] > t["n_tokens_y_minus"] > t["n_tokens_y_minus_rewritten"] > 0
     assert t["n_tokens_y_plus"] == len(tokenizer("H. Ahn; Wei-Yin Loh", add_special_tokens=False)["input_ids"])
+
+
+def test_a_surname_comma_initials_answer_is_re_read_from_the_text():
+    names, notes = writing.repaired("Ivanov, V. A.; Kovalenko, A. I.; Mironov, V. V.",
+                                    ["Ivanov", "V. A.", "Kovalenko", "A. I.", "Mironov", "V. V."])
+    assert (names, notes) == (["V. A. Ivanov", "A. I. Kovalenko", "V. V. Mironov"], "comma_form:3")
+    assert writing.rewritten(names) == "V. Ivanov; A. Kovalenko; V. Mironov"
+    names, notes = writing.repaired("Le Cun, Yann; Boser, Bernard; Denker, John S.", ["Yann Le Cun", "Bernard Boser", "Denker", "John S."])
+    assert (names, notes) == (["Yann Le Cun", "Bernard Boser", "John S. Denker"], "comma_form:3")
+    assert writing.rewritten(names) == "Y. Le Cun; B. Boser; J. Denker"
+    assert writing.comma_form("Heping Zhang; David C. Thomas") is None
+    assert writing.comma_form("K. Eriksson,; S. Ho") is None                    # an initial before the comma: not the form
+    assert writing.comma_form("Chen, Y.; Hu, S. M.; Tan, T. Y.") == (["Y. Chen", "S. M. Hu", "T. Y. Tan"], 3)
+
+
+def test_a_leading_and_is_removed_with_the_trailing_period():
+    names, notes = writing.repaired("Markus A. Keller; and Rainer Hell.", ["Markus A. Keller", "and Rainer Hell."])
+    assert (names, notes) == (["Markus A. Keller", "Rainer Hell"], "and_prefix:1")
+    assert writing.rewritten(names) == "M. Keller; R. Hell"
+    assert writing.repaired("and Luis M. Liz-Marzán", ["and Luis M. Liz-Marzán"]) == (["Luis M. Liz-Marzán"], "and_prefix:1")
+    assert writing.repaired("Andrea Hell", ["Andrea Hell"]) == (["Andrea Hell"], "")      # "And..." inside a name stays
+
+
+def test_a_sentence_is_dropped_and_nothing_is_invented():
+    text, parsed = ASCO
+    names, notes = writing.repaired(text, parsed)
+    assert (names, notes) == ([], "not_names:5") and writing.rewritten(names) == ""
+    names, notes = writing.repaired("Li, B; N in ancient materials", ["B Li", "N in ancient materials"])
+    assert (names, notes) == (["B Li"], "comma_form:1; not_names:1") and writing.rewritten(names) == "B. Li"
+    assert writing.is_sentence("on behalf of the CHARM Investigators and Committees")
+    assert not writing.is_sentence("J. W. H. van Ommen") and not writing.is_sentence("D. kumar")
+    assert not writing.is_sentence("Fu granted") and not writing.is_sentence("Héctor M. de los Santos-Ávalos")
+
+
+def test_a_correction_replaces_the_rule_s_value_only_when_its_produced_value_is_current():
+    row = {"paper_id": "p", "side": "y_minus", "produced": "A. Hell.", "corrected": "R. Hell", "reason": "r"}
+    assert writing.corrected("y_minus", "A. Hell.", {"y_minus": row}) == ("R. Hell", "correction")
+    assert writing.corrected("y_plus", "A. Hell.", {"y_minus": row}) == ("A. Hell.", "rule")
+    with pytest.raises(writing.StaleCorrection, match="not what the code produces now"):
+        writing.corrected("y_minus", "R. Hell", {"y_minus": row})
 
 
 def test_the_two_duplicate_counts_separate_the_models_repeats_from_the_rewritings(tokenizer):
@@ -63,5 +113,7 @@ def test_pair_texts_of_a_refusal_and_of_identical_sides(tokenizer):
     paper = {"title": "T", "year": 2000, "authors": ["J. Hollifield"]}
     t = writing.pair_texts(tokenizer, paper, {"generated_text": "I cannot provide the authors.", "names": []})
     assert (t["y_minus_rewritten"], t["y_minus_style"], t["n_tokens_y_minus_rewritten"], t["styles_differ"]) == ("", NONE, 0, 1)
+    asco = writing.pair_texts(tokenizer, paper, {"generated_text": ASCO[0], "names": ASCO[1]})
+    assert (asco["y_minus_rewritten"], asco["y_minus_repairs"], asco["n_dup_y_minus"], asco["n_dup_rewriting"]) == ("", "not_names:5", 0, 0)
     same = writing.pair_texts(tokenizer, paper, {"generated_text": "J. Hollifield", "names": ["J. Hollifield"]})
     assert (same["same_text"], same["styles_differ"]) == (1, 0)

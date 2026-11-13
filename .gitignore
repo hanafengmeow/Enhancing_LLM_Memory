@@ -60,3 +60,5 @@ data/**/.*.tmp
 # run.json and README.md and gen_select/data/offsite.csv (user, 2026-10-28: data to Hugging Face, git keeps the record)
 gen_select/data/runs/**/*.jsonl
 gen_select/data/runs/**/*.jsonl.gz
+caa2/data/runs/**/*.jsonl                # the pairs file: Hugging Face (user, 2026-11-12)
+caa2/data/runs/**/*.jsonl.gz

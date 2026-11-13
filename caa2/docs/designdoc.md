@@ -33,6 +33,24 @@ file"). Per paper:
   and surname become one string; 85 of these have both kinds), 500 answers with a repeat in all. Each row notes each
   side's style (initials / full / mixed / none), whether they differ, the model's own repeats (n_dup_y_minus) and the
   rewriting's (n_dup_rewriting), so the format part can be measured instead of assumed.
+- Repairs before the rewriting (the user, 2026-11-12: fix the wrong rewritings, do not only flag them; the column
+  y_minus_repairs says what was done, '' for most rows): (1) an answer written "Surname, Given; Surname, Given" is
+  re-read from its text, because Step 1's splitter cut such an item at the comma into two "names" ("Ivanov, V. A."
+  -> "V. Ivanov", not "Ivanov; V. A."; 48 of the 3,446 build answers are of the form, 27 of them wrongly cut by the
+  splitter); (2) a name starting with "and " loses it and a trailing period ("and Rainer Hell." -> "R. Hell"; 8
+  answers); (3) an item that is a sentence (a double quote, or two lower-case words that are not surname particles) is
+  dropped, nothing is invented (3 answers that are all sentences get an empty y_minus_rewritten; 1 answer loses "on
+  behalf of the CHARM Investigators and Committees"). Against the first version's rewriting 39 rows change, no other;
+  the true lists hit none of the repairs (y_plus_repairs '' on every build paper). Not repaired (reported, the user's
+  call): 30 answers whose last name ends with a period ("Elena V. Morozova." -> "E. Morozova.").
+- The corrections table (the user, 2026-11-12: "同意加更正表"): after the build every row is checked by hand (name
+  counts, each rewritten surname found in the verbatim text, the initials); a one-off case the rules cannot handle
+  goes into data/inputs/rewrite_corrections.csv (paper_id, side y_plus / y_minus, the value the code produced, the
+  corrected value, the reason), which the build reads and applies, so every hand fix is visible and the file is
+  reproducible. Each row says where its rewritten value came from (y_plus_rewrite_source, y_minus_rewrite_source:
+  rule or correction), run.json counts the corrections applied and the table's rows this run did not use, and a
+  correction whose produced value is not what the code produces now is refused (a stale one never applies silently).
+  The table is empty until the check.
 - Kept per pair (information rather than a filter): the paper's bin, field, group and split block; Step 1's
   finish_reason, parse_class, M, H, U, HR2; the true author count and the greedy name count; the token counts of x and
   of the four y texts (the text alone, no end token: whether an end token is appended is the reading step's choice).
@@ -50,9 +68,9 @@ One forward pass per paper and side: x + y+ and x + y-, the hidden states at the
 the CPU the per-paper difference, the direction of the mean, the per-paper agreement with it (does it collapse as
 CAA's did), the format part (the given against the rewritten writing), the cosine with CAA's vectors, split by group,
 greedy M and bin. Decided before any steering (the user, 2026-11-12). Its design is written when Step 1's file exists. Known already:
-re-tokenizing y- gives one token fewer than Step 1's n_tokens for 14 of the 3,446 build answers (names with accented
-letters or an odd spelling, "Edward M.cauley": the generated token sequence is not the one the tokenizer picks for the
-text), so the states of Step 2 are read on the re-tokenized text, which is what the row's token counts describe.
+re-tokenizing y- gives a token count that differs from Step 1's n_tokens for 14 of the 3,446 build answers (12 one
+fewer, 1 two fewer, 1 one more; names with accented letters or an odd spelling, "Edward M.cauley": the generated token
+sequence is not the one the tokenizer picks for the text), so the states of Step 2 are read on the re-tokenized text, which is what the row's token counts describe.
 
 ## Runs
 
@@ -66,7 +84,9 @@ text), so the states of Step 2 are read on the re-tokenized text, which is what 
   itself (it ran only under the tests' environment); the repeated-name count split into the model's own repeats and
   the rewriting's (one count could not tell the format part); 78% styles differ, not "about two thirds"; run.json
   records the tokenizer's revision and chat template hash as Step 1 did; the 14 re-tokenization differences noted for
-  Step 2. Open (the user's call): 23 rewritten y- are wrong because Step 1's parsed names are rewritten as they are
-  (12 answers in "Surname, Initials" form, 8 names starting with "and ", 3 names that are sentences).
+  Step 2. The review's P2 (the user, 2026-11-12: "改写的纠正好"): the three repairs before rewriting (above), tested on
+  the real answers; 39 rows change against c759e5c's rewriting (27 comma-form answers: the review's 12 "Surname,
+  Initials" ones and 15 "Surname, Given Middle." ones the splitter also cut; 8 "and "; 4 with a sentence dropped),
+  y+ unchanged.
 - 2026-11-12: Step 1 written (the user: option A, both writings, the 11 no-name papers kept). The folder caa2/ and its
   line in experiments.txt in the same commit.

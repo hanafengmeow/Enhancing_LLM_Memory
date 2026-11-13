@@ -48,6 +48,9 @@ SEPARATOR = "; "             # the open question asks for a semicolon-separated 
 OWN_NAME_MAX_WORDS = int(load_config()["filter"]["own_name_max_words"])   # a single name written as a candidate keeps at most this many words (the own first name)
 
 _matcher = NameMatcher()     # the key follows this parser's reading of a name, nothing else
+# The words of the surname particles the matcher knows ("de", "van", "der", "los", ...): a lower-case word of a name
+# that is one of these is part of the surname, not a sign that the string is a sentence (caa2's repairs read it).
+PARTICLE_WORDS = frozenset(w for p in _matcher.surname_particles for w in p.split())
 _JOINED_INITIALS = re.compile(r"([A-Z])\.([A-Z])")   # the matcher's preprocessing: "W.M." -> "W. M."
 
 

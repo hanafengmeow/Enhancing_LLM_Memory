@@ -21,7 +21,7 @@ itself only, never `src/elm` (structure.md section 6). BiPO (`bipo/`, later) cop
 | `scripts/pairs/build.py` | the command of Step 1 |
 | `config/experiments/` | one file per run setting: `pairs_build_v3.yaml` |
 | `tests/` | the tests (the Qwen3 tokenizer, no model), mirroring `src/` |
-| `data/inputs/` | the copied input files and `manifest.csv` (source, sha256): the papers, Step 1's open answers, split v3 |
+| `data/inputs/` | the copied input files and `manifest.csv` (source, sha256): the papers, Step 1's open answers, split v3, and the hand-written `rewrite_corrections.csv` |
 | `data/runs/pairs/` | the results, one folder per run (written by code only) |
 
 ## How to run
