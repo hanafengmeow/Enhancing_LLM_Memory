@@ -42,6 +42,29 @@ def read_config(exp: str) -> tuple[Path, dict]:
     return exp_file, cfg
 
 
+def select_controls(select, targets: list[dict], pool: list[dict], count: int, seed: int) -> dict[str, list[str]]:
+    """``count`` control titles per paper from scoring.select_control_titles, which refuses a paper whose field and
+    citation bin hold fewer distinct other titles. Such a paper gets as many as its stratum has (the same first ones:
+    the selector's order does not depend on the count or on the other targets), down to none; control_report counts
+    these papers, so nothing is relaxed silently and no other field or bin is used."""
+    try:
+        return select(targets, pool, count=count, seed=seed)
+    except ValueError as e:
+        if "distinct eligible control titles" not in str(e):
+            raise
+    out = {}
+    for t in targets:
+        out[t["paper_id"]] = []
+        for c in range(count, 0, -1):
+            try:
+                out[t["paper_id"]] = select([t], pool, count=c, seed=seed)[t["paper_id"]]
+                break
+            except ValueError as e:
+                if "distinct eligible control titles" not in str(e):
+                    raise
+    return out
+
+
 def main(argv=None, model=None, tokenizer=None) -> Path:
     """``argv``: the command line (None: sys.argv); ``model``, ``tokenizer``: the tests'."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -61,19 +84,20 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
         rows = rows[:a.limit]
     targets = [{k: r[k] for k in ("paper_id", "title", "field", "citation_bin", "part")} for r in rows]
     public_pool = [{k: p[k] for k in ("paper_id", "title", "field", "citation_bin", "part")} for p in pool]   # no author column
-    controls = scoring.select_control_titles(targets, public_pool, count=cfg["control_titles"], seed=cfg["seed"])
+    controls = select_controls(scoring.select_control_titles, targets, public_pool, cfg["control_titles"], cfg["seed"])
     report = control_report(rows, controls, pool, cfg["control_titles"])
     examples = build_examples(rows, controls, pool)
 
     tag = (a.tag or cfg["tag"]) + (f"-{default_tag(a.limit)}" if a.limit is not None else "")
     run_dir = new_run_dir(STUDY, cfg["model"], tag)
     settings = {**{k: cfg[k] for k in KEYS if k != "tag"}, "limit": a.limit, "n_papers": len(rows), "n_examples": len(examples)}
-    check_settings(run_dir, settings, accept_code_change=a.accept_code_change)
-    from shared_core.llm.loading import load_model, model_identity
+    from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
+    check_settings(run_dir, settings, ignore=IDENTITY_KEYS, accept_code_change=a.accept_code_change)
     if model is None:
         model, tokenizer = load_model(model_spec(cfg["model"])["hf_id"])
-    write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp_file),
-                   model_identity=model_identity(model, tokenizer), controls=report,
+    settings = {**settings, **model_identity(model, tokenizer)}       # which weights and chat template: known once loaded
+    check_settings(run_dir, settings, accept_code_change=a.accept_code_change)
+    write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp_file), controls=report,
                    inputs=[file_entry(inputs.inputs_dir() / cfg[k]) for k in ("pairs", "forward", "titles")])
 
     scored = scoring.score_titles(model, tokenizer, examples, template=cfg["template"], batch_size=cfg["batch_size"])

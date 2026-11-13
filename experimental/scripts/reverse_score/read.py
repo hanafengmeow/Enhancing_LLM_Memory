@@ -26,7 +26,7 @@ import json
 from pathlib import Path
 
 from shared_core.common.config import load_config, use_experiment
-from shared_core.common.files import read_jsonl, stored_path
+from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, is_finished, new_run_dir,
                                      read_run_card, resolve_run, run_ref, write_run_card)
 
@@ -61,7 +61,7 @@ def main(argv=None) -> Path:
                       date=src.name.split("_", 1)[0])
     check_settings(out, settings)
     write_run_card(out, status=STARTED, settings=settings, upstream_runs=[run_ref(src)])
-    table = paper_table(inputs.load_pairs(cfg), read_jsonl(stored_path(src / "rows.jsonl")), settings["drop_same_block"])
+    table = paper_table(inputs.load_pairs(cfg), list(iter_jsonl_resume(src / "rows.jsonl")), settings["drop_same_block"])
     write_csv(out / "papers.csv", table)
     write_csv(out / "summary.csv", summarize(table, ev["n_bootstrap"], cfg["seed"], ev["ci_level"]))
     write_csv(out / "cross.csv", cross(table))

@@ -1,0 +1,12 @@
+# Study reverse_score, the full pass: the 560 known tune pairs (experimental/config/reverse_score.yaml): 560 papers x 2
+# sides x (own title + 3 control titles) = 4,480 short texts, batch 16, forward passes only, no generation.
+# Writes experimental/data/runs/reverse_score/<date>_qwen3-32b_tune-known-rewritten/ (rows.jsonl.gz, controls.jsonl:
+# not in git, backed up to Hugging Face; run.json in git). Time: under 15 minutes by estimate (the load, then 280
+# batches of texts of about 60 tokens; not measured). Either card fits (the weights, no generation cache).
+# Afterwards, on the CPU: experimental/scripts/reverse_score/read.py --run reverse_score/<the run>.
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/reverse_score.job --dry-run
+JOB_SCRIPT=experimental/scripts/reverse_score/run.py
+JOB_ARGS=()
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=experimental-reverse-score

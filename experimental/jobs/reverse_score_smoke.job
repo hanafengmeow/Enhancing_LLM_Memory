@@ -1,0 +1,10 @@
+# Study reverse_score, the smoke run: the first 5 known tune pairs on the real model (experimental/config/reverse_score.yaml;
+# 5 papers x 2 sides x 4 titles = 40 short texts, forward passes only). Checks before the full pass: the rows are one per
+# example, the scores finite, only title tokens scored, the run folder complete, published and backed up.
+# Time: about 5 minutes, nearly all of it loading the model (an estimate from the other jobs' load times).
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/reverse_score_smoke.job --dry-run
+JOB_SCRIPT=experimental/scripts/reverse_score/run.py
+JOB_ARGS=(--limit 5)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=experimental-reverse-score-smoke

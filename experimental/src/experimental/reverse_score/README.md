@@ -43,9 +43,9 @@ name in 49, was cut at the token limit in 43, and already names a true author in
 | Part | File | Writer | State |
 |---|---|---|---|
 | inputs and their checks | inputs.py, config/reverse_score.yaml, tests/reverse_score/test_inputs.py | Claude | done |
-| the reverse score, which tokens are scored, the control-title rule | scoring.py, tests/reverse_score/test_scoring.py | Codex | being written (2026-11-13) |
+| the reverse score, which tokens are scored, the control-title rule | scoring.py, tests/reverse_score/test_scoring.py | Codex | written and tested by Codex (branch codex/reverse-score-scoring, e3389d1); to be merged into main by Codex |
 | the examples a run scores and the checks of what the scorer returns | examples.py, tests/reverse_score/test_reading.py | Claude | done, tested on hand-made scores |
-| the run: load, score, write rows and run.json | scripts/reverse_score/run.py | Claude | written against the interface below; not run until scoring.py exists |
+| the run: load, score, write rows and run.json | scripts/reverse_score/run.py, tests/reverse_score/test_run.py, jobs/reverse_score_smoke.job, jobs/reverse_score.job | Claude | done; run end to end on a tiny model with Codex's scoring.py (4 papers, 32 rows, then the read) |
 | the read: D_F, D_R, the title-specific part, by citation bin and by the strata above | reading.py, scripts/reverse_score/read.py, tests/reverse_score/test_reading.py | Claude | done, tested on hand-made scores; waits for a run |
 
 ### The interface between run.py and scoring.py (Codex's, 2026-11-13_codex_validation_execution_start.md; adopted)
@@ -53,7 +53,8 @@ name in 49, was cut at the token limit in 43, and already names a true author in
     select_control_titles(targets, pool, *, count, seed) -> {target paper_id: [control paper_id, ...]}
         targets and pool rows: paper_id, title, field, citation_bin, part (no author column is passed). Same field and
         citation bin, never the target or an identical title; stable to input order; an insufficient stratum is
-        reported, never silently relaxed. run.py then counts, from block_id, how many chosen control titles share the
+        refused by the selector; run.py then gives such a paper as many as its stratum has (select_controls), counts those
+        papers, and counts, from block_id, how many chosen control titles share the
         target's author block (controls.jsonl, run.json `controls`) so the read can leave those out.
     score_titles(model, tokenizer, rows, *, template, batch_size, device=None) -> list[dict]
         rows: example_id (unique), candidate_text, title, and metadata that is passed through; returns each row plus
