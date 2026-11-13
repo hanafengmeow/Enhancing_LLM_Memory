@@ -13,11 +13,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.common.answer_runs.rows import checked_rows
 from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.provenance import code_changes_lines
 
 from ..common.answer_run import complete_run_dir
-from ..common.rows import checked_rows
 
 STEP = "choose"
 CHOICES_FILE = "choices.jsonl"
@@ -40,7 +40,7 @@ CHOICE_COLUMNS = {
 
 def iter_choices(ref: str | Path):
     """The answered orders of a complete choose run, streamed (plain or compressed); a row missing a column of
-    CHOICE_COLUMNS is refused (common/rows.py)."""
+    CHOICE_COLUMNS is refused (shared_core.common.answer_runs.rows)."""
     rows = iter_jsonl_resume(complete_run_dir(ref, STEP, CHOICES_FILE) / CHOICES_FILE)
     yield from checked_rows(rows, CHOICE_COLUMNS, f"{ref}/{CHOICES_FILE}")
 

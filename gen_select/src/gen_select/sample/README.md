@@ -40,7 +40,7 @@ are the shard's):
 
 Defined once in `results.py` (`SAMPLE_COLUMNS`: every column and its meaning, among them `token_logp` and
 `end_logp`, the log p under the model's own distribution); every run's README prints them, and every row written or
-read is checked against them (`../common/rows.py`).
+read is checked against them (`shared_core.common.answer_runs.rows`).
 
 ## Another team's answers (`convert.py`)
 
@@ -63,7 +63,7 @@ rebuild its batches and seeds), and `inputs` the sha256 of each source's file. O
 
 ## Resume
 
-The same command continues a stopped run (a cluster task at its time limit; ../common/batches.py): complete batches are
+The same command continues a stopped run (a cluster task at its time limit; shared_core.common.answer_runs.batches): complete batches are
 kept, a batch cut off while it was written is removed and drawn again with its own seed, rows that do
 not fit the plan stop the run. The run is completed in the order written counts, README, status complete, then the
 compression of the sampled answers. `--accept-code-change REASON` continues a run whose code changed in a way that
@@ -75,5 +75,5 @@ cannot change its rows (shared_core.common.runs). A complete run is left as it i
     python gen_select/scripts/sample/run.py --exp sample_t07_p08_k20.yaml     # the first run
 
 On the cluster through the shared launcher (gpu-jobs): one chain, or N shards at once (`--shard K/N`, then
-`--merge-shards N`, common/shards.py); a sharded run is its own run under its own tag (designdoc.md). The first run: 273,240
+`--merge-shards N`, shared_core.common.answer_runs.shard_merge); a sharded run is its own run under its own tag (designdoc.md). The first run: 273,240
 sampled answers, about 7.6 hours on one H200 at batch 128 (estimate at 0.10 s an answer, measured on the steering runs).

@@ -51,7 +51,7 @@ compressed once the run is complete; `run.json`, `README.md`. The data file goes
 ## Columns
 
 Defined once in `results.py` (`CHOICE_COLUMNS`); every run's README prints them, and every row written or read is
-checked against them (`../common/rows.py`). `shown[x - 1]` is the option id behind number x of an answer.
+checked against them (`shared_core.common.answer_runs.rows`). `shown[x - 1]` is the option id behind number x of an answer.
 
 ## Resume
 
@@ -59,7 +59,7 @@ The questions are planned from the Step 2 run and the settings alone (papers in 
 0, 1, ...), sorted by prompt length with the run's tokenizer (ties in plan order), with `batch_order: bins` then taken
 in turns over the citation bins (`pipeline.by_bins`, which depends only on that order and the papers file), and cut
 into batches of `batch_size`; a stopped run builds the same batches and continues at the first batch not complete
-(`../common/batches.py`). The run is complete only when the rows written equal the questions planned (a plan with no
+(`shared_core.common.answer_runs.batches`). The run is complete only when the rows written equal the questions planned (a plan with no
 question is refused).
 
 ## How to run

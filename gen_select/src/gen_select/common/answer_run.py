@@ -1,5 +1,7 @@
 """The life of an answers run folder (the greedy and the sample steps): opened (papers, settings checked, run card,
-model), finished (rows checked, README, complete, compressed last), and later read back only when complete."""
+model), finished (rows checked, README, complete, compressed last), its shards merged into one run (``merge_run``: the
+folder, settings and papers of the merged run, then shared_core.common.answer_runs.shard_merge), and later read back
+only when complete."""
 
 from __future__ import annotations
 
@@ -7,6 +9,8 @@ from pathlib import Path
 
 from shared_core.authorship.papers import load_papers
 from shared_core.authorship.questions.open import PROMPT_FILE
+from shared_core.common.answer_runs.batches import count_rows
+from shared_core.common.answer_runs.shard_merge import check_shard_count, merge_shards
 from shared_core.common.config import model_spec, path, prompt_path
 from shared_core.common.files import compress_jsonl, sha256_file, stored_path, write_text_atomic
 from shared_core.common.provenance import code_changes_lines
@@ -15,8 +19,6 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, Upstream
                                      resolve_run, run_ref, write_run_card)
 from shared_core.common.shards import SHARD_FIELD, shard_card, shard_tag, take_shard
 from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
-
-from .batches import count_rows
 
 INPUTS = ("inputs",)                                          # under data/: the copied input files (data.md)
 
@@ -66,6 +68,19 @@ def open_run(step: str, exp: dict, limit, tag, accept_code_change, model, tokeni
                    **{SHARD_FIELD: shard_card(shard)})
     model, tokenizer = model_for_run(run_dir, exp["model"], settings, model, tokenizer)
     return papers, run_dir, False, model, tokenizer
+
+
+def merge_run(step: str, exp: dict, n: int, limit: int | None, tag: str | None, per_paper: int, out_name: str,
+              compress: bool, step_settings: dict, readme) -> Path:
+    """The merged run ``<date>_<model>_<tag>/`` of the ``n`` shards of ``exp``'s run (``--merge-shards N``, CPU only):
+    the whole paper list, the folder and the settings every shard recorded but its shard are worked out here as
+    ``open_run`` does, and core's merge_shards checks the shards and writes the run. ``n`` is checked before the folder
+    is made, so a refused count leaves no empty folder."""
+    papers_file, papers = run_papers(exp, limit, None)
+    check_shard_count(n)
+    run_dir = new_run_dir(step, exp["model"], run_tag(exp, limit, tag))
+    settings = {**base_settings(exp, papers_file, len(papers), limit), **step_settings}
+    return merge_shards(step, run_dir, settings, papers, papers_file, exp["file"], n, per_paper, out_name, compress, readme)
 
 
 def model_for_run(run_dir: Path, model_key: str, settings: dict, model=None, tokenizer=None):

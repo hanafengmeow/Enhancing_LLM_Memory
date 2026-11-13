@@ -12,9 +12,9 @@ from gen_select.common import fetch
 from gen_select.group import pipeline
 from gen_select.group.results import iter_groups
 from gen_select.sample.results import SAMPLES_FILE
+from shared_core.common.answer_runs.rows import RowSchemaError
 from shared_core.common.config import ConfigError, runs_dir
 from shared_core.common.files import compress_jsonl, sha256_file
-from gen_select.common.rows import RowSchemaError
 from shared_core.common.runs import RunConfigError, UpstreamError, write_run_card
 
 TEXTS = ["Gary T. Horowitz; Veronika E. Hubeny", "G. Horowitz; V. Hubeny", "Gabor Kunstatter; James Louko"]

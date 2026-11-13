@@ -36,7 +36,7 @@ SHOWN_JOIN = "; "
 
 def group_paper(rows: list[dict], k: int) -> dict:
     """The groups of one paper's first ``k`` answers (``rows`` sorted by sample index, at least k of them: a complete
-    sample run holds every index, common/batches.py, and run_group checks n_samples >= k)."""
+    sample run holds every index, shared_core.common.answer_runs.batches, and run_group checks n_samples >= k)."""
     rows = rows[:k]
     named = [(row, answer_names(row["text"], row["finish_reason"])) for row in rows]
     no_names = [row["sample_index"] for row, names in named if not names]

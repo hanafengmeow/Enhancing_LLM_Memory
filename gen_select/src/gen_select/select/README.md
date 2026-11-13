@@ -36,12 +36,12 @@ to Hugging Face, not git (`core/scripts/backup.py --experiment gen_select`).
 ## Columns
 
 Defined once in `results.py` (`CHOICE_COLUMNS`, `PICK_COLUMNS`); every run's README prints them, and every row written
-or read is checked against them (`../common/rows.py`).
+or read is checked against them (`shared_core.common.answer_runs.rows`).
 
 ## Resume
 
 The orders are planned from the Step 2 run alone (papers in its order, each paper's orders 0..m-1), cut into batches
-of `batch_size`; a stopped run continues at the first batch not complete (`../common/batches.py`).
+of `batch_size`; a stopped run continues at the first batch not complete (`shared_core.common.answer_runs.batches`).
 
 ## How to run
 

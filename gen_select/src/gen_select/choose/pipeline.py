@@ -16,7 +16,7 @@ and the settings alone (``paper_fraction``: every paper, or the same share of ev
 a plan with no question is refused; the expected row count is the plan's length), opens the
 run folder ``data/runs/choose/<date>_<model>_<tag>/``, sorts the planned questions by prompt length (``by_length``;
 ``batch_order`` bins: then paper by paper in turns over the citation bins, ``by_bins``) and asks them in batches of
-``batch_size`` rows, resumable by batch (common/batches.py), each row checked against results.CHOICE_COLUMNS; then it
+``batch_size`` rows, resumable by batch (shared_core.common.answer_runs.batches), each row checked against results.CHOICE_COLUMNS; then it
 completes the run (rows written equal the questions planned) and compresses the file. ``run_choose_many`` runs
 several experiment files in one process with the model loaded once (scripts/choose/run.py with --exp given several
 times).
@@ -30,6 +30,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from shared_core.authorship.papers import load_papers
+from shared_core.common.answer_runs.batches import append_batches, plan_batches
 from shared_core.common.config import ConfigError, path
 from shared_core.common.files import compress_jsonl, sha256_file, stored_path
 from shared_core.common.runs import (STARTED, RunConfigError, check_settings, experiment_entry, file_entry,
@@ -39,7 +40,6 @@ from shared_core.llm.generation import generate_batch
 from shared_core.llm.loading import IDENTITY_KEYS
 
 from ..common.answer_run import finish_run, model_for_run
-from ..common.batches import append_batches, plan_batches
 from ..common.experiment import load_experiment
 from ..common.group_run import check_group_run
 from ..group.results import GROUPS_FILE, iter_groups

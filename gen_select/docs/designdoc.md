@@ -30,7 +30,7 @@ Ask the model the same open question many times for every paper and keep every a
 - Batches: large mixed batches (128 rows), one seed per batch from the base seed and the batch's first row (paper id,
   sample index), the library's own sampler (user, 2026-10-28: option A, not the Gumbel-max per-sample seed). Another batch_size or paper order forms other batches and so draws other samples, and a redraw on another GPU type may differ (inferred, not run on a GPU).
 - Shards allowed (user, 2026-10-28; experiments.md): a run may also run as N shards at once (--shard K/N: papers K,
-  K+N, ...; each paper's answers in one shard), merged by --merge-shards N into one run (common/shards.py). A
+  K+N, ...; each paper's answers in one shard), merged by --merge-shards N into one run (shared_core.common.answer_runs.shard_merge). A
   sharded run is its own run under its own tag: its draws differ from an unsharded run's (other batches, other
   seeds), from the same distribution, and are reproducible given the shard rule. The first run is queued unsharded
   (job 11439657); the same experiment file also runs as 4 shards under the tag t07-p08-k20-shards4.
@@ -95,7 +95,7 @@ question) can take the top 4 or 8 as its options by changing one setting.
   run without log p is refused before the run starts.
 - Row schema (every step; user, 2026-10-28): each step's results.py lists the fields of its rows; a row with a field
   missing or extra is refused when a step writes it, and a row with a field missing when a later step reads it (an
-  extra field is read, so a finished run stays readable if a column is dropped later; src/gen_select/common/rows.py).
+  extra field is read, so a finished run stays readable if a column is dropped later; shared_core.common.answer_runs.rows).
   So answers converted from another format (the teammate's: one row per paper with a list of texts, no log p) must
   be written as this step's rows before Step 2 reads them.
 
@@ -240,6 +240,12 @@ complete, S1.3, S1.6).
 
 ## Changes
 
+- 2026-11-13: the batch writer, the row schema and the shard merge are core's (shared_core.common.answer_runs:
+  batches.py, rows.py, shard_merge.py; core-builder's 24cc280 and 7e2b0d7), since bipo's tune step needs the same
+  resumable, sharded generation (user, 2026-11-12/13; docs/decisions.md). gen_select imports them and its copies
+  common/batches.py, rows.py and shards.py are deleted; `common/answer_run.merge_run` works out the merged run's
+  folder, settings and papers and calls core's merge. No run changes: a real sharded run merged again by the new
+  path gives the stored file byte for byte (the check is in the commit message).
 - 2026-11-12: Step 3b's round is asked on two scopes (user): first 10% of every citation bin (`paper_fraction: 0.10`,
   seed 42: 912 papers, which contain the 455 of the 5% run as a consequence of the seed; files `*_frac10.yaml`, 24
   runs of 2,720-2,736 questions, 65,612 in all), to see results before the group meeting; then every paper (the same

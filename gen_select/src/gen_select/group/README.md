@@ -15,7 +15,7 @@ multiple-choice question. Changing `k` or a rule needs only this step again, no 
 - Lists: the same people (a multiset), name order ignored; shown as its answer that stopped by itself written most
   often (tie: earliest); when all were cut at the token limit, the earliest answer's names joined by "; ".
 - Every line written and every sample row read is checked against its fields (`results.FIELDS`, `LIST_FIELDS`,
-  `PERSON_FIELDS`; `sample.results.SAMPLE_COLUMNS`; `common/rows.py`).
+  `PERSON_FIELDS`; `sample.results.SAMPLE_COLUMNS`; `shared_core.common.answer_runs.rows`).
 
 | Rule (`rankings`) | File | Order (ties: the earliest list) | Source |
 |---|---|---|---|

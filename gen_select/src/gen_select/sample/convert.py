@@ -23,13 +23,13 @@ import gzip
 import json
 from pathlib import Path
 
+from shared_core.common.answer_runs.rows import check_row
 from shared_core.common.files import jsonl_line, sha256_file, stored_path, temp_file_for
 from shared_core.common.runs import (STARTED, RunConfigError, check_settings, experiment_entry, file_entry,
                                      finished_with_settings, new_run_dir, run_ref, write_run_card)
 
 from ..common.answer_run import finish_run, readme_text, run_papers
 from ..common.experiment import load_experiment
-from ..common.rows import check_row
 from .results import SAMPLE_COLUMNS, SAMPLES_FILE, STEP
 from .sampling import check_sampling
 

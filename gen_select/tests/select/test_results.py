@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from gen_select.common.rows import RowSchemaError
 from gen_select.select.results import (CHOICE_COLUMNS, CHOICES_FILE, PICK_COLUMNS, PICKS_FILE, iter_choices,
                                        iter_picks)
+from shared_core.common.answer_runs.rows import RowSchemaError
 from shared_core.common.config import runs_dir
 from shared_core.common.runs import UpstreamError, write_run_card
 

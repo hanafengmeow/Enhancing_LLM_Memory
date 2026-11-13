@@ -18,8 +18,8 @@ from gen_select.choose import pipeline  # noqa: E402
 from gen_select.choose.numbered import numbered_options, rotated, shifts, shuffled  # noqa: E402
 from gen_select.choose.questions import QUESTIONS  # noqa: E402
 from gen_select.choose.results import CHOICE_COLUMNS, iter_choices  # noqa: E402
-from gen_select.common.rows import RowSchemaError  # noqa: E402
 from gen_select.group.results import iter_groups  # noqa: E402
+from shared_core.common.answer_runs.rows import RowSchemaError  # noqa: E402
 from shared_core.common.config import ConfigError, runs_dir  # noqa: E402
 from shared_core.common.files import sha256_file  # noqa: E402
 from shared_core.common.runs import RunConfigError, UpstreamError, read_run_card, resolve_run  # noqa: E402

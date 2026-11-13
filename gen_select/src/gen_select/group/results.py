@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.common.answer_runs.rows import checked_rows
 from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.provenance import code_changes_lines
 
 from ..common.answer_run import complete_run_dir
-from ..common.rows import checked_rows
 from .grouping import SHOWN_JOIN  # noqa: F401  (how a list of cut answers is shown; read by choose)
 from .people import PEOPLE_RULE, assign_people  # noqa: F401  (the people rule; evaluate pools answers with it)
 
@@ -65,7 +65,7 @@ def _without_added(fields: dict, name: str | None) -> dict:
 
 def iter_groups(ref: str | Path):
     """The groups of a complete group run, one dict per paper, in the order written; a line that lacks a field of
-    FIELDS (or its lists or people one of LIST_FIELDS, PERSON_FIELDS) is refused (common/rows.py), the fields of ADDED
+    FIELDS (or its lists or people one of LIST_FIELDS, PERSON_FIELDS) is refused (shared_core.common.answer_runs.rows), the fields of ADDED
     apart: a run made before them is still read."""
     lines = iter_jsonl_resume(complete_run_dir(ref, STEP, GROUPS_FILE) / GROUPS_FILE)
     yield from checked_rows(lines, _without_added(FIELDS, None), f"{ref}/{GROUPS_FILE}",

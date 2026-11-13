@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.common.answer_runs.rows import checked_rows
 from shared_core.common.files import iter_jsonl_resume
 
 from ..common.answer_run import complete_run_dir, readme_text
-from ..common.rows import checked_rows
 
 STEP = "sample"
 SAMPLES_FILE = "samples.jsonl"
@@ -37,14 +37,14 @@ SAMPLE_COLUMNS = {
 
 def iter_samples(ref: str | Path):
     """The sampled answers of a complete sample run, streamed (plain or compressed), in the order written; a row whose
-    fields are not SAMPLE_COLUMNS is refused (common/rows.py)."""
+    fields are not SAMPLE_COLUMNS is refused (shared_core.common.answer_runs.rows)."""
     rows = iter_jsonl_resume(complete_run_dir(ref, STEP, SAMPLES_FILE) / SAMPLES_FILE)
     yield from checked_rows(rows, SAMPLE_COLUMNS, f"{ref}/{SAMPLES_FILE}")
 
 
 def iter_paper_samples(ref: str | Path):
     """The sampled answers of a complete sample run, one (paper id, its rows sorted by sample index) at a time, in the
-    order written (a run writes each paper's rows together: common/batches.py, common/shards.py)."""
+    order written (a run writes each paper's rows together: shared_core.common.answer_runs.batches, shared_core.common.answer_runs.shard_merge)."""
     paper, rows = None, []
     for row in iter_samples(ref):
         if row["paper_id"] != paper and rows:

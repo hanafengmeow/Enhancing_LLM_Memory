@@ -4,7 +4,7 @@
 ``data/runs/sample/<date>_<model>_<tag>/`` (common/answer_run.py), draws the answers in batches of ``batch_size``
 rows, paper by paper and each paper's sample indices in order, each batch after
 ``torch.manual_seed(batch_seed(seed, its first row))`` (sampling.py), written one batch at a time and resumable by
-batch (common/batches.py), and completes the run: rows written checked, README, status complete, then the answers
+batch (shared_core.common.answer_runs.batches), and completes the run: rows written checked, README, status complete, then the answers
 compressed.
 """
 
@@ -12,11 +12,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.common.answer_runs.batches import append_batches, plan_batches
 from shared_core.prompt import open_prompt
 
-from ..common.answer_run import finish_run, open_run
-from ..common.shards import merge_shards
-from ..common.batches import append_batches, plan_batches
+from ..common.answer_run import finish_run, merge_run, open_run
 from ..common.experiment import load_experiment
 from .results import SAMPLE_COLUMNS, SAMPLES_FILE, STEP, run_readme
 from .sampling import SEED_RULE, batch_seed, check_sampling, generate_sampled, sampling_kwargs
@@ -48,9 +47,9 @@ def sample_settings(exp: dict) -> dict:
 
 
 def merge_sample(exp_name: str | Path, n: int, limit: int | None = None, tag: str | None = None) -> Path:
-    """The merged run of the ``n`` shards of a sample run (common/shards.py), CPU only."""
+    """The merged run of the ``n`` shards of a sample run (common/answer_run.merge_run), CPU only."""
     exp = load_sample_experiment(exp_name)
-    return merge_shards(STEP, exp, n, limit, tag, exp["n_samples"], SAMPLES_FILE, True, sample_settings(exp), run_readme)
+    return merge_run(STEP, exp, n, limit, tag, exp["n_samples"], SAMPLES_FILE, True, sample_settings(exp), run_readme)
 
 
 def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None = None,

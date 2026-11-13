@@ -6,7 +6,7 @@ each paper's two picks (picks.py). Nothing is scored here (Step 4).
 ``run_select`` reads the experiment file (every key required), brings the Step 2 run's file here when it lives on
 Hugging Face only and checks it (common/group_run.py: complete, the same model, the rule among its rules, its papers
 file the one named here), opens the run folder ``data/runs/select/<date>_<model>_<tag>/`` and asks the questions in
-batches of ``batch_size`` rows, resumable by batch (common/batches.py), each row checked against
+batches of ``batch_size`` rows, resumable by batch (shared_core.common.answer_runs.batches), each row checked against
 results.CHOICE_COLUMNS; then it writes picks.jsonl (one row per paper, through a temporary file), completes the run
 (rows written equal the orders planned) and compresses both files last.
 """
@@ -17,6 +17,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from shared_core.authorship.papers import load_papers
+from shared_core.common.answer_runs.batches import append_batches, plan_batches
+from shared_core.common.answer_runs.rows import check_row
 from shared_core.common.config import ConfigError, path
 from shared_core.common.files import (compress_jsonl, iter_jsonl_resume, jsonl_line, sha256_file, stored_path,
                                       temp_file_for)
@@ -26,10 +28,8 @@ from shared_core.common.runs import (STARTED, check_settings, experiment_entry,
 from shared_core.llm.loading import IDENTITY_KEYS
 
 from ..common.answer_run import finish_run, model_for_run
-from ..common.batches import append_batches, plan_batches
 from ..common.experiment import load_experiment
 from ..common.group_run import check_group_run
-from ..common.rows import check_row
 from ..group.rankings import RANKINGS
 from ..group.results import GROUPS_FILE, iter_groups
 from .picks import pick_of

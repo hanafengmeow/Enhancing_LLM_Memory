@@ -7,7 +7,7 @@ this step again, no GPU.
 Hugging Face only (common/fetch.py: the user, 2026-10-28, every step), checks the sample run (complete, the same model, at
 least k answers per paper, and log p in its first answer when a rule that reads it is named), streams its answers
 paper by paper, writes groups.jsonl through a temporary file and a rename, each line checked against results.FIELDS
-(common/rows.py), completes the run (papers written equal to the sample run's papers) and compresses the file last
+(shared_core.common.answer_runs.rows), completes the run (papers written equal to the sample run's papers) and compresses the file last
 (groups.jsonl.gz; iter_groups reads either).
 """
 
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.common.answer_runs.rows import check_row
 from shared_core.common.config import ConfigError
 from shared_core.common.files import compress_jsonl, jsonl_line, stored_path, temp_file_for, write_text_atomic
 from shared_core.common.runs import (COMPLETE, RunConfigError, STARTED, UpstreamError, check_settings, experiment_entry,
@@ -22,7 +23,6 @@ from shared_core.common.runs import (COMPLETE, RunConfigError, STARTED, Upstream
 from shared_core.common.upstream import check_upstream
 
 from ..common.experiment import load_experiment
-from ..common.rows import check_row
 from ..common.fetch import complete_run_here
 from ..sample.results import SAMPLES_FILE, STEP as SAMPLE_STEP, iter_paper_samples, iter_samples
 from .grouping import LIST_RULE, TIE_RULE, group_paper
@@ -83,7 +83,7 @@ def run_group(exp_name: str | Path, tag: str | None = None, accept_code_change: 
                    expected={STEP: up.get("n_papers")}, compressed=True)
     out, tmp, n = run_dir / GROUPS_FILE, temp_file_for(run_dir / GROUPS_FILE), 0
     with open(tmp, "w", encoding="utf-8") as f:
-        for paper_id, rows in iter_paper_samples(exp["sample_run"]):     # n_samples rows each (common/batches.py)
+        for paper_id, rows in iter_paper_samples(exp["sample_run"]):     # n_samples rows each (shared_core.common.answer_runs.batches)
             line = group_line(paper_id, rows, exp["k"], exp[RANKED_LISTS], exp[RANKED_PEOPLE])
             f.write(jsonl_line(check_row(line, FIELDS, f"{GROUPS_FILE} (group)", NESTED)))
             n += 1

@@ -4,19 +4,18 @@ data/inputs/step1_open_results.jsonl).
 
 ``run_greedy`` reads the experiment file, opens the run folder ``data/runs/greedy/<date>_<model>_<tag>/``
 (common/answer_run.py), answers in batches of ``batch_size`` papers (shared_core.llm.generation.generate_batch),
-written one batch at a time and resumable by batch (common/batches.py), and completes the run.
+written one batch at a time and resumable by batch (shared_core.common.answer_runs.batches), and completes the run.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.common.answer_runs.batches import append_batches, plan_batches
 from shared_core.llm.generation import generate_batch
 from shared_core.prompt import open_prompt
 
-from ..common.answer_run import finish_run, open_run
-from ..common.shards import merge_shards
-from ..common.batches import append_batches, plan_batches
+from ..common.answer_run import finish_run, merge_run, open_run
 from ..common.experiment import load_experiment
 from .results import GREEDY_COLUMNS, GREEDY_FILE, STEP, run_readme
 
@@ -25,9 +24,9 @@ POSITIVE_INTS = ("batch_size", "max_new_tokens")
 
 
 def merge_greedy(exp_name: str | Path, n: int, limit: int | None = None, tag: str | None = None) -> Path:
-    """The merged run of the ``n`` shards of a greedy run (common/shards.py), CPU only."""
+    """The merged run of the ``n`` shards of a greedy run (common/answer_run.merge_run), CPU only."""
     exp = load_experiment(exp_name, STEP, KEYS, POSITIVE_INTS)
-    return merge_shards(STEP, exp, n, limit, tag, 1, GREEDY_FILE, False, {}, run_readme)
+    return merge_run(STEP, exp, n, limit, tag, 1, GREEDY_FILE, False, {}, run_readme)
 
 
 def run_greedy(exp_name: str | Path, limit: int | None = None, tag: str | None = None,

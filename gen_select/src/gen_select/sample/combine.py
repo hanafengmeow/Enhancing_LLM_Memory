@@ -20,6 +20,7 @@ from __future__ import annotations
 from itertools import zip_longest
 from pathlib import Path
 
+from shared_core.common.answer_runs.rows import check_row
 from shared_core.common.config import ConfigError
 from shared_core.common.files import compress_jsonl, jsonl_line, stored_path, temp_file_for
 from shared_core.common.runs import (STARTED, RunConfigError, UpstreamError, check_settings, experiment_entry,
@@ -31,7 +32,6 @@ from shared_core.llm.loading import IDENTITY_KEYS
 from ..common.answer_run import finish_run, readme_text
 from ..common.experiment import load_experiment
 from ..common.fetch import complete_run_here
-from ..common.rows import check_row
 from .results import SAMPLE_COLUMNS, SAMPLES_FILE, STEP, iter_paper_samples
 
 KEYS = ("description", "step", "model", "tag", "runs")
