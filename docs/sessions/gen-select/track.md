@@ -126,6 +126,11 @@
   test papers), sections 9-13 are bipo's; before each publish the live page is read and bipo's part carried over
   (report/merge_live.py); bipo's section 12 parses the tables of sections 6 and 8, so their structure and labels
   change only after telling bipo; this session's comment watch on the page is off (bipo answers its own threads).
+- 2026-11-13, all-papers scope, task 7 of 12 (t13 names top 30, from Hugging Face): 9,108 papers; HR2 chosen 0.968 (by
+  answer count) / 0.971 (by total probability) vs greedy 0.970, chosen - greedy -0.001 [-0.003, +0.001] / +0.001
+  [-0.001, +0.004]: no gain at T=1.3, where T=0.7 and 1.0 gave -0.003 to -0.004; M 0.254 / 0.201 vs 0.131, H 7.59 /
+  7.97 vs 5.01; "none" 28.0% / 22.0%. State at 14:09 EST (gpu-jobs): 16 of 24 runs complete (t07 six, t10 five, t13
+  four, t16 lists top 20). The meeting page: the T=1.3 lists table added to section 6 (user), the status grid at 16.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
