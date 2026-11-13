@@ -12,6 +12,7 @@ one-time copy of src/elm's core, made on 2026-10-28 from origin/main fa7bad2 (sr
 | common/ | settings and paths (config.py: the experiment's data root, $CORE_DATA_ROOT; the registry, experiments.txt), run records (runs.py, claims.py, provenance.py, upstream.py, shards.py, files.py) | src/elm/common/ |
 | common/git/ | the push of an experiment's runs (scripts/push_results.py) | src/elm/common/git/ |
 | common/offsite/ | the Hugging Face backup of an experiment's data/ (scripts/backup.py, fetch.py) | src/elm/common/offsite/ |
+| common/answer_runs/ | a run of answers written one batch at a time and resumable, each row checked against its step's columns, shards merged into one run (2026-11-13, for bipo's tune step) | gen_select/src/gen_select/common/ |
 | llm/ | model loading, batched generation, the letter readout, the steering hook (start_positions for bipo's trainable hook) | src/elm/llm/ |
 | authorship/ | names, the question types (mc4, open), the metric panel and its scorer | src/elm/authorship/ |
 | vendor/ | the old team's splitter, matcher and metrics (MIT; never edited) | src/elm/vendor/ |
@@ -48,6 +49,8 @@ numbers are only the proof that the copy is exact (below); nothing of the CAA te
 | stats/rescues.py | evaluate/rescues.py | best_level; new `rescued_lost` (the two masks of rescues_table) |
 | stats/directions.py | steer/settings.py | random_direction only |
 | prompt.py | filter/results.py | open_prompt |
+| common/answer_runs/batches.py, rows.py | gen_select/src/gen_select/common/ (2026-11-13) | whole (plan_batches, append_batches resumable by batch; check_row, checked_rows); imports made relative |
+| common/answer_runs/shard_merge.py | gen_select/src/gen_select/common/shards.py (2026-11-13) | merge_shards; the one change: the caller passes the merged run's folder (runs.new_run_dir), settings, papers, papers file and experiment file, which gen_select computed from its experiment file in answer_run.py (run_tag, base_settings, run_papers); the shard's paper split is core's shards.take_shard |
 | ../scripts/push_results.py, backup.py, fetch.py | scripts/cluster/push_results.py, scripts/offsite/ | required `--experiment NAME`; push_results.py: no index, new `--commit` |
 
 Left out: common/index, prereg, plots, polite_http, shard_merge; llm/attention, states, openrouter;
@@ -88,3 +91,11 @@ It reads CAA's stored results from data/ (not copied here) and compares the core
 | (iii) random directions, seeds 1..20, layer 24, shape [64, 5120] | 20 of 20 equal to elm's bit for bit (sha256 of the 20 rows ece0b904…) |
 | (iv) the CAA test's known M (2,274 papers, 1,520 author blocks; seed 42, 10,000 permutations, 2,000 resamples, level 0.95) | statistic 0.004837291116974494, p 0.43865613438656137, interval -0.005841321759206255 to 0.015182436095679444: bit for bit elm's, and tests.csv's to its 6 printed digits; per 100 papers +0.48 (-0.58 to +1.52), p 0.44 |
 | (v) the CAA test's rescued / lost known papers | 49 / 36, rescued at L1 10, L2 1, L3 0, L4 38: equal to rescues.csv; the levels equal elm's |
+
+## Copy check of common/answer_runs/ (2026-11-13, once)
+
+The same two shards of a tiny-model sample run (gen_select's sample step, 3 papers, 2 samples each) merged by
+gen_select's merge_shards and by core's, called with the folder, settings and papers gen_select's answer_run.py
+computes: the merged samples.jsonl.gz the same byte for byte (778 bytes), run.json the same but for the times and the
+code and library versions, README.md the same. tests/common/answer_runs/: test_batches.py copied whole, test_rows.py's
+first test copied (its reader test needs gen_select), test_shard_merge.py new (shard runs written by hand).
