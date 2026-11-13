@@ -104,6 +104,13 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
 
 ## Changes
 
+- 2026-11-13: the formal build pairs/2026-11-12_qwen3-32b_build-v3 (3,446 rows, the table's 8 rows applied) was checked
+  by hand, every rewritten name against its verbatim text (the coordinator session: 12,677 y+ and 17,110 y- names); 4
+  one-off defects went into config/rewrite_corrections.csv (user, 2026-11-13): footnote digits on the surnames of a
+  model answer, an asterisk in the dataset, a model answer in capitals, a dataset 'van' abbreviated to an initial.
+  Rebuilt as pairs/2026-11-13_qwen3-32b_build-v3c (12 rows applied, 0 unused): exactly those 4 rows differ from the
+  first build, in the rewritten text, its source and its token count. The first build is kept as it is; later steps
+  read build-v3c.
 - 2026-11-12: the review's fixes (code-review, range 9e04e13..c759e5c): the build command registers the experiment
   itself (it ran only under the tests' environment); the repeated-name count split into the model's own repeats and
   the rewriting's (one count could not tell the format part); 78% styles differ, not "about two thirds"; run.json
