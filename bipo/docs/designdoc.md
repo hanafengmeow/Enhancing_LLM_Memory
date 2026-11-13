@@ -61,7 +61,7 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 |---|---|---|
 | Where | the tune step with `part: test`, runs under data/runs/tune/ with a `test-` tag | as CAA, whose steer stage runs its tune and its test part (steer/2026-10-22_qwen3-32b_test_full2_knr_L24) |
 | Rule | one epoch and one strength per experiment, every test paper, no `--limit`, the same vector (train run, epoch) at the same strength answered once on a split's test part (a refusal in code: pipeline.check_test_part, keyed on the split's sha256 as CAA's) | docs/experiment_design.md step 7 (user 2026-10-22) |
-| Settings prepared | layer 24, epoch 20, strength 1 (the paper's own choice: the last epoch as trained), the verbatim and the rewritten vector; 20 random directions (seeds 1-20, CAA's test) and the baseline in the same job; 84,238 answers each | user 2026-11-13 ("要不要快速跑个 24 的 test?"); submitted only after the user's yes |
+| Settings | layer 24, epoch 20, strength 1, the verbatim and the rewritten vector (two test runs); 20 random directions (seeds 1-20, CAA's test) and the baseline in the same job; 84,238 answers each. Chosen on tune: on the 566 known tune papers only the strength-1 row has an M interval above 0 and above all 4 random directions (rewritten +3.9 per 100 papers, +1.1 to +6.7; verbatim +6.4, +2.5 to +10.4); the three epochs of that row do not differ (intervals overlap), epoch 20 is the paper's own choice | proposed by the assistant with the full tune grid; user 2026-11-13 ("可以") |
 | Papers | bipo/data/inputs/pairs_test_v3.jsonl, a copy of CAA-2's pairs run on the test part (asked of caa-next on 2026-11-13; not there yet); checked against the split's table (bipo/data/inputs/split_v3.csv, a copy of data/splits/v3/split.csv): every row of the test part, and every test paper of the split in the file | user 2026-11-13; code-review 2026-11-13 (CAA takes the test part from the split itself) |
 
 ## Open
@@ -69,6 +69,7 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: the test settings decided (user: "可以"): both layer-24 vectors, epoch 20, strength 1 (the test part's table).
 - 2026-11-13 (code-review of 84f032f..62c98b0): the papers file is checked against the split's table (experiment key `split`;
   rows of another part and a test file short of a test paper are refused); the test rule is keyed on the split, not on the
   papers file; a run card written before the part and the split were recorded (the four first tune runs) is read as a tune
