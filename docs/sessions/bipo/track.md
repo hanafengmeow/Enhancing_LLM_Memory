@@ -19,7 +19,7 @@
   commit range is with code-review.
 - bipo/data/inputs/ (in git; user: "先进 git 之后 hf"): pairs_build_v3.jsonl = CAA-2's final build pairs
   (pairs/2026-11-13_qwen3-32b_build-v3d, 3,446 rows), pairs_tune_v3.jsonl = its tune pairs
-  (pairs/2026-11-13_qwen3-32b_tune-v3, 1,833 rows; a v3b with 2 corrected rows may follow), caa_vectors_mean_full2_knr.pt,
+  (pairs/2026-11-13_qwen3-32b_tune-v3b, 1,833 rows: v3 with 3 rewritten names corrected), caa_vectors_mean_full2_knr.pt,
   manifest.csv. The Hugging Face copy waits for Hugging Face to answer from the laptop (blocked by the network there).
 - bipo/jobs/: train_rewritten_L24 (first), tune_rewritten_L24, and the three trainings queued after.
 
@@ -30,7 +30,7 @@
   vector still changes (cos_previous); 4 random directions per strength; all 1,833 tune papers; no CAA setting beside.
 
 ## Waits for others
-- The user's answer on the 2 tune rows (coordinator); then the final tune pairs replace the copy.
+- The coordinator.s word that tune-v3b is the final tune pairs (copied already).
 - mlflow: wandb installed in the cluster environment (the lock has it since 3553cf8); then `wandb:` in the train configs
   is switched on (entity hanameow-yf-northeastern-university, online through the cluster's proxy).
 - gpu-jobs: submission after the user's yes. After the training: its run id into tune_rewritten_L24.yaml's train_run.
