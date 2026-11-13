@@ -1,0 +1,18 @@
+# CAA-2 Step 1, the pairs of the tune part (caa2/docs/designdoc.md): every tune paper of split v3 (known 566, notsure
+# 99, recalled 54, unknown 1,114: user, 2026-11-13), built by the same code and the same corrections table as the
+# build part's pairs (pairs_build_v3.yaml). Read by BiPO (its check after each training round, and the question and
+# the true list of its tune step) and by CAA-2's later steps on tune. CPU only, on the laptop:
+#   python caa2/scripts/pairs/build.py --exp pairs_tune_v3.yaml
+description: >
+  The pairs on every tune paper of split v3 (all four groups; the group, the greedy M and the parse class are in the
+  rows, so subsets are cut later): x = Step 1's open question, y+ = the true author list, y- = the model's own greedy
+  answer of Step 1, each side as given and as 'initial. surname'.
+step: pairs
+model: qwen3-32b                     # its tokenizer renders the chat template and counts tokens; no weights loaded
+tag: tune-v3                         # -> data/runs/pairs/<date>_qwen3-32b_tune-v3/
+papers: papers_9108.csv              # data/inputs/ copies (manifest.csv)
+open_results: step1_open_results.jsonl
+split: split_v3.csv
+corrections: rewrite_corrections.csv   # caa2/config/: hand corrections of rewritten values, applied by the build
+parts: [tune]
+groups: null                         # null: every group of the part (known, notsure, recalled, unknown)
