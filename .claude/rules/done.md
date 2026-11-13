@@ -1,6 +1,6 @@
 # Before saying a task is done
 
-- Run `.venv/bin/python -m pytest -q` and report the counts (passed, skipped, failed).
+- The writing session runs the tests of what it changed (its experiment's or core's tests, plus tests/test_experiments.py and tests/test_architecture.py) and reports their counts (passed, skipped, failed); the full suite (`.venv/bin/python -m pytest -q`) is run once, by the code-review session, on the commit under review. (2026-11-13: user, "每次加什么为什么要跑全部的测试？？？": the author's and the reviewer's full runs duplicated each other, up to 30 minutes each when the laptop was loaded)
 - A refactor changes no behaviour: rebuild one real run's summaries and compare them byte for byte.
 - Say what was verified (you ran it) and what is inferred. Say "not run" for anything not run.
 - Update HANDOFF.md if the state changed.
