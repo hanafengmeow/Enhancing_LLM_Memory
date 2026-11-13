@@ -96,6 +96,24 @@ re-tokenizing y- gives a token count that differs from Step 1's n_tokens for 14 
 fewer, 1 two fewer, 1 one more; names with accented letters or an odd spelling, "Edward M.cauley": the generated token
 sequence is not the one the tokenizer picks for the text), so the states of Step 2 are read on the re-tokenized text, which is what the row's token counts describe.
 
+## Step 3: steering (not designed; the push unit is decided)
+
+Decided (the user, 2026-11-13: "caa-2 不能按自然推力"): CAA-2 does not push in multiples of the natural norm (the mean
+difference's length at the layer, CAA's unit). The push is a fixed share of the layer's median hidden-state length, the
+same shares at every layer (the matched-relative-dose design of 2026-10-26 to 11-01,
+docs/discussions/codex/design/2026-10-26_codex_three_research_directions.md 1.2 and 2026-11-01_coordinator_synthesis.md
+Q1). Why: with CAA's unit one strength is a different push at every layer (vectors/caa/2026-10-18_qwen3-32b_full2_knr,
+manifest.csv and typical_norm.csv: 2x = 0.12% of the state at layer 16, 15.4% at layer 24, 125% at layer 48, 94% at
+layer 56), so layers 48-60 were only ever pushed at sizes that break the answer for any direction (analysis E5,
+docs/discussions/analysis/e5_steer_partial.md), and those are the layers where Zhiqi's J-Lens study reads the
+title-specific author signal (their claim, as given in docs/discussions/codex/design/2026-11-12_claude_new_results_for_codex.md
+section 2: near 0 up to layer 48, rising from layer 50, steepest at 57-61; patching every position after the title
+recovers 0.825 at layer 48 and 0.996 at layer 52). The layers pushed therefore include the late ones.
+Starting point from that design, not final: shares 2.5, 5, 10, 20% (40% proposed for the early layers), layers 16, 20,
+24, 44, 48, 52, 56, 60. CAA's vector is compared at the same share in the same job, never through its natural-norm
+runs. Step 2 records per layer the median hidden-state length at the positions it reads (the unit) and the length of
+each mean difference (descriptive only). Layers, shares, papers and controls are decided after Step 2's results.
+
 ## Runs
 
 | Run | What |
@@ -108,6 +126,10 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
 
 ## Changes
 
+- 2026-11-13: the push unit of CAA-2's steering written down as "Step 3" (the user: "caa-2 不能按自然推力 之前我们设计过
+  这个啊"): a fixed share of the layer's hidden-state length, the late layers included; no multiples of the natural
+  norm. The design existed since 2026-10-26 (Codex's CAA-A, the coordinator's synthesis of 11-01) but was in no design
+  doc, and on 2026-11-13 the session told the user CAA-2 would keep CAA's unit. No run changes.
 - 2026-11-13: the pairs.jsonl of build-v3c, build-v3d, tune-v3 and tune-v3b are in git for now (the user: "连不上不行就
   git 先上去"; `git add -f`, .gitignore unchanged), 18 MB together, because the laptop's network did not reach
   huggingface.co and the files existed in one worktree only. The Hugging Face backup stays to be done
