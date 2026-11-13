@@ -6,6 +6,7 @@ explicit continuation boundary used in BiPO. Only title tokens are scored; no
 EOS is appended. The first title token is predicted by the final prefix position.
 Scores retain every target token's log probability, in addition to sum and mean.
 This module neither loads weights nor writes runs; the study runner owns both.
+The scoring loop itself is continuation.score_spans (shared with forward.py since 2026-11-13, Claude; same computation).
 """
 
 from __future__ import annotations
@@ -16,7 +17,9 @@ from string import Formatter
 
 import torch
 
-from shared_core.llm.batching import pad_rows, pad_token_id, position_ids_of, token_ids
+from shared_core.llm.batching import token_ids
+
+from .continuation import score_spans
 
 TOKENIZATION = "prefix_and_title_separately_no_special_tokens"
 OUTPUT_KEYS = {"prefix", "prefix_token_ids", "title_token_ids", "title_logps", "sum_logp",
@@ -82,37 +85,10 @@ def score_titles(model, tokenizer, rows: list[dict], *, template: str, batch_siz
     """
     _positive_integer(batch_size, "batch_size")
     prepared = _prepare(tokenizer, rows, template)
-    if model.training:
-        raise ValueError("score_titles requires model.eval(); dropout would change the measurement")
-    if device is None:
-        device = model.get_input_embeddings().weight.device
-    pad = pad_token_id(tokenizer)
-    if pad is None:
-        raise ValueError("tokenizer has neither a padding nor an EOS token id")
-    context_limit = getattr(model.config, "max_position_embeddings", None)
-    for row in prepared:
-        total = row["title_start"] + row["n_tokens"]
-        if context_limit is not None and total > context_limit:
-            raise ValueError(f"{row['example_id']}: {total} tokens exceed context limit {context_limit}; not truncated")
-    results = []
-    for offset in range(0, len(prepared), batch_size):
-        part = prepared[offset:offset + batch_size]
-        sequences = [r["prefix_token_ids"] + r["title_token_ids"] for r in part]
-        ids, mask = pad_rows(sequences, pad, side="right", device=device)
-        logits = model(input_ids=ids, attention_mask=mask,
-                       position_ids=position_ids_of(mask), use_cache=False).logits
-        for index, row in enumerate(part):
-            start, count = row["title_start"], row["n_tokens"]
-            target_logits = logits[index, start - 1:start + count - 1].float()
-            targets = torch.tensor(row["title_token_ids"], device=target_logits.device, dtype=torch.long)
-            logps = target_logits.log_softmax(-1).gather(-1, targets[:, None]).squeeze(-1)
-            if len(logps) != count or not torch.isfinite(logps).all():
-                raise ValueError(f"{row['example_id']}: missing or nonfinite title log probabilities")
-            values = logps.cpu().tolist()
-            total = sum(values)
-            results.append({**row, "title_logps": values, "sum_logp": total, "mean_logp": total / count})
-        del logits
-    return results
+    logps = score_spans(model, tokenizer, [(r["example_id"], r["prefix_token_ids"], r["title_token_ids"]) for r in prepared],
+                        batch_size=batch_size, device=device)
+    return [{**row, "title_logps": values, "sum_logp": sum(values), "mean_logp": sum(values) / row["n_tokens"]}
+            for row, values in zip(prepared, logps)]
 
 
 def _title_records(rows: list[dict], where: str) -> dict[str, dict]:

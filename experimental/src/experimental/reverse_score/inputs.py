@@ -1,7 +1,8 @@
 """The study's inputs: BiPO's saved gold / greedy pairs of the known tune papers, joined with the unmodified model's
 forward scores of the same two strings (BiPO's eval_pairs.jsonl, epoch 0), and checked before anything is scored.
 
-One row per paper: ``paper_id, title, year, field, citation_bin, block_id, part, gold, greedy`` (the two author lists, both
+One row per paper: ``paper_id, title, year, field, citation_bin, block_id, part, x_text`` (the open question in the
+chat template, as BiPO scored it), ``gold, greedy`` (the two author lists, both
 "initial. surname"), ``forward_gold, forward_greedy`` (log p of the list plus the end-of-turn token after the open
 question, summed over its tokens), ``n_tokens_gold, n_tokens_greedy`` (the lists' token counts, the end-of-turn token
 not counted), and what the read needs to split the papers afterwards: ``n_gold_names,
@@ -59,6 +60,7 @@ def load_pairs(cfg: dict) -> list[dict]:
             raise RunConfigError(f"{forward_file}: paper {p['paper_id']} has a forward row but an empty or identical pair")
         rows.append({"paper_id": p["paper_id"], "title": p["title"], "year": p["year"], "field": p["field"],
                      "citation_bin": p["citation_bin"], "block_id": p["block_id"], "part": p["part"], "gold": gold, "greedy": greedy,
+                     "x_text": p["x_text"],
                      "forward_gold": f["logp_pos"], "forward_greedy": f["logp_neg"],
                      "n_tokens_gold": p[n_pos], "n_tokens_greedy": p[n_neg],
                      "n_gold_names": p["n_authors"], "n_greedy_names": p["n_y_minus_names"],
@@ -79,3 +81,8 @@ def title_pool(cfg: dict) -> list[dict]:
     if len({p["paper_id"] for p in pool}) != len(pool) or {p["part"] for p in pool} - {"build", "tune"}:
         raise RunConfigError(f"{cfg['titles']}: a paper twice, or a part other than build and tune")
     return pool
+
+
+def years(cfg: dict) -> dict[str, int]:
+    """The year of every pool paper (the open question names it)."""
+    return {r["paper_id"]: r["year"] for r in read_jsonl(inputs_dir() / cfg["years"])}

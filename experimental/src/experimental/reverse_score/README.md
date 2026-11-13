@@ -23,15 +23,30 @@ explain any title of its field better (a team effect) and a longer or shorter li
 both are in D_R' too, so they cancel in the difference. What remains is still not proof of authorship: a topic
 association specific to the title can contribute (Codex, 2026-11-13).
 
+## The forward direction on the same examples (added 2026-11-13)
+
+BiPO stored F only under each paper's own title. A second pass (scripts/reverse_score/run_forward.py, forward.py) scores
+the same two lists as answers to the open question about each control title of the reverse pass, so the forward
+direction gets the same contrast:
+
+    D_F_ctrl = mean over control titles t' of F_t'(a+) - F_t'(a_g)        F_specific = D_F - D_F_ctrl
+
+Why: the J-Lens study (their claim, observations/internals.md) finds the title's information read at the name positions
+in the forward direction (attention around layer 48, MLP at 52-56) and measured its title-specific signal on true names
+only. The reverse direction has no such evidence yet. With both passes the two title-specific parts are compared paper
+by paper. The pass also recomputes F under the own title and records how it differs from BiPO's saved value (run.json
+`own_title_vs_saved`): a check that the prompt and the token convention are BiPO's.
+
 ## Inputs (data/inputs/reverse_score/, in manifest.csv)
 
 | File | What | From |
 |---|---|---|
 | titles_build_tune.jsonl | the control-title pool: paper_id, title, field, citation_bin, block_id, part of the 3,446 build and 1,833 tune papers | the two pairs files of bipo/data/inputs/ (columns copied, nothing else) |
+| years_build_tune.jsonl | paper_id, year of the same 5,279 papers (the open question names the year; the forward pass) | the two pairs files of bipo/data/inputs/ |
 | pairs_tune_v3.jsonl | the 1,833 tune papers of split v3: title, field, citation bin, author block, the true list and the model's greedy answer, verbatim and rewritten ("initial. surname" on both sides) | bipo/data/inputs/ (CAA-2's pairs run tune-v3b), the file BiPO's run recorded (sha256 1a2f3b5b...) |
 | bipo_forward_epoch0.jsonl | F for the 560 known tune pairs, the unmodified model (`logp_pos` = the true list, `logp_neg` = the greedy answer) | BiPO's train run 2026-11-13_qwen3-32b_rewritten-wb-L24, eval_pairs.jsonl, rows epoch 0 / sign 0 |
 
-No test paper is in any of the three files. `inputs.load_pairs(cfg)` joins the two and refuses a mismatch; `inputs.title_pool(cfg)`
+No test paper is in any of the four files. `inputs.load_pairs(cfg)` joins the two and refuses a mismatch; `inputs.title_pool(cfg)`
 gives the papers a swapped title may be drawn from.
 
 Facts about the 566 known tune pairs (counted 2026-11-13 from pairs_tune_v3.jsonl): the true list has 3.39 names on
@@ -46,6 +61,8 @@ name in 49, was cut at the token limit in 43, and already names a true author in
 | the reverse score, which tokens are scored, the control-title rule | scoring.py, tests/reverse_score/test_scoring.py | Codex | written and tested by Codex (26 tests); its commit e3389d1 put on main by Claude on 2026-11-13, unchanged, when Codex's session reached its limit (user: Claude takes its work over) |
 | the examples a run scores and the checks of what the scorer returns | examples.py, tests/reverse_score/test_reading.py | Claude | done, tested on hand-made scores |
 | the run: load, score, write rows and run.json | scripts/reverse_score/run.py, tests/reverse_score/test_run.py, jobs/reverse_score_smoke.job, jobs/reverse_score.job | Claude | done; run end to end on a tiny model with Codex's scoring.py (4 papers, 32 rows, then the read) |
+| the one scoring loop both directions use (taken out of scoring.py unchanged in what it computes; scoring.py's 26 tests still pass) | continuation.py | Claude (took Codex's work over, 2026-11-13) | done |
+| the forward pass over the reverse pass's examples | forward.py, scripts/reverse_score/run_forward.py, tests/reverse_score/test_run.py | Claude | done; run end to end on a tiny model |
 | the read: D_F, D_R, the title-specific part, by citation bin and by the strata above | reading.py, scripts/reverse_score/read.py, tests/reverse_score/test_reading.py | Claude | done, tested on hand-made scores; waits for a run |
 
 ### The interface between run.py and scoring.py (Codex's, 2026-11-13_codex_validation_execution_start.md; adopted)

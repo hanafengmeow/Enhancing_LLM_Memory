@@ -5,6 +5,7 @@ pairs: reverse_score/pairs_tune_v3.jsonl            # under experimental/data/in
 pairs_sha256: 1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9     # as BiPO's run.json eval_pairs_sha256
 forward: reverse_score/bipo_forward_epoch0.jsonl    # BiPO's unmodified-model scores of the same pairs (epoch 0, sign 0)
 titles: reverse_score/titles_build_tune.jsonl     # the control-title pool: the build and tune papers (no author column)
+years: reverse_score/years_build_tune.jsonl       # the year of every pool paper: the forward pass asks the open question, which names it
 group: known
 version: rewritten                                   # both sides "initial. surname" (y_plus_rewritten, y_minus_rewritten)
 template: "Authors: {candidate}\nTitle:\n"          # a plain completion (no chat template); the title follows and is the only scored text

@@ -7,6 +7,10 @@
     specific   = D_R - D_R_ctrl                           what the true list adds for THIS title beyond other titles
     *_tok      = the same per title token (a control title has another length than the own one)
 
+With a forward pass over the same examples (scripts/reverse_score/run_forward.py), the forward direction gets the same
+contrast: D_F_ctrl = mean over control titles of F_c(gold) - F_c(greedy), F_specific = D_F - D_F_ctrl (D_F from BiPO's
+saved own-title scores), and their per-token forms.
+
 No threshold is applied and nothing is called a pass: an exploratory read (research.md)."""
 
 from __future__ import annotations
@@ -17,15 +21,19 @@ from collections import defaultdict
 from shared_core.common.runs import RunConfigError
 from shared_core.stats.paired import bootstrap_ci
 
-QUANTITIES = ("D_F", "D_F_tok", "D_R", "D_R_ctrl", "specific", "D_R_tok", "D_R_ctrl_tok", "specific_tok")
+QUANTITIES = ("D_F", "D_F_tok", "D_R", "D_R_ctrl", "specific", "D_R_tok", "D_R_ctrl_tok", "specific_tok",
+              "D_F_ctrl", "F_specific", "D_F_ctrl_tok", "F_specific_tok")
 
 
-def paper_table(pairs: list[dict], scored: list[dict], drop_same_block: bool) -> list[dict]:
+def paper_table(pairs: list[dict], scored: list[dict], drop_same_block: bool, forward_scored: list[dict] | None = None) -> list[dict]:
     """One row per paper (module docstring). A control title of the paper's own author block is left out when
     ``drop_same_block``; a paper without a usable control title has no D_R_ctrl and no specific part (empty cells)."""
     by = defaultdict(dict)
     for s in scored:
         by[s["paper_id"]][(s["side"], s["title_id"])] = s
+    fwd = defaultdict(dict)
+    for s in forward_scored or []:
+        fwd[s["paper_id"]][(s["side"], s["title_id"])] = s
     out = []
     for p in pairs:
         ex = by.get(p["paper_id"])
@@ -51,6 +59,14 @@ def paper_table(pairs: list[dict], scored: list[dict], drop_same_block: bool) ->
         row["D_R_ctrl_tok"] = statistics.fmean(d_ctrl_tok) if ids else None
         row["specific"] = row["D_R"] - row["D_R_ctrl"] if ids else None
         row["specific_tok"] = row["D_R_tok"] - row["D_R_ctrl_tok"] if ids else None
+        f = fwd.get(p["paper_id"])
+        f_ids = [t for t in ids if f and ("gold", t) in f and ("greedy", t) in f]
+        if forward_scored is not None and f_ids != ids:
+            raise RunConfigError(f"paper {p['paper_id']}: the forward pass lacks a control title of the reverse pass")
+        row["D_F_ctrl"] = statistics.fmean(f[("gold", t)]["sum_logp"] - f[("greedy", t)]["sum_logp"] for t in ids) if f and ids else None
+        row["D_F_ctrl_tok"] = statistics.fmean(f[("gold", t)]["mean_logp"] - f[("greedy", t)]["mean_logp"] for t in ids) if f and ids else None
+        row["F_specific"] = row["D_F"] - row["D_F_ctrl"] if row["D_F_ctrl"] is not None else None
+        row["F_specific_tok"] = row["D_F_tok"] - row["D_F_ctrl_tok"] if row["D_F_ctrl_tok"] is not None else None
         out.append(row)
     return out
 
@@ -86,10 +102,12 @@ def summarize(table: list[dict], n_boot: int, seed: int, level: float) -> list[d
 
 
 def cross(table: list[dict]) -> list[dict]:
-    """Papers by which score favours the true list: forward (D_F > 0), reverse on the own title (D_R > 0), and the
-    title-specific reverse part (specific > 0); papers without a control title are left out of the rows that need it."""
+    """Papers by which score favours the true list: forward (D_F > 0), reverse on the own title (D_R > 0), the
+    title-specific reverse part (specific > 0) and, with a forward pass, the title-specific forward part (F_specific > 0);
+    papers without the two values of a row (no control title, no forward pass) are left out of it."""
     out = []
-    for a, b in (("D_F", "D_R"), ("D_F", "specific"), ("D_F_tok", "specific_tok"), ("D_R", "specific")):
+    for a, b in (("D_F", "D_R"), ("D_F", "specific"), ("D_F_tok", "specific_tok"), ("D_R", "specific"),
+                 ("F_specific", "specific"), ("F_specific_tok", "specific_tok")):
         rows = [r for r in table if r[a] is not None and r[b] is not None]
         for fa in (True, False):
             for fb in (True, False):

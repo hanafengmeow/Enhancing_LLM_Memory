@@ -55,6 +55,11 @@ def test_the_differences_and_the_title_specific_part():
     assert row["n_controls"] == 1
     kept = paper_table([pair], scored, drop_same_block=False)[0]
     assert kept["n_controls"] == 2 and kept["D_R_ctrl"] == pytest.approx((2.0 - 20.0) / 2)
+    fsums = {("gold", "p1"): (-10.0, 5), ("greedy", "p1"): (-12.0, 8), ("gold", "c1"): (-11.0, 5), ("greedy", "c1"): (-11.5, 8),
+             ("gold", "c2"): (-1.0, 5), ("greedy", "c2"): (-9.0, 8)}
+    frow = paper_table([pair], scored, drop_same_block=True, forward_scored=_scored(examples, fsums))[0]
+    assert frow["D_F_ctrl"] == pytest.approx(0.5) and frow["F_specific"] == pytest.approx(2.0 - 0.5)       # D_F is BiPO's saved 2.0
+    assert frow["D_F_ctrl_tok"] == pytest.approx(-11 / 5 + 11.5 / 8) and row["F_specific"] is None
     alone = paper_table([pair], _scored(build_examples([pair], {}, POOL), sums), drop_same_block=True)[0]
     assert alone["D_R"] == pytest.approx(6.0) and alone["specific"] is None and alone["n_controls"] == 0
 

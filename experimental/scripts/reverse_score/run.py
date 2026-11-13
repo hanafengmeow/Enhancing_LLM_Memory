@@ -26,7 +26,7 @@ from experimental.reverse_score import inputs
 from experimental.reverse_score.examples import build_examples, check_scored, control_report
 
 EXPERIMENT, STUDY = "experimental", "reverse_score"
-KEYS = ("model", "pairs", "pairs_sha256", "forward", "titles", "group", "version", "template", "control_titles", "seed",
+KEYS = ("model", "pairs", "pairs_sha256", "forward", "titles", "years", "group", "version", "template", "control_titles", "seed",
         "batch_size", "tag")
 FOLDER = Path(__file__).resolve().parents[2]
 

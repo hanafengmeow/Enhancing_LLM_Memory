@@ -44,13 +44,14 @@ def build_examples(rows: list[dict], controls: dict, pool: list[dict]) -> list[d
     return out
 
 
-def check_scored(examples: list[dict], scored: list[dict]) -> None:
-    """Every example came back once, with its title's per-token log probabilities, all finite."""
+def check_scored(examples: list[dict], scored: list[dict], logps_key: str = "title_logps") -> None:
+    """Every example came back once, with its per-token log probabilities (``logps_key``: the title's in the reverse
+    pass, the answer's in the forward pass), all finite."""
     if [s.get("example_id") for s in scored] != [e["example_id"] for e in examples]:
         raise RunConfigError(f"scoring returned {len(scored)} rows for {len(examples)} examples, or another order")
     for s in scored:
-        lp = s.get("title_logps")
+        lp = s.get(logps_key)
         if not lp or s.get("n_tokens") != len(lp) or not all(isinstance(x, float) and math.isfinite(x) for x in lp):
-            raise RunConfigError(f"example {s['example_id']}: no finite per-token score of its title")
+            raise RunConfigError(f"example {s['example_id']}: no finite per-token score")
         if not math.isclose(s["sum_logp"], sum(lp), rel_tol=1e-4, abs_tol=1e-3):
             raise RunConfigError(f"example {s['example_id']}: sum_logp {s['sum_logp']} is not the sum of its tokens {sum(lp)}")
