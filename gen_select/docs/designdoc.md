@@ -245,7 +245,8 @@ complete, S1.3, S1.6).
   resumable, sharded generation (user, 2026-11-12/13; docs/decisions.md). gen_select imports them and its copies
   common/batches.py, rows.py and shards.py are deleted; `common/answer_run.merge_run` works out the merged run's
   folder, settings and papers and calls core's merge. No run changes: a real sharded run merged again by the new
-  path gives the stored file byte for byte (the check is in the commit message).
+  path gives the stored run's decompressed rows byte for byte (the .gz differs in its gzip header only; the check is
+  in the commit message).
 - 2026-11-12: Step 3b's round is asked on two scopes (user): first 10% of every citation bin (`paper_fraction: 0.10`,
   seed 42: 912 papers, which contain the 455 of the 5% run as a consequence of the seed; files `*_frac10.yaml`, 24
   runs of 2,720-2,736 questions, 65,612 in all), to see results before the group meeting; then every paper (the same

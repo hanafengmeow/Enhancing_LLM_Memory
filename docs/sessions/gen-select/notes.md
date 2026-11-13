@@ -40,3 +40,11 @@ gen_select/. Started by the coordinator on 2026-10-26. Each line: the instructio
 - Messages (user, 2026-10-28, via the coordinator): answer the user only in this session; then send the coordinator
   one short line (what changed, what waits for the user). Never message other sessions directly: what is needed from
   another session goes to the coordinator in one line, and it forwards.
+- Parallel work (user, 2026-11-13: "为什么不能多个子 agent 一起干活", "你把这个记在指导里"): independent pieces of one request
+  run at the same time, in background subagents or background commands, never one after another while the user waits.
+  Wrong (2026-11-13): a code change, a 25-minute count and a report page done in sequence. Right: the count in the
+  background from the first minute, one subagent on the code change, the page written meanwhile.
+- A report page follows the outline the user gives, step by step, each step said in full sentences with the one or two
+  numbers and the one example that carry it (user, 2026-11-13). Wrong: every table that was computed ("一大堆数据");
+  also wrong: a few bullets and one bar chart ("要么写一堆 要么只写一点点"). Right: the user's steps as the headings, a
+  short paragraph under each, the supporting figure or table, the rest in a collapsed backup.
