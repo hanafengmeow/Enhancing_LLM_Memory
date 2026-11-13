@@ -96,9 +96,8 @@ It reads CAA's stored results from data/ (not copied here) and compares the core
 
 The same two shards of a tiny-model sample run (gen_select's sample step, 3 papers, 2 samples each) merged by
 gen_select's merge_shards and by core's, called with the folder, settings and papers gen_select's answer_run.py
-computes: the merged rows the same (samples.jsonl.gz, 778 bytes, also equal as a file, but only because both merges
-compressed it in one process within one second: compress_jsonl's gzip header holds the time to the second and the
-temporary file's name with host and pid, so a .gz compressed at another time or in another process differs while its
-rows are the same; compare uncompressed rows), run.json the same but for the times and the code and library versions,
-README.md the same. tests/common/answer_runs/: test_batches.py copied whole, test_rows.py's
+computes: the decompressed rows the same (samples.jsonl.gz, 778 bytes; the two files were equal too, but only because
+both merges compressed in one process within one second: until baa441d compress_jsonl's gzip header held the time to
+the second and the temporary file's name with host and pid; since baa441d it holds neither), run.json the same but for
+the times and the code and library versions, README.md the same. tests/common/answer_runs/: test_batches.py copied whole, test_rows.py's
 first test copied (its reader test needs gen_select), test_shard_merge.py new (shard runs written by hand).

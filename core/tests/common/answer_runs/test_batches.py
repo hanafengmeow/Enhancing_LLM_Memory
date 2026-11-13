@@ -53,3 +53,22 @@ def test_a_row_without_exactly_the_steps_columns_is_never_written(tmp_path, row)
         batches.append_batches(file, planned, lambda it: (it[0]["paper_id"], it[1]), lambda b, batch: [row], "test",
                                COLUMNS)
     assert file.read_text(encoding="utf-8") == ""
+
+
+def test_a_line_torn_at_a_batch_boundary_is_cut_off_before_the_next_batch_is_appended(tmp_path):
+    """A process stopped while writing the first row of batch 1, after batch 0 was complete: the file ends in a torn
+    line and holds no row of batch 1, so no batch is partial; the torn tail must be cut off (read_jsonl_resume) before
+    batch 1 is appended, else its first row would be glued onto the fragment (review of 2026-11-13: bipo's tune resume
+    test was the only one to catch a missing repair)."""
+    planned = batches.plan_batches([({"paper_id": p}, j) for p in "xy" for j in range(2)], 2)    # batch 0: x, batch 1: y
+    key = lambda it: (it[0]["paper_id"], it[1])  # noqa: E731
+
+    def answer(b, batch):
+        return [{"paper_id": p["paper_id"], "sample_index": j, "batch_index": b, "text": "t"} for p, j in batch]
+    file = tmp_path / "samples.jsonl"
+    file.write_text("".join(json.dumps(r) + "\n" for r in answer(0, planned[0])) + '{"paper_id": "y", "sam',
+                    encoding="utf-8")
+    assert batches.append_batches(file, planned, key, answer, "test", COLUMNS) == 1
+    rows = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]   # every line valid JSON
+    assert [key((r, r["sample_index"])) for r in rows] == [key(it) for b in planned for it in b]
+

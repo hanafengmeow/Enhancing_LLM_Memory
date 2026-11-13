@@ -54,8 +54,9 @@ def compress_jsonl(p: str | Path) -> Path:
     and a rename, so a killed process never leaves half a file) and remove the plain one; the readers of this module
     find either (``stored_path``). A file with a torn last line is refused: it belongs to a run still being written.
     Returns the compressed file (also when it was compressed before). The gzip header holds no time and no file name
-    (mtime 0, as offsite/local.pack writes its snapshots), so the same rows always give the same bytes and sha256,
-    whenever and wherever they are compressed (user, 2026-11-13); a stored .gz is never rewritten here."""
+    (mtime 0, as offsite/local.pack writes its snapshots), so the same rows give the same bytes and sha256 whenever and
+    in whatever process they are compressed, with the same zlib (the deflate stream is zlib's: 1.2.12 on the laptop on
+    2026-11-13; the cluster's not checked) (user, 2026-11-13); a stored .gz is never rewritten here."""
     p, gz = Path(p), compressed_path(p)
     if not p.exists():
         if gz.exists():

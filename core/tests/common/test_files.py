@@ -141,6 +141,9 @@ def test_a_complete_jsonl_file_is_compressed_and_read_back_the_same(tmp_dir):
     assert list(iter_lines(tmp_dir / "none.jsonl")) == [] and list(iter_jsonl_resume(tmp_dir / "none.jsonl")) == []
 
 
+SURNAMES = ("Wu", "Park", "Zhang", "Lee", "Kim", "Smith", "Garcia", "Ma", "Chi", "Oliveira")
+
+
 def test_the_same_rows_compress_to_the_same_bytes_at_any_time_in_any_process(tmp_dir, monkeypatch):
     """The gzip header holds no time and no file name (user, 2026-11-13; gen-select's step-2 check found two
     compressions of the same rows differing in the header only): two compressions more than a second apart, the second
@@ -160,6 +163,19 @@ def test_the_same_rows_compress_to_the_same_bytes_at_any_time_in_any_process(tmp
     assert first.read_bytes() == second.read_bytes()
     assert first.read_bytes()[4:8] == b"\0\0\0\0" and not first.read_bytes()[3] & 8   # mtime 0, no file name
     assert b"".join(files.iter_lines(tmp_dir / "two" / "samples.jsonl")).decode("utf-8") == rows
+    import random
+    import zlib
+    rng = random.Random(7)                              # rows whose deflate stream differs at levels 1, 5, 6, 7 and 9
+    def names():
+        return "; ".join(f"{rng.choice('ABCDEFGH')}. {rng.choice(SURNAMES)}" for _ in range(rng.randint(1, 8)))
+    varied = "".join(json.dumps({"paper_id": f"p{i}", "text": names()}) + "\n" for i in range(3000)).encode("utf-8")
+    (tmp_dir / "varied.jsonl").write_bytes(varied)
+    body = files.compress_jsonl(tmp_dir / "varied.jsonl").read_bytes()[10:-8]   # between the header and the trailer
+
+    def deflate(level):
+        c = zlib.compressobj(level, zlib.DEFLATED, -15)
+        return c.compress(varied) + c.flush()
+    assert body == deflate(6) and all(body != deflate(level) for level in (1, 5, 7, 9))   # level 6, pinned
     stored, stamp = second.read_bytes(), second.stat().st_mtime_ns
     assert files.compress_jsonl(tmp_dir / "two" / "samples.jsonl") == second
     assert second.read_bytes() == stored and second.stat().st_mtime_ns == stamp
