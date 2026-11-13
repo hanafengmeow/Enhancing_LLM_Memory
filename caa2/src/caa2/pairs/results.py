@@ -20,11 +20,11 @@ SUMMARY_FILE = "summary.csv"
 ALL = "all"                                                   # the summary's row over every bin or every group
 INITIALS, FULL, MIXED, NONE = "initials", "full", "mixed", "none"   # a side's name style (writing.style)
 STYLES = (INITIALS, FULL, MIXED, NONE)
-COMMA_FORM, AND_PREFIX, NOT_NAMES = "comma_form", "and_prefix", "not_names"   # the repairs before rewriting (writing.repaired)
-REPAIRS = (COMMA_FORM, AND_PREFIX, NOT_NAMES)
+COMMA_FORM, AND_PREFIX, NOT_NAMES, EXTRACTED = "comma_form", "and_prefix", "not_names", "extracted"   # the repairs (writing.repaired)
+REPAIRS = (COMMA_FORM, AND_PREFIX, NOT_NAMES, EXTRACTED)
 RULE, CORRECTION = "rule", "correction"                       # where a rewritten value came from (rewrite_source columns)
 Y_PLUS, Y_MINUS = "y_plus", "y_minus"                         # the sides, as the corrections table names them
-CORRECTION_COLUMNS = ("paper_id", "side", "produced", "corrected", "reason")   # data/inputs/rewrite_corrections.csv
+CORRECTION_COLUMNS = ("paper_id", "side", "produced", "corrected", "reason")   # config/rewrite_corrections.csv
 PAIR_COLUMNS = {
     "paper_id": "the paper (papers_9108.csv)",
     "title": "its title, as the question shows it",
@@ -44,19 +44,21 @@ PAIR_COLUMNS = {
                       "paper of split v3)",
     "y_plus_rewrite_source": "rule (y_plus_rewritten is what the code produced) or correction (replaced by the row of "
                              "the corrections table for this paper and side, after its 'produced' matched the code's)",
-    "y_plus_style": "the name style of y_plus: initials (every first name an initial), full (every first name in "
-                    "full), mixed, or none (no names)",
+    "y_plus_style": "the name style of the true list's names after the repairs: initials (every first name an "
+                    "initial), full (every first name in full), mixed, or none (no names)",
     "y_minus": "the model's greedy answer of Step 1, exactly as generated (a cut-off answer stays cut)",
     "y_minus_names": "the names Step 1 parsed from that answer (its names column; empty for a refusal)",
     "y_minus_rewritten": "those names written 'initial. surname', joined with '; ' (empty when there are none), after "
                          "the repairs of y_minus_repairs",
-    "y_minus_repairs": "what was repaired before rewriting, '' when nothing: comma_form:<n> (an answer written "
-                       "'Surname, Given; ...' re-read from the text, since Step 1's splitter cut such items at the "
+    "y_minus_repairs": "what changed the names before rewriting, '' when nothing: comma_form:<n> (an answer written "
+                       "'Surname, Given; ...' re-read from the text where Step 1's splitter had cut such items at the "
                        "comma: 'Ivanov, V. A.' -> 'V. Ivanov'), and_prefix:<n> (a leading 'and ' and a trailing '.' "
-                       "removed: 'and Rainer Hell.' -> 'R. Hell'), not_names:<n> (a sentence dropped, nothing "
-                       "invented: an answer that is all sentences has an empty y_minus_rewritten)",
+                       "removed: 'and Rainer Hell.' -> 'R. Hell'), not_names:<n> (a sentence dropped, and a name cut "
+                       "off a sentence item at ' and '; nothing invented: an answer that is all sentences has an "
+                       "empty y_minus_rewritten), extracted:<n> (the name a dropped sentence ends with after 'are' / "
+                       "'is' is kept: '... are Robert D. Horowitz.' -> 'R. Horowitz')",
     "y_minus_rewrite_source": "rule or correction, as y_plus_rewrite_source",
-    "y_minus_style": "the name style of y_minus_names (as y_plus_style)",
+    "y_minus_style": "the name style of the greedy answer's names after the repairs (as y_plus_style)",
     "n_dup_y_minus": "how many names of the greedy answer (after the repairs) repeat an earlier one exactly: the "
                      "model's own repeats",
     "n_dup_rewriting": "how many more repeats y_minus_rewritten has than y_minus_names: the ones the rewriting makes "

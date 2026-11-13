@@ -1,6 +1,8 @@
 """results.py: the loaders read complete runs only and refuse a row without the columns; the README names every column."""
 
 import json
+import subprocess
+from pathlib import Path
 
 import pytest
 from shared_core.common.config import runs_dir
@@ -23,6 +25,18 @@ def test_load_pairs_refuses_an_incomplete_run_another_step_and_a_row_without_the
         load_pairs("pairs/2026-01-01_qwen3-32b_x")
     with pytest.raises(UpstreamError, match="no complete"):
         load_pairs("pairs/2026-01-01_qwen3-32b_missing")
+
+
+def test_the_pairs_file_is_ignored_by_git():
+    """pairs.jsonl goes to Hugging Face, never to git (the user, 2026-11-12); the review of that day found the
+    .gitignore pattern dead because of a trailing comment."""
+    repo = Path(__file__).resolve().parents[3]
+    for name in ("pairs.jsonl", "pairs.jsonl.gz"):
+        done = subprocess.run(["git", "check-ignore", "-q", f"caa2/data/runs/pairs/2026-01-01_qwen3-32b_x/{name}"],
+                              cwd=repo, capture_output=True)
+        assert done.returncode == 0, f"{name} is not ignored by .gitignore"
+    assert subprocess.run(["git", "check-ignore", "-q", "caa2/data/runs/pairs/2026-01-01_qwen3-32b_x/summary.csv"],
+                          cwd=repo, capture_output=True).returncode == 1
 
 
 def test_the_readme_names_every_column_of_both_files():

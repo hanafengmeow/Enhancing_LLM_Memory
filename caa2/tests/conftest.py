@@ -67,8 +67,10 @@ def tokenizer():
 
 
 def _write_inputs(inputs: Path, papers=PAPERS) -> None:
-    """papers_9108.csv, step1_open_results.jsonl and split_v3.csv of ``papers`` in ``inputs``."""
+    """papers_9108.csv, step1_open_results.jsonl and split_v3.csv of ``papers`` in ``inputs`` (<root>/data/inputs/), and
+    an empty corrections table beside the root (<root>/../rewrite_corrections.csv, where use_data_root points)."""
     inputs.mkdir(parents=True, exist_ok=True)
+    (inputs.parents[2] / "rewrite_corrections.csv").write_text("paper_id,side,produced,corrected,reason\n", encoding="utf-8")
     with open(inputs / "papers_9108.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["paper_id", "title", "year", "field", "citations", "citation_bin", "n_authors", "authors_json"])
@@ -80,7 +82,6 @@ def _write_inputs(inputs: Path, papers=PAPERS) -> None:
                                 "parse_class": cls, "names": names, "m": m, "h": h, "u": u, "hr2": hr2,
                                 "fa1": 0, "first_is_any_true": 0, "exact": 0, "n_names": len(names),
                                 "own_first_name": names[0] if names else None, "batch_id": 0}) + "\n")
-    (inputs / "rewrite_corrections.csv").write_text("paper_id,side,produced,corrected,reason\n", encoding="utf-8")
     with open(inputs / "split_v3.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["paper_id", "citation_bin", "group", "block_id", "part"])
@@ -104,10 +105,15 @@ def write_inputs():
 
 @pytest.fixture(autouse=True)
 def use_data_root(data_root, monkeypatch):
-    """$CORE_DATA_ROOT and $CORE_EXPERIMENT point at the throwaway root for one test only."""
+    """$CORE_DATA_ROOT and $CORE_EXPERIMENT point at the throwaway root for one test only; the corrections table is the
+    one beside the current data root (<root>/../rewrite_corrections.csv: the session's empty one, or the one a test
+    writes beside a root of its own), so caa2/config/'s real table is never read by a test."""
     from shared_core.common.config import DATA_ROOT_ENV, EXPERIMENT_ENV
+    from caa2.pairs import pipeline
     monkeypatch.setenv(DATA_ROOT_ENV, str(data_root))
     monkeypatch.setenv(EXPERIMENT_ENV, EXPERIMENT)
+    monkeypatch.setattr(pipeline, "corrections_file",
+                        lambda exp: Path(os.environ.get(DATA_ROOT_ENV, str(data_root))).parent / exp["corrections"])
 
 
 EXP = dict(description="test", step="pairs", model="qwen3-32b", tag="t", papers="papers_9108.csv",

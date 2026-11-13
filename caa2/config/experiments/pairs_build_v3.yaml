@@ -13,6 +13,6 @@ tag: build-v3                        # -> data/runs/pairs/<date>_qwen3-32b_build
 papers: papers_9108.csv              # data/inputs/ copies (manifest.csv)
 open_results: step1_open_results.jsonl
 split: split_v3.csv
-corrections: rewrite_corrections.csv   # hand corrections of rewritten values, applied by the build (empty until the check)
+corrections: rewrite_corrections.csv   # caa2/config/: hand corrections of rewritten values, applied by the build (empty until the check)
 parts: [build]
 groups: null                         # null: every group of the parts (known, notsure, recalled); or a list

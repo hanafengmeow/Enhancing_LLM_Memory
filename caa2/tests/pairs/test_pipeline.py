@@ -127,7 +127,7 @@ def test_a_selected_paper_without_a_step1_row_and_a_paper_twice_are_refused(pair
 
 
 def _table(root, rows):
-    f = root / "data" / "inputs" / "rewrite_corrections.csv"
+    f = root / "rewrite_corrections.csv"                      # where conftest points corrections_file (tmp_path)
     f.write_text("paper_id,side,produced,corrected,reason\n" + "".join(",".join(r) + "\n" for r in rows), encoding="utf-8")
 
 
@@ -136,12 +136,12 @@ def test_a_correction_is_applied_recorded_and_counted(pairs_exp, tokenizer, tmp_
     root = tmp_path / "caa2"
     write_inputs(root / "data" / "inputs")
     monkeypatch.setenv(DATA_ROOT_ENV, str(root))
-    _table(root, [("p1", "y_minus", "H. Zhang; D. Thomas", "H. Zhang; D. C. Thomas", "keep the middle initial"),
-                  ("p3", "y_minus", "", "", "x")])           # p3 is in tune: not used by this run
-    with pytest.raises(RunConfigError, match="produced and reason"):
+    _table(tmp_path, [("p1", "y_minus", "H. Zhang; D. Thomas", "H. Zhang; D. C. Thomas", "keep the middle initial"),
+                      ("p3", "y_minus", "", "J. Doe", "")])           # p3 is in tune: not used by this run
+    with pytest.raises(RunConfigError, match="reason must be given"):
         pipeline.run_pairs(pairs_exp(), tokenizer=tokenizer)
-    _table(root, [("p1", "y_minus", "H. Zhang; D. Thomas", "H. Zhang; D. C. Thomas", "keep the middle initial"),
-                  ("p3", "y_minus", "x", "", "a refusal has no rewritable names")])
+    _table(tmp_path, [("p1", "y_minus", "H. Zhang; D. Thomas", "H. Zhang; D. C. Thomas", "keep the middle initial"),
+                      ("p3", "y_minus", "", "J. Doe", "an empty produced value may be corrected")])
     run = pipeline.run_pairs(pairs_exp(), tokenizer=tokenizer)
     r1, r2 = read_jsonl(run / PAIRS_FILE)[:2]
     assert (r1["y_minus_rewritten"], r1["y_minus_rewrite_source"], r1["y_plus_rewrite_source"]) == ("H. Zhang; D. C. Thomas", "correction", "rule")
@@ -149,7 +149,8 @@ def test_a_correction_is_applied_recorded_and_counted(pairs_exp, tokenizer, tmp_
     assert (r2["y_minus_rewrite_source"], r2["y_plus_rewrite_source"]) == ("rule", "rule")
     card = read_run_card(run)
     assert (card["corrections_applied"], card["corrections_unused"]) == (1, 1)
-    assert card["settings"]["corrections_file"].endswith("rewrite_corrections.csv") and len(card["settings"]["corrections_sha256"]) == 64
+    assert card["settings"]["corrections_file"].endswith("rewrite_corrections.csv")
+    assert card["settings"]["corrections_sha256"] == __import__("hashlib").sha256((tmp_path / "rewrite_corrections.csv").read_bytes()).hexdigest()
     assert [e["file"].rsplit("/", 1)[-1] for e in card["inputs"]][-1] == "rewrite_corrections.csv"
     assert load_summary(f"pairs/{run.name}").iloc[-1]["n_corrected"] == 1
     assert "corrections applied: 1" in (run / "README.md").read_text(encoding="utf-8")
@@ -160,15 +161,16 @@ def test_a_stale_wrong_or_doubled_correction_is_refused(pairs_exp, tokenizer, tm
     root = tmp_path / "caa2"
     write_inputs(root / "data" / "inputs")
     monkeypatch.setenv(DATA_ROOT_ENV, str(root))
-    _table(root, [("p1", "y_minus", "Heping Zhang; D. Thomas", "H. Zhang; D. C. Thomas", "r")])     # an older rewriting
+    _table(tmp_path, [("p1", "y_minus", "Heping Zhang; D. Thomas", "H. Zhang; D. C. Thomas", "r")])     # an older rewriting
     with pytest.raises(RunConfigError, match="stale"):
         pipeline.run_pairs(pairs_exp(), tokenizer=tokenizer)
+    assert not list((root / "data" / "runs").glob("pairs/*/run.json")), "a stale table must refuse before any run card is written"
     for rows, why in [([("p1", "y", "a", "b", "r")], "side must be"), ([("nope", "y_plus", "a", "b", "r")], "not in the papers file"),
                       ([("p1", "y_plus", "a", "b", "r"), ("p1", "y_plus", "a", "c", "r")], "corrected twice")]:
-        _table(root, rows)
+        _table(tmp_path, rows)
         with pytest.raises(RunConfigError, match=why):
             pipeline.run_pairs(pairs_exp(tag="t" + why[:3]), tokenizer=tokenizer)
-    (root / "data" / "inputs" / "rewrite_corrections.csv").write_text("paper_id,side,value\n", encoding="utf-8")
+    (tmp_path / "rewrite_corrections.csv").write_text("paper_id,side,value\n", encoding="utf-8")
     with pytest.raises(RunConfigError, match="columns"):
         pipeline.run_pairs(pairs_exp(tag="tc"), tokenizer=tokenizer)
 

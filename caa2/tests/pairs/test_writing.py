@@ -87,8 +87,13 @@ def test_a_sentence_is_dropped_and_nothing_is_invented():
     names, notes = writing.repaired(text, parsed)
     assert (names, notes) == ([], "not_names:5") and writing.rewritten(names) == ""
     names, notes = writing.repaired("Li, B; N in ancient materials", ["B Li", "N in ancient materials"])
-    assert (names, notes) == (["B Li"], "comma_form:1; not_names:1") and writing.rewritten(names) == "B. Li"
-    assert writing.is_sentence("on behalf of the CHARM Investigators and Committees")
+    assert (names, notes) == (["B Li"], "not_names:1") and writing.rewritten(names) == "B. Li"   # the splitter had read "Li, B" right
+    charm = "Eugene Braunwald; on behalf of the CHARM Investigators and Committees"   # Step 1 cut the last item at " and "
+    assert writing.repaired(charm, ["Eugene Braunwald", "on behalf of the CHARM Investigators", "Committees"]) == (["Eugene Braunwald"], "not_names:2")
+    horowitz = 'The authors of the paper titled "Characters of Free Groups Represented in the Two-Dimensional Special Linear Group" published in 1972 are Robert D. Horowitz.'
+    assert writing.repaired(horowitz, [horowitz]) == (["Robert D. Horowitz"], "not_names:1; extracted:1")
+    assert writing.name_at_end("there are no individual authors to list.") is None
+    assert writing.repaired("Chen, Ping; Volodin, Andrei", ["Ping Chen", "Andrei Volodin"]) == (["Ping Chen", "Andrei Volodin"], "")   # the splitter was right: no note
     assert not writing.is_sentence("J. W. H. van Ommen") and not writing.is_sentence("D. kumar")
     assert not writing.is_sentence("Fu granted") and not writing.is_sentence("Héctor M. de los Santos-Ávalos")
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from shared_core.common import config
 from shared_core.common.files import read_jsonl
 
+from caa2.pairs import pipeline
 from caa2.pairs.results import PAIRS_FILE
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "pairs" / "build.py"
@@ -31,6 +32,7 @@ def test_the_command_runs_without_the_tests_environment(pairs_exp, tokenizer, da
     monkeypatch.delenv(config.DATA_ROOT_ENV, raising=False)
     monkeypatch.setattr(config, "REPO", repo)
     monkeypatch.setattr(config, "REGISTRY", repo / "experiments.txt")
+    monkeypatch.setattr(pipeline, "corrections_file", lambda exp: repo / exp["corrections"])   # write_inputs put an empty table there
     load_script().main(["--exp", str(pairs_exp(tag="cmd"))], tokenizer=tokenizer)
     runs = list((repo / "caa2" / "data" / "runs" / "pairs").glob("*_cmd"))
     assert len(runs) == 1 and len(read_jsonl(runs[0] / PAIRS_FILE)) == 3

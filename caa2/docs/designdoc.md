@@ -28,25 +28,31 @@ file"). Per paper:
   Thomas" / "H. Zhang; D. Thomas". Why both: the dataset writes most true lists with initials and the model most
   answers with full names (the 3,446 build papers of split v3: the two sides differ in style in 2,687, 78%), so the
   difference of states on the given texts holds a format part; the rewritten texts remove it, but the rewritten y- is
-  no longer what the model wrote. Repeated names: 364 of the 3,446 greedy answers repeat a name as written (the
-  model's own repeats, "Edward McAuley" twice), and the rewriting adds a repeat in 221 (two names that share an initial
-  and surname become one string; 85 of these have both kinds), 500 answers with a repeat in all. Each row notes each
+  no longer what the model wrote. Repeated names (after the repairs): 363 of the 3,446 greedy answers repeat a name
+  as written (the model's own repeats, "Edward McAuley" twice), and the rewriting adds a repeat in 221 (two names that
+  share an initial and surname become one string; 85 of these have both kinds), 499 answers with a repeat in all. Each
+  row notes each
   side's style (initials / full / mixed / none), whether they differ, the model's own repeats (n_dup_y_minus) and the
   rewriting's (n_dup_rewriting), so the format part can be measured instead of assumed.
 - Repairs before the rewriting (the user, 2026-11-12: fix the wrong rewritings, do not only flag them; the column
   y_minus_repairs says what was done, '' for most rows): (1) an answer written "Surname, Given; Surname, Given" is
   re-read from its text, because Step 1's splitter cut such an item at the comma into two "names" ("Ivanov, V. A."
-  -> "V. Ivanov", not "Ivanov; V. A."; 48 of the 3,446 build answers are of the form, 27 of them wrongly cut by the
-  splitter); (2) a name starting with "and " loses it and a trailing period ("and Rainer Hell." -> "R. Hell"; 8
-  answers); (3) an item that is a sentence (a double quote, or two lower-case words that are not surname particles) is
-  dropped, nothing is invented (3 answers that are all sentences get an empty y_minus_rewritten; 1 answer loses "on
-  behalf of the CHARM Investigators and Committees"). Against the first version's rewriting 39 rows change, no other;
-  the true lists hit none of the repairs (y_plus_repairs '' on every build paper). Not repaired (reported, the user's
-  call): 30 answers whose last name ends with a period ("Elena V. Morozova." -> "E. Morozova.").
+  -> "V. Ivanov", not "Ivanov; V. A."; 48 of the 3,446 build answers are of the form, 26 of them wrongly cut by the
+  splitter, and only those 26 get the note); (2) a name starting with "and " loses it and a trailing period ("and
+  Rainer Hell." -> "R. Hell"; 8 answers); (3) an item that is a sentence (a double quote, or two lower-case words that
+  are not surname particles) is dropped, and so is a name the splitter cut off such an item at " and " ("on behalf of
+  the CHARM Investigators and Committees": neither part); nothing is invented, but the name a sentence ends with after
+  "are" / "is" is kept ('The authors of the paper titled "..." published in 1972 are Robert D. Horowitz.' -> "R.
+  Horowitz"); 5 answers: 2 that are all sentences get an empty y_minus_rewritten, 1 keeps the extracted name, 2 lose
+  one item. Against the first version's rewriting 39 rows change (26 + 8 + 5), no other; the true lists hit none of
+  the repairs (y_plus_repairs '' on every build paper). The name style of a side is read from the repaired names.
+  Not repaired (reported, the user's call): 22 answers whose last name ends with a period ("Elena V. Morozova." ->
+  "E. Morozova.").
 - The corrections table (the user, 2026-11-12: "同意加更正表"): after the build every row is checked by hand (name
   counts, each rewritten surname found in the verbatim text, the initials); a one-off case the rules cannot handle
-  goes into data/inputs/rewrite_corrections.csv (paper_id, side y_plus / y_minus, the value the code produced, the
-  corrected value, the reason), which the build reads and applies, so every hand fix is visible and the file is
+  goes into config/rewrite_corrections.csv (paper_id, side y_plus / y_minus, the value the code produced, the
+  corrected value, the reason; under config/, not data/inputs/, because it is written and edited by hand, not copied),
+  which the build reads and applies, so every hand fix is visible and the file is
   reproducible. Each row says where its rewritten value came from (y_plus_rewrite_source, y_minus_rewrite_source:
   rule or correction), run.json counts the corrections applied and the table's rows this run did not use, and a
   correction whose produced value is not what the code produces now is refused (a stale one never applies silently).
@@ -85,8 +91,12 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
   the rewriting's (one count could not tell the format part); 78% styles differ, not "about two thirds"; run.json
   records the tokenizer's revision and chat template hash as Step 1 did; the 14 re-tokenization differences noted for
   Step 2. The review's P2 (the user, 2026-11-12: "改写的纠正好"): the three repairs before rewriting (above), tested on
-  the real answers; 39 rows change against c759e5c's rewriting (27 comma-form answers: the review's 12 "Surname,
-  Initials" ones and 15 "Surname, Given Middle." ones the splitter also cut; 8 "and "; 4 with a sentence dropped),
-  y+ unchanged.
+  the real answers; 39 rows change against c759e5c's rewriting (26 comma-form answers: the review's 12 "Surname,
+  Initials" ones and 14 "Surname, Given Middle." ones the splitter also cut; 8 "and "; 5 with a sentence dropped),
+  y+ unchanged. The second review round (87988df..357dcd1): the name a sentence ends with is kept, not dropped
+  (Horowitz); a name cut off a sentence item at " and " is dropped too (Committees); the style columns read the
+  repaired names; the comma-form note only where the names change; the stale-table refusal comes before any run card;
+  the table under config/; the dead .gitignore line (a trailing comment) fixed and tested; the particle words built in
+  writing.py (core unchanged).
 - 2026-11-12: Step 1 written (the user: option A, both writings, the 11 no-name papers kept). The folder caa2/ and its
   line in experiments.txt in the same commit.

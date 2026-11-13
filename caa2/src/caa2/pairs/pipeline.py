@@ -78,6 +78,12 @@ def input_file(exp: dict, key: str) -> Path:
     return path("data").joinpath(*INPUTS, exp[key])
 
 
+def corrections_file(exp: dict) -> Path:
+    """The hand-written corrections table the experiment names, under caa2/config/ (edited by hand, so not a copied
+    input of data/inputs/; run.json records its sha256)."""
+    return FOLDER / "config" / exp["corrections"]
+
+
 def load_split(file: Path) -> pd.DataFrame:
     """split.csv (SPLIT_COLUMNS); refused without them or with a paper twice."""
     df = pd.read_csv(file, dtype={"paper_id": str, "citation_bin": str, "group": str, "part": str})
@@ -105,8 +111,8 @@ def load_open_rows(file: Path) -> dict[str, dict]:
 def load_corrections(file: Path, paper_ids: set[str]) -> dict[str, dict[str, dict]]:
     """The hand corrections of rewritten values (CORRECTION_COLUMNS; the user, 2026-11-12: every one-off fix in one
     table the build applies, so the data stay reproducible): ``{paper_id: {side: row}}``. Refused: other columns, a
-    side other than y_plus / y_minus, a paper not in the papers file, a paper and side twice, an empty ``produced`` or
-    ``reason`` (``corrected`` may be empty: no rewritable names)."""
+    side other than y_plus / y_minus, a paper not in the papers file, a paper and side twice, an empty ``reason``
+    (``produced`` and ``corrected`` may be empty: no rewritable names before or after)."""
     df = pd.read_csv(file, dtype=str, keep_default_na=False)
     if tuple(df.columns) != CORRECTION_COLUMNS:
         raise RunConfigError(f"{file}: the columns are {CORRECTION_COLUMNS}, not {tuple(df.columns)}")
@@ -116,8 +122,8 @@ def load_corrections(file: Path, paper_ids: set[str]) -> dict[str, dict[str, dic
             raise RunConfigError(f"{file}: paper {r['paper_id']}: side must be {Y_PLUS} or {Y_MINUS}, not {r['side']!r}")
         if r["paper_id"] not in paper_ids:
             raise RunConfigError(f"{file}: paper {r['paper_id']} is not in the papers file")
-        if not r["produced"] or not r["reason"]:
-            raise RunConfigError(f"{file}: paper {r['paper_id']}, {r['side']}: produced and reason must be given")
+        if not r["reason"]:
+            raise RunConfigError(f"{file}: paper {r['paper_id']}, {r['side']}: the reason must be given")
         if r["side"] in out.setdefault(r["paper_id"], {}):
             raise RunConfigError(f"{file}: paper {r['paper_id']}, {r['side']} is corrected twice")
         out[r["paper_id"]][r["side"]] = r
@@ -207,7 +213,8 @@ def run_pairs(exp_name: str | Path, limit: int | None = None, tag: str | None = 
     ``<tag>-smoke<N>``), the folder ``data/runs/pairs/<date>_<model>_<tag>/``; the same command again on a complete
     run does nothing. Returns the run folder."""
     exp = load_experiment(exp_name)
-    papers_file, open_file, split_file, corr_file = (input_file(exp, k) for k in ("papers", "open_results", "split", "corrections"))
+    papers_file, open_file, split_file = (input_file(exp, k) for k in ("papers", "open_results", "split"))
+    corr_file = corrections_file(exp)
     papers = load_papers(papers_file)
     corrections = load_corrections(corr_file, {p["paper_id"] for p in papers})
     selected = select_papers(papers, load_split(split_file), exp["parts"], exp["groups"])
@@ -228,10 +235,10 @@ def run_pairs(exp_name: str | Path, limit: int | None = None, tag: str | None = 
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
         return run_dir
     check_settings(run_dir, settings, accept_code_change=accept_code_change)
+    rows = build_rows(tokenizer, selected, load_open_rows(open_file), corrections)    # a stale correction refuses before any card
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    inputs=[file_entry(f) for f in (papers_file, open_file, split_file, corr_file)], expected={STEP: len(selected)},
                    upstream_runs=[])
-    rows = build_rows(tokenizer, selected, load_open_rows(open_file), corrections)
     applied = sum((r["y_plus_rewrite_source"] == CORRECTION) + (r["y_minus_rewrite_source"] == CORRECTION) for r in rows)
     n_table = sum(len(v) for v in corrections.values())
     write_jsonl(run_dir / PAIRS_FILE, rows)

@@ -12,9 +12,9 @@ and the token counts; no weights.
 | `results.py` | the files and every column (`PAIR_COLUMNS`, `SUMMARY_COLUMNS`), `load_pairs`, `load_summary`, the README |
 
 Reads: `data/inputs/papers_9108.csv`, `data/inputs/step1_open_results.jsonl`, `data/inputs/split_v3.csv` (the copies
-named in the experiment file; `manifest.csv` gives their sources) and `data/inputs/rewrite_corrections.csv` (the hand
+named in the experiment file; `manifest.csv` gives their sources) and `config/rewrite_corrections.csv` (the hand
 corrections of rewritten values: paper_id, side, produced, corrected, reason; applied only when `produced` is what the
-code produces now).
+code produces now; under config/ because it is written by hand, not copied).
 Writes: `data/runs/pairs/<date>_<model>_<tag>/pairs.jsonl`, `summary.csv`, `run.json`, `README.md`.
 
 ## Metrics
@@ -23,7 +23,8 @@ Writes: `data/runs/pairs/<date>_<model>_<tag>/pairs.jsonl`, `summary.csv`, `run.
 |---|---|
 | y_plus_style, y_minus_style | initials (every first name an initial, "H. Ahn"), full (every first name written out, "Heping Zhang"), mixed, none (no names); per name by shared_core.authorship.names.has_full_first_name |
 | styles_differ | 1 when the two sides' styles differ |
-| y_plus_repairs, y_minus_repairs | what was repaired before rewriting, '' when nothing: comma_form:n (an answer "Surname, Given; ..." re-read from the text: Step 1's splitter cut such items at the comma), and_prefix:n (a leading "and " and a trailing period removed), not_names:n (a sentence dropped, nothing invented); writing.repaired |
+| y_plus_repairs, y_minus_repairs | what changed the names before rewriting, '' when nothing: comma_form:n (an answer "Surname, Given; ..." re-read from the text where Step 1's splitter cut such items at the comma), and_prefix:n (a leading "and " and a trailing period removed), not_names:n (a sentence dropped, and a name cut off a sentence item at " and "; nothing invented), extracted:n (the name a dropped sentence ends with after "are" / "is" kept); writing.repaired |
+| y_plus_style, y_minus_style | read from the repaired names |
 | y_plus_rewrite_source, y_minus_rewrite_source | rule (the code's value) or correction (the table's) |
 | n_dup_y_minus | names of the greedy answer (after the repairs) that repeat an earlier one exactly, as the model wrote them |
 | n_dup_rewriting | repeats the rewriting adds: duplicates of the rewritten names minus the model's own ("Wei Zhang; W. Zhang" -> "W. Zhang; W. Zhang": 1) |

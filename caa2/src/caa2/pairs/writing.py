@@ -14,10 +14,18 @@ from __future__ import annotations
 
 import re
 
-from shared_core.authorship.names import PARTICLE_WORDS, SEPARATOR, has_full_first_name, initial_surnames
+from shared_core.authorship.names import SEPARATOR, has_full_first_name, initial_surnames
 from shared_core.prompt import open_prompt
+from shared_core.vendor.matcher import NameMatcher
 
-from .results import AND_PREFIX, COMMA_FORM, CORRECTION, FULL, INITIALS, MIXED, NONE, NOT_NAMES, RULE, Y_MINUS, Y_PLUS
+from .results import (AND_PREFIX, COMMA_FORM, CORRECTION, EXTRACTED, FULL, INITIALS, MIXED, NONE, NOT_NAMES, RULE, Y_MINUS,
+                      Y_PLUS)
+
+# The words of the surname particles the matcher knows ("de", "van", "der", "los", ...): a lower-case word of a name that
+# is one of these is part of the surname, not a sign that the string is a sentence.
+PARTICLE_WORDS = frozenset(w for p in NameMatcher().surname_particles for w in p.split())
+_NAMED_AT_END = re.compile(r"\b(?:are|is)\s+([A-Z][\w.\-' ]{2,60}?)\.?$")   # "... are Robert D. Horowitz."
+_AND_SPLIT = re.compile(r"\s+and\s+")
 
 
 class StaleCorrection(ValueError):
@@ -72,6 +80,18 @@ def comma_form(text: str) -> tuple[list[str], int] | None:
     return (out, hits) if hits and 2 * hits >= len(items) else None
 
 
+def name_at_end(sentence: str) -> str | None:
+    """The name a sentence ends with after "are" or "is" ('The authors of the paper titled "..." published in 1972 are
+    Robert D. Horowitz.' -> "Robert D. Horowitz"), when that part is a name (1-5 words, none lower case); else None
+    ("there are no individual authors to list.")."""
+    m = _NAMED_AT_END.search(sentence.strip())
+    if not m:
+        return None
+    name = m.group(1).strip()
+    words = name.split()
+    return name if 1 <= len(words) <= 5 and not any(w.islower() for w in words) else None
+
+
 def is_sentence(name: str) -> bool:
     """True for a "name" Step 1's splitter cut out of a sentence: it holds a double quote, or two or more lower-case
     words of two or more letters that are not surname particles ("does not have individual author names listed",
@@ -84,27 +104,34 @@ def is_sentence(name: str) -> bool:
 
 def repaired(text: str, names: list[str]) -> tuple[list[str], str]:
     """The names a side is rewritten from, and the repairs applied, "" when none (the user, 2026-11-12: "改写的纠正好"):
-    ``comma_form`` (the names re-read from the text, ``comma_form``), ``and_prefix`` (a leading "and " and a trailing
-    "." removed: "and Rainer Hell." -> "Rainer Hell"), ``not_names`` (a sentence is dropped, ``is_sentence``; no
-    name is invented, the verbatim text stays). The string: "comma_form:3; and_prefix:1; not_names:2" (counts of
-    names each touched), in this order."""
+    ``comma_form`` (the names re-read from the text, ``comma_form``; noted only when that changes them), ``and_prefix``
+    (a leading "and " and a trailing "." removed: "and Rainer Hell." -> "Rainer Hell"), ``not_names`` (a sentence is
+    dropped, ``is_sentence``, and so is a name that Step 1 cut off a sentence item of the text at " and ": "on behalf
+    of the CHARM Investigators and Committees" -> neither part; no name is invented, the verbatim text stays),
+    ``extracted`` (the name a dropped sentence ends with after "are" / "is" is kept, ``name_at_end``). The string:
+    "comma_form:3; and_prefix:1; not_names:2; extracted:1" (counts of names each touched), in this order."""
     notes = []
     from_text = comma_form(text)
-    if from_text is not None:
+    if from_text is not None and from_text[0] != names:
         names, hits = from_text
         notes.append(f"{COMMA_FORM}:{hits}")
-    out, n_and, n_not = [], 0, 0
+    cut_off_sentences = {piece.strip() for item in text.split(";") if is_sentence(item)
+                         for piece in _AND_SPLIT.split(item) if piece.strip()}
+    out, n_and, n_not, n_extracted = [], 0, 0, 0
     for n in names:
         if _AND.match(n):
             n, n_and = _AND.sub("", n).rstrip(".").strip(), n_and + 1
-        if is_sentence(n):
+        if is_sentence(n) or n in cut_off_sentences:
             n_not += 1
+            named = name_at_end(n)
+            if named:
+                out.append(named)
+                n_extracted += 1
             continue
         out.append(n)
-    if n_and:
-        notes.append(f"{AND_PREFIX}:{n_and}")
-    if n_not:
-        notes.append(f"{NOT_NAMES}:{n_not}")
+    for count, code in ((n_and, AND_PREFIX), (n_not, NOT_NAMES), (n_extracted, EXTRACTED)):
+        if count:
+            notes.append(f"{code}:{count}")
     return out, "; ".join(notes)
 
 
@@ -135,8 +162,9 @@ def n_tokens(tokenizer, text: str) -> int:
 def pair_texts(tokenizer, paper: dict, row: dict, corrections: dict[str, dict] | None = None) -> dict:
     """The text columns of a pair from a paper (title, year, authors) and its Step 1 open row (generated_text, names):
     x_text, authors, y_plus, y_plus_rewritten, y_plus_repairs, y_plus_style, y_minus, y_minus_names, y_minus_rewritten,
-    y_minus_repairs, y_minus_style, n_dup_y_minus (the model's own exact repeats, after the repairs), n_dup_rewriting
-    (the repeats the rewriting adds), styles_differ, same_text and the five token counts. Both sides go through the
+    y_minus_repairs, y_minus_style (of the repaired names), n_dup_y_minus (the model's own exact repeats, after the
+    repairs), n_dup_rewriting (the repeats the rewriting adds), styles_differ, same_text and the five token counts. Both
+    sides go through the
     same ``repaired`` (the dataset's lists hit none of the repairs on split v3's build papers). ``corrections``: the
     table's rows for this paper by side (``corrected``); the rewritten values and their token counts are the corrected
     ones, the repairs and the duplicate counts stay the rule's."""
@@ -148,7 +176,7 @@ def pair_texts(tokenizer, paper: dict, row: dict, corrections: dict[str, dict] |
     minus_names, minus_repairs = repaired(y_minus, names)
     y_plus_rw, plus_source = corrected(Y_PLUS, rewritten(plus_names), corrections)
     y_minus_rw, minus_source = corrected(Y_MINUS, rewritten(minus_names), corrections)
-    plus_style, minus_style = style(authors), style(names)
+    plus_style, minus_style = style(plus_names), style(minus_names)
     return {
         "x_text": x, "authors": authors, "y_plus": y_plus, "y_plus_rewritten": y_plus_rw, "y_plus_repairs": plus_repairs,
         "y_plus_rewrite_source": plus_source, "y_plus_style": plus_style, "y_minus": y_minus, "y_minus_names": names,
