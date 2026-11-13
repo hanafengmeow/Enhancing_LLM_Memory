@@ -25,3 +25,24 @@
 - NCSA Delta: environment /projects/bjkt/hfeng6/envs/elm (= elm.lock.txt, checked), model hf_cache at 9216db57 (65.5 GB),
   clone /u/hfeng6/Enhancing_LLM_Memory with a write deploy key; no smoke test on Delta (user, 2026-10-28): the first
   real Delta job is the check. Next: trial jobs (arrays, afterok, the CPU partition), then platforms/delta.sh.
+
+## State on 2026-11-12, 23:55 EST (HyperQueue in use)
+- HyperQueue (hq v0.27.0, `~/bin/hq-v0.27.0/hq`, server in tmux `hq` on a login node, journal `~/hq/journal.bin`) holds
+  gen-select's choose tasks; `submit.sh --hq` puts a job on its list (ff0722c, review fixes bd7ac2e; docs/cluster_explorer.md d).
+  Queues: sharing-h200 (4), gpu-short-h200 (5), gpu-h200 (6), gpu-interactive-h200 (8), gpu-h200-b (9),
+  gpu-interactive-h200-b (10), gpu-a100-b (11); all under account cs7980.202710.
+- gen-select's 10% round: complete, 24 of 24 runs, on GitHub and Hugging Face. All-papers round (12 tasks, hq jobs 12,
+  15-25): 3 tasks finished (t07 lists, t07 names30, t10 lists), 2 running on sharing, 7 waiting; 6 result commits wait in
+  the cluster clone for `scripts/cluster/sync.sh` (each needs the user's yes; "以后自动同步" not answered).
+- Partition gpu gives no card under cs7980.202710 (fairshare 0.14; estimate 11-13 17:27 EST). Decided by the user
+  (11-12, through the coordinator): nothing changes now; when BiPO's code is ready and the user says so, the gpu queue
+  moves to account cs5180.202710-staff (members: the user and yif.hu; never used): add a queue with
+  `--account=cs5180.202710-staff`, then `hq alloc remove 6 --force` and `9 --force`. yif.hu stays unused.
+- BiPO (the user's decision of 11-12, as the coordinator relayed it): the layer-24 rewritten full chain (train on build,
+  then the tune generation with controls) gets the highest priority; layer 24 verbatim and layer 52 (both) queue after
+  it. Its code is not reviewed yet; every submission still needs the user's yes here.
+- Dashboard: https://claude.ai/artifact/E1XixZbNWVFF6MzERYY1DN, republished every 20 min by a session cron job from
+  the scratchpad folder `dash/` (refresh.sh, refresh.py, page_template.html; a copy in the worktree's untracked
+  `.dash_recover/backup/`, because a session restart empties the scratchpad). The older Dashboard-type artifact
+  (84DuFsNf3fZ7mfPtSacBtF) is not updated any more.
+- Leftovers to delete by hand with the user's OK: the snapshot folders of finished hq tasks in `~/elm_jobs/hq_*`.
