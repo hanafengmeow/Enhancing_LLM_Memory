@@ -53,7 +53,9 @@ def compress_jsonl(p: str | Path) -> Path:
     """Compress a complete JSON-lines file of a finished run into ``<name>.gz`` (streamed, through a temporary file
     and a rename, so a killed process never leaves half a file) and remove the plain one; the readers of this module
     find either (``stored_path``). A file with a torn last line is refused: it belongs to a run still being written.
-    Returns the compressed file (also when it was compressed before)."""
+    Returns the compressed file (also when it was compressed before). The gzip header holds no time and no file name
+    (mtime 0, as offsite/local.pack writes its snapshots), so the same rows always give the same bytes and sha256,
+    whenever and wherever they are compressed (user, 2026-11-13); a stored .gz is never rewritten here."""
     p, gz = Path(p), compressed_path(p)
     if not p.exists():
         if gz.exists():
@@ -63,7 +65,8 @@ def compress_jsonl(p: str | Path) -> Path:
         raise ValueError(f"{p} ends in a torn line: a run still being written is never compressed")
     tmp = temp_file_for(gz)
     try:
-        with open(p, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
+        with open(p, "rb") as src, open(tmp, "wb") as raw, \
+                gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0, compresslevel=6) as dst:
             for block in iter(lambda: src.read(1 << 20), b""):
                 dst.write(block)
         os.replace(tmp, gz)
