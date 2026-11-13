@@ -100,7 +100,9 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
 
 | Run | What |
 |---|---|
-| (none yet) | |
+| pairs/2026-11-12_qwen3-32b_build-v3 | the first build of the build part (8 corrections); superseded |
+| pairs/2026-11-13_qwen3-32b_build-v3c | the build part with 12 corrections; superseded |
+| pairs/2026-11-13_qwen3-32b_build-v3d | the build part with every correction (16 sides): the file later steps and BiPO read |
 
 ## Changes
 
@@ -109,8 +111,16 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
   one-off defects went into config/rewrite_corrections.csv (user, 2026-11-13): footnote digits on the surnames of a
   model answer, an asterisk in the dataset, a model answer in capitals, a dataset 'van' abbreviated to an initial.
   Rebuilt as pairs/2026-11-13_qwen3-32b_build-v3c (12 rows applied, 0 unused): exactly those 4 rows differ from the
-  first build, in the rewritten text, its source and its token count. The first build is kept as it is; later steps
-  read build-v3c.
+  first build, in the rewritten text, its source and its token count. The first build is kept as it is.
+  Then a wider scan of both parts' rewritten names (a name of several words without an initial, an initial that is
+  not a Latin letter, glued capitals, capitals, digits or symbols, organisation words) found 4 more build rows the
+  hand check could not catch (the surname is in the verbatim text: 'R. DWEKt', 'M. COLLARES-PEREIRA') and, in the
+  tune part, 3 y- rows the lost-surname check refused and 11 y+ dataset defects; the user approved the 18 table rows
+  (2026-11-13; the table has 30). Rebuilt as pairs/2026-11-13_qwen3-32b_build-v3d (16 sides corrected in 15 rows, 14
+  table rows unused: the tune part's): exactly those 4 rows differ from build-v3c, which is kept as it is; later
+  steps read build-v3d. The tune part's config: config/experiments/pairs_tune_v3.yaml (every tune paper, 1,833).
+  Left as they are, not defects of the rewriting: one-word names (build 193), names in another script as the dataset
+  stores them, the model's own glitches in y- ('Jonathan G.ershenzon', 'Ian J.孔'; 17 build names), a cut-off last name.
 - 2026-11-12: the review's fixes (code-review, range 9e04e13..c759e5c): the build command registers the experiment
   itself (it ran only under the tests' environment); the repeated-name count split into the model's own repeats and
   the rewriting's (one count could not tell the format part); 78% styles differ, not "about two thirds"; run.json
