@@ -33,6 +33,13 @@ leads, the session proposes and runs what the user approves. Each line: the inst
   the training numbers go to W&B: code, git state and system metrics off (2026-11-12: "我也是这么认为的").
 - The run data (vectors, csv, jsonl) stay out of git, Hugging Face only: .gitignore lines added (2026-11-12: "加").
 - M, H, HR2 are not computed during training; they come in the tune step with its controls (2026-11-12).
+- Training papers: the known build papers only; it was the assistant's default, kept by the user (2026-11-13: "暂时不改
+  保持现在这样"). A question from the user is not a request to change: answer it, change nothing.
+- Tune: every push of strength m has the epoch-20 vector's length x m (the assistant's choice; user 2026-11-13: "咋还要我定").
+- Extra layers 32, 16, 40 for the rewritten version only; the verbatim version gets none until its layer-24 and layer-52
+  tune results exist (2026-11-13: "可以"). GPU order: the layer-24 rewritten chain, the other running trainings' chains,
+  then the new layers (2026-11-13).
+- Never raise the difference between GPU cards (2026-11-12: "我说了不用管卡的区别").
 
 ## Process
 - Answer the user only in this session; then one line to the coordinator; never message other sessions directly
