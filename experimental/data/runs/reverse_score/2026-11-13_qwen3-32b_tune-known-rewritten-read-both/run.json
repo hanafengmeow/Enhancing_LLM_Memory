@@ -1,0 +1,37 @@
+{
+  "run_id": "2026-11-13_qwen3-32b_tune-known-rewritten-read-both",
+  "created": "2026-11-13T15:19:52",
+  "status": "complete",
+  "settings": {
+    "run": "reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten",
+    "forward_run": "reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-forward",
+    "drop_same_block": true,
+    "n_bootstrap": 2000,
+    "ci_level": 0.95,
+    "seed": 11
+  },
+  "upstream_runs": [
+    "reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten",
+    "reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-forward"
+  ],
+  "segments": [
+    {
+      "git_commit": "c76ab145cfc1d440cc9e58efbf205cdb19e107bd",
+      "submitted_commit": "c76ab145cfc1d440cc9e58efbf205cdb19e107bd",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-13T15:19:52"
+    }
+  ],
+  "git_commit": "c76ab145cfc1d440cc9e58efbf205cdb19e107bd",
+  "submitted_commit": "c76ab145cfc1d440cc9e58efbf205cdb19e107bd",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-13T15:19:54",
+  "written": {
+    "papers": 560
+  }
+}
