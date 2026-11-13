@@ -48,7 +48,9 @@ file"). Per paper:
   the repairs (y_plus_repairs '' on every build paper). The name style of a side is read from the repaired names.
   (4) The period after a name's last word of three or more letters is removed in the rewritten versions only ("Elena
   V. Morozova." -> "E. Morozova"; "E. Yu." and "Jr." keep theirs; the user, 2026-11-12: "都要"): 22 answers, the
-  verbatim texts untouched.
+  verbatim texts untouched. (5) A name written "Surname Initials" without a comma is turned round before rewriting
+  ("Ivanov A.A." -> "A.A. Ivanov" -> "A. Ivanov", where the core's initial_surname alone gave "I. A."; the review of
+  2026-11-12): 6 answers.
 - The corrections table (the user, 2026-11-12: "同意加更正表"): after the build every row is checked by hand (name
   counts, each rewritten surname found in the verbatim text, the initials); a one-off case the rules cannot handle
   goes into config/rewrite_corrections.csv (paper_id, side y_plus / y_minus, the value the code produced, the
@@ -61,8 +63,11 @@ file"). Per paper:
   y_plus: 1d8b7095 (one author stored as "R. P." and "Briddon": joined to "R. Briddon"), 4b726ba2 ("Stig Stenholm
   Royal Institute of Technology" and "Stockholm": "S. Stenholm", the affiliation dropped), dc61463a (after six
   authors, "585 co-authors Leiden Observatory" and five affiliations: the six names kept, the rest dropped). The
-  verbatim y+ of these rows stays the dataset's; the test test_every_row_of_the_real_table_is_current checks each row's
-  produced value against the code on the real inputs.
+  verbatim y+ of these rows stays the dataset's. Two rows, side y_minus, correct a limit of the core's initial_surname,
+  which drops a two-letter surname after a middle initial ("David H. Ma" -> "D. H.", "John H. Chi" -> "J. H."; 64297495,
+  90e5ef74): the core is not changed, since finished runs use it (reported to core-builder by the coordinator). The
+  test test_every_row_of_the_real_table_is_current checks each row's produced value against the code on the real
+  inputs.
 - Kept per pair (information rather than a filter): the paper's bin, field, group and split block; Step 1's
   finish_reason, parse_class, M, H, U, HR2; the true author count and the greedy name count; the token counts of x and
   of the four y texts (the text alone, no end token: whether an end token is appended is the reading step's choice).
@@ -104,6 +109,9 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
   repaired names; the comma-form note only where the names change; the stale-table refusal comes before any run card;
   the table under config/; the dead .gitignore line (a trailing comment) fixed and tested; the particle words built in
   writing.py (core unchanged). Then (the user: "都要"): the trailing-period rule (22 rows change against 32556dd's
-  build, all y-) and the three y+ corrections in the table (3 rows); nothing else changes.
+  build, all y-) and the three y+ corrections in the table (3 rows); nothing else changes. Third review round
+  (32556dd..a61896b): the surname-initials rule (6 rows change against a61896b's build), two y- table rows for the
+  two-letter surnames, the leftover PARTICLE_WORDS removed from core (core now equal to before caa2), tests that the
+  styles read the repaired names and that the verbatim y- keeps its period.
 - 2026-11-12: Step 1 written (the user: option A, both writings, the 11 no-name papers kept). The folder caa2/ and its
   line in experiments.txt in the same commit.

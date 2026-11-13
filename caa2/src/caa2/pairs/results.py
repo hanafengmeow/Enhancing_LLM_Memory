@@ -20,9 +20,9 @@ SUMMARY_FILE = "summary.csv"
 ALL = "all"                                                   # the summary's row over every bin or every group
 INITIALS, FULL, MIXED, NONE = "initials", "full", "mixed", "none"   # a side's name style (writing.style)
 STYLES = (INITIALS, FULL, MIXED, NONE)
-COMMA_FORM, AND_PREFIX, NOT_NAMES, EXTRACTED, TRAILING_PERIOD = ("comma_form", "and_prefix", "not_names", "extracted",
-                                                                 "trailing_period")   # the repairs (writing.repaired)
-REPAIRS = (COMMA_FORM, AND_PREFIX, NOT_NAMES, EXTRACTED, TRAILING_PERIOD)
+COMMA_FORM, SURNAME_INITIALS, AND_PREFIX, NOT_NAMES, EXTRACTED, TRAILING_PERIOD = (
+    "comma_form", "surname_initials", "and_prefix", "not_names", "extracted", "trailing_period")   # the repairs (writing.repaired)
+REPAIRS = (COMMA_FORM, SURNAME_INITIALS, AND_PREFIX, NOT_NAMES, EXTRACTED, TRAILING_PERIOD)
 RULE, CORRECTION = "rule", "correction"                       # where a rewritten value came from (rewrite_source columns)
 Y_PLUS, Y_MINUS = "y_plus", "y_minus"                         # the sides, as the corrections table names them
 CORRECTION_COLUMNS = ("paper_id", "side", "produced", "corrected", "reason")   # config/rewrite_corrections.csv
@@ -53,7 +53,9 @@ PAIR_COLUMNS = {
                          "the repairs of y_minus_repairs",
     "y_minus_repairs": "what changed the names before rewriting, '' when nothing: comma_form:<n> (an answer written "
                        "'Surname, Given; ...' re-read from the text where Step 1's splitter had cut such items at the "
-                       "comma: 'Ivanov, V. A.' -> 'V. Ivanov'), and_prefix:<n> (a leading 'and ' and a trailing '.' "
+                       "comma: 'Ivanov, V. A.' -> 'V. Ivanov'), surname_initials:<n> (a name written 'Surname Initials' "
+                       "without a comma turned round: 'Ivanov A.A.' -> 'A.A. Ivanov' -> 'A. Ivanov'), and_prefix:<n> (a "
+                       "leading 'and ' and a trailing '.' "
                        "removed: 'and Rainer Hell.' -> 'R. Hell'), not_names:<n> (a sentence dropped, and a name cut "
                        "off a sentence item at ' and '; nothing invented: an answer that is all sentences has an "
                        "empty y_minus_rewritten), extracted:<n> (the name a dropped sentence ends with after 'are' / "

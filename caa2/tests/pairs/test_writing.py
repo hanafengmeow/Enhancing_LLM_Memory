@@ -74,6 +74,14 @@ def test_a_surname_comma_initials_answer_is_re_read_from_the_text():
     assert writing.comma_form("Chen, Y.; Hu, S. M.; Tan, T. Y.") == (["Y. Chen", "S. M. Hu", "T. Y. Tan"], 3)
 
 
+def test_a_surname_then_initials_name_is_turned_round():
+    assert writing.surname_initials("Ivanov A.A.") == "A.A. Ivanov" and writing.surname_initials("Suresh Babu P. V.") == "P. V. Suresh Babu"
+    for other in ("S. S. Suresh", "David H. Ma", "Martin Luther King Jr.", "Hamilton, Andrew J. S.", "Heping Zhang"):
+        assert writing.surname_initials(other) is None
+    names, notes = writing.repaired("Ivanov A.A.; Petrov B.B.; Sidorov C.C.", ["Ivanov A.A.", "Petrov B.B.", "Sidorov C.C."])
+    assert (notes, writing.rewritten(names)) == ("surname_initials:3", "A. Ivanov; B. Petrov; C. Sidorov")   # was "I. A.; P. B.; S. C."
+
+
 def test_a_leading_and_is_removed_with_the_trailing_period():
     names, notes = writing.repaired("Markus A. Keller; and Rainer Hell.", ["Markus A. Keller", "and Rainer Hell."])
     assert (names, notes) == (["Markus A. Keller", "Rainer Hell"], "and_prefix:1")
@@ -121,6 +129,16 @@ def test_the_two_duplicate_counts_separate_the_models_repeats_from_the_rewriting
     assert (both["n_dup_y_minus"], both["n_dup_rewriting"]) == (1, 1)
     own = writing.pair_texts(tokenizer, paper, {"generated_text": "x", "names": ["W. Zhang", "W. Zhang"]})
     assert (own["n_dup_y_minus"], own["n_dup_rewriting"]) == (1, 0)
+
+
+def test_styles_are_read_from_the_repaired_names_and_the_verbatim_text_keeps_its_period(tokenizer):
+    paper = {"title": "T", "year": 2000, "authors": ["H. Ahn"]}
+    t = writing.pair_texts(tokenizer, paper, {"generated_text": "Heping Zhang; N in ancient materials", "names": ["Heping Zhang", "N in ancient materials"]})
+    assert t["y_minus_style"] == FULL                 # the dropped sentence ("N ...", an initial-like first word) would make it mixed
+    assert (t["y_minus_repairs"], t["y_minus_rewritten"]) == ("not_names:1", "H. Zhang")
+    t = writing.pair_texts(tokenizer, paper, {"generated_text": "Elena V. Morozova.", "names": ["Elena V. Morozova."]})
+    assert (t["y_minus"], t["y_minus_names"], t["y_minus_rewritten"], t["y_minus_repairs"]) == (
+        "Elena V. Morozova.", ["Elena V. Morozova."], "E. Morozova", "trailing_period:1")
 
 
 def test_pair_texts_of_a_refusal_and_of_identical_sides(tokenizer):

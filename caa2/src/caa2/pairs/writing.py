@@ -19,13 +19,14 @@ from shared_core.prompt import open_prompt
 from shared_core.vendor.matcher import NameMatcher
 
 from .results import (AND_PREFIX, COMMA_FORM, CORRECTION, EXTRACTED, FULL, INITIALS, MIXED, NONE, NOT_NAMES, RULE,
-                      TRAILING_PERIOD, Y_MINUS, Y_PLUS)
+                      SURNAME_INITIALS, TRAILING_PERIOD, Y_MINUS, Y_PLUS)
 
 # The words of the surname particles the matcher knows ("de", "van", "der", "los", ...): a lower-case word of a name that
 # is one of these is part of the surname, not a sign that the string is a sentence.
 PARTICLE_WORDS = frozenset(w for p in NameMatcher().surname_particles for w in p.split())
 _NAMED_AT_END = re.compile(r"\b(?:are|is)\s+([A-Z][\w.\-' ]{2,60}?)\.?$")   # "... are Robert D. Horowitz."
 _AND_SPLIT = re.compile(r"\s+and\s+")
+_SURNAME_INITIALS = re.compile(r"^(?P<sur>[A-Z][^\s.,]+(?:\s[A-Z][^\s.,]+){0,2})\s(?P<ini>[A-Z]\.(?:\s?[A-Z]\.){0,3})$")   # "Ivanov A.A.", "Suresh Babu P. V."
 _PERIOD_AFTER_WORD = re.compile(r"(?<=[^\W\d_]{3})\.$")           # "Morozova." ; not "A.", "Yu.", "Jr." (1-2 letters: an initial or a suffix)
 
 
@@ -93,6 +94,14 @@ def name_at_end(sentence: str) -> str | None:
     return name if 1 <= len(words) <= 5 and not any(w.islower() for w in words) else None
 
 
+def surname_initials(name: str) -> str | None:
+    """A name written "Surname Initials" without a comma turned round ("Ivanov A.A." -> "A.A. Ivanov", "Suresh Babu
+    P. V." -> "P. V. Suresh Babu"), so initial_surname reads the surname; None for any other name ("S. S. Suresh",
+    "David H. Ma", "Martin Luther King Jr."). Without it initial_surname takes the initials for the surname: "I. A."."""
+    m = _SURNAME_INITIALS.match(name.strip())
+    return f"{m.group('ini')} {m.group('sur')}" if m else None
+
+
 def is_sentence(name: str) -> bool:
     """True for a "name" Step 1's splitter cut out of a sentence: it holds a double quote, or two or more lower-case
     words of two or more letters that are not surname particles ("does not have individual author names listed",
@@ -105,15 +114,16 @@ def is_sentence(name: str) -> bool:
 
 def repaired(text: str, names: list[str]) -> tuple[list[str], str]:
     """The names a side is rewritten from, and the repairs applied, "" when none (the user, 2026-11-12: "改写的纠正好"):
-    ``comma_form`` (the names re-read from the text, ``comma_form``; noted only when that changes them), ``and_prefix``
+    ``comma_form`` (the names re-read from the text, ``comma_form``; noted only when that changes them),
+    ``surname_initials`` (a name "Surname Initials" without a comma turned round, ``surname_initials``), ``and_prefix``
     (a leading "and " and a trailing "." removed: "and Rainer Hell." -> "Rainer Hell"), ``not_names`` (a sentence is
     dropped, ``is_sentence``, and so is a name that Step 1 cut off a sentence item of the text at " and ": "on behalf
     of the CHARM Investigators and Committees" -> neither part; no name is invented, the verbatim text stays),
     ``extracted`` (the name a dropped sentence ends with after "are" / "is" is kept, ``name_at_end``),
     ``trailing_period`` (the period after a last word of three or more letters removed, "Elena V. Morozova." ->
     "Elena V. Morozova"; "E. Yu." and "Jr." keep theirs; the user, 2026-11-12: in the rewritten versions only). The
-    string: "comma_form:3; and_prefix:1; not_names:2; extracted:1; trailing_period:1" (counts of names each touched), in
-    this order."""
+    string: "comma_form:3; surname_initials:2; and_prefix:1; not_names:2; extracted:1; trailing_period:1" (counts of
+    names each touched), in this order."""
     notes = []
     from_text = comma_form(text)
     if from_text is not None and from_text[0] != names:
@@ -121,8 +131,11 @@ def repaired(text: str, names: list[str]) -> tuple[list[str], str]:
         notes.append(f"{COMMA_FORM}:{hits}")
     cut_off_sentences = {piece.strip() for item in text.split(";") if is_sentence(item)
                          for piece in _AND_SPLIT.split(item) if piece.strip()}
-    out, n_and, n_not, n_extracted, n_period = [], 0, 0, 0, 0
+    out, n_turned, n_and, n_not, n_extracted, n_period = [], 0, 0, 0, 0, 0
     for n in names:
+        turned = surname_initials(n)
+        if turned:
+            n, n_turned = turned, n_turned + 1
         if _AND.match(n):
             n, n_and = _AND.sub("", n).rstrip(".").strip(), n_and + 1
         if is_sentence(n) or n in cut_off_sentences:
@@ -135,7 +148,8 @@ def repaired(text: str, names: list[str]) -> tuple[list[str], str]:
         if _PERIOD_AFTER_WORD.search(n):
             n, n_period = n[:-1], n_period + 1
         out.append(n)
-    for count, code in ((n_and, AND_PREFIX), (n_not, NOT_NAMES), (n_extracted, EXTRACTED), (n_period, TRAILING_PERIOD)):
+    for count, code in ((n_turned, SURNAME_INITIALS), (n_and, AND_PREFIX), (n_not, NOT_NAMES), (n_extracted, EXTRACTED),
+                        (n_period, TRAILING_PERIOD)):
         if count:
             notes.append(f"{code}:{count}")
     return out, "; ".join(notes)
