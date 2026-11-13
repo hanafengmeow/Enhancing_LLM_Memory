@@ -102,6 +102,12 @@
   selection.md, three entries of 2026-11-12); the ceiling numbers went to the coordinator for the user's question
   whether to turn to CAA and BiPO. The scratchpad was emptied about 19:19 PST: the scripts were rebuilt from the
   transcript, a copy is in the sessions' shared notes folder (gen-select_scratch_scripts/).
+- 2026-11-13, all-papers scope, task 4 of 12 (t07 names top 50; Hugging Face unreachable from the laptop, the two
+  run folders copied from the cluster clone by scp into the scratchpad): 9,107 papers; HR2 chosen 0.971 (by answer
+  count) / 0.972 (by total probability) vs greedy 0.970, chosen - greedy +0.002 [-0.000, 0.004] / +0.002 [0.000,
+  0.005]; M 0.261 / 0.233 vs 0.131, H 10.33 / 9.20 vs 5.01; "none" in 42.2% / 41.2% of answers (top 30: 17%); kept
+  46.8% / 46.1% of the shown true names and 21.3% / 19.0% of the false ones. So at T=0.7 on all papers the top 30
+  lower HR2 by 0.003-0.004 and the top 50 do not. 9 of 24 runs complete; running t10 names30 and names50; 6 tasks wait.
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
