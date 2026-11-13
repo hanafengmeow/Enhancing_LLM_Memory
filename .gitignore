@@ -63,3 +63,9 @@ gen_select/data/runs/**/*.jsonl.gz
 # caa2's pairs file goes to Hugging Face too (user, 2026-11-12); git keeps run.json, README.md and summary.csv
 caa2/data/runs/**/*.jsonl
 caa2/data/runs/**/*.jsonl.gz
+# bipo's run data (the vectors of every epoch, steps.csv and epochs.csv, the per-pair log p, the resume state) go to
+# Hugging Face only (user, 2026-11-12: "加"); git keeps each run's run.json and README.md and bipo/data/offsite.csv
+bipo/data/runs/**/*.jsonl
+bipo/data/runs/**/*.jsonl.gz
+bipo/data/runs/**/*.csv
+bipo/data/runs/**/*.pt

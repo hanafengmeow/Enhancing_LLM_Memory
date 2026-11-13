@@ -29,7 +29,10 @@ leads, the session proposes and runs what the user approves. Each line: the inst
   position only), then the training code (2026-11-12: "你不能先写测试 case 确保测试 case没问题？", "可以").
 - The faithfulness test runs the original authors' loss on a tiny model in the scratchpad, never in the repo
   (2026-11-12).
-- Live training curves: W&B as the viewer, the run's own csv as the record (2026-11-12: the user prefers wandb).
+- Live training curves: W&B as the viewer, the run's own csv as the record (2026-11-12: the user prefers wandb); only
+  the training numbers go to W&B: code, git state and system metrics off (2026-11-12: "我也是这么认为的").
+- The run data (vectors, csv, jsonl) stay out of git, Hugging Face only: .gitignore lines added (2026-11-12: "加").
+- M, H, HR2 are not computed during training; they come in the tune step with its controls (2026-11-12).
 
 ## Process
 - Answer the user only in this session; then one line to the coordinator; never message other sessions directly
