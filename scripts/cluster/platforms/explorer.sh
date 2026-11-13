@@ -15,6 +15,8 @@
 #   elm_check_budget CARD HOURS GPUS [CARD HOURS GPUS ...]   fails, saying why, when a submission's jobs (cpu: the CPU
 #                        jobs) could use more hours than the allocation holds
 #   ELM_HQ               the HyperQueue program submit.sh --hq calls (empty: no HyperQueue on this platform)
+#   ELM_HQ_POOLS         the HyperQueue pools submit.sh --hq --pool takes, each NAME:CARD (empty: none): queues whose
+#                        workers declare the resource pool_<NAME> and no vram, so only a task of that pool runs there
 #   elm_hq_vram CARD     the GPU memory in GiB a HyperQueue worker on CARD declares as its resource "vram", and a task
 #                        of --gpu CARD asks for; fails for a card HyperQueue has no workers on
 export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
@@ -53,6 +55,11 @@ elm_gpu_args() {
 # the 80 GB A100 or the H200, whichever comes first, and --gpu h200 the H200 only (user, 2026-11-11: cards may mix;
 # only the memory decides).
 export ELM_HQ=${ELM_HQ-$HOME/bin/hq-v0.27.0/hq}
+# Pool ta (user, 2026-11-12/13): the H200 queue on partition gpu under the Slurm account cs5180.202710-staff (the
+# user's TA account: two members, never used, so its jobs start at once where cs7980.202710's wait a day), kept for
+# the jobs submitted with --pool ta. Its queue: hq alloc add slurm ... --resource "gpus/nvidia=[0]" --resource
+# "pool_ta=sum(1)" ... -- --partition=gpu --account=cs5180.202710-staff ... (docs/cluster_explorer.md d).
+export ELM_HQ_POOLS="ta:h200"
 elm_hq_vram() {
   case "$1" in
     h200) echo 141 ;;

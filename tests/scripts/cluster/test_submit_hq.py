@@ -124,3 +124,38 @@ def test_two_hq_tasks_of_one_name_get_two_keys_and_an_argument_with_a_space_stay
     assert cluster.calls().count("arg:two words") == 2 and "arg:two" not in cluster.calls()
     dry = cluster.run(SUBMIT, "--hq", "--dry-run", STAGE, "two words", "0")
     assert dry.stdout.rstrip().endswith(f"{STAGE} two\\ words 0")
+
+
+def test_a_pool_task_asks_for_its_pool_and_no_card_memory(cluster):
+    """--pool ta (2026-11-13): the cards of the queue under the other Slurm account are kept for one line of work. A
+    pool task asks for the pool's resource and for no vram, so only that pool's workers (which declare no vram) take
+    it; a task without --pool asks for vram, which those workers lack, so it never runs there."""
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--pool", "ta", "--priority", "200", "--name", "bipo", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    line = hq_line(p.stdout)
+    assert "--resource gpus/nvidia=1 --resource pool_ta=1 --cwd " in line and "vram" not in line
+    assert " submit --name bipo --priority 200 " in line and "--env ELM_GPU=h200 " in line
+    plain = hq_line(cluster.run(SUBMIT, "--hq", "--dry-run", STAGE, "complete", "0").stdout)
+    assert "--resource vram=141 " in plain and "pool_" not in plain
+
+
+def test_pool_refusals(cluster):
+    unknown = cluster.run(SUBMIT, "--hq", "--dry-run", "--pool", "tb", STAGE, "complete", "0")
+    assert unknown.returncode == 2 and "must be one of the platform's HyperQueue pools (ta), got tb" in unknown.stderr
+    card = cluster.run(SUBMIT, "--hq", "--dry-run", "--pool", "ta", "--gpu", "a100", STAGE, "complete", "0")
+    assert card.returncode == 2 and "--pool ta holds h200 cards" in card.stderr
+    sbatch = cluster.run(SUBMIT, "--dry-run", "--pool", "ta", STAGE, "complete", "0")           # --pool without --hq
+    assert sbatch.returncode == 2 and "go with --hq" in sbatch.stderr
+    for p in (unknown, card, sbatch):
+        assert p.stdout == ""
+    assert cluster.calls() == []
+
+
+def test_a_pool_task_s_summary_names_its_pool(cluster):
+    hq = executable(cluster.root / "bin" / "hq", '#!/bin/sh\necho "hq $*" >> "$STUB_LOG"\necho "Job submitted successfully, job ID: 9"\n')
+    cluster.env["ELM_HQ"] = str(hq)
+    p = cluster.run(SUBMIT, "--hq", "--no-sync", "--pool", "ta", "--name", "bipo", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "gpu: h200 (pool ta only) | priority: 0" in p.stdout
+    (call,) = cluster.calls()
+    assert "--resource pool_ta=1 " in call and "vram" not in call
