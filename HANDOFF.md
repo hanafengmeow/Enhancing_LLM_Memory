@@ -4,6 +4,7 @@ The project's state: what exists, what was found, new ideas and tools, and what 
 The design is in docs/experiment_design.md, what to do next in docs/next_steps.md. Every session: `git pull` first.
 
 ## Changed since 2026-10-18
+- 2026-11-12 (caa-next): caa2/ (CAA-2: the vector from the model's own generation; experiments.txt) with Step 1 coded, the pairs file: per build paper of split v3 the open question, the true list and Step 1's greedy answer, each side as given and 'initial. surname', with Step 1's scores (caa2/docs/designdoc.md); not run yet (a CPU build on the laptop, the user's call). Step 2 (states on the answers, GPU) not coded.
 - 2026-11-05 (caa-next): analysis E7 direction cosines (analysis/2026-11-05_qwen3-32b_direction-cosines): at layers 24+ each citation bin's
   mean C1 difference has cosine 0.961-0.999 with the other build papers' at layers 24-48 (within 2-16 degrees of the shared direction; the
   three lowest bins lie below their own random-subset null at every layer from 24, by at most 0.028 at layers 24-48 and 0.048 at layer 63); the E6 true-minus-made-up

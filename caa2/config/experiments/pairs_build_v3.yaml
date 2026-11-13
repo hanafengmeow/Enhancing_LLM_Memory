@@ -1,0 +1,17 @@
+# CAA-2 Step 1, the pairs (caa2/docs/designdoc.md): every build paper of split v3 (known 2,840, notsure 497, recalled
+# 109: option A, user 2026-11-12), each with the open question as Step 1 asked it, the true author list and the
+# model's greedy answer of Step 1 (filter/2026-10-15_qwen3-32b_v3-measure-a100), both sides as given and rewritten
+# 'initial. surname', with Step 1's scores. CPU only, on the laptop:
+#   python caa2/scripts/pairs/build.py --exp pairs_build_v3.yaml
+description: >
+  The pairs of CAA-2 and BiPO on every build paper of split v3 (all three groups; the group, the greedy M and the
+  parse class are in the rows, so subsets are cut later): x = Step 1's open question, y+ = the true author list,
+  y- = the model's own greedy answer of Step 1, each side as given and as 'initial. surname'.
+step: pairs
+model: qwen3-32b                     # its tokenizer renders the chat template and counts tokens; no weights loaded
+tag: build-v3                        # -> data/runs/pairs/<date>_qwen3-32b_build-v3/
+papers: papers_9108.csv              # data/inputs/ copies (manifest.csv)
+open_results: step1_open_results.jsonl
+split: split_v3.csv
+parts: [build]
+groups: null                         # null: every group of the parts (known, notsure, recalled); or a list

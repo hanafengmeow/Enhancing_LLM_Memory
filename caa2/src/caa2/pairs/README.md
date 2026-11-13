@@ -1,0 +1,29 @@
+# pairs: Step 1 of CAA-2
+
+One row per selected paper: the open question as Step 1 asked it (x), the true author list (y+) and the model's own
+greedy answer of Step 1 (y-), each side as given and rewritten "initial. surname", with the paper's split columns and
+Step 1's scores of the greedy answer (docs/designdoc.md Step 1). CPU only: the model's tokenizer for the chat template
+and the token counts; no weights.
+
+| File | What |
+|---|---|
+| `pipeline.py` | `run_pairs`: the experiment file, the copied inputs, the paper selection (parts, groups), the rows, the summary, the run record |
+| `writing.py` | the texts of one pair: x, the two writings of each side, the name style, repeated names, token counts |
+| `results.py` | the files and every column (`PAIR_COLUMNS`, `SUMMARY_COLUMNS`), `load_pairs`, `load_summary`, the README |
+
+Reads: `data/inputs/papers_9108.csv`, `data/inputs/step1_open_results.jsonl`, `data/inputs/split_v3.csv` (the copies
+named in the experiment file; `manifest.csv` gives their sources).
+Writes: `data/runs/pairs/<date>_<model>_<tag>/pairs.jsonl`, `summary.csv`, `run.json`, `README.md`.
+
+## Metrics
+
+| Column | Meaning |
+|---|---|
+| y_plus_style, y_minus_style | initials (every first name an initial, "H. Ahn"), full (every first name written out, "Heping Zhang"), mixed, none (no names); per name by shared_core.authorship.names.has_full_first_name |
+| styles_differ | 1 when the two sides' styles differ |
+| n_dup_rewritten | names of the rewritten y- that repeat an earlier one ("Wei Zhang; W. Zhang" -> "W. Zhang; W. Zhang": 1) |
+| same_text | 1 when y+ and y- are the same text (a zero difference) |
+| n_tokens_* | tokens of the text alone under the model's tokenizer, no special tokens added, no end token |
+
+Refusals: a key missing or unknown in the experiment file; a part or group the split lacks; a selected paper without a
+Step 1 row; a paper twice in the split or in the open rows; a run folder holding other settings.

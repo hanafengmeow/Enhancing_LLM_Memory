@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "caa2"
+version = "0.1.0"
+description = "CAA-2: a steering vector read from the model's own generation (true author list vs the model's greedy answer)"
+requires-python = ">=3.11"
+# Install: .venv/bin/python -m pip install -e caa2 --no-deps (it imports shared_core: pip install -e core first)
+dependencies = ["shared_core", "pyyaml"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+caa2 = ["**/*.md"]
