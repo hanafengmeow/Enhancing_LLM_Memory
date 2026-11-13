@@ -30,19 +30,21 @@
   the assistant's choice, put to the user on 2026-11-13; epochs best-by-eval-loss, 10 and 20 first, more if the
   vector still changes (cos_previous); 4 random directions per strength; all 1,833 tune papers; no CAA setting beside.
 
-## Running (2026-11-13; submitted by gpu-jobs on HyperQueue after the user's yes; W&B project bipo)
-- Four trainings, 20 epochs each, the known build pairs: rewritten L24 (hq task 29, run train/2026-11-13_qwen3-32b_rewritten-wb-L24;
-  task 28's folder rewritten-L24 without W&B stays incomplete), verbatim L24, rewritten L52, verbatim L52.
-- Queued behind them: rewritten L32, L16, L40 (hq tasks 35, 36, 37; job specs b743dbc; submitted by command from
-  snapshot 5dff940, default tag, so train/<date>_qwen3-32b_rewritten-L<N>).
-- The order (user, 2026-11-13): the layer-24 rewritten chain, then the other three running trainings' chains
-  (tune + summary each), then the new layers. Each tune is one resumable hq task, no shards (3f3313f); the four tune
-  configs name their train runs (63b1a0c).
-- Kept by the user: training on the known build papers only (train_rewritten_all.yaml is not to be submitted); no extra
-  layers for the verbatim version until its tune results exist; the W&B overview's hostname stays as it is.
+## Done and running (2026-11-13, updated 13:20 EST; W&B project bipo; every GPU job submitted by gpu-jobs after the user's yes)
+- Trained, 20 epochs, the known build pairs: rewritten at layers 16, 24 (run rewritten-wb-L24), 32, 40, 52; verbatim at 24, 52.
+- Tune runs complete with summaries: rewritten L24, rewritten L52, verbatim L24, verbatim L52 (known tune papers, epoch 20,
+  strength 1: M +3.9, +3.4, +6.4, +3.0 per 100 papers; observations/interventions.md 2026-11-13).
+- Queued on HyperQueue (code b421231): train_verbatim_L32 and _L40 (hq 42, 43; the user's top priority), then their tunes
+  (gpu-jobs' chain script submits them); tune_rewritten_L32, _L16, _L40 (hq 44-46); a summary after each tune.
+- The test part is coded in the tune step (0ea41e0, review fixes 7703795: the papers file checked against the split's
+  table, old run cards read as tune runs). The user chose the test settings: both layer-24 vectors, epoch 20, strength 1
+  (bipo/jobs/tune_test_verbatim_L24.job, tune_test_rewritten_L24.job).
+- The meeting page https://claude.ai/artifact/JYr9rcPz3nEuVraq6YdjUP holds a BiPO part (sections 9-13), built by the
+  session's scratchpad script from the runs' files; gen-select owns sections 1-8 and merges the BiPO part on its
+  publishes; this session answers the comments on sections 9-13.
 
 ## Waits for others
-- gpu-jobs: the cluster clone syncs after its hand-requested worker ends (about 13:00 on 11-13); the tune configs of
-  63b1a0c reach the clone then. The tunes are submitted by gpu-jobs after each training completes.
-- Tune configs for layers 32, 16, 40: written when their train runs exist and the user wants their tune.
+- caa-next: the pairs run on the test part of split v3 (to be copied to bipo/data/inputs/pairs_test_v3.jsonl).
+- code-review: 62c98b0..7703795 (the review fixes) and b421231 (job specs and tune files for verbatim L32, L40).
+- gpu-jobs: the two test runs after both of the above and its own confirmation with the user.
 - The Hugging Face copy of bipo/data/inputs: when the laptop reaches Hugging Face again (user: later).
