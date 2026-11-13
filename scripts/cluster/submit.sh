@@ -171,6 +171,13 @@ done
 # and --no-sync (2026-11-13: hq task 29 got new code with the old spec's arguments; code-review of ac8f21b: a spec
 # only on GitHub was refused before the pull, and the re-exec kept the old platform's exported defaults).
 PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
+# Uncommitted code in the clone (code is changed on the laptop and pulled) stops the submission; .nfs* is a file NFS
+# keeps after a delete, not code. Needs $ELM_CODE_PATHS (env.sh). Checked before the sync and again before submitting.
+refuse_changed_code() {
+  local changed
+  changed=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)
+  [ -z "$changed" ] || { echo "submit.sh: code files in $PROJECT differ from its commit (code is changed on the laptop and pulled): $changed" >&2; exit 1; }
+}
 if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
   set +e            # the subshell's exit status is read below; inside it every failing command stops it (set -e)
   (
@@ -180,8 +187,7 @@ if [ "$DRY" = 0 ] && [ "$SYNC" = 1 ]; then
   source "$PROJECT/scripts/cluster/env.sh"
   sync_results_sh="$PROJECT/scripts/cluster/sync.sh"
   refuse() { echo "submit.sh: $*" >&2; echo "submit.sh: nothing was submitted." >&2; exit 1; }
-  CHANGED=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)
-  [ -z "$CHANGED" ] || { echo "submit.sh: code files in $PROJECT differ from its commit (code is changed on the laptop and pulled): $CHANGED" >&2; exit 1; }
+  refuse_changed_code
   git -C "$PROJECT" fetch -q origin main || refuse "git fetch origin main failed (above): GitHub's code could not reach the clone."
   # data/INDEX.md is rebuilt from the run.json files by every publish (common/index.py); a running job rewrites it in
   # the clone with each run card, and that copy would make the fast-forward refuse: put the committed one back.
@@ -244,7 +250,6 @@ if [ "$HQ" = 1 ]; then
 elif [ -n "$PRIORITY$MIN_MINUTES$CRASH_LIMIT$POOL" ]; then
   echo "submit.sh: --priority, --min-minutes, --crash-limit and --pool go with --hq" >&2; exit 2
 fi
-PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ -n "$SPEC" ]; then
   [ $# -eq 0 ] || { echo "submit.sh: --job $SPEC names the script and its arguments; leave them off the command line: $*" >&2; exit 2; }
   [ -f "$PROJECT/$SPEC" ] || { echo "submit.sh: no such job spec in the project: $SPEC" >&2; exit 2; }
@@ -389,8 +394,7 @@ EXP=$(job_experiment "$SCRIPT" "$@") || exit 2
 PREFIX="core/"; [ -z "$EXP" ] || PREFIX="core/|$EXP/"
 [ -n "$NAME" ] || NAME=$(echo "$SCRIPT" | sed -E "s#^(\./)?(${PREFIX})?scripts/##; s#\.py\$##; s#/#_#g")
 
-CHANGED=$(git -C "$PROJECT" status --porcelain --untracked-files=all -- $ELM_CODE_PATHS | grep -v '/\.nfs[0-9a-f]*$' || true)   # .nfs* = a file NFS keeps after a delete, not code
-[ -z "$CHANGED" ] || { echo "submit.sh: code files in $PROJECT differ from its commit (code is changed on the laptop and pulled): $CHANGED" >&2; exit 1; }
+refuse_changed_code
 COMMIT=$(git -C "$PROJECT" log -1 --format=%H -- $(elm_job_code_paths "$EXP"))   # the job's last code commit: on GitHub, never rebased
 HEAD_COMMIT=$(git -C "$PROJECT" rev-parse HEAD)   # what the job's snapshot holds: this code, and the docs as they are now
 mkdir -p "$ELM_JOBS"
