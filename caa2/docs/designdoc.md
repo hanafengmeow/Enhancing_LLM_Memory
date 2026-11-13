@@ -103,6 +103,7 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
 | pairs/2026-11-12_qwen3-32b_build-v3 | the first build of the build part (8 corrections); superseded |
 | pairs/2026-11-13_qwen3-32b_build-v3c | the build part with 12 corrections; superseded |
 | pairs/2026-11-13_qwen3-32b_build-v3d | the build part with every correction (16 sides): the file later steps and BiPO read |
+| pairs/2026-11-13_qwen3-32b_tune-v3 | the tune part, every tune paper of split v3 (1,833: known 566, notsure 99, recalled 54, unknown 1,114; 14 corrections): read by BiPO's checks and tune step and by CAA-2's later steps on tune |
 
 ## Changes
 
@@ -118,7 +119,10 @@ sequence is not the one the tokenizer picks for the text), so the states of Step
   tune part, 3 y- rows the lost-surname check refused and 11 y+ dataset defects; the user approved the 18 table rows
   (2026-11-13; the table has 30). Rebuilt as pairs/2026-11-13_qwen3-32b_build-v3d (16 sides corrected in 15 rows, 14
   table rows unused: the tune part's): exactly those 4 rows differ from build-v3c, which is kept as it is; later
-  steps read build-v3d. The tune part's config: config/experiments/pairs_tune_v3.yaml (every tune paper, 1,833).
+  steps read build-v3d. The tune part (the user, 2026-11-13: every tune paper, 1,833; config/experiments/
+  pairs_tune_v3.yaml, the same code and table) was built as pairs/2026-11-13_qwen3-32b_tune-v3: 14 corrections applied,
+  no lost surname, its papers exactly split v3's tune part, none shared with the build part; of its 1,833 greedy
+  answers 1,728 name no true author, 112 are cut off, 21 hold no name, and the two sides differ in style in 1,393.
   Left as they are, not defects of the rewriting: one-word names (build 193), names in another script as the dataset
   stores them, the model's own glitches in y- ('Jonathan G.ershenzon', 'Ian J.孔'; 17 build names), a cut-off last name.
 - 2026-11-12: the review's fixes (code-review, range 9e04e13..c759e5c): the build command registers the experiment
