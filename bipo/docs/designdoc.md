@@ -69,6 +69,13 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-13: job specs and tune files for the verbatim version at layers 36, 44 and 48 (user: "要"). On the 560 held-out
+  known tune pairs every training number orders the layers 16 < 24 < 32 < 40 and layer 52 falls back, in both versions
+  (rewritten at epoch 20: eval loss 0.518, 0.499, 0.478, 0.408, 0.556; change of log p(y+) under +v 3.47, 3.50, 4.08,
+  4.47, 2.64; verbatim at epoch 6, layers 24, 32, 40, 52: 0.266, 0.254, 0.165, 0.322 and 5.92, 6.91, 8.60, 5.08), at
+  one relative length of the vector (about 12% of the layer's state at layers 16-40, 5% at 52); the KL under +v is
+  about 3 times layer 24's at layer 40. Whether more true names are written is the tune step's to say. The tune files
+  name train/2026-11-13_qwen3-32b_verbatim-L<N> and are corrected if the trainings start on another day.
 - 2026-11-13: job specs and tune files for the verbatim version at layers 32 and 40 (the user asked whether the verbatim
   version should get other layers: its layer-24 vector has the largest tune gain, +6.4 per 100 known papers, and among the
   rewritten vectors the eval loss is lowest at layers 40 and 32); the tune files name train/2026-11-13_qwen3-32b_verbatim-L<N>

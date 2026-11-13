@@ -1,0 +1,23 @@
+# BiPO tune step (bipo/docs/designdoc.md): the layer-44 verbatim vector's answers on every tune paper of split v3.
+#   python bipo/scripts/tune/run.py --exp tune_verbatim_L44.yaml [--shard K/N | --merge-shards N]
+#   python bipo/scripts/tune/summarize.py --run tune/<the answers run>
+# 1 baseline + 3 epochs x 3 strengths + 4 random directions x 3 strengths = 22 settings x 1,833 papers = 40,326 answers
+# when the best epoch is neither 10 nor 20; when it is one of them, 2 epochs: 19 settings, 34,827 answers.
+description: >
+  Answers to the open question on all 1,833 tune papers of split v3 under the unpushed baseline, the layer-44
+  verbatim BiPO vector of three epochs at three strengths, and four random directions of the same length per strength;
+  the vector added at every position (user, 2026-11-12).
+step: tune
+part: tune                           # the tune part of split v3: settings are compared here
+model: qwen3-32b
+tag: verbatim-L44                    # -> data/runs/tune/<date>_qwen3-32b_verbatim-L44/
+train_run: train/2026-11-13_qwen3-32b_verbatim-L44   # the train run of train_verbatim_L44.job
+papers: pairs_tune_v3.jsonl          # data/inputs/ copy of CAA-2's pairs run on the tune part: question, authors, group
+split: split_v3.csv                  # data/inputs/ copy of split v3's table: the papers file is checked against its part
+groups: null                         # every group: known 566, notsure 99, recalled 54, unknown 1,114 (user: "全部")
+epochs: [best, 10, 20]               # best = the train run's lowest eval loss; more after training if the vector still moves
+reference_epoch: 20                  # every push of strength m has length m x this epoch's vector's length
+multipliers: [0.5, 1, 2]             # user, 2026-11-12 (the paper shows 1 and 2)
+n_random: 4                          # random directions per strength, seeds 1..4 as CAA's tune (user, 2026-11-12)
+batch_size: 128                      # answers per forward pass, as CAA's tune
+max_new_tokens: 96                   # as Step 1
