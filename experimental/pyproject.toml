@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "experimental"
+version = "0.1.0"
+description = "experimental: exploratory method studies before a method is fixed, one sub-folder per study"
+requires-python = ">=3.11"
+# Install: .venv/bin/python -m pip install -e experimental --no-deps (it imports shared_core: pip install -e core first)
+dependencies = ["shared_core", "pyyaml"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+experimental = ["**/*.md"]

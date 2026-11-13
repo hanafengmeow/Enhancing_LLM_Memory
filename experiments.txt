@@ -7,3 +7,4 @@ gen_select the advisor's generate-then-select experiment (gen-select), the teamm
 analysis cross-method data analysis: reads the finished runs of CAA (copied inputs) and of every experiment, writes its own runs under analysis/data/runs/; not a method (user, 2026-11-04)
 caa2 CAA-2: the steering vector read from the model's own generation: per build paper the pair of the true author list and the model's greedy answer, the difference of their states, then the mean; BiPO reads the same pairs (user, 2026-11-12)
 bipo the BiPO experiment (Cao et al. 2024): a steering vector trained with the bi-directional preference loss on the frozen model, y+ = the true author list, y- = the model's own greedy answer; the supervised baseline of a new method (user, 2026-11-12)
+experimental exploratory method studies before a method is fixed, one sub-folder per study (first: reverse_score), exempt from the by-step layout; Claude (method-v4) and Codex both write here (user, 2026-11-13)

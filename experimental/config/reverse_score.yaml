@@ -1,0 +1,14 @@
+# Study reverse_score (experimental/src/experimental/reverse_score/README.md): reverse scores of BiPO's saved gold /
+# greedy pairs, with swapped titles. Read by scripts/reverse_score/run.py; every value here is recorded in run.json.
+model: qwen3-32b
+pairs: reverse_score/pairs_tune_v3.jsonl            # under experimental/data/inputs/ (manifest.csv)
+pairs_sha256: 1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9     # as BiPO's run.json eval_pairs_sha256
+forward: reverse_score/bipo_forward_epoch0.jsonl    # BiPO's unmodified-model scores of the same pairs (epoch 0, sign 0)
+titles: reverse_score/titles_build_tune.jsonl     # the control-title pool: the build and tune papers (no author column)
+group: known
+version: rewritten                                   # both sides "initial. surname" (y_plus_rewritten, y_minus_rewritten)
+template: "Authors: {candidate}\nTitle:\n"          # a plain completion (no chat template); the title follows and is the only scored text
+control_titles: 3                                    # other papers' titles (same field and citation bin) each pair is also scored under
+seed: 11
+batch_size: 16
+tag: tune-known-rewritten

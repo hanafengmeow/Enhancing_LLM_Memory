@@ -12,7 +12,8 @@ __init__.py / README.md / pipeline.py / results.py (common/, the code several st
 of them and has no scripts or experiment files), a script that is not scripts/<step>/<verb>.py, a test outside
 tests/<step>/, an experiment file not named config/experiments/<step>_<what>.yaml; a numbered or forbidden name; a file
 over 1000 lines; a copied input missing from its manifest.csv, listed without its source, or with another sha256; an
-import across those lines.
+import across those lines. experimental/ (exploratory studies) is exempt from the by-step layout, the design doc, the
+tests folder and the mirrored-test warning; each of its studies needs a README.md.
 Warns on: a file over 300 lines, a folder over 10 files, a module of the core or an experiment without its mirrored
 test file.
 """
@@ -42,6 +43,7 @@ ROOT_ENTRIES = {"CLAUDE.md", "HANDOFF.md", "README.md", "SESSIONS.md", "config",
                 "observations"}           # observations/: the Markdown-only log of objective observations (user, 2026-11-01)
 CORE, CORE_PACKAGE = "core", "shared_core"  # the copied core (user, 2026-10-27): core/src/shared_core/
 ANALYSIS = "analysis"                       # cross-method analysis (user, 2026-11-04): registered like an experiment, reads the others' results modules
+EXPERIMENTAL = "experimental"               # exploratory method studies (user, 2026-11-13): registered, one sub-folder per study, exempt from the by-step layout
 # The one registry of experiment folders (also read by scripts/cluster/env.sh and shared_core.common.config): one line
 # per folder, "<name> <reason>", "#" comments; folder name = package name (<name>/src/<name>/). A line is added with the
 # user's approval in the commit that creates the folder.
@@ -59,6 +61,7 @@ EXPERIMENTS = {name: reason.strip() for name, reason in _registry().items()}
 CORE_REQUIRED = ("README.md", "pyproject.toml", "config", "tests", f"src/{CORE_PACKAGE}/__init__.py")
 CORE_ALLOWED = {"README.md", "pyproject.toml", "config", "src", "tests", "scripts", "data"}
 EXPERIMENT_REQUIRED = ("README.md", "pyproject.toml", "docs/designdoc.md", "tests")     # + src/<name>/__init__.py
+EXPERIMENTAL_REQUIRED = ("README.md", "pyproject.toml")   # experimental/: no docs/designdoc.md, no tests/ required
 EXPERIMENT_ALLOWED = {"README.md", "pyproject.toml", "docs", "src", "scripts", "tests", "config", "jobs", "data"}
 DATA_ALLOWED = {"inputs", "runs", "cache", "offsite.csv"}        # cache/: git-ignored claims and scratch files
 STEP_FILES = ("__init__.py", "README.md", "pipeline.py", "results.py")   # structure.md section 3, per step
@@ -127,7 +130,9 @@ def _has_code(file: Path) -> bool:
 
 def _folders() -> list[tuple[str, tuple[str, ...], set[str]]]:
     """(name, required parts, allowed entries) of the core (always required) and every registered experiment."""
-    return [(CORE, CORE_REQUIRED, CORE_ALLOWED)] + [(n, (*EXPERIMENT_REQUIRED, f"src/{n}/__init__.py"), EXPERIMENT_ALLOWED) for n in EXPERIMENTS]
+    return [(CORE, CORE_REQUIRED, CORE_ALLOWED)] + [
+        (n, (*(EXPERIMENTAL_REQUIRED if n == EXPERIMENTAL else EXPERIMENT_REQUIRED), f"src/{n}/__init__.py"), EXPERIMENT_ALLOWED)
+        for n in EXPERIMENTS]
 
 
 # ── where folders are ────────────────────────────────────────────────────────
@@ -169,6 +174,8 @@ def test_folders_have_their_required_parts_and_nothing_else():
 def test_experiments_are_laid_out_by_step():
     bad = []
     for name in EXPERIMENTS:
+        if name == EXPERIMENTAL:      # studies, not steps: each study has a README.md (test_experimental_studies_have_a_readme)
+            continue
         pkg, folder = ROOT / name / "src" / name, ROOT / name
         steps = {p.name for p in _visible(pkg) if p.is_dir()} - {SHARED}   # common/: no step files, scripts or configs
         bad += [f"{p.relative_to(ROOT)}: only __init__.py lies directly in src/{name}/; code goes into a step folder"
@@ -208,7 +215,7 @@ def test_names_and_sizes():
 
 
 def test_modules_have_mirrored_test_files():
-    for name in [CORE, *EXPERIMENTS]:
+    for name in [CORE, *(n for n in EXPERIMENTS if n != EXPERIMENTAL)]:
         pkg = ROOT / name / "src" / (CORE_PACKAGE if name == CORE else name)
         for f in _py_files(pkg):
             rel = f.relative_to(pkg)
@@ -217,6 +224,16 @@ def test_modules_have_mirrored_test_files():
             test = ROOT / name / "tests" / rel.parent / ("test_init.py" if f.name == "__init__.py" else f"test_{f.name}")
             if not test.exists():
                 warnings.warn(f"missing test file {test.relative_to(ROOT)}", ExperimentLayoutWarning)
+
+
+def test_experimental_studies_have_a_readme():
+    """experimental/ (structure.md section 6): one sub-folder per study under src/experimental/, each with a README.md
+    (its question, inputs, how to run, its runs, its state); nothing else of the by-step layout is asked of it."""
+    pkg = ROOT / EXPERIMENTAL / "src" / EXPERIMENTAL
+    if EXPERIMENTAL not in EXPERIMENTS:
+        return
+    bad = [f"{d.relative_to(ROOT)}/ lacks README.md" for d in _visible(pkg) if d.is_dir() and not (d / "README.md").exists()]
+    assert not bad, "\n".join(bad)
 
 
 # ── data and imports ─────────────────────────────────────────────────────────

@@ -44,6 +44,7 @@ Enhancing_LLM_Memory/
 │   └── cache/               resume caches (deletable; the raw fetches under prepared/ are not)
 ├── gen_select/              gen-select, the advisor's generate-then-select experiment: many sampled answers per paper, the model picks one (gen_select/README.md, docs/designdoc.md)
 ├── bipo/                    BiPO: a steering vector trained with the bi-directional preference loss, y+ = the true list, y- = the model's own greedy answer (bipo/README.md, docs/designdoc.md)
+├── experimental/            exploratory method studies before a method is fixed, one sub-folder per study, exempt from the by-step layout (experimental/README.md; first study: reverse_score)
 ├── analysis/                cross-method data analysis of the finished runs (CAA's copied inputs, the experiments' runs), one sub-folder per analysis; not a method (analysis/README.md)
 ├── observations/            what the data showed, not what we conclude: one Markdown file per kind of thing observed, the newest entries in observations/README.md
 ├── docs/                    experiment_design.md (the design), next_steps.md (what to do next), decisions.md, cluster_explorer.md and cluster_jetstream2.md (the two clusters), offsite_data.md (the backup of data not in git), discussions/ (topics under discussion), references/ (sources by step), runs/ (run sheets per experiment), jlens/ (the teammate's J-Lens project, read from its repo)

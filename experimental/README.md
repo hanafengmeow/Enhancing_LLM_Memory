@@ -1,0 +1,39 @@
+# experimental: exploratory method studies
+
+Studies for a method that is not fixed yet: making the frozen model name long-tail facts it cannot recall, tested on
+paper authorship. One sub-folder per study. Written by Claude (session method-v4) and Codex. The rule that sets what is
+asked of this folder and what is not: `.claude/rules/structure.md` section 6 (the `experimental/` line).
+
+## What holds here
+
+| Kept | Not asked |
+|---|---|
+| imports `shared_core` and `experimental` only | a README.md / pipeline.py / results.py per step |
+| inputs are copies in `data/inputs/`, listed in `manifest.csv` with source and sha256; build and tune rows only, never test rows | fixed script and experiment-file names |
+| every run goes through `shared_core.common.runs` (run.json), is written once and never edited | a mirrored test file per module |
+| a number is quoted only from such a run, never from a scratch script | docs/designdoc.md |
+| GPU jobs go on the shared list through the gpu-jobs session | a code review before each change (a study is reviewed when it graduates) |
+| run data goes to Hugging Face (`core/scripts/backup.py --experiment experimental`) | |
+| each writer in its own worktree, committing its own paths | |
+
+A test placed under `tests/` runs with the whole repository's tests, so it must pass.
+
+## Layout
+
+    src/experimental/<study>/     the study's code and its README.md (question, inputs, how to run, runs, state)
+    scripts/<study>/              its commands
+    config/<study>.yaml           its settings (recorded in run.json)
+    data/inputs/<study>/          its copied inputs (data/inputs/manifest.csv lists them)
+    data/runs/<study>/<run id>/   its runs
+
+## Studies
+
+| Study | Question | State |
+|---|---|---|
+| [reverse_score](src/experimental/reverse_score/README.md) | Does the reverse likelihood of a known title, given a candidate author list, carry evidence specific to that title? | inputs copied and checked (2026-11-13); scoring function and run not written |
+
+## Install and test
+
+    .venv/bin/python -m pip install -e core --no-deps
+    .venv/bin/python -m pip install -e experimental --no-deps
+    .venv/bin/python -m pytest -q experimental/tests
