@@ -13,6 +13,12 @@ the instruction, then (date: source).
 - Codex is reached only through files in docs/discussions/codex/ (one file per message); write there only when the user
   asks (2026-10-20 and 2026-11-01: user).
 
+- Discuss only the new method, with the user and with Codex; other methods' results (CAA, BiPO, gen-select, J-Lens)
+  are evidence for it, never something to design. Wrong (2026-11-12): a reply and a Codex letter that weighed a
+  generation-side vector, BiPO pairs and CAA routing. Right: "the 56% with no true author in 100 samples (gen-select)
+  means a scorer alone cannot help there; which operator finds names outside the pool?" (2026-11-12: user,
+  "你们俩只讨论新方法！！！…不是让你们去设计别的方法")
+
 ## Observations
 - Before designing the method's first read, read the "Newest entries" table in observations/README.md; add entries in
   the format given there (2026-11-01: user, via the coordinator; observations/ since 5bf225a).
