@@ -233,4 +233,7 @@ def test_every_pairs_experiment_file_of_the_folder_loads():
     assert files, "no pairs experiment file"
     for f in files:
         exp = load_experiment(f)
-        assert exp["parts"] == ["build"] and exp["open_results"] == "step1_open_results.jsonl"
+        part = f.stem.split("_")[1]                            # pairs_<part>_<split>.yaml names the part it builds
+        assert part in ("build", "tune"), f.name
+        assert exp["parts"] == [part] and exp["open_results"] == "step1_open_results.jsonl"
+        assert exp["corrections"] == "rewrite_corrections.csv"  # one table for every part
