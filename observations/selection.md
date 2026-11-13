@@ -2,6 +2,30 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-13 choose-lists-on-caa-test-papers
+- What was seen: the lists question's all-papers runs restricted to the 3,829 test papers of split v3 (the papers of CAA's test), next to CAA's own numbers on those papers. HR2 / M (true authors per paper) / H (made-up names per paper), means over papers.
+
+  | Papers | Answer | HR2 | M | H |
+  |---|---|---|---|---|
+  | all test (3,824 asked at T=0.7) | CAA's baseline (no vector) | 0.979 | 0.120 | 5.49 |
+  | | CAA vector (layer 24, 2x) | 0.977 | 0.124 | 5.38 |
+  | | greedy answer of Step 1 | 0.980 | 0.116 | 5.48 |
+  | | top list by total probability, T=0.7 | 0.969 | 0.126 | 2.69 |
+  | | the model's pick from the top 20, T=0.7 | 0.967 | 0.169 | 3.68 |
+  | known (2,274) | CAA's baseline (no vector) | 0.983 | 0.134 | 5.50 |
+  | | CAA vector (layer 24, 2x) | 0.981 | 0.139 | 5.39 |
+  | | greedy answer of Step 1 | 0.985 | 0.126 | 5.53 |
+  | | top list by total probability, T=0.7 | 0.965 | 0.155 | 2.65 |
+  | | the model's pick from the top 20, T=0.7 | 0.959 | 0.229 | 3.69 |
+
+  Differences to the method's own baseline, 95% bootstrap over papers: known, HR2: CAA -0.002 [-0.004, -0.000], pick from the top 20 -0.026 [-0.031, -0.022], top list -0.019 [-0.024, -0.015]; known, M: CAA +0.005 [-0.006, +0.016], pick +0.104 [+0.082, +0.127]; all test, HR2: CAA -0.001 [-0.003, -0.000], pick -0.013 [-0.016, -0.010]. The pick against the top list, per group of the label run (HR2, T=0.7 / T=1.0): known -0.007 [-0.011, -0.003] / -0.009 [-0.013, -0.004]; unknown (1,104) -0.001 [-0.002, +0.001] / 0.000; notsure (398) +0.001 [-0.003, +0.006] / -0.003 [-0.006, -0.001]; recalled (48 / 49) +0.178 [+0.088, +0.278] / +0.184 [+0.088, +0.284]. Recalled papers: greedy HR2 0.205, top list 0.243, pick from the top 20 0.421 (T=0.7). T=1.0 gives the same table within 0.003 on HR2.
+- Data: gen_select/data/runs/choose/2026-11-12_qwen3-32b_<t07|t10>-nocut-n100-lists-totalprob20 (and -totalprob30: HR2 0.968 / 0.961 on all test / known at T=0.7); data/runs/evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24/papers.csv (CAA's baseline and its one setting, the groups); greedy = gen_select/data/inputs/step1_open_results.jsonl.
+- Reproduce: gen-select's scratch tables (read_round.py, top1_scores.py) joined to CAA's papers.csv on paper_id.
+- Checked: computed by gen-select (2026-11-13), once. CAA's intervals here are over papers; its official ones (tests.csv, over author blocks) are -0.0021 [-0.0042, -0.0003] for known HR2.
+- Not measured: the names question on these papers; intervals over author blocks for gen-select; T=1.3 and 1.6.
+- Tags: choose, lists question, CAA, test papers, known, recalled, groups
+- See also: selection.md 2026-11-12 choose-lists-best-hit-t07-all; steering.md (CAA's test)
+
 ### 2026-11-12 true-name-lists-in-100-samples-4temps
 - What was seen: the count of selection.md 2026-11-12 true-name-lists-in-100-samples-t07 at all four temperatures (100 sampled answers per paper, every distinct list scored; a "true-name list" has HR2 below 1; lists ranked by total probability; papers with more than one distinct list).
 

@@ -60,6 +60,7 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-13 | choose-lists-on-caa-test-papers | [selection.md](selection.md) | On CAA's 3,829 test papers: known (2,274) HR2 greedy 0.985, pick from the top 20 lists 0.959, top list 0.965, CAA vector 0.981 vs its baseline 0.983; recalled papers get worse with the pick (0.421 vs greedy 0.205) |
 | 2026-11-12 | true-name-lists-in-100-samples-4temps | [selection.md](selection.md) | 100 answers per paper, T=0.7 / 1.0 / 1.3 / 1.6: no sampled list holds a true name in 56.0% / 54.5% / 60.4% / 76.1% of papers; lowest HR2 among all sampled lists 0.871 / 0.868 / 0.887 / 0.923 (greedy 0.970-0.972, top list by total probability 0.959 at T=0.7) |
 | 2026-11-12 | true-name-lists-in-100-samples-t07 | [selection.md](selection.md) | T=0.7, 100 answers, 9,078 papers: no sampled list holds a true name in 56.0% of papers, one among the top 20 by total probability in 29.0%, one only below rank 20 in 15.0% (median rank 45, 1 answer of 100) |
 | 2026-11-12 | choose-lists-best-hit-t07-all | [selection.md](selection.md) | Step 3b lists question, all papers, T=0.7: a shown list has a true name in 29.0% (top 20) / 33.0% (top 30) of 9,078 papers; there the chosen list is a best shown list in 18.2% / 13.8% of answers (random 9.2% / 6.7%, the top list by total probability 21.8% / 18.6%) |
