@@ -1,5 +1,5 @@
 # BiPO, the tune answers of the layer-52 verbatim vector (bipo/config/experiments/tune_verbatim_L52.yaml; after
-# train_verbatim_L52.job is complete): 22 settings x 1,833 tune papers = 40,326 answers in ONE task, resumable by
+# train_verbatim_L52.job is complete): 22 settings x 1,833 tune papers = 40,326 answers (19 and 34,827 when the best epoch is 10 or 20) in ONE task, resumable by
 # batch: a task its worker's time limit cuts resumes in the next worker. No shards: submit.sh --hq takes none, and with
 # every card busy two shards would add no answers per hour (2026-11-13). Time: about 1.1 H200 hours (an estimate from
 # gen-select's 0.09-0.10 s an answer on an H200 at batch 128). The run is complete without a merge; afterwards the

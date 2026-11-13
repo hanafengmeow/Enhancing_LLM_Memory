@@ -14,18 +14,18 @@
 
 ## Now
 - Train step: code-done (code-review cleared 357dcd1..1db33a6 with 0448df4, bf7b5c0 with 8ee7595).
-- Tune step (2026-11-13): src/bipo/tune/ (settings, answers, pipeline with shards, resume and merge on
-  shared_core.common.answer_runs, summary), scripts/tune/run.py and summarize.py, tune_rewritten_L24.yaml, tests; its
-  commit range is with code-review.
+- Tune step (2026-11-13): src/bipo/tune/ (settings, answers, pipeline resumable by batch, with shards and merge on
+  shared_core.common.answer_runs for an sbatch run, summary), scripts/tune/run.py and summarize.py, one
+  tune_<version>_L<layer>.yaml per trained vector, tests; cleared by code-review (through b743dbc..3f3313f).
 - bipo/data/inputs/ (in git; user: "先进 git 之后 hf"): pairs_build_v3.jsonl = CAA-2's final build pairs
   (pairs/2026-11-13_qwen3-32b_build-v3d, 3,446 rows), pairs_tune_v3.jsonl = its tune pairs
   (pairs/2026-11-13_qwen3-32b_tune-v3b, 1,833 rows: v3 with 3 rewritten names corrected), caa_vectors_mean_full2_knr.pt,
   manifest.csv. The Hugging Face copy waits for Hugging Face to answer from the laptop (blocked by the network there).
-- bipo/jobs/: train_rewritten_L24 (first), tune_rewritten_L24, and the three trainings queued after.
+- bipo/jobs/: one train spec per version and layer, one tune spec per trained vector (a single hq task, no shards).
 
 ## Decided by the user for the first GPU job (2026-11-12/13)
 - Layer 24, the rewritten version, the whole chain (train on build, then tune) at the highest priority; the other
-  trainings (layer 24 verbatim, layer 52 both versions) queued after it.
+  trainings (layer 24 verbatim, layer 52 both versions) after it, each with its own tune (see Running).
 - Tune: strengths 0.5, 1, 2 (the user); that every push of a strength has the epoch-20 vector's length x the strength is
   the assistant's choice, put to the user on 2026-11-13; epochs best-by-eval-loss, 10 and 20 first, more if the
   vector still changes (cos_previous); 4 random directions per strength; all 1,833 tune papers; no CAA setting beside.

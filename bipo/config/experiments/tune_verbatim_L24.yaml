@@ -1,7 +1,8 @@
 # BiPO tune step (bipo/docs/designdoc.md): the layer-24 verbatim vector's answers on every tune paper of split v3.
 #   python bipo/scripts/tune/run.py --exp tune_verbatim_L24.yaml [--shard K/N | --merge-shards N]
 #   python bipo/scripts/tune/summarize.py --run tune/<the answers run>
-# 1 baseline + 3 epochs x 3 strengths + 4 random directions x 3 strengths = 22 settings x 1,833 papers = 40,326 answers.
+# 1 baseline + 3 epochs x 3 strengths + 4 random directions x 3 strengths = 22 settings x 1,833 papers = 40,326 answers
+# when the best epoch is neither 10 nor 20; when it is one of them, 2 epochs: 19 settings, 34,827 answers.
 description: >
   Answers to the open question on all 1,833 tune papers of split v3 under the unpushed baseline, the layer-24
   verbatim BiPO vector of three epochs at three strengths, and four random directions of the same length per strength;
