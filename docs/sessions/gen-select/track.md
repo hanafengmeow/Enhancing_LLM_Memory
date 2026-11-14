@@ -151,6 +151,13 @@
   [+0.004, +0.008] / +0.007 [+0.005, +0.010]: worse than greedy; M 0.141 / 0.120, H 4.37 / 4.54; "none" 35.9% /
   48.0%. State at 19:31 EST (gpu-jobs): 22 of 24 runs complete; left: t16 names top 50 (both). The meeting page:
   status grid at 22 (version 32).
+- 2026-11-14, all-papers scope, task 12 of 12 (t16 names top 50, from Hugging Face): 9,108 papers; HR2 chosen 0.979
+  (by answer count) / 0.979 (by total probability) vs greedy 0.970, chosen - greedy +0.010 [+0.008, +0.012] / +0.009
+  [+0.007, +0.012]; M 0.130 / 0.118 vs 0.131, H 4.55 / 3.66 vs 5.01; "none" 45.5% / 61.7%. All 24 runs of the
+  all-papers round are complete and read (gpu-jobs, 10:51 EST); the runs of t13 names top 50 and of the three T=1.6
+  tasks are on Hugging Face and in the cluster clone, not yet on GitHub (one sync, the user's yes). Observations entry
+  selection.md 2026-11-14 choose-lists-names-all-papers (both tables, 24 runs; scratch script obs_all.py). The meeting
+  page: status grid at 24 (version 34).
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
