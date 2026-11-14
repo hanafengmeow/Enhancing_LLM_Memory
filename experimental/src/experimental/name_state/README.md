@@ -56,5 +56,12 @@ recomputes one stored state by hand.
 
 ## Runs
 
-None yet. The GPU run: data/runs/name_state/<date>_qwen3-32b_build-tune-own-answers/ (run.json in git; rows.jsonl.gz
-and the state files, about 5.6 GB, on Hugging Face). Its read: <the same id>-read/ (names.csv, auc.csv, kinds.csv).
+Under data/runs/name_state/ (run.json in git; the rows, tables and state files on Hugging Face):
+
+| Run | What |
+|---|---|
+| 2026-11-13_qwen3-32b_build-tune-own-answers-smoke64 | the smoke run, 64 answers; its states and labels were read by hand |
+| 2026-11-13_qwen3-32b_build-tune-own-answers | the state pass: 25,937 answers, 91,056 name segments, 5 state files (about 5.6 GB) |
+| 2026-11-13_qwen3-32b_build-tune-own-answers-read | the read: names.csv, auc.csv, kinds.csv (87,367 usable names: 8,455 true, 78,912 made-up) |
+
+What the read showed: observations/internals.md, 2026-11-13 post-name-state-by-citation-band.

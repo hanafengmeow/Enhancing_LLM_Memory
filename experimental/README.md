@@ -31,7 +31,7 @@ A test placed under `tests/` runs with the whole repository's tests, so it must 
 | Study | Question | State |
 |---|---|---|
 | [reverse_score](src/experimental/reverse_score/README.md) | Does the reverse likelihood of a known title, given a candidate author list, carry evidence specific to that title? | run on 2026-11-13: reverse and forward passes and their read (observations/selection.md, reverse-and-forward-title-specific-known-tune) |
-| [name_state](src/experimental/name_state/README.md) | After the model has written a name, does its hidden state there tell a true author from a made-up one, also for rarely cited papers? | code complete and tested on a tiny model (2026-11-13); the smoke run and the full pass are next |
+| [name_state](src/experimental/name_state/README.md) | After the model has written a name, does its hidden state there tell a true author from a made-up one, also for rarely cited papers? | run on 2026-11-13: the state pass and its read (observations/internals.md, post-name-state-by-citation-band) |
 
 ## Install and test
 

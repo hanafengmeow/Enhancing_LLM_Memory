@@ -89,7 +89,15 @@ their field and citation bin, 2 have none; with build and tune 2 and 0; counted 
 
 ## Runs
 
-None yet. A scored run: data/runs/reverse_score/<date>_qwen3-32b_<tag>/ with run.json, rows.jsonl.gz (one row per paper,
-side and title) and controls.jsonl. Its read is a run of its own, <the same id>-read/: papers.csv, summary.csv, cross.csv.
+Under data/runs/reverse_score/:
+
+| Run | What |
+|---|---|
+| 2026-11-13_qwen3-32b_tune-known-rewritten-smoke5 | the smoke run, 5 papers |
+| 2026-11-13_qwen3-32b_tune-known-rewritten | the reverse pass: 560 known tune pairs, 4,474 rows (rows.jsonl.gz, one row per paper, side and title; controls.jsonl) |
+| 2026-11-13_qwen3-32b_tune-known-rewritten-forward | the forward pass on the same rows (own-title scores equal BiPO's saved ones to 2.2e-5) |
+| 2026-11-13_qwen3-32b_tune-known-rewritten-read-both | the read of both: papers.csv, summary.csv, cross.csv |
+
+What the read showed: observations/selection.md, 2026-11-13 reverse-and-forward-title-specific-known-tune.
 The .jsonl, .jsonl.gz and .csv files of a run stay out of git (.gitignore) and go to Hugging Face with the backup; git
 keeps run.json.
