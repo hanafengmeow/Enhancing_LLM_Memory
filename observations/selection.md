@@ -2,6 +2,48 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-14 choose-lists-names-all-papers
+- What was seen: Step 3b on all papers (24 runs), options from 100 sampled answers per paper at T=0.7 / 1.0 / 1.3 / 1.6, 3 shuffled orders, greedy choice; HR2 = (H + U) / (M + H + U), M and H per paper, mean over the 3 orders; greedy = Step 1's answer on the same papers. Lists question (options = the top 20 or top 30 distinct lists by total probability; "top list" = the list ranked first, no question asked; "best" = the shown list with the lowest HR2; of the 27,214-27,324 answers of a run, 0 to 2 are not one number):
+
+  | Options from | Shown | Papers | HR2 chosen | greedy | top list | random shown list | best | HR2 chosen - greedy (95% bootstrap over papers) | HR2 chosen - top list | M chosen | M greedy | M top list | M best | M chosen - top list | H chosen | H greedy | papers M up / down vs greedy | option 1 chosen (chance) | same list in all 3 orders |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | T=0.7 | 20 | 9,078 | 0.959 | 0.972 | 0.959 | 0.979 | 0.900 | -0.013 [-0.015, -0.011] | -0.000 [-0.002, +0.002] | 0.188 | 0.127 | 0.141 | 0.436 | +0.047 [+0.038, +0.055] | 3.46 | 5.03 | 958 / 382 | 14.0% (5.2%) | 9.3% |
+  | T=0.7 | 30 | 9,078 | 0.960 | 0.972 | 0.959 | 0.980 | 0.891 | -0.011 [-0.013, -0.009] | +0.001 [-0.001, +0.004] | 0.187 | 0.127 | 0.141 | 0.494 | +0.046 [+0.037, +0.055] | 3.67 | 5.03 | 972 / 369 | 18.3% (3.6%) | 7.2% |
+  | T=1.0 | 20 | 9,099 | 0.956 | 0.970 | 0.958 | 0.980 | 0.894 | -0.015 [-0.017, -0.012] | -0.002 [-0.005, +0.000] | 0.188 | 0.130 | 0.139 | 0.437 | +0.049 [+0.040, +0.058] | 3.43 | 5.02 | 1,019 / 424 | 15.1% (5.1%) | 11.4% |
+  | T=1.0 | 30 | 9,099 | 0.957 | 0.970 | 0.958 | 0.982 | 0.887 | -0.014 [-0.016, -0.011] | -0.001 [-0.004, +0.001] | 0.185 | 0.130 | 0.139 | 0.488 | +0.047 [+0.038, +0.056] | 3.67 | 5.02 | 1,011 / 413 | 17.6% (3.5%) | 8.9% |
+  | T=1.3 | 20 | 9,108 | 0.960 | 0.970 | 0.959 | 0.984 | 0.907 | -0.010 [-0.012, -0.007] | +0.000 [-0.002, +0.003] | 0.160 | 0.131 | 0.126 | 0.367 | +0.033 [+0.026, +0.042] | 3.49 | 5.01 | 807 / 466 | 14.5% (5.0%) | 15.7% |
+  | T=1.3 | 30 | 9,108 | 0.961 | 0.970 | 0.959 | 0.986 | 0.901 | -0.009 [-0.011, -0.006] | +0.002 [-0.001, +0.004] | 0.160 | 0.131 | 0.126 | 0.412 | +0.034 [+0.026, +0.041] | 3.74 | 5.01 | 865 / 484 | 17.8% (3.4%) | 13.3% |
+  | T=1.6 | 20 | 9,108 | 0.969 | 0.970 | 0.968 | 0.991 | 0.940 | -0.001 [-0.003, +0.001] | +0.001 [-0.001, +0.003] | 0.104 | 0.131 | 0.086 | 0.211 | +0.018 [+0.013, +0.023] | 3.47 | 5.01 | 448 / 559 | 10.7% (5.0%) | 27.7% |
+  | T=1.6 | 30 | 9,108 | 0.970 | 0.970 | 0.968 | 0.993 | 0.937 | +0.000 [-0.002, +0.002] | +0.002 [+0.001, +0.004] | 0.105 | 0.131 | 0.086 | 0.232 | +0.019 [+0.014, +0.024] | 3.57 | 5.01 | 469 / 565 | 12.8% (3.3%) | 21.7% |
+
+  Names question (options = the top 30 or top 50 people by answer count or by total probability; the chosen names scored as one answer):
+
+  | Options from | Shown | Papers | HR2 chosen | greedy | HR2 chosen - greedy (95% bootstrap over papers) | M chosen | M greedy | H chosen | H greedy | true names shown per paper | true / false shown names kept | "none" answers | answers neither numbers nor "none" |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | T=0.7 | count 30 | 9,107 | 0.966 | 0.970 | -0.004 [-0.006, -0.002] | 0.284 | 0.131 | 10.10 | 5.01 | 0.478 | 59.5% / 34.6% | 17.3% | 12 of 27,287 |
+  | T=0.7 | total prob 30 | 9,107 | 0.967 | 0.970 | -0.003 [-0.005, -0.001] | 0.245 | 0.131 | 8.96 | 5.01 | 0.418 | 58.5% / 30.7% | 17.5% | 15 of 27,287 |
+  | T=0.7 | count 50 | 9,107 | 0.971 | 0.970 | +0.002 [-0.000, +0.004] | 0.261 | 0.131 | 10.33 | 5.01 | 0.556 | 46.8% / 21.3% | 42.2% | 13 of 27,287 |
+  | T=0.7 | total prob 50 | 9,107 | 0.972 | 0.970 | +0.002 [+0.000, +0.005] | 0.233 | 0.131 | 9.20 | 5.01 | 0.505 | 46.1% / 19.0% | 41.2% | 26 of 27,287 |
+  | T=1.0 | count 30 | 9,108 | 0.966 | 0.970 | -0.004 [-0.006, -0.001] | 0.295 | 0.131 | 10.07 | 5.01 | 0.492 | 60.1% / 34.3% | 18.3% | 7 of 27,314 |
+  | T=1.0 | total prob 30 | 9,108 | 0.967 | 0.970 | -0.002 [-0.004, +0.000] | 0.238 | 0.131 | 8.80 | 5.01 | 0.404 | 58.8% / 29.9% | 18.2% | 16 of 27,314 |
+  | T=1.0 | count 50 | 9,108 | 0.973 | 0.970 | +0.003 [+0.001, +0.005] | 0.264 | 0.131 | 10.51 | 5.01 | 0.555 | 47.6% / 21.4% | 42.5% | 9 of 27,314 |
+  | T=1.0 | total prob 50 | 9,108 | 0.973 | 0.970 | +0.003 [+0.001, +0.006] | 0.222 | 0.131 | 8.94 | 5.01 | 0.477 | 46.6% / 18.2% | 41.3% | 26 of 27,314 |
+  | T=1.3 | count 30 | 9,108 | 0.968 | 0.970 | -0.001 [-0.003, +0.001] | 0.254 | 0.131 | 7.59 | 5.01 | 0.399 | 63.6% / 25.7% | 28.0% | 19 of 27,324 |
+  | T=1.3 | total prob 30 | 9,108 | 0.971 | 0.970 | +0.001 [-0.001, +0.004] | 0.201 | 0.131 | 7.97 | 5.01 | 0.332 | 60.5% / 26.9% | 22.0% | 26 of 27,324 |
+  | T=1.3 | count 50 | 9,108 | 0.974 | 0.970 | +0.004 [+0.002, +0.006] | 0.226 | 0.131 | 6.88 | 5.01 | 0.433 | 52.1% / 13.9% | 48.3% | 16 of 27,324 |
+  | T=1.3 | total prob 50 | 9,108 | 0.975 | 0.970 | +0.006 [+0.004, +0.008] | 0.181 | 0.131 | 7.28 | 5.01 | 0.384 | 47.1% / 14.7% | 46.5% | 30 of 27,324 |
+  | T=1.6 | count 30 | 9,108 | 0.975 | 0.970 | +0.006 [+0.004, +0.008] | 0.141 | 0.131 | 4.37 | 5.01 | 0.198 | 71.1% / 14.7% | 35.9% | 8 of 27,324 |
+  | T=1.6 | total prob 30 | 9,108 | 0.977 | 0.970 | +0.007 [+0.005, +0.010] | 0.120 | 0.131 | 4.54 | 5.01 | 0.191 | 63.1% / 15.3% | 48.0% | 11 of 27,324 |
+  | T=1.6 | count 50 | 9,108 | 0.979 | 0.970 | +0.010 [+0.008, +0.012] | 0.130 | 0.131 | 4.55 | 5.01 | 0.217 | 60.1% / 9.1% | 45.5% | 20 of 27,324 |
+  | T=1.6 | total prob 50 | 9,108 | 0.979 | 0.970 | +0.009 [+0.007, +0.012] | 0.118 | 0.131 | 3.66 | 5.01 | 0.219 | 53.8% / 7.4% | 61.7% | 14 of 27,324 |
+
+- Data: the 24 runs gen_select/data/runs/choose/2026-11-12_qwen3-32b_<t07|t10|t13|t16>-nocut-n100-<lists-totalprob20|lists-totalprob30|names-count30|names-totalprob30|names-count50|names-totalprob50> (choices.jsonl.gz on Hugging Face); options from group/2026-11-11_qwen3-32b_<t>-nocut-n100-first100; Qwen3-32B; greedy = gen_select/data/inputs/step1_open_results.jsonl. Papers per run: 9,078 (T=0.7 lists), 9,099 (T=1.0 lists), 9,107 (T=0.7 names), 9,108 (the rest).
+- Reproduce: gen-select's scratch scripts read_round.py and obs_all.py (outside the repo): the numbers in generated_text mapped through shown to a list or to people, the text scored by gen_select.evaluate.scoring.score_answer; intervals = 2,000 bootstrap draws of papers; "kept" = sum of chosen M (H) over papers / sum of M (H) of all shown names; "M up / down" = papers whose chosen M (mean of 3 orders) is above / below greedy M.
+- Checked: computed by gen-select (2026-11-12 to 2026-11-14) from the Hugging Face copies, each task when it finished.
+- Not measured: a paired test over author blocks; the names question per citation bin; the lists question per citation bin at T=1.0, 1.3, 1.6 (T=0.7 top 20 was read per bin, not in this entry); H of the top list at T=1.6.
+- Tags: choose, lists question, names question, top k, answer count, total probability, temperature, all papers
+- See also: selection.md 2026-11-12 choose-lists-top20-30-frac10; selection.md 2026-11-12 choose-names-top30-50-frac10 (the same 24 settings on 912 papers); selection.md 2026-11-12 true-name-lists-in-100-samples-4temps; selection.md 2026-11-13 choose-lists-on-caa-test-papers
+
 ### 2026-11-13 reverse-and-forward-title-specific-known-tune
 - What was seen: 560 known tune pairs (split v3; both sides "initial. surname"): the true author list (gold) and the model's own greedy answer, each scored under the paper's own title and under 3 control titles of the same field and citation bin (2 papers got 2 and 1; 1 control of the paper's own author block left out). Reverse R = summed log p of the title after "Authors: <list>\nTitle:\n" (plain completion); forward F = summed log p of the list plus the end-of-turn token after the open question (own-title F is BiPO's saved value; recomputed here it differs by at most 2.2e-5 over 1,120 scores). D = gold minus greedy; "specific" = D under the own title minus the mean D under the control titles. Means with 95% bootstrap intervals over author blocks, and the share of papers above 0:
 
