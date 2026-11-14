@@ -143,6 +143,14 @@
   5.01; "none" 48.3% / 46.5%. T=1.3 is complete (18 runs with T=0.7 and 1.0). State at 18:09 EST (gpu-jobs): 20 of 24
   runs complete; left, all T=1.6: lists top 30, names top 30 by total probability, names top 50 (both). The meeting
   page: status grid at 20 (version 31).
+- 2026-11-13, all-papers scope, tasks 10 and 11 of 12 (t16 lists and t16 names top 30, from Hugging Face): 9,108
+  papers. Lists: HR2 chosen 0.969 (top 20) / 0.970 (top 30) vs greedy 0.970 and the top list 0.968; chosen - greedy
+  -0.001 [-0.003, +0.001] / 0.000 [-0.002, +0.002]; chosen - top list +0.001 [-0.001, +0.003] / +0.002 [+0.001,
+  +0.004]; M 0.104 / 0.105 vs 0.131 (greedy) and 0.086 (top list); H 3.47 / 3.57 vs 5.01: no gain at T=1.6. Names top
+  30: HR2 chosen 0.975 (by answer count) / 0.977 (by total probability) vs greedy 0.970, chosen - greedy +0.006
+  [+0.004, +0.008] / +0.007 [+0.005, +0.010]: worse than greedy; M 0.141 / 0.120, H 4.37 / 4.54; "none" 35.9% /
+  48.0%. State at 19:31 EST (gpu-jobs): 22 of 24 runs complete; left: t16 names top 50 (both). The meeting page:
+  status grid at 22 (version 32).
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
