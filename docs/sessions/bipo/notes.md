@@ -39,6 +39,10 @@ leads, the session proposes and runs what the user approves. Each line: the inst
 - Extra layers 32, 16, 40 for the rewritten version only; the verbatim version gets none until its layer-24 and layer-52
   tune results exist (2026-11-13: "可以"). GPU order: the layer-24 rewritten chain, the other running trainings' chains,
   then the new layers (2026-11-13).
+- Verbatim layers 32 and 40 (2026-11-13: the user's top priority), then 36, 44 and 48 (2026-11-13: "要"; submitted without a
+  second confirmation in gpu-jobs' session: "不用确定 直接叫").
+- Training curves are read in W&B itself, and every metric together, not the loss alone (2026-11-13: "你去 wb 看了数据了吗",
+  "所有指标综合来看呢").
 - Never raise the difference between GPU cards (2026-11-12: "我说了不用管卡的区别").
 
 ## Process

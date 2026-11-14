@@ -30,21 +30,22 @@
   the assistant's choice, put to the user on 2026-11-13; epochs best-by-eval-loss, 10 and 20 first, more if the
   vector still changes (cos_previous); 4 random directions per strength; all 1,833 tune papers; no CAA setting beside.
 
-## Done and running (2026-11-13, updated 13:20 EST; W&B project bipo; every GPU job submitted by gpu-jobs after the user's yes)
-- Trained, 20 epochs, the known build pairs: rewritten at layers 16, 24 (run rewritten-wb-L24), 32, 40, 52; verbatim at 24, 52.
-- Tune runs complete with summaries: rewritten L24, rewritten L52, verbatim L24, verbatim L52 (known tune papers, epoch 20,
-  strength 1: M +3.9, +3.4, +6.4, +3.0 per 100 papers; observations/interventions.md 2026-11-13).
-- Queued on HyperQueue (code b421231): train_verbatim_L32 and _L40 (hq 42, 43; the user's top priority), then their tunes
-  (gpu-jobs' chain script submits them); tune_rewritten_L32, _L16, _L40 (hq 44-46); a summary after each tune.
+## Done (2026-11-13, updated 21:40 EST; W&B project bipo; every GPU job submitted by gpu-jobs after the user's yes)
+- Trained, 20 epochs, the known build pairs: rewritten at layers 16, 24 (run rewritten-wb-L24), 32, 40, 52; verbatim at
+  24, 32, 36, 40, 44, 48, 52 (36, 44, 48 added by the user on 2026-11-13: job specs and tune files in e67db00).
+- Tune runs complete with summaries for all 12 (observations/interventions.md 2026-11-13 bipo-tune-layers): known tune
+  papers, epoch 20, strength 1, M per 100 papers: verbatim L24 +6.4, L32 +3.7, L36 +4.2, L40 +4.4, L44 +0.7, L48 +1.1,
+  L52 +3.0; rewritten L16 +1.6, L24 +3.9, L32 +2.5, L40 +2.5, L52 +3.4. No BiPO job is queued; the runs since the 15:43
+  sync are in the cluster clone and on Hugging Face, not on GitHub (the sync is the user's call, through gpu-jobs).
 - The test part is coded in the tune step (0ea41e0, review fixes 7703795: the papers file checked against the split's
   table, old run cards read as tune runs). The user chose the test settings: both layer-24 vectors, epoch 20, strength 1
   (bipo/jobs/tune_test_verbatim_L24.job, tune_test_rewritten_L24.job).
 - The meeting page https://claude.ai/artifact/JYr9rcPz3nEuVraq6YdjUP holds a BiPO part (sections 9-13), built by the
   session's scratchpad script from the runs' files; gen-select owns sections 1-8 and merges the BiPO part on its
-  publishes; this session answers the comments on sections 9-13.
+  publishes; this session answers the comments on sections 9-13. Its sections 11-12 show the first four tune runs only.
 
 ## Waits for others
 - caa-next: the pairs run on the test part of split v3 (to be copied to bipo/data/inputs/pairs_test_v3.jsonl).
-- code-review: 62c98b0..7703795 (the review fixes) and b421231 (job specs and tune files for verbatim L32, L40).
+- code-review: 62c98b0..7703795 (the review fixes), b421231 and e67db00 (job specs and tune files for verbatim L32, L40, L36, L44, L48).
 - gpu-jobs: the two test runs after both of the above and its own confirmation with the user.
 - The Hugging Face copy of bipo/data/inputs: when the laptop reaches Hugging Face again (user: later).
