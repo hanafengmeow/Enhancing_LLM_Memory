@@ -44,8 +44,16 @@
   session's scratchpad script from the runs' files; gen-select owns sections 1-8 and merges the BiPO part on its
   publishes; this session answers the comments on sections 9-13. Section 11 ends with a table of all 12 tune runs (published 2026-11-13, version 33); its charts and section 12 show the first four.
 
+## Asked by the user on 2026-11-14 (prepared, not yet submitted)
+- Eight more verbatim layers: 20, 22, 26, 28 (around 24), 8 and 16 (shallower), 56 and 60 (deeper); the layers are the
+  assistant's pick. bipo/jobs/train_verbatim_L<N>.job then tune_verbatim_L<N>.job, `--run-date 2026-11-14` for the
+  trainings; about 2.7 + 1 H200 hours a layer. Order asked of gpu-jobs: 22, 26, 20, 28, 16, 56, 8, 60.
+- The test part for every good tune setting (rule and list: bipo/docs/designdoc.md, the test part): 11 settings, nine
+  new files tune_test_<version>_L<layer>[_m05|_m2]; the new layers' settings that pass the same rule are added after
+  their tune runs. About 2.4 H200 hours each.
+
 ## Waits for others
 - caa-next: the pairs run on the test part of split v3 (to be copied to bipo/data/inputs/pairs_test_v3.jsonl).
 - code-review: 62c98b0..7703795 (the review fixes), b421231 and e67db00 (job specs and tune files for verbatim L32, L40, L36, L44, L48).
-- gpu-jobs: the two test runs after both of the above and its own confirmation with the user.
+- gpu-jobs: the eight train-then-tune chains of 2026-11-14 now; the 11 test runs after both of the above.
 - The Hugging Face copy of bipo/data/inputs: when the laptop reaches Hugging Face again (user: later).

@@ -61,7 +61,8 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 |---|---|---|
 | Where | the tune step with `part: test`, runs under data/runs/tune/ with a `test-` tag | as CAA, whose steer stage runs its tune and its test part (steer/2026-10-22_qwen3-32b_test_full2_knr_L24) |
 | Rule | one epoch and one strength per experiment, every test paper, no `--limit`, the same vector (train run, epoch) at the same strength answered once on a split's test part (a refusal in code: pipeline.check_test_part, keyed on the split's sha256 as CAA's) | docs/experiment_design.md step 7 (user 2026-10-22) |
-| Settings | layer 24, epoch 20, strength 1, the verbatim and the rewritten vector (two test runs); 20 random directions (seeds 1-20, CAA's test) and the baseline in the same job; 84,238 answers each. Chosen on tune: on the 566 known tune papers only the strength-1 row has an M interval above 0 and above all 4 random directions (rewritten +3.9 per 100 papers, +1.1 to +6.7; verbatim +6.4, +2.5 to +10.4); the three epochs of that row do not differ (intervals overlap), epoch 20 is the paper's own choice | proposed by the assistant with the full tune grid; user 2026-11-13 ("可以") |
+| Settings | first (2026-11-13): layer 24, epoch 20, strength 1, the verbatim and the rewritten vector (two test runs); 20 random directions (seeds 1-20, CAA's test) and the baseline in the same job; 84,238 answers each. Chosen on tune: on the 566 known tune papers only the strength-1 row has an M interval above 0 and above all 4 random directions (rewritten +3.9 per 100 papers, +1.1 to +6.7; verbatim +6.4, +2.5 to +10.4); the three epochs of that row do not differ (intervals overlap), epoch 20 is the paper's own choice | proposed by the assistant with the full tune grid; user 2026-11-13 ("可以") |
+| More settings (2026-11-14) | every tune setting that is good by one rule, each its own test run of 84,238 answers: epoch 20 (the paper's choice, so no epoch is picked on tune), any of the three strengths, on the 566 known tune papers an M interval above 0 and no random direction of its strength reaching it. 11 of the 36 epoch-20 settings of the 12 tune runs pass (M per 100 known tune papers): verbatim L24 x1 +6.36, L40 x1 +4.42, L36 x1 +4.24, L48 x0.5 +4.06, L32 x0.5 +3.89, L32 x1 +3.71; rewritten L16 x2 +4.42, L24 x1 +3.89, L40 x0.5 +3.71, L32 x2 +3.36, L52 x1 +3.36 (tune_test_<version>_L<layer>[_m05|_m2].yaml). The verbatim layers added on 2026-11-14 are held to the same rule after their tune runs. Tune ranks them: verbatim L24 x1 is the tune-best and stays the headline; the test reports all, with their count | the rule and the list are the assistant's; user 2026-11-14 ("test 把 tune 结果比较好的都跑吧") |
 | Papers | bipo/data/inputs/pairs_test_v3.jsonl, a copy of CAA-2's pairs run on the test part (asked of caa-next on 2026-11-13; not there yet); checked against the split's table (bipo/data/inputs/split_v3.csv, a copy of data/splits/v3/split.csv): every row of the test part, and every test paper of the split in the file | user 2026-11-13; code-review 2026-11-13 (CAA takes the test part from the split itself) |
 
 ## Open
@@ -69,6 +70,13 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-14: the verbatim version at eight more layers (user: "24 层周围再试试", "再浅层和深层都试试"): 20, 22, 26, 28
+  around 24 (the layer with the most extra true names on tune, +6.36 per 100 known papers), 8 and 16 below and 56 and
+  60 above the trained range 24-52; the layers and the choice of the verbatim version only are the assistant's (the
+  rewritten version's full-name gain is +0.7 to +0.9 per 100 at every trained layer). Job specs train_verbatim_L<N>.job
+  and tune_verbatim_L<N>.job, tune files naming train/2026-11-14_qwen3-32b_verbatim-L<N> (submitted with --run-date 2026-11-14).
+- 2026-11-14: the test settings widened (user: "test 把 tune 结果比较好的都跑吧"): the 11 epoch-20 tune settings whose
+  known-M interval is above 0 and that no random direction reaches (the test part's table); nine new test files and job specs.
 - 2026-11-13: job specs and tune files for the verbatim version at layers 36, 44 and 48 (user: "要"). On the 560 held-out
   known tune pairs every training number orders the layers 16 < 24 < 32 < 40 and layer 52 falls back, in both versions
   (rewritten at epoch 20: eval loss 0.518, 0.499, 0.478, 0.408, 0.556; change of log p(y+) under +v 3.47, 3.50, 4.08,

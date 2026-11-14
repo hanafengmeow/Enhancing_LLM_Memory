@@ -1,0 +1,13 @@
+# BiPO training, version verbatim at layer 60 (user, 2026-11-14: "24 层周围再试试", "再浅层和深层都试试": layers 20, 22, 26, 28 around 24, where the
+# verbatim vector names the most extra true authors on tune; 8 and 16 below, 56 and 60 above the trained range 24-52;
+# the layers are the assistant's pick, the verbatim version only):
+# bipo/config/experiments/train_verbatim.yaml -> bipo/data/runs/train/<date>_qwen3-32b_verbatim-L60/. As train_verbatim_L40.job
+# (a finished training took about 2.5-2.8 hours on an H200). Submit with --run-date 2026-11-14: tune_verbatim_L60.yaml
+# names train/2026-11-14_qwen3-32b_verbatim-L60.
+#   scripts/cluster/submit.sh --hq --priority N --run-date 2026-11-14 --job bipo/jobs/train_verbatim_L60.job --dry-run
+JOB_SCRIPT=bipo/scripts/train/run.py
+JOB_ARGS=(--exp train_verbatim.yaml --layer 60)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=3
+JOB_NAME=bipo-train-verbatim-L60

@@ -1,0 +1,11 @@
+# BiPO, the tune answers of the layer-56 verbatim vector (bipo/config/experiments/tune_verbatim_L56.yaml; after
+# train_verbatim_L56.job is complete): 22 settings x 1,833 tune papers = 40,326 answers (19 and 34,827 when the best
+# epoch is 10 or 20) in ONE task, resumable by batch, as tune_verbatim_L36.job; about 1 H200 hour (the layer-36 and
+# layer-44 tune runs took 58 minutes each). Afterwards the CPU summary: bipo/scripts/tune/summarize.py --run tune/<the run>.
+#   scripts/cluster/submit.sh --hq --priority N --job bipo/jobs/tune_verbatim_L56.job --dry-run
+JOB_SCRIPT=bipo/scripts/tune/run.py
+JOB_ARGS=(--exp tune_verbatim_L56.yaml)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=2
+JOB_NAME=bipo-tune-verbatim-L56

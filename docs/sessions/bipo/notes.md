@@ -41,6 +41,9 @@ leads, the session proposes and runs what the user approves. Each line: the inst
   then the new layers (2026-11-13).
 - Verbatim layers 32 and 40 (2026-11-13: the user's top priority), then 36, 44 and 48 (2026-11-13: "要"; submitted without a
   second confirmation in gpu-jobs' session: "不用确定 直接叫").
+- More verbatim layers around 24, shallower and deeper, and the test part for every good tune setting (2026-11-14: "test 把
+  tune 结果比较好的都跑吧 还有就是 24 层周围再试试？ 然后再浅层和深层都试试？？"); which layers and which rule of "good" are
+  the assistant's (designdoc.md).
 - Training curves are read in W&B itself, and every metric together, not the loss alone (2026-11-13: "你去 wb 看了数据了吗",
   "所有指标综合来看呢").
 - Never raise the difference between GPU cards (2026-11-12: "我说了不用管卡的区别").

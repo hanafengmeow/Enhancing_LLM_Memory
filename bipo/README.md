@@ -17,7 +17,7 @@ only, never `src/elm` (structure.md section 6).
 | `src/bipo/tune/` | the tune step: answers with the vector pushed in, the baseline and random directions, the summary |
 | `scripts/train/run.py`, `scripts/tune/run.py`, `scripts/tune/summarize.py` | the commands |
 | `jobs/` | the job specs the cluster launcher reads |
-| `config/experiments/` | `train_rewritten.yaml`, `train_verbatim.yaml` (one per version of the pairs, the known build papers), `train_rewritten_all.yaml` (every build paper: prepared, not decided), `tune_<version>_L<layer>.yaml` (one per trained vector: rewritten at layers 16, 24, 32, 40 and 52, verbatim at 24, 32, 36, 40, 44, 48 and 52), `tune_test_<version>_L24.yaml` (the tune step on the test part: one setting, once) |
+| `config/experiments/` | `train_rewritten.yaml`, `train_verbatim.yaml` (one per version of the pairs, the known build papers), `train_rewritten_all.yaml` (every build paper: prepared, not decided), `tune_<version>_L<layer>.yaml` (one per trained vector: rewritten at layers 16, 24, 32, 40 and 52, verbatim at 8, 16, 20, 22, 24, 26, 28, 32, 36, 40, 44, 48, 52, 56 and 60), `tune_test_<version>_L<layer>[_m05|_m2].yaml` (the tune step on the test part: one setting, once; `_m05` = strength 0.5, `_m2` = strength 2) |
 | `tests/train/` | the tests (tiny random model, no GPU), mirroring `src/` |
 | `data/inputs/` | the copied inputs and `manifest.csv` (source, sha256): CAA-2's pairs files, split v3's table and CAA's mean vectors |
 | `data/runs/train/`, `data/runs/tune/` | the results, one folder per run (written by code only) |
