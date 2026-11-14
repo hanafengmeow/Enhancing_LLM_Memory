@@ -7,7 +7,7 @@ Steering vectors, random directions, dose, rescued and lost papers. Format and r
 - Data: bipo/data/runs/tune/2026-11-13_qwen3-32b_{rewritten-L16, -L24, -L32, -L40, -L52, verbatim-L24, -L32, -L36, -L40, -L44, -L48, -L52}-summary/summary.csv (the cluster clone and the Hugging Face backup; settings bipo-ep20-m0.5, -m1, -m2 and random-s1..4; groups known, recalled, notsure); bipo/data/runs/train/2026-11-13_qwen3-32b_<version>-L<layer>/epochs.csv (rewritten layer 24: rewritten-wb-L24); Qwen3-32B; split v3 tune; open question, greedy, batch 128.
 - Reproduce: the summary.csv rows of those settings and groups; M totals = m_base x n and m x n.
 - Checked: read by bipo (2026-11-13) from the 12 summary runs written by bipo/scripts/tune/summarize.py on the cluster; the four runs of the entry bipo-tune-known-m-hr2 are equal to it cell for cell (the verbatim-L52 summary included).
-- Not measured: the test part; more than 4 random directions per strength; the rewritten version at layers 36, 44, 48; a label-shuffled BiPO vector; 81 BiPO settings (12 runs, 2 or 3 epochs, 3 strengths) were run on these papers.
+- Not measured: the test part; more than 4 random directions per strength; the rewritten version at layers 36, 44, 48; a label-shuffled BiPO vector. 93 BiPO settings (12 runs, 2 or 3 epochs each, 3 strengths) were run on these papers.
 - Tags: BiPO, tune, known, recalled, layers 16-52, strict M, strength, HR2
 - See also: interventions.md 2026-11-13 bipo-tune-known-m-hr2; interventions.md 2026-10-26 late-layer-push-breaks
 
