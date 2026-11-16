@@ -123,10 +123,19 @@ each mean difference (descriptive only). Layers, shares, papers and controls are
 | pairs/2026-11-13_qwen3-32b_build-v3d | the build part with every correction (16 sides): the file later steps and BiPO read. pairs.jsonl sha256 9f876a87bb6d76a8e155c8bd13b89be88f33fe32ea00c4e26945fee0f0e16a05 |
 | pairs/2026-11-13_qwen3-32b_tune-v3 | the first build of the tune part (14 corrections); superseded. pairs.jsonl sha256 e51eea4bb86a4ccb9c88178fe9defb0879d93f6f1b75b863a3244fb47dd785c1 |
 | pairs/2026-11-13_qwen3-32b_tune-v3b | the tune part, every tune paper of split v3 (1,833: known 566, notsure 99, recalled 54, unknown 1,114; 17 corrections): read by BiPO's checks and tune step and by CAA-2's later steps on tune. pairs.jsonl sha256 1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9 (also in its run.json) |
-| pairs/2026-11-16_qwen3-32b_test-v3 | the test part, every test paper of split v3 (3,829: known 2,274, notsure 398, recalled 51, unknown 1,106; 24 corrections): read by BiPO's test runs and by CAA-2's later steps on test; nothing is chosen or trained on it. The 24 corrections follow rows the user approved for build and tune; the user has not seen them yet. pairs.jsonl sha256 f410a7f49d01a557b869abe805377cdbdc82d30596a66f61db015c6339d01dc2 (also in its run.json) |
+| pairs/2026-11-16_qwen3-32b_test-v3 | the first build of the test part (24 corrections); superseded. pairs.jsonl sha256 f410a7f49d01a557b869abe805377cdbdc82d30596a66f61db015c6339d01dc2 |
+| pairs/2026-11-16_qwen3-32b_test-v3b | the test part, every test paper of split v3 (3,829: known 2,274, notsure 398, recalled 51, unknown 1,106; the 26 corrections the user approved on 2026-11-16): the file BiPO's test runs and CAA-2's later steps on test read; nothing is chosen or trained on it. pairs.jsonl sha256 c1301f63bcc0ca472aed58d2de5f7ea2e3c9814fd06291d6a5c3c9d8b13fbd31 (also in its run.json) |
 
 ## Changes
 
+- 2026-11-16: the user approved 26 rows for the test part (in the coordinator's session: "同意"; the 24 rows of the
+  first check and the coordinator's 2), and the test part was rebuilt as pairs/2026-11-16_qwen3-32b_test-v3b: 26
+  corrections applied, each side as the table says; exactly 2 rows differ from test-v3 (4a41a6c4, e2736f6a: the
+  rewritten true list, its source and token count). The 6 rows of the second check (f2776f95, de0c7b06, 77dde044,
+  68393d44, 0d828b65, 8224427e) were taken out of the table again (52afbf8): the user has not seen them; they are
+  listed in the sessions' shared note. BiPO's test step reads the question, the dataset's author list, the part, the
+  group and the block of a row, not the rewritten forms (its session, 2026-11-16), so these corrections change none of
+  its test answers or scores.
 - 2026-11-16: 8 more rows in the table for the test part (32 in all), not applied to any run yet: the coordinator's
   independent check of test-v3 found 2 true lists with affiliations kept as authors that the first name check missed
   (4a41a6c4, e2736f6a; its list of organisation words was too short), and a second check of every true list (one-word
