@@ -54,11 +54,11 @@
   their tune runs. About 2.4 H200 hours each.
 
 ## Waits for others
-- The test runs do not start on the current pairs_test_v3.jsonl (coordinator, 2026-11-16): caa-next's test-v3 holds 24
-  corrections of rewritten names the user has not seen and 2 rows whose true list holds affiliations (4a41a6c4, e2736f6a);
-  after the user's yes caa-next rebuilds test-v3b, and the file and its manifest row are copied again. The tune step
-  reads x_text, authors, part, group and the block of a row, never the rewritten forms: only a changed `authors` list
-  would change a test score.
+- The test runs read pairs_test_v3.jsonl as copied from caa-next's test-v3 (coordinator, 2026-11-16: its hold of the same
+  day lifted). caa-next may rebuild test-v3b after the user sees 26 rows (24 corrections of rewritten names, 2 rows whose
+  rewritten true list drops affiliation items); the tune step reads x_text, authors, part, group and the block of a row,
+  never y_plus, y_minus or a rewritten form, and no corrections row touches `authors`, so v3 and v3b give the same test
+  answers and scores.
 - code-review: 62c98b0..7703795 (the review fixes), b421231 and e67db00 (job specs and tune files for verbatim L32, L40, L36, L44, L48).
 - gpu-jobs: the eight train-then-tune chains of 2026-11-14 now; the 11 test runs after both of the above.
 - The Hugging Face copy of bipo/data/inputs: when the laptop reaches Hugging Face again (user: later).
