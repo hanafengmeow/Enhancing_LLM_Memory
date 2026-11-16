@@ -46,18 +46,17 @@
   session's scratchpad script from the runs' files; gen-select owns sections 1-8 and merges the BiPO part on its
   publishes; this session answers the comments on sections 9-13. Section 11 ends with a table of all 12 tune runs (published 2026-11-13, version 33); its charts and section 12 show the first four.
 
-## Asked by the user on 2026-11-14 (prepared, not yet submitted)
-- Eight more verbatim layers: 20, 22, 26, 28 (around 24), 8 and 16 (shallower), 56 and 60 (deeper); the layers are the
-  assistant's pick. bipo/jobs/train_verbatim_L<N>.job then tune_verbatim_L<N>.job, `--run-date 2026-11-14` for the
-  trainings; about 2.7 + 1 H200 hours a layer. Order asked of gpu-jobs: 22, 26, 20, 28, 16, 56, 8, 60.
-- The test part for every good tune setting (rule and list: bipo/docs/designdoc.md, the test part): 11 settings, nine
-  new files tune_test_<version>_L<layer>[_m05|_m2]; the new layers' settings that pass the same rule are added after
-  their tune runs. About 2.4 H200 hours each.
+## Queued on 2026-11-16 (gpu-jobs, HyperQueue, code 8eaa79d; the user's yes in gpu-jobs' session: "交，test 优先")
+- The 11 test runs (rule and list: bipo/docs/designdoc.md, the test part), tasks 69-79, above the trainings: verbatim L24,
+  rewritten L24, verbatim L32, L32 x0.5, L36, L40, L48 x0.5, rewritten L16 x2, L32 x2, L40 x0.5, L52; a summary after each.
+  Input: pairs_test_v3.jsonl = caa2's test-v3c.
+- Eight more verbatim layers (the user, 2026-11-14; the layers are the assistant's pick), trainings with --run-date
+  2026-11-14, tasks 61-68 in the order 22, 26, 20, 28, 16, 56, 8, 60; each tune after its training, then its summary.
+- To do when they end: read the summaries (and W&B for the trainings), an observations entry, the cross-layer table and the
+  test comparison with CAA on the meeting page; the new layers' epoch-20 settings that pass the test rule go to test too.
 
 ## Waits for others
 - code-review cleared 62c98b0..7703795, b421231^..e67db00 and eaf4dea..8eaa79d (2026-11-16, no P0-P2; its P3s done in the
   next commit: the tune numbers of the 36 epoch-20 settings in observations, --pool ta in the job specs' comments, a test of
   a rebuilt papers file and of the split key).
-- gpu-jobs: the 11 test runs (asked directly on 2026-11-16, as the coordinator said); the eight train-then-tune chains of
-  2026-11-14 (asked through the coordinator; whether they ran with --run-date 2026-11-14 is asked).
 - The Hugging Face copy of bipo/data/inputs: when the laptop reaches Hugging Face again (user: later).
