@@ -124,10 +124,18 @@ each mean difference (descriptive only). Layers, shares, papers and controls are
 | pairs/2026-11-13_qwen3-32b_tune-v3 | the first build of the tune part (14 corrections); superseded. pairs.jsonl sha256 e51eea4bb86a4ccb9c88178fe9defb0879d93f6f1b75b863a3244fb47dd785c1 |
 | pairs/2026-11-13_qwen3-32b_tune-v3b | the tune part, every tune paper of split v3 (1,833: known 566, notsure 99, recalled 54, unknown 1,114; 17 corrections): read by BiPO's checks and tune step and by CAA-2's later steps on tune. pairs.jsonl sha256 1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9 (also in its run.json) |
 | pairs/2026-11-16_qwen3-32b_test-v3 | the first build of the test part (24 corrections); superseded. pairs.jsonl sha256 f410a7f49d01a557b869abe805377cdbdc82d30596a66f61db015c6339d01dc2 |
-| pairs/2026-11-16_qwen3-32b_test-v3b | the test part, every test paper of split v3 (3,829: known 2,274, notsure 398, recalled 51, unknown 1,106; the 26 corrections the user approved on 2026-11-16): the file BiPO's test runs and CAA-2's later steps on test read; nothing is chosen or trained on it. pairs.jsonl sha256 c1301f63bcc0ca472aed58d2de5f7ea2e3c9814fd06291d6a5c3c9d8b13fbd31 (also in its run.json) |
+| pairs/2026-11-16_qwen3-32b_test-v3b | the second build of the test part (26 corrections); superseded. pairs.jsonl sha256 c1301f63bcc0ca472aed58d2de5f7ea2e3c9814fd06291d6a5c3c9d8b13fbd31 |
+| pairs/2026-11-16_qwen3-32b_test-v3c | the test part, every test paper of split v3 (3,829: known 2,274, notsure 398, recalled 51, unknown 1,106; the 32 corrections the user approved on 2026-11-16): the file BiPO's test runs and CAA-2's later steps on test read; nothing is chosen or trained on it. pairs.jsonl sha256 8eba5ca151517aee98f3a20fe1de1f63ba20712559f8c453446f719ef7405cfb (also in its run.json) |
 
 ## Changes
 
+- 2026-11-16: the user approved all 32 test-part rows (in the coordinator's session: "同意"; the given form stays as
+  the dataset has it), the 6 rows went back into the table (0a8a582) and the test part was rebuilt as
+  pairs/2026-11-16_qwen3-32b_test-v3c: 32 corrections applied, each side as the table says; exactly those 6 rows differ
+  from test-v3b (the rewritten true list, its source and token count); test-v3b is superseded. Found on the way: the
+  table's first 9 lines ended in CRLF and since 52afbf8 every line ends in LF (a script of this session read and wrote
+  the file as text); the parsed table is identical, only the file's sha256 differs from what a build before that
+  would record.
 - 2026-11-16: the user approved 26 rows for the test part (in the coordinator's session: "同意"; the 24 rows of the
   first check and the coordinator's 2), and the test part was rebuilt as pairs/2026-11-16_qwen3-32b_test-v3b: 26
   corrections applied, each side as the table says; exactly 2 rows differ from test-v3 (4a41a6c4, e2736f6a: the
