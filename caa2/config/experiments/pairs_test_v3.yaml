@@ -1,0 +1,19 @@
+# CAA-2 Step 1, the pairs of the test part (caa2/docs/designdoc.md): every test paper of split v3 (3,829, all four
+# groups), built by the same code and the same corrections table as the build and tune parts' pairs
+# (pairs_build_v3.yaml, pairs_tune_v3.yaml). Read by BiPO's test runs (the user, 2026-11-14 in the BiPO session:
+# "test 把 tune 结果比较好的都跑吧") and by CAA-2's later steps on test. Nothing is chosen or trained on these rows.
+# CPU only, on the laptop:
+#   python caa2/scripts/pairs/build.py --exp pairs_test_v3.yaml
+description: >
+  The pairs on every test paper of split v3 (all four groups; the group, the greedy M and the parse class are in the
+  rows, so subsets are cut later): x = Step 1's open question, y+ = the true author list, y- = the model's own greedy
+  answer of Step 1, each side as given and as 'initial. surname'.
+step: pairs
+model: qwen3-32b                     # its tokenizer renders the chat template and counts tokens; no weights loaded
+tag: test-v3                         # -> data/runs/pairs/<date>_qwen3-32b_test-v3/
+papers: papers_9108.csv              # data/inputs/ copies (manifest.csv)
+open_results: step1_open_results.jsonl
+split: split_v3.csv
+corrections: rewrite_corrections.csv   # caa2/config/: hand corrections of rewritten values, applied by the build
+parts: [test]
+groups: null                         # null: every group of the part (known, notsure, recalled, unknown)

@@ -19,7 +19,7 @@ itself only, never `src/elm` (structure.md section 6). BiPO (`bipo/`, later) cop
 | `docs/designdoc.md` | the design, step by step, and its change log |
 | `src/caa2/pairs/` | Step 1: the pairs file (x, y+, y- per paper, both writings, Step 1's scores); CPU only |
 | `scripts/pairs/build.py` | the command of Step 1 |
-| `config/experiments/` | one file per run setting: `pairs_build_v3.yaml` (the build part), `pairs_tune_v3.yaml` (the tune part) |
+| `config/experiments/` | one file per run setting: `pairs_build_v3.yaml` (the build part), `pairs_tune_v3.yaml` (the tune part), `pairs_test_v3.yaml` (the test part) |
 | `config/rewrite_corrections.csv` | the hand corrections of rewritten names the build applies (paper_id, side, produced, corrected, reason) |
 | `tests/` | the tests (the Qwen3 tokenizer, no model), mirroring `src/` |
 | `data/inputs/` | the copied input files and `manifest.csv` (source, sha256): the papers, Step 1's open answers, split v3 |
