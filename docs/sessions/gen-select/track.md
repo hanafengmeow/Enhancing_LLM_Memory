@@ -158,6 +158,14 @@
   tasks are on Hugging Face and in the cluster clone, not yet on GitHub (one sync, the user's yes). Observations entry
   selection.md 2026-11-14 choose-lists-names-all-papers (both tables, 24 runs; scratch script obs_all.py). The meeting
   page: status grid at 24 (version 34).
+- 2026-11-16, Update 2 deck (team Google Slides 1isYYXw_hyN8X5nz_BIWzC2Iwgp1_aDkne06kfffHTR8, pages 01-08 before BiPO's):
+  01 idea (ask once 9% of papers name a true author, 100 samples 44-46%); 02 sampling (best-of-k recall = 1 - HR2 by
+  citation bin, one figure per temperature + the four temperatures at 100, table by cold/mid/hot); 03 first try (every
+  answer as options); 04 short menu + 24 runs; 05 menu quality; 06 lists (table + recall by bin); 07 names (table +
+  recall change for all 24 runs); 08 against CAA on the test papers. Style: the 10/26 template (tpl_helpers.py), pages
+  03-08 built with python-pptx, uploaded to Drive and brought in with Slides' File > Import slides; figures drawn by
+  scratch scripts (fig_recall_bins.py, fig_lists_bins.py; copies in the side-session notes folder). Temporary Drive
+  files left for the user to delete: "gen-select page 2 figures", "gen-select pages 3-8", "gen-select pages 3-8 v2".
 
 ## Next
 - Step 2's experiment file once Step 1's run is complete (it names the run). Then Step 3 (the multiple choice, GPU)
