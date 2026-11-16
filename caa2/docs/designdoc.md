@@ -127,6 +127,12 @@ each mean difference (descriptive only). Layers, shares, papers and controls are
 
 ## Changes
 
+- 2026-11-16: 8 more rows in the table for the test part (32 in all), not applied to any run yet: the coordinator's
+  independent check of test-v3 found 2 true lists with affiliations kept as authors that the first name check missed
+  (4a41a6c4, e2736f6a; its list of organisation words was too short), and a second check of every true list (one-word
+  entries, entries of three or more initials, a wider word list) found 6 more (affiliations 3, title words 1, one name
+  as two entries 1, each author twice in two scripts 1). test-v3 is rebuilt once, as test-v3b, after the user's yes to
+  the 32 rows. The given form is not corrected in any part (the dataset's list as Step 1 scored it).
 - 2026-11-16: the pairs of the test part built for BiPO's test runs (the user in the BiPO session, 2026-11-14: "test 把
   tune 结果比较好的都跑吧"; pairs_test_v3.yaml, the same code and table): pairs/2026-11-16_qwen3-32b_test-v3, 3,829 rows =
   split v3's test part exactly, no paper shared with build-v3d or tune-v3b. The first build was refused for 12 sides
