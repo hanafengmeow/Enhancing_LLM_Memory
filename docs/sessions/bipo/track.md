@@ -19,7 +19,8 @@
   tune_<version>_L<layer>.yaml per trained vector, tests; cleared by code-review (through b743dbc..3f3313f).
 - bipo/data/inputs/ (in git; user: "先进 git 之后 hf"): pairs_build_v3.jsonl = CAA-2's final build pairs
   (pairs/2026-11-13_qwen3-32b_build-v3d, 3,446 rows), pairs_tune_v3.jsonl = its tune pairs
-  (pairs/2026-11-13_qwen3-32b_tune-v3b, 1,833 rows: v3 with 3 rewritten names corrected), caa_vectors_mean_full2_knr.pt,
+  (pairs/2026-11-13_qwen3-32b_tune-v3b, 1,833 rows: v3 with 3 rewritten names corrected), pairs_test_v3.jsonl = its test
+  pairs (pairs/2026-11-16_qwen3-32b_test-v3, 3,829 rows, copied 2026-11-16: sha256 as its README, every test paper of the split), caa_vectors_mean_full2_knr.pt,
   manifest.csv. The Hugging Face copy waits for Hugging Face to answer from the laptop (blocked by the network there).
 - bipo/jobs/: one train spec per version and layer, one tune spec per trained vector (a single hq task, no shards).
 
@@ -53,7 +54,6 @@
   their tune runs. About 2.4 H200 hours each.
 
 ## Waits for others
-- caa-next: the pairs run on the test part of split v3 (to be copied to bipo/data/inputs/pairs_test_v3.jsonl).
 - code-review: 62c98b0..7703795 (the review fixes), b421231 and e67db00 (job specs and tune files for verbatim L32, L40, L36, L44, L48).
 - gpu-jobs: the eight train-then-tune chains of 2026-11-14 now; the 11 test runs after both of the above.
 - The Hugging Face copy of bipo/data/inputs: when the laptop reaches Hugging Face again (user: later).
