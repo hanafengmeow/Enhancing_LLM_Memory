@@ -27,3 +27,7 @@ caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3b/README.md,file,6550,0bee7d1c5
 caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3b/pairs.jsonl,file,6857539,c1301f63bcc0ca472aed58d2de5f7ea2e3c9814fd06291d6a5c3c9d8b13fbd31,caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3b/pairs.jsonl,2026-11-16
 caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3b/run.json,file,2733,3305c3c4599b191c2fa383373a1d791248c6512f2cb840830bea002e54310bfb,caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3b/run.json,2026-11-16
 caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3b/summary.csv,file,2214,87b4bd71610a9a3ec362c9c2c6b63723ae5f00de9e147064ee7162d354fe5196,caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3b/summary.csv,2026-11-16
+caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3c/README.md,file,6550,3fa8e739457fa9706847c67887e353df68b48372b3199ddbb2c63818f3c3775a,caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3c/README.md,2026-11-16
+caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3c/pairs.jsonl,file,6857342,8eba5ca151517aee98f3a20fe1de1f63ba20712559f8c453446f719ef7405cfb,caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3c/pairs.jsonl,2026-11-16
+caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3c/run.json,file,2733,51ab68b8063cc22d4a71c7d384fe6d1eda66fbb6dc5dc0ef9dd13978cd8dc33c,caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3c/run.json,2026-11-16
+caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3c/summary.csv,file,2214,e2d7770d6efec1a662f75dfdd9f719c42583540fac9ef418bc203de8617fbb7a,caa2/data/runs/pairs/2026-11-16_qwen3-32b_test-v3c/summary.csv,2026-11-16
