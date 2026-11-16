@@ -46,6 +46,10 @@ leads, the session proposes and runs what the user approves. Each line: the inst
   the assistant's (designdoc.md).
 - Training curves are read in W&B itself, and every metric together, not the loss alone (2026-11-13: "你去 wb 看了数据了吗",
   "所有指标综合来看呢").
+- BiPO results are reported as recall = 1 - HR2, as gen-select does, with figures (2026-11-16: "沿用 gen select 的 recall … bipo
+  都用 recall 来汇报"). Slide figures follow gen-select's slide scripts (one panel per file, drawn near the size shown,
+  sharp: the user found shrunk multi-panel figures blurry); read the other session's code or ask it, never guess (2026-11-16:
+  "你们不要互相猜").
 - Never raise the difference between GPU cards (2026-11-12: "我说了不用管卡的区别").
 
 ## Process
