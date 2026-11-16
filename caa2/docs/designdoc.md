@@ -123,9 +123,20 @@ each mean difference (descriptive only). Layers, shares, papers and controls are
 | pairs/2026-11-13_qwen3-32b_build-v3d | the build part with every correction (16 sides): the file later steps and BiPO read. pairs.jsonl sha256 9f876a87bb6d76a8e155c8bd13b89be88f33fe32ea00c4e26945fee0f0e16a05 |
 | pairs/2026-11-13_qwen3-32b_tune-v3 | the first build of the tune part (14 corrections); superseded. pairs.jsonl sha256 e51eea4bb86a4ccb9c88178fe9defb0879d93f6f1b75b863a3244fb47dd785c1 |
 | pairs/2026-11-13_qwen3-32b_tune-v3b | the tune part, every tune paper of split v3 (1,833: known 566, notsure 99, recalled 54, unknown 1,114; 17 corrections): read by BiPO's checks and tune step and by CAA-2's later steps on tune. pairs.jsonl sha256 1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9 (also in its run.json) |
+| pairs/2026-11-16_qwen3-32b_test-v3 | the test part, every test paper of split v3 (3,829: known 2,274, notsure 398, recalled 51, unknown 1,106; 24 corrections): read by BiPO's test runs and by CAA-2's later steps on test; nothing is chosen or trained on it. The 24 corrections follow rows the user approved for build and tune; the user has not seen them yet. pairs.jsonl sha256 f410a7f49d01a557b869abe805377cdbdc82d30596a66f61db015c6339d01dc2 (also in its run.json) |
 
 ## Changes
 
+- 2026-11-16: the pairs of the test part built for BiPO's test runs (the user in the BiPO session, 2026-11-14: "test 把
+  tune 结果比较好的都跑吧"; pairs_test_v3.yaml, the same code and table): pairs/2026-11-16_qwen3-32b_test-v3, 3,829 rows =
+  split v3's test part exactly, no paper shared with build-v3d or tune-v3b. The first build was refused for 12 sides
+  with a lost surname; the name check of the other rewritten names found 12 more; 24 rows went into the table
+  (1c3b718), each after a row the user approved for build or tune (a short surname after a middle initial 6, initials
+  before 'Junior' 3, 'Surname Initials' with spaced initials 2, one name as two entries 2, an asterisk 2, capitals 1,
+  affiliations stored as authors 4, glued initials 1, 'Surname Initials' with particles 2, Chinese characters before
+  the romanised name 1): the user has not seen these rows yet. Left as produced: the model's own glitches in y-, one-word
+  names, names in another script, and one dataset entry without a surname ('M. A. P. and', paper 66befd12). The build and
+  tune files are unchanged (every new row is a test paper's).
 - 2026-11-13: the push unit of CAA-2's steering written down as "Step 3" (the user: "caa-2 不能按自然推力 之前我们设计过
   这个啊"): a fixed share of the layer's hidden-state length, the late layers included; no multiples of the natural
   norm. The design existed since 2026-10-26 (Codex's CAA-A, the coordinator's synthesis of 11-01) but was in no design
