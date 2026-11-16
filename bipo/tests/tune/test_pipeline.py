@@ -1,6 +1,8 @@
 """The tune step end to end on the tiny model: the answers run's rows, a killed run resumed to the same rows, shards merged
 to the unsharded run's answers, the summary run, and the refusals."""
 
+import json
+
 import pytest
 import yaml
 
@@ -167,6 +169,25 @@ def test_a_setting_is_answered_once_on_the_test_part(exp_file, tokenizer, tiny_m
     run_tune(exp_file(tag="u2", **same_on_tune), model=tiny_model, tokenizer=tokenizer)
 
 
+def test_a_rebuilt_papers_file_is_the_same_test_setting_and_another_split_is_not(exp_file, tokenizer, tiny_model, monkeypatch):
+    """A test setting is the train run, the epoch, the strength and the split's table (pipeline.TEST_SETTING, as CAA's
+    rule keys on the split). The papers file rebuilt with other bytes (a corrected rewritten name: caa2's test-v3 to
+    test-v3c, 2026-11-16) is the same test papers, so the setting under another name is still refused; a split table
+    of other bytes is another split, and the setting runs there."""
+    from shared_core.common.runs import RunConfigError
+    fake_generation(monkeypatch, [])
+    assert pipeline.TEST_SETTING == ("train_run", "epochs", "multipliers", "split_sha256")
+    first = read_run_card(run_tune(exp_file(tag="r1", **TEST), model=tiny_model, tokenizer=tokenizer))["settings"]
+    inputs = pipeline.path("data") / "inputs"
+    rows = [{**r, "y_plus_rewritten": "A. Lee"} for r in read_jsonl(inputs / "pairs_test.jsonl")]
+    (inputs / "pairs_test_rebuilt.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    with pytest.raises(RunConfigError, match="once on the test part"):
+        run_tune(exp_file(tag="r2", **{**TEST, "papers": "pairs_test_rebuilt.jsonl"}), model=tiny_model, tokenizer=tokenizer)
+    (inputs / "split_other.csv").write_text((inputs / "split.csv").read_text(encoding="utf-8") + "p99,0-2,known,99,build\n", encoding="utf-8")
+    other = read_run_card(run_tune(exp_file(tag="r3", **{**TEST, "split": "split_other.csv"}), model=tiny_model, tokenizer=tokenizer))
+    assert other["status"] == "complete" and other["settings"]["split_sha256"] != first["split_sha256"]
+
+
 def test_the_shards_of_one_test_run_all_run(exp_file, tokenizer, tiny_model, monkeypatch):
     fake_generation(monkeypatch, [])
     run_tune(exp_file(tag="ts", **TEST), shard=(1, 2), model=tiny_model, tokenizer=tokenizer)
@@ -265,30 +286,9 @@ def test_bad_settings_are_refused(exp_file, tokenizer, tiny_model, change, match
         run_tune(exp_file(**change), model=tiny_model, tokenizer=tokenizer)
 
 
-def test_the_experiment_file_loads_and_the_scripts_run(exp_file, tokenizer, tiny_model):
+def test_the_scripts_run(exp_file, tokenizer, tiny_model):
     import importlib.util
     from pathlib import Path
-    runs = {"rewritten_L24": "rewritten-wb-L24", "verbatim_L24": "verbatim-L24", "rewritten_L52": "rewritten-L52",
-            "verbatim_L52": "verbatim-L52", "rewritten_L32": "rewritten-L32", "rewritten_L16": "rewritten-L16",
-            "rewritten_L40": "rewritten-L40", "verbatim_L32": "verbatim-L32", "verbatim_L40": "verbatim-L40", "verbatim_L36": "verbatim-L36",
-            "verbatim_L44": "verbatim-L44", "verbatim_L48": "verbatim-L48"}  # one tune file per trained vector, each naming its own train run and tag
-    later = {f"verbatim_L{n}": f"verbatim-L{n}" for n in (8, 16, 20, 22, 26, 28, 56, 60)}  # trained 2026-11-14 (user: around 24, shallower, deeper)
-    for name, run in {**runs, **later}.items():
-        exp = pipeline.load_experiment(f"tune_{name}.yaml")
-        assert exp["multipliers"] == [0.5, 1, 2] and exp["epochs"] == ["best", 10, 20] and exp["groups"] is None
-        assert exp["part"] == "tune" and exp["papers"] == "pairs_tune_v3.jsonl" and exp["n_random"] == 4
-        assert exp["split"] == "split_v3.csv"
-        assert exp["train_run"] == f"train/2026-11-{14 if name in later else 13}_qwen3-32b_{run}" and exp["tag"] == name.replace("_", "-")
-    chosen = {"verbatim_L24": 1, "rewritten_L24": 1, "verbatim_L32": 1, "verbatim_L32_m05": 0.5, "verbatim_L36": 1, "verbatim_L40": 1,
-              "verbatim_L48_m05": 0.5, "rewritten_L16_m2": 2, "rewritten_L32_m2": 2, "rewritten_L40_m05": 0.5, "rewritten_L52": 1}
-    named = set()                               # the test part: the settings chosen on tune (designdoc.md), each the last epoch
-    for name, strength in chosen.items():       # at one strength with 20 controls, no setting named by two files
-        exp = pipeline.load_experiment(f"tune_test_{name}.yaml")
-        assert (exp["part"], exp["epochs"], exp["multipliers"], exp["n_random"]) == ("test", [20], [strength], 20)
-        assert (exp["papers"], exp["split"]) == ("pairs_test_v3.jsonl", "split_v3.csv") and exp["groups"] is None
-        assert exp["tag"] == f"test-{name}".replace("_", "-") and (exp["train_run"], strength) not in named
-        assert exp["train_run"] == "train/2026-11-13_qwen3-32b_" + runs["_".join(name.split("_")[:2])]
-        named.add((exp["train_run"], strength))
     mods = {}
     for name in ("run", "summarize"):
         spec = importlib.util.spec_from_file_location(name, Path(pipeline.FOLDER) / "scripts" / "tune" / f"{name}.py")

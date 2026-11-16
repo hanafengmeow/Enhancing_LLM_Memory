@@ -55,6 +55,9 @@
   their tune runs. About 2.4 H200 hours each.
 
 ## Waits for others
-- code-review: 62c98b0..7703795 (the review fixes), b421231 and e67db00 (job specs and tune files for verbatim L32, L40, L36, L44, L48).
-- gpu-jobs: the eight train-then-tune chains of 2026-11-14 now; the 11 test runs after both of the above.
+- code-review cleared 62c98b0..7703795, b421231^..e67db00 and eaf4dea..8eaa79d (2026-11-16, no P0-P2; its P3s done in the
+  next commit: the tune numbers of the 36 epoch-20 settings in observations, --pool ta in the job specs' comments, a test of
+  a rebuilt papers file and of the split key).
+- gpu-jobs: the 11 test runs (asked directly on 2026-11-16, as the coordinator said); the eight train-then-tune chains of
+  2026-11-14 (asked through the coordinator; whether they ran with --run-date 2026-11-14 is asked).
 - The Hugging Face copy of bipo/data/inputs: when the laptop reaches Hugging Face again (user: later).

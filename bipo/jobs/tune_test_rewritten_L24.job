@@ -4,7 +4,7 @@
 # on the test part: the same command again resumes or does nothing, another name for it is refused. Afterwards the
 # CPU summary: bipo/scripts/tune/summarize.py --run tune/<the run>. Needs bipo/data/inputs/pairs_test_v3.jsonl.
 # Submitted only after the user's yes.
-#   scripts/cluster/submit.sh --hq --priority N --job bipo/jobs/tune_test_rewritten_L24.job --dry-run
+#   scripts/cluster/submit.sh --hq --pool ta --priority N --job bipo/jobs/tune_test_rewritten_L24.job --dry-run
 JOB_SCRIPT=bipo/scripts/tune/run.py
 JOB_ARGS=(--exp tune_test_rewritten_L24.yaml)
 JOB_GPU=h200

@@ -4,7 +4,7 @@
 # bipo/config/experiments/train_verbatim.yaml -> bipo/data/runs/train/<date>_qwen3-32b_verbatim-L20/. As train_verbatim_L40.job
 # (a finished training took about 2.5-2.8 hours on an H200). Submit with --run-date 2026-11-14: tune_verbatim_L20.yaml
 # names train/2026-11-14_qwen3-32b_verbatim-L20.
-#   scripts/cluster/submit.sh --hq --priority N --run-date 2026-11-14 --job bipo/jobs/train_verbatim_L20.job --dry-run
+#   scripts/cluster/submit.sh --hq --pool ta --priority N --run-date 2026-11-14 --job bipo/jobs/train_verbatim_L20.job --dry-run
 JOB_SCRIPT=bipo/scripts/train/run.py
 JOB_ARGS=(--exp train_verbatim.yaml --layer 20)
 JOB_GPU=h200

@@ -182,8 +182,8 @@ def prepare(exp_name, limit, tag):
 
 
 def check_test_part(run_dir: Path, settings: dict) -> None:
-    """Refuses a test-part run whose setting (TEST_SETTING: the train run, the epoch, the strength, the papers file's
-    content) a complete answers run of another name already holds; the run's own folder and its shards may go on."""
+    """Refuses a test-part run whose setting (TEST_SETTING: the train run, the epoch, the strength, the split's
+    table) a complete answers run of another name already holds; the run's own folder and its shards may go on."""
     if settings["part"] != TEST_PART:
         return
     for d in sorted(p for p in run_dir.parent.glob("*") if p.is_dir()):

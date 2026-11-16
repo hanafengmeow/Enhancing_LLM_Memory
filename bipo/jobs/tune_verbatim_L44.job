@@ -6,7 +6,7 @@
 # CPU summary: bipo/scripts/tune/summarize.py --run tune/<the run>. Order of the GPU work (user, 2026-11-13): after the
 # verbatim layer-32 and layer-40 chains.
 # Sharded instead, through sbatch only: submit.sh --shards 2 ... bipo/scripts/tune/run.py --exp tune_verbatim_L44.yaml
-#   scripts/cluster/submit.sh --hq --priority N --job bipo/jobs/tune_verbatim_L44.job --dry-run
+#   scripts/cluster/submit.sh --hq --pool ta --priority N --job bipo/jobs/tune_verbatim_L44.job --dry-run
 JOB_SCRIPT=bipo/scripts/tune/run.py
 JOB_ARGS=(--exp tune_verbatim_L44.yaml)
 JOB_GPU=h200
