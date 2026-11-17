@@ -2,6 +2,44 @@
 
 Steering vectors, random directions, dose, rescued and lost papers. Format and rules: [README.md](README.md).
 
+### 2026-11-17 bipo-test-all-11
+- What was seen: the 11 BiPO settings chosen on tune (epoch 20; on the 566 known tune papers an M interval above 0 and no random direction of the strength reaching it), each once on the 3,829 test papers of split v3 against the baseline of its own job and 20 random directions of the same length. Known (2,274 papers), true authors named baseline -> pushed, M per 100 papers with 95% interval over author blocks, random directions reaching it, recall (1 - HR2) gain in points (best random), names written per paper; tune M per 100 in brackets:
+  verbatim L24 x1: 301 -> 299, -0.09 (-2.09 to +2.07), 12/20, recall +0.49 (+0.40), names -0.55 [tune +6.36];
+  verbatim L36 x1: 297 -> 306, +0.40 (-1.91 to +2.66), 8/20, +0.62 (+0.53), -0.59 [+4.24];
+  verbatim L32 x0.5: 292 -> 308, +0.70 (-1.20 to +2.82), 1/20, +0.58 (+0.23), -0.48 [+3.89];
+  verbatim L32 x1: 306 -> 271, -1.54 (-3.67 to +0.81), 20/20, +0.48 (+0.36), -0.50 [+3.71];
+  verbatim L40 x1: 301 -> 309, +0.35 (-2.50 to +3.40), 3/20, +0.59 (+0.56), +0.32 [+4.42];
+  verbatim L48 x0.5: 300 -> 315, +0.66 (-1.76 to +2.90), 3/20, +0.28 (+0.29), +0.03 [+4.06];
+  rewritten L24 x1: 297 -> 304, +0.31 (-1.28 to +2.04), 8/20, +0.56 (+0.34), -0.59 [+3.89];
+  rewritten L16 x2: 295 -> 300, +0.22 (-1.69 to +2.21), 17/20, +0.61 (+0.47), -0.38 [+4.42];
+  rewritten L32 x2: 301 -> 234, -2.95 (-5.02 to -0.67), 20/20, +0.37 (+0.52), -1.23 [+3.36];
+  rewritten L40 x0.5: 301 -> 296, -0.22 (-1.69 to +1.31), 11/20, +0.43 (+0.20), -0.05 [+3.71];
+  rewritten L52 x1: 293 -> 277, -0.70 (-2.39 to +0.93), 19/20, +0.17 (+0.32), -0.77 [+3.36].
+  No interval lies above 0; two lie below 0 (rewritten L32 x2 on known; verbatim L32 x1 and rewritten L32 x2 on all 3,829: -1.62, -3.10 to -0.08; -3.16, -4.57 to -1.36). Recalled papers (51): 109 -> 77 to 108 true authors under the 11 settings.
+- Data: bipo/data/runs/tune/2026-11-16_qwen3-32b_test-<version>-L<layer>[-m05|-m2]-summary/summary.csv (cluster clone), setting bipo-ep20-m<strength> and random-s1..20-m<strength>, groups known, all, recalled.
+- Reproduce: the summary rows; true authors named = round(n x m_base) and round(n x m); recall gain = -100 x effect_hr2.
+- Checked: read by bipo (2026-11-17) from the 11 summaries; not compared with the answers files.
+- Not measured: verbatim L22 x1 and x2 on test (queued 2026-11-17).
+- Tags: BiPO, test, known, recall, M, random directions
+- See also: 2026-11-16 bipo-test-verbatim-L24; 2026-11-16 bipo-tune-epoch20-all-strengths; 2026-11-17 bipo-tune-verbatim-more-layers
+
+### 2026-11-17 bipo-tune-verbatim-more-layers
+- What was seen: the verbatim BiPO vectors trained on 2026-11-14 at layers 8, 16, 20, 22, 26, 28, 56, 60, epoch 20, on the 566 known tune papers against 4 random directions per strength; M per 100 papers (95% interval), recall gain in points:
+  L8: x0.5 +0.71 (-1.60 to +3.20), x1 +4.95 (+1.59 to +8.32), x2 +3.00 (-0.18 to +6.36); recall +0.59, +1.84, +1.82.
+  L16: x0.5 +2.65 (+0.35 to +5.12), x1 +5.12 (+1.76 to +8.79), x2 +5.65 (+1.77 to +9.93); recall +0.87, +2.53, +2.67.
+  L20: x0.5 +3.00 (+0.18 to +6.00), x1 +4.06 (+0.53 to +7.76), x2 +3.36 (-0.35 to +7.57); recall +1.01, +2.23, +2.14.
+  L22: x0.5 +1.77 (-0.88 to +4.59), x1 +4.42 (+1.06 to +7.77), x2 +6.18 (+2.12 to +10.58); recall +0.85, +2.23, +3.21.
+  L26: x0.5 +1.77 (-0.53 to +4.23), x1 +4.06 (+1.23 to +7.21), x2 +2.47 (-0.71 to +5.83); recall +0.71, +2.31, +2.20.
+  L28: x0.5 +2.65 (+0.18 to +5.13), x1 +3.89 (+0.88 to +7.26), x2 +2.47 (-0.88 to +6.18); recall +1.03, +2.51, +2.17.
+  L56: x0.5 +0.00 (-2.13 to +2.30), x1 +1.77 (-0.71 to +4.41), x2 +2.12 (-0.88 to +5.31); recall +0.45, +1.03, +1.41.
+  L60: x0.5 +1.24 (-1.42 to +3.89), x1 +2.47 (-0.18 to +5.13), x2 +0.88 (-1.94 to +3.89); recall +0.81, +1.17, +1.45.
+  Best random direction per strength, M per 100: 0.71 to 4.59. Eleven of these 24 settings have an interval above 0 and no random direction reaching them: L8 x1, L16 x0.5, x1, x2, L20 x0.5, x1, L22 x1, x2, L26 x1, L28 x0.5, x1.
+- Data: bipo/data/runs/tune/2026-11-16_qwen3-32b_verbatim-L{8,16,22,26,28,56,60}-summary and 2026-11-17_qwen3-32b_verbatim-L20-summary, summary.csv (cluster clone), group known.
+- Reproduce: rows kind bipo, epoch 20; random rows of the same multiplier.
+- Checked: read by bipo (2026-11-17) from the summaries.
+- Tags: BiPO, tune, layers, known, recall, M, random directions
+- See also: 2026-11-16 bipo-tune-epoch20-all-strengths; 2026-11-17 bipo-test-all-11
+
 ### 2026-11-16 bipo-test-verbatim-L24
 - What was seen: the BiPO vector, names as written, layer 24, epoch 20, strength 1, on the 3,829 test papers of split v3 (the tune-chosen headline setting), against the unpushed baseline of the same job and 20 random directions of the same length. Known (2,274): true authors named 301 -> 299, M per 100 papers -0.09 (95% interval over author blocks -2.09 to +2.07, p 0.97), 12 of 20 random directions reach it (random -0.57 to +1.10); strict M per 100 +0.26 (-0.44 to +1.10); recall (1 - HR2) +0.49 points (+0.12 to +0.93), above all 20 random directions (+0.09 to +0.40); names written per paper -0.55 (-0.77 to -0.35; random -0.21 to +0.12), made-up names per paper -0.54 (random -0.22 to +0.11); papers newly naming a true author 82, no longer naming any 112. All 3,829: M per 100 -0.73 (-2.00 to +0.70), recall +0.22 (-0.02 to +0.54). Recalled (51): 109 -> 90 true authors (M per 100 -37.3, -62.0 to -12.5; random -25.5 to -2.0). On tune the same setting gave M per 100 +6.36 and recall +2.86 on the 566 known tune papers.
 - Data: bipo/data/runs/tune/2026-11-16_qwen3-32b_test-verbatim-L24-summary/summary.csv (cluster clone; answers run tune/2026-11-16_qwen3-32b_test-verbatim-L24), setting bipo-ep20-m1 and random-s1..20-m1, groups known, all, recalled.

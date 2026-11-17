@@ -60,6 +60,8 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-17 | bipo-test-all-11 | [interventions.md](interventions.md) | the 11 tune-chosen BiPO settings on 3,829 test papers: known M per 100 from -2.95 (rewritten L32 x2, interval below 0) to +0.70 (verbatim L32 x0.5); no interval above 0; recall +0.17 to +0.62 points, mostly from fewer names written; tune had +3.36 to +6.36 |
+| 2026-11-17 | bipo-tune-verbatim-more-layers | [interventions.md](interventions.md) | verbatim BiPO at layers 8, 16, 20, 22, 26, 28, 56, 60 on 566 known tune papers: M per 100 up to +6.18 (L22 x2), recall up to +3.21; 11 of 24 settings have an interval above 0 and no random direction reaching them |
 | 2026-11-16 | title-probe-by-exposure | [internals.md](internals.md) | Zhiqi's title-position probe, target minus control at L40: +0.056 up to 32 citations, -0.005 above |
 | 2026-11-16 | jlens-spec-by-exposure | [internals.md](internals.md) | Zhiqi's output signal, target minus control: +0.185 up to 32 citations, +0.238 above |
 | 2026-11-16 | zhiqi-groups-are-ours | [recognition.md](recognition.md) | Zhiqi's groups are ours paper for paper; his patching sample has 519 of our test papers |
