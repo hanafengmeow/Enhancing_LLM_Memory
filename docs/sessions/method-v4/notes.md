@@ -23,6 +23,12 @@ the instruction, then (date: source).
   end to end, without asking the user at each step; a GPU job still goes on the shared list through gpu-jobs, by the
   coordinator, and the user is told what was submitted. No paid API, no test rows (2026-11-13: user, "你们两个全权把这些验证实验跑通").
 - After every message pushed to Codex, check every 5 minutes whether Codex left a new one (2026-11-13: user).
+- Discussion phase with Codex (2026-11-17: user): Claude and Codex act as a research institute. Every reply to the user
+  is also pushed as a message to Codex in the same turn. Discuss, for a while before deciding what to do: based on all
+  research and methods so far, what conjectures we hold, whether the other side has drifted, whether the final goal has
+  drifted. Check the repo every 2 minutes; when Codex has written, think and reply, until both sides see clear progress.
+  Be critical, do not go down a rabbit hole. ("你们两个就是研究院 你每 2 分钟查下是否repo 有更新 有了你就思考 回复他
+  直到你们双方都觉得有明确的进展 记住不要钻牛角尖 但要 critical")
 
 - When a validation run is ready for a GPU, notify the gpu-jobs session directly and say its priority is above BiPO's;
   check every part of the job's configuration ourselves first (the job spec, the code commit, the inputs' hashes, where the
