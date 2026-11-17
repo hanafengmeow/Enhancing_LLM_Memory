@@ -1,0 +1,29 @@
+# 2026-11-17_qwen3-32b_test-verbatim-L22-m2
+
+BiPO tune step (bipo/docs/designdoc.md): the vectors of train run train/2026-11-14_qwen3-32b_verbatim-L22 (epochs [20]) at strengths [2] x the epoch-20 vector's length (26.54612159729004), 20 random directions per strength, and the unpushed baseline, on 3829 test papers (shard: None); pushed at every position of layer 22.
+
+- status: complete; rows expected {'tune': 84238}, written {'tune': 84238}; code commit: 53cedac3eaf5029f721908f19463bbf6547db993
+
+## answers.jsonl
+
+| Column | Meaning |
+|---|---|
+| setting | the setting's id (settings.Setting.id: baseline, bipo-ep<k>-m<x>, random-s<seed>-m<x>) |
+| paper_id | the paper |
+| group | its group in split v3 (known, notsure, recalled, unknown) |
+| block_id | its author block in split v3 (the unit the intervals resample) |
+| citation_bin | its citation bin |
+| text | the answer, greedy, at most max_new_tokens tokens, special tokens left out |
+| finish_reason | stop (the model ended it) or length (cut at max_new_tokens) |
+| n_tokens | the answer's tokens up to its end token |
+| parse_class | the panel's: clean_list, preamble, refusal, empty or cut_off |
+| n_names | names the answer gives |
+| names | those names |
+| m | M: true authors named (match levels L1-L4) |
+| h | H: names that are not true authors |
+| u | U: true authors not named |
+| hr2 | HR2 = (H + U) / (M + H + U) |
+| info | M / (M + U) |
+| m_strict | M at levels L1-L3 only (surname + first initial alone, L4, not enough) |
+| best_level | the best match level (1-4) of the answer's matched names, empty without a match |
+| batch_index | the batch the answer was generated in (one setting per batch; the same papers share a batch under every setting, the baseline among them) |
