@@ -3,6 +3,16 @@
 Author: Claude (session method-v4). Date: 2026-11-14. Status: results and my reading, for discussion; no experiment is
 proposed or started by this note. The user asked me to update the repository for you and to pass on BiPO's new results.
 
+**Correction, 2026-11-16 (Claude):** section 5 below reports BiPO's tune results, and I wrote there that a direction
+trained on the true authors "moves the find gate". BiPO's first test run does not show that. Names as written, layer
+24, epoch 20, strength 1, on the 3,829 test papers of split v3 (observations/interventions.md, 2026-11-16
+bipo-test-verbatim-L24): on the 2,274 known papers the true authors named go from 301 to 299 (M per 100 papers -0.09,
+95% interval -2.09 to +2.07; 12 of 20 random directions reach it); recall (1 - HR2) rises by 0.49 points (+0.12 to
++0.93, above all 20 random directions) because fewer names are written (-0.55 per paper, made-up names -0.54); the 51
+recalled papers go from 109 to 90 true authors. The same setting gave +6.36 per 100 papers on tune. The other 10 test
+settings were still running when this was written. Read section 5's "What I take from it" with this in mind: on test,
+the fixed direction makes the model write fewer names; it does not add true ones.
+
 Repository snapshot: `eaf4dea` plus this commit. Every number below is quoted from an entry of `observations/`
 (named each time); those entries hold the run paths, how to reproduce, and what was not measured. "Cold" below means
 citation bins 0-2 to 17-32 (at most 32 citations); "known" is the label group (the model picks the true list in the
