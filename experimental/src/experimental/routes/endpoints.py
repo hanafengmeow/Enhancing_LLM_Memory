@@ -1,0 +1,99 @@
+"""The read of a routes run against the true authors (evaluator side only; scripts/routes/read.py writes the tables).
+The three endpoints of the joint recommendation of 2026-11-17, kept apart:
+
+    primary        the answer a selector returns from a pool, against the greedy answer, per paper: true authors named
+                   (M; strict M = matches at levels L1-L3), made-up names (H), names written
+    construction   true authors a pool reaches that its reference pool does not (starts and cues: the ordinary pool of
+                   the same size; ordinary: the greedy answer)
+    novelty        true authors a pool reaches that none of the paper's 100 stored samples named (a diagnostic)
+
+and beside them the donor null: how many true authors of other papers the same pool "reaches" (same field and citation
+bin; main: author block disjoint from the paper, an evaluator-side control built from labels; sensitivity: the block
+not checked). Raw rates, the donor null and their contrast are reported apart, never as labels of single names.
+"""
+
+from __future__ import annotations
+
+import random
+
+from shared_core.authorship.metrics.panel import answer_matches
+
+STRICT_LEVEL = 3
+SELECTORS = ("count", "forward_sum", "forward_mean", "choice")
+
+
+def matched(authors: list[str], text: str, finish_reason=None) -> dict:
+    """The true authors a text names (all levels, and L1-L3 only), its made-up names and its names."""
+    m = answer_matches(authors, text, finish_reason)
+    strict = {t for (_, t), lvl in zip(m["pairs"], m["levels"]) if lvl <= STRICT_LEVEL}
+    return {"true": {t for _, t in m["pairs"]}, "strict": strict, "h": len(m["hallucinated"]), "names": len(m["names"])}
+
+
+def pool_true(authors: list[str], candidates: list[dict]) -> tuple[set, set]:
+    true, strict = set(), set()
+    for c in candidates:
+        m = matched(authors, c["text"], c["finish_reason"])
+        true |= m["true"]
+        strict |= m["strict"]
+    return true, strict
+
+
+def donors_of(paper: dict, pool: list[dict], n: int, seed: int, block_disjoint: bool) -> list[dict]:
+    """Up to ``n`` other papers of the same field and citation bin (author block disjoint when asked), drawn with a
+    seed per paper."""
+    cand = sorted((d for d in pool if d["paper_id"] != paper["paper_id"] and d["field"] == paper["field"]
+                   and d["citation_bin"] == paper["citation_bin"]
+                   and (not block_disjoint or d["block_id"] != paper["block_id"])), key=lambda d: d["paper_id"])
+    return random.Random(f"{seed}-{paper['paper_id']}-{block_disjoint}").sample(cand, min(n, len(cand)))
+
+
+def donor_null(candidates: list[dict], donors: list[dict]) -> dict:
+    """The mean, over donors, of the donor's true authors the pool names, and the share of donors with any."""
+    if not donors:
+        return {"donors": 0, "donor_true": float("nan"), "donor_any": float("nan")}
+    hits = [len(pool_true(d["authors"], candidates)[0]) for d in donors]
+    return {"donors": len(donors), "donor_true": sum(hits) / len(hits), "donor_any": sum(h > 0 for h in hits) / len(hits)}
+
+
+def selected(answers: list[dict], choice: dict | None, selector: str) -> dict | None:
+    """The distinct answer a selector returns from a pool (ties: first written), or None for an empty pool."""
+    if not answers:
+        return None
+    if selector == "choice":
+        if choice is None:                                     # one distinct answer: nothing to choose
+            return answers[0]
+        return answers[choice["answer_index"][choice["chosen"]]]
+    key = {"count": lambda a: a["count"], "forward_sum": lambda a: a["forward_sum"],
+           "forward_mean": lambda a: a["forward_mean"]}[selector]
+    return max(answers, key=lambda a: (key(a), -a["answer"]))
+
+
+def paper_rows(paper: dict, cands: dict, answers: dict, choices: dict, donor_pool: list[dict], n_donors: int, seed: int) -> list[dict]:
+    """One row per arm and selector of one paper (``cands``/``answers``: {arm: rows}; ``choices``: {arm: row})."""
+    gold = paper["gold"]["authors"]
+    g = matched(gold, paper["greedy_text"], paper["greedy_finish"])
+    hist_true, _ = pool_true(gold, [{"text": "; ".join(paper["history_spellings"]), "finish_reason": None}])
+    reach = {arm: pool_true(gold, cands[arm]) for arm in cands}
+    main_d = donors_of(paper, donor_pool, n_donors, seed, True)
+    sens_d = donors_of(paper, donor_pool, n_donors, seed, False)
+    rows = []
+    for arm in cands:
+        true, strict = reach[arm]
+        ref = g["true"] if arm == "ordinary" else reach["ordinary"][0]
+        d_main, d_sens = donor_null(cands[arm], main_d), donor_null(cands[arm], sens_d)
+        base = {"paper_id": paper["paper_id"], "citation_bin": paper["citation_bin"], "block_id": paper["block_id"], "arm": arm,
+                "pool_true": len(true), "pool_strict": len(strict), "covered": int(bool(true)), "covered_strict": int(bool(strict)),
+                "construction": len(true - ref), "novel": len(true - hist_true), "history_true": len(hist_true),
+                "tokens": sum(c["prompt_tokens"] + c["new_tokens"] for c in cands[arm]) + cands[arm][0]["overhead_tokens"],
+                "distinct": len(answers[arm]), "donor_true": d_main["donor_true"], "donor_any": d_main["donor_any"],
+                "donors": d_main["donors"], "donor_true_sens": d_sens["donor_true"], "donor_any_sens": d_sens["donor_any"],
+                "greedy_m": len(g["true"]), "greedy_m_strict": len(g["strict"]), "greedy_h": g["h"], "greedy_names": g["names"],
+                "share_answers_with_true": (sum(bool(matched(gold, a["text"], a["finish_reason"])["true"]) for a in answers[arm])
+                                            / len(answers[arm]) if answers[arm] else float("nan"))}
+        for sel in SELECTORS:
+            a = selected(answers[arm], choices.get(arm), sel)
+            m = matched(gold, a["text"], a["finish_reason"]) if a else {"true": set(), "strict": set(), "h": 0, "names": 0}
+            rows.append({**base, "selector": sel, "m": len(m["true"]), "m_strict": len(m["strict"]), "h": m["h"],
+                         "names": m["names"], "d_m": len(m["true"]) - len(g["true"]), "d_m_strict": len(m["strict"]) - len(g["strict"]),
+                         "d_h": m["h"] - g["h"], "d_names": m["names"] - g["names"]})
+    return rows

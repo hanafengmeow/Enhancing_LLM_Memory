@@ -31,6 +31,7 @@ A test placed under `tests/` runs with the whole repository's tests, so it must 
 | Study | Question | State |
 |---|---|---|
 | [reverse_score](src/experimental/reverse_score/README.md) | Does the reverse likelihood of a known title, given a candidate author list, carry evidence specific to that title? | run on 2026-11-13: reverse and forward passes and their read (observations/selection.md, reverse-and-forward-title-specific-known-tune) |
+| [routes](src/experimental/routes/README.md) | Do answer-free routes (forced answer starts, self-generated cues) reach true answers that ordinary sampling misses on cold facts, and can the model's own choice pick them out? | code complete and tested on a tiny model (2026-11-17); smoke and full run next |
 | [name_state](src/experimental/name_state/README.md) | After the model has written a name, does its hidden state there tell a true author from a made-up one, also for rarely cited papers? | run on 2026-11-13: the state pass and its read (observations/internals.md, post-name-state-by-citation-band) |
 
 ## Install and test

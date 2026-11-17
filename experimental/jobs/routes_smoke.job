@@ -1,0 +1,10 @@
+# Study routes, the smoke run: the first 5 cohort papers on the real model (experimental/config/routes.yaml). Checks
+# before the full run: every arm writes 8 candidates per paper, the forced starts and the cue turns render and decode,
+# the choice and the diagnostic read letters (mass near 1), the run is complete, published and backed up. About 10
+# minutes, most of it loading the model (estimate).
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/routes_smoke.job --dry-run
+JOB_SCRIPT=experimental/scripts/routes/run.py
+JOB_ARGS=(--limit 5)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=experimental-routes-smoke

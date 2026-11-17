@@ -1,0 +1,11 @@
+# Pilot 1 of the joint recommendation (experimental/scripts/reverse_score/increment.py, config/reverse_increment.yaml):
+# does the reverse score add held-out value beyond the forward score and the lists' lengths, on the 560 known tune pairs
+# and their 176 cold ones? Reads the papers.csv of reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-read-both (in
+# the clone). Writes reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-read-both-increment/ (the .csv to Hugging
+# Face, run.json to git). A minute; no GPU.
+#   scripts/cluster/submit.sh --gpu none --job experimental/jobs/reverse_increment.job --dry-run
+JOB_SCRIPT=experimental/scripts/reverse_score/increment.py
+JOB_ARGS=()
+JOB_GPU=none
+JOB_HOURS=1
+JOB_NAME=experimental-reverse-increment

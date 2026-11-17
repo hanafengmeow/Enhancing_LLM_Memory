@@ -1,0 +1,24 @@
+# Study routes (experimental/src/experimental/routes/README.md): answer-free routes to a long-tail fact on the cold known
+# tune pairs, one shared selector, and a gold-supplied choice diagnostic. Every value goes into run.json.
+model: qwen3-32b
+papers: routes/papers.jsonl            # under experimental/data/inputs/ (manifest.csv): the cohort, built by build_inputs.py
+n_ordinary: 8                          # stored samples per paper (T = 0.7, gen-select's sample run)
+n_starts: 8                            # distinct first answer tokens per paper
+n_cues: 8                              # sampled cues per paper
+max_new_tokens: 96                     # an answer's token limit, as Step 1 and the stored samples
+cue_tokens: 64
+cue_request: "Before answering, recall what you know about the paper titled \"{title}\" ({year}): its research field, the research group or institution it most likely comes from, and related work by the same people. Answer in at most three sentences."
+temperature: 0.7                       # the cue sampling (the stored samples' settings)
+top_p: 1.0
+top_k: 0
+seed: 11
+choice_template: "Which of the following is the author list of the paper titled \"{title}\" ({year})?\n\n{options}\n\nAnswer with one letter ({letters}) only."
+choice_orders: 2                       # option orders per choice question of a pool (the selector)
+choice_max_options: 8
+diag_orders: 4                         # option orders of the diagnostic's 8-option question (its 2-option one: both)
+diag_alternatives: 6                   # own top lists beside gold and greedy in the 8-option question
+batch_size: 32
+tag: cold-known-tune
+# the CPU read (scripts/routes/read.py)
+donor_papers: name_state/papers.jsonl  # build and tune papers with field, citation bin, author block, true authors
+n_donors: 5

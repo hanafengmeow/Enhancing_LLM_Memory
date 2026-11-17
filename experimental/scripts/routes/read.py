@@ -1,0 +1,132 @@
+"""Read a routes run against the true authors on the CPU (experimental/src/experimental/routes/endpoints.py):
+
+    python experimental/scripts/routes/read.py --run routes/<run id>
+
+Writes data/runs/routes/<run id>-read/: papers.csv (one row per paper, arm and selector), summary.csv (per arm and
+selector: papers; coverage, strict coverage, construction, novelty, the donor null and the tokens of the pool; the
+returned answer's M, strict M, H and names against greedy with bootstrap intervals over author blocks; papers rescued
+(greedy M = 0, returned M > 0) and lost; among covered papers, the share whose returned answer names a true author
+against the share of the pool's distinct answers that do), judge.csv (the diagnostic per question size), run.json.
+No threshold; exploratory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from shared_core.common.config import load_config, path, use_experiment
+from shared_core.common.files import iter_jsonl_resume, read_jsonl
+from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, is_finished, new_run_dir,
+                                     read_run_card, resolve_run, run_ref, write_run_card)
+from shared_core.stats.paired import bootstrap_ci
+
+from experimental.routes.endpoints import SELECTORS, paper_rows
+
+EXPERIMENT, STUDY = "experimental", "routes"
+ARMS = ("ordinary", "starts", "cues")
+
+
+def write_csv(file: Path, rows: list[dict]) -> None:
+    with open(file, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def summarize(rows: list[dict], n_boot: int, seed: int, level: float) -> list[dict]:
+    out = []
+    for arm in ARMS:
+        for sel in SELECTORS:
+            r = [x for x in rows if x["arm"] == arm and x["selector"] == sel]
+            if not r:
+                continue
+            blocks = [x["block_id"] for x in r]
+            row = {"arm": arm, "selector": sel, "papers": len(r)}
+            for k in ("covered", "covered_strict", "pool_true", "construction", "novel", "donor_true", "donor_any",
+                      "donor_true_sens", "donor_any_sens", "tokens", "distinct"):
+                row[k] = float(np.nanmean([x[k] for x in r]))
+            for k in ("d_m", "d_m_strict", "d_h", "d_names"):
+                d = np.array([x[k] for x in r], dtype=float)
+                lo, hi = bootstrap_ci(d, n_boot, seed, level, blocks)
+                row.update({k: d.mean(), f"{k}_low": lo, f"{k}_high": hi})
+            row["rescued"] = sum(x["greedy_m"] == 0 and x["m"] > 0 for x in r)
+            row["lost"] = sum(x["greedy_m"] > 0 and x["m"] == 0 for x in r)
+            cov = [x for x in r if x["covered"]]
+            row["covered_papers"] = len(cov)
+            row["returned_true_if_covered"] = float(np.mean([x["m"] > 0 for x in cov])) if cov else float("nan")
+            row["pool_share_true_if_covered"] = float(np.mean([x["share_answers_with_true"] for x in cov])) if cov else float("nan")
+            out.append(row)
+    return out
+
+
+def judge_table(judged: list[dict]) -> list[dict]:
+    out = []
+    for size in ("two", "eight"):
+        r = [j for j in judged if j["question"] == size]
+        if not r:
+            continue
+        gold = [j["labels"].index("gold") for j in r]
+        out.append({"question": size, "papers": len(r), "options_mean": float(np.mean([len(j["labels"]) for j in r])),
+                    "chance": float(np.mean([1 / len(j["labels"]) for j in r])),
+                    "p_gold": float(np.mean([j["probs"][g] for j, g in zip(r, gold)])),
+                    "chose_gold": float(np.mean([j["chosen"] == g for j, g in zip(r, gold)])),
+                    "gold_in_every_order": float(np.mean([all(c == g for c in j["order_choices"]) for j, g in zip(r, gold)])),
+                    "chose_greedy": float(np.mean([j["labels"][j["chosen"]] == "greedy" for j in r])),
+                    "same_choice_every_order": float(np.mean([len(set(j["order_choices"])) == 1 for j in r])),
+                    "letter_mass": float(np.mean([np.mean(j["mass"]) for j in r]))})
+    return out
+
+
+def main(argv=None) -> Path:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", required=True, help="routes/<run id>")
+    a = ap.parse_args(argv)
+    use_experiment(EXPERIMENT)
+    src = resolve_run(a.run)
+    if not is_finished(src):
+        raise RunConfigError(f"{a.run} is not complete")
+    cfg = read_run_card(src)["settings"]
+    ev = load_config()["evaluate"]
+    inputs = path("data") / "inputs"
+    papers = {p["paper_id"]: p for p in read_jsonl(inputs / cfg["papers"])}
+    donor_pool = [{"paper_id": d["paper_id"], "field": d["field"], "citation_bin": d["citation_bin"],
+                   "block_id": d["block_id"], "authors": d["authors"]} for d in read_jsonl(inputs / cfg["donor_papers"])]
+    cands, answers, choices = defaultdict(lambda: defaultdict(list)), defaultdict(lambda: defaultdict(list)), defaultdict(dict)
+    for c in iter_jsonl_resume(src / "candidates.jsonl"):
+        cands[c["paper_id"]][c["arm"]].append(c)
+    for x in iter_jsonl_resume(src / "answers.jsonl"):
+        if x["arm"] != "greedy":
+            answers[x["paper_id"]][x["arm"]].append(x)
+    for c in iter_jsonl_resume(src / "choices.jsonl"):
+        choices[c["paper_id"]][c["arm"]] = c
+    judged = list(iter_jsonl_resume(src / "judge.jsonl"))
+    if set(cands) - set(papers) or any(set(cands[pid]) != set(ARMS) for pid in cands) or len(cands) != cfg["n_papers"]:
+        raise RunConfigError(f"{a.run}: its candidates do not cover every paper and arm of its cohort")
+    settings = {"run": run_ref(src), "n_bootstrap": ev["n_bootstrap"], "ci_level": ev["ci_level"], "seed": cfg["seed"],
+                "donor_papers": cfg["donor_papers"], "n_donors": cfg["n_donors"]}
+    out = new_run_dir(STUDY, cfg["model"], src.name.split("_", 2)[2] + "-read", date=src.name.split("_", 1)[0])
+    check_settings(out, settings)
+    write_run_card(out, status=STARTED, settings=settings, upstream_runs=[run_ref(src)])
+    rows = []
+    for pid in cands:
+        rows += paper_rows(papers[pid], {arm: cands[pid][arm] for arm in ARMS}, {arm: answers[pid][arm] for arm in ARMS},
+                           choices[pid], donor_pool, cfg["n_donors"], cfg["seed"])
+    write_csv(out / "papers.csv", rows)
+    summary = summarize(rows, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
+    write_csv(out / "summary.csv", summary)
+    jt = judge_table(judged)
+    if jt:
+        write_csv(out / "judge.csv", jt)
+    write_run_card(out, written={"papers": len(cands), "rows": len(rows), "judge": len(judged)})
+    write_run_card(out, status=COMPLETE)
+    print(json.dumps({"run": str(out), "papers": len(cands)}))
+    return out
+
+if __name__ == "__main__":
+    main()

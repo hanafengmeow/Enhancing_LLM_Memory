@@ -1,0 +1,11 @@
+# Study routes, the full run: the 176 cold known tune pairs (experimental/config/routes.yaml). Per paper: 8 forced-start
+# completions and 8 cue + answer turns (96-token answers, 64-token cues), the forward score of about 20 distinct answers,
+# 3 choice questions of 2 orders, and the diagnostic (2-option in 2 orders, 8-option in 4). About 4,200 generations and
+# 4,500 scorings: under an hour on one H200 by estimate (not measured). Writes
+# experimental/data/runs/routes/<date>_qwen3-32b_cold-known-tune/ (the .jsonl.gz to Hugging Face, run.json to git).
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/routes.job --dry-run
+JOB_SCRIPT=experimental/scripts/routes/run.py
+JOB_ARGS=()
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=experimental-routes

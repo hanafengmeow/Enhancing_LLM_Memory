@@ -1,0 +1,157 @@
+"""Study routes, the GPU step (experimental/src/experimental/routes/README.md):
+
+    python experimental/scripts/routes/run.py [--exp routes.yaml] [--limit N] [--tag T]
+
+For each cohort paper: the three answer-free pools (ordinary samples, forced starts, self-generated cues), the forward
+score of every distinct answer and of the greedy answer, one choice question per pool; then the gold-supplied
+diagnostic (gold against greedy, both orders; gold, greedy and the model's own top lists, rotated). The method arms
+see only the gold-free view of a paper. Writes data/runs/routes/<date>_<model>_<tag>/: candidates.jsonl.gz,
+answers.jsonl.gz, choices.jsonl.gz, judge.jsonl.gz, run.json. No answer is scored against the true authors here.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import yaml
+
+from shared_core.common.config import check_keys, model_spec, path, use_experiment
+from shared_core.common.files import compress_jsonl, read_jsonl, write_jsonl
+from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, default_tag, experiment_entry,
+                                     file_entry, new_run_dir, write_run_card)
+
+from experimental.routes import arms
+from experimental.routes.choice import answer_key, choose, option_names
+from experimental.routes.cohort import method_view
+from experimental.routes.generate import Sampling
+from experimental.routes.selectors import choice_items, distinct, forward_scores
+
+from shared_core.authorship.names import initial_surnames, shown_names
+
+EXPERIMENT, STUDY = "experimental", "routes"
+RUN_KEYS = ("model", "papers", "n_ordinary", "n_starts", "n_cues", "max_new_tokens", "cue_tokens", "cue_request",
+            "temperature", "top_p", "top_k", "seed", "choice_template", "choice_orders", "choice_max_options",
+            "diag_orders", "diag_alternatives", "batch_size")
+READ_KEYS = ("donor_papers", "n_donors")
+ARMS = ("ordinary", "starts", "cues")
+FOLDER = Path(__file__).resolve().parents[2]
+
+
+def read_config(exp: str) -> tuple[Path, dict]:
+    exp_file = Path(exp) if Path(exp).exists() else FOLDER / "config" / exp
+    keys = (*RUN_KEYS, *READ_KEYS, "tag")
+    cfg = check_keys(yaml.safe_load(exp_file.read_text(encoding="utf-8")), keys, str(exp_file))
+    if any(k not in cfg for k in keys):
+        raise RunConfigError(f"{exp_file} lacks {[k for k in keys if k not in cfg]}")
+    return exp_file, cfg
+
+
+def pools(model, tokenizer, view: list[dict], cfg: dict) -> dict[str, dict[str, dict]]:
+    """{arm: {paper_id: {"overhead_tokens", "candidates"}}}."""
+    s = Sampling(cfg["temperature"], cfg["top_p"], cfg["top_k"])
+    return {"ordinary": arms.ordinary(tokenizer, view, cfg["n_ordinary"]),
+            "starts": arms.starts(model, tokenizer, view, cfg["n_starts"], cfg["max_new_tokens"], cfg["batch_size"]),
+            "cues": arms.cues(model, tokenizer, view, cfg["n_cues"], cfg["cue_request"], cfg["cue_tokens"], s, cfg["seed"],
+                              cfg["max_new_tokens"], cfg["batch_size"])}
+
+
+def diagnostic_items(paper: dict, n_alt: int) -> tuple[dict, dict] | None:
+    """The 2-option and the 8-option diagnostic questions of a paper, gold first in the stored order (the orders move
+    it), or None when the greedy answer names nobody."""
+    gold = shown_names(initial_surnames(paper["gold"]["authors"]))
+    greedy = option_names(paper["greedy_text"], paper["greedy_finish"])
+    if not greedy:
+        return None
+    seen = {answer_key(paper["greedy_text"], paper["greedy_finish"]), tuple(answer_key("; ".join(paper["gold"]["authors"])))}
+    own, labels = [], []
+    for k, t in enumerate(paper["own_top_lists"]):
+        key = answer_key(t)
+        if key and key not in seen and len(own) < n_alt:
+            seen.add(key)
+            own.append(option_names(t))
+            labels.append(f"own_{k}")
+    two = {"title": paper["title"], "year": paper["year"], "options": [gold, greedy], "labels": ["gold", "greedy"]}
+    eight = {"title": paper["title"], "year": paper["year"], "options": [gold, greedy, *own], "labels": ["gold", "greedy", *labels]}
+    return two, eight
+
+
+def main(argv=None, model=None, tokenizer=None) -> Path:
+    """``argv``: the command line (None: sys.argv); ``model``, ``tokenizer``: the tests'."""
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--exp", default="routes.yaml", help="experiment file: a path, or a name in experimental/config/")
+    ap.add_argument("--limit", type=int, default=None, help="only the first N papers (tag <tag>-smokeN)")
+    ap.add_argument("--tag", default=None)
+    a = ap.parse_args(argv)
+    use_experiment(EXPERIMENT)
+    exp_file, cfg = read_config(a.exp)
+    model_spec(cfg["model"])
+    papers = read_jsonl(path("data") / "inputs" / cfg["papers"])
+    if a.limit is not None:
+        papers = papers[:a.limit]
+    if not papers:
+        raise RunConfigError("no papers")
+    tag = (a.tag or cfg["tag"]) + (f"-{default_tag(a.limit)}" if a.limit is not None else "")
+    run_dir = new_run_dir(STUDY, cfg["model"], tag)
+    settings = {**{k: cfg[k] for k in (*RUN_KEYS, *READ_KEYS)}, "limit": a.limit, "n_papers": len(papers)}
+    from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
+    check_settings(run_dir, settings, ignore=IDENTITY_KEYS)
+    if model is None:
+        model, tokenizer = load_model(model_spec(cfg["model"])["hf_id"])
+    settings = {**settings, **model_identity(model, tokenizer)}
+    check_settings(run_dir, settings)
+    write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp_file),
+                   inputs=[file_entry(path("data") / "inputs" / cfg["papers"])])
+
+    view = [method_view(p) for p in papers]
+    by_id = {p["paper_id"]: p for p in view}
+    got = pools(model, tokenizer, view, cfg)
+    candidates, answers, items, item_of = [], [], [], []
+    for p in view:
+        pid = p["paper_id"]
+        greedy = {"arm": "greedy", "text": p["greedy_text"], "finish_reason": p["greedy_finish"]}
+        for arm in ("greedy", *ARMS):
+            cands = [greedy] if arm == "greedy" else got[arm][pid]["candidates"]
+            if arm != "greedy":
+                candidates += [{"paper_id": pid, "candidate": j, **c, "overhead_tokens": got[arm][pid]["overhead_tokens"]}
+                               for j, c in enumerate(cands)]
+            ds = distinct(cands)
+            answers += [{"paper_id": pid, "arm": arm, "answer": k, **d,
+                         "overhead_tokens": 0 if arm == "greedy" else got[arm][pid]["overhead_tokens"]} for k, d in enumerate(ds)]
+            item = choice_items(p, ds, cfg["choice_max_options"]) if arm != "greedy" else None
+            if item is not None:
+                items.append(item)
+                item_of.append((pid, arm))
+    scores = forward_scores(model, tokenizer, by_id, [(r["paper_id"], r["text"]) for r in answers], cfg["batch_size"])
+    for r, s in zip(answers, scores):
+        r.update(s)
+    chosen = choose(model, tokenizer, cfg["choice_template"], items, cfg["choice_orders"], cfg["batch_size"])
+    choices = [{"paper_id": pid, "arm": arm, "answer_index": it["answer_index"], **c}
+               for (pid, arm), it, c in zip(item_of, items, chosen)]
+
+    diag, where = [], []
+    for p in papers:                                        # the diagnostic: gold supplied, never used by the arms above
+        q = diagnostic_items(p, cfg["diag_alternatives"])
+        if q is not None:
+            diag += list(q)
+            where += [(p["paper_id"], "two", q[0]["labels"]), (p["paper_id"], "eight", q[1]["labels"])]
+    judged = []
+    for size, orders in (("two", 2), ("eight", cfg["diag_orders"])):
+        idx = [i for i, w in enumerate(where) if w[1] == size]
+        for i, c in zip(idx, choose(model, tokenizer, cfg["choice_template"], [diag[i] for i in idx], orders, cfg["batch_size"])):
+            judged.append({"paper_id": where[i][0], "question": size, "labels": where[i][2], **c})
+
+    for name, rows in (("candidates", candidates), ("answers", answers), ("choices", choices), ("judge", judged)):
+        compress_jsonl(write_jsonl(run_dir / f"{name}.jsonl", rows))
+    tokens = {arm: sum(c["prompt_tokens"] + c["new_tokens"] for c in candidates if c["arm"] == arm)
+              + sum(got[arm][pid]["overhead_tokens"] for pid in by_id) for arm in ARMS}
+    write_run_card(run_dir, written={"papers": len(papers), "candidates": len(candidates), "answers": len(answers),
+                                     "choices": len(choices), "judge": len(judged), "arm_tokens": tokens})
+    write_run_card(run_dir, status=COMPLETE)
+    print(json.dumps({"run": str(run_dir), "papers": len(papers), "candidates": len(candidates), "arm_tokens": tokens}))
+    return run_dir
+
+
+if __name__ == "__main__":
+    main()
