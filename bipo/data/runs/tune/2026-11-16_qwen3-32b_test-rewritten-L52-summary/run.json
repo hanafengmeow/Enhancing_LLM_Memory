@@ -1,0 +1,35 @@
+{
+  "run_id": "2026-11-16_qwen3-32b_test-rewritten-L52-summary",
+  "created": "2026-11-16T21:23:09",
+  "status": "complete",
+  "settings": {
+    "kind": "summary",
+    "model": "qwen3-32b",
+    "answers_run": "tune/2026-11-16_qwen3-32b_test-rewritten-L52",
+    "answers_sha256": "7fad288e8075a805eb9f0725eac9fa73ab849b44d19dcdbbf73eec17302b5500"
+  },
+  "inputs": [],
+  "upstream_runs": [
+    "tune/2026-11-16_qwen3-32b_test-rewritten-L52"
+  ],
+  "segments": [
+    {
+      "git_commit": "7e336fe65d264a4336a3db00eef088dfd94b522b",
+      "submitted_commit": "7e336fe65d264a4336a3db00eef088dfd94b522b",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-16T21:23:09"
+    }
+  ],
+  "git_commit": "7e336fe65d264a4336a3db00eef088dfd94b522b",
+  "submitted_commit": "7e336fe65d264a4336a3db00eef088dfd94b522b",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-16T21:23:29",
+  "written": {
+    "settings": 21
+  }
+}
