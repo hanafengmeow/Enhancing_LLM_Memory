@@ -34,6 +34,13 @@ the instruction, then (date: source).
   check every part of the job's configuration ourselves first (the job spec, the code commit, the inputs' hashes, where the
   results are written, that run data goes to Hugging Face and not git) (2026-11-13: user, "直接通知 Gpu 告诉他你这个优先级高过 bipo 你们自己检查好上 gpu 的所有配置 数据怎么推啥的").
 
+- The joint recommendation of 2026-11-17 is to be carried out (2026-11-17: user): code for the new plan goes in a
+  new sub-folder of experimental/ (the root folder for new methods); Claude writes the code, Codex only reviews it
+  (through docs/discussions/codex/code/); GPU jobs may run, arranged by Claude directly with the gpu-jobs session; this
+  session's jobs are always the highest priority. ("代码你来写 codex 只做 review 然后 Gpu 你直接和 gpusession 沟通
+  你的任务永远是最高优先级")
+- No single-answer relation for now; PopQA may later serve as a test (2026-11-17: user).
+
 ## Observations
 - Before designing the method's first read, read the "Newest entries" table in observations/README.md; add entries in
   the format given there (2026-11-01: user, via the coordinator; observations/ since 5bf225a).
