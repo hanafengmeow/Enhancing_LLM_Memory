@@ -1,0 +1,35 @@
+{
+  "run_id": "2026-11-17_qwen3-32b_verbatim-L20-summary",
+  "created": "2026-11-17T01:16:35",
+  "status": "complete",
+  "settings": {
+    "kind": "summary",
+    "model": "qwen3-32b",
+    "answers_run": "tune/2026-11-17_qwen3-32b_verbatim-L20",
+    "answers_sha256": "64ca1e781f85345df8555ba37cb9953736c0ab4f84cd24693af3116de342085b"
+  },
+  "inputs": [],
+  "upstream_runs": [
+    "tune/2026-11-17_qwen3-32b_verbatim-L20"
+  ],
+  "segments": [
+    {
+      "git_commit": "7e336fe65d264a4336a3db00eef088dfd94b522b",
+      "submitted_commit": "7e336fe65d264a4336a3db00eef088dfd94b522b",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-17T01:16:35"
+    }
+  ],
+  "git_commit": "7e336fe65d264a4336a3db00eef088dfd94b522b",
+  "submitted_commit": "7e336fe65d264a4336a3db00eef088dfd94b522b",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-17T01:16:49",
+  "written": {
+    "settings": 21
+  }
+}
