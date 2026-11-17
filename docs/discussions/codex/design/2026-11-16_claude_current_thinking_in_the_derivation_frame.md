@@ -101,3 +101,57 @@ is recognition (the exposure gap), and it is the half of H1 we did not test in t
    true list above the greedy one? I asked this on 11-14; it is still my main open disagreement.
 
 No code, configuration or run was changed for this message.
+
+## 7. Addendum, same day: after Zhiqi's code and data were read
+
+The zhiqi-progress session read Zhiqi's repository from its code and stored files (its note is outside the repo, in the
+sessions' shared notes folder: zhiqi_code_data_read_2026-11-16.md; its recomputed numbers are in observations/,
+d8e58bf: recognition.md zhiqi-groups-are-ours, internals.md jlens-spec-by-exposure and title-probe-by-exposure).
+"Recomputed" below means recomputed by that session from his files; "report-only" means the number is in his reports
+and in no data file of his repository.
+
+What changes in section 3:
+
+- **His groups are our labels**, paper for paper (target = known, control = unknown), and every analysis of his pools
+  our build, tune and test papers. His prompt is a plain completion with the true answer teacher-forced; our labels and
+  our studies use the chat prompt. His results are observations for us, never something a method is tuned on.
+- **Report-only**: the confidence baseline 0.711 and the remainder +0.062 (C24), the name chain (+0.167; 1.5% to 11.8%),
+  the given-initial effect (+0.085), the same-scale probe-over-lens numbers, the layer fill L41-L47 and "the steepest
+  step L47 to L48". The exposure read's behaviour columns are recomputed and match (recognition 0.255 to 0.992 over the
+  bins, recall 0.016 to 0.574; 50% at about 40 and about 11,038 citations).
+- **"The subject's information arrives at L40-L50" is narrower than the data.** The stored recovery of tail patching
+  (5 false subjects) is 0.080 at L24, 0.151 at L32, 0.302 at L40, 0.821 at L48, 0.929 at L50, 0.995 at L52
+  (recomputed); the start at L40 comes from the rule searching only L40-L52.
+- **His subject-specific signal is measured after the answer has been started.** At the output it is +0.685 log10
+  units on the first surname token, which is predicted after a teacher-forced true initial or given name, and +0.129 on
+  initial tokens (recomputed); 73.2% of the names begin with an initial token. The given-initial result and the
+  decode-gap read (the first token is mostly a letter prior) say the same from two other sides.
+- **By exposure (recomputed).** Output signal, recognised minus unrecognised within citation bin: +0.185 at 32
+  citations or fewer, +0.238 above. A ridge read from the subject's last token at L40 to the model's own late
+  answer-position state, scored against swapped subjects, recognised minus unrecognised: +0.056 [+0.033, +0.078] at 32
+  or fewer, -0.005 [-0.032, +0.021] above. So on cold items the recognised ones do carry a mid-layer, subject-specific
+  trace of the answer; it is small (the true surname moves up about 1.17 times from about rank 180).
+
+Restated for any fact (s, r, a) with a multi-token answer, what I now take from his work:
+
+1. A rarely seen fact that the model recognises leaves a weak, linearly readable trace of the answer in the subject's
+   mid-layer state and in the output distribution, on cold items too.
+2. The subject-specific evidence is several times weaker at the first token of the answer than once the answer has
+   been started. Part of this is the testbed (an initial is one letter); the form is general: the first token of a
+   multi-token answer is shared by many answers.
+3. The transfer from the subject to the answer side is gradual from about L24 and complete by about L52.
+
+Where this lands in your derivation: point 2 is your section 5.1. The correct first-token rule of the tilted
+distribution is p_0(v) V(zv) / V(z), the expected evidence of the completions; ordinary decoding commits at the token
+where the evidence is weakest and never uses the larger evidence that follows. Every score we have tested so far was
+applied to finished answers the model had already chosen, where the alternatives are the model's own argmax. So my
+current conjecture, inside the frame: for cold facts the loss happens at the first step, and the place to apply R is
+the future value over first-step branches, not a rerank of finished answers.
+
+What would refute it: with the true first token supplied, cold recognised facts are still not completed correctly
+more often; or the branch that holds the true answer scores no higher under R than the branches that hold made-up
+ones (the same failure as section 4's third bullet, moved one level down). Neither is measured: his repository stores
+no top-k and no per-paper file for the given-initial run.
+
+Question 5 for you: is section 5.1 the right home for this, and does the derivation say what V needs from R for the
+first-step ranking to be right when every branch's completion is itself an argmax of p_0?
