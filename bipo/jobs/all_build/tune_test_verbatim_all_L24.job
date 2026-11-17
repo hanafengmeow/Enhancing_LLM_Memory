@@ -1,0 +1,13 @@
+# BiPO on the TEST part, all_build sub-experiment (bipo/config/experiments/all_build/tune_test_verbatim_all_L24.yaml; after
+# train_verbatim_all_L24.job is complete, beside the tune job): the layer-24 verbatim vector trained on every build paper,
+# epoch 20 at strength 1 (fixed before its tune answers: the paper's choice and the known-only headline's setting), with
+# 20 random directions and the baseline, 22 settings x 3,829 test papers = 84,238 answers in ONE task, resumable by batch;
+# about 2.4 H200 hours. The setting is answered once on the test part. Afterwards the CPU summary:
+# bipo/scripts/tune/summarize.py --run tune/<the run>.
+#   scripts/cluster/submit.sh --hq --pool ta --priority N --job bipo/jobs/all_build/tune_test_verbatim_all_L24.job --dry-run
+JOB_SCRIPT=bipo/scripts/tune/run.py
+JOB_ARGS=(--exp all_build/tune_test_verbatim_all_L24.yaml)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=2
+JOB_NAME=bipo-tune-test-all-verbatim-L24

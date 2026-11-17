@@ -70,6 +70,14 @@ next to loss.py on the same random tensors: log p identical, the loss within 1.2
 - W&B: the cluster's network and the upload settings (mlflow session, user).
 
 ## Changes
+- 2026-11-17: sub-experiment all_build (user: "可以训练一个 24 层看下效果 用不改写 直接完整跑完 训练 validate 还有测试",
+  "必须和之前的实验分开来 单独一个文件夹"; the sub-folder over a new root folder: user's choice): the verbatim vector at
+  layer 24 trained on every build paper (known + notsure + recalled, 3,446) and checked on the tune papers of the same
+  groups, then its tune run and one test setting fixed beforehand (epoch 20, strength 1, as the known-only headline),
+  in bipo/config/experiments/all_build/ (README.md) and bipo/jobs/all_build/; run folders all-verbatim-L24 and
+  test-all-verbatim-L24. Why: none of the 11 known-only test settings kept its tune gain (observations 2026-11-17
+  bipo-test-all-11). The loaders find <sub-folder>/<name>; tests/test_experiments.py allows one sub-folder level with
+  a README.md.
 - 2026-11-14: the verbatim version at eight more layers (user: "24 层周围再试试", "再浅层和深层都试试"): 20, 22, 26, 28
   around 24 (the layer with the most extra true names on tune, +6.36 per 100 known papers), 8 and 16 below and 56 and
   60 above the trained range 24-52; the layers and the choice of the verbatim version only are the assistant's (the

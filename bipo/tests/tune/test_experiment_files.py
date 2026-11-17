@@ -28,3 +28,21 @@ def test_every_tune_file_names_its_train_run_and_the_test_files_name_the_chosen_
         key = "_".join(name.split("_")[:2])          # the tune file of the same vector names the same train run
         assert exp["train_run"] == f"train/2026-11-{14 if key in later else 13}_qwen3-32b_" + {**runs, **later}[key]
         named.add((exp["train_run"], strength))
+
+
+def test_the_all_build_files_name_their_own_runs_and_every_build_group():
+    """all_build/ (user, 2026-11-17): the verbatim layer-24 vector trained on every build paper, its tune run and its one
+    test setting; each loaded through the sub-folder path, each naming a run of its own (all-..., test-all-...)."""
+    import bipo.train.pipeline as train
+    tr = train.load_experiment("all_build/train_verbatim_all.yaml")
+    known = train.load_experiment("train_verbatim.yaml")
+    assert tr["groups"] == tr["eval_groups"] == ["known", "notsure", "recalled"] and tr["tag"] == "all-verbatim"
+    assert {k: v for k, v in tr.items() if k not in ("groups", "eval_groups", "tag", "file", "description")} == \
+        {k: v for k, v in known.items() if k not in ("groups", "eval_groups", "tag", "file", "description")}
+    run = "train/2026-11-17_qwen3-32b_all-verbatim-L24"
+    tune = pipeline.load_experiment("all_build/tune_verbatim_all_L24.yaml")
+    assert (tune["part"], tune["train_run"], tune["tag"], tune["epochs"], tune["multipliers"]) == \
+        ("tune", run, "all-verbatim-L24", ["best", 10, 20], [0.5, 1, 2])
+    test = pipeline.load_experiment("all_build/tune_test_verbatim_all_L24.yaml")
+    assert (test["part"], test["train_run"], test["tag"], test["epochs"], test["multipliers"], test["n_random"]) == \
+        ("test", run, "test-all-verbatim-L24", [20], [1], 20)

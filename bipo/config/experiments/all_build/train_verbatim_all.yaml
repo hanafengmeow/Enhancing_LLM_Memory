@@ -1,0 +1,42 @@
+# BiPO train step, all_build sub-experiment (bipo/config/experiments/all_build/README.md): one vector, version verbatim,
+# trained on EVERY build paper of split v3 (known + notsure + recalled) instead of the known ones only (user, 2026-11-17).
+# The training settings are the authors' (Cao et al. 2024, appendix A.3), as train_verbatim.yaml; only the groups differ.
+#   python bipo/scripts/train/run.py --exp all_build/train_verbatim_all.yaml --layer 24
+description: >
+  BiPO vector, version verbatim (y+ = the true author list, y- = the model's own greedy Step 1 answer), trained on the
+  pairs of every build paper of split v3 (known, notsure and recalled), checked every epoch on the tune pairs of the
+  same groups; the vector added at every position.
+step: train
+model: qwen3-32b
+tag: all-verbatim                         # -> data/runs/train/<date>_qwen3-32b_all-verbatim-L<layer>/
+pairs: pairs_build_v3.jsonl          # data/inputs/ copy of CAA-2's pairs run on the build part (manifest.csv)
+eval_pairs: pairs_tune_v3.jsonl      # data/inputs/ copy of CAA-2's pairs run on the tune part
+caa_vector: caa_vectors_mean_full2_knr.pt   # CAA's mean vectors (vectors/caa/2026-10-18_qwen3-32b_full2_knr), for cos_caa
+groups: [known, notsure, recalled]   # every build paper (3,446), not the known ones only (user, 2026-11-17)
+eval_groups: [known, notsure, recalled]   # the tune papers of the same groups (719)
+version: verbatim                          # verbatim (as written) | rewritten ('initial. surname')
+layer: 24                            # the decoder layer (output of model.model.layers[24]); to be decided before the GPU job
+positions: all                       # every position, training and inference (user, 2026-11-12)
+beta: 0.1                            # appendix A.3
+learning_rate: 5.0e-4                # appendix A.3; train.py:75
+weight_decay: 0.05                   # appendix A.3; train.py:78
+adam_betas: [0.9, 0.999]             # transformers' default, which the authors' Trainer used
+adam_epsilon: 1.0e-8                 # transformers' default
+warmup_steps: 100                    # appendix A.3; train.py:77 (cosine schedule after it)
+max_grad_norm: 1.0                   # transformers' default, which the authors' Trainer applied
+batch_size: 4                        # pairs per step: appendix A.3; train.py:81
+eval_batch_size: 16                  # pairs per forward pass when checking the eval pairs (speed only)
+epochs: 20                           # appendix A.3 (AI persona and hallucination on Llama-2)
+seed: 11                             # train.py:149
+wandb:                               # live curves on W&B, every later BiPO job (user, 2026-11-13); the csv stays the record
+  entity: hanameow-yf-northeastern-university   # the team under the user's W&B account (mlflow, 2026-11-13)
+  project: bipo
+  mode: online                       # or offline, synced later
+  key_file: ~/.config/elm/wandb_key  # written by the user; read into WANDB_API_KEY, never `wandb login`
+  dir: ~/elm_logs/wandb              # outside the job's code snapshot
+  save_code: false                   # the user's choice: only the training numbers go to W&B
+  git: false
+  system_metrics: false
+  console: false
+  requirements: false
+  metadata: false

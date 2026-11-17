@@ -45,9 +45,9 @@ def experiment_file(name: str | Path) -> Path:
     p = Path(name)
     if p.is_file():
         return p.resolve()
-    if (EXPERIMENTS_DIR / p.name).is_file():
-        return EXPERIMENTS_DIR / p.name
-    raise ConfigError(f"no experiment file {name} (nor {EXPERIMENTS_DIR / p.name})")
+    if (EXPERIMENTS_DIR / p).is_file():           # a name, or <sub-folder>/<name> (all_build/: user, 2026-11-17)
+        return EXPERIMENTS_DIR / p
+    raise ConfigError(f"no experiment file {name} (nor {EXPERIMENTS_DIR / p})")
 
 
 def load_experiment(name: str | Path) -> dict:

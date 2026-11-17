@@ -1,0 +1,26 @@
+# BiPO on the TEST part of split v3, all_build sub-experiment (all_build/README.md): the layer-24 verbatim vector trained
+# on every build paper (known + notsure + recalled; user, 2026-11-17: "直接完整跑完 训练 validate 还有测试"), epoch 20 at
+# strength 1, once. The setting is fixed BEFORE its tune answers exist: the paper's own choice (the last epoch,
+# multiplier 1) and the setting of the known-only headline test (tune_test_verbatim_L24.yaml), so the two are compared
+# one to one and no tune noise picks it; the tune run (tune_verbatim_all_L24.yaml) is read beside it.
+#   python bipo/scripts/tune/run.py --exp all_build/tune_test_verbatim_all_L24.yaml
+#   python bipo/scripts/tune/summarize.py --run tune/<the answers run>
+# 1 baseline + 1 vector + 20 random directions = 22 settings x 3,829 test papers = 84,238 answers.
+description: >
+  Answers to the open question on all 3,829 test papers of split v3 under the unpushed baseline, the layer-24
+  verbatim BiPO vector trained on every build paper, of epoch 20 at strength 1, and twenty random directions of the same length (CAA's test: seeds
+  1-20); the vector added at every position. One setting, answered once on the test part (user, 2026-11-17).
+step: tune
+part: test                           # one epoch, one strength, every paper, no --limit, never twice (pipeline.check_test_part)
+model: qwen3-32b
+tag: test-all-verbatim-L24           # -> data/runs/tune/<date>_qwen3-32b_test-all-verbatim-L24/
+train_run: train/2026-11-17_qwen3-32b_all-verbatim-L24   # all_build/train_verbatim_all_L24.job (--run-date 2026-11-17)
+papers: pairs_test_v3.jsonl          # data/inputs/ copy of CAA-2's pairs run on the test part: question, authors, group
+split: split_v3.csv                  # data/inputs/ copy of split v3's table: the papers file is checked against its part
+groups: null                         # every group of the test part
+epochs: [20]                         # the last epoch, as the paper reports (appendix A.3; README --ckp_epoch 20)
+reference_epoch: 20                  # the push has this epoch's vector's length x the strength
+multipliers: [1]                     # the vector as trained
+n_random: 20                         # random directions, seeds 1..20 as CAA's test (the first 4 are the tune run's)
+batch_size: 128                      # answers per forward pass, as on tune
+max_new_tokens: 96                   # as Step 1

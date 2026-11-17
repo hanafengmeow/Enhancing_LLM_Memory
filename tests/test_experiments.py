@@ -187,9 +187,12 @@ def test_experiments_are_laid_out_by_step():
                 and not (p.suffix == ".py" and len(p.relative_to(folder / "scripts").parts) == 2 and p.parent.name in steps)]
         bad += [f"{p.relative_to(ROOT)}: a test is tests/<step>/test_<file>.py" for p in _py_files(folder / "tests")
                 if len(p.relative_to(folder / "tests").parts) == 1 and p.name not in TEST_TOP_FILES]
-        bad += [f"{p.relative_to(ROOT)}: an experiment file is config/experiments/<step>_<what>.yaml"
-                for p in _visible(folder / "config" / "experiments")
+        exp_dir = folder / "config" / "experiments"   # one level of sub-folder groups a sub-experiment's files (bipo
+        subs = [p for p in _visible(exp_dir) if p.is_dir()]   # all_build/: user, 2026-11-17), with its README.md
+        bad += [f"{p.relative_to(ROOT)}: an experiment file is config/experiments/[<sub-folder>/]<step>_<what>.yaml"
+                for p in [q for q in _visible(exp_dir) if not q.is_dir()] + [q for d in subs for q in _visible(d) if q.name != "README.md"]
                 if p.suffix != ".yaml" or not any(p.name.startswith(s + "_") for s in steps)]
+        bad += [f"{d.relative_to(ROOT)}: a sub-folder of config/experiments/ has a README.md" for d in subs if not (d / "README.md").is_file()]
     assert not bad, "\n".join(bad)
 
 

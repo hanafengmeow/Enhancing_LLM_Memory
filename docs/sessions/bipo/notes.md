@@ -50,6 +50,9 @@ leads, the session proposes and runs what the user approves. Each line: the inst
   都用 recall 来汇报"). Slide figures follow gen-select's slide scripts (one panel per file, drawn near the size shown,
   sharp: the user found shrunk multi-panel figures blurry); read the other session's code or ask it, never guess (2026-11-16:
   "你们不要互相猜").
+- A verbatim layer-24 vector trained on every build paper, run through train, tune and test, kept apart from the earlier
+  runs in its own sub-folder, bipo/config/experiments/all_build/ and bipo/jobs/all_build/ (2026-11-17: "可以训练一个 24 层看下效果
+  用不改写 直接完整跑完", "必须和之前的实验分开来 单独一个文件夹"; the sub-folder: the user's choice).
 - Never raise the difference between GPU cards (2026-11-12: "我说了不用管卡的区别").
 
 ## Process

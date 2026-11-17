@@ -1,0 +1,11 @@
+# BiPO, the tune answers of the all_build layer-24 verbatim vector (bipo/config/experiments/all_build/tune_verbatim_all_L24.yaml;
+# after train_verbatim_all_L24.job is complete): 22 settings x 1,833 tune papers = 40,326 answers (19 and 34,827 when the
+# best epoch is 10 or 20) in ONE task, resumable by batch, as tune_verbatim_L24.job; about 1 H200 hour. Afterwards the
+# CPU summary: bipo/scripts/tune/summarize.py --run tune/<the run>.
+#   scripts/cluster/submit.sh --hq --pool ta --priority N --job bipo/jobs/all_build/tune_verbatim_all_L24.job --dry-run
+JOB_SCRIPT=bipo/scripts/tune/run.py
+JOB_ARGS=(--exp all_build/tune_verbatim_all_L24.yaml)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=2
+JOB_NAME=bipo-tune-all-verbatim-L24
