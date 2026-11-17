@@ -3,6 +3,15 @@
 Position preference, floors with a swapped or hidden title, labels and groups, self-assessed confidence. Format and
 rules: [README.md](README.md).
 
+### 2026-11-16 zhiqi-groups-are-ours
+- What was seen: across all 9,108 papers, Zhiqi's plain group column equals ours paper for paper: target = known 5,680, control = unknown 2,220, excluded = notsure 994, guard = recalled 214. His group_tight (Stages 10-13) keeps as target the 4,621 known papers with all 4 orders right and mean true-option probability >= 0.5, and as control all 2,220 unknown papers. His 391_groups split R0 papers (m = 0) by that rule: A 4,110 (all known), B 2,186 (all unknown), U0 2,002 (1,030 known + 972 notsure). His Stage 11/12 patching sample is 593 known + 593 unknown papers (seed 11): 519 in our test part, 353 tune, 314 build.
+- Data: Zhiqi's repo at f933662, experiment_files/351_stage10/cohort/papers.parquet (columns group, group_tight, recall_level, mc_team_outcome_tight), 361_stage11/config/sample.parquet; our data/splits/v3/split.csv.
+- Reproduce: join on paper_id; crosstab.
+- Checked: recomputed by zhiqi-progress (2026-11-16); the plain-group crosstab twice, independently.
+- Not measured: -
+- Tags: groups, labels, split v3, overlap
+- See also: recognition.md 2026-10-31 jlens-mc-first-of-4
+
 ### 2026-11-01 jlens-name-prior
 - What was seen: the model's output score for the true authors' names (log10(1/rank)), target minus control within citation bin, under three prompts:
 

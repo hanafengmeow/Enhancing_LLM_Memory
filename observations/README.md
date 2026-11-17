@@ -60,6 +60,9 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-16 | title-probe-by-exposure | [internals.md](internals.md) | Zhiqi's title-position probe, target minus control at L40: +0.056 up to 32 citations, -0.005 above |
+| 2026-11-16 | jlens-spec-by-exposure | [internals.md](internals.md) | Zhiqi's output signal, target minus control: +0.185 up to 32 citations, +0.238 above |
+| 2026-11-16 | zhiqi-groups-are-ours | [recognition.md](recognition.md) | Zhiqi's groups are ours paper for paper; his patching sample has 519 of our test papers |
 | 2026-11-16 | bipo-test-verbatim-L24 | [interventions.md](interventions.md) | BiPO names as written, layer 24, on 3,829 test papers: known true authors 301 -> 299 (M per 100 -0.09, -2.09 to +2.07; 12 of 20 random reach it), recall +0.49 points (+0.12 to +0.93, above all 20 random) from fewer names written (-0.55 per paper); tune had M +6.36, recall +2.86 |
 | 2026-11-16 | bipo-tune-epoch20-all-strengths | [interventions.md](interventions.md) | the 36 epoch-20 BiPO settings (12 vectors x strengths 0.5, 1, 2) on 566 known tune papers, M per 100 with interval and controls; 11 have an interval above 0 and no random direction reaching them (verbatim L24 x1 +6.36 the largest; also L48 x0.5 +4.06, rewritten L16 x2 +4.42) |
 | 2026-11-14 | choose-lists-names-all-papers | [selection.md](selection.md) | Step 3b on all 9,078-9,108 papers, 24 runs: lists question HR2 chosen 0.956-0.961 at T=0.7-1.3 vs greedy 0.970-0.972 (chosen - greedy -0.009 to -0.015, intervals below 0) and the top list 0.958-0.959, 0.969-0.970 at T=1.6; names question top 30 0.966-0.971 at T=0.7-1.3 (-0.004 to +0.001), top 50 0.971-0.975 (+0.002 to +0.006), T=1.6 0.975-0.979 (+0.006 to +0.010) |

@@ -3,6 +3,39 @@
 Hidden states, attention, logit lens and J-Lens, probes, layer-wise readouts, vector norms and cosines. Format and
 rules: [README.md](README.md).
 
+### 2026-11-16 jlens-spec-by-exposure
+- What was seen: Zhiqi's Stage 10 title-specific output signal at name positions, target minus control within citation bin (bins with at least 30 papers per group, weights n_t*n_c/(n_t+n_c)):
+  - Bins up to 32 citations: +0.185, per bin 0.175 (9-16) to 0.191 (3-4).
+  - Bins above 32: +0.238; difference -0.053 [-0.077, -0.028], an approximate interval built from per-bin intervals.
+  - Logit lens L62: +0.197 vs +0.273.
+  - Public J-Lens L48: -0.020 vs -0.077.
+  - Logit lens L24-L56: about equal in the two halves.
+- Data: Zhiqi's repo (github.com/ZhiQ1/jlens-authorship-recall) at f933662, experiment_files/351_stage10/summary_title/A_group_bin_layer.csv (column spec_mean_nlr_mean by group_tight, citation_bin, readout, layer). Qwen3-32B; plain completion prompt, teacher-forced authors; all 9,108 papers; target = our known with a = 4 and p_true >= 0.5 (4,621), control = our unknown (2,220).
+- Reproduce: per bin, mean(target) - mean(control) of spec_mean_nlr_mean; weighted mean over the bins on each side.
+- Checked: recomputed by zhiqi-progress (2026-11-16): the output row twice, independently; the lens rows once.
+- Not measured: per-paper intervals (the per-paper file is not in his repo); patching recovery by bin (no per-paper or per-bin patching file there).
+- Tags: J-Lens, exposure, citation bin, target, control
+- See also: internals.md 2026-10-31 jlens-late-title-signal; internals.md 2026-11-16 title-probe-by-exposure
+
+### 2026-11-16 title-probe-by-exposure
+- What was seen: Zhiqi's title-position probe reads the model's own late state from the last title token's state at L40, a ridge fit on true-title rows only and 5-fold by author team. Its title-specific score, target minus control within citation bin:
+
+  | Run | Bins up to 32 citations | Bins above 32 |
+  |---|---|---|
+  | first surname token | +0.056 [+0.033, +0.078] | -0.005 [-0.032, +0.021] |
+  | first token of each author | +0.044 [+0.021, +0.067] | +0.015 [-0.013, +0.041] |
+  | first given-name token | +0.056 [+0.019, +0.094] | +0.038 [+0.001, +0.079] |
+
+  - Per bin, up to 32, first surname token: 0.042 to 0.083. The all-paper score: +0.070 vs +0.079.
+  - Above 32 the controls are few: 39-134 per bin.
+  - The title-specific score is the probe under the true title minus under a same-field false title, averaged over the false titles kept by his reuse rule.
+- Data: Zhiqi's repo at f933662, experiment_files/381_stage13/summary_b1_e4b5/probe/perpaper_surname_first_L40.parquet (and perpaper_e4b_parity_L40, perpaper_given_first_L40); groups and bins from 351_stage10/cohort/papers.parquet.
+- Reproduce: per paper, the mean of spec_k0..spec_k4 over the false titles not dropped (dropped_0..4); per bin, mean(target) - mean(control) where both have at least 30 papers; weighted as above; team-cluster bootstrap for the intervals.
+- Checked: recomputed by zhiqi-progress (2026-11-16); the surname row's point estimates computed twice, independently.
+- Not measured: the name-position probe and the H3 same-scale test by bin (their per-paper files are not in his repo).
+- Tags: probe, title position, exposure, citation bin, L40
+- See also: internals.md 2026-11-16 jlens-spec-by-exposure
+
 ### 2026-11-13 post-name-state-by-citation-band
 - What was seen: the hidden state at the last token of each name of the model's own answers (teacher-forced after the open question; blocks 40, 44, 48, 52, 56, 60), 5,279 build and tune papers, 25,937 answers (the greedy answer, the 3 sampled lists ranked first by total probability, and up to 3 more sampled lists that name a true author, the last chosen with the true authors), 91,056 stored segments, 87,367 of them a true author (8,455) or a made-up name (78,912) by the panel. A logistic probe per block, 5-fold cross-validation over author blocks; AUC of true vs made-up names.
   Pooled over all names: 0.666 (block 40), 0.729 (44), 0.761 (48), 0.763 (52), 0.752 (56), 0.747 (60); the same probes fit on labels shuffled within papers: 0.62-0.63, 0.65-0.66, 0.66-0.67, 0.67, 0.66, 0.65-0.66 (two shuffles each), so most of a pooled AUC is between papers.
