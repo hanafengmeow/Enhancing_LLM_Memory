@@ -1,0 +1,14 @@
+# BiPO on the TEST part (bipo/config/experiments/tune_test_verbatim_L22.yaml): the layer-22 verbatim vector of epoch 20 at strength 1
+# with 20 random directions and the baseline, 22 settings x 3,829 test papers = 84,238 answers in ONE task, resumable
+# by batch; about 2.4 H200 hours (the tune runs measured about 585 answers a minute). The setting is answered once
+# on the test part: the same command again resumes or does nothing, another name for it is refused. Afterwards the
+# CPU summary: bipo/scripts/tune/summarize.py --run tune/<the run>. Needs bipo/data/inputs/pairs_test_v3.jsonl.
+# One of the settings the tune part chose (user, 2026-11-14: "test 把 tune 结果比较好的都跑吧"; bipo/docs/designdoc.md,
+# the test part): on the 566 known tune papers M +4.42 (+1.06 to +7.77) per 100 papers, above all 4 random directions.
+#   scripts/cluster/submit.sh --hq --pool ta --priority N --job bipo/jobs/tune_test_verbatim_L22.job --dry-run
+JOB_SCRIPT=bipo/scripts/tune/run.py
+JOB_ARGS=(--exp tune_test_verbatim_L22.yaml)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_CHAIN=2
+JOB_NAME=bipo-tune-test-verbatim-L22

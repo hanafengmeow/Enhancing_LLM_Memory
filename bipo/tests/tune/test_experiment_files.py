@@ -17,12 +17,14 @@ def test_every_tune_file_names_its_train_run_and_the_test_files_name_the_chosen_
         assert exp["split"] == "split_v3.csv"
         assert exp["train_run"] == f"train/2026-11-{14 if name in later else 13}_qwen3-32b_{run}" and exp["tag"] == name.replace("_", "-")
     chosen = {"verbatim_L24": 1, "rewritten_L24": 1, "verbatim_L32": 1, "verbatim_L32_m05": 0.5, "verbatim_L36": 1, "verbatim_L40": 1,
-              "verbatim_L48_m05": 0.5, "rewritten_L16_m2": 2, "rewritten_L32_m2": 2, "rewritten_L40_m05": 0.5, "rewritten_L52": 1}
+              "verbatim_L48_m05": 0.5, "rewritten_L16_m2": 2, "rewritten_L32_m2": 2, "rewritten_L40_m05": 0.5, "rewritten_L52": 1,
+              "verbatim_L22": 1, "verbatim_L22_m2": 2}
     named = set()                               # the test part: the settings chosen on tune (designdoc.md), each the last epoch
     for name, strength in chosen.items():       # at one strength with 20 controls, no setting named by two files
         exp = pipeline.load_experiment(f"tune_test_{name}.yaml")
         assert (exp["part"], exp["epochs"], exp["multipliers"], exp["n_random"]) == ("test", [20], [strength], 20)
         assert (exp["papers"], exp["split"]) == ("pairs_test_v3.jsonl", "split_v3.csv") and exp["groups"] is None
         assert exp["tag"] == f"test-{name}".replace("_", "-") and (exp["train_run"], strength) not in named
-        assert exp["train_run"] == "train/2026-11-13_qwen3-32b_" + runs["_".join(name.split("_")[:2])]
+        key = "_".join(name.split("_")[:2])          # the tune file of the same vector names the same train run
+        assert exp["train_run"] == f"train/2026-11-{14 if key in later else 13}_qwen3-32b_" + {**runs, **later}[key]
         named.add((exp["train_run"], strength))
