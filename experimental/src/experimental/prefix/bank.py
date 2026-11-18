@@ -5,10 +5,11 @@ left out, displayed text deduplicated): the initial pool used eligible 1..k, the
 token ids must be that list's first k, in order, or the bank is refused (a different model or prompt policy).
 
 A prefix is the greedy continuation of a forced start up to ``cap`` new tokens, cut before the first token whose text
-holds a list delimiter (";" or a line break). Its action says what happened:
-  delimiter  a delimiter came within the cap: the prefix is the first name (a partial answer)
+holds a list delimiter (";" or a line break), on whole tokens. Its action says what happened:
+  delimiter  a delimiter came within the cap: the prefix is the first name (a partial answer); "split" when the
+             delimiter's token also carried the end of the name (that piece is not in the prefix, Codex review 2026-11-18)
   eos        the answer ended within the cap: the prefix is the whole answer
-  cap        no delimiter and no end within the cap: the prefix is the cap's text (an incomplete name may be cut)
+  cap        no delimiter and no end within the cap: a name may be cut, so its first name is unknown for novelty
 The generated tokens are kept as they are, so a continuation resumes from the exact ids, never re-tokenized text.
 """
 
@@ -31,15 +32,16 @@ def next_starts(stored: list[dict], ranked: list[dict], n: int) -> list[dict]:
     return [{**s, "eligible": k + 1 + i} for i, s in enumerate(ranked[k:k + n])]
 
 
-def cut_prefix(start_text: str, token_ids: list[int], token_texts: list[str], finish_reason: str) -> dict:
-    """The prefix of a forced start's continuation (``token_ids`` and their decoded ``token_texts``, generated up to the
-    cap): its text (start included), the number of generated tokens it keeps, and its action."""
+def cut_prefix(token_texts: list[str], finish_reason: str) -> dict:
+    """Where a forced start's continuation (its generated tokens, decoded one by one, up to the cap) is cut: the number
+    of generated tokens kept, and the action. The kept span is whole tokens before the first token holding a delimiter;
+    the caller decodes start + kept tokens jointly, so the shown prefix and the scored tokens are the same span.
+    ``split`` is True when the delimiter token also held text before the delimiter (that text is dropped, logged)."""
     for i, t in enumerate(token_texts):
         if any(d in t for d in DELIMITERS):
             head = t.split(";")[0].split("\n")[0]
-            return {"text": start_text + "".join(token_texts[:i]) + head, "kept": i, "action": "delimiter"}
-    action = "eos" if finish_reason == "stop" else "cap"
-    return {"text": start_text + "".join(token_texts), "kept": len(token_ids), "action": action}
+            return {"kept": i, "action": "delimiter", "split": bool(head.strip())}
+    return {"kept": len(token_texts), "action": "eos" if finish_reason == "stop" else "cap", "split": False}
 
 
 def first_key(text: str) -> str | None:

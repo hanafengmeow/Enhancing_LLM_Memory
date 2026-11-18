@@ -114,10 +114,11 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
     spans = []
     for (i, j), g, row in zip(where, gens, forced):
         s = bank[view[i]["paper_id"]][j]
-        texts = [tokenizer.decode([t], skip_special_tokens=True) for t in g.token_ids]
-        cut = cut_prefix(s["text"], g.token_ids, texts, g.finish_reason)
-        s.update({"gen_ids": g.token_ids, "gen_finish": g.finish_reason, "prefix": cut["text"], "kept": cut["kept"],
-                  "action": cut["action"], "first_key": first_key(cut["text"]),
+        cut = cut_prefix([tokenizer.decode([t], skip_special_tokens=True) for t in g.token_ids], g.finish_reason)
+        text = tokenizer.decode([s["token_id"]] + g.token_ids[:cut["kept"]], skip_special_tokens=True)
+        s.update({"gen_ids": g.token_ids, "gen_finish": g.finish_reason, "prefix": text, "kept": cut["kept"],
+                  "action": cut["action"], "split": cut["split"],
+                  "first_key": None if cut["action"] == "cap" else first_key(text),       # a cut name is unknown
                   "gen_tokens": len(row) + g.n_tokens + (g.finish_reason == "stop"),
                   "score_tokens": len(row) + cut["kept"]})
         spans.append((f"{i}|{j}", rows[i], [s["token_id"]] + g.token_ids[:cut["kept"]]))
@@ -161,7 +162,7 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
                 additions.append({"paper_id": pid, "policy": pol, "bank_index": j, **full[j]})
                 unique.add((pid, full[j]["text"]))
             cost[pol] = bank_cost + sum(full[j]["cont_tokens"] for j in alloc[pid][pol])
-        cost["random_unbanked"] = q + sum(bank[pid][j]["gen_tokens"] + full[j]["cont_tokens"] for j in alloc[pid]["random"])
+        cost["random_unbanked_proxy"] = q + sum(bank[pid][j]["gen_tokens"] + full[j]["cont_tokens"] for j in alloc[pid]["random"])
         extra = [{"sample_index": s["sample_index"], "text": s["text"], "finish_reason": s["finish_reason"],
                   "prompt_tokens": q, "new_tokens": s["n_tokens"] + (s["finish_reason"] == "stop")}
                  for s in p["ordinary_samples"][cfg["ordinary_from"]:]]
@@ -170,6 +171,7 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
         ordinary += [{"paper_id": pid, **s} for s in taken]
         unique |= {(pid, s["text"]) for s in taken} | {(pid, c["text"]) for c in pools[pid]}
         costs.append({"paper_id": pid, **cost, "ordinary_samples": len(taken), "ordinary_short": short,
+                      "ordinary_gap": cost["score"] - ocost,
                       "unseen": alloc[pid]["unseen"], "novelty_changed": alloc[pid]["novelty_changed"]})
 
     t0 = time.time()                                                     # 4. forward scores for the final selector

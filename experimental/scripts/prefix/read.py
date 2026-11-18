@@ -8,7 +8,11 @@ continued prefixes; ordinary: the pool plus the equal-cost ordinary samples):
   final      the answer the fixed final selector returns from the pool plus the additions (the distinct answer with the
              highest forward sum, ties first written): M, strict M, H, names; identities recovered and lost against
              greedy; how many of the "new" identities it delivers
-  cost       the arm's tokens (prompt + new, the run's costs.jsonl; the shared final-selector scoring not included)
+  cost       the arm's generation tokens (prompt + new, the run's costs.jsonl); select_tokens, the final selector's
+             scoring of the arm's additions, apart (the ordinary arm adds more candidates, so it pays more there)
+An audit row per band: ordinary questions short of the budget and the median gap, the ordinary arm's overshoot, how
+often the novelty rule changed the score rule's choice, and the random policy's unbanked cost (a counterfactual proxy:
+the same 8 starts through the same two-stage generation, not an arm of its own).
 Writes data/runs/prefix/<run id>-read/: questions.csv, prefixes.csv (the chosen prefixes' first-name match, per
 policy), summary.csv (per band and arm, and paired comparisons with author-block intervals), run.json.
 """
@@ -36,7 +40,7 @@ from experimental.routes.selectors import distinct
 ARMS = ("pool", *POLICIES, "ordinary")
 COMPARISONS = (("score", "random"), ("novelty", "score"), ("novelty", "random"), ("score", "ordinary"),
                ("novelty", "ordinary"), ("random", "ordinary"), ("score", "pool"), ("ordinary", "pool"))
-OUTCOMES = ("new", "new_any", "m", "m_strict", "h", "names", "recovered", "lost_ids", "delivered", "cost")
+OUTCOMES = ("new", "new_any", "m", "m_strict", "h", "names", "recovered", "lost_ids", "delivered", "cost", "select_tokens")
 BANDS = {"<=32": ("0-2", "3-4", "5-8", "9-16", "17-32"), "33-512": ("33-64", "65-128", "129-256", "257-512")}
 
 
@@ -66,7 +70,8 @@ def truth(gold: list[str], cands: list[dict]) -> set:
     return out
 
 
-def question_rows(paper: dict, pool: list[dict], adds: dict[str, list[dict]], score: dict, cost: dict) -> list[dict]:
+def question_rows(paper: dict, pool: list[dict], adds: dict[str, list[dict]], score: dict, tokens: dict,
+                  cost: dict) -> list[dict]:
     gold = paper["gold"]["authors"]
     g = matched(gold, paper["greedy_text"], paper["greedy_finish"])["true"]
     pool_true = truth(gold, pool)
@@ -80,11 +85,12 @@ def question_rows(paper: dict, pool: list[dict], adds: dict[str, list[dict]], sc
                      "arm": arm, "added": len(extra), "new": len(new), "new_any": int(bool(new)),
                      "m": len(fm["true"]), "m_strict": len(fm["strict"]), "h": fm["h"], "names": fm["names"],
                      "recovered": len(fm["true"] - g), "lost_ids": len(g - fm["true"]), "delivered": len(fm["true"] & new),
-                     "cost": cost.get(arm, 0)})
+                     "cost": cost.get(arm, 0),
+                     "select_tokens": sum(tokens[t] for t in {c["text"] for c in extra})})
     return rows
 
 
-def summarize(qrows: list[dict], n_boot: int, seed: int, level: float) -> list[dict]:
+def summarize(qrows: list[dict], costs: dict, n_boot: int, seed: int, level: float) -> list[dict]:
     by = defaultdict(dict)
     for r in qrows:
         by[r["paper_id"]][r["arm"]] = r
@@ -94,6 +100,15 @@ def summarize(qrows: list[dict], n_boot: int, seed: int, level: float) -> list[d
         if not ids:
             continue
         blocks = [by[pid]["pool"]["block_id"] for pid in ids]
+        cs = [costs[pid] for pid in ids]                 # the audit: is the ordinary arm at budget, does novelty act
+        out.append({"band": band, "kind": "audit", "arm": "", "questions": len(ids),
+                    "ordinary_short": sum(c["ordinary_short"] for c in cs),
+                    "ordinary_gap_median": float(np.median([c["ordinary_gap"] for c in cs])),
+                    "ordinary_overshoot_mean": float(np.mean([c["ordinary"] - c["score"] for c in cs])),
+                    "unseen_mean": float(np.mean([c["unseen"] for c in cs])),
+                    "novelty_changed_mean": float(np.mean([c["novelty_changed"] for c in cs])),
+                    "novelty_changed_share": float(np.mean([c["novelty_changed"] > 0 for c in cs])),
+                    "random_unbanked_proxy_mean": float(np.mean([c["random_unbanked_proxy"] for c in cs]))})
         for arm in ARMS:
             row = {"band": band, "kind": "arm", "arm": arm, "questions": len(ids)}
             for k in OUTCOMES:
@@ -131,9 +146,10 @@ def main(argv=None) -> Path:
         adds[r["paper_id"]][r["policy"]].append(r)
     for r in iter_jsonl_resume(src / "ordinary.jsonl"):
         adds[r["paper_id"]]["ordinary"].append(r)
-    scores = defaultdict(dict)
+    scores, tokens = defaultdict(dict), defaultdict(dict)
     for r in iter_jsonl_resume(src / "scores.jsonl"):
         scores[r["paper_id"]][r["text"]] = r["forward_sum"]
+        tokens[r["paper_id"]][r["text"]] = r["tokens"]
     costs = {r["paper_id"]: r for r in iter_jsonl_resume(src / "costs.jsonl")}
     if len(costs) != cfg["n_papers"]:
         raise RunConfigError(f"{a.run}: costs for {len(costs)} questions, {cfg['n_papers']} expected")
@@ -145,7 +161,7 @@ def main(argv=None) -> Path:
     for pid in sorted(costs):
         p = papers[pid]
         pool = sorted(pools[pid], key=lambda c: c["candidate"])
-        qrows += question_rows(p, pool, adds[pid], scores[pid], costs[pid])
+        qrows += question_rows(p, pool, adds[pid], scores[pid], tokens[pid], costs[pid])
     gold = {pid: papers[pid]["gold"]["authors"] for pid in costs}
     for r in iter_jsonl_resume(src / "bank.jsonl"):
         hit = bool(matched(gold[r["paper_id"]], r["prefix"], "stop")["true"]) if r["paper_id"] in gold else False
@@ -154,7 +170,7 @@ def main(argv=None) -> Path:
                             "first_key": r["first_key"], "chosen_by": "+".join(r["chosen_by"]), "first_name_true": int(hit)})
     write_csv(out / "questions.csv", qrows)
     write_csv(out / "prefixes.csv", prefix_rows)
-    summary = summarize(qrows, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
+    summary = summarize(qrows, costs, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
     write_csv(out / "summary.csv", summary)
     write_run_card(out, written={"questions": len(costs), "rows": len(qrows), "prefixes": len(prefix_rows), "summary": len(summary)})
     write_run_card(out, status=COMPLETE)

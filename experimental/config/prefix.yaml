@@ -4,7 +4,8 @@ model: qwen3-32b
 papers: prefix/papers.jsonl                         # the routes cohort with all 100 stored samples in the method view
 pool_run: routes/2026-11-17_qwen3-32b_known-tune-all-bins   # the initial pool: its stored forced starts
 pool_arm: starts@32                                 # eligible starts 1-32, continued greedily
-n_bank: 64                                          # the next eligible starts, 33-96
+n_bank: 24                                          # the next eligible starts, 33-56 (64 left the ordinary arm short of the budget
+                                                    # on every question under this token count: Codex review 2026-11-18)
 prefix_cap: 16                                      # new tokens per prefix before the cut at the first ";" or line break
 m: 8                                                # prefixes each policy continues
 max_new_tokens: 96                                  # an answer's token limit, as the pool's

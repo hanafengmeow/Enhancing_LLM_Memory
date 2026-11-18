@@ -16,12 +16,12 @@ pool tells the next attempt which answers were tried.
 |---|---|
 | Questions | the 566 known tune questions (prefix/papers.jsonl: the routes cohort with all 100 stored samples in the method view) |
 | Initial pool | the stored starts@32 of routes/2026-11-17_qwen3-32b_known-tune-all-bins: eligible starts 1-32 continued greedily; every arm keeps it |
-| Bank | eligible starts 33-96 (the same eligibility rule; the stored ids must be the list's first 32), each continued greedily up to 16 tokens and cut before the first ";" or line break (actions: delimiter, eos, cap) |
+| Bank | eligible starts 33-56 (24; the same eligibility rule; the stored ids must be the list's first 32), each continued greedily up to 16 tokens and cut on whole tokens before the first token holding ";" or a line break (actions: delimiter, with "split" when that token also held the name's end; eos; cap). 64 was planned: under this token count the stored ordinary samples could not reach its budget on any question (Codex review, 2026-11-18); at 24 they reach it on every one by the same count |
 | Prefix score | forward mean of the start and the kept prefix tokens given the open question |
-| Policies (m = 8 each) | score: top forward mean; novelty: first names unseen in the pool first, forward mean inside (no parsable name counts as seen); random: seeded draw from the same bank |
-| Ordinary arm | stored samples from index 32 on, in order, until their tokens reach the score arm's cost for that question |
+| Policies (m = 8 each) | score: top forward mean; novelty: first names unseen in the pool first, forward mean inside (no parsable name, or a cap prefix whose name may be cut, counts as seen); random: seeded draw from the same bank |
+| Ordinary arm | stored samples from index 32 on, in order, until their tokens reach the score arm's cost for that question (the last sample may overshoot; shortfall, gap and overshoot are in the read's audit row) |
 | Final selector | the same for every arm: the distinct answer with the highest forward sum among pool + additions (the original answers stay eligible) |
-| Cost | tokens (prompt + new) per arm: the shared first-token pass, the bank's prefixes and their scoring, the continuations; the random policy also without the bank ("random_unbanked"); the final scoring is reported apart; wall time per phase in run.json |
+| Cost | tokens (prompt + new) per arm: the shared first-token pass, the bank's prefixes and their scoring, the continuations; the random policy's cost without the bank ("random_unbanked_proxy", a counterfactual, not an arm); the final selector's scoring of each arm's additions is reported apart (select_tokens); wall time per phase in run.json |
 
 ## Outcomes (read.py)
 

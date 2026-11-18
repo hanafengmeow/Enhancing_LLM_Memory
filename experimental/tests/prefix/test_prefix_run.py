@@ -74,7 +74,7 @@ def test_prefix_run_and_read(tmp_path, monkeypatch, tok):
     exp = tmp_path / "prefix.yaml"
     ptext = (FOLDER / "config" / "prefix.yaml").read_text()
     for a, b in (("pool_run: routes/2026-11-17_qwen3-32b_known-tune-all-bins", f"pool_run: {run_ref(pool)}"),
-                 ("pool_arm: starts@32", "pool_arm: starts"), ("n_bank: 64", "n_bank: 6"), ("prefix_cap: 16", "prefix_cap: 4"),
+                 ("pool_arm: starts@32", "pool_arm: starts"), ("n_bank: 24", "n_bank: 6"), ("prefix_cap: 16", "prefix_cap: 4"),
                  ("m: 8 ", "m: 2 "), ("max_new_tokens: 96", "max_new_tokens: 12"), ("ordinary_from: 32", "ordinary_from: 8"),
                  ("batch_size: 32", "batch_size: 8")):
         assert a in ptext
@@ -89,14 +89,18 @@ def test_prefix_run_and_read(tmp_path, monkeypatch, tok):
     assert len(adds) == 3 * 3 * 2 and {a["policy"] for a in adds} == {"score", "novelty", "random"}
     costs = list(iter_jsonl_resume(run / "costs.jsonl"))
     assert all(c["ordinary"] >= c["score"] or c["ordinary_short"] for c in costs)
-    assert all(c["random_unbanked"] < c["random"] for c in costs)
+    assert all(c["random_unbanked_proxy"] < c["random"] for c in costs)
+    assert all(b["first_key"] is None for b in bank if b["action"] == "cap")
     read = _script("prefix", "read").main(["--run", run_ref(run)])
     assert is_finished(read)
     with open(read / "questions.csv") as f:
         rows = list(csv.DictReader(f))
     assert len(rows) == 3 * 5 and all(r["new"] == "0" for r in rows if r["arm"] == "pool")
     with open(read / "summary.csv") as f:
-        assert any(r["arm"] == "score - random" for r in csv.DictReader(f))
+        summary = list(csv.DictReader(f))
+    assert any(r["arm"] == "score - random" for r in summary)
+    audit = [r for r in summary if r["kind"] == "audit" and r["band"] == "all"]
+    assert len(audit) == 1 and audit[0]["ordinary_short"] != ""
 
     other = _tiny(tok, 1)                    # another model: its eligible starts are not the stored pool's
     with pytest.raises(Exception):

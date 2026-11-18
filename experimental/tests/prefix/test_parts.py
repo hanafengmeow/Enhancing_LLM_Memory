@@ -22,13 +22,11 @@ def test_next_starts_follow_the_stored_ones_or_refuse():
 
 
 def test_cut_prefix_actions():
-    d = cut_prefix("A", [1, 2, 3, 4], [". B", ". Smith", "; J", "."], "length")
-    assert d == {"text": "A. B. Smith", "kept": 2, "action": "delimiter"}
-    e = cut_prefix("Ada", [1, 2], [" Lovelace", ""], "stop")
-    assert e["action"] == "eos" and e["text"] == "Ada Lovelace" and e["kept"] == 2
-    c = cut_prefix("Jo", [1, 2], ["hn", " Sm"], "length")
-    assert c["action"] == "cap" and c["text"] == "John Sm"
-    assert cut_prefix("X", [1], ["\nY"], "length")["kept"] == 0
+    assert cut_prefix([". B", ". Smith", "; J", "."], "length") == {"kept": 2, "action": "delimiter", "split": False}
+    assert cut_prefix([". B", " Smith;", " J"], "length") == {"kept": 1, "action": "delimiter", "split": True}
+    assert cut_prefix([" Lovelace", ""], "stop") == {"kept": 2, "action": "eos", "split": False}
+    assert cut_prefix(["hn", " Sm"], "length")["action"] == "cap"           # "John Sm": its first name is unknown
+    assert cut_prefix(["\nY"], "length")["kept"] == 0
 
 
 def test_name_keys():
