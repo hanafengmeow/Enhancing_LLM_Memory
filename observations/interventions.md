@@ -42,6 +42,18 @@ Steering vectors, random directions, dose, rescued and lost papers. Format and r
 - Tags: first step, early commitment, BiPO, random directions, routes, rescue, loss, recalled
 - See also: interventions.md 2026-11-17 bipo-test-all-11; selection.md 2026-11-17 routes-v2-cold-known-tune
 
+### 2026-11-18 bipo-all-build-verbatim-L24
+- What was seen: the verbatim BiPO vector of layer 24 trained on every build group (known + notsure + recalled, 3,446 build papers; bipo/config/experiments/all_build/) against the one trained on known build papers only (2,840; train/2026-11-13_qwen3-32b_verbatim-L24), both 20 epochs.
+  Training: epoch-20 vector length 30.02 vs 28.65; cosine between the two epoch-20 vectors 0.991; eval loss 0.195 on 719 tune papers of the 3 groups vs 0.206 on 566 known tune papers; eval pairs preferring the true list 99.7% vs 100%.
+  Tune (1,833 papers, epoch 20 x1, all_build vs known-only; true authors named baseline -> pushed, M per 100 papers with 95% author-block interval): known (566) 46 -> 75, +5.12 (+1.76 to +8.66), 0 of 4 random directions reach it, vs 49 -> 85, +6.36 (+2.48 to +10.42); notsure (99) 0 -> 2 vs 0 -> 3; recalled (54) 86 -> 73, -24.07 vs 86 -> 73, -24.07; all 141 -> 158, +0.93 vs 145 -> 169, +1.31. Epoch 18 x1 (the best epoch of the all_build run) known +6.36 (+2.65 to +10.25).
+  Test (3,829 papers, epoch 20 x1 fixed before the tune answers, 20 random directions; all_build vs known-only test-verbatim-L24): known (2,274) 304 -> 302, -0.09 (-1.96 to +2.02), 12/20 random reach it, recall +0.45 (+0.11 to +0.86; best random +0.40), names per paper -0.39, vs 301 -> 299, -0.09 (-2.09 to +2.07), 12/20, +0.49, -0.55; notsure (398) 17 -> 25, +2.01 (+0.28 to +3.78), p 0.09, 0/20 (random -0.50 to +1.51), rescued 15, lost 8, vs 17 -> 20, +0.75 (-1.54 to +2.47), 13/20; recalled (51) 110 -> 90, -39.22 (-65.08 to -13.33), vs 109 -> 90, -37.25; unknown (1,106) 35 -> 27 vs 38 -> 28; all 466 -> 444, -0.57 (-1.88 to +0.97), vs 465 -> 437, -0.73 (-2.00 to +0.70).
+- Data: bipo/data/runs/train/2026-11-17_qwen3-32b_all-verbatim-L24/epochs.csv and vectors/vector_ep20.pt; tune/2026-11-17_qwen3-32b_all-verbatim-L24-summary/summary.csv; tune/2026-11-17_qwen3-32b_test-all-verbatim-L24-summary/summary.csv; the known-only runs train/2026-11-13_qwen3-32b_verbatim-L24, tune/2026-11-13_qwen3-32b_verbatim-L24-summary, tune/2026-11-16_qwen3-32b_test-verbatim-L24-summary.
+- Reproduce: cosine of the two vector_ep20.pt "vector" entries; the summary rows (true authors = round(n x m_base), round(n x m); recall gain = -100 x effect_hr2).
+- Checked: read by bipo (2026-11-18) from the files above; cosine computed on the laptop from copies of the two vector files; not compared with the answers files.
+- Not measured: an all_build vector at other layers or rewritten names.
+- Tags: BiPO, training groups, test, known, notsure, recalled, random directions
+- See also: 2026-11-16 bipo-test-verbatim-L24; 2026-11-17 bipo-test-all-11
+
 ### 2026-11-17 bipo-test-verbatim-L22
 - What was seen: the verbatim BiPO vector of layer 22, epoch 20, at strengths 1 and 2 (the two layer-22 settings that passed the tune rule: M per 100 on the 566 known tune papers +4.42 and +6.18, the largest tune gain), each once on the 3,829 test papers of split v3 against the baseline of its own job and 20 random directions of the same length. Known (2,274 papers): true authors named baseline -> pushed, M per 100 papers with 95% interval over author blocks, random directions reaching it, recall (1 - HR2) gain in points with interval (best random), names written per paper:
   x1: 289 -> 283, -0.26 (-2.27 to +1.99), 18/20, recall +0.53 (+0.12 to +1.00; best random +0.45), names -0.47;

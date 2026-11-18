@@ -57,7 +57,7 @@
 
 ## Queued on 2026-11-17 (gpu-jobs, HyperQueue)
 - all_build (10e1876): train/2026-11-17_qwen3-32b_all-verbatim-L24 hq 90 (priority 200, the user's top priority); its tune
-  and test (bipo/jobs/all_build/) follow by script at 199, then summaries and the HF backup (~/elm_logs/bipo_all24.status).
+  and test (bipo/jobs/all_build/) follow by script at 199, then summaries and the HF backup (~/elm_logs/bipo_all24.status). Done 2026-11-18: test known 304 -> 302 (-0.09), same as known-only; observations bipo-all-build-verbatim-L24.
 - verbatim L22 tests (53cedac): done 2026-11-17, known M per 100 -0.26 (x1), -1.23 (x2); observations 9677a79.
 - All 11 earlier tests and the 8 new verbatim tune layers read: observations 41b8d46. Nine more new-layer settings pass the
   test rule (L8 x1, L16 x0.5/x1/x2, L20 x0.5/x1, L26 x1, L28 x0.5/x1): not sent, the user has not decided.
