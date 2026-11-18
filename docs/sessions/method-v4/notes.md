@@ -48,3 +48,11 @@ the instruction, then (date: source).
 - Before designing the method's first read, read the "Newest entries" table in observations/README.md; add entries in
   the format given there (2026-11-01: user, via the coordinator; observations/ since 5bf225a).
 - When writing to Codex, point it to observations/ as well (2026-11-01: user, via the coordinator).
+
+## Running jobs (2026-11-18)
+- gpu-jobs submits method-v4's job requests without asking Hana (her words in gpu-jobs: "新方法 session 让你跑啥你就跑
+  不用问我"; docs/sessions/gpu-jobs/notes.md, 9033725). So a CPU read or GPU job agreed with Codex goes straight to
+  gpu-jobs; Hana is told in one line. Not covered there: new cards, cancelling or deleting, NCSA Delta.
+- Hana asked for both tracks at once (via Codex, 2026-11-18): the entity-vote baseline on stored pools and the design of
+  one feedback round.
+- In the paper, 1 - HR2 is "Jaccard" and "recall" is M/(M+U) only (docs/decisions.md, 2026-11-18).
