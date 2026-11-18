@@ -54,3 +54,27 @@ papers.
    add the auxiliary term after?
 3. Any control missing that would leave "it learned the answer prior or the output style" standing after a positive
    result?
+
+## Revision after Codex's review (2026-11-17, [review](2026-11-17_codex_review_plan_A.md)): the pilot put to Hana
+
+All of the review's points are taken. The pilot is now **two trainings, lambda = 0**: a constant vector and the
+question-conditioned map, under the same direct objective, layer, positions and norm cap. It asks one question: does
+conditioning on the question help beyond a fixed vector? The auxiliary term, the scalar gate alpha(x) * v and the
+readout comparator are next steps, not part of this pilot.
+
+| Changed | Now |
+|---|---|
+| Claim of a positive result | "the push depends on the question's state", not "it uses X-specific content". The rival is a question-dependent dose on one generic direction (a "whether" effect). |
+| Direction control | at evaluation, the actual question fixed, the push computed from another question's state and **rescaled to the actual question's push norm** (zero-norm pushes reported as such, no fallback). This control is in addition to the shuffled state and the random pushes. |
+| Objective | BiPO's bidirectional, reference-relative preference loss, kept deliberately so the constant comparator equals the reviewed BiPO objective at a new site. A lower loss can come from suppressing the negative, so we report the gold and greedy log-probability changes beside the loss and free generation. |
+| Evaluation cohort | free generation on all 566 known tune papers (cold: 181 in bins 0-2 to 17-32), plus the 176-paper panel shared with routes reported apart. Field-free author keys shared with known build papers: 76 of 566, 19 of 181, 19 of 176 (85, 21, 21 with any build paper). Every table is shown with and without them. |
+| Budget | an unverified estimate until the passes are counted in the implementation: with lambda = 0 each training is one forward and backward per pair (upper blocks), as BiPO's; two trainings of 10 epochs, about 1.5 h each, plus two evaluations of 566 papers with the controls, about 4-6 GPU hours in all. 10 epochs is an initial budget with a declared checkpoint rule (keep each epoch's map; report epoch 10 and the best held-out loss epoch), not a convergence claim. |
+| Code | BiPO's loss and batching move to core/ with numerical regression checks against bipo's own tests, agreed with the bipo session, before experimental uses them. |
+
+Interpretation, decided now:
+
+- **The map helps and the constant does not:** conditioning matters. The direction control then says whether it is
+  direction or dose, and the auxiliary term is the next question.
+- **Both help similarly:** the explanation is the objective, site or dose, not conditioning.
+- **Neither helps:** read the margins and the free generation; this architecture and site are not shown useful, and
+  nothing beyond that is ruled out.
