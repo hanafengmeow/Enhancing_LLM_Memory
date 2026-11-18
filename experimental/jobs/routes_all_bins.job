@@ -1,0 +1,10 @@
+# Study routes on all 560 known tune pairs, every citation bin (Hana, 2026-11-17: mid-cited papers leave most true
+# authors unsaid; config/routes_all_bins.yaml): ordinary = the first 32 stored samples, starts = the 32 most likely
+# distinct first tokens, each pool read at 8, 16 and 32; choice questions at 8; the diagnostic. About 18,000 greedy
+# answers and 36,000 scorings: about 2-3 h on one H200 by estimate. Writes routes/<date>_qwen3-32b_known-tune-all-bins/.
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/routes_all_bins.job --dry-run
+JOB_SCRIPT=experimental/scripts/routes/run.py
+JOB_ARGS=(--exp routes_all_bins.yaml)
+JOB_GPU=h200
+JOB_HOURS=4
+JOB_NAME=experimental-routes-all-bins

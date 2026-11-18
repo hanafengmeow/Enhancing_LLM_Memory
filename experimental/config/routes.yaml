@@ -22,3 +22,5 @@ tag: cold-known-tune
 # the CPU read (scripts/routes/read.py)
 donor_papers: name_state/papers.jsonl  # build and tune papers with field, citation bin, author block, true authors
 n_donors: 5
+prefix_ks: [8]                         # the pools are read at these sizes (one size: the pools keep their names)
+choice_ks: [8]                         # pool sizes that get a choice question

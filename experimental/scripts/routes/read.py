@@ -29,7 +29,11 @@ from shared_core.stats.paired import bootstrap_ci
 from experimental.routes.endpoints import SELECTORS, paper_rows
 
 EXPERIMENT, STUDY = "experimental", "routes"
-ARMS = ("ordinary", "starts", "cues")
+BANDS = {"<=32": ("0-2", "3-4", "5-8", "9-16", "17-32"), "33-512": ("33-64", "65-128", "129-256", "257-512")}
+
+
+def band_of(citation_bin: str) -> str:
+    return next((b for b, bins in BANDS.items() if citation_bin in bins), ">512")
 
 
 def write_csv(file: Path, rows: list[dict]) -> None:
@@ -41,13 +45,21 @@ def write_csv(file: Path, rows: list[dict]) -> None:
 
 def summarize(rows: list[dict], n_boot: int, seed: int, level: float) -> list[dict]:
     out = []
-    for arm in ARMS:
+    groups = {"all": rows, **{b: [x for x in rows if band_of(x["citation_bin"]) == b] for b in (*BANDS, ">512")}}
+    for band, grows in groups.items():
+        out += summarize_group(band, grows, n_boot, seed, level)
+    return out
+
+
+def summarize_group(band: str, rows: list[dict], n_boot: int, seed: int, level: float) -> list[dict]:
+    out = []
+    for arm in sorted({x["arm"] for x in rows}):
         for sel in SELECTORS:
             r = [x for x in rows if x["arm"] == arm and x["selector"] == sel]
             if not r:
                 continue
             blocks = [x["block_id"] for x in r]
-            row = {"arm": arm, "selector": sel, "papers": len(r)}
+            row = {"band": band, "arm": arm, "selector": sel, "papers": len(r)}
             for k in ("covered", "covered_strict", "pool_true", "construction", "novel", "donor_true", "donor_any",
                       "donor_true_sens", "donor_any_sens", "tokens", "distinct"):
                 row[k] = float(np.nanmean([x[k] for x in r]))
@@ -110,7 +122,8 @@ def main(argv=None) -> Path:
     for c in iter_jsonl_resume(src / "choices.jsonl"):
         choices[c["paper_id"]][c["arm"]] = c
     judged = list(iter_jsonl_resume(src / "judge.jsonl"))
-    if set(cands) - set(papers) or any(set(cands[pid]) != set(ARMS) for pid in cands) or len(cands) != cfg["n_papers"]:
+    arm_names = sorted({arm for pid in cands for arm in cands[pid]})
+    if set(cands) - set(papers) or any(set(cands[pid]) != set(arm_names) for pid in cands) or len(cands) != cfg["n_papers"]:
         raise RunConfigError(f"{a.run}: its candidates do not cover every paper and arm of its cohort")
     settings = {"run": run_ref(src), "n_bootstrap": ev["n_bootstrap"], "ci_level": ev["ci_level"], "seed": cfg["seed"],
                 "donor_papers": cfg["donor_papers"], "n_donors": cfg["n_donors"]}
@@ -119,7 +132,7 @@ def main(argv=None) -> Path:
     write_run_card(out, status=STARTED, settings=settings, upstream_runs=[run_ref(src)])
     rows = []
     for pid in cands:
-        rows += paper_rows(papers[pid], {arm: cands[pid][arm] for arm in ARMS}, {arm: answers[pid][arm] for arm in ARMS},
+        rows += paper_rows(papers[pid], {arm: cands[pid][arm] for arm in arm_names}, {arm: answers[pid][arm] for arm in arm_names},
                            choices[pid], donor_pool, cfg["n_donors"], cfg["seed"])
     write_csv(out / "papers.csv", rows)
     summary = summarize(rows, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])

@@ -101,3 +101,29 @@ def test_run_and_read_end_to_end(tmp_path, monkeypatch, tok_and_model):
     with pytest.raises(Exception, match="other settings"):
         _script("run").main(["--exp", str(exp.with_name("other.yaml")), "--limit", "3", "--tag", "x", "--pools-from", run_ref(run)],
                             model=model, tokenizer=tok)
+
+
+def test_prefix_pools_without_cues(tmp_path, monkeypatch, tok_and_model):
+    """The all-bins form: no cue arm, each pool read at two sizes, choices at the smaller only, summary by band."""
+    tok, model = tok_and_model
+    root = tmp_path / "experimental"
+    for sub in ("routes", "name_state"):
+        shutil.copytree(FOLDER / "data" / "inputs" / sub, root / "data" / "inputs" / sub)
+    monkeypatch.setenv(config.DATA_ROOT_ENV, str(root))
+    text = (FOLDER / "config" / "routes.yaml").read_text()
+    for a, b in (("max_new_tokens: 96", "max_new_tokens: 8"), ("batch_size: 32", "batch_size: 8"), ("n_cues: 8", "n_cues: 0"),
+                 ("prefix_ks: [8]", "prefix_ks: [4, 8]"), ("choice_ks: [8]", "choice_ks: [4]")):
+        assert a in text
+        text = text.replace(a, b)
+    exp = tmp_path / "prefix.yaml"
+    exp.write_text(text)
+    run = _script("run").main(["--exp", str(exp), "--limit", "3"], model=model, tokenizer=tok)
+    cands = list(iter_jsonl_resume(run / "candidates.jsonl"))
+    assert {c["arm"] for c in cands} == {"ordinary@4", "ordinary@8", "starts@4", "starts@8"}
+    assert sum(c["arm"] == "starts@4" for c in cands) == 12
+    choices = list(iter_jsonl_resume(run / "choices.jsonl"))
+    assert {c["arm"] for c in choices} <= {"ordinary@4", "starts@4"}
+    read = _script("read").main(["--run", run_ref(run)])
+    with open(read / "summary.csv") as f:
+        summary = list(csv.DictReader(f))
+    assert {r["band"] for r in summary} >= {"all", "<=32"}

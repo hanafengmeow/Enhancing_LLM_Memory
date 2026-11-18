@@ -34,6 +34,7 @@ def main(argv=None) -> None:
     ap.add_argument("--groups", required=True)
     ap.add_argument("--samples", required=True)
     ap.add_argument("--out", default="papers_v2.jsonl")
+    ap.add_argument("--n-ordinary", type=int, default=N_ORDINARY, help="stored samples per paper in the method's view")
     ap.add_argument("--cold-bins", nargs="+", default=list(COLD))
     ap.add_argument("--group", default="known")
     a = ap.parse_args(argv)
@@ -57,7 +58,7 @@ def main(argv=None) -> None:
         for line in f:
             g = json.loads(line)
             if g["paper_id"] in pairs:
-                rows[g["paper_id"]] = build_row(pairs[g["paper_id"]], g, samples[g["paper_id"]], N_ORDINARY, N_ALTERNATIVES)
+                rows[g["paper_id"]] = build_row(pairs[g["paper_id"]], g, samples[g["paper_id"]], a.n_ordinary, N_ALTERNATIVES)
     missing = sorted(set(pairs) - set(rows))
     if missing:
         raise SystemExit(f"{len(missing)} cohort papers are not in the group run, e.g. {missing[:3]}")
@@ -69,7 +70,7 @@ def main(argv=None) -> None:
     print(json.dumps({"papers": len(rows), "bins": sorted({r["citation_bin"] for r in rows.values()})}))
     print(f'routes/{a.out},"built by experimental/scripts/routes/build_inputs.py from {a.pairs} (sha256 {sha(a.pairs)}), '
           f'{a.groups} (sha256 {sha(a.groups)}) and {a.samples} (sha256 {sha(a.samples)}); group {a.group}, '
-          f'bins {" ".join(a.cold_bins)}",{sha(out)}')
+          f'bins {" ".join(a.cold_bins)}, {a.n_ordinary} samples in the view",{sha(out)}')
 
 
 if __name__ == "__main__":

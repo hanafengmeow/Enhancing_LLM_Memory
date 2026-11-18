@@ -37,9 +37,9 @@ from shared_core.authorship.names import initial_surnames, shown_names
 EXPERIMENT, STUDY = "experimental", "routes"
 RUN_KEYS = ("model", "papers", "n_ordinary", "n_starts", "n_cues", "max_new_tokens", "cue_tokens", "cue_request",
             "temperature", "top_p", "top_k", "seed", "choice_template", "choice_orders", "choice_max_options",
-            "diag_orders", "diag_alternatives", "batch_size")
+            "diag_orders", "diag_alternatives", "batch_size", "prefix_ks", "choice_ks")
 READ_KEYS = ("donor_papers", "n_donors")
-ARMS = ("ordinary", "starts", "cues")
+BASE_ARMS = ("ordinary", "starts", "cues")
 FOLDER = Path(__file__).resolve().parents[2]
 
 
@@ -93,6 +93,8 @@ def reused_pools(src: Path, cfg: dict, settings: dict, paper_ids: list[str]) -> 
             pool = got[c["arm"]].setdefault(c["paper_id"], {"overhead_tokens": c["overhead_tokens"], "candidates": []})
             pool["candidates"].append({k: v for k, v in c.items() if k not in ("paper_id", "candidate", "overhead_tokens")})
     for arm, n in (("starts", cfg["n_starts"]), ("cues", cfg["n_cues"])):
+        if not n:
+            continue
         if set(got[arm]) != set(paper_ids) or any(len(v["candidates"]) != n for v in got[arm].values()):
             raise RunConfigError(f"{run_ref(src)}: its {arm} pools do not cover these papers with {n} candidates each")
     return got
@@ -105,9 +107,25 @@ def pools(model, tokenizer, view: list[dict], cfg: dict, source: Path | None, se
     if source is not None:
         return {**out, **reused_pools(source, cfg, settings, [p["paper_id"] for p in view])}
     s = Sampling(cfg["temperature"], cfg["top_p"], cfg["top_k"])
-    return {**out, "starts": arms.starts(model, tokenizer, view, cfg["n_starts"], cfg["max_new_tokens"], cfg["batch_size"]),
-            "cues": arms.cues(model, tokenizer, view, cfg["n_cues"], cfg["cue_request"], cfg["cue_tokens"], s, cfg["seed"],
-                              cfg["max_new_tokens"], cfg["batch_size"])}
+    out["starts"] = arms.starts(model, tokenizer, view, cfg["n_starts"], cfg["max_new_tokens"], cfg["batch_size"])
+    if cfg["n_cues"]:                                     # n_cues 0: no cue arm (the all-bins run of 2026-11-17)
+        out["cues"] = arms.cues(model, tokenizer, view, cfg["n_cues"], cfg["cue_request"], cfg["cue_tokens"], s, cfg["seed"],
+                                cfg["max_new_tokens"], cfg["batch_size"])
+    return out
+
+
+def prefix_pools(got: dict[str, dict[str, dict]], prefix_ks: list[int]) -> dict[str, dict[str, dict]]:
+    """Each pool cut to its first k candidates for every k of prefix_ks (ordinary: the first k samples; starts: the k
+    most likely starts), labelled "<arm>@<k>"; with one k the pools keep their own names (the 176-paper runs)."""
+    out = {}
+    for arm, by_paper in got.items():
+        for k in prefix_ks:
+            label = arm if len(prefix_ks) == 1 else f"{arm}@{k}"
+            if any(len(v["candidates"]) < k for v in by_paper.values()):
+                raise RunConfigError(f"the {arm} pool has fewer than {k} candidates for some paper")
+            out[label] = {pid: {"overhead_tokens": v["overhead_tokens"], "candidates": v["candidates"][:k]}
+                          for pid, v in by_paper.items()}
+    return out
 
 
 def diagnostic_items(paper: dict, n_alt: int) -> tuple[dict, dict] | None:
@@ -166,20 +184,22 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
 
     view = [method_view(p) for p in papers]
     by_id = {p["paper_id"]: p for p in view}
-    got = pools(model, tokenizer, view, cfg, source, settings)
+    got = prefix_pools(pools(model, tokenizer, view, cfg, source, settings), cfg["prefix_ks"])
+    arm_names = sorted(got)
     candidates, answers, items, item_of = [], [], [], []
     for p in view:
         pid = p["paper_id"]
         greedy = {"arm": "greedy", "text": p["greedy_text"], "finish_reason": p["greedy_finish"]}
-        for arm in ("greedy", *ARMS):
+        for arm in ("greedy", *arm_names):
             cands = [greedy] if arm == "greedy" else got[arm][pid]["candidates"]
             if arm != "greedy":
-                candidates += [{"paper_id": pid, "candidate": j, **c, "overhead_tokens": got[arm][pid]["overhead_tokens"]}
+                candidates += [{"paper_id": pid, "candidate": j, **c, "arm": arm, "overhead_tokens": got[arm][pid]["overhead_tokens"]}
                                for j, c in enumerate(cands)]
             ds = distinct(cands)
             answers += [{"paper_id": pid, "arm": arm, "answer": k, **d,
                          "overhead_tokens": 0 if arm == "greedy" else got[arm][pid]["overhead_tokens"]} for k, d in enumerate(ds)]
-            item = choice_items(p, arm, ds, cfg["choice_max_options"]) if arm != "greedy" else None
+            k = len(got[arm][pid]["candidates"]) if arm != "greedy" else 0
+            item = choice_items(p, arm, ds, cfg["choice_max_options"]) if arm != "greedy" and k in cfg["choice_ks"] else None
             if item is not None:
                 items.append(item)
                 item_of.append((pid, arm))
@@ -206,7 +226,7 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
     for name, rows in (("candidates", candidates), ("answers", answers), ("choices", choices), ("judge", judged)):
         compress_jsonl(write_jsonl(run_dir / f"{name}.jsonl", rows))
     tokens = {arm: sum(c["prompt_tokens"] + c["new_tokens"] for c in candidates if c["arm"] == arm)
-              + sum(got[arm][pid]["overhead_tokens"] for pid in by_id) for arm in ARMS}
+              + sum(got[arm][pid]["overhead_tokens"] for pid in by_id) for arm in arm_names}
     write_run_card(run_dir, written={"papers": len(papers), "candidates": len(candidates), "answers": len(answers),
                                      "choices": len(choices), "judge": len(judged), "arm_tokens": tokens})
     write_run_card(run_dir, status=COMPLETE)

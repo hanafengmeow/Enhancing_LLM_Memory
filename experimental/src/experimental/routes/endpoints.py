@@ -91,7 +91,8 @@ def paper_rows(paper: dict, cands: dict, answers: dict, choices: dict, donor_poo
     rows = []
     for arm in cands:
         true, strict = reach[arm]
-        ref = g["true"] if arm == "ordinary" else reach["ordinary"][0]
+        suffix = arm[arm.index("@"):] if "@" in arm else ""            # "starts@16" is compared with "ordinary@16"
+        ref = g["true"] if arm.startswith("ordinary") else reach.get(f"ordinary{suffix}", (set(),))[0]
         d_main, d_sens = donor_null(cands[arm], main_d), donor_null(cands[arm], sens_d)
         base = {"paper_id": paper["paper_id"], "citation_bin": paper["citation_bin"], "block_id": paper["block_id"], "arm": arm,
                 "pool_true": len(true), "pool_strict": len(strict), "covered": int(bool(true)), "covered_strict": int(bool(strict)),

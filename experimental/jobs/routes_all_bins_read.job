@@ -1,0 +1,7 @@
+# Study routes, the read of the all-bins run (CPU, by citation band). Set the date.
+#   scripts/cluster/submit.sh --gpu none --job experimental/jobs/routes_all_bins_read.job --dry-run
+JOB_SCRIPT=experimental/scripts/routes/read.py
+JOB_ARGS=(--run routes/DATE_qwen3-32b_known-tune-all-bins)
+JOB_GPU=none
+JOB_HOURS=1
+JOB_NAME=experimental-routes-all-bins-read
