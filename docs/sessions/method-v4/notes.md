@@ -41,6 +41,7 @@ the instruction, then (date: source).
   你的任务永远是最高优先级")
 - No single-answer relation for now; PopQA may later serve as a test (2026-11-17: user).
 - No smoke runs from now on: a study's GPU job goes straight to its full run (2026-11-17: user, "以后的不用跑冒烟").
+- Experiments Claude and Codex want to run: propose them directly to gpu-jobs, without waiting for Hana's yes in this session (2026-11-17: user, "你们有什么想做的实验直接提"); gpu-jobs still confirms submissions with her in its own session.
 
 ## Observations
 - Before designing the method's first read, read the "Newest entries" table in observations/README.md; add entries in
