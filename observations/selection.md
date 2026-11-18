@@ -2,6 +2,27 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-18 forced-start-value-read
+- What was seen: on the 566 known tune questions, each of the 32 most likely distinct first answer tokens continued greedily (18,112 branches; 1,242 name a true author, 814 one greedy does not, 334 repeat the greedy text, 254 carry no forward score). Questions where some branches name a true author and some do not: 238 (any true author), 215 (a new one). Within those, the share of correct-incorrect branch pairs ranked correctly (AUC, ties half) and the top-scored branch's share correct minus the question's mean, with 95% author-block intervals:
+
+  | Utility | Score | AUC | top - base | AUC minus start log p, same branches |
+  |---|---|---|---|---|
+  | any true author | start log p | 0.521 [0.497, 0.546] | +0.015 [-0.023, +0.056] | -- |
+  | any true author | forward sum | 0.592 [0.563, 0.621] | +0.108 [+0.059, +0.159] | +0.068 [+0.031, +0.104] |
+  | any true author | forward mean | 0.608 [0.580, 0.637] | +0.078 [+0.034, +0.128] | +0.083 [+0.049, +0.116] |
+  | a new author, branches not repeating greedy | start log p | 0.528 [0.499, 0.557] | +0.006 [-0.035, +0.049] | -- |
+  | a new author, branches not repeating greedy | forward sum | 0.592 [0.557, 0.626] | +0.099 [+0.047, +0.153] | +0.060 [+0.020, +0.100] |
+  | a new author, branches not repeating greedy | forward mean | 0.623 [0.592, 0.652] | +0.062 [+0.014, +0.110] | +0.091 [+0.055, +0.127] |
+
+  Mixed questions (any true author): branches correct 16.1% on average; the top branch correct in 26.9% (forward sum), 23.9% (forward mean), 17.9% (start log p). Forward-score AUC per band 0.57-0.64 (<=32: 41 mixed questions). Covariance of the standardised forward scores with correctness positive under the uniform and the p(z) policies; a tilt at beta 1 raises the expected share correct by about 1 point (forward mean, any true author, p policy: +0.012 [+0.007, +0.018]).
+  Raw cases read (method-v4): "Auditory sensitivity in aquatic animals": top forward-sum branch "R. R. Fay; A. N. Popper" (new author Popper); arthrofactin: top "Daniel N. Wilson; Christopher T. Walsh" (Walsh); ozone and alveolar macrophages: the correct five-name branch ranks 24th, the top three wrong; 2-Selmer group: the correct six-name branch (Voight) ranks 28th.
+- Data: experimental/data/runs/routes/2026-11-17_qwen3-32b_known-tune-all-bins-value (summary.csv, questions.csv, branches.csv), code da99f29; upstream routes/2026-11-17_qwen3-32b_known-tune-all-bins (arm starts@32).
+- Reproduce: experimental/scripts/routes/value.py --exp routes_value.yaml (Slurm 11966646).
+- Checked: summary.csv, questions.csv and branches.csv read by method-v4 (2026-11-18).
+- Not measured: token count as a score (a rival: forward sum prefers short lists); the returned answer's recall against ordinary sampling at the same k (the all-bins routes read); an external prominence measure.
+- Tags: value read, forced starts, forward log p, selection, lookahead, AUC
+- See also: 2026-11-17 routes-v2-cold-known-tune
+
 ### 2026-11-17 routes-v2-cold-known-tune
 - What was seen: on the 176 cold known tune papers (bins 0-2 to 17-32, the pairs BiPO scored), three answer-free pools of 8 candidates each (ordinary: the first 8 stored samples at T=0.7 as generated; starts: the 8 most likely distinct first answer tokens, each continued greedily; cues: 8 sampled cues about the paper, then the open question answered greedily after each), and four selectors applied alike (count, forward log p summed and per token, one choice question over the pool's distinct answers in 2 seeded random option orders). Greedy names a true author for 2 papers. Per pool: papers whose pool names a true author (broad / strict L1-L3), the donor null (expected papers by chance, same field and bin, block disjoint), pool tokens per paper:
 
