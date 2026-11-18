@@ -61,6 +61,9 @@ def summarize(rows: list[dict], n_boot: int, seed: int, level: float) -> list[di
             row["covered_papers"] = len(cov)
             row["returned_true_if_covered"] = float(np.mean([x["m"] > 0 for x in cov])) if cov else float("nan")
             row["pool_share_true_if_covered"] = float(np.mean([x["share_answers_with_true"] for x in cov])) if cov else float("nan")
+            vis = [x for x in r if x["visible_covered"]]
+            row["visible_covered_papers"] = len(vis)
+            row["returned_true_if_visible"] = float(np.mean([x["m"] > 0 for x in vis])) if vis else float("nan")
             out.append(row)
     return out
 

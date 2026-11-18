@@ -142,3 +142,13 @@ def test_matched_and_donors():
     assert len(main) == 3 and all(d["block_id"] != 1 and d["paper_id"] != "p" and d["field"] == "f" for d in main)
     assert len(donors_of(paper, pool, 5, 11, False)) == 5
     assert donors_of(paper, pool, 5, 11, True) == main                 # seeded
+
+
+def test_a_true_author_written_ninth_is_not_visible():
+    from experimental.routes.endpoints import visible_covered
+    names = [f"Person{k} Name{k}" for k in range(8)] + ["Tom Rosenbaum"]
+    answers = [{"text": "; ".join(names), "finish_reason": "stop"}, {"text": "Cy Brown", "finish_reason": "stop"}]
+    choice = {"answer_index": [0, 1]}
+    assert visible_covered(["T. Rosenbaum"], answers, choice) == 0          # shown: 8 names and "et al."
+    answers[0]["text"] = "; ".join(["Tom Rosenbaum"] + names[:8])
+    assert visible_covered(["T. Rosenbaum"], answers, choice) == 1

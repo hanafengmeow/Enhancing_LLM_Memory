@@ -17,6 +17,9 @@ from __future__ import annotations
 import random
 
 from shared_core.authorship.metrics.panel import answer_matches
+from shared_core.authorship.names import ET_AL
+
+from .choice import option_names
 
 STRICT_LEVEL = 3
 SELECTORS = ("count", "forward_sum", "forward_mean", "choice")
@@ -68,6 +71,15 @@ def selected(answers: list[dict], choice: dict | None, selector: str) -> dict | 
     return max(answers, key=lambda a: (key(a), -a["answer"]))
 
 
+def visible_covered(gold: list[str], answers: list[dict], choice: dict | None) -> int:
+    """Whether the options the choice question showed name a true author: each shown option is the answer's first
+    names, capped with "et al." (choice.option_names), so a true author written ninth is not shown (Codex, 2026-11-17).
+    Without a choice question (one distinct answer) the one answer's shown names count."""
+    shown = [answers[i] for i in choice["answer_index"]] if choice else answers[:1]
+    return int(any(matched(gold, "; ".join(n for n in option_names(a["text"], a["finish_reason"]) if n != ET_AL))["true"]
+                   for a in shown))
+
+
 def paper_rows(paper: dict, cands: dict, answers: dict, choices: dict, donor_pool: list[dict], n_donors: int, seed: int) -> list[dict]:
     """One row per arm and selector of one paper (``cands``/``answers``: {arm: rows}; ``choices``: {arm: row})."""
     gold = paper["gold"]["authors"]
@@ -88,6 +100,7 @@ def paper_rows(paper: dict, cands: dict, answers: dict, choices: dict, donor_poo
                 "distinct": len(answers[arm]), "donor_true": d_main["donor_true"], "donor_any": d_main["donor_any"],
                 "donors": d_main["donors"], "donor_true_sens": d_sens["donor_true"], "donor_any_sens": d_sens["donor_any"],
                 "greedy_m": len(g["true"]), "greedy_m_strict": len(g["strict"]), "greedy_h": g["h"], "greedy_names": g["names"],
+                "visible_covered": visible_covered(gold, answers[arm], choices.get(arm)),
                 "share_answers_with_true": (sum(bool(matched(gold, a["text"], a["finish_reason"])["true"]) for a in answers[arm])
                                             / len(answers[arm]) if answers[arm] else float("nan"))}
         for sel in SELECTORS:
