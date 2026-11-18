@@ -2,6 +2,28 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-18 entity-vote-stored-pools
+- What was seen: on the 566 known tune questions (greedy: 49 true authors, 2,524 unmatched names), the names pooled over a stored pool's branches (key surname + first initial, once per branch; per distinct text as a sensitivity), returned by a fixed rule, against whole-answer selectors on the same pool. True authors M and unmatched names H summed over the questions; paired differences per question with 95% author-block intervals:
+
+  | Pool | Method | M | H | empty | M vs choice | H per question vs choice |
+  |---|---|---|---|---|---|---|
+  | ordinary@8 | choice | 96 | 2,706 | 0 | -- | -- |
+  | ordinary@8 | names in >= 25% of branches | 93 | 1,407 | 15.4% | -0.005 [-0.037, +0.025] | -2.30 [-2.59, -2.02] |
+  | ordinary@8 | top 3 names | 83 | 1,611 | 0 | -0.023 [-0.055, +0.007] | -1.94 [-2.23, -1.64] |
+  | starts@8 | choice | 116 | 2,516 | 0 | -- | -- |
+  | starts@8 | names in >= 25% of branches | 100 | 1,984 | 9.9% | -0.028 [-0.062, +0.007] | -0.94 [-1.19, -0.70] |
+  | starts@8 | top 3 names | 80 | 1,618 | 0 | -0.064 [-0.103, -0.026] | -1.59 [-1.87, -1.32] |
+  | starts@8 | forward sum (whole answer) | 90 | 1,682 | 0 | -0.046 [-0.081, -0.011] | -1.47 [-1.70, -1.24] |
+
+  Names in >= 50% of branches: empty on 68-86% of questions, M 17-40. Pools of 32: best vote top 3, M 92 (ordinary) and 97 (starts) against forward sum 75 and 86. Name level, questions with matched and unmatched names (126-238 per pool): votes rank matched names above unmatched ones at AUC 0.67-0.75; the best forward mean of a branch naming them, on the same names, 0.69-0.76; votes minus forward -0.011 to -0.026, intervals covering 0; every pooled name carried a forward score.
+  Raw cases read (method-v4, ordinary@8, >= 25% against choice): Hsp104 chaperones, Lindquist 5 and Glover 3 votes, both returned (choice 1); spiral waves in cardiac muscle, Keener 4, Fox 3, Winfree 3 above Davidenko and Jalife 2 each (vote 2 true of 5, choice 3 of 5); shoulder kinematics, every name once in 8 branches, vote empty (choice had Ludewig); HIV test and treat, the top-voted Bekker 8, Boulle 5, Wood 5 all unmatched.
+- Data: experimental/data/runs/routes/2026-11-17_qwen3-32b_known-tune-all-bins-entity (summary.csv, questions.csv, names.csv, name_auc.csv), code c7e447e; upstream routes/2026-11-17_qwen3-32b_known-tune-all-bins.
+- Reproduce: experimental/scripts/routes/entity_vote.py --exp routes_entity.yaml (Slurm 11967429).
+- Checked: summary.csv, name_auc.csv, questions.csv and names.csv read by method-v4 (2026-11-18).
+- Not measured: other thresholds; entity resolution beyond surname + initial (merged forms are in names.csv); test questions.
+- Tags: entity voting, recurrence, self-consistency, selection, precision, routes
+- See also: 2026-11-18 routes-all-bins-known-tune; 2026-11-18 forced-start-value-read
+
 ### 2026-11-18 routes-all-bins-known-tune
 - What was seen: on the 566 known tune questions (greedy: 49 true authors over 43 questions), pools of 8, 16 and 32 branches (ordinary: stored samples at T=0.7; starts: the most likely distinct first tokens, each continued greedily), selectors count, forward sum, forward mean, and the model's choice over the pool's distinct answers (asked at 8 only). Pool coverage and cost:
 
