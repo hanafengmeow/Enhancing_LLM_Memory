@@ -4,6 +4,6 @@ model: qwen3-32b
 run: routes/2026-11-17_qwen3-32b_known-tune-all-bins
 arms: [starts@8, ordinary@8, starts@32, ordinary@32]   # the pools; choice was asked at 8 only
 units: [branches, texts]                                # votes per branch (main) and per distinct text (sensitivity)
-rules: ["share:0.5", "share:0.25", "top:1", "top:3"]   # fixed before the read; any choice among them is a tune selection
+rules: ["share:0.5", "share:0.25", "top:1", "top:3"]   # share: at least that share of the units; fixed before the read; any choice among them is a tune selection
 whole_selectors: [forward_sum, forward_mean, choice]    # the whole-answer comparators on the same pool, as read.py
 tag_suffix: -entity

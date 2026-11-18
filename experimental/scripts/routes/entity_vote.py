@@ -40,6 +40,7 @@ KEYS = ("model", "run", "arms", "units", "rules", "whole_selectors", "tag_suffix
 FOLDER = Path(__file__).resolve().parents[2]
 BANDS = {"<=32": ("0-2", "3-4", "5-8", "9-16", "17-32"), "33-512": ("33-64", "65-128", "129-256", "257-512")}
 METRICS = ("m", "m_strict", "h", "names", "recovered", "lost_ids")
+REFS = ("greedy", "whole:forward_sum", "whole:forward_mean", "whole:choice")   # paired comparators in summary.csv
 
 
 def band_of(b: str) -> str:
@@ -76,6 +77,7 @@ def question_rows(paper: dict, arm: str, cands: list[dict], answers: list[dict],
             out = emit(names, units, rule, unit)
             rows.append({**base, "method": f"entity:{unit}:{rule}", "empty": int(not out),
                          **scored(gold, g, "; ".join(out), "stop")})
+    rows.append({**base, "method": "greedy", "empty": 0, **scored(gold, g, paper["greedy_text"], paper["greedy_finish"])})
     for sel in cfg["whole_selectors"]:
         if sel == "choice" and not asked:
             continue
@@ -92,8 +94,9 @@ def question_rows(paper: dict, arm: str, cands: list[dict], answers: list[dict],
     for k, e in names.items():
         form = representative(e)
         best = [fwd[i] for i in e["cands"] if i in fwd]
-        name_rows.append({**base, "key": k, "form": form, "branches": e["branches"], "texts": e["texts"],
-                          "best_forward_mean": max(best) if best else None,
+        name_rows.append({**base, "key": k, "form": form, "n_forms": len(e["forms"]),
+                          "forms": json.dumps(dict(e["forms"]), ensure_ascii=False), "branches": e["branches"],
+                          "texts": e["texts"], "best_forward_mean": max(best) if best else None,
                           "true": int(bool(matched(gold, form, "stop")["true"]))})
     return rows, name_rows
 
@@ -116,15 +119,12 @@ def summarize(qrows: list[dict], n_boot: int, seed: int, level: float) -> list[d
                     row[f"{k}_total"] = int(sum(r[k] for r in rs))
                 for k in ("m", "m_strict", "h", "names"):
                     row[f"{k}_mean"] = float(np.mean([r[k] for r in rs]))
-                d = np.array([r["recovered"] - r["lost_ids"] for r in rs], dtype=float)
-                row["d_m_vs_greedy"] = float(d.mean())
-                row["d_m_vs_greedy_low"], row["d_m_vs_greedy_high"] = bootstrap_ci(d, n_boot, seed, level, blocks)
-                for ref in ("whole:forward_sum", "whole:choice"):
+                for ref in REFS:
                     if meth == ref or not all(ref in by[(r["paper_id"], arm)] for r in rs):
                         continue
                     for k in ("m", "m_strict", "h", "names"):
                         d = np.array([r[k] - by[(r["paper_id"], arm)][ref][k] for r in rs], dtype=float)
-                        tag = f"d_{k}_vs_{ref.split(':')[1]}"
+                        tag = f"d_{k}_vs_{ref.split(':')[-1]}"
                         row[tag] = float(d.mean())
                         row[f"{tag}_low"], row[f"{tag}_high"] = bootstrap_ci(d, n_boot, seed, level, blocks)
                 out.append(row)
@@ -132,20 +132,26 @@ def summarize(qrows: list[dict], n_boot: int, seed: int, level: float) -> list[d
 
 
 def name_auc(nrows: list[dict], n_boot: int, seed: int, level: float) -> list[dict]:
+    """Per band and pool. Vote AUC over every pooled name (descriptive), on questions whose pool holds matched and
+    unmatched names. The paired comparison, votes against the best forward mean, uses only the names that carry a
+    forward score, on both sides (Codex review, 2026-11-17: the same names in both AUCs), with its question count and
+    the share of names scored. The label is the evaluator's match of the returned form."""
     per_q = defaultdict(list)
     for r in nrows:
         per_q[(r["paper_id"], r["arm"])].append(r)
     qs = []
     for (pid, arm), rs in per_q.items():
+        q = {"paper_id": pid, "arm": arm, "band": rs[0]["band"], "block_id": rs[0]["block_id"], "names": len(rs),
+             "scored": sum(r["best_forward_mean"] is not None for r in rs)}
         pos, neg = [r for r in rs if r["true"]], [r for r in rs if not r["true"]]
-        if not pos or not neg:
-            continue
-        q = {"paper_id": pid, "arm": arm, "band": rs[0]["band"], "block_id": rs[0]["block_id"]}
-        for s in ("branches", "texts"):
-            q[s] = auc([r[s] for r in pos], [r[s] for r in neg])
-        fp = [r["best_forward_mean"] for r in pos if r["best_forward_mean"] is not None]
-        fn = [r["best_forward_mean"] for r in neg if r["best_forward_mean"] is not None]
-        q["best_forward_mean"] = auc(fp, fn) if fp and fn else None
+        if pos and neg:
+            for s in ("branches", "texts"):
+                q[f"all_{s}"] = auc([r[s] for r in pos], [r[s] for r in neg])
+        sp = [r for r in pos if r["best_forward_mean"] is not None]
+        sn = [r for r in neg if r["best_forward_mean"] is not None]
+        if sp and sn:
+            q["common_branches"] = auc([r["branches"] for r in sp], [r["branches"] for r in sn])
+            q["common_forward"] = auc([r["best_forward_mean"] for r in sp], [r["best_forward_mean"] for r in sn])
         qs.append(q)
     out = []
     for band in ("all", *BANDS, ">512"):
@@ -153,17 +159,17 @@ def name_auc(nrows: list[dict], n_boot: int, seed: int, level: float) -> list[di
             rs = [q for q in qs if q["arm"] == arm and band in ("all", q["band"])]
             if not rs:
                 continue
-            row = {"band": band, "arm": arm, "questions": len(rs)}
-            for s in ("branches", "texts", "best_forward_mean"):
-                v = [q for q in rs if q[s] is not None]
-                d = np.array([q[s] for q in v], dtype=float)
-                row[f"auc_{s}"] = float(d.mean())
-                row[f"auc_{s}_low"], row[f"auc_{s}_high"] = bootstrap_ci(d, n_boot, seed, level, [q["block_id"] for q in v])
-            v = [q for q in rs if q["best_forward_mean"] is not None]
-            d = np.array([q["branches"] - q["best_forward_mean"] for q in v], dtype=float)
-            row["votes_minus_forward"] = float(d.mean())
-            row["votes_minus_forward_low"], row["votes_minus_forward_high"] = bootstrap_ci(
-                d, n_boot, seed, level, [q["block_id"] for q in v])
+            row = {"band": band, "arm": arm, "names_scored_share": sum(q["scored"] for q in rs) / max(1, sum(q["names"] for q in rs))}
+            for col, f in (("auc_votes_branches", lambda q: q.get("all_branches")), ("auc_votes_texts", lambda q: q.get("all_texts")),
+                           ("common_auc_votes", lambda q: q.get("common_branches")), ("common_auc_forward", lambda q: q.get("common_forward")),
+                           ("common_votes_minus_forward", lambda q: q["common_branches"] - q["common_forward"]
+                            if "common_forward" in q else None)):
+                v = [q for q in rs if f(q) is not None]
+                row[f"{col}_questions"] = len(v)
+                if v:
+                    d = np.array([f(q) for q in v], dtype=float)
+                    row[col] = float(d.mean())
+                    row[f"{col}_low"], row[f"{col}_high"] = bootstrap_ci(d, n_boot, seed, level, [q["block_id"] for q in v])
             out.append(row)
     return out
 

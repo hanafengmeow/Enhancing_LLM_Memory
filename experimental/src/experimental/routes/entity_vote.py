@@ -7,7 +7,7 @@ key (surname + first initial, shared_core.authorship.names.shown_key), and the s
 most frequent form in the pool (ties: first seen). Gold enters only when the emitted list is scored.
 
 Rules (fixed in the experiment file):
-  share:<x>   keys named in at least a share x of the pool's units (x = 0.5: a majority)
+  share:<x>   keys named in at least a share x of the pool's units (x = 0.5: at least half, an exact half included)
   top:<n>     the n keys named in the most units (ties: first seen)
 A unit is a branch (the main read) or a distinct text (the sensitivity read: forced starts often converge on one text).
 """

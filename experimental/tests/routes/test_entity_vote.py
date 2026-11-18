@@ -40,3 +40,22 @@ def test_rules():
         emit(names, units, "vote:2")
     with pytest.raises(ValueError):
         emit(names, units, "top:2", unit="papers")
+
+
+def test_name_auc_compares_votes_and_forward_on_the_same_names():
+    # Codex's fixture: a true key (2 votes, forward -2), a wrong key (1 vote, -3), a wrong key with no forward score
+    # (4 votes). On the common names both AUCs are 1.0, so the paired difference is 0; votes over all names is 0.5.
+    import importlib.util
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[2] / "scripts" / "routes" / "entity_vote.py"
+    spec = importlib.util.spec_from_file_location("routes_entity_vote", f)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    base = {"paper_id": "p", "arm": "starts@8", "band": "<=32", "block_id": "b"}
+    rows = [{**base, "true": 1, "branches": 2, "texts": 2, "best_forward_mean": -2.0},
+            {**base, "true": 0, "branches": 1, "texts": 1, "best_forward_mean": -3.0},
+            {**base, "true": 0, "branches": 4, "texts": 4, "best_forward_mean": None}]
+    row = next(r for r in script.name_auc(rows, 50, 1, 0.95) if r["band"] == "all")
+    assert row["auc_votes_branches"] == 0.5
+    assert row["common_auc_votes"] == 1.0 and row["common_auc_forward"] == 1.0
+    assert row["common_votes_minus_forward"] == 0.0 and row["names_scored_share"] == 2 / 3
