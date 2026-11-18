@@ -69,3 +69,6 @@
   next commit: the tune numbers of the 36 epoch-20 settings in observations, --pool ta in the job specs' comments, a test of
   a rebuilt papers file and of the split key).
 - The Hugging Face copy of bipo/data/inputs: when the laptop reaches Hugging Face again (user: later).
+
+## Pending refactor (noted 2026-11-17, not asked for yet)
+- BiPO's loss and pair batches were copied unchanged into core/src/shared_core/llm/preference.py (method-v4, d21b6c6, from bipo/src/bipo/train/loss.py and batches.py at 9fe2177). Switching bipo's imports to shared_core.llm.preference and deleting bipo's copy (code.md reuse rule) waits for the user: raise it when BiPO code is next changed.
