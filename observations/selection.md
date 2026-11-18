@@ -2,6 +2,26 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-18 prefix-screening-round
+- What was seen: on the 566 known tune questions, starting from the stored 32 forced-start answers (eligible starts 1-32), the next 24 eligible starts (33-56) were continued to 16-token prefixes cut at the first ";", scored by the prefix's forward mean; three policies continued 8 each (score: top forward mean; novelty: first names unseen in the pool first; random); ordinary stored samples from index 32 were taken until their tokens reached the score arm's. Audit: ordinary short of the budget on 0 of 566, median gap -70 tokens, mean overshoot 69 (mean budget about 6,180); the novelty rule changed 1.6 of 8 choices on average and something on 78% of questions; 20.3 of 24 first names unseen in the pool on average; bank actions 13,371 delimiter, 121 cap, 92 eos, 269 split. Results (new: true identities in the arm's additions absent from the pool; final: the answer with the highest forward sum among pool + additions):
+
+  | Arm | new | questions gaining one | final M | final H | new identities delivered |
+  |---|---|---|---|---|---|
+  | pool alone | 0 | 0 | 86 | 1,519 | 0 |
+  | score | 24 | 22 | 88 | 1,521 | 0 |
+  | novelty | 27 | 24 | 85 | 1,508 | 0 |
+  | random | 22 | 21 | 87 | 1,518 | 0 |
+  | ordinary (equal tokens) | 84 | 67 | 93 | 1,452 | 5 |
+
+  Paired per question, 95% author-block intervals: new identities score - random +0.004 [-0.014, +0.021]; novelty - score +0.005 [-0.007, +0.018]; score - ordinary -0.106 [-0.145, -0.069]; novelty - ordinary -0.101 [-0.139, -0.062]; random - ordinary -0.110 [-0.147, -0.072]; final M score - ordinary -0.009 [-0.032, +0.012]; final H score - ordinary +0.122 [+0.051, +0.205]. First name a true author among chosen prefixes: score 46 of 4,528, random 43 of 4,528, novelty 13 of 4,528; whole bank 114 of 13,584. Final-selector scoring tokens: ordinary 3.26 million, score 0.60 million.
+  Raw cases read (method-v4): hepatitis C epidemiology, Holmberg found by a score continuation and by an ordinary sample; YMnO3 film growth, Blamire found by a score continuation but not delivered (a pool answer kept); HIV test and treat, Pillay (score) and Tanser (ordinary), each among the region's frequent names; pain perception genetics, Diatchenko only in an ordinary sample.
+- Data: experimental/data/runs/prefix/2026-11-18_qwen3-32b_known-tune-prefix (bank, additions, ordinary, scores, costs; code c163294; hq 102) and prefix/2026-11-18_qwen3-32b_known-tune-prefix-read (summary.csv, questions.csv, prefixes.csv; Slurm 11969633); upstream routes/2026-11-17_qwen3-32b_known-tune-all-bins; input prefix/papers.jsonl.
+- Reproduce: experimental/scripts/prefix/run.py --exp prefix.yaml; experimental/scripts/prefix/read.py --run prefix/2026-11-18_qwen3-32b_known-tune-prefix.
+- Checked: both runs' tables and the bank, additions and ordinary files read by method-v4 (2026-11-18).
+- Not measured: other bank sizes or prefix lengths; a choice selector over the additions; wall time per arm (only per phase).
+- Tags: feedback, prefix screening, forced starts, ordinary sampling, equal compute, novelty, delivery
+- See also: 2026-11-18 routes-all-bins-known-tune; 2026-11-18 forced-start-value-read
+
 ### 2026-11-18 entity-vote-stored-pools
 - What was seen: on the 566 known tune questions (greedy: 49 true authors, 2,524 unmatched names), the names pooled over a stored pool's branches (key surname + first initial, once per branch; per distinct text as a sensitivity), returned by a fixed rule, against whole-answer selectors on the same pool. True authors M and unmatched names H summed over the questions; paired differences per question with 95% author-block intervals:
 

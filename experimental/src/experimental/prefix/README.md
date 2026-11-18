@@ -38,4 +38,4 @@ intervals: score - random (does the score select), novelty - score (does pool fe
 
 ## Runs
 
-None yet.
+- prefix/2026-11-18_qwen3-32b_known-tune-prefix (hq 102, c163294) and its read prefix/2026-11-18_qwen3-32b_known-tune-prefix-read: observations/selection.md, 2026-11-18 prefix-screening-round.
