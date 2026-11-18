@@ -75,9 +75,11 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
     states = {p["paper_id"]: s[i] for i, p in enumerate(every)}
     median = float(n[:len(pairs)].median())
     cap = cfg["cap_frac"] * median
+    torch.manual_seed(cfg["seed"])                    # the push's initial weights follow the recorded seed (Codex's review)
     module = make_push(a.push, model.config.hidden_size, cfg["map_hidden"], cap)
-    write_run_card(run_dir, push_cap={"median_state_norm": median, "cap": cap})
+    write_run_card(run_dir, push_cap={"median_state_norm": median, "cap": cap}, init_seed=cfg["seed"])
     (run_dir / "modules").mkdir(exist_ok=True)
+    save_tensor_atomic(run_dir / "modules" / "epoch_00.pt", {k: v.detach().cpu() for k, v in module.state_dict().items()})
     eval_rows, epochs = [], []
 
     def on_epoch(epoch, row, rows):

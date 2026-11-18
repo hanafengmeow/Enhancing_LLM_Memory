@@ -32,15 +32,37 @@ FOLDER = Path(__file__).resolve().parents[2]
 SAME = ("model", "eval_pairs", "group", "state_block", "push_block", "map_hidden", "cap_frac", "seed")
 
 
-def load_push(ref: str, kind: str, cfg: dict, d: int, device) -> tuple[torch.nn.Module, Path, dict]:
+PROTOCOL = ("pairs", "beta", "learning_rate", "weight_decay", "adam_betas", "adam_epsilon", "warmup_steps",
+            "max_grad_norm", "batch_size", "epochs", "limit", "state_batch_size")     # must agree between the two parents
+
+
+def load_push(ref: str, kind: str, cfg: dict, d: int, device) -> tuple[torch.nn.Module, Path, dict, dict]:
+    """The push of a complete training of ``kind`` at eval_epoch, its run, its card and the checkpoint's file entry."""
     src = resolve_run(ref)
     card = read_run_card(src)
     s = card["settings"]
     if not is_finished(src) or s["push"] != kind or any(s[k] != cfg[k] for k in SAME):
         raise RunConfigError(f"{ref} is not a complete {kind} training with this experiment's settings ({SAME})")
+    ckpt = src / "modules" / f"epoch_{cfg['eval_epoch']:02d}.pt"
     m = make_push(kind, d, cfg["map_hidden"], card["push_cap"]["cap"])
-    m.load_state_dict(torch.load(src / "modules" / f"epoch_{cfg['eval_epoch']:02d}.pt", map_location="cpu"))
-    return m.to(device).eval(), src, card
+    m.load_state_dict(torch.load(ckpt, map_location="cpu"))
+    return m.to(device).eval(), src, card, file_entry(ckpt)
+
+
+def same_pilot(cards: list[dict], eval_file: Path) -> None:
+    """The two parents were trained under one protocol, on the same input bytes, with the same realized cap, and the
+    evaluation file is the one they recorded (Codex's review, 2026-11-17)."""
+    a, b = cards
+    diff = [k for k in PROTOCOL if a["settings"].get(k) != b["settings"].get(k)]
+    if diff:
+        raise RunConfigError(f"the constant and map trainings differ in {diff}")
+    if sorted((e["file"], e["sha256"]) for e in a["inputs"]) != sorted((e["file"], e["sha256"]) for e in b["inputs"]):
+        raise RunConfigError("the constant and map trainings read different input files")
+    if a["push_cap"] != b["push_cap"]:
+        raise RunConfigError(f"the realized caps differ: {a['push_cap']} vs {b['push_cap']}")
+    mine = file_entry(eval_file)
+    if not any(e["file"] == mine["file"] and e["sha256"] == mine["sha256"] for e in a["inputs"]):
+        raise RunConfigError(f"{mine['file']} is not the evaluation input the trainings recorded")
 
 
 def main(argv=None, model=None, tokenizer=None) -> Path:
@@ -66,13 +88,14 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
         model, tokenizer = load_model(model_spec(cfg["model"])["hf_id"])
     settings = {**settings, **model_identity(model, tokenizer)}
     device = model.get_input_embeddings().weight.device
-    constant, csrc, ccard = load_push(a.constant_run, "constant", cfg, model.config.hidden_size, device)
-    mapping, msrc, mcard = load_push(a.map_run, "map", cfg, model.config.hidden_size, device)
+    constant, csrc, ccard, cfile = load_push(a.constant_run, "constant", cfg, model.config.hidden_size, device)
+    mapping, msrc, mcard, mfile = load_push(a.map_run, "map", cfg, model.config.hidden_size, device)
+    same_pilot([ccard, mcard], inputs / cfg["eval_pairs"])
     if any(c["settings"].get(k) != settings[k] for c in (ccard, mcard) for k in IDENTITY_KEYS):
         raise RunConfigError("a training ran on another model revision or chat template")
     check_settings(run_dir, settings)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp_file),
-                   inputs=[file_entry(inputs / cfg["eval_pairs"])], upstream_runs=[run_ref(csrc), run_ref(msrc)])
+                   inputs=[file_entry(inputs / cfg["eval_pairs"]), cfile, mfile], upstream_runs=[run_ref(csrc), run_ref(msrc)])
     states, _ = question_states(model, tokenizer, [p["x_text"] for p in papers], cfg["state_block"], cfg["push_block"],
                                 cfg["state_batch_size"])
     pushes = setting_pushes(papers, states, constant, mapping, cfg["seed"])

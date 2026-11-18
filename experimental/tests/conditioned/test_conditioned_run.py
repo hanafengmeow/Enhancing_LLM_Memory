@@ -73,7 +73,14 @@ def test_train_generate_read(tmp_path, monkeypatch, tok_and_model):
         with open(run / "epochs.csv") as f:
             assert [r["epoch"] for r in csv.DictReader(f)] == ["1", "2"]
     assert all(p.grad is None for p in model.parameters())
+    assert (mapped / "modules" / "epoch_00.pt").exists()
     gen = _script("generate")
+    other = tmp_path / "other.yaml"
+    other.write_text(text.replace("beta: 0.1 ", "beta: 9.9 ").replace("tag: known-rewritten", "tag: other-beta"))
+    off = train.main(["--push", "constant", "--exp", str(other), "--limit", "6"], model=model, tokenizer=tok)
+    with pytest.raises(Exception, match="differ in"):
+        gen.main(["--constant-run", run_ref(off), "--map-run", run_ref(mapped), "--exp", str(exp), "--limit", "8"],
+                 model=model, tokenizer=tok)
     with pytest.raises(Exception, match="complete map"):
         gen.main(["--constant-run", run_ref(const), "--map-run", run_ref(const), "--exp", str(exp), "--limit", "8"],
                  model=model, tokenizer=tok)
