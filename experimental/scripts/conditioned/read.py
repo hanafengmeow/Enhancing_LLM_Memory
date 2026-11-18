@@ -12,7 +12,10 @@ own push length against the donor's own length: with map - map_matched it sums t
 map_random, constant - constant_random, map - constant_scaled (the map against the constant's direction at the map's
 length), constant_scaled - constant. Strata: all known tune
 papers, the cold ones (bins 0-2 to 17-32), the 176-paper panel shared with routes, each also without the papers whose
-field-free author keys appear among the known build papers. Recall M/(M+U) and precision M/(M+H) are summed over papers.
+field-free author keys appear among the known build papers. Per-paper metrics with paired intervals also include
+recall M/(M+U) (`recall`, the panel's info; macro: the mean of per-paper values) and Jaccard 1 - HR2 = M/(M+U+H)
+(`jaccard`; fewer made-up names raise it with M fixed, so it is not recall). Pooled recall and precision
+(`recall_pooled_*`, `precision_pooled_*`: summed M over summed M+U or M+H; micro) are reported beside them.
 """
 
 from __future__ import annotations
@@ -41,7 +44,7 @@ COLD = ("0-2", "3-4", "5-8", "9-16", "17-32")
 COMPARISONS = (("map", "constant"), ("map", "base"), ("constant", "base"), ("map", "map_shuffled"),
                ("map", "map_matched"), ("map_matched", "map_shuffled"), ("map", "map_random"), ("constant", "constant_random"),
                ("map", "constant_scaled"), ("constant_scaled", "constant"))
-METRICS = ("m", "m_strict", "h", "names")
+METRICS = ("m", "m_strict", "h", "names", "recall", "jaccard")
 
 
 def authors(p: dict) -> list[str]:
@@ -53,6 +56,14 @@ def score(gold: list[str], text: str, finish: str | None) -> dict:
     m = answer_matches(gold, text, finish)
     return {"m": len(m["pairs"]), "m_strict": sum(l <= 3 for l in m["levels"]), "h": len(m["hallucinated"]),
             "u": len(m["unretrieved"]), "names": len(m["names"]), "true": {t for _, t in m["pairs"]}}
+
+
+def with_rates(s: dict) -> dict:
+    """Per-paper recall M/(M+U) and Jaccard M/(M+U+H); a paper with no true author is refused, not scored 0."""
+    g = s["m"] + s["u"]
+    if g == 0:
+        raise ValueError("a paper with no true author")
+    return {**s, "recall": s["m"] / g, "jaccard": s["m"] / (g + s["h"])}
 
 
 def write_csv(file: Path, rows: list[dict]) -> None:
@@ -79,8 +90,8 @@ def summarize(table: dict, papers: dict, strata: dict, n_boot: int, seed: int, l
                             f"d_{k}": float(d.mean()), f"d_{k}_low": lo, f"d_{k}_high": hi})
             for tag, side in (("a", a), ("b", b)):
                 m = sum(table[pid][side]["m"] for pid in both)
-                row[f"recall_{tag}"] = m / max(1, m + sum(table[pid][side]["u"] for pid in both))
-                row[f"precision_{tag}"] = m / max(1, m + sum(table[pid][side]["h"] for pid in both))
+                row[f"recall_pooled_{tag}"] = m / max(1, m + sum(table[pid][side]["u"] for pid in both))
+                row[f"precision_pooled_{tag}"] = m / max(1, m + sum(table[pid][side]["h"] for pid in both))
             row["rescued"] = sum(table[pid][b]["m"] == 0 and table[pid][a]["m"] > 0 for pid in both)
             row["lost"] = sum(table[pid][b]["m"] > 0 and table[pid][a]["m"] == 0 for pid in both)
             totals, changed = identity_changes(table, both, a, b)
@@ -110,7 +121,7 @@ def main(argv=None) -> Path:
     table, rows = defaultdict(dict), []
     for r in iter_jsonl_resume(src / "rows.jsonl"):
         p = papers[r["paper_id"]]
-        s = score(authors(p), r["text"], r["finish_reason"])
+        s = with_rates(score(authors(p), r["text"], r["finish_reason"]))
         table[r["paper_id"]][r["setting"]] = s
         rows.append({"paper_id": r["paper_id"], "setting": r["setting"], "citation_bin": p["citation_bin"],
                      "block_id": p["block_id"], **{k: v for k, v in s.items() if k != "true"},
