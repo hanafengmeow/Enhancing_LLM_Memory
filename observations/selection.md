@@ -2,6 +2,26 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-18 routes-all-bins-known-tune
+- What was seen: on the 566 known tune questions (greedy: 49 true authors over 43 questions), pools of 8, 16 and 32 branches (ordinary: stored samples at T=0.7; starts: the most likely distinct first tokens, each continued greedily), selectors count, forward sum, forward mean, and the model's choice over the pool's distinct answers (asked at 8 only). Pool coverage and cost:
+
+  | Pool | questions covered | true identities in the pool | of them in none of the 100 stored samples | tokens per question |
+  |---|---|---|---|---|
+  | ordinary@8 | 126 | 175 | 0 | 1,036 |
+  | starts@8 | 153 | 224 | 14 | 1,153 |
+  | ordinary@32 | 195 | 302 | 0 | 4,137 |
+  | starts@32 | 238 | 381 | 69 | 4,306 |
+
+  Covered questions, starts minus ordinary (paired, 95% author-block interval): +4.8 points at 8 [+1.8, +7.8], +6.9 at 16 [+4.0, +9.9], +7.6 at 32 [+4.4, +10.8]; <=32 band at 32: +3.9 [-1.1, +8.9].
+  Returned answer minus greedy, true authors per question (made-up names per question; identities recovered / lost): starts@8 + choice +0.118 [+0.079, +0.162] (-0.01; 81 / 14); ordinary@8 + choice +0.083 [+0.046, +0.122] (+0.32 [+0.05, +0.61]; 59 / 12); starts@8 + forward sum +0.072 [+0.037, +0.108] (-1.49; 54 / 13); starts@32 + forward sum +0.065 [+0.032, +0.101] (-1.78; 53 / 16); starts@32 + count +0.012 [-0.011, +0.037]. starts@8 + choice by band: <=32 +0.044 [+0.011, +0.083] (9 / 1), 33-512 +0.145 [+0.084, +0.220], >512 +0.165 [+0.063, +0.272]. Starts minus ordinary on the returned answer: forward sum +0.032 at 8 [-0.002, +0.065], +0.019 at 32 [-0.014, +0.055]; choice at 8 +0.035 [-0.007, +0.080]; 33-512 forward sum at 8 +0.066 [+0.013, +0.128], choice +0.088 [+0.026, +0.154]. Among covered questions, the starts forward-sum answer names a true author in 45.1% at 8 and 26.9% at 32. Diagnostic: gold chosen over own greedy in 73.0% (560 questions, chance 50%); among 8 options 30.7% (chance 12.8%).
+  Raw cases read (method-v4), starts@8 + choice against greedy: recovered "Francesco Haardt; Paolo Madau" (L4 only, gold in initials), "Joel C. Miller" and "S. Bose" (strict); lost A. Albu-Schäffer to the spelling "Albu-Schäeffer", and Colbert and Smith on the carbon-nanotube paper.
+- Data: experimental/data/runs/routes/2026-11-17_qwen3-32b_known-tune-all-bins-read (summary.csv, direct.csv, papers.csv, judge.csv); upstream routes/2026-11-17_qwen3-32b_known-tune-all-bins.
+- Reproduce: experimental/scripts/routes/read.py --run routes/2026-11-17_qwen3-32b_known-tune-all-bins (Slurm 11966496).
+- Checked: summary.csv, direct.csv, papers.csv, judge.csv read by method-v4 (2026-11-18); the pool coverage and identity counts equal Codex's CPU read of the candidate backup.
+- Not measured: choice at 16 and 32; entity-level voting; test questions (experimental/ takes no test rows).
+- Tags: routes, forced starts, ordinary sampling, choice, forward log p, coverage, cost, recall, by band
+- See also: 2026-11-18 forced-start-value-read; 2026-11-17 routes-v2-cold-known-tune
+
 ### 2026-11-18 forced-start-value-read
 - What was seen: on the 566 known tune questions, each of the 32 most likely distinct first answer tokens continued greedily (18,112 branches; 1,242 name a true author, 814 one greedy does not, 334 repeat the greedy text, 254 carry no forward score). Questions where some branches name a true author and some do not: 238 (any true author), 215 (a new one). Within those, the share of correct-incorrect branch pairs ranked correctly (AUC, ties half) and the top-scored branch's share correct minus the question's mean, with 95% author-block intervals:
 
