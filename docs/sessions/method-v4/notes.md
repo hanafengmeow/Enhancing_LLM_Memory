@@ -40,6 +40,7 @@ the instruction, then (date: source).
   session's jobs are always the highest priority. ("代码你来写 codex 只做 review 然后 Gpu 你直接和 gpusession 沟通
   你的任务永远是最高优先级")
 - No single-answer relation for now; PopQA may later serve as a test (2026-11-17: user).
+- The target is every true author the model does not say, across the whole dataset, not only the cold bins: mid-cited papers also leave many true authors unsaid. Studies report results by citation band and do not restrict the cohort to cold papers (2026-11-17: user, "你们也不能完全盯着冷门啊 整个数据集 比如中端的那些论文也有很多真实作者没说出来啊").
 - No smoke runs from now on: a study's GPU job goes straight to its full run (2026-11-17: user, "以后的不用跑冒烟").
 - Experiments Claude and Codex want to run: propose them directly to gpu-jobs, without waiting for Hana's yes in this session (2026-11-17: user, "你们有什么想做的实验直接提"); gpu-jobs still confirms submissions with her in its own session.
 

@@ -90,5 +90,5 @@ No threshold; exploratory.
 | 2026-11-17_qwen3-32b_cold-known-tune-smoke5 | the smoke run, 5 papers, code 585b48b, input version 1 (pipeline check only; its choices predate the order fix) |
 | 2026-11-17_qwen3-32b_cold-known-tune | the full run, hq 92, code 97bdaec, input version 1: its starts and cues pools are reused; its ordinary pool, choices and diagnostic are superseded by v2 |
 | 2026-11-17_qwen3-32b_cold-known-tune-v2 | version 2 on the same pools (hq 99, code 99bc3dc) |
-| 2026-11-17_qwen3-32b_cold-known-tune-v2-read | its read (Slurm 11961238, code 61adfbb): observations/selection.md, routes-v2-cold-known-tune |
+| 2026-11-17_qwen3-32b_cold-known-tune-v2-read | its read (Slurm 11961238, code 99bc3dc per its run card): observations/selection.md, routes-v2-cold-known-tune |
 | 2026-11-17_qwen3-32b_cold-known-tune-v2-read-visible | the same read with the displayed-option column (Slurm 11961640; in the cluster clone, on GitHub with the next sync) |
