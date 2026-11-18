@@ -1,0 +1,84 @@
+{
+  "run_id": "2026-11-17_qwen3-32b_test-verbatim-L22",
+  "created": "2026-11-17T15:23:16",
+  "status": "complete",
+  "settings": {
+    "kind": "answers",
+    "part": "test",
+    "model": "qwen3-32b",
+    "train_run": "train/2026-11-14_qwen3-32b_verbatim-L22",
+    "layer": 22,
+    "version": "verbatim",
+    "position": "all",
+    "epochs": [
+      20
+    ],
+    "best_epoch": 20,
+    "reference_epoch": 20,
+    "reference_norm": 26.54612159729004,
+    "multipliers": [
+      1
+    ],
+    "n_random": 20,
+    "batch_size": 128,
+    "max_new_tokens": 96,
+    "groups": null,
+    "papers_file": "bipo/data/inputs/pairs_test_v3.jsonl",
+    "papers_sha256": "8eba5ca151517aee98f3a20fe1de1f63ba20712559f8c453446f719ef7405cfb",
+    "split_file": "bipo/data/inputs/split_v3.csv",
+    "split_sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f",
+    "limit": null,
+    "n_papers": 3829,
+    "shard": null,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "bipo/config/experiments/tune_test_verbatim_L22.yaml",
+    "sha256": "504ed92091ec7d09f088fb120759393b85bf160eaf74de514bd8b9a24c592693"
+  },
+  "inputs": [
+    {
+      "file": "bipo/data/inputs/pairs_test_v3.jsonl",
+      "sha256": "8eba5ca151517aee98f3a20fe1de1f63ba20712559f8c453446f719ef7405cfb"
+    },
+    {
+      "file": "bipo/data/inputs/split_v3.csv",
+      "sha256": "81c448e049fd442decebaaabf9c12ed7fc3db5d92d8dc76c6d9e046e61de846f"
+    }
+  ],
+  "expected": {
+    "tune": 84238
+  },
+  "upstream_runs": [
+    "train/2026-11-14_qwen3-32b_verbatim-L22"
+  ],
+  "segments": [
+    {
+      "git_commit": "53cedac3eaf5029f721908f19463bbf6547db993",
+      "submitted_commit": "53cedac3eaf5029f721908f19463bbf6547db993",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200 NVL",
+      "time": "2026-11-17T15:23:16"
+    },
+    {
+      "git_commit": "53cedac3eaf5029f721908f19463bbf6547db993",
+      "submitted_commit": "53cedac3eaf5029f721908f19463bbf6547db993",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-17T18:37:44"
+    }
+  ],
+  "git_commit": "53cedac3eaf5029f721908f19463bbf6547db993",
+  "submitted_commit": "53cedac3eaf5029f721908f19463bbf6547db993",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-17T19:26:18",
+  "written": {
+    "tune": 84238
+  }
+}
