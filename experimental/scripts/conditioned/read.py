@@ -1,0 +1,124 @@
+"""Study conditioned, the read against the true authors on the CPU:
+
+    python experimental/scripts/conditioned/read.py --run conditioned/<the generate run>
+
+Scores every generated answer with the project's panel (M, strict M = L1-L3, H, U, names) and writes
+data/runs/conditioned/<that run's id>-read/: papers.csv (one row per paper and setting) and summary.csv. For each
+comparison, a paired difference per paper with a bootstrap interval over author blocks, for M, strict M, H and names,
+plus rescued (M 0 -> > 0) and lost papers. The comparisons are: map - constant (the pilot's question), each push -
+base, map - map_shuffled, map - map_matched, map - map_random, constant - constant_random. Strata: all known tune
+papers, the cold ones (bins 0-2 to 17-32), the 176-paper panel shared with routes, each also without the papers whose
+field-free author keys appear among the known build papers. Recall M/(M+U) and precision M/(M+H) are summed over papers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import csv
+import json
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from shared_core.authorship.metrics.panel import answer_matches
+from shared_core.authorship.names import author_keys
+from shared_core.common.config import load_config, path, use_experiment
+from shared_core.common.files import iter_jsonl_resume, read_jsonl
+from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, is_finished, new_run_dir,
+                                     read_run_card, resolve_run, run_ref, write_run_card)
+from shared_core.stats.paired import bootstrap_ci
+
+STUDY = "conditioned"
+COLD = ("0-2", "3-4", "5-8", "9-16", "17-32")
+COMPARISONS = (("map", "constant"), ("map", "base"), ("constant", "base"), ("map", "map_shuffled"),
+               ("map", "map_matched"), ("map", "map_random"), ("constant", "constant_random"))
+METRICS = ("m", "m_strict", "h", "names")
+
+
+def authors(p: dict) -> list[str]:
+    a = p["authors"]
+    return list(a) if isinstance(a, list) else list(ast.literal_eval(a))
+
+
+def score(gold: list[str], text: str, finish: str | None) -> dict:
+    m = answer_matches(gold, text, finish)
+    return {"m": len(m["pairs"]), "m_strict": sum(l <= 3 for l in m["levels"]), "h": len(m["hallucinated"]),
+            "u": len(m["unretrieved"]), "names": len(m["names"])}
+
+
+def write_csv(file: Path, rows: list[dict]) -> None:
+    with open(file, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def summarize(table: dict, papers: dict, strata: dict, n_boot: int, seed: int, level: float) -> list[dict]:
+    out = []
+    for sname, ids in strata.items():
+        for a, b in COMPARISONS:
+            both = [pid for pid in ids if a in table[pid] and b in table[pid]]
+            if not both:
+                continue
+            blocks = [papers[pid]["block_id"] for pid in both]
+            row = {"stratum": sname, "comparison": f"{a} - {b}", "a": a, "b": b, "papers": len(both)}
+            for k in METRICS:
+                d = np.array([table[pid][a][k] - table[pid][b][k] for pid in both], dtype=float)
+                lo, hi = bootstrap_ci(d, n_boot, seed, level, blocks)
+                row.update({f"{k}_a": float(np.mean([table[pid][a][k] for pid in both])),
+                            f"{k}_b": float(np.mean([table[pid][b][k] for pid in both])),
+                            f"d_{k}": float(d.mean()), f"d_{k}_low": lo, f"d_{k}_high": hi})
+            for tag, side in (("a", a), ("b", b)):
+                m = sum(table[pid][side]["m"] for pid in both)
+                row[f"recall_{tag}"] = m / max(1, m + sum(table[pid][side]["u"] for pid in both))
+                row[f"precision_{tag}"] = m / max(1, m + sum(table[pid][side]["h"] for pid in both))
+            row["rescued"] = sum(table[pid][b]["m"] == 0 and table[pid][a]["m"] > 0 for pid in both)
+            row["lost"] = sum(table[pid][b]["m"] > 0 and table[pid][a]["m"] == 0 for pid in both)
+            out.append(row)
+    return out
+
+
+def main(argv=None) -> Path:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", required=True)
+    a = ap.parse_args(argv)
+    use_experiment("experimental")
+    src = resolve_run(a.run)
+    if not is_finished(src):
+        raise RunConfigError(f"{a.run} is not complete")
+    cfg = read_run_card(src)["settings"]
+    ev = load_config()["evaluate"]
+    inputs = path("data") / "inputs"
+    papers = {p["paper_id"]: p for p in read_jsonl(inputs / cfg["eval_pairs"]) if p["group"] == cfg["group"]}
+    build = set().union(*[author_keys(p["authors"]) for p in read_jsonl(inputs / "name_state" / "papers.jsonl")
+                          if p["part"] == "build" and p["group"] == cfg["group"]])
+    panel = {p["paper_id"] for p in read_jsonl(inputs / "routes" / "papers_v2.jsonl")}
+    table, rows = defaultdict(dict), []
+    for r in iter_jsonl_resume(src / "rows.jsonl"):
+        p = papers[r["paper_id"]]
+        s = score(authors(p), r["text"], r["finish_reason"])
+        table[r["paper_id"]][r["setting"]] = s
+        rows.append({"paper_id": r["paper_id"], "setting": r["setting"], "citation_bin": p["citation_bin"],
+                     "block_id": p["block_id"], **s, "n_tokens": r["n_tokens"], "push_norm": r["push_norm"]})
+    ids = sorted(table)
+    shared = {pid for pid in ids if author_keys(authors(papers[pid])) & build}
+    strata = {"all": ids, "cold": [i for i in ids if papers[i]["citation_bin"] in COLD], "panel176": [i for i in ids if i in panel]}
+    strata.update({f"{k} without build keys": [i for i in v if i not in shared] for k, v in list(strata.items())})
+    settings = {"run": run_ref(src), "n_bootstrap": ev["n_bootstrap"], "ci_level": ev["ci_level"], "seed": cfg["seed"],
+                "papers": len(ids), "papers_sharing_build_keys": len(shared)}
+    out = new_run_dir(STUDY, cfg["model"], src.name.split("_", 2)[2] + "-read", date=src.name.split("_", 1)[0])
+    check_settings(out, settings)
+    write_run_card(out, status=STARTED, settings=settings, upstream_runs=[run_ref(src)])
+    write_csv(out / "papers.csv", rows)
+    summary = summarize(table, papers, strata, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
+    write_csv(out / "summary.csv", summary)
+    write_run_card(out, written={"rows": len(rows), "summary": len(summary)})
+    write_run_card(out, status=COMPLETE)
+    print(json.dumps({"run": str(out), "papers": len(ids)}))
+    return out
+
+
+if __name__ == "__main__":
+    main()

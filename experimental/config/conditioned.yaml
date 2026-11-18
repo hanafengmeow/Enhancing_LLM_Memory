@@ -1,0 +1,27 @@
+# Study conditioned (experimental/src/experimental/conditioned/README.md): a constant push against a question-conditioned
+# map, the same objective (shared_core.llm.preference, BiPO's), block, positions and cap. Every value goes into run.json.
+model: qwen3-32b
+pairs: conditioned/pairs_build_v3.jsonl        # under experimental/data/inputs/: the build pairs (BiPO's copy)
+eval_pairs: reverse_score/pairs_tune_v3.jsonl  # the tune pairs (the same file BiPO and reverse_score use)
+group: known
+state_block: 24          # the question's state: hidden_states[24] at the user turn's last token (model_io.py)
+push_block: 32           # the push: added to hidden_states[32] from P1 on (plan A, 2026-11-17)
+map_hidden: 256          # the map's inner width (5120 -> 256 -> 5120, about 2.6 M parameters)
+cap_frac: 0.15           # the cap = this x the median length of the unpushed state at push_block, P1, over the build questions
+beta: 0.1                # BiPO's settings from here (bipo/config/experiments/train_rewritten.yaml), for both kinds
+learning_rate: 5.0e-4
+weight_decay: 0.05
+adam_betas: [0.9, 0.999]
+adam_epsilon: 1.0e-8
+warmup_steps: 100
+max_grad_norm: 1.0
+batch_size: 4
+eval_batch_size: 16
+epochs: 10               # an initial budget; epoch 10 is the primary read (plan A revision)
+seed: 11
+state_batch_size: 32
+# generation (scripts/conditioned/generate.py)
+eval_epoch: 10
+max_new_tokens: 96
+gen_batch_size: 64
+tag: known-rewritten

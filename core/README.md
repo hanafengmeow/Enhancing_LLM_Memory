@@ -13,7 +13,7 @@ one-time copy of src/elm's core, made on 2026-10-28 from origin/main fa7bad2 (sr
 | common/git/ | the push of an experiment's runs (scripts/push_results.py) | src/elm/common/git/ |
 | common/offsite/ | the Hugging Face backup of an experiment's data/ (scripts/backup.py, fetch.py) | src/elm/common/offsite/ |
 | common/answer_runs/ | a run of answers written one batch at a time and resumable, each row checked against its step's columns, shards merged into one run (2026-11-13, for bipo's tune step) | gen_select/src/gen_select/common/ |
-| llm/ | model loading, batched generation, the letter readout, the steering hook (start_positions for bipo's trainable hook) | src/elm/llm/ |
+| llm/ | model loading, batched generation, the letter readout, the steering hook (start_positions for bipo's trainable hook), the preference loss and its pair rows (preference.py, from bipo/src/bipo/train/loss.py and batches.py on 2026-11-17, when experimental/conditioned needed them) | src/elm/llm/, bipo/ |
 | authorship/ | names, the question types (mc4, open), the metric panel and its scorer | src/elm/authorship/ |
 | vendor/ | the old team's splitter, matcher and metrics (MIT; never edited) | src/elm/vendor/ |
 | stats/ | the paired tests over author blocks (paired.py), the rescued / lost papers (rescues.py), the random control directions (directions.py) | src/elm/stages/evaluate/stats.py, rescues.py; src/elm/stages/steer/settings.py |

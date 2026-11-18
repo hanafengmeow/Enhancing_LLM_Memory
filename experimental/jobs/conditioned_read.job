@@ -1,0 +1,8 @@
+# Study conditioned, the read on the CPU (experimental/scripts/conditioned/read.py) after the generation: the panel against
+# the true authors, the paired comparisons with author-block intervals, the strata. A few minutes. Set the date.
+#   scripts/cluster/submit.sh --gpu none --job experimental/jobs/conditioned_read.job --dry-run
+JOB_SCRIPT=experimental/scripts/conditioned/read.py
+JOB_ARGS=(--run conditioned/DATE_qwen3-32b_known-rewritten-generate)
+JOB_GPU=none
+JOB_HOURS=1
+JOB_NAME=experimental-conditioned-read

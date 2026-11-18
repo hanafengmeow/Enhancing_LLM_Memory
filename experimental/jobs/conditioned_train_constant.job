@@ -1,0 +1,11 @@
+# Study conditioned, training the constant push (experimental/scripts/conditioned/train.py, config/conditioned.yaml): the known
+# build rewritten pairs, 10 epochs, checked on the 560 known tune pairs after each. Backward through blocks 33-64 of the
+# frozen Qwen3-32B in bf16 with batch 4 pairs, as BiPO's training (20 epochs took 2.6 h on one H200 for its L24 vector),
+# so about 1.5-2 h by estimate. Writes experimental/data/runs/conditioned/<date>_qwen3-32b_known-rewritten-constant/
+# (epochs.csv and run.json to git; eval.jsonl.gz and modules/ to Hugging Face). The two trainings may run at once.
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/conditioned_train_constant.job --dry-run
+JOB_SCRIPT=experimental/scripts/conditioned/train.py
+JOB_ARGS=(--push constant)
+JOB_GPU=h200
+JOB_HOURS=3
+JOB_NAME=experimental-conditioned-train-constant
