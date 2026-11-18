@@ -2,6 +2,28 @@
 
 Steering vectors, random directions, dose, rescued and lost papers. Format and rules: [README.md](README.md).
 
+### 2026-11-18 conditioned-map-vs-constant
+- What was seen: the conditioned pilot (a map from the question's state at block 24 to a push at block 32, against a learned constant push, both trained with BiPO's loss on the known build pairs, epoch 10) on the 566 known tune questions, greedy. Paired differences per question with 95% author-block intervals; M per 100 questions:
+
+  | Contrast | M per 100 | H per question | identities recovered / lost |
+  |---|---|---|---|
+  | map - constant | +1.2 [-1.1, +3.7] | -0.16 [-0.40, +0.07] | 19 / 12 |
+  | map - constant_scaled (the constant's direction at the map's length) | +0.2 [-1.6, +1.9] | -0.06 [-0.30, +0.17] | 11 / 10 |
+  | constant_scaled - constant | +1.1 [-1.2, +3.5] | -0.10 [-0.34, +0.14] | 16 / 10 |
+  | map - map_matched (a donor's push at the question's own length; 560 questions) | -0.7 [-2.7, +1.1] | -0.12 [-0.34, +0.10] | 11 / 15 |
+  | map_matched - map_shuffled (560) | +0.4 [-0.4, +1.1] | -0.06 [-0.21, +0.10] | 3 / 1 |
+  | map - base | +1.9 [-0.7, +4.6] | -0.18 [-0.42, +0.07] | 26 / 15 |
+  | map - map_random | +1.9 [-0.9, +4.8] | -0.23 [-0.49, +0.01] | 26 / 15 |
+
+  True authors named over the 566 questions: base 46, constant 50, constant_scaled 56, map 57, map_shuffled 56 (560), map_matched 58 (560), map_random 46, constant_random 42. Recall M/(M+U) and Jaccard change by under 1 point in every contrast, intervals covering 0; strict M map - constant +0.9 per 100 [0.0, +2.1]. Cold band (181): 1-2 identities recovered or lost in each contrast. Push lengths: constant 14.02; map, its donor settings and constant_scaled median 28.41 (the cap), minimum 27.12. The map's answer is word for word the same as under map_shuffled in 257 of 560 questions, map_matched 273, constant_scaled 179 of 566; M is unchanged between map and map_shuffled in 541 of 560.
+  Raw cases read (method-v4): Clifton/Ferreira/Padilla/Skordis (4 of map's 19 recovered identities vs constant) is written identically under map, map_shuffled, map_matched and constant_scaled, while base and constant write "T. P. Sotiriou; V. Faraoni"; Andrychowicz and Zaremba likewise identical in those four; AirSim's Shah and Dey appear under map and constant_scaled but not under the donor settings; Wineland is kept first by constant, constant_scaled and both donor settings and lost by map.
+- Data: experimental/data/runs/conditioned/2026-11-18_qwen3-32b_known-rewritten-generate-read (summary.csv, papers.csv, identities.csv; in the cluster clone, on GitHub with the next sync), code f94bc88; generation conditioned/2026-11-18_qwen3-32b_known-rewritten-generate (rows.jsonl.gz); trainings conditioned/2026-11-17_qwen3-32b_known-rewritten-constant and -map.
+- Reproduce: experimental/scripts/conditioned/read.py --run conditioned/2026-11-18_qwen3-32b_known-rewritten-generate (Slurm 11966483).
+- Checked: summary.csv, papers.csv, identities.csv and rows.jsonl.gz read by method-v4 (2026-11-18); the totals recomputed from papers.csv.
+- Not measured: the per-question push vectors (not stored, so no cosine between the map's and the constant's direction); other epochs; the citation bands 33-512 and >512 apart (the read's strata are all, cold, the 176 panel, each without build keys).
+- Tags: conditioned push, map, constant, donor state, push length, BiPO loss, known, tune
+- See also: 2026-11-18 first-step-change-and-rescue; 2026-11-17 bipo-test-all-11
+
 ### 2026-11-18 recovered-names-off-target
 - What was seen: for each person a push newly names on a tune question where they are a true author (key "initial. surname", matched under the push, not under the baseline), whether the baseline and the pushed greedy answers name that key on other tune questions where the person is not an author. Two comparison sets fixed from titles before any name was read: every other question of the same field, and the 20 closest titles of that field (Jaccard of title words). Questions where the person is a true co-author are counted apart. Known tune papers, question-identity pairs, named baseline -> push:
 
