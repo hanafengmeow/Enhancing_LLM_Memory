@@ -25,4 +25,6 @@ reference's first name and gain a later true name, at about the rate random push
 
 ## Runs
 
-None yet.
+| Run | What |
+|---|---|
+| 2026-11-18_qwen3-32b_early-commitment-p1 | Slurm 11965134, code 1c7e037: observations/interventions.md, first-step-change-and-rescue |

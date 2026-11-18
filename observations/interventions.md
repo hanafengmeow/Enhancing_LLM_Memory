@@ -2,6 +2,27 @@
 
 Steering vectors, random directions, dose, rescued and lost papers. Format and rules: [README.md](README.md).
 
+### 2026-11-18 first-step-change-and-rescue
+- What was seen: per paper, a reference answer against an intervened one (BiPO all_build L24 push bipo-ep18-m1 and its four random pushes of the same strength, against the unpushed baseline, every tune paper; routes v2 returned answers against greedy, 176 cold known tune papers), the status (rescued: reference M = 0, new M > 0; lost: the reverse; both0; both_pos) and whether the first name changed (key "initial. surname"). Known tune papers (566), BiPO, papers per status (share with the first name changed; share whose new first name is a true author):
+
+  | Push | rescued | lost | both0 | both_pos |
+  |---|---|---|---|---|
+  | bipo-ep18-m1 | 32 (0.91; 0.47) | 13 (0.85; 0.00) | 493 (0.75; 0.00) | 28 (0.39; 0.64) |
+  | random-s1-m1 | 12 (0.58; 0.25) | 10 (0.50; 0.00) | 513 (0.33; 0.00) | 31 (0.16; 0.61) |
+  | random-s2-m1 | 13 (0.69; 0.31) | 8 (0.62; 0.00) | 512 (0.31; 0.00) | 33 (0.12; 0.58) |
+  | random-s3-m1 | 7 (0.86; 0.57) | 13 (0.69; 0.00) | 518 (0.31; 0.00) | 28 (0.18; 0.64) |
+  | random-s4-m1 | 18 (0.72; 0.28) | 13 (0.62; 0.00) | 507 (0.34; 0.00) | 28 (0.14; 0.61) |
+
+  Recalled tune papers under bipo-ep18-m1: lost 10 (first name changed 0.90; reference first name true 0.80); both_pos 43 (first name changed 0.02). Routes v2 rescues (true author first): ordinary/choice 8 (0.50); ordinary/forward_sum 6 (0.50); starts/choice 11 (0.36); starts/forward_sum 9 (0.44); cues/choice 7 (0.71); cues/forward_sum 10 (0.60); every routes rescue has a first name different from greedy.
+  Computed from this run's papers.csv (not in summary.csv): among known papers with baseline M = 0, the first name changed and the paper was rescued in 29 of 397 under bipo-ep18-m1, 7 of 174, 9 of 166, 6 of 168 and 13 of 187 under the four random pushes; with the first name unchanged, 3 of 128 and 5 of 351, 4 of 359, 1 of 357, 5 of 338. These rates condition on a change the push itself made; they are descriptive, not a mediation estimate.
+  Raw cases read (method-v4, 2026-11-18): the 3 BiPO rescues with the first name unchanged keep the baseline's first author and add a later true name (e.g. "James F. Drake; Gregory B. Field; James M. Stone" for J. Stone); 3 rescues with a changed first name and the true author not first add one well-known researcher of the topic (Arthur N. Popper, Mauro Gallegati, T. A. Coombs).
+- Data: experimental/data/runs/first_step/2026-11-18_qwen3-32b_early-commitment-p1 (summary.csv, papers.csv; in the cluster clone, on GitHub with the next sync), code 1c7e037; inputs experimental/data/inputs/first_step/bipo_all_build_l24_tune.jsonl (from bipo's tune/2026-11-17_qwen3-32b_all-verbatim-L24 answers, sha256 144af6be...), reverse_score/pairs_tune_v3.jsonl, routes/papers_v2.jsonl; upstream routes/2026-11-17_qwen3-32b_cold-known-tune-v2.
+- Reproduce: experimental/scripts/first_step/run.py (Slurm 11965134).
+- Checked: summary.csv and papers.csv read by method-v4 (2026-11-18); byte-identical to a trial of the same code on copies of the same files.
+- Not measured: the first token itself (BiPO stores no token ids); changes within both_pos as recovered and lost identities; uncertainty of the conditional rates; the conditioned pilot and the all-bins routes run.
+- Tags: first step, early commitment, BiPO, random directions, routes, rescue, loss, recalled
+- See also: interventions.md 2026-11-17 bipo-test-all-11; selection.md 2026-11-17 routes-v2-cold-known-tune
+
 ### 2026-11-17 bipo-test-verbatim-L22
 - What was seen: the verbatim BiPO vector of layer 22, epoch 20, at strengths 1 and 2 (the two layer-22 settings that passed the tune rule: M per 100 on the 566 known tune papers +4.42 and +6.18, the largest tune gain), each once on the 3,829 test papers of split v3 against the baseline of its own job and 20 random directions of the same length. Known (2,274 papers): true authors named baseline -> pushed, M per 100 papers with 95% interval over author blocks, random directions reaching it, recall (1 - HR2) gain in points with interval (best random), names written per paper:
   x1: 289 -> 283, -0.26 (-2.27 to +1.99), 18/20, recall +0.53 (+0.12 to +1.00; best random +0.45), names -0.47;
