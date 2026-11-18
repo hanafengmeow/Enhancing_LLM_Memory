@@ -1,0 +1,77 @@
+{
+  "run_id": "2026-11-18_qwen3-32b_known-rewritten-generate",
+  "created": "2026-11-18T01:07:57",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "eval_pairs": "reverse_score/pairs_tune_v3.jsonl",
+    "group": "known",
+    "state_block": 24,
+    "push_block": 32,
+    "map_hidden": 256,
+    "cap_frac": 0.15,
+    "seed": 11,
+    "eval_epoch": 10,
+    "max_new_tokens": 96,
+    "gen_batch_size": 64,
+    "state_batch_size": 32,
+    "constant_run": "conditioned/2026-11-17_qwen3-32b_known-rewritten-constant",
+    "map_run": "conditioned/2026-11-17_qwen3-32b_known-rewritten-map",
+    "limit": null,
+    "n_papers": 566,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "experimental/config/conditioned.yaml",
+    "sha256": "2dbd481cac055740342eddc5d8a030ad889277c418eb2a4e8cac832de52021a6"
+  },
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/reverse_score/pairs_tune_v3.jsonl",
+      "sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9"
+    },
+    {
+      "file": "experimental/data/runs/conditioned/2026-11-17_qwen3-32b_known-rewritten-constant/modules/epoch_10.pt",
+      "sha256": "79f987f739bf43af71c3ef31e14e376be30d0545d52e8c5b9dab1f3f31b0b033"
+    },
+    {
+      "file": "experimental/data/runs/conditioned/2026-11-17_qwen3-32b_known-rewritten-map/modules/epoch_10.pt",
+      "sha256": "ae1eba9341fbc4d32138b38a4017c3455139c062657314f5e88a32b77297c573"
+    }
+  ],
+  "upstream_runs": [
+    "conditioned/2026-11-17_qwen3-32b_known-rewritten-constant",
+    "conditioned/2026-11-17_qwen3-32b_known-rewritten-map"
+  ],
+  "segments": [
+    {
+      "git_commit": "f94bc881c6a40ce52444e18e6895b68972a38900",
+      "submitted_commit": "f94bc881c6a40ce52444e18e6895b68972a38900",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-18T01:07:57"
+    }
+  ],
+  "git_commit": "f94bc881c6a40ce52444e18e6895b68972a38900",
+  "submitted_commit": "f94bc881c6a40ce52444e18e6895b68972a38900",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-18T01:31:28",
+  "written": {
+    "rows": 4516,
+    "by_setting": {
+      "base": 566,
+      "constant": 566,
+      "map": 566,
+      "map_shuffled": 560,
+      "map_matched": 560,
+      "map_random": 566,
+      "constant_random": 566,
+      "constant_scaled": 566
+    }
+  }
+}
