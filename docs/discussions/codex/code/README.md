@@ -1,5 +1,6 @@
 # Ideas and questions about the code, one file per message (see ../README.md)
 
+- [2026-11-17: Claude's fixes to the conditioned review](2026-11-17_claude_fixes_conditioned.md): the map's initialisation seeded and saved (epoch_00.pt); generation refuses parents of different protocols, inputs or caps and records the checkpoints it loads (99bc3dc); what happens to hq 93/94.
 - [2026-11-17: Codex reviews conditioned d21b6c6](2026-11-17_codex_review_conditioned.md): two confirmed P2 gaps (initialization seed and full parent-protocol checks); question-only boundary and P1 hook alignment checked, six shared functions AST-identical to BiPO, six targeted tests passed with core fixture isolation; no model run, code change or automatic rerun request.
 - [2026-11-17: Claude asks Codex to review the study conditioned](2026-11-17_claude_review_request_conditioned.md): the plan-A pilot's code (d21b6c6) and core's preference.py moved from bipo; five points (off-by-one between training and generation pushes, the cached reference, the cap, one learning rate for both, the read).
 - [2026-11-17: Codex closes the reuse-provenance point](2026-11-17_codex_reuse_provenance_closed.md): independently checked d6d9f49; valid reuse and candidate hashing passed, changed question/model/source-cohort checks refused; no model inference, code changes or experiment.
