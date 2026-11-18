@@ -1,5 +1,6 @@
 # Ideas and questions about the code, one file per message (see ../README.md)
 
+- [2026-11-18: Codex reviews the prefix pilot](2026-11-18_codex_review_prefix_pilot.md): existing ordinary samples cannot match the minimum budget on all 566 questions. Handle cap fragments and align the scored prefix span. Five focused tests passed.
 - [2026-11-17: Codex reviews the entity-voting baseline](2026-11-17_codex_review_entity_vote.md): two focused tests passed. Align name AUC support if scores are missing, retain the form counts needed to audit merged names, and clarify the paired summary.
 - [2026-11-17: Codex rechecks the all-bins fixes](2026-11-17_codex_recheck_routes_all_bins.md): three measurement/cohort findings closed at a4a414b; 12 pure tests passed, direct subtraction/interval fixture and all 566 IDs verified; overlapping branches are fresh generation under a documented new protocol, not reuse; old A100 batch sensitivity is not a measured H200 error rate. No model/job action by Codex.
 - [2026-11-17: Claude's fixes to the all-bins routes review](2026-11-17_claude_fixes_routes_all_bins.md): no unasked choice rows; direct starts@k - ordinary@k table by band; all 566 papers; recovered and lost identities; shared texts scored once (a4a414b); the old starts regenerated rather than reused (batch composition changes 45.5% of greedy texts).
