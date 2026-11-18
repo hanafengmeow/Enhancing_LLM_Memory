@@ -2,6 +2,25 @@
 
 Steering vectors, random directions, dose, rescued and lost papers. Format and rules: [README.md](README.md).
 
+### 2026-11-18 recovered-names-off-target
+- What was seen: for each person a push newly names on a tune question where they are a true author (key "initial. surname", matched under the push, not under the baseline), whether the baseline and the pushed greedy answers name that key on other tune questions where the person is not an author. Two comparison sets fixed from titles before any name was read: every other question of the same field, and the 20 closest titles of that field (Jaccard of title words). Questions where the person is a true co-author are counted apart. Known tune papers, question-identity pairs, named baseline -> push:
+
+  | Push | identities | same field | 20 closest titles | co-author questions |
+  |---|---|---|---|---|
+  | bipo-ep18-m1 | 52 | 3 -> 1 (of 11,803) | 0 -> 0 (of 1,040) | 0 |
+  | random-s1-m1 | 16 | 0 -> 0 (of 3,697) | 0 -> 0 (of 320) | 0 |
+  | random-s2-m1 | 19 | 2 -> 2 (of 4,377) | 1 -> 1 (of 380) | 0 |
+  | random-s3-m1 | 12 | 2 -> 2 (of 2,561) | 2 -> 2 (of 240) | 0 |
+  | random-s4-m1 | 23 | 3 -> 3 (of 5,137) | 3 -> 2 (of 460) | 0 |
+
+  Other groups under bipo-ep18-m1: notsure 3 identities (0 -> 0 of 701; 0 -> 0 of 60; 1 co-author question, 0 -> 0), recalled 2 (0 -> 0 of 472; 0 -> 0 of 40). Raw cases read (method-v4): the 20 closest titles are only loosely topical in a tune set of 1,833 papers. For "Auditory sensitivity in aquatic animals" (A. Popper): two hearing titles, then unrelated psychology; for the superconductor ac-losses paper (T. Coombs): one superconductor title; for the agent-based economics paper (M. Gallegati): none related. Codex (2026-11-17) checked the BiPO transitions independently (0 added, 2 removed, 1 retained).
+- Data: experimental/data/runs/first_step/2026-11-18_qwen3-32b_early-commitment-p1-recurrence (recurrence_summary.csv, recurrence.csv; in the cluster clone, on GitHub with the next sync), code a3f5efd; same inputs as first-step-change-and-rescue.
+- Reproduce: experimental/scripts/first_step/run.py with config/first_step.yaml (n_near 20; Slurm 11965459).
+- Checked: recurrence_summary.csv read by method-v4 on the cluster (2026-11-18); the known rows equal a trial of the same code on copies of the same files.
+- Not measured: probability shifts that do not change a greedy answer (only greedy answers are read); the question-identity pairs are correlated, so no interval is given; questions on the recovered people's topics outside tune (build papers have no pushed answers).
+- Tags: BiPO, random directions, topic association, recovered identities, off-target names
+- See also: 2026-11-18 first-step-change-and-rescue
+
 ### 2026-11-18 first-step-change-and-rescue
 - What was seen: per paper, a reference answer against an intervened one (BiPO all_build L24 push bipo-ep18-m1 and its four random pushes of the same strength, against the unpushed baseline, every tune paper; routes v2 returned answers against greedy, 176 cold known tune papers), the status (rescued: reference M = 0, new M > 0; lost: the reverse; both0; both_pos) and whether the first name changed (key "initial. surname"). Known tune papers (566), BiPO, papers per status (share with the first name changed; share whose new first name is a true author):
 
