@@ -87,6 +87,17 @@ def test_run_and_read_end_to_end(tmp_path, monkeypatch, tok_and_model):
     reused = list(iter_jsonl_resume(again / "candidates.jsonl"))
     key = lambda c: (c["paper_id"], c["arm"], c["candidate"], c["text"])                # noqa: E731
     assert sorted(map(key, reused)) == sorted(map(key, cands))
+    card = __import__("json").loads((again / "run.json").read_text())
+    assert card["upstream_runs"] == [run_ref(run)] and any(e["file"].endswith("candidates.jsonl.gz") for e in card["inputs"])
+    changed = root / "data" / "inputs" / "routes" / "papers_changed.jsonl"
+    rows = (root / "data" / "inputs" / "routes" / "papers_v2.jsonl").read_text().splitlines()
+    first = __import__("json").loads(rows[0])
+    first["title"] = first["title"] + " (revised)"
+    changed.write_text("\n".join([__import__("json").dumps(first)] + rows[1:]) + "\n")
+    exp.with_name("changed.yaml").write_text(text.replace("routes/papers_v2.jsonl", "routes/papers_changed.jsonl"))
+    with pytest.raises(Exception, match="asks another question"):
+        _script("run").main(["--exp", str(exp.with_name("changed.yaml")), "--limit", "3", "--tag", "y",
+                             "--pools-from", run_ref(run)], model=model, tokenizer=tok)
     with pytest.raises(Exception, match="other settings"):
         _script("run").main(["--exp", str(exp.with_name("other.yaml")), "--limit", "3", "--tag", "x", "--pools-from", run_ref(run)],
                             model=model, tokenizer=tok)
