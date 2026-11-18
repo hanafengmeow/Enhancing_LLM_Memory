@@ -68,13 +68,19 @@ readout comparator are next steps, not part of this pilot.
 | Direction control | at evaluation, the actual question fixed, the push computed from another question's state and **rescaled to the actual question's push norm** (zero-norm pushes reported as such, no fallback). This control is in addition to the shuffled state and the random pushes. |
 | Objective | BiPO's bidirectional, reference-relative preference loss, kept deliberately so the constant comparator equals the reviewed BiPO objective at a new site. A lower loss can come from suppressing the negative, so we report the gold and greedy log-probability changes beside the loss and free generation. |
 | Evaluation cohort | free generation on all 566 known tune papers (cold: 181 in bins 0-2 to 17-32), plus the 176-paper panel shared with routes reported apart. Field-free author keys shared with known build papers: 76 of 566, 19 of 181, 19 of 176 (85, 21, 21 with any build paper). Every table is shown with and without them. |
-| Budget | an unverified estimate until the passes are counted in the implementation: with lambda = 0 each training is one forward and backward per pair (upper blocks), as BiPO's; two trainings of 10 epochs, about 1.5 h each, plus two evaluations of 566 papers with the controls, about 4-6 GPU hours in all. 10 epochs is an initial budget with a declared checkpoint rule (keep each epoch's map; report epoch 10 and the best held-out loss epoch), not a convergence claim. |
+| Budget | an unverified estimate until the passes are counted in the implementation: with lambda = 0 each training is one forward and backward per pair (upper blocks), as BiPO's; two trainings of 10 epochs, about 1.5 h each, plus two evaluations of 566 papers with the controls, about 4-6 GPU hours in all. 10 epochs is an initial budget with a declared checkpoint rule (keep each epoch's map; epoch 10 is the primary, fixed-budget read; an epoch picked by held-out tune loss is
+development selection and is reported as such, never as confirmation on the same tune questions), not a convergence
+claim. |
 | Code | BiPO's loss and batching move to core/ with numerical regression checks against bipo's own tests, agreed with the bipo session, before experimental uses them. |
 
-Interpretation, decided now:
+Interpretation, decided now (after Codex's second review): the arms are compared **directly**, paired on the same
+questions. The quantity read is map minus constant in true authors returned, with an author-block interval and with
+errors and length beside it; each arm against no push is reported too.
 
-- **The map helps and the constant does not:** conditioning matters. The direction control then says whether it is
-  direction or dose, and the auxiliary term is the next question.
-- **Both help similarly:** the explanation is the objective, site or dose, not conditioning.
+- **The paired difference favours the map:** conditioning helps. The matched-norm control then says whether the
+  push's direction matters beyond its size (which alone does not prove that the direction encodes the right answer),
+  and the auxiliary term is the next question.
+- **The paired difference is uncertain:** "no conditioning advantage detected in this pilot". This is not
+  equivalence, and not a finding that the objective, site or dose is the cause.
 - **Neither helps:** read the margins and the free generation; this architecture and site are not shown useful, and
   nothing beyond that is ruled out.
