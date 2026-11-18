@@ -46,14 +46,23 @@ def write_csv(file: Path, rows: list[dict]) -> None:
         w.writerows(rows)
 
 
+# (the utility's name in the tables, the utility column, keep the branches that repeat the greedy text?)
+READS = [(u, u, True) for u in UTILITIES] + [("new_true_non_greedy", "new_true", False)]
+
+
 def per_question(rows_by_q: dict, papers: dict, betas: list[float]) -> list[dict]:
+    """new_true_non_greedy: new_true on the branches whose continuation is not the greedy text (a sensitivity read:
+    such a branch cannot name a new author by definition, and it is usually the top start)."""
     out = []
-    for pid, rows in rows_by_q.items():
+    for pid, all_rows in rows_by_q.items():
         p = papers[pid]
-        for util in UTILITIES:
+        for name, util, keep_greedy in READS:
+            rows = all_rows if keep_greedy else [r for r in all_rows if not r["is_greedy_text"]]
+            if not rows:
+                continue
             for score in SCORES:
                 q = question_stats(rows, score, util, betas)
-                row = {"paper_id": pid, "band": band_of(p["citation_bin"]), "block_id": p["block_id"], "utility": util,
+                row = {"paper_id": pid, "band": band_of(p["citation_bin"]), "block_id": p["block_id"], "utility": name,
                        "score": score, **q}
                 if score != "start_logp":
                     ref = question_stats([r for r in rows if r[score] is not None], "start_logp", util, betas)
@@ -71,7 +80,7 @@ def summarize(qrows: list[dict], betas: list[float], n_boot: int, seed: int, lev
         return float(d.mean()), lo, hi
 
     for band in ("all", *BANDS, ">512"):
-        for util in UTILITIES:
+        for util in [name for name, _, _ in READS]:
             for score in SCORES:
                 rs = [r for r in qrows if r["utility"] == util and r["score"] == score and band in ("all", r["band"])]
                 if not rs:

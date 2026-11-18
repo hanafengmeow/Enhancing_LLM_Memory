@@ -49,3 +49,17 @@ def test_forward_scores_only_on_the_representative_text():
     assert rows[2]["any_true"] == 1 and rows[2]["is_greedy_text"] == 1 and rows[0]["is_greedy_text"] == 0
     with pytest.raises(ValueError):
         branches(paper, [{**cands[0], "start": None}], [{**answers[0], "members": [0]}])
+
+
+def test_the_sensitivity_read_drops_the_greedy_text_branches():
+    import importlib.util
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[2] / "scripts" / "routes" / "value.py"
+    spec = importlib.util.spec_from_file_location("routes_value", f)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    rows = [{**r, "is_greedy_text": g} for r, g in zip(_rows((0, 1, 0), (3, 2, 1), [-0.1, -2, -3]), (1, 0, 0))]
+    q = script.per_question({"p": rows}, {"p": {"citation_bin": "0-2", "block_id": "b"}}, [1.0])
+    by = {(r["utility"], r["score"]): r for r in q}
+    assert by[("new_true", "start_logp")]["branches"] == 3 and by[("new_true", "start_logp")]["top"] == 0.0
+    assert by[("new_true_non_greedy", "start_logp")]["branches"] == 2 and by[("new_true_non_greedy", "start_logp")]["top"] == 1.0
