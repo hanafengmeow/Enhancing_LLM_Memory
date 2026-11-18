@@ -118,7 +118,7 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
         text = tokenizer.decode([s["token_id"]] + g.token_ids[:cut["kept"]], skip_special_tokens=True)
         s.update({"gen_ids": g.token_ids, "gen_finish": g.finish_reason, "prefix": text, "kept": cut["kept"],
                   "action": cut["action"], "split": cut["split"],
-                  "first_key": None if cut["action"] == "cap" else first_key(text),       # a cut name is unknown
+                  "first_key": None if cut["action"] == "cap" or cut["split"] else first_key(text),   # a cut name is unknown
                   "gen_tokens": len(row) + g.n_tokens + (g.finish_reason == "stop"),
                   "score_tokens": len(row) + cut["kept"]})
         spans.append((f"{i}|{j}", rows[i], [s["token_id"]] + g.token_ids[:cut["kept"]]))

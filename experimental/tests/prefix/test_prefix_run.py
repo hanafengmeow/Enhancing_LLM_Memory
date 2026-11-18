@@ -90,7 +90,7 @@ def test_prefix_run_and_read(tmp_path, monkeypatch, tok):
     costs = list(iter_jsonl_resume(run / "costs.jsonl"))
     assert all(c["ordinary"] >= c["score"] or c["ordinary_short"] for c in costs)
     assert all(c["random_unbanked_proxy"] < c["random"] for c in costs)
-    assert all(b["first_key"] is None for b in bank if b["action"] == "cap")
+    assert all(b["first_key"] is None for b in bank if b["action"] == "cap" or b["split"])
     read = _script("prefix", "read").main(["--run", run_ref(run)])
     assert is_finished(read)
     with open(read / "questions.csv") as f:
