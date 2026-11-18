@@ -60,6 +60,7 @@ Newest entries at the top of each file. Entries are in English, like the rest of
 
 | Date | Entry | File | In one line |
 |---|---|---|---|
+| 2026-11-17 | reverse-increment-with-token-lengths | [selection.md](selection.md) | pilot 1 with token lengths in the baseline: + reverse +5.5 points [+2.3, +8.9] on all 560, +8.9 on warm, -1.7 [-6.7, +3.4] on cold 176 (baseline 88.1% right); equal-name pairs +0.8 (120), cold -5.9 (34) |
 | 2026-11-17 | reverse-increment-over-forward-length | [selection.md](selection.md) | gold vs greedy, 560 known tune pairs, held-out by author blocks: forward + length ranks 72.3% right, + reverse 79.8% (+7.5 [+3.9, +10.8]); cold 176: 86.4% vs 88.6% (+2.3 [-2.3, +6.9]), log loss -0.046 [-0.082, -0.009]; warm +9.9 [+5.2, +14.8] |
 | 2026-11-17 | bipo-test-verbatim-L22 | [interventions.md](interventions.md) | verbatim BiPO layer 22 (the largest tune gain, +6.18) on 3,829 test papers: known M per 100 -0.26 (x1) and -1.23 (x2), 18 and 19 of 20 random directions reach them; recall +0.53 from fewer names written; recalled 109 -> 81 at x2 |
 | 2026-11-17 | bipo-test-all-11 | [interventions.md](interventions.md) | the 11 tune-chosen BiPO settings on 3,829 test papers: known M per 100 from -2.95 (rewritten L32 x2, interval below 0) to +0.70 (verbatim L32 x0.5); no interval above 0; recall +0.17 to +0.62 points, mostly from fewer names written; tune had +3.36 to +6.36 |

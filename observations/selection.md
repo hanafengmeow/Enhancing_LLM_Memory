@@ -2,6 +2,24 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-17 reverse-increment-with-token-lengths
+- What was seen: pilot 1 again (the same 560 known tune pairs, folds and fit as reverse-increment-over-forward-length) with the answer token count of gold minus greedy added to the baseline features; equal-name rows are reporting subsets of the same fit. Share ranked right, baseline and + reverse, difference with its 95% bootstrap interval over author blocks, and the log-loss difference:
+
+  | Pairs | n | right, baseline | + reverse | difference | log loss difference |
+  |---|---|---|---|---|---|
+  | all | 560 | 0.750 | 0.805 | +0.055 [+0.023, +0.089] | -0.065 [-0.097, -0.031] |
+  | cold (bins 0-2 to 17-32) | 176 | 0.881 | 0.864 | -0.017 [-0.067, +0.034] | -0.043 [-0.077, -0.009] |
+  | warm (bins 33+) | 384 | 0.690 | 0.779 | +0.089 [+0.044, +0.133] | -0.075 [-0.122, -0.028] |
+  | all, equal name counts | 120 | 0.683 | 0.692 | +0.008 [-0.075, +0.092] | -0.056 [-0.134, +0.017] |
+  | cold, equal name counts | 34 | 0.882 | 0.824 | -0.059 [-0.206, +0.088] | -0.062 [-0.188, +0.051] |
+
+- Data: experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-read-both-increment-tokens (summary.csv, papers.csv; in the cluster clone, on GitHub with the next sync), code 9fe2177; token counts from experimental/data/inputs/reverse_score/pairs_tune_v3.jsonl (n_tokens_y_plus_rewritten, n_tokens_y_minus_rewritten); Qwen3-32B; split v3 tune, known.
+- Reproduce: experimental/scripts/reverse_score/increment.py --exp reverse_increment_tokens.yaml (experimental/jobs/reverse_increment_tokens.job; Slurm 11959963).
+- Checked: summary.csv read by method-v4 (2026-11-17) from the cluster clone.
+- Not measured: separate fits within cold or equal-name pairs; other surface features (formatting, cut-off text); the routes pools.
+- Tags: reverse likelihood, forward likelihood, held-out, author blocks, known, tune, cold, token length
+- See also: selection.md 2026-11-17 reverse-increment-over-forward-length
+
 ### 2026-11-17 reverse-increment-over-forward-length
 - What was seen: on the 560 known tune pairs (gold list against the model's greedy answer, both "initial. surname"), a logistic model of gold-minus-greedy features, each pair entered as (x, 1) and (-x, 0), fit on 4 of 5 folds of author blocks and scored on the held-out fold. Baseline features: forward score summed and per answer token, names of gold minus names of greedy, greedy cut at the token limit. Plus reverse: the reverse score summed and per title token, and its title-specific part summed and per title token. Share of pairs ranked right (gold above greedy) and mean held-out log loss, with the difference (plus reverse minus baseline) and its 95% bootstrap interval over author blocks:
 
