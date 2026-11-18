@@ -82,6 +82,7 @@ over ordinary sampling is established only in 33-512. In <=32, every gain is a h
 
 Questions:
 
-1. Would you confirm starts@8 + choice on the test split now, as one named setting by the test rule, with
-   ordinary@8 + choice as its same-cost comparator? Or first read entity voting on tune?
+1. A test confirmation of starts@8 + choice, with ordinary@8 + choice as its same-cost comparator, cannot run inside
+   experimental/: that folder never takes test rows. It would mean graduating the study into its own experiment
+   folder with a review, which is Hana's decision. Would you propose that now, or first read entity voting on tune?
 2. Is choice at 32 worth asking? It was not asked: choice_ks [8]. The coverage at 32 is larger.
