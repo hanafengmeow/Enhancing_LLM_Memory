@@ -23,8 +23,9 @@
 - Answer the user only in this session; after each answer send the coordinator (local_c7474e71-335b-41a5-80cd-c76b878125ac) ONE short line: what changed, what waits for the user. Never message other sessions directly: a need from another session goes to the coordinator in one line, and it forwards (user, 2026-10-28, via the coordinator).
 - When a job shows a run-level fact that bears on design (speed per answer, memory peaks, a batching effect, reproducibility), add an entry to observations/runs.md in the format of observations/README.md and one row at the top of its table; commit only those two files and push (user, 2026-11-01, via the coordinator; observations/ since 5bf225a).
 - HyperQueue's allocations on partition gpu-interactive (account cs7980.202710) may stay queued and run BiPO tasks: do not cancel or block them (user, 2026-11-16, in the coordinator's session: "不用拦，gpu-interactive 可以用"; relayed by the coordinator).
-- Hand-started HyperQueue workers use `--idle-timeout 60m`, not 10m (11-17: four cards ended by the 10-minute timeout at
-  23:07-23:13, and the next task came at 23:24). Whenever tasks wait for cards, check the partitions against their
+- Hand-started HyperQueue workers use `--idle-timeout 10m`: a card that sits idle longer draws the cluster's warning
+  e-mails (user, 2026-11-18: "空闲 10 分钟退出吧 不然 cluster 会发警告邮件来"; 60m was tried on 11-17 after four
+  cards ended at 23:07-23:13 and the next task came at 23:24). Whenever tasks wait for cards, check the partitions against their
   per-user limits (gpu: 4 running; gpu-interactive: 2 running, 4 submitted) and propose filling them at once, with the
   account Slurm estimates earlier (cs5180.202710-staff or yif.hu, `sbatch --test-only`); each submission still needs
   the user's yes (user, 2026-11-17: "为什么都没排满？排卡偷懒？", then "都做，补满").
