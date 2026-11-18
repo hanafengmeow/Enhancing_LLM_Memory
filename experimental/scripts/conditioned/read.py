@@ -5,9 +5,12 @@
 Scores every generated answer with the project's panel (M, strict M = L1-L3, H, U, names) and writes
 data/runs/conditioned/<that run's id>-read/: papers.csv (one row per paper and setting) and summary.csv. For each
 comparison, a paired difference per paper with a bootstrap interval over author blocks, for M, strict M, H and names,
-plus rescued (M 0 -> > 0) and lost papers. The comparisons are: map - constant (the pilot's question), each push -
-base, map - map_shuffled, map - map_matched, map - map_random, constant - constant_random, map - constant_scaled
-(the map against the constant's direction at the map's length), constant_scaled - constant. Strata: all known tune
+plus rescued (M 0 -> > 0) and lost papers, and recovered and lost true authors counted per author
+(identities.csv lists them, stratum all). The comparisons are: map - constant (the pilot's question), each push -
+base, map - map_shuffled, map - map_matched, map_matched - map_shuffled (the donor direction rescaled to the paper's
+own push length against the donor's own length: with map - map_matched it sums to map - map_shuffled), map -
+map_random, constant - constant_random, map - constant_scaled (the map against the constant's direction at the map's
+length), constant_scaled - constant. Strata: all known tune
 papers, the cold ones (bins 0-2 to 17-32), the 176-paper panel shared with routes, each also without the papers whose
 field-free author keys appear among the known build papers. Recall M/(M+U) and precision M/(M+H) are summed over papers.
 """
@@ -31,10 +34,12 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_se
                                      read_run_card, resolve_run, run_ref, write_run_card)
 from shared_core.stats.paired import bootstrap_ci
 
+from experimental.conditioned.reading import identity_changes
+
 STUDY = "conditioned"
 COLD = ("0-2", "3-4", "5-8", "9-16", "17-32")
 COMPARISONS = (("map", "constant"), ("map", "base"), ("constant", "base"), ("map", "map_shuffled"),
-               ("map", "map_matched"), ("map", "map_random"), ("constant", "constant_random"),
+               ("map", "map_matched"), ("map_matched", "map_shuffled"), ("map", "map_random"), ("constant", "constant_random"),
                ("map", "constant_scaled"), ("constant_scaled", "constant"))
 METRICS = ("m", "m_strict", "h", "names")
 
@@ -47,7 +52,7 @@ def authors(p: dict) -> list[str]:
 def score(gold: list[str], text: str, finish: str | None) -> dict:
     m = answer_matches(gold, text, finish)
     return {"m": len(m["pairs"]), "m_strict": sum(l <= 3 for l in m["levels"]), "h": len(m["hallucinated"]),
-            "u": len(m["unretrieved"]), "names": len(m["names"])}
+            "u": len(m["unretrieved"]), "names": len(m["names"]), "true": {t for _, t in m["pairs"]}}
 
 
 def write_csv(file: Path, rows: list[dict]) -> None:
@@ -57,8 +62,8 @@ def write_csv(file: Path, rows: list[dict]) -> None:
         w.writerows(rows)
 
 
-def summarize(table: dict, papers: dict, strata: dict, n_boot: int, seed: int, level: float) -> list[dict]:
-    out = []
+def summarize(table: dict, papers: dict, strata: dict, n_boot: int, seed: int, level: float) -> tuple[list[dict], list[dict]]:
+    out, identities = [], []
     for sname, ids in strata.items():
         for a, b in COMPARISONS:
             both = [pid for pid in ids if a in table[pid] and b in table[pid]]
@@ -78,8 +83,13 @@ def summarize(table: dict, papers: dict, strata: dict, n_boot: int, seed: int, l
                 row[f"precision_{tag}"] = m / max(1, m + sum(table[pid][side]["h"] for pid in both))
             row["rescued"] = sum(table[pid][b]["m"] == 0 and table[pid][a]["m"] > 0 for pid in both)
             row["lost"] = sum(table[pid][b]["m"] > 0 and table[pid][a]["m"] == 0 for pid in both)
+            totals, changed = identity_changes(table, both, a, b)
+            row.update(totals)
+            if sname == "all":
+                identities += [{"comparison": f"{a} - {b}", "citation_bin": papers[r["paper_id"]]["citation_bin"], **r}
+                               for r in changed]
             out.append(row)
-    return out
+    return out, identities
 
 
 def main(argv=None) -> Path:
@@ -103,7 +113,8 @@ def main(argv=None) -> Path:
         s = score(authors(p), r["text"], r["finish_reason"])
         table[r["paper_id"]][r["setting"]] = s
         rows.append({"paper_id": r["paper_id"], "setting": r["setting"], "citation_bin": p["citation_bin"],
-                     "block_id": p["block_id"], **s, "n_tokens": r["n_tokens"], "push_norm": r["push_norm"]})
+                     "block_id": p["block_id"], **{k: v for k, v in s.items() if k != "true"},
+                     "matched": "; ".join(sorted(s["true"])), "n_tokens": r["n_tokens"], "push_norm": r["push_norm"]})
     ids = sorted(table)
     shared = {pid for pid in ids if author_keys(authors(papers[pid])) & build}
     strata = {"all": ids, "cold": [i for i in ids if papers[i]["citation_bin"] in COLD], "panel176": [i for i in ids if i in panel]}
@@ -114,9 +125,11 @@ def main(argv=None) -> Path:
     check_settings(out, settings)
     write_run_card(out, status=STARTED, settings=settings, upstream_runs=[run_ref(src)])
     write_csv(out / "papers.csv", rows)
-    summary = summarize(table, papers, strata, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
+    summary, identities = summarize(table, papers, strata, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
     write_csv(out / "summary.csv", summary)
-    write_run_card(out, written={"rows": len(rows), "summary": len(summary)})
+    if identities:
+        write_csv(out / "identities.csv", identities)
+    write_run_card(out, written={"rows": len(rows), "summary": len(summary), "identities": len(identities)})
     write_run_card(out, status=COMPLETE)
     print(json.dumps({"run": str(out), "papers": len(ids)}))
     return out

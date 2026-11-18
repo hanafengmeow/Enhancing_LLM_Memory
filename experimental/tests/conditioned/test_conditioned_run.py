@@ -93,3 +93,5 @@ def test_train_generate_read(tmp_path, monkeypatch, tok_and_model):
     with open(read / "summary.csv") as f:
         summary = list(csv.DictReader(f))
     assert any(r["comparison"] == "map - constant" and r["stratum"] == "all" for r in summary)
+    assert any(r["comparison"] == "map_matched - map_shuffled" and r["stratum"] == "all" for r in summary)
+    assert all("recovered_ids" in r and "lost_ids" in r for r in summary)

@@ -33,7 +33,9 @@ and pushes; the comparator pushes the same way for every person.
      (map_matched);
    - random directions at each push's length.
 3. `scripts/conditioned/read.py --run ...`: paired differences per paper with author-block intervals (map minus
-   constant first). Strata: all, cold, the 176-paper routes panel, and each without the papers whose field-free author
+   constant first; also map_matched minus map_shuffled, so map minus map_shuffled splits into an own-against-donor
+   direction term and a donor-length term, each with its own interval), and recovered and lost true authors counted
+   per author (identities.csv), not only rescues from zero. Strata: all, cold, the 176-paper routes panel, and each without the papers whose field-free author
    keys appear among the known build papers.
 
 ## Interpretation, fixed before the runs
@@ -43,6 +45,11 @@ and pushes; the comparator pushes the same way for every person.
 - **map minus constant is uncertain:** "no conditioning advantage detected in this pilot".
 
 A positive result shows that the push depends on the question's state, not that it carries the answer's identity.
+
+Refined with Codex (design letters of 2026-11-18 and Codex's reply of 2026-11-17 on the decision tree): every
+contrast is reported as its estimate and interval; an interval covering 0 is "uncertain", never a zero component;
+mechanisms are read from the two exact decompositions, map - constant = (map - constant_scaled) + (constant_scaled -
+constant) and map - map_shuffled = (map - map_matched) + (map_matched - map_shuffled), each term computed directly.
 
 ## Runs
 
