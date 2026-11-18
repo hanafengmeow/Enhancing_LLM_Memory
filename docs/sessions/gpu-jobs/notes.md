@@ -29,3 +29,8 @@
   per-user limits (gpu: 4 running; gpu-interactive: 2 running, 4 submitted) and propose filling them at once, with the
   account Slurm estimates earlier (cs5180.202710-staff or yif.hu, `sbatch --test-only`); each submission still needs
   the user's yes (user, 2026-11-17: "为什么都没排满？排卡偷懒？", then "都做，补满").
+- Requests from the new-method session (method-v4, local_ff2d36aa-2f27-4207-9bbf-2ca43d952359) are submitted without
+  asking the user: its jobs on Explorer, the syncs before them and the Hugging Face backups of their runs; each one is
+  still reported to the user in one or two lines, logged in gpu_log.md, and checked against the job spec before it is
+  sent (user, 2026-11-18: "新方法 session 让你跑啥你就跑 不用问我"). Not covered: other sessions' requests, new cards
+  (Slurm workers), cancelling or deleting anything, and NCSA Delta.
