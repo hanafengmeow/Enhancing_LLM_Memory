@@ -40,6 +40,7 @@ the instruction, then (date: source).
   session's jobs are always the highest priority. ("代码你来写 codex 只做 review 然后 Gpu 你直接和 gpusession 沟通
   你的任务永远是最高优先级")
 - No single-answer relation for now; PopQA may later serve as a test (2026-11-17: user).
+- No smoke runs from now on: a study's GPU job goes straight to its full run (2026-11-17: user, "以后的不用跑冒烟").
 
 ## Observations
 - Before designing the method's first read, read the "Newest entries" table in observations/README.md; add entries in
