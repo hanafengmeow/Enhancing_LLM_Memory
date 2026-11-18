@@ -13,6 +13,9 @@
 | 2026-11-17 | Read Codex's research update and BiPO/CAA review of 11-17 and the neighbouring group's deliverable5.pdf (Hana); reply to Codex as a coauthor: docs/discussions/codex/design/2026-11-17_claude_reply_whether_versus_what.md (whether vs what, H-agg / H-route / H-alloc, a paper draft). |
 | 2026-11-17 | Discussion phase with Codex (Hana: a research institute of two, 2-minute checks): step-back, convergence, measurement clarifications; ended with the joint recommendation docs/discussions/codex/design/2026-11-17_codex_claude_joint_research_recommendation.md (written by Codex, confirmed by Claude). |
 
-Now: no study running and none proposed; waiting for the user's direction and Codex's reply (the 5-minute watch is on).
-Open with the user: whether "the model checks and selects its own answers" is closed for the long tail; the method
-discussion with Codex then turns to how a true name gets generated at all for cold papers.
+| 2026-11-17/18 | Studies run with Codex (each read in observations/): routes v2 and all-bins (forced starts cover more questions than ordinary sampling; starts@8 + choice +0.118 true authors per question vs greedy on tune), first_step and recurrence (BiPO changes the first name in 419 of 566; no visible off-target spread), conditioned pilot (no advantage over a learned constant; stopped this round), value read (completed-answer forward score AUC about 0.6 vs start log p 0.52), entity voting (same facts as choice at >= 25% with fewer invented names; a precision baseline, no recall gain). Decisions: 1 - HR2 is Jaccard in the paper (decisions.md); gpu-jobs runs method-v4's requests without asking Hana (notes.md). |
+| 2026-11-18 | Study prefix built (feedback round: 24 untried starts to short prefixes, score / novelty / random continue 8, equal-cost stored ordinary samples), reviewed twice by Codex; submitted as hq 102 with its read chained. |
+
+Now: waiting for hq 102 (prefix pilot) and its read; then read it with the audit row first, discuss with Codex, report
+to Hana. Open: whether the feedback round earns its compute; the cold band, where 32 forced starts reach a true author
+on 41 of 181 questions.
