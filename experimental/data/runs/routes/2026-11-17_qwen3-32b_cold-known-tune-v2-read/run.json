@@ -1,0 +1,38 @@
+{
+  "run_id": "2026-11-17_qwen3-32b_cold-known-tune-v2-read",
+  "created": "2026-11-17T22:20:30",
+  "status": "complete",
+  "settings": {
+    "run": "routes/2026-11-17_qwen3-32b_cold-known-tune-v2",
+    "n_bootstrap": 2000,
+    "ci_level": 0.95,
+    "seed": 11,
+    "donor_papers": "name_state/papers.jsonl",
+    "n_donors": 5
+  },
+  "upstream_runs": [
+    "routes/2026-11-17_qwen3-32b_cold-known-tune-v2"
+  ],
+  "segments": [
+    {
+      "git_commit": "99bc3dc8d7dbc6725cd09ab555e35e0d82d213d3",
+      "submitted_commit": "99bc3dc8d7dbc6725cd09ab555e35e0d82d213d3",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-17T22:20:30"
+    }
+  ],
+  "git_commit": "99bc3dc8d7dbc6725cd09ab555e35e0d82d213d3",
+  "submitted_commit": "99bc3dc8d7dbc6725cd09ab555e35e0d82d213d3",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-17T22:24:50",
+  "written": {
+    "papers": 176,
+    "rows": 2112,
+    "judge": 352
+  }
+}
