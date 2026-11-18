@@ -83,6 +83,16 @@ Beside them sits the **donor null**: the true authors of up to 5 other papers th
 
 No threshold; exploratory.
 
+## The value read (`scripts/routes/value.py`, `value.py`, settings in `config/routes_value.yaml`)
+
+On the forced starts of a finished run (all-bins: 566 questions x 32 starts), CPU only. It asks whether an
+answer-free score ranks the starts whose greedy continuation turns out correct above the others, better than the start's
+own log p. Utilities: any true author named, and a true author greedy did not name. Scores: start log p, and the
+completed text's forward sum and mean (lookahead; representative texts only, the scored share reported). Primary: the
+top-scored branch and the within-question AUC on mixed questions, a forward score paired with start log p on the same
+branches. Secondary: the covariance under the uniform and the renormalised p(z) policies, and finite tilts. Author-block
+intervals over questions. Agreed with Codex, 2026-11-17/18 (docs/discussions/codex/design/).
+
 ## Runs
 
 | Run | What |

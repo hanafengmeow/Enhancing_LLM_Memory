@@ -1,0 +1,7 @@
+# Study routes, the value read of the forced starts (experimental/src/experimental/routes/value.py; agreed with Codex
+# 2026-11-17/18). CPU only, on a finished routes run. Every value goes into run.json.
+model: qwen3-32b
+run: routes/2026-11-17_qwen3-32b_known-tune-all-bins   # 566 known tune questions, 32 forced starts each
+arm: starts@32                                          # the branch set: every forced start of the question
+betas: [0.5, 1, 2]                                      # finite tilts of the standardised score (secondary to top and auc)
+tag_suffix: -value

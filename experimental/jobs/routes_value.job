@@ -1,0 +1,7 @@
+# Study routes, the value read of the all-bins run's forced starts (CPU; experimental/scripts/routes/value.py).
+#   scripts/cluster/submit.sh --gpu none --job experimental/jobs/routes_value.job --dry-run
+JOB_SCRIPT=experimental/scripts/routes/value.py
+JOB_ARGS=(--exp routes_value.yaml)
+JOB_GPU=none
+JOB_HOURS=1
+JOB_NAME=experimental-routes-value
