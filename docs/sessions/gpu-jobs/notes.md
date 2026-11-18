@@ -32,5 +32,9 @@
 - Requests from the new-method session (method-v4, local_ff2d36aa-2f27-4207-9bbf-2ca43d952359) are submitted without
   asking the user: its jobs on Explorer, the syncs before them and the Hugging Face backups of their runs; each one is
   still reported to the user in one or two lines, logged in gpu_log.md, and checked against the job spec before it is
-  sent (user, 2026-11-18: "新方法 session 让你跑啥你就跑 不用问我"). Not covered: other sessions' requests, new cards
-  (Slurm workers), cancelling or deleting anything, and NCSA Delta.
+  sent (user, 2026-11-18: "新方法 session 让你跑啥你就跑 不用问我"). For such a task, also get it a card as fast as
+  possible without asking: check the queue and the free cards first, and when none is free, start hand-made HyperQueue
+  workers (cs5180.202710-staff or yif.hu, whichever `sbatch --test-only` says starts first; gpu, gpu-short or
+  gpu-interactive; within the per-user limits; `--idle-timeout 10m`) (user, 2026-11-18: "新方法 session 的任务来 你记得
+  检查下排卡的情况 有没有手动拿 5180 啥的 反正就是最快给他的任务排上"). Not covered: other sessions' requests,
+  cancelling or deleting anything, and NCSA Delta.
