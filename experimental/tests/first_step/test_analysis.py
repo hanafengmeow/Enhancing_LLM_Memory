@@ -28,3 +28,21 @@ def test_empty_answers_and_summary():
             {"k": "a", **compare(GOLD, ("John Smith", "stop"), ("Bob Brown", "stop"))}]
     s = {x["status"]: x for x in summarize(rows, ("k",))}
     assert s["rescued"]["papers"] == 1 and s["both0"]["first_changed"] == 1.0
+
+
+def test_recurrence_counts_off_target_mentions_apart_from_true_coauthors():
+    from experimental.first_step.recurrence import recurrence
+    papers = {"q": {"authors": ["Arthur Popper"], "field": "bio", "group": "known", "citation_bin": "0-2", "title": "fish hearing"},
+              "o1": {"authors": ["Ann Lee"], "field": "bio", "group": "known", "citation_bin": "0-2", "title": "fish hearing loss"},
+              "o2": {"authors": ["Arthur Popper"], "field": "bio", "group": "known", "citation_bin": "0-2", "title": "sound"},
+              "x": {"authors": ["Zed Z"], "field": "math", "group": "known", "citation_bin": "0-2", "title": "fish hearing"}}
+    base = {k: ("Bob Brown", "stop") for k in papers}
+    push = {"q": ("Arthur N. Popper", "stop"), "o1": ("A. Popper; Ann Lee", "stop"), "o2": ("A. Popper", "stop"),
+            "x": ("A. Popper", "stop")}
+    rows = recurrence(papers, base, push, 1)
+    assert {r["paper_id"] for r in rows} == {"q", "o1", "o2"}           # each recovers a true author under the push
+    r = next(x for x in rows if x["paper_id"] == "q")
+    assert "popper" in r["key"].lower()
+    assert (r["field_questions"], r["push_off"], r["base_off"]) == (1, 1, 0)          # o1 only; x is another field
+    assert (r["coauthor_questions"], r["push_co"]) == (1, 1)                           # o2: Popper is its author
+    assert (r["near_questions"], r["push_near"]) == (1, 1)                             # o1 is the closest title

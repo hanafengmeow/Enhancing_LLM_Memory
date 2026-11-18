@@ -8,7 +8,9 @@ Compares, paper by paper, a reference answer with an intervened one (analysis.py
 - routes v2 on the 176 cold known tune papers: greedy -> the answer each pool and selector returned.
 
 Writes data/runs/first_step/<date>_<model>_<tag>/: papers.csv (one row per paper and comparison), summary.csv (per
-source, comparison, group and citation band, and status), run.json.
+source, comparison, group and citation band, and status), recurrence.csv and recurrence_summary.csv (the
+topic-association read of recurrence.py: are the push's recovered authors named on other questions of the same field or
+with the closest titles?), run.json.
 """
 
 from __future__ import annotations
@@ -28,9 +30,10 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_se
                                      is_finished, new_run_dir, resolve_run, run_ref, write_run_card)
 
 from experimental.first_step.analysis import compare, summarize
+from experimental.first_step.recurrence import recurrence
 from experimental.routes.endpoints import SELECTORS, selected
 
-KEYS = ("model", "gold", "bipo_rows", "bipo_reference", "bipo_push", "bipo_random", "routes_run", "routes_papers", "tag")
+KEYS = ("model", "gold", "bipo_rows", "bipo_reference", "bipo_push", "bipo_random", "routes_run", "routes_papers", "n_near", "tag")
 FOLDER = Path(__file__).resolve().parents[2]
 BANDS = {"<=32": ("0-2", "3-4", "5-8", "9-16", "17-32"), "33-512": ("33-64", "65-128", "129-256", "257-512")}
 
@@ -60,7 +63,7 @@ def main(argv=None) -> Path:
     for p in read_jsonl(inputs / cfg["gold"]):
         au = p["authors"]
         gold[p["paper_id"]] = {"authors": au if isinstance(au, list) else list(ast.literal_eval(au)), "group": p["group"],
-                               "citation_bin": p["citation_bin"]}
+                               "citation_bin": p["citation_bin"], "field": p["field"], "title": p["title"]}
     src = resolve_run(cfg["routes_run"])
     if not is_finished(src):
         raise RunConfigError(f"{cfg['routes_run']} is not complete")
@@ -101,7 +104,21 @@ def main(argv=None) -> Path:
     summary = [{k: s[k] for k in ("source", "comparison", "group", "band", *[c for c in s if c not in
                 ("source", "comparison", "group", "band")])} for s in summary]
     write_csv(run_dir / "summary.csv", summary)
-    write_run_card(run_dir, written={"rows": len(rows), "summary": len(summary)})
+    rec = []
+    for setting in (cfg["bipo_push"], *cfg["bipo_random"]):
+        rec += [{"push": setting, **x} for x in recurrence(gold, bipo[cfg["bipo_reference"]], bipo[setting], cfg["n_near"])]
+    if rec:
+        write_csv(run_dir / "recurrence.csv", rec)
+    totals = []
+    for setting in (cfg["bipo_push"], *cfg["bipo_random"]):
+        for group in sorted({x["group"] for x in rec}):
+            r = [x for x in rec if x["push"] == setting and x["group"] == group]
+            totals.append({"push": setting, "group": group, "identities": len(r),
+                           **{k: sum(x[k] for x in r) for k in ("field_questions", "base_off", "push_off", "near_questions",
+                                                                 "base_near", "push_near", "coauthor_questions", "base_co", "push_co")}})
+    if totals:
+        write_csv(run_dir / "recurrence_summary.csv", totals)
+    write_run_card(run_dir, written={"rows": len(rows), "summary": len(summary), "recurrence": len(rec)})
     write_run_card(run_dir, status=COMPLETE)
     print(json.dumps({"run": str(run_dir), "rows": len(rows)}))
     return run_dir
