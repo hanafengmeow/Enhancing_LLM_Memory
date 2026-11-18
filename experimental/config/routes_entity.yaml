@@ -1,0 +1,9 @@
+# Study routes, entity voting on the stored pools of the all-bins run (experimental/src/experimental/routes/entity_vote.py;
+# a baseline after ReWiSe, agreed with Codex 2026-11-18). CPU only. Every value goes into run.json.
+model: qwen3-32b
+run: routes/2026-11-17_qwen3-32b_known-tune-all-bins
+arms: [starts@8, ordinary@8, starts@32, ordinary@32]   # the pools; choice was asked at 8 only
+units: [branches, texts]                                # votes per branch (main) and per distinct text (sensitivity)
+rules: ["share:0.5", "share:0.25", "top:1", "top:3"]   # fixed before the read; any choice among them is a tune selection
+whole_selectors: [forward_sum, forward_mean, choice]    # the whole-answer comparators on the same pool, as read.py
+tag_suffix: -entity

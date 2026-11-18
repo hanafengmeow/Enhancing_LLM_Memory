@@ -93,6 +93,14 @@ top-scored branch and the within-question AUC on mixed questions, a forward scor
 branches. Secondary: the covariance under the uniform and the renormalised p(z) policies, and finite tilts. Author-block
 intervals over questions. Agreed with Codex, 2026-11-17/18 (docs/discussions/codex/design/).
 
+## Entity voting (`scripts/routes/entity_vote.py`, `entity_vote.py`, settings in `config/routes_entity.yaml`)
+
+A baseline after ReWiSe's entity pooling (agreed with Codex, 2026-11-18). On a finished run's stored pools, CPU only:
+pool the names over a question's branches (once per branch; per distinct text as a sensitivity), keep the names a fixed
+rule selects (a share of the branches, or the top n), and score the emitted list. It is compared, question by question,
+with the whole-answer selectors on the same pool (forward sum, forward mean, choice where asked). Also the
+within-question AUC of a name's votes against the best forward mean of a branch naming it.
+
 ## Runs
 
 | Run | What |

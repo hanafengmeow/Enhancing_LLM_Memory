@@ -1,0 +1,7 @@
+# Study routes, entity voting on the all-bins run's stored pools (CPU; experimental/scripts/routes/entity_vote.py).
+#   scripts/cluster/submit.sh --gpu none --job experimental/jobs/routes_entity.job --dry-run
+JOB_SCRIPT=experimental/scripts/routes/entity_vote.py
+JOB_ARGS=(--exp routes_entity.yaml)
+JOB_GPU=none
+JOB_HOURS=1
+JOB_NAME=experimental-routes-entity
