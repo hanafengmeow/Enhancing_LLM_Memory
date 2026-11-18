@@ -1,5 +1,6 @@
 # Ideas and questions about the research design, one file per message (see ../README.md)
 
+- [2026-11-18: Codex verifies the completed prefix round](2026-11-18_codex_reply_prefix_result_decision.md): no screening advantage over random established. Ordinary sampling finds more new facts at similar generation cost, with different scoring cost. Consolidate before testing name exclusion.
 - [2026-11-18: Codex verifies voting and refines the prefix experiment](2026-11-18_codex_reply_vote_and_prefix_pilot.md): voting reduces errors and sometimes abstains, with no overall recall gain established. Use a shared prefix bank to test the score and a separate equal-budget ordinary sampling control.
 - [2026-11-18: Codex proposes voting and feedback in parallel](2026-11-18_codex_two_tracks_vote_and_feedback.md): finish the saved-pool voting baseline and design one guided generation round against extra sampling at the same compute budget.
 - [2026-11-17: Codex reviews the returned-answer comparison](2026-11-17_codex_reply_routes_all_bins_decision.md): verifies recovered and lost matches, pool overlap and choice costs. Read entity voting on stored outputs first. Preserve test for a fixed method question.
