@@ -1,0 +1,79 @@
+{
+  "run_id": "2026-11-17_qwen3-32b_cold-known-tune",
+  "created": "2026-11-17T21:23:30",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "papers": "routes/papers.jsonl",
+    "n_ordinary": 8,
+    "n_starts": 8,
+    "n_cues": 8,
+    "max_new_tokens": 96,
+    "cue_tokens": 64,
+    "cue_request": "Before answering, recall what you know about the paper titled \"{title}\" ({year}): its research field, the research group or institution it most likely comes from, and related work by the same people. Answer in at most three sentences.",
+    "temperature": 0.7,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seed": 11,
+    "choice_template": "Which of the following is the author list of the paper titled \"{title}\" ({year})?\n\n{options}\n\nAnswer with one letter ({letters}) only.",
+    "choice_orders": 2,
+    "choice_max_options": 8,
+    "diag_orders": 4,
+    "diag_alternatives": 6,
+    "batch_size": 32,
+    "donor_papers": "name_state/papers.jsonl",
+    "n_donors": 5,
+    "limit": null,
+    "n_papers": 176,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "experimental/config/routes.yaml",
+    "sha256": "54bc6979c3f32ddcad7aa4393c86aeea412752dcd1262a21f3b08155f3be98ba"
+  },
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/routes/papers.jsonl",
+      "sha256": "1413c788d322da99b1f9a14e70c7e7a9c10f89169b772c3d359d595d26c1fd1f"
+    }
+  ],
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "97bdaecc8fb431b9aa9c5924af2f9bb4ec12048b",
+      "submitted_commit": "97bdaecc8fb431b9aa9c5924af2f9bb4ec12048b",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200 NVL",
+      "time": "2026-11-17T21:23:30"
+    },
+    {
+      "git_commit": null,
+      "submitted_commit": "97bdaecc8fb431b9aa9c5924af2f9bb4ec12048b",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200 NVL",
+      "time": "2026-11-17T21:40:30"
+    }
+  ],
+  "git_commit": null,
+  "submitted_commit": "97bdaecc8fb431b9aa9c5924af2f9bb4ec12048b",
+  "code_warning": "could not read git state: Command '['git', '-C', '/home/feng.yi3/elm_jobs/hq_20261117-201702_experimental-routes_1387995', 'status', '--porcelain', '--untracked-files=no', '--', 'core', ':(exclude)core/data', 'experiments.txt', 'experimental', ':(exclude)experimental/data']' timed out after 10 seconds",
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200 NVL",
+  "updated": "2026-11-17T21:40:45",
+  "written": {
+    "papers": 176,
+    "candidates": 4224,
+    "answers": 3917,
+    "choices": 521,
+    "judge": 352,
+    "arm_tokens": {
+      "ordinary": 184115,
+      "starts": 205518,
+      "cues": 641007
+    }
+  }
+}
