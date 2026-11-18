@@ -35,6 +35,8 @@ def main(argv=None) -> None:
     ap.add_argument("--samples", required=True)
     ap.add_argument("--out", default="papers_v2.jsonl")
     ap.add_argument("--n-ordinary", type=int, default=N_ORDINARY, help="stored samples per paper in the method's view")
+    ap.add_argument("--every-paper", action="store_true",
+                    help="every paper of the group, also the 6 whose rewritten pair BiPO could not score (free answers only)")
     ap.add_argument("--cold-bins", nargs="+", default=list(COLD))
     ap.add_argument("--group", default="known")
     a = ap.parse_args(argv)
@@ -45,7 +47,7 @@ def main(argv=None) -> None:
             raise SystemExit(f"{p['paper_id']} is a {p['part']} paper: never copied")
         gold, greedy = p["y_plus_rewritten"], p["y_minus_rewritten"]
         usable = bool(gold.strip()) and bool(greedy.strip()) and gold != greedy     # the 560 pairs BiPO and reverse_score scored
-        if usable and p["group"] == a.group and p["citation_bin"] in a.cold_bins:
+        if (usable or a.every_paper) and p["group"] == a.group and p["citation_bin"] in a.cold_bins:
             pairs[p["paper_id"]] = p
     samples = {pid: [] for pid in pairs}
     with gzip.open(a.samples, "rt", encoding="utf-8") as f:

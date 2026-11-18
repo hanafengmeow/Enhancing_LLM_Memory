@@ -63,8 +63,8 @@ def selected(answers: list[dict], choice: dict | None, selector: str) -> dict | 
     if not answers:
         return None
     if selector == "choice":
-        if choice is None:                                     # one distinct answer: nothing to choose
-            return answers[0]
+        if choice is None:        # asked, but only one option could be shown: the most written answer (choice_items' first)
+            return min(answers, key=lambda a: (-a["count"], a["answer"]))
         return answers[choice["answer_index"][choice["chosen"]]]
     key = {"count": lambda a: a["count"], "forward_sum": lambda a: a["forward_sum"],
            "forward_mean": lambda a: a["forward_mean"]}[selector]
@@ -80,8 +80,12 @@ def visible_covered(gold: list[str], answers: list[dict], choice: dict | None) -
                    for a in shown))
 
 
-def paper_rows(paper: dict, cands: dict, answers: dict, choices: dict, donor_pool: list[dict], n_donors: int, seed: int) -> list[dict]:
-    """One row per arm and selector of one paper (``cands``/``answers``: {arm: rows}; ``choices``: {arm: row})."""
+def paper_rows(paper: dict, cands: dict, answers: dict, choices: dict, donor_pool: list[dict], n_donors: int, seed: int,
+               choice_asked: dict | None = None) -> list[dict]:
+    """One row per arm and selector of one paper (``cands``/``answers``: {arm: rows}; ``choices``: {arm: row}). A pool
+    the run asked no choice question about (``choice_asked[arm]`` False: its size is not in choice_ks) gets no choice
+    row and no displayed-option coverage: an unasked question is never recorded as a choice (Codex, 2026-11-17)."""
+    choice_asked = choice_asked or {}
     gold = paper["gold"]["authors"]
     g = matched(gold, paper["greedy_text"], paper["greedy_finish"])
     hist_true, _ = pool_true(gold, paper["evaluation"]["history_samples"])          # the union over the 100 samples
@@ -101,13 +105,17 @@ def paper_rows(paper: dict, cands: dict, answers: dict, choices: dict, donor_poo
                 "distinct": len(answers[arm]), "donor_true": d_main["donor_true"], "donor_any": d_main["donor_any"],
                 "donors": d_main["donors"], "donor_true_sens": d_sens["donor_true"], "donor_any_sens": d_sens["donor_any"],
                 "greedy_m": len(g["true"]), "greedy_m_strict": len(g["strict"]), "greedy_h": g["h"], "greedy_names": g["names"],
-                "visible_covered": visible_covered(gold, answers[arm], choices.get(arm)),
+                "visible_covered": (visible_covered(gold, answers[arm], choices.get(arm)) if choice_asked.get(arm, True)
+                                    else None),
                 "share_answers_with_true": (sum(bool(matched(gold, a["text"], a["finish_reason"])["true"]) for a in answers[arm])
                                             / len(answers[arm]) if answers[arm] else float("nan"))}
         for sel in SELECTORS:
+            if sel == "choice" and not choice_asked.get(arm, True):
+                continue
             a = selected(answers[arm], choices.get(arm), sel)
             m = matched(gold, a["text"], a["finish_reason"]) if a else {"true": set(), "strict": set(), "h": 0, "names": 0}
             rows.append({**base, "selector": sel, "m": len(m["true"]), "m_strict": len(m["strict"]), "h": m["h"],
                          "names": m["names"], "d_m": len(m["true"]) - len(g["true"]), "d_m_strict": len(m["strict"]) - len(g["strict"]),
-                         "d_h": m["h"] - g["h"], "d_names": m["names"] - g["names"]})
+                         "d_h": m["h"] - g["h"], "d_names": m["names"] - g["names"],
+                         "recovered": len(m["true"] - g["true"]), "lost_ids": len(g["true"] - m["true"])})
     return rows

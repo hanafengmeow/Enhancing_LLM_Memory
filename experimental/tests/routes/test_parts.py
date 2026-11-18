@@ -152,3 +152,23 @@ def test_a_true_author_written_ninth_is_not_visible():
     assert visible_covered(["T. Rosenbaum"], answers, choice) == 0          # shown: 8 names and "et al."
     answers[0]["text"] = "; ".join(["Tom Rosenbaum"] + names[:8])
     assert visible_covered(["T. Rosenbaum"], answers, choice) == 1
+
+
+def test_an_unasked_choice_is_never_reported():
+    """Codex's reproduction (2026-11-17): a 16-candidate pool with two answers and no choice question must not get a
+    choice row returning the first answer."""
+    from experimental.routes.endpoints import paper_rows
+    paper = {"paper_id": "p", "citation_bin": "0-2", "block_id": 1, "field": "f", "greedy_text": "Zed Nobody",
+             "greedy_finish": "stop", "gold": {"authors": ["Ann Smith"]}, "evaluation": {"history_samples": []}}
+    cands = {"starts@16": [{"text": "Bob Wrong", "finish_reason": "stop", "prompt_tokens": 1, "new_tokens": 1,
+                            "overhead_tokens": 0}, {"text": "Ann Smith", "finish_reason": "stop", "prompt_tokens": 1,
+                                                    "new_tokens": 1, "overhead_tokens": 0}]}
+    answers = {"starts@16": [{"answer": 0, "text": "Bob Wrong", "finish_reason": "stop", "count": 1, "forward_sum": -9.0,
+                              "forward_mean": -3.0},
+                             {"answer": 1, "text": "Ann Smith", "finish_reason": "stop", "count": 1, "forward_sum": -2.0,
+                              "forward_mean": -1.0}]}
+    rows = paper_rows(paper, cands, answers, {}, [], 5, 11, {"starts@16": False})
+    assert {r["selector"] for r in rows} == {"count", "forward_sum", "forward_mean"}
+    assert all(r["visible_covered"] is None for r in rows)
+    fs = next(r for r in rows if r["selector"] == "forward_sum")
+    assert fs["m"] == 1 and fs["recovered"] == 1 and fs["lost_ids"] == 0

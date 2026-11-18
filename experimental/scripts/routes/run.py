@@ -184,7 +184,10 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
 
     view = [method_view(p) for p in papers]
     by_id = {p["paper_id"]: p for p in view}
-    got = prefix_pools(pools(model, tokenizer, view, cfg, source, settings), cfg["prefix_ks"])
+    base = pools(model, tokenizer, view, cfg, source, settings)
+    actual = {arm: sum(c["prompt_tokens"] + c["new_tokens"] for v in by_paper.values() for c in v["candidates"])
+              + sum(v["overhead_tokens"] for v in by_paper.values()) for arm, by_paper in base.items()}
+    got = prefix_pools(base, cfg["prefix_ks"])
     arm_names = sorted(got)
     candidates, answers, items, item_of = [], [], [], []
     for p in view:
@@ -203,9 +206,10 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
             if item is not None:
                 items.append(item)
                 item_of.append((pid, arm))
-    scores = forward_scores(model, tokenizer, by_id, [(r["paper_id"], r["text"]) for r in answers], cfg["batch_size"])
-    for r, s in zip(answers, scores):
-        r.update(s)
+    unique = sorted({(r["paper_id"], r["text"]) for r in answers})       # nested pools share texts: each scored once
+    scored = dict(zip(unique, forward_scores(model, tokenizer, by_id, unique, cfg["batch_size"])))
+    for r in answers:
+        r.update(scored[(r["paper_id"], r["text"])])
     chosen = choose(model, tokenizer, cfg["choice_template"], items, cfg["choice_orders"], cfg["batch_size"], cfg["seed"])
     choices = [{"paper_id": pid, "arm": arm, "answer_index": it["answer_index"], **c}
                for (pid, arm), it, c in zip(item_of, items, chosen)]
@@ -228,7 +232,8 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
     tokens = {arm: sum(c["prompt_tokens"] + c["new_tokens"] for c in candidates if c["arm"] == arm)
               + sum(got[arm][pid]["overhead_tokens"] for pid in by_id) for arm in arm_names}
     write_run_card(run_dir, written={"papers": len(papers), "candidates": len(candidates), "answers": len(answers),
-                                     "choices": len(choices), "judge": len(judged), "arm_tokens": tokens})
+                                     "choices": len(choices), "judge": len(judged), "arm_tokens": tokens,
+                                     "pool_tokens_generated": actual, "forward_scorings": len(unique)})
     write_run_card(run_dir, status=COMPLETE)
     print(json.dumps({"run": str(run_dir), "papers": len(papers), "candidates": len(candidates), "arm_tokens": tokens}))
     return run_dir

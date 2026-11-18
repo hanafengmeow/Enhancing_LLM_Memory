@@ -1,7 +1,7 @@
 # Study routes, all citation bins (Hana, 2026-11-17: not only the cold bins). Study routes (experimental/src/experimental/routes/README.md): answer-free routes to a long-tail fact on the cold known
 # tune pairs, one shared selector, and a gold-supplied choice diagnostic. Every value goes into run.json.
 model: qwen3-32b
-papers: routes/papers_all_bins.jsonl   # every citation bin, 560 known tune pairs, 32 stored samples each (manifest.csv)
+papers: routes/papers_all_bins.jsonl   # every citation bin, all 566 known tune papers, 32 stored samples each (manifest.csv)
 n_ordinary: 32                         # the first 32 stored samples (read at 8, 16, 32)
 n_starts: 32                           # the 32 most likely distinct first tokens (read at 8, 16, 32)
 n_cues: 0                              # no cue arm in this run (routes v2: below ordinary at 3.5x tokens)

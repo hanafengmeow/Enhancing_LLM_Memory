@@ -6,7 +6,7 @@ Writes data/runs/routes/<run id>-read/: papers.csv (one row per paper, arm and s
 selector: papers; coverage, strict coverage, construction, novelty, the donor null and the tokens of the pool; the
 returned answer's M, strict M, H and names against greedy with bootstrap intervals over author blocks; papers rescued
 (greedy M = 0, returned M > 0) and lost; among covered papers, the share whose returned answer names a true author
-against the share of the pool's distinct answers that do), judge.csv (the diagnostic per question size), run.json.
+against the share of the pool's distinct answers that do), judge.csv (the diagnostic per question size), direct.csv (starts minus ordinary at each pool size, paired), run.json.
 No threshold; exploratory.
 """
 
@@ -67,6 +67,8 @@ def summarize_group(band: str, rows: list[dict], n_boot: int, seed: int, level: 
                 d = np.array([x[k] for x in r], dtype=float)
                 lo, hi = bootstrap_ci(d, n_boot, seed, level, blocks)
                 row.update({k: d.mean(), f"{k}_low": lo, f"{k}_high": hi})
+            row["recovered_ids"] = sum(x["recovered"] for x in r)
+            row["lost_ids"] = sum(x["lost_ids"] for x in r)
             row["rescued"] = sum(x["greedy_m"] == 0 and x["m"] > 0 for x in r)
             row["lost"] = sum(x["greedy_m"] > 0 and x["m"] == 0 for x in r)
             cov = [x for x in r if x["covered"]]
@@ -77,6 +79,30 @@ def summarize_group(band: str, rows: list[dict], n_boot: int, seed: int, level: 
             row["visible_covered_papers"] = len(vis)
             row["returned_true_if_visible"] = float(np.mean([x["m"] > 0 for x in vis])) if vis else float("nan")
             out.append(row)
+    return out
+
+
+def direct_table(rows: list[dict], n_boot: int, seed: int, level: float) -> list[dict]:
+    """starts@k minus ordinary@k (or starts minus ordinary), paired on the papers both have, per band and selector: the
+    pool's coverage (broad, strict) and the returned answer's M, strict M, H, names, recovered and lost identities, with
+    bootstrap intervals over author blocks (the comparison the all-bins run is for; Codex, 2026-11-17)."""
+    by = {(x["paper_id"], x["arm"], x["selector"]): x for x in rows}
+    pairs = sorted({(x["arm"], x["arm"].replace("starts", "ordinary", 1)) for x in rows if x["arm"].startswith("starts")})
+    out = []
+    for band in ("all", *BANDS, ">512"):
+        for s_arm, o_arm in pairs:
+            for sel in SELECTORS:
+                common = [pid for (pid, arm, se) in by if arm == s_arm and se == sel and (pid, o_arm, sel) in by
+                          and (band == "all" or band_of(by[(pid, arm, se)]["citation_bin"]) == band)]
+                if not common:
+                    continue
+                blocks = [by[(pid, s_arm, sel)]["block_id"] for pid in common]
+                row = {"band": band, "comparison": f"{s_arm} - {o_arm}", "selector": sel, "papers": len(common)}
+                for k in ("covered", "covered_strict", "m", "m_strict", "h", "names", "recovered", "lost_ids"):
+                    d = np.array([by[(pid, s_arm, sel)][k] - by[(pid, o_arm, sel)][k] for pid in common], dtype=float)
+                    lo, hi = bootstrap_ci(d, n_boot, seed, level, blocks)
+                    row.update({f"d_{k}": d.mean(), f"d_{k}_low": lo, f"d_{k}_high": hi})
+                out.append(row)
     return out
 
 
@@ -131,12 +157,17 @@ def main(argv=None) -> Path:
     check_settings(out, settings)
     write_run_card(out, status=STARTED, settings=settings, upstream_runs=[run_ref(src)])
     rows = []
+    choice_ks = cfg.get("choice_ks", [cfg["n_ordinary"]])          # runs before 5c4f71a asked a choice of every pool
     for pid in cands:
+        asked = {arm: len(cands[pid][arm]) in choice_ks for arm in arm_names}
         rows += paper_rows(papers[pid], {arm: cands[pid][arm] for arm in arm_names}, {arm: answers[pid][arm] for arm in arm_names},
-                           choices[pid], donor_pool, cfg["n_donors"], cfg["seed"])
+                           choices[pid], donor_pool, cfg["n_donors"], cfg["seed"], asked)
     write_csv(out / "papers.csv", rows)
     summary = summarize(rows, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
     write_csv(out / "summary.csv", summary)
+    direct = direct_table(rows, ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
+    if direct:
+        write_csv(out / "direct.csv", direct)
     jt = judge_table(judged)
     if jt:
         write_csv(out / "judge.csv", jt)

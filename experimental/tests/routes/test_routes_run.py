@@ -127,3 +127,7 @@ def test_prefix_pools_without_cues(tmp_path, monkeypatch, tok_and_model):
     with open(read / "summary.csv") as f:
         summary = list(csv.DictReader(f))
     assert {r["band"] for r in summary} >= {"all", "<=32"}
+    assert not any(r["arm"] == "starts@8" and r["selector"] == "choice" for r in summary)     # never asked at 8 here
+    with open(read / "direct.csv") as f:
+        direct = list(csv.DictReader(f))
+    assert {r["comparison"] for r in direct} == {"starts@4 - ordinary@4", "starts@8 - ordinary@8"}
