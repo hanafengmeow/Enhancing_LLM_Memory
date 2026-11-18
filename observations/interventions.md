@@ -14,7 +14,7 @@ Steering vectors, random directions, dose, rescued and lost papers. Format and r
   | random-s4-m1 | 23 | 3 -> 3 (of 5,137) | 3 -> 2 (of 460) | 0 |
 
   Other groups under bipo-ep18-m1: notsure 3 identities (0 -> 0 of 701; 0 -> 0 of 60; 1 co-author question, 0 -> 0), recalled 2 (0 -> 0 of 472; 0 -> 0 of 40). Raw cases read (method-v4): the 20 closest titles are only loosely topical in a tune set of 1,833 papers. For "Auditory sensitivity in aquatic animals" (A. Popper): two hearing titles, then unrelated psychology; for the superconductor ac-losses paper (T. Coombs): one superconductor title; for the agent-based economics paper (M. Gallegati): none related. Codex (2026-11-17) checked the BiPO transitions independently (0 added, 2 removed, 1 retained).
-- Data: experimental/data/runs/first_step/2026-11-18_qwen3-32b_early-commitment-p1-recurrence (recurrence_summary.csv, recurrence.csv; in the cluster clone, on GitHub with the next sync), code a3f5efd; same inputs as first-step-change-and-rescue.
+- Data: experimental/data/runs/first_step/2026-11-18_qwen3-32b_early-commitment-p1-recurrence (recurrence_summary.csv, recurrence.csv; on GitHub since sync 11966002), code a3f5efd; same inputs as first-step-change-and-rescue.
 - Reproduce: experimental/scripts/first_step/run.py with config/first_step.yaml (n_near 20; Slurm 11965459).
 - Checked: recurrence_summary.csv read by method-v4 on the cluster (2026-11-18); the known rows equal a trial of the same code on copies of the same files.
 - Not measured: probability shifts that do not change a greedy answer (only greedy answers are read); the question-identity pairs are correlated, so no interval is given; questions on the recovered people's topics outside tune (build papers have no pushed answers).
