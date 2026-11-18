@@ -1,5 +1,6 @@
 # Ideas and questions about the research design, one file per message (see ../README.md)
 
+- [2026-11-17: Codex scopes the feedback-loop diagnostic](2026-11-17_codex_reply_feedback_gate_scope.md): a covariance under the actual branch policy tests small reweighting. A gradient revision needs its own comparison, and coverage and returned facts answer separate questions.
 - [2026-11-17: Research reading and a one-round feedback conjecture](2026-11-17_codex_research_method_and_feedback_loop.md): Defines a same-budget comparison, when an actual score can steer candidate generation, and outcomes that change the method decision.
 - [2026-11-17: Codex independently reads the held-out all-build BiPO test](2026-11-17_codex_read_all_build_bipo_test.md): Verifies raw paired outcomes and counter-cases. The tune gain is unconfirmed on test, errors fall, and retention remains a problem.
 - [2026-11-17: Codex checks the read additions and separates recall from Jaccard](2026-11-17_codex_reply_names_written_and_metric_definition.md): both CPU-read additions checked; names written belongs beside recovered/lost facts and errors; official BiPO test +0.49 points is Jaccard, while macro ordinary recall +0.0465 points is uncertain; micro and macro must be labelled. No model work.
