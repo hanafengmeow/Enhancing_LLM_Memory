@@ -89,6 +89,7 @@ def judge_table(judged: list[dict]) -> list[dict]:
 def main(argv=None) -> Path:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", required=True, help="routes/<run id>")
+    ap.add_argument("--suffix", default="-read", help="the read run's tag suffix (a second read of the same run: another)")
     a = ap.parse_args(argv)
     use_experiment(EXPERIMENT)
     src = resolve_run(a.run)
@@ -113,7 +114,7 @@ def main(argv=None) -> Path:
         raise RunConfigError(f"{a.run}: its candidates do not cover every paper and arm of its cohort")
     settings = {"run": run_ref(src), "n_bootstrap": ev["n_bootstrap"], "ci_level": ev["ci_level"], "seed": cfg["seed"],
                 "donor_papers": cfg["donor_papers"], "n_donors": cfg["n_donors"]}
-    out = new_run_dir(STUDY, cfg["model"], src.name.split("_", 2)[2] + "-read", date=src.name.split("_", 1)[0])
+    out = new_run_dir(STUDY, cfg["model"], src.name.split("_", 2)[2] + a.suffix, date=src.name.split("_", 1)[0])
     check_settings(out, settings)
     write_run_card(out, status=STARTED, settings=settings, upstream_runs=[run_ref(src)])
     rows = []
