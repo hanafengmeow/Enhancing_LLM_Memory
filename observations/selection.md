@@ -2,6 +2,40 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-17 routes-v2-cold-known-tune
+- What was seen: on the 176 cold known tune papers (bins 0-2 to 17-32, the pairs BiPO scored), three answer-free pools of 8 candidates each (ordinary: the first 8 stored samples at T=0.7 as generated; starts: the 8 most likely distinct first answer tokens, each continued greedily; cues: 8 sampled cues about the paper, then the open question answered greedily after each), and four selectors applied alike (count, forward log p summed and per token, one choice question over the pool's distinct answers in 2 seeded random option orders). Greedy names a true author for 2 papers. Per pool: papers whose pool names a true author (broad / strict L1-L3), the donor null (expected papers by chance, same field and bin, block disjoint), pool tokens per paper:
+
+  | Pool | covered | strict | donor null | tokens per paper |
+  |---|---|---|---|---|
+  | ordinary | 23 (13.1%) | 6 | 0.6 | 1,048 |
+  | starts | 28 (15.9%) | 7 | 0.2 | 1,167 |
+  | cues | 19 (10.8%) | 2 | 0.8 | 3,642 |
+
+  The returned answer against greedy, per paper (true authors M, made-up names H; mean difference with 95% bootstrap interval over author blocks), papers rescued (greedy M = 0, returned M > 0) / lost, and among covered papers the share whose returned answer names a true author:
+
+  | Pool, selector | d M | d H | d names | rescued / lost | returned true if covered |
+  |---|---|---|---|---|---|
+  | ordinary, count | +0.011 [-0.011, +0.034] | +0.14 [-0.28, +0.60] | +0.15 | 3 / 1 | 0.174 |
+  | ordinary, forward sum | +0.034 [+0.005, +0.074] | -1.30 [-1.71, -0.89] | -1.26 | 6 / 1 | 0.304 |
+  | ordinary, forward mean | +0.040 [+0.006, +0.080] | 0.00 [-0.45, +0.47] | +0.04 | 7 / 1 | 0.348 |
+  | ordinary, choice | +0.045 [+0.011, +0.086] | +0.53 [+0.06, +1.01] | +0.58 | 8 / 1 | 0.391 |
+  | starts, count | +0.006 [0.000, +0.017] | +0.27 [-0.02, +0.56] | +0.27 | 1 / 0 | 0.107 |
+  | starts, forward sum | +0.051 [+0.011, +0.103] | -1.24 [-1.61, -0.88] | -1.19 | 9 / 2 | 0.321 |
+  | starts, forward mean | +0.051 [+0.011, +0.102] | +0.69 [+0.15, +1.20] | +0.74 | 9 / 2 | 0.321 |
+  | starts, choice | +0.080 [+0.029, +0.140] | +0.31 [-0.13, +0.77] | +0.39 | 11 / 1 | 0.429 |
+  | cues, count | +0.051 [+0.011, +0.097] | -0.18 [-0.59, +0.21] | -0.13 | 10 / 2 | 0.526 |
+  | cues, forward sum | +0.051 [+0.011, +0.098] | -0.98 [-1.34, -0.63] | -0.93 | 10 / 2 | 0.526 |
+  | cues, forward mean | +0.057 [+0.011, +0.104] | +0.38 [-0.08, +0.85] | +0.44 | 10 / 2 | 0.526 |
+  | cues, choice | +0.040 [+0.006, +0.080] | +0.31 [-0.17, +0.85] | +0.35 | 7 / 1 | 0.421 |
+
+  The diagnostic (gold supplied; options in seeded random orders): gold against the greedy answer, 176 papers, both orders: probability on gold 0.609, gold chosen 61.9% (chance 50%), gold chosen in both orders 46.6%, the same option in both orders 69.9%; gold, greedy and up to 6 own top lists (7.97 options on average), 4 orders: probability on gold 0.158, gold chosen 19.3% (chance 12.6%), in every order 5.1%, greedy chosen 19.3%, the same option in every order 15.3%; letter mass 0.998 and 0.968.
+- Data: experimental/data/runs/routes/2026-11-17_qwen3-32b_cold-known-tune-v2-read (summary.csv, judge.csv, papers.csv; run.json in git, tables in the cluster clone and Hugging Face), from routes/2026-11-17_qwen3-32b_cold-known-tune-v2 (hq 99; starts and cues pools reused from routes/2026-11-17_qwen3-32b_cold-known-tune, hq 92); input experimental/data/inputs/routes/papers_v2.jsonl; Qwen3-32B; split v3 tune, known, cold.
+- Reproduce: experimental/scripts/routes/read.py --run routes/2026-11-17_qwen3-32b_cold-known-tune-v2 (Slurm 11961238, code 61adfbb).
+- Checked: summary.csv and judge.csv read by method-v4 (2026-11-17); coverage and donor counts agree with method-v4's and Codex's scratch reads of the hq 92 candidates (Codex: d1cecef9... candidate hash).
+- Not measured: whether a displayed choice option shows the true author (the options show 8 names and "et al."; a second read adds it); matched total compute with the selectors; the 12 pool x selector cells are all reported, none chosen in advance; test papers; single-answer relations.
+- Tags: routes, starts, cues, selection, choice, forward likelihood, cold, known, tune, donor null, recognition diagnostic
+- See also: selection.md 2026-11-12 true-name-lists-in-100-samples-t07; selection.md 2026-11-14 choose-lists-names-all-papers
+
 ### 2026-11-17 reverse-increment-with-token-lengths
 - What was seen: pilot 1 again (the same 560 known tune pairs, folds and fit as reverse-increment-over-forward-length) with the answer token count of gold minus greedy added to the baseline features; equal-name rows are reporting subsets of the same fit. Share ranked right, baseline and + reverse, difference with its 95% bootstrap interval over author blocks, and the log-loss difference:
 
