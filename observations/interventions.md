@@ -2,6 +2,18 @@
 
 Steering vectors, random directions, dose, rescued and lost papers. Format and rules: [README.md](README.md).
 
+### 2026-11-17 bipo-test-verbatim-L22
+- What was seen: the verbatim BiPO vector of layer 22, epoch 20, at strengths 1 and 2 (the two layer-22 settings that passed the tune rule: M per 100 on the 566 known tune papers +4.42 and +6.18, the largest tune gain), each once on the 3,829 test papers of split v3 against the baseline of its own job and 20 random directions of the same length. Known (2,274 papers): true authors named baseline -> pushed, M per 100 papers with 95% interval over author blocks, random directions reaching it, recall (1 - HR2) gain in points with interval (best random), names written per paper:
+  x1: 289 -> 283, -0.26 (-2.27 to +1.99), 18/20, recall +0.53 (+0.12 to +1.00; best random +0.45), names -0.47;
+  x2: 312 -> 284, -1.23 (-3.14 to +0.90), 19/20, recall +0.53 (+0.11 to +0.99; best random +0.44), names -0.56.
+  All 3,829: x1 452 -> 415, -0.97 (-2.29 to +0.57); x2 472 -> 401, -1.85 (-3.25 to -0.34), 20/20. Recalled (51): x1 110 -> 89 (-41.18, -68.43 to -13.04); x2 109 -> 81 (-54.90, -87.31 to -24.49). Unknown (1,106): x1 36 -> 24; x2 35 -> 17 (-1.63, -2.67 to -0.35). Notsure (398): x1 17 -> 19; x2 16 -> 19.
+- Data: bipo/data/runs/tune/2026-11-17_qwen3-32b_test-verbatim-L22[-m2]-summary/summary.csv (cluster clone, on GitHub after sync 11958846), setting bipo-ep20-m1 / bipo-ep20-m2 and random-s1..20, groups known, all, recalled, unknown, notsure.
+- Reproduce: the summary rows; true authors named = round(n x m_base) and round(n x m); recall gain = -100 x effect_hr2.
+- Checked: read by bipo (2026-11-17) from the two summaries; not compared with the answers files.
+- Not measured: the other 9 verbatim settings that passed the tune rule (L8 x1, L16 x0.5/x1/x2, L20 x0.5/x1, L26 x1, L28 x0.5/x1) on test.
+- Tags: BiPO, test, known, recall, M, random directions
+- See also: 2026-11-17 bipo-test-all-11; 2026-11-17 bipo-tune-verbatim-more-layers
+
 ### 2026-11-17 bipo-test-all-11
 - What was seen: the 11 BiPO settings chosen on tune (epoch 20; on the 566 known tune papers an M interval above 0 and no random direction of the strength reaching it), each once on the 3,829 test papers of split v3 against the baseline of its own job and 20 random directions of the same length. Known (2,274 papers), true authors named baseline -> pushed, M per 100 papers with 95% interval over author blocks, random directions reaching it, recall (1 - HR2) gain in points (best random), names written per paper; tune M per 100 in brackets:
   verbatim L24 x1: 301 -> 299, -0.09 (-2.09 to +2.07), 12/20, recall +0.49 (+0.40), names -0.55 [tune +6.36];
