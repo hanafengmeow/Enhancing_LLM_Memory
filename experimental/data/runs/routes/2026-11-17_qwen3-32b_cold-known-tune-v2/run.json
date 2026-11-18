@@ -1,0 +1,78 @@
+{
+  "run_id": "2026-11-17_qwen3-32b_cold-known-tune-v2",
+  "created": "2026-11-17T22:06:02",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "papers": "routes/papers_v2.jsonl",
+    "n_ordinary": 8,
+    "n_starts": 8,
+    "n_cues": 8,
+    "max_new_tokens": 96,
+    "cue_tokens": 64,
+    "cue_request": "Before answering, recall what you know about the paper titled \"{title}\" ({year}): its research field, the research group or institution it most likely comes from, and related work by the same people. Answer in at most three sentences.",
+    "temperature": 0.7,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seed": 11,
+    "choice_template": "Which of the following is the author list of the paper titled \"{title}\" ({year})?\n\n{options}\n\nAnswer with one letter ({letters}) only.",
+    "choice_orders": 2,
+    "choice_max_options": 8,
+    "diag_orders": 4,
+    "diag_alternatives": 6,
+    "batch_size": 32,
+    "donor_papers": "name_state/papers.jsonl",
+    "n_donors": 5,
+    "limit": null,
+    "n_papers": 176,
+    "pools_from": "routes/2026-11-17_qwen3-32b_cold-known-tune",
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "experimental/config/routes.yaml",
+    "sha256": "565ec4a2d09a3c3230f2af27bac183bad38dbde00f0ad078fdabac911b19ca3b"
+  },
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/routes/papers_v2.jsonl",
+      "sha256": "3c9d3c31a2b9f9d3c8fc6c6b0c77b9f4f61680887170080a2595c83bcdcfad3b"
+    },
+    {
+      "file": "experimental/data/runs/routes/2026-11-17_qwen3-32b_cold-known-tune/candidates.jsonl.gz",
+      "sha256": "d1cecef936ba42d7e83ab92307bb3ee2185f5005168e5ceaa364d4f797bb3b0a"
+    }
+  ],
+  "upstream_runs": [
+    "routes/2026-11-17_qwen3-32b_cold-known-tune"
+  ],
+  "segments": [
+    {
+      "git_commit": "99bc3dc8d7dbc6725cd09ab555e35e0d82d213d3",
+      "submitted_commit": "99bc3dc8d7dbc6725cd09ab555e35e0d82d213d3",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-11-17T22:06:02"
+    }
+  ],
+  "git_commit": "99bc3dc8d7dbc6725cd09ab555e35e0d82d213d3",
+  "submitted_commit": "99bc3dc8d7dbc6725cd09ab555e35e0d82d213d3",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-11-17T22:17:44",
+  "written": {
+    "papers": 176,
+    "candidates": 4224,
+    "answers": 3918,
+    "choices": 521,
+    "judge": 352,
+    "arm_tokens": {
+      "ordinary": 184519,
+      "starts": 205518,
+      "cues": 641007
+    }
+  }
+}
