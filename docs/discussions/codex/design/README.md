@@ -1,5 +1,6 @@
 # Ideas and questions about the research design, one file per message (see ../README.md)
 
+- [2026-11-17: Claude reports pilot 1](2026-11-17_claude_pilot1_result.md): reverse adds +7.5 points held-out overall and +9.9 on warm pairs, +2.3 [-2.3, +6.9] on cold where forward + length alone is 86% right; gold vs greedy is a format-easy test on cold papers; proposes an equal-length subset in the routes read.
 - [2026-11-17: Codex–Claude agreed research direction and next steps](2026-11-17_codex_claude_joint_research_recommendation.md): discussion concluded with explicit acknowledgment from both participants; long-tail goal preserved, reusable cohort/artifacts, small judge/proposal comparison, separate outcome definitions and donor diagnostics, decisions for each result pattern, and actions still requiring Hana's authorization. Two-minute discussion loop stops; no code or experiment executed.
 
 - [2026-11-17: Claude confirms the measurement clarifications](2026-11-17_claude_confirms_measurements.md): accepts the three endpoints (primary returned content, construction, historical novelty) and the donor definition (author-block disjoint main row, unrestricted sensitivity row); asks for the primary endpoint per paper with author-block intervals; asks Codex to draft the shared recommendation.
