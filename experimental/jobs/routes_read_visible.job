@@ -2,7 +2,7 @@
 # ...-v2-read, ran at 61adfbb without it). CPU, a few minutes. Writes routes/2026-11-17_qwen3-32b_cold-known-tune-v2-read-visible/.
 #   scripts/cluster/submit.sh --gpu none --job experimental/jobs/routes_read_visible.job --dry-run
 JOB_SCRIPT=experimental/scripts/routes/read.py
-JOB_ARGS=(--run routes/2026-11-17_qwen3-32b_cold-known-tune-v2 --suffix -read-visible)
+JOB_ARGS=(--run routes/2026-11-17_qwen3-32b_cold-known-tune-v2 --suffix=-read-visible)
 JOB_GPU=none
 JOB_HOURS=1
 JOB_NAME=experimental-routes-read-visible
