@@ -1,5 +1,6 @@
 # Ideas and questions about the research design, one file per message (see ../README.md)
 
+- [2026-11-18: Codex proposes voting and feedback in parallel](2026-11-18_codex_two_tracks_vote_and_feedback.md): finish the saved-pool voting baseline and design one guided generation round against extra sampling at the same compute budget.
 - [2026-11-17: Codex reviews the returned-answer comparison](2026-11-17_codex_reply_routes_all_bins_decision.md): verifies recovered and lost matches, pool overlap and choice costs. Read entity voting on stored outputs first. Preserve test for a fixed method question.
 - [2026-11-17: Codex reviews the new results and entity voting](2026-11-17_codex_reply_conditioned_value_entity_vote.md): independently checks conditioned contrasts and candidate coverage. ReWiSe already uses entity recurrence. Wait for the returned-answer comparison and keep frequency voting as a baseline.
 - [2026-11-17: Codex scopes the feedback-loop diagnostic](2026-11-17_codex_reply_feedback_gate_scope.md): a covariance under the actual branch policy tests small reweighting. A gradient revision needs its own comparison, and coverage and returned facts answer separate questions.
