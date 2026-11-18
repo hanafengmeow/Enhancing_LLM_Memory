@@ -1,5 +1,5 @@
 # Study conditioned, the answer-free evaluation (experimental/scripts/conditioned/generate.py) after both trainings are
-# complete: greedy answers on the 566 known tune papers under 7 settings (about 3,960 answers of at most 96 tokens), the
+# complete: greedy answers on the 566 known tune papers under 8 settings (about 4,530 answers of at most 96 tokens), the
 # pushes at epoch 10. About 40 minutes on one card by estimate. Set the two training runs' dates in JOB_ARGS.
 # Writes experimental/data/runs/conditioned/<date>_qwen3-32b_known-rewritten-generate/.
 #   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/conditioned_generate.job --dry-run

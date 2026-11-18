@@ -61,3 +61,16 @@ def test_donors_and_random_units():
     u = random_unit("p0", 16, 11)
     assert torch.allclose(u.norm(), torch.tensor(1.0)) and torch.equal(u, random_unit("p0", 16, 11))
     assert not torch.equal(u, random_unit("p1", 16, 11))
+
+
+def test_constant_scaled_has_the_constants_direction_at_the_maps_length():
+    from experimental.conditioned.evaluation import setting_pushes
+    papers = [{"paper_id": f"p{i}", "field": "f", "citation_bin": "0-2", "block_id": i} for i in range(3)]
+    states = torch.randn(3, 4)
+    const = lambda s: torch.tensor([[3.0, 4.0, 0.0, 0.0]]).expand(s.shape[0], -1)            # noqa: E731
+    mapping = lambda s: s * torch.tensor([[1.0], [2.0], [3.0]])                             # noqa: E731
+    out = setting_pushes(papers, states, const, mapping, 11)["constant_scaled"]
+    v = out["vectors"]
+    assert out["rows"] == [0, 1, 2]
+    assert torch.allclose(v / v.norm(dim=-1, keepdim=True), torch.tensor([[0.6, 0.8, 0.0, 0.0]]).expand(3, -1))
+    assert torch.allclose(v.norm(dim=-1), mapping(states).norm(dim=-1))

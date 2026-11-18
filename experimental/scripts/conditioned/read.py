@@ -6,7 +6,8 @@ Scores every generated answer with the project's panel (M, strict M = L1-L3, H, 
 data/runs/conditioned/<that run's id>-read/: papers.csv (one row per paper and setting) and summary.csv. For each
 comparison, a paired difference per paper with a bootstrap interval over author blocks, for M, strict M, H and names,
 plus rescued (M 0 -> > 0) and lost papers. The comparisons are: map - constant (the pilot's question), each push -
-base, map - map_shuffled, map - map_matched, map - map_random, constant - constant_random. Strata: all known tune
+base, map - map_shuffled, map - map_matched, map - map_random, constant - constant_random, map - constant_scaled
+(the map against the constant's direction at the map's length), constant_scaled - constant. Strata: all known tune
 papers, the cold ones (bins 0-2 to 17-32), the 176-paper panel shared with routes, each also without the papers whose
 field-free author keys appear among the known build papers. Recall M/(M+U) and precision M/(M+H) are summed over papers.
 """
@@ -33,7 +34,8 @@ from shared_core.stats.paired import bootstrap_ci
 STUDY = "conditioned"
 COLD = ("0-2", "3-4", "5-8", "9-16", "17-32")
 COMPARISONS = (("map", "constant"), ("map", "base"), ("constant", "base"), ("map", "map_shuffled"),
-               ("map", "map_matched"), ("map", "map_random"), ("constant", "constant_random"))
+               ("map", "map_matched"), ("map", "map_random"), ("constant", "constant_random"),
+               ("map", "constant_scaled"), ("constant_scaled", "constant"))
 METRICS = ("m", "m_strict", "h", "names")
 
 

@@ -9,6 +9,9 @@ setting, the gold never read here.
     map_matched      the donor's push rescaled to the length of the paper's own push (direction, not dose)
     map_random       a random direction (seeded per paper) at the length of the paper's own push
     constant_random  a random direction at the constant push's length
+    constant_scaled  the constant push's direction rescaled to the length of the paper's own map push (the map may push
+                     harder than the constant: this separates the map's length from its direction; added 2026-11-17
+                     after the map's first epoch reached the cap while the constant stayed near half of it)
 
 A paper without a donor has no map_shuffled or map_matched row; a donor push of length 0 gives no map_matched row
 (recorded, never a fallback).
@@ -21,7 +24,7 @@ import random
 
 import torch
 
-SETTINGS = ("base", "constant", "map", "map_shuffled", "map_matched", "map_random", "constant_random")
+SETTINGS = ("base", "constant", "map", "map_shuffled", "map_matched", "map_random", "constant_random", "constant_scaled")
 
 
 def donors(papers: list[dict], seed: int) -> dict[str, str | None]:
@@ -66,4 +69,8 @@ def setting_pushes(papers: list[dict], states: torch.Tensor, constant, mapping, 
     units = torch.stack([random_unit(p["paper_id"], d, seed).to(own.device) for p in papers])
     out["map_random"] = {"rows": list(range(len(papers))), "vectors": units * own.norm(dim=-1, keepdim=True)}
     out["constant_random"] = {"rows": list(range(len(papers))), "vectors": units * const.norm(dim=-1, keepdim=True)}
+    cn = const.norm(dim=-1, keepdim=True)
+    rows = [i for i in range(len(papers)) if float(cn[i]) > 0]          # a zero constant has no direction: no row
+    out["constant_scaled"] = {"rows": rows, "vectors": (const[rows] / cn[rows]) * own[rows].norm(dim=-1, keepdim=True)
+                              if rows else None}
     return out
