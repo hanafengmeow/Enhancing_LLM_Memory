@@ -8,6 +8,8 @@ options and averaged. The template is the experiment file's; it is a single user
 
 from __future__ import annotations
 
+import random
+
 from shared_core.authorship.metrics.panel import answer_names
 from shared_core.authorship.names import initial_surnames, shown_key, shown_names
 from shared_core.authorship.questions.open import open_messages
@@ -58,15 +60,26 @@ def rotations(n: int, count: int) -> list[list[int]]:
     return [[(j + s) % n for j in range(n)] for s in steps]
 
 
-def choose(model, tokenizer, template: str, items: list[dict], orders_per_item: int, batch_size: int) -> list[dict]:
-    """For each item ``{"title", "year", "options": [names lists]}`` (2 to 8 options): per option the probability
-    averaged over the orders, the chosen option, each order's chosen option, the letter mass and the prompt tokens."""
+def orders_for(item_id: str, n: int, count: int, seed: int) -> list[list[int]]:
+    """The option orders of one question: a seeded random base order of the ``n`` options, then ``count`` of its
+    cyclic rotations. The base order is random per item, so no answer role (gold first, greedy second, the most written
+    first) is tied to a fixed subset of letters across the cohort (Codex's review, 2026-11-17)."""
+    base = list(range(n))
+    random.Random(f"{seed}-{item_id}").shuffle(base)
+    return [[base[k] for k in rot] for rot in rotations(n, count)]
+
+
+def choose(model, tokenizer, template: str, items: list[dict], orders_per_item: int, batch_size: int, seed: int) -> list[dict]:
+    """For each item ``{"item_id", "title", "year", "options": [names lists]}`` (2 to 8 options): per option the
+    probability averaged over its orders (orders_for), the chosen option (a tie between options is broken by a seeded
+    draw and flagged, never by the options' stored order), each order's chosen option, the orders, the letter mass and
+    the prompt tokens."""
     prompts, where = [], []
     for i, it in enumerate(items):
         n = len(it["options"])
         if not 2 <= n <= len(LETTERS):
             raise ValueError(f"item {i}: {n} options")
-        for order in rotations(n, orders_per_item):
+        for order in orders_for(it["item_id"], n, orders_per_item, seed):
             prompts.append(choice_prompt(tokenizer, template, it["title"], it["year"], [it["options"][k] for k in order]))
             where.append((i, order))
     reads = [None] * len(prompts)
@@ -75,17 +88,20 @@ def choose(model, tokenizer, template: str, items: list[dict], orders_per_item: 
         for k, r in zip(idx, letter_readout_batch(model, tokenizer, [prompts[k] for k in idx], LETTERS[:n],
                                                   batch_size=batch_size, top_k=0)):
             reads[k] = r
-    out = [{"probs": [0.0] * len(it["options"]), "order_choices": [], "mass": [], "prompt_tokens": 0} for it in items]
-    counts = [0] * len(items)
+    out = [{"probs": [0.0] * len(it["options"]), "orders": [], "order_choices": [], "mass": [], "prompt_tokens": 0}
+           for it in items]
     for k, (r, (i, order)) in enumerate(zip(reads, where)):
         total = sum(r.probs.values()) or 1.0
         for pos, opt in enumerate(order):
             out[i]["probs"][opt] += r.probs[LETTERS[pos]] / total
+        out[i]["orders"].append(order)
         out[i]["order_choices"].append(order[LETTERS.index(r.chosen)])
         out[i]["mass"].append(r.mass)
         out[i]["prompt_tokens"] += len(tokenizer(prompts[k], add_special_tokens=False)["input_ids"])
-        counts[i] += 1
-    for i, o in enumerate(out):
-        o["probs"] = [p / counts[i] for p in o["probs"]]
-        o["chosen"] = max(range(len(o["probs"])), key=lambda j: o["probs"][j])
+    for it, o in zip(items, out):
+        o["probs"] = [p / len(o["orders"]) for p in o["probs"]]
+        top = max(o["probs"])
+        tied = [j for j, p in enumerate(o["probs"]) if p == top]
+        o["tie"] = len(tied) > 1
+        o["chosen"] = tied[0] if len(tied) == 1 else random.Random(f"{seed}-{it['item_id']}-tie").choice(tied)
     return out

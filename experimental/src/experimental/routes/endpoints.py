@@ -72,7 +72,7 @@ def paper_rows(paper: dict, cands: dict, answers: dict, choices: dict, donor_poo
     """One row per arm and selector of one paper (``cands``/``answers``: {arm: rows}; ``choices``: {arm: row})."""
     gold = paper["gold"]["authors"]
     g = matched(gold, paper["greedy_text"], paper["greedy_finish"])
-    hist_true, _ = pool_true(gold, [{"text": "; ".join(paper["history_spellings"]), "finish_reason": None}])
+    hist_true, _ = pool_true(gold, paper["evaluation"]["history_samples"])          # the union over the 100 samples
     reach = {arm: pool_true(gold, cands[arm]) for arm in cands}
     main_d = donors_of(paper, donor_pool, n_donors, seed, True)
     sens_d = donors_of(paper, donor_pool, n_donors, seed, False)

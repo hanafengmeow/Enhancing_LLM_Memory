@@ -48,12 +48,22 @@ def forward_scores(model, tokenizer, papers: dict[str, dict], answers: list[tupl
     return out
 
 
-def choice_items(paper: dict, answers: list[dict], max_options: int) -> dict | None:
-    """The choice question over a pool's distinct answers (the first ``max_options`` by count, then first written), or
-    None with fewer than two."""
-    ranked = sorted(range(len(answers)), key=lambda i: (-answers[i]["count"], i))[:max_options]
-    if len(ranked) < 2:
+def choice_items(paper: dict, arm: str, answers: list[dict], max_options: int) -> dict | None:
+    """The choice question over a pool's distinct answers, or None with fewer than two different options. Answers are
+    taken by count, then first written, up to ``max_options``; an answer whose shown option (the first names, capped,
+    "et al.") equals an earlier one's is left out, so two options never look the same (Codex's review, 2026-11-17)."""
+    ranked = sorted(range(len(answers)), key=lambda i: (-answers[i]["count"], i))
+    index, options, seen = [], [], set()
+    for i in ranked:
+        shown = option_names(answers[i]["text"], answers[i]["finish_reason"])
+        if tuple(shown) in seen:
+            continue
+        seen.add(tuple(shown))
+        index.append(i)
+        options.append(shown)
+        if len(options) == max_options:
+            break
+    if len(options) < 2:
         return None
-    return {"title": paper["title"], "year": paper["year"], "answer_index": ranked,
-            "options": [option_names(answers[i]["text"], answers[i]["finish_reason"]) for i in ranked]}
-
+    return {"item_id": f"{paper['paper_id']}|{arm}", "title": paper["title"], "year": paper["year"],
+            "answer_index": index, "options": options}

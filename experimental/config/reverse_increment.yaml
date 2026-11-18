@@ -7,3 +7,6 @@ l2: 1.0                      # L2 penalty of the logistic fit (on features scale
 iters: 100
 seed: 11
 cold_bins: ["0-2", "3-4", "5-8", "9-16", "17-32"]   # "cold" = at most 32 citations (the 176 cold pairs)
+token_lengths: false         # the run of 2026-11-17 (Slurm 11957843) had no token-length feature
+pairs: reverse_score/pairs_tune_v3.jsonl
+tag_suffix: "-increment"

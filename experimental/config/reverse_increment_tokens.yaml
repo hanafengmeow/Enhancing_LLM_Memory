@@ -1,0 +1,12 @@
+# Pilot 1, with the answer token lengths in the baseline. Pilot 1 of the joint recommendation of 2026-11-17: does the reverse score add held-out value beyond the forward score
+# and the lists' lengths (experimental/src/experimental/reverse_score/increment.py)? Every value goes into run.json.
+model: qwen3-32b
+read_run: reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-read-both   # its papers.csv (560 known tune pairs)
+folds: 5                     # folds over author blocks
+l2: 1.0                      # L2 penalty of the logistic fit (on features scaled to unit sd)
+iters: 100
+seed: 11
+cold_bins: ["0-2", "3-4", "5-8", "9-16", "17-32"]   # "cold" = at most 32 citations (the 176 cold pairs)
+token_lengths: true          # add d_tokens, gold minus greedy answer tokens (Codex review, 2026-11-17)
+pairs: reverse_score/pairs_tune_v3.jsonl
+tag_suffix: "-increment-tokens"

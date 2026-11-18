@@ -5,7 +5,9 @@ Input: the per-paper table of a reverse_score read run (papers.csv). Each paper 
 against the model's own greedy answer; every feature is written as gold minus greedy, so the task is symmetric:
 
     baseline   D_F, D_F_tok (forward, summed and per answer token), d_names (names of gold minus names of greedy),
-               cut (minus 1 when the greedy answer was cut at the token limit, else 0)
+               cut (minus 1 when the greedy answer was cut at the token limit, else 0), and with ``token_lengths``
+               d_tokens (answer tokens of gold minus greedy, from the pairs file; Codex's review: name counts are not
+               token lengths)
     + reverse  D_R, D_R_tok, specific, specific_tok
 
 Each paper enters the fit twice, as (x, 1) and (-x, 0), so no side of the pair is "the gold column" (the symmetric
@@ -25,6 +27,7 @@ import torch
 from experimental.name_state.probe import fit_logistic, group_folds
 
 BASELINE = ("D_F", "D_F_tok", "d_names", "cut")
+TOKENS = ("d_tokens",)
 REVERSE = ("D_R", "D_R_tok", "specific", "specific_tok")
 
 
@@ -36,21 +39,22 @@ def _num(v) -> float:
 
 
 def features(row: dict) -> dict[str, float]:
-    """The gold-minus-greedy features of one papers.csv row."""
+    """The gold-minus-greedy features of one papers.csv row (d_tokens when the row carries both token counts)."""
     out = {k: _num(row.get(k)) for k in ("D_F", "D_F_tok", *REVERSE)}
+    out["d_tokens"] = _num(row.get("n_tokens_gold")) - _num(row.get("n_tokens_greedy"))
     out["d_names"] = _num(row.get("n_gold_names")) - _num(row.get("n_greedy_names"))
     cut = str(row.get("cut_off", "")).strip().lower()
     out["cut"] = -1.0 if cut in ("1", "true") else 0.0
     return out
 
 
-def usable(rows: list[dict]) -> tuple[list[dict], int]:
+def usable(rows: list[dict], baseline: tuple[str, ...] = BASELINE) -> tuple[list[dict], int]:
     """The rows whose every feature is a finite number, and how many were left out."""
     keep = []
     for r in rows:
         f = features(r)
-        if all(math.isfinite(f[k]) for k in (*BASELINE, *REVERSE)):
-            keep.append({**r, **{f"x_{k}": f[k] for k in (*BASELINE, *REVERSE)}})
+        if all(math.isfinite(f[k]) for k in (*baseline, *REVERSE)):
+            keep.append({**r, **{f"x_{k}": f[k] for k in (*baseline, *REVERSE)}})
     return keep, len(rows) - len(keep)
 
 
@@ -75,11 +79,13 @@ def right(score: np.ndarray) -> np.ndarray:
     return np.where(score > 0, 1.0, np.where(score == 0, 0.5, 0.0))
 
 
-def compare(rows: list[dict], n_folds: int, l2: float, iters: int, seed: int) -> list[dict]:
+def compare(rows: list[dict], n_folds: int, l2: float, iters: int, seed: int,
+            baseline: tuple[str, ...] = BASELINE) -> list[dict]:
     """Per paper: its fold, both models' held-out scores, rightness and log loss."""
     folds = group_folds([r["block_id"] for r in rows], n_folds, seed)
-    s0, l0 = held_out(rows, BASELINE, folds, l2, iters)
-    s1, l1 = held_out(rows, (*BASELINE, *REVERSE), folds, l2, iters)
+    s0, l0 = held_out(rows, baseline, folds, l2, iters)
+    s1, l1 = held_out(rows, (*baseline, *REVERSE), folds, l2, iters)
     return [{"paper_id": r["paper_id"], "citation_bin": r["citation_bin"], "block_id": r["block_id"], "fold": int(folds[i]),
+             "equal_names": int(r["x_d_names"] == 0),
              "score_base": s0[i], "score_rev": s1[i], "right_base": right(s0)[i], "right_rev": right(s1)[i],
              "loss_base": l0[i], "loss_rev": l1[i]} for i, r in enumerate(rows)]

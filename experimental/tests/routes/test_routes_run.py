@@ -62,6 +62,7 @@ def test_run_and_read_end_to_end(tmp_path, monkeypatch, tok_and_model):
     text = (FOLDER / "config" / "routes.yaml").read_text().replace("max_new_tokens: 96", "max_new_tokens: 12") \
         .replace("cue_tokens: 64", "cue_tokens: 8").replace("batch_size: 32", "batch_size: 8")
     exp.write_text(text)
+    exp.with_name("other.yaml").write_text(text.replace("n_cues: 8", "n_cues: 7"))
     run = _script("run").main(["--exp", str(exp), "--limit", "3"], model=model, tokenizer=tok)
     assert is_finished(run)
     cands = list(iter_jsonl_resume(run / "candidates.jsonl"))
@@ -71,9 +72,21 @@ def test_run_and_read_end_to_end(tmp_path, monkeypatch, tok_and_model):
     assert all(c["text"].startswith(c["start"]["text"].lstrip()) or c["text"].strip() for c in starts)
     judge = list(iter_jsonl_resume(run / "judge.jsonl"))
     assert {j["question"] for j in judge} <= {"two", "eight"} and all(j["labels"][0] == "gold" for j in judge)
+    ordinary = [c for c in cands if c["arm"] == "ordinary"]
+    assert all(c["finish_reason"] in ("stop", "length") and c["sample_index"] == c["candidate"] for c in ordinary)
+    assert all(len(j["orders"]) == len(j["order_choices"]) and "tie" in j for j in judge)
     read = _script("read").main(["--run", run_ref(run)])
     assert is_finished(read)
     with open(read / "papers.csv") as f:
         rows = list(csv.DictReader(f))
     assert len(rows) == 3 * 3 * 4
     assert (read / "summary.csv").exists()
+
+    again = _script("run").main(["--exp", str(exp), "--limit", "3", "--tag", "reuse", "--pools-from", run_ref(run)],
+                                model=model, tokenizer=tok)
+    reused = list(iter_jsonl_resume(again / "candidates.jsonl"))
+    key = lambda c: (c["paper_id"], c["arm"], c["candidate"], c["text"])                # noqa: E731
+    assert sorted(map(key, reused)) == sorted(map(key, cands))
+    with pytest.raises(Exception, match="other settings"):
+        _script("run").main(["--exp", str(exp.with_name("other.yaml")), "--limit", "3", "--tag", "x", "--pools-from", run_ref(run)],
+                            model=model, tokenizer=tok)

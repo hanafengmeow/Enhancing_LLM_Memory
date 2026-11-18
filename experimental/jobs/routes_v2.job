@@ -1,0 +1,12 @@
+# Study routes, version 2 of the comparison (Codex's review of 2026-11-17): the ordinary pool from the first 8 stored
+# samples exactly as generated (input papers_v2.jsonl), every choice and diagnostic question in seeded random option
+# orders with ties drawn, look-alike options left out. The starts and cues pools are taken unchanged from the full run
+# routes/2026-11-17_qwen3-32b_cold-known-tune (hq 92; their generation is not affected by the fixes), so this job only
+# scores the distinct answers, asks the choice questions and the diagnostic: about 20 minutes on one card (estimate).
+# Writes experimental/data/runs/routes/<date>_qwen3-32b_cold-known-tune-v2/.
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/routes_v2.job --dry-run
+JOB_SCRIPT=experimental/scripts/routes/run.py
+JOB_ARGS=(--tag cold-known-tune-v2 --pools-from routes/2026-11-17_qwen3-32b_cold-known-tune)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=experimental-routes-v2

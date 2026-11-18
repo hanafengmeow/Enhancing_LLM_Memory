@@ -1,7 +1,7 @@
 """The three answer-free routes, each giving a paper a pool of candidate answers. Every function takes papers in the
 gold-free view (cohort.method_view) and refuses a paper that still carries its gold part.
 
-    ordinary  the paper's first n stored samples (T = 0.7, gen-select's sample run: computed before, counted as reused)
+    ordinary  the paper's first n stored samples as generated (T = 0.7, gen-select's sample run: reused, tokens counted)
     starts    the k most likely distinct first answer tokens, each forced and continued greedily
     cues      n cues sampled from the cue request, then the open question answered greedily after each cue
 
@@ -14,28 +14,30 @@ from __future__ import annotations
 from shared_core.llm.batching import token_ids
 
 from .choice import after_cue_prompt, cue_prompt, question_prompt
-from .cohort import GOLD_KEYS
+from .cohort import EVAL_KEYS
 from .generate import Sampling, answer_starts, continue_rows
 
 
 def _gold_free(papers: list[dict]) -> None:
     for p in papers:
-        if any(k in p for k in GOLD_KEYS):
-            raise ValueError(f"{p['paper_id']}: a method arm was given the gold part")
+        if any(k in p for k in EVAL_KEYS):
+            raise ValueError(f"{p['paper_id']}: a method arm was given the gold or evaluation part")
 
 
 def ordinary(tokenizer, papers: list[dict], n: int) -> dict[str, dict]:
-    """The first ``n`` stored samples of each paper, with the tokens they took (question + answer + end token)."""
+    """The first ``n`` stored samples of each paper exactly as generated (text, finish reason), with the tokens they
+    took: the question, the generated tokens, and the end-of-turn token when the answer stopped by itself."""
     _gold_free(papers)
     out = {}
     for p in papers:
         q = len(token_ids(tokenizer, question_prompt(tokenizer, p["title"], p["year"])))
-        texts = p["ordinary_texts"][:n]
-        if len(texts) < n:
-            raise ValueError(f"{p['paper_id']}: {len(texts)} stored samples, {n} asked")
+        samples = p["ordinary_samples"][:n]
+        if len(samples) < n:
+            raise ValueError(f"{p['paper_id']}: {len(samples)} stored samples, {n} asked")
         out[p["paper_id"]] = {"overhead_tokens": 0, "candidates": [
-            {"arm": "ordinary", "text": t, "finish_reason": None, "prompt_tokens": q,
-             "new_tokens": len(token_ids(tokenizer, t)) + 1, "start": None, "cue": None} for t in texts]}
+            {"arm": "ordinary", "text": s["text"], "finish_reason": s["finish_reason"], "prompt_tokens": q,
+             "new_tokens": s["n_tokens"] + (s["finish_reason"] == "stop"), "start": None, "cue": None,
+             "sample_index": s["sample_index"]} for s in samples]}
     return out
 
 

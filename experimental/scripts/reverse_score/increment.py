@@ -19,15 +19,16 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from shared_core.common.config import check_keys, load_config, use_experiment
+from shared_core.common.config import check_keys, load_config, path, use_experiment
+from shared_core.common.files import read_jsonl
 from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, experiment_entry, file_entry,
                                      is_finished, new_run_dir, resolve_run, run_ref, write_run_card)
 from shared_core.stats.paired import bootstrap_ci
 
-from experimental.reverse_score.increment import compare, usable
+from experimental.reverse_score.increment import BASELINE, TOKENS, compare, usable
 
 EXPERIMENT, STUDY = "experimental", "reverse_score"
-KEYS = ("model", "read_run", "folds", "l2", "iters", "seed", "cold_bins")
+KEYS = ("model", "read_run", "folds", "l2", "iters", "seed", "cold_bins", "token_lengths", "pairs", "tag_suffix")
 FOLDER = Path(__file__).resolve().parents[2]
 
 
@@ -39,8 +40,10 @@ def write_csv(file: Path, rows: list[dict]) -> None:
 
 
 def summarize(table: list[dict], cold_bins, n_boot: int, seed: int, level: float) -> list[dict]:
-    groups = {"all": table, "cold": [r for r in table if r["citation_bin"] in cold_bins],
-              "warm": [r for r in table if r["citation_bin"] not in cold_bins]}
+    cold = [r for r in table if r["citation_bin"] in cold_bins]
+    groups = {"all": table, "cold": cold, "warm": [r for r in table if r["citation_bin"] not in cold_bins],
+              "all, equal names": [r for r in table if r["equal_names"]],
+              "cold, equal names": [r for r in cold if r["equal_names"]]}
     out = []
     for name, rows in groups.items():
         if not rows:
@@ -71,17 +74,27 @@ def main(argv=None) -> Path:
         raise RunConfigError(f"{cfg['read_run']} is not complete or has no papers.csv here (fetch it first)")
     ev = load_config()["evaluate"]
     with open(src / "papers.csv", encoding="utf-8") as f:
-        rows, dropped = usable(list(csv.DictReader(f)))
+        source = list(csv.DictReader(f))
+    inputs = []
+    if cfg["token_lengths"]:                             # answer token counts of the pair, from the pairs file
+        pairs_file = path("data") / "inputs" / cfg["pairs"]
+        inputs.append(file_entry(pairs_file))
+        n = {p["paper_id"]: p for p in read_jsonl(pairs_file)}
+        for r in source:
+            p = n[r["paper_id"]]
+            r["n_tokens_gold"], r["n_tokens_greedy"] = p["n_tokens_y_plus_rewritten"], p["n_tokens_y_minus_rewritten"]
+    baseline = (*BASELINE, *TOKENS) if cfg["token_lengths"] else BASELINE
+    rows, dropped = usable(source, baseline)
     if not rows:
         raise RunConfigError("no paper has every feature")
     settings = {**{k: cfg[k] for k in KEYS}, "read_run": run_ref(src), "n_bootstrap": ev["n_bootstrap"],
                 "ci_level": ev["ci_level"], "papers": len(rows), "papers_dropped": dropped}
-    out = new_run_dir(STUDY, cfg["model"], src.name.split("_", 2)[2] + "-increment",
+    out = new_run_dir(STUDY, cfg["model"], src.name.split("_", 2)[2] + cfg["tag_suffix"],
                       date=src.name.split("_", 1)[0])
     check_settings(out, settings)
     write_run_card(out, status=STARTED, settings=settings, **experiment_entry(exp_file),
-                   inputs=[file_entry(src / "papers.csv")], upstream_runs=[run_ref(src)])
-    table = compare(rows, cfg["folds"], cfg["l2"], cfg["iters"], cfg["seed"])
+                   inputs=[file_entry(src / "papers.csv"), *inputs], upstream_runs=[run_ref(src)])
+    table = compare(rows, cfg["folds"], cfg["l2"], cfg["iters"], cfg["seed"], baseline)
     write_csv(out / "papers.csv", table)
     summary = summarize(table, set(cfg["cold_bins"]), ev["n_bootstrap"], cfg["seed"], ev["ci_level"])
     write_csv(out / "summary.csv", summary)

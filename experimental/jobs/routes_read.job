@@ -1,9 +1,9 @@
 # Study routes, the read on the CPU (experimental/scripts/routes/read.py) after the full run is complete: the three
 # endpoints, the donor null and the diagnostic's table. Writes routes/<date>_qwen3-32b_cold-known-tune-read/ (the .csv
-# to Hugging Face, run.json to git). A few minutes; no GPU. Set the run's date in JOB_ARGS before submitting.
+# to Hugging Face, run.json to git). A few minutes; no GPU. Set the date of the v2 run (routes_v2.job) in JOB_ARGS before submitting.
 #   scripts/cluster/submit.sh --gpu none --job experimental/jobs/routes_read.job --dry-run
 JOB_SCRIPT=experimental/scripts/routes/read.py
-JOB_ARGS=(--run routes/DATE_qwen3-32b_cold-known-tune)
+JOB_ARGS=(--run routes/DATE_qwen3-32b_cold-known-tune-v2)
 JOB_GPU=none
 JOB_HOURS=1
 JOB_NAME=experimental-routes-read

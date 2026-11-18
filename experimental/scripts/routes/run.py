@@ -4,8 +4,10 @@
 
 For each cohort paper: the three answer-free pools (ordinary samples, forced starts, self-generated cues), the forward
 score of every distinct answer and of the greedy answer, one choice question per pool; then the gold-supplied
-diagnostic (gold against greedy, both orders; gold, greedy and the model's own top lists, rotated). The method arms
-see only the gold-free view of a paper. Writes data/runs/routes/<date>_<model>_<tag>/: candidates.jsonl.gz,
+diagnostic (gold against greedy, both orders; gold, greedy and the model's own top lists, rotated; every question's
+base option order is seeded random). The method arms see only the gold-free view of a paper. With --pools-from the
+starts and cues pools are taken from an earlier complete run (generation settings and papers checked), and only the
+ordinary pool, the scores, the choices and the diagnostic are computed. Writes data/runs/routes/<date>_<model>_<tag>/: candidates.jsonl.gz,
 answers.jsonl.gz, choices.jsonl.gz, judge.jsonl.gz, run.json. No answer is scored against the true authors here.
 """
 
@@ -18,9 +20,10 @@ from pathlib import Path
 import yaml
 
 from shared_core.common.config import check_keys, model_spec, path, use_experiment
-from shared_core.common.files import compress_jsonl, read_jsonl, write_jsonl
+from shared_core.common.files import compress_jsonl, iter_jsonl_resume, read_jsonl, write_jsonl
 from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, default_tag, experiment_entry,
-                                     file_entry, new_run_dir, write_run_card)
+                                     file_entry, is_finished, new_run_dir, read_run_card, resolve_run, run_ref,
+                                     write_run_card)
 
 from experimental.routes import arms
 from experimental.routes.choice import answer_key, choose, option_names
@@ -48,32 +51,59 @@ def read_config(exp: str) -> tuple[Path, dict]:
     return exp_file, cfg
 
 
-def pools(model, tokenizer, view: list[dict], cfg: dict) -> dict[str, dict[str, dict]]:
-    """{arm: {paper_id: {"overhead_tokens", "candidates"}}}."""
+GENERATED = ("starts", "cues")                     # the arms whose pools a later run may take over (--pools-from)
+GEN_KEYS = ("model", "n_starts", "n_cues", "max_new_tokens", "cue_tokens", "cue_request", "temperature", "top_p", "top_k", "seed")
+
+
+def reused_pools(ref: str, cfg: dict, paper_ids: list[str]) -> dict[str, dict[str, dict]]:
+    """The starts and cues pools of a complete earlier run with the same generation settings and the same papers."""
+    src = resolve_run(ref)
+    card = read_run_card(src)
+    if not is_finished(src) or any(card["settings"].get(k) != cfg[k] for k in GEN_KEYS):
+        raise RunConfigError(f"{ref} is not complete or was generated with other settings ({GEN_KEYS})")
+    got = {arm: {} for arm in GENERATED}
+    for c in iter_jsonl_resume(src / "candidates.jsonl"):
+        if c["arm"] in GENERATED:
+            pool = got[c["arm"]].setdefault(c["paper_id"], {"overhead_tokens": c["overhead_tokens"], "candidates": []})
+            pool["candidates"].append({k: v for k, v in c.items() if k not in ("paper_id", "candidate", "overhead_tokens")})
+    for arm, n in (("starts", cfg["n_starts"]), ("cues", cfg["n_cues"])):
+        if set(got[arm]) != set(paper_ids) or any(len(v["candidates"]) != n for v in got[arm].values()):
+            raise RunConfigError(f"{ref}: its {arm} pools do not cover these papers with {n} candidates each")
+    return got
+
+
+def pools(model, tokenizer, view: list[dict], cfg: dict, pools_from: str | None) -> dict[str, dict[str, dict]]:
+    """{arm: {paper_id: {"overhead_tokens", "candidates"}}}; with ``pools_from`` the starts and cues pools are that
+    run's, the ordinary pool is always this cohort's stored samples."""
+    out = {"ordinary": arms.ordinary(tokenizer, view, cfg["n_ordinary"])}
+    if pools_from:
+        return {**out, **reused_pools(pools_from, cfg, [p["paper_id"] for p in view])}
     s = Sampling(cfg["temperature"], cfg["top_p"], cfg["top_k"])
-    return {"ordinary": arms.ordinary(tokenizer, view, cfg["n_ordinary"]),
-            "starts": arms.starts(model, tokenizer, view, cfg["n_starts"], cfg["max_new_tokens"], cfg["batch_size"]),
+    return {**out, "starts": arms.starts(model, tokenizer, view, cfg["n_starts"], cfg["max_new_tokens"], cfg["batch_size"]),
             "cues": arms.cues(model, tokenizer, view, cfg["n_cues"], cfg["cue_request"], cfg["cue_tokens"], s, cfg["seed"],
                               cfg["max_new_tokens"], cfg["batch_size"])}
 
 
 def diagnostic_items(paper: dict, n_alt: int) -> tuple[dict, dict] | None:
-    """The 2-option and the 8-option diagnostic questions of a paper, gold first in the stored order (the orders move
-    it), or None when the greedy answer names nobody."""
+    """The 2-option and the 8-option diagnostic questions of a paper (options listed gold, greedy, own lists; the shown
+    orders are seeded random, choice.orders_for), or None when the greedy answer names nobody."""
     gold = shown_names(initial_surnames(paper["gold"]["authors"]))
     greedy = option_names(paper["greedy_text"], paper["greedy_finish"])
     if not greedy:
         return None
     seen = {answer_key(paper["greedy_text"], paper["greedy_finish"]), tuple(answer_key("; ".join(paper["gold"]["authors"])))}
     own, labels = [], []
-    for k, t in enumerate(paper["own_top_lists"]):
+    for k, t in enumerate(paper["evaluation"]["own_top_lists"]):
         key = answer_key(t)
         if key and key not in seen and len(own) < n_alt:
             seen.add(key)
             own.append(option_names(t))
             labels.append(f"own_{k}")
-    two = {"title": paper["title"], "year": paper["year"], "options": [gold, greedy], "labels": ["gold", "greedy"]}
-    eight = {"title": paper["title"], "year": paper["year"], "options": [gold, greedy, *own], "labels": ["gold", "greedy", *labels]}
+    pid = paper["paper_id"]
+    two = {"item_id": f"{pid}|two", "title": paper["title"], "year": paper["year"], "options": [gold, greedy],
+           "labels": ["gold", "greedy"]}
+    eight = {"item_id": f"{pid}|eight", "title": paper["title"], "year": paper["year"], "options": [gold, greedy, *own],
+             "labels": ["gold", "greedy", *labels]}
     return two, eight
 
 
@@ -83,6 +113,8 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
     ap.add_argument("--exp", default="routes.yaml", help="experiment file: a path, or a name in experimental/config/")
     ap.add_argument("--limit", type=int, default=None, help="only the first N papers (tag <tag>-smokeN)")
     ap.add_argument("--tag", default=None)
+    ap.add_argument("--pools-from", default=None, metavar="routes/<run id>",
+                    help="take the starts and cues pools from that complete run (same generation settings and papers)")
     a = ap.parse_args(argv)
     use_experiment(EXPERIMENT)
     exp_file, cfg = read_config(a.exp)
@@ -94,7 +126,8 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
         raise RunConfigError("no papers")
     tag = (a.tag or cfg["tag"]) + (f"-{default_tag(a.limit)}" if a.limit is not None else "")
     run_dir = new_run_dir(STUDY, cfg["model"], tag)
-    settings = {**{k: cfg[k] for k in (*RUN_KEYS, *READ_KEYS)}, "limit": a.limit, "n_papers": len(papers)}
+    settings = {**{k: cfg[k] for k in (*RUN_KEYS, *READ_KEYS)}, "limit": a.limit, "n_papers": len(papers),
+                "pools_from": run_ref(resolve_run(a.pools_from)) if a.pools_from else None}
     from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
     check_settings(run_dir, settings, ignore=IDENTITY_KEYS)
     if model is None:
@@ -106,7 +139,7 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
 
     view = [method_view(p) for p in papers]
     by_id = {p["paper_id"]: p for p in view}
-    got = pools(model, tokenizer, view, cfg)
+    got = pools(model, tokenizer, view, cfg, a.pools_from)
     candidates, answers, items, item_of = [], [], [], []
     for p in view:
         pid = p["paper_id"]
@@ -119,14 +152,14 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
             ds = distinct(cands)
             answers += [{"paper_id": pid, "arm": arm, "answer": k, **d,
                          "overhead_tokens": 0 if arm == "greedy" else got[arm][pid]["overhead_tokens"]} for k, d in enumerate(ds)]
-            item = choice_items(p, ds, cfg["choice_max_options"]) if arm != "greedy" else None
+            item = choice_items(p, arm, ds, cfg["choice_max_options"]) if arm != "greedy" else None
             if item is not None:
                 items.append(item)
                 item_of.append((pid, arm))
     scores = forward_scores(model, tokenizer, by_id, [(r["paper_id"], r["text"]) for r in answers], cfg["batch_size"])
     for r, s in zip(answers, scores):
         r.update(s)
-    chosen = choose(model, tokenizer, cfg["choice_template"], items, cfg["choice_orders"], cfg["batch_size"])
+    chosen = choose(model, tokenizer, cfg["choice_template"], items, cfg["choice_orders"], cfg["batch_size"], cfg["seed"])
     choices = [{"paper_id": pid, "arm": arm, "answer_index": it["answer_index"], **c}
                for (pid, arm), it, c in zip(item_of, items, chosen)]
 
@@ -139,7 +172,8 @@ def main(argv=None, model=None, tokenizer=None) -> Path:
     judged = []
     for size, orders in (("two", 2), ("eight", cfg["diag_orders"])):
         idx = [i for i, w in enumerate(where) if w[1] == size]
-        for i, c in zip(idx, choose(model, tokenizer, cfg["choice_template"], [diag[i] for i in idx], orders, cfg["batch_size"])):
+        for i, c in zip(idx, choose(model, tokenizer, cfg["choice_template"], [diag[i] for i in idx], orders,
+                                    cfg["batch_size"], cfg["seed"])):
             judged.append({"paper_id": where[i][0], "question": size, "labels": where[i][2], **c})
 
     for name, rows in (("candidates", candidates), ("answers", answers), ("choices", choices), ("judge", judged)):

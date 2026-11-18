@@ -1,7 +1,7 @@
 # Study routes (experimental/src/experimental/routes/README.md): answer-free routes to a long-tail fact on the cold known
 # tune pairs, one shared selector, and a gold-supplied choice diagnostic. Every value goes into run.json.
 model: qwen3-32b
-papers: routes/papers.jsonl            # under experimental/data/inputs/ (manifest.csv): the cohort, built by build_inputs.py
+papers: routes/papers_v2.jsonl         # under experimental/data/inputs/ (manifest.csv): the cohort, version 2 (first samples as generated)
 n_ordinary: 8                          # stored samples per paper (T = 0.7, gen-select's sample run)
 n_starts: 8                            # distinct first answer tokens per paper
 n_cues: 8                              # sampled cues per paper

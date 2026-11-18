@@ -1,8 +1,9 @@
 # Study routes: answer-free routes to a long-tail fact
 
 The first comparison of the joint recommendation of 2026-11-17
-(docs/discussions/codex/design/2026-11-17_codex_claude_joint_research_recommendation.md). Code by Claude (method-v4),
-reviewed by Codex.
+(docs/discussions/codex/design/2026-11-17_codex_claude_joint_research_recommendation.md). Code by Claude (method-v4).
+Review: Codex reviewed 585b48b (docs/discussions/codex/code/2026-11-17_codex_review_routes_and_increment.md); its two
+P1 findings and the look-alike-option edge case are fixed in version 2 (below), not yet re-reviewed.
 
 ## Question
 
@@ -13,20 +14,24 @@ testbed is authorship.
 ## Cohort
 
 The 176 known tune pairs of split v3 in citation bins 0-2 to 17-32, among the 560 pairs BiPO scored (both rewritten
-sides non-empty and different). Built by `scripts/routes/build_inputs.py` into `data/inputs/routes/papers.jsonl`.
+sides non-empty and different). Built by `scripts/routes/build_inputs.py`. Version 2, `data/inputs/routes/papers_v2.jsonl` (the one in use), holds the
+first 8 samples exactly as generated (text, finish reason, token count) from gen-select's sample run. Version 1,
+`papers.jsonl` (the smoke run's), took them from the group run's shown texts, which can come from a later sample: 79 of
+the 1,408 first-8 texts differed.
 Each row holds:
 
 - the open question and the greedy answer (Step 1);
-- the first 8 stored samples and the 6 top lists by total probability of gen-select's group run
-  `2026-11-11_qwen3-32b_t07-nocut-n100-first100` (T = 0.7, 100 samples, the chat prompt);
-- every name spelling of those samples;
-- under `gold`, the true authors.
+- the first 8 stored samples of gen-select's sample run `2026-10-29_qwen3-32b_t07-nocut-n100` (T = 0.7, 100 samples,
+  the chat prompt);
+- under `gold`, the true authors;
+- under `evaluation`, the 100 samples (historical novelty) and the 6 top lists by total probability of the group run
+  `2026-11-11_qwen3-32b_t07-nocut-n100-first100` (the diagnostic's alternatives).
 
 No test paper.
 
 ## The GPU step (`scripts/routes/run.py`, settings in `config/routes.yaml`)
 
-Method arms; they see only the gold-free view (`cohort.method_view`, refused otherwise):
+Method arms; they see only the view without `gold` and `evaluation` (`cohort.method_view`, refused otherwise):
 
 | Arm | Pool of 8 per paper |
 |---|---|
@@ -38,7 +43,12 @@ Selectors, the same for every pool (`selectors.py`):
 
 - **count:** how many candidates wrote the answer;
 - **forward_sum / forward_mean:** log p of the answer after the plain open question, summed or per token;
-- **choice:** one multiple-choice question over the pool's distinct answers, 2 option orders.
+- **choice:** one multiple-choice question over the pool's distinct answers (look-alike options left out), 2 option
+  orders.
+
+Every choice and diagnostic question is shown in seeded random option orders (`choice.orders_for`): a random base order
+per question, then rotations. So no answer role (gold, greedy, the most written) sits on fixed letters across the
+cohort. A tie between options is broken by a seeded draw and flagged.
 
 The diagnostic, gold supplied, after the arms and apart from them (`run.py: diagnostic_items`):
 
@@ -75,4 +85,8 @@ No threshold; exploratory.
 
 ## Runs
 
-None yet.
+| Run | What |
+|---|---|
+| 2026-11-17_qwen3-32b_cold-known-tune-smoke5 | the smoke run, 5 papers, code 585b48b, input version 1 (pipeline check only; its choices predate the order fix) |
+| 2026-11-17_qwen3-32b_cold-known-tune | the full run, hq 92, code 97bdaec, input version 1: its starts and cues pools are reused; its ordinary pool, choices and diagnostic are superseded by v2 |
+| 2026-11-17_qwen3-32b_cold-known-tune-v2 | to come: version 2 on the same pools (`jobs/routes_v2.job`), then its read (`jobs/routes_read.job`) |

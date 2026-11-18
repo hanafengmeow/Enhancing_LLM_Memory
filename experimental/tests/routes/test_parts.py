@@ -4,34 +4,58 @@ distinct answers, selectors and the endpoints' matching and donors."""
 import pytest
 
 from experimental.routes import arms, choice
-from experimental.routes.cohort import build_row, method_view, sample_texts, top_lists
+from experimental.routes.cohort import build_row, method_view, stored_samples, top_lists
 from experimental.routes.endpoints import donors_of, matched, selected
-from experimental.routes.selectors import distinct
+from experimental.routes.selectors import choice_items, distinct
 
 
 def _group():
-    return {"paper_id": "p", "k": 4, "no_name_samples": [3],
-            "lists": [{"list_id": 0, "samples": [0, 2], "shown_text": "A. Smith; B. Jones"},
-                      {"list_id": 1, "samples": [1], "shown_text": "C. Brown"}],
-            "ranks": {"total_probability": [1, 0]},
-            "people": [{"spellings": {"A. Smith": [0, 2]}}, {"spellings": {"B. Jones": [0]}}, {"spellings": {"C. Brown": [1]}}]}
+    return {"paper_id": "p", "lists": [{"list_id": 0, "shown_text": "A. Smith; B. Jones"}, {"list_id": 1, "shown_text": "C. Brown"}],
+            "ranks": {"total_probability": [1, 0]}}
 
 
-def test_cohort_rows_keep_gold_apart():
-    assert sample_texts(_group(), 4) == ["A. Smith; B. Jones", "C. Brown", "A. Smith; B. Jones", ""]
+def _samples():
+    return [{"paper_id": "p", "sample_index": i, "text": t, "finish_reason": f, "n_tokens": n}
+            for i, (t, f, n) in enumerate([("Ann Smith; Bo Jones", "stop", 7), ("C. Brown", "stop", 4),
+                                           ("A. Smith; B. Jo", "length", 96), ("", "stop", 0)])]
+
+
+def test_cohort_rows_keep_gold_and_evaluation_apart():
+    rows = list(reversed(_samples()))
+    assert [s["sample_index"] for s in stored_samples(rows)] == [0, 1, 2, 3]
+    assert stored_samples(rows, 3)[2] == {"sample_index": 2, "text": "A. Smith; B. Jo", "finish_reason": "length", "n_tokens": 96}
     with pytest.raises(ValueError):
-        sample_texts(_group(), 5)
+        stored_samples(rows, 5)
+    with pytest.raises(ValueError):
+        stored_samples(rows[:-1])                             # sample 0 missing: a gap in the indices
     assert top_lists(_group(), 1, {"C. Brown"}) == ["A. Smith; B. Jones"]
     pair = {"paper_id": "p", "title": "T", "year": 2000, "field": "f", "citation_bin": "0-2", "block_id": 1, "x_text": "Q",
             "y_minus": "C. Brown", "finish_reason": "stop", "authors": "['Ann Smith', 'Bo Jones']"}
-    row = build_row(pair, _group(), 2, 1)
-    assert row["gold"] == {"authors": ["Ann Smith", "Bo Jones"]} and "gold" not in method_view(row)
-    assert row["own_top_lists"] == ["A. Smith; B. Jones"]
+    row = build_row(pair, _group(), _samples(), 2, 1)
+    assert row["gold"] == {"authors": ["Ann Smith", "Bo Jones"]}
+    assert [s["text"] for s in row["ordinary_samples"]] == ["Ann Smith; Bo Jones", "C. Brown"]
+    assert len(row["evaluation"]["history_samples"]) == 4 and row["evaluation"]["own_top_lists"] == ["A. Smith; B. Jones"]
+    assert not {"gold", "evaluation"} & set(method_view(row))
 
 
-def test_arms_refuse_a_paper_with_gold():
-    with pytest.raises(ValueError, match="gold"):
-        arms.ordinary(None, [{"paper_id": "p", "gold": {}}], 1)
+def test_arms_refuse_a_paper_with_gold_or_evaluation():
+    for key in ("gold", "evaluation"):
+        with pytest.raises(ValueError, match="gold or evaluation"):
+            arms.ordinary(None, [{"paper_id": "p", key: {}}], 1)
+
+
+def test_ordinary_arm_keeps_the_samples_as_generated():
+    tok = lambda text, add_special_tokens=False: {"input_ids": text.split()}       # noqa: E731
+    paper = {"paper_id": "p", "title": "T", "year": 1, "ordinary_samples": stored_samples(_samples(), 3)}
+    import experimental.routes.arms as a
+    orig = a.question_prompt
+    a.question_prompt = lambda tokenizer, title, year: "q q q"
+    try:
+        c = arms.ordinary(tok, [paper], 3)["p"]["candidates"]
+    finally:
+        a.question_prompt = orig
+    assert [x["finish_reason"] for x in c] == ["stop", "stop", "length"]
+    assert [x["new_tokens"] for x in c] == [8, 5, 96] and c[0]["prompt_tokens"] == 3 and c[2]["sample_index"] == 2
 
 
 def test_rotations_put_each_option_in_different_positions():
@@ -40,25 +64,57 @@ def test_rotations_put_each_option_in_different_positions():
     assert choice.rotations(2, 2) == [[0, 1], [1, 0]]
 
 
-def test_choose_maps_letters_back_to_options(monkeypatch):
-    class R:
-        def __init__(self, probs):
-            self.probs, self.chosen, self.mass = probs, max(probs, key=probs.get), 1.0
+class _Read:
+    def __init__(self, probs):
+        self.probs, self.chosen, self.mass = probs, max(probs, key=probs.get), 1.0
 
-    def fake(model, tok, prompts, letters, batch_size=8, top_k=0):
-        out = []
-        for p in prompts:                       # the option written "X. Right" gets the probability, wherever it is
-            line = [l for l in p.splitlines() if "X. Right" in l][0]
-            hit = line[1]
-            out.append(R({L: (0.9 if L == hit else 0.1 / (len(letters) - 1)) for L in letters}))
-        return out
 
-    monkeypatch.setattr(choice, "letter_readout_batch", fake)
+def _patch(monkeypatch, judge):
+    monkeypatch.setattr(choice, "letter_readout_batch",
+                        lambda model, tok, prompts, letters, batch_size=8, top_k=0: [judge(p, letters) for p in prompts])
     monkeypatch.setattr(choice, "render_chat", lambda tok, msgs: msgs[0]["content"])
-    tok = lambda text, add_special_tokens=False: {"input_ids": text.split()}       # noqa: E731
-    items = [{"title": "T", "year": 1, "options": [["Y. Wrong"], ["X. Right"], ["Z. Other"]]}]
-    out = choice.choose(None, tok, "{title} {year}\n{options}\n{letters}", items, 3, 4)
+
+
+TOK = lambda text, add_special_tokens=False: {"input_ids": text.split()}            # noqa: E731
+TEMPLATE = "{title} {year}\n{options}\n{letters}"
+
+
+def test_choose_maps_letters_back_to_options(monkeypatch):
+    def judge(p, letters):                    # the option written "X. Right" gets the probability, wherever it is shown
+        hit = [l for l in p.splitlines() if "X. Right" in l][0][1]
+        return _Read({L: (0.9 if L == hit else 0.1 / (len(letters) - 1)) for L in letters})
+
+    _patch(monkeypatch, judge)
+    items = [{"item_id": "i", "title": "T", "year": 1, "options": [["Y. Wrong"], ["X. Right"], ["Z. Other"]]}]
+    out = choice.choose(None, TOK, TEMPLATE, items, 3, 4, 11)
     assert out[0]["chosen"] == 1 and out[0]["order_choices"] == [1, 1, 1] and abs(sum(out[0]["probs"]) - 1) < 1e-9
+    assert not out[0]["tie"] and sorted(o.index(1) for o in out[0]["orders"]) == [0, 1, 2]
+
+
+def test_a_letter_bias_does_not_pick_the_first_listed_option(monkeypatch):
+    """Codex's counterexample: a judge that always answers A must not choose the stored first option (gold) everywhere."""
+    _patch(monkeypatch, lambda p, letters: _Read({L: (1.0 if L == "A" else 0.0) for L in letters}))
+    items = [{"item_id": f"p{i}", "title": "T", "year": 1, "options": [[f"G{i}. Gold"]] + [[f"O{k}. Own"] for k in range(7)]}
+             for i in range(200)]
+    out = choice.choose(None, TOK, TEMPLATE, items, 4, 64, 11)
+    share_first = sum(o["chosen"] == 0 for o in out) / len(out)
+    assert share_first < 0.3 and all(o["tie"] for o in out)          # 4 options tie at 0.25; 1/8 expected, never all
+
+
+def test_orders_are_seeded_and_cover_positions():
+    a = choice.orders_for("x", 8, 4, 11)
+    assert a == choice.orders_for("x", 8, 4, 11) and a != choice.orders_for("y", 8, 4, 11)
+    assert all(sorted(o) == list(range(8)) for o in a) and len({o.index(0) for o in a}) == 4
+
+
+def test_look_alike_options_are_left_out():
+    long = "; ".join(f"Person{k} Name" for k in range(9))
+    answers = [{"text": long + "; Extra One", "finish_reason": None, "count": 2},
+               {"text": long + "; Extra Two", "finish_reason": None, "count": 1},
+               {"text": "Cy Brown", "finish_reason": None, "count": 1}]
+    item = choice_items({"paper_id": "p", "title": "T", "year": 1}, "starts", answers, 8)
+    assert item["answer_index"] == [0, 2] and item["item_id"] == "p|starts"
+    assert choice_items({"paper_id": "p", "title": "T", "year": 1}, "starts", answers[:2], 8) is None
 
 
 def test_distinct_and_selected():
