@@ -1,0 +1,14 @@
+# Study prefix (experimental/src/experimental/prefix/README.md): one feedback round of prefix screening on the 566
+# known tune questions; designed with Codex 2026-11-18. Every value goes into run.json.
+model: qwen3-32b
+papers: prefix/papers.jsonl                         # the routes cohort with all 100 stored samples in the method view
+pool_run: routes/2026-11-17_qwen3-32b_known-tune-all-bins   # the initial pool: its stored forced starts
+pool_arm: starts@32                                 # eligible starts 1-32, continued greedily
+n_bank: 64                                          # the next eligible starts, 33-96
+prefix_cap: 16                                      # new tokens per prefix before the cut at the first ";" or line break
+m: 8                                                # prefixes each policy continues
+max_new_tokens: 96                                  # an answer's token limit, as the pool's
+ordinary_from: 32                                   # the equal-cost ordinary arm takes stored samples from index 32 on
+seed: 11                                            # the random policy's draw (per question)
+batch_size: 32
+tag: known-tune-prefix

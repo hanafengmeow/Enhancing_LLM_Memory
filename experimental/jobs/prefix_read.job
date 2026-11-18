@@ -1,0 +1,7 @@
+# Study prefix, the read against the true authors (CPU; experimental/scripts/prefix/read.py). Set the date.
+#   scripts/cluster/submit.sh --gpu none --job experimental/jobs/prefix_read.job --dry-run
+JOB_SCRIPT=experimental/scripts/prefix/read.py
+JOB_ARGS=(--run prefix/DATE_qwen3-32b_known-tune-prefix)
+JOB_GPU=none
+JOB_HOURS=2
+JOB_NAME=experimental-prefix-read

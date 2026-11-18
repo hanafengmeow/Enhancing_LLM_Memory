@@ -1,0 +1,10 @@
+# Study prefix on the 566 known tune questions (config/prefix.yaml; designed with Codex 2026-11-18): 64 untried forced
+# starts per question to 16-token prefixes, their prefix scores, three policies continuing 8 each, equal-cost stored
+# ordinary samples, and forward scores for the final selector. About 36,000 short greedy prefixes, 10,000 full
+# continuations and 100,000 scorings: about 3 h on one H200 by estimate. Writes prefix/<date>_qwen3-32b_known-tune-prefix/.
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/prefix.job --dry-run
+JOB_SCRIPT=experimental/scripts/prefix/run.py
+JOB_ARGS=(--exp prefix.yaml)
+JOB_GPU=h200
+JOB_HOURS=6
+JOB_NAME=experimental-prefix
