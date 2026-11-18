@@ -1,0 +1,11 @@
+# Study first_step (experimental/src/experimental/first_step/analysis.py): prediction 1 of the early-commitment
+# hypothesis, on stored outputs only (CPU). Every value goes into run.json.
+model: qwen3-32b
+gold: reverse_score/pairs_tune_v3.jsonl            # the true authors and groups of every tune paper (under data/inputs/)
+bipo_rows: first_step/bipo_all_build_l24_tune.jsonl
+bipo_reference: baseline
+bipo_push: bipo-ep18-m1                           # the all_build setting Codex read on 2026-11-17 (exploratory, development)
+bipo_random: [random-s1-m1, random-s2-m1, random-s3-m1, random-s4-m1]
+routes_run: routes/2026-11-17_qwen3-32b_cold-known-tune-v2
+routes_papers: routes/papers_v2.jsonl             # the greedy answer the routes are compared with
+tag: early-commitment-p1

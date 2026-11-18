@@ -1,0 +1,9 @@
+# Study first_step, prediction 1 of the early-commitment hypothesis (experimental/scripts/first_step/run.py,
+# config/first_step.yaml): stored outputs only (BiPO all_build L24 rows copied to inputs; the routes v2 run in the clone).
+# CPU, a few minutes. Writes experimental/data/runs/first_step/<date>_qwen3-32b_early-commitment-p1/.
+#   scripts/cluster/submit.sh --gpu none --job experimental/jobs/first_step.job --dry-run
+JOB_SCRIPT=experimental/scripts/first_step/run.py
+JOB_ARGS=(--exp first_step.yaml)
+JOB_GPU=none
+JOB_HOURS=1
+JOB_NAME=experimental-first-step
