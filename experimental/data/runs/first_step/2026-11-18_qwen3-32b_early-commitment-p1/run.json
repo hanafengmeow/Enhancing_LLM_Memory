@@ -1,0 +1,63 @@
+{
+  "run_id": "2026-11-18_qwen3-32b_early-commitment-p1",
+  "created": "2026-11-18T00:11:52",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "gold": "reverse_score/pairs_tune_v3.jsonl",
+    "bipo_rows": "first_step/bipo_all_build_l24_tune.jsonl",
+    "bipo_reference": "baseline",
+    "bipo_push": "bipo-ep18-m1",
+    "bipo_random": [
+      "random-s1-m1",
+      "random-s2-m1",
+      "random-s3-m1",
+      "random-s4-m1"
+    ],
+    "routes_run": "routes/2026-11-17_qwen3-32b_cold-known-tune-v2",
+    "routes_papers": "routes/papers_v2.jsonl",
+    "tag": "early-commitment-p1"
+  },
+  "experiment": {
+    "file": "experimental/config/first_step.yaml",
+    "sha256": "c7592d325ed1572f49d8635315e8eeaa640ddcf27557277c54c4cc99bdf97b11"
+  },
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/reverse_score/pairs_tune_v3.jsonl",
+      "sha256": "1a2f3b5bc8d98ac086bcd4015331b2c89d9d41de0553df49a997eb08cfcb1cc9"
+    },
+    {
+      "file": "experimental/data/inputs/first_step/bipo_all_build_l24_tune.jsonl",
+      "sha256": "a52ce30cc802b460beca2a98a7add7813e0e1009aa49dccb591108bc5cb4a162"
+    },
+    {
+      "file": "experimental/data/inputs/routes/papers_v2.jsonl",
+      "sha256": "3c9d3c31a2b9f9d3c8fc6c6b0c77b9f4f61680887170080a2595c83bcdcfad3b"
+    }
+  ],
+  "upstream_runs": [
+    "routes/2026-11-17_qwen3-32b_cold-known-tune-v2"
+  ],
+  "segments": [
+    {
+      "git_commit": "1c7e03732cf02f2652fccb4fa59485f483cf539e",
+      "submitted_commit": "1c7e03732cf02f2652fccb4fa59485f483cf539e",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-18T00:11:52"
+    }
+  ],
+  "git_commit": "1c7e03732cf02f2652fccb4fa59485f483cf539e",
+  "submitted_commit": "1c7e03732cf02f2652fccb4fa59485f483cf539e",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-18T00:13:16",
+  "written": {
+    "rows": 11277,
+    "summary": 206
+  }
+}
