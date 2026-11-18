@@ -97,6 +97,7 @@ Under data/runs/reverse_score/:
 | 2026-11-13_qwen3-32b_tune-known-rewritten | the reverse pass: 560 known tune pairs, 4,474 rows (rows.jsonl.gz, one row per paper, side and title; controls.jsonl) |
 | 2026-11-13_qwen3-32b_tune-known-rewritten-forward | the forward pass on the same rows (own-title scores equal BiPO's saved ones to 2.2e-5) |
 | 2026-11-13_qwen3-32b_tune-known-rewritten-read-both | the read of both: papers.csv, summary.csv, cross.csv |
+| 2026-11-13_qwen3-32b_tune-known-rewritten-read-both-increment | pilot 1 (2026-11-17): the reverse score's held-out increment over forward score and lengths (observations/selection.md, reverse-increment-over-forward-length) |
 
 What the read showed: observations/selection.md, 2026-11-13 reverse-and-forward-title-specific-known-tune.
 The .jsonl, .jsonl.gz and .csv files of a run stay out of git (.gitignore) and go to Hugging Face with the backup; git

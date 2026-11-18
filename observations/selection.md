@@ -2,6 +2,22 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-17 reverse-increment-over-forward-length
+- What was seen: on the 560 known tune pairs (gold list against the model's greedy answer, both "initial. surname"), a logistic model of gold-minus-greedy features, each pair entered as (x, 1) and (-x, 0), fit on 4 of 5 folds of author blocks and scored on the held-out fold. Baseline features: forward score summed and per answer token, names of gold minus names of greedy, greedy cut at the token limit. Plus reverse: the reverse score summed and per title token, and its title-specific part summed and per title token. Share of pairs ranked right (gold above greedy) and mean held-out log loss, with the difference (plus reverse minus baseline) and its 95% bootstrap interval over author blocks:
+
+  | Pairs | n | right, baseline | right, + reverse | difference | log loss, baseline | + reverse | difference |
+  |---|---|---|---|---|---|---|---|
+  | all | 560 | 0.723 | 0.798 | +0.075 [+0.039, +0.108] | 0.518 | 0.444 | -0.073 [-0.107, -0.036] |
+  | cold (bins 0-2 to 17-32) | 176 | 0.864 | 0.886 | +0.023 [-0.023, +0.069] | 0.358 | 0.312 | -0.046 [-0.082, -0.009] |
+  | warm (bins 33+) | 384 | 0.659 | 0.758 | +0.099 [+0.052, +0.148] | 0.591 | 0.505 | -0.086 [-0.135, -0.035] |
+
+- Data: experimental/data/runs/reverse_score/2026-11-13_qwen3-32b_tune-known-rewritten-read-both-increment (summary.csv, papers.csv; run.json in git, the tables in the cluster clone), from the read run's papers.csv (sha256 13a01768...); Qwen3-32B; split v3 tune, known.
+- Reproduce: experimental/scripts/reverse_score/increment.py (experimental/jobs/reverse_increment.job; Slurm 11957843, code 585b48b); the rows are summary.csv's groups all, cold, warm.
+- Checked: computed by method-v4 on the cluster (CPU job); summary.csv read by method-v4 (2026-11-17), equal to a trial on the laptop's copy of the same papers.csv.
+- Not measured: a subset of pairs of equal length or format; other selectors' features (count, choice); the model's own alternatives other than greedy; build papers.
+- Tags: reverse likelihood, forward likelihood, held-out, author blocks, known, tune, cold, list length
+- See also: selection.md 2026-11-13 reverse-and-forward-title-specific-known-tune
+
 ### 2026-11-14 choose-lists-names-all-papers
 - What was seen: Step 3b on all papers (24 runs), options from 100 sampled answers per paper at T=0.7 / 1.0 / 1.3 / 1.6, 3 shuffled orders, greedy choice; HR2 = (H + U) / (M + H + U), M and H per paper, mean over the 3 orders; greedy = Step 1's answer on the same papers. Lists question (options = the top 20 or top 30 distinct lists by total probability; "top list" = the list ranked first, no question asked; "best" = the shown list with the lowest HR2; of the 27,214-27,324 answers of a run, 0 to 2 are not one number):
 
