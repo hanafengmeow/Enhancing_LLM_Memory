@@ -1,0 +1,21 @@
+# starts_choice on the TEST part of split v3 (starts_choice/docs/designdoc.md, step evaluate): the 4 shard runs of
+# answer_test_v3.yaml read as one and scored against the true authors; CPU.
+#   python starts_choice/scripts/evaluate/run.py --exp evaluate_test_v3.yaml
+description: >
+  The returned answers of the test runs test-v3-s1of4 .. s4of4 against the true authors and the stored greedy answer:
+  M, strict M, H, names, recall and jaccard per group and citation band with paired author-block intervals; starts
+  minus ordinary; pool coverage; the donor null. The primary row was fixed before the run (user, 2026-11-25).
+step: evaluate
+part: test
+model: qwen3-32b
+tag: test-v3                           # -> data/runs/evaluate/<date>_qwen3-32b_test-v3/
+answer_tag: test-v3                    # the answer runs <date>_qwen3-32b_test-v3-s<I>of4, exactly one complete run per shard
+shards: 4
+papers: papers_test_v3.jsonl           # the input the answer runs read (its sha256 is checked against theirs)
+n_donors: 5                            # donor papers per paper of the donor null (same field and bin, another author block)
+primary:                               # the headline, fixed in the design doc: M per question, returned minus greedy
+  group: known                         # 2,274 test papers
+  band: all
+  arm: starts
+  k: 8
+  selector: choice

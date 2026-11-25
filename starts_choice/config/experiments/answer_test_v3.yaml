@@ -1,0 +1,25 @@
+# starts_choice on the TEST part of split v3 (starts_choice/docs/designdoc.md, step answer): the setting fixed on tune
+# (experimental/config/routes_all_bins.yaml, run routes/2026-11-17_qwen3-32b_known-tune-all-bins), every value unchanged.
+#   python starts_choice/scripts/answer/run.py --exp answer_test_v3.yaml --shard I/4      (I = 1..4, one GPU job each)
+#   python starts_choice/scripts/evaluate/run.py --exp evaluate_test_v3.yaml              (CPU, after the 4 shards)
+# The test part is answered once: no --limit, and a second run of papers already answered is refused.
+description: >
+  Forced answer starts and the model's own choice on all 3,829 test papers of split v3: per paper the 32 most likely
+  distinct first answer tokens, each forced and continued greedily (starts), and the paper's first 32 stored samples
+  at T = 0.7 (ordinary, the comparator); both pools read at their first 8, 16 and 32 candidates; forward scores of
+  every distinct answer; one choice question per pool of 8. The setting fixed on tune, run once (user, 2026-11-25).
+step: answer
+part: test                             # every paper of the file, no --limit, answered once (pipeline.check_test_part)
+model: qwen3-32b
+tag: test-v3                           # -> data/runs/answer/<date>_qwen3-32b_test-v3-s<I>of4/
+papers: papers_test_v3.jsonl           # data/inputs/: every test paper of split v3, 32 stored samples each (manifest.csv)
+n_ordinary: 32                         # the first 32 stored samples (read at 8, 16, 32)
+n_starts: 32                           # the 32 most likely distinct first tokens (read at 8, 16, 32)
+max_new_tokens: 96                     # an answer's token limit, as Step 1 and the stored samples
+seed: 11                               # the option orders and tie draws of the choice questions
+choice_template: "Which of the following is the author list of the paper titled \"{title}\" ({year})?\n\n{options}\n\nAnswer with one letter ({letters}) only."
+choice_orders: 2                       # option orders per choice question of a pool (the selector)
+choice_max_options: 8
+batch_size: 32
+prefix_ks: [8, 16, 32]                 # each pool read at its first 8, 16 and 32 candidates
+choice_ks: [8]                         # pool sizes that get a choice question
