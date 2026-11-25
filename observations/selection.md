@@ -2,6 +2,16 @@
 
 Counting, token probability, multiple choice over own lists or names, ties. Format and rules: [README.md](README.md).
 
+### 2026-11-25 choose-lists-prompt2
+- What was seen: the first try of the lists question (455 papers, 5% of every citation bin; every distinct list of the 50 T=1.0 answers as an option, at most 50; seed 42; 3 orders; 1,365 questions) asked again with only the prompt changed (mc_choose_lists_v2.txt: the two examples' true list at 3 and 4 instead of 1 and 2, "a single number from 1 to {n}", the order said to be random). Answers "1": 459 -> 315 (33.6% -> 23.1%; chance about 2.2%); "2": 126 -> 73 (9.2% -> 5.3%); "3": 48 -> 56; "4": 13 -> 16. Same answer under both prompts in 762 of 1,365 questions; "1" -> another number in 187, another -> "1" in 43. Questions whose chosen list names at least one true author: 129 -> 123 (100 in both). Per paper (mean over the 3 orders), HR2 chosen 0.970 -> 0.971; recall (1 - HR2) new - old -0.03 points [-0.37, +0.31] (95% bootstrap over papers); M +0.004 [-0.013, +0.021]; H +0.08 [-0.05, +0.20]. Greedy HR2 on these papers 0.973, the most probable list 0.968, best of the options 0.902.
+  Raw case read: the 1998 HIV DNA-vaccine trial (651 citations, 13 true authors), order 1 of 50 options: old prompt "1" (no true author, 15 made-up names), new prompt "2" (D. Weiner matched, 10 made-up). Of the 187 questions moved off "1", the new pick names more true authors in 10 and fewer in 6.
+- Data: gen_select/data/runs/choose/2026-11-25_qwen3-32b_t10-nocut-first50-lists-frac05-prompt2 (code fa52bae, H200, hq 103) against choose/2026-11-04_qwen3-32b_t10-nocut-first50-lists-frac05; both read with the round reader (scratch, the same as 2026-11-14 choose-lists-names-all-papers).
+- Reproduce: gen_select/scripts/choose/run.py --exp choose_lists_t10_nocut_first50_frac05_prompt2.yaml.
+- Checked: both runs' answers read and scored by gen-select (2026-11-25).
+- Not measured: the new prompt on the short menus (top 20 / 30 lists) or on the names question; where in the 50 options the true lists sat.
+- Tags: position bias, prompt, lists question, first try
+- See also: 2026-11-14 choose-lists-names-all-papers
+
 ### 2026-11-18 prefix-screening-round
 - What was seen: on the 566 known tune questions, starting from the stored 32 forced-start answers (eligible starts 1-32), the next 24 eligible starts (33-56) were continued to 16-token prefixes cut at the first ";", scored by the prefix's forward mean; three policies continued 8 each (score: top forward mean; novelty: first names unseen in the pool first; random); ordinary stored samples from index 32 were taken until their tokens reached the score arm's. Audit: ordinary short of the budget on 0 of 566, median gap -70 tokens, mean overshoot 69 (mean budget about 6,180); the novelty rule changed 1.6 of 8 choices on average and something on 78% of questions; 20.3 of 24 first names unseen in the pool on average; bank actions 13,371 delimiter, 121 cap, 92 eos, 269 split. Results (new: true identities in the arm's additions absent from the pool; final: the answer with the highest forward sum among pool + additions):
 
