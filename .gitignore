@@ -73,3 +73,10 @@ experimental/data/runs/**/*.jsonl
 experimental/data/runs/**/*.jsonl.gz
 experimental/data/runs/**/*.csv
 experimental/data/runs/**/*.pt
+# starts_choice's row files (candidates, answers, choices) and the evaluate step's two per-paper tables go to Hugging
+# Face only; git keeps each run's run.json and README.md and the small tables of the evaluate step (summary.csv,
+# direct.csv, coverage.csv, donor_null.csv), as caa2 keeps its summary.csv (user, 2026-11-25: "你按你觉得正确的做")
+starts_choice/data/runs/**/*.jsonl
+starts_choice/data/runs/**/*.jsonl.gz
+starts_choice/data/runs/evaluate/**/papers.csv
+starts_choice/data/runs/evaluate/**/pools.csv

@@ -136,8 +136,6 @@ Every column: the "Metrics" table of each step's README.md.
 
 ## Open
 
-- `.gitignore` has no lines for `starts_choice/data/runs/` yet: the `.jsonl.gz` row files belong in the Hugging Face
-  backup (as for the other experiments), the csv tables stay in git. The user's call.
 - An answer run is not resumable (as the study's): a job that is cut starts its shard again.
 
 ## Runs
@@ -148,6 +146,10 @@ Every column: the "Metrics" table of each step's README.md.
 
 ## Changes
 
+- 2026-11-25: where the run data lives (the user, 2026-11-25: "你按你觉得正确的做"; `.gitignore`): the row files of the
+  answer step (`candidates`, `answers`, `choices`) and the evaluate step's two per-paper tables (`papers.csv`,
+  `pools.csv`) go to the Hugging Face backup only; git keeps each run's `run.json` and `README.md` and the small tables
+  `summary.csv`, `direct.csv`, `coverage.csv`, `donor_null.csv`, so every reported number can be read in git.
 - 2026-11-25: the folder created (the user, 2026-11-25: run the forced starts on the test set): the study
   `experimental/` routes graduated into `starts_choice/` with the steps answer and evaluate, to confirm the tune result on the test part of
   split v3; the two arms starts and ordinary ported unchanged (copy check above), the cues arm, the diagnostic and the
