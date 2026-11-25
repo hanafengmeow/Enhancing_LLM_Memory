@@ -35,11 +35,11 @@ def _sources(tmp_path, parts=("test", "test"), n_samples=(32, 32), skip=None):
 
 def test_it_writes_the_input_file_and_prints_its_manifest_line(tmp_path, data_root, capsys):
     args = _sources(tmp_path, n_samples=(32, 40))
-    _script().main([*args, "--part", "test", "--out", "papers_x.jsonl"])
+    _script().main([*args, "--part", "test", "--out", "papers_x.jsonl", "--n-ordinary", "32"])
     out = data_root / "data" / "inputs" / "papers_x.jsonl"
     rows = read_jsonl(out)
     assert [r["paper_id"] for r in rows] == ["p0", "p1"]
-    assert [len(r["ordinary_samples"]) for r in rows] == [32, 32]             # the first 32 (the default), also of 40 stored
+    assert [len(r["ordinary_samples"]) for r in rows] == [32, 32]             # the first 32 asked, also of 40 stored
     assert [s["sample_index"] for s in rows[1]["ordinary_samples"]] == list(range(32))
     counts, line = capsys.readouterr().out.strip().splitlines()
     assert json.loads(counts) == {"papers": 2, "groups": {"known": 2}}
@@ -53,8 +53,15 @@ def test_it_writes_the_input_file_and_prints_its_manifest_line(tmp_path, data_ro
     (dict(n_samples=(32, 33), skip=(1, 4)), "p1: sample indices are not 0 .. k-1")])
 def test_it_refuses(tmp_path, data_root, kwargs, message):
     with pytest.raises(SystemExit, match=message):
-        _script().main([*_sources(tmp_path, **kwargs), "--part", "test", "--out", "papers_x.jsonl"])
+        _script().main([*_sources(tmp_path, **kwargs), "--part", "test", "--out", "papers_x.jsonl", "--n-ordinary", "32"])
     assert not (data_root / "data" / "inputs" / "papers_x.jsonl").exists()
+
+
+def test_the_number_of_samples_must_be_given(tmp_path, data_root, capsys):
+    """No default in code: the samples per paper are the answer experiment's n_ordinary, named on the command line."""
+    with pytest.raises(SystemExit):
+        _script().main([*_sources(tmp_path), "--part", "test", "--out", "papers_x.jsonl"])
+    assert "--n-ordinary" in capsys.readouterr().err and not (data_root / "data" / "inputs" / "papers_x.jsonl").exists()
 
 
 def test_n_ordinary_can_be_set(tmp_path, data_root):

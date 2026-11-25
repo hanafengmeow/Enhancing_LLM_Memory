@@ -29,8 +29,9 @@ def test_an_option_shows_initial_surname_capped_and_spelling_variants_share_a_ke
 
 
 class _Read:
-    def __init__(self, probs):
-        self.probs, self.chosen, self.mass = probs, max(probs, key=probs.get), 1.0
+    def __init__(self, probs, mass=1.0):
+        self.probs, self.chosen, self.mass = probs, max(probs, key=probs.get), mass
+        self.token_probs = {f" {L}": p / 4 for L, p in probs.items()} | {L: 3 * p / 4 for L, p in probs.items()}
 
 
 def _patch(monkeypatch, judge):
@@ -60,6 +61,29 @@ def test_choose_maps_letters_back_to_options(monkeypatch):
     assert out[0]["chosen"] == 1 and out[0]["order_choices"] == [1, 1, 1] and abs(sum(out[0]["probs"]) - 1) < 1e-9
     assert not out[0]["tie"] and sorted(o.index(1) for o in out[0]["orders"]) == [0, 1, 2]
     assert out[0]["mass"] == [1.0, 1.0, 1.0] and out[0]["prompt_tokens"] > 0
+
+
+def test_each_order_s_raw_read_out_is_kept(monkeypatch):
+    """data.md: the step stores what it computes. Per order the letters' raw probabilities (before renormalising and
+    averaging) and the letter tokens' own; the averaged ``probs`` can be recomputed from them, and the tune run's keys
+    come first, in their places."""
+    def judge(p, letters):                    # "X. Right" gets 0.6 wherever it is shown; the letters' mass is 0.8
+        hit = [l for l in p.splitlines() if "X. Right" in l][0][1]
+        return _Read({L: (0.6 if L == hit else 0.2 / (len(letters) - 1)) for L in letters}, mass=0.8)
+
+    _patch(monkeypatch, judge)
+    items = [{"item_id": "i", "title": "T", "year": 1, "options": [["Y. Wrong"], ["X. Right"], ["Z. Other"]]}]
+    o = choice.choose(None, TOK, TEMPLATE, items, 2, 4, 11)[0]
+    assert list(o) == ["probs", "orders", "order_choices", "mass", "prompt_tokens", "tie", "chosen", "order_probs", "order_token_probs"]
+    assert len(o["order_probs"]) == len(o["orders"]) == 2
+    for order, raw, tokens in zip(o["orders"], o["order_probs"], o["order_token_probs"]):
+        assert raw[order.index(1)] == 0.6 and sorted(raw) == [0.1, 0.1, 0.6]              # entry j: the option orders[i][j]
+        assert set(tokens) == {"A", "B", "C", " A", " B", " C"} and tokens["ABC"[order.index(1)]] == pytest.approx(0.45)
+    again = [0.0, 0.0, 0.0]                   # probs from the raw read-outs: each order over its sum, back to the options, averaged
+    for order, raw in zip(o["orders"], o["order_probs"]):
+        for pos, opt in enumerate(order):
+            again[opt] += raw[pos] / sum(raw) / len(o["orders"])
+    assert again == pytest.approx(o["probs"]) and o["probs"][1] == pytest.approx(0.75) and o["mass"] == [0.8, 0.8]
 
 
 def test_a_letter_bias_does_not_pick_the_first_listed_option(monkeypatch):

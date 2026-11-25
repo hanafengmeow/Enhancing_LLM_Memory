@@ -37,7 +37,7 @@ section 6).
 
     # once, CPU: the input file (every test paper of split v3 with its first 32 stored samples); add the printed line to data/inputs/manifest.csv
     python starts_choice/scripts/answer/build_inputs.py --pairs <pairs_test_v3.jsonl> --samples <samples extract .jsonl.gz> \
-        --part test --out papers_test_v3.jsonl
+        --part test --out papers_test_v3.jsonl --n-ordinary 32
 
     # GPU, one job per shard (jobs/answer_test_v3_s<I>of4.job; an H200 each)
     python starts_choice/scripts/answer/run.py --exp answer_test_v3.yaml --shard I/4

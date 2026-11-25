@@ -75,3 +75,57 @@ def test_score_spans_refuses_an_empty_side_and_a_model_in_training(tokenizer, ti
             score_spans(tiny_model, tokenizer, [("s", row, row)], batch_size=2)
     finally:
         tiny_model.eval()
+
+
+# ── the start-selection rule, on crafted logits (no real model: its top tokens never collide) ────────────────────────
+
+TEXTS = ["<pad>", "Smith", "<|im_end|>", "  ", " smith", " Jones", "\n", "Lee", "<|endoftext|>", "SMITH ", "jones", "Lee ", "lee"]
+ORDER_A = [2, 3, 1, 4, 8, 5, 6, 9, 11, 7, 12, 10, 0]      # token ids from the most to the least likely after prompt A
+ORDER_B = [7, 12, 11, 6, 5, 2, 1, 4, 9, 10, 3, 8, 0]      # ... after prompt B
+
+
+class _Tokenizer:
+    pad_token_id, eos_token_id = 0, 2                      # <|im_end|> ends an answer
+
+    def decode(self, ids):
+        return "".join(TEXTS[i] for i in ids)
+
+
+class _Model:
+    """Next-token logits read from a table by the prompt's last token: prompt A ends in token 1, prompt B in token 7."""
+    generation_config = type("G", (), {"eos_token_id": [2, 8]})        # <|endoftext|> is a stop token by the model's config only
+
+    def __init__(self):
+        self.weight = torch.zeros(1)
+        self.table = torch.zeros(len(TEXTS), len(TEXTS))
+        for last, order in ((1, ORDER_A), (7, ORDER_B)):
+            for place, token in enumerate(order):
+                self.table[last, token] = -0.5 * place
+
+    def get_input_embeddings(self):
+        return self
+
+    def __call__(self, input_ids, attention_mask, position_ids, use_cache, logits_to_keep):
+        assert logits_to_keep == 1 and attention_mask[:, -1].all()       # left-padded: the last column is each prompt's last token
+        return type("Out", (), {"logits": self.table[input_ids[:, -1]][:, None, :]})
+
+
+def test_the_start_rule_on_crafted_logits():
+    """The decided rule: the k most likely first tokens that differ as text after strip + lower case, stop tokens and
+    white-space-only tokens left out; rank = the place in the whole vocabulary, from 1.
+
+    Prompt A, by probability: <|im_end|> (stop), "  " (white space), "Smith" (1st start, rank 3), " smith" (the same
+    start), <|endoftext|> (stop), " Jones" (2nd, rank 6), a newline (white space), "SMITH " (the same as Smith),
+    "Lee " (3rd, rank 9), "Lee" and "lee" (the same as "Lee "), "jones" (the same as " Jones"), "<pad>" (4th, rank 13).
+    Prompt B: "Lee" (rank 1), then "lee" (differs only by case) and "Lee " (differs only by a space) are the same start."""
+    model, tok = _Model(), _Tokenizer()
+    a, b = answer_starts(model, tok, [[5, 1], [7]], 4, batch_size=2)          # B is shorter: padded on the left
+    assert [(s["token_id"], s["text"], s["rank"]) for s in a] == [(1, "Smith", 3), (5, " Jones", 6), (11, "Lee ", 9), (0, "<pad>", 13)]
+    assert [(s["token_id"], s["text"], s["rank"]) for s in b] == [(7, "Lee", 1), (5, " Jones", 5), (1, "Smith", 7), (0, "<pad>", 13)]
+    for chosen, last in ((a, 1), (b, 7)):
+        logps = model.table[last].log_softmax(-1)
+        assert [s["logp"] for s in chosen] == [float(logps[s["token_id"]]) for s in chosen]
+        assert [s["logp"] for s in chosen] == sorted((s["logp"] for s in chosen), reverse=True)
+    assert answer_starts(model, tok, [[5, 1], [7]], 4, batch_size=1) == [a, b]                       # one prompt a batch: the same
+    assert answer_starts(model, tok, [[5, 1]], 2, batch_size=2) == [a[:2]]                           # a smaller k: the first of them
+    assert [len(s) for s in answer_starts(model, tok, [[5, 1], [7]], 20, batch_size=2)] == [4, 4]    # only 4 distinct starts exist

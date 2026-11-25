@@ -36,7 +36,8 @@ def distinct(candidates: list[dict]) -> list[dict]:
 
 def forward_scores(model, tokenizer, papers: dict[str, dict], answers: list[tuple[str, str]], batch_size: int) -> list[dict]:
     """For each ``(paper_id, text)``: summed and per-token log p of the text plus the end-of-turn token after the open
-    question, and the tokens it took."""
+    question, the tokens it took, and ``token_logps``: the log p of every scored token in order (the text's tokens, then
+    the end-of-turn token), the raw measurement the two scores are computed from."""
     end = tokenizer.convert_tokens_to_ids(TURN_END_TOKEN)
     spans = []
     for k, (pid, text) in enumerate(answers):
@@ -45,7 +46,8 @@ def forward_scores(model, tokenizer, papers: dict[str, dict], answers: list[tupl
                       token_ids(tokenizer, text) + [end]))
     out = []
     for (sid, q, t), logps in zip(spans, score_spans(model, tokenizer, spans, batch_size=batch_size)):
-        out.append({"forward_sum": sum(logps), "forward_mean": sum(logps) / len(logps), "tokens": len(q) + len(t)})
+        out.append({"forward_sum": sum(logps), "forward_mean": sum(logps) / len(logps), "tokens": len(q) + len(t),
+                    "token_logps": logps})
     return out
 
 

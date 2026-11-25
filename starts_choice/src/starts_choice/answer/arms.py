@@ -8,7 +8,8 @@
 Each candidate: arm, text, finish_reason, prompt_tokens and new_tokens (the work it took; a shared first-token pass is
 the paper's ``overhead_tokens``), the start it came from, and ``cue`` (always None: the routes study's third arm is not
 part of this experiment; the key stays so that a row equals the tune run's). Ported unchanged from
-experimental/routes/arms.py (without the cue arm).
+experimental/routes/arms.py (without the cue arm); added after the code review of 2026-11-25: a start's ``token_ids``
+(the forced token and the generated ids its text is decoded from; the stored ordinary samples hold no ids).
 """
 
 from __future__ import annotations
@@ -61,5 +62,6 @@ def starts(model, tokenizer, papers: list[dict], k: int, max_new_tokens: int, ba
         out[papers[i]["paper_id"]]["candidates"].append(
             {"arm": STARTS, "text": tokenizer.decode([s["token_id"]] + g.token_ids, skip_special_tokens=True),
              "finish_reason": g.finish_reason, "prompt_tokens": len(row),
-             "new_tokens": 1 + g.n_tokens + (g.finish_reason == "stop"), "start": s, "cue": None})
+             "new_tokens": 1 + g.n_tokens + (g.finish_reason == "stop"), "start": s, "cue": None,
+             "token_ids": [s["token_id"]] + g.token_ids})
     return out

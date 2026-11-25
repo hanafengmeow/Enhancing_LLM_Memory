@@ -1,11 +1,12 @@
 # starts_choice on the TEST part of split v3, shard 1 of 4 (config/experiments/answer_test_v3.yaml; docs/designdoc.md):
 # papers 1, 5, 9, ... of the 3,829 test papers (about 958), 32 forced starts each, the forward scores and the
-# choice questions at 8. The tune run took 1 h 41 min for 566 papers on one H200; a shard about 2 h 50 min by that rate (estimate).
+# choice questions at 8. The tune run's from-scratch segment took 44 min for 566 papers on one H200, so a shard takes
+# about 75 min by that rate (estimate; the tune run's run.json: its second segment, 00:45:35 to 01:29:46 on 2026-11-18).
 # Not resumable: a cut job starts its shard again. Writes answer/<date>_qwen3-32b_test-v3-s1of4/. Needs
 # starts_choice/data/inputs/papers_test_v3.jsonl. The test part is answered once. Submitted only after the user's yes.
 #   scripts/cluster/submit.sh --job starts_choice/jobs/answer_test_v3_s1of4.job --dry-run
 JOB_SCRIPT=starts_choice/scripts/answer/run.py
 JOB_ARGS=(--exp answer_test_v3.yaml --shard=1/4)
 JOB_GPU=h200
-JOB_HOURS=5
+JOB_HOURS=3
 JOB_NAME=starts-choice-answer-s1of4

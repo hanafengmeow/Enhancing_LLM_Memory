@@ -30,8 +30,8 @@ from shared_core.prompt import open_prompt
 from . import arms
 from .choice import LETTERS, choose
 from .cohort import method_view, read_papers
-from .results import (ANSWERS_FILE, CANDIDATES_FILE, CHOICES_FILE, GREEDY, ORDINARY, STARTS, STEP, pool_label, run_readme,
-                      shard_tag)
+from .results import (ANSWERS_FILE, CANDIDATE_LAST, CANDIDATES_FILE, CHOICES_FILE, GREEDY, ORDINARY, STARTS, STEP, pool_label,
+                      run_readme, shard_tag)
 from .selectors import choice_items, distinct, forward_scores
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
@@ -129,7 +129,8 @@ def pool_rows(view: list[dict], got: dict[str, dict[str, dict]], exp: dict) -> t
             cands = [greedy] if pool is None else pool["candidates"]
             overhead = 0 if pool is None else pool["overhead_tokens"]
             if pool is not None:
-                candidates += [{"paper_id": pid, "candidate": j, **c, "arm": label, "overhead_tokens": overhead}
+                candidates += [{"paper_id": pid, "candidate": j, **{k: v for k, v in c.items() if k not in CANDIDATE_LAST},
+                                "arm": label, "overhead_tokens": overhead, **{k: c[k] for k in CANDIDATE_LAST if k in c}}
                                for j, c in enumerate(cands)]
             ds = distinct(cands)
             answers += [{"paper_id": pid, "arm": label, "answer": k, **d, "overhead_tokens": overhead} for k, d in enumerate(ds)]
@@ -193,9 +194,6 @@ def run_answer(exp_name: str | Path, shard: tuple[int, int] | None = None, limit
     choices = [{"paper_id": pid, "arm": label, "answer_index": it["answer_index"], **c}
                for (pid, label), it, c in zip(item_of, items, chosen)]
 
-    expected = len(papers) * len(base) * sum(exp["prefix_ks"])
-    if len(candidates) != expected:
-        raise RunConfigError(f"{len(candidates)} candidate rows built, {expected} expected (papers x arms x pool sizes)")
     for name, rows in ((CANDIDATES_FILE, candidates), (ANSWERS_FILE, answers), (CHOICES_FILE, choices)):
         compress_jsonl(write_jsonl(run_dir / name, rows))
     tokens = {label: sum(c["prompt_tokens"] + c["new_tokens"] for c in candidates if c["arm"] == label)

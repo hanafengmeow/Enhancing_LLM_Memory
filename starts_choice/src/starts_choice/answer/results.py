@@ -29,6 +29,8 @@ SELECTORS = ("count", "forward_sum", "forward_mean", CHOICE)
 CANDIDATES_FILE, ANSWERS_FILE, CHOICES_FILE = "candidates.jsonl", "answers.jsonl", "choices.jsonl"
 PER_SHARD = ("shard", "n_papers")                    # the settings that differ between the shards of one run
 CANDIDATE_KEPT = ("text", "finish_reason", "prompt_tokens", "new_tokens", "overhead_tokens")   # what load_run keeps of a candidate
+ANSWER_KEPT = ("answer", "text", "finish_reason", "count", "forward_sum", "forward_mean")       # and of a distinct answer
+CANDIDATE_LAST = ("token_ids",)    # keys added after the tune run: written last, so the tune run's keys keep their places
 
 CANDIDATE_COLUMNS = {
     "paper_id": "the paper",
@@ -42,6 +44,7 @@ CANDIDATE_COLUMNS = {
     "cue": "always null (the routes study's cue arm is not part of this experiment; the key stays so a row equals the tune run's)",
     "sample_index": "ordinary only: the stored sample's index in gen-select's sample run",
     "overhead_tokens": "tokens of the pool's shared pass per paper (starts: the question, read once for the first-token probabilities; ordinary: 0)",
+    "token_ids": "starts only: the token ids the text is decoded from, the forced token first, then the generated ones up to the end-of-turn token (not included)",
 }
 ANSWER_COLUMNS = {
     "paper_id": "the paper",
@@ -56,6 +59,7 @@ ANSWER_COLUMNS = {
     "forward_sum": "log p(the text + the end-of-turn token | the open question), summed over tokens (the selector forward_sum)",
     "forward_mean": "the same per token (the selector forward_mean)",
     "tokens": "tokens of that scoring pass: the question, the text and the end-of-turn token",
+    "token_logps": "the log p of every scored token in order: the text's tokens, then the end-of-turn token (forward_sum is their sum)",
 }
 CHOICE_COLUMNS = {
     "paper_id": "the paper",
@@ -68,6 +72,8 @@ CHOICE_COLUMNS = {
     "prompt_tokens": "tokens of all the question's prompts",
     "tie": "true when two options tie at the top probability (the choice is then a seeded draw)",
     "chosen": "the option the selector choice returns (a place in answer_index)",
+    "order_probs": "per order the raw probability of each shown letter A, B, ... (before renormalising and averaging); entry j belongs to the option orders[i][j]",
+    "order_token_probs": "per order the probability of each letter token alone, keyed by its text ('A', ' A', ...), rounded to 6 significant digits",
 }
 
 
@@ -82,7 +88,9 @@ def split_label(label: str) -> tuple[str, int]:
 
 
 def shard_tag(tag: str, shard: tuple[int, int] | None) -> str:
-    """The run tag of shard i of n, ``<tag>-s<i>of<n>``; the tag itself without a shard."""
+    """The run tag of shard i of n, ``<tag>-s<i>of<n>``; the tag itself without a shard. Not
+    shared_core.common.shards.shard_tag: that one gives ``<tag>.shard<i>of<n>``, the name of a part of a run that must be
+    merged (upstream.check_upstream refuses it); a shard here is a complete run of its own that nothing merges."""
     return tag if shard is None else f"{tag}-s{shard[0]}of{shard[1]}"
 
 
@@ -104,8 +112,8 @@ def complete_run_dir(ref: str | Path) -> Path:
 
 def load_run(ref: str | Path) -> dict:
     """A complete run's rows by paper: ``{"card", "candidates": {paper: {pool: [rows, CANDIDATE_KEPT]}}, "answers":
-    {paper: {pool: [rows]}} (the greedy reference under GREEDY), "choices": {paper: {pool: row}}}``. A missing file, a
-    candidate out of order and a second choice row of a pool are refused."""
+    {paper: {pool: [rows, ANSWER_KEPT]}} (the greedy reference under GREEDY), "choices": {paper: {pool: row}}}``. A
+    missing file, a candidate or answer out of order and a second choice row of a pool are refused."""
     d = complete_run_dir(ref)
     out = {"card": read_run_card(d), "candidates": {}, "answers": {}, "choices": {}}
     for name in (CANDIDATES_FILE, ANSWERS_FILE, CHOICES_FILE):
@@ -121,7 +129,7 @@ def load_run(ref: str | Path) -> dict:
         pool = out["answers"].setdefault(a["paper_id"], {}).setdefault(a["arm"], [])
         if a["answer"] != len(pool):
             raise UpstreamError(f"{run_ref(d)}: answer {a['answer']} of {a['paper_id']} {a['arm']} is out of order")
-        pool.append(a)
+        pool.append({k: a[k] for k in ANSWER_KEPT})
     for c in iter_jsonl_resume(d / CHOICES_FILE):
         if c["arm"] in out["choices"].setdefault(c["paper_id"], {}):
             raise UpstreamError(f"{run_ref(d)}: two choice rows of {c['paper_id']} {c['arm']}")

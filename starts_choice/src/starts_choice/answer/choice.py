@@ -53,7 +53,10 @@ def choose(model, tokenizer, template: str, items: list[dict], orders_per_item: 
     """For each item ``{"item_id", "title", "year", "options": [names lists]}`` (2 to 8 options): per option the
     probability averaged over its orders (orders_for), the chosen option (a tie between options is broken by a seeded
     draw and flagged, never by the options' stored order), each order's chosen option, the orders, the letter mass and
-    the prompt tokens."""
+    the prompt tokens; then each order's raw read-out, so another reading (one order only, a position bias) needs no
+    new model call: ``order_probs`` (per order the probability of each shown letter A, B, ... before renormalising and
+    averaging; entry j belongs to option ``orders[i][j]``) and ``order_token_probs`` (per order each letter token
+    alone, keyed by its text, as shared_core.llm.scoring.LetterReadout.token_probs gives it)."""
     prompts, where = [], []
     for i, it in enumerate(items):
         n = len(it["options"])
@@ -70,6 +73,7 @@ def choose(model, tokenizer, template: str, items: list[dict], orders_per_item: 
             reads[k] = r
     out = [{"probs": [0.0] * len(it["options"]), "orders": [], "order_choices": [], "mass": [], "prompt_tokens": 0}
            for it in items]
+    raw = [{"order_probs": [], "order_token_probs": []} for _ in items]
     for k, (r, (i, order)) in enumerate(zip(reads, where)):
         total = sum(r.probs.values()) or 1.0
         for pos, opt in enumerate(order):
@@ -78,10 +82,13 @@ def choose(model, tokenizer, template: str, items: list[dict], orders_per_item: 
         out[i]["order_choices"].append(order[LETTERS.index(r.chosen)])
         out[i]["mass"].append(r.mass)
         out[i]["prompt_tokens"] += len(tokenizer(prompts[k], add_special_tokens=False)["input_ids"])
-    for it, o in zip(items, out):
+        raw[i]["order_probs"].append([r.probs[LETTERS[pos]] for pos in range(len(order))])
+        raw[i]["order_token_probs"].append(dict(r.token_probs))
+    for it, o, extra in zip(items, out, raw):
         o["probs"] = [p / len(o["orders"]) for p in o["probs"]]
         top = max(o["probs"])
         tied = [j for j, p in enumerate(o["probs"]) if p == top]
         o["tie"] = len(tied) > 1
         o["chosen"] = tied[0] if len(tied) == 1 else random.Random(f"{seed}-{it['item_id']}-tie").choice(tied)
+        o.update(extra)                      # after the tune run's keys, which keep their places
     return out

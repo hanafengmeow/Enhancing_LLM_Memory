@@ -2,7 +2,9 @@
 
 For each paper of the input file: two pools of candidate answers, the forward score of every distinct answer, and one
 choice question per pool of an asked size (docs/designdoc.md). The arms see a paper without its true authors
-(`cohort.method_view`; an arm given the gold part refuses). No answer is scored against the true authors here.
+(`cohort.method_view`; an arm given the gold part refuses). No answer is scored against the true authors here. Every raw measurement the step computes is stored (data.md): the
+token ids of each forced start's answer, the log p of every scored token, and each option order's read-out of a choice
+question, so another reading needs no new GPU run.
 
 | Pool | What it holds |
 |---|---|
@@ -54,6 +56,7 @@ job that was cut starts its shard again (the same day: the same folder; another 
 | `cue` | always null (the routes study's cue arm is not part of this experiment; the key stays so a row equals the tune run's) |
 | `sample_index` | ordinary only: the stored sample's index in gen-select's sample run |
 | `overhead_tokens` | tokens of the pool's shared pass per paper (starts: the question, read once for the first-token probabilities; ordinary: 0) |
+| `token_ids` | starts only: the token ids the text is decoded from, the forced token first, then the generated ones up to the end-of-turn token (not included); the stored ordinary samples hold no ids |
 
 `answers.jsonl.gz`, one row per paper, pool and distinct answer (two candidates are the same answer when their names,
 written "initial. surname", agree in order; a candidate without a name is no answer):
@@ -72,6 +75,7 @@ written "initial. surname", agree in order; a candidate without a name is no ans
 | `forward_sum` | log p(the text + the end-of-turn token given the open question), summed over tokens (the selector forward_sum) |
 | `forward_mean` | the same per token (the selector forward_mean) |
 | `tokens` | tokens of that scoring pass: the question, the text and the end-of-turn token |
+| `token_logps` | the log p of every scored token in order: the text's tokens, then the end-of-turn token (`forward_sum` is their sum, `forward_mean` their mean) |
 
 `choices.jsonl.gz`, one row per choice question asked (a pool whose size is in `choice_ks` and that holds at least two
 options that look different):
@@ -88,6 +92,8 @@ options that look different):
 | `prompt_tokens` | tokens of all the question's prompts |
 | `tie` | true when two options tie at the top probability (the choice is then a seeded draw) |
 | `chosen` | the option the selector choice returns (a place in `answer_index`) |
+| `order_probs` | per order the raw probability of each shown letter A, B, ... before renormalising and averaging; entry j belongs to the option `orders[i][j]` (`probs` is computed from it: each order divided by its sum, mapped back to the options, averaged) |
+| `order_token_probs` | per order the probability of each letter token alone, keyed by its text ("A", " A", ...), rounded to 6 significant digits |
 
 `run.json` (`written`): `papers`, `candidates`, `answers`, `choices` (rows written); `arm_tokens` (per pool
 `<arm>@<k>`: its candidates' `prompt_tokens` + `new_tokens` plus the papers' `overhead_tokens`);

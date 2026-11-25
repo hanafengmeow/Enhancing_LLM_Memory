@@ -61,6 +61,7 @@ and this folder's two steps on the same papers and settings, and compared their 
 | Answer step | `candidates` (984 rows), `answers` (588 rows, the greedy rows among them), `choices` (42 rows): **identical** in values, row order and key order, in both runs |
 | Evaluate step, per paper | `papers.csv`, 574 rows (paper x pool x selector): the reference's and the returned answer's M, strict M, H and names, their differences, the true authors recovered and lost: **identical**. Per pool: true authors named, covered, tokens, distinct answers: **identical** |
 | Evaluate step, tables | the study's 56 summary rows (band x pool x selector) against this folder's rows of group all: papers, the differences of M, strict M, H and names with both interval ends, identities recovered and lost, papers rescued and lost: **identical**; the 28 rows of `direct.csv` (starts minus ordinary, with interval ends) and the covered share with its starts-minus-ordinary difference: **identical** |
+| After the code review (P2-1, the same day) | the answer step also stores its raw measurements: `token_ids` (starts candidates), `token_logps` (answers), `order_probs` and `order_token_probs` (choices), each written after the tune run's keys. The check was run again, both batch sizes: with these keys removed, `candidates`, `answers` and `choices` are **identical** to the study's (values, row order, key order); the new keys come last in every row (492 of the 984 candidate rows, the starts ones, all 588 answer rows, all 42 choice rows); the evaluate step's comparisons above are **identical** as before |
 | Not compared | recall and jaccard (new here: tested by hand-computed examples); the donor null (here the donors come from the input file itself, in the study from another file); the group strata (new here) |
 | Not run | the real tune run evaluated again by this folder's evaluate step: its row files are in the Hugging Face backup only |
 
@@ -91,6 +92,7 @@ come from the ordinary pool (the stored samples) and the greedy answers; H and n
 | Sees | the arms get a paper without its true authors (`cohort.method_view`); an arm given them refuses |
 | Shards | `--shard i/4`: papers i, i+4, i+8, ... of the file, counted from 1 (about 958), into a run of its own, tag `test-v3-s<i>of4` |
 | Writes | `data/runs/answer/<date>_qwen3-32b_test-v3-s<i>of4/`: `candidates`, `answers`, `choices` (`.jsonl.gz`), `run.json` (the shard, the part, the input's sha256), `README.md` |
+| Raw measurements kept | the token ids of every forced start's answer, the log p of every scored token of every distinct answer, and each option order's read-out of every choice question (the letters' raw probabilities and the letter tokens' own), so another reading (one option order, a position bias, another forward score) needs no new GPU run (data.md) |
 | Read by | the evaluate step, through `answer.results.load_shards` |
 
 Nothing is scored against the true authors in this step.
@@ -146,6 +148,13 @@ Every column: the "Metrics" table of each step's README.md.
 
 ## Changes
 
+- 2026-11-25 (code review of a59e8e0, P2-1): the answer step stores every raw measurement it computes (data.md), as
+  new keys after the tune run's: `token_ids` in the starts candidates, `token_logps` in the answers, `order_probs` and
+  `order_token_probs` in the choices; no value of the method changed (copy check above, run again). Same review: tests
+  of the start-selection rule on crafted logits and of a choice that is not the first option; `--n-ordinary` of
+  `build_inputs.py` is required (no default in code; the committed input rebuilt to a temporary file is byte-identical);
+  the answer jobs ask 3 hours (the tune run's from-scratch segment took 44 min for 566 papers, a shard about 75 min by
+  estimate); the unreachable candidate-count check removed (`prefix_pools` is the one refusal).
 - 2026-11-25: where the run data lives (the user, 2026-11-25: "你按你觉得正确的做"; `.gitignore`): the row files of the
   answer step (`candidates`, `answers`, `choices`) and the evaluate step's two per-paper tables (`papers.csv`,
   `pools.csv`) go to the Hugging Face backup only; git keeps each run's `run.json` and `README.md` and the small tables

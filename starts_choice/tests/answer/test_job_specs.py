@@ -57,7 +57,7 @@ def test_the_answer_specs_are_the_four_shards_on_an_h200_and_the_evaluate_spec_i
     for i in (1, 2, 3, 4):
         job = jobs[f"answer_test_v3_s{i}of4.job"]
         assert (job["SCRIPT"], job["GPU"], job["HOURS"], job["NAME"]) == \
-            ("starts_choice/scripts/answer/run.py", "h200", "5", f"starts-choice-answer-s{i}of4")
+            ("starts_choice/scripts/answer/run.py", "h200", "3", f"starts-choice-answer-s{i}of4")
         assert job["ARGS"][:2] == ["--exp", "answer_test_v3.yaml"]
         shards.append(parse_shard(job["ARGS"][2].removeprefix("--shard=")))
     assert shards == [(1, 4), (2, 4), (3, 4), (4, 4)]

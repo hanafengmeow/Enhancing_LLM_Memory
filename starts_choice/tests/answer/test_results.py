@@ -36,6 +36,7 @@ def test_load_run_gives_the_rows_by_paper_and_pool(answered, copy_root):
     assert {k: len(v) for k, v in run["candidates"]["p1"].items()} == {"ordinary@2": 2, "ordinary@4": 4, "starts@2": 2, "starts@4": 4}
     assert set(run["candidates"]["p1"]["starts@4"][0]) == {"text", "finish_reason", "prompt_tokens", "new_tokens", "overhead_tokens"}
     assert [a["answer"] for a in run["answers"]["p1"]["ordinary@4"]] == [0, 1, 2] and "greedy" in run["answers"]["p1"]
+    assert set(run["answers"]["p1"]["ordinary@4"][0]) == {"answer", "text", "finish_reason", "count", "forward_sum", "forward_mean"}
     assert "ordinary@2" in run["choices"]["p5"] and "ordinary@2" not in run["choices"].get("p1", {})
 
 

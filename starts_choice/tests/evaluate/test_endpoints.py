@@ -100,7 +100,8 @@ def test_selectors_and_their_ties():
     assert selected(ds, None, "count")["answer"] == 0                  # 2 = 2: the first written
     assert selected(ds, None, "forward_sum")["answer"] == 1
     assert selected(ds, None, "forward_mean")["answer"] == 0           # -0.5 = -0.5: the first written
-    assert selected(ds, {"answer_index": [2, 0, 1], "chosen": 0}, "choice")["answer"] == 2
+    shown = {"answer_index": [2, 0, 1]}                                # the options, by count then first written
+    assert [selected(ds, {**shown, "chosen": c}, "choice")["answer"] for c in (0, 1, 2)] == [2, 0, 1]     # the chosen option, not the first
     assert selected(ds, None, "choice")["answer"] == 0                 # asked, one option shown: the most written
     assert selected([], None, "count") is None
     with pytest.raises(KeyError):
@@ -122,6 +123,8 @@ def test_the_rows_of_one_pool_by_hand():
     assert (count["rescued"], count["lost"]) == (0, 0)
     assert (fsum["m"], fsum["h"], fsum["d_m"], fsum["lost_ids"], fsum["lost_names"], fsum["rescued"], fsum["lost"]) == (0, 1, -1, 1, "Ann Lee", 0, 1)
     assert (choice["answer"], choice["m"], choice["recovered_names"], choice["lost_names"]) == (2, 1, "Di Evans", "Ann Lee")
+    second = paper_rows(Matches(), paper, "ordinary", 2, _answers(), {"answer_index": [2, 0, 1], "chosen": 1}, True)[3]
+    assert (second["selector"], second["answer"], second["m"], second["h"], second["recovered_names"]) == ("choice", 0, 2, 0, "Bo Park")
 
 
 def test_an_unasked_choice_is_never_reported_and_an_empty_pool_returns_the_empty_answer():

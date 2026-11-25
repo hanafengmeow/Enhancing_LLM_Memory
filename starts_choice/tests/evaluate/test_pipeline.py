@@ -102,6 +102,14 @@ def test_evaluate_end_to_end_with_the_hand_computed_rows(answered, copy_root, ev
     assert (p6["donors"], p6["donor_true"], p6["donor_any"], p6["pool_true"], p6["covered"]) == ("1", "1.0", "1.0", "1", "1")
     assert _one(pools, paper_id="p5", arm="ordinary", k=2)["donor_true"] == "" and _one(pools, paper_id="p1", arm="ordinary", k=2)["donors"] == "2"
 
+    from shared_core.common.files import iter_jsonl_resume          # the choice selector returns the option the model chose,
+    asked = [c for r in answered[1] for c in iter_jsonl_resume(r / "choices.jsonl")]       # whatever its place among the options
+    assert len(asked) >= 4 and any(c["chosen"] != 0 for c in asked) and any(c["answer_index"][c["chosen"]] != c["answer_index"][0] for c in asked)
+    for c in asked:
+        arm, k = c["arm"].split("@")
+        assert _one(papers, paper_id=c["paper_id"], arm=arm, k=k, selector="choice")["answer"] == str(c["answer_index"][c["chosen"]])
+    assert _one(papers, paper_id="p1", arm="ordinary", k=2, selector="choice")["answer"] == "0"      # no question (one answer): the most written
+
     direct = _one(_table(run, "direct.csv"), group="known", band="all", k=2, selector="count")
     assert float(direct["ordinary_m"]) == pytest.approx(2 / 3)
     assert float(direct["d_m"]) == pytest.approx(float(direct["starts_m"]) - 2 / 3) and direct["papers"] == "3"
@@ -169,3 +177,25 @@ def test_the_unsharded_run_is_read_with_shards_one(inputs, answer_exp, evaluate_
     assert read_run_card(run)["upstream_runs"] == [f"answer/{answer.name}"]
     with pytest.raises(UpstreamError, match="shard 1 of 2 is missing"):
         run_evaluate(evaluate_exp(tag="two"))
+
+
+def test_a_cut_shard_is_run_again_on_another_day_and_its_folder_is_ignored(inputs, answer_exp, evaluate_exp, tokenizer, tiny_model):
+    """A job cut on an earlier day leaves an incomplete folder of that date. On the test part the shard may run again
+    (only a COMPLETE run of the papers refuses a second one); the evaluate step reads the complete run, ignores the
+    incomplete folder and names it in run.json."""
+    from starts_choice.answer.pipeline import run_answer
+    exp = answer_exp(part="test", papers="papers_test.jsonl")
+    one = run_answer(exp, shard=(1, 2), model=tiny_model, tokenizer=tokenizer)
+    cut = one.with_name(one.name.replace(one.name.split("_")[0], "2026-01-01"))          # the folder a cut job of shard 2 left
+    cut_name = cut.name.replace("-s1of2", "-s2of2")
+    cut = cut.with_name(cut_name)
+    cut.mkdir()
+    card = read_run_card(one)
+    card["settings"] = {**card["settings"], "shard": {"k": 2, "n": 2}}
+    (cut / "run.json").write_text(json.dumps({**card, "run_id": cut.name, "status": "started"}))
+    two = run_answer(exp, shard=(2, 2), model=tiny_model, tokenizer=tokenizer)           # allowed: the cut run is not complete
+    assert is_finished(two) and two != cut and not is_finished(cut)
+    run = run_evaluate(evaluate_exp(part="test", papers="papers_test.jsonl"))
+    card = read_run_card(run)
+    assert card["upstream_runs"] == [f"answer/{one.name}", f"answer/{two.name}"]
+    assert card["settings"]["incomplete_runs_ignored"] == [f"answer/{cut.name}"] and card["settings"]["part"] == "test"

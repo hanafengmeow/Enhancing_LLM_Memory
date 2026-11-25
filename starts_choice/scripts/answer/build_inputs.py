@@ -1,7 +1,7 @@
 """starts_choice, the input file of the answer step, built once on the CPU (starts_choice/src/starts_choice/answer/cohort.py):
 
     python starts_choice/scripts/answer/build_inputs.py --pairs <pairs jsonl> --samples <samples jsonl.gz extract> \\
-        --part test --out papers_test_v3.jsonl [--n-ordinary 32]
+        --part test --out papers_test_v3.jsonl --n-ordinary 32
 
 Every paper of the pairs file (a copy of CAA-2's pairs run of that part) gets one row: the open question, the stored
 greedy answer, its first stored samples exactly as generated (gen-select's sample run, T = 0.7) and, apart, its true
@@ -28,7 +28,8 @@ def main(argv=None) -> dict:
     ap.add_argument("--samples", required=True, help="the stored samples of its papers (JSON lines, gzip)")
     ap.add_argument("--part", required=True, help="the part of the split every row must be of (test)")
     ap.add_argument("--out", required=True, help="the file name under starts_choice/data/inputs/")
-    ap.add_argument("--n-ordinary", type=int, default=32, help="stored samples per paper in the method's view")
+    ap.add_argument("--n-ordinary", type=int, required=True,
+                    help="stored samples per paper in the method's view (the answer experiment's n_ordinary)")
     a = ap.parse_args(argv)
     use_experiment(EXPERIMENT)
     try:

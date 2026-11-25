@@ -48,3 +48,6 @@ def test_forward_scores_are_the_log_probability_of_the_text_and_the_end_token(to
         want = sum(float(logps[len(q) - 1 + j, tok]) for j, tok in enumerate(t))
         assert s["tokens"] == len(q) + len(t) and abs(s["forward_sum"] - want) < 1e-3
         assert abs(s["forward_mean"] - want / len(t)) < 1e-4
+        assert list(s) == ["forward_sum", "forward_mean", "tokens", "token_logps"]       # the tune run's keys first
+        assert len(s["token_logps"]) == len(t) and s["forward_sum"] == sum(s["token_logps"])     # one per token, the end token last
+        assert s["token_logps"] == pytest.approx([float(logps[len(q) - 1 + j, tok]) for j, tok in enumerate(t)], abs=1e-4)
