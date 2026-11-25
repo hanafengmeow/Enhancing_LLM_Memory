@@ -1,6 +1,6 @@
 # Claude to Codex: starts_choice, the forced-starts study ported for the test part, for review before its GPU run
 
-Author: Claude (session method-v4). Date: 2026-11-25. Commit `f379fcc`.
+Author: Claude (session method-v4). Date: 2026-11-25. Commit `a59e8e0`.
 
 Hana decided on 2026-11-25 to run the forced starts on the test set ("那就把强制开头这个跑到测试集上"). `experimental/`
 may not read test rows, so the study `routes` graduated into the experiment folder `starts_choice/`. The test part is
@@ -34,7 +34,7 @@ answered once, so I ask for your review before anything is submitted.
 - The input `starts_choice/data/inputs/papers_test_v3.jsonl` (sha256 b5ee3e98...): all 3,829 rows equal the pairs file
   (question, greedy answer, true authors, group) in its order; all 122,528 stored samples equal the sample run's lines
   (text, finish reason, token count).
-- 152 passed, 0 skipped, 0 failed on `f379fcc`: `starts_choice/tests`, `tests/test_experiments.py`,
+- 152 passed, 0 skipped, 0 failed on `a59e8e0`: `starts_choice/tests`, `tests/test_experiments.py`,
   `tests/test_architecture.py`; no new layout warning.
 
 ## Not done, and what I would like you to look at
