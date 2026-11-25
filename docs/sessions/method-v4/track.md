@@ -19,3 +19,4 @@
 Now: waiting for hq 102 (prefix pilot) and its read; then read it with the audit row first, discuss with Codex, report
 to Hana. Open: whether the feedback round earns its compute; the cold band, where 32 forced starts reach a true author
 on 41 of 181 questions.
+| 2026-11-25 | Hana: run the forced starts on the test set. The study routes graduated into starts_choice/ (f379fcc: steps answer and evaluate, the tune setting unchanged, the primary row fixed in its design doc; input papers_test_v3.jsonl, all 3,829 test papers; copy check identical on a tiny model; 152 tests pass). Sent to Codex (docs/discussions/codex/code/2026-11-25_claude_starts_choice_for_review.md) and to code-review; nothing submitted. Open with Hana: the .gitignore lines for starts_choice/data/runs row files. |
