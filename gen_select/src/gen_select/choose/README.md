@@ -32,7 +32,9 @@ One question type per file in `questions/`, one line each in `questions/__init__
 - Prompts: `gen_select/config/prompts/mc_choose_lists.txt` (mc_select.txt with numbers instead of letters) and
   `mc_choose_names.txt` (the same frame: choose every author, numbers separated by commas, or "none"; its examples'
   correct names are neither the first numbers nor consecutive). Neither states the number of options or that one is
-  correct.
+  correct. The experiment file names its prompt (`prompt`, one of the question's PROMPTS); `mc_choose_lists_v2.txt`
+  (user, 2026-11-25) keeps the two examples with the true list at 3 and 4, says "a number from 1 to {n}" ({n} = the
+  options shown) and that the order is random.
 
 ## Reads
 

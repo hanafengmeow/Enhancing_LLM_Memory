@@ -44,10 +44,10 @@ from ..common.experiment import load_experiment
 from ..common.group_run import check_group_run
 from ..group.results import GROUPS_FILE, iter_groups
 from .numbered import question_prompt, rotated, shifts, shuffled
-from .questions import QUESTIONS
+from .questions import PROMPTS_DIR, QUESTIONS
 from .results import CHOICE_COLUMNS, CHOICES_FILE, STEP, run_readme
 
-KEYS = ("description", "step", "model", "tag", "group_run", "question", "options", "rule", "papers", "paper_fraction",
+KEYS = ("description", "step", "model", "tag", "group_run", "question", "prompt", "options", "rule", "papers", "paper_fraction",
         "seed", "n_orders", "batch_order", "batch_size", "max_new_tokens")
 BATCH_ORDERS = ("length", "bins")               # by_length alone; by_length then by_bins
 
@@ -68,6 +68,9 @@ def load_choose_experiment(name: str | Path) -> dict:
     if exp["question"] not in QUESTIONS:
         raise ConfigError(f"{exp['file'].name}: question must be one of {sorted(QUESTIONS)}, got {exp['question']!r}")
     QUESTIONS[exp["question"]].check_options(exp["options"], exp["rule"], exp["file"].name)
+    if exp["prompt"] not in QUESTIONS[exp["question"]].PROMPTS:
+        raise ConfigError(f"{exp['file'].name}: prompt must be one of {QUESTIONS[exp['question']].PROMPTS} "
+                          f"(the prompts of question {exp['question']}), got {exp['prompt']!r}")
     return exp
 
 
@@ -103,18 +106,17 @@ def planned_questions(exp: dict, options: list[tuple[str, list[dict]]]) -> list[
             for k, s in enumerate(shifts(len(opts), exp["n_orders"]))]
 
 
-def by_length(tokenizer, question: str, papers: dict, planned: list) -> list[tuple[str, int, int, list, str]]:
+def by_length(tokenizer, prompt_file: Path, papers: dict, planned: list) -> list[tuple[str, int, int, list, str]]:
     """The planned questions as (paper id, order, shift, shown ids, prompt), sorted by the prompt's token length, longest
     first, ties in plan order. Why: a batch is padded to its longest prompt, and on Step 2 run t07-p08-k20-first30 the
     prompts (Qwen3-32B tokenizer, measured 2026-11-01 with the one-line options) have medians of 1,149 tokens (lists) and 1,056 (names) but
     reach 3,228 and 3,816, so batches cut in paper order would be mostly padding; longest first also puts the largest batch first, so a run that does not fit in memory fails at once,
     not hours in. The order depends only on the plan and the tokenizer (the model's identity is checked on resume),
     so a resumed run cuts the same batches."""
-    q = QUESTIONS[question]
     items = []
     for pid, opts, k, s in planned:
         order = rotated(opts, s)
-        prompt = question_prompt(tokenizer, q.PROMPT_FILE, papers[pid]["title"], papers[pid]["year"],
+        prompt = question_prompt(tokenizer, prompt_file, papers[pid]["title"], papers[pid]["year"],
                                  [o["text"] for o in order])
         items.append((pid, k, s, [o["id"] for o in order], prompt))
     lengths = [len(token_ids(tokenizer, it[4])) for it in items]
@@ -187,6 +189,7 @@ def choose_run(exp_name: str | Path, tag: str | None, accept_code_change: str | 
     or those this run loaded, or None when none was given and the run was already complete (nothing loaded)."""
     exp = load_choose_experiment(exp_name)
     q = QUESTIONS[exp["question"]]
+    prompt_file = PROMPTS_DIR / exp["prompt"]
     papers_file = path("data").joinpath("inputs", exp["papers"])
     group_dir = check_group_run(exp["group_run"], exp["model"], exp["rule"], papers_file, q.RANKED)
     papers = {p["paper_id"]: p for p in load_papers(papers_file)}
@@ -203,7 +206,7 @@ def choose_run(exp_name: str | Path, tag: str | None, accept_code_change: str | 
                 "options": exp["options"], "rule": exp["rule"], "paper_fraction": exp["paper_fraction"],
                 "seed": exp["seed"], "n_orders": exp["n_orders"],
                 "batch_size": exp["batch_size"], "max_new_tokens": exp["max_new_tokens"],
-                "prompt_file": file_entry(q.PROMPT_FILE)["file"], "prompt_sha256": sha256_file(q.PROMPT_FILE),
+                "prompt_file": file_entry(prompt_file)["file"], "prompt_sha256": sha256_file(prompt_file),
                 "papers_file": file_entry(papers_file)["file"], "papers_sha256": sha256_file(papers_file),
                 "n_papers": len(options), "n_papers_asked": len({pid for pid, *_ in planned})}
     if finished_with_settings(run_dir, settings, ignore=IDENTITY_KEYS):
@@ -213,11 +216,11 @@ def choose_run(exp_name: str | Path, tag: str | None, accept_code_change: str | 
         return run_dir, model, tokenizer
     check_settings(run_dir, settings, ignore=IDENTITY_KEYS, accept_code_change=accept_code_change)
     write_run_card(run_dir, status=STARTED, settings={**(read_run_card(run_dir) or {}).get("settings", {}), **settings},
-                   **experiment_entry(exp["file"]), inputs=[file_entry(papers_file), file_entry(q.PROMPT_FILE),
+                   **experiment_entry(exp["file"]), inputs=[file_entry(papers_file), file_entry(prompt_file),
                    file_entry(stored_path(group_dir / GROUPS_FILE))],
                    expected={STEP: len(planned)}, compressed=True, upstream_runs=[exp["group_run"]])
     model, tokenizer = model_for_run(run_dir, exp["model"], settings, model, tokenizer)
-    items = by_length(tokenizer, exp["question"], papers, planned)
+    items = by_length(tokenizer, prompt_file, papers, planned)
     if exp["batch_order"] == "bins":
         items = by_bins(items, papers)
     append_batches(run_dir / CHOICES_FILE, plan_batches(items, exp["batch_size"]), lambda it: (it[0], it[1]),

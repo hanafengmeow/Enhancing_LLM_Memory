@@ -16,7 +16,7 @@ pytest.importorskip("torch")
 
 from gen_select.choose import pipeline  # noqa: E402
 from gen_select.choose.numbered import numbered_options, rotated, shifts, shuffled  # noqa: E402
-from gen_select.choose.questions import QUESTIONS  # noqa: E402
+from gen_select.choose.questions import PROMPTS_DIR, QUESTIONS  # noqa: E402
 from gen_select.choose.results import CHOICE_COLUMNS, iter_choices  # noqa: E402
 from gen_select.group.results import iter_groups  # noqa: E402
 from shared_core.common.answer_runs.rows import RowSchemaError  # noqa: E402
@@ -56,7 +56,7 @@ def test_lists_rows_hold_the_seeded_order_rotated_and_the_raw_answer(make_group_
     for r in rows:                                                     # recorded as written, nothing read from it
         assert set(r) == set(CHOICE_COLUMNS) and r["n_options"] == 3 and isinstance(r["generated_text"], str)
         assert r["finish_reason"] in ("stop", "length") and 0 <= r["n_tokens"] <= 4
-    assert card["settings"]["prompt_sha256"] == sha256_file(QUESTIONS["lists"].PROMPT_FILE)
+    assert card["settings"]["prompt_sha256"] == sha256_file(PROMPTS_DIR / "mc_choose_lists.txt")
     assert (card["settings"]["seed"], card["settings"]["n_papers"], card["settings"]["n_papers_asked"]) == (42, 3, 1)
     assert sorted(f.name for f in run.iterdir() if "jsonl" in f.name) == ["choices.jsonl.gz"]
 
@@ -149,7 +149,8 @@ def test_a_run_stopped_after_one_batch_resumes_and_answers_every_order_once(make
                                     {"options": 4}, {"rule": "count_then_names"}, {"question": "people"},
                                     {"n_orders": 0}, {"paper_fraction": 0}, {"paper_fraction": -0.1},
                                     {"paper_fraction": 1.5}, {"paper_fraction": True}, {"paper_fraction": "0.05"},
-                                    {"batch_order": "random"}, {"batch_order": None}])
+                                    {"batch_order": "random"}, {"batch_order": None},
+                                    {"prompt": "mc_choose_lists.txt"}, {"prompt": "nope.txt"}, {"prompt": None}])
 def test_a_misspelt_key_or_a_setting_the_question_does_not_take_is_refused(tmp_path, change, tiny_model, tokenizer, choose_exp):
     exp = json.loads(choose_exp("group/x", "names").read_text(encoding="utf-8"))
     for missing, spelt in (("n_orders", "n_order"), ("seed", "seeds")):
@@ -275,3 +276,19 @@ def test_names_with_a_rule_the_step2_run_did_not_rank_its_people_by_is_refused(m
                             model=tiny_model, tokenizer=tokenizer)
     assert not list(runs_dir("choose").glob("*_ch-norule"))
 
+
+
+def test_a_run_with_the_v2_prompt_shows_it_and_records_it(make_group_run, monkeypatch, tiny_model, tokenizer, choose_exp):
+    group_run, ids = make_group_run("ch-v2", ANSWERS)
+    seen = []
+
+    def record(model, tok, prompts, max_new_tokens=None, batch_size=8):
+        seen.extend(prompts)
+        return [Generated("1", [7], "stop", 0) for _ in prompts]
+    monkeypatch.setattr(pipeline, "generate_batch", record)
+    run = pipeline.run_choose(choose_exp(group_run, tag="ch-v2", prompt="mc_choose_lists_v2.txt"), model=tiny_model,
+                              tokenizer=tokenizer)
+    card = read_run_card(run)
+    assert card["settings"]["prompt_file"].endswith("mc_choose_lists_v2.txt")
+    assert card["settings"]["prompt_sha256"] == sha256_file(PROMPTS_DIR / "mc_choose_lists_v2.txt")
+    assert len(seen) == 3 and all("a single number from 1 to 3:" in p for p in seen)

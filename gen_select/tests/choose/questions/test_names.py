@@ -6,7 +6,7 @@ answer."""
 import pytest
 
 from gen_select.choose.numbered import question_text
-from gen_select.choose.questions import QUESTIONS, names
+from gen_select.choose.questions import PROMPTS_DIR, QUESTIONS, names
 from shared_core.common.config import ConfigError
 
 EXPECTED = """You are an academic assistant. Your task is to choose every name that is an author of an academic paper. \
@@ -54,11 +54,11 @@ LINE = {"people": [{"person": 1, "name": "B. Two", "spellings": {}}, {"person": 
 
 
 def test_the_prompt_for_three_names_exactly():
-    assert question_text(names.PROMPT_FILE, "A title", 1999, ["Gary T. Horowitz", "V. Hubeny", "X. Y"]) == EXPECTED
+    assert question_text(PROMPTS_DIR / "mc_choose_names.txt", "A title", 1999, ["Gary T. Horowitz", "V. Hubeny", "X. Y"]) == EXPECTED
 
 
 def test_the_examples_teach_neither_the_first_numbers_nor_a_run():
-    text = names.PROMPT_FILE.read_text(encoding="utf-8")
+    text = (PROMPTS_DIR / "mc_choose_names.txt").read_text(encoding="utf-8")
     assert "Exactly one" not in text and "list you choose" not in text
     first = text.split("Answer: ")[1].splitlines()[0]
     assert first == "3, 7, 10"                                     # V. Keng, D. Largaespada, A. Villanueva

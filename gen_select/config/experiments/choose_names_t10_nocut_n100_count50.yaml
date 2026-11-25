@@ -12,6 +12,7 @@ model: qwen3-32b
 tag: t10-nocut-n100-names-count50
 group_run: group/2026-11-11_qwen3-32b_t10-nocut-n100-first100
 question: names
+prompt: mc_choose_names.txt    # a file of gen_select/config/prompts/ that the question allows
 options: 50                     # the top 50 people of `rule` (a paper with fewer people shows them all: 131 of the 9,108 papers)
 rule: answer_count              # Step 2's rule of the people (group/people_rankings/)
 papers: papers_9108.csv

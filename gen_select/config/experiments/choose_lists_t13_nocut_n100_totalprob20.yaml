@@ -12,6 +12,7 @@ model: qwen3-32b
 tag: t13-nocut-n100-lists-totalprob20
 group_run: group/2026-11-11_qwen3-32b_t13-nocut-n100-first100
 question: lists
+prompt: mc_choose_lists.txt    # a file of gen_select/config/prompts/ that the question allows
 options: 20                     # the top 20 lists of `rule` (a paper with fewer lists shows them all: 47 of the 9,108 papers)
 rule: total_probability         # Step 2's rule of the lists (group/rankings/): the summed probability of the list's distinct answers
 papers: papers_9108.csv

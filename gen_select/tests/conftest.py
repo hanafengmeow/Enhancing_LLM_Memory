@@ -125,7 +125,7 @@ def choose_exp(tmp_path):
 
     def write(group_run, question="lists", **change):
         exp = {"description": "d", "step": "choose", "model": "qwen3-32b", "tag": f"ch-{question}",
-               "group_run": group_run, "question": question, "options": "all", "rule": None,
+               "group_run": group_run, "question": question, "prompt": f"mc_choose_{question}.txt", "options": "all", "rule": None,
                "papers": "papers_9108.csv", "paper_fraction": None, "seed": 42, "n_orders": 3,
                "batch_order": "length", "batch_size": 2, "max_new_tokens": 4, **change}
         f = tmp_path / f"choose_{question}_{exp['tag']}.yaml"

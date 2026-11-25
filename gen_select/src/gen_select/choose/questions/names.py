@@ -16,8 +16,6 @@ recorded as written and not read here (user, 2026-10-31: reading it belongs to S
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from shared_core.common.config import ConfigError
 
 from ...group.people_rankings import PEOPLE_RANKINGS
@@ -25,7 +23,7 @@ from ...group.results import RANKED_PEOPLE
 from ..numbered import one_line
 
 NAME = "names"
-PROMPT_FILE = Path(__file__).resolve().parents[4] / "config" / "prompts" / "mc_choose_names.txt"
+PROMPTS = ("mc_choose_names.txt",)
 MIN_ASKED = 1
 RANKED = RANKED_PEOPLE                                  # ``rule`` is a rule of the people (group/people_rankings/)
 

@@ -87,8 +87,11 @@ def numbered_options(texts: list[str]) -> str:
 
 
 def question_text(prompt_file: Path, title: str, year, texts: list[str]) -> str:
-    """The question of ``prompt_file`` for options ``texts`` in the order shown (number 1 first)."""
-    return prompt_file.read_text(encoding="utf-8").format(title=title, year=year, options=numbered_options(texts))
+    """The question of ``prompt_file`` for options ``texts`` in the order shown (number 1 first); ``{n}`` in the
+    prompt is the number of options (mc_choose_lists_v2.txt: "a number from 1 to {n}"; a prompt without it is
+    unchanged)."""
+    return prompt_file.read_text(encoding="utf-8").format(title=title, year=year, options=numbered_options(texts),
+                                                          n=len(texts))
 
 
 def question_prompt(tokenizer, prompt_file: Path, title: str, year, texts: list[str]) -> str:

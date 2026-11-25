@@ -23,8 +23,6 @@ and not read here (user, 2026-10-31: reading it belongs to Step 4).
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from shared_core.authorship.metrics.panel import answer_names
 from shared_core.common.config import ConfigError
 
@@ -33,7 +31,8 @@ from ...group.results import RANKED_LISTS, SHOWN_JOIN
 from ..numbered import NAME_JOIN, one_line
 
 NAME = "lists"
-PROMPT_FILE = Path(__file__).resolve().parents[4] / "config" / "prompts" / "mc_choose_lists.txt"
+PROMPTS = ("mc_choose_lists.txt",                    # the first prompt: examples answer 1 and 2, no range said
+           "mc_choose_lists_v2.txt")                  # examples answer 3 and 4; "a number from 1 to {n}" (user, 2026-11-25)
 MIN_ASKED = 2                                           # one list leaves nothing to choose
 RANKED = RANKED_LISTS                                   # ``rule`` is a rule of the lists (group/rankings/)
 

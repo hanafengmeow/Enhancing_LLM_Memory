@@ -4,7 +4,7 @@ or the top k of a rule, before the pipeline's shuffle); the options settings ref
 import pytest
 
 from gen_select.choose.numbered import question_text
-from gen_select.choose.questions import QUESTIONS, lists
+from gen_select.choose.questions import PROMPTS_DIR, QUESTIONS, lists
 from shared_core.common.config import ConfigError
 
 EXPECTED = """You are an academic assistant. Your task is to choose one author list, the one most likely to be correct, \
@@ -47,7 +47,7 @@ LINE = {"lists": [{"list_id": 0, "shown_text": "Ann Adams; Bob Brown", "people":
 
 
 def test_the_prompt_for_three_lists_exactly():
-    text = question_text(lists.PROMPT_FILE, "A title", 1999, ["Gary T. Horowitz; Veronika E. Hubeny", "X. Y",
+    text = question_text(PROMPTS_DIR / "mc_choose_lists.txt", "A title", 1999, ["Gary T. Horowitz; Veronika E. Hubeny", "X. Y",
                                                                "Z. W; Q. R"])
     assert text == EXPECTED
     assert "Exactly one" not in text and "four" not in text and "letter" not in text
@@ -92,3 +92,16 @@ def test_a_list_of_cut_answers_is_split_where_step_2_joined_it():
 def test_a_list_whose_names_do_not_match_its_people_is_refused():
     with pytest.raises(ValueError, match="list 7"):
         lists.list_names({"list_id": 7, "people": [0, 1, 2], "shown_text": "Ann Adams; Bob Brown"})
+
+
+def test_the_v2_prompt_says_the_range_and_its_examples_answer_neither_1_nor_2():
+    """mc_choose_lists_v2.txt (user, 2026-11-25, after the first try answered "1" 34% and "2" 9% of 1,365 times): the
+    same two examples, the true list moved to 3 and 4; "{n}" filled with the number of options shown."""
+    text = question_text(PROMPTS_DIR / "mc_choose_lists_v2.txt", "A title", 1999, ["Gary T. Horowitz; V. Hubeny",
+                                                                               "X. Y", "Z. W; Q. R"])
+    assert "3 candidate author lists, numbered 1 to 3" in text and "a single number from 1 to 3:" in text
+    assert "position of a list says nothing" in text and "{" not in text
+    assert [s.splitlines()[0] for s in text.split("Answer: ")[1:3]] == ["3", "4"]
+    assert "3: V. Keng, D. Largaespada, A. Villanueva" in text and "4: K. R. Jolls" in text
+    assert text.endswith("1: Gary T. Horowitz; V. Hubeny\n2: X. Y\n3: Z. W; Q. R\nAnswer:\n")
+    assert lists.PROMPTS == ("mc_choose_lists.txt", "mc_choose_lists_v2.txt")

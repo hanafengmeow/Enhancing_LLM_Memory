@@ -8,6 +8,7 @@ model: qwen3-32b
 tag: t10-nocut-first50-names
 group_run: group/2026-10-28_qwen3-32b_t10-nocut-first50
 question: names
+prompt: mc_choose_names.txt    # a file of gen_select/config/prompts/ that the question allows
 options: all                   # every person of the paper (the names question takes no top k)
 rule: null
 papers: papers_9108.csv
