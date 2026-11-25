@@ -192,7 +192,10 @@ maps to; once the data are recorded it can all be analysed later").
   the same frame, task: choose every name that is an author; answer with the numbers separated by commas, or "none";
   its two examples are mc_select.txt's, all names of their 4 lists in a fixed order where the correct names are
   neither the first numbers nor consecutive (answers "3, 7, 10" and "3"). Neither states the number of options or
-  that exactly one is correct.
+  that exactly one is correct. mc_choose_lists_v2.txt (user, 2026-11-25) = mc_choose_lists.txt with the true list of
+  its two examples at 3 and 4, "{n} candidate author lists, numbered 1 to {n}", the order said to be random, and
+  "a single number from 1 to {n}" ({n} = the options shown). The experiment file names its prompt (`prompt`, one of
+  the question's PROMPTS).
 - Recorded (raw): one row per (paper, order) in choices.jsonl: the order and its shift, the batch, the option ids
   shown at numbers 1..n (so any later reader maps a number back to its list or person), the number of options, the
   generated text, the finish reason, the tokens generated. The run record keeps the question, options, rule, seed,
@@ -236,8 +239,8 @@ complete, S1.3, S1.6).
 | C-names | choose (names) | first 30 of run 2 | 0.7 | 0.8 / 20 | all 9,108 | config/experiments/choose_names_t07_p08_k20_first30.yaml (tag t07-p08-k20-first30-names): every distinct person, seeded order (seed 42), 3 orders, batch 16, 2048 new tokens | not submitted |
 | C-lists-T1 | choose (lists) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_lists_t10_nocut_first50.yaml (tag t10-nocut-first50-lists): every distinct list (at most 50), seeded order (seed 42), 3 orders, batch 16, 16 new tokens; 27,269 questions, prompts median 1,821 and at most 4,998 tokens | not submitted |
 | C-names-T1 | choose (names) | all 50 of M1 | 1.0 | none | all 9,108 | config/experiments/choose_names_t10_nocut_first50.yaml (tag t10-nocut-first50-names): every distinct person (at most 734), seeded order (seed 42), 3 orders, batch 16, 4,800 new tokens; 27,302 questions, prompts median 2,199 and at most 7,166 tokens | Delta job 23392962 (2026-11-01): stopped at its 3-hour limit after 32 papers (96 answers, median 2,876 new tokens, numbers in ascending order), not resumed |
-| C-lists-T1-frac05 | choose (lists) | all 50 of M1 | 1.0 | none | 5% of every bin: 455 | config/experiments/choose_lists_t10_nocut_first50_frac05.yaml (tag t10-nocut-first50-lists-frac05): as C-lists-T1 on `paper_fraction` 0.05 (40 papers of each bin of about 800, 33, 16, 6) and `batch_order` bins (all 13 bins in the first 39 questions); 1,365 questions, prompts median 1,819 and at most 4,960 tokens; fits the 40 minutes of H200 left on Delta (estimate: 8 min model load + 18-30 min in all, not measured) | not submitted |
-| C-lists-T1-frac05-prompt2 | choose (lists) | all 50 of M1 | 1.0 | none | the same 455 papers | config/experiments/choose_lists_t10_nocut_first50_frac05_prompt2.yaml (tag t10-nocut-first50-lists-frac05-prompt2): C-lists-T1-frac05 again, only the prompt mc_choose_lists_v2.txt | to be submitted (user, 2026-11-25) |
+| C-lists-T1-frac05 | choose (lists) | all 50 of M1 | 1.0 | none | 5% of every bin: 455 | config/experiments/choose_lists_t10_nocut_first50_frac05.yaml (tag t10-nocut-first50-lists-frac05): as C-lists-T1 on `paper_fraction` 0.05 (40 papers of each bin of about 800, 33, 16, 6) and `batch_order` bins (all 13 bins in the first 39 questions); 1,365 questions, prompts median 1,819 and at most 4,960 tokens; fits the 40 minutes of H200 left on Delta (estimate: 8 min model load + 18-30 min in all, not measured) | done: choose/2026-11-04_qwen3-32b_t10-nocut-first50-lists-frac05 (on Hugging Face) |
+| C-lists-T1-frac05-prompt2 | choose (lists) | all 50 of M1 | 1.0 | none | the same 455 papers | config/experiments/choose_lists_t10_nocut_first50_frac05_prompt2.yaml (tag t10-nocut-first50-lists-frac05-prompt2): C-lists-T1-frac05 again, only the prompt mc_choose_lists_v2.txt | submitted 2026-11-25 (user): HyperQueue task 103 on Explorer, code fa52bae, an H200 |
 
 ## Changes
 

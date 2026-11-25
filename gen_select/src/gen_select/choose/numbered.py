@@ -33,7 +33,8 @@ which options it shows. Nothing here reads an answer: the step records the raw a
   broke the one-option-per-line layout. What it gives up: the model's own separators and any words around the names
   (the names themselves are unchanged); a name that holds a comma ("William A. Ricci, Jr.": 64 lists at T=0.7, 285 at
   T=1.0) reads as two names in a list option.
-- The question text: the question type's prompt file with {title}, {year} and {options}, sent as one user message in
+- The question text: the experiment's prompt file (``prompt``, one of the question type's PROMPTS) with {title},
+  {year}, {options} and {n} (the number of options; mc_choose_lists_v2.txt uses it), sent as one user message in
   the model's chat template (shared_core: mc_messages, render_chat; thinking as in models.yaml), as every
   multiple-choice question of this project.
 """
