@@ -74,6 +74,10 @@ The user's rules:
 - A comparison of a few numbers across conditions is a grouped bar chart with the values on the bars, not a table plus
   cards repeating it (user, 2026-11-30: slide 4, "上下内容完全重复，字太多"); bars drawn as shapes in the template are fine
   for numbers read from a file, with the file named in the builder.
+- Labels in plain spoken English, never our analysis code names: groups as "MC-Known, Open-Missed" and "Unknown in
+  Both", not "Target / Control" (which also clashes with a control experiment); "fake title", not "fictitious title";
+  no stacks of bracketed intervals on a chart: one key number per bar, the interval once in a footnote (user,
+  2026-11-30, Update 3 slide 5: "太绕、太像实验笔记", "fictitious 这个词也不好懂换个最简单的词").
 - Metrics are defined briefly, in a small part of the slide, without a worked example; no setup box (model, decoding)
   unless asked; a background slide states the prior work's conclusion, not only its numbers (user, 2026-11-30, Update 3
   slide 2: "这个指标不需要举例 只用少半面清晰的写出来", "model setup 不要", "这页没写前作的结论").
