@@ -16,7 +16,8 @@ run is made only when the user asked for it (experiments.md).
 
 | File | What |
 |---|---|
-| `pipeline.py` | `run_judge`: the experiment file, the answer runs, the rounds of asking (single calls; batches: submit, wait, read), the resume, the run record |
+| `pipeline.py` | `run_judge`: the experiment file, the answer runs, the rounds of asking, the single calls, the resume, the run record |
+| `batch.py` | the batch way of asking: the submit, the wait, the reading of a finished batch's results and the check that they are all there |
 | `answers.py` | the prompt for one paper's candidates, the JSON schema of an answer, the check that accepts or refuses an answer |
 | `book.py` | the run's files while it is written: every answer received, every verdict, every event of a batch |
 | `client.py` | the calls to OpenRouter (one completion; a batch: submit, state, results, the account's batches), what is tried again, where the key comes from |
@@ -66,7 +67,9 @@ this paper." and "P. S. S. S. S. S." are labelled names, names_plus_text (names:
   without an id the batch may exist: the run stops instead of submitting, and paying for, a second one.
 - A finished batch's results are read whole (all pages) and counted against the batch's own `request_counts` before
   anything is recorded: fewer or other entries than `completed + failed`, a paper twice, or a paper of another batch
-  stop the run with nothing recorded, and the same command reads the batch again. So a paper whose result was not
+  stop the run with nothing recorded, and the same command reads the batch again. The same for a finished batch that
+  does not report its counts (`total`, `completed`, `failed` as whole numbers, the total being the batch's papers):
+  counts read as 0 would take every paper for unanswered. So a paper whose result was not
   read is never taken for unanswered and bought again. A request recorded from a batch is not recorded a second time
   when the batch is read again.
 - A single call (sync mode) that fails for good, Ctrl-C, or an error while writing: the calls not yet started are

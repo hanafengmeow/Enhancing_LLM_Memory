@@ -173,6 +173,15 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-11-30 (code review cleared f8752b93..47445e61; its non-blocking N1-N3 done before the paid run): N1, a finished
+  batch that does not report its counts (total, completed, failed as whole numbers; the total being the batch's
+  papers) stops the run with nothing recorded: counts read as 0 would have taken every paper of the batch for
+  unanswered and bought it again. N2, tests for the mutants that survived: results of the right number that hold a
+  paper twice or a paper of another batch; a request the service reports as failed (the expected results are
+  completed + failed); the word that a submission is gone covers no later submission. N3, the batch functions moved
+  from judge/pipeline.py into judge/batch.py and their tests into tests/judge/test_batch.py (no file over 300 lines).
+  The cost of one pass over all papers, from batchtest3 (20 papers, 0.0851 USD): about 39 USD (the 34 said before was
+  low).
 - 2026-11-30 (code review of dd11924..f8752b9: one P1, three P2s, P3s; the user: "小问题都改"): the batch path can no longer
   buy a paper twice. P1: a finished batch's results are counted against the batch's own request_counts before anything
   is recorded; if they are not all there the run stops (the real service's paging was read that day: 20 results in

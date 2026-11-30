@@ -55,10 +55,15 @@ class FakeBatches:
     """The service's batch API in memory: ``reply(texts)`` gives each request's answer text; a batch is in_progress
     for its first ``slow`` looks (the first look does not know it yet), then done with ``status``. ``drop``: papers
     whose request gets no result once (the batch's counts say so). ``short``: how many of the first reads of results
-    return one entry fewer than the batch counts (a page that was not read)."""
+    return one entry fewer than the batch counts (a page that was not read). ``fail``: papers whose request the service
+    reports as failed once (an entry with an error, counted in ``failed``). ``extra(out)``: one more entry than the
+    counts; ``swap(out)``: an entry put in the place of the last one (the number stays). ``counts(c)``: what the done
+    batch reports as its request_counts instead of ``c``."""
 
-    def __init__(self, monkeypatch, reply, slow=2, status="completed", drop=(), short=0, extra=None):
+    def __init__(self, monkeypatch, reply, slow=2, status="completed", drop=(), short=0, extra=None, fail=(), swap=None,
+                 counts=lambda c: c):
         self.reply, self.slow, self.status, self.drop, self.short, self.extra = reply, slow, status, set(drop), short, extra
+        self.fail, self.swap, self.counts = set(fail), swap, counts
         self.submitted, self.looks, self.fetched, self.entries = {}, {}, [], {}
         monkeypatch.setattr(pipeline.client, "submit_batch", self.submit)
         monkeypatch.setattr(pipeline.client, "get_batch", self.get)
@@ -77,6 +82,10 @@ class FakeBatches:
             if r["custom_id"] in self.drop:
                 self.drop.discard(r["custom_id"])                      # no result for it, once
                 continue
+            if r["custom_id"] in self.fail:
+                self.fail.discard(r["custom_id"])                      # the service says this request failed, once
+                out.append({"custom_id": r["custom_id"], "error": {"code": "server_error", "message": "overloaded"}, "response": None})
+                continue
             c = completion(self.reply(texts_of(r["body"])), r["body"], model)
             out.append({"custom_id": r["custom_id"], "error": None, "response": {"status_code": 200, "body": {
                 "id": c["id"], "model": c["model"], "usage": c["usage"],
@@ -92,14 +101,17 @@ class FakeBatches:
             return {"id": bid, "status": "in_progress", "usage": None, "request_counts": {"total": n, "completed": 0, "failed": 0}}
         if bid not in self.entries:
             self._finish(bid)
+        failed = sum(1 for e in self.entries[bid] if e["error"])
         return {"id": bid, "status": self.status, "usage": {"cost": 0.004},
-                "request_counts": {"total": n, "completed": len(self.entries[bid]), "failed": 0}}
+                "request_counts": self.counts({"total": n, "completed": len(self.entries[bid]) - failed, "failed": failed})}
 
     def results(self, bid, net):
         self.fetched.append(bid)
         out = list(self.entries[bid])
         if self.extra:
             out = out + [self.extra(out)]
+        if self.swap:
+            out = out[:-1] + [self.swap(out)]
         if self.short > 0:
             self.short -= 1
             return out[:-1]
