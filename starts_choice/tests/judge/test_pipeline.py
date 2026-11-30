@@ -29,9 +29,13 @@ def judge_exp(tmp_path):
     return write
 
 
+LETTER = {"names": "N", "names_plus_text": "T", "no_names": "X", "broken": "B"}
+
+
 def _answer(labels, names=None):
-    names = names or {}
-    return json.dumps({"verdicts": [{"n": i, "label": lab, "names": names.get(i)} for i, lab in enumerate(labels)]})
+    """A judge's answer in its compact form: "0N 1T ..." and the names of the candidates coded T."""
+    return json.dumps({"codes": " ".join(f"{i}{LETTER.get(lab, lab)}" for i, lab in enumerate(labels)),
+                       "names": [{"n": i, "names": v} for i, v in (names or {}).items()]})
 
 
 def _fake(monkeypatch, reply, calls=None):
@@ -60,19 +64,24 @@ def test_the_prompt_frames_each_candidate_as_a_json_line():
                                                          {"n": 1, "text": "line one\nline two"}, {"n": 2, "text": "3: Cy Diaz"}]
 
 
-def test_an_answer_is_accepted_only_when_it_covers_every_candidate_once():
+def test_an_answer_is_accepted_only_when_it_codes_every_candidate_once_in_order():
     labels, names = parse_answer(_answer(["names", "names_plus_text", "no_names", "broken"], {1: ["Ann Lee", "Bo Park"]}), 4)
     assert labels == ["names", "names_plus_text", "no_names", "broken"] and names == [None, ["Ann Lee", "Bo Park"], None, None]
-    shuffled = json.dumps({"verdicts": [{"n": 1, "label": "broken", "names": None}, {"n": 0, "label": "names", "names": []}]})
-    assert parse_answer(shuffled, 2) == (["names", "broken"], [None, None])        # by number, not by position; [] is no names
-    kept = _answer(["names"], {0: ["Ann Lee"]})                                    # names with another label are not kept
+    assert parse_answer('{"codes": " 0N   1B ", "names": []}', 2) == (["names", "broken"], [None, None])   # any white space between items
+    kept = _answer(["names"], {0: ["Ann Lee"]})                                    # names for another code are not kept
     assert parse_answer(kept, 1) == (["names"], [None])
-    for bad, why in [("not json", "no JSON"), ('{"other": 1}', "no JSON"), ('{"verdicts": 3}', "not a list"),
-                     (_answer(["names"]), "not the numbers 0 to 1"),                                  # one entry for two candidates
-                     (json.dumps({"verdicts": [{"n": 0, "label": "names", "names": None}] * 2}), "once each"),   # 0 twice, 1 missing
-                     (_answer(["names", "maybe"]), "label 'maybe'"), (_answer(["names", "names_plus_text"]), "without its names"),
-                     (_answer(["names", "names_plus_text"], {1: [" "]}), "without its names"),
-                     (json.dumps({"verdicts": [{"n": 0, "label": "names"}, {"n": 1, "label": "names", "names": None}]}), "entries")]:
+    ten = parse_answer(_answer(["names"] * 12), 12)                                # two-digit numbers
+    assert ten == (["names"] * 12, [None] * 12)
+    for bad, why in [("not json", "no JSON"), ('{"other": 1}', "no JSON"), ('{"codes": 3, "names": []}', "not a string"),
+                     ('{"codes": "0N 1N", "names": {}}', "not a list"),
+                     (_answer(["names"]), "1 items, not the numbers 0 to 1"),                            # one item for two candidates
+                     ('{"codes": "0N 0N", "names": []}', "not the numbers 0 to 1 in order"),            # 0 twice, 1 missing
+                     ('{"codes": "1N 0N", "names": []}', "in order"),                                   # out of order
+                     ('{"codes": "0N 1Q", "names": []}', "each with one of N/T/X/B"),
+                     ('{"codes": "0N 1", "names": []}', "each with one of"), ('{"codes": "N N", "names": []}', "in order"),
+                     (_answer(["names", "names_plus_text"]), "coded T without its names"),
+                     (_answer(["names", "names_plus_text"], {1: [" "]}), "coded T without its names"),
+                     (_answer(["names", "names_plus_text"], {0: ["Ann Lee"]}), "candidate 1: coded T without its names")]:
         with pytest.raises(ValueError, match=why):
             parse_answer(bad, 2)
 
@@ -90,7 +99,7 @@ def test_the_run_end_to_end_with_a_fake_judge(answered, copy_root, judge_exp, mo
     assert [r["batch_index"] for r in rows] == [0, 0, 0, 0, 1, 1]
     p4 = rows[3]                                         # its 4th stored sample is the empty text
     assert p4["labels"] == ["names", "names", "names", "no_names"] and p4["names"] == [None] * 4
-    assert json.loads(p4["raw"])["verdicts"][3] == {"n": 3, "label": "no_names", "names": None}
+    assert json.loads(p4["raw"]) == {"codes": "0N 1N 2N 3X", "names": []}
     assert len(calls) == 6 and all(c["model"] == "anthropic/claude-haiku-5.5" and c["max_tokens"] == 500
                                    and c["reasoning"] == {"effort": "low"} and c["response_format"]["json_schema"]["strict"]
                                    for c in calls)
@@ -119,7 +128,7 @@ def test_an_answer_that_does_not_fit_is_asked_again_and_then_the_run_stops(answe
     rows = list(iter_jsonl_resume(run / "verdicts.jsonl"))
     assert [r["attempts"] for r in rows] == [2, 1, 1, 1, 1, 1]
     _fake(monkeypatch, lambda texts: _answer(["names"] * 3))                       # always one entry short
-    with pytest.raises(JudgeAnswerError, match="paper p1: no usable answer in 3 calls; the last: 3 entries"):
+    with pytest.raises(JudgeAnswerError, match="paper p1: no usable answer in 3 calls; the last: 3 items"):
         run_judge(judge_exp(tag="never", workers=1))
 
 
@@ -169,5 +178,5 @@ def test_a_missing_key_is_refused_and_the_design_s_file_loads(judge_exp):
         load_experiment(judge_exp(drop=("max_attempts",)))
     exp = load_experiment("judge_starts_all_v3.yaml")
     assert (exp["answer_tag"], exp["shards"], exp["judge_model"], exp["prompt"]) == \
-        ("starts-all-v3", 40, "anthropic/claude-haiku-5.5", "judge_candidates_v1.txt")
+        ("starts-all-v3", 40, "anthropic/claude-sonnet-5.5", "judge_candidates_v1.txt")
     assert exp["papers"] == ["papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"]

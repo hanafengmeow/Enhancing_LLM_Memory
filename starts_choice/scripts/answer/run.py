@@ -1,7 +1,7 @@
-"""starts_choice, the answer step (starts_choice/src/starts_choice/answer/; GPU): the pools, the forward scores and the
-choice questions of every paper of the experiment's input file, or of one shard of it.
+"""starts_choice, the answer step (starts_choice/src/starts_choice/answer/; GPU): the pool's candidates and their
+forward scores for every paper of the experiment's input files, or of one shard of them.
 
-    python starts_choice/scripts/answer/run.py --exp answer_test_v3.yaml [--shard I/N] [--limit N] [--tag T]
+    python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml [--shard I/N] [--limit N] [--tag T]
 """
 
 from __future__ import annotations
@@ -21,8 +21,8 @@ def main(argv=None, model=None, tokenizer=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exp", required=True, help="experiment file: a path, or a name in starts_choice/config/experiments/")
     ap.add_argument("--shard", metavar="I/N", default=None,
-                    help="shard I of N: papers I-1, I-1+N, ... of the input file, into the run <tag>-s<I>of<N>")
-    ap.add_argument("--limit", type=int, default=None, help="only the first N papers (tag <tag>-smokeN; never on the test part)")
+                    help="shard I of N: papers I-1, I-1+N, ... of the input files, into the run <tag>-s<I>of<N>")
+    ap.add_argument("--limit", type=int, default=None, help="only the first N papers (tag <tag>-smokeN: the smoke test)")
     ap.add_argument("--tag", default=None, help="run tag (default: the experiment file's)")
     a = ap.parse_args(argv)
     use_experiment(EXPERIMENT)

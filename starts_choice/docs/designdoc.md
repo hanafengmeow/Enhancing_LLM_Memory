@@ -44,7 +44,7 @@ the orders kept apart, raw rows only).
 | Step | Who | What | State |
 |---|---|---|---|
 | 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
-| 2. judge | Claude (the API or a Claude Code session), no GPU | every stored candidate read: is it a list of author names, or something else (a sentence asking for more information, a refusal)? | not started; its form (the prompt, what is recorded per candidate, how it is checked) is decided when the candidates exist |
+| 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | coded and tested without the service (below); the paid run waits for the user |
 | 3. choose | the model, GPU | the candidates judged to be author lists grouped into distinct lists (the same people, name order and spelling ignored) and shown as the numbered options of one question, in several orders; the answers stored raw | not coded here: the code of the first design is in git at 4a430b6 (below) |
 
 Why step 2 exists. The smoke test of the first design (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5: 5 papers,
@@ -59,6 +59,19 @@ generates, and the candidates are judged by reading (the user, 2026-11-30).
 What it costs the method's claim: with Claude judging, the options of step 3 are no longer chosen by the frozen model
 alone; the paper has to say that a second model filters non-answers, or the judging has to be redone by the model
 itself later. Noted, not decided.
+
+## Step judge: how its prompt was tested before any paid call (2026-11-30)
+
+A reference set of 192 candidates of shards 1 and 2 of the answer run, read and labelled by hand (method-v4): every
+candidate of those shards the name splitter gave no name for (34), every one without a ";" and a "name" of more than
+6 words (10), with a line break (25), with one name and no ";" (52), 30 drawn from those with a ";" and a long "name"
+(Dutch names, group authors), and 41 drawn plain lists; 115 names, 27 names with other words, 17 no names, 28 broken,
+5 labelled either of two. The step's prompt (`config/prompts/judge_candidates_v1.txt`), in 6 groups of 32, was given
+to Claude Sonnet 5.5 inside a Claude Code session (no API, no cost), once asking one JSON object per candidate and
+once asking the compact form the step uses ("0N 1T 2X ..."): 192 of 192 labels agree with the hand labels both times;
+the two runs differ on one candidate (Chinese text after a name fragment: no names once, broken once; either was
+accepted). All six compact answers pass the step's parser. The compact form is about a quarter of the output tokens.
+Not tested this way: the service's JSON-schema binding, its token counts and cost (a paid call).
 
 ## The setting of step answer (fixed before the run; `config/experiments/answer_starts_all_v3.yaml`)
 
@@ -133,10 +146,20 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 | Run | What |
 |---|---|
+| answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40 .. s40of40 | the starts pool on all 9,108 papers (code 39a23ee = 489fc43 for the code, H200 cards, hq 110-149): 291,456 candidates, 32 a paper, each with its forward score; 291,441 distinct (paper, text) pairs scored, so 15 candidates (in 13 papers) repeat the text of another candidate of their paper: two start tokens such as "D" and "Daniel" completed to the same answer. Checked 2026-11-30: no candidate without a score; the start of candidate 0 has rank 1 for all 9,108 papers |
+| answer/2026-11-30_qwen3-32b_starts-only-v3-smoke5 | the smoke test of the generation-only step (code 489fc43, hq 109): 5 build papers, 160 candidates |
 | answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5 | the smoke test of the FIRST design (code e492beb, hq 108, an H200): 5 build papers, 160 candidates, 197 lists, 40 questions. Its files `lists` and `questions` and its settings are that design's; the answer step no longer writes them |
 
 ## Changes
 
+- 2026-11-30 (the user: "那就用 OpenRouter 来判断"; Sonnet 5.5: "这个吧 你把 prompt 和代码啥的好好的再调整测试好 不要上去浪费我的额度"):
+  step judge coded (`src/starts_choice/judge/`, `scripts/judge/run.py`, `config/experiments/judge_starts_all_v3.yaml`,
+  `config/prompts/judge_candidates_v1.txt`): one call a paper through OpenRouter, four labels, a compact answer
+  ("0N 1T ...") checked to code every candidate once, the names of the candidates with other words read out, retries,
+  a resume by batch, the raw answers and the service's usage kept. Tested on 192 hand-labelled candidates without the
+  service ("Step judge" above). The paid run waits for the user.
+- 2026-11-30: the answer run of all 9,108 papers is complete (hq 110-149, 40 shards, about 15 min each on an H200):
+  291,456 candidates. "Runs" below.
 - 2026-11-30 (the user, after the smoke test: "qwen 就生成 答案用 claude 每一份来看 ... 你现在先把 32 分不同答案的这个代码改出来赶紧
   跑起来"): the answer step generates only: the 32 candidates and their forward scores. The lists and the numbered
   question leave it and become a later step, after the candidates are judged to be author lists or not ("The three

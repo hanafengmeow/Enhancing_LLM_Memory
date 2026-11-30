@@ -4,7 +4,7 @@ scoring.py (gen_select/docs/designdoc.md, Step 4):
 - ``answer`` (a), the mean over the paper's n answers of each answer's metric: what one sampled answer looks like at
   this temperature. It does not depend on k; HR4 averages the answers that name somebody (NaN when none does).
 - ``pooled`` (b) at k: the k answers' names as one deduplicated list. Its people are the distinct people the k answers
-  wrote, grouped by rule A of Step 2 (group/people.py) over these k answers only, in the order taken (a spelling joins
+  wrote, grouped by rule A of Step 2 (shared_core.authorship.people) over these k answers only, in the order taken (a spelling joins
   the first person whose first spelling the prior matcher matches at level 1-4), so an answer outside the k never
   changes who is one person; M = the true authors named by at least one of them (the union of their ``matched``); U = true
   authors - M; H = its people none of whose spellings in the k answers matched a true author; n_names = its people;

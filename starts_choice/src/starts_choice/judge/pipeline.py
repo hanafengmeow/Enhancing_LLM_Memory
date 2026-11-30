@@ -3,8 +3,8 @@ named by the experiment file is read by a hosted model through OpenRouter (clien
 one call a paper, its whole pool in the pool's order, the answer bound to a JSON schema. The judge is sent the
 candidates' texts only: no title, no true authors. Nothing is scored here.
 
-A call's answer is accepted when it parses, holds exactly one entry per candidate, each label is one of LABELS, and
-every names_plus_text entry carries its names; else the call is made again, up to ``max_attempts`` times, and then the
+A call's answer is accepted when it parses, codes every candidate once by its number with a known letter, and gives
+the names of every candidate coded names_plus_text; else the call is made again, up to ``max_attempts`` times, and then the
 run stops (JudgeAnswerError): a paper is never written with a guessed label. The papers are asked in batches of
 ``batch_size`` (``workers`` calls at once) and a stopped run resumes at the first batch not complete
 (shared_core.common.answer_runs.batches). Every call costs money: the run is made only when the user asked for it
@@ -30,17 +30,18 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_se
 
 from ..answer.results import load_inputs, load_shards
 from . import client
-from .results import LABELS, NAMES_PLUS_TEXT, STEP, VERDICT_COLUMNS, VERDICTS_FILE, run_readme
+from .results import BROKEN, NAMES, NAMES_PLUS_TEXT, NO_NAMES, STEP, VERDICT_COLUMNS, VERDICTS_FILE, run_readme
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
 EXPERIMENTS_DIR, PROMPTS_DIR = FOLDER / "config" / "experiments", FOLDER / "config" / "prompts"
 COUNTS = ("shards", "max_tokens", "max_attempts", "batch_size", "workers")
 EFFORTS = ("low", "medium", "high")
 KEYS = ("description", "step", "tag", "model", "answer_tag", "papers", "judge_model", "prompt", "reasoning_effort", *COUNTS)
-SCHEMA = {"type": "object", "additionalProperties": False, "required": ["verdicts"], "properties": {"verdicts": {
-    "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["n", "label", "names"],
-                               "properties": {"n": {"type": "integer"}, "label": {"type": "string", "enum": list(LABELS)},
-                                              "names": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]}}}}}}
+CODES = {"N": NAMES, "T": NAMES_PLUS_TEXT, "X": NO_NAMES, "B": BROKEN}       # the one-letter code of each label in a judge's answer
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["codes", "names"], "properties": {
+    "codes": {"type": "string"},
+    "names": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["n", "names"],
+                                         "properties": {"n": {"type": "integer"}, "names": {"type": "array", "items": {"type": "string"}}}}}}}
 
 
 class JudgeAnswerError(RuntimeError):
@@ -85,28 +86,31 @@ def prompt_text(template: str, texts: list[str]) -> str:
 
 
 def parse_answer(text: str, n: int) -> tuple[list[str], list]:
-    """``(labels, names)`` of a judge's answer for ``n`` candidates, each in the candidates' order. ValueError when the
-    text is no JSON of the schema, does not hold the numbers 0 .. n-1 once each, holds a label outside LABELS, or gives
-    no names (null, an empty list, an empty string) for names_plus_text. Names given with another label are not kept
-    (``names`` is None there; the raw answer holds them)."""
+    """``(labels, names)`` of a judge's answer for ``n`` candidates, each in the candidates' order. The answer is a JSON
+    object ``{"codes": "0N 1T 2X ...", "names": [{"n": 1, "names": [...]}]}``: one item per candidate, its number and
+    the letter of its label (CODES), so every candidate is answered by its number at a quarter of the tokens of one
+    JSON object each; and the names of each candidate coded T. ValueError when the text is no such JSON, the items are
+    not exactly the numbers 0 .. n-1 in order each with a letter of CODES, or a candidate coded T has no names (no
+    entry, an empty list, an empty string). Names given for a candidate of another code are not kept (``names`` is
+    None there; the raw answer holds them)."""
     try:
-        entries = json.loads(text)["verdicts"]
+        answer = json.loads(text)
+        codes, given = answer["codes"], answer["names"]
     except (json.JSONDecodeError, KeyError, TypeError) as e:
-        raise ValueError(f"no JSON object with verdicts: {e!r}") from None
-    if not isinstance(entries, list) or any(not isinstance(e, dict) or set(e) != {"n", "label", "names"} for e in entries):
-        raise ValueError("verdicts is not a list of {n, label, names} entries")
-    if sorted(e["n"] for e in entries if isinstance(e["n"], int) and not isinstance(e["n"], bool)) != list(range(n)) or len(entries) != n:
-        raise ValueError(f"{len(entries)} entries, not the numbers 0 to {n - 1} once each")
-    by_n = {e["n"]: e for e in entries}
-    labels, names = [], []
-    for i in range(n):
-        label, given = by_n[i]["label"], by_n[i]["names"]
-        if label not in LABELS:
-            raise ValueError(f"candidate {i}: label {label!r} is not one of {LABELS}")
-        if label == NAMES_PLUS_TEXT and not (isinstance(given, list) and given and all(isinstance(x, str) and x.strip() for x in given)):
-            raise ValueError(f"candidate {i}: label {label!r} without its names ({given!r})")
-        labels.append(label)
-        names.append(given if label == NAMES_PLUS_TEXT else None)
+        raise ValueError(f"no JSON object with codes and names: {e!r}") from None
+    if not isinstance(codes, str) or not isinstance(given, list):
+        raise ValueError("codes is not a string or names is not a list")
+    items = codes.split()
+    if len(items) != n or any(it[:-1] != str(i) or it[-1:] not in CODES for i, it in enumerate(items)):
+        raise ValueError(f"{len(items)} items, not the numbers 0 to {n - 1} in order, each with one of {'/'.join(CODES)}: {codes[:120]!r}")
+    labels = [CODES[it[-1]] for it in items]
+    by_n = {e.get("n"): e.get("names") for e in given if isinstance(e, dict)}
+    names = []
+    for i, label in enumerate(labels):
+        got = by_n.get(i)
+        if label == NAMES_PLUS_TEXT and not (isinstance(got, list) and got and all(isinstance(x, str) and x.strip() for x in got)):
+            raise ValueError(f"candidate {i}: coded T without its names ({got!r})")
+        names.append(got if label == NAMES_PLUS_TEXT else None)
     return labels, names
 
 

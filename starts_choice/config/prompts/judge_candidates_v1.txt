@@ -8,7 +8,9 @@ Labels:
 - "no_names": the text gives no author names: it says the paper or its authors cannot be found or are not known, asks for more information, or talks about something else.
 - "broken": the text is not usable as names: a degenerate repetition such as "P. S. S. S. S. S.", a fragment that is no name, or gibberish.
 
-For every text return its number "n", its "label", and "names": the list of names for "names_plus_text", otherwise null. Return one entry for each of the {n} texts, in the order given.
+Answer with a JSON object of two fields:
+- "codes": one string with one item for each of the {n} texts, in the order given, the items separated by single spaces. An item is the text's number followed by one letter: N for "names", T for "names_plus_text", X for "no_names", B for "broken". For four texts it could be "0N 1T 2X 3N".
+- "names": a list with one entry for each text coded T, {{"n": the text's number, "names": [the author names it gives]}}; an empty list when no text is coded T.
 
 The texts, one JSON object per line:
 {candidates}

@@ -31,10 +31,13 @@ reported), `README.md`.
 
 One call a paper: the prompt, then the paper's candidates in the pool's order, each as one JSON object a line
 (`{"n": 0, "text": "..."}`), so nothing inside a candidate can pass for the frame. The answer is bound to a JSON
-schema: one entry `{n, label, names}` per candidate. It is accepted when it parses, holds the numbers 0 to n-1 once
-each, every label is one of the four, and every names_plus_text entry carries its names. Else the call is made again,
-up to `max_attempts` times; then the run stops: no paper is written with a guessed label. The accepted answer is kept
-as returned (`raw`).
+schema with two fields: `codes`, one item per candidate in order, its number and one letter (N names, T
+names_plus_text, X no_names, B broken: `"0N 1T 2X 3N"`), and `names`, the names of each candidate coded T. The compact
+form answers every candidate by its number at about a quarter of the output tokens of one JSON object each (the
+output is the dearer side of the bill). It is accepted when it parses, the items are the numbers 0 to n-1 in order
+each with a known letter, and every candidate coded T carries its names. Else the call is made again, up to
+`max_attempts` times; then the run stops: no paper is written with a guessed label. The accepted answer is kept as
+returned (`raw`).
 
 Example: the candidates "Ann Lee; Bo Park", "The authors of the paper are:\n\nAnn Lee; Bo Park", "I could not find
 this paper." and "P. S. S. S. S. S." are labelled names, names_plus_text (names: Ann Lee, Bo Park), no_names, broken.
