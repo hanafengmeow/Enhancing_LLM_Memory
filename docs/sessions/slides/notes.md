@@ -119,9 +119,11 @@ Look (the Nov 5 meeting doc's figures are the reference; memory feedback-slide-f
   (33-512), hot (513+) (memory, 2026-11-16; gen-select's fig_recall_bins.py).
 - A dense chart (many series, e.g. 16 layers × 4 vectors) gets small ticks and legend (8–9 pt) and hair-thin lines
   (about 0.7, markers 2–3) so the plot area dominates (user, 2026-11-30: "扫描图字体太大了 有点挤占图的大小 线条有点太粗了").
-- Results of a method across metrics go in a table (rows: true authors per 100 papers, H, Coverage, HR2, Jaccard, each
+- Results of a method across metrics go in a table (rows: true authors per 100 papers, H, Coverage, HR2, Recall, each
   with its formula; columns: tune, test), not bullet points; no summary banner under a result slide that only
   repeats it (user, 2026-11-30, CAA slide).
+- The method slides' figures share one measure, extra true authors named per 100 MC-Known papers against the
+  method's own baseline (user, 2026-11-30: "第十页用的是 coverage 但是 8 和 9 不是哈"); Coverage stays in the tables.
 - A method slide shows how the method works as a small diagram in the template (steps, chips, arrows), not only its
   result chart; a chart that repeats numbers already on the slide is dropped (user, 2026-11-30, CAA slide).
 - Fonts at least 11 pt at the size shown (figures.md, 2026-10-26); gen-select's 11-16 figures: 11 pt body, 12 pt
@@ -160,16 +162,15 @@ Words and statistics
 - No local file paths, debug text or duplicated titles (figures.md, 2026-10-26).
 
 ## 4. Names of metrics and groups
-- 1 − HR2 = M/(M+U+H) is **Jaccard** (higher is better; the prior work calls it "recall accuracy"); M/(M+U) is
-  **Coverage**, the share of the true authors named; "recall" is used only for the task (open recall vs recognition)
-  and when quoting the prior work (docs/decisions.md; user, 2026-11-30: "同意", after 2026-11-18 and C1). M = true
-  authors named, H = made-up names, U = true authors not named. Coverage is never shown without H (a method that writes
-  more names raises both).
+- 1 − HR2 = M/(M+U+H) is **Recall** (higher is better), the prior work's "recall accuracy"; M/(M+U) is **Coverage**,
+  the share of the true authors named (docs/decisions.md; user, 2026-11-30: "既然我们用了 coverage，就把 jaccard 还原成 recall 吧
+  和前作一致", after naming it Jaccard earlier that day). M = true authors named, H = made-up names, U = true authors not
+  named. Coverage is never shown without H (a method that writes more names raises both).
 - HR2 itself, where shown, is the prior work's (H + U) / (M + H + U) (results notes and experiment_design.md,
   2026-10-26), and the result pages show the prior work's measure, since the advisor knows it (results, 2026-10-26:
   "他的前作主要指标是 hr2").
-- When Jaccard rises, the slide also shows Coverage and H, so a gain from fewer made-up names is not read as authors
-  recovered (decisions.md 2026-11-18: BiPO's L24 test, Jaccard +0.49 points, Coverage +0.05 [-0.46, +0.61]).
+- When Recall rises, the slide also shows Coverage and H, so a gain from fewer made-up names is not read as authors
+  recovered (decisions.md 2026-11-18: BiPO's L24 test, Recall +0.49 points, Coverage +0.05 [-0.46, +0.61]).
 - Groups as renamed on 2026-10-18 (decisions.md): recalled, known, notsure, unknown, each defined on the slide in
   words ("known: cannot name the authors but picks the true list in 3 or 4 of 4 multiple-choice orders").
 - Methods by name, versions by method: CAA (version 3), BiPO, gen-select (sample then choose), starts_choice (forced
@@ -216,7 +217,7 @@ Words and statistics
 
 | # | Topic | Older source | Newer source | Rule now |
 |---|---|---|---|---|
-| C1 | what "recall" means on slides | slides: recall = 1 − HR2 (gen-select, user 2026-11-16: "recall 不是 1-hr2 吗？"; memory feedback-slide-figures; bipo notes 2026-11-16); the coordinator told results on 11-18 that slides were not re-decided | paper: Jaccard = 1 − HR2, recall = M/(M+U) only (user 2026-11-18, decisions.md); results-compare uses it (2026-11-25) | Jaccard on slides too (user, 2026-11-30: "可以"); M/(M+U) renamed Coverage the same day (user: "同意"), since the prior work's "recall accuracy" is 1 − HR2 |
+| C1 | what "recall" means on slides | slides: recall = 1 − HR2 (gen-select, user 2026-11-16: "recall 不是 1-hr2 吗？"; memory feedback-slide-figures; bipo notes 2026-11-16); the coordinator told results on 11-18 that slides were not re-decided | paper: Jaccard = 1 − HR2, recall = M/(M+U) only (user 2026-11-18, decisions.md); results-compare uses it (2026-11-25) | Jaccard on slides too (user, 2026-11-30: "可以"); M/(M+U) renamed Coverage the same day (user: "同意"); then 1 − HR2 back to Recall, as in the prior work (user, 2026-11-30: "就把 jaccard 还原成 recall 吧") |
 | C2 | colours | figures.md and plots.py (2026-10-26): sequential BuGn, Dark2 with green first, diverging RdBu; the 10/26 deck's vector in green | user 2026-11-16: no green; purple, orange, pink | ColorBrewer kept; Oranges / RdPu / Purples, PuOr, Dark2 purple-orange-pink (section 3) |
 | C3 | speaker notes | figures.md (2026-10-26): a speaker note says what is plotted | user (results, 2026-10-26): no speaker notes | none; the context line on the slide says it |
 | C4 | axes, size, dpi | 10/26 style.py: top and right spines removed, font 13, 200 dpi | user 2026-11-16 (memory): boxed axes, thin lines, 7.6 x 4 in, 300 dpi | 11-16 look |
