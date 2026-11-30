@@ -30,9 +30,10 @@ the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-3
   unsubmitted on hana's account on 2026-10-31, no lock date, not a group assignment.
 - Lead with HR2 (the prior work's measure) and write as many of our results as possible, with figures and
   tables (2026-10-31: user). Leave the assignment's submission state to the user; wait for Overleaf (user).
-- Names in all report text (Hana, 2026-11-18, docs/decisions.md 36da20c): 1 - HR2 = M/(M+U+H) is "Jaccard";
-  "recall" means only M/(M+U). Before editing existing Overleaf text that uses "recall" otherwise, list the
-  places to Hana and wait for her yes. Finished runs and column names stay unchanged; slides not covered.
+- Names in all report text (user, 2026-11-30, docs/decisions.md c52f7772; replaces the 2026-11-18 line): M/(M+U)
+  is "Coverage", always next to H (made-up names); 1 - HR2 is "Jaccard" (the prior work's "recall accuracy");
+  "recall" only for the task (open recall vs recognition) or when quoting the prior work. Finished runs and column
+  names unchanged. List every place to Hana and wait for her yes before editing Overleaf.
 - Never present a positive steering result: the CAA test is within noise (2026-10-30: coordinator).
 - observations/ (root folder, commit 5bf225a) is the shared log of objective observations from the data, each
   with its numbers and source file: read it for facts, never write in it; every number taken from it is still
