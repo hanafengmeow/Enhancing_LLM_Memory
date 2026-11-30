@@ -1,7 +1,7 @@
 # starts_choice, the starts pool on ALL 9,108 papers of the dataset (starts_choice/docs/designdoc.md, step answer; the
 # user, 2026-11-30): the method trains nothing and its setting is fixed before the run, so every paper is answered and
 # reported; the 3,829 test papers of split v3 are the rows compared with CAA's and BiPO's test.
-#   python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml --shard I/20     (I = 1..20, one GPU job each)
+#   python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml --shard I/40     (I = 1..40, one GPU job each)
 #   python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml --limit 5        (the smoke test)
 description: >
   Forced answer starts and the model's own choice on all 9,108 papers: per paper the 32 most likely distinct first
@@ -12,7 +12,7 @@ description: >
   Nothing is parsed, picked or scored here (user, 2026-11-30).
 step: answer
 model: qwen3-32b
-tag: starts-all-v3                     # -> data/runs/answer/<date>_qwen3-32b_starts-all-v3-s<I>of20/
+tag: starts-all-v3                     # -> data/runs/answer/<date>_qwen3-32b_starts-all-v3-s<I>of40/
 papers:                                # data/inputs/, read one after another: 3,446 + 1,833 + 3,829 = 9,108 papers (manifest.csv)
   - papers_build_v3.jsonl
   - papers_tune_v3.jsonl

@@ -1,7 +1,7 @@
 """Every job spec of starts_choice/jobs/ goes through its script's own argument parser, exactly as the job would run it
 (a value that starts with "-" must be written --opt=value; experimental/tests/test_job_specs.py, gpu-jobs 2026-11-17).
 The parse is stopped before main() does any work. Also: each spec names a script and an experiment file that exist,
-and the answer specs are the 20 shards of the run of all papers and its smoke test."""
+and the answer specs are the 40 shards of the run of all papers and its smoke test."""
 
 import argparse
 import importlib.util
@@ -26,7 +26,7 @@ def _spec(path: Path) -> dict:
     return {**out, "ARGS": shlex.split(re.search(r"^JOB_ARGS=\((.*)\)", text, re.M).group(1))}
 
 
-SHARDS = 20
+SHARDS = 40
 
 
 def test_there_are_the_shard_specs_and_the_smoke_test():

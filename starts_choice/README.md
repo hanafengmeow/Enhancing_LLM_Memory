@@ -26,7 +26,7 @@ never `src/elm`, `experimental/` or another experiment (structure.md section 6).
 | `scripts/answer/run.py`, `scripts/answer/build_inputs.py`, `scripts/evaluate/run.py` | the commands |
 | `config/experiments/` | `answer_starts_all_v3.yaml` (the method's pool on all 9,108 papers) and `answer_ordinary_test_v3.yaml` (the comparator pool on the 3,829 test papers) |
 | `config/prompts/` | `mc_choose_lists_v2.txt`: gen-select's prompt of 2026-11-25, byte for byte (a test compares the two files) |
-| `jobs/` | the job specs the cluster launcher reads: the 20 shards of the starts run and its smoke test |
+| `jobs/` | the job specs the cluster launcher reads: the 40 shards of the starts run and its smoke test |
 | `tests/` | the tests (a tiny random model, no GPU), mirroring `src/` |
 | `data/inputs/` | the three input files (build, tune, test) and `manifest.csv` (source, sha256) |
 | `data/runs/answer/` | the results, one folder per run (written by code only) |
@@ -42,9 +42,9 @@ never `src/elm`, `experimental/` or another experiment (structure.md section 6).
     python starts_choice/scripts/answer/build_inputs.py --pairs <pairs_test_v3.jsonl> --samples <samples extract .jsonl.gz> \
         --part test --out papers_test_v3.jsonl --n-ordinary 32
 
-    # GPU: the smoke test (5 papers), then one job per shard (jobs/answer_starts_all_v3_s<I>of20.job; an H200 each)
+    # GPU: the smoke test (5 papers), then one job per shard (jobs/answer_starts_all_v3_s<I>of40.job; an H200 each)
     python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml --limit 5
-    python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml --shard I/20
+    python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml --shard I/40
 
     # GPU, the comparator on the test papers
     python starts_choice/scripts/answer/run.py --exp answer_ordinary_test_v3.yaml --shard I/4

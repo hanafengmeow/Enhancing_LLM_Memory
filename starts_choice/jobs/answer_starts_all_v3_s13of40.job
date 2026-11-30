@@ -1,0 +1,13 @@
+# starts_choice, the starts pool on all 9,108 papers, shard 13 of 40 (config/experiments/answer_starts_all_v3.yaml;
+# docs/designdoc.md): papers 13, 53, 93, ... of the three input files read one after another (about 228), 32
+# forced starts each, their forward scores, the lists of the menus 8 and 32, and 8 numbered questions a paper.
+# Time: the smoke test (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5, 5 papers, an H200) took about 100 s of work
+# after the model load, 20 s a paper with its warm-up and part-filled batches; at that rate a shard takes about 76 min
+# plus the load (4.5 min there, 20 min on a slow node), inside a 2-hour card. Not resumable: a cut job starts its shard
+# again. Writes answer/<date>_qwen3-32b_starts-all-v3-s13of40/. Submitted only after the user's yes.
+#   scripts/cluster/submit.sh --job starts_choice/jobs/answer_starts_all_v3_s13of40.job --dry-run
+JOB_SCRIPT=starts_choice/scripts/answer/run.py
+JOB_ARGS=(--exp answer_starts_all_v3.yaml --shard=13/40)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=starts-choice-all-s13of40

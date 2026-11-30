@@ -61,7 +61,7 @@ grouping, numbered question and prompt, four orders kept apart, raw rows only.
 | Builds | per paper the pool's 32 candidates with their forward scores; per menu its distinct lists; per menu with two lists or more, 4 written answers with their read-out |
 | From | `data/inputs/papers_build_v3.jsonl`, `papers_tune_v3.jsonl`, `papers_test_v3.jsonl`, built once by `scripts/answer/build_inputs.py` from CAA-2's pairs runs (`caa2/data/runs/pairs/2026-11-13_qwen3-32b_build-v3d`, `-tune-v3b`, `2026-11-16_qwen3-32b_test-v3c`: the question, the stored greedy answer, the true authors, group, part, author block, citation bin, field); the test file also holds each paper's first 32 stored samples. 9,108 papers, none twice (`manifest.csv`) |
 | Sees | the pool gets a paper without its true authors (`cohort.method_view`); a pool given them refuses |
-| Shards | `--shard i/20`: papers i, i+20, i+40, ... of the three files read one after another (about 456), into a run of its own, tag `starts-all-v3-s<i>of20`; not resumable (a cut job starts its shard again) |
+| Shards | `--shard i/40`: papers i, i+40, i+80, ... of the three files read one after another (about 228), into a run of its own, tag `starts-all-v3-s<i>of40`; not resumable (a cut job starts its shard again). 40, so that a shard fits a 2-hour card at the smoke test's 20 s a paper (about 76 min and the model load) |
 | Writes | `data/runs/answer/<date>_qwen3-32b_<tag>/`: `candidates`, `lists`, `questions` (`.jsonl.gz`), `run.json` (the pool, the shard, the inputs' and the prompt's sha256, the list and people rules), `README.md` |
 | Read by | the evaluate step, through `answer.results.load_shards` |
 
