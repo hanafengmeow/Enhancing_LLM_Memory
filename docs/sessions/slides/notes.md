@@ -190,6 +190,8 @@ Words and statistics
   breaks (user, 2026-11-30).
 - The request goes straight to the owner with SendMessage to its session id (user, 2026-11-30); when unsure who owns
   it, ask the coordinator local_c7474e71-335b-41a5-80cd-c76b878125ac.
+- Reuse a figure from an earlier deck when it meets the current standard; otherwise redraw it from the same run
+  files (user, 2026-11-30: "可以复用的图也直接复用就好 不能复用就重新画").
 - Diagrams that hold no data (a pipeline, a method sketch) and tables of numbers read from run files are made here, in
   the template.
 
