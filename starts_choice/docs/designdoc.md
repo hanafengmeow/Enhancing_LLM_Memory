@@ -167,12 +167,19 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 | Run | What |
 |---|---|
+| judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55 | step 2 on all 9,108 papers (code 3cbbd754, Sonnet 5.5 through OpenRouter's batch API, 11 batches, 33.605 USD, 3 h 17 min from the first submit to the last result): 291,456 candidates judged: names 289,189 (99.22%), names_plus_text 1,058, no_names 579, broken 630; 9,108 answers accepted, 2 refused once and asked again. The first submit sent 6 batches of 1,000 papers and the seventh was refused (HTTP 402): the service holds an estimate of about 21.69 USD a batch of 1,000 against the key's limit until the batch ends, then charges what it cost (about 3.6 USD); the same command went on when the 6 were read. Read by hand (the first batch's 359 candidates not labelled names): no_names 113 of 115 right (2 give names after or before a sentence and should be names_plus_text; both papers' true authors are also in candidates labelled names); broken 53 of 59 clear, 6 arguable (none holds a true author); names_plus_text 185 of 185 hold names, no true author lost by the extraction, 5 extractions keep an item that is no name (a journal, a year). Backed up to Hugging Face with the six smoke runs (data/offsite.csv, 24c535c0) |
+| judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55-smoke5, -prompt-final-smoke20, -prompt-final2-smoke20, -batchtest-smoke20, -batchtest2-smoke20, -batchtest3-smoke20 | step 2's paid tests on the first 5 or 20 papers (sync and batch; "Step judge: how it was tested") |
 | answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40 .. s40of40 | the starts pool on all 9,108 papers (code 39a23ee = 489fc43 for the code, H200 cards, hq 110-149): 291,456 candidates, 32 a paper, each with its forward score; 291,441 distinct (paper, text) pairs scored, so 15 candidates (in 13 papers) repeat the text of another candidate of their paper: two start tokens such as "D" and "Daniel" completed to the same answer. Checked 2026-11-30: no candidate without a score; the start of candidate 0 has rank 1 for all 9,108 papers |
 | answer/2026-11-30_qwen3-32b_starts-only-v3-smoke5 | the smoke test of the generation-only step (code 489fc43, hq 109): 5 build papers, 160 candidates |
 | answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5 | the smoke test of the FIRST design (code e492beb, hq 108, an H200): 5 build papers, 160 candidates, 197 lists, 40 questions. Its files `lists` and `questions` and its settings are that design's; the answer step no longer writes them |
 
 ## Changes
 
+- 2026-11-30: step 2 ran on all 9,108 papers (Runs: judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55; the user:
+  "审查过了就直接跑全部"; code review cleared 47445e61..3cbbd754 with no finding). Found while it ran: OpenRouter counts
+  an estimate of a batch (its max_tokens for every request) against the key's limit until the batch ends, so only 6
+  batches of 1,000 fitted a 100 USD limit at once; and a batch cannot be cancelled (its documentation). The first 6
+  batches took 2 h 16 min to 3 h 2 min, the last 4 about 7 minutes.
 - 2026-11-30 (code review cleared f8752b93..47445e61; its non-blocking N1-N3 done before the paid run): N1, a finished
   batch that does not report its counts (total, completed, failed as whole numbers; the total being the batch's
   papers) stops the run with nothing recorded: counts read as 0 would have taken every paper of the batch for
