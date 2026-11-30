@@ -56,7 +56,7 @@ def test_orders_start_with_the_sample_order_and_depend_on_the_paper_only():
 
 
 def test_people_come_from_the_k_answers_taken_only():
-    """Rule A is not transitive (group/people.py): "Richard B. James" matches "James R. Busch" and "James R. Lang"
+    """Rule A is not transitive (shared_core.authorship.people): "Richard B. James" matches "James R. Busch" and "James R. Lang"
     (read surname first), which do not match each other. With it among the answers taken, the three are one person;
     without it, two. An answer not taken (index 0) never joins them (Codex's review, 2026-11-02)."""
     answers = [("Richard B. James", "stop"), ("James R. Busch", "stop"), ("James R. Lang", "stop")]

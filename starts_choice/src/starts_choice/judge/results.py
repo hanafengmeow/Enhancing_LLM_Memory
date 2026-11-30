@@ -1,6 +1,8 @@
-"""What a judge run writes and how it is read back: the labels, the file, every column, the loader and the README.
+"""What a judge run writes and how it is read back: the labels, the files, every column, the loader and the README.
 
     data/runs/judge/<date>_<model>_<tag>/verdicts.jsonl.gz   one row per paper: the label of each of its candidates
+    data/runs/judge/<date>_<model>_<tag>/calls.jsonl.gz      one row per answer received, accepted or not (what was paid for)
+    data/runs/judge/<date>_<model>_<tag>/batches.jsonl.gz    one row per event of a submitted batch (batch mode only)
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 
 STEP = "judge"
-VERDICTS_FILE = "verdicts.jsonl"
+VERDICTS_FILE, CALLS_FILE, BATCHES_FILE = "verdicts.jsonl", "calls.jsonl", "batches.jsonl"
 NAMES, NAMES_PLUS_TEXT, NO_NAMES, BROKEN = "names", "names_plus_text", "no_names", "broken"
 LABELS = (NAMES, NAMES_PLUS_TEXT, NO_NAMES, BROKEN)
 LABEL_MEANING = {
@@ -23,7 +25,6 @@ LABEL_MEANING = {
 
 VERDICT_COLUMNS = {
     "paper_id": "the paper",
-    "batch_index": "the batch of papers the row was written in (the unit a stopped run resumes at)",
     "pool": "the pool of the candidates (the answer runs')",
     "n_candidates": "the candidates judged: the paper's whole pool, in order",
     "labels": "per candidate (in the pool's order) its label: " + "; ".join(f"{k} = {v}" for k, v in LABEL_MEANING.items()),
@@ -33,7 +34,31 @@ VERDICT_COLUMNS = {
     "response_id": "the service's id of the response",
     "finish_reason": "why the judge's answer ended (stop; length = cut at max_tokens, which the parse then refuses)",
     "usage": "the service's usage of the accepted call: prompt and completion tokens, reasoning tokens and cost in USD where it reports them",
-    "attempts": "calls made for this paper: 1, or more when an answer did not parse or did not cover every candidate once",
+    "attempts": "answers received for this paper up to the accepted one: 1, or more when an answer did not parse or did not cover every candidate once",
+    "source": "how the accepted answer was asked: sync (one call), or the id of the batch it came back in",
+}
+CALL_COLUMNS = {
+    "paper_id": "the paper",
+    "attempt": "which answer of this paper it is, from 1",
+    "source": "sync (one call), or the id of the batch",
+    "accepted": "true when the answer passed the checks and became the paper's verdict row",
+    "why": "why it was not accepted (the parser's message, or that no answer came); null when accepted",
+    "raw": "the judge's answer as returned; null when no answer came",
+    "judge_model": "the model the service reports having answered",
+    "response_id": "the service's id of the response",
+    "finish_reason": "why the answer ended",
+    "usage": "the service's usage of this call (tokens, cost in USD where it reports it): a refused answer was paid for too",
+    "error": "the service's error for this request (a failed request of a batch, a batch that failed or expired); null otherwise",
+}
+BATCH_COLUMNS = {
+    "event": "submitting (written before the request leaves), submitted (the service's id is known), fetched (its results were read)",
+    "key": "the local name of the submission: it joins the events of one batch",
+    "batch_id": "the service's id of the batch; null in a submitting row",
+    "paper_ids": "the papers of the batch (submitting row); null in the other rows",
+    "time": "when the event was written (UTC, ISO)",
+    "status": "the batch's status at the event: as the service returned it at the submit; completed, failed, expired or cancelled when fetched",
+    "request_counts": "the service's counts of the batch's requests (total, completed, failed); null in a submitting row",
+    "usage": "the service's usage of the whole batch, when it reports one (fetched row); else null",
 }
 
 
@@ -80,11 +105,18 @@ def run_readme(card: dict) -> str:
         "The judge sees the candidates' texts only: no title, no true authors. Nothing is scored here.", "",
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; limit: {s.get('limit')}",
         f"- judge: {s.get('judge_model')}, prompt {s.get('prompt')} ({str(s.get('prompt_sha256'))[:8]}), reasoning effort "
-        f"{s.get('reasoning_effort')}, max_tokens {s.get('max_tokens')}",
+        f"{s.get('reasoning_effort')}, max_tokens {s.get('max_tokens')}; asked in mode {s.get('mode')}",
         f"- candidates: the answer runs tagged {s.get('answer_tag')} ({s.get('shards')} shards), pool {s.get('pool')}",
         f"- written: {card.get('written')}",
-        f"- labels: {card.get('label_counts')}; cost (USD, as the service reported): {card.get('cost_usd')}",
+        f"- labels: {card.get('label_counts')}",
+        f"- answers received: {card.get('calls')}; tokens: {card.get('tokens')}; batches: {card.get('batches')}",
+        f"- cost of every answer received, accepted or not (USD, as the service reported): {card.get('cost_usd')} "
+        f"(single calls {card.get('cost_sync_usd')}, batches {card.get('cost_batch_usd')})",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
         "## Columns", "", f"`{VERDICTS_FILE}.gz`, one row per paper:", "", "| Column | Meaning |", "|---|---|",
         *(f"| {k} | {v} |" for k, v in VERDICT_COLUMNS.items()), "",
+        f"`{CALLS_FILE}.gz`, one row per answer received:", "", "| Column | Meaning |", "|---|---|",
+        *(f"| {k} | {v} |" for k, v in CALL_COLUMNS.items()), "",
+        f"`{BATCHES_FILE}.gz`, one row per event of a batch (batch mode):", "", "| Column | Meaning |", "|---|---|",
+        *(f"| {k} | {v} |" for k, v in BATCH_COLUMNS.items()), "",
     ])

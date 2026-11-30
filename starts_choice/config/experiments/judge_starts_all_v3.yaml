@@ -2,7 +2,7 @@
 # user, 2026-11-30: the model only generates, a Claude model reads every candidate, through OpenRouter): each paper's
 # 32 forced-start answers labelled as author names, names with other words, no names, or broken. The judge sees the
 # candidates' texts only. A PAID run: only when the user asked for it.
-#   python starts_choice/scripts/judge/run.py --exp judge_starts_all_v3.yaml --limit 20      (a first look, cents)
+#   python starts_choice/scripts/judge/run.py --exp judge_starts_all_v3.yaml --limit 20 --mode sync      (a first look, cents)
 #   python starts_choice/scripts/judge/run.py --exp judge_starts_all_v3.yaml
 description: >
   Every candidate of the answer runs starts-all-v3 (40 shards, 9,108 papers, 32 forced-start answers each) read by a
@@ -21,6 +21,13 @@ judge_model: anthropic/claude-sonnet-5.5  # OpenRouter's id; the user chose it (
 prompt: judge_candidates_v1.txt        # config/prompts/
 reasoning_effort: low                  # a reading task; the reasoning tokens are billed as output
 max_tokens: 4000                       # 32 short codes (about 100 tokens), the names of the candidates coded T, and the reasoning
-max_attempts: 3                        # calls a paper before the run stops (an answer that does not parse or cover every candidate)
-batch_size: 64                         # papers a batch: the unit a stopped run resumes at
-workers: 8                             # calls at once
+# How it is asked (may change when a stopped run is continued):
+mode: batch                            # batch: submitted as batches at the service's batch price (half), answered within minutes
+                                       # to 24 hours; sync: one call a paper at the full price, at once (--mode sync with --limit)
+max_attempts: 3                        # answers a paper may receive before the run stops (an answer that does not parse or cover every candidate)
+workers: 8                             # sync: calls at once
+batch_size: 1000                       # batch: papers a submitted batch (10 batches for the 9,108 papers)
+call_tries: 5                          # tries of one HTTP request (408, 409, 429, 5xx, 529, network errors)
+timeout_seconds: 180                   # one HTTP request
+retry_pause_seconds: 2                 # before the second try, doubling after each
+poll_seconds: 60                       # batch: between two looks at the open batches

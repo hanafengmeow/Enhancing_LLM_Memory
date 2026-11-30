@@ -1,6 +1,6 @@
 """Step 3b of gen-select (gen_select/docs/designdoc.md), GPU: for every paper of a complete Step 2 run, ALL its own
 distinct candidates, or the top k of a Step 2 rule when ``options`` is a number (question ``lists``: its author lists,
-choose one; question ``names``: its people, choose every author), numbered 1..n in a seeded random base order and asked in a few rotations of it (numbered.py); the greedy
+choose one; question ``names``: its people, choose every author), numbered 1..n in a seeded random base order and asked in a few rotations of it (shared_core.authorship.questions.numbered); the greedy
 answer is recorded as written, with the option ids it was shown. Nothing is parsed, voted, picked or scored here
 (user, 2026-10-31: "record each answer, which order it was, and what that order maps to"; Step 4 reads them), so a
 change of the reading rule never needs a new GPU run.

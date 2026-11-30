@@ -17,6 +17,7 @@ FOLDER = Path(__file__).resolve().parents[1]                 # starts_choice/
 EXPERIMENT = "starts_choice"
 
 sys.path.insert(0, str(FOLDER / "src"))
+sys.path.insert(0, str(FOLDER / "tests" / "judge"))      # the judge tests' shared fakes (fakes.py)
 if getattr(sys.modules.get(EXPERIMENT), "__file__", "") is None:
     del sys.modules[EXPERIMENT]
 

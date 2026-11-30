@@ -60,18 +60,39 @@ What it costs the method's claim: with Claude judging, the options of step 3 are
 alone; the paper has to say that a second model filters non-answers, or the judging has to be redone by the model
 itself later. Noted, not decided.
 
-## Step judge: how its prompt was tested before any paid call (2026-11-30)
+## Step judge: how it was tested before the run of all papers (2026-11-30)
 
-A reference set of 192 candidates of shards 1 and 2 of the answer run, read and labelled by hand (method-v4): every
-candidate of those shards the name splitter gave no name for (34), every one without a ";" and a "name" of more than
-6 words (10), with a line break (25), with one name and no ";" (52), 30 drawn from those with a ";" and a long "name"
-(Dutch names, group authors), and 41 drawn plain lists; 115 names, 27 names with other words, 17 no names, 28 broken,
-5 labelled either of two. The step's prompt (`config/prompts/judge_candidates_v1.txt`), in 6 groups of 32, was given
-to Claude Sonnet 5.5 inside a Claude Code session (no API, no cost), once asking one JSON object per candidate and
-once asking the compact form the step uses ("0N 1T 2X ..."): 192 of 192 labels agree with the hand labels both times;
-the two runs differ on one candidate (Chinese text after a name fragment: no names once, broken once; either was
-accepted). All six compact answers pass the step's parser. The compact form is about a quarter of the output tokens.
-Not tested this way: the service's JSON-schema binding, its token counts and cost (a paid call).
+**Without the service.** A reference set of 192 candidates of shards 1 and 2 of the answer run, read and labelled by
+hand (method-v4): every candidate of those shards the name splitter gave no name for (34), every one without a ";" and
+a "name" of more than 6 words (10), with a line break (25), with one name and no ";" (52), 30 drawn from those with a
+";" and a long "name" (Dutch names, group authors), and 41 drawn plain lists; 115 names, 27 names with other words, 17
+no names, 28 broken, 5 labelled either of two. The step's first prompt, in 6 groups of 32, was given to Claude Sonnet
+5.5 inside a Claude Code session (no API, no cost), once asking one JSON object per candidate and once the compact
+form the step uses ("0N 1T 2X ..."): 192 of 192 both times.
+
+**With the service** (Sonnet 5.5 through OpenRouter, single calls; about 0.56 USD in all). The service answers without
+reasoning tokens, and judged two kinds of candidate otherwise than the session had: a list that runs into a loop of
+repeated names ("David R. Hess; David A. Spain; David A. Spain; ...") and names of many initials ("M. A. K. L. D. D.
+Perera") came back broken. Such lists start with real names and may hold a true author, so the prompt now says they
+are names (and that a text that is nothing but a first name with an initial is none). A batch run of the first 20
+papers then judged one plain list broken whose last name was cut off ("...; Paul D."), which the single calls of the
+same prompt had judged names: the prompt now says so too. The final prompt (`config/prompts/judge_candidates_v1.txt`):
+192 of 192 on the reference set through the service. On the first 20 papers of the inputs (640 candidates), the
+prompt before the last sentence: 629 names, 5 names with other words, 5 no names, 1 broken (a list of Turkish first
+names only), each of the 11 read by hand; every call answered at the first attempt; 0 reasoning tokens. Two runs of
+one prompt differ in about 1 label of 640: the judge is not deterministic.
+
+**Cost, measured.** The 20 papers: 72,123 prompt tokens and 2,435 completion tokens, 0.1686 USD. By the prompts'
+length over all 9,108 papers: about 28.0 M input and 1.1 M output tokens, 67 USD at the full price (2 and 10 USD per
+million), 34 USD at the batch price. The input is four fifths of it: many candidates are lists written to the
+96-token limit. The compact answer keeps the output near 120 tokens a paper.
+
+**The batch API.** A probe of 2 requests (`POST /api/v1/batches`, endpoint `/v1/chat/completions`): accepted, the JSON
+schema honoured, done in 7 minutes; 6,630 prompt and 730 completion tokens for 0.01028 USD, half the full price; each
+result carries its tokens, the batch its cost. The step's own batch mode on the 20 papers
+(judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55-batchtest-smoke20): one batch, 7 minutes, 0.0843 USD against
+0.1686 USD for the same 20 papers by single calls. The user chose the batch mode ("先加批量接口") and the run of all
+papers once the review clears it ("审查过了就直接跑全部").
 
 ## The setting of step answer (fixed before the run; `config/experiments/answer_starts_all_v3.yaml`)
 
@@ -152,6 +173,14 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-11-30 (the user: "先加批量接口"; code review of 489fc43..dd11924, its three P2s and its P3s): the judge step asks
+  in batches at half the price (`mode: batch`; `sync` stays for a first look), and nothing is paid for twice: every
+  answer received is kept with its usage and counted in the cost, also a refused one (P2-1); each accepted paper is
+  written at once, so a stop keeps it, and a batch is written before it is submitted, so a resume polls it instead of
+  submitting again (P2-2); `--accept-code-change`, and the settings that say how the papers are asked may change on a
+  resume (P2-3). The timeouts and tries are settings; a second names entry for a candidate and one for no candidate
+  are refused; pipeline.py is split by job (answers.py, book.py). The prompt's wording after the first real calls:
+  "Step judge" above.
 - 2026-11-30 (the user: "那就用 OpenRouter 来判断"; Sonnet 5.5: "这个吧 你把 prompt 和代码啥的好好的再调整测试好 不要上去浪费我的额度"):
   step judge coded (`src/starts_choice/judge/`, `scripts/judge/run.py`, `config/experiments/judge_starts_all_v3.yaml`,
   `config/prompts/judge_candidates_v1.txt`): one call a paper through OpenRouter, four labels, a compact answer

@@ -1,9 +1,14 @@
-"""The one call the judge step makes to an outside service: a chat completion of a hosted model through OpenRouter
-(https://openrouter.ai/api/v1), with a JSON schema for the answer. Every call costs money (experiments.md: only when
-the user asked for that run).
+"""The calls the judge step makes to an outside service, OpenRouter (https://openrouter.ai/api/v1): one chat
+completion at a time (``chat``), or many as an asynchronous batch at the batch price (``submit_batch``, ``get_batch``,
+``batch_results``). Every completion costs money (experiments.md: only when the user asked for that run).
 
 The API key is read from the environment (``OPENROUTER_API_KEY``), else from a ``.env`` file: the file named by
-``$ELM_ENV_FILE``, else ``.env`` at the repository's root. The key is never printed, logged or written to a run.
+``$ELM_ENV_FILE``, else ``.env`` at the repository's root. The key is never printed, logged or written to a run: an
+error's text is built from the HTTP status and the service's body only, never from the request or its headers.
+
+What is tried again (``Net``: the tries and the pause, from the experiment file): a status of RETRY_STATUS; a network
+error, except when a batch is submitted (the service may have taken it: a second submit would pay twice); an answer
+with status 200 that is no JSON or holds no choice. A 4xx such as 400, 401 or 402 is never tried again.
 """
 
 from __future__ import annotations
@@ -12,17 +17,30 @@ import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
-API_URL = "https://openrouter.ai/api/v1/chat/completions"
+API = "https://openrouter.ai/api/v1"
+CHAT_ENDPOINT = "/v1/chat/completions"                       # the endpoint a batch's requests are for
 KEY_ENV, ENV_FILE_ENV = "OPENROUTER_API_KEY", "ELM_ENV_FILE"
 RETRY_STATUS = (408, 409, 429, 500, 502, 503, 504, 529)
+BATCH_DONE = ("completed", "failed", "expired", "cancelled")  # the statuses after which a batch changes no more
 ROOT = Path(__file__).resolve().parents[4]                  # the repository's root
 
 
 class JudgeCallError(RuntimeError):
     """A call that did not give an answer: an HTTP error that is not retried, or one that stayed after every try."""
+
+
+@dataclass(frozen=True)
+class Net:
+    """How a call is made: the seconds one request may take, how often it is tried, the pause before the second try
+    (doubling after each). From the experiment file; recorded in run.json."""
+    timeout: float
+    tries: int
+    pause: float
 
 
 def get_key() -> str:
@@ -37,38 +55,95 @@ def get_key() -> str:
     return key
 
 
-def request_body(model: str, prompt: str, schema: dict, max_tokens: int, reasoning_effort: str) -> dict:
-    """The request: one user message, the answer bound to ``schema`` (strict), the reasoning effort, and the usage with
-    its cost asked back."""
-    return {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens,
-            "reasoning": {"effort": reasoning_effort},
-            "response_format": {"type": "json_schema", "json_schema": {"name": "verdicts", "strict": True, "schema": schema}},
-            "usage": {"include": True}}
-
-
-def chat(body: dict, timeout: float = 180.0, tries: int = 5, pause: float = 2.0) -> dict:
-    """One completion: ``{"text", "finish_reason", "model", "id", "usage"}`` (the model and the usage as the service
-    reports them). A status of RETRY_STATUS or a network error is tried again up to ``tries`` times, the pause doubling;
-    any other error, and one that stays, raises JudgeCallError with the status and the service's message."""
-    data = json.dumps(body).encode("utf-8")
+def _send(method: str, url: str, body: dict | None, net: Net, retry_network: bool, usable=lambda out: None) -> dict:
+    """One request, JSON in and out. ``usable(out)`` names what is wrong with a 200 answer (None: nothing), which is
+    then tried again like a RETRY_STATUS. Raises JudgeCallError (module docstring)."""
+    data = None if body is None else json.dumps(body).encode("utf-8")
     headers = {"Authorization": f"Bearer {get_key()}", "Content-Type": "application/json"}
     last = "no try"
-    for attempt in range(tries):
+    for attempt in range(net.tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(API_URL, data=data, headers=headers), timeout=timeout) as r:
-                out = json.loads(r.read().decode("utf-8"))
-            if "choices" not in out:                         # the service answers 200 with an error object at times
-                last = f"no choices: {json.dumps(out)[:300]}"
-            else:
-                choice = out["choices"][0]
-                return {"text": choice["message"].get("content") or "", "finish_reason": choice.get("finish_reason"),
-                        "model": out.get("model"), "id": out.get("id"), "usage": out.get("usage") or {}}
+            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=net.timeout) as r:
+                text = r.read().decode("utf-8", "replace")
+            try:
+                out = json.loads(text)
+            except json.JSONDecodeError:
+                out, last = None, f"an answer that is no JSON: {text[:200]!r}"
+            if out is not None:
+                wrong = usable(out)
+                if wrong is None:
+                    return out
+                last = wrong
         except urllib.error.HTTPError as e:
             last = f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}"
             if e.code not in RETRY_STATUS:
                 raise JudgeCallError(last) from None
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-            last = f"network: {e!r}"[:300]
-        if attempt + 1 < tries:
-            time.sleep(pause * 2 ** attempt)
-    raise JudgeCallError(f"{tries} tries: {last}")
+            last = f"network: {type(e).__name__}: {getattr(e, 'reason', e)}"[:300]
+            if not retry_network:
+                raise JudgeCallError(f"{last} (not tried again: the service may have taken the request)") from None
+        if attempt + 1 < net.tries:
+            time.sleep(net.pause * 2 ** attempt)
+    raise JudgeCallError(f"{net.tries} tries: {last}")
+
+
+def request_body(prompt: str, schema: dict, max_tokens: int, reasoning_effort: str, model: str | None = None) -> dict:
+    """The request of one completion: one user message, the answer bound to ``schema`` (strict), the reasoning effort,
+    and the usage with its cost asked back. ``model``: named for a single call; a batch names it once for all."""
+    body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens,
+            "reasoning": {"effort": reasoning_effort},
+            "response_format": {"type": "json_schema", "json_schema": {"name": "verdicts", "strict": True, "schema": schema}},
+            "usage": {"include": True}}
+    return body if model is None else {"model": model, **body}
+
+
+def completion(out: dict) -> dict:
+    """What the step keeps of a chat completion: ``{"text", "finish_reason", "model", "id", "usage"}`` (the model and
+    the usage as the service reports them)."""
+    choice = out["choices"][0]
+    return {"text": (choice.get("message") or {}).get("content") or "", "finish_reason": choice.get("finish_reason"),
+            "model": out.get("model"), "id": out.get("id"), "usage": out.get("usage") or {}}
+
+
+def _no_choice(out: dict) -> str | None:
+    return None if isinstance(out, dict) and out.get("choices") else f"no choice in the answer: {json.dumps(out)[:300]}"
+
+
+def chat(body: dict, net: Net) -> dict:
+    """One completion now (``completion``)."""
+    return completion(_send("POST", f"{API}/chat/completions", body, net, retry_network=True, usable=_no_choice))
+
+
+def submit_batch(model: str, requests: list[dict], net: Net) -> dict:
+    """Submit ``requests`` ([{"custom_id", "body"}], the bodies without a model) as one batch of chat completions of
+    ``model``; returns the service's batch object (``id``, ``status``, ...). The fields before ``requests`` in the
+    body, as the service asks. A network error is not tried again."""
+    body = {"endpoint": CHAT_ENDPOINT, "model": model, "completion_window": "24h", "requests": requests}
+    out = _send("POST", f"{API}/batches", body, net, retry_network=False,
+                usable=lambda o: None if isinstance(o, dict) and o.get("id") else f"no batch id in the answer: {json.dumps(o)[:300]}")
+    return out
+
+
+def get_batch(batch_id: str, net: Net) -> dict | None:
+    """The batch object (``status``, ``request_counts``, ``usage``), or None while the service does not know the id yet
+    (a 404 right after the submit)."""
+    try:
+        return _send("GET", f"{API}/batches/{urllib.parse.quote(batch_id)}", None, net, retry_network=True)
+    except JudgeCallError as e:
+        if str(e).startswith("HTTP 404"):
+            return None
+        raise
+
+
+def batch_results(batch_id: str, net: Net) -> list[dict]:
+    """Every result entry of a finished batch ({"custom_id", "response": {"status_code", "body"}, "error"}), all pages,
+    in the service's order (not the requests')."""
+    out, cursor = [], None
+    while True:
+        query = urllib.parse.urlencode({"limit": 500, **({"cursor": cursor} if cursor else {})})
+        page = _send("GET", f"{API}/batches/{urllib.parse.quote(batch_id)}/results?{query}", None, net, retry_network=True,
+                     usable=lambda o: None if isinstance(o, dict) and isinstance(o.get("data"), list) else f"no data in the results page: {json.dumps(o)[:300]}")
+        out += page["data"]
+        cursor = page.get("next_cursor")
+        if not page.get("has_more") or not cursor:
+            return out
