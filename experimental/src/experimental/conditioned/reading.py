@@ -7,8 +7,9 @@ from __future__ import annotations
 
 
 def identity_changes(table: dict, pids: list, a: str, b: str) -> tuple[dict, list[dict]]:
-    """table[pid][setting]["true"] is the set of true authors that setting's answer names. Returns the totals and
-    one row per recovered or lost author."""
+    """table[pid][setting]["true"] is the set of true authors that setting's answer names, each a sortable value: the
+    read script gives (true author, copy) pairs, so a true author written twice in the true list counts once per copy.
+    Returns the totals and one row per recovered or lost author, its ``author`` that value as given."""
     rows = []
     for pid in pids:
         ta, tb = table[pid][a]["true"], table[pid][b]["true"]

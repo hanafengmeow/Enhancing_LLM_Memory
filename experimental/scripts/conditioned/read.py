@@ -65,6 +65,14 @@ def names_of(true) -> list[str]:
     return [t for t, _ in sorted(true)]
 
 
+def paper_row(r: dict, p: dict, s: dict) -> dict:
+    """One row of papers.csv: a generated row ``r`` of paper ``p`` with its score ``s``; ``matched`` holds the true
+    authors named as their strings, a duplicated one once per copy."""
+    return {"paper_id": r["paper_id"], "setting": r["setting"], "citation_bin": p["citation_bin"],
+            "block_id": p["block_id"], **{k: v for k, v in s.items() if k != "true"},
+            "matched": "; ".join(names_of(s["true"])), "n_tokens": r["n_tokens"], "push_norm": r["push_norm"]}
+
+
 def with_rates(s: dict) -> dict:
     """Per-paper recall M/(M+U) and Jaccard M/(M+U+H); a paper with no true author is refused, not scored 0."""
     g = s["m"] + s["u"]
@@ -130,9 +138,7 @@ def main(argv=None) -> Path:
         p = papers[r["paper_id"]]
         s = with_rates(score(authors(p), r["text"], r["finish_reason"]))
         table[r["paper_id"]][r["setting"]] = s
-        rows.append({"paper_id": r["paper_id"], "setting": r["setting"], "citation_bin": p["citation_bin"],
-                     "block_id": p["block_id"], **{k: v for k, v in s.items() if k != "true"},
-                     "matched": "; ".join(names_of(s["true"])), "n_tokens": r["n_tokens"], "push_norm": r["push_norm"]})
+        rows.append(paper_row(r, p, s))
     ids = sorted(table)
     shared = {pid for pid in ids if author_keys(authors(papers[pid])) & build}
     strata = {"all": ids, "cold": [i for i in ids if papers[i]["citation_bin"] in COLD], "panel176": [i for i in ids if i in panel]}

@@ -148,6 +148,12 @@ Every column: the "Metrics" table of each step's README.md.
 
 ## Changes
 
+- 2026-11-30 (code review of d51ca30 and 7957af0, its four P3s; the user: "小问题都改"): the refusal the line below
+  added to `matched` is removed with its test: it could not fire (the matcher puts every true author among the named
+  or the left out, and `copies` keeps every match; the test had to feed an impossible match). The evaluate README said
+  a pool names as many copies as its best answer; the code keeps, per duplicated name, the most copies of any answer
+  (true "X; X; Y; Y", answers "X; X" and "Y; Y": 4; 9 test papers hold two different duplicated strings): the text
+  now says so, with a test. No number changed, no run read again.
 - 2026-11-30 (Gemini audit SC-1, docs/discussions/gemini/audit_and_findings_2026-11-30.md; the user: "可以，发给它们去改吧"):
   the evaluate step counts each copy of a duplicated true author as one true author (the panel's `copies`, in the core
   since the same fix went into `experimental/`: the user, "好，一起改了"), as the shared panel does; it kept the matched true authors as a set of strings, so an answer naming both copies got M 1 and M + U

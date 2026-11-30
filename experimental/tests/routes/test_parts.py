@@ -154,6 +154,9 @@ def test_a_duplicated_true_author_counts_once_per_copy():
     one, both = {"text": "Wei Wang", "finish_reason": "stop"}, {"text": "Wei Wang; Wei Wang", "finish_reason": "stop"}
     assert [len(pool_true(twins, c)[0]) for c in ([one, one], [one, both], [both, one])] == [1, 2, 2]
     assert len(matched(twins, "Wei Wang; Wei Wang")["true"] - matched(twins, "Wei Wang")["true"]) == 1      # one copy recovered
+    both_strict = matched(twins, "Wei Wang; Wei Wang")                  # both copies at level 1: strict M is 2, not 1
+    assert both_strict["strict"] == both_strict["true"] == {("Wei Wang", 0), ("Wei Wang", 1)}
+    assert [len(pool_true(twins, c)[1]) for c in ([one, one], [one, both])] == [1, 2]
 
 
 def test_a_true_author_written_ninth_is_not_visible():

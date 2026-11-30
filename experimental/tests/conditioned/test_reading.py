@@ -50,3 +50,28 @@ def test_a_duplicated_true_author_counts_once_per_copy_in_the_identity_read():
     totals, rows = identity_changes({"p": {"a": both, "b": one}}, ["p"], "a", "b")
     assert (totals["recovered_ids"], totals["lost_ids"]) == (1, 0)
     assert [read.names_of([r["author"]])[0] for r in rows] == ["Wei Wang"]
+
+
+def test_the_tables_write_a_duplicated_true_author_as_its_string_once_per_copy():
+    """The two places of the read script that write true authors: the ``matched`` column of papers.csv and the
+    ``author`` of identities.csv hold the author's string, never the (true author, copy) pair."""
+    import importlib.util
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[2] / "scripts" / "conditioned" / "read.py"
+    spec = importlib.util.spec_from_file_location("conditioned_read_tables", f)
+    read = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(read)
+    twins = ["Wei Wang", "Wei Wang", "Bo Li"]
+    both = read.with_rates(read.score(twins, "Wei Wang; Wei Wang", "stop"))
+    one = read.with_rates(read.score(twins, "Wei Wang", "stop"))
+    paper = {"citation_bin": "0-2", "block_id": 7}
+    row = read.paper_row({"paper_id": "p", "setting": "map", "n_tokens": 5, "push_norm": 1.5}, paper, both)
+    assert row == {"paper_id": "p", "setting": "map", "citation_bin": "0-2", "block_id": 7, "m": 2, "m_strict": 2, "h": 0,
+                   "u": 1, "names": 2, "recall": 2 / 3, "jaccard": 2 / 3, "matched": "Wei Wang; Wei Wang", "n_tokens": 5,
+                   "push_norm": 1.5}
+    summary, identities = read.summarize({"p": {"map": both, "constant": one}}, {"p": paper}, {"all": ["p"], "cold": ["p"]},
+                                         50, 0, 0.95)
+    assert identities == [{"comparison": "map - constant", "citation_bin": "0-2", "paper_id": "p", "author": "Wei Wang",
+                           "change": "recovered"}]                                  # stratum all only, the string
+    first = next(r for r in summary if r["comparison"] == "map - constant" and r["stratum"] == "all")
+    assert (first["recovered_ids"], first["lost_ids"], first["d_m"]) == (1, 0, 1.0)

@@ -34,8 +34,10 @@ one true author).
 
 A true list that holds the same string twice (40 of split v3's 3,829 test papers, 8 of its 1,833 tune papers): each
 copy is one true author, as in the shared panel. True list "Wei Wang; Wei Wang; Bo Li" and the answer "Wei Wang; Wei
-Wang": M 2, U 1, recall 2/3; a pool names as many copies as its best answer does. M + U is always the number of true
-authors; an answer whose matches do not add up to it is refused (`endpoints.matched`).
+Wang": M 2, U 1, recall 2/3. M + U is always the number of true authors. A pool counts, for each duplicated name, the
+most copies that any one of its answers names, and adds these over the names: true list "X; X; Y; Y" (9 of the test
+papers hold two different duplicated strings), answers "X; X" and "Y; Y": the pool names 4, although no answer names
+more than 2.
 
 ## Strata
 

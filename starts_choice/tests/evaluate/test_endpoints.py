@@ -66,12 +66,13 @@ def test_a_pool_and_a_paper_s_rows_with_a_duplicated_true_author():
     assert (back["ref_m"], back["m"], back["recovered_ids"], back["lost_ids"], back["lost_names"]) == (2, 1, 0, 1, "Wei Wang")
 
 
-def test_matches_that_do_not_add_up_to_the_true_list_are_refused(monkeypatch):
-    from starts_choice.evaluate import endpoints
-    monkeypatch.setattr(endpoints, "answer_matches", lambda a, t, f=None: {
-        "pairs": [("Ann Lee", "Ann Lee")], "levels": [1.0], "hallucinated": [], "unretrieved": ["Bo Park"], "names": ["Ann Lee"]})
-    with pytest.raises(ValueError, match="4 true authors"):
-        matched(GOLD, "Ann Lee")
+def test_a_pool_keeps_per_duplicated_author_the_most_copies_of_any_answer():
+    """Two different duplicated strings (9 of split v3's 3,829 test papers): no single answer names all four copies,
+    the pool does (the README's example)."""
+    pairs = ["Wei Wang", "Wei Wang", "Bo Li", "Bo Li"]
+    xx, yy, x = ({"text": t, "finish_reason": "stop"} for t in ("Wei Wang; Wei Wang", "Bo Li; Bo Li", "Wei Wang"))
+    assert [len(pool_true(Matches(), pairs, c)[0]) for c in ([xx], [xx, yy], [x, yy], [x, x])] == [2, 4, 3, 1]
+    assert pool_true(Matches(), pairs, [xx, yy])[1] == {("Wei Wang", 0), ("Wei Wang", 1), ("Bo Li", 0), ("Bo Li", 1)}
 
 
 def test_a_paper_with_no_true_author_is_refused():

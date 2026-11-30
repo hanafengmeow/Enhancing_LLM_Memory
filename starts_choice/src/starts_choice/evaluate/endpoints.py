@@ -52,14 +52,11 @@ def matched(authors: list[str], text: str, finish_reason=None) -> dict:
     """The true authors a text names (all levels, and L1-L3 only; each a (true author, copy) pair of the panel's
     ``copies``, so that a true list holding the same string twice counts each copy), its
     made-up names, the true authors it leaves out and its names. The true authors named and left out add up to the true
-    list; anything else is refused (a set of author strings counted a duplicated true author once: Gemini audit SC-1,
-    2026-11-30)."""
+    list: the matcher puts every true author in one of the two and ``copies`` keeps every match (a set of author
+    strings counted a duplicated true author once: Gemini audit SC-1, 2026-11-30)."""
     m = answer_matches(authors, text, finish_reason)
     true = set(copies(t for _, t in m["pairs"]))
     strict = set(copies(t for (_, t), lvl in zip(m["pairs"], m["levels"]) if lvl <= STRICT_THRESHOLD))
-    if len(true) + len(m["unretrieved"]) != len(authors):
-        raise ValueError(f"{len(authors)} true authors, but {len(true)} named and {len(m['unretrieved'])} left out: "
-                         f"{authors!r}")
     return {"true": true, "strict": strict, "h": len(m["hallucinated"]), "u": len(m["unretrieved"]),
             "names": len(m["names"])}
 
@@ -78,7 +75,9 @@ def panel_of(m: dict) -> dict:
 
 
 def pool_true(score, authors: list[str], candidates: list[dict]) -> tuple[set, set]:
-    """The true authors named anywhere in a pool: all levels, and L1-L3 only."""
+    """The true authors named anywhere in a pool: all levels, and L1-L3 only. The union of the answers' (true author,
+    copy) pairs, so a duplicated true author counts as many copies as the answer naming most of them: true list
+    "X; X; Y; Y", answers "X; X" and "Y; Y": 4."""
     true, strict = set(), set()
     for c in candidates:
         m = score(authors, c["text"], c["finish_reason"])
