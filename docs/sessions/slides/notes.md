@@ -67,6 +67,13 @@ The user's rules:
   or jargon ("elicitation families", "verify the shelf", "inference time", "greedy decoding"). Wrong (Update 3 slide 3,
   2026-11-30): the outline's English pasted as is. Right: "Step 1 · Check: Does the model hold the authors at all?"
   (user, 2026-11-30: "记住我给你的框架只是告诉你这页我想说什么 措辞你要保持以前的 并且简单易懂 不要有太多不必要的注释和废话").
+- Tone and repetition (user, 2026-11-30, Update 3 slide 4): present our own checks neutrally, as validation, never as
+  criticism of the prior work (no "prior work's ... overstated"); no teammate's name in a method's name; no spoken
+  transition line on a slide ("Handoff to Zhiqi"); a fact is stated once in a deck: the model (Qwen3-32B) is named on
+  the background slide only, and later slides say "the model" ("这个论调不对", "不需要反复强调 qwen32b 所有的页都不要重复").
+- A comparison of a few numbers across conditions is a grouped bar chart with the values on the bars, not a table plus
+  cards repeating it (user, 2026-11-30: slide 4, "上下内容完全重复，字太多"); bars drawn as shapes in the template are fine
+  for numbers read from a file, with the file named in the builder.
 - Metrics are defined briefly, in a small part of the slide, without a worked example; no setup box (model, decoding)
   unless asked; a background slide states the prior work's conclusion, not only its numbers (user, 2026-11-30, Update 3
   slide 2: "这个指标不需要举例 只用少半面清晰的写出来", "model setup 不要", "这页没写前作的结论").
