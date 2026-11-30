@@ -30,8 +30,8 @@ from ..common.fetch import complete_run_here
 from ..sample.results import SAMPLES_FILE, STEP as SAMPLE_STEP, iter_paper_samples
 from .estimators import BEST_RULE, ORDER_RULE, POOL_RULE, paper_orders, paper_values
 from .figures import draw_figures
-from .results import (CONTRASTS_FILE, FOUND_FILE, GREEDY, PAPER_COLUMNS, PAPER_VALUES_FILE, STEP, SUMMARY_FILE, load_found,
-                      load_summary, run_readme)
+from .results import (CONTRASTS_FILE, FOUND_FILE, GREEDY, PAPER_COLUMNS, PAPER_VALUES_FILE, STEP, SUMMARY_FILE, load_contrasts,
+                      load_found, load_summary, run_readme)
 from .scoring import score_paper
 from .summary import summarise
 
@@ -171,7 +171,7 @@ def run_evaluate(exp_name: str | Path, tag: str | None = None, workers: int = 1,
     summary.to_csv(run_dir / SUMMARY_FILE, index=False)
     contrasts.to_csv(run_dir / CONTRASTS_FILE, index=False)
     found.to_csv(run_dir / FOUND_FILE, index=False)
-    draw_figures(run_dir, load_summary(run_dir), load_found(run_dir), settings)
+    draw_figures(run_dir, load_summary(run_dir), load_contrasts(run_dir), load_found(run_dir), settings)
     card = write_run_card(run_dir, written={STEP: len(values), "summary": len(summary), "contrasts": len(contrasts),
                                             "found": len(found)})
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
@@ -181,7 +181,8 @@ def run_evaluate(exp_name: str | Path, tag: str | None = None, workers: int = 1,
 
 
 def redraw_figures(ref: str | Path) -> list[Path]:
-    """The figures of a complete evaluate run drawn again from its summary.csv and found.csv and its settings."""
+    """The figures of a complete evaluate run drawn again from its summary.csv, contrasts.csv and found.csv and its
+    settings."""
     run_dir = complete_run_dir(ref, STEP, SUMMARY_FILE)
     settings = (read_run_card(run_dir) or {}).get("settings") or {}
-    return draw_figures(run_dir, load_summary(run_dir), load_found(run_dir), settings)
+    return draw_figures(run_dir, load_summary(run_dir), load_contrasts(run_dir), load_found(run_dir), settings)

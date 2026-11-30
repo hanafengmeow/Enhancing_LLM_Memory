@@ -215,8 +215,9 @@ value is the mean over draws of k answers, not the first k only. Means over pape
 all papers, cold (0-32 citations) / mid (33-512) / hot (513+) and each of the 13 bins (user: "正常的划分冷门 中等 热门"),
 95% percentile bootstrap intervals over papers (pointwise), and each temperature minus greedy paper by paper with a paired
 interval (contrasts.csv; Codex's review of 2026-11-02, with the people of (b) from the k answers only and the interval
-drawn apart from the mean). Figures: (1) rows names written, M, HR2, one column per temperature,
-x = bins on a cold / mid / hot background, lines greedy, (a), (b) per k; (2) the same for (c); (3) M and U, H, HR2 of
+drawn apart from the mean). Figures: (1) rows names written, M, HR2, each minus greedy on the same papers with the
+paired interval of contrasts.csv (Gemini audit GS-1, 2026-11-30), one column per temperature, x = bins on a cold / mid /
+hot background, greedy the dashed line at 0, lines (a), (b) per k; (2) the same for (c); (3) M and U, H, HR2 of
 (b) against k per group; (4) per bin, among the papers greedy named no true author for, the share k answers name one.
 Experiment file: config/experiments/evaluate_temperature_sweep.yaml (greedy, S0.7, M1 for T = 1.0 until S1.0 is
 complete, S1.3, S1.6).
@@ -244,6 +245,10 @@ complete, S1.3, S1.6).
 
 ## Changes
 
+- 2026-11-30: the evaluate step's figures 1 and 2 (pooled.png, best.png) draw each setting minus greedy with the paired
+  interval of contrasts.csv, greedy as the line at 0 (Gemini audit GS-1: they drew each setting's own interval, and two
+  overlapping intervals do not say whether a setting differs from greedy; the advisor asked the same of the Update 2
+  slides). Code only: no run's tables change, and the finished runs' figures are not redrawn (the user's call).
 - 2026-11-25: Step 3b's experiment file names its prompt (`prompt`, required, one of the question's PROMPTS; every
   choose file got the prompt its runs used, so no run's settings change) and a prompt may hold `{n}`, the number of
   options shown. New prompt mc_choose_lists_v2.txt (user, 2026-11-25): the same two examples with the true list at 3

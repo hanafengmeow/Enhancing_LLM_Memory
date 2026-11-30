@@ -16,7 +16,8 @@ is scored as the prior work ("Dreaming Up Authors") scores it (`scoring.py`: the
 by the paper id): the mean over many draws of k answers, not the value of whichever k came first. Then `summary.py`
 averages the paper values over papers (each paper weighs the same, as the prior work's per-bin means) for all papers,
 cold / mid / hot and each of the 13 bins, with a percentile bootstrap interval over papers (a paper's answers share
-its title, so the paper is the unit resampled). `figures.py` draws four figures from the tables.
+its title, so the paper is the unit resampled). `figures.py` draws four figures from the tables; the two
+that compare a setting with greedy (pooled, best) draw the paired difference of contrasts.csv, greedy at 0.
 
 Worked example (true authors A, B; answers "A; X", "B; X", "Y"): (a) M = 2/3; (b) at k = 2 in sample order: people
 A, X, B: M 2, H 1, U 0, HR2 1/3; at k = 3: M 2, H 2 (X and Y); (c) at k = 2: "A; X", M 1, H 1, HR2 2/3.

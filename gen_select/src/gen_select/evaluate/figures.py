@@ -1,4 +1,4 @@
-"""The figures of an evaluate run, drawn from its own summary.csv and found.csv (redrawn by
+"""The figures of an evaluate run, drawn from its own summary.csv, contrasts.csv and found.csv (redrawn by
 gen_select/scripts/evaluate/figures.py), in the style of the project's report figures (.claude/rules/figures.md; the
 results session's make_figures.py of 2026-10-31): ColorBrewer colours, the greedy baseline in dark grey and dashed, an
 ordered series (k) in a sequential scheme light to dark, categories (cold, mid, hot) in Dark2 with a marker each,
@@ -7,11 +7,15 @@ ordered series (k) in a sequential scheme light to dark, categories (cold, mid, 
 The colour codes are copied from src/elm/common/plots.py (PALETTES, BASELINE_GREY), which an experiment may not import
 (structure.md 6) and core/ does not hold yet.
 
-Each error bar is a pointwise 95% percentile bootstrap interval over papers (summary.csv); greedy and the sampled
-settings are on the same papers, and their paired differences are in contrasts.csv.
+Greedy and the sampled settings are scored on the same papers, so figures 1 and 2, which compare each setting with
+greedy, draw each setting minus greedy paper by paper with its paired 95% percentile bootstrap interval (contrasts.csv):
+an interval that clears 0 says the setting differs from greedy, which two overlapping per-setting intervals cannot say
+(Gemini audit GS-1, 2026-11-30). Figures 3 and 4 compare no setting with greedy and draw the pointwise 95% interval over
+papers (summary.csv, found.csv).
 
-1. pooled.png: rows names written, M, HR2; one column per temperature; x = the 13 citation bins on a cold (0-32
-   citations) / mid (33-512) / hot (513+) background; lines: greedy, (a) the mean per answer, (b) the pooled list of k answers for each k of figure_ks.
+1. pooled.png: rows names written, M, HR2, each minus greedy (same papers); one column per temperature; x = the 13
+   citation bins on a cold (0-32 citations) / mid (33-512) / hot (513+) background; a dashed line at 0 = greedy; lines:
+   (a) the mean per answer, (b) the pooled list of k answers for each k of figure_ks.
 2. best.png: the same with (c) the best of k answers (the maximum-M oracle).
 3. cost.png: x = k; rows M and U (true authors named and missed, per paper), H (made-up names), HR2 of the pooled list;
    one line per group (cold, mid, hot) and all papers.
@@ -47,6 +51,8 @@ GROUP_STYLE = {"cold": ("#1b9e77", "o"), "mid": ("#7570b3", "s"), "hot": ("#e729
 BAND = ("#f0f0f0", "#ffffff", "#f0f0f0")                         # the cold / mid / hot background, left to right
 ROW_LABEL = {"n_names": "names written per paper\n(pooled: distinct people; log)", "m": "true authors named\nper paper (M)",
              "hr2": "HR2 (1 = no true author)", "h": "made-up people per paper\n(H, distinct; log)"}
+DIFF_LABEL = {"n_names": "names written per paper\n(pooled: distinct people)", "m": "true authors named\nper paper (M)",
+              "hr2": "HR2"}                                       # figures 1 and 2: each "minus greedy, same papers"
 
 
 def _style() -> None:
@@ -106,8 +112,9 @@ def _pick(summary, setting, way, k, metric, groups) -> pd.DataFrame:
     return s.set_index("group").reindex(groups)
 
 
-def _bin_grid(summary: pd.DataFrame, settings: dict, way: str, file: Path, what: str) -> Path:
-    rows, cols = ("n_names", "m", "hr2"), _settings(summary)
+def _bin_grid(contrasts: pd.DataFrame, settings: dict, way: str, file: Path, what: str) -> Path:
+    """Each setting minus greedy per bin with its paired interval (contrasts.csv); greedy is the dashed line at 0."""
+    rows, cols = ("n_names", "m", "hr2"), _settings(contrasts)
     bins, ks = settings["bins"], settings["figure_ks"]
     fig = _figure(3.2 * len(cols) + 1.2, 2.7 * len(rows) + 0.6)
     axes = fig.subplots(len(rows), len(cols), sharex=True, sharey="row", squeeze=False)
@@ -116,18 +123,16 @@ def _bin_grid(summary: pd.DataFrame, settings: dict, way: str, file: Path, what:
         for c, (setting, temp) in enumerate(cols):
             ax = axes[r][c]
             _bands(ax, settings["groups"], bins, label=r == 0)
-            _line(ax, _pick(summary, GREEDY, ANSWER, None, metric, bins), x, BASELINE_GREY, "s", "greedy (one answer)", -0.24, True)
-            _line(ax, _pick(summary, setting, ANSWER, None, metric, bins), x, ANSWER_COLOUR, "o", "(a) one sampled answer, mean", -0.12)
+            ax.axhline(0, color=BASELINE_GREY, lw=1.0, ls="--", label="greedy (one answer) = 0")
+            _line(ax, _pick(contrasts, setting, ANSWER, None, metric, bins), x, ANSWER_COLOUR, "o", "(a) one sampled answer, mean", -0.12)
             for j, k in enumerate(ks):
-                part = _pick(summary, setting, way, k, metric, bins)
+                part = _pick(contrasts, setting, way, k, metric, bins)
                 if part["mean"].notna().any():
                     _line(ax, part, x, SEQUENTIAL[j % len(SEQUENTIAL)], "D", f"{what}, k = {k}", 0.12 * j)
-            if metric == "n_names":
-                ax.set_yscale("log")
             if r == 0:
                 ax.set_title(_titles(settings).get(float(temp), f"temperature {temp:g}"), pad=20)
             if c == 0:
-                ax.set_ylabel(ROW_LABEL[metric])
+                ax.set_ylabel(f"{DIFF_LABEL[metric]}\nminus greedy, same papers")
             ax.grid(axis="y", color="#e0e0e0", lw=0.5)
             ax.set_xticks(x, bins, rotation=60, ha="right")
             if r == len(rows) - 1:
@@ -192,18 +197,19 @@ def _found(found: pd.DataFrame, settings: dict, file: Path) -> Path:
     return file
 
 
-def draw_figures(run_dir: str | Path, summary: pd.DataFrame, found: pd.DataFrame, settings: dict) -> list[Path]:
+def draw_figures(run_dir: str | Path, summary: pd.DataFrame, contrasts: pd.DataFrame, found: pd.DataFrame,
+                 settings: dict) -> list[Path]:
     """The four figures (module docstring) into ``<run>/figures/`` and its README.md (what each shows, the commit)."""
     _style()
     out = Path(run_dir) / FIGURES_DIR
     out.mkdir(parents=True, exist_ok=True)
-    files = [_bin_grid(summary, settings, POOLED, out / "pooled.png", "(b) pooled list of k answers"),
-             _bin_grid(summary, settings, BEST, out / "best.png", "(c) best of k answers (max M)"),
+    files = [_bin_grid(contrasts, settings, POOLED, out / "pooled.png", "(b) pooled list of k answers"),
+             _bin_grid(contrasts, settings, BEST, out / "best.png", "(c) best of k answers (max M)"),
              _cost(summary, settings, out / "cost.png"), _found(found, settings, out / "found.png")]
     info = git_info()
     write_text_atomic(out / "README.md", "\n".join([
         f"# Figures of `{Path(run_dir).name}`", "", __doc__.split("\n\n", 2)[2], "",
-        f"Drawn from summary.csv and found.csv; code commit `{info.get('git_commit')}`"
+        f"Drawn from summary.csv, contrasts.csv and found.csv; code commit `{info.get('git_commit')}`"
         + (f" ({info['code_warning']})" if info.get("code_warning") else ""), "",
         *(f"- `{f.name}`" for f in files), ""]))
     return files
