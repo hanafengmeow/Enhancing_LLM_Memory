@@ -21,6 +21,7 @@ to the user first.
 | .claude/rules/, the review-change skill | drafted by code-review, approved by the user | written into the repo by a writing session, never by code-review |
 | HANDOFF.md, docs/decisions.md, SESSIONS.md, docs/next_steps.md | coordinator | |
 | docs/experiment_design.md (CAA's design) | caa-next | |
-| meeting docs, slides, .claude/rules/figures.md | results-present | |
+| slide decks and the slide guide (docs/sessions/slides/) | slides | since 2026-11-30 (user): every deck is made there; figures are drawn by the session that owns the results, to .claude/rules/figures.md |
+| meeting docs, .claude/rules/figures.md | results-present | |
 | docs/cluster_explorer.md, docs/cluster_jetstream2.md | cluster-usage-research | |
 | the new method's repo | new-method | not in this repo |
