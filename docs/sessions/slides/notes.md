@@ -119,6 +119,9 @@ Look (the Nov 5 meeting doc's figures are the reference; memory feedback-slide-f
   (33-512), hot (513+) (memory, 2026-11-16; gen-select's fig_recall_bins.py).
 - A dense chart (many series, e.g. 16 layers × 4 vectors) gets small ticks and legend (8–9 pt) and hair-thin lines
   (about 0.7, markers 2–3) so the plot area dominates (user, 2026-11-30: "扫描图字体太大了 有点挤占图的大小 线条有点太粗了").
+- Results of a method across metrics go in a table (rows: true authors per 100 papers, H, Coverage, HR2, Jaccard, each
+  with its formula; columns: tune, test), not bullet points; no summary banner under a result slide that only
+  repeats it (user, 2026-11-30, CAA slide).
 - A method slide shows how the method works as a small diagram in the template (steps, chips, arrows), not only its
   result chart; a chart that repeats numbers already on the slide is dropped (user, 2026-11-30, CAA slide).
 - Fonts at least 11 pt at the size shown (figures.md, 2026-10-26); gen-select's 11-16 figures: 11 pt body, 12 pt
