@@ -3,7 +3,9 @@ parse classes and the stripping of text around the list."""
 
 import pytest
 
-from shared_core.authorship.metrics.panel import CLEAN_LIST, CUT_OFF, EMPTY, PANEL_KEYS, PANEL_METRICS, PARSE_CLASSES, PREAMBLE, REFUSAL, answer_names, classify, panel, strip_preamble  # noqa: E402
+from shared_core.authorship.metrics.panel import (CLEAN_LIST, CUT_OFF, EMPTY, LOWER_IS_BETTER, NEUTRAL, PANEL_KEYS,  # noqa: E402
+                                                  PANEL_METRICS, PARSE_CLASSES, PREAMBLE, REFUSAL, answer_names,
+                                                  better_sign, classify, panel, strip_preamble)
 from shared_core.authorship.metrics.recall import Scorer  # noqa: E402
 
 TRUE = ["Ann Adams", "Bob Brown", "Cy Clark"]                      # A, B, C of the plan's table
@@ -240,3 +242,11 @@ def test_copies_number_a_name_written_twice():
     for text, m in (("Wei Wang; Wei Wang", 2), ("Wei Wang", 1), ("Wei Wang; Wei Wang; Wei Wang", 2), ("Wei Wang; W. Wang; Bo Li", 3)):
         named = set(copies(t for _, t in answer_matches(twins, text)["pairs"]))
         assert len(named) == m == panel(twins, text)["m"], text                      # a set of the strings alone: 1, 1, 1, 2
+
+
+def test_every_direction_names_a_panel_key():
+    """better_sign's lists name real panel keys (a misspelt one would silently count as larger-is-better), and the
+    measures that are not larger-is-better are exactly HR2, H, U and n_names (as src/elm's since 7ea45a4)."""
+    assert set(LOWER_IS_BETTER) <= set(PANEL_KEYS) and set(NEUTRAL) <= set(PANEL_KEYS)
+    assert {m for m in PANEL_METRICS if better_sign(m) != 1} == {"hr2", "h", "u", "n_names"}
+

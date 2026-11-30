@@ -173,12 +173,17 @@ def group_difference(d, first, n_boot: int, seed: int, level: float, blocks=None
             "n_blocks": int((counts[:, used, :].sum(axis=(1, 2)) > 0).sum()), "ci_low": lo, "ci_high": hi}
 
 
-def helped_hurt(d) -> tuple[float, float]:
-    """The shares of papers whose difference is above 0 and below 0 (NaN without papers)."""
+def helped_hurt(d, sign: int) -> tuple[float, float]:
+    """The shares of papers the push helped and hurt: whose difference is above 0 and below 0 for a metric where
+    larger is better (``sign`` +1, authorship/metrics/panel.better_sign), below 0 and above 0 where smaller is
+    better (-1: HR2, H, U), and NaN for a metric that is neither (0: n_names, only counted). NaN without papers.
+    Example: HR2 differences -0.1, -0.2, +0.1, 0 -> helped 0.5, hurt 0.25. (As src/elm's since 7ea45a4.)"""
+    if sign not in (1, 0, -1):
+        raise ValueError(f"sign must be +1, -1 or 0 (panel.better_sign), got {sign!r}")
     x = _clean(d)
-    if x.size == 0:
+    if x.size == 0 or sign == 0:
         return math.nan, math.nan
-    return float((x > 0).mean()), float((x < 0).mean())
+    return float((sign * x > 0).mean()), float((sign * x < 0).mean())
 
 
 def spearman(x, y) -> float:
