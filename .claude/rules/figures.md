@@ -38,8 +38,8 @@ every deck and asks the session that owns the results to draw each figure (2026-
 - One panel per image, wide (about 7.6 x 4 in), 300 dpi, thin lines and small markers, boxed axes (2026-11-16: user).
 - Comparing with a baseline on the same papers: plot the per-paper change and its 95% interval, not each mean's own
   interval (2026-11-25: user, "配对差").
-- Metric names: Jaccard = 1 - HR2 and recall = M/(M+U) (docs/decisions.md 2026-11-18; on slides too, 2026-11-30:
-  user); the axis names the metric, its definition is written above the figure (2026-11-16: user).
+- Metric names: Jaccard = 1 - HR2 and Coverage = M/(M+U), shown with H; "recall" only for the task or the prior work
+  (docs/decisions.md, 2026-11-30: user); the axis names the metric, its definition is written above the figure (2026-11-16: user).
 - Series that would overlap are shifted sideways so every error bar shows; one line style means one thing (dashed =
   the baseline only) (2026-10-26, 2026-11-16: user).
 - No local file paths, debug text or duplicated titles on a slide (2026-10-26: the 10/19 deck showed a file:/// path).
