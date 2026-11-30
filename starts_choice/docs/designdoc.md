@@ -148,6 +148,14 @@ Every column: the "Metrics" table of each step's README.md.
 
 ## Changes
 
+- 2026-11-30 (Gemini audit SC-1, docs/discussions/gemini/audit_and_findings_2026-11-30.md; the user: "可以，发给它们去改吧"):
+  the evaluate step counts each copy of a duplicated true author as one true author (`endpoints.copies`), as the shared
+  panel does; it kept the matched true authors as a set of strings, so an answer naming both copies got M 1 and M + U
+  fell below the number of true authors. Checked: 40 of the 3,829 test papers and 8 of the 1,833 tune papers (3 known,
+  5 unknown) hold a string twice; on Step 1's 9,108 greedy answers the old count lost no copy (no greedy answer names
+  both), so the stored greedy reference is unchanged; a pool's answers were not rechecked (the tune run's row files are
+  on Hugging Face), so the tune tables may differ in the 3 known tune papers. `matched` now refuses matches that do not
+  add up to the true list. The study's code (`experimental/src/experimental/routes/endpoints.py`) keeps the old count.
 - 2026-11-25 (code review of a59e8e0, P2-1): the answer step stores every raw measurement it computes (data.md), as
   new keys after the tune run's: `token_ids` in the starts candidates, `token_logps` in the answers, `order_probs` and
   `order_token_probs` in the choices; no value of the method changed (copy check above, run again). Same review: tests

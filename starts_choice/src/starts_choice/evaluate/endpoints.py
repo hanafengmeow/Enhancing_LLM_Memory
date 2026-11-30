@@ -10,13 +10,15 @@ returns from a pool, what a pool reaches, and the donor null.
                      author block): what a pool reaches by writing many common names
 
 Ported from experimental/routes/endpoints.py (``matched``, ``pool_true``, ``donors_of``, ``donor_null``, ``selected``
-unchanged in what they compute) and experimental/scripts/conditioned/read.py (``with_rates``). Left out: construction,
-novelty against 100 history samples, the displayed-option coverage and the donor null's sensitivity row.
+unchanged in what they compute, but for a true list that holds the same string twice: ``copies``) and
+experimental/scripts/conditioned/read.py (``with_rates``). Left out: construction, novelty against 100 history samples,
+the displayed-option coverage and the donor null's sensitivity row.
 """
 
 from __future__ import annotations
 
 import random
+from collections import Counter
 
 from shared_core.authorship.metrics.panel import STRICT_THRESHOLD, answer_matches
 from shared_core.stats.rescues import rescued_lost
@@ -47,18 +49,37 @@ class Matches:
         return self.seen[key]
 
 
+def copies(names: list[str]) -> set[tuple[str, int]]:
+    """Each name with the number of its copy, so that a name written twice stays two members of a set: ["Wei Wang",
+    "Bo Li", "Wei Wang"] -> {("Wei Wang", 0), ("Bo Li", 0), ("Wei Wang", 1)}. A true list may hold the same string twice
+    (40 of split v3's 3,829 test papers), and each copy is one true author, as in the panel's M. The sets' union over a
+    pool keeps the most copies any one answer names; their difference is the copies one answer names beyond another."""
+    seen = Counter()
+    out = set()
+    for name in names:
+        out.add((name, seen[name]))
+        seen[name] += 1
+    return out
+
+
 def matched(authors: list[str], text: str, finish_reason=None) -> dict:
-    """The true authors a text names (all levels, and L1-L3 only), its made-up names, the true authors it leaves out
-    and its names."""
+    """The true authors a text names (all levels, and L1-L3 only; each a (true author, copy) pair of ``copies``), its
+    made-up names, the true authors it leaves out and its names. The true authors named and left out add up to the true
+    list; anything else is refused (a set of author strings counted a duplicated true author once: Gemini audit SC-1,
+    2026-11-30)."""
     m = answer_matches(authors, text, finish_reason)
-    strict = {t for (_, t), lvl in zip(m["pairs"], m["levels"]) if lvl <= STRICT_THRESHOLD}
-    return {"true": {t for _, t in m["pairs"]}, "strict": strict, "h": len(m["hallucinated"]),
-            "u": len(m["unretrieved"]), "names": len(m["names"])}
+    true = copies([t for _, t in m["pairs"]])
+    strict = copies([t for (_, t), lvl in zip(m["pairs"], m["levels"]) if lvl <= STRICT_THRESHOLD])
+    if len(true) + len(m["unretrieved"]) != len(authors):
+        raise ValueError(f"{len(authors)} true authors, but {len(true)} named and {len(m['unretrieved'])} left out: "
+                         f"{authors!r}")
+    return {"true": true, "strict": strict, "h": len(m["hallucinated"]), "u": len(m["unretrieved"]),
+            "names": len(m["names"])}
 
 
 def panel_of(m: dict) -> dict:
-    """METRICS of one matched answer: M (true authors named, as identities), strict M, H, names, recall = M / (M + U)
-    and jaccard = M / (M + U + H). A paper with no true author is refused, not scored 0.
+    """METRICS of one matched answer: M (true authors named, one per copy in the true list), strict M, H, names,
+    recall = M / (M + U) and jaccard = M / (M + U + H). A paper with no true author is refused, not scored 0.
 
     Worked example: 4 true authors, the answer names 1 of them and 2 made-up names: M 1, U 3, H 2; recall 1/4 = 0.25,
     jaccard 1/6 = 0.167. Without the 2 made-up names recall stays 0.25 and jaccard rises to 0.25."""
@@ -138,8 +159,8 @@ def paper_rows(score, paper: dict, arm: str, k: int, answers: list[dict], choice
                      "selector": sel, "answer": a["answer"] if a else None,
                      **{f"ref_{x}": ref[x] for x in METRICS}, **got, **{f"d_{x}": got[x] - ref[x] for x in METRICS},
                      "recovered_ids": len(m["true"] - g["true"]), "lost_ids": len(g["true"] - m["true"]),
-                     "recovered_names": "; ".join(sorted(m["true"] - g["true"])),
-                     "lost_names": "; ".join(sorted(g["true"] - m["true"]))})
+                     "recovered_names": "; ".join(t for t, _ in sorted(m["true"] - g["true"])),
+                     "lost_names": "; ".join(t for t, _ in sorted(g["true"] - m["true"]))})
     rescued, lost = rescued_lost([r["ref_m"] for r in rows], [r["m"] for r in rows])
     for r, a, b in zip(rows, rescued, lost):
         r.update(rescued=int(a), lost=int(b))

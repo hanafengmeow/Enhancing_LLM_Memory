@@ -28,10 +28,50 @@ def test_recall_and_jaccard_by_hand():
 
 def test_strict_m_counts_levels_one_to_three_only():
     m = matched(["Ann Smith", "Bo Jones"], "A. Smith; Carl Made")        # surname + initial: level 4, not strict
-    assert m["true"] == {"Ann Smith"} and m["strict"] == set() and (m["h"], m["u"], m["names"]) == (1, 1, 2)
+    assert m["true"] == {("Ann Smith", 0)} and m["strict"] == set() and (m["h"], m["u"], m["names"]) == (1, 1, 2)
     p = panel_of(m)
     assert (p["m"], p["m_strict"], p["recall"], p["jaccard"]) == (1, 0, 0.5, pytest.approx(1 / 3))
     assert panel_of(matched(["Ann Smith"], "Ann Smith"))["m_strict"] == 1
+
+
+TWINS = ["Wei Wang", "Wei Wang", "Bo Li"]      # a true list that holds the same string twice (40 of split v3's 3,829 test papers)
+
+
+def test_a_duplicated_true_author_counts_once_per_copy():
+    """Each copy of a duplicated true author is one true author, as in the panel's M (Gemini audit SC-1, 2026-11-30:
+    a set of author strings counted both copies as one, so M + U fell below the number of true authors)."""
+    from shared_core.authorship.metrics.panel import panel
+    for text, m, strict, h, u in (("Wei Wang; Wei Wang", 2, 2, 0, 1),               # both copies named
+                                  ("Wei Wang", 1, 1, 0, 2),                         # one copy named
+                                  ("Wei Wang; Wei Wang; Wei Wang", 2, 2, 1, 1),     # a third one is a made-up name
+                                  ("Wei Wang; W. Wang; Bo Li", 3, 2, 0, 0)):        # the second copy at level 4: not strict
+        got = matched(TWINS, text)
+        p = panel_of(got)
+        assert (p["m"], p["m_strict"], p["h"], got["u"]) == (m, strict, h, u), text
+        assert p["m"] + got["u"] == len(TWINS) and p["recall"] == m / 3, text
+        assert p["m"] == panel(TWINS, text)["m"], text                              # the shared panel's M
+    assert matched(TWINS, "Wei Wang; Wei Wang")["true"] == {("Wei Wang", 0), ("Wei Wang", 1)}
+    assert matched(TWINS, "W. Wang; Wei Wang")["strict"] == {("Wei Wang", 0)}       # strict copies are numbered among themselves
+
+
+def test_a_pool_and_a_paper_s_rows_with_a_duplicated_true_author():
+    one, both = {"text": "Wei Wang", "finish_reason": "stop"}, {"text": "Wei Wang; Wei Wang", "finish_reason": "stop"}
+    assert [len(pool_true(Matches(), TWINS, c)[0]) for c in ([one, one], [one, both], [both, one])] == [1, 2, 2]
+    paper = {**_paper("p1", 1, authors=TWINS), "greedy_text": "Wei Wang; Zed Nobody"}
+    answers = [{"answer": 0, "text": "Wei Wang; Wei Wang", "finish_reason": "stop", "count": 2, "forward_sum": -1.0, "forward_mean": -0.5}]
+    row = paper_rows(Matches(), paper, "ordinary", 2, answers, None, False)[0]
+    assert (row["ref_m"], row["m"], row["d_m"], row["recall"]) == (1, 2, 1, pytest.approx(2 / 3))
+    assert (row["recovered_ids"], row["lost_ids"], row["recovered_names"], row["lost_names"]) == (1, 0, "Wei Wang", "")
+    back = paper_rows(Matches(), {**paper, "greedy_text": "Wei Wang; Wei Wang"}, "ordinary", 2, [{**answers[0], "text": "Wei Wang"}], None, False)[0]
+    assert (back["ref_m"], back["m"], back["recovered_ids"], back["lost_ids"], back["lost_names"]) == (2, 1, 0, 1, "Wei Wang")
+
+
+def test_matches_that_do_not_add_up_to_the_true_list_are_refused(monkeypatch):
+    from starts_choice.evaluate import endpoints
+    monkeypatch.setattr(endpoints, "answer_matches", lambda a, t, f=None: {
+        "pairs": [("Ann Lee", "Ann Lee")], "levels": [1.0], "hallucinated": [], "unretrieved": ["Bo Park"], "names": ["Ann Lee"]})
+    with pytest.raises(ValueError, match="4 true authors"):
+        matched(GOLD, "Ann Lee")
 
 
 def test_a_paper_with_no_true_author_is_refused():
@@ -41,7 +81,7 @@ def test_a_paper_with_no_true_author_is_refused():
 
 def test_a_cut_answer_s_last_name_is_not_scored():
     cut = matched(GOLD, "Ann Lee; Bo Pa", "length")
-    assert cut["true"] == {"Ann Lee"} and cut["names"] == 1 and cut["h"] == 0
+    assert cut["true"] == {("Ann Lee", 0)} and cut["names"] == 1 and cut["h"] == 0
 
 
 def test_bands_and_an_unknown_bin():
@@ -63,7 +103,7 @@ def test_pool_true_is_the_union_over_the_candidates():
     cands = [{"text": "Ann Lee; Zed Nobody", "finish_reason": "stop"}, {"text": "B. Park", "finish_reason": "stop"},
              {"text": "", "finish_reason": "stop"}]
     true, strict = pool_true(Matches(), GOLD, cands)
-    assert true == {"Ann Lee", "Bo Park"} and strict == {"Ann Lee"}
+    assert true == {("Ann Lee", 0), ("Bo Park", 0)} and strict == {("Ann Lee", 0)}
 
 
 def _paper(pid, block, field="f", b="0-2", authors=("Ann Lee",)):
