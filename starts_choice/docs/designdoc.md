@@ -16,9 +16,9 @@ answer is written; it never checks whether the greedy answer is right:
 1. **Forced answer starts.** Read the model's probabilities for the first token of the answer. Take the 32 most likely
    tokens that differ as text. Force each one as the first token and let the model complete the answer greedily. This
    gives 32 candidate answers; the first is the model's greedy answer.
-2. **The model's own choice.** Group the candidates that name the same people into one list. Show the distinct lists
-   as the numbered options of one question and let the model write the number of the list it takes to be the paper's
-   author list.
+2. **The model's own choice.** Of the candidates that are author lists, group those that name the same people into one
+   list. Show the distinct lists as the numbered options of one question and let the model write the number of the
+   list it takes to be the paper's author list.
 
 The question this run answers: over the whole dataset, long tail included, does the list the model chooses among its
 own forced-start answers name more true authors than its greedy answer, and more than the list it chooses among as
@@ -35,10 +35,32 @@ among 8 ordinary samples (T = 0.7) returned +0.083 (+0.046 to +0.122); starts mi
 among more than 8 was never asked. That study's question had at most 8 lettered options, 2 option orders, the options
 rewritten "initial. surname", and returned the option with the highest averaged letter probability.
 
-The design below replaces it (the user, 2026-11-30): every paper, all 32 starts in one question, gen-select's
-grouping, numbered question and prompt, four orders kept apart, raw rows only.
+The design below replaces it (the user, 2026-11-30): every paper, 32 starts, and three steps: the model generates,
+the candidates are judged, the model chooses among its own lists (gen-select's grouping, numbered question and prompt,
+the orders kept apart, raw rows only).
 
-## The setting (fixed before the run; `config/experiments/answer_starts_all_v3.yaml`)
+## The three steps (the user, 2026-11-30)
+
+| Step | Who | What | State |
+|---|---|---|---|
+| 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
+| 2. judge | Claude (the API or a Claude Code session), no GPU | every stored candidate read: is it a list of author names, or something else (a sentence asking for more information, a refusal)? | not started; its form (the prompt, what is recorded per candidate, how it is checked) is decided when the candidates exist |
+| 3. choose | the model, GPU | the candidates judged to be author lists grouped into distinct lists (the same people, name order and spelling ignored) and shown as the numbered options of one question, in several orders; the answers stored raw | not coded here: the code of the first design is in git at 4a430b6 (below) |
+
+Why step 2 exists. The smoke test of the first design (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5: 5 papers,
+160 candidates) showed candidates that are no author lists: for one paper the starts "To", "There" and "It" (ranks
+15, 16 and 26 of its first tokens) were continued as sentences ("To provide you with the correct authors ... I would
+need more specific information ..."). The name splitter the scores use recognises some refusals as holding no name,
+not these: it cut them at their commas into "names", so they became options, and all four orders of that paper's
+question over 30 lists chose one of two such sentences. A rule in code is not safe: "a name of more than 6 words is no
+name" also drops real lists (three of the smoke test's lists hold "J. A. J. G. M. van der Kooij"). So the model only
+generates, and the candidates are judged by reading (the user, 2026-11-30).
+
+What it costs the method's claim: with Claude judging, the options of step 3 are no longer chosen by the frozen model
+alone; the paper has to say that a second model filters non-answers, or the judging has to be redone by the model
+itself later. Noted, not decided.
+
+## The setting of step answer (fixed before the run; `config/experiments/answer_starts_all_v3.yaml`)
 
 | Setting | Value | Why |
 |---|---|---|
@@ -46,70 +68,84 @@ grouping, numbered question and prompt, four orders kept apart, raw rows only.
 | Model | qwen3-32b, thinking off | the project's model |
 | Pool `starts` (the method) | the 32 most likely distinct first answer tokens, each forced and continued greedily to 96 tokens in all | the study's pool; 96 tokens as Step 1 |
 | Pool `ordinary` (the comparator) | the paper's first 32 stored samples at T = 0.7 (gen-select's sample run), reused as stored; a run of its own (`answer_ordinary_test_v3.yaml`) | the same number of candidates from plain sampling. Only the test input holds stored samples today (3,829 papers); the build and tune papers get theirs when the samples are extracted (the user, 2026-11-30: later) |
-| Lists | candidates that name the same people are one list: the order of the names and their spelling ignored (the prior work's matcher, levels 1-4), shown as the answer written most often that stopped by itself (`shared_core.authorship.lists`, gen-select's Step 2 rule; the user, 2026-10-28) | the scores ignore name order; two orders of one team would split the model's choice. What it gives up: which author stands first |
-| Menus | two per pool: the lists of the first 8 candidates, and the lists of all 32 | 8 is the size the study measured; 32 is the design. One question over 32 cannot be read back as a question over 8 |
-| Question | gen-select's prompt of 2026-11-25 (`config/prompts/mc_choose_lists_v2.txt`, byte for byte): the lists numbered 1..n, "a single number from 1 to n", the order said to be random, two examples whose answers are 3 and 4; one user message | one prompt for both experiments, so their results differ in the candidates only. With about 50 options the first prompt was answered "1" in 33.6% of 1,365 questions, this one in 23.1% (chance about 2%; observations/selection.md, choose-lists-prompt2) |
-| Orders | 4 per menu: a seeded base order (seed 42, per paper, pool and menu) and its rotations by a quarter, a half and three quarters of the lists | a preference for a position is spread over four lists; each order's answer is kept apart |
-| Read-out | per order: the answer as written (16 tokens at most), and the log p of every digit at the answer's first position and after each digit that begins a two-digit number | a number above 9 is two tokens; the stored digits give every number's probability without a new GPU run. Nothing is averaged or picked in the GPU step (the user, 2026-11-30: the four orders may disagree) |
 | Forward score | log p of every token of every candidate under the plain open question | a raw measurement for other readings (the most probable candidate) |
-| Batch sizes, seed | 32 (the starts and the scores), 16 (the questions); 42 | as the study and gen-select |
+| Batch size | 32 | as the study |
 
 ## Step answer (GPU; `src/starts_choice/answer/`)
 
 | | |
 |---|---|
-| Builds | per paper the pool's 32 candidates with their forward scores; per menu its distinct lists; per menu with two lists or more, 4 written answers with their read-out |
+| Builds | per paper the pool's 32 candidates with their forward scores |
 | From | `data/inputs/papers_build_v3.jsonl`, `papers_tune_v3.jsonl`, `papers_test_v3.jsonl`, built once by `scripts/answer/build_inputs.py` from CAA-2's pairs runs (`caa2/data/runs/pairs/2026-11-13_qwen3-32b_build-v3d`, `-tune-v3b`, `2026-11-16_qwen3-32b_test-v3c`: the question, the stored greedy answer, the true authors, group, part, author block, citation bin, field); the test file also holds each paper's first 32 stored samples. 9,108 papers, none twice (`manifest.csv`) |
 | Sees | the pool gets a paper without its true authors (`cohort.method_view`); a pool given them refuses |
-| Shards | `--shard i/40`: papers i, i+40, i+80, ... of the three files read one after another (about 228), into a run of its own, tag `starts-all-v3-s<i>of40`; not resumable (a cut job starts its shard again). 40, so that a shard fits a 2-hour card at the smoke test's 20 s a paper (about 76 min and the model load) |
-| Writes | `data/runs/answer/<date>_qwen3-32b_<tag>/`: `candidates`, `lists`, `questions` (`.jsonl.gz`), `run.json` (the pool, the shard, the inputs' and the prompt's sha256, the list and people rules), `README.md` |
-| Read by | the evaluate step, through `answer.results.load_shards` |
+| Shards | `--shard i/40`: papers i, i+40, i+80, ... of the three files read one after another (about 228), into a run of its own, tag `starts-all-v3-s<i>of40`; not resumable (a cut job starts its shard again). 40, so that a shard fits a 2-hour card: the first design's smoke test took 68 s for the starts and scores of 5 papers (14 s a paper with its warm-up; about 52 min a shard and the model load) |
+| Writes | `data/runs/answer/<date>_qwen3-32b_<tag>/`: `candidates.jsonl.gz`, `run.json` (the pool, the shard, the inputs' sha256), `README.md` |
+| Read by | steps 2 and 3, through `answer.results.load_shards` |
 
-Nothing is parsed, picked or scored against the true authors in this step. Every column: the "Metrics" table of the
+Nothing is grouped, picked or scored against the true authors in this step. Every column: the "Metrics" table of the
 step's README.md.
+
+## Step choose (GPU): designed, its code in git at 4a430b6, not in the tree
+
+The first design asked the question in the same run as the candidates. Its parts, kept for step 3 (the user,
+2026-11-30, before the smoke test): the lists by gen-select's rule (`shared_core.authorship.lists`: the same multiset
+of people is one list, shown as the answer written most often that stopped by itself); two menus, the lists of the
+first 8 candidates and of all 32; gen-select's prompt of 2026-11-25 (`mc_choose_lists_v2.txt`: "a single number from 1
+to n", the order said to be random); 4 orders (a seeded base order and its rotations by quarters), each answer kept
+apart; per answer the text as written and the log p of every digit at its first position and after each digit that
+begins a two-digit number; nothing averaged or picked on the GPU. Code: `starts_choice/src/starts_choice/answer/`
+`choice.py`, `selectors.menu_lists`, `generate.written_answers` and `next_tokens`, `results.check_run` and their tests
+at 4a430b6.
+
+What that smoke test showed about the question (5 papers with at most 2 citations, 40 questions; no candidate of any
+of them names a true author, so it says nothing about the method's gain): every answer was a number of the menu; the
+four orders of a menu wrote 2 to 4 different lists (menus of 8: 3, 2, 4, 4, 4; menus of 30 to 32: 2, 3, 2, 4, 4); 18
+of the 20 answers to the large menus were 1 or 10 to 19 (11 of the 32 numbers; mean probability on them 0.57); in 4
+of those 20 the written number was not the most probable number (the model writes a number digit by digit). Speed:
+the 40 questions took 33 s.
 
 ## Step evaluate (CPU; `src/starts_choice/evaluate/`): parked
 
-Its run refuses (`pipeline.run_evaluate`). How the four written answers of a menu are read is decided after the first
-look at the raw rows (the user, 2026-11-30). What stays for it, with its tests: one answer against the true authors
-(M, strict M, H, names, recall = M / (M + U), jaccard = M / (M + U + H), each copy of a duplicated true author
-counted), what a pool reaches, the donor null, the strata (group x citation band) and the paired author-block
-intervals.
-
-After the data (CPU), in this order: (1) how often the four orders of a menu write the same list, and how often an
-answer is not a number of the menu; (2) the reading rule, decided on those tables; (3) the chosen list against the
-true authors and against the greedy answer (the first candidate), per group (known, notsure, recalled, unknown) and
-citation band (<=32, 33-512, >512), with a row for the 3,829 test papers and a row without the 566 known tune papers
-the study read.
+Its run refuses (`pipeline.run_evaluate`). How the written answers of step 3 are read is decided after the first
+look at them (the user, 2026-11-30). What stays for it, with its tests: one answer against the true authors (M,
+strict M, H, names, recall = M / (M + U), jaccard = M / (M + U + H), each copy of a duplicated true author counted),
+what a pool reaches, the donor null, the strata (group x citation band) and the paired author-block intervals.
 
 ## Decision tree
 
 | Outcome | What it means | Next |
 |---|---|---|
-| the chosen list names more true authors than the greedy answer, on the known papers and in the band <=32 | the method helps where the goal is | compared with BiPO's and CAA's test rows on the 3,829 test papers; the comparator decides whether the forced starts or the choice carries it |
-| it does so only above 32 citations | the long tail is not reached by the model's own choice | reported as such; the pool's coverage in the band <=32 says whether the true list was among the candidates |
-| the four orders mostly disagree or follow the position | the choice among many lists is not a reading of the model's knowledge | the menu of 8 against the menu of 32 says whether fewer options repair it |
-| the recalled papers lose true authors | harm on papers the model already answers | reported beside the gain |
+| the 32 candidates of a paper hold a true author more often than its greedy answer, in the band <=32 too | the forced starts reach knowledge the greedy answer misses (the study: 381 true identities in the pools of 32 against 49 in the greedy answers, 566 known tune questions) | step 3 asks whether the model picks it |
+| they do so only above 32 citations | the long tail is not reached by other first tokens | reported as such; step 3 cannot help where the true list is no candidate |
+| the chosen list (step 3) names more true authors than the greedy answer | the method helps | compared with BiPO's and CAA's test rows on the 3,829 test papers; the comparator decides whether the forced starts or the choice carries it |
+| the orders of step 3 mostly disagree or follow the position | the choice among many lists is not a reading of the model's knowledge | the menu of 8 against the menu of 32, and the stored digit probabilities, say whether fewer options or a correction repairs it |
 
 ## Not measured here
 
-- Options shown in the study's form ("initial. surname") against the names as written.
-- More than 4 orders; other prompts.
 - The comparator pool on the build and tune papers (their stored samples are not in the inputs yet).
 
 ## Open
 
 - An answer run is not resumable: a job that is cut starts its shard again.
-- The evaluate step's run (above).
+- Step 2's form and step 3's code; the evaluate step's run.
 
 ## Runs
 
 | Run | What |
 |---|---|
-| | |
+| answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5 | the smoke test of the FIRST design (code e492beb, hq 108, an H200): 5 build papers, 160 candidates, 197 lists, 40 questions. Its files `lists` and `questions` and its settings are that design's; the answer step no longer writes them |
 
 ## Changes
 
+- 2026-11-30 (the user, after the smoke test: "qwen 就生成 答案用 claude 每一份来看 ... 你现在先把 32 分不同答案的这个代码改出来赶紧
+  跑起来"): the answer step generates only: the 32 candidates and their forward scores. The lists and the numbered
+  question leave it and become a later step, after the candidates are judged to be author lists or not ("The three
+  steps"). Deleted from the tree (code.md: a path that is not run is not kept; in git at 4a430b6, to be taken up by
+  step 3): answer/choice.py, selectors.menu_lists (selectors.py is now scores.py), generate.py's digit_ids, read_out,
+  written_answers and next_tokens, results.py's list and question columns and check_run, config/prompts/
+  mc_choose_lists_v2.txt, and their tests; the experiment files lose the keys menus, prompt, n_orders,
+  answer_max_new_tokens, seed and question_batch_size. The candidate rows are unchanged, column for column.
+- 2026-11-30 (the smoke test's speed): 40 shards, not 20 (the job specs).
 - 2026-11-30 (three gaps found while the tests of the redesign were written; e492beb's review was told): an answer
   limit of 1 token is refused (a forced start is the first token; the continuation asked for 0 tokens and crashed);
   `results.load_run` checks that a run's rows fit each other (`check_run`: the row counts `run.json` recorded, lists

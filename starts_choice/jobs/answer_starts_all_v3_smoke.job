@@ -1,10 +1,11 @@
 # starts_choice, the smoke test of the starts pool (config/experiments/answer_starts_all_v3.yaml; experiments.md: the
-# same command with --limit 5 on the real model): the first 5 papers of the build input, 32 forced starts each, their
-# lists and 8 numbered questions a paper. About 15 min, mostly the model load. It shows that the rows parse and gives
-# the real speed of the questions. Writes answer/<date>_qwen3-32b_starts-all-v3-smoke5/.
+# same command with --limit 5 on the real model): the first 5 papers of the build input, 32 forced starts each and
+# their forward scores. About 10 min, mostly the model load. Writes answer/<date>_qwen3-32b_starts-all-v3-smoke5/ (the
+# folder of 2026-11-30 holds the smoke test of the design before, with lists and questions: another day's run is a new
+# folder; on the same day the settings differ and the run is refused, so give it --tag).
 #   scripts/cluster/submit.sh --job starts_choice/jobs/answer_starts_all_v3_smoke.job --dry-run
 JOB_SCRIPT=starts_choice/scripts/answer/run.py
-JOB_ARGS=(--exp answer_starts_all_v3.yaml --limit=5)
+JOB_ARGS=(--exp answer_starts_all_v3.yaml --limit=5 --tag=starts-only-v3)
 JOB_GPU=h200
 JOB_HOURS=1
 JOB_NAME=starts-choice-all-smoke

@@ -2,7 +2,7 @@
 section 6); the Qwen3 tokenizer and a tiny random Qwen3 model (no GPU); and a throwaway data root per test
 ($CORE_DATA_ROOT = <tmp>/starts_choice), so no test reads or writes starts_choice/data/. The six made-up papers of
 PAPERS are the worked example of the tests: their stored greedy answers and ordinary samples are written by hand, so
-the lists and menus of the ordinary pool are known without a model."""
+the candidates of the ordinary pool are known without a model."""
 
 import json
 import os
@@ -37,8 +37,7 @@ PAPERS = [
      ["Kay Moss"], "Lou Reed", ["Lou Reed", "Kay Moss", "Lou Reed", "Flo Ward"]),      # its 4th sample names p3's author
 ]
 SETTINGS = dict(description="test", step="answer", model="qwen3-32b", tag="t", papers=["papers_tune.jsonl"], pool="ordinary",
-                n_candidates=4, max_new_tokens=8, menus=[2, 4], prompt="mc_choose_lists_v2.txt", n_orders=2,
-                answer_max_new_tokens=4, seed=11, batch_size=4, question_batch_size=4)
+                n_candidates=4, max_new_tokens=8, batch_size=4)
 
 
 @pytest.fixture(scope="session", autouse=True)

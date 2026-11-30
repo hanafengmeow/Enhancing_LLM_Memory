@@ -67,4 +67,4 @@ def test_the_answer_specs_are_the_shards_of_one_run_on_an_h200_and_the_smoke_tes
     assert shards == [(i, SHARDS) for i in range(1, SHARDS + 1)]           # every shard once: every paper answered once
     smoke = jobs["answer_starts_all_v3_smoke.job"]
     assert (smoke["SCRIPT"], smoke["GPU"], smoke["HOURS"]) == ("starts_choice/scripts/answer/run.py", "h200", "1")
-    assert smoke["ARGS"] == ["--exp", "answer_starts_all_v3.yaml", "--limit=5"]
+    assert smoke["ARGS"] == ["--exp", "answer_starts_all_v3.yaml", "--limit=5", "--tag=starts-only-v3"]

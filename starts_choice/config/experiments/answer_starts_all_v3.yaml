@@ -4,12 +4,10 @@
 #   python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml --shard I/40     (I = 1..40, one GPU job each)
 #   python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3.yaml --limit 5        (the smoke test)
 description: >
-  Forced answer starts and the model's own choice on all 9,108 papers: per paper the 32 most likely distinct first
-  answer tokens, each forced and continued greedily (the first is the greedy answer); every candidate's forward score;
-  the candidates grouped into distinct author lists (the same people, name order and spelling ignored) for two menus,
-  the first 8 candidates and all 32; per menu one numbered question over its lists, asked in 4 rotations of a seeded
-  order with gen-select's prompt of 2026-11-25; the answer as written and the raw read-out of its digits stored.
-  Nothing is parsed, picked or scored here (user, 2026-11-30).
+  Forced answer starts on all 9,108 papers: per paper the 32 most likely distinct first answer tokens, each forced
+  and continued greedily (the first is the greedy answer), and every candidate's forward score. The model only
+  generates here: which candidates are author lists is judged afterwards, and the question over them is a later step
+  (user, 2026-11-30).
 step: answer
 model: qwen3-32b
 tag: starts-all-v3                     # -> data/runs/answer/<date>_qwen3-32b_starts-all-v3-s<I>of40/
@@ -20,10 +18,4 @@ papers:                                # data/inputs/, read one after another: 3
 pool: starts                           # the method's pool (the comparator is a run of its own: pool ordinary)
 n_candidates: 32                       # the 32 most likely distinct first answer tokens
 max_new_tokens: 96                     # an answer's token limit, as Step 1 and the stored samples
-menus: [8, 32]                         # the questions: the lists of the first 8 candidates (the tune run's size) and of all 32
-prompt: mc_choose_lists_v2.txt         # config/prompts/: gen-select's prompt of 2026-11-25, byte for byte
-n_orders: 4                            # rotations of the seeded base order: each list stands once in each quarter of the numbers
-answer_max_new_tokens: 16              # one number: "32" is 2 tokens; the rest is room for a word around it
-seed: 42                               # the base order of each menu's options
 batch_size: 32                         # the forced starts' continuations and the forward scores
-question_batch_size: 16                # the questions: prompts up to about 3,000 tokens (estimate; gen-select ran 16 at up to 4,998 on an H200)

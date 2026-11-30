@@ -1,10 +1,9 @@
 # answer: the GPU step of starts_choice
 
-For each paper of the input files: one pool of candidate answers with their forward scores, the distinct author lists
-of each menu (the pool's first k candidates), and per menu with two lists or more one numbered question in several
-orders (docs/designdoc.md). The pool sees a paper without its true authors (`cohort.method_view`; a pool given the
-gold part refuses). Nothing is parsed, picked or scored against the true authors here: every raw measurement the step
-computes is stored (data.md), so the reading of the questions needs no new GPU run.
+For each paper of the input files: one pool of candidate answers with their forward scores (docs/designdoc.md, step
+1 of three). The pool sees a paper without its true authors (`cohort.method_view`; a pool given the gold part
+refuses). The model only generates here: nothing is grouped, picked or scored against the true authors, and which
+candidates are author lists is judged afterwards (the user, 2026-11-30).
 
 | Pool (one a run, `pool`) | What it holds |
 |---|---|
@@ -13,35 +12,30 @@ computes is stored (data.md), so the reading of the questions needs no new GPU r
 
 | File | What |
 |---|---|
-| `pipeline.py` | `run_answer`: the experiment file, the input rows (or one shard of them), the pool, the lists, the questions, the run record |
+| `pipeline.py` | `run_answer`: the experiment file, the input rows (or one shard of them), the pool, the scores, the run record |
 | `cohort.py` | the input rows: how `scripts/answer/build_inputs.py` builds them, how one or several files are read, the gold-free view |
 | `arms.py` | the two pools |
-| `generate.py` | the model calls: greedy continuations, the most likely answer starts, the log probabilities of a given continuation, the written answer of a question and the read-out of a position |
-| `selectors.py` | each candidate's forward score; the distinct lists of a menu (`shared_core.authorship.lists`: the same people are one list, name order and spelling ignored) |
-| `choice.py` | the numbered question: the menu's lists in a seeded base order and its rotations (`shared_core.authorship.questions.numbered`), the prompt of `config/prompts/`, the answer as written and its read-out |
+| `generate.py` | the model calls: greedy continuations, the most likely answer starts, the log probabilities of a given continuation |
+| `scores.py` | each candidate's forward score |
 | `results.py` | the names, every column, the loaders of one run and of a set of shard runs, the run's README |
 
 Reads: `data/inputs/<file>` for each file of the experiment's `papers`, one after another (`manifest.csv` gives their
 sources). One row per paper: `paper_id`, `title`, `year`, `field`, `citation_bin`, `block_id`, `group`, `part`,
 `question` (the open question in the chat template), `greedy_text` and `greedy_finish` (Step 1's stored greedy
 answer), `ordinary_samples` (the first stored samples: `sample_index`, `text`, `finish_reason`, `n_tokens`; none in a
-file built for the starts pool only) and, apart, `gold: {authors}`. And `config/prompts/<prompt>`.
+file built for the starts pool only) and, apart, `gold: {authors}`.
 
-Writes: `data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/` with `candidates.jsonl.gz`, `lists.jsonl.gz`,
-`questions.jsonl.gz`, `run.json`, `README.md`. Read through `results.load_run` and `results.load_shards`.
+Writes: `data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/` with `candidates.jsonl.gz`, `run.json`, `README.md`.
+Read through `results.load_run` and `results.load_shards`.
 
-## Worked example (one paper, the ordinary pool, 4 candidates)
+## Worked example (one paper, the starts pool)
 
-The candidates are "Ann Lee; Bo Park", "A. Lee; B. Park", "Quin Wrong", "Ann Lee".
-
-| Menu | Lists | Question |
-|---|---|---|
-| the first 2 | one: Ann Lee and Bo Park (candidates 0 and 1 name the same two people) | none: one list leaves nothing to choose |
-| all 4 | three: Ann Lee + Bo Park (candidates 0, 1; shown "Ann Lee, Bo Park"), Quin Wrong (2), Ann Lee (3) | asked in `n_orders` rotations of a seeded order, e.g. "1: Quin Wrong / 2: Ann Lee / 3: Ann Lee, Bo Park", then the same order turned by one |
-
-Each question's row holds what the model wrote (say "3") and the log p of every digit at the first position; with
-ten lists or more also the log p of every digit after "1" (and after "2", "3" for twenty, thirty lists), so that the
-probability of "17" is P(first = 1) x P(7 after 1) and that of the one-digit "1" is P(first = 1) x P(no digit after 1).
+"Health economics and Medical Care." (2000). The model's most likely first tokens are "A" (0.096), "Michael" (0.096),
+"I" (0.085), "Joseph" (0.051), ... Candidate 0 forces "A" and continues greedily: "A. J. Culyer; J. P. Newhouse", the
+greedy answer. Candidate 3 forces "Joseph": "Joseph P. Newhouse; Mark V. Pauly". Candidate 14 forces "To": "To provide
+you with the correct authors of the paper ... I would need more specific information ...", no author list at all,
+which is why the candidates are judged before any question is asked over them (the smoke test
+answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5).
 
 ## Shards
 
@@ -74,51 +68,15 @@ cut one stays `started` and is ignored by `load_shards`). `--limit N` takes the 
 | `score_tokens` | tokens of that scoring pass: the question, the text and the end-of-turn token |
 | `token_logps` | the log p of every scored token in order: the text's tokens, then the end-of-turn token (forward_sum is their sum) |
 
-`lists.jsonl.gz`, one row per paper, menu and distinct list (a candidate without a name is in no list):
-
-| Column | Meaning |
-|---|---|
-| `paper_id` | the paper |
-| `pool` | the pool |
-| `k` | the menu: the pool's first k candidates (one of the experiment's menus) |
-| `list_id` | the list's place among the menu's distinct lists, in the order first written, from 0 |
-| `people` | the list's people, sorted: the people of the menu's candidates numbered in the order first written (shared_core.authorship.people); the same number twice = one person named twice |
-| `members` | the candidates that wrote this list (their places in the pool): the same people, name order and spelling ignored |
-| `shown` | the candidate the list is shown as: its most often written answer that stopped by itself (a tie: the earliest); when all were cut, the earliest |
-| `shown_text` | that candidate's text, or, when all were cut, the earliest candidate's names joined by '; ' |
-| `option` | the text a question shows for this list: the names of the shown answer on one line, joined by ', ' |
-
-`questions.jsonl.gz`, one row per question asked (a menu with two lists or more, each of its orders):
-
-| Column | Meaning |
-|---|---|
-| `paper_id` | the paper |
-| `pool` | the pool |
-| `k` | the menu the question is about |
-| `order` | which of the menu's orders this is, from 0 |
-| `shift` | the rotation of the menu's seeded base order: number i + 1 shows the base order's option (i + shift) mod n |
-| `shown` | the list ids at the numbers 1..n: shown[x - 1] is the list_id behind number x |
-| `n_options` | n, the lists shown |
-| `generated_text` | the model's answer as written (greedy), special tokens left out; not parsed |
-| `finish_reason` | stop (the model ended the answer) or length (cut at answer_max_new_tokens) |
-| `n_tokens` | tokens of the written answer, up to the end-of-turn token (not counted) |
-| `token_ids` | the token ids of the written answer |
-| `prompt_tokens` | tokens of the question's prompt |
-| `first` | the read-out of the answer's first position {digits: the log p of the tokens 0..9 in that order; end: the log p of the end-of-turn token; top: the 5 most likely tokens, {token_id, text, logp}} |
-| `second` | per digit d that begins a two-digit number of the menu (key 'd', 10 * d <= n): the same read-out of the position after the prompt followed by d; empty for a menu of at most 9 lists |
-
-`run.json` (`written`): `papers`, `candidates`, `lists`, `questions` (rows written); `menus_asked` (menus with a
-question); `pool_tokens` (the candidates' `prompt_tokens` + `new_tokens` plus the papers' `overhead_tokens`);
-`forward_scorings` (distinct (paper, text) pairs scored); `question_prompt_tokens` (the questions' prompt tokens).
-`settings`: the experiment's values, `prompt_sha256`, `papers_files` and `papers_sha256`, `people_rule` and
-`list_rule` (the core's wording of the two grouping rules), `limit`, `shard`, `n_papers`.
+`run.json` (`written`): `papers`, `candidates` (rows written); `pool_tokens` (the candidates' `prompt_tokens` +
+`new_tokens` plus the papers' `overhead_tokens`); `forward_scorings` (distinct (paper, text) pairs scored).
+`settings`: the experiment's values, `papers_files` and `papers_sha256`, `limit`, `shard`, `n_papers`.
 
 ## Refusals
 
-An experiment file with a key missing or unknown, a pool that is not starts or ordinary, a menu larger than the pool,
-a prompt file that does not exist, an answer limit below 2 tokens, no input file; an input row without a field, twice (in one file or in two), or without a true
-author; a stored question that is not the open question this model's chat template gives for the paper; a paper with
-fewer stored samples than `n_candidates`; a tokenizer in which a digit is not one token; non-finite log
-probabilities; a run folder holding other settings. When a run is read back (`results.load_run`): a file with another
-number of rows than `run.json` recorded, a list or question of a paper or menu the run does not hold, a list naming a
-candidate outside its menu, a menu whose questions are not exactly the orders of its lists.
+An experiment file with a key missing or unknown, a pool that is not starts or ordinary, an answer limit below 2
+tokens, no input file; an input row without a field, twice (in one file or in two), or without a true author; a
+stored question that is not the open question this model's chat template gives for the paper; a paper with fewer
+stored samples than `n_candidates`; non-finite log probabilities; a run folder holding other settings. When a run is
+read back (`results.load_run`): a missing file, a candidate out of order, a row of another pool, another number of
+rows than `run.json` recorded.

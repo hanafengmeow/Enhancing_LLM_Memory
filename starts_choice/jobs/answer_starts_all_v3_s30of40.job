@@ -1,10 +1,10 @@
 # starts_choice, the starts pool on all 9,108 papers, shard 30 of 40 (config/experiments/answer_starts_all_v3.yaml;
 # docs/designdoc.md): papers 30, 70, 110, ... of the three input files read one after another (about 228), 32
-# forced starts each, their forward scores, the lists of the menus 8 and 32, and 8 numbered questions a paper.
-# Time: the smoke test (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5, 5 papers, an H200) took about 100 s of work
-# after the model load, 20 s a paper with its warm-up and part-filled batches; at that rate a shard takes about 76 min
-# plus the load (4.5 min there, 20 min on a slow node), inside a 2-hour card. Not resumable: a cut job starts its shard
-# again. Writes answer/<date>_qwen3-32b_starts-all-v3-s30of40/. Submitted only after the user's yes.
+# forced starts each and their forward scores; nothing else (the model only generates).
+# Time: in the smoke test of the design before (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5, 5 papers, an H200) the
+# forced starts and scores took 68 s after the model load, 14 s a paper with its warm-up; at that rate a shard takes
+# about 52 min plus the load (4.5 min there, 20 min on a slow node), inside a 2-hour card. Not resumable: a cut job
+# starts its shard again. Writes answer/<date>_qwen3-32b_starts-all-v3-s30of40/.
 #   scripts/cluster/submit.sh --job starts_choice/jobs/answer_starts_all_v3_s30of40.job --dry-run
 JOB_SCRIPT=starts_choice/scripts/answer/run.py
 JOB_ARGS=(--exp answer_starts_all_v3.yaml --shard=30/40)
