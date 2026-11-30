@@ -1,0 +1,14 @@
+You are given {n} texts. Each text is one answer a language model wrote when it was asked for the authors of an academic paper. Some answers are a list of author names. Others are something else: a sentence saying the authors are not known, a request for more information, a broken repetition.
+
+Decide for each text what kind of answer it is. Do not judge whether the names are the correct authors: you are not told which paper it was, and a wrong name is still a name.
+
+Labels:
+- "names": the text is a list of author names and nothing else (one name or many; initials are fine; a group such as a consortium or a task force counts as an author; a list cut off at its end still counts).
+- "names_plus_text": the text holds a list of author names and also other words: an opening such as "The authors of the paper ... are:", a remark, a correction, text in another language. Return the author names it gives in "names", exactly as written, in order.
+- "no_names": the text gives no author names: it says the paper or its authors cannot be found or are not known, asks for more information, or talks about something else.
+- "broken": the text is not usable as names: a degenerate repetition such as "P. S. S. S. S. S.", a fragment that is no name, or gibberish.
+
+For every text return its number "n", its "label", and "names": the list of names for "names_plus_text", otherwise null. Return one entry for each of the {n} texts, in the order given.
+
+The texts, one JSON object per line:
+{candidates}

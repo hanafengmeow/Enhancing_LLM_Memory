@@ -1,0 +1,26 @@
+# starts_choice, the judge step on the starts pool of all 9,108 papers (starts_choice/docs/designdoc.md, step 2; the
+# user, 2026-11-30: the model only generates, a Claude model reads every candidate, through OpenRouter): each paper's
+# 32 forced-start answers labelled as author names, names with other words, no names, or broken. The judge sees the
+# candidates' texts only. A PAID run: only when the user asked for it.
+#   python starts_choice/scripts/judge/run.py --exp judge_starts_all_v3.yaml --limit 20      (a first look, cents)
+#   python starts_choice/scripts/judge/run.py --exp judge_starts_all_v3.yaml
+description: >
+  Every candidate of the answer runs starts-all-v3 (40 shards, 9,108 papers, 32 forced-start answers each) read by a
+  Claude model through OpenRouter, one call a paper: is the text a list of author names, names with other words, no
+  names, or broken. No title and no true authors are sent.
+step: judge
+model: qwen3-32b                       # the answer runs' model (the run folder's name)
+tag: starts-all-v3-haiku55             # -> data/runs/judge/<date>_qwen3-32b_starts-all-v3-haiku55/
+answer_tag: starts-all-v3              # the answer runs <date>_qwen3-32b_starts-all-v3-s<I>of40, one complete run per shard
+shards: 40
+papers:                                # the inputs the answer runs read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+judge_model: anthropic/claude-haiku-5.5   # OpenRouter's id (its model list, 2026-11-30: 0.10 USD per million input tokens, 0.50 output)
+prompt: judge_candidates_v1.txt        # config/prompts/
+reasoning_effort: low                  # a reading task; the reasoning tokens are billed as output
+max_tokens: 6000                       # 32 entries of about 15 tokens, the names of the names_plus_text ones, and the reasoning
+max_attempts: 3                        # calls a paper before the run stops (an answer that does not parse or cover every candidate)
+batch_size: 64                         # papers a batch: the unit a stopped run resumes at
+workers: 8                             # calls at once
