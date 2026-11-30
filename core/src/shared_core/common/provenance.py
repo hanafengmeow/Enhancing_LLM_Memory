@@ -51,10 +51,15 @@ ACCEPTED_FIELD = "code_changes_accepted"     # run.json: the list of ``acceptanc
 
 
 DIRTY_WARNING = "uncommitted code changes when the run card was written"   # git_info's code_warning for a dirty tree
+# How long one git call may take. 10 s was too short: 4 shards starting at once on the cluster's shared filesystem made
+# one shard's `git status` on its snapshot time out (starts_choice shard 2, hq 105, 2026-11-25; gpu_log 998cdf2). A call
+# that still times out is recorded (git_info's code_warning), and a cluster job then refuses to write the run.
+GIT_TIMEOUT_S = 60
+
 
 def _git(*args: str) -> subprocess.CompletedProcess:
     """git in the project (GIT_OPTIONAL_LOCKS=0: a status here never blocks another job's commit in the same clone)."""
-    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True, timeout=10,
+    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT_S,
                           env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
 
 
