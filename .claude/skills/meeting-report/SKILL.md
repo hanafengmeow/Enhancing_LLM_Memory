@@ -1,13 +1,14 @@
 ---
 name: meeting-report
-description: Use whenever the results session (results presentation: analyses, figures, docs, slides; it took over from doc-slides on 2026-10-26) is asked to plan, frame or write a meeting note, a progress slide deck or a course update report for the Enhancing_LLM_Memory project ("组会", "meeting note", "构思框架", "slides", "update report", "Oct 22 的 doc"; the user writes in Chinese). Gathers what changed since the last report from the repo, the other sessions, the last doc tab and the slides, builds a ledger of experiments, results, interpretations, decisions and open questions, picks the skeleton for the report type, shows a headings-only framework first, then, once the user approves the framework, writes every section itself, places the figures, and runs three reviewers in rounds (logic, concision and completeness, duplication) before reporting.
+description: Use whenever the slides session (every slide deck since 2026-11-30) is asked to plan or make a progress slide deck, or the results session (analyses, meeting docs; it took over from doc-slides on 2026-10-26) is asked to plan, frame or write a meeting note or a course update report for the Enhancing_LLM_Memory project ("组会", "meeting note", "构思框架", "slides", "update report", "Oct 22 的 doc"; the user writes in Chinese). Gathers what changed since the last report from the repo, the other sessions, the last doc tab and the slides, builds a ledger of experiments, results, interpretations, decisions and open questions, picks the skeleton for the report type, shows a headings-only framework first, then, once the user approves the framework, writes every section itself, places the figures, and runs three reviewers in rounds (logic, concision and completeness, duplication) before reporting.
 ---
 
 # Meeting report: from "what changed" to a framework to the filled doc
 
 Read first: docs/sessions/results/notes.md and docs/sessions/doc-slides/notes.md (the user's rules for docs, the
 second inherited from doc-slides: they override anything below), the two sessions' track.md (what was already
-written), and .claude/rules/figures.md for every figure.
+written), and .claude/rules/figures.md for every figure. For a deck: docs/sessions/slides/notes.md first (the slide
+guide; 2026-11-30: user).
 
 ## 0. The advisor's guidance (CS 7980 lectures "5. Write a Paper" and "6. Present a Paper", read 2026-10-26)
 - Slides: 60-120 s per slide, few words, visuals over text; open with the problem (a hook: an example or a
@@ -76,7 +77,8 @@ Once the user approves the framework, write every section without asking section
   checked against their file again before typing.
 - Figures: reuse figures already made (e.g. ELM_TrainningData/slides_<date>/, docs/meetings/) before drawing new
   ones, drawn by .claude/rules/figures.md (ColorBrewer, labelled axes, intervals, the prior work called "Dreaming Up
-  Authors"); choose which figure goes where yourself. The built-in browser cannot put a local image into a Google Doc
+  Authors"); choose which figure goes where yourself. A new figure for a slide is asked of the session that owns the
+  results (docs/sessions/slides/notes.md section 6; 2026-11-30: user). The built-in browser cannot put a local image into a Google Doc
   (tried on 2026-10-22: clipboard paste, copy from Slides, fetch from a localhost server, a page posting to the doc:
   all blocked), so write a placeholder line `[figure: <file name>]` and give the user the file paths to drag in.
 - Write through an agent in the built-in browser; check every section by screenshot; read the whole tab back as
@@ -91,4 +93,4 @@ Once the user approves the framework, write every section without asking section
 - One session per tab: if another session works on the tab, stop and tell it what the tab holds.
 
 ## 7. After writing
-Update docs/sessions/results/track.md (what was written, where, what is left) and commit only that file.
+Update the writing session's own track.md (what was written, where, what is left) and commit only that file.
