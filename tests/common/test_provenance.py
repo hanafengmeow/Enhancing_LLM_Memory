@@ -184,3 +184,35 @@ def test_segments_with_adds_a_segment_only_when_the_provenance_changes():
     assert [s["gpu"] for s in later] == ["cpu", "NVIDIA H200"] and later[1]["time"] == "t3"
     old = {**prov, "updated": "t0"}                                                                # a card from before segments
     assert provenance.segments_with(old, prov, "t4") == [{**prov, "time": "t0"}]
+
+
+def test_a_slow_git_at_job_start_is_waited_for_and_a_timeout_is_still_recorded(tmp, monkeypatch):
+    """Gemini audit PR-1 (2026-11-30; the core's copy: 14023d9): a git call that takes 15 s (4 shards starting at once
+    on the shared filesystem) is waited for, so the run records its commit; a call that runs past GIT_TIMEOUT_S is
+    still recorded as a code_warning with no commit (and a cluster job then refuses: runs.check_code_commit), never
+    guessed."""
+    import subprocess
+    real = subprocess.run
+    git = lambda *a: real(["git", "-C", str(tmp), *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "T")
+    git("config", "user.email", "t@example.com")
+    (tmp / "src").mkdir()
+    (tmp / "src" / "code.py").write_text("A = 1\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "code")
+    monkeypatch.setattr(provenance, "ROOT", tmp)
+    monkeypatch.delenv(provenance.COMMIT_ENV, raising=False)
+
+    def slow(seconds):
+        def run(cmd, *args, timeout=None, **kw):
+            if timeout is not None and timeout < seconds:
+                raise subprocess.TimeoutExpired(cmd, timeout)
+            return real(cmd, *args, timeout=timeout, **kw)
+        return run
+    monkeypatch.setattr(provenance.subprocess, "run", slow(15))
+    info = provenance.git_info()
+    assert info["git_commit"] == git("rev-parse", "HEAD") and info["code_warning"] is None
+    monkeypatch.setattr(provenance.subprocess, "run", slow(provenance.GIT_TIMEOUT_S + 1))
+    info = provenance.git_info()
+    assert info["git_commit"] is None and info["code_warning"].startswith("could not read git state")
