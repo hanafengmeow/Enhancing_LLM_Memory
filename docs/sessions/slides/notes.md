@@ -61,6 +61,12 @@ The user's rules:
 - An experiments slide: what we ran → results → what it implies, each method (ITI, BiPO, ...) explained in one line;
   a next-steps slide: what we found → the improvements that follow → the literature (paper names, method, result)
   (results, 2026-10-26).
+- The user's outline says what a slide must convey, not its words: the wording follows the earlier decks (the same
+  plain phrases, e.g. "A steering vector is a fixed set of numbers added inside the model while it answers. CAA
+  computes it as an average difference; BiPO trains it."), short and easy for a newcomer, with no extra notes, asides
+  or jargon ("elicitation families", "verify the shelf", "inference time", "greedy decoding"). Wrong (Update 3 slide 3,
+  2026-11-30): the outline's English pasted as is. Right: "Step 1 · Check: Does the model hold the authors at all?"
+  (user, 2026-11-30: "记住我给你的框架只是告诉你这页我想说什么 措辞你要保持以前的 并且简单易懂 不要有太多不必要的注释和废话").
 - Metrics are defined briefly, in a small part of the slide, without a worked example; no setup box (model, decoding)
   unless asked; a background slide states the prior work's conclusion, not only its numbers (user, 2026-11-30, Update 3
   slide 2: "这个指标不需要举例 只用少半面清晰的写出来", "model setup 不要", "这页没写前作的结论").
