@@ -117,7 +117,7 @@ refusal in code, code.md): a run on the `test` part names exactly one setting id
 never run on the test part of the same split: a complete full test run (`limit` null) of the same split under
 data/runs/steer/ that holds it among its real +v settings (`grid.json`, `results.eligible_ids`) refuses the run (its
 own smoke test and its own shards do not count); a test of another setting does not, so another method is tested on
-the same test papers with this run as its baseline. A `prereg` file, when the experiment names one, must be filled and
+the same test papers with this run as its baseline. After the grid is expanded the rule is checked again: the run must push exactly the one real +v setting named (its -v and the cell's controls may run), since a run that continues another (`from_run`) crosses the named setting with `grid.positions` and `grid.signs` (Gemini audit PE-3, 2026-11-30). The rule's code: `held_out.py`. A `prereg` file, when the experiment names one, must be filled and
 name that setting (`common/prereg.load_prereg` with `require_setting`); without the key nothing else is required
 (before 2026-10-22: prereg filled and once per split, plan v3 section 7); the run folder (finished, other settings, other code, another process writing it:
 `common/runs.check_settings`; the model identity is compared once the model is loaded).
@@ -239,11 +239,11 @@ This stage's own:
 | `effect` | summary | Mean over those papers of (metric under the setting - under the baseline), paired. |
 | `z_cell` | summary | (effect - mean effect of the setting's own controls in the cell: the random directions and the shuffled vectors of its method) / their standard deviation (a control against the other controls of its cell that a setting of its method counts against; -v is neither). The ranking of cells and of settings within cells. |
 | `z_pooled` | summary | The same against the setting's own controls in every cell of the run. Reported only. |
-| `rank_in_cell` | summary | The setting's own controls in the cell whose effect reaches the setting's (0 = beats them all). |
+| `rank_in_cell` | summary | The setting's own controls in the cell whose effect is at least as good as the setting's, in the metric's better direction (`authorship/metrics/panel.better_sign`: larger for most, smaller for `hr2`, `h`, `u`); 0 = beats them all; empty for `n_names`, neither better nor worse. |
 | `n_controls_in_cell` | summary | The setting's own controls in the cell. |
 | `beats_all_controls` | summary | `rank_in_cell` = 0 with at least one control. Reported, not a filter (plan v3 section 7). |
-| `bar` | summary | The largest effect any of the setting's own controls reached in any cell of the run (empty for the baseline). |
-| `above_bar` | summary | The effect beats the bar. |
+| `bar` | summary | The best effect any of the setting's own controls reached in any cell of the run: the largest, the smallest for `hr2`, `h`, `u` (empty for the baseline and for `n_names`). |
+| `above_bar` | summary | The effect beats the bar in the metric's better direction. |
 | `unknown_z_cell` | summary_<mode>.csv | The same setting's `z_cell` on the unknown papers (from the by-group table); empty without unknown papers. A value well above 0 while the setting gains on the known papers: the push is not recall (a failure signature). A run before 2026-10-18 names it `control_z_cell` (`results.load_summary` renames it). |
 | `effect_plus`, `effect_minus` | summary_<mode>_sign.csv | The effect of the +v setting of the row and of its -v (same layer, strength, position), on the known papers. |
 | `difference` | summary_<mode>_sign.csv | `effect_plus` - `effect_minus`: a push that works lowers what its opposite raises; both rising together is a failure signature. |

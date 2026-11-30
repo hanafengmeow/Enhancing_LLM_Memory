@@ -6,7 +6,7 @@ import pytest
 
 from elm.common.config import ConfigError, load_config
 from elm.stages.steer import keep
-from elm.stages.steer.results import FIRST_NAME, SCORE
+from elm.stages.steer.results import ANSWERS, FIRST_NAME, SCORE
 
 from .conftest import EFFECTS16, GRID, GRID16, REAL10, V, W, selection_table, toy_rows
 
@@ -25,6 +25,10 @@ def test_the_rule_is_base_yaml_with_the_experiment_on_top():
     for metric, mode in (("margin_al", SCORE), ("margin_all", FIRST_NAME), ("any_true_first", FIRST_NAME), ("info", SCORE)):
         with pytest.raises(ConfigError, match="not measured"):                                  # audit STE-F13: refused, no fallback
             keep.check_keep(keep.keep_rule({"metric": metric}), mode)
+    for metric in ("hr2", "h", "u", "n_names"):                     # Gemini audit AC-1: the rules keep the largest effects
+        with pytest.raises(ConfigError, match="larger-is-better"):
+            keep.check_keep(keep.keep_rule({"metric": metric}), ANSWERS)
+    assert keep.check_keep(keep.keep_rule({"metric": "m"}), ANSWERS) == "m"
 
 
 def test_keep_rule_top():

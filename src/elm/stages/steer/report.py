@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...authorship.metrics.panel import CUT_OFF_REASON
+from ...authorship.metrics.panel import CUT_OFF_REASON, better_sign
 from ...authorship.papers import load_candidate_papers
 from ...common import runs
 from ...common.files import compress_jsonl
@@ -60,6 +60,14 @@ def _empty(columns) -> pd.DataFrame:
 
 # ── the comparison with the controls ─────────────────────────────────────────
 
+def _best(effects: pd.Series, sign: int) -> float:
+    """The best of ``effects`` in the metric's better direction ``sign`` (panel.better_sign): the largest for +1,
+    the smallest for -1 (HR2, H, U); NaN for 0 (n_names has no bar) or without any effect."""
+    if sign == 0 or not effects.notna().any():
+        return math.nan
+    return float(effects.max() if sign > 0 else effects.min())
+
+
 def summary_from_stats(stats: pd.DataFrame, grid: list[dict]) -> pd.DataFrame:
     """One row per setting and metric (SUMMARY_COLUMNS without ``unknown_z_cell``) from the aggregates
     (results.STATS_COLUMNS) and the grid: the setting's fields, ``eligible`` (a real +v setting), then z
@@ -80,18 +88,19 @@ def summary_from_stats(stats: pd.DataFrame, grid: list[dict]) -> pd.DataFrame:
         t["eligible"] = (t["kind"] == REAL) & (pd.to_numeric(t["sign"], errors="coerce") == PLUS)
         t["cell"] = list(zip(t["layer"], t["alpha"], t["position"]))
         own = {m: own_controls(t, m) for m in set(t["method"])}            # the controls each method counts against
-        bars = {m: (float(t.loc[mask, "effect"].max()) if t.loc[mask, "effect"].notna().any() else math.nan) for m, mask in own.items()}
+        sign = better_sign(metric)                                          # +1, -1 (HR2, H, U) or 0 (n_names): panel.py
+        bars = {m: _best(t.loc[mask, "effect"], sign) for m, mask in own.items()}
         for i in t.index:
             mask, e = own[t.at[i, "method"]] & (t.index != i), t.at[i, "effect"]
             cell_controls = t[mask & (t["cell"] == t.at[i, "cell"])]["effect"]
             t.at[i, "z_cell"] = _z(e, cell_controls)
             t.at[i, "z_pooled"] = _z(e, t[mask]["effect"])
-            t.at[i, "rank_in_cell"] = rank_among_controls(e, cell_controls.tolist())
+            t.at[i, "rank_in_cell"] = rank_among_controls(e, cell_controls.tolist(), better_sign(metric))
             t.at[i, "n_controls_in_cell"] = int(cell_controls.notna().sum())
             t.at[i, "beats_all_controls"] = bool(t.at[i, "n_controls_in_cell"] > 0 and t.at[i, "rank_in_cell"] == 0)
             bar = bars[t.at[i, "method"]]
             t.at[i, "bar"] = bar
-            t.at[i, "above_bar"] = bool(not math.isnan(bar) and not math.isnan(e) and e > bar)
+            t.at[i, "above_bar"] = bool(not math.isnan(bar) and not math.isnan(e) and sign * e > sign * bar)
         t.loc[t["setting_id"] == BASELINE, ["z_cell", "z_pooled", "rank_in_cell", "beats_all_controls", "bar", "above_bar"]] = math.nan
         out.append(t.drop(columns="cell"))
     return pd.concat(out, ignore_index=True)[cols]

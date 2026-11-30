@@ -14,7 +14,7 @@ from elm.common import runs  # noqa: E402
 from elm.common.files import compressed_path, iter_lines  # noqa: E402
 from elm.common.shards import shard_dir, take_shard  # noqa: E402
 from elm.stages.split.results import papers_of  # noqa: E402
-from elm.stages.steer import pipeline  # noqa: E402
+from elm.stages.steer import held_out, pipeline  # noqa: E402
 from elm.stages.steer.results import (FIRST_NAMES_FILE, GRID_FILE, KEPT_FILE, SCORES_INDEX, list_shards,  # noqa: E402
                                       load_rows, sign_file, summary_by_group_file, summary_file)
 
@@ -108,10 +108,10 @@ def test_the_shards_of_a_sharded_test_run_are_not_a_second_test(toy, tmp_dir, mo
     own = "2026-10-16_qwen3-0.6b_v3_test"
     _steer_run(root / f"{own}.shard1of2", toy, parts=["test"])
     _steer_run(root / f"{own}.shard2of2", toy, parts=["test"])
-    assert pipeline.finished_test_runs(toy.split_sha256, own) == []
-    assert pipeline.finished_test_runs(toy.split_sha256, "2026-10-17_qwen3-0.6b_v3_test") == [f"steer/{own}.shard1of2", f"steer/{own}.shard2of2"]
+    assert held_out.finished_test_runs(toy.split_sha256, own) == []
+    assert held_out.finished_test_runs(toy.split_sha256, "2026-10-17_qwen3-0.6b_v3_test") == [f"steer/{own}.shard1of2", f"steer/{own}.shard2of2"]
     _steer_run(root / own, toy, parts=["test"])
-    assert pipeline.finished_test_runs(toy.split_sha256, own) == [f"steer/{own}"]   # the merged test run itself counts
+    assert held_out.finished_test_runs(toy.split_sha256, own) == [f"steer/{own}"]   # the merged test run itself counts
 
 
 def test_a_run_recorded_with_the_old_group_names_is_the_same_run(patched, toy):

@@ -14,7 +14,7 @@ import math
 
 import pandas as pd
 
-from ...authorship.metrics.panel import CUT_OFF, PREAMBLE, REFUSAL
+from ...authorship.metrics.panel import CUT_OFF, PREAMBLE, REFUSAL, better_sign
 from ...authorship.metrics.recall import Scorer
 from ...authorship.names import author_keys
 from ...authorship.papers import bins_in_order
@@ -178,12 +178,13 @@ def cell_controls(controls, sid: str, cells: dict[str, str], own: dict[str, set[
     return [c for c in controls if (sid not in own or c in own[sid]) and (cell is None or cells.get(c) == cell)]
 
 
-def _paired_row(d: pd.Series, blocks: pd.Series, n_perm: int, n_boot: int, seed: int, level: float) -> dict:
+def _paired_row(d: pd.Series, blocks: pd.Series, n_perm: int, n_boot: int, seed: int, level: float, sign: int) -> dict:
     """The statistics of one paired difference series: the permutation test and the bootstrap interval,
-    both over the papers' author blocks (plan v3 section 8), the shares helped and hurt."""
+    both over the papers' author blocks (plan v3 section 8), the shares helped and hurt (in the metric's better
+    direction ``sign``, panel.better_sign)."""
     stat, p = paired_permutation(d, n_perm, seed, blocks=blocks)
     lo, hi = bootstrap_ci(d, n_boot, seed, level, blocks=blocks)
-    helped, hurt = helped_hurt(d)
+    helped, hurt = helped_hurt(d, sign)
     return {"n": int(d.notna().sum()), "n_blocks": int(block_sums(d, blocks)[0].size), "statistic": stat, "p": p,
             "ci_low": lo, "ci_high": hi, "share_helped": helped, "share_hurt": hurt}
 
@@ -213,9 +214,9 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
                 for m, col in zip(METRIC_COLUMNS, EFFECT_COLUMNS):
                     d = pd.to_numeric(v[col], errors="coerce")
                     ctrl = [pd.to_numeric(effects[c][col], errors="coerce").mean() for c in in_cell]
-                    base = _paired_row(d, v["block_id"], n_perm, n_boot, seed, level)
+                    base = _paired_row(d, v["block_id"], n_perm, n_boot, seed, level, better_sign(m))
                     rows.append({"run": run, "setting_id": sid, "cell": cell, "group": g, "variant": variant, "metric": m,
-                                 "comparison": BASELINE_COMPARISON, **base, "rank": rank_among_controls(base["statistic"], ctrl),
+                                 "comparison": BASELINE_COMPARISON, **base, "rank": rank_among_controls(base["statistic"], ctrl, better_sign(m)),
                                  "n_controls": len(ctrl)})
                     for c in [*mine, *([partners[sid]] if sid in partners else [])]:
                         if c not in effects:
@@ -223,7 +224,7 @@ def tests_table(papers: pd.DataFrame, variant: str, n_perm: int, n_boot: int, se
                         other = effects[c].drop_duplicates("paper_id").set_index("paper_id")
                         dc = (pd.to_numeric(v[m], errors="coerce") - pd.to_numeric(other[m], errors="coerce").reindex(v.index)).dropna()
                         rows.append({"run": run, "setting_id": sid, "cell": cell, "group": g, "variant": variant, "metric": m,
-                                     "comparison": c, **_paired_row(dc, v.loc[dc.index, "block_id"], n_perm, n_boot, seed, level),
+                                     "comparison": c, **_paired_row(dc, v.loc[dc.index, "block_id"], n_perm, n_boot, seed, level, better_sign(m)),
                                      "rank": math.nan, "n_controls": len(ctrl)})
     return pd.DataFrame(rows, columns=list(TEST_COLUMNS))
 

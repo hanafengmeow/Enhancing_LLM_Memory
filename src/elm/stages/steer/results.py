@@ -60,13 +60,20 @@ def own_controls(settings: pd.DataFrame, method: str) -> pd.Series:
     return settings["kind"].eq(RANDOM) | (settings["kind"].eq(SHUFFLED) & settings["method"].eq(method))
 
 
-def rank_among_controls(effect: float, controls) -> float:
-    """How many of ``controls`` (their effects; NaN left out) reach ``effect``: 0 = it beats them all. NaN when the
-    effect itself is NaN (a setting without papers has no rank, rather than the worst one). The one rank of the
-    steer summaries (``rank_in_cell``) and of the evaluate tables (``rank``)."""
-    if effect is None or (isinstance(effect, float) and math.isnan(effect)):
+def rank_among_controls(effect: float, controls, sign: int) -> float:
+    """How many of ``controls`` (their effects; NaN left out) are at least as good as ``effect``: 0 = it beats them
+    all. ``sign`` is the metric's better direction (authorship/metrics/panel.better_sign): +1 counts the controls
+    with an effect >= ``effect`` (M, Info), -1 those with an effect <= it (HR2, H, U: a fall is the gain), 0 gives
+    NaN (n_names: neither better nor worse). NaN also when the effect itself is NaN (a setting without papers has
+    no rank, rather than the worst one). The one rank of the steer summaries (``rank_in_cell``), the evaluate
+    tables (``rank``) and the analysis E5 tables. Example: HR2 effect -0.0014 against controls -0.0010 and
+    +0.0005 has rank 0 (it lowers HR2 most); with sign +1 it would have had rank 2, the worst."""
+    if sign not in (1, 0, -1):
+        raise ValueError(f"sign must be +1, -1 or 0 (panel.better_sign), got {sign!r}")
+    if sign == 0 or effect is None or (isinstance(effect, float) and math.isnan(effect)):
         return math.nan
-    return float(sum(1 for c in controls if c is not None and not (isinstance(c, float) and math.isnan(c)) and c >= effect))
+    return float(sum(1 for c in controls if c is not None and not (isinstance(c, float) and math.isnan(c))
+                     and sign * c >= sign * effect))
 
 
 def alpha_label(alpha: float) -> str:

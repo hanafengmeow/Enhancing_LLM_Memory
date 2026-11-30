@@ -85,8 +85,17 @@ def test_edge_cases_rank_and_shares():
     assert all(math.isnan(x) for x in stats.paired_permutation([math.nan, math.nan], 10, 0))
     assert stats.paired_permutation([0.0, 0.0, 0.0], 10, 0) == (0.0, 1.0)
     assert all(math.isnan(x) for x in stats.bootstrap_ci([], 10, 0, LEVEL))
-    assert stats.helped_hurt([1.0, -1.0, 0.0, 2.0, math.nan]) == (0.5, 0.25)
-    assert all(math.isnan(x) for x in stats.helped_hurt([]))
+    assert stats.helped_hurt([1.0, -1.0, 0.0, 2.0, math.nan], 1) == (0.5, 0.25)
+    assert all(math.isnan(x) for x in stats.helped_hurt([], 1))
+
+
+def test_helped_and_hurt_follow_the_metric_direction():
+    """Gemini audit AC-1 (2026-11-30): a fall of HR2, H or U helps; n_names neither helps nor hurts."""
+    assert stats.helped_hurt([-0.1, -0.2, 0.1, 0.0], -1) == (0.5, 0.25)
+    assert stats.helped_hurt([-0.1, -0.2, 0.1, 0.0], 1) == (0.25, 0.5)
+    assert all(math.isnan(x) for x in stats.helped_hurt([1.0, -1.0], 0))
+    with pytest.raises(ValueError, match="sign"):
+        stats.helped_hurt([1.0], 2)
 
 
 def test_spearman_ranks_with_ties_and_nans():

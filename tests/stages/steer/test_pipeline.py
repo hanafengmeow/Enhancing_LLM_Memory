@@ -13,7 +13,7 @@ torch = pytest.importorskip("torch")
 from elm.common import runs  # noqa: E402
 from elm.common.config import ConfigError  # noqa: E402
 from elm.common.files import sha256_file  # noqa: E402
-from elm.stages.steer import pipeline  # noqa: E402
+from elm.stages.steer import held_out, pipeline  # noqa: E402
 from elm.stages.steer.results import (ANSWER_KEYS, BASELINE, CUT_OFF_FILE, FIRST_NAME_KEYS, GRID_FILE, KEPT_FILE,  # noqa: E402
                                       RERUN_KEYS, SCORE_KEYS, SCORES_INDEX_FILE, iter_scores, list_shards, load_grid,
                                       load_kept_settings, load_rows, load_summary, load_summary_by_group, scores_dir, sign_file,
@@ -207,23 +207,23 @@ def test_the_test_part_runs_one_setting_and_never_the_same_one_twice(no_model, t
     with pytest.raises(ConfigError, match="grid.settings names"):
         run(str(filled))                                                                        # ... and name the setting run
     filled.write_text(FILLED.format(sid=sid), encoding="utf-8")
-    entry = pipeline.check_test_part(["test"], grid, str(filled), toy.split_sha256)            # given and matching: recorded
+    entry = held_out.check_test_part(["test"], grid, str(filled), toy.split_sha256)            # given and matching: recorded
     assert entry["setting_id"] == sid and entry["sha256"] == sha256_file(filled)
-    assert pipeline.check_test_part(["test"], grid, None, toy.split_sha256) is None             # no file: nothing required
-    assert pipeline.check_test_part(["tune"], {}, None, toy.split_sha256) is None                # the tune part: no rule
+    assert held_out.check_test_part(["test"], grid, None, toy.split_sha256) is None             # no file: nothing required
+    assert held_out.check_test_part(["tune"], {}, None, toy.split_sha256) is None                # the tune part: no rule
     monkeypatch.setattr(runs, "path", lambda key: tmp_dir)                                       # tmp_dir/runs/ plays data/runs/
     v, w = Setting("real", "c1", "mean", 0, 1, 0.5, "p1_and_generated", 1), Setting("real", "c1", "pca", 0, 1, 0.5, "p1_and_generated", 1)
     for name, kw in (("smoke", {"limit": 3}), ("other_split", {"split_sha256": "2" * 64}), ("started", {"status": "started"})):
         _steer_run(tmp_dir / "runs" / "steer" / name, toy, parts=["test"], grid=[v], **kw)          # none of these counts
-    assert pipeline.finished_test_runs(toy.split_sha256) == []
+    assert held_out.finished_test_runs(toy.split_sha256) == []
     _steer_run(tmp_dir / "runs" / "steer" / "other_setting", toy, parts=["test"], grid=[w])     # the test of another setting
-    assert pipeline.finished_test_runs(toy.split_sha256) == ["steer/other_setting"]
-    assert pipeline.check_test_part(["test"], grid, None, toy.split_sha256) is None             # w's test does not block v
+    assert held_out.finished_test_runs(toy.split_sha256) == ["steer/other_setting"]
+    assert held_out.check_test_part(["test"], grid, None, toy.split_sha256) is None             # w's test does not block v
     _steer_run(tmp_dir / "runs" / "steer" / "the_test", toy, parts=["test"], grid=[v, w])
     with pytest.raises(runs.RunConfigError, match="already run on the test part"):
         run()
     with pytest.raises(runs.RunConfigError, match="steer/the_test"):
-        pipeline.check_test_part(["test"], {**grid, "settings": [other]}, None, toy.split_sha256)   # w too, now
+        held_out.check_test_part(["test"], {**grid, "settings": [other]}, None, toy.split_sha256)   # w too, now
 
 
 def test_a_continued_run_may_take_the_best_cells_of_its_predecessor(tmp_dir):

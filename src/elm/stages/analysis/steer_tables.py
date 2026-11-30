@@ -13,6 +13,7 @@ import math
 
 import pandas as pd
 
+from ...authorship.metrics.panel import better_sign
 from ..steer.results import BASELINE, CONTROL_KINDS, PLUS, RANDOM, own_controls, rank_among_controls
 from ..vectors.results import REAL, SHUFFLED
 from .results import ALL, COLUMNS, E5_CONTROL_COLUMNS, E5_SETTING_COLUMNS
@@ -78,7 +79,8 @@ def cells_table(settings: pd.DataFrame, cells: dict[str, list[tuple]], pool_laye
             own = own_controls(part, r["method"])
             cell = part.loc[own & (part["layer"] == r["layer"]), "effect"]
             near = part[own & ((part["layer"] - r["layer"]).abs() <= pool_layers)]
-            rank_c, rank_n = rank_among_controls(r["effect"], cell.tolist()), rank_among_controls(r["effect"], near["effect"].tolist())
+            sign = better_sign(metric)
+            rank_c, rank_n = rank_among_controls(r["effect"], cell.tolist(), sign), rank_among_controls(r["effect"], near["effect"].tolist(), sign)
             n_c, n_n = int(cell.notna().sum()), int(near["effect"].notna().sum())
             rows.append({**{k: r[k] for k in ("run", "group", "metric", "position", "strength", "layer", "alpha", "setting_id", "method",
                                               "aggregation", "n", "effect", *INTERVAL_COLUMNS)},

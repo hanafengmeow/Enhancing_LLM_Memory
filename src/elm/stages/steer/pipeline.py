@@ -11,7 +11,7 @@ Before the model is loaded (a refused run costs no model load; audit INF-I11): t
 the grid's, keep's and papers' (common/config.check_keys; base.yaml -> steer too); the mode and its keep metric;
 the split; the vectors runs and the run continued (``from_run``), which must come from the same split, the
 continued run from the same vectors runs (data.md: upstream runs agree); every setting's stored vector; the
-papers; the test guard (``check_test_part``: a run on the test part names exactly one setting id, and that setting
+papers; the test guard (held_out.py, ``check_test_part``: a run on the test part names exactly one setting id, and that setting
 was never run on the test part of the same split before); the run folder
 (finished, other settings, other code, another process writing it: common/runs.check_settings; the model
 identity once the model is loaded).
@@ -37,17 +37,17 @@ from tqdm import tqdm
 from ...common import runs, upstream
 from ...common.config import ConfigError, check_experiment as check_experiment_file, check_keys, load_config, model_spec
 from ...common.files import jsonl_line, sha256_file
-from ...common.prereg import load_prereg
-from ...common.shards import SHARD_FIELD, plain_name, shard_card, shard_of_name, shard_tag, take_shard
+from ...common.shards import SHARD_FIELD, plain_name, shard_card, shard_tag, take_shard
 from ..filter.results import is_measure_run, load_own_first_names, open_prompt
 from ..label.results import KNOWN, with_new_group_settings
 from ..prepare.results import load_candidates
-from ..split.results import TEST, TUNE, papers_of, require_split, split_file
+from ..split.results import TUNE, papers_of, require_split, split_file
 from .generate import answer_rows, first_name_rows, rerun_budget, run_order
 from .keep import TOP, check_keep, keep_rule, keep_settings
 from .generate import written_pairs
+from .held_out import check_test_part, check_test_settings
 from .report import finish
-from .results import (ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE, eligible_ids, load_grid,
+from .results import (ANSWERS, BASELINE, FIRST_NAME, GRID_FILE, MODES, ROW_FILES, SCORE, STAGE,
                       load_kept_settings, load_summary, load_vectors_runs)
 from .score import score_paper
 from .settings import Directions, Setting, baseline_dict, expand_grid, load_directions, merge_grid, steer_defaults
@@ -102,50 +102,6 @@ def check_chain(split_sha: str, vectors_runs: list[str], from_dir: Path | None) 
         if _refs(load_vectors_runs(from_dir)) != _refs(vectors_runs):
             raise runs.UpstreamError(f"the run continued, {runs.run_ref(from_dir)}, pushed the vectors runs "
                                      f"{sorted(load_vectors_runs(from_dir))}, this run names {sorted(vectors_runs)}")
-
-
-def finished_test_runs(split_sha: str, own_run: str | None = None) -> list[str]:
-    """The complete steer runs under data/runs/steer/ on the test part of the split with this sha256 (smoke tests,
-    ``limit`` set, left out: they come before the test). ``own_run``: the folder name of the run being written or
-    merged now; its own shards (``<own_run>.shard<K>of<N>``, common/shards.py) are left out, since the shards of
-    one sharded test run are its parts, not a second test."""
-    root = runs.runs_root() / STAGE
-    out = []
-    for card_file in sorted(root.glob(f"*/{runs.RUN_CARD}")) if root.is_dir() else []:
-        name = card_file.parent.name
-        if own_run and shard_of_name(name) and name == shard_tag(own_run, shard_of_name(name)):
-            continue
-        card = runs.read_run_card(card_file.parent) or {}
-        s = card.get("settings") or {}
-        if (card.get("status") == runs.COMPLETE and TEST in (s.get("parts") or []) and s.get("split_sha256") == split_sha
-                and s.get("limit") is None):
-            out.append(runs.run_ref(card_file.parent))
-    return out
-
-
-def check_test_part(parts, grid: dict, prereg: str | Path | None, split_sha: str, own_run: str | None = None) -> dict | None:
-    """The test rule as a refusal (code.md; docs/experiment_design.md step 7, user 2026-10-22, replacing plan v3
-    section 7 and audit STE-F3's "prereg filled, once per split"): a run on the test part names exactly one setting
-    id in ``grid.settings``, and that id was never run on the test part of the same split (``finished_test_runs``;
-    a complete full test run that holds it among its real +v settings, grid.json, refuses; its own smoke test and
-    its own shards, ``own_run``, do not count). So another method is tested on the same test papers, and CAA's test
-    run is its baseline. A ``prereg`` file, when the experiment names one, is read as before (common/prereg: filled
-    and naming this setting) and its entry returned for run.json; without the key nothing is required and None is
-    returned (also off the test part)."""
-    if TEST not in parts:
-        return None
-    named = list(grid.get("settings") or [])
-    if len(named) != 1:
-        raise ConfigError(f"a run on the test part names exactly one setting id in grid.settings (docs/experiment_design.md "
-                          f"step 7); it names {named}")
-    entry = load_prereg(prereg, require_setting=True) if prereg else None
-    if entry and named != [entry["setting_id"]]:
-        raise ConfigError(f"{entry['file']} names the setting {entry['setting_id']}; grid.settings names {named}")
-    again = [ref for ref in finished_test_runs(split_sha, own_run) if named[0] in eligible_ids(load_grid(ref))]
-    if again:
-        raise runs.RunConfigError(f"the setting {named[0]} was already run on the test part of this split ({', '.join(again)}): "
-                                  "the same setting is never run twice on the test part of a split (docs/experiment_design.md step 7)")
-    return entry
 
 
 def run_settings(model, tokenizer, run_dir: Path, mode: str, papers: list[dict], settings: list[Setting],
@@ -237,6 +193,7 @@ def run_steer(mode: str | None, vectors_runs: list[str] | None, model: str | Non
                          grid.get("order", scfg["order"]), grid.get("first_layers", scfg["first_layers"]))
     if not settings:
         raise ConfigError("the grid holds no setting to push")
+    check_test_settings(parts, grid, settings)
     missing = directions.missing(settings)
     if missing:
         raise runs.UpstreamError(f"the vectors runs {sorted(directions.runs_used.values())} hold no stored vector for {len(missing)} "

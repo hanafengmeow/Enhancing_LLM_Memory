@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from elm.authorship.metrics.margins import MARGIN_KEYS
-from elm.authorship.metrics.panel import PANEL_KEYS, PANEL_METRICS
+from elm.authorship.metrics.panel import PANEL_KEYS, PANEL_METRICS, better_sign
 from elm.stages.steer import results
 
 SRC = Path(__file__).resolve().parents[3] / "src"
@@ -121,8 +121,22 @@ def test_score_effects_from_shards(tmp_dir):
 def test_rank_among_controls_is_nan_for_a_nan_effect():
     """The one rank of the steer summaries and the evaluate tables: 0 = beats every control; NaN controls are
     left out; a NaN effect has no rank (the evaluate copy used to give it the worst rank)."""
-    assert results.rank_among_controls(0.5, [0.1, 0.6, 0.5, math.nan]) == 2 and results.rank_among_controls(1.0, [0.1, 0.2]) == 0
-    assert math.isnan(results.rank_among_controls(math.nan, [0.1, 0.2])) and results.rank_among_controls(0.0, []) == 0
+    assert results.rank_among_controls(0.5, [0.1, 0.6, 0.5, math.nan], 1) == 2 and results.rank_among_controls(1.0, [0.1, 0.2], 1) == 0
+    assert math.isnan(results.rank_among_controls(math.nan, [0.1, 0.2], 1)) and results.rank_among_controls(0.0, [], 1) == 0
+
+
+def test_rank_among_controls_follows_the_metric_direction():
+    """Gemini audit AC-1 (2026-11-30): the CAA test's HR2 fell by 0.0014 (a gain) and was ranked 21 of 21, the
+    worst, because every metric was ranked larger-is-better. A metric where smaller is better (HR2, H, U) counts
+    the controls whose effect is at most the setting's; n_names, neither better nor worse, has no rank."""
+    controls = [-0.0010, 0.0005, -0.0014, math.nan]
+    assert results.rank_among_controls(-0.0014, controls, better_sign("hr2")) == 1      # ties count, as for +1
+    assert results.rank_among_controls(-0.0020, controls, better_sign("hr2")) == 0      # it lowers HR2 most: the best
+    assert results.rank_among_controls(-0.0020, controls, better_sign("m")) == 3        # the old reading: the worst
+    assert [better_sign(m) for m in ("h", "u", "hr2", "m", "info", "margin_all", "n_names")] == [-1, -1, -1, 1, 1, 1, 0]
+    assert math.isnan(results.rank_among_controls(5.0, [1.0, 2.0], better_sign("n_names")))
+    with pytest.raises(ValueError, match="sign"):
+        results.rank_among_controls(1.0, [0.5], 2)
 
 
 def test_the_tables_load_without_torch():

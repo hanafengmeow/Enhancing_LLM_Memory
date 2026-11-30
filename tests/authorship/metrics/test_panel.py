@@ -4,8 +4,8 @@ parse classes and the stripping of text around the list."""
 import pytest
 
 from elm.authorship.metrics.panel import (
-    CLEAN_LIST, CUT_OFF, EMPTY, PANEL_KEYS, PANEL_METRICS, PARSE_CLASSES, PREAMBLE, REFUSAL, answer_names, classify, panel,
-    strip_preamble,
+    CLEAN_LIST, CUT_OFF, EMPTY, LOWER_IS_BETTER, NEUTRAL, PANEL_KEYS, PANEL_METRICS, PARSE_CLASSES, PREAMBLE, REFUSAL, answer_names,
+    better_sign, classify, panel, strip_preamble,
 )
 from elm.authorship.metrics.recall import Scorer
 
@@ -231,3 +231,10 @@ def test_answer_matches_names_behind_the_counts():
     # the level of each pair, in the pairs' order: an exact match is L1, surname + first initial L4 (the strict match rejects it)
     levels = answer_matches(["Phillip Shaver", "B. Jones"], "P. Shaver; B. Jones")
     assert levels["pairs"] == [("P. Shaver", "Phillip Shaver"), ("B. Jones", "B. Jones")] and levels["levels"] == [4.0, 1.0]
+
+
+def test_every_direction_names_a_panel_key():
+    """better_sign's lists name real panel keys (a misspelt one would silently rank as larger-is-better), and
+    the measures a steering effect is read on that are not larger-is-better are exactly HR2, H, U and n_names."""
+    assert set(LOWER_IS_BETTER) <= set(PANEL_KEYS) and set(NEUTRAL) <= set(PANEL_KEYS)
+    assert {m for m in PANEL_METRICS if better_sign(m) != 1} == {"hr2", "h", "u", "n_names"}

@@ -82,6 +82,21 @@ def test_tests_flip_and_resample_whole_author_blocks(toy):
     assert together["ci_low"] == together["ci_high"] == pytest.approx(7 / 8)
 
 
+
+def test_rank_and_shares_follow_each_metric_direction(toy):
+    """Gemini audit AC-1 (2026-11-30): v names the true authors of 7 of the 8 known papers, so their HR2, H and U
+    fall: that is the gain, so v ranks first among its 2 controls on them, as on Info and M, and the papers helped
+    are the 7 whose HR2 fell (the old code ranked it last, rank 2, and called those 7 hurt). The number of names
+    written is neither better nor worse: no rank, no shares."""
+    out = tables.tests_table(_paper_table(toy), "all", 300, 100, 42, LEVEL, tables.sign_partners(toy.grid), tables.cells_of(toy.grid))
+    known = out[(out["group"] == "known") & (out["comparison"] == "baseline")].set_index("metric")
+    for m in ("info", "m", "hr2", "h", "u"):
+        assert known.loc[m, "rank"] == 0 and known.loc[m, "n_controls"] == 2 and known.loc[m, "share_helped"] == pytest.approx(7 / 8), m
+    assert known.loc["hr2", "statistic"] == pytest.approx(-7 / 8) and known.loc["hr2", "share_hurt"] == 0
+    assert known.loc["h", "share_hurt"] == pytest.approx(1 / 8)                       # one paper's made-up names rose
+    assert known.loc["n_names", "statistic"] == pytest.approx(1.0)
+    assert all(math.isnan(known.loc["n_names", c]) for c in ("rank", "share_helped", "share_hurt"))
+
 def test_known_minus_unknown_per_setting_overall_matched_and_per_bin(toy):
     """STE-F5 on the toy: v names the true authors of 7 of the 8 known tune papers (Info gain 7/8) and of both unknown
     papers (gain 1): its gain on the known papers does not exceed its gain on the unknown ones (-1/8), the failure

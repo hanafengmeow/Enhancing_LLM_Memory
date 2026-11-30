@@ -44,6 +44,24 @@ def test_selection_table_z_rank_and_bar():
     assert report.summary_from_stats(pd.DataFrame(), GRID).empty
 
 
+def test_rank_and_bar_follow_the_metric_direction():
+    """Gemini audit AC-1 (2026-11-30): margin_pos1 falls exactly as margin_all rises on the toy rows (v: -1.0, its
+    controls -0.1 to -0.5). Read as HR2, where a fall is the gain, the rank, the bar and above_bar must be those of
+    margin_all mirrored: v beats every control and clears the bar -0.5 (the old code gave it the worst rank and
+    the bar +0.1). Read as n_names, neither better nor worse: no rank, no bar, never above it."""
+    stats = stats_of(toy_rows(), ["margin_all", "margin_pos1"])[""]
+    up = report.summary_from_stats(stats[stats["metric"] == "margin_all"], GRID).set_index("setting_id")
+    for name in ("hr2", "n_names"):
+        down = stats[stats["metric"] == "margin_pos1"].assign(metric=name)
+        t = report.summary_from_stats(down, GRID).set_index("setting_id")
+        if name == "hr2":
+            assert t["rank_in_cell"].equals(up["rank_in_cell"]) and t["above_bar"].equals(up["above_bar"])
+            assert t["beats_all_controls"].equals(up["beats_all_controls"]) and t.loc[V.setting_id, "bar"] == pytest.approx(-0.5)
+        else:
+            eligible = t[t["eligible"].astype(bool)]
+            assert eligible["rank_in_cell"].isna().all() and eligible["bar"].isna().all() and not eligible["above_bar"].astype(bool).any()
+
+
 def test_a_setting_counts_only_against_its_own_controls():
     """Plan v3 section 1.6 (audit STE-F8, CFG-M1): in a cell holding a c1 and a c2 vector, the c1 setting's controls
     are the random directions and the c1 shuffled vectors, never c2's; its bar is the best of its own controls in any

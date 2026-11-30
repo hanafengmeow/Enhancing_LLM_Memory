@@ -23,6 +23,7 @@ import math
 
 import pandas as pd
 
+from ...authorship.metrics.panel import better_sign
 from ...common.config import ConfigError, check_keys, load_config
 from ...common.files import spaced_indexes
 from .results import BASELINE, CONTROL_KINDS, METRICS, SETTING_KEYS, SUMMARY_COLUMNS
@@ -48,9 +49,14 @@ def keep_rule(keep: dict | None) -> dict:
 
 def check_keep(rule: dict, mode: str) -> str:
     """The keep metric of a merged rule, refused (ConfigError) unless the mode measures it (audit STE-F13: a typo,
-    or ``margin_all`` asked of a first_name run, used to be found after the model load or replaced silently)."""
+    or ``margin_all`` asked of a first_name run, used to be found after the model load or replaced silently) and a
+    larger value of it is better (Gemini audit AC-1, 2026-11-30: the rules rank by the largest effect and z; HR2,
+    H, U and n_names are refused)."""
     if rule.get("metric") not in METRICS[mode]:
         raise ConfigError(f"keep.metric {rule.get('metric')!r} is not measured in mode {mode!r}: name one of {METRICS[mode]}")
+    if better_sign(rule["metric"]) != 1:
+        raise ConfigError(f"keep.metric {rule['metric']!r} is not larger-is-better (authorship/metrics/panel.better_sign): "
+                          "the keep rules rank by the largest effect and z, so they would keep the worst settings")
     return rule["metric"]
 
 
