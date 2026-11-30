@@ -61,6 +61,9 @@ The user's rules:
 - An experiments slide: what we ran → results → what it implies, each method (ITI, BiPO, ...) explained in one line;
   a next-steps slide: what we found → the improvements that follow → the literature (paper names, method, result)
   (results, 2026-10-26).
+- Metrics are defined briefly, in a small part of the slide, without a worked example; no setup box (model, decoding)
+  unless asked; a background slide states the prior work's conclusion, not only its numbers (user, 2026-11-30, Update 3
+  slide 2: "这个指标不需要举例 只用少半面清晰的写出来", "model setup 不要", "这页没写前作的结论").
 - Plain words, never our shorthand: "N papers newly name a true author" and "N no longer name any", not "rescued" /
   "lost"; no "advisor's idea" labels; every term defined on the slide where it is used (results, 2026-10-26, said
   twice). This covers run tags, setting ids, column names and our analysis numbers (E6 etc.): a title says the
@@ -201,8 +204,9 @@ Words and statistics
   doc-slides/main session, 2026-10-05).
 - What the template fixes: 10 x 5.625 in slides; Noto Sans KR; colours ink #191919, body #555555, muted #8A8A8A,
   indigo #3442C8, violet #5B6CFF, fills lav #EEF0FF, lav2 #D3D8FA, lav3 #C9CEF5, peach #FFF1ED, gray #F3F4F6; top left
-  the slide number and section in violet bold; top right the pill "Presenter Hana Feng"; the title bold 20 pt ink;
-  a muted 10 pt context line; the conclusion in a lavender banner with a violet bar at the bottom; footer "CS 7980 ·
+  the slide number and section in violet bold; top right the pill "Presenter Hana Feng"; the title bold 16 pt ink, its
+  box at x 0.40 in, y 0.51 in, 9.2 in wide, below the presenter pill (the user's own edit of the Update 3 deck,
+  2026-11-30: "标题的字号我改小了 整行也往下移了 以后以我的为标准"); a muted 10 pt context line at y 0.86 in; the conclusion in a lavender banner with a violet bar at the bottom; footer "CS 7980 ·
   Enhancing Memory of LLMs" and the page number in 7 pt muted. Green fills of the template (mint, green) are not used
   for new slides (C2).
 - Build: a .pptx with python-pptx (/opt/homebrew/Caskroom/mambaforge/base/bin/python3 has it), figures embedded with
