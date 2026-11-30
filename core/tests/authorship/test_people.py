@@ -1,7 +1,7 @@
 """people.py: the prior matcher's level 1-4, either way round, its rescues included, level 5 not; rule A compares each
 spelling with each person's first spelling only."""
 
-from gen_select.group.people import assign_people, same_person
+from shared_core.authorship.people import assign_people, same_person
 
 
 def test_the_matcher_decides_who_is_one_person():

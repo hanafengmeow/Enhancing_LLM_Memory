@@ -30,6 +30,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from shared_core.authorship.papers import load_papers
+from shared_core.authorship.questions.numbered import question_prompt, rotated, shifts, shuffled
 from shared_core.common.answer_runs.batches import append_batches, plan_batches
 from shared_core.common.config import ConfigError, path
 from shared_core.common.files import compress_jsonl, sha256_file, stored_path
@@ -43,7 +44,6 @@ from ..common.answer_run import finish_run, model_for_run
 from ..common.experiment import load_experiment
 from ..common.group_run import check_group_run
 from ..group.results import GROUPS_FILE, iter_groups
-from .numbered import question_prompt, rotated, shifts, shuffled
 from .questions import PROMPTS_DIR, QUESTIONS
 from .results import CHOICE_COLUMNS, CHOICES_FILE, STEP, run_readme
 

@@ -1,12 +1,13 @@
-"""What an answer run writes and how it is read back (by the evaluate step): the names, the files, every column with
-its meaning, the loaders of one run and of a set of shard runs, and the run's README.
+"""What an answer run writes and how it is read back: the names, the files, every column with its meaning, the loaders
+of one run and of a set of shard runs, and the run's README.
 
-    data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/candidates.jsonl.gz   one row per paper, pool and candidate
-    data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/answers.jsonl.gz      one row per paper, pool and distinct answer
-    data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/choices.jsonl.gz      one row per choice question asked
+    data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/candidates.jsonl.gz   one row per paper and candidate of the pool
+    data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/lists.jsonl.gz        one row per paper, menu and distinct list
+    data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/questions.jsonl.gz    one row per question asked (menu x order)
 
-A sharded run is ``n`` runs of their own, each complete by itself (tag ``<tag>-s<i>of<n>``); nothing merges them:
-``load_shards`` reads them as one after checking them against each other and against the input's papers.
+A run holds one pool (``starts`` or ``ordinary``). A sharded run is ``n`` runs of their own, each complete by itself
+(tag ``<tag>-s<i>of<n>``); nothing merges them: ``load_shards`` reads them as one after checking them against each
+other and against the input's papers.
 """
 
 from __future__ import annotations
@@ -18,73 +19,65 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import COMPLETE, UpstreamError, model_slug, read_run_card, resolve_run, run_ref
 from shared_core.common.shards import take_shard
 
-from .cohort import read_papers
+from .cohort import read_all, read_papers
 
 STEP = "answer"
 ORDINARY, STARTS = "ordinary", "starts"            # the comparator pool and the method's pool
 ARMS = (ORDINARY, STARTS)
-GREEDY = "greedy"                                    # the reference's rows of answers.jsonl (the stored greedy answer)
-CHOICE = "choice"
-SELECTORS = ("count", "forward_sum", "forward_mean", CHOICE)
-CANDIDATES_FILE, ANSWERS_FILE, CHOICES_FILE = "candidates.jsonl", "answers.jsonl", "choices.jsonl"
+CANDIDATES_FILE, LISTS_FILE, QUESTIONS_FILE = "candidates.jsonl", "lists.jsonl", "questions.jsonl"
 PER_SHARD = ("shard", "n_papers")                    # the settings that differ between the shards of one run
-CANDIDATE_KEPT = ("text", "finish_reason", "prompt_tokens", "new_tokens", "overhead_tokens")   # what load_run keeps of a candidate
-ANSWER_KEPT = ("answer", "text", "finish_reason", "count", "forward_sum", "forward_mean")       # and of a distinct answer
-CANDIDATE_LAST = ("token_ids",)    # keys added after the tune run: written last, so the tune run's keys keep their places
+READ_OUT = ("{digits: the log p of the tokens 0..9 in that order; end: the log p of the end-of-turn token; top: the 5 "
+            "most likely tokens, {token_id, text, logp}}")
 
 CANDIDATE_COLUMNS = {
     "paper_id": "the paper",
-    "candidate": "the candidate's place in its pool, from 0 (ordinary: the sample index; starts: the start's place by probability)",
-    "arm": "the pool, <arm>@<k>: ordinary or starts, cut to its first k candidates (every k of prefix_ks)",
-    "text": "the candidate answer (ordinary: the stored sample as generated; starts: the forced first token and its greedy continuation)",
+    "pool": "the pool: starts (the method) or ordinary (the comparator)",
+    "candidate": "the candidate's place in its pool, from 0 (starts: the start's place by probability; candidate 0 is the model's greedy answer when its start has rank 1, that is unless the most likely token is white space or a stop token; ordinary: the sample index)",
+    "text": "the candidate answer (starts: the forced first token and its greedy continuation; ordinary: the stored sample as generated)",
     "finish_reason": "stop (the model ended the answer) or length (cut at max_new_tokens)",
     "prompt_tokens": "tokens of the prompt this candidate was generated from (starts: the question and the forced token)",
     "new_tokens": "tokens generated for it, the end-of-turn token counted when the answer stopped by itself (starts: the forced token counted)",
     "start": "starts only: the forced first token {token_id, text, logp, rank} (logp: its log probability after the question; rank: its place in the whole vocabulary, 1 = the most likely); null for ordinary",
-    "cue": "always null (the routes study's cue arm is not part of this experiment; the key stays so a row equals the tune run's)",
-    "sample_index": "ordinary only: the stored sample's index in gen-select's sample run",
+    "sample_index": "ordinary only: the stored sample's index in gen-select's sample run; null for starts",
+    "token_ids": "starts only: the token ids the text is decoded from, the forced token first, then the generated ones up to the end-of-turn token (not included); null for ordinary (the stored samples hold no ids)",
     "overhead_tokens": "tokens of the pool's shared pass per paper (starts: the question, read once for the first-token probabilities; ordinary: 0)",
-    "token_ids": "starts only: the token ids the text is decoded from, the forced token first, then the generated ones up to the end-of-turn token (not included)",
-}
-ANSWER_COLUMNS = {
-    "paper_id": "the paper",
-    "arm": "the pool (<arm>@<k>), or greedy: the stored greedy answer, the reference",
-    "answer": "the distinct answer's place in its pool, in first-written order, from 0",
-    "key": "which answer it is: the keys (surname_initial) of its names as an option shows them, in order; spelling variants of one list share a key",
-    "text": "the text of the first candidate that wrote it",
-    "finish_reason": "that candidate's finish reason",
-    "count": "how many of the pool's candidates wrote it (the selector count)",
-    "members": "which candidates wrote it (their places in the pool)",
-    "overhead_tokens": "as in candidates.jsonl (greedy: 0)",
-    "forward_sum": "log p(the text + the end-of-turn token | the open question), summed over tokens (the selector forward_sum)",
-    "forward_mean": "the same per token (the selector forward_mean)",
-    "tokens": "tokens of that scoring pass: the question, the text and the end-of-turn token",
+    "forward_sum": "log p(the text + the end-of-turn token | the open question), summed over tokens",
+    "forward_mean": "the same per token",
+    "score_tokens": "tokens of that scoring pass: the question, the text and the end-of-turn token",
     "token_logps": "the log p of every scored token in order: the text's tokens, then the end-of-turn token (forward_sum is their sum)",
 }
-CHOICE_COLUMNS = {
+LIST_COLUMNS = {
     "paper_id": "the paper",
-    "arm": "the pool the question was asked about (<arm>@<k>, k one of choice_ks)",
-    "answer_index": "the distinct answers shown as options, as their places in answers.jsonl: by count, then first written, at most choice_max_options, look-alike options left out",
-    "probs": "per option (in answer_index order) its probability, renormalised over the shown letters and averaged over the option orders",
-    "orders": "the option orders asked: per order the options (places in answer_index) in letter order A, B, ...",
-    "order_choices": "per order the option whose letter the model gave most probability",
-    "mass": "per order the probability mass on the shown letters",
-    "prompt_tokens": "tokens of all the question's prompts",
-    "tie": "true when two options tie at the top probability (the choice is then a seeded draw)",
-    "chosen": "the option the selector choice returns (a place in answer_index)",
-    "order_probs": "per order the raw probability of each shown letter A, B, ... (before renormalising and averaging); entry j belongs to the option orders[i][j]",
-    "order_token_probs": "per order the probability of each letter token alone, keyed by its text ('A', ' A', ...), rounded to 6 significant digits",
+    "pool": "the pool",
+    "k": "the menu: the pool's first k candidates (one of the experiment's menus)",
+    "list_id": "the list's place among the menu's distinct lists, in the order first written, from 0",
+    "people": "the list's people, sorted: the people of the menu's candidates numbered in the order first written (shared_core.authorship.people); the same number twice = one person named twice",
+    "members": "the candidates that wrote this list (their places in the pool): the same people, name order and spelling ignored",
+    "shown": "the candidate the list is shown as: its most often written answer that stopped by itself (a tie: the earliest); when all were cut, the earliest",
+    "shown_text": "that candidate's text, or, when all were cut, the earliest candidate's names joined by '; '",
+    "option": "the text a question shows for this list: the names of the shown answer on one line, joined by ', '",
+}
+QUESTION_COLUMNS = {
+    "paper_id": "the paper",
+    "pool": "the pool",
+    "k": "the menu the question is about",
+    "order": "which of the menu's orders this is, from 0",
+    "shift": "the rotation of the menu's seeded base order: number i + 1 shows the base order's option (i + shift) mod n",
+    "shown": "the list ids at the numbers 1..n: shown[x - 1] is the list_id behind number x",
+    "n_options": "n, the lists shown",
+    "generated_text": "the model's answer as written (greedy), special tokens left out; not parsed",
+    "finish_reason": "stop (the model ended the answer) or length (cut at answer_max_new_tokens)",
+    "n_tokens": "tokens of the written answer, up to the end-of-turn token (not counted)",
+    "token_ids": "the token ids of the written answer",
+    "prompt_tokens": "tokens of the question's prompt",
+    "first": f"the read-out of the answer's first position {READ_OUT}",
+    "second": "per digit d that begins a two-digit number of the menu (key 'd', 10 * d <= n): the same read-out of the position after the prompt followed by d; empty for a menu of at most 9 lists",
 }
 
 
 def pool_label(arm: str, k: int) -> str:
-    """``starts@8``: the name of a pool cut to its first k candidates (the ``arm`` column of every row)."""
+    """``starts@8``: the name of a menu, a pool's first k candidates."""
     return f"{arm}@{k}"
-
-
-def split_label(label: str) -> tuple[str, int]:
-    arm, _, k = label.partition("@")
-    return arm, int(k)
 
 
 def shard_tag(tag: str, shard: tuple[int, int] | None) -> str:
@@ -94,9 +87,14 @@ def shard_tag(tag: str, shard: tuple[int, int] | None) -> str:
     return tag if shard is None else f"{tag}-s{shard[0]}of{shard[1]}"
 
 
-def load_input(file: str | Path, part: str) -> list[dict]:
-    """The step's input rows, gold part included (cohort.read_papers): the evaluate step's reader."""
+def load_input(file: str | Path, part: str | None = None) -> list[dict]:
+    """One input file's rows, gold part included (cohort.read_papers): the evaluate step's reader."""
     return read_papers(file, part)
+
+
+def load_inputs(files: list[str | Path]) -> list[dict]:
+    """The rows of a run's input files, in the order a run reads them (cohort.read_all), gold part included."""
+    return read_all(files)
 
 
 def complete_run_dir(ref: str | Path) -> Path:
@@ -111,29 +109,28 @@ def complete_run_dir(ref: str | Path) -> Path:
 
 
 def load_run(ref: str | Path) -> dict:
-    """A complete run's rows by paper: ``{"card", "candidates": {paper: {pool: [rows, CANDIDATE_KEPT]}}, "answers":
-    {paper: {pool: [rows, ANSWER_KEPT]}} (the greedy reference under GREEDY), "choices": {paper: {pool: row}}}``. A
-    missing file, a candidate or answer out of order and a second choice row of a pool are refused."""
+    """A complete run's rows by paper: ``{"card", "candidates": {paper: [rows]}, "lists": {paper: {k: [rows]}},
+    "questions": {paper: {k: [rows, by order]}}}``. A missing file, a candidate, list or question out of order, and a
+    row of another pool than the run's are refused."""
     d = complete_run_dir(ref)
-    out = {"card": read_run_card(d), "candidates": {}, "answers": {}, "choices": {}}
-    for name in (CANDIDATES_FILE, ANSWERS_FILE, CHOICES_FILE):
+    card = read_run_card(d)
+    pool = card["settings"]["pool"]
+    out = {"card": card, "candidates": {}, "lists": {}, "questions": {}}
+    for name in (CANDIDATES_FILE, LISTS_FILE, QUESTIONS_FILE):
         if not (d / name).exists() and not (d / (name + ".gz")).exists():
             raise UpstreamError(f"{run_ref(d)}: the complete run has no {name}.gz here; fetch it: "
                                 f"python core/scripts/fetch.py --experiment starts_choice --runs {run_ref(d)}")
-    for c in iter_jsonl_resume(d / CANDIDATES_FILE):
-        pool = out["candidates"].setdefault(c["paper_id"], {}).setdefault(c["arm"], [])
-        if c["candidate"] != len(pool):
-            raise UpstreamError(f"{run_ref(d)}: candidate {c['candidate']} of {c['paper_id']} {c['arm']} is out of order")
-        pool.append({k: c[k] for k in CANDIDATE_KEPT})
-    for a in iter_jsonl_resume(d / ANSWERS_FILE):
-        pool = out["answers"].setdefault(a["paper_id"], {}).setdefault(a["arm"], [])
-        if a["answer"] != len(pool):
-            raise UpstreamError(f"{run_ref(d)}: answer {a['answer']} of {a['paper_id']} {a['arm']} is out of order")
-        pool.append({k: a[k] for k in ANSWER_KEPT})
-    for c in iter_jsonl_resume(d / CHOICES_FILE):
-        if c["arm"] in out["choices"].setdefault(c["paper_id"], {}):
-            raise UpstreamError(f"{run_ref(d)}: two choice rows of {c['paper_id']} {c['arm']}")
-        out["choices"][c["paper_id"]][c["arm"]] = c
+    for name, part, place in ((CANDIDATES_FILE, "candidates", "candidate"), (LISTS_FILE, "lists", "list_id"),
+                              (QUESTIONS_FILE, "questions", "order")):
+        for r in iter_jsonl_resume(d / name):
+            if r["pool"] != pool:
+                raise UpstreamError(f"{run_ref(d)}: a row of pool {r['pool']!r} in a run of pool {pool!r}")
+            rows = out[part].setdefault(r["paper_id"], [] if part == "candidates" else {})
+            if part != "candidates":
+                rows = rows.setdefault(r["k"], [])
+            if r[place] != len(rows):
+                raise UpstreamError(f"{run_ref(d)}: {place} {r[place]} of paper {r['paper_id']} is out of order in {name}")
+            rows.append(r)
     return out
 
 
@@ -160,13 +157,13 @@ def shard_runs(tag: str, n_shards: int, model: str) -> tuple[list[Path], list[st
 
 def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> dict:
     """The shard runs of ``tag`` read as one: ``{"runs": [references], "ignored": [incomplete runs beside them],
-    "settings": the settings they share, "candidates", "answers", "choices"}`` (as ``load_run``). Refused
-    (UpstreamError): a shard missing, incomplete or present twice (``shard_runs``); settings (the input's sha256 among
-    them) that differ between the shards; a shard whose papers are not exactly its share of ``paper_ids`` (the input's
-    papers in file order: shard i holds papers i-1, i-1+n, ...), so every paper is there once; a paper without every
-    pool at its full size."""
+    "settings": the settings they share, "candidates", "lists", "questions"}`` (as ``load_run``). Refused
+    (UpstreamError): a shard missing, incomplete or present twice (``shard_runs``); settings (the inputs' sha256 among
+    them) that differ between the shards; a shard whose papers are not exactly its share of ``paper_ids`` (the inputs'
+    papers in the order read: shard i holds papers i-1, i-1+n, ...), so every paper is there once; a paper without
+    its full pool or without the lists of every menu."""
     dirs, ignored = shard_runs(tag, n_shards, model)
-    out = {"runs": [run_ref(d) for d in dirs], "ignored": ignored, "settings": None, "candidates": {}, "answers": {}, "choices": {}}
+    out = {"runs": [run_ref(d) for d in dirs], "ignored": ignored, "settings": None, "candidates": {}, "lists": {}, "questions": {}}
     for i, d in enumerate(dirs, start=1):
         run = load_run(d)
         shared = {k: v for k, v in run["card"]["settings"].items() if k not in PER_SHARD}
@@ -179,11 +176,10 @@ def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> di
         if sorted(run["candidates"]) != sorted(expected):
             raise UpstreamError(f"{run_ref(d)} holds {len(run['candidates'])} papers, not exactly the {len(expected)} of "
                                 f"shard {i} of {n_shards} of the input")
-        pools = {pool_label(arm, k): k for arm in ARMS for k in shared["prefix_ks"]}
-        for pid, by_pool in run["candidates"].items():
-            if {p: len(c) for p, c in by_pool.items()} != pools:
-                raise UpstreamError(f"{run_ref(d)}: paper {pid} does not have every pool at its size ({pools})")
-        for part in ("candidates", "answers", "choices"):
+        for pid, cands in run["candidates"].items():
+            if len(cands) != shared["n_candidates"]:
+                raise UpstreamError(f"{run_ref(d)}: paper {pid} has {len(cands)} candidates, not {shared['n_candidates']}")
+        for part in ("candidates", "lists", "questions"):
             out[part].update(run[part])
     return out
 
@@ -192,21 +188,25 @@ def run_readme(card: dict) -> str:
     """A run's README.md: what it is, its settings and input, the three files with every column."""
     s = card.get("settings") or {}
     tables = []
-    for name, columns, rows in ((CANDIDATES_FILE, CANDIDATE_COLUMNS, "one row per paper, pool and candidate"),
-                                (ANSWERS_FILE, ANSWER_COLUMNS, "one row per paper, pool and distinct answer"),
-                                (CHOICES_FILE, CHOICE_COLUMNS, "one row per choice question asked")):
+    for name, columns, rows in ((CANDIDATES_FILE, CANDIDATE_COLUMNS, "one row per paper and candidate"),
+                                (LISTS_FILE, LIST_COLUMNS, "one row per paper, menu and distinct list"),
+                                (QUESTIONS_FILE, QUESTION_COLUMNS, "one row per question asked (paper, menu, order)")):
         tables += [f"`{name}.gz`, {rows}:", "", "| Column | Meaning |", "|---|---|",
                    *(f"| {k} | {v} |" for k, v in columns.items()), ""]
     return "\n".join([
         f"# {card.get('run_id')}", "",
-        "starts_choice, the answer step (starts_choice/docs/designdoc.md): per paper the pools of candidate answers "
+        "starts_choice, the answer step (starts_choice/docs/designdoc.md): per paper the pool's candidate answers "
         "(starts: the most likely distinct first answer tokens, each forced and continued greedily; ordinary: the stored "
-        "samples), every distinct answer's forward score and one choice question per pool of an asked size. Nothing "
-        "here is scored against the true authors.", "",
-        f"- status: {card.get('status')}; part: {s.get('part')}; papers: {s.get('n_papers')}; shard: {s.get('shard')}",
+        "samples) with their forward scores, the distinct author lists of each menu (the pool's first k candidates), and "
+        "one numbered question per menu and order, its answer as written with the raw read-out. Nothing is parsed, picked "
+        "or scored against the true authors here.", "",
+        f"- status: {card.get('status')}; papers: {s.get('n_papers')}; shard: {s.get('shard')}; limit: {s.get('limit')}",
         f"- model: {s.get('model')} (revision {s.get('model_revision')})",
-        f"- pools: {s.get('n_starts')} starts and {s.get('n_ordinary')} ordinary samples, read at {s.get('prefix_ks')}; "
-        f"choice asked at {s.get('choice_ks')}; {s.get('max_new_tokens')} tokens an answer; seed {s.get('seed')}",
+        f"- pool: {s.get('pool')}, {s.get('n_candidates')} candidates a paper, {s.get('max_new_tokens')} tokens an answer; "
+        f"menus {s.get('menus')}; prompt {s.get('prompt')}, {s.get('n_orders')} orders, "
+        f"{s.get('answer_max_new_tokens')} tokens a written answer; seed {s.get('seed')}",
+        f"- people: {s.get('people_rule')}",
+        f"- lists: {s.get('list_rule')}",
         "- inputs: " + ", ".join(f"{e['file']} ({e['sha256'][:8]})" for e in card.get("inputs", [])),
         f"- written: {card.get('written')}",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",

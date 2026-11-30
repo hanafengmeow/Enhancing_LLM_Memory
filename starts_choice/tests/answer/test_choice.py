@@ -1,113 +1,180 @@
-"""The choice question without a model: option orders, the letter-to-option mapping, ties, and how an answer is shown."""
+"""The numbered question over a menu's lists: the prompt file, which menus are asked and in which seeded orders, the
+digits that begin a two-digit number, and, on the tiny model, the row of each question: the answer as written and the
+raw read-out of its positions. Nothing is parsed or picked."""
+
+import hashlib
+from pathlib import Path
 
 import pytest
 
+from shared_core.authorship.questions.numbered import question_prompt, rotated, shifts
+from shared_core.common.config import ConfigError
+from shared_core.llm.batching import token_ids
+
 from starts_choice.answer import choice
+from starts_choice.answer.generate import digit_ids, next_tokens
+from starts_choice.answer.results import QUESTION_COLUMNS
+
+FOLDER = Path(__file__).resolve().parents[2]                 # starts_choice/
+PROMPT = "mc_choose_lists_v2.txt"
+ITEM_KEYS = ["paper_id", "pool", "k", "order", "shift", "shown", "texts"]
 
 
-def test_rotations_put_each_option_in_different_positions():
-    rs = choice.rotations(8, 4)
-    assert len(rs) == 4 and len({r.index(0) for r in rs}) == 4 and all(sorted(r) == list(range(8)) for r in rs)
-    assert choice.rotations(2, 2) == [[0, 1], [1, 0]]
-    assert choice.rotations(2, 4) == [[0, 1], [1, 0]]                 # never more orders than options
+def _lists(paper_id, pool, k, n):
+    """The list rows of one menu with ``n`` distinct lists (the columns ``planned`` reads)."""
+    return [{"paper_id": paper_id, "pool": pool, "k": k, "list_id": i, "option": f"Name{i} Of{paper_id}"} for i in range(n)]
 
 
-def test_orders_are_seeded_and_cover_positions():
-    a = choice.orders_for("x", 8, 4, 11)
-    assert a == choice.orders_for("x", 8, 4, 11) and a != choice.orders_for("y", 8, 4, 11)
-    assert all(sorted(o) == list(range(8)) for o in a) and len({o.index(0) for o in a}) == 4
-    two = choice.orders_for("p|starts@8", 8, 2, 11)                   # the method's setting: 2 orders of up to 8 options
-    assert len(two) == 2 and two[1] == two[0][4:] + two[0][:4]
+def test_the_prompt_file_is_the_experiment_s_own_and_a_missing_one_is_refused():
+    assert choice.prompt_file(PROMPT) == FOLDER / "config" / "prompts" / PROMPT
+    with pytest.raises(ConfigError, match="no prompt file .*config/prompts/nothing.txt"):
+        choice.prompt_file("nothing.txt")
 
 
-def test_an_option_shows_initial_surname_capped_and_spelling_variants_share_a_key():
-    assert choice.option_names("Ann Smith; Bo Jones") == ["A. Smith", "B. Jones"]
-    assert choice.answer_key("Ann Smith; Bo Jones") == choice.answer_key("A. Smith; B. Jones") == ("smith_a", "jones_b")
-    long = "; ".join(f"Person{k} Name{k}" for k in range(10))
-    assert len(choice.option_names(long)) == 9 and choice.option_names(long)[-1] == "et al."
-    assert choice.option_names("I cannot provide the authors of this paper.") == [] and choice.answer_key("") == ()
+def test_the_prompt_is_gen_select_s_byte_for_byte():
+    """One prompt, two folders: the numbered question asked here is the one gen-select's Step 3b asked."""
+    theirs = FOLDER.parent / "gen_select" / "config" / "prompts" / PROMPT
+    assert choice.prompt_file(PROMPT).read_bytes() == theirs.read_bytes()
+    assert all(f"{{{field}}}" in theirs.read_text(encoding="utf-8") for field in ("title", "year", "options", "n"))
 
 
-class _Read:
-    def __init__(self, probs, mass=1.0):
-        self.probs, self.chosen, self.mass = probs, max(probs, key=probs.get), mass
-        self.token_probs = {f" {L}": p / 4 for L, p in probs.items()} | {L: 3 * p / 4 for L, p in probs.items()}
+@pytest.mark.parametrize("n, digits", [(1, []), (9, []), (10, [1]), (19, [1]), (20, [1, 2]), (32, [1, 2, 3]),
+                                       (99, [1, 2, 3, 4, 5, 6, 7, 8, 9])])
+def test_the_digits_that_begin_a_two_digit_number(n, digits):
+    """A menu of 32 lists has the numbers 10..32: a two-digit answer begins with 1, 2 or 3."""
+    assert choice.leading_digits(n) == digits
 
 
-def _patch(monkeypatch, judge):
-    monkeypatch.setattr(choice, "letter_readout_batch",
-                        lambda model, tok, prompts, letters, batch_size=8, top_k=0: [judge(p, letters) for p in prompts])
-    monkeypatch.setattr(choice, "render_chat", lambda tok, msgs: msgs[0]["content"])
+def test_a_menu_with_one_list_is_not_asked():
+    rows = [*_lists("p1", "starts", 2, 1), *_lists("p1", "starts", 8, 3), *_lists("p2", "starts", 2, 2),
+            *_lists("p2", "starts", 8, 1)]
+    items = choice.planned(rows, seed=11, n_orders=2)
+    assert [(it["paper_id"], it["k"], it["order"]) for it in items] == [("p1", 8, 0), ("p1", 8, 1), ("p2", 2, 0), ("p2", 2, 1)]
+    assert all(list(it) == ITEM_KEYS for it in items)
+    assert choice.planned([], 11, 2) == [] and choice.planned(_lists("p1", "starts", 2, 1), 11, 2) == []
+    assert choice.MIN_ASKED == 2 and choice.menu_id("p1", "starts", 8) == "p1|starts@8"
 
 
-TOK = lambda text, add_special_tokens=False: {"input_ids": text.split()}            # noqa: E731
-TEMPLATE = "{title} {year}\n{options}\n{letters}"
+def test_the_orders_are_rotations_of_the_menu_s_seeded_base_order():
+    """A menu of 10 lists in 3 orders: the base order is the lists sorted by sha256("<seed>|<menu id>|<list id>"), and
+    order j shows it rotated by the shifts 0, 3, 6 ((j * 10) // 3): number i + 1 shows base list (i + shift) mod 10."""
+    rows = _lists("p1", "starts", 16, 10)
+    items = choice.planned(rows, seed=11, n_orders=3)
+    assert [(it["order"], it["shift"]) for it in items] == [(0, 0), (1, 3), (2, 6)] == list(enumerate(shifts(10, 3)))
+    base = sorted(range(10), key=lambda i: hashlib.sha256(f"11|p1|starts@16|{i}".encode()).hexdigest())
+    assert items[0]["shown"] == base and base != list(range(10))
+    for it in items:
+        assert it["shown"] == rotated(base, it["shift"]) == base[it["shift"]:] + base[:it["shift"]]
+        assert sorted(it["shown"]) == list(range(10))                          # every list once
+        assert it["texts"] == [f"Name{i} Ofp1" for i in it["shown"]]           # the option of the list at each number
+        assert (it["paper_id"], it["pool"], it["k"]) == ("p1", "starts", 16)
+    assert items[0]["shown"][3] == items[1]["shown"][0] and items[0]["shown"][0] == items[1]["shown"][7]
 
 
-def test_the_prompt_lists_the_options_under_letters(monkeypatch):
-    monkeypatch.setattr(choice, "render_chat", lambda tok, msgs: msgs[0]["content"])
-    p = choice.choice_prompt(None, TEMPLATE, "T", 1999, [["A. Smith", "B. Jones"], ["C. Brown"]])
-    assert p == "T 1999\n(A) A. Smith, B. Jones\n(B) C. Brown\nA, B"
+def test_the_base_order_depends_on_the_seed_and_the_menu_only():
+    first = lambda rows, seed=11: choice.planned(rows, seed, 3)[0]["shown"]             # noqa: E731
+    rows = _lists("p1", "starts", 16, 10)
+    assert first(rows) == first(list(reversed(rows))) == first(rows)                    # not on the rows' order, nor on the call
+    assert first(rows, seed=12) != first(rows)
+    others = [_lists("p2", "starts", 16, 10), _lists("p1", "ordinary", 16, 10), _lists("p1", "starts", 8, 10)]
+    assert all(first(o) != first(rows) for o in others)                                 # another paper, pool or menu size
+    assert len({tuple(first(o)) for o in [rows, *others]}) == 4
 
 
-def test_choose_maps_letters_back_to_options(monkeypatch):
-    def judge(p, letters):                    # the option written "X. Right" gets the probability, wherever it is shown
-        hit = [l for l in p.splitlines() if "X. Right" in l][0][1]
-        return _Read({L: (0.9 if L == hit else 0.1 / (len(letters) - 1)) for L in letters})
-
-    _patch(monkeypatch, judge)
-    items = [{"item_id": "i", "title": "T", "year": 1, "options": [["Y. Wrong"], ["X. Right"], ["Z. Other"]]}]
-    out = choice.choose(None, TOK, TEMPLATE, items, 3, 4, 11)
-    assert out[0]["chosen"] == 1 and out[0]["order_choices"] == [1, 1, 1] and abs(sum(out[0]["probs"]) - 1) < 1e-9
-    assert not out[0]["tie"] and sorted(o.index(1) for o in out[0]["orders"]) == [0, 1, 2]
-    assert out[0]["mass"] == [1.0, 1.0, 1.0] and out[0]["prompt_tokens"] > 0
+def test_never_more_orders_than_distinct_rotations():
+    """2 lists in 3 orders: the shifts (j * 2) // 3 are 0, 0, 1, so 2 questions; 3 lists in 2 orders: shifts 0 and 1."""
+    two = choice.planned(_lists("p1", "starts", 2, 2), 11, 3)
+    assert [(it["order"], it["shift"]) for it in two] == [(0, 0), (1, 1)] and two[1]["shown"] == two[0]["shown"][::-1]
+    three = choice.planned(_lists("p1", "starts", 4, 3), 11, 2)
+    assert [(it["order"], it["shift"]) for it in three] == [(0, 0), (1, 1)]
+    assert len(choice.planned(_lists("p1", "starts", 4, 3), 11, 1)) == 1
 
 
-def test_each_order_s_raw_read_out_is_kept(monkeypatch):
-    """data.md: the step stores what it computes. Per order the letters' raw probabilities (before renormalising and
-    averaging) and the letter tokens' own; the averaged ``probs`` can be recomputed from them, and the tune run's keys
-    come first, in their places."""
-    def judge(p, letters):                    # "X. Right" gets 0.6 wherever it is shown; the letters' mass is 0.8
-        hit = [l for l in p.splitlines() if "X. Right" in l][0][1]
-        return _Read({L: (0.6 if L == hit else 0.2 / (len(letters) - 1)) for L in letters}, mass=0.8)
+# ── asking, on the tiny model ────────────────────────────────────────────────────────────────────────────────────────
 
-    _patch(monkeypatch, judge)
-    items = [{"item_id": "i", "title": "T", "year": 1, "options": [["Y. Wrong"], ["X. Right"], ["Z. Other"]]}]
-    o = choice.choose(None, TOK, TEMPLATE, items, 2, 4, 11)[0]
-    assert list(o) == ["probs", "orders", "order_choices", "mass", "prompt_tokens", "tie", "chosen", "order_probs", "order_token_probs"]
-    assert len(o["order_probs"]) == len(o["orders"]) == 2
-    for order, raw, tokens in zip(o["orders"], o["order_probs"], o["order_token_probs"]):
-        assert raw[order.index(1)] == 0.6 and sorted(raw) == [0.1, 0.1, 0.6]              # entry j: the option orders[i][j]
-        assert set(tokens) == {"A", "B", "C", " A", " B", " C"} and tokens["ABC"[order.index(1)]] == pytest.approx(0.45)
-    again = [0.0, 0.0, 0.0]                   # probs from the raw read-outs: each order over its sum, back to the options, averaged
-    for order, raw in zip(o["orders"], o["order_probs"]):
-        for pos, opt in enumerate(order):
-            again[opt] += raw[pos] / sum(raw) / len(o["orders"])
-    assert again == pytest.approx(o["probs"]) and o["probs"][1] == pytest.approx(0.75) and o["mass"] == [0.8, 0.8]
+PAPERS = {"a": {"title": "Student Team Learning", "year": 1984}, "b": {"title": "Attention Is All You Need", "year": 2017}}
 
 
-def test_a_letter_bias_does_not_pick_the_first_listed_option(monkeypatch):
-    """A judge that always answers A must not choose the stored first option (the most written answer) everywhere."""
-    _patch(monkeypatch, lambda p, letters: _Read({L: (1.0 if L == "A" else 0.0) for L in letters}))
-    items = [{"item_id": f"p{i}", "title": "T", "year": 1, "options": [[f"G{i}. First"]] + [[f"O{k}. Own"] for k in range(7)]}
-             for i in range(200)]
-    out = choice.choose(None, TOK, TEMPLATE, items, 4, 64, 11)
-    share_first = sum(o["chosen"] == 0 for o in out) / len(out)
-    assert share_first < 0.3 and all(o["tie"] for o in out)          # 4 options tie at 0.25; 1/8 expected, never all
-    assert out == choice.choose(None, TOK, TEMPLATE, items, 4, 64, 11)       # the tie draw is seeded
+def _item(paper_id, k, n, order=0, shift=0):
+    shown = rotated(list(range(n)), shift)
+    return {"paper_id": paper_id, "pool": "starts", "k": k, "order": order, "shift": shift, "shown": shown,
+            "texts": [f"Ann Lee{i}, Bo Park{i}" for i in shown]}
 
 
-def test_items_of_different_sizes_are_read_with_their_own_letters(monkeypatch):
-    seen = []
-    _patch(monkeypatch, lambda p, letters: seen.append(len(letters)) or _Read({L: 1 / len(letters) for L in letters}))
-    items = [{"item_id": "a", "title": "T", "year": 1, "options": [["A. A"], ["B. B"]]},
-             {"item_id": "b", "title": "T", "year": 1, "options": [["A. A"], ["B. B"], ["C. C"]]}]
-    out = choice.choose(None, TOK, TEMPLATE, items, 2, 8, 11)
-    assert sorted(seen) == [2, 2, 3, 3] and [len(o["probs"]) for o in out] == [2, 3]
+# menus of 3, 12, 20 and 3 lists: a short prompt, a long one, the longest, and the short one in its second order
+ITEMS = [_item("a", 4, 3), _item("b", 16, 12), _item("a", 32, 20), _item("a", 4, 3, order=1, shift=1)]
 
 
-def test_one_option_or_nine_are_refused(monkeypatch):
-    _patch(monkeypatch, lambda p, letters: _Read({L: 1.0 for L in letters}))
-    for n in (1, 9):
-        with pytest.raises(ValueError, match=f"{n} options"):
-            choice.choose(None, TOK, TEMPLATE, [{"item_id": "i", "title": "T", "year": 1, "options": [[f"N{k}. X"] for k in range(n)]}], 2, 4, 11)
+@pytest.fixture(scope="module")
+def asked(tokenizer, tiny_model):
+    return choice.ask(tiny_model, tokenizer, choice.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=4)
+
+
+def _prompt_ids(tokenizer, item):
+    p = PAPERS[item["paper_id"]]
+    return token_ids(tokenizer, question_prompt(tokenizer, choice.prompt_file(PROMPT), p["title"], p["year"], item["texts"]))
+
+
+def _close(a: dict, b: dict) -> bool:
+    values = lambda r: r["digits"] + [r["end"]] + [t["logp"] for t in r["top"]]          # noqa: E731
+    return [t["token_id"] for t in a["top"]] == [t["token_id"] for t in b["top"]] and \
+        max(abs(x - y) for x, y in zip(values(a), values(b))) < 1e-4
+
+
+def test_the_rows_come_back_in_the_items_order_with_the_columns_of_questions_jsonl(tokenizer, asked):
+    """The questions are asked longest prompt first (here: the 20-list menu, then the 12-list one), but the rows are
+    the items' rows in the items' order."""
+    lengths = [len(_prompt_ids(tokenizer, it)) for it in ITEMS]
+    assert lengths[2] > lengths[1] > lengths[0] and lengths[0] == lengths[3]      # so the asking order is not the items'
+    assert len(asked) == 4
+    for it, row, n in zip(ITEMS, asked, lengths):
+        assert list(row) == list(QUESTION_COLUMNS)
+        assert [row[k] for k in ITEM_KEYS[:-1]] == [it[k] for k in ITEM_KEYS[:-1]] and "texts" not in row
+        assert row["n_options"] == len(it["shown"]) and row["prompt_tokens"] == n
+
+
+def test_the_answer_is_recorded_as_written(tokenizer, asked):
+    for row in asked:
+        assert row["n_tokens"] == len(row["token_ids"]) <= 3 and row["finish_reason"] in ("stop", "length")
+        assert row["generated_text"] == tokenizer.decode(row["token_ids"], skip_special_tokens=True)
+        assert (row["finish_reason"] == "length") == (row["n_tokens"] == 3)
+    assert not {"chosen", "number", "picked", "probs"} & set(asked[0])              # nothing parsed, nothing picked
+
+
+def test_first_is_the_read_out_of_the_position_the_answer_starts_at(tokenizer, tiny_model, asked):
+    again = next_tokens(tiny_model, tokenizer, [_prompt_ids(tokenizer, it) for it in ITEMS], batch_size=2, top=choice.TOP)
+    for row, read in zip(asked, again):
+        first = row["first"]
+        assert list(first) == ["digits", "end", "top"] and len(first["digits"]) == 10 and len(first["top"]) == choice.TOP == 5
+        if row["token_ids"]:                                                      # an answer that ends at once has no token
+            assert first["top"][0]["token_id"] == row["token_ids"][0]             # the written answer begins with its best token
+        assert _close(first, read)                                                # the position after the prompt, another pass
+    assert any(row["token_ids"] for row in asked)                                 # else the check above checked nothing
+    assert not _close(asked[0]["first"], asked[3]["first"])                       # the same menu in another order: another prompt
+
+
+def test_second_is_read_after_each_digit_that_begins_a_two_digit_number(tokenizer, tiny_model, asked):
+    """3 lists: no two-digit number, no ``second``. 12 lists (10, 11, 12): after "1". 20 lists: after "1" and "2"."""
+    assert [list(row["second"]) for row in asked] == [[], ["1"], ["1", "2"], []] and asked[0]["second"] == {}
+    digits = digit_ids(tokenizer)
+    for i, d in ((1, 1), (2, 1), (2, 2)):
+        row = _prompt_ids(tokenizer, ITEMS[i]) + [digits[d]]
+        (read,) = next_tokens(tiny_model, tokenizer, [row], batch_size=1, top=choice.TOP)
+        assert _close(asked[i]["second"][str(d)], read)
+    assert not _close(asked[2]["second"]["1"], asked[2]["second"]["2"]) and not _close(asked[1]["second"]["1"], asked[1]["first"])
+
+
+def test_the_batch_size_does_not_change_the_rows(tokenizer, tiny_model, asked):
+    one = choice.ask(tiny_model, tokenizer, choice.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=1)
+    assert [(r["generated_text"], r["token_ids"], r["finish_reason"]) for r in one] == \
+        [(r["generated_text"], r["token_ids"], r["finish_reason"]) for r in asked]
+    for a, b in zip(one, asked):
+        assert _close(a["first"], b["first"]) and list(a["second"]) == list(b["second"])
+        assert all(_close(a["second"][d], b["second"][d]) for d in a["second"])
+        assert all(a[k] == b[k] for k in QUESTION_COLUMNS if k not in ("first", "second"))
+
+
+def test_no_question_gives_no_row_and_the_token_limit_is_kept(tokenizer, tiny_model):
+    assert choice.ask(tiny_model, tokenizer, choice.prompt_file(PROMPT), PAPERS, [], max_new_tokens=3, batch_size=4) == []
+    (row,) = choice.ask(tiny_model, tokenizer, choice.prompt_file(PROMPT), PAPERS, ITEMS[1:2], max_new_tokens=1, batch_size=4)
+    assert row["n_tokens"] == 1 and list(row["second"]) == ["1"]

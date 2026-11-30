@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.authorship.people import PEOPLE_RULE
 from shared_core.common.answer_runs.rows import check_row
 from shared_core.common.config import ConfigError
 from shared_core.common.files import compress_jsonl, jsonl_line, stored_path, temp_file_for, write_text_atomic
@@ -26,7 +27,6 @@ from ..common.experiment import load_experiment
 from ..common.fetch import complete_run_here
 from ..sample.results import SAMPLES_FILE, STEP as SAMPLE_STEP, iter_paper_samples, iter_samples
 from .grouping import LIST_RULE, TIE_RULE, group_paper
-from .people import PEOPLE_RULE
 from .people_rankings import PEOPLE_RANKINGS, total_probability as people_total_probability
 from .rankings import RANKINGS, probability, total_probability
 from .results import FIELDS, GROUPS_FILE, NESTED, RANKED_LISTS, RANKED_PEOPLE, STEP, run_readme

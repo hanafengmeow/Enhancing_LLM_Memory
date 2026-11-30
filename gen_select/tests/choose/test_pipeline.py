@@ -15,7 +15,7 @@ import pytest
 pytest.importorskip("torch")
 
 from gen_select.choose import pipeline  # noqa: E402
-from gen_select.choose.numbered import numbered_options, rotated, shifts, shuffled  # noqa: E402
+from shared_core.authorship.questions.numbered import numbered_options, rotated, shifts, shuffled  # noqa: E402
 from gen_select.choose.questions import PROMPTS_DIR, QUESTIONS  # noqa: E402
 from gen_select.choose.results import CHOICE_COLUMNS, iter_choices  # noqa: E402
 from gen_select.group.results import iter_groups  # noqa: E402

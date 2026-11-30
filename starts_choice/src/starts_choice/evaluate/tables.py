@@ -13,8 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 from shared_core.stats.paired import bootstrap_ci
 
-from ..answer.results import ARMS, ORDINARY, SELECTORS, STARTS
-from .results import ALL, BANDS, GROUPS, METRICS
+from ..answer.results import ARMS, ORDINARY, STARTS
+from .results import ALL, BANDS, GROUPS, METRICS, SELECTORS
 
 
 @dataclass(frozen=True)

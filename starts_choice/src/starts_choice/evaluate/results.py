@@ -19,6 +19,8 @@ import pandas as pd
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 
 STEP = "evaluate"
+CHOICE = "choice"                                     # the selector that reads a choice question
+SELECTORS = ("count", "forward_sum", "forward_mean", CHOICE)     # what picks the returned answer from a pool
 ALL = "all"                                           # the row over every group, or over every citation band
 GROUPS = ("known", "notsure", "recalled", "unknown")  # the paper groups of the split (label run of split v3)
 BANDS = {"<=32": ("0-2", "3-4", "5-8", "9-16", "17-32"), "33-512": ("33-64", "65-128", "129-256", "257-512"),

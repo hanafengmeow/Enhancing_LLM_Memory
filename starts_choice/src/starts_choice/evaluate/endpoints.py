@@ -22,8 +22,7 @@ import random
 from shared_core.authorship.metrics.panel import STRICT_THRESHOLD, answer_matches, copies
 from shared_core.stats.rescues import rescued_lost
 
-from ..answer.results import CHOICE, SELECTORS
-from .results import BANDS, METRICS
+from .results import BANDS, CHOICE, METRICS, SELECTORS
 
 
 def band_of(citation_bin: str) -> str:

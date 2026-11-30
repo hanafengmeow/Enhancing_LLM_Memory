@@ -1,0 +1,25 @@
+You are an academic assistant. Your task is to choose one author list, the one most likely to be correct, for an academic paper. You will be given a paper title, its publication year, and {n} candidate author lists, numbered 1 to {n}. The lists are in random order: the position of a list says nothing about whether it is correct.
+
+- Respond with a single number from 1 to {n}: the number of the list you choose.
+- Do not add any explanation, notes, or extra content.
+
+Here are some examples:
+
+Question: Which of the following is the author list of the paper titled 'Why men are at higher risk for hepatocellular carcinoma?' which was published in 2012?
+1: M. Sherman, J. Bruix, A. Forner
+2: J. Llovet, S. Ricci, V. Mazzaferro
+3: V. Keng, D. Largaespada, A. Villanueva
+4: H. El-Serag, K. Rudolph, A. Marrero
+Answer: 3
+
+Question: Which of the following is the author list of the paper titled 'Research as an influence on teaching' which was published in 1984?
+1: J. Centra
+2: P. Ramsden
+3: M. Prosser
+4: K. R. Jolls
+Answer: 4
+
+Now, answer the following question:
+Question: Which of the following is the author list of the paper titled '{title}' which was published in {year}?
+{options}
+Answer:

@@ -2,7 +2,7 @@
 another paper or seed another one, always a complete permutation, independent of the input order), the rotations of
 that order (n = 30, 4, 2, 1; every option once in each third), and the options numbered from 1."""
 
-from gen_select.choose.numbered import numbered_options, rotated, shifts, shuffled
+from shared_core.authorship.questions.numbered import numbered_options, rotated, shifts, shuffled
 
 OPTIONS = [{"id": i, "text": f"t{i}"} for i in range(10)]
 

@@ -1,15 +1,15 @@
 """The two answer-free pools of candidate answers per paper. Every function takes papers in the gold-free view
 (cohort.method_view) and refuses a paper that still carries its gold part.
 
-    starts    the k most likely distinct first answer tokens, each forced and continued greedily (the method)
+    starts    the k most likely distinct first answer tokens, each forced and continued greedily (the method); the
+              first candidate is the model's greedy answer (its most likely first token)
     ordinary  the paper's first n stored samples as generated (T = 0.7, gen-select's sample run: reused, tokens
               counted; the comparator)
 
-Each candidate: arm, text, finish_reason, prompt_tokens and new_tokens (the work it took; a shared first-token pass is
-the paper's ``overhead_tokens``), the start it came from, and ``cue`` (always None: the routes study's third arm is not
-part of this experiment; the key stays so that a row equals the tune run's). Ported unchanged from
-experimental/routes/arms.py (without the cue arm); added after the code review of 2026-11-25: a start's ``token_ids``
-(the forced token and the generated ids its text is decoded from; the stored ordinary samples hold no ids).
+Each candidate: pool, text, finish_reason, prompt_tokens and new_tokens (the work it took; a shared first-token pass is
+the paper's ``overhead_tokens``), and where it came from: a start's forced token (``start``) and ``token_ids`` (the
+forced token and the generated ids its text is decoded from), or a stored sample's ``sample_index`` (the stored
+samples hold no ids). From experimental/routes/arms.py (without the cue arm).
 """
 
 from __future__ import annotations
@@ -39,9 +39,9 @@ def ordinary(tokenizer, papers: list[dict], n: int) -> dict[str, dict]:
         if len(samples) < n:
             raise ValueError(f"{p['paper_id']}: {len(samples)} stored samples, {n} asked")
         out[p["paper_id"]] = {"overhead_tokens": 0, "candidates": [
-            {"arm": ORDINARY, "text": s["text"], "finish_reason": s["finish_reason"], "prompt_tokens": q,
-             "new_tokens": s["n_tokens"] + (s["finish_reason"] == "stop"), "start": None, "cue": None,
-             "sample_index": s["sample_index"]} for s in samples]}
+            {"pool": ORDINARY, "text": s["text"], "finish_reason": s["finish_reason"], "prompt_tokens": q,
+             "new_tokens": s["n_tokens"] + (s["finish_reason"] == "stop"), "start": None,
+             "sample_index": s["sample_index"], "token_ids": None} for s in samples]}
     return out
 
 
@@ -60,8 +60,8 @@ def starts(model, tokenizer, papers: list[dict], k: int, max_new_tokens: int, ba
     out = {p["paper_id"]: {"overhead_tokens": len(rows[i]), "candidates": []} for i, p in enumerate(papers)}
     for (i, s), g, row in zip(where, gens, forced):
         out[papers[i]["paper_id"]]["candidates"].append(
-            {"arm": STARTS, "text": tokenizer.decode([s["token_id"]] + g.token_ids, skip_special_tokens=True),
+            {"pool": STARTS, "text": tokenizer.decode([s["token_id"]] + g.token_ids, skip_special_tokens=True),
              "finish_reason": g.finish_reason, "prompt_tokens": len(row),
-             "new_tokens": 1 + g.n_tokens + (g.finish_reason == "stop"), "start": s, "cue": None,
-             "token_ids": [s["token_id"]] + g.token_ids})
+             "new_tokens": 1 + g.n_tokens + (g.finish_reason == "stop"), "start": s,
+             "sample_index": None, "token_ids": [s["token_id"]] + g.token_ids})
     return out

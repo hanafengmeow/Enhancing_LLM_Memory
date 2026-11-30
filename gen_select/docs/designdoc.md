@@ -62,7 +62,7 @@ question) can take the top 4 or 8 as its options by changing one setting.
   (L4 = same surname and first initial; middle names are not compared; L5, surname only, is no match, as in the
   scores), its two rescues included ("Teplov A" = "Alexander Teplov"), either way round. Rule A (user, 2026-10-28):
   each spelling, in the order written, joins the first person whose first spelling it matches. Two names inside one
-  answer stay two names of the list (group/people.py has the counts behind the choice).
+  answer stay two names of the list (core/src/shared_core/authorship/people.py has the counts behind the choice).
 - Same list: two answers name the same people; the order of the names is ignored, as in the scores (M, H, HR2).
 - Ranking: four rules of the lists, one file each (rankings/), and two of the people (people_rankings/), every one
   named in the experiment file computed in a run; ties go to the earliest list (the person written first). The
@@ -245,6 +245,11 @@ complete, S1.3, S1.6).
 
 ## Changes
 
+- 2026-11-30 (method-v4; code.md: a helper two experiments need lives in the core): group/people.py, choose/numbered.py,
+  the list rule of group/grouping.py and the option text of choose/questions/lists.py moved to
+  core/src/shared_core/authorship/ (people.py, questions/numbered.py, lists.py), because starts_choice groups and
+  numbers its answers the same way; gen-select's steps import them, no row of a run changes (group_paper before against
+  after on the T = 0.7 samples of 3,829 papers, k 32 and 8: 7,658 groupings, 145,038 lists, 0 different).
 - 2026-11-30: the evaluate step's figures 1 and 2 (pooled.png, best.png) draw each setting minus greedy with the paired
   interval of contrasts.csv, greedy as the line at 0 (Gemini audit GS-1: they drew each setting's own interval, and two
   overlapping intervals do not say whether a setting differs from greedy; the advisor asked the same of the Update 2

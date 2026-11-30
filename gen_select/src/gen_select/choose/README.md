@@ -10,11 +10,11 @@ One question type per file in `questions/`, one line each in `questions/__init__
 
 | Question | Options | The prompt asks the model to | Asked when |
 |---|---|---|---|
-| `lists` | the paper's distinct lists, shown on one line as its names joined by ", " (questions/lists.list_text; user, 2026-11-01); `options: all` = every list (`rule: null`), or an integer k = the top k of `rule` | choose ONE number | 2 or more lists; a paper with 1 list or none is not asked and gets no row |
+| `lists` | the paper's distinct lists, shown on one line as its names joined by ", " (questions/lists.list_text, which calls the core's `shared_core.authorship.lists.option_text`; user, 2026-11-01); `options: all` = every list (`rule: null`), or an integer k = the top k of `rule` | choose ONE number | 2 or more lists; a paper with 1 list or none is not asked and gets no row |
 | `names` | the paper's distinct people, each shown once by `name` (first spelling) on one line with single spaces (user, 2026-11-01); `options: all` = every person (`rule: null`), or an integer k = the top k people of the people's rule `rule` (user, 2026-11-11; a paper with fewer people shows them all) | choose EVERY author's number, or "none" | 1 or more people; a paper with none is not asked and gets no row |
 
-- Labels: numbers, "1: <text>" one per line (`numbered.py`): more than 26 options occur (up to 30 lists and 329
-  people a paper in group/2026-10-28_qwen3-32b_t07-p08-k20-first30).
+- Labels: numbers, "1: <text>" one per line (the core's `shared_core/authorship/questions/numbered.py`): more than 26
+  options occur (up to 30 lists and 329 people a paper in group/2026-10-28_qwen3-32b_t07-p08-k20-first30).
 - Base order: a seeded random permutation of each paper's options, the options sorted by sha256("<seed>|<paper
   id>|<option id>") (`numbered.shuffled`; setting `seed`). Why: in the order first written the most frequent list
   stood first in 21.4% of the 3,297 papers with one most frequent list (chance 6.5%; seed 42: 6.9%; code-review P2,

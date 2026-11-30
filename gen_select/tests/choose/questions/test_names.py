@@ -5,7 +5,7 @@ answer."""
 
 import pytest
 
-from gen_select.choose.numbered import question_text
+from shared_core.authorship.questions.numbered import question_text
 from gen_select.choose.questions import PROMPTS_DIR, QUESTIONS, names
 from shared_core.common.config import ConfigError
 

@@ -3,17 +3,19 @@
 ## What it does
 
 For every paper of a complete sample run (Step 1), its first `k` answers (sample indices 0..k-1) are grouped
-(`grouping.py`), the distinct lists are ranked by every rule the experiment file names (`rankings/`, one file per
-rule plus one line in `rankings/__init__.py`), and the people by every people's rule it names (`people_rankings/`, the
-same layout; user, 2026-11-11). Step 3 takes the top 2, 4 or 8 lists of one rule as the options of its
-multiple-choice question. Changing `k` or a rule needs only this step again, no GPU.
+(`grouping.py`, which calls the core's list rule, `shared_core.authorship.lists.group_answers`), the distinct lists are
+ranked by every rule the experiment file names (`rankings/`, one file per rule plus one line in
+`rankings/__init__.py`), and the people by every people's rule it names (`people_rankings/`, the same layout; user,
+2026-11-11). Step 3 takes the top 2, 4 or 8 lists of one rule as the options of its multiple-choice question.
+Changing `k` or a rule needs only this step again, no GPU.
 
 - Names: as the scores split them (`shared_core...panel.answer_names`); an answer with no name gives no list.
-- People (`people.py`): spellings the prior matcher matches at level 1-4, its rescues included ("Teplov A" = "Alexander
-  Teplov"), either way round; rule A: each spelling, in the order written, joins the first person whose first spelling
-  it matches. Two names of one person in one answer stay two names of the list.
-- Lists: the same people (a multiset), name order ignored; shown as its answer that stopped by itself written most
-  often (tie: earliest); when all were cut at the token limit, the earliest answer's names joined by "; ".
+- People (the core's `shared_core/authorship/people.py`): spellings the prior matcher matches at level 1-4, its rescues
+  included ("Teplov A" = "Alexander Teplov"), either way round; rule A: each spelling, in the order written, joins the
+  first person whose first spelling it matches. Two names of one person in one answer stay two names of the list.
+- Lists (the core's `shared_core/authorship/lists.py`, since 2026-11-30): the same people (a multiset), name order
+  ignored; shown as its answer that stopped by itself written most often (tie: earliest); when all were cut at the token
+  limit, the earliest answer's names joined by "; ".
 - Every line written and every sample row read is checked against its fields (`results.FIELDS`, `LIST_FIELDS`,
   `PERSON_FIELDS`; `sample.results.SAMPLE_COLUMNS`; `shared_core.common.answer_runs.rows`).
 

@@ -1,8 +1,8 @@
 """starts_choice's test setup: ``import starts_choice`` must come from starts_choice/src/starts_choice/ (structure.md
 section 6); the Qwen3 tokenizer and a tiny random Qwen3 model (no GPU); and a throwaway data root per test
 ($CORE_DATA_ROOT = <tmp>/starts_choice), so no test reads or writes starts_choice/data/. The six made-up papers of
-PAPERS are the worked example of the evaluate tests: their stored greedy answers and ordinary samples are written by
-hand, so the returned answer of the ordinary pool under the selector count is known without a model."""
+PAPERS are the worked example of the tests: their stored greedy answers and ordinary samples are written by hand, so
+the lists and menus of the ordinary pool are known without a model."""
 
 import json
 import os
@@ -36,13 +36,9 @@ PAPERS = [
     ("p6", "A note on the stability of thin films", 1975, "psychology", "33-64", 6, "notsure",
      ["Kay Moss"], "Lou Reed", ["Lou Reed", "Kay Moss", "Lou Reed", "Flo Ward"]),      # its 4th sample names p3's author
 ]
-SETTINGS = dict(description="test", step="answer", part="tune", model="qwen3-32b", tag="t", papers="papers_tune.jsonl",
-                n_ordinary=4, n_starts=4, max_new_tokens=8, seed=11,
-                choice_template="Which is the author list of \"{title}\" ({year})?\n\n{options}\n\nAnswer with one letter ({letters}) only.",
-                choice_orders=2, choice_max_options=8, batch_size=4, prefix_ks=[2, 4], choice_ks=[2])
-EVALUATE = dict(description="test", step="evaluate", part="tune", model="qwen3-32b", tag="e", answer_tag="t", shards=2,
-                papers="papers_tune.jsonl", n_donors=5,
-                primary=dict(group="known", band="all", arm="ordinary", k=2, selector="count"))
+SETTINGS = dict(description="test", step="answer", model="qwen3-32b", tag="t", papers=["papers_tune.jsonl"], pool="ordinary",
+                n_candidates=4, max_new_tokens=8, menus=[2, 4], prompt="mc_choose_lists_v2.txt", n_orders=2,
+                answer_max_new_tokens=4, seed=11, batch_size=4, question_batch_size=4)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -157,14 +153,6 @@ def answer_exp(tmp_path):
     the keys of ``drop``); its path."""
     return lambda name="answer_t.yaml", drop=(), **change: _exp_file(
         tmp_path / "exp", name, {k: v for k, v in {**SETTINGS, **change}.items() if k not in drop})
-
-
-@pytest.fixture
-def evaluate_exp(tmp_path):
-    """``write(name="evaluate_t.yaml", drop=(), **change)``: an evaluate experiment file (EVALUATE with ``change``,
-    without the keys of ``drop``); its path."""
-    return lambda name="evaluate_t.yaml", drop=(), **change: _exp_file(
-        tmp_path / "exp", name, {k: v for k, v in {**EVALUATE, **change}.items() if k not in drop})
 
 
 @pytest.fixture(scope="module")

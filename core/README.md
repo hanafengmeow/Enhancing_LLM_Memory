@@ -14,7 +14,7 @@ one-time copy of src/elm's core, made on 2026-10-28 from origin/main fa7bad2 (sr
 | common/offsite/ | the Hugging Face backup of an experiment's data/ (scripts/backup.py, fetch.py) | src/elm/common/offsite/ |
 | common/answer_runs/ | a run of answers written one batch at a time and resumable, each row checked against its step's columns, shards merged into one run (2026-11-13, for bipo's tune step) | gen_select/src/gen_select/common/ |
 | llm/ | model loading, batched generation, the letter readout, the steering hook (start_positions for bipo's trainable hook), the preference loss and its pair rows (preference.py, from bipo/src/bipo/train/loss.py and batches.py on 2026-11-17, when experimental/conditioned needed them) | src/elm/llm/, bipo/ |
-| authorship/ | names, the question types (mc4, open), the metric panel and its scorer | src/elm/authorship/ |
+| authorship/ | names, the question types (mc4, open), the metric panel and its scorer; since 2026-11-30 (when starts_choice needed them) who is one person (people.py), one question's answers grouped into distinct lists (lists.py) and the numbered question (questions/numbered.py) | src/elm/authorship/, gen_select/ |
 | vendor/ | the old team's splitter, matcher and metrics (MIT; never edited) | src/elm/vendor/ |
 | stats/ | the paired tests over author blocks (paired.py), the rescued / lost papers (rescues.py), the random control directions (directions.py) | src/elm/stages/evaluate/stats.py, rescues.py; src/elm/stages/steer/settings.py |
 | prompt.py | the open question in the chat template | src/elm/stages/filter/results.py |
@@ -51,6 +51,8 @@ numbers are only the proof that the copy is exact (below); nothing of the CAA te
 | prompt.py | filter/results.py | open_prompt |
 | common/answer_runs/batches.py, rows.py | gen_select/src/gen_select/common/ (2026-11-13) | whole (plan_batches, append_batches resumable by batch; check_row, checked_rows); imports made relative |
 | common/answer_runs/shard_merge.py | gen_select/src/gen_select/common/shards.py (2026-11-13) | merge_shards; the one change: the caller passes the merged run's folder (runs.new_run_dir), settings, papers, papers file and experiment file, which gen_select computed from its experiment file in answer_run.py (run_tag, base_settings, run_papers); the shard's paper split is core's shards.take_shard |
+| authorship/people.py, questions/numbered.py | gen_select/src/gen_select/group/people.py, choose/numbered.py (2026-11-30) | whole, moved unchanged (numbered.py: only the first paragraph of its docstring says where it lives now) |
+| authorship/lists.py | gen_select/src/gen_select/group/grouping.py (the list rule) and choose/questions/lists.py (the option text) (2026-11-30) | new file: `group_answers`, `option_text`, `LIST_RULE`, `SHOWN_JOIN`; gen_select's `group_paper` calls `group_answers` and its `list_text` calls `option_text` (check below) |
 | ../scripts/push_results.py, backup.py, fetch.py | scripts/cluster/push_results.py, scripts/offsite/ | required `--experiment NAME`; push_results.py: no index, new `--commit` |
 
 Left out: common/index, prereg, plots, polite_http, shard_merge; llm/attention, states, openrouter;
@@ -101,3 +103,10 @@ both merges compressed in one process within one second: until baa441d compress_
 the second and the temporary file's name with host and pid; since baa441d it holds neither), run.json the same but for
 the times and the code and library versions, README.md the same. tests/common/answer_runs/: test_batches.py copied whole, test_rows.py's
 first test copied (its reader test needs gen_select), test_shard_merge.py new (shard runs written by hand).
+
+## Check of authorship/lists.py (2026-11-30, once)
+
+gen_select's `group_paper` before the move against after it, on the real T = 0.7 samples of 3,829 papers (32 samples
+each), with k = 32 and k = 8: 7,658 groupings, 145,038 lists, 0 different. tests/authorship/: test_people.py and
+questions/test_numbered.py moved with their modules from gen_select/tests/ (imports moved to shared_core), test_lists.py
+new.

@@ -1,7 +1,7 @@
 """Every job spec of starts_choice/jobs/ goes through its script's own argument parser, exactly as the job would run it
 (a value that starts with "-" must be written --opt=value; experimental/tests/test_job_specs.py, gpu-jobs 2026-11-17).
 The parse is stopped before main() does any work. Also: each spec names a script and an experiment file that exist,
-and the four answer specs are the four shards of one run."""
+and the answer specs are the 20 shards of the run of all papers and its smoke test."""
 
 import argparse
 import importlib.util
@@ -26,8 +26,12 @@ def _spec(path: Path) -> dict:
     return {**out, "ARGS": shlex.split(re.search(r"^JOB_ARGS=\((.*)\)", text, re.M).group(1))}
 
 
-def test_there_are_the_five_specs():
-    assert [s.name for s in SPECS] == [*(f"answer_test_v3_s{i}of4.job" for i in (1, 2, 3, 4)), "evaluate_test_v3.job"]
+SHARDS = 20
+
+
+def test_there_are_the_shard_specs_and_the_smoke_test():
+    assert sorted(s.name for s in SPECS) == sorted([*(f"answer_starts_all_v3_s{i}of{SHARDS}.job" for i in range(1, SHARDS + 1)),
+                                                    "answer_starts_all_v3_smoke.job"])
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=[s.name for s in SPECS])
@@ -50,17 +54,17 @@ def test_job_args_parse(spec, monkeypatch):
     assert (FOLDER / "config" / "experiments" / seen["args"].exp).is_file()
 
 
-def test_the_answer_specs_are_the_four_shards_on_an_h200_and_the_evaluate_spec_is_a_cpu_job():
+def test_the_answer_specs_are_the_shards_of_one_run_on_an_h200_and_the_smoke_test_takes_five_papers():
     from shared_core.common.shards import parse_shard
     jobs = {s.name: _spec(s) for s in SPECS}
     shards = []
-    for i in (1, 2, 3, 4):
-        job = jobs[f"answer_test_v3_s{i}of4.job"]
+    for i in range(1, SHARDS + 1):
+        job = jobs[f"answer_starts_all_v3_s{i}of{SHARDS}.job"]
         assert (job["SCRIPT"], job["GPU"], job["HOURS"], job["NAME"]) == \
-            ("starts_choice/scripts/answer/run.py", "h200", "3", f"starts-choice-answer-s{i}of4")
-        assert job["ARGS"][:2] == ["--exp", "answer_test_v3.yaml"]
+            ("starts_choice/scripts/answer/run.py", "h200", "2", f"starts-choice-all-s{i}of{SHARDS}")
+        assert job["ARGS"][:2] == ["--exp", "answer_starts_all_v3.yaml"] and len(job["ARGS"]) == 3
         shards.append(parse_shard(job["ARGS"][2].removeprefix("--shard=")))
-    assert shards == [(1, 4), (2, 4), (3, 4), (4, 4)]
-    ev = jobs["evaluate_test_v3.job"]
-    assert (ev["SCRIPT"], ev["GPU"], ev["HOURS"], ev["ARGS"]) == \
-        ("starts_choice/scripts/evaluate/run.py", "none", "2", ["--exp", "evaluate_test_v3.yaml"])
+    assert shards == [(i, SHARDS) for i in range(1, SHARDS + 1)]           # every shard once: every paper answered once
+    smoke = jobs["answer_starts_all_v3_smoke.job"]
+    assert (smoke["SCRIPT"], smoke["GPU"], smoke["HOURS"]) == ("starts_choice/scripts/answer/run.py", "h200", "1")
+    assert smoke["ARGS"] == ["--exp", "answer_starts_all_v3.yaml", "--limit=5"]

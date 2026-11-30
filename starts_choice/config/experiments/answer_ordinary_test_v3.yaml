@@ -1,0 +1,24 @@
+# starts_choice, the comparator pool on the 3,829 test papers of split v3 (starts_choice/docs/designdoc.md, step
+# answer): the same lists, menus and questions over each paper's first 32 stored samples (T = 0.7, gen-select's sample
+# run), instead of the forced starts. Only the test input holds stored samples today; the build and tune papers get
+# theirs when the samples are extracted (the user, 2026-11-30: later).
+#   python starts_choice/scripts/answer/run.py --exp answer_ordinary_test_v3.yaml --shard I/4
+description: >
+  The comparator of answer_starts_all_v3.yaml on the 3,829 test papers: each paper's first 32 stored samples at
+  T = 0.7 as candidates, their forward scores, the same two menus (the first 8 and all 32), the same numbered
+  question in 4 orders, the answer as written and its raw read-out. Nothing is parsed, picked or scored here.
+step: answer
+model: qwen3-32b
+tag: ordinary-test-v3                  # -> data/runs/answer/<date>_qwen3-32b_ordinary-test-v3-s<I>of4/
+papers:
+  - papers_test_v3.jsonl               # data/inputs/: every test paper of split v3 with its first 32 stored samples
+pool: ordinary
+n_candidates: 32                       # the first 32 stored samples
+max_new_tokens: 96                     # the stored samples' limit (not used to generate: the samples are reused)
+menus: [8, 32]
+prompt: mc_choose_lists_v2.txt
+n_orders: 4
+answer_max_new_tokens: 16
+seed: 42
+batch_size: 32
+question_batch_size: 16

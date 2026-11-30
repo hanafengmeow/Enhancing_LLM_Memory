@@ -2,6 +2,8 @@
 
     python starts_choice/scripts/answer/build_inputs.py --pairs <pairs jsonl> --samples <samples jsonl.gz extract> \\
         --part test --out papers_test_v3.jsonl --n-ordinary 32
+    python starts_choice/scripts/answer/build_inputs.py --pairs <pairs jsonl> --part build --out papers_build_v3.jsonl \\
+        --n-ordinary 0          (no stored samples: an input for the starts pool only)
 
 Every paper of the pairs file (a copy of CAA-2's pairs run of that part) gets one row: the open question, the stored
 greedy answer, its first stored samples exactly as generated (gen-select's sample run, T = 0.7) and, apart, its true
@@ -25,11 +27,11 @@ EXPERIMENT = "starts_choice"
 def main(argv=None) -> dict:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pairs", required=True, help="the pairs file of the part (JSON lines)")
-    ap.add_argument("--samples", required=True, help="the stored samples of its papers (JSON lines, gzip)")
+    ap.add_argument("--samples", default=None, help="the stored samples of its papers (JSON lines, gzip); none with --n-ordinary 0")
     ap.add_argument("--part", required=True, help="the part of the split every row must be of (test)")
     ap.add_argument("--out", required=True, help="the file name under starts_choice/data/inputs/")
     ap.add_argument("--n-ordinary", type=int, required=True,
-                    help="stored samples per paper in the method's view (the answer experiment's n_ordinary)")
+                    help="stored samples per paper in the method's view; 0: none (an input for the starts pool only)")
     a = ap.parse_args(argv)
     use_experiment(EXPERIMENT)
     try:

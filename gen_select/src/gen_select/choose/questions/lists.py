@@ -23,12 +23,12 @@ and not read here (user, 2026-10-31: reading it belongs to Step 4).
 
 from __future__ import annotations
 
+from shared_core.authorship.lists import option_text
 from shared_core.authorship.metrics.panel import answer_names
 from shared_core.common.config import ConfigError
 
 from ...group.rankings import RANKINGS
 from ...group.results import RANKED_LISTS, SHOWN_JOIN
-from ..numbered import NAME_JOIN, one_line
 
 NAME = "lists"
 PROMPTS = ("mc_choose_lists.txt",                    # the first prompt: examples answer 1 and 2, no range said
@@ -61,8 +61,8 @@ def list_names(lst: dict) -> list[str]:
 
 
 def list_text(lst: dict) -> str:
-    """The option text of one list: its names on one line joined by NAME_JOIN."""
-    return NAME_JOIN.join(one_line(n) for n in list_names(lst))
+    """The option text of one list: its names on one line joined by ", " (shared_core.authorship.lists.option_text)."""
+    return option_text(list_names(lst))
 
 
 def options_of(line: dict, options, rule) -> list[dict]:

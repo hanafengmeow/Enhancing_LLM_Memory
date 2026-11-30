@@ -1,3 +1,3 @@
-"""The evaluate step (CPU): the shard runs of the answer step read as one, the answer each selector returns from each
-pool scored against the true authors and compared with the stored greedy answer, with paired author-block intervals
-per group and citation band."""
+"""The evaluate step (CPU), parked: its run is written after the first look at the answer step's raw rows (pipeline.py).
+What stays: one answer scored against the true authors, what a pool reaches, the donor null, and the tables with
+paired author-block intervals per group and citation band."""

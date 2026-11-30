@@ -16,11 +16,11 @@ recorded as written and not read here (user, 2026-10-31: reading it belongs to S
 
 from __future__ import annotations
 
+from shared_core.authorship.questions.numbered import one_line
 from shared_core.common.config import ConfigError
 
 from ...group.people_rankings import PEOPLE_RANKINGS
 from ...group.results import RANKED_PEOPLE
-from ..numbered import one_line
 
 NAME = "names"
 PROMPTS = ("mc_choose_names.txt",)

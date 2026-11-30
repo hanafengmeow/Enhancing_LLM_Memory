@@ -1,37 +1,22 @@
-"""The selectors applied alike to every pool: the distinct answers of a pool (by their shown names, gold-free), each
-answer's forward score under the plain open question, and one choice question over the pool's distinct answers.
+"""What is measured on a pool's candidates before any question is asked: each candidate's forward score under the
+plain open question, and the distinct author lists of a menu (the pool's first k candidates).
 
-    count          how many of the pool's candidates wrote the answer (no model call)
-    forward_sum    log p(answer + end-of-turn | open question), summed over tokens
-    forward_mean   the same per token
-    choice         the probability of the answer in the choice question, averaged over option orders
+    forward score   log p(answer + end-of-turn | open question) of every token of a candidate's text (a raw
+                    measurement: no candidate is picked by it here)
+    menu lists      the first k candidates grouped by shared_core.authorship.lists.group_answers: the same people
+                    (name order and spelling ignored) are one list, shown as written (gen-select's rule; the user,
+                    2026-11-30)
 
-An answer with no name (a refusal, an empty text) is never an option; a pool with one distinct answer needs no choice.
-Ported unchanged from experimental/routes/selectors.py.
+An answer with no name (a refusal, an empty text) is in no list.
 """
 
 from __future__ import annotations
 
+from shared_core.authorship.lists import group_answers, option_text
 from shared_core.llm.batching import TURN_END_TOKEN, token_ids
 from shared_core.prompt import open_prompt
 
-from .choice import answer_key, option_names
 from .generate import score_spans
-
-
-def distinct(candidates: list[dict]) -> list[dict]:
-    """The pool's distinct answers in first-written order: ``{"key", "text", "finish_reason", "count", "members"}``."""
-    out, at = [], {}
-    for j, c in enumerate(candidates):
-        key = answer_key(c["text"], c["finish_reason"])
-        if not key:
-            continue
-        if key not in at:
-            at[key] = len(out)
-            out.append({"key": list(key), "text": c["text"], "finish_reason": c["finish_reason"], "count": 0, "members": []})
-        out[at[key]]["count"] += 1
-        out[at[key]]["members"].append(j)
-    return out
 
 
 def forward_scores(model, tokenizer, papers: dict[str, dict], answers: list[tuple[str, str]], batch_size: int) -> list[dict]:
@@ -46,27 +31,18 @@ def forward_scores(model, tokenizer, papers: dict[str, dict], answers: list[tupl
                       token_ids(tokenizer, text) + [end]))
     out = []
     for (sid, q, t), logps in zip(spans, score_spans(model, tokenizer, spans, batch_size=batch_size)):
-        out.append({"forward_sum": sum(logps), "forward_mean": sum(logps) / len(logps), "tokens": len(q) + len(t),
+        out.append({"forward_sum": sum(logps), "forward_mean": sum(logps) / len(logps), "score_tokens": len(q) + len(t),
                     "token_logps": logps})
     return out
 
 
-def choice_items(paper: dict, arm: str, answers: list[dict], max_options: int) -> dict | None:
-    """The choice question over a pool's distinct answers, or None with fewer than two different options. Answers are
-    taken by count, then first written, up to ``max_options``; an answer whose shown option (the first names, capped,
-    "et al.") equals an earlier one's is left out, so two options never look the same."""
-    ranked = sorted(range(len(answers)), key=lambda i: (-answers[i]["count"], i))
-    index, options, seen = [], [], set()
-    for i in ranked:
-        shown = option_names(answers[i]["text"], answers[i]["finish_reason"])
-        if tuple(shown) in seen:
-            continue
-        seen.add(tuple(shown))
-        index.append(i)
-        options.append(shown)
-        if len(options) == max_options:
-            break
-    if len(options) < 2:
-        return None
-    return {"item_id": f"{paper['paper_id']}|{arm}", "title": paper["title"], "year": paper["year"],
-            "answer_index": index, "options": options}
+def menu_lists(candidates: list[dict], k: int) -> list[dict]:
+    """The distinct author lists of a pool's first ``k`` candidates, in the order first written: ``{"list_id",
+    "people", "members" (the candidates that wrote it, as their places in the pool), "shown" (the candidate it is shown
+    as), "shown_text", "option" (the text a question shows: its names on one line)}``."""
+    if len(candidates) < k:
+        raise ValueError(f"a menu of {k} candidates, the pool holds {len(candidates)}")
+    grouped = group_answers([(c["text"], c["finish_reason"]) for c in candidates[:k]])
+    return [{"list_id": i, "people": lst["people"], "members": lst["members"], "shown": lst["shown"],
+             "shown_text": lst["shown_text"], "option": option_text(lst["shown_names"])}
+            for i, lst in enumerate(grouped["lists"])]

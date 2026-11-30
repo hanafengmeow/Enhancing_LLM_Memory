@@ -1,12 +1,18 @@
-# evaluate: the CPU step of starts_choice
+# evaluate: the CPU step of starts_choice (parked)
 
-Reads the shard runs of the answer step as one and scores, per paper, the answer each selector returns from each pool
-against the true authors; the reference is the stored greedy answer of the same paper, as on tune
-(docs/designdoc.md). CPU only.
+**State (2026-11-30): the run refuses** (`pipeline.run_evaluate`). The answer step now stores raw rows only: every
+candidate, the distinct lists of each menu, and four written answers a menu with their read-out. How those four
+answers are read is decided after the first look at the rows (the user, 2026-11-30), and the run is written then
+(docs/designdoc.md, step evaluate). The run of the design before (the answer each selector returns from each pool,
+against the stored greedy answer, with a primary row for the test part; never run on test) is in git at 7957af0.
+
+What follows describes the parts that stay, with their tests: the scoring of one answer against the true authors
+(`endpoints.py`), the tables (`tables.py`) and their columns (`results.py`). They were written for pools named
+`<arm>@<k>` and the selectors count, forward_sum, forward_mean and choice.
 
 | File | What |
 |---|---|
-| `pipeline.py` | `run_evaluate`: the experiment file, the shard runs and their checks, the per-paper rows, the tables, the primary row in `run.json` |
+| `pipeline.py` | `run_evaluate`: refuses, with the reason (parked) |
 | `endpoints.py` | one paper against its true authors: the panel of an answer, the answer a selector returns, what a pool reaches, the donor null |
 | `tables.py` | the summary tables per group and citation band, with paired author-block intervals |
 | `results.py` | the names, every table and column, the writer, the loaders, the run's README |

@@ -1,6 +1,8 @@
-"""What the two questions of the choose step share (gen_select/docs/designdoc.md, Step 3b): the numbered options, the
-seeded base order of a paper's options, its rotations and the question text. A question type (questions/) decides
-which options it shows. Nothing here reads an answer: the step records the raw answers only (user, 2026-10-31).
+"""A numbered question over a paper's own candidates (gen_select/docs/designdoc.md, Step 3b; starts_choice's answer
+step): the numbered options, the seeded base order of a paper's options, its rotations and the question text. The
+experiment decides which options it shows and which prompt file it names. Nothing here reads an answer: the steps
+record the raw answers only (user, 2026-10-31). Moved here unchanged from gen_select/src/gen_select/choose/numbered.py
+on 2026-11-30, when starts_choice became its second user; the counts below are gen-select's.
 
 - Labels are numbers 1..n, "1: <text>" one per line (user, 2026-10-31): a paper has up to 30 lists and up to 329
   people (Step 2 run t07-p08-k20-first30, counted 2026-10-31), more than 26 letters.
