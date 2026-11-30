@@ -282,7 +282,10 @@ def test_a_batch_read_twice_records_each_request_once(answered, copy_root, judge
 
 def test_a_batch_the_service_never_knows_stops_the_run(answered, copy_root, judge_exp, monkeypatch):
     service = FakeBatches(monkeypatch, by_text)
-    monkeypatch.setattr(pipeline.client, "get_batch", lambda bid, net: service.looks.__setitem__(bid, service.looks.get(bid, 0) + 1))
+    def never_known(bid, net):
+        service.looks[bid] = service.looks.get(bid, 0) + 1
+        assert service.looks[bid] <= 10, "the run goes on looking for a batch the service does not know"   # a run without the bound fails here, not hangs
+    monkeypatch.setattr(pipeline.client, "get_batch", never_known)
     with pytest.raises(JudgeCallError, match="batch batch-1 is not known to the service after 3 looks"):
         run_judge(judge_exp(mode="batch"))
     assert service.looks["batch-1"] == 3
