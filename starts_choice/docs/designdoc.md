@@ -108,7 +108,7 @@ the 40 questions took 33 s.
 
 Its run refuses (`pipeline.run_evaluate`). How the written answers of step 3 are read is decided after the first
 look at them (the user, 2026-11-30). What stays for it, with its tests: one answer against the true authors (M,
-strict M, H, names, recall = M / (M + U), jaccard = M / (M + U + H), each copy of a duplicated true author counted),
+strict M, H, names, Coverage = M / (M + U) (the column `recall`), Jaccard = M / (M + U + H), each copy of a duplicated true author counted),
 what a pool reaches, the donor null, the strata (group x citation band) and the paired author-block intervals.
 
 ## Decision tree
