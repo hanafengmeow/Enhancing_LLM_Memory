@@ -242,5 +242,6 @@ Words and statistics
   cmd+V into the team deck, "Keep original styles" (bipo, 2026-11-16). A single
   image into an existing slide: createImage with the contentUrl of that image in the uploaded temporary presentation
   (memory, 2026-11-16). The user does not drag images in herself ("为什么我要自己拖", gen-select, 2026-11-16).
-- Check every imported slide by thumbnail or screenshot; leave the temporary Drive files for the user to delete
-  (deleting is her call).
+- Check every imported slide by thumbnail or screenshot. The user's Drive keeps only the deck itself: each temporary
+  upload is moved to the Drive trash as soon as its slides are imported (user, 2026-11-30: "为什么你留下了各种版本？
+  能不能只有一个清爽的 update3"); the deck is named after the talk ("Update 3").
