@@ -1,5 +1,5 @@
-"""Redraw the figures of a finished evaluate run from its own summary.csv and found.csv (figures/ is the one part of a
-finished run that may be redrawn: data.md).
+"""Redraw the figures of a finished evaluate run from its own summary.csv, contrasts.csv and found.csv (figures/ is the
+one part of a finished run that may be redrawn: data.md).
 
     python gen_select/scripts/evaluate/figures.py evaluate/<run id>
 """

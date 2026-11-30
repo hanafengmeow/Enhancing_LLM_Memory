@@ -5,7 +5,7 @@ definition: the run's README and the step's README.md list these), the loaders a
                                             summary.csv             one row per (setting, way, k, group, metric)
                                             contrasts.csv           the same, each sampled setting minus greedy
                                             found.csv               one row per (setting, k, group)
-                                            figures/                drawn from summary.csv and found.csv (figures.py)
+                                            figures/                drawn from summary.csv, contrasts.csv and found.csv (figures.py)
 """
 
 from __future__ import annotations

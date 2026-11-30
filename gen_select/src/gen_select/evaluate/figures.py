@@ -49,10 +49,11 @@ ANSWER_COLOUR = "#d95f02"                                        # Dark2 2: (a),
 SEQUENTIAL = ("#99d8c9", "#66c2a4", "#41ae76", "#238b45", "#005824")  # BuGn 6 classes but the lightest: k, light = small
 GROUP_STYLE = {"cold": ("#1b9e77", "o"), "mid": ("#7570b3", "s"), "hot": ("#e7298a", "^"), ALL_PAPERS: (BASELINE_GREY, "D")}
 BAND = ("#f0f0f0", "#ffffff", "#f0f0f0")                         # the cold / mid / hot background, left to right
-ROW_LABEL = {"n_names": "names written per paper\n(pooled: distinct people; log)", "m": "true authors named\nper paper (M)",
-             "hr2": "HR2 (1 = no true author)", "h": "made-up people per paper\n(H, distinct; log)"}
-DIFF_LABEL = {"n_names": "names written per paper\n(pooled: distinct people)", "m": "true authors named\nper paper (M)",
-              "hr2": "HR2"}                                       # figures 1 and 2: each "minus greedy, same papers"
+ROW_LABEL = {"hr2": "HR2 (1 = no true author)", "h": "made-up people per paper\n(H, distinct; log)"}   # figure 3
+DIFF_LABEL = {                                                   # figures 1 and 2: each setting minus greedy
+    "n_names": "names written per paper (pooled:\ndistinct people), minus greedy, same papers",
+    "m": "true authors named per paper (M),\nminus greedy, same papers",
+    "hr2": "HR2 minus greedy, same papers\n(above 0 = worse: more made-up names\nor more true authors missed)"}
 
 
 def _style() -> None:
@@ -132,7 +133,7 @@ def _bin_grid(contrasts: pd.DataFrame, settings: dict, way: str, file: Path, wha
             if r == 0:
                 ax.set_title(_titles(settings).get(float(temp), f"temperature {temp:g}"), pad=20)
             if c == 0:
-                ax.set_ylabel(f"{DIFF_LABEL[metric]}\nminus greedy, same papers")
+                ax.set_ylabel(DIFF_LABEL[metric])
             ax.grid(axis="y", color="#e0e0e0", lw=0.5)
             ax.set_xticks(x, bins, rotation=60, ha="right")
             if r == len(rows) - 1:
