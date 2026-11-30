@@ -1,9 +1,10 @@
 # evaluate: the CPU step of starts_choice (parked)
 
-**State (2026-11-30): the run refuses** (`pipeline.run_evaluate`). The answer step now stores raw rows only: every
-candidate, the distinct lists of each menu, and four written answers a menu with their read-out. How those four
-answers are read is decided after the first look at the rows (the user, 2026-11-30), and the run is written then
-(docs/designdoc.md, step evaluate). The run of the design before (the answer each selector returns from each pool,
+**State (2026-11-30): the run refuses** (`pipeline.run_evaluate`). The answer step now stores the candidates only
+(every forced-start answer with its forward score); the candidates are then judged to be author lists or not, and a
+later step asks the model a numbered question over the lists, in several orders, storing the written answers raw. How
+those answers are read is decided after the first look at them (the user, 2026-11-30), and the run is written then
+(docs/designdoc.md, the three steps and step evaluate). The run of the design before (the answer each selector returns from each pool,
 against the stored greedy answer, with a primary row for the test part; never run on test) is in git at 7957af0.
 
 What follows describes the parts that stay, with their tests: the scoring of one answer against the true authors

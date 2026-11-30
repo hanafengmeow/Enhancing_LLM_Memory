@@ -91,7 +91,7 @@ The first design asked the question in the same run as the candidates. Its parts
 2026-11-30, before the smoke test): the lists by gen-select's rule (`shared_core.authorship.lists`: the same multiset
 of people is one list, shown as the answer written most often that stopped by itself); two menus, the lists of the
 first 8 candidates and of all 32; gen-select's prompt of 2026-11-25 (`mc_choose_lists_v2.txt`: "a single number from 1
-to n", the order said to be random); 4 orders (a seeded base order and its rotations by quarters), each answer kept
+to n", the order said to be random); up to 4 orders (a seeded base order and its distinct rotations by quarters: a menu of 2 or 3 lists has 2 or 3), each answer kept
 apart; per answer the text as written and the log p of every digit at its first position and after each digit that
 begins a two-digit number; nothing averaged or picked on the GPU. Code: `starts_choice/src/starts_choice/answer/`
 `choice.py`, `selectors.menu_lists`, `generate.written_answers` and `next_tokens`, `results.check_run` and their tests
