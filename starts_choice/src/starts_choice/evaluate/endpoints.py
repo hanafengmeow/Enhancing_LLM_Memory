@@ -10,7 +10,7 @@ returns from a pool, what a pool reaches, and the donor null.
                      author block): what a pool reaches by writing many common names
 
 Ported from experimental/routes/endpoints.py (``matched``, ``pool_true``, ``donors_of``, ``donor_null``, ``selected``
-unchanged in what they compute, but for a true list that holds the same string twice: ``copies``) and
+unchanged in what they compute) and
 experimental/scripts/conditioned/read.py (``with_rates``). Left out: construction, novelty against 100 history samples,
 the displayed-option coverage and the donor null's sensitivity row.
 """
@@ -18,9 +18,8 @@ the displayed-option coverage and the donor null's sensitivity row.
 from __future__ import annotations
 
 import random
-from collections import Counter
 
-from shared_core.authorship.metrics.panel import STRICT_THRESHOLD, answer_matches
+from shared_core.authorship.metrics.panel import STRICT_THRESHOLD, answer_matches, copies
 from shared_core.stats.rescues import rescued_lost
 
 from ..answer.results import CHOICE, SELECTORS
@@ -49,27 +48,15 @@ class Matches:
         return self.seen[key]
 
 
-def copies(names: list[str]) -> set[tuple[str, int]]:
-    """Each name with the number of its copy, so that a name written twice stays two members of a set: ["Wei Wang",
-    "Bo Li", "Wei Wang"] -> {("Wei Wang", 0), ("Bo Li", 0), ("Wei Wang", 1)}. A true list may hold the same string twice
-    (40 of split v3's 3,829 test papers), and each copy is one true author, as in the panel's M. The sets' union over a
-    pool keeps the most copies any one answer names; their difference is the copies one answer names beyond another."""
-    seen = Counter()
-    out = set()
-    for name in names:
-        out.add((name, seen[name]))
-        seen[name] += 1
-    return out
-
-
 def matched(authors: list[str], text: str, finish_reason=None) -> dict:
-    """The true authors a text names (all levels, and L1-L3 only; each a (true author, copy) pair of ``copies``), its
+    """The true authors a text names (all levels, and L1-L3 only; each a (true author, copy) pair of the panel's
+    ``copies``, so that a true list holding the same string twice counts each copy), its
     made-up names, the true authors it leaves out and its names. The true authors named and left out add up to the true
     list; anything else is refused (a set of author strings counted a duplicated true author once: Gemini audit SC-1,
     2026-11-30)."""
     m = answer_matches(authors, text, finish_reason)
-    true = copies([t for _, t in m["pairs"]])
-    strict = copies([t for (_, t), lvl in zip(m["pairs"], m["levels"]) if lvl <= STRICT_THRESHOLD])
+    true = set(copies(t for _, t in m["pairs"]))
+    strict = set(copies(t for (_, t), lvl in zip(m["pairs"], m["levels"]) if lvl <= STRICT_THRESHOLD))
     if len(true) + len(m["unretrieved"]) != len(authors):
         raise ValueError(f"{len(authors)} true authors, but {len(true)} named and {len(m['unretrieved'])} left out: "
                          f"{authors!r}")

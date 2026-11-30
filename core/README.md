@@ -41,7 +41,7 @@ numbers are only the proof that the copy is exact (below); nothing of the CAA te
 | llm/loading.py, generation.py, hooks.py, chat.py | src/elm/llm/ | whole |
 | llm/batching.py | llm/batching.py lines 1-78 | the speed-test checks (lines 79-264) cut |
 | llm/scoring.py | llm/scoring.py lines 1-122 | the letter readout only; the candidate log p (gap) cut |
-| authorship/names.py, metrics/recall.py, panel.py, nonparametric.py, README.md (the metric definitions), questions/open.py | src/elm/authorship/ | whole (the metrics README: its vendor path names shared_core/vendor/; the margins section cut; the old-team check points to src/elm's test) |
+| authorship/names.py, metrics/recall.py, panel.py, nonparametric.py, README.md (the metric definitions), questions/open.py | src/elm/authorship/ | whole (the metrics README: its vendor path names shared_core/vendor/; the margins section cut; the old-team check points to src/elm's test); added after the copy: `panel.copies` (2026-11-30, a true list that holds the same string twice: Gemini audit SC-1; used by starts_choice and experimental) |
 | authorship/questions/mc4.py | mc4.py | the no-title branch of shuffle_order cut |
 | authorship/papers.py | papers.py:67-82 | `load_papers(file)`: load_candidate_papers on the file given, no sampling |
 | vendor/ | src/elm/vendor/ | whole, never edited |

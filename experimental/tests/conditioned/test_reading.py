@@ -32,3 +32,21 @@ def test_recall_and_jaccard_differ_when_only_made_up_names_fall():
     import pytest
     with pytest.raises(ValueError):
         read.with_rates({"m": 0, "u": 0, "h": 2})
+
+
+def test_a_duplicated_true_author_counts_once_per_copy_in_the_identity_read():
+    """Gemini audit SC-1: the true list holds "Wei Wang" twice. The answer naming both has M 2 and two identities; against
+    an answer naming one, one identity is recovered, written as the author's string."""
+    import importlib.util
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[2] / "scripts" / "conditioned" / "read.py"
+    spec = importlib.util.spec_from_file_location("conditioned_read_twins", f)
+    read = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(read)
+    twins = ["Wei Wang", "Wei Wang", "Bo Li"]
+    both, one = read.score(twins, "Wei Wang; Wei Wang", "stop"), read.score(twins, "Wei Wang", "stop")
+    assert (both["m"], both["u"], len(both["true"])) == (2, 1, 2) and (one["m"], one["u"], len(one["true"])) == (1, 2, 1)
+    assert read.names_of(both["true"]) == ["Wei Wang", "Wei Wang"]
+    totals, rows = identity_changes({"p": {"a": both, "b": one}}, ["p"], "a", "b")
+    assert (totals["recovered_ids"], totals["lost_ids"]) == (1, 0)
+    assert [read.names_of([r["author"]])[0] for r in rows] == ["Wei Wang"]

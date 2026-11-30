@@ -167,6 +167,22 @@ def answer_matches(true_authors: list[str], text: str | None, finish_reason: str
             "weak": _scorer().weak_pairs(list(true_authors), cleaned)}
 
 
+def copies(names) -> list[tuple[str, int]]:
+    """Each name with the number of its copy, in the order given: ["Wei Wang", "Bo Li", "Wei Wang"] ->
+    [("Wei Wang", 0), ("Bo Li", 0), ("Wei Wang", 1)]. For a reader that keeps the matched true authors of
+    ``answer_matches`` in a set (to take the union over a pool of answers, or the authors one answer names beyond
+    another): a true list may hold the same string twice (40 of split v3's 3,829 test papers) and each copy is one true
+    author, as in the panel's ``m``, so the set holds these pairs, never the strings (a set of strings counted both
+    copies as one: Gemini audit SC-1, 2026-11-30). A union of such sets keeps the most copies any one answer names; a
+    difference is the copies one answer names beyond the other."""
+    seen: dict[str, int] = {}
+    out = []
+    for name in names:
+        out.append((name, seen.get(name, 0)))
+        seen[name] = seen.get(name, 0) + 1
+    return out
+
+
 def panel(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> dict:
     """The panel of one answer against the true author list (keys: PANEL_KEYS). ``finish_reason`` is the
     generation's ("length" = the token limit was hit: parse class cut_off, and the last, possibly half-written

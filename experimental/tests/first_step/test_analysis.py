@@ -46,3 +46,15 @@ def test_recurrence_counts_off_target_mentions_apart_from_true_coauthors():
     assert (r["field_questions"], r["push_off"], r["base_off"]) == (1, 1, 0)          # o1 only; x is another field
     assert (r["coauthor_questions"], r["push_co"]) == (1, 1)                           # o2: Popper is its author
     assert (r["near_questions"], r["push_near"]) == (1, 1)                             # o1 is the closest title
+
+
+def test_a_second_copy_of_a_duplicated_true_author_is_recovered():
+    """Gemini audit SC-1: the true list holds "Wei Wang" twice; the baseline names one copy, the push names both, so the
+    push recovers one true author (the name matched to the second copy), where a set of the strings saw none."""
+    from experimental.first_step.recurrence import recovered
+    twins = ["Wei Wang", "Wei Wang", "Bo Li"]
+    one, both = ("Wei Wang", "stop"), ("Wei Wang; Wen Wang", "stop")
+    got = recovered(twins, one, both)
+    assert len(got) == 1 and "wang" in next(iter(got)).lower()
+    assert recovered(twins, both, both) == set() and recovered(twins, both, one) == set()
+    assert len(recovered(twins, ("Zed Nobody", "stop"), ("Wei Wang; Bo Li", "stop"))) == 2

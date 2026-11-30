@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import random
 
-from shared_core.authorship.metrics.panel import answer_matches
+from shared_core.authorship.metrics.panel import answer_matches, copies
 from shared_core.authorship.names import ET_AL
 
 from .choice import option_names
@@ -26,10 +26,12 @@ SELECTORS = ("count", "forward_sum", "forward_mean", "choice")
 
 
 def matched(authors: list[str], text: str, finish_reason=None) -> dict:
-    """The true authors a text names (all levels, and L1-L3 only), its made-up names and its names."""
+    """The true authors a text names (all levels, and L1-L3 only; each a (true author, copy) pair of the panel's
+    ``copies``, so that a true list holding the same string twice counts each copy), its made-up names and its names."""
     m = answer_matches(authors, text, finish_reason)
-    strict = {t for (_, t), lvl in zip(m["pairs"], m["levels"]) if lvl <= STRICT_LEVEL}
-    return {"true": {t for _, t in m["pairs"]}, "strict": strict, "h": len(m["hallucinated"]), "names": len(m["names"])}
+    true = set(copies(t for _, t in m["pairs"]))
+    strict = set(copies(t for (_, t), lvl in zip(m["pairs"], m["levels"]) if lvl <= STRICT_LEVEL))
+    return {"true": true, "strict": strict, "h": len(m["hallucinated"]), "names": len(m["names"])}
 
 
 def pool_true(authors: list[str], candidates: list[dict]) -> tuple[set, set]:

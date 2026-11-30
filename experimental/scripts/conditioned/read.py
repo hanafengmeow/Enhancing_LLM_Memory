@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
-from shared_core.authorship.metrics.panel import answer_matches
+from shared_core.authorship.metrics.panel import answer_matches, copies
 from shared_core.authorship.names import author_keys
 from shared_core.common.config import load_config, path, use_experiment
 from shared_core.common.files import iter_jsonl_resume, read_jsonl
@@ -53,9 +53,16 @@ def authors(p: dict) -> list[str]:
 
 
 def score(gold: list[str], text: str, finish: str | None) -> dict:
+    """``true``: the true authors the answer names, each a (true author, copy) pair of the panel's ``copies``, so that
+    a true list holding the same string twice counts each copy and len(true) is m."""
     m = answer_matches(gold, text, finish)
     return {"m": len(m["pairs"]), "m_strict": sum(l <= 3 for l in m["levels"]), "h": len(m["hallucinated"]),
-            "u": len(m["unretrieved"]), "names": len(m["names"]), "true": {t for _, t in m["pairs"]}}
+            "u": len(m["unretrieved"]), "names": len(m["names"]), "true": set(copies(t for _, t in m["pairs"]))}
+
+
+def names_of(true) -> list[str]:
+    """The author strings of (true author, copy) pairs, sorted (a duplicated author is written once per copy)."""
+    return [t for t, _ in sorted(true)]
 
 
 def with_rates(s: dict) -> dict:
@@ -97,8 +104,8 @@ def summarize(table: dict, papers: dict, strata: dict, n_boot: int, seed: int, l
             totals, changed = identity_changes(table, both, a, b)
             row.update(totals)
             if sname == "all":
-                identities += [{"comparison": f"{a} - {b}", "citation_bin": papers[r["paper_id"]]["citation_bin"], **r}
-                               for r in changed]
+                identities += [{"comparison": f"{a} - {b}", "citation_bin": papers[r["paper_id"]]["citation_bin"], **r,
+                                "author": names_of([r["author"]])[0]} for r in changed]
             out.append(row)
     return out, identities
 
@@ -125,7 +132,7 @@ def main(argv=None) -> Path:
         table[r["paper_id"]][r["setting"]] = s
         rows.append({"paper_id": r["paper_id"], "setting": r["setting"], "citation_bin": p["citation_bin"],
                      "block_id": p["block_id"], **{k: v for k, v in s.items() if k != "true"},
-                     "matched": "; ".join(sorted(s["true"])), "n_tokens": r["n_tokens"], "push_norm": r["push_norm"]})
+                     "matched": "; ".join(names_of(s["true"])), "n_tokens": r["n_tokens"], "push_norm": r["push_norm"]})
     ids = sorted(table)
     shared = {pid for pid in ids if author_keys(authors(papers[pid])) & build}
     strata = {"all": ids, "cold": [i for i in ids if papers[i]["citation_bin"] in COLD], "panel176": [i for i in ids if i in panel]}

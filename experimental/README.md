@@ -36,6 +36,16 @@ A test placed under `tests/` runs with the whole repository's tests, so it must 
 | [routes](src/experimental/routes/README.md) | Do answer-free routes (forced answer starts, self-generated cues) reach true answers that ordinary sampling misses on cold facts, and can the model's own choice pick them out? | code complete and tested on a tiny model (2026-11-17); smoke and full run next |
 | [name_state](src/experimental/name_state/README.md) | After the model has written a name, does its hidden state there tell a true author from a made-up one, also for rarely cited papers? | run on 2026-11-13: the state pass and its read (observations/internals.md, post-name-state-by-citation-band) |
 
+## Code changed after the runs
+
+- 2026-11-30 (Gemini audit SC-1; the user: "好，一起改了"): `routes/endpoints.py` (`matched`, used by the routes read, the
+  value read, entity voting and the prefix read), `first_step/recurrence.py` (`recovered`) and
+  `scripts/conditioned/read.py` (`score`) kept the matched true authors as a set of author strings, so a true list that
+  holds the same string twice (8 of split v3's 1,833 tune papers: 3 known, 5 unknown) counted both copies as one when an
+  answer named both. They now keep (true author, copy) pairs from `shared_core.authorship.metrics.panel.copies`. No run
+  was read again (the user: "先不用重做任何统计类的 单纯把代码改了"): the stored runs of these studies hold the old count,
+  and whether any of their numbers moves is not known.
+
 ## Install and test
 
     .venv/bin/python -m pip install -e core --no-deps

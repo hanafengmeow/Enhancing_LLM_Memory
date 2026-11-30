@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 
-from shared_core.authorship.metrics.panel import answer_matches
+from shared_core.authorship.metrics.panel import answer_matches, copies
 from shared_core.authorship.names import author_keys, initial_surname, shown_key
 
 _WORD = re.compile(r"[a-z]{4,}")
@@ -44,10 +44,12 @@ def name_keys(text: str, finish_reason: str | None) -> set[str]:
 
 
 def recovered(gold: list[str], base: tuple, push: tuple) -> set[str]:
-    """Keys of the model's names that match a true author under the push and match none under the baseline."""
-    b = {t for _, t in answer_matches(gold, *base)["pairs"]}
+    """Keys of the model's names that match, under the push, a true author the baseline does not name. A true author
+    is one copy in the true list (the panel's ``copies``): when the list holds a string twice and the baseline names one
+    copy, the push's second match of that string is recovered."""
+    b = set(copies(t for _, t in answer_matches(gold, *base)["pairs"]))
     pairs = answer_matches(gold, *push)["pairs"]
-    return {shown_key(initial_surname(n)) for n, t in pairs if t not in b}
+    return {shown_key(initial_surname(n)) for (n, _), copy in zip(pairs, copies(t for _, t in pairs)) if copy not in b}
 
 
 def recurrence(papers: dict[str, dict], base: dict[str, tuple], push: dict[str, tuple], n_near: int) -> list[dict]:

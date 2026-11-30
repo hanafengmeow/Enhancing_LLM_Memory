@@ -133,7 +133,7 @@ def test_distinct_and_selected():
 
 def test_matched_and_donors():
     m = matched(["Ann Smith", "Bo Jones"], "A. Smith; Carl Made")
-    assert m["true"] == {"Ann Smith"} and m["strict"] == set() and m["h"] == 1
+    assert m["true"] == {("Ann Smith", 0)} and m["strict"] == set() and m["h"] == 1
     paper = {"paper_id": "p", "field": "f", "citation_bin": "0-2", "block_id": 1}
     pool = [{"paper_id": f"d{i}", "field": "f", "citation_bin": "0-2", "block_id": i % 2} for i in range(6)] + \
            [{"paper_id": "p", "field": "f", "citation_bin": "0-2", "block_id": 1},
@@ -142,6 +142,18 @@ def test_matched_and_donors():
     assert len(main) == 3 and all(d["block_id"] != 1 and d["paper_id"] != "p" and d["field"] == "f" for d in main)
     assert len(donors_of(paper, pool, 5, 11, False)) == 5
     assert donors_of(paper, pool, 5, 11, True) == main                 # seeded
+
+
+def test_a_duplicated_true_author_counts_once_per_copy():
+    """Gemini audit SC-1: a true list with the same string twice; each copy is one true author, as in the panel's M."""
+    from experimental.routes.endpoints import pool_true
+    twins = ["Wei Wang", "Wei Wang", "Bo Li"]
+    m = matched(twins, "Wei Wang; W. Wang")                             # the second copy at level 4: not strict
+    assert (len(m["true"]), len(m["strict"]), m["h"]) == (2, 1, 0)
+    assert len(matched(twins, "Wei Wang")["true"]) == 1 and len(matched(twins, "Wei Wang; Wei Wang; Wei Wang")["true"]) == 2
+    one, both = {"text": "Wei Wang", "finish_reason": "stop"}, {"text": "Wei Wang; Wei Wang", "finish_reason": "stop"}
+    assert [len(pool_true(twins, c)[0]) for c in ([one, one], [one, both], [both, one])] == [1, 2, 2]
+    assert len(matched(twins, "Wei Wang; Wei Wang")["true"] - matched(twins, "Wei Wang")["true"]) == 1      # one copy recovered
 
 
 def test_a_true_author_written_ninth_is_not_visible():

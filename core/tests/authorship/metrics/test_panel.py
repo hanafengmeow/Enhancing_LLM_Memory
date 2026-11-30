@@ -228,3 +228,15 @@ def test_answer_matches_names_behind_the_counts():
     # the level of each pair, in the pairs' order: an exact match is L1, surname + first initial L4 (the strict match rejects it)
     levels = answer_matches(["Phillip Shaver", "B. Jones"], "P. Shaver; B. Jones")
     assert levels["pairs"] == [("P. Shaver", "Phillip Shaver"), ("B. Jones", "B. Jones")] and levels["levels"] == [4.0, 1.0]
+
+
+def test_copies_number_a_name_written_twice():
+    """A true list may hold the same string twice (40 of split v3's 3,829 test papers): each copy is one true author,
+    so a reader that keeps matched true authors in a set keeps them as (author, copy) pairs (Gemini audit SC-1)."""
+    from shared_core.authorship.metrics.panel import answer_matches, copies, panel
+    assert copies(["Wei Wang", "Bo Li", "Wei Wang"]) == [("Wei Wang", 0), ("Bo Li", 0), ("Wei Wang", 1)]
+    assert copies([]) == [] and copies(iter(["A", "A"])) == [("A", 0), ("A", 1)]
+    twins = ["Wei Wang", "Wei Wang", "Bo Li"]
+    for text, m in (("Wei Wang; Wei Wang", 2), ("Wei Wang", 1), ("Wei Wang; Wei Wang; Wei Wang", 2), ("Wei Wang; W. Wang; Bo Li", 3)):
+        named = set(copies(t for _, t in answer_matches(twins, text)["pairs"]))
+        assert len(named) == m == panel(twins, text)["m"], text                      # a set of the strings alone: 1, 1, 1, 2
