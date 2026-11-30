@@ -110,6 +110,12 @@ the study read.
 
 ## Changes
 
+- 2026-11-30 (three gaps found while the tests of the redesign were written; e492beb's review was told): an answer
+  limit of 1 token is refused (a forced start is the first token; the continuation asked for 0 tokens and crashed);
+  `results.load_run` checks that a run's rows fit each other (`check_run`: the row counts `run.json` recorded, lists
+  and questions only of papers and menus the run holds, every question showing every list of its menu once, one
+  question per distinct rotation), which `load_shards`' text had promised without checking; an empty list of input
+  files is refused where the files are read. No row a run writes changes.
 - 2026-11-30 (the user: "好 按这版改代码吧"; the design above): the answer step rewritten and the evaluate step parked.
   Before: the test part of split v3 only, a setting fixed on tune, pools read at 8, 16 and 32, one lettered choice
   question over at most 8 options at pool size 8, 2 orders, the options rewritten "initial. surname", the choice

@@ -80,7 +80,9 @@ def read_papers(file: str | Path, part: str | None = None) -> list[dict]:
 
 def read_all(files: list[str | Path]) -> list[dict]:
     """The rows of several input files, one after another in the order given (each read by ``read_papers``); a paper in
-    two files is refused."""
+    two files and an empty list of files are refused."""
+    if not files:
+        raise RunConfigError("no input files")
     rows, seen = [], {}
     for file in files:
         for r in read_papers(file):

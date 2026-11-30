@@ -51,7 +51,7 @@ def test_the_three_input_files_hold_every_paper_of_the_dataset_once():
 
 @pytest.mark.parametrize("change, message", [
     ({"menuz": [2]}, "unknown keys"), ({"step": "evaluate"}, "step"), ({"pool": "cues"}, "pool"),
-    ({"n_candidates": 0}, "n_candidates"), ({"batch_size": True}, "batch_size"), ({"question_batch_size": 0}, "question_batch_size"),
+    ({"n_candidates": 0}, "n_candidates"), ({"max_new_tokens": 1}, "at least 2"), ({"batch_size": True}, "batch_size"), ({"question_batch_size": 0}, "question_batch_size"),
     ({"seed": "x"}, "seed"), ({"seed": -1}, "seed"), ({"menus": [2, 8]}, "menus"), ({"menus": [2, 2]}, "menus"),
     ({"menus": []}, "menus"), ({"n_orders": 0}, "n_orders"), ({"papers": "papers_tune.jsonl"}, "papers"),
     ({"papers": []}, "papers"), ({"prompt": "no_such_prompt.txt"}, "no prompt file"), ({"prompt": ""}, "prompt"),

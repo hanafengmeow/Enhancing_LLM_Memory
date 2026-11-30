@@ -110,9 +110,19 @@ def _swap(rows):
     ("lists", lambda rows: rows.insert(1, dict(rows[0])), "list_id 0 of paper p1 is out of order in lists.jsonl"),
     ("lists", lambda rows: rows[0].update(list_id=1), "list_id 1 of paper p1 is out of order in lists.jsonl"),
     ("questions", lambda rows: rows.append(dict(rows[-1])), "order 1 of paper p5 is out of order in questions.jsonl"),
-    ("questions", lambda rows: rows.pop(0), "order 1 of paper p1 is out of order in questions.jsonl")])
+    ("questions", lambda rows: rows.pop(0), "order 1 of paper p1 is out of order in questions.jsonl"),
+    ("lists", lambda rows: rows.clear(), "0 lists rows, run.json recorded 13"),                                # an emptied file
+    ("questions", lambda rows: rows.clear(), "0 questions rows, run.json recorded 8"),
+    ("lists", lambda rows: rows[-1].update(paper_id="p2", list_id=0), "lists of paper p2 without its candidates"),
+    ("lists", lambda rows: rows[-1].update(k=3, list_id=0), "of a menu other than"),
+    ("lists", lambda rows: rows[0].update(members=[0, 2]), "paper p1, menu 2, names a candidate outside the menu"),
+    ("questions", lambda rows: rows[0].update(shown=[7, 8, 9]), "paper p1, menu 4: 2 questions for 3 lists"),   # no such lists
+    ("questions", lambda rows: rows[0].update(shown=[0, 0, 1]), "each showing every list once")])
 def test_load_run_refuses_rows_that_do_not_fit(runs, name, change, message):
-    """A row of another pool than the run's, and a candidate, list or question twice, missing or out of its place."""
+    """A row of another pool than the run's; a candidate, list or question twice, missing or out of its place; and rows
+    that do not fit each other (results.check_run): a file with another number of rows than run.json recorded, a list of
+    a paper or menu the run does not hold, a list naming a candidate outside its menu, a question that does not show
+    every list of its menu once."""
     _edit_rows(runs[0], name, change)
     with pytest.raises(UpstreamError, match=message):
         load_run(run_ref(runs[0]))
@@ -159,8 +169,11 @@ def test_a_missing_incomplete_or_doubled_shard_is_refused(runs):
 
 def test_shards_with_other_settings_or_another_input_are_refused(runs):
     two = runs[1]
-    _edit_card(two, lambda c: c["settings"].update(n_orders=1))
-    with pytest.raises(UpstreamError, match="differ in their settings: \\['n_orders'\\]"):
+    _edit_card(two, lambda c: c["settings"].update(seed=12))
+    with pytest.raises(UpstreamError, match="differ in their settings: \\['seed'\\]"):
+        load_shards("t", 2, "qwen3-32b", IDS)
+    _edit_card(two, lambda c: c["settings"].update(seed=11, n_orders=1))       # its rows hold 2 orders a menu: check_run
+    with pytest.raises(UpstreamError, match="menu 2: 2 questions for 2 lists \\(1 expected"):
         load_shards("t", 2, "qwen3-32b", IDS)
     _edit_card(two, lambda c: c["settings"].update(n_orders=2, papers_sha256=["0" * 64]))
     with pytest.raises(UpstreamError, match="differ in their settings: \\['papers_sha256'\\]"):
@@ -193,10 +206,13 @@ def test_a_paper_without_its_full_pool_is_refused(runs):
         rows.remove(next(r for r in rows if r["paper_id"] == "p1" and r["candidate"] == 3))
 
     _edit_rows(runs[0], "candidates", without_last_of_p1)
+    with pytest.raises(UpstreamError, match="11 candidates rows, run.json recorded 12"):       # check_run sees it first
+        load_shards("t", 2, "qwen3-32b", IDS)
+    _edit_card(runs[0], lambda c: c["written"].update(candidates=11))          # a run that recorded the short pool
     with pytest.raises(UpstreamError, match="paper p1 has 3 candidates, not 4"):
         load_shards("t", 2, "qwen3-32b", IDS)
     _edit_rows(runs[0], "candidates", lambda rows: rows.clear())               # a file without a row
-    with pytest.raises(UpstreamError, match="holds 0 papers, not exactly the 3 of shard 1 of 2"):
+    with pytest.raises(UpstreamError, match="0 candidates rows, run.json recorded 11"):
         load_shards("t", 2, "qwen3-32b", IDS)
 
 

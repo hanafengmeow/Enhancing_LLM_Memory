@@ -105,6 +105,8 @@ def test_read_all_refuses_a_paper_in_two_files_and_a_file_that_does_not_fit(tmp_
         read_all([one, overlap])
     with pytest.raises(RunConfigError, match="paper p1 is in .*one.jsonl and in .*one.jsonl"):
         read_all([one, one])                                                    # the same file named twice
+    with pytest.raises(RunConfigError, match="no input files"):
+        read_all([])
     with pytest.raises(RunConfigError, match="empty.jsonl: no papers"):
         read_all([one, write_rows(tmp_path / "empty.jsonl", [])])
     with pytest.raises(RunConfigError, match="two rows"):

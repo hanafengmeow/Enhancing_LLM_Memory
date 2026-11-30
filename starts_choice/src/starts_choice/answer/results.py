@@ -14,11 +14,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.authorship.questions.numbered import shifts
 from shared_core.common.config import runs_dir
 from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import COMPLETE, UpstreamError, model_slug, read_run_card, resolve_run, run_ref
 from shared_core.common.shards import take_shard
 
+from .choice import MIN_ASKED
 from .cohort import read_all, read_papers
 
 STEP = "answer"
@@ -110,8 +112,8 @@ def complete_run_dir(ref: str | Path) -> Path:
 
 def load_run(ref: str | Path) -> dict:
     """A complete run's rows by paper: ``{"card", "candidates": {paper: [rows]}, "lists": {paper: {k: [rows]}},
-    "questions": {paper: {k: [rows, by order]}}}``. A missing file, a candidate, list or question out of order, and a
-    row of another pool than the run's are refused."""
+    "questions": {paper: {k: [rows, by order]}}}``. Refused (UpstreamError): a missing file; a candidate, list or
+    question out of order; a row of another pool than the run's; and rows that do not fit each other (``check_run``)."""
     d = complete_run_dir(ref)
     card = read_run_card(d)
     pool = card["settings"]["pool"]
@@ -131,7 +133,36 @@ def load_run(ref: str | Path) -> dict:
             if r[place] != len(rows):
                 raise UpstreamError(f"{run_ref(d)}: {place} {r[place]} of paper {r['paper_id']} is out of order in {name}")
             rows.append(r)
+    check_run(run_ref(d), out)
     return out
+
+
+def check_run(ref: str, run: dict) -> None:
+    """Refuses (UpstreamError) a run whose rows do not fit each other: another number of rows in a file than run.json
+    recorded (``written``); a list or question of a paper without candidates, or of a menu the settings do not name; a
+    list naming a candidate outside its menu; a menu's questions that are not exactly the orders of its lists (none
+    for fewer than two lists; else one per distinct rotation, each showing every list of the menu once)."""
+    settings, written = run["card"]["settings"], run["card"].get("written") or {}
+    counts = {"candidates": sum(len(v) for v in run["candidates"].values()),
+              "lists": sum(len(rows) for v in run["lists"].values() for rows in v.values()),
+              "questions": sum(len(rows) for v in run["questions"].values() for rows in v.values())}
+    for part, n in counts.items():
+        if written.get(part) != n:
+            raise UpstreamError(f"{ref}: {n} {part} rows, run.json recorded {written.get(part)}")
+    for part in ("lists", "questions"):
+        for pid, menus in run[part].items():
+            if pid not in run["candidates"] or set(menus) - set(settings["menus"]):
+                raise UpstreamError(f"{ref}: {part} of paper {pid} without its candidates, or of a menu other than {settings['menus']}")
+    for pid in run["candidates"]:
+        for k in settings["menus"]:
+            lists = run["lists"].get(pid, {}).get(k, [])
+            if any(not 0 <= m < k for lst in lists for m in lst["members"]):
+                raise UpstreamError(f"{ref}: a list of paper {pid}, menu {k}, names a candidate outside the menu")
+            asked = run["questions"].get(pid, {}).get(k, [])
+            orders = len(shifts(len(lists), settings["n_orders"])) if len(lists) >= MIN_ASKED else 0
+            if len(asked) != orders or any(sorted(q["shown"]) != list(range(len(lists))) for q in asked):
+                raise UpstreamError(f"{ref}: paper {pid}, menu {k}: {len(asked)} questions for {len(lists)} lists "
+                                    f"({orders} expected, each showing every list once)")
 
 
 def shard_runs(tag: str, n_shards: int, model: str) -> tuple[list[Path], list[str]]:
@@ -161,7 +192,7 @@ def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> di
     (UpstreamError): a shard missing, incomplete or present twice (``shard_runs``); settings (the inputs' sha256 among
     them) that differ between the shards; a shard whose papers are not exactly its share of ``paper_ids`` (the inputs'
     papers in the order read: shard i holds papers i-1, i-1+n, ...), so every paper is there once; a paper without
-    its full pool or without the lists of every menu."""
+    its full pool; lists and questions that do not fit the candidates or each other (``load_run``: ``check_run``)."""
     dirs, ignored = shard_runs(tag, n_shards, model)
     out = {"runs": [run_ref(d) for d in dirs], "ignored": ignored, "settings": None, "candidates": {}, "lists": {}, "questions": {}}
     for i, d in enumerate(dirs, start=1):

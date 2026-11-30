@@ -66,6 +66,8 @@ def load_experiment(name: str | Path) -> dict:
     for k in COUNTS:
         if not whole(exp[k]) or exp[k] < 1:
             raise ConfigError(f"{file.name}: {k} must be a whole number, at least 1")
+    if exp["max_new_tokens"] < 2:
+        raise ConfigError(f"{file.name}: max_new_tokens must be at least 2 (a forced start is the first token, the rest is continued)")
     if not whole(exp["seed"]) or exp["seed"] < 0:
         raise ConfigError(f"{file.name}: seed must be a whole number, at least 0")
     ks = exp["menus"]

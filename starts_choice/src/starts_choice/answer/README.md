@@ -116,7 +116,9 @@ question); `pool_tokens` (the candidates' `prompt_tokens` + `new_tokens` plus th
 ## Refusals
 
 An experiment file with a key missing or unknown, a pool that is not starts or ordinary, a menu larger than the pool,
-a prompt file that does not exist; an input row without a field, twice (in one file or in two), or without a true
+a prompt file that does not exist, an answer limit below 2 tokens, no input file; an input row without a field, twice (in one file or in two), or without a true
 author; a stored question that is not the open question this model's chat template gives for the paper; a paper with
 fewer stored samples than `n_candidates`; a tokenizer in which a digit is not one token; non-finite log
-probabilities; a run folder holding other settings.
+probabilities; a run folder holding other settings. When a run is read back (`results.load_run`): a file with another
+number of rows than `run.json` recorded, a list or question of a paper or menu the run does not hold, a list naming a
+candidate outside its menu, a menu whose questions are not exactly the orders of its lists.
