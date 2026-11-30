@@ -1,7 +1,7 @@
 # results-compare: track
 
 ## Doing now
-- Step 2: the comparison plan shown to the user (2026-11-25); waiting for her yes before any file beyond this folder.
+- 2026-11-30: the artifact's metric rename (M/(M+U): "recall" -> Coverage, docs/decisions.md c52f7772): the places that would change are listed for the user; nothing is republished before her yes.
 
 ## Made
 - 2026-11-25: Step 1, the read-only inventory (four read-only subagents, the key numbers checked by hand):
@@ -17,5 +17,8 @@
 
 - Baselines differ in size by job (known test true authors): CAA's 305, BiPO's 289 to 312 over 14 jobs, Step 1 greedy about 287 (observations/interventions.md, selection.md): each method is compared with its own baseline.
 
+- 2026-11-25: the report artifact, https://claude.ai/artifact/L9irxkxiLSugWAw96KLzDR (private, 9 versions): three blocks (steering; asking many times; forced first tokens) and a collapsed appendix with every table. Its numbers were counted by scratch scripts from the run files fetched that day from the Hugging Face backup into this worktree (git-ignored: bipo's tune and test runs, gen_select's choose and group runs, experimental's read runs; sha256 checked): no run folder was written and no code review was done. The scripts and their csv outputs were in the session's temporary folder, which was empty on 2026-11-30: the published page and the transcript are what is left of them.
+
 ## Waits for the user
-- Her yes on the comparison plan (tables, metrics, the Hugging Face fetch, file names).
+- Her yes on the rename in the artifact (2026-11-30).
+- Whether the counts become a run under analysis/ with reviewed code (offered 2026-11-25, not started).
