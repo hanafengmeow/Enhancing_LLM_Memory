@@ -1,7 +1,7 @@
 {
   "run_id": "2026-11-30_qwen3-32b_starts-all-v3-sonnet55-batchtest3-smoke20",
   "created": "2026-11-30T09:40:54",
-  "status": "started",
+  "status": "complete",
   "settings": {
     "answer_tag": "starts-all-v3",
     "shards": 40,
@@ -141,12 +141,45 @@
       "transformers_version": "5.18.0",
       "gpu": "cpu",
       "time": "2026-11-30T09:40:54"
+    },
+    {
+      "git_commit": "2a54f0db6698c0ac5b86bae85f698069c9192f62",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-30T09:47:58"
     }
   ],
-  "git_commit": "f8752b93cb87943124ef56a5094050a75a537486",
-  "code_warning": "uncommitted code changes when the run card was written",
+  "git_commit": "2a54f0db6698c0ac5b86bae85f698069c9192f62",
+  "code_warning": null,
   "torch_version": "2.14.1",
   "transformers_version": "5.18.0",
   "gpu": "cpu",
-  "updated": "2026-11-30T09:40:54"
+  "updated": "2026-11-30T09:47:58",
+  "written": {
+    "judge": 20
+  },
+  "label_counts": {
+    "broken": 1,
+    "names": 629,
+    "names_plus_text": 5,
+    "no_names": 5
+  },
+  "calls": {
+    "accepted": 20
+  },
+  "cost_usd": 0.0851,
+  "cost_sync_usd": 0.0,
+  "cost_batch_usd": 0.0851,
+  "tokens": {
+    "prompt_tokens": 72903,
+    "completion_tokens": 2435
+  },
+  "batches": {
+    "fetched": 1,
+    "statuses": {
+      "completed": 1
+    }
+  }
 }
