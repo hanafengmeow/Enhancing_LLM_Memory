@@ -13,7 +13,7 @@
 | Date | What | Where | State |
 |---|---|---|---|
 | 2026-11-30 | the guide: every slide and figure rule from all sessions, with sources and the conflicts settled | docs/sessions/slides/notes.md | approved by the user 2026-11-30 (all ten conflicts; C9 changed to Claude in Chrome) |
+| 2026-11-30 | Update 3 deck (talk of 11-30, 10-12 min, guests Profs. Maxwell and Pang): slide 1 cover and slide 2 background, from the user's outline; the figure is Dreaming Up Authors' Fig. 6 cropped from its PDF (no earlier slide had it) | Google Slides 1iO_-ESumvLVNIXt0GbXS9qs-fIUKKaNo05xMyFN7r0Y; builder ELM_TrainningData/slides_2026-11-30/make_deck.py | in the deck, waiting for the user's look; temp Drive files "update3 pages 1-2 (temp, slides session)", "... v2", "... v3" left for the user to delete |
 
 ## In progress / waits for the user
-- Proposed, not done: point figures.md and the meeting-report skill to this guide (both still name results-present as the slide owner and BuGn / green colours); a rule change, so only with the user's yes.
-- No deck is being made (none asked for yet).
+- Update 3 deck: slides 1-2 done; the next slides wait for the user's outline.
