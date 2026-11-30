@@ -23,6 +23,7 @@ HANDOFF.md. This folder keeps what was discussed around them: ideas, plans, open
 | Method | Created 2026-10-21: the method paper beyond v3 (the user's goal); one proposal, not decided; the record of that day's discussion; a checked literature list. | [method/](method/) |
 | Codex | Created 2026-10-19, simplified 2026-10-20 (user): where Claude and Codex exchange ideas, code/ and design/, one file per message; Claude writes only when the user asks. | [codex/](codex/) |
 | Code review | Created 2026-10-27: the review process for every new code change (decided, user, 2026-10-27), 14 failure modes of AI-written code with this repo's hits, and the sources read on 2026-10-26; the procedure is in .claude/skills/review-change/. | [code_review/](code_review/) |
+| Gemini audit & handoff | Created 2026-11-30: independent read-only audit of repo history, `jlens-authorship-recall` (`bcf7ca9`), bug fixes (`AC-1`, `PE-3`, `SC-1`, `PR-1`), tonight's `starts_choice` checklist, and two-paper roadmap. | [gemini/](gemini/) |
 
 ## Conventions
 
