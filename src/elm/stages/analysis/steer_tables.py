@@ -20,6 +20,9 @@ from .results import ALL, COLUMNS, E5_CONTROL_COLUMNS, E5_SETTING_COLUMNS
 from .steer_effects import INTERVAL_COLUMNS
 
 
+RANK_COLUMNS = ("rank_in_cell", "rank_pooled")   # the ranks of the cells table, nullable integers
+
+
 def rank_p(rank: float, n_controls: int) -> float:
     """The p of a rank among controls: (rank + 1) / (controls + 1), so 1 / (m + 1) when the vector beats all m of
     them (5 controls: 1/6; 25: 1/26); NaN without a rank or without controls."""
@@ -89,7 +92,10 @@ def cells_table(settings: pd.DataFrame, cells: dict[str, list[tuple]], pool_laye
                          "p_pooled": rank_p(rank_n, n_n)})
     if not rows:
         return pd.DataFrame(columns=list(COLUMNS["E5"]))
-    return ordered(pd.DataFrame(rows), metrics, ["position", "strength", "layer"])[list(COLUMNS["E5"])]
+    t = pd.DataFrame(rows)
+    for c in RANK_COLUMNS:                          # counts, empty for n_names (sign 0): nullable integers, never "5.0"
+        t[c] = t[c].astype("Int64")
+    return ordered(t, metrics, ["position", "strength", "layer"])[list(COLUMNS["E5"])]
 
 
 def controls_table(settings: pd.DataFrame, cells: dict[str, list[tuple]], metrics) -> pd.DataFrame:

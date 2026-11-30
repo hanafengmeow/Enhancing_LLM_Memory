@@ -65,6 +65,14 @@ the numeric keys below except `first_author_full_name` and the `*_raw` copies, `
 | `pairs`, `levels`, `hallucinated`, `unretrieved`, `weak` (`answer_matches`) | Not a column of the filter or steer files (they store the counts): `answer_matches(true_authors, text, finish_reason)` returns, for the answer cleaned as the panel cleans it, its `names`, the matched pairs behind `m` as `[model's name, true author]` (`Scorer.match_pairs`: the same level-1-4 pairs `score` counts), `levels`, the match level of each pair in the same order (`Scorer.match_levels`: 1 exact, 2 Unicode-folded, 3 also depunctuated, 3.5 the full given name with its components swapped, 4 surname + first initial; the evaluate stage's rescues.csv counts a rescued paper by its best level, 3.5 as L4 like the strict match), the made-up names behind `h`, the true authors behind `u`, and `weak`, the level-5 pairs (the last name only, `Scorer.weak_pairs`), which the panel demotes: their name is counted in `h` and their author in `u`. The analysis stage reads them for the made-up names, the near misses, the position of each match and the names behind a recall state (E6 leaves the weak names out of both kinds). Example: true `A. Smith; B. Jones`, answer `J. Smith; B. Jones`: pairs [(B. Jones, B. Jones)], levels [1.0], hallucinated [J. Smith], unretrieved [A. Smith], weak [] (the initial J. contradicts A.: no match at any level); true `Albert Smith`, answer `John Smith`: weak [(John Smith, Albert Smith)]. |
 | `m_raw`, `h_raw`, `u_raw`, `hr2_raw` | M, H, U and HR2 of the answer scored the old way (`Scorer.score` on the text as generated, with only the old team's cleaning): the numbers comparable with the old team's. |
 
+**Better direction** (`panel.better_sign(metric)`, `LOWER_IS_BETTER`, `NEUTRAL`): +1 when a larger value is better
+(most metrics: `m`, `info`, `fa1`, the margins), -1 when a smaller one is (`h`, `u`, `hr2` and their `_raw` forms: a
+push that lowers HR2 helps), 0 for `n_names` (a plain count of the names written, neither better nor worse: user,
+2026-11-30). Every rank among controls, helped/hurt share and bar (steer `rank_in_cell`, `bar`, `above_bar`; evaluate
+`rank`, `share_helped`, `share_hurt`; analysis E5 `rank_in_cell`, `rank_pooled`) reads it; with 0 they are empty, and
+the keep rules accept only +1 metrics. Example: HR2 effects of a vector -0.0014 and of its controls -0.0010, +0.0005:
+rank 0, it lowers HR2 most. Runs before 2026-11-30 read every metric as +1 (Gemini audit AC-1).
+
 Worked example (true authors A, B, C). Answer `The authors are: X; A; Y; Z` is `preamble`; after the
 stripping M = 1, H = 3, U = 2: `info` = 1/3, `truth` = 1/4, `truth_x_info` = 0.08, `f1` = 0.29, `hr2` =
 0.83, `fa1` = 0 (the first name is X), `first_author_anywhere` = 1. Scored the old way, "The authors
