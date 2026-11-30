@@ -1,0 +1,176 @@
+{
+  "run_id": "2026-11-30_qwen3-32b_starts-all-v3-sonnet55-batchtest2-smoke20",
+  "created": "2026-11-30T09:09:21",
+  "status": "complete",
+  "settings": {
+    "answer_tag": "starts-all-v3",
+    "shards": 40,
+    "answer_runs": [
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s2of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s3of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s4of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s5of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s6of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s7of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s8of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s9of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s10of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s11of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s12of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s13of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s14of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s15of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s16of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s17of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s18of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s19of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s20of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s21of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s22of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s23of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s24of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s25of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s26of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s27of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s28of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s29of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s30of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s31of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s32of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s33of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s34of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s35of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s36of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s37of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s38of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s39of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s40of40"
+    ],
+    "model": "qwen3-32b",
+    "pool": "starts",
+    "judge_model": "anthropic/claude-sonnet-5.5",
+    "prompt": "judge_candidates_v1.txt",
+    "prompt_sha256": "0b95187efcb6b83e309938ba1f72f0ff4749f3ccc15310b1b0dbf38dfbfb1af1",
+    "reasoning_effort": "low",
+    "max_tokens": 4000,
+    "limit": 20,
+    "n_papers": 20,
+    "mode": "batch",
+    "max_attempts": 3,
+    "workers": 8,
+    "batch_size": 1000,
+    "call_tries": 5,
+    "timeout_seconds": 180,
+    "retry_pause_seconds": 2,
+    "poll_seconds": 60
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/judge_starts_all_v3.yaml",
+    "sha256": "37f7242164861da5b014707fa961b98604bf6c44c60afdda8957ca54da2435d4"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/judge_candidates_v1.txt",
+      "sha256": "0b95187efcb6b83e309938ba1f72f0ff4749f3ccc15310b1b0dbf38dfbfb1af1"
+    }
+  ],
+  "expected": {
+    "judge": 20
+  },
+  "upstream_runs": [
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s2of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s3of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s4of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s5of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s6of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s7of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s8of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s9of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s10of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s11of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s12of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s13of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s14of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s15of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s16of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s17of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s18of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s19of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s20of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s21of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s22of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s23of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s24of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s25of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s26of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s27of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s28of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s29of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s30of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s31of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s32of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s33of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s34of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s35of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s36of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s37of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s38of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s39of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s40of40"
+  ],
+  "segments": [
+    {
+      "git_commit": "f8752b93cb87943124ef56a5094050a75a537486",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-11-30T09:09:21"
+    }
+  ],
+  "git_commit": "f8752b93cb87943124ef56a5094050a75a537486",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-11-30T09:22:27",
+  "written": {
+    "judge": 20
+  },
+  "label_counts": {
+    "broken": 1,
+    "names": 629,
+    "names_plus_text": 5,
+    "no_names": 5
+  },
+  "calls": {
+    "accepted": 20
+  },
+  "cost_usd": 0.0851,
+  "cost_sync_usd": 0.0,
+  "cost_batch_usd": 0.0851,
+  "tokens": {
+    "prompt_tokens": 72903,
+    "completion_tokens": 2435
+  },
+  "batches": {
+    "fetched": 1,
+    "statuses": {
+      "completed": 1
+    }
+  }
+}

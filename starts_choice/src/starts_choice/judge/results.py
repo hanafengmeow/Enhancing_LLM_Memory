@@ -51,12 +51,12 @@ CALL_COLUMNS = {
     "error": "the service's error for this request (a failed request of a batch, a batch that failed or expired); null otherwise",
 }
 BATCH_COLUMNS = {
-    "event": "submitting (written before the request leaves), submitted (the service's id is known), fetched (its results were read)",
+    "event": "submitting (written before the request leaves), submitted (the service's id is known), fetched (its results were read), dropped (the submission did not reach the service: the service refused it, or the user said so with --drop-unconfirmed)",
     "key": "the local name of the submission: it joins the events of one batch",
     "batch_id": "the service's id of the batch; null in a submitting row",
     "paper_ids": "the papers of the batch (submitting row); null in the other rows",
     "time": "when the event was written (UTC, ISO)",
-    "status": "the batch's status at the event: as the service returned it at the submit; completed, failed, expired or cancelled when fetched",
+    "status": "the batch's status at the event: as the service returned it at the submit; completed, failed, expired or cancelled when fetched; why, when dropped",
     "request_counts": "the service's counts of the batch's requests (total, completed, failed); null in a submitting row",
     "usage": "the service's usage of the whole batch, when it reports one (fetched row); else null",
 }

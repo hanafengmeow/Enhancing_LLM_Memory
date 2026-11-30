@@ -37,6 +37,7 @@ class Book:
                                  f"({stray[:3]}): they were written with another paper list")
         self.done = {r["paper_id"] for r in verdicts}
         self.attempts = Counter(r["paper_id"] for r in calls)
+        self.answered = {(r["paper_id"], r["source"]) for r in calls}    # so a batch read twice records each request once
         self.events = events
 
     def _append(self, name: str, row: dict, columns: dict) -> None:
@@ -49,6 +50,7 @@ class Book:
         no answer): its row of calls.jsonl, and, when it passes ``parse_answer``, the paper's row of verdicts.jsonl.
         Returns whether it was accepted."""
         self.attempts[pid] += 1
+        self.answered.add((pid, source))
         labels = names = why = None
         if got is None:
             why = f"no answer: {error}"
@@ -78,18 +80,17 @@ class Book:
         self.events.append(row)
 
     def batches(self) -> dict[str, dict]:
-        """Each submission by its key: ``{"paper_ids", "batch_id" (None: never confirmed), "fetched"}``."""
+        """Each submission by its key: ``{"paper_ids", "batch_id" (None: its id never came back), "fetched", "dropped"
+        (it did not reach the service: refused by it, or declared gone by the user)}``."""
         out: dict[str, dict] = {}
         for e in self.events:
-            b = out.setdefault(e["key"], {"paper_ids": None, "batch_id": None, "fetched": False})
+            b = out.setdefault(e["key"], {"paper_ids": None, "batch_id": None, "fetched": False, "dropped": False})
             if e["event"] == "submitting":
                 b["paper_ids"] = e["paper_ids"]
             elif e["event"] == "submitted":
                 b["batch_id"] = e["batch_id"]
             elif e["event"] == "fetched":
                 b["fetched"] = True
+            elif e["event"] == "dropped":
+                b["dropped"] = True
         return out
-
-    def in_flight(self) -> set[str]:
-        """The papers of the batches that were submitted and not fetched yet."""
-        return {pid for b in self.batches().values() if b["batch_id"] and not b["fetched"] for pid in b["paper_ids"]}

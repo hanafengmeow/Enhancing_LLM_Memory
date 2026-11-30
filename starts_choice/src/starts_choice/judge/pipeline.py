@@ -14,7 +14,10 @@ So that no answer is paid for twice or lost (code review, 2026-11-30):
   in its fetched row of batches.jsonl);
 - an accepted answer becomes its paper's row of verdicts.jsonl at once, so a run that stops keeps every paper it has;
 - a batch is written to batches.jsonl before it is submitted and again when its id is known; a resumed run polls the
-  batches still open instead of submitting their papers again;
+  batches still open instead of submitting their papers again; a submit is sent again only when the service says it
+  did not take it (408, 429);
+- a finished batch's results are read whole and counted against the batch's own counts before anything is recorded:
+  if they are not all there, the run stops instead of taking the missing papers for unanswered;
 - an answer is accepted when it parses, codes every candidate once by its number with a known letter, and gives the
   names of every candidate coded names_plus_text; else the paper is asked again, at most ``max_attempts`` times in
   all (counted over resumes, from calls.jsonl), and then the run stops (JudgeAnswerError): no paper is ever written
@@ -25,7 +28,7 @@ size, the timeouts) may change between resumes; what is asked (the judge model, 
 
 Refused: an experiment file with a key missing or unknown or a value out of range; answer runs that do not fit
 (answer.results.load_shards); a run folder holding other settings; a submission that was written but never confirmed
-(``drop_unconfirmed`` says it never reached the service).
+(``drop_unconfirmed`` says it never reached the service, and is written down once); results that are not the batch's.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ import json
 import time
 import uuid
 from collections import Counter
-from concurrent.futures import CancelledError, ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 import yaml
@@ -54,9 +57,9 @@ EXPERIMENTS_DIR, PROMPTS_DIR = FOLDER / "config" / "experiments", FOLDER / "conf
 SYNC, BATCH = "sync", "batch"
 MODES = (SYNC, BATCH)
 EFFORTS = ("low", "medium", "high")
-COUNTS = ("shards", "max_tokens", "max_attempts", "workers", "batch_size", "call_tries")
+COUNTS = ("shards", "max_tokens", "max_attempts", "workers", "batch_size", "call_tries", "unknown_looks")
 SECONDS = ("timeout_seconds", "retry_pause_seconds", "poll_seconds")
-OPERATIONAL = ("mode", "max_attempts", "workers", "batch_size", "call_tries", *SECONDS)   # how it is asked: may change on a resume
+OPERATIONAL = ("mode", "max_attempts", "workers", "batch_size", "call_tries", "unknown_looks", *SECONDS)   # how it is asked: may change on a resume
 KEYS = ("description", "step", "tag", "model", "answer_tag", "shards", "papers", "judge_model", "prompt", "reasoning_effort",
         "max_tokens", *OPERATIONAL)
 class JudgeAnswerError(RuntimeError):
@@ -99,65 +102,120 @@ def load_experiment(name: str | Path) -> dict:
 
 
 def ask_sync(book: Book, bodies: dict[str, dict], model: str, net: client.Net, workers: int) -> None:
-    """One call a paper, ``workers`` at once; each answer is recorded as it arrives. A call that gives no answer after
-    its tries (client.JudgeCallError: out of credit, a wrong key, the service down) stops the run: the calls not yet
-    started are dropped, those under way are still recorded, then the error is raised."""
-    failed = None
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(client.chat, {"model": model, **body}, net): pid for pid, body in bodies.items()}
-        for fut in as_completed(futures):
-            try:
-                book.record(futures[fut], SYNC, fut.result())
-            except CancelledError:
-                continue
-            except client.JudgeCallError as e:
-                if failed is None:
-                    failed = e
-                    pool.shutdown(wait=False, cancel_futures=True)
+    """One call a paper, ``workers`` at once; each answer is recorded as it arrives. When the round cannot go on (a
+    call without an answer after its tries, client.JudgeCallError: out of credit, a wrong key, the service down; Ctrl-C;
+    an error while recording), the calls not yet started are dropped, so nothing more is bought; the calls under way
+    are waited for and recorded (they are paid for); then the error is raised.
+
+    The loop waits with ``wait`` on the futures still pending and leaves it at the first failure: a future cancelled
+    by ``shutdown(cancel_futures=True)`` is never reported to a waiter, so a loop that kept waiting for all of them
+    (``as_completed``) would hang."""
+    failed, recorded = None, set()
+    pool = ThreadPoolExecutor(max_workers=workers)
+    futures = {pool.submit(client.chat, {"model": model, **body}, net): pid for pid, body in bodies.items()}
+    place = {fut: i for i, fut in enumerate(futures)}       # answers that arrive together are recorded in the papers' order
+
+    def keep(fut) -> None:
+        pid = futures[fut]
+        if pid in recorded:
+            return
+        recorded.add(pid)
+        book.record(pid, SYNC, fut.result())
+
+    try:
+        pending = set(futures)
+        while pending and failed is None:
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for fut in sorted(done, key=place.get):
+                try:
+                    keep(fut)
+                except client.JudgeCallError as e:
+                    failed = failed or e
+    except BaseException as e:                              # Ctrl-C, or the files could not be written
+        failed = failed or e
+    finally:
+        if failed is not None:
+            pool.shutdown(wait=False, cancel_futures=True)  # nothing queued is started any more
+            for fut in futures:                             # what was under way: wait for it and keep its answer
+                if not fut.cancelled():
+                    try:
+                        keep(fut)
+                    except BaseException:                   # noqa: BLE001 (the first error is the one raised)
+                        pass
+        pool.shutdown(wait=True)
     if failed is not None:
         raise failed
 
 
 def submit_batches(book: Book, bodies: dict[str, dict], model: str, net: client.Net, batch_size: int) -> None:
     """The papers of ``bodies`` submitted as batches of ``batch_size`` requests, each written to batches.jsonl before
-    it leaves (submitting) and when its id is known (submitted)."""
+    it leaves (submitting) and when its id is known (submitted). A submit the service refused (a 4xx: it holds
+    nothing) is written as dropped before the error is raised; one that may have been taken stays unconfirmed."""
     pids = list(bodies)
     for start in range(0, len(pids), batch_size):
         chunk, key = pids[start:start + batch_size], uuid.uuid4().hex[:12]
         book.event("submitting", key, paper_ids=chunk)
-        out = client.submit_batch(model, [{"custom_id": pid, "body": bodies[pid]} for pid in chunk], net)
+        try:
+            out = client.submit_batch(model, [{"custom_id": pid, "body": bodies[pid]} for pid in chunk], net)
+        except client.JudgeCallError as e:
+            if e.taken is False:
+                book.event("dropped", key, status=f"refused by the service: {e}"[:300])
+            raise
         book.event("submitted", key, batch_id=out["id"], status=out.get("status"), request_counts=out.get("request_counts"))
         print(f"[{STEP}] batch {out['id']} submitted: {len(chunk)} papers")
 
 
-def collect_batches(book: Book, net: client.Net, poll_seconds: float) -> None:
-    """Wait for every open batch and record its results: one answer a request; a request the service reports as failed,
-    one missing from the results, and every request of a batch that failed, expired or was cancelled count as an
-    answer that did not come (an attempt of the paper)."""
+def batch_entries(batch_id: str, papers: list[str], state: dict, net: client.Net) -> dict[str, dict]:
+    """The results of a finished batch by paper, read whole and checked against the batch's own counts BEFORE anything
+    is recorded (code review P1): they must be exactly ``completed + failed`` entries, each of another paper of this
+    batch. Else nothing is recorded and the run stops (client.JudgeCallError): a paper whose result was not read is
+    never taken for unanswered and bought again."""
+    counts = state.get("request_counts") or {}
+    expected = int(counts.get("completed") or 0) + int(counts.get("failed") or 0)
+    entries = client.batch_results(batch_id, net) if expected else []
+    ids = [e.get("custom_id") for e in entries]
+    if len(ids) != expected or len(set(ids)) != len(ids) or not set(ids) <= set(papers):
+        raise client.JudgeCallError(
+            f"batch {batch_id}: {len(ids)} results read ({len(set(ids))} different papers, {len(set(ids) - set(papers))} not of "
+            f"this batch), the service counts {expected} (completed + failed of {counts}). Nothing was recorded; the same "
+            "command reads the batch again")
+    return dict(zip(ids, entries))
+
+
+def collect_batches(book: Book, net: client.Net, poll_seconds: float, unknown_looks: int) -> None:
+    """Wait for every open batch and record its results (``batch_entries``): one answer a request; a request the
+    service reports as failed, and a request without a result in a batch that is done (the batch failed, expired or
+    was cancelled, or its counts say so), count as an answer that did not come (an attempt of the paper). A request
+    already recorded from this batch is not recorded again (a run killed before the batch's fetched row was written).
+    A batch the service does not know after ``unknown_looks`` looks stops the run."""
     open_ = {key: b for key, b in book.batches().items() if b["batch_id"] and not b["fetched"]}
+    unknown = Counter()
     while open_:
         for key, b in list(open_.items()):
-            state = client.get_batch(b["batch_id"], net)
-            if state is None or state.get("status") not in client.BATCH_DONE:
+            bid = b["batch_id"]
+            state = client.get_batch(bid, net)
+            if state is None:
+                unknown[key] += 1
+                if unknown[key] >= unknown_looks:
+                    raise client.JudgeCallError(f"batch {bid} is not known to the service after {unknown_looks} looks")
                 continue
-            entries = client.batch_results(b["batch_id"], net) if state["status"] == "completed" else []
-            seen = set()
-            for e in entries:
-                pid = e.get("custom_id")
-                if pid not in b["paper_ids"] or pid in seen or pid in book.done:
-                    continue
-                seen.add(pid)
-                body = (e.get("response") or {}).get("body") or {}
-                if e.get("error") or not body.get("choices"):
-                    book.record(pid, b["batch_id"], None, error=json.dumps(e.get("error") or body)[:500])
-                else:
-                    book.record(pid, b["batch_id"], client.completion(body))
+            if state.get("status") not in client.BATCH_DONE:
+                continue
+            by_paper = batch_entries(bid, b["paper_ids"], state, net)
             for pid in b["paper_ids"]:
-                if pid not in seen and pid not in book.done:
-                    book.record(pid, b["batch_id"], None, error=f"no result for this request (the batch is {state['status']})")
-            book.event("fetched", key, batch_id=b["batch_id"], status=state["status"], request_counts=state.get("request_counts"),
+                if pid in book.done or (pid, bid) in book.answered:
+                    continue
+                e = by_paper.get(pid)
+                body = ((e or {}).get("response") or {}).get("body") or {}
+                if e is None:
+                    book.record(pid, bid, None, error=f"no result for this request (the batch is {state['status']})")
+                elif e.get("error") or not body.get("choices"):
+                    book.record(pid, bid, None, error=json.dumps(e.get("error") or body)[:500])
+                else:
+                    book.record(pid, bid, client.completion(body))
+            book.event("fetched", key, batch_id=bid, status=state["status"], request_counts=state.get("request_counts"),
                        usage=state.get("usage"))
-            print(f"[{STEP}] batch {b['batch_id']} {state['status']}: {len(seen)} results")
+            print(f"[{STEP}] batch {bid} {state['status']}: {len(by_paper)} results")
             del open_[key]
         if open_:
             time.sleep(poll_seconds)
@@ -195,14 +253,17 @@ def run_judge(exp_name: str | Path, limit: int | None = None, tag: str | None = 
     template = template_file.read_text(encoding="utf-8")
     texts = {pid: [c["text"] for c in shards["candidates"][pid]] for pid in ids}
     book = Book(run_dir, ids, pool, {pid: len(t) for pid, t in texts.items()})
-    unconfirmed = [key for key, b in book.batches().items() if not b["batch_id"]]
+    unconfirmed = [key for key, b in book.batches().items() if not b["batch_id"] and not b["dropped"]]
     if unconfirmed and not drop_unconfirmed:
         raise RunConfigError(f"{run_ref(run_dir)}: {len(unconfirmed)} submission(s) were written to {BATCHES_FILE} but their batch id "
-                             "never came back, so the service may or may not hold them. Look at the account's batches; then "
-                             "continue with drop_unconfirmed (--drop-unconfirmed) if none of them is there.")
+                             "never came back, so the service may or may not hold them. Look at the account's batches "
+                             "(starts_choice/scripts/judge/batches.py); then continue with --drop-unconfirmed if none of "
+                             "them is there.")
+    for key in unconfirmed:                                   # the user's word, written once: later resumes need no flag
+        book.event("dropped", key, status="the user: it never reached the service (--drop-unconfirmed)")
     net = client.Net(exp["timeout_seconds"], exp["call_tries"], exp["retry_pause_seconds"])
     while True:
-        collect_batches(book, net, exp["poll_seconds"])                     # the batches a stopped run left open, then this run's
+        collect_batches(book, net, exp["poll_seconds"], exp["unknown_looks"])   # the batches a stopped run left open, then this run's
         pending = [pid for pid in ids if pid not in book.done]
         if not pending:
             break
@@ -239,3 +300,10 @@ def run_judge(exp_name: str | Path, limit: int | None = None, tag: str | None = 
     print(json.dumps({"run": str(run_dir), "papers": len(ids), "labels": dict(labels), "calls": dict(calls),
                       "cost_usd": round(cost_sync + cost_batch, 4)}))
     return run_dir
+
+
+def account_batches(exp_name: str | Path, limit: int) -> list[dict]:
+    """The account's latest batches at the service, newest first (client.list_batches; free), asked with the experiment
+    file's timeouts: what to look at when a submission's id never came back."""
+    exp = load_experiment(exp_name)
+    return client.list_batches(client.Net(exp["timeout_seconds"], exp["call_tries"], exp["retry_pause_seconds"]), limit)

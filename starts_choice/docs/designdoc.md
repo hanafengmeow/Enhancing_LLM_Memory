@@ -173,6 +173,16 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-11-30 (code review of dd11924..f8752b9: one P1, three P2s, P3s; the user: "小问题都改"): the batch path can no longer
+  buy a paper twice. P1: a finished batch's results are counted against the batch's own request_counts before anything
+  is recorded; if they are not all there the run stops (the real service's paging was read that day: 20 results in
+  pages of 7, fields data / has_more / next_cursor). P2-a: an unconfirmed submission is declared gone once (a `dropped`
+  row), and a submit the service refused is `dropped` at once. P2-b: a submit is sent again only after a 408 or 429
+  (the reviewer's safer option, taken: after a 5xx or an unreadable answer the batch may exist). P2-c: in sync mode a
+  failure, Ctrl-C or a write error drops the calls not started (found while fixing it: a loop over `as_completed`
+  hangs on futures cancelled by `shutdown(cancel_futures=True)`; the loop now uses `wait`). P3: a batch read twice
+  records each request once; a batch the service never knows stops the run after `unknown_looks` looks; `in_flight`
+  removed; `scripts/judge/batches.py` lists the account's batches. Eight mutants of these rules each fail a test.
 - 2026-11-30 (the user: "先加批量接口"; code review of 489fc43..dd11924, its three P2s and its P3s): the judge step asks
   in batches at half the price (`mode: batch`; `sync` stays for a first look), and nothing is paid for twice: every
   answer received is kept with its usage and counted in the cost, also a refused one (P2-1); each accepted paper is

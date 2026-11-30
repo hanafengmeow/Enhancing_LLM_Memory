@@ -16,8 +16,10 @@ run is made only when the user asked for it (experiments.md).
 
 | File | What |
 |---|---|
-| `pipeline.py` | `run_judge`: the experiment file, the answer runs, the rounds of asking, the checks on an answer, what is written when, the resume, the run record |
-| `client.py` | the calls to OpenRouter (one completion; a batch: submit, state, results), what is tried again, where the key comes from |
+| `pipeline.py` | `run_judge`: the experiment file, the answer runs, the rounds of asking (single calls; batches: submit, wait, read), the resume, the run record |
+| `answers.py` | the prompt for one paper's candidates, the JSON schema of an answer, the check that accepts or refuses an answer |
+| `book.py` | the run's files while it is written: every answer received, every verdict, every event of a batch |
+| `client.py` | the calls to OpenRouter (one completion; a batch: submit, state, results, the account's batches), what is tried again, where the key comes from |
 | `results.py` | the labels, every column, the loader, the run's README |
 
 Reads: the complete answer runs tagged `<answer_tag>-s<i>of<shards>` (through `answer.results.load_shards`), the input
@@ -57,10 +59,20 @@ this paper." and "P. S. S. S. S. S." are labelled names, names_plus_text (names:
 - A batch is written to `batches.jsonl` before it is submitted (`submitting`) and when its id is known (`submitted`).
   A resumed run looks at the batches that are still open and reads their results; it never submits their papers
   again. A `submitting` row without its `submitted` row means the service may or may not hold that batch: the run
-  refuses until `--drop-unconfirmed` says it does not.
-- A submit is not tried again after a network error (the service may have taken it). A 4xx such as 401 or 402 is never
-  tried again. A 408, 409, 429, 5xx or 529, a network error on any other request, and a 200 answer that is no JSON or
-  holds no choice are tried `call_tries` times.
+  refuses until `--drop-unconfirmed` says it does not, which is written down once (`dropped`), so later resumes need
+  no flag (`scripts/judge/batches.py` lists the account's batches to look first). A submit the service refuses (a 4xx:
+  no credit, a bad request) is written as `dropped` at once: the service holds nothing.
+- A submit is sent again only after a 408 or 429 (the service did not take it). After a 5xx, a network error or a 200
+  without an id the batch may exist: the run stops instead of submitting, and paying for, a second one.
+- A finished batch's results are read whole (all pages) and counted against the batch's own `request_counts` before
+  anything is recorded: fewer or other entries than `completed + failed`, a paper twice, or a paper of another batch
+  stop the run with nothing recorded, and the same command reads the batch again. So a paper whose result was not
+  read is never taken for unanswered and bought again. A request recorded from a batch is not recorded a second time
+  when the batch is read again.
+- A single call (sync mode) that fails for good, Ctrl-C, or an error while writing: the calls not yet started are
+  dropped, the ones under way are waited for and recorded, then the run stops.
+- A 4xx such as 401 or 402 is never tried again. A 408, 409, 429, 5xx or 529, a network error and a 200 answer that is
+  no JSON or holds no choice are tried `call_tries` times (not at a submit, see above).
 - The attempts of a paper count over resumes (from `calls.jsonl`). How the papers are asked (the mode, the attempts,
   the workers, the batch size, the timeouts) may change on a resume; what is asked (the judge model, the prompt, the
   answer runs) may not. `--accept-code-change REASON` continues a run after a code change, recorded in `run.json`.
@@ -104,12 +116,12 @@ this paper." and "P. S. S. S. S. S." are labelled names, names_plus_text (names:
 
 | Column | Meaning |
 |---|---|
-| `event` | submitting (written before the request leaves), submitted (the service's id is known), fetched (its results were read) |
+| `event` | submitting (written before the request leaves), submitted (the service's id is known), fetched (its results were read), dropped (the submission did not reach the service: the service refused it, or the user said so with --drop-unconfirmed) |
 | `key` | the local name of the submission: it joins the events of one batch |
 | `batch_id` | the service's id of the batch; null in a submitting row |
 | `paper_ids` | the papers of the batch (submitting row); null in the other rows |
 | `time` | when the event was written (UTC, ISO) |
-| `status` | the batch's status at the event: as the service returned it at the submit; completed, failed, expired or cancelled when fetched |
+| `status` | the batch's status at the event: as the service returned it at the submit; completed, failed, expired or cancelled when fetched; why, when dropped |
 | `request_counts` | the service's counts of the batch's requests (total, completed, failed); null in a submitting row |
 | `usage` | the service's usage of the whole batch, when it reports one (fetched row); else null |
 
@@ -123,5 +135,6 @@ received as the service reported it: `cost_sync_usd`, each single call's own; `c
 An experiment file with a key missing or unknown, a mode other than sync or batch, a reasoning effort outside low,
 medium, high, a prompt file that does not exist; answer runs that are missing, incomplete or do not fit each other; no
 key; an HTTP error that is not one of the retried ones, or that stays; papers without a usable answer after
-`max_attempts` answers; a submission never confirmed; files that hold a paper twice or a paper of another plan; a run
-folder holding other settings.
+`max_attempts` answers; a submission never confirmed; batch results that are not the batch's; a batch the service does
+not know after `unknown_looks` looks; files that hold a paper twice or a paper of another plan; a run folder holding
+other settings.

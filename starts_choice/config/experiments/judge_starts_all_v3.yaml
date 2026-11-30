@@ -31,3 +31,4 @@ call_tries: 5                          # tries of one HTTP request (408, 409, 42
 timeout_seconds: 180                   # one HTTP request
 retry_pause_seconds: 2                 # before the second try, doubling after each
 poll_seconds: 60                       # batch: between two looks at the open batches
+unknown_looks: 10                      # batch: looks at which the service may answer that it does not know a submitted batch (a 404 right after the submit) before the run stops

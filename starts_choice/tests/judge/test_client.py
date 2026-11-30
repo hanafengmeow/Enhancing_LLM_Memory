@@ -116,15 +116,26 @@ def test_a_batch_is_submitted_once_with_its_fields_in_the_service_s_order(monkey
     sent = json.loads(seen[0].data)
     assert list(sent) == ["endpoint", "model", "completion_window", "requests"]          # requests last, as the service asks
     assert sent["endpoint"] == "/v1/chat/completions" and sent["model"] == "anthropic/claude-sonnet-5.5" and len(sent["requests"]) == 2
-    seen, pauses = _service(monkeypatch, [urllib.error.URLError("reset"), {"id": "batch-2"}])
-    with pytest.raises(client.JudgeCallError, match="not tried again: the service may have taken the request"):
-        client.submit_batch("m", [], NET)                                               # a second submit could pay twice
-    assert len(seen) == 1 and pauses == []
-    seen, _ = _service(monkeypatch, [_http(503), {"id": "batch-3"}])                    # a refusal by the service is safe to repeat
-    assert client.submit_batch("m", [], NET)["id"] == "batch-3" and len(seen) == 2
-    _service(monkeypatch, [{"object": "batch"}] * 5)
-    with pytest.raises(client.JudgeCallError, match="no batch id"):
-        client.submit_batch("m", [], NET)
+
+
+def test_a_submit_is_sent_again_only_when_the_service_says_it_did_not_take_it(monkeypatch):
+    """Code review P2-b: after a 5xx, a network error or a 200 without an id the batch may exist; a second submit would
+    pay for 1,000 papers twice. Only 408 and 429 are safe to repeat."""
+    assert client.SUBMIT_RETRY_STATUS == (408, 429)
+    for code in (408, 429):
+        seen, _ = _service(monkeypatch, [_http(code), {"id": "batch-3"}])
+        assert client.submit_batch("m", [], NET)["id"] == "batch-3" and len(seen) == 2
+    for reply in (_http(500), _http(502), _http(503), _http(504), _http(529), urllib.error.URLError("reset"),
+                  {"object": "batch"}, "<html>gateway</html>"):
+        seen, pauses = _service(monkeypatch, [reply, {"id": "batch-2"}])
+        with pytest.raises(client.JudgeCallError, match="not tried again: the service may have taken the request") as e:
+            client.submit_batch("m", [], NET)
+        assert len(seen) == 1 and pauses == [] and e.value.taken is None                  # may exist: the caller must not assume
+    for code in (400, 401, 402, 409, 413):
+        seen, _ = _service(monkeypatch, [_http(code, "no"), {"id": "batch-2"}])
+        with pytest.raises(client.JudgeCallError, match=f"HTTP {code}: no") as e:
+            client.submit_batch("m", [], NET)
+        assert len(seen) == 1 and e.value.taken is False                                  # refused: the service holds nothing
 
 
 def test_a_batch_s_state_and_its_results_over_pages(monkeypatch):
@@ -135,4 +146,24 @@ def test_a_batch_s_state_and_its_results_over_pages(monkeypatch):
                                      {"data": [{"custom_id": "p2"}], "has_more": False, "next_cursor": None}])
     assert [e["custom_id"] for e in client.batch_results("b", NET)] == ["p1", "p2"]
     assert "limit=500" in seen[0].full_url and "cursor" not in seen[0].full_url and "cursor=c1" in seen[1].full_url
+    seen, _ = _service(monkeypatch, [{"data": [{"custom_id": "p1"}], "has_more": False, "next_cursor": "c1"}, {"data": [{"custom_id": "x"}]}])
+    assert [e["custom_id"] for e in client.batch_results("b", NET, page_size=7)] == ["p1"] and len(seen) == 1   # has_more ends it
+    assert "limit=7" in seen[0].full_url
+    seen, _ = _service(monkeypatch, [{"data": [{"custom_id": "p1"}], "has_more": True, "next_cursor": "c1"},
+                                     {"data": [{"custom_id": "p2"}], "has_more": True, "next_cursor": "c2"},
+                                     {"data": [{"custom_id": "p3"}], "has_more": False}])
+    assert [e["custom_id"] for e in client.batch_results("b", NET)] == ["p1", "p2", "p3"] and "cursor=c2" in seen[2].full_url
     assert client.BATCH_DONE == ("completed", "failed", "expired", "cancelled")
+    seen, _ = _service(monkeypatch, [{"data": [{"id": "batch-9", "status": "completed"}], "has_more": False}])
+    assert client.list_batches(NET, limit=3) == [{"id": "batch-9", "status": "completed"}] and "limit=3" in seen[0].full_url
+
+
+def test_a_refusal_says_the_request_was_not_taken(monkeypatch):
+    _service(monkeypatch, [_http(402, "no credit")])
+    with pytest.raises(client.JudgeCallError) as e:
+        client.chat({"model": "m"}, NET)
+    assert e.value.taken is False
+    _service(monkeypatch, [_http(503)] * 5)
+    with pytest.raises(client.JudgeCallError) as e:
+        client.chat({"model": "m"}, NET)
+    assert e.value.taken is None

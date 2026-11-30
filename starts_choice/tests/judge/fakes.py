@@ -2,6 +2,7 @@
 form, and the service in memory (single calls; the batch API)."""
 
 import json
+import time
 
 import pytest
 
@@ -13,7 +14,7 @@ IDS = ["p1", "p2", "p3", "p4", "p5", "p6"]
 JUDGE = dict(description="test", step="judge", model="qwen3-32b", tag="j", answer_tag="t", shards=2, papers=["papers_tune.jsonl"],
              judge_model="anthropic/claude-sonnet-5.5", prompt="judge_candidates_v1.txt", reasoning_effort="low", max_tokens=500,
              mode="sync", max_attempts=3, workers=1, batch_size=4, call_tries=2, timeout_seconds=5, retry_pause_seconds=1,
-             poll_seconds=0.001)
+             poll_seconds=0.001, unknown_looks=3)
 LETTER = {"names": "N", "names_plus_text": "T", "no_names": "X", "broken": "B"}
 FIRST = {"Ann Lee; Bo Park": "p1", "Max Other": "p2", "Ned Stray": "p3", "Pat Guess": "p4", "Ivy Chen; Jo Kim": "p5", "Lou Reed": "p6"}
 
@@ -38,22 +39,27 @@ def completion(text, body, model=None):
             "usage": {"prompt_tokens": 100, "completion_tokens": 20, "cost": 0.001}}
 
 
-def sync(monkeypatch, reply, calls=None):
-    """client.chat replaced: ``reply(texts)`` gives the answer text for a paper's candidates (or raises)."""
+def sync(monkeypatch, reply, calls=None, delay=0.0):
+    """client.chat replaced: ``reply(texts)`` gives the answer text for a paper's candidates (or raises); ``delay``:
+    the seconds a call takes (so that a test of what is still started after a failure does not race)."""
     def chat(body, net):
         if calls is not None:
             calls.append(FIRST[texts_of(body)[0]])
+        if delay:
+            time.sleep(delay)
         return completion(reply(texts_of(body)), body)
     monkeypatch.setattr(pipeline.client, "chat", chat)
 
 
 class FakeBatches:
     """The service's batch API in memory: ``reply(texts)`` gives each request's answer text; a batch is in_progress
-    for its first ``slow`` looks (the first look does not know it yet), then completed."""
+    for its first ``slow`` looks (the first look does not know it yet), then done with ``status``. ``drop``: papers
+    whose request gets no result once (the batch's counts say so). ``short``: how many of the first reads of results
+    return one entry fewer than the batch counts (a page that was not read)."""
 
-    def __init__(self, monkeypatch, reply, slow=2, status="completed", drop=()):
-        self.reply, self.slow, self.status, self.drop = reply, slow, status, set(drop)
-        self.submitted, self.looks, self.fetched = {}, {}, []
+    def __init__(self, monkeypatch, reply, slow=2, status="completed", drop=(), short=0, extra=None):
+        self.reply, self.slow, self.status, self.drop, self.short, self.extra = reply, slow, status, set(drop), short, extra
+        self.submitted, self.looks, self.fetched, self.entries = {}, {}, [], {}
         monkeypatch.setattr(pipeline.client, "submit_batch", self.submit)
         monkeypatch.setattr(pipeline.client, "get_batch", self.get)
         monkeypatch.setattr(pipeline.client, "batch_results", self.results)
@@ -64,26 +70,39 @@ class FakeBatches:
         self.submitted[bid] = (model, requests)
         return {"id": bid, "status": "validating", "request_counts": {"total": len(requests), "completed": 0, "failed": 0}}
 
-    def get(self, bid, net):
-        self.looks[bid] = self.looks.get(bid, 0) + 1
-        if self.looks[bid] == 1:
-            return None
-        done = self.looks[bid] > self.slow
-        return {"id": bid, "status": self.status if done else "in_progress", "usage": {"cost": 0.004} if done else None,
-                "request_counts": {"total": len(self.submitted[bid][1]), "completed": len(self.submitted[bid][1]), "failed": 0}}
-
-    def results(self, bid, net):
-        self.fetched.append(bid)
+    def _finish(self, bid):
         model, requests = self.submitted[bid]
         out = []
         for r in reversed(requests):                                   # not in the requests' order
             if r["custom_id"] in self.drop:
-                self.drop.discard(r["custom_id"])                      # missing from the results once
+                self.drop.discard(r["custom_id"])                      # no result for it, once
                 continue
             c = completion(self.reply(texts_of(r["body"])), r["body"], model)
             out.append({"custom_id": r["custom_id"], "error": None, "response": {"status_code": 200, "body": {
                 "id": c["id"], "model": c["model"], "usage": c["usage"],
                 "choices": [{"message": {"content": c["text"]}, "finish_reason": "stop"}]}}})
+        self.entries[bid] = out if self.status == "completed" else []
+
+    def get(self, bid, net):
+        self.looks[bid] = self.looks.get(bid, 0) + 1
+        if self.looks[bid] == 1:
+            return None
+        n = len(self.submitted[bid][1])
+        if self.looks[bid] <= self.slow:
+            return {"id": bid, "status": "in_progress", "usage": None, "request_counts": {"total": n, "completed": 0, "failed": 0}}
+        if bid not in self.entries:
+            self._finish(bid)
+        return {"id": bid, "status": self.status, "usage": {"cost": 0.004},
+                "request_counts": {"total": n, "completed": len(self.entries[bid]), "failed": 0}}
+
+    def results(self, bid, net):
+        self.fetched.append(bid)
+        out = list(self.entries[bid])
+        if self.extra:
+            out = out + [self.extra(out)]
+        if self.short > 0:
+            self.short -= 1
+            return out[:-1]
         return out
 
 
