@@ -176,7 +176,10 @@ Words and statistics
   itself (CLAUDE.md skills list).
 
 ## 6. Figures: who draws them, and how they are asked for
-- This session never draws a result figure. It asks the session that owns the results, naming: the slide and what the
+- This session never draws a result figure of a project session's results. Exception (user, 2026-11-30): a teammate's
+  results (Zhiqi, Minyan), which no session here owns, are drawn here from their own files when the user asks, with the
+  file named in the script.
+- (For our own results:) this session never draws a result figure. It asks the session that owns the results, naming: the slide and what the
   figure must show; the exact data (run path, file, columns, papers, settings); the form (axes, series, bins, the
   statistic and its interval); and this guide's section 3 plus .claude/rules/figures.md as the standard. The owner
   returns the PNG (and its script's path). A figure that breaks the standard goes back to its owner with the rule it
