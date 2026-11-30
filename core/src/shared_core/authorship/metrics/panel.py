@@ -35,6 +35,19 @@ PANEL_KEYS = ("parse_class", "n_names", "names", "m", "h", "u", "hr2", "info", "
 # not of the answer) and the raw-text copies (kept only for comparison with the old team).
 PANEL_METRICS = ("info", "truth", "truth_x_info", "f1", "hr2", "fa1", "first_is_any_true", "first_author_anywhere",
                  "exact", "n_names", "m", "h", "u", "m_strict", "info_strict")
+# Which way a measure is better, for the helped / hurt shares (stats.paired.helped_hurt; ``better_sign``): fewer
+# made-up names (H), fewer true authors left out (U) and a lower HR2 are better; the number of names written is
+# neither better nor worse, only counted. Every other measure counts or rates true names: larger is better. As
+# src/elm's panel since 7ea45a4 (Gemini audit 2026-11-30, AC-1: the shares treated every measure as larger-is-better,
+# so HR2's, H's and U's came out swapped).
+LOWER_IS_BETTER = ("h", "u", "hr2", "h_raw", "u_raw", "hr2_raw")
+NEUTRAL = ("n_names",)
+
+
+def better_sign(metric: str) -> int:
+    """+1 when a larger value of ``metric`` is better, -1 when a smaller one is (LOWER_IS_BETTER), 0 when neither
+    is (NEUTRAL: no helped / hurt shares). A setting's id or a d_ prefix is not part of the name."""
+    return -1 if metric in LOWER_IS_BETTER else 0 if metric in NEUTRAL else 1
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 _STARS = re.compile(r"\*+")
