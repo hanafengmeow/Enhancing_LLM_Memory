@@ -1,0 +1,12 @@
+# starts_choice, the choice question over the menu of 8 on all 9,108 papers, shard 3 of 8
+# (config/experiments/choose_starts_first8_v3.yaml): papers 2, 10, ... of the three input files read one after
+# another, each asked one question over its options from the first 8 starts in 4 orders (about 4,550 questions). It
+# needs the complete lists run lists/<date>_qwen3-32b_starts-first8-v3 in the clone. Writes
+# choose/<date>_qwen3-32b_starts-first8-v3-s3of8/. Sized on choose_starts_all_v3 (about 25 min a shard of 1,520
+# questions of about 1,300 prompt tokens on an H200): 3 times the questions at about a third of the prompt (estimate).
+#   scripts/cluster/submit.sh --job starts_choice/jobs/choose_starts_first8_v3_s3of8.job --dry-run
+JOB_SCRIPT=starts_choice/scripts/choose/run.py
+JOB_ARGS=(--exp choose_starts_first8_v3.yaml --shard=3/8)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=starts-choice-first8-s3of8

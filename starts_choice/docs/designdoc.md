@@ -126,7 +126,7 @@ Decided by the user on 2026-12-01, after the lists step:
 
 | | Decided |
 |---|---|
-| The options | every option of the paper's table from step lists (11 to 32 a paper), in one question: "有多少答案就给模型多少答案选". No second, smaller question over the first 8 starts (the first design had it; dropped) |
+| The options | every option of the paper's table from step lists (11 to 32 a paper), in one question: "有多少答案就给模型多少答案选". A second run over the menu of 8 (the lists of the first 8 starts only; the user, 2026-12-01, after the run over all lists: "再做一轮 8 个 head 的"): `lists_starts_first8_v3.yaml`, `choose_starts_first8_v3.yaml`, `evaluate_starts_first8_v3.yaml`, the same prompt, orders and read-out |
 | The prompt | gen-select's of 2026-11-25 (`mc_choose_lists_v2.txt`: the title, the year, the numbered lists, "a single number from 1 to n", the order said to be random); no option "none of these" (the aim is more true authors named; abstaining is another question) |
 | The orders | a seeded base order and its distinct rotations by quarters, up to 4; a question numbers the options again in the order it shows them; each order's answer is kept apart, nothing is averaged or picked on the GPU |
 | How the answer is read | two ways, both stored: the number the model writes, and the probability of every number as a whole. A number above 9 is two tokens ("17" = "1", "7"), so the probability of a two-digit number is P(first digit) x P(second digit after it) and of a one-digit number P(digit) x P(no digit after it). The first smoke test showed why the written number alone is not enough: 18 of 20 answers to the large menus were 1 or 10 to 19, and in 4 of 20 the written number was not the most probable one |
@@ -196,6 +196,13 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-01: the menu of 8 (the user: "再做一轮 8 个 head 的", after the run over all lists named fewer true authors
+  per paper on the tune known papers than the study routes had with 8 options): step lists takes `first_candidates`
+  (`all`, or the first N candidates of each paper's pool, the starts with the N most likely first tokens; a run card
+  without the key, lists/2026-12-01_qwen3-32b_starts-all-v3, is read as `all`); the experiment files of lists, choose
+  (8 shards) and evaluate tagged starts-first8-v3. Only the menu differs from the run over all lists, so the two runs
+  say whether the smaller menu chooses better. No smoke test: the choose code and prompt are the ones that ran on all
+  papers. Not run yet.
 - 2026-12-01: steps choose and evaluate ran on all 9,108 papers (Runs: choose/...-s1of24 .. s24of24, evaluate/2026-12-01_qwen3-32b_starts-all-v3;
   the user: "可以 跑完直接跑评估"). What it showed is in the evaluate run's row: a gain over the greedy answer on the known papers, none
   within noise at <=32 citations on the test part, a loss on the recalled papers, and a choice that mostly changes with the order

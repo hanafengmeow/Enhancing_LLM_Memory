@@ -16,6 +16,7 @@ papers:                                # the inputs the answer runs read, in the
   - papers_tune_v3.jsonl
   - papers_test_v3.jsonl
 judge_tag: starts-all-v3-sonnet55      # the complete judge run <date>_qwen3-32b_starts-all-v3-sonnet55
+first_candidates: all                  # every candidate of each paper's pool (32 starts)
 keep:                                  # the judge's labels whose candidates enter
   - names
   - names_plus_text

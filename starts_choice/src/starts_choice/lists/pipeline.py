@@ -1,13 +1,15 @@
 """The lists step (starts_choice/docs/designdoc.md), ``run_lists``: for every paper of the complete answer runs, the
-candidates the judge run labelled with a kept label are grouped into distinct author lists, the options of the choice
+candidates the judge run labelled with a kept label, among the first ``first_candidates`` of the paper's pool (``all``,
+or the first N: the starts with the N most likely first tokens; the user, 2026-12-01: "再做一轮 8 个 head 的"), are
+grouped into distinct author lists, the options of the choice
 question (options.py). CPU only; it reads no true author, scores nothing and chooses nothing. Writes
 data/runs/lists/<date>_<model>_<tag>/ through shared_core.common.runs; the same command on a complete run does nothing.
 
 Refused: an experiment file with a key missing or unknown or a value out of range; answer runs that do not fit
 (answer.results.load_shards); no complete judge run of the tag, or two; a judge run of other answer runs, of another
 pool, of a part of the papers, or without a verdict for a paper; a verdict with another number of labels than the
-paper has candidates; a paper whose options fail the checks (options.check_options); a run folder holding other
-settings. A paper may end with no option (every list flagged, or no kept candidate): it is written with none and
+paper has candidates; a paper whose options fail the checks (options.check_options); a ``first_candidates`` above a paper's
+candidates; a run folder holding other settings. A paper may end with no option (every list flagged, or no kept candidate): it is written with none and
 counted (run.json: options_per_paper).
 """
 
@@ -34,7 +36,15 @@ FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
 COUNTS = ("shards", "workers")
 OPERATIONAL = ("workers",)                                   # how it is computed: changes no row
-KEYS = ("description", "step", "tag", "model", "answer_tag", "shards", "papers", "judge_tag", "keep", "exclude_flags", *OPERATIONAL)
+KEYS = ("description", "step", "tag", "model", "answer_tag", "shards", "papers", "judge_tag", "first_candidates", "keep",
+        "exclude_flags", *OPERATIONAL)
+ALL = "all"                                                  # first_candidates: every candidate of the pool
+
+
+def recorded(settings: dict) -> dict:
+    """A run card's settings with today's names: a run written before ``first_candidates`` existed read every candidate
+    (lists/2026-12-01_qwen3-32b_starts-all-v3)."""
+    return {"first_candidates": ALL, **settings}
 
 
 def load_experiment(name: str | Path) -> dict:
@@ -62,6 +72,9 @@ def load_experiment(name: str | Path) -> dict:
     flags = exp["exclude_flags"]
     if not (isinstance(flags, list) and len(set(flags)) == len(flags) and all(f in FLAG_MEANING for f in flags)):
         raise ConfigError(f"{file.name}: exclude_flags must be a list (it may be empty) of different flags of {tuple(FLAG_MEANING)}")
+    first = exp["first_candidates"]
+    if first != ALL and (not isinstance(first, int) or isinstance(first, bool) or first < 1):
+        raise ConfigError(f"{file.name}: first_candidates is {ALL!r} or a whole number, at least 1")
     for k in ("description", "tag", "answer_tag", "judge_tag"):
         if not isinstance(exp[k], str) or not exp[k].strip():
             raise ConfigError(f"{file.name}: {k} must be non-empty text")
@@ -106,23 +119,29 @@ def run_lists(exp_name: str | Path, tag: str | None = None) -> Path:
     judge_dir = run_of_tag(exp["judge_tag"], exp["model"])
     judge = load_verdicts(judge_dir)
     check_judge(judge, run_ref(judge_dir), shards, ids)
+    first = exp["first_candidates"]
+    short = [pid for pid in ids if first != ALL and len(shards["candidates"][pid]) < first]
+    if short:
+        raise RunConfigError(f"first_candidates is {first}, {len(short)} paper(s) have fewer candidates (the first: {short[0]}, "
+                             f"{len(shards['candidates'][short[0]])})")
+    n = None if first == ALL else first                              # [:None]: every candidate
     keep = tuple(lab for lab in LABELS if lab in exp["keep"])        # in the labels' own order
     exclude = tuple(f for f in FLAG_MEANING if f in exp["exclude_flags"])
     settings = {"answer_tag": exp["answer_tag"], "shards": exp["shards"], "answer_runs": shards["runs"],
                 "judge_tag": exp["judge_tag"], "judge_run": run_ref(judge_dir), "model": exp["model"],
-                "pool": shards["settings"]["pool"], "keep": list(keep), "exclude_flags": list(exclude), "list_rule": LIST_RULE,
+                "pool": shards["settings"]["pool"], "first_candidates": first, "keep": list(keep), "exclude_flags": list(exclude), "list_rule": LIST_RULE,
                 "cut_rule": CUT_RULE, "repeat_rule": REPEAT_RULE,
                 "n_papers": len(ids),
                 **{k: exp[k] for k in OPERATIONAL}}
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
-    if finished_with_settings(run_dir, settings, ignore=OPERATIONAL):
+    if finished_with_settings(run_dir, settings, ignore=OPERATIONAL, recorded_as=recorded):
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
         return run_dir
-    check_settings(run_dir, settings, ignore=OPERATIONAL)
+    check_settings(run_dir, settings, ignore=OPERATIONAL, recorded_as=recorded)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    inputs=[file_entry(f) for f in papers_files], upstream_runs=[*shards["runs"], run_ref(judge_dir)])
-    jobs = [(pid, [{"text": c["text"], "finish_reason": c["finish_reason"]} for c in shards["candidates"][pid]],
-             judge["verdicts"][pid]["labels"], judge["verdicts"][pid]["names"], keep, exclude) for pid in ids]
+    jobs = [(pid, [{"text": c["text"], "finish_reason": c["finish_reason"]} for c in shards["candidates"][pid][:n]],
+             judge["verdicts"][pid]["labels"][:n], judge["verdicts"][pid]["names"][:n], keep, exclude) for pid in ids]
     if exp["workers"] == 1:
         done = [_one(j) for j in jobs]
     else:

@@ -1,8 +1,8 @@
 """Every job spec of starts_choice/jobs/ goes through its script's own argument parser, exactly as the job would run it
 (a value that starts with "-" must be written --opt=value; experimental/tests/test_job_specs.py, gpu-jobs 2026-11-17).
 The parse is stopped before main() does any work. Also: each spec names a script and an experiment file that exist,
-and the specs are the 40 shards of the answer run of all papers and its smoke test, and the 24 shards of the choice
-question and its smoke test."""
+and the specs are the 40 shards of the answer run of all papers and its smoke test, the 24 shards of the choice
+question over all lists and its smoke test, and the 8 shards of the choice question over the menu of 8."""
 
 import argparse
 import importlib.util
@@ -29,12 +29,14 @@ def _spec(path: Path) -> dict:
 
 SHARDS = 40
 CHOOSE_SHARDS = 24
+FIRST8_SHARDS = 8
 
 
 def test_there_are_the_shard_specs_and_the_smoke_test():
     assert sorted(s.name for s in SPECS) == sorted([*(f"answer_starts_all_v3_s{i}of{SHARDS}.job" for i in range(1, SHARDS + 1)),
                                                     "answer_starts_all_v3_smoke.job", "choose_starts_all_v3_smoke.job",
-                                                    *(f"choose_starts_all_v3_s{i}of{CHOOSE_SHARDS}.job" for i in range(1, CHOOSE_SHARDS + 1))])
+                                                    *(f"choose_starts_all_v3_s{i}of{CHOOSE_SHARDS}.job" for i in range(1, CHOOSE_SHARDS + 1)),
+                                                    *(f"choose_starts_first8_v3_s{i}of{FIRST8_SHARDS}.job" for i in range(1, FIRST8_SHARDS + 1))])
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=[s.name for s in SPECS])
@@ -73,17 +75,23 @@ def test_the_answer_specs_are_the_shards_of_one_run_on_an_h200_and_the_smoke_tes
     assert smoke["ARGS"] == ["--exp", "answer_starts_all_v3.yaml", "--limit=5", "--tag=starts-only-v3"]
 
 
-def test_the_choose_specs_are_the_shards_of_one_run_on_an_h200():
-    """Every paper is asked once: the 24 specs name the shards 1/24 .. 24/24 of one experiment file, 2 hours each."""
+@pytest.mark.parametrize("stem, n, name", [("choose_starts_all_v3", CHOOSE_SHARDS, "starts-choice-choose"),
+                                           ("choose_starts_first8_v3", FIRST8_SHARDS, "starts-choice-first8")])
+def test_the_choose_specs_are_the_shards_of_one_run_on_an_h200(stem, n, name):
+    """Every paper is asked once: the specs of a run name the shards 1/n .. n/n of one experiment file, 2 hours each."""
     from shared_core.common.shards import parse_shard
     jobs = {s.name: _spec(s) for s in SPECS}
     shards = []
-    for i in range(1, CHOOSE_SHARDS + 1):
-        job = jobs[f"choose_starts_all_v3_s{i}of{CHOOSE_SHARDS}.job"]
+    for i in range(1, n + 1):
+        job = jobs[f"{stem}_s{i}of{n}.job"]
         assert (job["SCRIPT"], job["GPU"], job["HOURS"], job["NAME"]) == \
-            ("starts_choice/scripts/choose/run.py", "h200", "2", f"starts-choice-choose-s{i}of{CHOOSE_SHARDS}")
-        assert job["ARGS"][:2] == ["--exp", "choose_starts_all_v3.yaml"] and len(job["ARGS"]) == 3
+            ("starts_choice/scripts/choose/run.py", "h200", "2", f"{name}-s{i}of{n}")
+        assert job["ARGS"][:2] == ["--exp", f"{stem}.yaml"] and len(job["ARGS"]) == 3
         shards.append(parse_shard(job["ARGS"][2].removeprefix("--shard=")))
-    assert shards == [(i, CHOOSE_SHARDS) for i in range(1, CHOOSE_SHARDS + 1)]
+    assert shards == [(i, n) for i in range(1, n + 1)]
+
+
+def test_the_choose_smoke_test_takes_five_papers():
+    jobs = {s.name: _spec(s) for s in SPECS}
     smoke = jobs["choose_starts_all_v3_smoke.job"]
     assert (smoke["SCRIPT"], smoke["GPU"], smoke["ARGS"]) == ("starts_choice/scripts/choose/run.py", "h200", ["--exp", "choose_starts_all_v3.yaml", "--limit=5"])

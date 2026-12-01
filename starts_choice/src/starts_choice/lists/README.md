@@ -24,6 +24,10 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
 
 ## The rules
 
+- Which candidates are read (`first_candidates`: `all`, or a whole number N): every candidate of the paper's pool, or
+  the first N, the starts with the N most likely first tokens (candidate 0 is the greedy answer). The menu of 8 (the
+  user, 2026-12-01: "再做一轮 8 个 head 的") reads the first 8. A number above a paper's candidates is refused. A run
+  card written before the key existed (lists/2026-12-01_qwen3-32b_starts-all-v3) is read as `all`.
 - What enters (`keep` in the experiment file: `names`, `names_plus_text` or both): a candidate labelled `names` enters
   with its text as written; one labelled `names_plus_text` with the names the judge read out of it, joined by "; ".
   Candidates labelled `no_names` or `broken` hold no names to enter with and stay out. Why not corrected by hand: all 1,209 of them were read on 2026-11-30 (174 by the session, 1,035

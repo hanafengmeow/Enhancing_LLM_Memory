@@ -135,6 +135,7 @@ def run_readme(card: dict) -> str:
         "Nothing is scored against the true authors and nothing is chosen here.", "",
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; answer runs: {s.get('answer_tag')} "
         f"({s.get('shards')} shards); judge run: {s.get('judge_run')}",
+        f"- candidates read per paper: the first {s.get('first_candidates', 'all')} of the pool (all: every one)",
         f"- kept labels: {s.get('keep')}; flags that keep a list out of the options: {s.get('exclude_flags')}",
         f"- the list rule: {s.get('list_rule')}",
         f"- cut answers: {s.get('cut_rule')}",

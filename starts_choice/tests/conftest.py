@@ -182,7 +182,7 @@ def copy_root(answered, tmp_path, monkeypatch):
 # ── a judge run and a lists run on the ``answered`` candidates (the lists and the choose tests) ─────────────────────────
 
 LISTS = dict(description="test", step="lists", model="qwen3-32b", tag="l", answer_tag="t", shards=2, papers=["papers_tune.jsonl"],
-             judge_tag="j", keep=["names", "names_plus_text"], exclude_flags=[], workers=1)
+             judge_tag="j", first_candidates="all", keep=["names", "names_plus_text"], exclude_flags=[], workers=1)
 
 
 @pytest.fixture
