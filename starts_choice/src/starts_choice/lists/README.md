@@ -40,7 +40,8 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
 - Before the names are read, two things are taken out of a kept text: every invisible character that is no white
   space (Unicode categories Cc and Cf; one answer of the run holds a backspace after every name; a line break or a
   tab stays as written, because the scores' splitter reads a line break as the end of a name in a list written one
-  name a line), and the word "and" at the start of an item after a semicolon on the same line ("A; B; and C"): the
+  name a line), and the word "and" at the start of an item after a semicolon ("A; B; and C"; the word may end or
+  start a line, an empty line is never crossed): the
   scores' splitter drops it after a comma, not after a semicolon, so "and C" was a name and a person of its own, and
   the list another option than "A; B; C" (394 options of the first trial run on all papers).
 - A name written more than once in an answer is kept once, at its first place (the user, 2026-12-01: "去重"): "D. S.
@@ -60,9 +61,10 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
   White" 3 to 2; code review).
 - The option's number: from 1 within the paper, in the order the lists were first written (the candidates' order).
   A question numbers the options again in the order it shows them; this number is the option's identity.
-- The option's text: the names of the list's shown candidate (its answer that stopped by itself and was written most
-  often; else its earliest answer's names), each on one line with single spaces and without a final full stop, joined
-  by ", ".
+- The option's text: the names of the list's shown candidate, each once, on one line with single spaces and without a
+  final full stop, joined by ", ". The shown candidate is the list's answer that stopped by itself and was written
+  most often (a tie: the earliest), else its earliest answer; a `names_plus_text` candidate counts as stopped, also
+  when its answer was cut, because it enters with complete names (`run.json`: `list_rule`, `cut_rule`).
 
 ## The checks (the user, 2026-11-30: "校验一下 编号 还有格式 不要有多余符号 空格")
 
@@ -117,7 +119,7 @@ those in an option, the options, the options a paper (min, max, mean, the papers
 | `option` | the option's number within its paper, from 1, in the order the lists were first written |
 | `text` | the option as a question shows it: the names of its shown candidate, each once (REPEAT_RULE), on one line with single spaces and without a final full stop, joined by ', ' |
 | `names` | the names of text, in the order written |
-| `people` | the list's people (numbers within the paper, shared_core.authorship.people): two options of a paper never hold the same people |
+| `people` | the list's people, one per name of the list (numbers within the paper, shared_core.authorship.people; a number twice: two spellings the matcher takes for one person): two options of a paper never hold the same people |
 | `members` | the candidates that wrote this list (the same people, name order and spelling ignored) |
 | `shown` | the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE, REPEAT_RULE) |
 | `repeats_removed` | how many names of the shown candidate were taken out because the same name stood before (0: none) |

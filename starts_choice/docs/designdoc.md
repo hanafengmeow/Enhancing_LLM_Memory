@@ -176,6 +176,11 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01 (code review cleared the lists step ae23ba79..3d24fdaf; its last P3s, fixed before the run): run.json
+  now records how a cut answer is treated (`cut_rule`: a names_plus_text candidate enters with every name the judge
+  read and counts as stopped, also in the choice of the shown answer; the core's list rule does not say that); the
+  word "and" is also taken out at the end or the start of a line ("A; and\nB" gave "and B"), never across an empty
+  line.
 - 2026-12-01 (code review P1 LISTS-6 on the repeats; the user: "规则一"): one notion of "the same name" everywhere:
   the same text once on one line (single spaces, no final full stop). The repeats are taken out before the lists are
   formed (shared_core.authorship.lists.group_answers, the new option unique_by), and the lists are again the same

@@ -1,5 +1,5 @@
 """The lists step end to end on the made-up papers (the ``answered`` fixture: 6 papers, 4 candidates each, 2 shards)
-with a fake judge: the two files, the numbers, the run card, and what is refused."""
+with a fake judge: the three files, the numbers, the run card, and what is refused."""
 
 import json
 from pathlib import Path
@@ -89,6 +89,7 @@ def test_flagged_lists_stay_out_of_the_options_and_are_written_apart(judged, lis
     card = read_run_card(run)
     assert card["settings"]["exclude_flags"] == ["one_token_name", "digit"] and card["written"]["flagged_lists"] == 1
     assert "kept once" in card["settings"]["repeat_rule"] and card["written"]["options_with_repeats_removed"] == 0
+    assert "names_plus_text enters with every name the judge read" in card["settings"]["cut_rule"]
     assert card["out_counts"] == {"flagged": 1, "in_an_option": 22, "label": 1} and card["flag_counts"]["one_token_name"] == 1
     plain = run_lists(lists_exp("lists_p.yaml", tag="p"))
     assert [(o["option"], o["text"], o["flags"]) for o in read(plain, "options") if o["paper_id"] == "p1"] == [

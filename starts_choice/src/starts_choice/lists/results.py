@@ -21,6 +21,9 @@ from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, reso
 STEP = "lists"
 CANDIDATES_FILE, OPTIONS_FILE, FLAGGED_FILE = "candidates.jsonl", "options.jsonl", "flagged.jsonl"
 OUT_LABEL, OUT_NO_NAME, OUT_FLAGGED = "label", "no_name", "flagged"      # why a candidate is in no option
+CUT_RULE = ("an answer cut at the token limit: a candidate labelled names loses its last name, as the scores drop it; a "
+            "candidate labelled names_plus_text enters with every name the judge read and counts as an answer that stopped "
+            "by itself, also in the choice of the answer a list is shown as")
 REPEAT_RULE = ("a name written more than once in an answer is kept once, at its first place; the same name is the same "
                "text once it is on one line with single spaces and without a final full stop (two spellings of one person "
                "stay two names); the lists are formed from the names that remain")
@@ -126,7 +129,9 @@ def run_readme(card: dict) -> str:
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; answer runs: {s.get('answer_tag')} "
         f"({s.get('shards')} shards); judge run: {s.get('judge_run')}",
         f"- kept labels: {s.get('keep')}; flags that keep a list out of the options: {s.get('exclude_flags')}",
-        f"- the list rule: {s.get('list_rule')}; repeated names: {s.get('repeat_rule')}",
+        f"- the list rule: {s.get('list_rule')}",
+        f"- cut answers: {s.get('cut_rule')}",
+        f"- repeated names: {s.get('repeat_rule')}",
         f"- written: {w}",
         f"- candidates by label: {card.get('label_counts')}; options a paper: {card.get('options_per_paper')}",
         f"- format flags (lists that carry the flag, options and flagged lists together): {card.get('flag_counts')}",

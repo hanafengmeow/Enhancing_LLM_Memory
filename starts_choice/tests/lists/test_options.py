@@ -30,8 +30,12 @@ def test_the_list_word_and_after_a_semicolon_is_no_part_of_a_name():
     assert used_text("names", "Ann Lee; Bo Park; and Cy Diaz", None, KEEP) == "Ann Lee; Bo Park; Cy Diaz"
     assert used_text("names", "Ann Lee;AND  Cy Diaz", None, KEEP) == "Ann Lee; Cy Diaz"
     assert used_text("names", "Ann Lee *;* Bo Park *;* and Cy Diaz.", None, KEEP) == "Ann Lee *;* Bo Park *; Cy Diaz."    # a real answer
-    for kept in ("Ann Lee; Bo Park;\n\nand the list goes on", "Ann Lee;\nand Bo Park", "Ann Lee; andBo Park"):
-        assert used_text("names", kept, None, KEEP) == kept          # never across a line break (code review); "and" needs a space after it
+    for kept in ("Ann Lee; Bo Park;\n\nand the list goes on", "Ann Lee; and\n\nBo Park", "Ann Lee; andBo Park"):
+        assert used_text("names", kept, None, KEEP) == kept          # never across an empty line (code review); "and" needs white space after it
+    for written in ("Ann Lee; and\nBo Park", "Ann Lee;\nand Bo Park", "Ann Lee; \n and \n Bo Park"):
+        assert used_text("names", written, None, KEEP) == "Ann Lee; Bo Park"          # the word at the end or the start of a line
+    rows, options, _ = paper_options(cands("Ann Lee; and\nBo Park"), ["names"], [None], KEEP, ("and_word",))
+    assert [(o["text"], o["flags"]) for o in options] == [("Ann Lee, Bo Park", [])]
     assert used_text("names", "Andy Lee; Andrea Park; Anders And", None, KEEP) == "Andy Lee; Andrea Park; Anders And"
     assert used_text("names_plus_text", "x", ["Ann Lee", "and Cy Diaz"], KEEP) == "Ann Lee; Cy Diaz"
     rows, options, _ = paper_options(cands("Ann Lee; Bo Park; and Cy Diaz", "Ann Lee; Bo Park; Cy Diaz"), ["names"] * 2, [None] * 2, KEEP, ())
