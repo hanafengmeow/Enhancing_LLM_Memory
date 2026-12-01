@@ -103,7 +103,7 @@ ITEMS = [_item("a", 3), _item("b", 12), _item("c", 20), _item("a", 3, order=1, s
 
 @pytest.fixture(scope="module")
 def asked(tokenizer, tiny_model):
-    return questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=4)
+    return questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=4, second_digits="leading")
 
 
 def _prompt_ids(tokenizer, item):
@@ -161,7 +161,7 @@ def test_second_is_read_after_each_digit_that_begins_a_two_digit_number(tokenize
 
 
 def test_the_batch_size_does_not_change_the_rows(tokenizer, tiny_model, asked):
-    one = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=1)
+    one = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=1, second_digits="leading")
     assert [(r["generated_text"], r["token_ids"], r["finish_reason"]) for r in one] == \
         [(r["generated_text"], r["token_ids"], r["finish_reason"]) for r in asked]
     for a, b in zip(one, asked):
@@ -171,6 +171,26 @@ def test_the_batch_size_does_not_change_the_rows(tokenizer, tiny_model, asked):
 
 
 def test_no_question_gives_no_row_and_the_token_limit_is_kept(tokenizer, tiny_model):
-    assert questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, [], max_new_tokens=3, batch_size=4) == []
-    (row,) = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS[1:2], max_new_tokens=1, batch_size=4)
+    assert questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, [], max_new_tokens=3, batch_size=4, second_digits="leading") == []
+    (row,) = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS[1:2], max_new_tokens=1, batch_size=4, second_digits="leading")
     assert row["n_tokens"] == 1 and list(row["second"]) == ["1"]
+
+
+def test_second_digits_all_reads_the_position_after_every_digit(tokenizer, tiny_model, asked):
+    """Code review Q15; the user, 2026-12-01. With "leading" nothing is read after "4" in a question of 32 options, so
+    the probability that the answer "4" ends there is not known. "all" reads the position after each of 1..9 whatever
+    the number of options; the digits "leading" reads give the same read-out, and nothing else of the row changes."""
+    assert questions.digits_read(32, "leading") == [1, 2, 3] and questions.digits_read(3, "leading") == []
+    assert questions.digits_read(32, "all") == questions.digits_read(3, "all") == list(range(1, 10))
+    with pytest.raises(ValueError, match="second_digits is one of"):
+        questions.digits_read(32, "every")
+    rows = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=4,
+                         second_digits="all")
+    assert all(list(r["second"]) == [str(d) for d in range(1, 10)] for r in rows)
+    digits = digit_ids(tokenizer)
+    for i, d in ((0, 4), (2, 9)):                                  # after a digit that begins no number of the question
+        (read,) = next_tokens(tiny_model, tokenizer, [_prompt_ids(tokenizer, ITEMS[i]) + [digits[d]]], batch_size=1, top=questions.TOP)
+        assert _close(rows[i]["second"][str(d)], read)
+    for a, b in zip(rows, asked):
+        assert all(_close(a["second"][d], b["second"][d]) for d in b["second"]) and _close(a["first"], b["first"])
+        assert all(a[k] == b[k] for k in QUESTION_COLUMNS if k not in ("first", "second"))

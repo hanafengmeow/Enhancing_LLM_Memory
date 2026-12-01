@@ -27,13 +27,13 @@ from ..answer.cohort import method_view
 from ..answer.results import load_inputs
 from ..common.tagged_runs import shard_tag
 from ..lists.results import load_options, run_of_tag
-from .questions import MIN_ASKED, ask, planned, prompt_file
+from .questions import MIN_ASKED, SECOND_DIGITS, ask, planned, prompt_file
 from .results import QUESTIONS_FILE, STEP, run_readme
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
 COUNTS = ("n_orders", "answer_max_new_tokens", "batch_size")
-METHOD_KEYS = ("model", "lists_tag", "prompt", "n_orders", "answer_max_new_tokens", "seed", "batch_size")    # what the rows depend on
+METHOD_KEYS = ("model", "lists_tag", "prompt", "n_orders", "answer_max_new_tokens", "second_digits", "seed", "batch_size")   # what the rows depend on
 KEYS = ("description", "step", "tag", "papers", *METHOD_KEYS)
 
 
@@ -53,6 +53,8 @@ def load_experiment(name: str | Path) -> dict:
     for k in COUNTS:
         if not isinstance(exp[k], int) or isinstance(exp[k], bool) or exp[k] < 1:
             raise ConfigError(f"{file.name}: {k} must be a whole number, at least 1")
+    if exp["second_digits"] not in SECOND_DIGITS:
+        raise ConfigError(f"{file.name}: second_digits is one of {SECOND_DIGITS}")
     if not isinstance(exp["seed"], int) or isinstance(exp["seed"], bool):
         raise ConfigError(f"{file.name}: seed must be a whole number")
     files = exp["papers"]
@@ -113,7 +115,8 @@ def run_choose(exp_name: str | Path, shard: tuple[int, int] | None = None, limit
                    inputs=[*(file_entry(f) for f in papers_files), file_entry(template)], upstream_runs=[run_ref(lists_dir)])
     by_id = {p["paper_id"]: p for p in papers}
     items = planned(lists["options"], list(by_id), exp["seed"], exp["n_orders"])
-    questions = ask(model, tokenizer, template, by_id, items, exp["answer_max_new_tokens"], exp["batch_size"])
+    questions = ask(model, tokenizer, template, by_id, items, exp["answer_max_new_tokens"], exp["batch_size"],
+                    exp["second_digits"])
     compress_jsonl(write_jsonl(run_dir / QUESTIONS_FILE, questions))
     asked = {q["paper_id"] for q in questions}
     card = write_run_card(run_dir, written={

@@ -5,7 +5,7 @@ import json
 import pytest
 
 CHOOSE = dict(description="test", step="choose", model="qwen3-32b", tag="c", papers=["papers_tune.jsonl"], lists_tag="l",
-              prompt="mc_choose_lists_v2.txt", n_orders=2, answer_max_new_tokens=3, seed=11, batch_size=4)
+              prompt="mc_choose_lists_v2.txt", n_orders=2, answer_max_new_tokens=3, second_digits="leading", seed=11, batch_size=4)
 
 
 @pytest.fixture

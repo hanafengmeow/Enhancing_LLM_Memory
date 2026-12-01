@@ -55,6 +55,14 @@ def test_the_run_end_to_end(listed, choose_exp, tokenizer, tiny_model):
         run_choose(choose_exp("choose_other.yaml", seed=12), model=tiny_model, tokenizer=tokenizer)
 
 
+def test_the_experiment_file_says_after_which_digits_the_second_position_is_read(listed, choose_exp, tokenizer, tiny_model):
+    listed()
+    run = run_choose(choose_exp(second_digits="all"), model=tiny_model, tokenizer=tokenizer)
+    rows = read(run)
+    assert all(list(r["second"]) == [str(d) for d in range(1, 10)] for r in rows)
+    assert read_run_card(run)["settings"]["second_digits"] == "all" and read_run_card(run)["written"]["second_position_passes"] == 9 * len(rows)
+
+
 def test_a_paper_with_one_option_is_not_asked(listed, choose_exp, tokenizer, tiny_model):
     """p2's candidates "Max Other", "Eve Stone" x3: with the last three judged no names it has one option, nothing to
     choose, no row; the run card counts it."""
@@ -113,6 +121,7 @@ def test_a_lists_run_that_does_not_fit_is_refused(listed, choose_exp, copy_root,
 @pytest.mark.parametrize("change, message", [
     ({"menus": [8]}, "unknown keys"), ({"step": "lists"}, "step"), ({"n_orders": 0}, "n_orders"), ({"batch_size": True}, "batch_size"),
     ({"answer_max_new_tokens": 0}, "answer_max_new_tokens"), ({"seed": "x"}, "seed"), ({"papers": []}, "papers"),
+    ({"second_digits": "every"}, "second_digits"),
     ({"lists_tag": ""}, "lists_tag"), ({"prompt": "nothing.txt"}, "no prompt file"), ({"model": "gpt"}, "unknown model")])
 def test_an_experiment_file_with_a_wrong_key_or_value_is_refused(choose_exp, change, message):
     with pytest.raises(ConfigError, match=message):
@@ -125,4 +134,5 @@ def test_a_missing_key_is_refused_and_the_design_s_file_loads(choose_exp):
     exp = load_experiment("choose_starts_all_v3.yaml")
     assert (exp["lists_tag"], exp["prompt"], exp["n_orders"], exp["answer_max_new_tokens"], exp["seed"], exp["tag"]) == \
         ("starts-all-v3", "mc_choose_lists_v2.txt", 4, 16, 42, "starts-all-v3")
+    assert exp["second_digits"] in ("leading", "all")
     assert exp["papers"] == ["papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"]

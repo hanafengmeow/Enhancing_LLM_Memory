@@ -36,9 +36,12 @@ Reads: the input papers (`data/inputs/`), the one complete lists run tagged `lis
 
 - As written: the model's greedy answer, at most `answer_max_new_tokens` tokens, with its finish reason.
 - As the probability of every number: a number above 9 is two tokens ("17" = "1", "7"), so the row holds the log
-  probabilities of the digits at the first position (`first`) and, for each digit that can begin a two-digit number
-  of the question, at the position after it (`second`). P(a two-digit number d e) = P(first = d) x P(second = e
-  after d); P(the one-digit number d) = P(first = d) x P(no digit after d). Why both: in the first smoke test 18 of 20
+  probabilities of the digits at the first position (`first`) and at the position after a first digit (`second`).
+  P(a two-digit number d e) = P(first = d) x P(second = e after d); P(the one-digit number d) = P(first = d) x P(no
+  digit after d). Which digits the second position is read after is the experiment file's `second_digits`: `leading`
+  (the digits that begin a two-digit number of the question: after "4" nothing is read when n = 32, so P(no digit
+  after 4) is not known and has to be taken as 1) or `all` (every digit 1..9). The smoke test reads all; the run of
+  all papers is decided on what it shows (the user, 2026-12-01). What would follow a second digit is read in neither. Why both: in the first smoke test 18 of 20
   answers to questions of 30 to 32 options were 1 or 10 to 19, and in 4 of 20 the written number was not the most
   probable one.
 

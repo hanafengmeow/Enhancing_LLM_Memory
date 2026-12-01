@@ -9,10 +9,15 @@ The read-out. A number above 9 is two tokens ("17" = "1", "7"), so one position 
 
     first    the first position of the answer: the log p of each digit 0..9, of the end-of-turn token, and the 5 most
              likely tokens (the same forward pass the written answer starts from)
-    second   for each digit d that can begin a two-digit number of the question (10 * d <= n): the same read-out of
-             the position after the prompt followed by d. P(a number of two digits d e) = P(first = d) x P(second = e
-             after d); P(the one-digit number d) = P(first = d) x P(no digit after d). A question of at most 9 options
-             has no ``second``.
+    second   the same read-out of the position after the prompt followed by a digit d, for the digits the experiment
+             file names (``second_digits``): "leading", each digit that can begin a two-digit number of the question
+             (10 * d <= n; a question of at most 9 options has none), or "all", every digit 1..9.
+             P(a number of two digits d e) = P(first = d) x P(second = e after d);
+             P(the one-digit number d) = P(first = d) x P(no digit after d).
+             With "leading" the position after a digit that begins no number of the question is not read (after "4"
+             when n = 32), so P(no digit after it) is not known there and has to be taken as 1; "all" reads it. What a
+             model would write after a second digit is read in neither (code review Q15; the user, 2026-12-01: the
+             smoke test reads all, the run of all papers is decided on what it shows).
 
 A paper with one option or none is not asked and gets no row (a question with one option has one answer to give).
 """
@@ -58,13 +63,23 @@ def planned(options: dict[str, list[dict]], paper_ids: list[str], seed: int, n_o
     return out
 
 
+SECOND_DIGITS = ("leading", "all")
+
+
 def leading_digits(n_options: int) -> list[int]:
     """The digits that begin a two-digit number of a question of ``n_options`` options: 1 .. n_options // 10 (at most 9)."""
     return list(range(1, min(n_options // 10, 9) + 1))
 
 
+def digits_read(n_options: int, second_digits: str) -> list[int]:
+    """The digits after which the second position is read (module docstring): the leading digits, or all of 1..9."""
+    if second_digits not in SECOND_DIGITS:
+        raise ValueError(f"second_digits is one of {SECOND_DIGITS}, got {second_digits!r}")
+    return leading_digits(n_options) if second_digits == "leading" else list(range(1, 10))
+
+
 def ask(model, tokenizer, prompt: Path, papers: dict[str, dict], items: list[dict], max_new_tokens: int,
-        batch_size: int) -> list[dict]:
+        batch_size: int, second_digits: str) -> list[dict]:
     """The rows of the planned questions ``items`` (results.QUESTION_COLUMNS), in their order: the written answer of
     each and its read-out (module docstring). ``papers``: {paper: its title and year}. The questions are asked longest
     prompt first (a batch is padded to its longest prompt, and the largest batch comes first, so a run that does not
@@ -75,7 +90,7 @@ def ask(model, tokenizer, prompt: Path, papers: dict[str, dict], items: list[dic
     written = dict(zip(by_length, written_answers(model, tokenizer, [rows[i] for i in by_length], max_new_tokens,
                                                   batch_size, TOP)))
     digits = digit_ids(tokenizer)
-    after = [(i, d) for i in by_length for d in leading_digits(len(items[i]["shown"]))]
+    after = [(i, d) for i in by_length for d in digits_read(len(items[i]["shown"]), second_digits)]
     second: dict[int, dict[str, dict]] = {}
     for (i, d), read in zip(after, next_tokens(model, tokenizer, [rows[i] + [digits[d]] for i, d in after], batch_size, TOP)):
         second.setdefault(i, {})[str(d)] = read

@@ -37,8 +37,9 @@ QUESTION_COLUMNS = {
     "token_ids": "the token ids of the written answer",
     "prompt_tokens": "tokens of the question's prompt",
     "first": f"the read-out of the answer's first position {READ_OUT}",
-    "second": "per digit d that begins a two-digit number of the question (key 'd', 10 * d <= n): the same read-out of "
-              "the position after the prompt followed by d; empty for a question of at most 9 options",
+    "second": "per digit d of the run's second_digits (key 'd'; leading: each digit that begins a two-digit number of the "
+              "question, 10 * d <= n, none for at most 9 options; all: every digit 1..9): the same read-out of the "
+              "position after the prompt followed by d",
 }
 
 
@@ -126,7 +127,8 @@ def run_readme(card: dict) -> str:
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; shard: {s.get('shard')}; limit: {s.get('limit')}",
         f"- model: {s.get('model')} (revision {s.get('model_revision')})",
         f"- options: {s.get('lists_run')}; prompt {s.get('prompt')}, {s.get('n_orders')} orders, "
-        f"{s.get('answer_max_new_tokens')} tokens a written answer; seed {s.get('seed')}",
+        f"{s.get('answer_max_new_tokens')} tokens a written answer; second position read after the {s.get('second_digits')} "
+        f"digits; seed {s.get('seed')}",
         "- inputs: " + ", ".join(f"{e['file']} ({e['sha256'][:8]})" for e in card.get("inputs", [])),
         f"- written: {card.get('written')}",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",

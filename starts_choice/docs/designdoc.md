@@ -182,6 +182,12 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01 (code review Q15; the user: "可以，按建议"): the experiment file says after which digits the second
+  position is read (`second_digits`: leading or all). With leading, the position after a digit that begins no number
+  of the question is not read (after "4" when n = 32) and P(no digit after it) has to be taken as 1; all reads the
+  position after every digit 1..9 (about 6 more passes a question of 30 options or more). The smoke test of 5 papers
+  reads all; the run of all papers takes leading if the probability of a further digit after 4..9 is negligible
+  there, else all.
 - 2026-12-01: step lists ran on all 9,108 papers (Runs: lists/2026-12-01_qwen3-32b_starts-all-v3; the user: "审查过了
   就直接跑正式建库"; code review cleared ae23ba79..22774b5b). Code review's last P3 (a remark after one line break
   that starts with "And" would enter as a name): counted before the run over the 290,247 kept candidates, the word
