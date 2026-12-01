@@ -47,8 +47,8 @@ def test_the_run_end_to_end(judged, lists_exp):
     s, w = card["settings"], card["written"]
     assert s["judge_run"] == f"judge/{judge_run.name}" and s["keep"] == ["names", "names_plus_text"] and s["n_papers"] == 6
     assert card["upstream_runs"] == [*s["answer_runs"], s["judge_run"]] and len(s["answer_runs"]) == 2
-    assert w == {"papers": 6, "candidates": 24, "kept": 23, "in_an_option": 23, "options": len(options), "flagged_lists": 0,
-                 "papers_with_options": 6}
+    assert w == {"papers": 6, "candidates": 24, "kept": 23, "in_an_option": 23, "options": len(options),
+                 "options_with_repeats_removed": 0, "flagged_lists": 0, "papers_with_options": 6}
     assert card["label_counts"] == {"names": 23, "no_names": 1} and card["out_counts"] == {"in_an_option": 23, "label": 1}
     assert read(run, "flagged") == [] and s["exclude_flags"] == []
     assert card["options_per_paper"]["min"] == min(map(len, by_paper.values())) and card["options_per_paper"]["max"] == 3
@@ -79,7 +79,7 @@ def test_flagged_lists_stay_out_of_the_options_and_are_written_apart(judged, lis
     that flag excluded its list is written to flagged.jsonl, p1's options are numbered 1, 2 over the rest, and the
     candidate says why it is in none. Without the exclusion it is option 2 and carries the flag."""
     judged(labels_of={"Ann Lee; Bo Park": ["names", "names", "names_plus_text", "names"]}, names_of={"Ann Lee; Bo Park": {2: ["Wrong"]}})
-    run = run_lists(lists_exp(exclude_flags=["one_token_name", "repeated_name"]))
+    run = run_lists(lists_exp(exclude_flags=["one_token_name", "digit"]))
     p1 = [o for o in read(run, "options") if o["paper_id"] == "p1"]
     assert [(o["option"], o["text"]) for o in p1] == [(1, "Ann Lee, Bo Park"), (2, "Ann Lee")]
     flagged = read(run, "flagged")
@@ -87,7 +87,8 @@ def test_flagged_lists_stay_out_of_the_options_and_are_written_apart(judged, lis
     assert list(flagged[0]) == list(FLAGGED_COLUMNS)
     assert [(c["option"], c["out"]) for c in read(run, "candidates") if c["paper_id"] == "p1"] == [(1, None), (1, None), (None, "flagged"), (2, None)]
     card = read_run_card(run)
-    assert card["settings"]["exclude_flags"] == ["one_token_name", "repeated_name"] and card["written"]["flagged_lists"] == 1
+    assert card["settings"]["exclude_flags"] == ["one_token_name", "digit"] and card["written"]["flagged_lists"] == 1
+    assert "kept once" in card["settings"]["repeat_rule"] and card["written"]["options_with_repeats_removed"] == 0
     assert card["out_counts"] == {"flagged": 1, "in_an_option": 22, "label": 1} and card["flag_counts"]["one_token_name"] == 1
     plain = run_lists(lists_exp("lists_p.yaml", tag="p"))
     assert [(o["option"], o["text"], o["flags"]) for o in read(plain, "options") if o["paper_id"] == "p1"] == [

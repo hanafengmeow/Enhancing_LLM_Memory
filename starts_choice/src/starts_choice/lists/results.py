@@ -20,12 +20,13 @@ from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, reso
 STEP = "lists"
 CANDIDATES_FILE, OPTIONS_FILE, FLAGGED_FILE = "candidates.jsonl", "options.jsonl", "flagged.jsonl"
 OUT_LABEL, OUT_NO_NAME, OUT_FLAGGED = "label", "no_name", "flagged"      # why a candidate is in no option
+REPEAT_RULE = ("a name written more than once in an answer is kept once, at its first place; lists that then hold the "
+               "same people are one option, shown as the first of them written without a repeat, else the first")
 FLAG_MEANING = {
     "one_token_name": "a name of one word (a surname or a first name alone)",
     "initials_only_name": "a name made of single letters only (\"M. T.\")",
     "no_letter_name": "a name without any letter",
     "comma_in_name": "a name that holds a comma (in an option the names are joined by a comma)",
-    "repeated_name": "the same name written more than once in the option",
     "and_word": "a name that is the word \"and\" or starts with it",
     "digit": "a digit or another number character (a Roman numeral sign, a superscript)",
     "symbol": "a character that is no letter, digit or space and none of . - ' ’ ,",
@@ -41,7 +42,8 @@ CANDIDATE_COLUMNS = {
                  "it joined by '; ' (label names_plus_text), with every invisible character and the word 'and' at the "
                  "start of an item after a semicolon taken out; null when not kept",
     "finish_reason": "the candidate's finish reason in the answer run (length: the splitter drops its last name)",
-    "names": "the names the scores' splitter reads from used_text, in the order written; [] when not kept or none",
+    "names": "the names the scores' splitter reads from used_text, in the order written, repeats included; [] when not "
+             "kept or none",
     "option": "the number of the option (options.jsonl) the candidate belongs to; null when it is in none",
     "out": "why the candidate is in no option: label (its label is not kept), no_name (no name is read from it), flagged "
            "(its list carries an excluded flag: flagged.jsonl); null when it is in an option",
@@ -49,13 +51,14 @@ CANDIDATE_COLUMNS = {
 OPTION_COLUMNS = {
     "paper_id": "the paper",
     "option": "the option's number within its paper, from 1, in the order the lists were first written",
-    "text": "the option as a question shows it: the names of its shown candidate, each on one line with single spaces "
-            "and without a final full stop, joined by ', '",
+    "text": "the option as a question shows it: the names of its shown candidate, each once (REPEAT_RULE), on one line "
+            "with single spaces and without a final full stop, joined by ', '",
     "names": "the names of text, in the order written",
     "people": "the list's people (numbers within the paper, shared_core.authorship.people): two options of a paper never "
               "hold the same people",
     "members": "the candidates that wrote this list (the same people, name order and spelling ignored)",
-    "shown": "the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE)",
+    "shown": "the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE, REPEAT_RULE)",
+    "repeats_removed": "how many names of the shown candidate were taken out because the same name stood before (0: none)",
     "flags": "format flags of the option's text (results.FLAG_MEANING) that the run does not exclude; [] for a plain list "
              "of names",
 }
@@ -66,6 +69,7 @@ FLAGGED_COLUMNS = {
     "people": "the list's people (numbers within the paper, as in options.jsonl)",
     "members": "the candidates that wrote this list",
     "shown": "the candidate whose names the text shows",
+    "repeats_removed": "how many names of the shown candidate were taken out because the same name stood before (0: none)",
     "flags": "its format flags (results.FLAG_MEANING), at least one of the run's excluded flags (settings.exclude_flags)",
 }
 
@@ -118,7 +122,7 @@ def run_readme(card: dict) -> str:
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; answer runs: {s.get('answer_tag')} "
         f"({s.get('shards')} shards); judge run: {s.get('judge_run')}",
         f"- kept labels: {s.get('keep')}; flags that keep a list out of the options: {s.get('exclude_flags')}",
-        f"- the list rule: {s.get('list_rule')}",
+        f"- the list rule: {s.get('list_rule')}; repeated names: {s.get('repeat_rule')}",
         f"- written: {w}",
         f"- candidates by label: {card.get('label_counts')}; options a paper: {card.get('options_per_paper')}",
         f"- format flags (lists that carry the flag, options and flagged lists together): {card.get('flag_counts')}",

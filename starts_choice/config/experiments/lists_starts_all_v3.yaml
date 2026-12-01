@@ -4,7 +4,8 @@ description: >
   out of it), grouped into distinct author lists. Candidates labelled no_names or broken stay out (the user,
   2026-11-30, after all 1,209 of them were read: almost none holds a complete, normal list of names; of the 43 that
   hold a full name, 8 name a true author, each one also named by a kept candidate of its paper). A list with a
-  format flag is no option either (the user, 2026-12-01); it is written to flagged.jsonl.
+  format flag is no option either (the user, 2026-12-01); it is written to flagged.jsonl. A name written more than
+  once in an answer is kept once (the user, 2026-12-01: "去重"), so a list with a repeated name is a plain option.
 step: lists
 model: qwen3-32b                       # the answer runs' model (the run folder's name)
 tag: starts-all-v3                     # -> data/runs/lists/<date>_qwen3-32b_starts-all-v3/
@@ -23,7 +24,6 @@ exclude_flags:                         # a list with one of these format flags i
   - initials_only_name                 # "带标记的先不进数据集"). All flags of lists/results.FLAG_MEANING.
   - no_letter_name
   - comma_in_name
-  - repeated_name
   - and_word
   - digit
   - symbol

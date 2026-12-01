@@ -82,35 +82,69 @@ def test_what_the_judge_did_not_read_as_names_is_in_no_option():
     assert [(r["option"], r["out"]) for r in rows] == [(1, None), (None, "label")] and len(options) == 1    # only names kept
 
 
-ALL_FLAGS = ("one_token_name", "initials_only_name", "no_letter_name", "comma_in_name", "repeated_name", "and_word", "digit",
-             "symbol", "non_latin", "invisible_removed")
+ALL_FLAGS = ("one_token_name", "initials_only_name", "no_letter_name", "comma_in_name", "and_word", "digit", "symbol",
+             "non_latin", "invisible_removed")
 
 
 def test_a_flagged_list_is_no_option_and_the_options_are_numbered_over_the_rest():
     """The user, 2026-11-30: "带标记的先不进数据集". Lists with an excluded flag go to the flagged rows with their flags
     (nothing is deleted); the options are numbered 1, 2, ... over the plain lists, in the order first written; each
     candidate says why it is in no option."""
-    args = (cands("Ann Lee; Bo Park", "Zhang; Wang", "Cy Diaz; Cy Diaz", "Di Evans", ";", "None", "Leung, T. C; Wong, C. N"),
+    args = (cands("Ann Lee; Bo Park", "Zhang; Wang", "Cy Diaz (ed.)", "Di Evans", ";", "None", "Leung, T. C; Wong, C. N"),
             ["names"] * 5 + ["no_names", "names"], [None] * 7, KEEP)
     rows, options, flagged = paper_options(*args, ALL_FLAGS)
     assert [(o["option"], o["text"], o["members"], o["flags"]) for o in options] == [
         (1, "Ann Lee, Bo Park", [0], []), (2, "Di Evans", [3], [])]
     assert [(f["text"], f["members"], f["flags"]) for f in flagged] == [
-        ("Zhang, Wang", [1], ["one_token_name"]), ("Cy Diaz, Cy Diaz", [2], ["repeated_name"]),
+        ("Zhang, Wang", [1], ["one_token_name"]), ("Cy Diaz (ed.)", [2], ["symbol"]),
         ("Leung, T. C, Wong, C. N", [6], ["one_token_name", "initials_only_name"])]
     assert all("option" not in f for f in flagged)
     assert [(r["option"], r["out"]) for r in rows] == [(1, None), (None, "flagged"), (None, "flagged"), (2, None),
                                                        (None, "no_name"), (None, "label"), (None, "flagged")]
     check_options("p", rows, options, flagged, ALL_FLAGS)
-    rows, options, flagged = paper_options(*args, ("repeated_name",))             # only one flag excluded
+    rows, options, flagged = paper_options(*args, ("symbol",))                    # only one flag excluded
     assert [(o["option"], o["text"], o["flags"]) for o in options] == [
         (1, "Ann Lee, Bo Park", []), (2, "Zhang, Wang", ["one_token_name"]), (3, "Di Evans", []),
         (4, "Leung, T. C, Wong, C. N", ["one_token_name", "initials_only_name"])]
-    assert [f["text"] for f in flagged] == ["Cy Diaz, Cy Diaz"]
-    check_options("p", rows, options, flagged, ("repeated_name",))
-    rows, options, flagged = paper_options(cands("Zhang; Wang", "Cy Diaz; Cy Diaz"), ["names"] * 2, [None] * 2, KEEP, ALL_FLAGS)
+    assert [f["text"] for f in flagged] == ["Cy Diaz (ed.)"]
+    check_options("p", rows, options, flagged, ("symbol",))
+    rows, options, flagged = paper_options(cands("Zhang; Wang", "Cy Diaz (ed.)"), ["names"] * 2, [None] * 2, KEEP, ALL_FLAGS)
     assert options == [] and len(flagged) == 2 and [r["out"] for r in rows] == ["flagged", "flagged"]      # a paper may end with none
     check_options("p", rows, options, flagged, ALL_FLAGS)
+
+
+def test_a_name_written_more_than_once_is_kept_once():
+    """The user, 2026-12-01: "去重". A real answer of the run: "D. S. Kim; J. H. Kim; S. H. Park; J. H. Lee; S. J.
+    Hwang; J. H. Kim; Y. S. Kang; J. H. Kim; ..." names six people; the option shows each once, at its first place, and
+    says how many names were taken out. The candidate's own names stay as read, repeats included."""
+    loop = "D. S. Kim; J. H. Kim; S. H. Park; J. H. Lee; S. J. Hwang; J. H. Kim; Y. S. Kang; J. H. Kim; J. H. Lee; S. J. Hwang"
+    rows, options, flagged = paper_options(cands(loop), ["names"], [None], KEEP, ALL_FLAGS)
+    assert [(o["text"], o["repeats_removed"], o["flags"]) for o in options] == [
+        ("D. S. Kim, J. H. Kim, S. H. Park, J. H. Lee, S. J. Hwang, Y. S. Kang", 4, [])] and flagged == []
+    assert len(rows[0]["names"]) == 10 and rows[0]["option"] == 1
+    check_options("p", rows, options, flagged, ALL_FLAGS)
+
+
+def test_lists_that_hold_the_same_people_without_their_repeats_are_one_option():
+    """"Cy Diaz; Bo Park; Cy Diaz" and "Bo Park; Cy Diaz" name the same two people: one option, shown as the answer
+    written without a repeat (candidate 1) although the other came first; a loop of one name and that name alone are
+    one option too. An answer cut at the token limit still loses its last name before anything else."""
+    rows, options, _ = paper_options(cands("Cy Diaz; Bo Park; Cy Diaz", "Bo Park; Cy Diaz", "Ann Lee; Ann Lee; Ann Lee", "Ann Lee"),
+                                     ["names"] * 4, [None] * 4, KEEP, ALL_FLAGS)
+    assert [(o["option"], o["text"], o["members"], o["shown"], o["repeats_removed"]) for o in options] == [
+        (1, "Bo Park, Cy Diaz", [0, 1], 1, 0), (2, "Ann Lee", [2, 3], 3, 0)]
+    assert [r["option"] for r in rows] == [1, 1, 2, 2]
+    check_options("p", rows, options, (), ALL_FLAGS)
+    rows, options, _ = paper_options(cands("Cy Diaz; Bo Park; Cy Diaz", "Ann Lee; Ann Lee; Ann L", finish="length"),
+                                     ["names"] * 2, [None] * 2, KEEP, ALL_FLAGS)
+    assert [(o["text"], o["repeats_removed"]) for o in options] == [("Cy Diaz, Bo Park", 0), ("Ann Lee", 1)]   # each cut answer lost its last name
+
+
+def test_an_option_with_a_name_twice_is_refused():
+    rows, options, _ = paper_options(cands("Ann Lee; Bo Park"), ["names"], [None], KEEP)
+    options[0].update(names=["Ann Lee", "Ann Lee"], text="Ann Lee, Ann Lee")
+    with pytest.raises(ValueError, match="paper p: option 1: a name is written twice in 'Ann Lee, Ann Lee'"):
+        check_options("p", rows, options)
 
 
 def test_the_checks_know_which_lists_are_options():
@@ -172,7 +206,7 @@ def test_invisible_characters_are_taken_out_before_the_names_are_read_and_the_te
     (["Ann Lee", "Bo Park"], []), (["M. A. K. L. D. Perera", "Jean-Pierre O'Neil", "Søren Ørsted"], []),
     (["Zhang", "Wang"], ["one_token_name"]), (["Ferraresi", "M. T."], ["one_token_name", "initials_only_name"]),
     (["Ann Lee", "..."], ["one_token_name", "no_letter_name"]), (["Li, B"], ["comma_in_name"]),
-    (["Ann Lee", "Ann Lee"], ["repeated_name"]), (["Ann Lee", "Nucleic Acids Research 2018"], ["digit"]),
+    (["Ann Lee", "Nucleic Acids Research 2018"], ["digit"]),
     (["Reza Khani", "and"], ["one_token_name", "and_word"]), (["Ann Lee", "and 107 others"], ["and_word", "digit"]),
     (["M.ª Teresa Sánchez", "José M.º Ruiz"], []), (["David L. WoodⅢ"], ["digit"]), (["Janusz A. Przyby³a"], ["digit"]),
     (["Ann Lee (editor)", "**Bo Park**"], ["symbol"]), (["Ann Lee", "李明"], ["one_token_name", "non_latin"]),

@@ -39,6 +39,15 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
   as the end of a name in a list written one name a line), and the word "and" at the start of an item after a semicolon ("A; B; and
   C"): the scores' splitter drops it after a comma, not after a semicolon, so "and C" was a name and a person of its
   own, and the list another option than "A; B; C" (394 options of the first trial run on all papers).
+- A name written more than once in an answer is kept once, at its first place (the user, 2026-12-01: "去重"): "D. S.
+  Kim; J. H. Kim; S. H. Park; J. H. Kim; J. H. Kim" is the option "D. S. Kim, J. H. Kim, S. H. Park". Lists that hold
+  the same people once the repeats are gone are one option, shown as the first of them written without a repeat, else
+  the first. Why: 11.3% of the lists hold a repeated name (the model loops when it does not know; 60.7% of the answers
+  cut at the token limit do), such lists name a true author as often as plain lists (6.7% with a name twice, 5.6% with
+  a loop, 6.3% plain: an evaluator-side read of a trial run), 243 papers have a true author only in such lists, and
+  shown as written about 12,000 options would be one name dozens of times. What it changes for the scores: a list
+  without its repeats holds fewer made-up names, so a comparison of made-up names with the greedy answer must take
+  the greedy answer's repeats out too, or report both; the true authors named do not change.
 - The option's number: from 1 within the paper, in the order the lists were first written (the candidates' order).
   A question numbers the options again in the order it shows them; this number is the option's identity.
 - The option's text: the names of the list's shown candidate (its answer that stopped by itself and was written most
@@ -49,7 +58,8 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
 
 Refused before anything is written (`options.check_options`; the run stops, it is a bug and not data): options not
 numbered 1, 2, ...; an empty text or name; white space at an end or doubled; a line break, a tab, a no-break space or
-any other control, format or separator character; a text that is not its names joined by ", "; a candidate in two
+any other control, format or separator character; a text that is not its names joined by ", "; a name twice in one
+option; a candidate in two
 options or a kept candidate with names in none; two options of a paper with the same people or showing the same text.
 
 Flags (`flags`, counted in `run.json`): what a plain list of names does not hold but a model may write. A list with
@@ -64,7 +74,6 @@ numbered over the lists that remain; a paper may end with fewer options, or none
 | `initials_only_name` | a name made of single letters only ("M. T.") |
 | `no_letter_name` | a name without any letter |
 | `comma_in_name` | a name that holds a comma (in an option the names are joined by a comma) |
-| `repeated_name` | the same name written more than once in the option |
 | `and_word` | a name that is the word "and" or starts with it |
 | `digit` | a digit or another number character (a Roman numeral sign, a superscript) |
 | `symbol` | a character that is no letter, digit or space and none of . - ' ’ , |
@@ -86,7 +95,7 @@ those in an option, the options, the options a paper (min, max, mean, the papers
 | `kept` | true when the label is one of the run's kept labels (settings.keep) |
 | `used_text` | what the candidate enters with: its text as written (label names), or the names the judge read out of it joined by '; ' (label names_plus_text), with every invisible character and the word 'and' at the start of an item after a semicolon taken out; null when not kept |
 | `finish_reason` | the candidate's finish reason in the answer run (length: the splitter drops its last name) |
-| `names` | the names the scores' splitter reads from used_text, in the order written; [] when not kept or none |
+| `names` | the names the scores' splitter reads from used_text, in the order written, repeats included; [] when not kept or none |
 | `option` | the number of the option (options.jsonl) the candidate belongs to; null when it is in none |
 | `out` | why the candidate is in no option: label (its label is not kept), no_name (no name is read from it), flagged (its list carries an excluded flag: flagged.jsonl); null when it is in an option |
 
@@ -96,11 +105,12 @@ those in an option, the options, the options a paper (min, max, mean, the papers
 |---|---|
 | `paper_id` | the paper |
 | `option` | the option's number within its paper, from 1, in the order the lists were first written |
-| `text` | the option as a question shows it: the names of its shown candidate, each on one line with single spaces and without a final full stop, joined by ', ' |
+| `text` | the option as a question shows it: the names of its shown candidate, each once (REPEAT_RULE), on one line with single spaces and without a final full stop, joined by ', ' |
 | `names` | the names of text, in the order written |
 | `people` | the list's people (numbers within the paper, shared_core.authorship.people): two options of a paper never hold the same people |
 | `members` | the candidates that wrote this list (the same people, name order and spelling ignored) |
-| `shown` | the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE) |
+| `shown` | the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE, REPEAT_RULE) |
+| `repeats_removed` | how many names of the shown candidate were taken out because the same name stood before (0: none) |
 | `flags` | format flags of the option's text (results.FLAG_MEANING) that the run does not exclude; [] for a plain list of names |
 
 `flagged.jsonl.gz`, one row per paper and list kept out of the options for a flag:
@@ -113,6 +123,7 @@ those in an option, the options, the options a paper (min, max, mean, the papers
 | `people` | the list's people (numbers within the paper, as in options.jsonl) |
 | `members` | the candidates that wrote this list |
 | `shown` | the candidate whose names the text shows |
+| `repeats_removed` | how many names of the shown candidate were taken out because the same name stood before (0: none) |
 | `flags` | its format flags (results.FLAG_MEANING), at least one of the run's excluded flags (settings.exclude_flags) |
 
 ## Refusals

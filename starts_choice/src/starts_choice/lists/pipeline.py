@@ -28,7 +28,7 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, Upstream
 from ..answer.results import load_inputs, load_shards
 from ..judge.results import LABELS, load_verdicts, run_of_tag
 from .options import check_options, paper_options
-from .results import CANDIDATES_FILE, FLAG_MEANING, FLAGGED_FILE, OPTIONS_FILE, STEP, run_readme
+from .results import CANDIDATES_FILE, FLAG_MEANING, FLAGGED_FILE, OPTIONS_FILE, REPEAT_RULE, STEP, run_readme
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
@@ -110,6 +110,7 @@ def run_lists(exp_name: str | Path, tag: str | None = None) -> Path:
     settings = {"answer_tag": exp["answer_tag"], "shards": exp["shards"], "answer_runs": shards["runs"],
                 "judge_tag": exp["judge_tag"], "judge_run": run_ref(judge_dir), "model": exp["model"],
                 "pool": shards["settings"]["pool"], "keep": list(keep), "exclude_flags": list(exclude), "list_rule": LIST_RULE,
+                "repeat_rule": REPEAT_RULE,
                 "n_papers": len(ids),
                 **{k: exp[k] for k in OPERATIONAL}}
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
@@ -138,6 +139,7 @@ def run_lists(exp_name: str | Path, tag: str | None = None) -> Path:
         run_dir,
         written={"papers": len(done), "candidates": len(candidates), "kept": sum(r["kept"] for r in candidates),
                  "in_an_option": sum(r["option"] is not None for r in candidates), "options": len(options),
+                 "options_with_repeats_removed": sum(o["repeats_removed"] > 0 for o in options),
                  "flagged_lists": len(flagged), "papers_with_options": sum(n > 0 for n in per_paper)},
         label_counts=dict(sorted(Counter(r["label"] for r in candidates).items())),
         out_counts=dict(sorted(Counter(r["out"] or "in_an_option" for r in candidates).items())),

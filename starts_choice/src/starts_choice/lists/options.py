@@ -9,12 +9,18 @@ written (the user, 2026-11-30: the numbers and the format are checked; no stray 
   that word after a comma or between two names, not after a semicolon, so "and C" became a name, a person of its own,
   and "A; B; and C" another list than "A; B; C" (394 options of the first trial run on all papers).
 - The lists: shared_core.authorship.lists.group_answers (the same people = one list, name order and spelling ignored).
+- A name written more than once in an answer is kept once, at its first place (results.REPEAT_RULE; the user,
+  2026-12-01: "去重"): "A; B; A; B; A" names two people, not five. Lists that hold the same people once the repeats
+  are gone are one option, shown as the first of them written without a repeat, else the first. Why: 11.3% of the
+  lists hold a repeated name (the model loops when it does not know), they name a true author as often as plain lists
+  (6.7% and 5.6% against 6.3%), 243 papers have a true author only in such lists, and shown as written about 12,000
+  options would be one name dozens of times.
 - An option's text: the names of the list's shown candidate, each on one line with single spaces and without a final
   full stop (numbered.one_line), joined by ", ".
 - ``check_options`` refuses what must never be written (a bug, not data): numbers that do not run 1, 2, ...; an empty
   text or name; white space at an end or doubled; a line break, a tab or any other control, format or separator
-  character; a candidate in two options or a kept candidate with names in none; two options with the same people or
-  showing the same text.
+  character; a name twice in one option; a candidate in two options or a kept candidate with names in none; two
+  options with the same people or showing the same text.
 - ``flags_of`` reports (results.FLAG_MEANING) what a name list rarely holds but a model may write, such as a digit, a
   symbol, a name of one word, the same name twice. A list with a flag the experiment file excludes is no option (the
   user, 2026-11-30: "带标记的先不进数据集"): it is written to flagged.jsonl with its flags, nothing is deleted, and the
@@ -72,7 +78,6 @@ def flags_of(names: list[str], removed: bool) -> list[str]:
         "initials_only_name": any(t and all(len(x) == 1 and x.isalpha() for x in t) for t in tokens),
         "no_letter_name": any(not any(ch.isalpha() for ch in n) for n in names),
         "comma_in_name": any("," in n for n in names),
-        "repeated_name": len(set(names)) < len(names),
         "and_word": any(n.lower() == "and" or n.lower().startswith("and ") for n in names),
         "digit": any(unicodedata.category(ch).startswith("N") for ch in text),      # Nd, and "Ⅲ" (Nl), "³" (No)
         "symbol": any(not (ch.isalnum() or ch == " " or ch in PLAIN_PUNCTUATION) for ch in text),
@@ -95,11 +100,17 @@ def paper_options(candidates: list[dict], labels: list[str], read_names: list, k
     places = [i for i, u in enumerate(used) if u is not None]
     grouped = group_answers([(used[i], candidates[i]["finish_reason"]) for i in places])
     option_of, flagged_members, options, flagged = {}, set(), [], []
+    same_people: dict[tuple, list[dict]] = {}                   # the lists by their people, each person once
     for lst in grouped["lists"]:
-        names = [one_line(n) for n in lst["shown_names"]]
-        shown = places[lst["shown"]]
-        row = {"text": NAME_JOIN.join(names), "names": names, "people": lst["people"],
-               "members": [places[m] for m in lst["members"]], "shown": shown, "flags": flags_of(names, removed[shown])}
+        same_people.setdefault(tuple(sorted(set(lst["people"]))), []).append(lst)
+    for people, lists in same_people.items():
+        written = [[one_line(n) for n in lst["shown_names"]] for lst in lists]
+        first = next((i for i, names in enumerate(written) if len(set(names)) == len(names)), 0)
+        names = list(dict.fromkeys(written[first]))             # each name once, at its first place
+        shown = places[lists[first]["shown"]]
+        row = {"text": NAME_JOIN.join(names), "names": names, "people": list(people),
+               "members": sorted(places[m] for lst in lists for m in lst["members"]), "shown": shown,
+               "repeats_removed": len(written[first]) - len(names), "flags": flags_of(names, removed[shown])}
         if set(row["flags"]) & set(exclude):
             flagged.append(row)
             flagged_members.update(row["members"])
@@ -151,6 +162,8 @@ def check_options(paper_id: str, rows: list[dict], options: list[dict], flagged:
             fail(f"{name}: its text is not its names joined by {NAME_JOIN!r}")
         if o["shown"] not in o["members"]:
             fail(f"{name}: its shown candidate {o['shown']} is not one of its members")
+        if len(set(o["names"])) != len(o["names"]):
+            fail(f"{name}: a name is written twice in {o['text']!r}")
         if ("option" in o) == bool(set(o["flags"]) & set(exclude)):
             fail(f"{name}: its flags {o['flags']} do not fit the excluded flags {sorted(exclude)}")
     people = [tuple(o["people"]) for o in [*options, *flagged]]

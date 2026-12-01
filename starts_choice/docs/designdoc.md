@@ -176,6 +176,17 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01: a name written more than once in an answer is kept once, and such lists are options again (the user,
+  after seeing that the greedy answer was out of the options for 1,263 papers, 1,091 of them for a repeated name: "这类
+  的其实可以加回去？", then "去重"). Lists that hold the same people once the repeats are gone are one option. Read on
+  the trial runs before deciding (evaluator side): lists with a repeated name name a true author as often as plain
+  lists (a name twice 6.7%, a loop 5.6%, plain 6.3%), and 243 papers have a true author (302 in all) only in such
+  lists; the papers with an option naming a true author go from 3,074 to 3,179. The flag repeated_name is gone; an
+  option says how many names were taken out (repeats_removed). Trial run with the rule (not a kept run): 280,896
+  options (31,552 with repeats removed), 5,851 flagged lists; 11 to 32 options a paper, mean 30.8, no paper under 8;
+  the greedy answer is in an option for 8,915 papers, in a flagged list for 126, not labelled names for 67. What it
+  changes for the scores: an option without its repeats holds fewer made-up names than the answer as written, so a
+  comparison of made-up names with the greedy answer takes the greedy answer's repeats out too, or reports both.
 - 2026-12-01: flagged lists stay out of the options (the user, after the flag counts: "带标记的先不进数据集"). The
   experiment file names the flags that keep a list out (`exclude_flags`: every flag); such a list is written to
   flagged.jsonl with its flags, nothing is deleted, and the options are numbered over the lists that remain. In the
