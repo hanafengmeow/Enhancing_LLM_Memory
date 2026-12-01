@@ -43,7 +43,8 @@ PAPER_COLUMNS = {
     "options_written": "the option the model chose in each order (the number it wrote), in the orders' order, separated by "
                        "spaces (-: the answer is no number of the question)",
     "options_probable": "the option behind the most probable number in each order",
-    "orders_with_true": "the orders whose chosen option (as written) names a true author",
+    "true_share": "the share of the paper's orders whose chosen answer (as written) names a true author: the chance that "
+                  "the method's answer names one when the question is asked once (a paper not asked: 1 or 0 by its one answer)",
     **{f"{a}_{x}": f"{ANSWERS[a]}: {METRIC_MEANING[x]}" for a in ANSWERS for x in METRICS},
     **{f"d_{x}": f"method minus greedy, {x}" for x in METRICS},
     **{f"d_once_{x}": f"method minus once, {x}" for x in METRICS},
@@ -59,7 +60,8 @@ _STATS = {
     "greedy_m_total": "true authors the greedy answers name, summed over the papers",
     "method_m_total": "the method's true authors named, summed over the papers (a mean over orders a paper)",
     "greedy_any": "papers whose greedy answer names a true author",
-    "method_any": "papers with an order whose chosen option names a true author",
+    "method_any": "the papers' true_share summed: the expected number of papers whose answer names a true author when each "
+                  "is asked once (a mean over the orders, as every method column; not a union over the orders)",
 }
 SUMMARY_COLUMNS = {**_STRATUM, "band": "the papers' citation band, or all", **_STATS}
 BIN_COLUMNS = {**_STRATUM, "citation_bin": "the papers' citation bin (one of the dataset's 13)", **_STATS}

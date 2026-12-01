@@ -12,9 +12,9 @@ from starts_choice.evaluate.tables import Bootstrap, bin_table, strata, summary_
 BOOT = Bootstrap(n=200, seed=3, level=0.95)
 
 
-def _row(pid, part, group, citation_bin, band, block, greedy_m, method_m, with_true=1):
+def _row(pid, part, group, citation_bin, band, block, greedy_m, method_m, true_share=1.0):
     r = {"paper_id": pid, "part": part, "group": group, "citation_bin": citation_bin, "band": band, "block_id": block,
-         "orders_with_true": with_true}
+         "true_share": true_share}
     for a in ANSWERS:
         for x in METRICS:
             r[f"{a}_{x}"] = 0.0
@@ -25,8 +25,8 @@ def _row(pid, part, group, citation_bin, band, block, greedy_m, method_m, with_t
     return r
 
 
-ROWS = [_row("a", "test", "known", "0-2", "<=32", 1, 0, 1.0), _row("b", "test", "known", "0-2", "<=32", 1, 1, 0.5),
-        _row("c", "test", "unknown", "33-64", "33-512", 2, 0, 0.0, with_true=0), _row("d", "tune", "known", "4097+", ">512", 3, 2, 2.5)]
+ROWS = [_row("a", "test", "known", "0-2", "<=32", 1, 0, 1.0), _row("b", "test", "known", "0-2", "<=32", 1, 1, 0.5, true_share=0.25),
+        _row("c", "test", "unknown", "33-64", "33-512", 2, 0, 0.0, true_share=0.0), _row("d", "tune", "known", "4097+", ">512", 3, 2, 2.5)]
 
 
 def test_strata_are_every_part_group_and_value_with_all():
@@ -39,13 +39,14 @@ def test_strata_are_every_part_group_and_value_with_all():
 
 def test_the_summary_by_hand():
     """All papers: greedy names 0, 1, 0, 2 true authors (mean 0.75), the method 1, 0.5, 0, 2.5 (mean 1.0); the paired
-    difference is +0.25 a paper; 2 papers have a greedy answer naming a true author, 3 an order naming one. The
-    interval resamples the author blocks: papers a and b are one block."""
+    difference is +0.25 a paper. 2 papers have a greedy answer naming a true author; the method's side is the mean over
+    the orders too (code review P2-2): the papers' shares of orders naming one, 1 + 0.25 + 0 + 1 = 2.25, not the 3
+    papers with some order naming one. The interval resamples the author blocks: papers a and b are one block."""
     table = summary_table(ROWS, BOOT)
     assert all(list(r) == list(SUMMARY_COLUMNS) for r in table)
     row = next(r for r in table if (r["part"], r["group"], r["band"]) == ("all", "all", "all"))
     assert (row["papers"], row["greedy_m"], row["method_m"], row["d_m"], row["d_once_m"]) == (4, 0.75, 1.0, 0.25, 0.25)
-    assert (row["greedy_m_total"], row["method_m_total"], row["greedy_any"], row["method_any"]) == (3, 4.0, 2, 3)
+    assert (row["greedy_m_total"], row["method_m_total"], row["greedy_any"], row["method_any"]) == (3, 4.0, 2, 2.25)
     low, high = bootstrap_ci(np.array([1.0, -0.5, 0.0, 0.5]), 200, 3, 0.95, [1, 1, 2, 3])
     assert (row["d_m_low"], row["d_m_high"]) == (low, high) and low <= 0.25 <= high
     test_known = next(r for r in table if (r["part"], r["group"], r["band"]) == ("test", "known", "<=32"))

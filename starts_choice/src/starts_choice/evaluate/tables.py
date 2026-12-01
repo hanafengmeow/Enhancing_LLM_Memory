@@ -55,7 +55,7 @@ def _stats(r: list[dict], boot: Bootstrap) -> dict:
             lo, hi = boot.interval([x[f"{col}_{m}"] for x in r], blocks)
             row.update({f"{col}_{m}": _mean(x[f"{col}_{m}"] for x in r), f"{col}_{m}_low": lo, f"{col}_{m}_high": hi})
     row.update({"greedy_m_total": sum(x["greedy_m"] for x in r), "method_m_total": sum(x["method_m"] for x in r),
-                "greedy_any": sum(x["greedy_m"] > 0 for x in r), "method_any": sum(x["orders_with_true"] > 0 for x in r)})
+                "greedy_any": sum(x["greedy_m"] > 0 for x in r), "method_any": sum(x["true_share"] for x in r)})
     return row
 
 

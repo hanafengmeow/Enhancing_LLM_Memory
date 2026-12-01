@@ -37,9 +37,10 @@ Writes: `data/runs/evaluate/<date>_<model>_<tag>/` (`papers.csv`, `summary.csv`,
 | `probable_*` | beside the method: the same mean by the number with the highest probability as a whole |
 
 Why `once`: an option shows each name once (lists step), and the stored greedy answer may hold a name several times
-(11.3% of the lists do). Its repeated made-up names lower its Recall, so the method's made-up names and Recall are
-compared fairly with the greedy answer taken the same way (`d_once_*`); `d_*` is against the greedy answer as written.
-The true authors named are the same in both, but where the true list itself holds one name twice.
+(1,085 of the 9,108 stored greedy answers, 11.9%: code review's count). Its repeated made-up names lower its Recall,
+so the method's made-up names and Recall are compared fairly with the greedy answer taken the same way (`d_once_*`);
+`d_*` is against the greedy answer as written. The true authors named are almost always the same in both; they differ
+where a repeat itself was matched to a true author (2 of the 9,108 greedy answers).
 
 ## Metrics
 
@@ -68,7 +69,7 @@ over the papers of its row; its interval is a percentile bootstrap that resample
 | `orders` | the orders its question was asked in (0: not asked) |
 | `options_written` | the option the model chose in each order (the number it wrote), in the orders' order, separated by spaces (-: the answer is no number of the question) |
 | `options_probable` | the option behind the most probable number in each order |
-| `orders_with_true` | the orders whose chosen option (as written) names a true author |
+| `true_share` | the share of the paper's orders whose chosen answer (as written) names a true author: the chance that the method's answer names one when the question is asked once (a paper not asked: 1 or 0 by its one answer) |
 | `greedy_m` | the stored greedy answer as written: true authors named (M: identities matched at levels L1-L4) |
 | `greedy_m_strict` | the stored greedy answer as written: true authors named at match levels L1-L3 (strict M: surname + first initial alone, L4, is not enough) |
 | `greedy_h` | the stored greedy answer as written: made-up names (H: names written that match no true author) |
@@ -177,7 +178,7 @@ over the papers of its row; its interval is a percentile bootstrap that resample
 | `greedy_m_total` | true authors the greedy answers name, summed over the papers |
 | `method_m_total` | the method's true authors named, summed over the papers (a mean over orders a paper) |
 | `greedy_any` | papers whose greedy answer names a true author |
-| `method_any` | papers with an order whose chosen option names a true author |
+| `method_any` | the papers' true_share summed: the expected number of papers whose answer names a true author when each is asked once (a mean over the orders, as every method column; not a union over the orders) |
 
 `bins.csv`, per part, group and citation bin (the dataset's 13, in order): the columns of `summary.csv` with
 `citation_bin` in the place of `band`.
@@ -190,5 +191,5 @@ over the papers of its row; its interval is a percentile bootstrap that resample
 
 An experiment file with a key missing or unknown or a value out of range; choose runs that do not fit (a shard
 missing, incomplete or twice; other papers than its share); no complete lists run of the tag, or two; choose runs that
-asked about another lists run; a question that shows another set of options than the paper's; a run folder holding
-other settings.
+of other input files (their sha256) or about another lists run; a question that shows another set of options than the
+paper's; a paper with two options or more and no question; a run folder holding other settings.

@@ -6,9 +6,9 @@ Writes data/runs/evaluate/<date>_<model>_<tag>/ through shared_core.common.runs;
 does nothing.
 
 Refused: an experiment file with a key missing or unknown or a value out of range; choose runs that do not fit
-(choose.results.load_shards); no complete lists run of the tag, or two; choose runs that asked about another lists run
-than the one read here; a question that shows another set of options than the paper's; a run folder holding other
-settings.
+(choose.results.load_shards); no complete lists run of the tag, or two; choose runs of other input files (sha256) or
+about another lists run than the ones read here; a question that shows another set of options than the paper's; a
+paper with two options or more and no question; a run folder holding other settings.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 from shared_core.common.config import ConfigError, check_keys, model_spec, path
-from shared_core.common.files import write_text_atomic
+from shared_core.common.files import sha256_file, write_text_atomic
 from shared_core.common.runs import (COMPLETE, STARTED, UpstreamError, check_settings, experiment_entry, file_entry,
                                      finished_with_settings, new_run_dir, run_ref, write_run_card)
 
@@ -69,9 +69,14 @@ def load_experiment(name: str | Path) -> dict:
     return {**exp, "file": file}
 
 
-def check_questions(lists_ref: str, choose: dict, options: dict[str, list[dict]]) -> None:
-    """Refuse (UpstreamError) choose runs that are not about the lists run read here: another lists run in their
-    settings, or a question that does not show exactly the paper's options."""
+def check_questions(lists_ref: str, choose: dict, options: dict[str, list[dict]], papers_sha256: list[str]) -> None:
+    """Refuse (UpstreamError) choose runs that are not about the input files and the lists run read here: other input
+    files (data.md: the same sha256 or refuse), another lists run in their settings, or a question that does not show
+    exactly the paper's options."""
+    if choose["settings"].get("papers_sha256") != papers_sha256:
+        theirs = choose["settings"].get("papers_sha256") or []
+        raise UpstreamError(f"the choose runs read input files with the sha256 {[s[:8] for s in theirs]}, the input files read "
+                            f"here have {[s[:8] for s in papers_sha256]}")
     if choose["settings"].get("lists_run") != lists_ref:
         raise UpstreamError(f"the choose runs asked about {choose['settings'].get('lists_run')}, the lists run read here is {lists_ref}")
     for pid, rows in choose["questions"].items():
@@ -96,7 +101,7 @@ def run_evaluate(exp_name: str | Path, tag: str | None = None) -> Path:
     lists_dir = run_of_tag(exp["lists_tag"], exp["model"])
     options = load_options(lists_dir)["options"]
     choose = load_shards(exp["choose_tag"], exp["shards"], exp["model"], ids)
-    check_questions(run_ref(lists_dir), choose, options)
+    check_questions(run_ref(lists_dir), choose, options, [sha256_file(f) for f in papers_files])
     boot = Bootstrap(exp["bootstrap_n"], exp["bootstrap_seed"], exp["bootstrap_level"])
     settings = {"model": exp["model"], "choose_tag": exp["choose_tag"], "shards": exp["shards"], "choose_runs": choose["runs"],
                 "lists_run": run_ref(lists_dir), "n_papers": len(papers),

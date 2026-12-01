@@ -100,6 +100,19 @@ def test_choose_runs_about_another_lists_run_are_refused(chosen, evaluate_exp, c
         run_evaluate(evaluate_exp(shards=3))
 
 
+def test_choose_runs_of_other_input_files_are_refused(chosen, evaluate_exp, copy_root):
+    """Code review P2-1 (data.md: the same input sha256 or refuse): the papers file is changed after the choose runs
+    read it (one greedy answer edited). Without the check the run finished, scoring against other rows."""
+    chosen()
+    f = copy_root / "data" / "inputs" / "papers_tune.jsonl"
+    rows = [json.loads(line) for line in f.read_text().splitlines()]
+    rows[0]["greedy_text"] = "Ann Lee; Bo Park; Cy Diaz; Di Evans"
+    f.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(UpstreamError, match="the choose runs read input files with the sha256 .* the input files read here have"):
+        run_evaluate(evaluate_exp())
+    assert not list((copy_root / "data" / "runs").glob("evaluate/*"))
+
+
 @pytest.mark.parametrize("change, message", [
     ({"selector": "vote"}, "unknown keys"), ({"step": "choose"}, "step"), ({"shards": 0}, "shards"), ({"bootstrap_n": 0}, "bootstrap_n"),
     ({"bootstrap_seed": 1.5}, "bootstrap_seed"), ({"bootstrap_level": 1}, "bootstrap_level"), ({"bootstrap_level": "x"}, "bootstrap_level"),

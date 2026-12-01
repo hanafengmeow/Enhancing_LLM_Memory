@@ -7,14 +7,17 @@ what the method returns against the paper's stored greedy answer.
     greedy     the stored greedy answer as written (Step 1's): ``greedy_*``, the zero of ``d_*``
     once       the same answer with each name once (``once_*``, the zero of ``d_once_*``). An option shows each name
                once (lists step), so the method's made-up names, and with them its recall, are compared fairly with
-               this one; the true authors named are the same in both but where the true list itself holds a name twice
+               this one. The true authors named are almost always the same in both; they differ where a repeat itself
+               was matched to a true author (the true list holds one name twice, or the matcher pairs the repeat with
+               another true author: 2 of the 9,108 stored greedy answers, code review)
     method     the mean, over the paper's orders, of the panel of the answer the model chose in each order, the option
                behind the number it wrote (the user, 2026-12-01: "不同顺序的 recall 求平均", "模型选出来的答案的
                recall h"); an order whose answer is no number of the question counts as the empty answer (no name,
                M 0): ``method_*``
     probable   the same mean by the number with the highest probability as a whole, kept beside it: ``probable_*``
 
-A paper that was not asked (fewer than two options) returns its one option, or the empty answer when it has none.
+A paper that was not asked (fewer than two options) returns its one option, or the empty answer when it has none; a
+paper with two options or more and no question is refused.
 """
 
 from __future__ import annotations
@@ -73,17 +76,19 @@ def paper_row(paper: dict, options: list[dict], questions: list[dict]) -> dict:
     cache: dict = {}
 
     def panel(option) -> dict:
-        """The panel of an option of the paper (None: the empty answer), each scored once."""
+        """The panel of an option of the paper (None: the empty answer), each scored once. The questions show the
+        paper's options and no other (pipeline.check_questions)."""
         if option not in cache:
-            if option is not None and option not in by_number:
-                raise ValueError(f"paper {paper['paper_id']}: its questions name the option {option}, which the lists run does not hold")
             cache[option] = panel_of(matched(gold, SHOWN_JOIN.join(by_number[option]["names"]) if option is not None else "", "stop"))
         return cache[option]
 
     if questions:
         chosen = {reading: [order_choice(q, reading) for q in questions] for reading in READINGS}
-    else:                                  # not asked: one option is the answer; none is the empty answer
-        chosen = {reading: [options[0]["option"] if len(options) == 1 else None] for reading in READINGS}
+    elif len(options) < 2:                 # not asked: one option is the answer; none is the empty answer
+        chosen = {reading: [options[0]["option"] if options else None] for reading in READINGS}
+    else:
+        raise ValueError(f"paper {paper['paper_id']} has {len(options)} options and no question: the choose runs asked every "
+                         "paper with two options or more")
     mean = {reading: {x: sum(panel(o)[x] for o in picks) / len(picks) for x in METRICS} for reading, picks in chosen.items()}
     greedy = panel_of(matched(gold, paper["greedy_text"], paper["greedy_finish"]))
     once_ = panel_of(matched(gold, once(paper["greedy_text"], paper["greedy_finish"]), "stop"))
@@ -93,7 +98,7 @@ def paper_row(paper: dict, options: list[dict], questions: list[dict]) -> dict:
             "orders": len(questions),
             "options_written": " ".join("-" if o is None else str(o) for o in chosen["written"]),
             "options_probable": " ".join("-" if o is None else str(o) for o in chosen["probable"]),
-            "orders_with_true": sum(panel(o)["m"] > 0 for o in chosen["written"]),
+            "true_share": sum(panel(o)["m"] > 0 for o in chosen["written"]) / len(chosen["written"]),
             **{f"greedy_{x}": greedy[x] for x in METRICS}, **{f"once_{x}": once_[x] for x in METRICS},
             **{f"method_{x}": method[x] for x in METRICS}, **{f"probable_{x}": mean["probable"][x] for x in METRICS},
             **{f"d_{x}": method[x] - greedy[x] for x in METRICS}, **{f"d_once_{x}": method[x] - once_[x] for x in METRICS}}

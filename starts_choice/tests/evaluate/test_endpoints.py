@@ -111,7 +111,7 @@ def test_a_paper_s_score_is_the_mean_over_its_orders_of_the_answer_the_model_cho
     assert (r["greedy_m"], r["greedy_h"], r["greedy_recall"]) == (1, 2, pytest.approx(1 / 6))
     assert (r["once_m"], r["once_h"], r["once_recall"]) == (1, 1, pytest.approx(1 / 5))
     assert (r["method_m"], r["method_h"], r["method_recall"], r["method_coverage"]) == (1.0, 0.75, pytest.approx(0.2), 0.25)
-    assert r["orders_with_true"] == 2
+    assert r["true_share"] == 0.5                                      # 2 of the 4 orders chose an answer naming a true author
     assert r["d_m"] == 0.0 and r["d_recall"] == pytest.approx(0.2 - 1 / 6) and r["d_once_recall"] == pytest.approx(0.0)
     assert r["d_h"] == -1.25 and r["d_once_h"] == -0.25
     # beside it, by the most probable number: options 1, 3, 2, 1 -> M (1 + 0 + 2 + 1) / 4
@@ -122,11 +122,8 @@ def test_a_paper_s_score_is_the_mean_over_its_orders_of_the_answer_the_model_cho
 
 def test_a_paper_that_was_not_asked_returns_its_one_option_or_nothing():
     one = paper_row(_paper(), OPTIONS[1:2], [])
-    assert (one["orders"], one["options_written"], one["method_m"], one["method_h"]) == (0, "2", 2.0, 1.0)
+    assert (one["orders"], one["options_written"], one["method_m"], one["method_h"], one["true_share"]) == (0, "2", 2.0, 1.0, 1.0)
     none = paper_row(_paper(), [], [])
-    assert (none["options_written"], none["method_m"], none["method_names"], none["n_options"]) == ("-", 0.0, 0.0, 0)
-
-
-def test_a_question_about_an_option_the_lists_run_does_not_hold_is_refused():
-    with pytest.raises(ValueError, match="paper p1: its questions name the option 9"):
-        paper_row(_paper(), OPTIONS, [_question(0, [1, 2, 9], "3", {1: 0.9})])
+    assert (none["options_written"], none["method_m"], none["method_names"], none["n_options"], none["true_share"]) == ("-", 0.0, 0.0, 0, 0.0)
+    with pytest.raises(ValueError, match="paper p1 has 3 options and no question"):          # never scored silently as empty
+        paper_row(_paper(), OPTIONS, [])
