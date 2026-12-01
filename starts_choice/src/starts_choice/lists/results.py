@@ -1,0 +1,114 @@
+"""What a lists run writes and how it is read back: the names, the two files, every column with its meaning, the
+format flags, the loader, and the run's README.
+
+    data/runs/lists/<date>_<model>_<tag>/candidates.jsonl.gz   one row per paper and candidate: kept or not, and its option
+    data/runs/lists/<date>_<model>_<tag>/options.jsonl.gz      one row per paper and option (a distinct author list)
+
+An option is what the choice question shows for one distinct author list. Its number counts from 1 within its paper,
+in the order the lists were first written (the order of the candidates, so option 1 holds the greedy answer when that
+answer is kept); a question numbers the options again in the order it shows them.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from shared_core.common.files import iter_jsonl_resume
+from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
+
+STEP = "lists"
+CANDIDATES_FILE, OPTIONS_FILE = "candidates.jsonl", "options.jsonl"
+FLAG_MEANING = {
+    "one_token_name": "a name of one word (a surname or a first name alone)",
+    "initials_only_name": "a name made of single letters only (\"M. T.\")",
+    "no_letter_name": "a name without any letter",
+    "comma_in_name": "a name that holds a comma (in an option the names are joined by a comma)",
+    "repeated_name": "the same name written more than once in the option",
+    "and_word": "a name that is the word \"and\" or starts with it",
+    "digit": "a digit",
+    "symbol": "a character that is no letter, digit or space and none of . - ' ’ ,",
+    "non_latin": "a letter of another script than Latin",
+    "invisible_removed": "the shown candidate's text held an invisible character (Unicode category Cc or Cf), taken out",
+}
+CANDIDATE_COLUMNS = {
+    "paper_id": "the paper",
+    "candidate": "the candidate's place in its pool, from 0 (the answer run's)",
+    "label": "the judge's label of the candidate (judge.results.LABELS)",
+    "kept": "true when the label is one of the run's kept labels (settings.keep)",
+    "used_text": "what the candidate enters with: its text as written (label names), or the names the judge read out of "
+                 "it joined by '; ' (label names_plus_text), with every invisible character and the word 'and' at the "
+                 "start of an item after a semicolon taken out; null when not kept",
+    "finish_reason": "the candidate's finish reason in the answer run (length: the splitter drops its last name)",
+    "names": "the names the scores' splitter reads from used_text, in the order written; [] when not kept or none",
+    "option": "the number of the option (options.jsonl) the candidate belongs to; null when not kept or without a name",
+}
+OPTION_COLUMNS = {
+    "paper_id": "the paper",
+    "option": "the option's number within its paper, from 1, in the order the lists were first written",
+    "text": "the option as a question shows it: the names of its shown candidate, each on one line with single spaces "
+            "and without a final full stop, joined by ', '",
+    "names": "the names of text, in the order written",
+    "people": "the list's people (numbers within the paper, shared_core.authorship.people): two options of a paper never "
+              "hold the same people",
+    "members": "the candidates that wrote this list (the same people, name order and spelling ignored)",
+    "shown": "the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE)",
+    "flags": "format flags of the option's text (results.FLAG_MEANING); [] for a plain list of names",
+}
+
+
+def complete_run_dir(ref: str | Path) -> Path:
+    """The folder of a complete lists run; UpstreamError for a run of another step, a missing or incomplete run."""
+    d = resolve_run(ref)
+    if not run_ref(d).startswith(f"{STEP}/"):
+        raise UpstreamError(f"{ref}: not a run of the {STEP} step (its runs are {STEP}/<run id>)")
+    card = read_run_card(d)
+    if not card or card.get("status") != COMPLETE:
+        raise UpstreamError(f"{ref}: no complete {STEP} run there (run.json status {card.get('status') if card else None!r})")
+    return d
+
+
+def load_options(ref: str | Path) -> dict:
+    """A complete run's options by paper: ``{"card", "options": {paper: [rows in the order of their numbers]}}``.
+    Refused (UpstreamError): a missing file; a paper whose options are not numbered 1, 2, ... in the file's order;
+    another number of rows or of papers than run.json recorded."""
+    d = complete_run_dir(ref)
+    card = read_run_card(d)
+    if not (d / OPTIONS_FILE).exists() and not (d / (OPTIONS_FILE + ".gz")).exists():
+        raise UpstreamError(f"{run_ref(d)}: the complete run has no {OPTIONS_FILE}.gz here; fetch it: "
+                            f"python core/scripts/fetch.py --experiment starts_choice --runs {run_ref(d)}")
+    out: dict[str, list[dict]] = {}
+    for r in iter_jsonl_resume(d / OPTIONS_FILE):
+        rows = out.setdefault(r["paper_id"], [])
+        if r["option"] != len(rows) + 1:
+            raise UpstreamError(f"{run_ref(d)}: option {r['option']} of paper {r['paper_id']} is out of order in {OPTIONS_FILE}")
+        rows.append(r)
+    written = card.get("written") or {}
+    n = sum(len(v) for v in out.values())
+    if n != written.get("options") or len(out) != written.get("papers_with_options"):
+        raise UpstreamError(f"{run_ref(d)}: {n} options of {len(out)} papers, run.json recorded {written.get('options')} of "
+                            f"{written.get('papers_with_options')}")
+    return {"card": card, "options": out}
+
+
+def run_readme(card: dict) -> str:
+    """A run's README.md: what it is, its settings and upstream runs, what it wrote, the files with every column."""
+    s, w = card.get("settings") or {}, card.get("written") or {}
+
+    def table(columns: dict) -> list[str]:
+        return ["| Column | Meaning |", "|---|---|", *(f"| `{k}` | {v} |" for k, v in columns.items()), ""]
+    return "\n".join([
+        f"# {card.get('run_id')}", "",
+        "starts_choice, the lists step (starts_choice/docs/designdoc.md): per paper the candidates of the answer runs "
+        "that the judge read as author names, grouped into distinct author lists, the options of the choice question. "
+        "Nothing is scored against the true authors and nothing is chosen here.", "",
+        f"- status: {card.get('status')}; papers: {s.get('n_papers')}; answer runs: {s.get('answer_tag')} "
+        f"({s.get('shards')} shards); judge run: {s.get('judge_run')}",
+        f"- kept labels: {s.get('keep')}; the list rule: {s.get('list_rule')}",
+        f"- written: {w}",
+        f"- candidates by label: {card.get('label_counts')}; options a paper: {card.get('options_per_paper')}",
+        f"- format flags (options that carry the flag): {card.get('flag_counts')}",
+        f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
+        "## Files", "", f"`{CANDIDATES_FILE}.gz`, one row per paper and candidate:", "", *table(CANDIDATE_COLUMNS),
+        f"`{OPTIONS_FILE}.gz`, one row per paper and option:", "", *table(OPTION_COLUMNS),
+        "Format flags:", "", "| Flag | Meaning |", "|---|---|", *(f"| `{k}` | {v} |" for k, v in FLAG_MEANING.items()), "",
+    ])

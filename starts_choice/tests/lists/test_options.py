@@ -1,0 +1,150 @@
+"""One paper's options: what enters, how the lists are numbered and shown, the format flags, and the checks that
+refuse an option that must never reach a question (a wrong number, a stray space or character)."""
+
+import copy
+
+import pytest
+
+from starts_choice.lists.options import check_options, flags_of, has_invisible, paper_options, text_problem, used_text, visible
+
+KEEP = ("names", "names_plus_text")
+
+
+def cands(*texts, finish="stop"):
+    return [{"text": t, "finish_reason": finish} for t in texts]
+
+
+def test_a_candidate_enters_with_its_text_or_with_the_names_the_judge_read():
+    assert used_text("names", "Ann Lee; Bo Park", None, KEEP) == "Ann Lee; Bo Park"
+    assert used_text("names_plus_text", "The authors are: Ann Lee; Bo Park.", ["Ann Lee", "Bo Park"], KEEP) == "Ann Lee; Bo Park"
+    assert used_text("no_names", "No authors found.", None, KEEP) is None and used_text("broken", "S. S. S.", None, KEEP) is None
+    assert used_text("names_plus_text", "x", ["Ann Lee"], ("names",)) is None            # a label that is not kept
+    with pytest.raises(ValueError, match="no rule"):
+        used_text("broken", "S. S.", None, ("broken",))
+
+
+def test_the_list_word_and_after_a_semicolon_is_no_part_of_a_name():
+    """Found in the first trial run on all papers: "A; B; and C" gave the name "and C", a person of its own, so the
+    list was another option than "A; B; C" (394 options). The word is taken out before the names are read; a first
+    name that starts with those letters stays."""
+    assert used_text("names", "Ann Lee; Bo Park; and Cy Diaz", None, KEEP) == "Ann Lee; Bo Park; Cy Diaz"
+    assert used_text("names", "Ann Lee;AND  Cy Diaz", None, KEEP) == "Ann Lee; Cy Diaz"
+    assert used_text("names", "Ann Lee *;* Bo Park *;* and Cy Diaz.", None, KEEP) == "Ann Lee *;* Bo Park *; Cy Diaz."    # a real answer
+    assert used_text("names", "Andy Lee; Andrea Park; Anders And", None, KEEP) == "Andy Lee; Andrea Park; Anders And"
+    assert used_text("names_plus_text", "x", ["Ann Lee", "and Cy Diaz"], KEEP) == "Ann Lee; Cy Diaz"
+    rows, options = paper_options(cands("Ann Lee; Bo Park; and Cy Diaz", "Ann Lee; Bo Park; Cy Diaz"), ["names"] * 2, [None] * 2, KEEP)
+    assert [(o["text"], o["members"], o["flags"]) for o in options] == [("Ann Lee, Bo Park, Cy Diaz", [0, 1], [])]
+    check_options("p", rows, options)
+
+
+def test_the_same_people_are_one_option_numbered_in_the_order_first_written():
+    """The design's worked example: three ways of writing the same three people are one option, shown as the answer
+    written most often; a list with one more person is another option. Numbers run from 1 in the order first written."""
+    rows, options = paper_options(
+        cands("Len Bass; Paul Clements; Rick Kazman", "Leonard Bass; Paul C. Clements; Rick Kazman",
+              "Peter E. Seacord; Len Bass; Paul Clements; Rick Kazman", "Paul Clements; Len Bass; Rick Kazman",
+              "Len Bass; Paul Clements; Rick Kazman"),
+        ["names"] * 5, [None] * 5, KEEP)
+    assert [(o["option"], o["text"], o["members"], o["shown"]) for o in options] == [
+        (1, "Len Bass, Paul Clements, Rick Kazman", [0, 1, 3, 4], 0),
+        (2, "Peter E. Seacord, Len Bass, Paul Clements, Rick Kazman", [2], 2)]
+    assert [r["option"] for r in rows] == [1, 1, 2, 1, 1] and all(r["kept"] for r in rows)
+    assert options[0]["names"] == ["Len Bass", "Paul Clements", "Rick Kazman"] and options[0]["flags"] == []
+    check_options("p", rows, options)
+
+
+def test_what_the_judge_did_not_read_as_names_is_in_no_option():
+    rows, options = paper_options(
+        cands("Ann Lee; Bo Park", "No authors found.", "The authors of the paper are: Ann Lee; Bo Park.", "S. S. S. S.", "Cy Diaz"),
+        ["names", "no_names", "names_plus_text", "broken", "names"], [None, None, ["Ann Lee", "Bo Park"], None, None], KEEP)
+    assert [(r["kept"], r["used_text"], r["option"]) for r in rows] == [
+        (True, "Ann Lee; Bo Park", 1), (False, None, None), (True, "Ann Lee; Bo Park", 1), (False, None, None), (True, "Cy Diaz", 2)]
+    assert [(o["option"], o["text"], o["members"]) for o in options] == [(1, "Ann Lee, Bo Park", [0, 2]), (2, "Cy Diaz", [4])]
+    assert rows[1]["names"] == [] and rows[2]["names"] == ["Ann Lee", "Bo Park"]
+    check_options("p", rows, options)
+    rows, options = paper_options(cands("Ann Lee", "x: Bo Park"), ["names", "names_plus_text"], [None, ["Bo Park"]], ("names",))
+    assert [r["option"] for r in rows] == [1, None] and len(options) == 1                 # only names kept
+
+
+def test_a_paper_without_a_kept_candidate_has_no_option():
+    rows, options = paper_options(cands("None", ";"), ["no_names", "broken"], [None, None], KEEP)
+    assert options == [] and [r["option"] for r in rows] == [None, None]
+    check_options("p", rows, options)
+
+
+def test_a_cut_answer_loses_its_last_name_and_is_shown_by_its_names():
+    """The scores' rule: the last name of an answer cut at the token limit is dropped; the option shows the rest."""
+    rows, options = paper_options(cands("Ann Lee; Bo Park; Cy Di", finish="length"), ["names"], [None], KEEP)
+    assert options[0]["text"] == "Ann Lee, Bo Park" and rows[0]["names"] == ["Ann Lee", "Bo Park"]
+
+
+@pytest.mark.parametrize("written, shown", [
+    ("Ann  Lee;Bo Park", "Ann Lee, Bo Park"),                       # two spaces, no space after the separator
+    (" Ann Lee ; Bo Park. ", "Ann Lee, Bo Park"),                   # spaces at the ends, a final full stop
+    ("Ann\nLee; Bo\tPark", "Ann Lee, Bo Park"),                     # a line break and a tab inside names
+    ("Ann\u2028Lee; Bo\u00a0Park", "Ann Lee, Bo Park"),             # a line separator, a no-break space
+    ("Ann\u200b Lee; \ufeffBo Park", "Ann Lee, Bo Park"),           # a zero-width space, a byte order mark
+    ("Ann Lee;; Bo Park;", "Ann Lee, Bo Park"),                     # empty items
+    ("Ann \x08; Lee \x08; and \x08; Bo Park", "Ann, Lee, Bo Park")])   # a backspace after every item (a real answer of the run)
+def test_no_stray_space_or_invisible_character_reaches_an_option(written, shown):
+    """The user, 2026-11-30: no extra symbol or space in an option. However a list was written, the option holds the
+    names with single spaces, joined by ', ', and passes the checks."""
+    rows, options = paper_options(cands(written), ["names"], [None], KEEP)
+    assert [o["text"] for o in options] == [shown] and options[0]["names"] == shown.split(", ")
+    check_options("p", rows, options)
+    assert ("invisible_removed" in options[0]["flags"]) == any(ch in written for ch in "\u200b\ufeff\x08")
+
+
+def test_invisible_characters_are_taken_out_before_the_names_are_read_and_the_text_check():
+    assert visible("Ann\u200b Lee \x08; Bo\nPark\t;\ufeffCy") == "Ann Lee ; Bo Park ;Cy"
+    assert visible("Jean-Pierre O'Neil; 李明") == "Jean-Pierre O'Neil; 李明"
+    assert has_invisible("Ann\u200b Lee") and has_invisible("Ann \x08") and not has_invisible("Ann\nLee\t; Bo\u00a0Park")
+    assert text_problem("Ann Lee, Bo Park") is None and text_problem("Søren Ørsted, José Núñez, 李明") is None
+    for bad, why in [("", "empty"), (" Ann Lee", "at an end"), ("Ann Lee ", "at an end"), ("Ann  Lee", "two spaces"),
+                     ("Ann\nLee", "U\\+000A"), ("Ann\tLee", "U\\+0009"), ("Ann\u00a0Lee", "U\\+00A0"), ("Ann\u200bLee", "U\\+200B"),
+                     ("Ann\u2028Lee", "U\\+2028")]:
+        import re
+        assert re.search(why, text_problem(bad)), bad
+
+
+@pytest.mark.parametrize("names, flags", [
+    (["Ann Lee", "Bo Park"], []), (["M. A. K. L. D. Perera", "Jean-Pierre O'Neil", "Søren Ørsted"], []),
+    (["Zhang", "Wang"], ["one_token_name"]), (["Ferraresi", "M. T."], ["one_token_name", "initials_only_name"]),
+    (["Ann Lee", "..."], ["one_token_name", "no_letter_name"]), (["Li, B"], ["comma_in_name"]),
+    (["Ann Lee", "Ann Lee"], ["repeated_name"]), (["Ann Lee", "Nucleic Acids Research 2018"], ["digit"]),
+    (["Reza Khani", "and"], ["one_token_name", "and_word"]), (["Ann Lee", "and 107 others"], ["and_word", "digit"]),
+    (["M.ª Teresa Sánchez", "José M.º Ruiz"], []),
+    (["Ann Lee (editor)", "**Bo Park**"], ["symbol"]), (["Ann Lee", "李明"], ["one_token_name", "non_latin"]),
+    (["<NAME>"], ["one_token_name", "symbol"])])
+def test_the_format_flags_report_what_a_plain_name_list_does_not_hold(names, flags):
+    assert flags_of(names, False) == flags
+    assert flags_of(names, True) == [*flags, "invisible_removed"]
+
+
+def _good():
+    return paper_options(cands("Ann Lee; Bo Park", "Cy Diaz", "None"), ["names", "names", "no_names"], [None] * 3, KEEP)
+
+
+@pytest.mark.parametrize("change, why", [
+    (lambda r, o: o[1].update(option=3), "numbered \\[1, 3\\], not 1 to 2"),
+    (lambda r, o: o[0].update(option=0), "numbered \\[0, 2\\]"),
+    (lambda r, o: o[0].update(text=" Ann Lee, Bo Park"), "white space at an end"),
+    (lambda r, o: o[0].update(text="Ann Lee,  Bo Park"), "two spaces in a row"),
+    (lambda r, o: o[0].update(text="Ann Lee,\nBo Park"), "U\\+000A"),
+    (lambda r, o: o[0].update(text=""), "empty"),
+    (lambda r, o: o[0].update(names=["Ann Lee", ""]), "its name '': empty"),
+    (lambda r, o: o[0].update(names=["Ann Lee", "Bo Park "]), "its name 'Bo Park ': white space at an end"),
+    (lambda r, o: o[0].update(text="Ann Lee; Bo Park"), "not its names joined by ', '"),
+    (lambda r, o: o[0].update(shown=1), "shown candidate 1 is not one of its members"),
+    (lambda r, o: o[1].update(people=o[0]["people"]), "two options hold the same people"),
+    (lambda r, o: o[1].update(text=o[0]["text"], names=o[0]["names"]), "two options show the same text 'Ann Lee, Bo Park'"),
+    (lambda r, o: o[1].update(members=[0], shown=0), "a candidate is in two options"),
+    (lambda r, o: r[1].update(option=1), "candidate 1 says option 1, the options say 2"),
+    (lambda r, o: (r[2].update(option=2), o[1].update(members=[1, 2])), "candidate 2: kept False")])
+def test_an_option_that_must_not_be_written_is_refused(change, why):
+    rows, options = _good()
+    check_options("p", rows, options)
+    rows, options = copy.deepcopy(rows), copy.deepcopy(options)
+    change(rows, options)
+    with pytest.raises(ValueError, match=f"paper p: .*{why}"):
+        check_options("p", rows, options)

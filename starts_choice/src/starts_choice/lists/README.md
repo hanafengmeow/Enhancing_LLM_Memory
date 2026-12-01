@@ -1,0 +1,106 @@
+# lists: step 3 of starts_choice (CPU, no model)
+
+Per paper, the candidates of the answer runs that the judge read as author names are grouped into the paper's distinct
+author lists. **A list is one option of the choice question** (the user, 2026-11-30): the step writes, for every
+paper, the table of options the model will choose among. It reads no true author, scores nothing and chooses nothing.
+
+Worked example (a real paper of the run, "Software Architecture in Practice"): its 32 candidates are all labelled
+names. 17 of them write the same three people in different ways ("Len Bass; Paul Clements; Rick Kazman", "Leonard
+Bass; Paul C. Clements; Rick Kazman", "Paul Clements; Len Bass; Rick Kazman", ...): they are option 1, shown as the
+way written most often, "Len Bass, Paul Clements, Rick Kazman". "Peter E. Seacord; Len Bass; Paul Clements; Rick
+Kazman" holds one more person: option 2. The paper has 16 options.
+
+| File | What |
+|---|---|
+| `pipeline.py` | `run_lists`: the experiment file, the answer runs and the judge run it reads, the check that they fit, the run record |
+| `options.py` | one paper's candidates turned into its options: what enters, the grouping, the option's text, the format flags, the checks before anything is written |
+| `results.py` | the files, every column, the format flags, the loader, the run's README |
+
+Reads: the complete answer runs `<answer_tag>-s<i>of<shards>` (`answer.results.load_shards`), the one complete judge
+run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the ids of the input papers. Writes:
+`data/runs/lists/<date>_<model>_<tag>/` (`candidates.jsonl.gz`, `options.jsonl.gz`, `run.json`, `README.md`).
+
+    python starts_choice/scripts/lists/run.py --exp lists_starts_all_v3.yaml
+
+## The rules
+
+- What enters (`keep` in the experiment file): a candidate labelled `names` enters with its text as written; one
+  labelled `names_plus_text` with the names the judge read out of it, joined by "; ". Candidates labelled `no_names`
+  or `broken` stay out. Why not corrected by hand: all 1,209 of them were read on 2026-11-30 (174 by the session, 1,035
+  by four reading agents whose 95 flagged ones the session read again): 43 hold a full name, almost none a complete,
+  normal list; 8 of the 43 name a true author, each one also named by a kept candidate of its paper (the user: they
+  stay out).
+- The lists: `shared_core.authorship.lists.group_answers`, the rule gen-select uses: candidates that name the same
+  people are one list, the order of the names and their spelling ignored (the prior work's matcher decides who is the
+  same person). The last name of an answer cut at the token limit is dropped, as the scores drop it; a kept candidate
+  from which no name is read is in no option. Before the names are read, two things are taken out of a kept text:
+  every invisible character (Unicode categories Cc and Cf; a line break or a tab becomes a space; one answer of the
+  run holds a backspace after every name), and the word "and" at the start of an item after a semicolon ("A; B; and
+  C"): the scores' splitter drops it after a comma, not after a semicolon, so "and C" was a name and a person of its
+  own, and the list another option than "A; B; C" (394 options of the first trial run on all papers).
+- The option's number: from 1 within the paper, in the order the lists were first written (the candidates' order).
+  A question numbers the options again in the order it shows them; this number is the option's identity.
+- The option's text: the names of the list's shown candidate (its answer that stopped by itself and was written most
+  often; else its earliest answer's names), each on one line with single spaces and without a final full stop, joined
+  by ", ".
+
+## The checks (the user, 2026-11-30: "校验一下 编号 还有格式 不要有多余符号 空格")
+
+Refused before anything is written (`options.check_options`; the run stops, it is a bug and not data): options not
+numbered 1, 2, ...; an empty text or name; white space at an end or doubled; a line break, a tab, a no-break space or
+any other control, format or separator character; a text that is not its names joined by ", "; a candidate in two
+options or a kept candidate with names in none; two options of a paper with the same people or showing the same text.
+
+Reported, not removed (`flags`, counted in `run.json`): what a plain list of names does not hold but a model may
+write. A later step decides with them; nothing is deleted for a flag.
+
+| Flag | Meaning |
+|---|---|
+| `one_token_name` | a name of one word (a surname or a first name alone) |
+| `initials_only_name` | a name made of single letters only ("M. T.") |
+| `no_letter_name` | a name without any letter |
+| `comma_in_name` | a name that holds a comma (in an option the names are joined by a comma) |
+| `repeated_name` | the same name written more than once in the option |
+| `and_word` | a name that is the word "and" or starts with it |
+| `digit` | a digit |
+| `symbol` | a character that is no letter, digit or space and none of . - ' ’ , |
+| `non_latin` | a letter of another script than Latin |
+| `invisible_removed` | the shown candidate's text held an invisible character (Unicode category Cc or Cf), taken out |
+
+## Metrics
+
+Nothing is measured against the true authors here. What `run.json` counts: the candidates by label, the kept ones,
+those in an option, the options, the options a paper (min, max, mean, the papers by number), the options by flag.
+
+`candidates.jsonl.gz`, one row per paper and candidate:
+
+| Column | Meaning |
+|---|---|
+| `paper_id` | the paper |
+| `candidate` | the candidate's place in its pool, from 0 (the answer run's) |
+| `label` | the judge's label of the candidate (judge.results.LABELS) |
+| `kept` | true when the label is one of the run's kept labels (settings.keep) |
+| `used_text` | what the candidate enters with: its text as written (label names), or the names the judge read out of it joined by '; ' (label names_plus_text), with every invisible character and the word 'and' at the start of an item after a semicolon taken out; null when not kept |
+| `finish_reason` | the candidate's finish reason in the answer run (length: the splitter drops its last name) |
+| `names` | the names the scores' splitter reads from used_text, in the order written; [] when not kept or none |
+| `option` | the number of the option (options.jsonl) the candidate belongs to; null when not kept or without a name |
+
+`options.jsonl.gz`, one row per paper and option:
+
+| Column | Meaning |
+|---|---|
+| `paper_id` | the paper |
+| `option` | the option's number within its paper, from 1, in the order the lists were first written |
+| `text` | the option as a question shows it: the names of its shown candidate, each on one line with single spaces and without a final full stop, joined by ', ' |
+| `names` | the names of text, in the order written |
+| `people` | the list's people (numbers within the paper, shared_core.authorship.people): two options of a paper never hold the same people |
+| `members` | the candidates that wrote this list (the same people, name order and spelling ignored) |
+| `shown` | the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE) |
+| `flags` | format flags of the option's text (results.FLAG_MEANING); [] for a plain list of names |
+
+## Refusals
+
+An experiment file with a key missing or unknown or a value out of range; answer runs that do not fit; no complete
+judge run of the tag, or two; a judge run of other answer runs, of another pool, of a part of the papers, or without a
+verdict for a paper; a verdict with another number of labels than the paper has candidates; a paper whose options
+fail the checks; a run folder holding other settings.

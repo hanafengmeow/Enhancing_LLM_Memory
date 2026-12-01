@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.common.config import runs_dir
 from shared_core.common.files import iter_jsonl_resume
-from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
+from shared_core.common.runs import COMPLETE, UpstreamError, model_slug, read_run_card, resolve_run, run_ref
 
 STEP = "judge"
 VERDICTS_FILE, CALLS_FILE, BATCHES_FILE = "verdicts.jsonl", "calls.jsonl", "batches.jsonl"
@@ -71,6 +72,17 @@ def complete_run_dir(ref: str | Path) -> Path:
     if not card or card.get("status") != COMPLETE:
         raise UpstreamError(f"{ref}: no complete {STEP} run there (run.json status {card.get('status') if card else None!r})")
     return d
+
+
+def run_of_tag(tag: str, model: str) -> Path:
+    """The one complete judge run tagged ``tag`` of ``model`` (the answer runs' model), whatever its date. UpstreamError
+    when there is none or more than one."""
+    done = [p for p in sorted(runs_dir(STEP).glob("*")) if p.is_dir() and p.name.split("_", 2)[1:] == [model_slug(model), tag]
+            and (read_run_card(p) or {}).get("status") == COMPLETE]
+    if len(done) != 1:
+        raise UpstreamError(f"{len(done)} complete runs tagged {tag} under {STEP}/ (exactly one is needed)"
+                            + (": " + ", ".join(run_ref(p) for p in done) if done else ""))
+    return done[0]
 
 
 def load_verdicts(ref: str | Path) -> dict:

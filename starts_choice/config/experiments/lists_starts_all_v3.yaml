@@ -1,0 +1,20 @@
+description: >
+  The options of the choice question for all 9,108 papers: the candidates of the answer runs starts-all-v3 that the
+  judge run starts-all-v3-sonnet55 labelled names (the text as written) or names_plus_text (the names the judge read
+  out of it), grouped into distinct author lists. Candidates labelled no_names or broken stay out (the user,
+  2026-11-30, after all 1,209 of them were read: almost none holds a complete, normal list of names; of the 43 that
+  hold a full name, 8 name a true author, each one also named by a kept candidate of its paper).
+step: lists
+model: qwen3-32b                       # the answer runs' model (the run folder's name)
+tag: starts-all-v3                     # -> data/runs/lists/<date>_qwen3-32b_starts-all-v3/
+answer_tag: starts-all-v3              # the answer runs <date>_qwen3-32b_starts-all-v3-s<I>of40
+shards: 40
+papers:                                # the inputs the answer runs read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+judge_tag: starts-all-v3-sonnet55      # the complete judge run <date>_qwen3-32b_starts-all-v3-sonnet55
+keep:                                  # the judge's labels whose candidates enter
+  - names
+  - names_plus_text
+workers: 6                             # processes; changes no row

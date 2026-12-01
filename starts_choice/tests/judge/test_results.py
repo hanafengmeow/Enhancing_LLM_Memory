@@ -9,7 +9,7 @@ import pytest
 
 from shared_core.common.runs import UpstreamError
 
-from starts_choice.judge.results import LABEL_MEANING, LABELS, VERDICT_COLUMNS, load_verdicts
+from starts_choice.judge.results import LABEL_MEANING, LABELS, VERDICT_COLUMNS, load_verdicts, run_of_tag
 
 FOLDER = Path(__file__).resolve().parents[2]                 # starts_choice/
 
@@ -50,6 +50,23 @@ def test_a_run_that_does_not_fit_is_refused(data_root, rows, kw, message):
     d = _run(data_root, rows, **kw)
     with pytest.raises(UpstreamError, match=message):
         load_verdicts(f"judge/{d.name}")
+
+
+def test_the_one_complete_run_of_a_tag_is_found(data_root):
+    """What the lists step asks for: the complete judge run of a tag, whatever its date; none or two are refused."""
+    def run(name, status="complete"):
+        d = data_root / "data" / "runs" / "judge" / name
+        d.mkdir(parents=True)
+        (d / "run.json").write_text(json.dumps({"run_id": name, "status": status, "settings": {}}))
+        return d
+    with pytest.raises(UpstreamError, match="0 complete runs tagged x under judge/"):
+        run_of_tag("x", "qwen3-32b")
+    first = run("2026-11-30_qwen3-32b_x")
+    run("2026-11-30_qwen3-32b_x-smoke5"), run("2026-12-01_qwen3-32b_x", status="started"), run("2026-11-30_other_x")
+    assert run_of_tag("x", "qwen3-32b") == first
+    run("2026-12-02_qwen3-32b_x")
+    with pytest.raises(UpstreamError, match="2 complete runs tagged x .*2026-11-30_qwen3-32b_x, judge/2026-12-02_qwen3-32b_x"):
+        run_of_tag("x", "qwen3-32b")
 
 
 def test_every_column_is_in_the_step_readme_s_metrics_table():

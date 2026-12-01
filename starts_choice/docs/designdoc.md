@@ -39,13 +39,14 @@ The design below replaces it (the user, 2026-11-30): every paper, 32 starts, and
 the candidates are judged, the model chooses among its own lists (gen-select's grouping, numbered question and prompt,
 the orders kept apart, raw rows only).
 
-## The three steps (the user, 2026-11-30)
+## The steps (the user, 2026-11-30)
 
 | Step | Who | What | State |
 |---|---|---|---|
 | 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
 | 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | coded and tested without the service (below); the paid run waits for the user |
-| 3. choose | the model, GPU | the candidates judged to be author lists grouped into distinct lists (the same people, name order and spelling ignored) and shown as the numbered options of one question, in several orders; the answers stored raw | not coded here: the code of the first design is in git at 4a430b6 (below) |
+| 3. lists | code, CPU; `src/starts_choice/lists/` | per paper the candidates the judge labelled names (the text as written) or names_plus_text (the names read out) grouped into distinct author lists: the same people are one list, name order and spelling ignored. A list is one option of the choice question (the user, 2026-11-30); the step writes every paper's table of options, numbered from 1, each option's text checked (no stray space, line break or invisible character), and reports what a plain name list does not hold as flags. Candidates labelled no_names or broken stay out | coded; its README |
+| 4. choose | the model, GPU | the options of step 3 shown as the numbered options of one question, in several orders; the answers stored raw | not coded here; the first design's code is in git at 4a430b6 |
 
 Why step 2 exists. The smoke test of the first design (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5: 5 papers,
 160 candidates) showed candidates that are no author lists: for one paper the starts "To", "There" and "It" (ranks
@@ -161,7 +162,7 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 ## Open
 
 - An answer run is not resumable: a job that is cut starts its shard again.
-- Step 2's form and step 3's code; the evaluate step's run.
+- Step 4's code (the choice question over the options of step 3) and what it does with the flagged options; the evaluate step's run.
 
 ## Runs
 
@@ -175,6 +176,19 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-11-30: step lists added between judge and choose (the user: "把答案的数据集开始建立起来", "有问题的先不进数据集";
+  a list = one option of a paper's choice question). Kept: names and names_plus_text; out: no_names and broken, without
+  hand corrections (all 1,209 read: 43 hold a full name, almost none a complete normal list; 8 of the 43 name a true
+  author, each also named by a kept candidate of its paper; the user: they stay out). The user asked for the numbers and
+  the format to be checked ("不要有多余符号 空格"): the step refuses options not numbered 1, 2, ..., an empty text or
+  name, a stray space, a line break or an invisible character, two options with the same people or the same text.
+  Two trial runs on all papers found what the checks and the first look could not have known beforehand: (1) "A; B;
+  and C" gave the name "and C", a person of its own (394 options), because the scores' splitter drops "and" after a
+  comma and not after a semicolon; the word is now taken out before the names are read; (2) one answer holds a
+  backspace after every name, which left an empty name once "and" was gone (the check stopped the run); invisible
+  characters are now taken out before the names are read. Flags in the second trial run (not a kept run; the run's
+  own README holds the final counts; 286,882 options of 9,108 papers, 16 to 32 a paper, mean 31.5): 249,404 options without a flag; a name written more than once 32,508; a name of one
+  word 5,138; a name of initials only 1,671; another script 373; a symbol 327; a comma in a name 62; a digit 26.
 - 2026-11-30: step 2 ran on all 9,108 papers (Runs: judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55; the user:
   "审查过了就直接跑全部"; code review cleared 47445e61..3cbbd754 with no finding). Found while it ran: OpenRouter counts
   an estimate of a batch (its max_tokens for every request) against the key's limit until the batch ends, so only 6
