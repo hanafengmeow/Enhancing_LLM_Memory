@@ -44,14 +44,20 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
   scores' splitter drops it after a comma, not after a semicolon, so "and C" was a name and a person of its own, and
   the list another option than "A; B; C" (394 options of the first trial run on all papers).
 - A name written more than once in an answer is kept once, at its first place (the user, 2026-12-01: "去重"): "D. S.
-  Kim; J. H. Kim; S. H. Park; J. H. Kim; J. H. Kim" is the option "D. S. Kim, J. H. Kim, S. H. Park". Lists that hold
-  the same people once the repeats are gone are one option, shown as the first of them written without a repeat, else
-  the first. Why: 11.3% of the lists hold a repeated name (the model loops when it does not know; 60.7% of the answers
-  cut at the token limit do), such lists name a true author as often as plain lists (6.7% with a name twice, 5.6% with
-  a loop, 6.3% plain: an evaluator-side read of a trial run), 243 papers have a true author only in such lists, and
-  shown as written about 12,000 options would be one name dozens of times. What it changes for the scores: a list
-  without its repeats holds fewer made-up names, so a comparison of made-up names with the greedy answer must take
-  the greedy answer's repeats out too, or report both; the true authors named do not change.
+  Kim; J. H. Kim; S. H. Park; J. H. Kim; J. H. Kim" is the option "D. S. Kim, J. H. Kim, S. H. Park". The same name is
+  the same text once it is on one line with single spaces and without a final full stop, nothing looser (the user,
+  2026-12-01: "规则一"; code review LISTS-6): the matcher's "same person" is a surname and a first initial, so by it
+  "J. H. Kim" and "J. S. Kim" would be one name and the list "J. H. Kim; J. S. Kim; Ann Lee" would vanish into "J. H.
+  Kim; Ann Lee". Two spellings of one person ("Len Bass", "L. Bass") therefore stay two names of an option. The
+  repeats go before the lists are formed, so a looping answer and the same list written once are one option.
+  Why repeats go at all: 11.3% of the lists hold a repeated name (the model loops when it does not know; 60.7% of the
+  answers cut at the token limit do), such lists name a true author as often as plain lists (6.7% with a name twice,
+  5.6% with a loop, 6.3% plain: an evaluator-side read of a trial run), 243 papers have a true author only in such
+  lists, and shown as written about 12,000 options would be one name dozens of times. What it changes for the scores:
+  a list without its repeats holds fewer made-up names, so a comparison of made-up names with the greedy answer must
+  take the greedy answer's repeats out too, or report both. The true authors named change only where the true list
+  itself holds one name twice and the answer wrote it twice (two greedy answers of the 9,108: "Yan Li" 2 to 1, "N. J.
+  White" 3 to 2; code review).
 - The option's number: from 1 within the paper, in the order the lists were first written (the candidates' order).
   A question numbers the options again in the order it shows them; this number is the option's identity.
 - The option's text: the names of the list's shown candidate (its answer that stopped by itself and was written most
@@ -63,8 +69,8 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
 Refused before anything is written (`options.check_options`; the run stops, it is a bug and not data): options not
 numbered 1, 2, ...; an empty text or name; white space at an end or doubled; a line break, a tab, a no-break space or
 any other control, format or separator character; a text that is not its names joined by ", "; a name twice in one
-option; a candidate in two options or a kept candidate with names in none; two options of a paper with the same
-people or showing the same text.
+option; an option that carries an excluded flag; two options of a paper with the same people or showing the same
+text.
 
 Flags (`flags`, counted in `run.json`): what a plain list of names does not hold but a model may write. A list with
 a flag named in the experiment file's `exclude_flags` is no option (the user, 2026-12-01: "带标记的先不进数据集"; the

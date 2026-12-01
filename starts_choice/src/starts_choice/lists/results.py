@@ -21,8 +21,9 @@ from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, reso
 STEP = "lists"
 CANDIDATES_FILE, OPTIONS_FILE, FLAGGED_FILE = "candidates.jsonl", "options.jsonl", "flagged.jsonl"
 OUT_LABEL, OUT_NO_NAME, OUT_FLAGGED = "label", "no_name", "flagged"      # why a candidate is in no option
-REPEAT_RULE = ("a name written more than once in an answer is kept once, at its first place; lists that then hold the "
-               "same people are one option, shown as the first of them written without a repeat, else the first")
+REPEAT_RULE = ("a name written more than once in an answer is kept once, at its first place; the same name is the same "
+               "text once it is on one line with single spaces and without a final full stop (two spellings of one person "
+               "stay two names); the lists are formed from the names that remain")
 FLAG_MEANING = {
     "one_token_name": "a name of one word (a surname or a first name alone)",
     "initials_only_name": "a name made of single letters only (\"M. T.\")",
@@ -56,8 +57,9 @@ OPTION_COLUMNS = {
     "text": "the option as a question shows it: the names of its shown candidate, each once (REPEAT_RULE), on one line "
             "with single spaces and without a final full stop, joined by ', '",
     "names": "the names of text, in the order written",
-    "people": "the list's people (numbers within the paper, shared_core.authorship.people): two options of a paper never "
-              "hold the same people",
+    "people": "the list's people, one per name of the list (numbers within the paper, shared_core.authorship.people; a "
+              "number twice: two spellings the matcher takes for one person): two options of a paper never hold the same "
+              "people",
     "members": "the candidates that wrote this list (the same people, name order and spelling ignored)",
     "shown": "the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE, REPEAT_RULE)",
     "repeats_removed": "how many names of the shown candidate were taken out because the same name stood before (0: none)",

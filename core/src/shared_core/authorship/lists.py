@@ -10,6 +10,10 @@
   (finish_reason stop), the one written most often (a tie: the earliest), so no option ends in a name cut at the token
   limit (the user, 2026-10-28); when every answer of the list was cut, its earliest answer's names joined with "; "
   (the cut last name is already left out). ``shown_names`` are the names of that answer, in the order written.
+- ``unique_by`` (starts_choice, 2026-12-01): a name of an answer is kept once, at its first place, where two names are
+  the same when ``unique_by(name)`` is the same text. It is applied before the people are told apart, so the lists,
+  their people and the shown names all rest on the names that remain; ``shown_text`` of a stopped answer is still its
+  text as written. Without it (gen-select) every name written counts, as the scores count them.
 - An option (``option_text``): the list's names, each on one line without a final full stop, joined by ", "
   (questions.numbered.one_line, NAME_JOIN; the user, 2026-11-01).
 
@@ -33,12 +37,15 @@ LIST_RULE = ("one list = the same multiset of people, name order ignored; shown 
 SHOWN_JOIN = "; "
 
 
-def group_answers(answers: list[tuple[str, str | None]]) -> dict:
+def group_answers(answers: list[tuple[str, str | None]], unique_by=None) -> dict:
     """The groups of ``answers`` ((text, finish_reason), in the order written): ``names`` (per answer its names, [] for
     an answer without one), ``person_of`` ({spelling: person}, the people numbered in the order first written) and
     ``lists``, in the order first written: ``{"people": the list's people, sorted; "members": the places of the answers
-    that wrote it; "shown": the place of the answer it is shown as; "shown_text"; "shown_names"}``."""
+    that wrote it; "shown": the place of the answer it is shown as; "shown_text"; "shown_names"}``. ``unique_by``
+    (a function of a name, or None): each answer keeps a name once (module docstring)."""
     names = [answer_names(text, finish) for text, finish in answers]
+    if unique_by is not None:
+        names = [_first_of_each(ns, unique_by) for ns in names]
     spellings = list(dict.fromkeys(n for ns in names for n in ns))               # in the order written
     person_of = dict(zip(spellings, assign_people(spellings)))
     members: dict[tuple, list[int]] = {}
@@ -52,6 +59,16 @@ def group_answers(answers: list[tuple[str, str | None]]) -> dict:
                       "shown_text": answers[shown][0] if answers[shown][1] == "stop" else SHOWN_JOIN.join(names[shown]),
                       "shown_names": names[shown]})
     return {"names": names, "person_of": person_of, "lists": lists}
+
+
+def _first_of_each(names: list[str], key) -> list[str]:
+    """``names`` without the ones whose ``key`` stood before, in the order written: C; A; B; A; C -> C; A; B."""
+    seen, out = set(), []
+    for n in names:
+        if key(n) not in seen:
+            seen.add(key(n))
+            out.append(n)
+    return out
 
 
 def _shown(answers: list[tuple[str, str | None]], names: list[list[str]], places: list[int]) -> int:

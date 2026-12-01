@@ -91,7 +91,7 @@ def _one(job: tuple) -> tuple:
     pid, candidates, labels, names, keep, exclude = job
     try:
         rows, options, flagged = paper_options(candidates, labels, names, keep, exclude)
-        check_options(pid, rows, options, flagged, exclude)
+        check_options(pid, options, flagged, exclude)
     except ValueError as e:
         raise RunConfigError(str(e)) from None
     return pid, rows, options, flagged

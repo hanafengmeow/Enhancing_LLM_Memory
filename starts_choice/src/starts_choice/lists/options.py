@@ -15,16 +15,19 @@ written (the user, 2026-11-30: the numbers and the format are checked; no stray 
   after them.
 - The lists: shared_core.authorship.lists.group_answers (the same people = one list, name order and spelling ignored).
 - A name written more than once in an answer is kept once, at its first place (results.REPEAT_RULE; the user,
-  2026-12-01: "去重"): "A; B; A; B; A" names two people, not five. Lists that hold the same people once the repeats
-  are gone are one option, shown as the first of them written without a repeat, else the first. Why: 11.3% of the
-  lists hold a repeated name (the model loops when it does not know), they name a true author as often as plain lists
-  (6.7% and 5.6% against 6.3%), 243 papers have a true author only in such lists, and shown as written about 12,000
-  options would be one name dozens of times.
+  2026-12-01: "去重"): "A; B; A; B; A" names two people, not five. The same name is the same text once it is on one
+  line with single spaces and without a final full stop (numbered.one_line), nothing looser (the user, 2026-12-01,
+  code review LISTS-6: "规则一"): the matcher's "same person" is a surname and a first initial, so "J. H. Kim" and
+  "J. S. Kim" would be one name, and two spellings of one person ("Len Bass", "L. Bass") stay two names. The repeats
+  go before the lists are formed (group_answers, unique_by), so the lists, their people and the shown names all rest
+  on the names that remain. Why repeats go at all: 11.3% of the lists hold a repeated name (the model loops when it
+  does not know), they name a true author as often as plain lists (6.7% and 5.6% against 6.3%), 243 papers have a true
+  author only in such lists, and shown as written about 12,000 options would be one name dozens of times.
 - An option's text: the names of the list's shown candidate, each once, on one line with single spaces and without a
   final full stop (numbered.one_line), joined by ", ".
 - ``check_options`` refuses what must never be written (a bug, not data): numbers that do not run 1, 2, ...; an empty
   text or name; white space at an end or doubled; a line break, a tab or any other control, format or separator
-  character; a name twice in one option; a candidate in two options or a kept candidate with names in none; two
+  character; a text that is not its names joined; a name twice in one option; an option with an excluded flag; two
   options with the same people or showing the same text.
 - ``flags_of`` reports (results.FLAG_MEANING) what a name list rarely holds but a model may write, such as a digit, a
   symbol, a name of one word. A list with a flag the experiment file excludes is no option (the user, 2026-12-01:
@@ -38,6 +41,7 @@ import re
 import unicodedata
 
 from shared_core.authorship.lists import SHOWN_JOIN, group_answers
+from shared_core.authorship.metrics.panel import answer_names
 from shared_core.authorship.questions.numbered import NAME_JOIN, one_line
 
 from ..judge.results import NAMES, NAMES_PLUS_TEXT
@@ -107,32 +111,28 @@ def paper_options(candidates: list[dict], labels: list[str], read_names: list, k
                for c, lab, names in zip(candidates, labels, read_names)]
     places = [i for i, u in enumerate(used) if u is not None]
     # the names the judge read are complete: only a candidate entering with its own text loses the last name of a cut answer
-    grouped = group_answers([(used[i], candidates[i]["finish_reason"] if labels[i] == NAMES else STOP) for i in places])
+    answers = [(used[i], candidates[i]["finish_reason"] if labels[i] == NAMES else STOP) for i in places]
+    read = dict(zip(places, (answer_names(text, finish) for text, finish in answers)))        # as read, repeats included
+    grouped = group_answers(answers, unique_by=one_line)       # each name once (REPEAT_RULE), then the lists
     option_of, flagged_members, options, flagged = {}, set(), [], []
-    same_people: dict[tuple, list[dict]] = {}                   # the lists by their people, each person once
     for lst in grouped["lists"]:
-        same_people.setdefault(tuple(sorted(set(lst["people"]))), []).append(lst)
-    for people, lists in same_people.items():
-        written = [[one_line(n) for n in lst["shown_names"]] for lst in lists]
-        first = next((i for i, names in enumerate(written) if len(set(names)) == len(names)), 0)
-        names = list(dict.fromkeys(written[first]))             # each name once, at its first place
-        shown = places[lists[first]["shown"]]
-        row = {"text": NAME_JOIN.join(names), "names": names, "people": list(people),
-               "members": sorted(places[m] for lst in lists for m in lst["members"]), "shown": shown,
-               "repeats_removed": len(written[first]) - len(names), "flags": flags_of(names, removed[shown])}
+        names = [one_line(n) for n in lst["shown_names"]]
+        shown = places[lst["shown"]]
+        row = {"text": NAME_JOIN.join(names), "names": names, "people": lst["people"],
+               "members": [places[m] for m in lst["members"]], "shown": shown,
+               "repeats_removed": len(read[shown]) - len(names), "flags": flags_of(names, removed[shown])}
         if set(row["flags"]) & set(exclude):
             flagged.append(row)
             flagged_members.update(row["members"])
         else:
             options.append({"option": len(options) + 1, **row})
             option_of.update({m: len(options) for m in row["members"]})
-    names_of = dict(zip(places, grouped["names"]))
 
     def out(i: int) -> str | None:
-        return (OUT_LABEL if used[i] is None else OUT_NO_NAME if not names_of.get(i) else
+        return (OUT_LABEL if used[i] is None else OUT_NO_NAME if not read[i] else
                 OUT_FLAGGED if i in flagged_members else None)
     rows = [{"candidate": i, "label": labels[i], "kept": used[i] is not None, "used_text": used[i],
-             "finish_reason": c["finish_reason"], "names": names_of.get(i, []), "option": option_of.get(i), "out": out(i)}
+             "finish_reason": c["finish_reason"], "names": read.get(i, []), "option": option_of.get(i), "out": out(i)}
             for i, c in enumerate(candidates)]
     return rows, options, flagged
 
@@ -154,9 +154,9 @@ def text_problem(text: str) -> str | None:
     return None
 
 
-def check_options(paper_id: str, rows: list[dict], options: list[dict], flagged: list[dict], exclude: tuple[str, ...]) -> None:
-    """Refuse (ValueError) a paper whose options must not be written (module docstring). ``rows``, ``options``,
-    ``flagged``: as ``paper_options`` returns them; ``exclude``: the flags that keep a list out of the options."""
+def check_options(paper_id: str, options: list[dict], flagged: list[dict], exclude: tuple[str, ...]) -> None:
+    """Refuse (ValueError) a paper whose options must not be written (module docstring). ``options``, ``flagged``: as
+    ``paper_options`` returns them; ``exclude``: the flags that keep a list out of the options."""
     def fail(what: str):
         raise ValueError(f"paper {paper_id}: {what}")
     if [o["option"] for o in options] != list(range(1, len(options) + 1)):
@@ -169,8 +169,6 @@ def check_options(paper_id: str, rows: list[dict], options: list[dict], flagged:
                 fail(f"{name}: its {what} {text!r}: {wrong}")
         if o["text"] != NAME_JOIN.join(o["names"]):
             fail(f"{name}: its text is not its names joined by {NAME_JOIN!r}")
-        if o["shown"] not in o["members"]:
-            fail(f"{name}: its shown candidate {o['shown']} is not one of its members")
         if len(set(o["names"])) != len(o["names"]):
             fail(f"{name}: a name is written twice in {o['text']!r}")
         if ("option" in o) == bool(set(o["flags"]) & set(exclude)):
@@ -181,17 +179,3 @@ def check_options(paper_id: str, rows: list[dict], options: list[dict], flagged:
     texts = [o["text"] for o in options]
     if len(set(texts)) != len(texts):
         fail(f"two options show the same text {next(t for t in texts if texts.count(t) > 1)!r}")
-    members = [m for o in [*options, *flagged] for m in o["members"]]
-    if len(set(members)) != len(members):
-        fail("a candidate is in two lists")
-    by_member = {m: o["option"] for o in options for m in o["members"]}
-    in_flagged = {m for o in flagged for m in o["members"]}
-    for r in rows:
-        want = by_member.get(r["candidate"])
-        if r["option"] != want:
-            fail(f"candidate {r['candidate']} says option {r['option']}, the options say {want}")
-        reason = (OUT_LABEL if not r["kept"] else OUT_NO_NAME if not r["names"] else
-                  OUT_FLAGGED if r["candidate"] in in_flagged else None)
-        if r["out"] != reason or (r["option"] is None) != (reason is not None):
-            fail(f"candidate {r['candidate']}: kept {r['kept']} with {len(r['names'])} names, option {r['option']}, out "
-                 f"{r['out']!r} where {reason!r} is expected")

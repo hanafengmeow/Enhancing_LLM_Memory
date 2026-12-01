@@ -176,6 +176,19 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01 (code review P1 LISTS-6 on the repeats; the user: "规则一"): one notion of "the same name" everywhere:
+  the same text once on one line (single spaces, no final full stop). The repeats are taken out before the lists are
+  formed (shared_core.authorship.lists.group_answers, the new option unique_by), and the lists are again the same
+  people as the matcher counts them, one per name. The version of the entry below grouped by the matcher's people as a
+  set, and the matcher takes a surname and a first initial for one person: "J. H. Kim; J. S. Kim; Ann Lee" vanished
+  into "J. H. Kim; Ann Lee" (the review's greedy read: 2 of 9,108 papers lost a true author). Two spellings of one
+  person now stay two names of an option (20,231 of the 280,964 options of the trial run hold such a pair). Also
+  LISTS-3: the checks that no input can trigger are removed (a shown candidate that is no member, a candidate in two
+  lists, the candidates' rows against the options); the numbering, the text format, a name twice, an excluded flag,
+  the same people or the same text twice stay. Trial run with these rules (deleted, not a kept run): 280,964 options
+  (31,593 with repeats removed), 5,880 flagged lists, 11 to 32 options a paper, mean 30.85; the greedy answer is in an
+  option for 8,912 papers, in a flagged list for 129, not labelled names for 67. Correction of the entry below: the
+  true authors named do change where the true list itself holds one name twice (two greedy answers).
 - 2026-12-01 (code review LISTS-2, LISTS-4, LISTS-5 and its P3s; the user: "小问题都改，截断的保留最后一个名字"): a
   candidate labelled names_plus_text keeps every name the judge read, also when its answer was cut at the token limit
   (only a candidate entering with its own text loses the last name of a cut answer); the word "and" is taken out only

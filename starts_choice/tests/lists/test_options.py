@@ -36,7 +36,7 @@ def test_the_list_word_and_after_a_semicolon_is_no_part_of_a_name():
     assert used_text("names_plus_text", "x", ["Ann Lee", "and Cy Diaz"], KEEP) == "Ann Lee; Cy Diaz"
     rows, options, _ = paper_options(cands("Ann Lee; Bo Park; and Cy Diaz", "Ann Lee; Bo Park; Cy Diaz"), ["names"] * 2, [None] * 2, KEEP, ())
     assert [(o["text"], o["members"], o["flags"]) for o in options] == [("Ann Lee, Bo Park, Cy Diaz", [0, 1], [])]
-    check_options("p", rows, options, [], ())
+    check_options("p", options, [], ())
 
 
 def test_a_list_written_one_name_a_line_is_read_name_by_name():
@@ -49,7 +49,7 @@ def test_a_list_written_one_name_a_line_is_read_name_by_name():
     assert [(o["text"], o["names"], o["members"]) for o in options] == [
         ("Len Bass, Paul Clements, Rick Kazman", ["Len Bass", "Paul Clements", "Rick Kazman"], [0, 1, 2])]
     assert rows[0]["names"] == ["Len Bass", "Paul Clements", "Rick Kazman"] and rows[0]["used_text"] == "Len Bass\nPaul Clements\nRick Kazman"
-    check_options("p", rows, options, [], ())
+    check_options("p", options, [], ())
     rows, options, _ = paper_options(cands("Len Bass; Paul Clements\n\nNote: this is a guess"), ["names"], [None], KEEP, ())
     assert [o["text"] for o in options] == ["Len Bass, Paul Clements"]
 
@@ -67,7 +67,7 @@ def test_the_same_people_are_one_option_numbered_in_the_order_first_written():
         (2, "Peter E. Seacord, Len Bass, Paul Clements, Rick Kazman", [2], 2)]
     assert [r["option"] for r in rows] == [1, 1, 2, 1, 1] and all(r["kept"] for r in rows)
     assert options[0]["names"] == ["Len Bass", "Paul Clements", "Rick Kazman"] and options[0]["flags"] == []
-    check_options("p", rows, options, [], ())
+    check_options("p", options, [], ())
 
 
 def test_what_the_judge_did_not_read_as_names_is_in_no_option():
@@ -79,7 +79,7 @@ def test_what_the_judge_did_not_read_as_names_is_in_no_option():
         (False, None, None, "label"), (True, "Cy Diaz", 2, None)]
     assert [(o["option"], o["text"], o["members"]) for o in options] == [(1, "Ann Lee, Bo Park", [0, 2]), (2, "Cy Diaz", [4])]
     assert rows[1]["names"] == [] and rows[2]["names"] == ["Ann Lee", "Bo Park"]
-    check_options("p", rows, options, [], ())
+    check_options("p", options, [], ())
     rows, options, _ = paper_options(cands("Ann Lee", "x: Bo Park"), ["names", "names_plus_text"], [None, ["Bo Park"]], ("names",), ())
     assert [(r["option"], r["out"]) for r in rows] == [(1, None), (None, "label")] and len(options) == 1    # only names kept
 
@@ -103,16 +103,16 @@ def test_a_flagged_list_is_no_option_and_the_options_are_numbered_over_the_rest(
     assert all("option" not in f for f in flagged)
     assert [(r["option"], r["out"]) for r in rows] == [(1, None), (None, "flagged"), (None, "flagged"), (2, None),
                                                        (None, "no_name"), (None, "label"), (None, "flagged")]
-    check_options("p", rows, options, flagged, ALL_FLAGS)
+    check_options("p", options, flagged, ALL_FLAGS)
     rows, options, flagged = paper_options(*args, ("symbol",))                    # only one flag excluded
     assert [(o["option"], o["text"], o["flags"]) for o in options] == [
         (1, "Ann Lee, Bo Park", []), (2, "Zhang, Wang", ["one_token_name"]), (3, "Di Evans", []),
         (4, "Leung, T. C, Wong, C. N", ["one_token_name", "initials_only_name"])]
     assert [f["text"] for f in flagged] == ["Cy Diaz (ed.)"]
-    check_options("p", rows, options, flagged, ("symbol",))
+    check_options("p", options, flagged, ("symbol",))
     rows, options, flagged = paper_options(cands("Zhang; Wang", "Cy Diaz (ed.)"), ["names"] * 2, [None] * 2, KEEP, ALL_FLAGS)
     assert options == [] and len(flagged) == 2 and [r["out"] for r in rows] == ["flagged", "flagged"]      # a paper may end with none
-    check_options("p", rows, options, flagged, ALL_FLAGS)
+    check_options("p", options, flagged, ALL_FLAGS)
 
 
 def test_a_name_written_more_than_once_is_kept_once():
@@ -124,49 +124,64 @@ def test_a_name_written_more_than_once_is_kept_once():
     assert [(o["text"], o["repeats_removed"], o["flags"]) for o in options] == [
         ("D. S. Kim, J. H. Kim, S. H. Park, J. H. Lee, S. J. Hwang, Y. S. Kang", 4, [])] and flagged == []
     assert len(rows[0]["names"]) == 10 and rows[0]["option"] == 1
-    check_options("p", rows, options, flagged, ALL_FLAGS)
+    check_options("p", options, flagged, ALL_FLAGS)
 
 
-def test_lists_that_hold_the_same_people_without_their_repeats_are_one_option():
-    """"Cy Diaz; Bo Park; Cy Diaz" and "Bo Park; Cy Diaz" name the same two people: one option, shown as the answer
-    written without a repeat (candidate 1) although the other came first; a loop of one name and that name alone are
-    one option too. An answer cut at the token limit still loses its last name before anything else."""
+def test_a_looping_answer_and_the_same_list_written_once_are_one_option():
+    """The repeats go before the lists are formed: "Cy Diaz; Bo Park; Cy Diaz" and "Bo Park; Cy Diaz" name the same two
+    people, one option, shown as the list's earliest answer; a loop of one name and that name alone are one option
+    too. An answer cut at the token limit loses its last name first."""
     rows, options, _ = paper_options(cands("Cy Diaz; Bo Park; Cy Diaz", "Bo Park; Cy Diaz", "Ann Lee; Ann Lee; Ann Lee", "Ann Lee"),
                                      ["names"] * 4, [None] * 4, KEEP, ALL_FLAGS)
     assert [(o["option"], o["text"], o["members"], o["shown"], o["repeats_removed"]) for o in options] == [
-        (1, "Bo Park, Cy Diaz", [0, 1], 1, 0), (2, "Ann Lee", [2, 3], 3, 0)]
-    assert [r["option"] for r in rows] == [1, 1, 2, 2]
-    check_options("p", rows, options, (), ALL_FLAGS)
+        (1, "Cy Diaz, Bo Park", [0, 1], 0, 1), (2, "Ann Lee", [2, 3], 2, 2)]
+    assert [r["option"] for r in rows] == [1, 1, 2, 2] and rows[2]["names"] == ["Ann Lee"] * 3      # as read, repeats included
+    check_options("p", options, (), ALL_FLAGS)
     rows, options, _ = paper_options(cands("Cy Diaz; Bo Park; Cy Diaz", "Ann Lee; Ann Lee; Ann L", finish="length"),
                                      ["names"] * 2, [None] * 2, KEEP, ALL_FLAGS)
     assert [(o["text"], o["repeats_removed"]) for o in options] == [("Cy Diaz, Bo Park", 0), ("Ann Lee", 1)]   # each cut answer lost its last name
+
+
+def test_only_the_same_text_is_the_same_name():
+    """Code review LISTS-6, the user 2026-12-01 ("规则一"). The matcher takes a surname and a first initial for one
+    person: grouped by that, "J. H. Kim; J. S. Kim; Ann Lee" vanished into "J. H. Kim; Ann Lee" and its third name was
+    lost. A name is a repeat only when its text is the same once on one line (spaces, a final full stop): the two lists
+    are two options, and two spellings of one person stay two names of an option."""
+    rows, options, _ = paper_options(
+        cands("J. H. Kim; Ann Lee", "J. H. Kim; J. S. Kim; Ann Lee", "Len Bass; L. Bass; Paul Clements",
+              "Ann  Lee; Ann Lee.; Bo Park"), ["names"] * 4, [None] * 4, KEEP, ALL_FLAGS)
+    assert [(o["option"], o["text"], o["members"], o["repeats_removed"]) for o in options] == [
+        (1, "J. H. Kim, Ann Lee", [0], 0), (2, "J. H. Kim, J. S. Kim, Ann Lee", [1], 0),
+        (3, "Len Bass, L. Bass, Paul Clements", [2], 0), (4, "Ann Lee, Bo Park", [3], 1)]
+    assert len(options[1]["people"]) == 3 and len(options[2]["people"]) == 3            # one number per name of the list
+    check_options("p", options, (), ALL_FLAGS)
 
 
 def test_an_option_with_a_name_twice_is_refused():
     rows, options, _ = paper_options(cands("Ann Lee; Bo Park"), ["names"], [None], KEEP, ())
     options[0].update(names=["Ann Lee", "Ann Lee"], text="Ann Lee, Ann Lee")
     with pytest.raises(ValueError, match="paper p: option 1: a name is written twice in 'Ann Lee, Ann Lee'"):
-        check_options("p", rows, options, [], ())
+        check_options("p", options, [], ())
 
 
 def test_the_checks_know_which_lists_are_options():
     args = (cands("Ann Lee; Bo Park", "Zhang; Wang"), ["names"] * 2, [None] * 2, KEEP)
     rows, options, flagged = paper_options(*args, ALL_FLAGS)
     with pytest.raises(ValueError, match="the flagged list of candidate 1: its flags \\['one_token_name'\\] do not fit the excluded flags \\[\\]"):
-        check_options("p", rows, options, flagged, ())
+        check_options("p", options, flagged, ())
     rows, options, flagged = paper_options(*args, ())
     with pytest.raises(ValueError, match="option 2: its flags \\['one_token_name'\\] do not fit"):
-        check_options("p", rows, options, flagged, ALL_FLAGS)
+        check_options("p", options, flagged, ALL_FLAGS)
     rows, options, flagged = paper_options(*args, ALL_FLAGS)
     flagged[0]["text"] = "Zhang,  Wang"
     with pytest.raises(ValueError, match="the flagged list of candidate 1: its text 'Zhang,  Wang': two spaces"):
-        check_options("p", rows, options, flagged, ALL_FLAGS)
+        check_options("p", options, flagged, ALL_FLAGS)
 
 
 def test_a_paper_without_a_kept_candidate_has_no_option():
     rows, options, _ = paper_options(cands("None", ";"), ["no_names", "broken"], [None, None], KEEP, ())
     assert options == [] and [r["option"] for r in rows] == [None, None]
-    check_options("p", rows, options, [], ())
+    check_options("p", options, [], ())
 
 
 def test_a_cut_answer_loses_its_last_name_and_is_shown_by_its_names():
@@ -184,7 +199,7 @@ def test_the_names_the_judge_read_are_all_kept_when_the_answer_was_cut():
         ["names_plus_text"], [["Ann Lee", "Bo Park", "Cy Diaz"]], KEEP, ())
     assert options[0]["text"] == "Ann Lee, Bo Park, Cy Diaz" and rows[0]["names"] == ["Ann Lee", "Bo Park", "Cy Diaz"]
     assert rows[0]["finish_reason"] == "length"
-    check_options("p", rows, options, [], ())
+    check_options("p", options, [], ())
 
 
 @pytest.mark.parametrize("written, shown", [
@@ -200,7 +215,7 @@ def test_no_stray_space_or_invisible_character_reaches_an_option(written, shown)
     names with single spaces, joined by ', ', and passes the checks."""
     rows, options, _ = paper_options(cands(written), ["names"], [None], KEEP, ())
     assert [o["text"] for o in options] == [shown] and options[0]["names"] == shown.split(", ")
-    check_options("p", rows, options, [], ())
+    check_options("p", options, [], ())
     assert ("invisible_removed" in options[0]["flags"]) == any(ch in written for ch in "\u200b\ufeff\x08")
 
 
@@ -244,18 +259,13 @@ def _good():
     (lambda r, o: o[0].update(names=["Ann Lee", ""]), "its name '': empty"),
     (lambda r, o: o[0].update(names=["Ann Lee", "Bo Park "]), "its name 'Bo Park ': white space at an end"),
     (lambda r, o: o[0].update(text="Ann Lee; Bo Park"), "not its names joined by ', '"),
-    (lambda r, o: o[0].update(shown=1), "shown candidate 1 is not one of its members"),
     (lambda r, o: o[1].update(people=o[0]["people"]), "two lists hold the same people"),
     (lambda r, o: o[1].update(text=o[0]["text"], names=o[0]["names"]), "two options show the same text 'Ann Lee, Bo Park'"),
-    (lambda r, o: o[1].update(members=[0], shown=0), "a candidate is in two lists"),
-    (lambda r, o: r[1].update(option=1), "candidate 1 says option 1, the options say 2"),
-    (lambda r, o: (r[2].update(option=2), o[1].update(members=[1, 2])), "candidate 2: kept False"),
-    (lambda r, o: r[0].update(out="flagged"), "candidate 0: .*out 'flagged' where None is expected"),
-    (lambda r, o: r[2].update(out=None), "candidate 2: .*out None where 'label' is expected")])
+    ])
 def test_an_option_that_must_not_be_written_is_refused(change, why):
     rows, options = _good()
-    check_options("p", rows, options, [], ())
+    check_options("p", options, [], ())
     rows, options = copy.deepcopy(rows), copy.deepcopy(options)
     change(rows, options)
     with pytest.raises(ValueError, match=f"paper p: .*{why}"):
-        check_options("p", rows, options, [], ())
+        check_options("p", options, [], ())

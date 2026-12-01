@@ -113,3 +113,20 @@ def test_an_option_is_the_names_on_one_line_joined_by_commas():
     # a list shown by the list rule, written as an option
     shown = group_answers([("Gary T. Horowitz; Veronika E. Hubeny.", STOP)])["lists"][0]["shown_names"]
     assert option_text(shown) == "Gary T. Horowitz, Veronika E. Hubeny"
+
+
+def test_unique_by_keeps_each_name_of_an_answer_once_before_the_people_are_told_apart():
+    """starts_choice, 2026-12-01: with ``unique_by`` a name written again is dropped at its later places, where the
+    same name is the same text under the given function (here: lower case), never the matcher's same person. The lists
+    rest on what remains: a looping answer and the same list written once are one list; two spellings of one person
+    stay two names; without ``unique_by`` nothing changes."""
+    answers = [("G. Horowitz; V. Hubeny; G. Horowitz; V. Hubeny; G. Horowitz", STOP), ("G. Horowitz; V. Hubeny", STOP),
+               ("G. Horowitz; Gary Horowitz; g. horowitz", STOP)]
+    plain = group_answers(answers)
+    assert [len(n) for n in plain["names"]] == [5, 2, 3] and len(plain["lists"]) == 3
+    g = group_answers(answers, unique_by=str.lower)
+    assert g["names"] == [["G. Horowitz", "V. Hubeny"], ["G. Horowitz", "V. Hubeny"], ["G. Horowitz", "Gary Horowitz"]]
+    assert [(lst["members"], lst["shown_names"]) for lst in g["lists"]] == [
+        ([0, 1], ["G. Horowitz", "V. Hubeny"]), ([2], ["G. Horowitz", "Gary Horowitz"])]
+    assert g["lists"][1]["people"] == [0, 0]                                      # one person, two spellings: still two names
+    assert group_answers([("C; A; B; A; C; D; A", STOP)], unique_by=str)["names"] == [["C", "A", "B", "D"]]
