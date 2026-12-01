@@ -18,6 +18,8 @@ from pathlib import Path
 from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 
+from ..common import tagged_runs
+
 STEP = "lists"
 CANDIDATES_FILE, OPTIONS_FILE, FLAGGED_FILE = "candidates.jsonl", "options.jsonl", "flagged.jsonl"
 OUT_LABEL, OUT_NO_NAME, OUT_FLAGGED = "label", "no_name", "flagged"      # why a candidate is in no option
@@ -90,6 +92,11 @@ def complete_run_dir(ref: str | Path) -> Path:
     if not card or card.get("status") != COMPLETE:
         raise UpstreamError(f"{ref}: no complete {STEP} run there (run.json status {card.get('status') if card else None!r})")
     return d
+
+
+def run_of_tag(tag: str, model: str) -> Path:
+    """The one complete lists run tagged ``tag`` of ``model``, whatever its date (common.tagged_runs.run_of_tag)."""
+    return tagged_runs.run_of_tag(STEP, model, tag)
 
 
 def load_options(ref: str | Path) -> dict:

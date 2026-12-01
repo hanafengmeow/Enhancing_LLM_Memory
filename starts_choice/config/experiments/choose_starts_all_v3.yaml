@@ -1,0 +1,18 @@
+description: >
+  The choice question for all 9,108 papers: one numbered question a paper over all its options of the lists run
+  starts-all-v3 (11 to 32 options; the user, 2026-12-01: "有多少答案就给模型多少答案选"), asked in 4 rotations of a
+  seeded order with gen-select's prompt of 2026-11-25; per order the answer as written and the raw read-out of the
+  positions a number is written at. Nothing is parsed, averaged or picked on the GPU.
+step: choose
+model: qwen3-32b
+tag: starts-all-v3                     # -> data/runs/choose/<date>_qwen3-32b_starts-all-v3[-s<I>of<N>]/
+papers:                                # the inputs of the answer runs, in their order (the papers' order, the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+lists_tag: starts-all-v3               # the complete lists run <date>_qwen3-32b_starts-all-v3: the options
+prompt: mc_choose_lists_v2.txt         # config/prompts/: gen-select's prompt of 2026-11-25, byte for byte
+n_orders: 4                            # rotations of the seeded base order: each option stands once in each quarter of the numbers
+answer_max_new_tokens: 16              # one number: "32" is 2 tokens; the rest is room for a word around it
+seed: 42                               # the base order of each paper's options
+batch_size: 16                         # questions a forward pass: prompts up to about 3,000 tokens (estimate; gen-select ran 16 at up to 4,998 on an H200)

@@ -12,7 +12,7 @@ from pathlib import Path
 from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 
-from ..common.tagged_runs import runs_of_tag
+from ..common import tagged_runs
 
 STEP = "judge"
 VERDICTS_FILE, CALLS_FILE, BATCHES_FILE = "verdicts.jsonl", "calls.jsonl", "batches.jsonl"
@@ -76,13 +76,9 @@ def complete_run_dir(ref: str | Path) -> Path:
 
 
 def run_of_tag(tag: str, model: str) -> Path:
-    """The one complete judge run tagged ``tag`` of ``model`` (the answer runs' model), whatever its date. UpstreamError
-    when there is none or more than one."""
-    done, _ = runs_of_tag(STEP, model, tag)
-    if len(done) != 1:
-        raise UpstreamError(f"{len(done)} complete runs tagged {tag} under {STEP}/ (exactly one is needed)"
-                            + (": " + ", ".join(run_ref(p) for p in done) if done else ""))
-    return done[0]
+    """The one complete judge run tagged ``tag`` of ``model`` (the answer runs' model), whatever its date
+    (common.tagged_runs.run_of_tag). UpstreamError when there is none or more than one."""
+    return tagged_runs.run_of_tag(STEP, model, tag)
 
 
 def load_verdicts(ref: str | Path) -> dict:

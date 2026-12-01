@@ -2,7 +2,11 @@
 
 import json
 
-from starts_choice.common.tagged_runs import runs_of_tag
+import pytest
+
+from shared_core.common.runs import UpstreamError
+
+from starts_choice.common.tagged_runs import run_of_tag, runs_of_tag, shard_runs, shard_tag
 
 
 def test_the_runs_of_a_tag_are_split_into_complete_and_other(data_root):
@@ -21,3 +25,34 @@ def test_the_runs_of_a_tag_are_split_into_complete_and_other(data_root):
     assert runs_of_tag("judge", "qwen3-32b", "x") == ([a, b], [started, bare])
     assert runs_of_tag("judge", "qwen3-32b", "x-smoke5")[0][0].name == "2026-11-30_qwen3-32b_x-smoke5"
     assert [p.parent.name for p in runs_of_tag("answer", "qwen3-32b", "x")[0]] == ["answer"]
+
+
+def test_the_one_run_of_a_tag_and_the_runs_of_its_shards(data_root):
+    """What a later step asks for: the one complete run of a tag (none or two are refused), and the complete run of
+    each shard ``<tag>-s<i>of<n>`` (a shard missing, incomplete or present twice is refused)."""
+    def run(step, name, status="complete"):
+        d = data_root / "data" / "runs" / step / name
+        d.mkdir(parents=True)
+        (d / "run.json").write_text(json.dumps({"run_id": name, "status": status, "settings": {}}))
+        return d
+    assert shard_tag("test-v3", (2, 4)) == "test-v3-s2of4" and shard_tag("test-v3", None) == "test-v3"
+    with pytest.raises(UpstreamError, match="0 complete runs tagged x under lists/"):
+        run_of_tag("lists", "qwen3-32b", "x")
+    first = run("lists", "2026-12-01_qwen3-32b_x")
+    assert run_of_tag("lists", "qwen3-32b", "x") == first
+    run("lists", "2026-12-02_qwen3-32b_x")
+    with pytest.raises(UpstreamError, match="2 complete runs tagged x .*2026-12-01_qwen3-32b_x, lists/2026-12-02_qwen3-32b_x"):
+        run_of_tag("lists", "qwen3-32b", "x")
+    with pytest.raises(UpstreamError, match="shard 1 of 2 is missing: no run tagged c-s1of2 under choose/"):
+        shard_runs("choose", "c", 2, "qwen3-32b")
+    a, old = run("choose", "2026-12-02_qwen3-32b_c-s1of2"), run("choose", "2026-12-01_qwen3-32b_c-s1of2", status="started")
+    run("choose", "2026-12-01_qwen3-32b_c-s2of2", status="started")
+    with pytest.raises(UpstreamError, match="shard 2 of 2 is incomplete: choose/2026-12-01_qwen3-32b_c-s2of2"):
+        shard_runs("choose", "c", 2, "qwen3-32b")
+    b = run("choose", "2026-12-02_qwen3-32b_c-s2of2")
+    assert shard_runs("choose", "c", 2, "qwen3-32b") == ([a, b], ["choose/2026-12-01_qwen3-32b_c-s1of2", "choose/2026-12-01_qwen3-32b_c-s2of2"])
+    run("choose", "2026-12-03_qwen3-32b_c-s2of2")
+    with pytest.raises(UpstreamError, match="shard 2 of 2 is present twice"):
+        shard_runs("choose", "c", 2, "qwen3-32b")
+    whole = run("choose", "2026-12-01_qwen3-32b_w")
+    assert shard_runs("choose", "w", 1, "qwen3-32b") == ([whole], []) and old.exists()

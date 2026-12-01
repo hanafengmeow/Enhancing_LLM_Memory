@@ -16,7 +16,7 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 from shared_core.common.shards import take_shard
 
-from ..common.tagged_runs import runs_of_tag
+from ..common import tagged_runs
 from .cohort import read_all, read_papers
 
 STEP = "answer"
@@ -41,13 +41,6 @@ CANDIDATE_COLUMNS = {
     "score_tokens": "tokens of that scoring pass: the question, the text and the end-of-turn token",
     "token_logps": "the log p of every scored token in order: the text's tokens, then the end-of-turn token (forward_sum is their sum)",
 }
-
-
-def shard_tag(tag: str, shard: tuple[int, int] | None) -> str:
-    """The run tag of shard i of n, ``<tag>-s<i>of<n>``; the tag itself without a shard. Not
-    shared_core.common.shards.shard_tag: that one gives ``<tag>.shard<i>of<n>``, the name of a part of a run that must be
-    merged (upstream.check_upstream refuses it); a shard here is a complete run of its own that nothing merges."""
-    return tag if shard is None else f"{tag}-s{shard[0]}of{shard[1]}"
 
 
 def load_input(file: str | Path, part: str | None = None) -> list[dict]:
@@ -97,22 +90,8 @@ def load_run(ref: str | Path) -> dict:
 
 
 def shard_runs(tag: str, n_shards: int, model: str) -> tuple[list[Path], list[str]]:
-    """``(the one complete run of each shard, the references of the incomplete runs beside them)`` for the runs tagged
-    ``<tag>-s<i>of<n_shards>`` (``n_shards`` 1: the unsharded run ``<tag>``) of ``model``, whatever their dates.
-    UpstreamError when a shard has no run, no complete run, or two complete runs."""
-    found, ignored = [], []
-    for i in range(1, n_shards + 1):
-        want = shard_tag(tag, None if n_shards == 1 else (i, n_shards))
-        done, other = runs_of_tag(STEP, model, want)
-        if not done and not other:
-            raise UpstreamError(f"shard {i} of {n_shards} is missing: no run tagged {want} under {STEP}/")
-        if not done:
-            raise UpstreamError(f"shard {i} of {n_shards} is incomplete: {', '.join(run_ref(p) for p in other)}")
-        if len(done) > 1:
-            raise UpstreamError(f"shard {i} of {n_shards} is present twice: {', '.join(run_ref(p) for p in done)}")
-        found.append(done[0])
-        ignored += [run_ref(p) for p in other]
-    return found, ignored
+    """The complete run of each shard of the answer runs tagged ``tag`` (common.tagged_runs.shard_runs)."""
+    return tagged_runs.shard_runs(STEP, tag, n_shards, model)
 
 
 def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> dict:

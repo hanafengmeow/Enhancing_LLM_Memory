@@ -25,7 +25,8 @@ from shared_core.prompt import open_prompt
 
 from . import arms
 from .cohort import method_view, read_all
-from .results import ARMS, CANDIDATES_FILE, ORDINARY, STEP, run_readme, shard_tag
+from ..common.tagged_runs import shard_tag
+from .results import ARMS, CANDIDATES_FILE, ORDINARY, STEP, run_readme
 from .scores import forward_scores
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/

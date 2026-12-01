@@ -1,0 +1,11 @@
+# starts_choice, the smoke test of the choice question (config/experiments/choose_starts_all_v3.yaml; experiments.md:
+# the same command with --limit 5 on the real model): the first 5 papers of the build input, each asked one question
+# over all its options in 4 orders. About 10 min, mostly the model load. It needs the complete lists run
+# lists/<date>_qwen3-32b_starts-all-v3 in the clone (core's fetch.py brings its row files from the backup). Writes
+# choose/<date>_qwen3-32b_starts-all-v3-smoke5/.
+#   scripts/cluster/submit.sh --job starts_choice/jobs/choose_starts_all_v3_smoke.job --dry-run
+JOB_SCRIPT=starts_choice/scripts/choose/run.py
+JOB_ARGS=(--exp choose_starts_all_v3.yaml --limit=5)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=starts-choice-choose-smoke

@@ -1,7 +1,8 @@
 """Every job spec of starts_choice/jobs/ goes through its script's own argument parser, exactly as the job would run it
 (a value that starts with "-" must be written --opt=value; experimental/tests/test_job_specs.py, gpu-jobs 2026-11-17).
 The parse is stopped before main() does any work. Also: each spec names a script and an experiment file that exist,
-and the answer specs are the 40 shards of the run of all papers and its smoke test."""
+and the specs are the 40 shards of the answer run of all papers, its smoke test, and the smoke test of the choice
+question (its shards are written once the smoke test has given its speed)."""
 
 import argparse
 import importlib.util
@@ -31,7 +32,7 @@ SHARDS = 40
 
 def test_there_are_the_shard_specs_and_the_smoke_test():
     assert sorted(s.name for s in SPECS) == sorted([*(f"answer_starts_all_v3_s{i}of{SHARDS}.job" for i in range(1, SHARDS + 1)),
-                                                    "answer_starts_all_v3_smoke.job"])
+                                                    "answer_starts_all_v3_smoke.job", "choose_starts_all_v3_smoke.job"])
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=[s.name for s in SPECS])

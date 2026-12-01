@@ -46,7 +46,7 @@ the orders kept apart, raw rows only).
 | 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
 | 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | run on all 9,108 papers (Runs: judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55) |
 | 3. lists | code, CPU; `src/starts_choice/lists/` | per paper the candidates the judge labelled names (the text as written) or names_plus_text (the names read out) grouped into distinct author lists: the same people are one list, name order and spelling ignored. A list is one option of the choice question (the user, 2026-11-30); the step writes every paper's table of options, numbered from 1, each option's text checked (no stray space, line break or invisible character). What a plain name list does not hold is flagged, and a flagged list is no option: it is written apart (the user, 2026-12-01). Candidates labelled no_names or broken stay out | coded; its README |
-| 4. choose | the model, GPU | the options of step 3 shown as the numbered options of one question, in several orders; the answers stored raw | not coded here; the first design's code is in git at 4a430b6 |
+| 4. choose | the model, GPU; `src/starts_choice/choose/` | one numbered question a paper over all its options of step 3, in up to 4 orders; the answer as written and the raw probabilities of the numbers, stored; nothing parsed, averaged or picked | coded; its README; the smoke test (5 papers) waits for the lists run |
 
 Why step 2 exists. The smoke test of the first design (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5: 5 papers,
 160 candidates) showed candidates that are no author lists: for one paper the starts "To", "There" and "It" (ranks
@@ -120,7 +120,7 @@ papers once the review clears it ("审查过了就直接跑全部").
 Nothing is grouped, picked or scored against the true authors in this step. Every column: the "Metrics" table of the
 step's README.md.
 
-## Step choose (GPU): designed, not coded; the first design's code is in git at 4a430b6
+## Step choose (GPU; `src/starts_choice/choose/`): coded, not run
 
 Decided by the user on 2026-12-01, after the lists step:
 
@@ -181,6 +181,12 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01: step choose coded (`src/starts_choice/choose/`): `questions.py` and `readout.py` are the first design's
+  `choice.py` and the read-out part of `generate.py` (4a430b6), now asking one question a paper over the options of
+  the lists run; `pipeline.py` (shards, `--limit`), `results.py`, `scripts/choose/run.py`,
+  `config/experiments/choose_starts_all_v3.yaml`, the prompt file, the smoke job. The finders of a tag's runs and of
+  its shards are one module for the answer, judge, lists and choose steps (`common/tagged_runs.py`). The shard jobs
+  are written once the smoke test has given the speed.
 - 2026-12-01: step choose designed with the user ("按建议", then "有多少答案就给模型多少答案选"): one question a paper
   over all its options, the small question over the first 8 starts dropped; the answer read as the written number
   and as the probability of every number as a whole; no "none of these"; no special case for the papers whose greedy

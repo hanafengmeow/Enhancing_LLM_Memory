@@ -12,7 +12,7 @@ interval +0.079 to +0.162; observations/selection.md, routes-all-bins-known-tune
 papers of the dataset in four steps (the user, 2026-11-30): the model generates the 32 answers (step answer, run);
 every candidate is read and judged to be an author list or not (step judge, Claude Sonnet 5.5 through OpenRouter, run);
 the candidates judged to be names are grouped into each paper's distinct lists, the options of the choice question
-(step lists, CPU, coded); the model chooses among the options (not coded here yet). The design, what is fixed and the change log: [docs/designdoc.md](docs/designdoc.md).
+(step lists, CPU, coded); the model chooses among the options (step choose, GPU, coded). The design, what is fixed and the change log: [docs/designdoc.md](docs/designdoc.md).
 
 It imports the core (`core/`, package `shared_core`: model loading, the prompt, the scoring, the run records, the paired author-block
 intervals; for the choose step the grouping of answers into people and lists and the numbered question) and itself only,
@@ -26,9 +26,10 @@ never `src/elm`, `experimental/` or another experiment (structure.md section 6).
 | `src/starts_choice/answer/` | the GPU step: one pool a run (forced starts; stored ordinary samples) and the candidates' forward scores |
 | `src/starts_choice/judge/` | the paid step, no GPU: every candidate labelled by a hosted Claude model (names, names with other words, no names, broken) |
 | `src/starts_choice/lists/` | the CPU step: per paper the candidates judged to be names grouped into distinct author lists, the options of the choice question, numbered and checked |
+| `src/starts_choice/choose/` | the GPU step: one numbered question a paper over all its options, in up to 4 orders; the answers and the numbers' probabilities stored raw |
 | `src/starts_choice/common/` | what several steps share: finding a step's runs by their tag |
 | `src/starts_choice/evaluate/` | the CPU step, parked: its run is written after the first look at the raw rows; the scoring against the true authors and the tables stay |
-| `scripts/answer/run.py`, `scripts/answer/build_inputs.py`, `scripts/judge/run.py`, `scripts/judge/batches.py`, `scripts/lists/run.py`, `scripts/evaluate/run.py` | the commands |
+| `scripts/answer/run.py`, `scripts/answer/build_inputs.py`, `scripts/judge/run.py`, `scripts/judge/batches.py`, `scripts/lists/run.py`, `scripts/choose/run.py`, `scripts/evaluate/run.py` | the commands |
 | `config/experiments/` | `answer_starts_all_v3.yaml` (the method's pool on all 9,108 papers) and `answer_ordinary_test_v3.yaml` (the comparator pool on the 3,829 test papers) |
 | `jobs/` | the job specs the cluster launcher reads: the 40 shards of the starts run and its smoke test |
 | `tests/` | the tests (a tiny random model, no GPU), mirroring `src/` |

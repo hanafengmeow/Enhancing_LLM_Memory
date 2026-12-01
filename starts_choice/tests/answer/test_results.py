@@ -14,8 +14,7 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import RunConfigError, UpstreamError, read_run_card, run_ref
 
 from starts_choice.answer import results
-from starts_choice.answer.results import (CANDIDATE_COLUMNS, load_input, load_inputs, load_run, load_shards, run_readme,
-                                          shard_runs, shard_tag)
+from starts_choice.answer.results import (CANDIDATE_COLUMNS, load_input, load_inputs, load_run, load_shards, run_readme, shard_runs)
 
 FOLDER = Path(__file__).resolve().parents[2]                 # starts_choice/
 IDS = ["p1", "p2", "p3", "p4", "p5", "p6"]
@@ -46,7 +45,6 @@ def runs(answered, copy_root):
 
 def test_names():
     assert results.ARMS == ("ordinary", "starts") and results.STEP == "answer" and results.CANDIDATES_FILE == "candidates.jsonl"
-    assert shard_tag("test-v3", (2, 4)) == "test-v3-s2of4" and shard_tag("test-v3", None) == "test-v3"
 
 
 def test_load_run_gives_the_candidates_by_paper(runs):

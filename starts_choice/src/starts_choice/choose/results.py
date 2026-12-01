@@ -1,0 +1,135 @@
+"""What a choose run writes and how it is read back: the names, the file, every column with its meaning, the loaders
+of one run and of a set of shard runs, and the run's README.
+
+    data/runs/choose/<date>_<model>_<tag>[-s<i>of<n>]/questions.jsonl.gz   one row per paper and order of its question
+
+A sharded run is ``n`` runs of their own, each complete by itself (tag ``<tag>-s<i>of<n>``); nothing merges them:
+``load_shards`` reads them as one after checking them against each other and against the input's papers.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from shared_core.authorship.questions.numbered import shifts
+from shared_core.common.files import iter_jsonl_resume
+from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
+from shared_core.common.shards import take_shard
+
+from ..common import tagged_runs
+
+STEP = "choose"
+QUESTIONS_FILE = "questions.jsonl"
+PER_SHARD = ("shard", "n_papers")                    # the settings that differ between the shards of one run
+READ_OUT = ("{digits: the log p of the tokens 0..9 in that order, end: the log p of the end-of-turn token, top: the 5 "
+            "most likely tokens, each {token_id, text, logp}}; raw log probabilities over the whole vocabulary, nothing "
+            "renormalised")
+QUESTION_COLUMNS = {
+    "paper_id": "the paper",
+    "order": "which of the paper's orders this is, from 0",
+    "shift": "the rotation of the paper's seeded base order: number i + 1 shows the base order's option (i + shift) mod n",
+    "shown": "the options at the question's numbers 1..n: shown[x - 1] is the option number (lists run, options.jsonl) "
+             "behind the number x",
+    "n_options": "n, the options shown: every option of the paper",
+    "generated_text": "the model's answer as written (greedy), special tokens left out; not parsed",
+    "finish_reason": "stop (the model ended the answer) or length (cut at answer_max_new_tokens)",
+    "n_tokens": "tokens of the written answer, up to the end-of-turn token (not counted)",
+    "token_ids": "the token ids of the written answer",
+    "prompt_tokens": "tokens of the question's prompt",
+    "first": f"the read-out of the answer's first position {READ_OUT}",
+    "second": "per digit d that begins a two-digit number of the question (key 'd', 10 * d <= n): the same read-out of "
+              "the position after the prompt followed by d; empty for a question of at most 9 options",
+}
+
+
+def complete_run_dir(ref: str | Path) -> Path:
+    """The folder of a complete choose run; UpstreamError for a run of another step, a missing or incomplete run."""
+    d = resolve_run(ref)
+    if not run_ref(d).startswith(f"{STEP}/"):
+        raise UpstreamError(f"{ref}: not a run of the {STEP} step (its runs are {STEP}/<run id>)")
+    card = read_run_card(d)
+    if not card or card.get("status") != COMPLETE:
+        raise UpstreamError(f"{ref}: no complete {STEP} run there (run.json status {card.get('status') if card else None!r})")
+    return d
+
+
+def load_run(ref: str | Path) -> dict:
+    """A complete run's questions by paper: ``{"card", "questions": {paper: [rows in the order of their orders]}}``.
+    Refused (UpstreamError): a missing file; a paper whose rows are not the orders 0, 1, ... of one set of options (each
+    row showing every option once; as many rows as the distinct rotations of n options in the run's n_orders); another
+    number of rows than run.json recorded."""
+    d = complete_run_dir(ref)
+    card = read_run_card(d)
+    if not (d / QUESTIONS_FILE).exists() and not (d / (QUESTIONS_FILE + ".gz")).exists():
+        raise UpstreamError(f"{run_ref(d)}: the complete run has no {QUESTIONS_FILE}.gz here; fetch it: "
+                            f"python core/scripts/fetch.py --experiment starts_choice --runs {run_ref(d)}")
+    out: dict[str, list[dict]] = {}
+    for r in iter_jsonl_resume(d / QUESTIONS_FILE):
+        rows = out.setdefault(r["paper_id"], [])
+        if r["order"] != len(rows) or (rows and sorted(r["shown"]) != sorted(rows[0]["shown"])):
+            raise UpstreamError(f"{run_ref(d)}: order {r['order']} of paper {r['paper_id']} is out of order, or shows "
+                                f"other options than the paper's first order, in {QUESTIONS_FILE}")
+        if len(r["shown"]) != r["n_options"] or len(set(r["shown"])) != len(r["shown"]):
+            raise UpstreamError(f"{run_ref(d)}: order {r['order']} of paper {r['paper_id']} does not show {r['n_options']} "
+                                "different options")
+        rows.append(r)
+    n_orders = card["settings"]["n_orders"]
+    for pid, rows in out.items():
+        want = len(shifts(rows[0]["n_options"], n_orders))
+        if len(rows) != want:
+            raise UpstreamError(f"{run_ref(d)}: paper {pid} has {len(rows)} orders, {want} are the rotations of "
+                                f"{rows[0]['n_options']} options")
+    n, recorded = sum(len(v) for v in out.values()), (card.get("written") or {}).get("questions")
+    if n != recorded:
+        raise UpstreamError(f"{run_ref(d)}: {n} question rows, run.json recorded {recorded}")
+    return {"card": card, "questions": out}
+
+
+def shard_runs(tag: str, n_shards: int, model: str) -> tuple[list[Path], list[str]]:
+    """The complete run of each shard of the choose runs tagged ``tag`` (common.tagged_runs.shard_runs)."""
+    return tagged_runs.shard_runs(STEP, tag, n_shards, model)
+
+
+def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> dict:
+    """The shard runs of ``tag`` read as one: ``{"runs", "ignored", "settings": the settings they share, "questions"}``
+    (as ``load_run``). Refused (UpstreamError): a shard missing, incomplete or present twice; settings that differ
+    between the shards; a shard holding a paper that is not of its share of ``paper_ids`` (shard i: papers i-1, i-1+n,
+    ...), or whose asked and not asked papers together are not its share (run.json: papers, papers_not_asked)."""
+    dirs, ignored = shard_runs(tag, n_shards, model)
+    out = {"runs": [run_ref(d) for d in dirs], "ignored": ignored, "settings": None, "questions": {}}
+    for i, d in enumerate(dirs, start=1):
+        run = load_run(d)
+        shared = {k: v for k, v in run["card"]["settings"].items() if k not in PER_SHARD}
+        if out["settings"] is None:
+            out["settings"] = shared
+        elif shared != out["settings"]:
+            keys = sorted(k for k in set(shared) | set(out["settings"]) if shared.get(k) != out["settings"].get(k))
+            raise UpstreamError(f"{run_ref(d)} and {out['runs'][0]} differ in their settings: {keys}")
+        expected = take_shard(paper_ids, None if n_shards == 1 else (i, n_shards))
+        written = run["card"].get("written") or {}
+        if set(run["questions"]) - set(expected) or len(run["questions"]) + written.get("papers_not_asked", 0) != len(expected):
+            raise UpstreamError(f"{run_ref(d)} holds {len(run['questions'])} asked papers and {written.get('papers_not_asked')} "
+                                f"not asked, not exactly the {len(expected)} of shard {i} of {n_shards} of the input")
+        out["questions"].update(run["questions"])
+    return out
+
+
+def run_readme(card: dict) -> str:
+    """A run's README.md: what it is, its settings and inputs, the file with every column."""
+    s = card.get("settings") or {}
+    return "\n".join([
+        f"# {card.get('run_id')}", "",
+        "starts_choice, the choose step (starts_choice/docs/designdoc.md): per paper one numbered question over all the "
+        "paper's options (the lists run's), asked in up to n_orders rotations of a seeded order; per order the answer as "
+        "written and the raw read-out of the positions a number is written at. Nothing is parsed, picked or scored "
+        "against the true authors here.", "",
+        f"- status: {card.get('status')}; papers: {s.get('n_papers')}; shard: {s.get('shard')}; limit: {s.get('limit')}",
+        f"- model: {s.get('model')} (revision {s.get('model_revision')})",
+        f"- options: {s.get('lists_run')}; prompt {s.get('prompt')}, {s.get('n_orders')} orders, "
+        f"{s.get('answer_max_new_tokens')} tokens a written answer; seed {s.get('seed')}",
+        "- inputs: " + ", ".join(f"{e['file']} ({e['sha256'][:8]})" for e in card.get("inputs", [])),
+        f"- written: {card.get('written')}",
+        f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
+        "## Columns", "", f"`{QUESTIONS_FILE}.gz`, one row per paper and order:", "", "| Column | Meaning |", "|---|---|",
+        *(f"| `{k}` | {v} |" for k, v in QUESTION_COLUMNS.items()), "",
+    ])
