@@ -120,17 +120,22 @@ papers once the review clears it ("审查过了就直接跑全部").
 Nothing is grouped, picked or scored against the true authors in this step. Every column: the "Metrics" table of the
 step's README.md.
 
-## Step choose (GPU): designed, its code in git at 4a430b6, not in the tree
+## Step choose (GPU): designed, not coded; the first design's code is in git at 4a430b6
 
-The first design asked the question in the same run as the candidates. Its parts, kept for step 3 (the user,
-2026-11-30, before the smoke test): the lists by gen-select's rule (`shared_core.authorship.lists`: the same multiset
-of people is one list, shown as the answer written most often that stopped by itself); two menus, the lists of the
-first 8 candidates and of all 32; gen-select's prompt of 2026-11-25 (`mc_choose_lists_v2.txt`: "a single number from 1
-to n", the order said to be random); up to 4 orders (a seeded base order and its distinct rotations by quarters: a menu of 2 or 3 lists has 2 or 3), each answer kept
-apart; per answer the text as written and the log p of every digit at its first position and after each digit that
-begins a two-digit number; nothing averaged or picked on the GPU. Code: `starts_choice/src/starts_choice/answer/`
-`choice.py`, `selectors.menu_lists`, `generate.written_answers` and `next_tokens`, `results.check_run` and their tests
-at 4a430b6.
+Decided by the user on 2026-12-01, after the lists step:
+
+| | Decided |
+|---|---|
+| The options | every option of the paper's table from step lists (11 to 32 a paper), in one question: "有多少答案就给模型多少答案选". No second, smaller question over the first 8 starts (the first design had it; dropped) |
+| The prompt | gen-select's of 2026-11-25 (`mc_choose_lists_v2.txt`: the title, the year, the numbered lists, "a single number from 1 to n", the order said to be random); no option "none of these" (the aim is more true authors named; abstaining is another question) |
+| The orders | a seeded base order and its distinct rotations by quarters, up to 4; a question numbers the options again in the order it shows them; each order's answer is kept apart, nothing is averaged or picked on the GPU |
+| How the answer is read | two ways, both stored: the number the model writes, and the probability of every number as a whole. A number above 9 is two tokens ("17" = "1", "7"), so the probability of a two-digit number is P(first digit) x P(second digit after it) and of a one-digit number P(digit) x P(no digit after it). The first smoke test showed why the written number alone is not enough: 18 of 20 answers to the large menus were 1 or 10 to 19, and in 4 of 20 the written number was not the most probable one |
+| The greedy answer | no special case: for the 196 papers whose greedy answer is in no option (129 in a flagged list, 67 not labelled names) the question is asked over the options there are |
+| Stored | per paper and order: the options at their shown numbers, the answer as written with its finish reason and token ids, the read-out of the first position and of the position after each digit that can begin a two-digit number |
+
+Parts of the first design that stay (the user, 2026-11-30, before the smoke test): the orders, the prompt, what is
+stored. Its code: `starts_choice/src/starts_choice/answer/` `choice.py`, `generate.written_answers` and
+`next_tokens`, `results.check_run` and their tests at 4a430b6; it formed the lists itself and asked two menus.
 
 What that smoke test showed about the question (5 papers with at most 2 citations, 40 questions; no candidate of any
 of them names a true author, so it says nothing about the method's gain): every answer was a number of the menu; the
@@ -176,6 +181,10 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01: step choose designed with the user ("按建议", then "有多少答案就给模型多少答案选"): one question a paper
+  over all its options, the small question over the first 8 starts dropped; the answer read as the written number
+  and as the probability of every number as a whole; no "none of these"; no special case for the papers whose greedy
+  answer is in no option (Step choose).
 - 2026-12-01 (code review cleared the lists step ae23ba79..3d24fdaf; its last P3s, fixed before the run): run.json
   now records how a cut answer is treated (`cut_rule`: a names_plus_text candidate enters with every name the judge
   read and counts as stopped, also in the choice of the shown answer; the core's list rule does not say that); the
