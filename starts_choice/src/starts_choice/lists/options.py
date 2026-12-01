@@ -6,7 +6,7 @@ written (the user, 2026-11-30: the numbers and the format are checked; no stray 
 - Two things are taken out of a kept text before its names are read (``visible``, AND_ITEM). (1) Every invisible
   character that is no white space (Unicode categories Cc and Cf; a line break or a tab stays, the splitter reads
   them): found in the second trial run as a backspace after every name of one answer. (2) The word "and" at the start
-  of an item after a semicolon ("A; B; and C"; never across an empty line): the scores' splitter drops that word after a comma or
+  of an item after a semicolon ("A; B; and C"; on the semicolon's line): the scores' splitter drops that word after a comma or
   between two names, not after a semicolon, so "and C" became a name, a person of its own, and "A; B; and C" another
   list than "A; B; C" (394 options of the first trial run on all papers).
 - The last name of an answer cut at the token limit is dropped, as the scores drop it, for a candidate labelled names.
@@ -50,10 +50,11 @@ from .results import OUT_FLAGGED, OUT_LABEL, OUT_NO_NAME
 
 PLAIN_PUNCTUATION = ".-'’,"                  # what a plain name list holds besides letters and spaces
 INVISIBLE = ("Cc", "Cf")                     # control and format characters: never part of a shown name
-# "; and C" (also "*;* and C"): the list word before the last item. The word may stand at the end or the start of a
-# line ("A; and\nB", "A;\nand B"); an empty line is never crossed (after it comes a remark, which the splitter cuts off)
+# "; and C" (also "*;* and C"): the list word before the last item, on the line of its semicolon. The item may follow
+# on the next line ("A; and\nB"). A line that starts with the word is left alone ("A; B;\nAnd I am not sure" is a remark;
+# "A;\nand B" then keeps the name "and B", which the flag and_word marks), and an empty line is never crossed.
 _GAP = r"(?:[^\S\n]|[*_])*"
-AND_ITEM = re.compile(rf";{_GAP}(?:\n{_GAP})?and(?:[^\S\n]+|[^\S\n]*\n[^\S\n]*)(?=\S)", re.IGNORECASE)
+AND_ITEM = re.compile(rf";{_GAP}and(?:[^\S\n]+|[^\S\n]*\n[^\S\n]*)(?=\S)", re.IGNORECASE)
 KEEPABLE = (NAMES, NAMES_PLUS_TEXT)          # the labels a run may keep: the ones used_text has a rule for
 STOP = FINISH_REASONS[0]                     # "stop": the finish reason of an answer the model ended itself
 ORDINALS = "ªº"                              # "M.ª Teresa": Spanish abbreviations, no other script

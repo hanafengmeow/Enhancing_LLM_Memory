@@ -67,4 +67,5 @@ the prompt tokens and the second-position passes.
 ## Refusals
 
 An experiment file with a key missing or unknown or a value out of range; no complete lists run of the tag, or two; a
-lists run of other papers than the input files'; a run folder holding other settings.
+lists run of other input files (their sha256) or other papers than the ones read here; a run folder holding other
+settings.

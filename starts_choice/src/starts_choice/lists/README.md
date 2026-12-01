@@ -40,8 +40,8 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
 - Before the names are read, two things are taken out of a kept text: every invisible character that is no white
   space (Unicode categories Cc and Cf; one answer of the run holds a backspace after every name; a line break or a
   tab stays as written, because the scores' splitter reads a line break as the end of a name in a list written one
-  name a line), and the word "and" at the start of an item after a semicolon ("A; B; and C"; the word may end or
-  start a line, an empty line is never crossed): the
+  name a line), and the word "and" at the start of an item after a semicolon ("A; B; and C"; the item may follow on the
+  next line, a line that starts with the word is left alone, an empty line is never crossed): the
   scores' splitter drops it after a comma, not after a semicolon, so "and C" was a name and a person of its own, and
   the list another option than "A; B; C" (394 options of the first trial run on all papers).
 - A name written more than once in an answer is kept once, at its first place (the user, 2026-12-01: "去重"): "D. S.

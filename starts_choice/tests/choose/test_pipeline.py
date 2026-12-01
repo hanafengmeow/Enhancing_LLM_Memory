@@ -75,7 +75,13 @@ def test_shards_split_the_papers_and_are_read_as_one(listed, choose_exp, tokeniz
     key = lambda r: (r["paper_id"], r["order"], r["shown"], r["generated_text"], r["token_ids"])         # noqa: E731
     assert sorted(key(q) for rows in got["questions"].values() for q in rows) == sorted(key(q) for q in read(whole))
     with pytest.raises(UpstreamError, match="not exactly the 3 of shard 1 of 2"):
-        load_shards("c", 2, "qwen3-32b", ["p2", "p1", "p3", "p4", "p5", "p6"])
+        load_shards("c", 2, "qwen3-32b", ["p2", "p1", "p3", "p4", "p5", "p6"])            # a paper of another shard
+    with pytest.raises(UpstreamError, match="holds 3 asked papers and 0 not asked, not exactly the 4 of shard 1 of 2"):
+        load_shards("c", 2, "qwen3-32b", ["p1", "p2", "p3", "p4", "p5", "p6", "p7"])      # its share has a paper it neither asked nor counted
+    card = json.loads((runs[1] / "run.json").read_text())
+    (runs[1] / "run.json").write_text(json.dumps({**card, "written": {**card["written"], "papers_not_asked": 1}}))
+    with pytest.raises(UpstreamError, match="holds 3 asked papers and 1 not asked, not exactly the 3 of shard 2 of 2"):
+        load_shards("c", 2, "qwen3-32b", ["p1", "p2", "p3", "p4", "p5", "p6"])            # counts that do not add up to its share
 
 
 def test_limit_takes_the_first_papers_into_a_smoke_run(listed, choose_exp, tokenizer, tiny_model):
@@ -94,6 +100,11 @@ def test_a_lists_run_that_does_not_fit_is_refused(listed, choose_exp, copy_root,
     changed["settings"]["n_papers"] = 5
     (run / "run.json").write_text(json.dumps(changed))
     with pytest.raises(UpstreamError, match="a run of 5 papers .* the input files hold 6"):
+        run_choose(choose_exp(), model=tiny_model, tokenizer=tokenizer)
+    changed = json.loads(json.dumps(card))
+    changed["inputs"][0]["sha256"] = "0" * 64
+    (run / "run.json").write_text(json.dumps(changed))
+    with pytest.raises(UpstreamError, match="its input files have the sha256 \\['00000000'\\], the input files read here"):
         run_choose(choose_exp(), model=tiny_model, tokenizer=tokenizer)
     (run / "run.json").write_text(json.dumps(card))
     assert not list((copy_root / "data" / "runs").glob("choose/*"))                       # nothing was started

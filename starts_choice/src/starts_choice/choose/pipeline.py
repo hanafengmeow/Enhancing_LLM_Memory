@@ -6,7 +6,8 @@ data/runs/choose/<date>_<model>_<tag>[-s<i>of<n>]/ through shared_core.common.ru
 does nothing.
 
 Refused: an experiment file with a key missing or unknown or a value out of range; no complete lists run of the tag,
-or two; a lists run of other papers than the input files'; a run folder holding other settings.
+or two; a lists run of other input files (sha256) or other papers than the ones read here; a run folder holding other
+settings.
 """
 
 from __future__ import annotations
@@ -65,9 +66,13 @@ def load_experiment(name: str | Path) -> dict:
     return {**exp, "file": file}
 
 
-def check_lists(lists: dict, lists_ref: str, ids: list[str]) -> None:
-    """Refuse (UpstreamError) a lists run that is not of exactly these papers: its options are then not the options of
-    the papers asked here."""
+def check_lists(lists: dict, lists_ref: str, ids: list[str], papers_sha256: list[str]) -> None:
+    """Refuse (UpstreamError) a lists run that is not of exactly these input files and papers: its options are then
+    not the options of the papers asked here (data.md: upstream runs agree on the inputs' sha256)."""
+    theirs = [e.get("sha256") for e in lists["card"].get("inputs") or []]
+    if theirs != papers_sha256:
+        raise UpstreamError(f"{lists_ref}: its input files have the sha256 {[s[:8] if s else s for s in theirs]}, the input files "
+                            f"read here {[s[:8] for s in papers_sha256]}")
     n = lists["card"]["settings"].get("n_papers")
     strangers = [pid for pid in lists["options"] if pid not in set(ids)]
     if n != len(ids) or strangers:
@@ -85,7 +90,7 @@ def run_choose(exp_name: str | Path, shard: tuple[int, int] | None = None, limit
     every = [method_view(p) for p in load_inputs(papers_files)]          # the title and the year: no true author
     lists_dir = run_of_tag(exp["lists_tag"], exp["model"])
     lists = load_options(lists_dir)
-    check_lists(lists, run_ref(lists_dir), [p["paper_id"] for p in every])
+    check_lists(lists, run_ref(lists_dir), [p["paper_id"] for p in every], [sha256_file(f) for f in papers_files])
     suffix = "" if limit is None else f"-{default_tag(limit)}"            # default_tag refuses a limit below 1
     papers = take_shard(every if limit is None else every[:limit], shard)
     if not papers:
