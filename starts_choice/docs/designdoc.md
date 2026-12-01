@@ -120,7 +120,7 @@ papers once the review clears it ("审查过了就直接跑全部").
 Nothing is grouped, picked or scored against the true authors in this step. Every column: the "Metrics" table of the
 step's README.md.
 
-## Step choose (GPU; `src/starts_choice/choose/`): coded, not run
+## Step choose (GPU; `src/starts_choice/choose/`): run on all papers (Runs)
 
 Decided by the user on 2026-12-01, after the lists step:
 
@@ -144,7 +144,7 @@ of the 20 answers to the large menus were 1 or 10 to 19 (11 of the 32 numbers; m
 of those 20 the written number was not the most probable number (the model writes a number digit by digit). Speed:
 the 40 questions took 33 s.
 
-## Step evaluate (CPU; `src/starts_choice/evaluate/`): coded, not run
+## Step evaluate (CPU; `src/starts_choice/evaluate/`): run on all papers (Runs)
 
 Decided by the user on 2026-12-01:
 
@@ -184,6 +184,8 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 | Run | What |
 |---|---|
+| evaluate/2026-12-01_qwen3-32b_starts-all-v3 | step 5 on all 9,108 papers (code 003ea92c, the commit code review cleared; CPU; 36,432 questions of the 24 choose shards, every paper asked in 4 orders; 4 written answers are no number of their question and count as the empty answer). True authors named per paper (M), the method (the mean over the 4 orders of the option behind the written number) against the stored greedy answer, with 95% intervals over author blocks: all papers 0.131 -> 0.185 (+0.054, 0.043 to 0.064); the test part (3,829) 0.117 -> 0.163 (+0.045, 0.032 to 0.061); the test part's known papers (2,274) 0.126 -> 0.221 (+0.095, 0.074 to 0.119); the test part at <=32 citations (1,753) 0.037 -> 0.040 (+0.003, -0.007 to +0.013). Recall (1 - HR2) against the greedy answer with each name once: all papers 0.0306 -> 0.0383 (+0.0076, 0.0053 to 0.0100); test 0.0214 -> 0.0286 (+0.0072, 0.0043 to 0.0107); test at <=32 citations 0.0042 -> 0.0052 (+0.0010, -0.0003 to +0.0025). The recalled papers lose: all 214, M 2.02 -> 1.35 (-0.67, -0.77 to -0.56), Recall 0.82 -> 0.49; test (51) M 2.18 -> 1.25. Strict M (levels L1-L3) on all papers 0.025 -> 0.036 (+0.011, 0.007 to 0.015). Read from the raw rows after the run (scratch, not in a run file): the model wrote the option that holds its own greedy answer in 2,401 of 36,432 orders (6.6%); over a paper's 4 orders it wrote 1 option for 287 papers, 2 for 1,016, 3 for 2,891 and 4 different options for 4,914; 22,269 of the 36,432 written numbers are 10 to 19. Checked by an independent script (400 random papers scored again from the raw answers, the options file and the core's panel: 0 differences in the method's M, H and Recall and in the greedy answer's M and H) |
+| choose/2026-12-01_qwen3-32b_starts-all-v3-s1of24 .. s24of24 | step 4 on all 9,108 papers (code c1095b4a, H200 cards, hq 151-174, second_digits leading): 36,432 questions, one a paper and order over all its options (11 to 32), 4 orders; 379 or 380 papers a shard, none not asked. Shard 6 took about twice as long as any other on its card and finished by itself |
 | choose/2026-12-01_qwen3-32b_starts-all-v3-smoke5 | the smoke test of step 4 (hq 150, an H200, code 4301b31c, second_digits all): the first 5 build papers (all with at most 2 citations; no option of any of them names a true author, so it says nothing about the method's gain), 25 or 32 options, 4 orders: 20 questions in about 60 s. Every answer is a number of its question and ended by itself. The written number is the most probable number in 15 of 20 (the model writes a number digit by digit: order 0 of the first paper wrote 22, probability 0.27, while 1 has 0.38). Over the 4 orders a paper's answers are 3, 3, 4, 4, 4 different options as written and 4, 2, 4, 4, 4 by the most probable number; 15 of the 20 written numbers are 11 to 19. The numbers of a question hold 0.998 to 1.000 of the probability. After a digit that begins no number of the question (3..9 for 25 options, 4..9 for 32) the probability of a further digit is at most 0.000002 |
 | lists/2026-12-01_qwen3-32b_starts-all-v3 | step 3 on all 9,108 papers (code 22774b5b, the commit code review cleared, run from a clean checkout of it; CPU, about 30 s): of the 291,456 candidates 284,341 are in an option, 5,895 in a flagged list, 1,209 not labelled names or names_plus_text, 11 without a name read; 280,964 options, 11 to 32 a paper (mean 30.85, median 31; 3 papers under 16, 3,975 with 32), 31,593 with repeats removed; 5,880 flagged lists written apart. The greedy answer (candidate 0) is in an option for 8,912 papers, in a flagged list for 129, not labelled names for 67. Read by an independent script after the run: every paper's options numbered 1..n, every candidate's option matching the options' members, no option with a stray space, line break, invisible character, final full stop, flag, a name twice, a name starting with "and", or a character other than letters, ". - ' ’ ," and the space; no two options of a paper with the same text or people. Backed up to Hugging Face (52e19f9c) |
 | judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55 | step 2 on all 9,108 papers (code 3cbbd754, Sonnet 5.5 through OpenRouter's batch API, 11 batches, 33.605 USD, 3 h 17 min from the first submit to the last result): 291,456 candidates judged: names 289,189 (99.22%), names_plus_text 1,058, no_names 579, broken 630; 9,108 answers accepted, 2 refused once and asked again. The first submit sent 6 batches of 1,000 papers and the seventh was refused (HTTP 402): the service holds an estimate of about 21.69 USD a batch of 1,000 against the key's limit until the batch ends, then charges what it cost (about 3.6 USD); the same command went on when the 6 were read. Read by hand (the first batch's 359 candidates not labelled names): no_names 113 of 115 right (2 give names after or before a sentence and should be names_plus_text; both papers' true authors are also in candidates labelled names); broken 53 of 59 clear, 6 arguable (none holds a true author); names_plus_text 185 of 185 hold names, no true author lost by the extraction, 5 extractions keep an item that is no name (a journal, a year). Backed up to Hugging Face with the six smoke runs (data/offsite.csv, 24c535c0) |
@@ -194,6 +196,10 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-01: steps choose and evaluate ran on all 9,108 papers (Runs: choose/...-s1of24 .. s24of24, evaluate/2026-12-01_qwen3-32b_starts-all-v3;
+  the user: "可以 跑完直接跑评估"). What it showed is in the evaluate run's row: a gain over the greedy answer on the known papers, none
+  within noise at <=32 citations on the test part, a loss on the recalled papers, and a choice that mostly changes with the order
+  of the options (decision tree, last row).
 - 2026-12-01: step evaluate rewritten for this design (the user: "现在可以写吗"; then "我们只需要这一个方法的数据",
   "不同顺序的 recall 求平均", "模型选出来的答案的 recall h"): per paper the mean over its orders of the answer the model
   chose in each (the number it wrote), against the stored greedy answer as written and with each name once; papers.csv,
