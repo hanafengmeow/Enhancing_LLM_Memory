@@ -1,0 +1,20 @@
+description: >
+  The method's answers of all 9,108 papers scored against the true authors and compared with the stored greedy answer:
+  per paper the mean over the 4 orders of its question of the answer the model chose in each order (the option behind
+  the number it wrote; the user, 2026-12-01), true authors named, made-up names, Coverage and Recall (1 - HR2); summed
+  up per part of the split, group, citation band and each of the 13 citation bins, with 95% intervals over author
+  blocks.
+step: evaluate
+model: qwen3-32b
+tag: starts-all-v3                     # -> data/runs/evaluate/<date>_qwen3-32b_starts-all-v3/
+papers:                                # the inputs of the answer runs (here with their true authors and the greedy answer)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+lists_tag: starts-all-v3               # the lists run: the options
+choose_tag: starts-all-v3              # the choose runs <date>_qwen3-32b_starts-all-v3-s<I>of24
+shards: 24
+bootstrap_n: 2000                      # resamples of the author blocks (as gen-select's and CAA's evaluate)
+bootstrap_seed: 42
+bootstrap_level: 0.95
+workers: 6                             # processes; changes no row

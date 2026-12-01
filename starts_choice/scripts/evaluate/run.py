@@ -1,7 +1,10 @@
-"""starts_choice, the evaluate step (starts_choice/src/starts_choice/evaluate/; CPU): the answer runs' shards read as
-one and scored against the true authors.
+"""starts_choice, the evaluate step (starts_choice/src/starts_choice/evaluate/; CPU): the method's answers scored
+against the true authors and compared with the stored greedy answer, per paper and summed up per part, group, citation
+band and citation bin.
 
-    python starts_choice/scripts/evaluate/run.py --exp evaluate_test_v3.yaml [--tag T]
+    python starts_choice/scripts/evaluate/run.py --exp evaluate_starts_all_v3.yaml [--tag T]
+
+It needs the complete choose runs and the lists run the experiment file names (their row files here: core's fetch.py).
 """
 
 from __future__ import annotations

@@ -28,7 +28,7 @@ never `src/elm`, `experimental/` or another experiment (structure.md section 6).
 | `src/starts_choice/lists/` | the CPU step: per paper the candidates judged to be names grouped into distinct author lists, the options of the choice question, numbered and checked |
 | `src/starts_choice/choose/` | the GPU step: one numbered question a paper over all its options, in up to 4 orders; the answers and the numbers' probabilities stored raw |
 | `src/starts_choice/common/` | what several steps share: finding a step's runs by their tag |
-| `src/starts_choice/evaluate/` | the CPU step, parked: its run is written after the first look at the raw rows; the scoring against the true authors and the tables stay |
+| `src/starts_choice/evaluate/` | the CPU step that reads the true authors: per paper the mean over the orders of the answer the model chose, against the stored greedy answer; summed up per part, group, citation band and citation bin |
 | `scripts/answer/run.py`, `scripts/answer/build_inputs.py`, `scripts/judge/run.py`, `scripts/judge/batches.py`, `scripts/lists/run.py`, `scripts/choose/run.py`, `scripts/evaluate/run.py` | the commands |
 | `config/experiments/` | `answer_starts_all_v3.yaml` (the method's pool on all 9,108 papers) and `answer_ordinary_test_v3.yaml` (the comparator pool on the 3,829 test papers) |
 | `jobs/` | the job specs the cluster launcher reads: the 40 shards of the starts run and its smoke test |

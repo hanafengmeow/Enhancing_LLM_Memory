@@ -10,47 +10,50 @@ import pytest
 from shared_core.common.runs import UpstreamError
 
 from starts_choice.evaluate import results
-from starts_choice.evaluate.results import DONOR_COLUMNS, DONOR_FILE, TABLES, load_table, write_table
+from starts_choice.evaluate.results import BIN_COLUMNS, BINS_FILE, TABLES, load_table, run_readme, write_table
 
 FOLDER = Path(__file__).resolve().parents[2]                 # starts_choice/
 
 
 def _row(**change):
-    return {**{k: 1 for k in DONOR_COLUMNS}, "group": "known", "band": "all", "arm": "starts", **change}
+    return {**{k: 1 for k in BIN_COLUMNS}, "part": "test", "group": "known", "citation_bin": "0-2", **change}
 
 
 def test_a_table_is_written_with_its_documented_columns_in_order(tmp_path):
-    write_table(tmp_path, DONOR_FILE, [_row(donor_true=math.nan, donor_any=None), _row(donor_true=0.5)])
-    lines = (tmp_path / DONOR_FILE).read_text().splitlines()
-    assert lines[0].split(",") == list(DONOR_COLUMNS)
+    write_table(tmp_path, BINS_FILE, [_row(d_m_low=math.nan, d_m_high=None), _row(d_m=0.5)])
+    lines = (tmp_path / BINS_FILE).read_text().splitlines()
+    assert lines[0].split(",") == list(BIN_COLUMNS)
     first = dict(zip(lines[0].split(","), lines[1].split(",")))
-    assert first["donor_true"] == "" and first["donor_any"] == "" and first["arm"] == "starts"      # missing: empty, never nan
-    assert dict(zip(lines[0].split(","), lines[2].split(",")))["donor_true"] == "0.5"
+    assert first["d_m_low"] == "" and first["d_m_high"] == "" and first["citation_bin"] == "0-2"     # missing: empty, never nan
+    assert dict(zip(lines[0].split(","), lines[2].split(",")))["d_m"] == "0.5"
 
 
 def test_a_row_with_other_columns_and_an_empty_table_are_refused(tmp_path):
     with pytest.raises(ValueError, match="\\['surprise'\\]"):
-        write_table(tmp_path, DONOR_FILE, [_row(surprise=1)])
-    with pytest.raises(ValueError, match="\\['donors'\\]"):
-        write_table(tmp_path, DONOR_FILE, [{k: v for k, v in _row().items() if k != "donors"}])
+        write_table(tmp_path, BINS_FILE, [_row(surprise=1)])
+    with pytest.raises(ValueError, match="\\['papers'\\]"):
+        write_table(tmp_path, BINS_FILE, [{k: v for k, v in _row().items() if k != "papers"}])
     with pytest.raises(ValueError, match="no rows"):
-        write_table(tmp_path, DONOR_FILE, [])
-    assert not (tmp_path / DONOR_FILE).exists()
+        write_table(tmp_path, BINS_FILE, [])
+    assert not (tmp_path / BINS_FILE).exists()
 
 
 def test_every_column_of_every_table_is_in_the_readme_s_metrics_table():
     text = (FOLDER / "src" / "starts_choice" / "evaluate" / "README.md").read_text()
     metrics = re.search(r"^## Metrics\n(.*?)(?=^## |\Z)", text, re.S | re.M).group(1)
-    documented = set(re.findall(r"`([a-z_]+)`", metrics))
+    documented = set(re.findall(r"`([a-z_0-9]+)`", metrics))
     for name, columns in TABLES.items():
         assert f"`{name}`" in metrics and not set(columns) - documented, (name, sorted(set(columns) - documented))
+    assert run_readme({"run_id": "x"}).startswith("# x")
 
 
-def test_the_metrics_and_bands_are_the_decided_ones():
-    assert results.METRICS == ("m", "m_strict", "h", "names", "recall", "jaccard")
-    assert list(results.BANDS) == ["<=32", "33-512", ">512"] and sum(len(b) for b in results.BANDS.values()) == 13
-    assert results.GROUPS == ("known", "notsure", "recalled", "unknown")
-    assert "M / (M + U + H)" in results.METRIC_MEANING["jaccard"] and results.METRIC_MEANING["recall"].startswith("M / (M + U)")
+def test_the_metrics_bands_and_bins_are_the_decided_ones():
+    """docs/decisions.md, 2026-11-30: M/(M+U) is Coverage, 1 - HR2 = M/(M+U+H) is Recall."""
+    assert results.METRICS == ("m", "m_strict", "h", "names", "coverage", "recall")
+    assert list(results.BANDS) == ["<=32", "33-512", ">512"] and len(results.BINS) == 13
+    assert results.GROUPS == ("known", "notsure", "recalled", "unknown") and results.PARTS == ("build", "tune", "test")
+    assert "M / (M + U + H)" in results.METRIC_MEANING["recall"] and results.METRIC_MEANING["coverage"].startswith("M / (M + U)")
+    assert list(results.ANSWERS) == ["greedy", "once", "method", "probable"] and "the number it wrote" in results.ANSWERS["method"]
 
 
 def test_loaders_refuse_what_is_not_a_complete_evaluate_run(data_root):

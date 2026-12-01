@@ -144,12 +144,23 @@ of the 20 answers to the large menus were 1 or 10 to 19 (11 of the 32 numbers; m
 of those 20 the written number was not the most probable number (the model writes a number digit by digit). Speed:
 the 40 questions took 33 s.
 
-## Step evaluate (CPU; `src/starts_choice/evaluate/`): parked
+## Step evaluate (CPU; `src/starts_choice/evaluate/`): coded, not run
 
-Its run refuses (`pipeline.run_evaluate`). How the written answers of step 3 are read is decided after the first
-look at them (the user, 2026-11-30). What stays for it, with its tests: one answer against the true authors (M,
-strict M, H, names, Coverage = M / (M + U) (the column `recall`), Jaccard = M / (M + U + H), each copy of a duplicated true author counted),
-what a pool reaches, the donor null, the strata (group x citation band) and the paired author-block intervals.
+Decided by the user on 2026-12-01:
+
+| | Decided |
+|---|---|
+| What the method returns for a paper | in each order, the answer the model chose: the option behind the number it wrote ("模型选出来的答案的 recall h"). The paper's score is the mean over its orders of those answers' scores ("不同顺序的 recall 求平均"). Nothing combines the orders into one option: a vote or a sum of probabilities would be another method, with four questions an answer. An answer that is no number of the question counts as the empty answer |
+| What it is compared with | the stored greedy answer (Step 1's), as written and with each name once: an option shows each name once, so the made-up names and Recall are compared fairly with the greedy answer taken the same way |
+| The numbers | true authors named (M, strict M), made-up names (H), Coverage = M/(M+U), Recall = 1 - HR2 (docs/decisions.md, 2026-11-30); per paper, and per part of the split, group, citation band and each of the 13 citation bins, with 95% intervals over author blocks (paired bootstrap, as CAA's and BiPO's test) |
+| Only this method | the tables hold this method against the greedy answer and nothing else ("我们只需要这一个方法的数据"); beside the method's columns one more set by the most probable number, for the record |
+
+Why the mean over the orders: it is the expected score of asking once with the options in a random order. The place of
+an option moves the model's choice (smoke test: 15 of 20 written numbers were 11 to 19; a paper's four orders wrote 3
+to 4 different options), and each option stands once in each quarter of the numbers over the four orders.
+
+The step of the first design (pools of the first k candidates, selectors by count and forward score, the comparator
+pool of ordinary samples, the donor null) is replaced; it is in git before this change.
 
 ## Decision tree
 
@@ -167,7 +178,7 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 ## Open
 
 - An answer run is not resumable: a job that is cut starts its shard again.
-- Step 4's code (the choice question over the options of step 3) and what it does with the flagged options; the evaluate step's run.
+- The comparator (ordinary samples) and the comparison with 32 or 100 samples: put aside by the user (2026-11-30).
 
 ## Runs
 
@@ -183,6 +194,13 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01: step evaluate rewritten for this design (the user: "现在可以写吗"; then "我们只需要这一个方法的数据",
+  "不同顺序的 recall 求平均", "模型选出来的答案的 recall h"): per paper the mean over its orders of the answer the model
+  chose in each (the number it wrote), against the stored greedy answer as written and with each name once; papers.csv,
+  summary.csv (part, group, citation band) and bins.csv (the 13 citation bins), with intervals over author blocks. The
+  metric columns are named coverage (M/(M+U)) and recall (1 - HR2), as docs/decisions.md has them since 2026-11-30.
+  Two readings the session wrote first and the user turned down the same day, not kept: several ways of combining the
+  orders side by side, and one option by the probability summed over the orders.
 - 2026-12-01: after the smoke test (Runs: choose/2026-12-01_qwen3-32b_starts-all-v3-smoke5) the user decided the
   run of all papers: second_digits leading (after a digit that begins no number of the question the probability of a
   further digit was at most 0.000002, for 25 and for 32 options) and 24 shards of 2 hours on an H200 (36,432
