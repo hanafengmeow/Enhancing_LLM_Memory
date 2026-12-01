@@ -45,7 +45,7 @@ the orders kept apart, raw rows only).
 |---|---|---|---|
 | 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
 | 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | coded and tested without the service (below); the paid run waits for the user |
-| 3. lists | code, CPU; `src/starts_choice/lists/` | per paper the candidates the judge labelled names (the text as written) or names_plus_text (the names read out) grouped into distinct author lists: the same people are one list, name order and spelling ignored. A list is one option of the choice question (the user, 2026-11-30); the step writes every paper's table of options, numbered from 1, each option's text checked (no stray space, line break or invisible character), and reports what a plain name list does not hold as flags. Candidates labelled no_names or broken stay out | coded; its README |
+| 3. lists | code, CPU; `src/starts_choice/lists/` | per paper the candidates the judge labelled names (the text as written) or names_plus_text (the names read out) grouped into distinct author lists: the same people are one list, name order and spelling ignored. A list is one option of the choice question (the user, 2026-11-30); the step writes every paper's table of options, numbered from 1, each option's text checked (no stray space, line break or invisible character). What a plain name list does not hold is flagged, and a flagged list is no option: it is written apart (the user, 2026-12-01). Candidates labelled no_names or broken stay out | coded; its README |
 | 4. choose | the model, GPU | the options of step 3 shown as the numbered options of one question, in several orders; the answers stored raw | not coded here; the first design's code is in git at 4a430b6 |
 
 Why step 2 exists. The smoke test of the first design (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5: 5 papers,
@@ -176,6 +176,16 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01: flagged lists stay out of the options (the user, after the flag counts: "带标记的先不进数据集"). The
+  experiment file names the flags that keep a list out (`exclude_flags`: every flag); such a list is written to
+  flagged.jsonl with its flags, nothing is deleted, and the options are numbered over the lists that remain. In the
+  trial run with this rule (not a kept run): 249,404 options and 37,478 flagged lists; a paper has 0 to 32 options,
+  median 30, mean 27.4; 2 papers have none, 4 have one, 108 have 2 to 7; the greedy answer is in an option for 7,845
+  papers, in a flagged list for 1,196 and not labelled names for 67. What it gives up: for those 1,263 papers the
+  options do not hold the greedy answer, and the 6 papers with fewer than two options have no choice to make; step 4
+  has to say what it does there. Also: the flag `digit` reads every number character (one option held "Ⅲ").
+- 2026-12-01 (code review P0 LISTS-1): line breaks reach the scores' splitter as written; only the invisible
+  characters that are no white space are taken out (2271098f).
 - 2026-11-30: step lists added between judge and choose (the user: "把答案的数据集开始建立起来", "有问题的先不进数据集";
   a list = one option of a paper's choice question). Kept: names and names_plus_text; out: no_names and broken, without
   hand corrections (all 1,209 read: 43 hold a full name, almost none a complete normal list; 8 of the 43 name a true

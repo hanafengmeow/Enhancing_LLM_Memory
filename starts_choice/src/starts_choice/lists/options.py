@@ -15,8 +15,10 @@ written (the user, 2026-11-30: the numbers and the format are checked; no stray 
   text or name; white space at an end or doubled; a line break, a tab or any other control, format or separator
   character; a candidate in two options or a kept candidate with names in none; two options with the same people or
   showing the same text.
-- ``flags_of`` only reports (results.FLAG_MEANING): what a name list rarely holds but a model may write, such as a
-  digit, a symbol, a name of one word. Nothing is removed for a flag: a later step decides with them.
+- ``flags_of`` reports (results.FLAG_MEANING) what a name list rarely holds but a model may write, such as a digit, a
+  symbol, a name of one word, the same name twice. A list with a flag the experiment file excludes is no option (the
+  user, 2026-11-30: "带标记的先不进数据集"): it is written to flagged.jsonl with its flags, nothing is deleted, and the
+  options are numbered over the lists that remain.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from shared_core.authorship.lists import SHOWN_JOIN, group_answers
 from shared_core.authorship.questions.numbered import NAME_JOIN, one_line
 
 from ..judge.results import NAMES, NAMES_PLUS_TEXT
+from .results import OUT_FLAGGED, OUT_LABEL, OUT_NO_NAME
 
 PLAIN_PUNCTUATION = ".-'’,"                  # what a plain name list holds besides letters and spaces
 INVISIBLE = ("Cc", "Cf")                     # control and format characters: never part of a shown name
@@ -71,7 +74,7 @@ def flags_of(names: list[str], removed: bool) -> list[str]:
         "comma_in_name": any("," in n for n in names),
         "repeated_name": len(set(names)) < len(names),
         "and_word": any(n.lower() == "and" or n.lower().startswith("and ") for n in names),
-        "digit": any(ch.isdigit() for ch in text),
+        "digit": any(unicodedata.category(ch).startswith("N") for ch in text),      # Nd, and "Ⅲ" (Nl), "³" (No)
         "symbol": any(not (ch.isalnum() or ch == " " or ch in PLAIN_PUNCTUATION) for ch in text),
         "non_latin": any("LATIN" not in unicodedata.name(ch, "") and ch not in ORDINALS for ch in letters),
         "invisible_removed": removed,
@@ -79,28 +82,39 @@ def flags_of(names: list[str], removed: bool) -> list[str]:
     return [k for k, v in found.items() if v]
 
 
-def paper_options(candidates: list[dict], labels: list[str], read_names: list, keep: tuple[str, ...]) -> tuple[list[dict], list[dict]]:
-    """``(candidate rows, option rows)`` of one paper, without the paper's id (results.CANDIDATE_COLUMNS,
-    OPTION_COLUMNS): ``candidates`` the answer run's rows in the pool's order, ``labels`` and ``read_names`` the
-    judge's, one per candidate."""
+def paper_options(candidates: list[dict], labels: list[str], read_names: list, keep: tuple[str, ...],
+                  exclude: tuple[str, ...] = ()) -> tuple[list[dict], list[dict], list[dict]]:
+    """``(candidate rows, option rows, flagged list rows)`` of one paper, without the paper's id (results.
+    CANDIDATE_COLUMNS, OPTION_COLUMNS, FLAGGED_COLUMNS): ``candidates`` the answer run's rows in the pool's order,
+    ``labels`` and ``read_names`` the judge's, one per candidate. A list that carries a flag of ``exclude`` is no
+    option: it goes to the flagged rows (the user, 2026-11-30: flagged lists stay out of the dataset for now), and the
+    options are numbered 1, 2, ... over the lists that remain, in the order first written."""
     used = [used_text(lab, c["text"], names, keep) for c, lab, names in zip(candidates, labels, read_names)]
     removed = [has_invisible(c["text"] if lab == NAMES else SHOWN_JOIN.join(names or []))
                for c, lab, names in zip(candidates, labels, read_names)]
     places = [i for i, u in enumerate(used) if u is not None]
     grouped = group_answers([(used[i], candidates[i]["finish_reason"]) for i in places])
-    option_of, options = {}, []
-    for number, lst in enumerate(grouped["lists"], start=1):
+    option_of, flagged_members, options, flagged = {}, set(), [], []
+    for lst in grouped["lists"]:
         names = [one_line(n) for n in lst["shown_names"]]
         shown = places[lst["shown"]]
-        options.append({"option": number, "text": NAME_JOIN.join(names), "names": names, "people": lst["people"],
-                        "members": [places[m] for m in lst["members"]], "shown": shown,
-                        "flags": flags_of(names, removed[shown])})
-        option_of.update({places[m]: number for m in lst["members"]})
+        row = {"text": NAME_JOIN.join(names), "names": names, "people": lst["people"],
+               "members": [places[m] for m in lst["members"]], "shown": shown, "flags": flags_of(names, removed[shown])}
+        if set(row["flags"]) & set(exclude):
+            flagged.append(row)
+            flagged_members.update(row["members"])
+        else:
+            options.append({"option": len(options) + 1, **row})
+            option_of.update({m: len(options) for m in row["members"]})
     names_of = dict(zip(places, grouped["names"]))
+
+    def out(i: int) -> str | None:
+        return (OUT_LABEL if used[i] is None else OUT_NO_NAME if not names_of.get(i) else
+                OUT_FLAGGED if i in flagged_members else None)
     rows = [{"candidate": i, "label": labels[i], "kept": used[i] is not None, "used_text": used[i],
-             "finish_reason": c["finish_reason"], "names": names_of.get(i, []), "option": option_of.get(i)}
+             "finish_reason": c["finish_reason"], "names": names_of.get(i, []), "option": option_of.get(i), "out": out(i)}
             for i, c in enumerate(candidates)]
-    return rows, options
+    return rows, options, flagged
 
 
 def text_problem(text: str) -> str | None:
@@ -120,35 +134,42 @@ def text_problem(text: str) -> str | None:
     return None
 
 
-def check_options(paper_id: str, rows: list[dict], options: list[dict]) -> None:
-    """Refuse (ValueError) a paper whose options must not be written (module docstring). ``rows``, ``options``: as
-    ``paper_options`` returns them."""
+def check_options(paper_id: str, rows: list[dict], options: list[dict], flagged: list[dict] = (), exclude: tuple[str, ...] = ()) -> None:
+    """Refuse (ValueError) a paper whose options must not be written (module docstring). ``rows``, ``options``,
+    ``flagged``: as ``paper_options`` returns them; ``exclude``: the flags that keep a list out of the options."""
     def fail(what: str):
         raise ValueError(f"paper {paper_id}: {what}")
     if [o["option"] for o in options] != list(range(1, len(options) + 1)):
         fail(f"its options are numbered {[o['option'] for o in options]}, not 1 to {len(options)}")
-    for o in options:
+    for o in [*options, *flagged]:
+        name = f"option {o['option']}" if "option" in o else f"the flagged list of candidate {o['shown']}"
         for what, text in [("text", o["text"]), *(("name", n) for n in o["names"])]:
             wrong = text_problem(text)
             if wrong:
-                fail(f"option {o['option']}: its {what} {text!r}: {wrong}")
+                fail(f"{name}: its {what} {text!r}: {wrong}")
         if o["text"] != NAME_JOIN.join(o["names"]):
-            fail(f"option {o['option']}: its text is not its names joined by {NAME_JOIN!r}")
+            fail(f"{name}: its text is not its names joined by {NAME_JOIN!r}")
         if o["shown"] not in o["members"]:
-            fail(f"option {o['option']}: its shown candidate {o['shown']} is not one of its members")
-    people = [tuple(o["people"]) for o in options]
+            fail(f"{name}: its shown candidate {o['shown']} is not one of its members")
+        if ("option" in o) == bool(set(o["flags"]) & set(exclude)):
+            fail(f"{name}: its flags {o['flags']} do not fit the excluded flags {sorted(exclude)}")
+    people = [tuple(o["people"]) for o in [*options, *flagged]]
     if len(set(people)) != len(people):
-        fail("two options hold the same people")
+        fail("two lists hold the same people")
     texts = [o["text"] for o in options]
     if len(set(texts)) != len(texts):
         fail(f"two options show the same text {next(t for t in texts if texts.count(t) > 1)!r}")
-    members = [m for o in options for m in o["members"]]
+    members = [m for o in [*options, *flagged] for m in o["members"]]
     if len(set(members)) != len(members):
-        fail("a candidate is in two options")
+        fail("a candidate is in two lists")
     by_member = {m: o["option"] for o in options for m in o["members"]}
+    in_flagged = {m for o in flagged for m in o["members"]}
     for r in rows:
         want = by_member.get(r["candidate"])
         if r["option"] != want:
             fail(f"candidate {r['candidate']} says option {r['option']}, the options say {want}")
-        if (r["option"] is not None) != (r["kept"] and bool(r["names"])):
-            fail(f"candidate {r['candidate']}: kept {r['kept']} with {len(r['names'])} names, option {r['option']}")
+        reason = (OUT_LABEL if not r["kept"] else OUT_NO_NAME if not r["names"] else
+                  OUT_FLAGGED if r["candidate"] in in_flagged else None)
+        if r["out"] != reason or (r["option"] is None) != (reason is not None):
+            fail(f"candidate {r['candidate']}: kept {r['kept']} with {len(r['names'])} names, option {r['option']}, out "
+                 f"{r['out']!r} where {reason!r} is expected")

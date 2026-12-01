@@ -8,7 +8,8 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import UpstreamError
 
 from starts_choice.lists.pipeline import run_lists
-from starts_choice.lists.results import (CANDIDATE_COLUMNS, FLAG_MEANING, OPTION_COLUMNS, load_options, run_readme)
+from starts_choice.lists.results import (CANDIDATE_COLUMNS, FLAG_MEANING, FLAGGED_COLUMNS, OPTION_COLUMNS, load_options,
+                                         run_readme)
 
 
 def test_the_options_are_read_back_by_paper(judged, lists_exp):
@@ -19,7 +20,7 @@ def test_the_options_are_read_back_by_paper(judged, lists_exp):
     assert [o["text"] for o in got["options"]["p1"]] == ["Ann Lee, Bo Park", "Quin Wrong", "Ann Lee"]
     assert got["card"]["written"]["options"] == sum(len(v) for v in got["options"].values())
     text = (run / "README.md").read_text()
-    assert all(f"`{c}`" in text for c in [*CANDIDATE_COLUMNS, *OPTION_COLUMNS, *FLAG_MEANING]) and "status: complete" in text
+    assert all(f"`{c}`" in text for c in [*CANDIDATE_COLUMNS, *OPTION_COLUMNS, *FLAGGED_COLUMNS, *FLAG_MEANING]) and "status: complete" in text
     assert run_readme({"run_id": "x"}).startswith("# x")
 
 
@@ -56,5 +57,5 @@ def test_every_column_and_flag_is_in_the_step_readme():
     from pathlib import Path
     text = (Path(__file__).resolve().parents[2] / "src" / "starts_choice" / "lists" / "README.md").read_text()
     metrics = re.search(r"^## Metrics\n(.*?)(?=^## |\Z)", text, re.S | re.M).group(1)
-    assert not {*CANDIDATE_COLUMNS, *OPTION_COLUMNS} - set(re.findall(r"`([a-z_]+)`", metrics))
+    assert not {*CANDIDATE_COLUMNS, *OPTION_COLUMNS, *FLAGGED_COLUMNS} - set(re.findall(r"`([a-z_]+)`", metrics))
     assert not set(FLAG_MEANING) - set(re.findall(r"`([a-z_]+)`", text))

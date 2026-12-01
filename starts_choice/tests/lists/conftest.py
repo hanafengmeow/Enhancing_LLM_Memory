@@ -8,7 +8,7 @@ import pytest
 from fakes import JUDGE, answer, sync
 
 LISTS = dict(description="test", step="lists", model="qwen3-32b", tag="l", answer_tag="t", shards=2, papers=["papers_tune.jsonl"],
-             judge_tag="j", keep=["names", "names_plus_text"], workers=1)
+             judge_tag="j", keep=["names", "names_plus_text"], exclude_flags=[], workers=1)
 
 
 @pytest.fixture

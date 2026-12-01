@@ -3,6 +3,7 @@ format flags, the loader, and the run's README.
 
     data/runs/lists/<date>_<model>_<tag>/candidates.jsonl.gz   one row per paper and candidate: kept or not, and its option
     data/runs/lists/<date>_<model>_<tag>/options.jsonl.gz      one row per paper and option (a distinct author list)
+    data/runs/lists/<date>_<model>_<tag>/flagged.jsonl.gz      one row per paper and list kept out of the options for a flag
 
 An option is what the choice question shows for one distinct author list. Its number counts from 1 within its paper,
 in the order the lists were first written (the order of the candidates, so option 1 holds the greedy answer when that
@@ -17,7 +18,8 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 
 STEP = "lists"
-CANDIDATES_FILE, OPTIONS_FILE = "candidates.jsonl", "options.jsonl"
+CANDIDATES_FILE, OPTIONS_FILE, FLAGGED_FILE = "candidates.jsonl", "options.jsonl", "flagged.jsonl"
+OUT_LABEL, OUT_NO_NAME, OUT_FLAGGED = "label", "no_name", "flagged"      # why a candidate is in no option
 FLAG_MEANING = {
     "one_token_name": "a name of one word (a surname or a first name alone)",
     "initials_only_name": "a name made of single letters only (\"M. T.\")",
@@ -25,7 +27,7 @@ FLAG_MEANING = {
     "comma_in_name": "a name that holds a comma (in an option the names are joined by a comma)",
     "repeated_name": "the same name written more than once in the option",
     "and_word": "a name that is the word \"and\" or starts with it",
-    "digit": "a digit",
+    "digit": "a digit or another number character (a Roman numeral sign, a superscript)",
     "symbol": "a character that is no letter, digit or space and none of . - ' ’ ,",
     "non_latin": "a letter of another script than Latin",
     "invisible_removed": "the shown candidate's text held an invisible character (Unicode category Cc or Cf), taken out",
@@ -40,7 +42,9 @@ CANDIDATE_COLUMNS = {
                  "start of an item after a semicolon taken out; null when not kept",
     "finish_reason": "the candidate's finish reason in the answer run (length: the splitter drops its last name)",
     "names": "the names the scores' splitter reads from used_text, in the order written; [] when not kept or none",
-    "option": "the number of the option (options.jsonl) the candidate belongs to; null when not kept or without a name",
+    "option": "the number of the option (options.jsonl) the candidate belongs to; null when it is in none",
+    "out": "why the candidate is in no option: label (its label is not kept), no_name (no name is read from it), flagged "
+           "(its list carries an excluded flag: flagged.jsonl); null when it is in an option",
 }
 OPTION_COLUMNS = {
     "paper_id": "the paper",
@@ -52,7 +56,17 @@ OPTION_COLUMNS = {
               "hold the same people",
     "members": "the candidates that wrote this list (the same people, name order and spelling ignored)",
     "shown": "the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE)",
-    "flags": "format flags of the option's text (results.FLAG_MEANING); [] for a plain list of names",
+    "flags": "format flags of the option's text (results.FLAG_MEANING) that the run does not exclude; [] for a plain list "
+             "of names",
+}
+FLAGGED_COLUMNS = {
+    "paper_id": "the paper",
+    "text": "the list as an option would show it (as options.jsonl's text)",
+    "names": "the names of text, in the order written",
+    "people": "the list's people (numbers within the paper, as in options.jsonl)",
+    "members": "the candidates that wrote this list",
+    "shown": "the candidate whose names the text shows",
+    "flags": "its format flags (results.FLAG_MEANING), at least one of the run's excluded flags (settings.exclude_flags)",
 }
 
 
@@ -103,12 +117,14 @@ def run_readme(card: dict) -> str:
         "Nothing is scored against the true authors and nothing is chosen here.", "",
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; answer runs: {s.get('answer_tag')} "
         f"({s.get('shards')} shards); judge run: {s.get('judge_run')}",
-        f"- kept labels: {s.get('keep')}; the list rule: {s.get('list_rule')}",
+        f"- kept labels: {s.get('keep')}; flags that keep a list out of the options: {s.get('exclude_flags')}",
+        f"- the list rule: {s.get('list_rule')}",
         f"- written: {w}",
         f"- candidates by label: {card.get('label_counts')}; options a paper: {card.get('options_per_paper')}",
-        f"- format flags (options that carry the flag): {card.get('flag_counts')}",
+        f"- format flags (lists that carry the flag, options and flagged lists together): {card.get('flag_counts')}",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
         "## Files", "", f"`{CANDIDATES_FILE}.gz`, one row per paper and candidate:", "", *table(CANDIDATE_COLUMNS),
         f"`{OPTIONS_FILE}.gz`, one row per paper and option:", "", *table(OPTION_COLUMNS),
+        f"`{FLAGGED_FILE}.gz`, one row per paper and list kept out of the options for a flag:", "", *table(FLAGGED_COLUMNS),
         "Format flags:", "", "| Flag | Meaning |", "|---|---|", *(f"| `{k}` | {v} |" for k, v in FLAG_MEANING.items()), "",
     ])

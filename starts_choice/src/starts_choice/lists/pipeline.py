@@ -7,7 +7,8 @@ Refused: an experiment file with a key missing or unknown or a value out of rang
 (answer.results.load_shards); no complete judge run of the tag, or two; a judge run of other answer runs, of another
 pool, of a part of the papers, or without a verdict for a paper; a verdict with another number of labels than the
 paper has candidates; a paper whose options fail the checks (options.check_options); a run folder holding other
-settings.
+settings. A paper may end with no option (every list flagged, or no kept candidate): it is written with none and
+counted (run.json: options_per_paper).
 """
 
 from __future__ import annotations
@@ -27,13 +28,13 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, Upstream
 from ..answer.results import load_inputs, load_shards
 from ..judge.results import LABELS, load_verdicts, run_of_tag
 from .options import check_options, paper_options
-from .results import CANDIDATES_FILE, FLAG_MEANING, OPTIONS_FILE, STEP, run_readme
+from .results import CANDIDATES_FILE, FLAG_MEANING, FLAGGED_FILE, OPTIONS_FILE, STEP, run_readme
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
 COUNTS = ("shards", "workers")
 OPERATIONAL = ("workers",)                                   # how it is computed: changes no row
-KEYS = ("description", "step", "tag", "model", "answer_tag", "shards", "papers", "judge_tag", "keep", *OPERATIONAL)
+KEYS = ("description", "step", "tag", "model", "answer_tag", "shards", "papers", "judge_tag", "keep", "exclude_flags", *OPERATIONAL)
 
 
 def load_experiment(name: str | Path) -> dict:
@@ -57,6 +58,9 @@ def load_experiment(name: str | Path) -> dict:
         raise ConfigError(f"{file.name}: papers must be a list of different file names of data/inputs/")
     if not (isinstance(keep, list) and keep and len(set(keep)) == len(keep) and all(k in LABELS for k in keep)):
         raise ConfigError(f"{file.name}: keep must be a list of different labels of {LABELS}")
+    flags = exp["exclude_flags"]
+    if not (isinstance(flags, list) and len(set(flags)) == len(flags) and all(f in FLAG_MEANING for f in flags)):
+        raise ConfigError(f"{file.name}: exclude_flags must be a list (it may be empty) of different flags of {tuple(FLAG_MEANING)}")
     for k in ("description", "tag", "answer_tag", "judge_tag"):
         if not isinstance(exp[k], str) or not exp[k].strip():
             raise ConfigError(f"{file.name}: {k} must be non-empty text")
@@ -81,14 +85,15 @@ def check_judge(judge: dict, judge_ref: str, shards: dict, ids: list[str]) -> No
 
 
 def _one(job: tuple) -> tuple:
-    """One paper: ``(paper, candidate rows, option rows)``, checked (a worker of the pool; module-level to be picklable)."""
-    pid, candidates, labels, names, keep = job
+    """One paper: ``(paper, candidate rows, option rows, flagged list rows)``, checked (a worker of the pool; module-level
+    to be picklable)."""
+    pid, candidates, labels, names, keep, exclude = job
     try:
-        rows, options = paper_options(candidates, labels, names, keep)
-        check_options(pid, rows, options)
+        rows, options, flagged = paper_options(candidates, labels, names, keep, exclude)
+        check_options(pid, rows, options, flagged, exclude)
     except ValueError as e:
         raise RunConfigError(str(e)) from None
-    return pid, rows, options
+    return pid, rows, options, flagged
 
 
 def run_lists(exp_name: str | Path, tag: str | None = None) -> Path:
@@ -101,9 +106,11 @@ def run_lists(exp_name: str | Path, tag: str | None = None) -> Path:
     judge = load_verdicts(judge_dir)
     check_judge(judge, run_ref(judge_dir), shards, ids)
     keep = tuple(lab for lab in LABELS if lab in exp["keep"])        # in the labels' own order
+    exclude = tuple(f for f in FLAG_MEANING if f in exp["exclude_flags"])
     settings = {"answer_tag": exp["answer_tag"], "shards": exp["shards"], "answer_runs": shards["runs"],
                 "judge_tag": exp["judge_tag"], "judge_run": run_ref(judge_dir), "model": exp["model"],
-                "pool": shards["settings"]["pool"], "keep": list(keep), "list_rule": LIST_RULE, "n_papers": len(ids),
+                "pool": shards["settings"]["pool"], "keep": list(keep), "exclude_flags": list(exclude), "list_rule": LIST_RULE,
+                "n_papers": len(ids),
                 **{k: exp[k] for k in OPERATIONAL}}
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
     if finished_with_settings(run_dir, settings, ignore=OPERATIONAL):
@@ -113,29 +120,33 @@ def run_lists(exp_name: str | Path, tag: str | None = None) -> Path:
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    inputs=[file_entry(f) for f in papers_files], upstream_runs=[*shards["runs"], run_ref(judge_dir)])
     jobs = [(pid, [{"text": c["text"], "finish_reason": c["finish_reason"]} for c in shards["candidates"][pid]],
-             judge["verdicts"][pid]["labels"], judge["verdicts"][pid]["names"], keep) for pid in ids]
+             judge["verdicts"][pid]["labels"], judge["verdicts"][pid]["names"], keep, exclude) for pid in ids]
     if exp["workers"] == 1:
         done = [_one(j) for j in jobs]
     else:
         with Pool(exp["workers"]) as pool:
             done = pool.map(_one, jobs, chunksize=20)                 # in the papers' order
-    candidates = [{"paper_id": pid, **r} for pid, rows, _ in done for r in rows]
-    options = [{"paper_id": pid, **o} for pid, _, opts in done for o in opts]
+    candidates = [{"paper_id": pid, **r} for pid, rows, _, _ in done for r in rows]
+    options = [{"paper_id": pid, **o} for pid, _, opts, _ in done for o in opts]
+    flagged = [{"paper_id": pid, **o} for pid, _, _, out in done for o in out]
     compress_jsonl(write_jsonl(run_dir / CANDIDATES_FILE, candidates))
     compress_jsonl(write_jsonl(run_dir / OPTIONS_FILE, options))
-    per_paper = [len(opts) for _, _, opts in done]
-    flags = Counter(f for o in options for f in o["flags"])
+    compress_jsonl(write_jsonl(run_dir / FLAGGED_FILE, flagged))
+    per_paper = [len(opts) for _, _, opts, _ in done]
+    flags = Counter(f for o in [*options, *flagged] for f in o["flags"])
     card = write_run_card(
         run_dir,
         written={"papers": len(done), "candidates": len(candidates), "kept": sum(r["kept"] for r in candidates),
                  "in_an_option": sum(r["option"] is not None for r in candidates), "options": len(options),
-                 "papers_with_options": sum(n > 0 for n in per_paper)},
+                 "flagged_lists": len(flagged), "papers_with_options": sum(n > 0 for n in per_paper)},
         label_counts=dict(sorted(Counter(r["label"] for r in candidates).items())),
+        out_counts=dict(sorted(Counter(r["out"] or "in_an_option" for r in candidates).items())),
         options_per_paper={"min": min(per_paper), "max": max(per_paper), "mean": round(sum(per_paper) / len(per_paper), 3),
                            "papers_by_number": {str(k): v for k, v in sorted(Counter(per_paper).items())}},
-        flag_counts={"options_without_a_flag": sum(not o["flags"] for o in options), **{k: flags.get(k, 0) for k in FLAG_MEANING}})
+        flag_counts={"lists_without_a_flag": sum(not o["flags"] for o in [*options, *flagged]),
+                     **{k: flags.get(k, 0) for k in FLAG_MEANING}})
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
     write_run_card(run_dir, status=COMPLETE)
-    print(json.dumps({"run": str(run_dir), "papers": len(done), "options": len(options), "kept": card["written"]["kept"],
+    print(json.dumps({"run": str(run_dir), **card["written"], "options_per_paper": {k: card["options_per_paper"][k] for k in ("min", "max", "mean")},
                       "flags": card["flag_counts"]}))
     return run_dir

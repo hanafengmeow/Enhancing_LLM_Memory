@@ -12,7 +12,7 @@ from shared_core.common.runs import RunConfigError, UpstreamError, is_finished, 
 
 from starts_choice.lists import pipeline
 from starts_choice.lists.pipeline import load_experiment, run_lists
-from starts_choice.lists.results import CANDIDATE_COLUMNS, OPTION_COLUMNS
+from starts_choice.lists.results import CANDIDATE_COLUMNS, FLAG_MEANING, FLAGGED_COLUMNS, OPTION_COLUMNS
 
 FOLDER = Path(__file__).resolve().parents[2]                 # starts_choice/
 
@@ -28,7 +28,7 @@ def test_the_run_end_to_end(judged, lists_exp):
     judge_run = judged()
     run = run_lists(lists_exp())
     assert is_finished(run) and run.name.endswith("_qwen3-32b_l")
-    assert sorted(f.name for f in run.iterdir()) == ["README.md", "candidates.jsonl.gz", "options.jsonl.gz", "run.json"]
+    assert sorted(f.name for f in run.iterdir()) == ["README.md", "candidates.jsonl.gz", "flagged.jsonl.gz", "options.jsonl.gz", "run.json"]
     cands, options = read(run, "candidates"), read(run, "options")
     assert len(cands) == 24 and all(list(c) == list(CANDIDATE_COLUMNS) for c in cands)
     assert all(list(o) == list(OPTION_COLUMNS) for o in options)
@@ -47,10 +47,12 @@ def test_the_run_end_to_end(judged, lists_exp):
     s, w = card["settings"], card["written"]
     assert s["judge_run"] == f"judge/{judge_run.name}" and s["keep"] == ["names", "names_plus_text"] and s["n_papers"] == 6
     assert card["upstream_runs"] == [*s["answer_runs"], s["judge_run"]] and len(s["answer_runs"]) == 2
-    assert w == {"papers": 6, "candidates": 24, "kept": 23, "in_an_option": 23, "options": len(options), "papers_with_options": 6}
-    assert card["label_counts"] == {"names": 23, "no_names": 1}
+    assert w == {"papers": 6, "candidates": 24, "kept": 23, "in_an_option": 23, "options": len(options), "flagged_lists": 0,
+                 "papers_with_options": 6}
+    assert card["label_counts"] == {"names": 23, "no_names": 1} and card["out_counts"] == {"in_an_option": 23, "label": 1}
+    assert read(run, "flagged") == [] and s["exclude_flags"] == []
     assert card["options_per_paper"]["min"] == min(map(len, by_paper.values())) and card["options_per_paper"]["max"] == 3
-    assert card["flag_counts"]["options_without_a_flag"] == len(options) and "gold" not in json.dumps(cands + options)
+    assert card["flag_counts"]["lists_without_a_flag"] == len(options) and "gold" not in json.dumps(cands + options)
     assert run_lists(lists_exp()) == run                                                    # complete: nothing to do
     with pytest.raises(RunConfigError, match="different settings|other settings"):
         run_lists(lists_exp("lists_other.yaml", keep=["names"]))
@@ -70,6 +72,26 @@ def test_the_judges_labels_decide_what_enters(judged, lists_exp):
     assert [(c["kept"], c["option"]) for c in read(only, "candidates") if c["paper_id"] == "p1"] == [
         (True, 1), (False, None), (False, None), (False, None)]
     assert read_run_card(only)["written"]["kept"] == read_run_card(run)["written"]["kept"] - 1
+
+
+def test_flagged_lists_stay_out_of_the_options_and_are_written_apart(judged, lists_exp):
+    """The user, 2026-11-30: "带标记的先不进数据集". p1's third candidate is read as the one-word name "Wrong": with
+    that flag excluded its list is written to flagged.jsonl, p1's options are numbered 1, 2 over the rest, and the
+    candidate says why it is in none. Without the exclusion it is option 2 and carries the flag."""
+    judged(labels_of={"Ann Lee; Bo Park": ["names", "names", "names_plus_text", "names"]}, names_of={"Ann Lee; Bo Park": {2: ["Wrong"]}})
+    run = run_lists(lists_exp(exclude_flags=["one_token_name", "repeated_name"]))
+    p1 = [o for o in read(run, "options") if o["paper_id"] == "p1"]
+    assert [(o["option"], o["text"]) for o in p1] == [(1, "Ann Lee, Bo Park"), (2, "Ann Lee")]
+    flagged = read(run, "flagged")
+    assert [(f["paper_id"], f["text"], f["members"], f["flags"]) for f in flagged] == [("p1", "Wrong", [2], ["one_token_name"])]
+    assert list(flagged[0]) == list(FLAGGED_COLUMNS)
+    assert [(c["option"], c["out"]) for c in read(run, "candidates") if c["paper_id"] == "p1"] == [(1, None), (1, None), (None, "flagged"), (2, None)]
+    card = read_run_card(run)
+    assert card["settings"]["exclude_flags"] == ["one_token_name", "repeated_name"] and card["written"]["flagged_lists"] == 1
+    assert card["out_counts"] == {"flagged": 1, "in_an_option": 22, "label": 1} and card["flag_counts"]["one_token_name"] == 1
+    plain = run_lists(lists_exp("lists_p.yaml", tag="p"))
+    assert [(o["option"], o["text"], o["flags"]) for o in read(plain, "options") if o["paper_id"] == "p1"] == [
+        (1, "Ann Lee, Bo Park", []), (2, "Wrong", ["one_token_name"]), (3, "Ann Lee", [])]
 
 
 def test_several_workers_write_the_same_rows(judged, lists_exp):
@@ -106,10 +128,10 @@ def test_an_option_that_fails_the_checks_stops_the_run(judged, lists_exp, monkey
     judged()
     real = pipeline.paper_options
 
-    def stray(candidates, labels, names, keep):
-        rows, options = real(candidates, labels, names, keep)
+    def stray(candidates, labels, names, keep, exclude):
+        rows, options, flagged = real(candidates, labels, names, keep, exclude)
         options[0]["text"] += " "
-        return rows, options
+        return rows, options, flagged
     monkeypatch.setattr(pipeline, "paper_options", stray)
     with pytest.raises(RunConfigError, match="paper p1: option 1: its text 'Ann Lee, Bo Park ': white space at an end"):
         run_lists(lists_exp())
@@ -118,7 +140,8 @@ def test_an_option_that_fails_the_checks_stops_the_run(judged, lists_exp, monkey
 @pytest.mark.parametrize("change, message", [
     ({"labels": ["names"]}, "unknown keys"), ({"step": "judge"}, "step"), ({"shards": 0}, "shards"), ({"workers": True}, "workers"),
     ({"papers": []}, "papers"), ({"keep": []}, "keep"), ({"keep": ["names", "names"]}, "keep"), ({"keep": ["lists"]}, "keep"),
-    ({"judge_tag": ""}, "judge_tag"), ({"model": "gpt"}, "unknown model")])
+    ({"judge_tag": ""}, "judge_tag"), ({"model": "gpt"}, "unknown model"), ({"exclude_flags": ["names"]}, "exclude_flags"),
+    ({"exclude_flags": ["digit", "digit"]}, "exclude_flags"), ({"exclude_flags": "digit"}, "exclude_flags")])
 def test_an_experiment_file_with_a_wrong_key_or_value_is_refused(lists_exp, change, message):
     with pytest.raises(ConfigError, match=message):
         load_experiment(lists_exp(**change))
@@ -131,3 +154,4 @@ def test_a_missing_key_is_refused_and_the_design_s_file_loads(lists_exp):
     assert (exp["answer_tag"], exp["shards"], exp["judge_tag"], exp["keep"], exp["tag"]) == \
         ("starts-all-v3", 40, "starts-all-v3-sonnet55", ["names", "names_plus_text"], "starts-all-v3")
     assert exp["papers"] == ["papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"]
+    assert exp["exclude_flags"] == list(FLAG_MEANING)                    # every flag: the user, 2026-11-30

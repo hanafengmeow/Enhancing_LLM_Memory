@@ -18,7 +18,7 @@ Kazman" holds one more person: option 2. The paper has 16 options.
 
 Reads: the complete answer runs `<answer_tag>-s<i>of<shards>` (`answer.results.load_shards`), the one complete judge
 run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the ids of the input papers. Writes:
-`data/runs/lists/<date>_<model>_<tag>/` (`candidates.jsonl.gz`, `options.jsonl.gz`, `run.json`, `README.md`).
+`data/runs/lists/<date>_<model>_<tag>/` (`candidates.jsonl.gz`, `options.jsonl.gz`, `flagged.jsonl.gz`, `run.json`, `README.md`).
 
     python starts_choice/scripts/lists/run.py --exp lists_starts_all_v3.yaml
 
@@ -52,8 +52,11 @@ numbered 1, 2, ...; an empty text or name; white space at an end or doubled; a l
 any other control, format or separator character; a text that is not its names joined by ", "; a candidate in two
 options or a kept candidate with names in none; two options of a paper with the same people or showing the same text.
 
-Reported, not removed (`flags`, counted in `run.json`): what a plain list of names does not hold but a model may
-write. A later step decides with them; nothing is deleted for a flag.
+Flags (`flags`, counted in `run.json`): what a plain list of names does not hold but a model may write. A list with
+a flag named in the experiment file's `exclude_flags` is no option (the user, 2026-11-30: "带标记的先不进数据集"; the
+run on all papers excludes every flag). Nothing is deleted: the list is written to `flagged.jsonl.gz` with its flags
+and its candidates say `out: flagged`, so a later decision can take a kind of flagged list back in. The options are
+numbered over the lists that remain; a paper may end with fewer options, or none.
 
 | Flag | Meaning |
 |---|---|
@@ -63,7 +66,7 @@ write. A later step decides with them; nothing is deleted for a flag.
 | `comma_in_name` | a name that holds a comma (in an option the names are joined by a comma) |
 | `repeated_name` | the same name written more than once in the option |
 | `and_word` | a name that is the word "and" or starts with it |
-| `digit` | a digit |
+| `digit` | a digit or another number character (a Roman numeral sign, a superscript) |
 | `symbol` | a character that is no letter, digit or space and none of . - ' ’ , |
 | `non_latin` | a letter of another script than Latin |
 | `invisible_removed` | the shown candidate's text held an invisible character (Unicode category Cc or Cf), taken out |
@@ -84,7 +87,8 @@ those in an option, the options, the options a paper (min, max, mean, the papers
 | `used_text` | what the candidate enters with: its text as written (label names), or the names the judge read out of it joined by '; ' (label names_plus_text), with every invisible character and the word 'and' at the start of an item after a semicolon taken out; null when not kept |
 | `finish_reason` | the candidate's finish reason in the answer run (length: the splitter drops its last name) |
 | `names` | the names the scores' splitter reads from used_text, in the order written; [] when not kept or none |
-| `option` | the number of the option (options.jsonl) the candidate belongs to; null when not kept or without a name |
+| `option` | the number of the option (options.jsonl) the candidate belongs to; null when it is in none |
+| `out` | why the candidate is in no option: label (its label is not kept), no_name (no name is read from it), flagged (its list carries an excluded flag: flagged.jsonl); null when it is in an option |
 
 `options.jsonl.gz`, one row per paper and option:
 
@@ -97,7 +101,19 @@ those in an option, the options, the options a paper (min, max, mean, the papers
 | `people` | the list's people (numbers within the paper, shared_core.authorship.people): two options of a paper never hold the same people |
 | `members` | the candidates that wrote this list (the same people, name order and spelling ignored) |
 | `shown` | the candidate whose names the option shows (shared_core.authorship.lists.LIST_RULE) |
-| `flags` | format flags of the option's text (results.FLAG_MEANING); [] for a plain list of names |
+| `flags` | format flags of the option's text (results.FLAG_MEANING) that the run does not exclude; [] for a plain list of names |
+
+`flagged.jsonl.gz`, one row per paper and list kept out of the options for a flag:
+
+| Column | Meaning |
+|---|---|
+| `paper_id` | the paper |
+| `text` | the list as an option would show it (as options.jsonl's text) |
+| `names` | the names of text, in the order written |
+| `people` | the list's people (numbers within the paper, as in options.jsonl) |
+| `members` | the candidates that wrote this list |
+| `shown` | the candidate whose names the text shows |
+| `flags` | its format flags (results.FLAG_MEANING), at least one of the run's excluded flags (settings.exclude_flags) |
 
 ## Refusals
 
