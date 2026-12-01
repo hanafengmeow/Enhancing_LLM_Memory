@@ -31,9 +31,9 @@ from shared_core.common.config import ConfigError
 from shared_core.llm.batching import token_ids
 
 from .readout import digit_ids, next_tokens, written_answers
+from .results import MIN_ASKED
 
 PROMPTS_DIR = Path(__file__).resolve().parents[3] / "config" / "prompts"
-MIN_ASKED = 2            # one option leaves nothing to choose
 TOP = 5                  # the most likely tokens kept at each read-out position
 
 

@@ -125,5 +125,4 @@ def test_a_paper_that_was_not_asked_returns_its_one_option_or_nothing():
     assert (one["orders"], one["options_written"], one["method_m"], one["method_h"], one["true_share"]) == (0, "2", 2.0, 1.0, 1.0)
     none = paper_row(_paper(), [], [])
     assert (none["options_written"], none["method_m"], none["method_names"], none["n_options"], none["true_share"]) == ("-", 0.0, 0.0, 0, 0.0)
-    with pytest.raises(ValueError, match="paper p1 has 3 options and no question"):          # never scored silently as empty
-        paper_row(_paper(), OPTIONS, [])
+    # a paper with two options or more and no question never comes here: test_pipeline, check_questions

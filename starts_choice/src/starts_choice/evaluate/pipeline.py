@@ -8,7 +8,8 @@ does nothing.
 Refused: an experiment file with a key missing or unknown or a value out of range; choose runs that do not fit
 (choose.results.load_shards); no complete lists run of the tag, or two; choose runs of other input files (sha256) or
 about another lists run than the ones read here; a question that shows another set of options than the paper's; a
-paper with two options or more and no question; a run folder holding other settings.
+paper with enough options to be asked and no question; a run folder holding other settings. All of these before
+anything is written.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from shared_core.common.runs import (COMPLETE, STARTED, UpstreamError, check_set
                                      finished_with_settings, new_run_dir, run_ref, write_run_card)
 
 from ..answer.results import load_inputs
-from ..choose.results import load_shards
+from ..choose.results import MIN_ASKED, load_shards
 from ..lists.results import load_options, run_of_tag
 from .endpoints import paper_row
 from .results import BINS_FILE, PAPERS_FILE, STEP, SUMMARY_FILE, run_readme, write_table
@@ -69,10 +70,11 @@ def load_experiment(name: str | Path) -> dict:
     return {**exp, "file": file}
 
 
-def check_questions(lists_ref: str, choose: dict, options: dict[str, list[dict]], papers_sha256: list[str]) -> None:
+def check_questions(lists_ref: str, choose: dict, options: dict[str, list[dict]], papers_sha256: list[str], ids: list[str]) -> None:
     """Refuse (UpstreamError) choose runs that are not about the input files and the lists run read here: other input
-    files (data.md: the same sha256 or refuse), another lists run in their settings, or a question that does not show
-    exactly the paper's options."""
+    files (data.md: the same sha256 or refuse), another lists run in their settings, a question that does not show
+    exactly the paper's options, or a paper of ``ids`` with enough options to be asked (choose's MIN_ASKED) and no
+    question. Called before anything is written."""
     if choose["settings"].get("papers_sha256") != papers_sha256:
         theirs = choose["settings"].get("papers_sha256") or []
         raise UpstreamError(f"the choose runs read input files with the sha256 {[s[:8] for s in theirs]}, the input files read "
@@ -85,6 +87,10 @@ def check_questions(lists_ref: str, choose: dict, options: dict[str, list[dict]]
             if sorted(q["shown"]) != numbers:
                 raise UpstreamError(f"paper {pid}, order {q['order']}: the question shows the options {sorted(q['shown'])[:5]}..., "
                                     f"the lists run has {len(numbers)} options for it")
+    unasked = [pid for pid in ids if len(options.get(pid, [])) >= MIN_ASKED and not choose["questions"].get(pid)]
+    if unasked:
+        raise UpstreamError(f"{len(unasked)} paper(s) have {MIN_ASKED} options or more and no question in the choose runs (the "
+                            f"first: {unasked[0]}, {len(options[unasked[0]])} options)")
 
 
 def _one(job: tuple) -> dict:
@@ -101,7 +107,7 @@ def run_evaluate(exp_name: str | Path, tag: str | None = None) -> Path:
     lists_dir = run_of_tag(exp["lists_tag"], exp["model"])
     options = load_options(lists_dir)["options"]
     choose = load_shards(exp["choose_tag"], exp["shards"], exp["model"], ids)
-    check_questions(run_ref(lists_dir), choose, options, [sha256_file(f) for f in papers_files])
+    check_questions(run_ref(lists_dir), choose, options, [sha256_file(f) for f in papers_files], ids)
     boot = Bootstrap(exp["bootstrap_n"], exp["bootstrap_seed"], exp["bootstrap_level"])
     settings = {"model": exp["model"], "choose_tag": exp["choose_tag"], "shards": exp["shards"], "choose_runs": choose["runs"],
                 "lists_run": run_ref(lists_dir), "n_papers": len(papers),

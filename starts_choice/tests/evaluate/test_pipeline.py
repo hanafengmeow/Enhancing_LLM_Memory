@@ -95,6 +95,10 @@ def test_choose_runs_about_another_lists_run_are_refused(chosen, evaluate_exp, c
     with pytest.raises(UpstreamError, match="paper p1, order 0: the question shows the options"):
         run_evaluate(evaluate_exp())
     assert not list((copy_root / "data" / "runs").glob("evaluate/*"))                       # nothing was started
+    monkeypatch.setattr(pipeline, "load_shards", lambda *a: {**real(*a), "questions": {k: v for k, v in real(*a)["questions"].items() if k != "p1"}})
+    with pytest.raises(UpstreamError, match="1 paper\\(s\\) have 2 options or more and no question in the choose runs \\(the first: p1, 3 options\\)"):
+        run_evaluate(evaluate_exp())                         # never scored as the empty answer, and refused before a run folder exists
+    assert not list((copy_root / "data" / "runs").glob("evaluate/*"))
     monkeypatch.setattr(pipeline, "load_shards", real)
     with pytest.raises(UpstreamError, match="shard 1 of 3 is missing"):
         run_evaluate(evaluate_exp(shards=3))

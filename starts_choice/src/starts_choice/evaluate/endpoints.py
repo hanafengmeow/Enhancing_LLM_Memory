@@ -17,7 +17,7 @@ what the method returns against the paper's stored greedy answer.
     probable   the same mean by the number with the highest probability as a whole, kept beside it: ``probable_*``
 
 A paper that was not asked (fewer than two options) returns its one option, or the empty answer when it has none; a
-paper with two options or more and no question is refused.
+paper with two options or more and no question never reaches this module (pipeline.check_questions refuses the run).
 """
 
 from __future__ import annotations
@@ -84,11 +84,8 @@ def paper_row(paper: dict, options: list[dict], questions: list[dict]) -> dict:
 
     if questions:
         chosen = {reading: [order_choice(q, reading) for q in questions] for reading in READINGS}
-    elif len(options) < 2:                 # not asked: one option is the answer; none is the empty answer
-        chosen = {reading: [options[0]["option"] if options else None] for reading in READINGS}
-    else:
-        raise ValueError(f"paper {paper['paper_id']} has {len(options)} options and no question: the choose runs asked every "
-                         "paper with two options or more")
+    else:                                  # not asked (pipeline.check_questions: fewer options than choose asks about):
+        chosen = {reading: [options[0]["option"] if options else None] for reading in READINGS}      # its one option, or nothing
     mean = {reading: {x: sum(panel(o)[x] for o in picks) / len(picks) for x in METRICS} for reading, picks in chosen.items()}
     greedy = panel_of(matched(gold, paper["greedy_text"], paper["greedy_finish"]))
     once_ = panel_of(matched(gold, once(paper["greedy_text"], paper["greedy_finish"]), "stop"))

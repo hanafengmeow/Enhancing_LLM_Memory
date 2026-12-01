@@ -20,6 +20,7 @@ from ..common import tagged_runs
 
 STEP = "choose"
 QUESTIONS_FILE = "questions.jsonl"
+MIN_ASKED = 2                                        # a paper with fewer options is not asked: one option leaves nothing to choose
 PER_SHARD = ("shard", "n_papers")                    # the settings that differ between the shards of one run
 READ_OUT = ("{digits: the log p of the tokens 0..9 in that order, end: the log p of the end-of-turn token, top: the 5 "
             "most likely tokens, each {token_id, text, logp}}; raw log probabilities over the whole vocabulary, nothing "
