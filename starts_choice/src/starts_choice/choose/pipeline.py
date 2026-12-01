@@ -27,8 +27,8 @@ from ..answer.cohort import method_view
 from ..answer.results import load_inputs
 from ..common.tagged_runs import shard_tag
 from ..lists.results import load_options, run_of_tag
-from .questions import MIN_ASKED, SECOND_DIGITS, ask, planned, prompt_file
-from .results import QUESTIONS_FILE, STEP, run_readme
+from .questions import SECOND_DIGITS, ask, planned, prompt_file
+from .results import MIN_ASKED, QUESTIONS_FILE, STEP, run_readme
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
