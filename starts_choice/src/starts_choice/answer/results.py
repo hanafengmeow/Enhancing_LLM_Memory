@@ -12,11 +12,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from shared_core.common.config import runs_dir
 from shared_core.common.files import iter_jsonl_resume
-from shared_core.common.runs import COMPLETE, UpstreamError, model_slug, read_run_card, resolve_run, run_ref
+from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 from shared_core.common.shards import take_shard
 
+from ..common.tagged_runs import runs_of_tag
 from .cohort import read_all, read_papers
 
 STEP = "answer"
@@ -101,19 +101,17 @@ def shard_runs(tag: str, n_shards: int, model: str) -> tuple[list[Path], list[st
     ``<tag>-s<i>of<n_shards>`` (``n_shards`` 1: the unsharded run ``<tag>``) of ``model``, whatever their dates.
     UpstreamError when a shard has no run, no complete run, or two complete runs."""
     found, ignored = [], []
-    folders = sorted(p for p in runs_dir(STEP).glob("*") if p.is_dir())
     for i in range(1, n_shards + 1):
         want = shard_tag(tag, None if n_shards == 1 else (i, n_shards))
-        mine = [p for p in folders if p.name.split("_", 2)[1:] == [model_slug(model), want]]
-        done = [p for p in mine if (read_run_card(p) or {}).get("status") == COMPLETE]
-        if not mine:
+        done, other = runs_of_tag(STEP, model, want)
+        if not done and not other:
             raise UpstreamError(f"shard {i} of {n_shards} is missing: no run tagged {want} under {STEP}/")
         if not done:
-            raise UpstreamError(f"shard {i} of {n_shards} is incomplete: {', '.join(run_ref(p) for p in mine)}")
+            raise UpstreamError(f"shard {i} of {n_shards} is incomplete: {', '.join(run_ref(p) for p in other)}")
         if len(done) > 1:
             raise UpstreamError(f"shard {i} of {n_shards} is present twice: {', '.join(run_ref(p) for p in done)}")
         found.append(done[0])
-        ignored += [run_ref(p) for p in mine if p not in done]
+        ignored += [run_ref(p) for p in other]
     return found, ignored
 
 

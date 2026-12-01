@@ -27,7 +27,7 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, Upstream
 
 from ..answer.results import load_inputs, load_shards
 from ..judge.results import LABELS, load_verdicts, run_of_tag
-from .options import check_options, paper_options
+from .options import KEEPABLE, check_options, paper_options
 from .results import CANDIDATES_FILE, FLAG_MEANING, FLAGGED_FILE, OPTIONS_FILE, REPEAT_RULE, STEP, run_readme
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
@@ -56,8 +56,9 @@ def load_experiment(name: str | Path) -> dict:
     files, keep = exp["papers"], exp["keep"]
     if not (isinstance(files, list) and files and all(isinstance(f, str) and f.strip() for f in files) and len(set(files)) == len(files)):
         raise ConfigError(f"{file.name}: papers must be a list of different file names of data/inputs/")
-    if not (isinstance(keep, list) and keep and len(set(keep)) == len(keep) and all(k in LABELS for k in keep)):
-        raise ConfigError(f"{file.name}: keep must be a list of different labels of {LABELS}")
+    if not (isinstance(keep, list) and keep and len(set(keep)) == len(keep) and all(k in KEEPABLE for k in keep)):
+        raise ConfigError(f"{file.name}: keep must be a list of different labels of {KEEPABLE} (a candidate of another label "
+                          "holds no names to enter with)")
     flags = exp["exclude_flags"]
     if not (isinstance(flags, list) and len(set(flags)) == len(flags) and all(f in FLAG_MEANING for f in flags)):
         raise ConfigError(f"{file.name}: exclude_flags must be a list (it may be empty) of different flags of {tuple(FLAG_MEANING)}")

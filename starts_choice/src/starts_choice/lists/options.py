@@ -2,12 +2,17 @@
 written (the user, 2026-11-30: the numbers and the format are checked; no stray symbol or space may reach a question).
 
 - What enters: a candidate labelled names enters with its text as written; one labelled names_plus_text with the names
-  the judge read out of it, joined by "; " (the scores' separator); any other label is not kept. Two things are taken
-  out of a kept text before its names are read (``visible``, AND_ITEM): every invisible character that is no white
-  space (Unicode categories Cc and Cf; a line break or a tab stays, the splitter reads them), found in the second trial
-  run as a backspace after every name of one answer; and the word "and" at the start of an item after a semicolon ("A; B; and C"). The scores' splitter drops
-  that word after a comma or between two names, not after a semicolon, so "and C" became a name, a person of its own,
-  and "A; B; and C" another list than "A; B; C" (394 options of the first trial run on all papers).
+  the judge read out of it, joined by "; " (the scores' separator); no other label can be kept (KEEPABLE).
+- Two things are taken out of a kept text before its names are read (``visible``, AND_ITEM). (1) Every invisible
+  character that is no white space (Unicode categories Cc and Cf; a line break or a tab stays, the splitter reads
+  them): found in the second trial run as a backspace after every name of one answer. (2) The word "and" at the start
+  of an item after a semicolon on the same line ("A; B; and C"): the scores' splitter drops that word after a comma or
+  between two names, not after a semicolon, so "and C" became a name, a person of its own, and "A; B; and C" another
+  list than "A; B; C" (394 options of the first trial run on all papers).
+- The last name of an answer cut at the token limit is dropped, as the scores drop it, for a candidate labelled names.
+  A candidate labelled names_plus_text keeps every name the judge read, also when the answer was cut (the user,
+  2026-12-01: "截断的保留最后一个名字"): the judge read the names out of the text, and the cut often fell in the words
+  after them.
 - The lists: shared_core.authorship.lists.group_answers (the same people = one list, name order and spelling ignored).
 - A name written more than once in an answer is kept once, at its first place (results.REPEAT_RULE; the user,
   2026-12-01: "去重"): "A; B; A; B; A" names two people, not five. Lists that hold the same people once the repeats
@@ -15,16 +20,16 @@ written (the user, 2026-11-30: the numbers and the format are checked; no stray 
   lists hold a repeated name (the model loops when it does not know), they name a true author as often as plain lists
   (6.7% and 5.6% against 6.3%), 243 papers have a true author only in such lists, and shown as written about 12,000
   options would be one name dozens of times.
-- An option's text: the names of the list's shown candidate, each on one line with single spaces and without a final
-  full stop (numbered.one_line), joined by ", ".
+- An option's text: the names of the list's shown candidate, each once, on one line with single spaces and without a
+  final full stop (numbered.one_line), joined by ", ".
 - ``check_options`` refuses what must never be written (a bug, not data): numbers that do not run 1, 2, ...; an empty
   text or name; white space at an end or doubled; a line break, a tab or any other control, format or separator
   character; a name twice in one option; a candidate in two options or a kept candidate with names in none; two
   options with the same people or showing the same text.
 - ``flags_of`` reports (results.FLAG_MEANING) what a name list rarely holds but a model may write, such as a digit, a
-  symbol, a name of one word, the same name twice. A list with a flag the experiment file excludes is no option (the
-  user, 2026-11-30: "带标记的先不进数据集"): it is written to flagged.jsonl with its flags, nothing is deleted, and the
-  options are numbered over the lists that remain.
+  symbol, a name of one word. A list with a flag the experiment file excludes is no option (the user, 2026-12-01:
+  "带标记的先不进数据集"): it is written to flagged.jsonl with its flags, nothing is deleted, and the options are
+  numbered over the lists that remain.
 """
 
 from __future__ import annotations
@@ -40,7 +45,10 @@ from .results import OUT_FLAGGED, OUT_LABEL, OUT_NO_NAME
 
 PLAIN_PUNCTUATION = ".-'’,"                  # what a plain name list holds besides letters and spaces
 INVISIBLE = ("Cc", "Cf")                     # control and format characters: never part of a shown name
-AND_ITEM = re.compile(r";[\s*_]*and\s+(?=\S)", re.IGNORECASE)   # "; and C" (also "*;* and C"): the list word before the last item
+AND_ITEM = re.compile(r";(?:[^\S\n]|[*_])*and[^\S\n]+(?=\S)", re.IGNORECASE)   # "; and C" (also "*;* and C") on one line: the
+#                                                                    list word before the last item; never across a line break
+KEEPABLE = (NAMES, NAMES_PLUS_TEXT)          # the labels a run may keep: the ones used_text has a rule for
+STOP = "stop"                                # the finish reason of an answer the model ended itself
 ORDINALS = "ªº"                              # "M.ª Teresa": Spanish abbreviations, no other script
 
 
@@ -88,17 +96,18 @@ def flags_of(names: list[str], removed: bool) -> list[str]:
 
 
 def paper_options(candidates: list[dict], labels: list[str], read_names: list, keep: tuple[str, ...],
-                  exclude: tuple[str, ...] = ()) -> tuple[list[dict], list[dict], list[dict]]:
+                  exclude: tuple[str, ...]) -> tuple[list[dict], list[dict], list[dict]]:
     """``(candidate rows, option rows, flagged list rows)`` of one paper, without the paper's id (results.
     CANDIDATE_COLUMNS, OPTION_COLUMNS, FLAGGED_COLUMNS): ``candidates`` the answer run's rows in the pool's order,
     ``labels`` and ``read_names`` the judge's, one per candidate. A list that carries a flag of ``exclude`` is no
-    option: it goes to the flagged rows (the user, 2026-11-30: flagged lists stay out of the dataset for now), and the
+    option: it goes to the flagged rows (the user, 2026-12-01: flagged lists stay out of the dataset for now), and the
     options are numbered 1, 2, ... over the lists that remain, in the order first written."""
     used = [used_text(lab, c["text"], names, keep) for c, lab, names in zip(candidates, labels, read_names)]
     removed = [has_invisible(c["text"] if lab == NAMES else SHOWN_JOIN.join(names or []))
                for c, lab, names in zip(candidates, labels, read_names)]
     places = [i for i, u in enumerate(used) if u is not None]
-    grouped = group_answers([(used[i], candidates[i]["finish_reason"]) for i in places])
+    # the names the judge read are complete: only a candidate entering with its own text loses the last name of a cut answer
+    grouped = group_answers([(used[i], candidates[i]["finish_reason"] if labels[i] == NAMES else STOP) for i in places])
     option_of, flagged_members, options, flagged = {}, set(), [], []
     same_people: dict[tuple, list[dict]] = {}                   # the lists by their people, each person once
     for lst in grouped["lists"]:
@@ -145,7 +154,7 @@ def text_problem(text: str) -> str | None:
     return None
 
 
-def check_options(paper_id: str, rows: list[dict], options: list[dict], flagged: list[dict] = (), exclude: tuple[str, ...] = ()) -> None:
+def check_options(paper_id: str, rows: list[dict], options: list[dict], flagged: list[dict], exclude: tuple[str, ...]) -> None:
     """Refuse (ValueError) a paper whose options must not be written (module docstring). ``rows``, ``options``,
     ``flagged``: as ``paper_options`` returns them; ``exclude``: the flags that keep a list out of the options."""
     def fail(what: str):

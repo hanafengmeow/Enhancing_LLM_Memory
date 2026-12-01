@@ -26,6 +26,7 @@ never `src/elm`, `experimental/` or another experiment (structure.md section 6).
 | `src/starts_choice/answer/` | the GPU step: one pool a run (forced starts; stored ordinary samples) and the candidates' forward scores |
 | `src/starts_choice/judge/` | the paid step, no GPU: every candidate labelled by a hosted Claude model (names, names with other words, no names, broken) |
 | `src/starts_choice/lists/` | the CPU step: per paper the candidates judged to be names grouped into distinct author lists, the options of the choice question, numbered and checked |
+| `src/starts_choice/common/` | what several steps share: finding a step's runs by their tag |
 | `src/starts_choice/evaluate/` | the CPU step, parked: its run is written after the first look at the raw rows; the scoring against the true authors and the tables stay |
 | `scripts/answer/run.py`, `scripts/answer/build_inputs.py`, `scripts/judge/run.py`, `scripts/judge/batches.py`, `scripts/lists/run.py`, `scripts/evaluate/run.py` | the commands |
 | `config/experiments/` | `answer_starts_all_v3.yaml` (the method's pool on all 9,108 papers) and `answer_ordinary_test_v3.yaml` (the comparator pool on the 3,829 test papers) |

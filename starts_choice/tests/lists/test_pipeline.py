@@ -75,7 +75,7 @@ def test_the_judges_labels_decide_what_enters(judged, lists_exp):
 
 
 def test_flagged_lists_stay_out_of_the_options_and_are_written_apart(judged, lists_exp):
-    """The user, 2026-11-30: "带标记的先不进数据集". p1's third candidate is read as the one-word name "Wrong": with
+    """The user, 2026-12-01: "带标记的先不进数据集". p1's third candidate is read as the one-word name "Wrong": with
     that flag excluded its list is written to flagged.jsonl, p1's options are numbered 1, 2 over the rest, and the
     candidate says why it is in none. Without the exclusion it is option 2 and carries the flag."""
     judged(labels_of={"Ann Lee; Bo Park": ["names", "names", "names_plus_text", "names"]}, names_of={"Ann Lee; Bo Park": {2: ["Wrong"]}})
@@ -141,6 +141,9 @@ def test_an_option_that_fails_the_checks_stops_the_run(judged, lists_exp, monkey
 @pytest.mark.parametrize("change, message", [
     ({"labels": ["names"]}, "unknown keys"), ({"step": "judge"}, "step"), ({"shards": 0}, "shards"), ({"workers": True}, "workers"),
     ({"papers": []}, "papers"), ({"keep": []}, "keep"), ({"keep": ["names", "names"]}, "keep"), ({"keep": ["lists"]}, "keep"),
+    ({"keep": ["names", "no_names"]}, "keep must be a list of different labels of \\('names', 'names_plus_text'\\)"),   # no rule to enter with
+    ({"keep": ["broken"]}, "keep"), ({"exclude_flags": {"digit": True}}, "exclude_flags"), ({"exclude_flags": ""}, "exclude_flags"),
+    ({"exclude_flags": None}, "exclude_flags"),
     ({"judge_tag": ""}, "judge_tag"), ({"model": "gpt"}, "unknown model"), ({"exclude_flags": ["names"]}, "exclude_flags"),
     ({"exclude_flags": ["digit", "digit"]}, "exclude_flags"), ({"exclude_flags": "digit"}, "exclude_flags")])
 def test_an_experiment_file_with_a_wrong_key_or_value_is_refused(lists_exp, change, message):
@@ -155,4 +158,4 @@ def test_a_missing_key_is_refused_and_the_design_s_file_loads(lists_exp):
     assert (exp["answer_tag"], exp["shards"], exp["judge_tag"], exp["keep"], exp["tag"]) == \
         ("starts-all-v3", 40, "starts-all-v3-sonnet55", ["names", "names_plus_text"], "starts-all-v3")
     assert exp["papers"] == ["papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"]
-    assert exp["exclude_flags"] == list(FLAG_MEANING)                    # every flag: the user, 2026-11-30
+    assert exp["exclude_flags"] == list(FLAG_MEANING)                    # every flag: the user, 2026-12-01

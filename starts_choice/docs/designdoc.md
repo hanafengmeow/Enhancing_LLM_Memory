@@ -44,7 +44,7 @@ the orders kept apart, raw rows only).
 | Step | Who | What | State |
 |---|---|---|---|
 | 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
-| 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | coded and tested without the service (below); the paid run waits for the user |
+| 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | run on all 9,108 papers (Runs: judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55) |
 | 3. lists | code, CPU; `src/starts_choice/lists/` | per paper the candidates the judge labelled names (the text as written) or names_plus_text (the names read out) grouped into distinct author lists: the same people are one list, name order and spelling ignored. A list is one option of the choice question (the user, 2026-11-30); the step writes every paper's table of options, numbered from 1, each option's text checked (no stray space, line break or invisible character). What a plain name list does not hold is flagged, and a flagged list is no option: it is written apart (the user, 2026-12-01). Candidates labelled no_names or broken stay out | coded; its README |
 | 4. choose | the model, GPU | the options of step 3 shown as the numbered options of one question, in several orders; the answers stored raw | not coded here; the first design's code is in git at 4a430b6 |
 
@@ -176,6 +176,15 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01 (code review LISTS-2, LISTS-4, LISTS-5 and its P3s; the user: "小问题都改，截断的保留最后一个名字"): a
+  candidate labelled names_plus_text keeps every name the judge read, also when its answer was cut at the token limit
+  (only a candidate entering with its own text loses the last name of a cut answer); the word "and" is taken out only
+  on the same line as its semicolon; `keep` may name only names and names_plus_text, refused when the experiment file
+  is read (a kept label without a rule stopped the run after run.json was written); the runs of a tag are found by one
+  function for the answer shards and the judge run (`starts_choice/common/tagged_runs.py`); `exclude` has no default
+  beside the experiment file's; the texts that still said every invisible character is taken out, that a run writes
+  two files, and that option 1 is the greedy answer are corrected; the decision that flagged lists stay out is dated
+  2026-12-01 everywhere.
 - 2026-12-01: a name written more than once in an answer is kept once, and such lists are options again (the user,
   after seeing that the greedy answer was out of the options for 1,263 papers, 1,091 of them for a repeated name: "这类
   的其实可以加回去？", then "去重"). Lists that hold the same people once the repeats are gone are one option. Read on

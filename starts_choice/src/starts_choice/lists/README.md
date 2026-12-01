@@ -24,21 +24,25 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
 
 ## The rules
 
-- What enters (`keep` in the experiment file): a candidate labelled `names` enters with its text as written; one
-  labelled `names_plus_text` with the names the judge read out of it, joined by "; ". Candidates labelled `no_names`
-  or `broken` stay out. Why not corrected by hand: all 1,209 of them were read on 2026-11-30 (174 by the session, 1,035
+- What enters (`keep` in the experiment file: `names`, `names_plus_text` or both): a candidate labelled `names` enters
+  with its text as written; one labelled `names_plus_text` with the names the judge read out of it, joined by "; ".
+  Candidates labelled `no_names` or `broken` hold no names to enter with and stay out. Why not corrected by hand: all 1,209 of them were read on 2026-11-30 (174 by the session, 1,035
   by four reading agents whose 95 flagged ones the session read again): 43 hold a full name, almost none a complete,
   normal list; 8 of the 43 name a true author, each one also named by a kept candidate of its paper (the user: they
   stay out).
 - The lists: `shared_core.authorship.lists.group_answers`, the rule gen-select uses: candidates that name the same
   people are one list, the order of the names and their spelling ignored (the prior work's matcher decides who is the
-  same person). The last name of an answer cut at the token limit is dropped, as the scores drop it; a kept candidate
-  from which no name is read is in no option. Before the names are read, two things are taken out of a kept text:
-  every invisible character that is no white space (Unicode categories Cc and Cf; one answer of the run holds a
-  backspace after every name; a line break or a tab stays as written, because the scores' splitter reads a line break
-  as the end of a name in a list written one name a line), and the word "and" at the start of an item after a semicolon ("A; B; and
-  C"): the scores' splitter drops it after a comma, not after a semicolon, so "and C" was a name and a person of its
-  own, and the list another option than "A; B; C" (394 options of the first trial run on all papers).
+  same person). A kept candidate from which no name is read is in no option.
+- The last name of an answer cut at the token limit is dropped, as the scores drop it, for a candidate labelled
+  `names`. A candidate labelled `names_plus_text` keeps every name the judge read, also when its answer was cut (the
+  user, 2026-12-01: "截断的保留最后一个名字"): those are names read out of the text, and the cut often fell in the
+  words after them.
+- Before the names are read, two things are taken out of a kept text: every invisible character that is no white
+  space (Unicode categories Cc and Cf; one answer of the run holds a backspace after every name; a line break or a
+  tab stays as written, because the scores' splitter reads a line break as the end of a name in a list written one
+  name a line), and the word "and" at the start of an item after a semicolon on the same line ("A; B; and C"): the
+  scores' splitter drops it after a comma, not after a semicolon, so "and C" was a name and a person of its own, and
+  the list another option than "A; B; C" (394 options of the first trial run on all papers).
 - A name written more than once in an answer is kept once, at its first place (the user, 2026-12-01: "去重"): "D. S.
   Kim; J. H. Kim; S. H. Park; J. H. Kim; J. H. Kim" is the option "D. S. Kim, J. H. Kim, S. H. Park". Lists that hold
   the same people once the repeats are gone are one option, shown as the first of them written without a repeat, else
@@ -59,11 +63,11 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
 Refused before anything is written (`options.check_options`; the run stops, it is a bug and not data): options not
 numbered 1, 2, ...; an empty text or name; white space at an end or doubled; a line break, a tab, a no-break space or
 any other control, format or separator character; a text that is not its names joined by ", "; a name twice in one
-option; a candidate in two
-options or a kept candidate with names in none; two options of a paper with the same people or showing the same text.
+option; a candidate in two options or a kept candidate with names in none; two options of a paper with the same
+people or showing the same text.
 
 Flags (`flags`, counted in `run.json`): what a plain list of names does not hold but a model may write. A list with
-a flag named in the experiment file's `exclude_flags` is no option (the user, 2026-11-30: "带标记的先不进数据集"; the
+a flag named in the experiment file's `exclude_flags` is no option (the user, 2026-12-01: "带标记的先不进数据集"; the
 run on all papers excludes every flag). Nothing is deleted: the list is written to `flagged.jsonl.gz` with its flags
 and its candidates say `out: flagged`, so a later decision can take a kind of flagged list back in. The options are
 numbered over the lists that remain; a paper may end with fewer options, or none.
@@ -93,8 +97,8 @@ those in an option, the options, the options a paper (min, max, mean, the papers
 | `candidate` | the candidate's place in its pool, from 0 (the answer run's) |
 | `label` | the judge's label of the candidate (judge.results.LABELS) |
 | `kept` | true when the label is one of the run's kept labels (settings.keep) |
-| `used_text` | what the candidate enters with: its text as written (label names), or the names the judge read out of it joined by '; ' (label names_plus_text), with every invisible character and the word 'and' at the start of an item after a semicolon taken out; null when not kept |
-| `finish_reason` | the candidate's finish reason in the answer run (length: the splitter drops its last name) |
+| `used_text` | what the candidate enters with: its text as written (label names), or the names the judge read out of it joined by '; ' (label names_plus_text), with every invisible character that is no white space and the word 'and' at the start of an item after a semicolon taken out; null when not kept |
+| `finish_reason` | the candidate's finish reason in the answer run (length: the splitter drops the last name of a candidate labelled names; a names_plus_text candidate keeps every name the judge read) |
 | `names` | the names the scores' splitter reads from used_text, in the order written, repeats included; [] when not kept or none |
 | `option` | the number of the option (options.jsonl) the candidate belongs to; null when it is in none |
 | `out` | why the candidate is in no option: label (its label is not kept), no_name (no name is read from it), flagged (its list carries an excluded flag: flagged.jsonl); null when it is in an option |

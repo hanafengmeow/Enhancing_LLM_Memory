@@ -1,4 +1,4 @@
-"""What a lists run writes and how it is read back: the names, the two files, every column with its meaning, the
+"""What a lists run writes and how it is read back: the names, the three files, every column with its meaning, the
 format flags, the loader, and the run's README.
 
     data/runs/lists/<date>_<model>_<tag>/candidates.jsonl.gz   one row per paper and candidate: kept or not, and its option
@@ -6,8 +6,9 @@ format flags, the loader, and the run's README.
     data/runs/lists/<date>_<model>_<tag>/flagged.jsonl.gz      one row per paper and list kept out of the options for a flag
 
 An option is what the choice question shows for one distinct author list. Its number counts from 1 within its paper,
-in the order the lists were first written (the order of the candidates, so option 1 holds the greedy answer when that
-answer is kept); a question numbers the options again in the order it shows them.
+in the order the lists were first written (the order of the candidates); a question numbers the options again in the
+order it shows them. Option 1 is not always the greedy answer: that answer may be labelled no names, or its list
+flagged (candidates.jsonl says where candidate 0 went).
 """
 
 from __future__ import annotations
@@ -39,9 +40,10 @@ CANDIDATE_COLUMNS = {
     "label": "the judge's label of the candidate (judge.results.LABELS)",
     "kept": "true when the label is one of the run's kept labels (settings.keep)",
     "used_text": "what the candidate enters with: its text as written (label names), or the names the judge read out of "
-                 "it joined by '; ' (label names_plus_text), with every invisible character and the word 'and' at the "
-                 "start of an item after a semicolon taken out; null when not kept",
-    "finish_reason": "the candidate's finish reason in the answer run (length: the splitter drops its last name)",
+                 "it joined by '; ' (label names_plus_text), with every invisible character that is no white space and "
+                 "the word 'and' at the start of an item after a semicolon taken out; null when not kept",
+    "finish_reason": "the candidate's finish reason in the answer run (length: the splitter drops the last name of a "
+                     "candidate labelled names; a names_plus_text candidate keeps every name the judge read)",
     "names": "the names the scores' splitter reads from used_text, in the order written, repeats included; [] when not "
              "kept or none",
     "option": "the number of the option (options.jsonl) the candidate belongs to; null when it is in none",
