@@ -3,9 +3,9 @@ written (the user, 2026-11-30: the numbers and the format are checked; no stray 
 
 - What enters: a candidate labelled names enters with its text as written; one labelled names_plus_text with the names
   the judge read out of it, joined by "; " (the scores' separator); any other label is not kept. Two things are taken
-  out of a kept text before its names are read (``visible``, AND_ITEM): every invisible character (Unicode categories
-  Cc and Cf; a line break or a tab becomes a space), found in the second trial run as a backspace after every name of
-  one answer; and the word "and" at the start of an item after a semicolon ("A; B; and C"). The scores' splitter drops
+  out of a kept text before its names are read (``visible``, AND_ITEM): every invisible character that is no white
+  space (Unicode categories Cc and Cf; a line break or a tab stays, the splitter reads them), found in the second trial
+  run as a backspace after every name of one answer; and the word "and" at the start of an item after a semicolon ("A; B; and C"). The scores' splitter drops
   that word after a comma or between two names, not after a semicolon, so "and C" became a name, a person of its own,
   and "A; B; and C" another list than "A; B; C" (394 options of the first trial run on all papers).
 - The lists: shared_core.authorship.lists.group_answers (the same people = one list, name order and spelling ignored).
@@ -36,14 +36,15 @@ ORDINALS = "ªº"                              # "M.ª Teresa": Spanish abbrevia
 
 
 def visible(text: str) -> str:
-    """``text`` without its invisible characters: a white-space one (a line break, a tab) becomes a space, any other
-    character of INVISIBLE is taken out. "Ann\\u200b Lee \\x08; Bo\\nPark" -> "Ann Lee ; Bo Park"."""
-    return "".join(" " if ch.isspace() and ch != " " else ch for ch in text
-                   if ch.isspace() or unicodedata.category(ch) not in INVISIBLE)
+    """``text`` without its invisible characters: every character of INVISIBLE that is no white space is taken out.
+    White space stays as written: the scores' splitter reads a line break as the end of a name in a list written one
+    name a line, and as the end of the list before a remark (code review LISTS-1: made a space, "Len Bass\\nPaul
+    Clements" was one person). "Ann\\u200b Lee \\x08; Bo\\nPark" -> "Ann Lee ; Bo\\nPark"."""
+    return "".join(ch for ch in text if ch.isspace() or unicodedata.category(ch) not in INVISIBLE)
 
 
 def has_invisible(text: str) -> bool:
-    """Whether ``visible`` takes a character out of ``text`` (white space does not count: it is only replaced)."""
+    """Whether ``visible`` takes a character out of ``text``."""
     return any(not ch.isspace() and unicodedata.category(ch) in INVISIBLE for ch in text)
 
 

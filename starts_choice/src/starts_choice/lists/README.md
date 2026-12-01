@@ -34,8 +34,9 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
   people are one list, the order of the names and their spelling ignored (the prior work's matcher decides who is the
   same person). The last name of an answer cut at the token limit is dropped, as the scores drop it; a kept candidate
   from which no name is read is in no option. Before the names are read, two things are taken out of a kept text:
-  every invisible character (Unicode categories Cc and Cf; a line break or a tab becomes a space; one answer of the
-  run holds a backspace after every name), and the word "and" at the start of an item after a semicolon ("A; B; and
+  every invisible character that is no white space (Unicode categories Cc and Cf; one answer of the run holds a
+  backspace after every name; a line break or a tab stays as written, because the scores' splitter reads a line break
+  as the end of a name in a list written one name a line), and the word "and" at the start of an item after a semicolon ("A; B; and
   C"): the scores' splitter drops it after a comma, not after a semicolon, so "and C" was a name and a person of its
   own, and the list another option than "A; B; C" (394 options of the first trial run on all papers).
 - The option's number: from 1 within the paper, in the order the lists were first written (the candidates' order).

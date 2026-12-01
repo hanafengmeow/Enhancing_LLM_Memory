@@ -37,6 +37,21 @@ def test_the_list_word_and_after_a_semicolon_is_no_part_of_a_name():
     check_options("p", rows, options)
 
 
+def test_a_list_written_one_name_a_line_is_read_name_by_name():
+    """Code review LISTS-1: the line breaks of a kept text reach the scores' splitter as written. A list with a name a
+    line and no semicolon is three people (made a space, it was one person, "Len Bass Paul Clements Rick Kazman", and
+    passed every check); a remark after an empty line is still cut off; a backspace inside such a list is taken out
+    without joining the lines."""
+    rows, options = paper_options(cands("Len Bass\nPaul Clements\nRick Kazman", "Len Bass; Paul Clements; Rick Kazman",
+                                        "Len Bass \x08\nPaul Clements \x08\nRick Kazman"), ["names"] * 3, [None] * 3, KEEP)
+    assert [(o["text"], o["names"], o["members"]) for o in options] == [
+        ("Len Bass, Paul Clements, Rick Kazman", ["Len Bass", "Paul Clements", "Rick Kazman"], [0, 1, 2])]
+    assert rows[0]["names"] == ["Len Bass", "Paul Clements", "Rick Kazman"] and rows[0]["used_text"] == "Len Bass\nPaul Clements\nRick Kazman"
+    check_options("p", rows, options)
+    rows, options = paper_options(cands("Len Bass; Paul Clements\n\nNote: this is a guess"), ["names"], [None], KEEP)
+    assert [o["text"] for o in options] == ["Len Bass, Paul Clements"]
+
+
 def test_the_same_people_are_one_option_numbered_in_the_order_first_written():
     """The design's worked example: three ways of writing the same three people are one option, shown as the answer
     written most often; a list with one more person is another option. Numbers run from 1 in the order first written."""
@@ -96,7 +111,7 @@ def test_no_stray_space_or_invisible_character_reaches_an_option(written, shown)
 
 
 def test_invisible_characters_are_taken_out_before_the_names_are_read_and_the_text_check():
-    assert visible("Ann\u200b Lee \x08; Bo\nPark\t;\ufeffCy") == "Ann Lee ; Bo Park ;Cy"
+    assert visible("Ann\u200b Lee \x08; Bo\nPark\t;\ufeffCy") == "Ann Lee ; Bo\nPark\t;Cy"            # white space stays as written
     assert visible("Jean-Pierre O'Neil; 李明") == "Jean-Pierre O'Neil; 李明"
     assert has_invisible("Ann\u200b Lee") and has_invisible("Ann \x08") and not has_invisible("Ann\nLee\t; Bo\u00a0Park")
     assert text_problem("Ann Lee, Bo Park") is None and text_problem("Søren Ørsted, José Núñez, 李明") is None
