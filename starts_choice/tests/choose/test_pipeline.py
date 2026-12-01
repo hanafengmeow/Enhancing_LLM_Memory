@@ -121,7 +121,7 @@ def test_a_lists_run_that_does_not_fit_is_refused(listed, choose_exp, copy_root,
 @pytest.mark.parametrize("change, message", [
     ({"menus": [8]}, "unknown keys"), ({"step": "lists"}, "step"), ({"n_orders": 0}, "n_orders"), ({"batch_size": True}, "batch_size"),
     ({"answer_max_new_tokens": 0}, "answer_max_new_tokens"), ({"seed": "x"}, "seed"), ({"papers": []}, "papers"),
-    ({"second_digits": "every"}, "second_digits"),
+    ({"second_digits": "every"}, "second_digits is one of"),
     ({"lists_tag": ""}, "lists_tag"), ({"prompt": "nothing.txt"}, "no prompt file"), ({"model": "gpt"}, "unknown model")])
 def test_an_experiment_file_with_a_wrong_key_or_value_is_refused(choose_exp, change, message):
     with pytest.raises(ConfigError, match=message):
@@ -134,5 +134,5 @@ def test_a_missing_key_is_refused_and_the_design_s_file_loads(choose_exp):
     exp = load_experiment("choose_starts_all_v3.yaml")
     assert (exp["lists_tag"], exp["prompt"], exp["n_orders"], exp["answer_max_new_tokens"], exp["seed"], exp["tag"]) == \
         ("starts-all-v3", "mc_choose_lists_v2.txt", 4, 16, 42, "starts-all-v3")
-    assert exp["second_digits"] in ("leading", "all")
+    assert exp["second_digits"] == "leading"                             # the user, 2026-12-01, after the smoke test read all
     assert exp["papers"] == ["papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"]

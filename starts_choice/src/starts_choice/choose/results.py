@@ -39,7 +39,8 @@ QUESTION_COLUMNS = {
     "first": f"the read-out of the answer's first position {READ_OUT}",
     "second": "per digit d of the run's second_digits (key 'd'; leading: each digit that begins a two-digit number of the "
               "question, 10 * d <= n, none for at most 9 options; all: every digit 1..9): the same read-out of the "
-              "position after the prompt followed by d",
+              "position after the prompt followed by d. What would follow a second digit (a third digit, the end) is "
+              "never read",
 }
 
 

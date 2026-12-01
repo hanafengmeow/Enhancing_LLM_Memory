@@ -14,8 +14,9 @@ lists_tag: starts-all-v3               # the complete lists run <date>_qwen3-32b
 prompt: mc_choose_lists_v2.txt         # config/prompts/: gen-select's prompt of 2026-11-25, byte for byte
 n_orders: 4                            # rotations of the seeded base order: each option stands once in each quarter of the numbers
 answer_max_new_tokens: 16              # one number: "32" is 2 tokens; the rest is room for a word around it
-second_digits: all                     # the digits after which the second position is read: all (1..9), or leading (only the
-                                       # digits that begin a two-digit number of the question). The smoke test reads all;
-                                       # the run of all papers is decided on what it shows (the user, 2026-12-01; review Q15)
+second_digits: leading                 # the second position is read after the digits that begin a two-digit number of the
+                                       # question (not after all of 1..9). The smoke test read all (choose/2026-12-01_
+                                       # qwen3-32b_starts-all-v3-smoke5): after a digit that begins no number of the question
+                                       # the probability of a further digit was at most 0.000002 (the user, 2026-12-01)
 seed: 42                               # the base order of each paper's options
 batch_size: 16                         # questions a forward pass: prompts up to about 3,000 tokens (estimate; gen-select ran 16 at up to 4,998 on an H200)

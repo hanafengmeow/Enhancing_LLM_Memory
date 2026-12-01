@@ -46,7 +46,7 @@ the orders kept apart, raw rows only).
 | 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
 | 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | run on all 9,108 papers (Runs: judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55) |
 | 3. lists | code, CPU; `src/starts_choice/lists/` | per paper the candidates the judge labelled names (the text as written) or names_plus_text (the names read out) grouped into distinct author lists: the same people are one list, name order and spelling ignored. A list is one option of the choice question (the user, 2026-11-30); the step writes every paper's table of options, numbered from 1, each option's text checked (no stray space, line break or invisible character). What a plain name list does not hold is flagged, and a flagged list is no option: it is written apart (the user, 2026-12-01). Candidates labelled no_names or broken stay out | run on all 9,108 papers (Runs: lists/2026-12-01_qwen3-32b_starts-all-v3) |
-| 4. choose | the model, GPU; `src/starts_choice/choose/` | one numbered question a paper over all its options of step 3, in up to 4 orders; the answer as written and the raw probabilities of the numbers, stored; nothing parsed, averaged or picked | coded; its README; the smoke test (5 papers) waits for the lists run |
+| 4. choose | the model, GPU; `src/starts_choice/choose/` | one numbered question a paper over all its options of step 3, in up to 4 orders; the answer as written and the raw probabilities of the numbers, stored; nothing parsed, averaged or picked | coded; smoke test run (Runs); the run of all papers in 24 shards |
 
 Why step 2 exists. The smoke test of the first design (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5: 5 papers,
 160 candidates) showed candidates that are no author lists: for one paper the starts "To", "There" and "It" (ranks
@@ -173,6 +173,7 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 | Run | What |
 |---|---|
+| choose/2026-12-01_qwen3-32b_starts-all-v3-smoke5 | the smoke test of step 4 (hq 150, an H200, code 4301b31c, second_digits all): the first 5 build papers (all with at most 2 citations; no option of any of them names a true author, so it says nothing about the method's gain), 25 or 32 options, 4 orders: 20 questions in about 60 s. Every answer is a number of its question and ended by itself. The written number is the most probable number in 15 of 20 (the model writes a number digit by digit: order 0 of the first paper wrote 22, probability 0.27, while 1 has 0.38). Over the 4 orders a paper's answers are 3, 3, 4, 4, 4 different options as written and 4, 2, 4, 4, 4 by the most probable number; 15 of the 20 written numbers are 11 to 19. The numbers of a question hold 0.998 to 1.000 of the probability. After a digit that begins no number of the question (3..9 for 25 options, 4..9 for 32) the probability of a further digit is at most 0.000002 |
 | lists/2026-12-01_qwen3-32b_starts-all-v3 | step 3 on all 9,108 papers (code 22774b5b, the commit code review cleared, run from a clean checkout of it; CPU, about 30 s): of the 291,456 candidates 284,341 are in an option, 5,895 in a flagged list, 1,209 not labelled names or names_plus_text, 11 without a name read; 280,964 options, 11 to 32 a paper (mean 30.85, median 31; 3 papers under 16, 3,975 with 32), 31,593 with repeats removed; 5,880 flagged lists written apart. The greedy answer (candidate 0) is in an option for 8,912 papers, in a flagged list for 129, not labelled names for 67. Read by an independent script after the run: every paper's options numbered 1..n, every candidate's option matching the options' members, no option with a stray space, line break, invisible character, final full stop, flag, a name twice, a name starting with "and", or a character other than letters, ". - ' ’ ," and the space; no two options of a paper with the same text or people. Backed up to Hugging Face (52e19f9c) |
 | judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55 | step 2 on all 9,108 papers (code 3cbbd754, Sonnet 5.5 through OpenRouter's batch API, 11 batches, 33.605 USD, 3 h 17 min from the first submit to the last result): 291,456 candidates judged: names 289,189 (99.22%), names_plus_text 1,058, no_names 579, broken 630; 9,108 answers accepted, 2 refused once and asked again. The first submit sent 6 batches of 1,000 papers and the seventh was refused (HTTP 402): the service holds an estimate of about 21.69 USD a batch of 1,000 against the key's limit until the batch ends, then charges what it cost (about 3.6 USD); the same command went on when the 6 were read. Read by hand (the first batch's 359 candidates not labelled names): no_names 113 of 115 right (2 give names after or before a sentence and should be names_plus_text; both papers' true authors are also in candidates labelled names); broken 53 of 59 clear, 6 arguable (none holds a true author); names_plus_text 185 of 185 hold names, no true author lost by the extraction, 5 extractions keep an item that is no name (a journal, a year). Backed up to Hugging Face with the six smoke runs (data/offsite.csv, 24c535c0) |
 | judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55-smoke5, -prompt-final-smoke20, -prompt-final2-smoke20, -batchtest-smoke20, -batchtest2-smoke20, -batchtest3-smoke20 | step 2's paid tests on the first 5 or 20 papers (sync and batch; "Step judge: how it was tested") |
@@ -182,12 +183,18 @@ what a pool reaches, the donor null, the strata (group x citation band) and the 
 
 ## Changes
 
+- 2026-12-01: after the smoke test (Runs: choose/2026-12-01_qwen3-32b_starts-all-v3-smoke5) the user decided the
+  run of all papers: second_digits leading (after a digit that begins no number of the question the probability of a
+  further digit was at most 0.000002, for 25 and for 32 options) and 24 shards of 2 hours on an H200 (36,432
+  questions; at the smoke test's rate, which read after every digit and holds the warm-up, about 76 min a shard). The
+  job specs choose_starts_all_v3_s<I>of24.job.
 - 2026-12-01 (code review Q15; the user: "可以，按建议"): the experiment file says after which digits the second
   position is read (`second_digits`: leading or all). With leading, the position after a digit that begins no number
   of the question is not read (after "4" when n = 32) and P(no digit after it) has to be taken as 1; all reads the
   position after every digit 1..9 (about 6 more passes a question of 30 options or more). The smoke test of 5 papers
-  reads all; the run of all papers takes leading if the probability of a further digit after 4..9 is negligible
-  there, else all.
+  reads all; the run of all papers takes leading if the probability of a further digit is negligible there after the
+  digits leading does not read (4..9 for 30 options or more; 3..9 for 20 to 29, 1,232 papers; 2..9 for 11 to 19, 10
+  papers), else all.
 - 2026-12-01: step lists ran on all 9,108 papers (Runs: lists/2026-12-01_qwen3-32b_starts-all-v3; the user: "审查过了
   就直接跑正式建库"; code review cleared ae23ba79..22774b5b). Code review's last P3 (a remark after one line break
   that starts with "And" would enter as a name): counted before the run over the 290,247 kept candidates, the word

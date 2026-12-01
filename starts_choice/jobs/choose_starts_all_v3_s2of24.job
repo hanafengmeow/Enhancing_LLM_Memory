@@ -1,0 +1,12 @@
+# starts_choice, the choice question on all 9,108 papers, shard 2 of 24 (config/experiments/choose_starts_all_v3.yaml):
+# papers 1, 25, ... of the three input files read one after another, each asked one question over all its
+# options in 4 orders (about 1,520 questions). It needs the complete lists run lists/<date>_qwen3-32b_starts-all-v3 in
+# the clone. Writes choose/<date>_qwen3-32b_starts-all-v3-s2of24/. Sized on the smoke test (hq 150: 20 questions
+# in about 60 s reading after every digit, warm-up included): at that rate about 76 min, and this run reads after the
+# leading digits only.
+#   scripts/cluster/submit.sh --job starts_choice/jobs/choose_starts_all_v3_s2of24.job --dry-run
+JOB_SCRIPT=starts_choice/scripts/choose/run.py
+JOB_ARGS=(--exp choose_starts_all_v3.yaml --shard=2/24)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=starts-choice-choose-s2of24
