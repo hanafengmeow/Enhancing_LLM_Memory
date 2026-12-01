@@ -55,10 +55,10 @@ the instruction, then (date: source).
   gpu-jobs; Hana is told in one line. Not covered there: new cards, cancelling or deleting, NCSA Delta.
 - Hana asked for both tracks at once (via Codex, 2026-11-18): the entity-vote baseline on stored pools and the design of
   one feedback round.
-- Names of the metrics (docs/decisions.md, 2026-11-30, the user: "同意"; it replaces the note of 2026-11-18): M/(M+U) is
-  "Coverage", always shown next to H (made-up names); 1 - HR2 = M/(M+U+H) is "Jaccard" (the prior work's "recall
-  accuracy"); the word "recall" only for the task and when quoting the prior work. Finished runs and their column
-  names stay (the evaluate step's column is still `recall`).
+- Names of the metrics (docs/decisions.md, row 2026-11-30, read again on 2026-12-01 after the slides session pointed
+  it out): M/(M+U) is "Coverage", always shown next to H (made-up names); 1 - HR2 = M/(M+U+H) is "Recall", as in the
+  prior work (the user in the slides session, 2026-11-30: "既然我们用了 coverage，就把 jaccard 还原成 recall 吧 和前作
+  一致"). The name "Jaccard" is dropped. Finished runs and their column names stay.
 - Compute is not a constraint for the method (Hana, 2026-11-18: "算力不是我们需要考虑的啊"). A method that recalls more
   true facts is not rejected for its cost; cost is reported, and an equal-compute comparator is kept only to say where a
   gain comes from (e.g. forced starts vs ordinary sampling), never as a reason to drop a gain.
