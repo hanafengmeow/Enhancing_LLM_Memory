@@ -202,11 +202,17 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 - 2026-12-07: the answer step for a larger model (the user: "那 72b 的你先改一版出来跑 forced"): experiment file
   `answer_starts_all_v3_72b.yaml`, every setting of `answer_starts_all_v3.yaml` with the model Qwen2.5-72B-Instruct
   (core/config/models.yaml key `qwen2.5-72b`; no thinking mode). The input rows hold Qwen3-32B's answers
-  (`cohort.INPUTS_MODEL`): for another model the stored question is not compared (its chat template differs) and each
+  (`model_profile.INPUTS_MODEL`): for another model the stored question is not compared (its chat template differs) and each
   paper is asked in that model's template, from its title and year only; the ordinary pool (Qwen3-32B's stored samples)
   is refused for another model. Not run; the cards and the shard count are the user's. The continuations are plain
   greedy whatever the model's generation_config says (repetition_penalty=1.0 passed; Qwen2.5-Instruct's file sets 1.05,
   Qwen3-32B's none, so the 32B runs are unchanged; code review P1).
+- 2026-12-07: every rule of the answer step that depends on the model is in one file, `answer/model_profile.py`
+  (the user: "要单独抽出来 这样随时可以换不同的模型跑"): the end-of-turn token scored last is read from the model's chat
+  template (Qwen: `<|im_end|>`, as before), a start is never a special (control) token (none of the Qwen3-32B run's
+  291,456 starts was one), the greedy arguments, and which model's stored question and samples the inputs hold. A
+  model is added with one entry in core/config/models.yaml and one experiment file, no code change. Second model
+  added this way: Gemma 4 31B (`answer_starts_all_v3_gemma31b.yaml`, google/gemma-4-31B-it, thinking off; one H200).
 - 2026-12-01: the menu of 8 ran (Runs: lists, choose s1..s8 and evaluate tagged starts-first8-v3): as many true
   authors per paper as the menu of all lists (0.187 against 0.185), no more made-up names than the greedy answer
   (4.47 against 4.45; the menu of all lists 4.66), so a higher Recall (4.09% against 3.83%), although its options

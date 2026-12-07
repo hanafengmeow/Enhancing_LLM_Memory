@@ -116,6 +116,7 @@ ORDER_B = [7, 12, 11, 6, 5, 2, 1, 4, 9, 10, 3, 8, 0]      # ... after prompt B
 
 class _Tokenizer:
     pad_token_id, eos_token_id = 0, 2                      # <|im_end|> ends an answer
+    all_special_ids = []                                   # none declared: the order rule alone (special tokens: the test below)
 
     def decode(self, ids):
         return "".join(TEXTS[i] for i in ids)
@@ -159,3 +160,13 @@ def test_the_start_rule_on_crafted_logits():
     assert answer_starts(model, tok, [[5, 1], [7]], 4, batch_size=1) == [a, b]                       # one prompt a batch: the same
     assert answer_starts(model, tok, [[5, 1]], 2, batch_size=2) == [a[:2]]                           # a smaller k: the first of them
     assert [len(s) for s in answer_starts(model, tok, [[5, 1], [7]], 20, batch_size=2)] == [4, 4]    # only 4 distinct starts exist
+
+
+def test_a_special_token_is_never_a_start():
+    """A start must be answer text (2026-12-07, for Gemma 4's control tokens): a token the tokenizer marks special is left
+    out like a stop token. Prompt A's 4th start was "<pad>" (rank 13); declared special, it is gone and A has 3 starts."""
+    class Declared(_Tokenizer):
+        all_special_ids = [0, 2]
+    a, b = answer_starts(_Model(), Declared(), [[5, 1], [7]], 4, batch_size=2)
+    assert [(s["token_id"], s["text"], s["rank"]) for s in a] == [(1, "Smith", 3), (5, " Jones", 6), (11, "Lee ", 9)]
+    assert all(s["token_id"] != 0 for s in b) and len(b) == 3

@@ -33,12 +33,13 @@ def test_the_two_experiment_files_hold_the_design():
         assert (exp["model"], exp["n_candidates"], exp["max_new_tokens"], exp["batch_size"]) == ("qwen3-32b", 32, 96, 32)
 
 
-def test_the_72b_file_is_the_32b_starts_file_with_another_model():
-    """answer_starts_all_v3_72b.yaml (the user, 2026-12-07): every setting of the Qwen3-32B starts run, the model
-    Qwen2.5-72B-Instruct."""
-    big, base = load_experiment("answer_starts_all_v3_72b.yaml"), load_experiment("answer_starts_all_v3.yaml")
-    assert big["model"] == "qwen2.5-72b"
-    assert {k: v for k, v in big.items() if k not in ("model", "description", "file")} == \
+@pytest.mark.parametrize("name, model", [("answer_starts_all_v3_72b.yaml", "qwen2.5-72b"),
+                                         ("answer_starts_all_v3_gemma31b.yaml", "gemma-4-31b")])
+def test_another_model_s_file_is_the_32b_starts_file_with_that_model(name, model):
+    """The other models' files (the user, 2026-12-07): every setting of the Qwen3-32B starts run, another model."""
+    other, base = load_experiment(name), load_experiment("answer_starts_all_v3.yaml")
+    assert other["model"] == model
+    assert {k: v for k, v in other.items() if k not in ("model", "description", "file")} == \
         {k: v for k, v in base.items() if k not in ("model", "description", "file")}
 
 

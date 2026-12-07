@@ -14,20 +14,20 @@ import torch
 from shared_core.llm.batching import pad_rows, pad_token_id, position_ids_of
 from shared_core.llm.generation import decode_rows, stop_token_ids
 
+from .model_profile import GREEDY, special_ids
+
 
 @torch.no_grad()
 def continue_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int, batch_size: int) -> list:
-    """One greedy continuation per row (``Generated``: text, token ids, finish reason). Plain greedy whatever the
-    model's generation_config holds: no repetition penalty (Qwen2.5-Instruct's file sets 1.05; Qwen3-32B's none),
-    so the text is the most likely continuation the forward scores measure (code review P1, 2026-12-07)."""
+    """One greedy continuation per row (``Generated``: text, token ids, finish reason), with model_profile.GREEDY's
+    arguments whatever the model's generation_config holds."""
     pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer)
     device = model.get_input_embeddings().weight.device
     out = []
     for b in range(0, len(rows), batch_size):
         ids, mask = pad_rows(rows[b:b + batch_size], pad_id, "left", device)
         gen = model.generate(input_ids=ids, attention_mask=mask, max_new_tokens=max_new_tokens, pad_token_id=pad_id,
-                             eos_token_id=sorted(stops), do_sample=False, temperature=None, top_p=None, top_k=None,
-                             repetition_penalty=1.0)
+                             eos_token_id=sorted(stops), **GREEDY)
         out += decode_rows(gen, ids.shape[1], tokenizer, stops)
     return out
 
@@ -35,9 +35,10 @@ def continue_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int, 
 @torch.no_grad()
 def answer_starts(model, tokenizer, rows: list[list[int]], k: int, batch_size: int) -> list[list[dict]]:
     """For each prompt row, the ``k`` most likely first answer tokens that differ as text (stripped, lower case),
-    leaving out stop tokens and tokens that are only white space: ``{"token_id", "text", "logp", "rank"}``, rank 1 =
-    the most likely token of the whole vocabulary."""
+    leaving out stop tokens, the tokenizer's special tokens (model_profile.special_ids) and tokens that are only white
+    space: ``{"token_id", "text", "logp", "rank"}``, rank 1 = the most likely token of the whole vocabulary."""
     pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer)
+    stops = set(stops) | special_ids(tokenizer)
     device = model.get_input_embeddings().weight.device
     out = []
     for b in range(0, len(rows), batch_size):

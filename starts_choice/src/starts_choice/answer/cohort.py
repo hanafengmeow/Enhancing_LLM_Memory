@@ -19,7 +19,6 @@ from shared_core.common.files import read_jsonl, sha256_file
 from shared_core.common.runs import RunConfigError
 
 EVAL_KEYS = ("gold",)                    # everything a method arm must never read
-INPUTS_MODEL = "qwen3-32b"               # whose answers the rows hold: the question, the greedy answer, the stored samples (manifest.csv)
 SAMPLE_FIELDS = ("sample_index", "text", "finish_reason", "n_tokens")
 INPUT_FIELDS = ("paper_id", "title", "year", "field", "citation_bin", "block_id", "group", "part", "question",
                 "greedy_text", "greedy_finish", "ordinary_samples", "gold")

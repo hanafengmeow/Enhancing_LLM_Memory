@@ -30,3 +30,4 @@ def test_forward_scores_are_the_log_probability_of_the_text_and_the_end_token(to
     assert len(got[3]["token_logps"]) == 1 and got[3]["forward_sum"] == got[3]["forward_mean"]   # an empty answer: the end token
     one_by_one = forward_scores(tiny_model, tokenizer, papers, answers, batch_size=1)
     assert [s["forward_sum"] for s in one_by_one] == pytest.approx([s["forward_sum"] for s in got], abs=1e-3)
+
