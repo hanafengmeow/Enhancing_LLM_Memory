@@ -4,14 +4,16 @@ is forced and continued greedily, and both pools give candidates of the same key
 import pytest
 
 from shared_core.llm.batching import token_ids
+from shared_core.llm.generation import stop_token_ids
 from shared_core.prompt import open_prompt
 
 from starts_choice.answer import arms
 from starts_choice.answer.cohort import method_view
 from starts_choice.answer.generate import continue_rows
+from starts_choice.answer.model_profile import turn_end_ids
 from starts_choice.answer.results import CANDIDATE_COLUMNS
 
-KEYS = ["pool", "text", "finish_reason", "prompt_tokens", "new_tokens", "start", "sample_index", "token_ids"]
+KEYS = ["pool", "text", "finish_reason", "prompt_tokens", "new_tokens", "start", "sample_index", "token_ids", "stop_token_id"]
 ADDED_BY_THE_RUN = {"paper_id", "candidate", "overhead_tokens", "forward_sum", "forward_mean", "score_tokens", "token_logps"}
 TOK = lambda text, add_special_tokens=False: {"input_ids": text.split()}       # noqa: E731  (one token a word)
 
@@ -39,7 +41,7 @@ def test_ordinary_keeps_the_samples_as_generated(monkeypatch, input_rows):
     assert [x["finish_reason"] for x in c["candidates"]] == ["stop", "stop", "length"]
     assert [x["new_tokens"] for x in c["candidates"]] == [6, 7, 7]      # 5, 6, 7 stored tokens; + the end token after a stop
     assert all(list(x) == KEYS and x["pool"] == "ordinary" and x["prompt_tokens"] == 3 for x in c["candidates"])
-    assert all(x["start"] is None and x["token_ids"] is None for x in c["candidates"])      # the stored samples hold no ids
+    assert all(x["start"] is None and x["token_ids"] is None and x["stop_token_id"] is None for x in c["candidates"])  # the stored samples hold no ids
     assert [x["sample_index"] for x in c["candidates"]] == [0, 1, 2]
 
 
@@ -79,6 +81,10 @@ def test_starts_force_each_first_token_and_continue_greedily(tokenizer, tiny_mod
             assert c["token_ids"][0] == c["start"]["token_id"]
             assert tokenizer.decode(c["token_ids"], skip_special_tokens=True) == c["text"]
             assert len(c["token_ids"]) == c["new_tokens"] - (c["finish_reason"] == "stop")   # the end token: counted, not stored
+            if c["finish_reason"] == "stop":                     # the end token it stopped at is recorded
+                assert c["stop_token_id"] in stop_token_ids(tiny_model, tokenizer) | turn_end_ids(tokenizer)
+            else:
+                assert c["stop_token_id"] is None
             assert c["prompt_tokens"] == len(q) + 1 and 1 <= c["new_tokens"] <= 8 + (c["finish_reason"] == "stop")
             forced = tiny_model.generate(input_ids=torch.tensor([q + [c["start"]["token_id"]]]), max_new_tokens=7,
                                          do_sample=False, temperature=None, top_p=None, top_k=None,

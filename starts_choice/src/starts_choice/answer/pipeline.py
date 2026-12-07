@@ -94,7 +94,8 @@ def candidate_rows(pool: dict[str, dict], scored: dict[tuple[str, str], dict]) -
     each with the forward score of its text (``scored``: {(paper, text): the score})."""
     return [{"paper_id": pid, "pool": c["pool"], "candidate": j, "text": c["text"], "finish_reason": c["finish_reason"],
              "prompt_tokens": c["prompt_tokens"], "new_tokens": c["new_tokens"], "start": c["start"],
-             "sample_index": c["sample_index"], "token_ids": c["token_ids"], "overhead_tokens": v["overhead_tokens"],
+             "sample_index": c["sample_index"], "token_ids": c["token_ids"], "stop_token_id": c["stop_token_id"],
+             "overhead_tokens": v["overhead_tokens"],
              **scored[(pid, c["text"])]}
             for pid, v in pool.items() for j, c in enumerate(v["candidates"])]
 

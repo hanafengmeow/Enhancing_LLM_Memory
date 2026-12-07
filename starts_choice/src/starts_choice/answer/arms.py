@@ -41,7 +41,7 @@ def ordinary(tokenizer, papers: list[dict], n: int) -> dict[str, dict]:
         out[p["paper_id"]] = {"overhead_tokens": 0, "candidates": [
             {"pool": ORDINARY, "text": s["text"], "finish_reason": s["finish_reason"], "prompt_tokens": q,
              "new_tokens": s["n_tokens"] + (s["finish_reason"] == "stop"), "start": None,
-             "sample_index": s["sample_index"], "token_ids": None} for s in samples]}
+             "sample_index": s["sample_index"], "token_ids": None, "stop_token_id": None} for s in samples]}
     return out
 
 
@@ -63,5 +63,5 @@ def starts(model, tokenizer, papers: list[dict], k: int, max_new_tokens: int, ba
             {"pool": STARTS, "text": tokenizer.decode([s["token_id"]] + g.token_ids, skip_special_tokens=True),
              "finish_reason": g.finish_reason, "prompt_tokens": len(row),
              "new_tokens": 1 + g.n_tokens + (g.finish_reason == "stop"), "start": s,
-             "sample_index": None, "token_ids": [s["token_id"]] + g.token_ids})
+             "sample_index": None, "token_ids": [s["token_id"]] + g.token_ids, "stop_token_id": g.stop_token_id})
     return out

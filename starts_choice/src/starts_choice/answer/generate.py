@@ -69,11 +69,14 @@ def answer_starts(model, tokenizer, rows: list[list[int]], k: int, batch_size: i
 
 
 @torch.inference_mode()
-def score_spans(model, tokenizer, spans: list[tuple[str, list[int], list[int]]], *, batch_size: int) -> list[list[float]]:
+def score_spans(model, tokenizer, spans: list[tuple[str, list[int], list[int]]], *, batch_size: int,
+                end_ids: set[int] | None = None) -> list[list[float]]:
     """For each ``(example id, prefix ids, target ids)`` the log probability of every target token, in order: prefix
     and target are joined, padded on the right, and only the target positions' logits are read (float32 for the log
-    softmax); the first target token is predicted by the last prefix position. Nothing is truncated, and a non-finite
-    score is refused."""
+    softmax); the first target token is predicted by the last prefix position. With ``end_ids`` of more than one token,
+    the last target position reads the log of their summed probability ("the answer ends here", whichever end token;
+    model_profile.turn_end_ids); with one, its own log probability as for any token. Nothing is truncated, and a
+    non-finite score is refused."""
     if model.training:
         raise ValueError("score_spans requires model.eval(); dropout would change the measurement")
     device = model.get_input_embeddings().weight.device
@@ -97,6 +100,9 @@ def score_spans(model, tokenizer, spans: list[tuple[str, list[int], list[int]]],
             target_logits = logits[index, start - 1:start + count - 1].float()
             targets = torch.tensor(target_ids, device=target_logits.device, dtype=torch.long)
             logps = target_logits.log_softmax(-1).gather(-1, targets[:, None]).squeeze(-1)
+            if end_ids and len(end_ids) > 1:
+                ends = torch.tensor(sorted(end_ids), device=target_logits.device, dtype=torch.long)
+                logps[-1] = target_logits[-1].log_softmax(-1)[ends].logsumexp(-1)
             if len(logps) != count or not torch.isfinite(logps).all():
                 raise ValueError(f"{example_id}: missing or nonfinite log probabilities")
             out.append(logps.cpu().tolist())

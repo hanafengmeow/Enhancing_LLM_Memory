@@ -62,11 +62,12 @@ cut one stays `started` and is ignored by `load_shards`). `--limit N` takes the 
 | `start` | starts only: the forced first token {token_id, text, logp, rank} (logp: its log probability after the question; rank: its place in the whole vocabulary, 1 = the most likely); null for ordinary |
 | `sample_index` | ordinary only: the stored sample's index in gen-select's sample run; null for starts |
 | `token_ids` | starts only: the token ids the text is decoded from, the forced token first, then the generated ones up to the end-of-turn token (not included); null for ordinary (the stored samples hold no ids) |
+| `stop_token_id` | starts only: the end-of-turn token the continuation stopped at (one of the generation_config's stop tokens or of the chat template's turn-end tokens, model_profile.turn_end_ids); null when cut at max_new_tokens, and for ordinary (runs before 2026-12-07 lack the column) |
 | `overhead_tokens` | tokens of the pool's shared pass per paper (starts: the question, read once for the first-token probabilities; ordinary: 0) |
 | `forward_sum` | log p(the text + the end-of-turn token | the open question), summed over tokens |
 | `forward_mean` | the same per token |
 | `score_tokens` | tokens of that scoring pass: the question, the text and the end-of-turn token |
-| `token_logps` | the log p of every scored token in order: the text's tokens, then the end-of-turn token (forward_sum is their sum) |
+| `token_logps` | the log p of every scored token in order: the text's tokens, then the end of the answer (the log of the summed probability of the template's turn-end tokens; one token for Qwen and Gemma) (forward_sum is their sum) |
 
 `run.json` (`written`): `papers`, `candidates` (rows written); `pool_tokens` (the candidates' `prompt_tokens` +
 `new_tokens` plus the papers' `overhead_tokens`); `forward_scorings` (distinct (paper, text) pairs scored).

@@ -199,6 +199,10 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-07 (code review P2 on 27d2a483): the forward score's last position reads the probability that the answer
+  ends there, summed over every turn-end token of the template (model_profile.turn_end_ids; OLMo 3's two), and each
+  starts candidate records the token it stopped at (`stop_token_id`, null when cut). One end token for Qwen and Gemma,
+  so their scores are the same numbers; runs before this lack the new column.
 - 2026-12-07: a continuation also ends at every token the chat template writes after an answer
   (`model_profile.turn_end_ids`; the user: "做啊"). OLMo 3's template ends a final answer with `<|endoftext|>` (its only
   generation_config stop) but an earlier one with `<|im_end|>`; read with the real tokenizers: OLMo {100257, 100265},

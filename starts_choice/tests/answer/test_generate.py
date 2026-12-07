@@ -104,6 +104,21 @@ def test_score_spans_reads_the_log_probability_of_every_target_token(tokenizer, 
     assert [x for g in one_batch for x in g] == pytest.approx([x for g in got for x in g], abs=1e-4)
 
 
+def test_the_end_position_reads_the_summed_probability_of_every_end_token(tokenizer, tiny_model, prompts):
+    """With two end tokens (OLMo 3: <|endoftext|> and <|im_end|>; code review P2, 2026-12-07) the last target position
+    is log(p(a) + p(b)); with one, its own log p, the same number as without end_ids."""
+    q = token_ids(tokenizer, prompts[0])
+    a, b = tokenizer.convert_tokens_to_ids("<|endoftext|>"), tokenizer.convert_tokens_to_ids("<|im_end|>")
+    span = [("x", q, token_ids(tokenizer, "Ann Lee") + [a])]
+    plain = score_spans(tiny_model, tokenizer, span, batch_size=1)[0]
+    with torch.no_grad():
+        last = tiny_model(input_ids=torch.tensor([q + span[0][2]])).logits[0, -2].float().log_softmax(-1)
+    both = score_spans(tiny_model, tokenizer, span, batch_size=1, end_ids={a, b})[0]
+    assert both[:-1] == plain[:-1] and both[-1] == pytest.approx(float(torch.logsumexp(last[[a, b]], -1)), abs=1e-4)
+    assert both[-1] > plain[-1]
+    assert score_spans(tiny_model, tokenizer, span, batch_size=1, end_ids={a})[0] == plain
+
+
 def test_score_spans_refuses_an_empty_side_and_a_model_in_training(tokenizer, tiny_model, prompts):
     row = token_ids(tokenizer, prompts[0])
     with pytest.raises(ValueError, match="at least one token"):
