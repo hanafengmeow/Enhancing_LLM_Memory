@@ -38,6 +38,24 @@ def accounts(cluster, balance: str) -> None:
     path.chmod(0o755)
 
 
+def test_platform_aicr_packs_eight_b200_shards_into_one_full_node_job(cluster):
+    """AICR (platforms/aicr.sh): a full B200 node (partition b200-fullnode, PriorityTier 11) runs 8 shards at once in one
+    job, one card each (submit.sh --shards 8 --pack); its CPU jobs go to partition cpu; the account is the project's."""
+    p = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "b200", "--partition",
+                    "b200-fullnode", "--hours", "6", "--shards", "8", "--pack", "--name", "f72", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stderr
+    lines = [ln for ln in p.stdout.splitlines() if ln.startswith("sbatch ")]
+    assert lines[0].startswith("sbatch --partition=b200-fullnode --gres=gpu:b200:8 --time=6:00:00 ")
+    assert "--account=p2026_0141_neu" in lines[0] and "--mem=384G" in lines[0] and "ELM_PACK=8" in lines[0]
+    assert all(ln.startswith("sbatch --partition=cpu ") and "--account=p2026_0141_neu" in ln for ln in lines[1:])
+    h200 = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "h200", STAGE, "complete", "0")
+    assert h200.returncode == 2 and "--gpu must be b200 or none on aicr, got h200" in h200.stderr
+    long = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "b200", "--partition",
+                       "b200-devel", "--hours", "5", STAGE, "complete", "0")
+    assert long.returncode == 2 and "allows at most 4 hours" in long.stderr
+    assert cluster.calls() == []
+
+
 def test_platform_delta_asks_for_h200_by_gpus_per_node_and_puts_cpu_jobs_on_one_a40(cluster):
     """Delta (platforms/delta.sh): the H200 partition, a card asked for with --gpus-per-node and every job on nodes
     that mount /projects; its account takes GPU jobs only, so the merge and the backup ask for one A40."""

@@ -74,9 +74,16 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
                    ELM_STORE="")                                 # the stand-in sets ELM_STORE; Delta's own default
     assert store.stdout == ("/projects/bjkt/tester /projects/bjkt/tester/envs/elm /projects/bjkt/tester/hf_cache "
                             "/projects/bjkt/tester/conda_pkgs | h200\n"), store.stderr
+    aicr = env_sh(cluster, 'echo "$ELM_PLATFORM $ELM_ACCOUNT $ELM_GPU_PARTITION $ELM_CPU_PARTITION | $ELM_GPU_PARTITIONS | '
+                           '$ELM_GPU_MAX_PER_JOB $ELM_GPU_CARDS | $(elm_gpu_args b200 8) | ${ELM_HQ:-no hq}"; elm_gpu_args h200 1 || echo refused',
+                  ELM_PLATFORM="aicr", ELM_STORE="")
+    assert aicr.returncode == 0, aicr.stderr
+    assert aicr.stdout.splitlines() == [
+        "aicr p2026_0141_neu b200-batch cpu | b200-batch:24 b200-fullnode:24 b200-devel:4 | 8 b200 | --gres=gpu:b200:8 | no hq",
+        "refused"]
     other = env_sh(cluster, "echo reached", ELM_PLATFORM="nowhere")
     assert other.returncode == 2 and "reached" not in other.stdout
-    assert "no platform file scripts/cluster/platforms/nowhere.sh (written: delta explorer )" in other.stderr
+    assert "no platform file scripts/cluster/platforms/nowhere.sh (written: aicr delta explorer )" in other.stderr
 
 
 def test_the_stand_in_python_sees_elm_from_the_clone_and_no_shared_core(cluster):
