@@ -14,14 +14,15 @@ import torch
 from shared_core.llm.batching import pad_rows, pad_token_id, position_ids_of
 from shared_core.llm.generation import decode_rows, stop_token_ids
 
-from .model_profile import GREEDY, special_ids
+from .model_profile import GREEDY, special_ids, turn_end_ids
 
 
 @torch.no_grad()
 def continue_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int, batch_size: int) -> list:
     """One greedy continuation per row (``Generated``: text, token ids, finish reason), with model_profile.GREEDY's
-    arguments whatever the model's generation_config holds."""
-    pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer)
+    arguments whatever the model's generation_config holds; it ends at a stop token of the generation_config or any
+    token the chat template writes after an answer (model_profile.turn_end_ids)."""
+    pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer) | turn_end_ids(tokenizer)
     device = model.get_input_embeddings().weight.device
     out = []
     for b in range(0, len(rows), batch_size):

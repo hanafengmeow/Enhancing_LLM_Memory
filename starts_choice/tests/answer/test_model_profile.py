@@ -5,7 +5,7 @@ import pytest
 
 from starts_choice.answer import model_profile
 from starts_choice.answer.model_profile import (GREEDY, INPUTS_MODEL, asks_stored_question, has_stored_samples,
-                                                special_ids, turn_end_id)
+                                                special_ids, turn_end_id, turn_end_ids)
 
 
 def test_the_end_token_is_read_from_the_chat_template(tokenizer):
@@ -39,3 +39,22 @@ def test_only_the_inputs_model_checks_the_stored_question_and_has_stored_samples
     assert asks_stored_question("qwen3-32b") and has_stored_samples("qwen3-32b")
     for other in ("qwen2.5-72b", "gemma-4-31b"):
         assert not asks_stored_question(other) and not has_stored_samples(other)
+
+
+def test_qwen_ends_every_answer_with_im_end(tokenizer):
+    """Qwen's template writes <|im_end|> after a final and after an earlier answer: one stop token, already in its
+    generation_config, so the Qwen runs' continuations are unchanged."""
+    assert turn_end_ids(tokenizer) == {tokenizer.convert_tokens_to_ids("<|im_end|>")}
+
+
+def test_a_template_that_ends_a_final_and_an_earlier_answer_differently_gives_both(tokenizer, monkeypatch):
+    """OLMo 3's template (read with its tokenizer on 2026-12-07): '...assistant\\nKay Moss<|endoftext|>' when the
+    answer is the last message, '...Kay Moss<|im_end|>\\n<|im_start|>user...' when another turn follows. Both end a
+    continuation; the forward score ends with the final one."""
+    def olmo_like(tok, messages, add_generation_prompt):
+        end = "<|endoftext|>" if messages[-1]["role"] == "assistant" else "<|im_end|>\n<|im_start|>user\nThank you.<|im_end|>\n"
+        return "<|im_start|>assistant\n" + model_profile.MARKER + end
+    monkeypatch.setattr(model_profile, "render_chat", olmo_like)
+    ids = {tokenizer.convert_tokens_to_ids(t) for t in ("<|endoftext|>", "<|im_end|>")}
+    assert turn_end_ids(tokenizer) == ids
+    assert turn_end_id(tokenizer) == tokenizer.convert_tokens_to_ids("<|endoftext|>")

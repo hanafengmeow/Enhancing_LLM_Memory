@@ -57,6 +57,19 @@ def test_continue_rows_ignores_a_repetition_penalty_in_the_generation_config(tok
     assert any(p[:len(q)] != q for p, q in zip(penalised, plain))      # the penalty would have changed the text
 
 
+def test_a_continuation_ends_at_any_token_the_template_writes_after_an_answer(tokenizer, tiny_model, prompts, monkeypatch):
+    """A token of model_profile.turn_end_ids that the generation_config does not list (OLMo 3's <|im_end|>) ends a
+    continuation like a stop token: here the third token of the plain continuation is declared such a token."""
+    from starts_choice.answer import generate
+    rows = [token_ids(tokenizer, prompts[0])]
+    plain = continue_rows(tiny_model, tokenizer, rows, 8, batch_size=1)[0]
+    third = plain.token_ids[2]
+    assert third not in stop_token_ids(tiny_model, tokenizer)
+    monkeypatch.setattr(generate, "turn_end_ids", lambda tok: {third})
+    cut = continue_rows(tiny_model, tokenizer, rows, 8, batch_size=1)[0]
+    assert cut.token_ids == plain.token_ids[:plain.token_ids.index(third)] and cut.finish_reason == "stop"
+
+
 def test_answer_starts_are_the_most_likely_distinct_first_tokens(tokenizer, tiny_model, prompts):
     rows = [token_ids(tokenizer, p) for p in prompts]
     starts = answer_starts(tiny_model, tokenizer, rows, 5, batch_size=2)

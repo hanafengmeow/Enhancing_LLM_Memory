@@ -199,6 +199,11 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-07: a continuation also ends at every token the chat template writes after an answer
+  (`model_profile.turn_end_ids`; the user: "做啊"). OLMo 3's template ends a final answer with `<|endoftext|>` (its only
+  generation_config stop) but an earlier one with `<|im_end|>`; read with the real tokenizers: OLMo {100257, 100265},
+  Gemma 4 {106}, Qwen2.5-72B {151645}, Qwen3 {<|im_end|>}. For the Qwen models and Gemma the token is already a stop,
+  so their runs (the 72B full run included) are unchanged.
 - 2026-12-07: a third model by config only: OLMo 3.1 32B Instruct (`answer_starts_all_v3_olmo32b.yaml`, core models.yaml
   key `olmo-3.1-32b`, allenai/Olmo-3.1-32B-Instruct; no thinking mode; one H200). Its template (checked on the laptop
   with its tokenizer): ChatML turns, the answer ends with `<|endoftext|>` (id 100257), which is also its stop token.

@@ -5,6 +5,9 @@ experiment file (answer_starts_all_v3_<model>.yaml), with no code change.
 
     special_ids               the tokenizer's control tokens, never an answer start (generate.answer_starts)
     turn_end_id               the token the chat template writes after an answer, scored last (scores.forward_scores)
+    turn_end_ids              every token the template writes after an answer, final or not: each ends a continuation
+                              (generate.continue_rows; OLMo ends a final answer with <|endoftext|>, an earlier one with
+                              <|im_end|>, and only the first is in its generation_config)
     GREEDY                    the decoding arguments of a continuation, whatever the model's generation_config holds
                               (generate.continue_rows)
     asks_stored_question      whether the input rows' stored question is this model's (pipeline.run_answer)
@@ -33,11 +36,10 @@ def special_ids(tokenizer) -> set[int]:
     return set(tokenizer.all_special_ids) | {i for i, t in added.items() if getattr(t, "special", False)}
 
 
-def turn_end_id(tokenizer) -> int:
-    """The token the model's chat template writes right after an assistant answer (Qwen: ``<|im_end|>``; Gemma 4 its
-    own): a conversation with the open question and the answer MARKER is rendered, and the first token after the
-    answer must be a special token, else refused."""
-    messages = open_messages("A Title", 2000) + [{"role": "assistant", "content": MARKER}]
+def _token_after_answer(tokenizer, more: list[dict]) -> int:
+    """The first token the chat template writes after the answer MARKER, in the open question's conversation followed
+    by ``more`` messages; it must be a special token, else refused."""
+    messages = open_messages("A Title", 2000) + [{"role": "assistant", "content": MARKER}] + more
     text = render_chat(tokenizer, messages, add_generation_prompt=False)
     if MARKER not in text:
         raise ValueError("the chat template does not write an assistant answer as given")
@@ -45,6 +47,18 @@ def turn_end_id(tokenizer) -> int:
     if not after or after[0] not in special_ids(tokenizer):
         raise ValueError(f"the chat template writes no special token right after an answer: {after[:3]}")
     return after[0]
+
+
+def turn_end_id(tokenizer) -> int:
+    """The token the model's chat template writes right after the final assistant answer (Qwen: ``<|im_end|>``;
+    Gemma 4: ``<turn|>``; OLMo 3: ``<|endoftext|>``): the token a forward score ends with."""
+    return _token_after_answer(tokenizer, [])
+
+
+def turn_end_ids(tokenizer) -> set[int]:
+    """Every token the chat template writes right after an answer: after the final one (turn_end_id) and after one
+    that another turn follows (OLMo 3: ``<|im_end|>``). Each ends a continuation, with the generation_config's."""
+    return {turn_end_id(tokenizer), _token_after_answer(tokenizer, [{"role": "user", "content": "Thank you."}])}
 
 
 def asks_stored_question(model: str) -> bool:
