@@ -1,4 +1,4 @@
-"""data/INDEX.md, rebuilt in full from the run cards (elm.common.index)."""
+"""data/INDEX.md, rebuilt from the run cards, keeping other clones' runs that are not in git (elm.common.index)."""
 
 from elm.common import index, runs
 
@@ -70,3 +70,8 @@ def test_a_rebuild_keeps_the_committed_rows_of_runs_this_clone_does_not_hold(tmp
     rows = [ln for ln in index.rebuild_index().read_text(encoding="utf-8").splitlines() if ln.startswith("| 20")]
     assert rows[1] == other                                            # another clone's run: its committed row, as it was
     assert len(rows) == 2 and "new result" in rows[0] and "old result" not in rows[0]   # a run held here: rebuilt
+    gone = "| 2026-10-06 | vectors | [2026-10-06_m_x](runs/vectors/caa/2026-10-06_m_x/) | m |  | deleted |"
+    (tmp / index.INDEX_FILE).write_text(index.INDEX_HEADER + gone + "\n" + other + "\n", encoding="utf-8")
+    sh(tmp, "commit", "-q", "-am", "a committed run, deleted since")
+    rows = [ln for ln in index.rebuild_index().read_text(encoding="utf-8").splitlines() if ln.startswith("| 20")]
+    assert gone not in rows and other in rows                         # a linked run gone from the clone was deleted

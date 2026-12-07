@@ -6,7 +6,7 @@ configuration: ``check_settings`` refuses, and the user picks a new tag.
 
 A run is named elsewhere by its reference ``<stage>/<run id>`` (vectors: ``vectors/<method>/<run id>``), never by a
 path; ``resolve_run`` finds the folder and upstream.check_upstream checks it before a stage uses it. data/INDEX.md is
-rebuilt in full from every run.json whenever a run card is written (index.py).
+rebuilt from every run.json whenever a run card is written (index.py).
 
 A finished run (``status: complete`` in the run.json of a folder under data/runs/) is never rewritten: ``check_settings``
 and ``write_run_card`` refuse with ``FinishedRunError``. A copy of its files outside data/runs/ (a test folder, the

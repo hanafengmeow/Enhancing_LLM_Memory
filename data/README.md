@@ -12,7 +12,7 @@ that run's own generated `README.md`.
 | `runs/<stage>/<run_id>/` | one run: `run.json`, a generated `README.md`, the result files | written once, never edited; new settings -> new run | the stage's README |
 | `runs/vectors/<method>/<run_id>/` | vector runs, grouped by method | same | [vectors](../src/elm/stages/vectors/README.md) |
 | `cache/<stage>/` | resume caches (e.g. one file per OpenRouter request) | deletable; never a result | [filter](../src/elm/stages/filter/README.md) |
-| `INDEX.md` | one row per run | rebuilt in full from every `run.json` by `src/elm/common/runs.py` whenever a run card is written; never edited by hand | |
+| `INDEX.md` | one row per run | rebuilt from every `run.json`, keeping the committed rows of other clones' runs not in git, by `src/elm/common/index.py` whenever a run card is written; never edited by hand, except to remove the row of an abandoned not-in-git run once its folder is deleted | |
 
 Run ids: `<date>_<model>_<tag>` (e.g. `2026-10-05_qwen3-32b_full`); a comparison of runs:
 `<date>_compare-<name>`. Elsewhere a run is named by its id under `runs/`

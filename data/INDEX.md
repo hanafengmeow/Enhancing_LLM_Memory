@@ -1,8 +1,10 @@
 # Index of runs
 
 One row per run, oldest first. The run folder holds `run.json` (all settings) and a
-`README.md` that explains every file and column. Rebuilt in full from the run.json files
-by `src/elm/common/index.py` whenever a run card is written; never edit it by hand.
+`README.md` that explains every file and column. Rebuilt from the run.json files by
+`src/elm/common/index.py` whenever a run card is written, keeping the rows of other clones'
+runs that are not in git; never edit it by hand, except to remove the row of an abandoned
+run that is not in git once its folder is deleted.
 A run folder without a link is not in git: a run is committed only once it is complete,
 so it is still being written or waits in the clone that wrote it. A stage run in shards
 (`--shard K/N`, common/shards.py) shows each shard as `<stage>, shard K of N` (raw data, never an

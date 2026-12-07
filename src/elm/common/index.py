@@ -1,6 +1,7 @@
 """data/INDEX.md: one row per run, rebuilt from every run.json under data/runs/ whenever a run card is written
-(runs.write_run_card) and when common/git/publish.py merges two clones' runs, keeping the committed rows of runs this
-clone does not hold (another clone's uncommitted runs). Never edited by hand."""
+(runs.write_run_card) and when common/git/publish.py merges two clones' runs, keeping the committed rows of other
+clones' runs that are not in git. Never edited by hand, except to remove the row of an abandoned run that is not in git
+once its folder is deleted (no clone can tell that from its own data/runs/)."""
 
 from __future__ import annotations
 
@@ -13,10 +14,13 @@ from .runs import RUN_CARD, runs_root
 from .shards import SHARDS_FIELD, shard_of_card
 
 INDEX_FILE = "INDEX.md"
+NOT_IN_GIT_MARK = " (not in git; status "         # the run folder cell of a run whose run.json is not in git
 INDEX_HEADER = ("# Index of runs\n\n"
                 "One row per run, oldest first. The run folder holds `run.json` (all settings) and a\n"
-                "`README.md` that explains every file and column. Rebuilt in full from the run.json files\n"
-                "by `src/elm/common/index.py` whenever a run card is written; never edit it by hand.\n"
+                "`README.md` that explains every file and column. Rebuilt from the run.json files by\n"
+                "`src/elm/common/index.py` whenever a run card is written, keeping the rows of other clones'\n"
+                "runs that are not in git; never edit it by hand, except to remove the row of an abandoned\n"
+                "run that is not in git once its folder is deleted.\n"
                 "A run folder without a link is not in git: a run is committed only once it is complete,\n"
                 "so it is still being written or waits in the clone that wrote it. A stage run in shards\n"
                 "(`--shard K/N`, common/shards.py) shows each shard as `<stage>, shard K of N` (raw data, never an\n"
@@ -38,15 +42,17 @@ def _row_key(line: str) -> tuple[str, str, str] | None:
 
 
 def committed_rows(data: Path) -> list[tuple[str, str, str, str]]:
-    """The rows of the last commit's data/INDEX.md as (date, stage, run folder name, line); none outside a git
-    repository or before the first commit of the file. In a rebase HEAD is the upstream side (GitHub's copy)."""
+    """The rows of the last commit's data/INDEX.md whose run is not in git ("(not in git; ...)": another clone's run),
+    as (date, stage, run folder name, line); none outside a git repository or before the first commit of the file. A
+    committed row with a link is left out: its run is in git, so a clone that lacks the folder had it deleted. In a
+    rebase HEAD is the upstream side (GitHub's copy)."""
     try:
         p = git(data, "show", f"HEAD:./{INDEX_FILE}", check=False)
     except OSError:
         return []
     if p.returncode != 0:
         return []
-    return [(*key, line) for line in p.stdout.splitlines() if (key := _row_key(line))]
+    return [(*key, line) for line in p.stdout.splitlines() if (key := _row_key(line)) and NOT_IN_GIT_MARK in line]
 
 
 def rebuild_index() -> Path:
@@ -54,10 +60,10 @@ def rebuild_index() -> Path:
     stage and run id. A run whose run.json is not in git's index (being written, or finished and not committed yet)
     gets no link, since its folder is not on GitHub, and says so with its status; publish stages a run before it
     rebuilds the index, so the committed copy links every run it holds. Outside a git repository every run is linked.
-    The rows of the last commit's copy whose run this clone does not hold are kept as they are: they are another
-    clone's runs that are not in git (2026-12-07: AICR's sync dropped the 8 steer shards that only Explorer's clone
-    holds; code-review: the laptop and Delta dropped them the same way). So a row whose run folder was deleted from
-    every clone stays until it is taken out of the committed copy by hand."""
+    The last commit's rows of runs that are not in git and that this clone does not hold are kept as they are: they
+    are another clone's runs (2026-12-07: AICR's sync dropped the 8 steer shards that only Explorer's clone holds;
+    code-review: the laptop and Delta dropped them the same way). A committed run (a linked row) that is gone here was
+    deleted, so its row goes too; the row of an abandoned run that is not in git is removed by hand."""
     root = runs_root()
     data = root.parent                                   # data/: the links are relative to INDEX.md
     tracked = tracked_files(data, root.relative_to(data).as_posix()) if root.is_dir() else None
@@ -70,7 +76,7 @@ def rebuild_index() -> Path:
         result = str(card.get("one_line_result") or "(not summarised yet)").replace("|", "/")
         n_papers = card.get("n_papers")
         in_git = tracked is None or card_file.relative_to(data).as_posix() in tracked
-        folder = f"[{run_dir.name}]({rel}/)" if in_git else f"{run_dir.name} (not in git; status {card.get('status')})"
+        folder = f"[{run_dir.name}]({rel}/)" if in_git else f"{run_dir.name}{NOT_IN_GIT_MARK}{card.get('status')})"
         shard = shard_of_card(card)
         shown = (f"{stage}, shard {shard[0]} of {shard[1]}" if shard else
                  f"{stage}, merged from {len(card[SHARDS_FIELD])} shards" if card.get(SHARDS_FIELD) else stage)

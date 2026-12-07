@@ -534,7 +534,7 @@ if [ "$SHARDS" -ge 2 ]; then
   backup_after "$MERGE_ID"
   JOB_ID=$MERGE_ID
   [ "$DRY" = 1 ] || [ "$PACK" -eq 1 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU | shards: ${IDS[*]}$([ "$CHAIN" -gt 1 ] && echo " (each a chain of $CHAIN tasks)") (logs $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after all of them${MERGE_AFTER:+ and $MERGE_AFTER} ($ELM_LOGS/${NAME}_merge_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of each job or with the next submit.sh"
-  [ "$DRY" = 1 ] || [ "$PACK" -eq 0 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU x $SHARDS | mem: $MEM | packed shards: ${IDS[*]}, one job$([ "$CHAIN" -gt 1 ] && echo " (a chain of $CHAIN tasks)") running $GPUS shards at once (log $ELM_LOGS/${NAME}_<jobid>.log, each shard's $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after it ($ELM_LOGS/${NAME}_merge_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of each job or with the next submit.sh"
+  [ "$DRY" = 1 ] || [ "$PACK" -eq 0 ] || echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/<jobid>) | gpu: $GPU x $GPUS | mem: $MEM | packed shards: ${IDS[*]}, one job$([ "$CHAIN" -gt 1 ] && echo " (a chain of $CHAIN tasks)") running $GPUS shards at once (log $ELM_LOGS/${NAME}_<jobid>.log, each shard's $ELM_LOGS/${NAME}_shard<K>_<jobid>.log) | merge: $JOB_ID after it ($ELM_LOGS/${NAME}_merge_$JOB_ID.log)$BACKUP_NOTE | results reach GitHub at the end of each job or with the next submit.sh"
   exit 0
 fi
 

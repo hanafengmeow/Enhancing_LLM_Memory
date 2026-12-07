@@ -1,7 +1,7 @@
 """What git takes from a clone when results are published (common/git/publish.py): the complete run folders of a job,
 or every run folder that changed; the files of a run folder git would take, up to MAX_FILE_BYTES each (GitHub refuses
 files over 100 MB: a bigger file is never given to git, the run's not_in_git.txt lists it, and upstream.check_upstream
-refuses the run where it is missing); data/INDEX.md, rebuilt in full from the run cards; and data/offsite.csv when it
+refuses the run where it is missing); data/INDEX.md, rebuilt from the run cards (index.rebuild_index); and data/offsite.csv when it
 is new or changed (the backup job writes it and its own commit can fail with the clone in the middle of a rebase, so
 a sync takes it with the results instead of refusing it as changed code: review of 2026-10-21, finding 7). Split from
 publish.py by job on 2026-10-21 (what to stage here; the commit, push, rebase and sync flows there).
@@ -19,7 +19,7 @@ from ..runs import RUN_CARD, is_finished, read_run_card
 from ..upstream import write_not_in_git
 
 RUNS_PATH = "data/runs"                      # where run folders live, relative to the repository
-INDEX_PATH = "data/INDEX.md"                 # rebuilt in full from the run cards (index.rebuild_index)
+INDEX_PATH = "data/INDEX.md"                 # rebuilt from the run cards (index.rebuild_index)
 MANIFEST_KEY = "offsite_manifest"            # base.yaml paths: data/offsite.csv, written by common/offsite (the backup job)
 MAX_FILE_BYTES = 95_000_000                  # GitHub refuses files over 100 MB
 WARN_FILE_BYTES = 50_000_000                 # ... and warns about files over 50 MB
