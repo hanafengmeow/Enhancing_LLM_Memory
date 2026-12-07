@@ -181,6 +181,7 @@ run_pack() {
 }
 # The publish: CAA's runs with scripts/cluster/push_results.py, an experiment's with core's (its <EXP>/data/ only).
 PUSH=(scripts/cluster/push_results.py)
+[ "${ELM_CAA_INDEX:-rebuild}" != keep ] || PUSH+=(--keep-index)    # a clone without CAA's runs (the platform file; AICR)
 [ -z "$EXP" ] || PUSH=(core/scripts/push_results.py --experiment "$EXP")
 set +e
 if [ -n "$PACK" ]; then

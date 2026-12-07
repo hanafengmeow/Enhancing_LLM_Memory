@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from .files import write_text_atomic
-from .git.git_cli import tracked_files
+from .git.git_cli import git, tracked_files
 from .runs import RUN_CARD, runs_root
 from .shards import SHARDS_FIELD, shard_of_card
 
@@ -54,3 +54,12 @@ def rebuild_index() -> Path:
     return index
 
 
+def keep_committed_index() -> Path:
+    """The publish's stand-in for rebuild_index in a clone that holds none of CAA's runs (a platform whose
+    ELM_CAA_INDEX is keep: AICR): data/INDEX.md is put back to the last commit's copy instead of being rebuilt from
+    this clone's data/runs/. A rebuild there would drop every row whose run folder only another clone holds (2026-12-07:
+    AICR's sync dropped the 8 rows of the steer shards that exist only in Explorer's clone). In a rebase HEAD is the
+    upstream side, so a conflict in the file resolves to GitHub's copy. A file no commit holds is left as it is."""
+    data = runs_root().parent
+    git(data, "checkout", "HEAD", "--", INDEX_FILE, check=False)
+    return data / INDEX_FILE

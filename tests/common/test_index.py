@@ -51,3 +51,20 @@ def test_cards_outside_data_runs_leave_the_index_alone(tmp, monkeypatch):
     monkeypatch.setattr(runs, "path", lambda key: tmp / "data")
     runs.write_run_card(tmp, model="m")                                # a test folder, not under data/runs/
     assert not (tmp / "data" / index.INDEX_FILE).exists()
+
+
+def test_a_clone_without_the_runs_keeps_the_committed_index(tmp, monkeypatch):
+    """AICR's clone holds none of CAA's runs: rebuilding there would drop the rows of runs only another clone has
+    (2026-12-07: 8 Explorer-only steer shards). keep_committed_index puts the committed copy back instead."""
+    monkeypatch.setattr(runs, "path", lambda key: tmp)
+    git_repo(tmp)
+    row = "| 2026-10-18 | steer, shard 1 of 4 | elsewhere (not in git; status started) | m |  | x |\n"
+    committed = index.INDEX_HEADER + row
+    (tmp / index.INDEX_FILE).write_text(committed, encoding="utf-8")
+    sh(tmp, "add", index.INDEX_FILE)
+    sh(tmp, "commit", "-q", "-m", "index")
+    (tmp / "runs").mkdir()
+    index.rebuild_index()                                              # what the plain publish would write here
+    assert "elsewhere" not in (tmp / index.INDEX_FILE).read_text(encoding="utf-8")
+    assert index.keep_committed_index().read_text(encoding="utf-8") == committed
+    assert sh(tmp, "status", "--porcelain") == ""                      # nothing left for the publish to stage

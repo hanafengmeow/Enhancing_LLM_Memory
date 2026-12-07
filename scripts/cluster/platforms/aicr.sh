@@ -28,6 +28,9 @@ elm_gpu_args() {
     *) return 1 ;;
   esac
 }
+# This clone holds none of CAA's runs (root data/runs/ is on Explorer): a rebuilt data/INDEX.md would drop the rows of
+# runs only Explorer's clone has (2026-12-07: AICR's sync dropped 8), so its publish keeps the committed copy.
+export ELM_CAA_INDEX=keep
 # No HyperQueue here (submit.sh --hq is refused).
 export ELM_HQ=""
 export ELM_HQ_POOLS=""

@@ -17,6 +17,8 @@
 #   ELM_HQ               the HyperQueue program submit.sh --hq calls (empty: no HyperQueue on this platform)
 #   ELM_HQ_POOLS         the HyperQueue pools submit.sh --hq --pool takes, each NAME:CARD (empty: none): queues whose
 #                        workers declare the resource pool_<NAME> and no vram, so only a task of that pool runs there
+#   ELM_CAA_INDEX        rebuild: the publish rebuilds data/INDEX.md from this clone's runs (the clone that holds CAA's
+#                        runs); keep: it keeps the committed copy (a clone without CAA's runs, AICR; index.keep_committed_index)
 #   elm_hq_vram CARD     the GPU memory in GiB a HyperQueue worker on CARD declares as its resource "vram", and a task
 #                        of --gpu CARD asks for; fails for a card HyperQueue has no workers on
 export ELM_ACCOUNT=${ELM_ACCOUNT:-cs7980.202710}
@@ -67,5 +69,7 @@ elm_hq_vram() {
     *) return 1 ;;
   esac
 }
+# This clone holds CAA's runs (and the steer shards only it has): its publish rebuilds data/INDEX.md.
+export ELM_CAA_INDEX=rebuild
 # Explorer's course account has no hour budget: the QOS limits above are the only ones.
 elm_check_budget() { return 0; }
