@@ -48,6 +48,21 @@ def test_platform_aicr_packs_eight_b200_shards_into_one_full_node_job(cluster):
     assert lines[0].startswith("sbatch --partition=b200-fullnode --gres=gpu:b200:8 --time=6:00:00 ")
     assert "--account=p2026_0141_neu" in lines[0] and "--mem=384G" in lines[0] and "ELM_PACK=8" in lines[0]
     assert all(ln.startswith("sbatch --partition=cpu ") and "--account=p2026_0141_neu" in ln for ln in lines[1:])
+    # 16 shards on two whole nodes: each submission one job of 8 cards running its 8 shards of the 16, no merge, no backup
+    half = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "b200", "--partition",
+                       "b200-fullnode", "--hours", "4", "--mem", "1100G", "--shards", "16", "--pack", "--only-shards",
+                       "9,10,11,12,13,14,15,16", STAGE, "complete", "0")
+    assert half.returncode == 0, half.stderr
+    (one,) = [ln for ln in half.stdout.splitlines() if ln.startswith("sbatch ")]
+    assert one.startswith("sbatch --partition=b200-fullnode --gres=gpu:b200:8 --time=4:00:00 --mem=1100G --cpus-per-task=32 ")
+    assert ",ELM_PACK=8,ELM_PACK_SHARDS=9:10:11:12:13:14:15:16,ELM_PACK_OF=16 " in one.replace("\\,", ",")   # dry-run quotes ","
+    assert one.endswith("complete 0")
+    nine = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "b200", "--shards", "18",
+                       "--pack", "--only-shards", "1,2,3,4,5,6,7,8,9", STAGE, "complete", "0")
+    assert nine.returncode == 2 and "allows 8 GPU per job" in nine.stderr
+    lone = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "b200", "--shards", "16",
+                       "--pack", "--only-shards", "3", STAGE, "complete", "0")
+    assert lone.returncode == 2 and "needs at least 2 shards" in lone.stderr
     h200 = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "h200", STAGE, "complete", "0")
     assert h200.returncode == 2 and "--gpu must be b200 or none on aicr, got h200" in h200.stderr
     long = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "b200", "--partition",

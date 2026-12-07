@@ -160,6 +160,23 @@ def test_a_packed_job_runs_its_shards_at_once_one_per_gpu_and_publishes_them_onc
     assert "code snapshot removed" in p.stdout and cluster.calls() == []
 
 
+def test_a_packed_job_of_listed_shards_runs_shard_k_of_n_on_each_gpu(cluster):
+    """submit.sh --shards 6 --pack --only-shards 4,5,6 (AICR, 2026-12-07: 16 shards of the 72B run on two 8-card nodes):
+    the job's 3 GPUs run shards 4, 5 and 6 of 6, each with its own log and run folder, listed once for the job."""
+    p = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0",
+                    slurm={**PACKED, "ELM_PACK_SHARDS": "4:5:6", "ELM_PACK_OF": "6"})
+    assert p.returncode == 0, p.stdout + p.stderr
+    refs = [f"filter/2026-10-16_m_t-complete.shard{k}of6" for k in (4, 5, 6)]
+    for gpu, (k, ref) in enumerate(zip((4, 5, 6), refs)):
+        log = (cluster.logs / f"t_shard{k}_3001.log").read_text(encoding="utf-8")
+        assert f"shard {k}/6 on gpu {gpu}" in log
+        assert f"job.sh: shard {k}/6 ended with exit status 0" in p.stdout and f"data/runs/{ref}/run.json" in cluster.remote_files()
+    assert (cluster.logs / "runs_3001.txt").read_text(encoding="utf-8").split() == refs
+    bad = cluster.run("scripts/cluster/job.sh", STAGE, "complete", "0",
+                      slurm={**PACKED, "ELM_PACK_SHARDS": "4:5:7", "ELM_PACK_OF": "6"})
+    assert bad.returncode == 1 and "shard 7 is not one of 1..6" in bad.stderr and "started on GPU" not in bad.stdout
+
+
 def test_a_python_error_in_one_shard_of_a_packed_chain_cancels_the_waiting_tasks(cluster):
     """Shard 1 ends, shard 2 fails with a Python error, shard 3 is killed: the error decides (every waiting task would
     fail the same way), its last log lines reach the job log, the job ends with its status and still publishes once."""

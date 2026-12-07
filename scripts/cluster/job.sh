@@ -60,6 +60,11 @@ if [ -n "$PACK" ]; then
   else
     GPUS=($(nvidia-smi --query-gpu=index --format=csv,noheader 2>/dev/null || true))
   fi
+  # its shards: K of N for each GPU (submit.sh --only-shards with --pack: ELM_PACK_SHARDS K:K:..., ELM_PACK_OF N); else 1..N of N
+  PACK_OF=${ELM_PACK_OF:-$PACK}
+  if [ -n "${ELM_PACK_SHARDS:-}" ]; then IFS=: read -r -a PACK_SHARDS <<< "$ELM_PACK_SHARDS"; else PACK_SHARDS=($(seq 1 "$PACK")); fi
+  [ "${#PACK_SHARDS[@]}" -eq "$PACK" ] && [[ "$PACK_OF" =~ ^[0-9]+$ ]] || stop "ELM_PACK=$PACK with ELM_PACK_SHARDS=${ELM_PACK_SHARDS:-} and ELM_PACK_OF=$PACK_OF: one shard per GPU, each K of N (submit.sh --shards N --pack --only-shards ...)"
+  for K in "${PACK_SHARDS[@]}"; do [[ "$K" =~ ^[0-9]+$ ]] && [ "$K" -ge 1 ] && [ "$K" -le "$PACK_OF" ] || stop "ELM_PACK_SHARDS=$ELM_PACK_SHARDS: shard $K is not one of 1..$PACK_OF"; done
   [ "${#GPUS[@]}" -ge "$PACK" ] || stop "a packed job of $PACK shards needs $PACK GPUs and sees ${#GPUS[@]} (CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset}): submit it with submit.sh --shards $PACK --pack, which asks for $PACK"
 fi
 
@@ -95,7 +100,7 @@ fi
 export HF_HUB_OFFLINE=1          # a job never downloads: a missing model stops at once (download_models.sh)
 echo "python: $(command -v python) | run date: ${ELM_RUN_DATE:-today} | code: ${ELM_COMMIT:-?} | gpu asked: ${ELM_GPU:-h200} | command: python $*"
 echo "code snapshot: $SNAP at ${ELM_HEAD:0:7}, $SNAP_HOW | results: ${CORE_DATA_ROOT:-$ELM_DATA_ROOT}/data"
-[ -z "$PACK" ] || echo "packed shard job: $PACK shards at once, the command with --shard K/$PACK on the K-th of the job's GPUs (${GPUS[*]})"
+[ -z "$PACK" ] || echo "packed shard job: $PACK shards at once (${PACK_SHARDS[*]} of $PACK_OF), the command with --shard K/$PACK_OF on the job's GPUs (${GPUS[*]}) in that order"
 
 [ -x "$ELM_ENV/bin/python" ] || stop "no environment at $ELM_ENV: sbatch scripts/cluster/setup_env.sh (docs/cluster_explorer.md b)"
 [ "$(command -v python)" = "$ELM_ENV/bin/python" ] || stop "python is $(command -v python), expected $ELM_ENV/bin/python"
@@ -154,27 +159,29 @@ fi
 # shard that fails does not stop the others (they run to their end, as separate shard jobs would). One status for the
 # job, read by the rules below: a Python error of any shard (the first, in shard order), else a kill (143/137), else 0.
 run_pack() {
-  local k rc err=0 killed=0 id=${SLURM_ARRAY_JOB_ID:+${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID:-}}
+  local k K rc err=0 killed=0 id=${SLURM_ARRAY_JOB_ID:+${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID:-}}
   id=${id:-${SLURM_JOB_ID:-local}}
   PIDS=(); LOGS=(); mkdir -p "$ELM_LOGS"
-  for k in $(seq 1 "$PACK"); do
-    LOGS[k]="$ELM_LOGS/${SLURM_JOB_NAME:-job}_shard${k}_$id.log"
-    CUDA_VISIBLE_DEVICES=${GPUS[k-1]} ELM_JOB_RUNS="${ELM_JOB_RUNS%.txt}_shard$k.txt" python "$@" --shard "$k/$PACK" > "${LOGS[k]}" 2>&1 &
+  for k in $(seq 1 "$PACK"); do            # the k-th GPU runs shard K of N (PACK_SHARDS, PACK_OF: above)
+    K=${PACK_SHARDS[k-1]}
+    LOGS[k]="$ELM_LOGS/${SLURM_JOB_NAME:-job}_shard${K}_$id.log"
+    CUDA_VISIBLE_DEVICES=${GPUS[k-1]} ELM_JOB_RUNS="${ELM_JOB_RUNS%.txt}_shard$K.txt" python "$@" --shard "$K/$PACK_OF" > "${LOGS[k]}" 2>&1 &
     PIDS[k]=$!
-    echo "job.sh: shard $k/$PACK started on GPU ${GPUS[k-1]} (pid ${PIDS[k]}), log ${LOGS[k]}"
+    echo "job.sh: shard $K/$PACK_OF started on GPU ${GPUS[k-1]} (pid ${PIDS[k]}), log ${LOGS[k]}"
   done
   for k in $(seq 1 "$PACK"); do
+    K=${PACK_SHARDS[k-1]}
     wait "${PIDS[k]}"; rc=$?
-    echo "job.sh: shard $k/$PACK ended with exit status $rc"
+    echo "job.sh: shard $K/$PACK_OF ended with exit status $rc"
     case "$rc" in
       0) ;;
       137|143) [ "$killed" != 0 ] || killed=$rc ;;
       *) [ "$err" != 0 ] || err=$rc
-         tail -n 5 "${LOGS[k]}" | sed "s/^/  shard $k | /" >&2 ;;
+         tail -n 5 "${LOGS[k]}" | sed "s/^/  shard $K | /" >&2 ;;
     esac
   done
   { [ ! -f "$ELM_JOB_RUNS" ] || cat "$ELM_JOB_RUNS"
-    for k in $(seq 1 "$PACK"); do [ ! -f "${ELM_JOB_RUNS%.txt}_shard$k.txt" ] || cat "${ELM_JOB_RUNS%.txt}_shard$k.txt"; done
+    for K in "${PACK_SHARDS[@]}"; do [ ! -f "${ELM_JOB_RUNS%.txt}_shard$K.txt" ] || cat "${ELM_JOB_RUNS%.txt}_shard$K.txt"; done
   } | awk 'NF && !seen[$0]++' > "$ELM_JOB_RUNS.tmp" && mv "$ELM_JOB_RUNS.tmp" "$ELM_JOB_RUNS"
   [ "$err" = 0 ] || return "$err"
   return "$killed"

@@ -26,7 +26,8 @@ EXP_CODE_PATHS = f"core :(exclude)core/data experiments.txt {EXP} :(exclude){EXP
 STAGE = '''"""A stand-in stage for the tests of scripts/cluster/: writes one run with the given status, then exits with the
 given code ("kill": SIGTERM, as at a time limit). With --shard K/N (a packed job runs N of them at once) it writes
 shard K's own folder, takes the K-th of comma-separated statuses and codes ("partial,complete" "0,1"), prints the GPU
-it was given and waits until all N have started (a shard started after the others ended exits 9 after 60 s)."""
+it was given and waits until all its job's shards have started (ELM_PACK of them, else N; a shard started after the
+others ended exits 9 after 60 s)."""
 import os
 import signal
 import sys
@@ -45,7 +46,7 @@ if shard:
     started.mkdir(exist_ok=True)
     (started / f"{k}of{n}").touch()
     deadline = time.time() + 60
-    while len(list(started.glob(f"*of{n}"))) < n:
+    while len(list(started.glob(f"*of{n}"))) < int(os.environ.get("ELM_PACK", n)):   # the job's shards (--only-shards: fewer than N)
         if time.time() > deadline:
             sys.exit(9)
         time.sleep(0.05)

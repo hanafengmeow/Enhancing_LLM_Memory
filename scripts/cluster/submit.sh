@@ -42,7 +42,10 @@
 #                goes in for the shards that are free, so both of the partition's 2 running places stay used
 #                (2026-10-31: wave 2 of the temperature 1.3 sampling waited 1 h for shard 4 with one place idle). Without
 #                --merge-after no merge and no backup are queued (a merge before the other shards end would refuse);
-#                the submission of the last shards gives --merge-after with the ids of the ones before
+#                the submission of the last shards gives --merge-after with the ids of the ones before. With --pack: ONE job
+#                with one GPU per listed shard (at least 2), each running its shard K of N (ELM_PACK_SHARDS, ELM_PACK_OF),
+#                so a run's N shards can fill several whole nodes: --shards 16 --pack --only-shards 1,...,8 and again
+#                with 9,...,16 (AICR, 2026-12-07: two 8-card B200 nodes)
 #   --merge-after IDS  with --only-shards: the merge also waits for these jobs to end, any outcome (afterany, IDS =
 #                job ids joined by ":", an array's id for all its tasks): the shards submitted earlier
 #   --pack       with --shards N (N up to env.sh's ELM_GPU_MAX_GPUS, 4): ONE GPU job with N GPUs (--gres=gpu:<G>:N);
@@ -125,7 +128,7 @@
 # they write into the same run folder. Logs: ~/elm_logs/<name>_<jobid>.log (job arrays: <name>_<arrayid>_<task>.log).
 set -eo pipefail
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; }   # the comment lines above
-unset ELM_PACK      # only a packed job's --export sets it (below): a stray one in the login shell never reaches a job
+unset ELM_PACK ELM_PACK_SHARDS ELM_PACK_OF   # only a packed job's --export sets them (below): a stray one in the login shell never reaches a job
 unset ELM_EXPERIMENT CORE_DATA_ROOT CORE_EXPERIMENT   # the same: only an experiment's job gets them (--export, job.sh)
 
 # The resource options start unset: a job spec (--job) fills what the command line left out, then the defaults.
@@ -300,7 +303,6 @@ SHARD_LIST=(); MERGE=1
 [ "$SHARDS" -lt 2 ] || SHARD_LIST=($(seq 1 "$SHARDS"))
 if [ -n "$ONLY" ]; then
   [ "$SHARDS" -ge 2 ] || { echo "submit.sh: --only-shards needs --shards N: it picks shards of the N" >&2; exit 2; }
-  [ "$PACK" -eq 0 ] || { echo "submit.sh: --only-shards and --pack do not go together: a packed job runs all N shards" >&2; exit 2; }
   [[ "$ONLY" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "submit.sh: --only-shards needs shard numbers joined by ',', got $ONLY" >&2; exit 2; }
   SHARD_LIST=()
   for K in ${ONLY//,/ }; do
@@ -309,6 +311,10 @@ if [ -n "$ONLY" ]; then
     SHARD_LIST+=("$K")
   done
   [ "${#SHARD_LIST[@]}" -eq "$SHARDS" ] || [ -n "$MERGE_AFTER" ] || MERGE=0
+  if [ "$PACK" -eq 1 ]; then          # one job with a GPU per listed shard
+    [ "${#SHARD_LIST[@]}" -ge 2 ] || { echo "submit.sh: --pack --only-shards needs at least 2 shards (one shard is a plain job: leave out --pack)" >&2; exit 2; }
+    GPUS=${#SHARD_LIST[@]}
+  fi
 fi
 [ -z "$MERGE_AFTER" ] || [ -n "$ONLY" ] || { echo "submit.sh: --merge-after goes with --only-shards (a full --shards N submission's merge waits for its own N shards)" >&2; exit 2; }
 [ -z "$MERGE_AFTER" ] || [[ "$MERGE_AFTER" =~ ^[0-9]+(:[0-9]+)*$ ]] || { echo "submit.sh: --merge-after needs job ids joined by ':', got $MERGE_AFTER" >&2; exit 2; }
@@ -371,8 +377,8 @@ if [ "$PACK" -eq 1 ]; then           # N processes in one job: N times job.sh's 
   JOB_MEM=$(sed -nE 's/^#SBATCH --mem=([0-9]+)G$/\1/p' "$PROJECT/scripts/cluster/job.sh")
   JOB_CPUS=$(sed -nE 's/^#SBATCH --cpus-per-task=([0-9]+)$/\1/p' "$PROJECT/scripts/cluster/job.sh")
   [ -n "$JOB_MEM" ] && [ -n "$JOB_CPUS" ] || { echo "submit.sh: cannot read job.sh's #SBATCH --mem=<n>G and --cpus-per-task=<n>" >&2; exit 2; }
-  [ -n "$MEM" ] || MEM="$((SHARDS * JOB_MEM))G"
-  PACK_CPUS=$((SHARDS * JOB_CPUS))
+  [ -n "$MEM" ] || MEM="$((GPUS * JOB_MEM))G"
+  PACK_CPUS=$((GPUS * JOB_CPUS))
 fi
 # The job's experiment (experiments.txt, as the pulled commit holds it): none for CAA's scripts (scripts/...); the
 # folder of <name>/scripts/...; for core/scripts/... (push, backup, fetch of one experiment's data/) its --experiment
@@ -436,7 +442,8 @@ fi
 GPU_JOB=(--partition="$PARTITION" "${GPU_ARGS[@]}" --time="$HOURS:00:00")
 [ -z "$AFTER" ] || GPU_JOB+=(--dependency="afterok:$AFTER" --kill-on-invalid-dep=yes)   # the job's own jobs wait; a merge or checks job waits for them
 [ -z "$MEM" ] || GPU_JOB+=(--mem="$MEM")        # else job.sh's own #SBATCH --mem=48G (a packed job: N x 48G, above)
-[ "$PACK" -eq 0 ] || { GPU_JOB+=(--cpus-per-task="$PACK_CPUS"); GPU_EXPORT+=",ELM_PACK=$SHARDS"; }
+[ "$PACK" -eq 0 ] || { GPU_JOB+=(--cpus-per-task="$PACK_CPUS"); GPU_EXPORT+=",ELM_PACK=$GPUS"; }
+[ "$PACK" -eq 0 ] || [ -z "$ONLY" ] || GPU_EXPORT+=",ELM_PACK_SHARDS=$(IFS=:; echo "${SHARD_LIST[*]}"),ELM_PACK_OF=$SHARDS"   # its shards K of N
 GPU_JOB+=("${COMMON[@]}" --export="$GPU_EXPORT")
 # The options of one GPU job (a single job, a chain, a packed shard job): its log is <name>_<jobid>.log
 ARGS=("${GPU_JOB[@]}")

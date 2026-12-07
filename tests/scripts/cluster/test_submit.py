@@ -125,7 +125,7 @@ def test_only_shards_refusals(cluster):
                       (["--shards", "4", "--only-shards", "0"], "shard 0 is not one of 1..4"),
                       (["--shards", "4", "--only-shards", "2,2"], "names shard 2 twice"),
                       (["--shards", "4", "--only-shards", "1-3"], "shard numbers joined by ','"),
-                      (["--shards", "2", "--pack", "--only-shards", "1"], "do not go together"),
+                      (["--shards", "2", "--pack", "--only-shards", "1"], "needs at least 2 shards"),
                       (["--shards", "4", "--merge-after", "7"], "--merge-after goes with --only-shards"),
                       (["--shards", "4", "--only-shards", "4", "--merge-after", "7,8"], "--merge-after needs job ids")):
         p = cluster.run("scripts/cluster/submit.sh", "--dry-run", *args, STAGE, "complete", "0")
