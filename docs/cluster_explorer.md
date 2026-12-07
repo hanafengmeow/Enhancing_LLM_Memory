@@ -256,6 +256,11 @@ A failed shard does not stop the others (they run to their end, as separate jobs
 leaves its GPU idle until the others end. RAM: `--mem`, else N x job.sh's 48 GB; CPUs: N x job.sh's 4. With
 `--chain M` the packed job is one array of M tasks, each resuming all N shard runs; it counts as M of the 8 submitted
 jobs, not N x M. It starts only when one node has N free cards of the type (how long that takes: not measured).
+With `--only-shards K,...` a packed job runs only those shards of the N, one GPU each (at least 2): submit.sh passes
+`ELM_PACK=<their number>`, `ELM_PACK_SHARDS=K:K:...` and `ELM_PACK_OF=N`, and job.sh runs the k-th listed shard,
+`--shard K/N`, on the k-th GPU. So a run's 16 shards fill two 8-card nodes (AICR, 2026-12-07:
+`--shards 16 --pack --only-shards 1,...,8` and `9,...,16`); as for any `--only-shards` without `--merge-after`, no
+merge and no backup are queued.
 
 ```bash
 scripts/cluster/submit.sh --gpu a100 --shards 4 --chain 2 --name steer-full2-knr scripts/steer/run.py --exp config/experiments/steer_full.yaml --vectors-runs vectors/caa/2026-10-18_qwen3-32b_full2_knr --tag full2_knr   # the run of 2026-10-18 (docs/runs/full_design.md 5); add --pack only on a partition that allows 4 GPUs per job

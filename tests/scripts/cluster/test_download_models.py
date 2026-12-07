@@ -31,3 +31,12 @@ def test_a_hugging_face_id_or_an_unknown_name_stops_before_any_download():
     text = SCRIPT.read_text(encoding="utf-8")
     assert 'HF_IDS=$(python - "$@"' in text and 'for m in $HF_IDS' in text   # set -e: a failed lookup ends the job
     assert "Qwen/" not in text                                              # no Hugging Face id written in the script
+
+
+def test_a_model_only_the_core_lists_is_found_in_core_s_models_yaml():
+    """qwen2.5-72b and gemma-4-31b are core/config/models.yaml keys only (starts_choice's runs; code-review, 2026-12-07:
+    the script refused them, and AICR's 72B weights were fetched by hand); the file is read, shared_core not imported."""
+    done = resolve("qwen2.5-72b", "gemma-4-31b")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split() == ["Qwen/Qwen2.5-72B-Instruct", "google/gemma-4-31B-it"]
+    assert not re.search(r"^\s*(from|import) shared_core", SCRIPT.read_text(encoding="utf-8"), re.M)

@@ -17,7 +17,9 @@ export ELM_GPU_PARTITION=b200-batch
 export ELM_GPU_PARTITIONS="b200-batch:24 b200-fullnode:24 b200-devel:4"
 export ELM_CPU_PARTITION=cpu
 export ELM_CPU_ARGS=""
-# Our own caps (the QOS allows 32 GPUs a job on b200-batch): one packed full-node job (submit.sh --shards 8 --pack) at most.
+# Our own caps (the QOS allows 32 GPUs a job on b200-batch): at most 8 GPU jobs submitted at once (ELM_GPU_MAX_SUBMIT),
+# and at most 8 GPUs in one job (ELM_GPU_MAX_PER_JOB, and ELM_GPU_MAX_GPUS, which submit.sh checks per packed job):
+# a packed job fills at most one whole node (submit.sh --shards 8 --pack, or --shards 16 --pack --only-shards 1,...,8).
 export ELM_GPU_MAX_SUBMIT=${ELM_GPU_MAX_SUBMIT:-8}
 export ELM_GPU_MAX_GPUS=${ELM_GPU_MAX_GPUS:-8}
 export ELM_GPU_MAX_PER_JOB=${ELM_GPU_MAX_PER_JOB:-8}
@@ -28,9 +30,6 @@ elm_gpu_args() {
     *) return 1 ;;
   esac
 }
-# This clone holds none of CAA's runs (root data/runs/ is on Explorer): a rebuilt data/INDEX.md would drop the rows of
-# runs only Explorer's clone has (2026-12-07: AICR's sync dropped 8), so its publish keeps the committed copy.
-export ELM_CAA_INDEX=keep
 # No HyperQueue here (submit.sh --hq is refused).
 export ELM_HQ=""
 export ELM_HQ_POOLS=""

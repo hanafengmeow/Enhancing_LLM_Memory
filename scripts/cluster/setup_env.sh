@@ -3,6 +3,8 @@
 # of scripts/cluster/elm.lock.txt, install this project, core/ (shared_core) and every experiment folder of
 # experiments.txt into it (editable), and check the result:
 #   mkdir -p ~/elm_logs && sbatch scripts/cluster/setup_env.sh        (from the clone, ~/Enhancing_LLM_Memory)
+# On another cluster the #SBATCH lines below are Explorer's: give that platform's partition and account, e.g. on AICR
+#   ELM_PLATFORM=aicr sbatch -p cpu -A p2026_0141_neu scripts/cluster/setup_env.sh        (2026-12-07: 5 minutes)
 # Without the lock file it installs the newest versions and writes the lock file: commit it.
 # Safe to re-run after a timeout: an environment whose python has no pip (conda create cut off) is created again,
 # pip keeps the packages it finished, and a package cut off in the middle (files of its RECORD missing) is
