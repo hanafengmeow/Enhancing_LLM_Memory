@@ -1,0 +1,72 @@
+{
+  "run_id": "2026-12-07_olmo-3.1-32b_starts-all-v3-s12of40",
+  "created": "2026-12-07T15:57:46",
+  "status": "complete",
+  "settings": {
+    "model": "olmo-3.1-32b",
+    "pool": "starts",
+    "n_candidates": 32,
+    "max_new_tokens": 96,
+    "batch_size": 32,
+    "papers_files": [
+      "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "starts_choice/data/inputs/papers_test_v3.jsonl"
+    ],
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "limit": null,
+    "shard": {
+      "k": 12,
+      "n": 40
+    },
+    "n_papers": 228,
+    "model_revision": "ac0587e4a7744a551c059d8cd17ba220bc940dae",
+    "chat_template_sha256": "49a944c9814e130bd3cc80a2420c55ff22e24a4e4ba97009aa60000909b5eac3"
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/answer_starts_all_v3_olmo32b.yaml",
+    "sha256": "c972f6e46c7c9a87884f88d27012f6918456034173727a53884ebcc2f4bc40ba"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "832c6efd57d3102bb6564c9834bbff4471cf745b",
+      "submitted_commit": "832c6efd57d3102bb6564c9834bbff4471cf745b",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-12-07T15:57:46"
+    }
+  ],
+  "git_commit": "832c6efd57d3102bb6564c9834bbff4471cf745b",
+  "submitted_commit": "832c6efd57d3102bb6564c9834bbff4471cf745b",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-12-07T16:15:39",
+  "written": {
+    "papers": 228,
+    "candidates": 7296,
+    "pool_tokens": 977621,
+    "forward_scorings": 7296
+  }
+}
