@@ -17,14 +17,17 @@ from shared_core.llm.generation import decode_rows, stop_token_ids
 
 @torch.no_grad()
 def continue_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int, batch_size: int) -> list:
-    """One greedy continuation per row (``Generated``: text, token ids, finish reason)."""
+    """One greedy continuation per row (``Generated``: text, token ids, finish reason). Plain greedy whatever the
+    model's generation_config holds: no repetition penalty (Qwen2.5-Instruct's file sets 1.05; Qwen3-32B's none),
+    so the text is the most likely continuation the forward scores measure (code review P1, 2026-12-07)."""
     pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer)
     device = model.get_input_embeddings().weight.device
     out = []
     for b in range(0, len(rows), batch_size):
         ids, mask = pad_rows(rows[b:b + batch_size], pad_id, "left", device)
         gen = model.generate(input_ids=ids, attention_mask=mask, max_new_tokens=max_new_tokens, pad_token_id=pad_id,
-                             eos_token_id=sorted(stops), do_sample=False, temperature=None, top_p=None, top_k=None)
+                             eos_token_id=sorted(stops), do_sample=False, temperature=None, top_p=None, top_k=None,
+                             repetition_penalty=1.0)
         out += decode_rows(gen, ids.shape[1], tokenizer, stops)
     return out
 

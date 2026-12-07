@@ -204,7 +204,9 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
   (core/config/models.yaml key `qwen2.5-72b`; no thinking mode). The input rows hold Qwen3-32B's answers
   (`cohort.INPUTS_MODEL`): for another model the stored question is not compared (its chat template differs) and each
   paper is asked in that model's template, from its title and year only; the ordinary pool (Qwen3-32B's stored samples)
-  is refused for another model. Not run; the cards and the shard count are the user's.
+  is refused for another model. Not run; the cards and the shard count are the user's. The continuations are plain
+  greedy whatever the model's generation_config says (repetition_penalty=1.0 passed; Qwen2.5-Instruct's file sets 1.05,
+  Qwen3-32B's none, so the 32B runs are unchanged; code review P1).
 - 2026-12-01: the menu of 8 ran (Runs: lists, choose s1..s8 and evaluate tagged starts-first8-v3): as many true
   authors per paper as the menu of all lists (0.187 against 0.185), no more made-up names than the greedy answer
   (4.47 against 4.45; the menu of all lists 4.66), so a higher Recall (4.09% against 3.83%), although its options

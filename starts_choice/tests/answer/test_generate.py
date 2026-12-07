@@ -27,6 +27,36 @@ def test_continue_rows_is_the_core_s_greedy_decoding(tokenizer, tiny_model, prom
     assert all(g.n_tokens <= 6 for g in ours)
 
 
+def _argmax_continuation(model, row, n, stops):
+    """Plain greedy, one row, no padding: the most likely next token, n times or until a stop token."""
+    ids, out = list(row), []
+    for _ in range(n):
+        with torch.no_grad():
+            t = int(model(input_ids=torch.tensor([ids])).logits[0, -1].argmax())
+        if t in stops:
+            break
+        out.append(t)
+        ids.append(t)
+    return out
+
+
+def test_continue_rows_ignores_a_repetition_penalty_in_the_generation_config(tokenizer, tiny_model, prompts):
+    """Qwen2.5-Instruct's generation_config holds repetition_penalty 1.05 (code review P1, 2026-12-07): the
+    continuation stays the plain most likely one. A copy of the tiny model gets a strong penalty; the default
+    generate() call on it does change the text, continue_rows does not."""
+    import copy
+    model = copy.deepcopy(tiny_model)
+    model.generation_config.repetition_penalty = 5.0
+    stops = stop_token_ids(model, tokenizer)
+    rows = [token_ids(tokenizer, p) for p in prompts]
+    ours = continue_rows(model, tokenizer, rows, 60, batch_size=1)          # 60 tokens: long enough for the penalty to bite
+    plain = [_argmax_continuation(model, r, 60, stops) for r in rows]
+    assert [g.token_ids for g in ours] == plain
+    penalised = [model.generate(input_ids=torch.tensor([r]), max_new_tokens=60, do_sample=False, temperature=None, top_p=None,
+                                top_k=None, eos_token_id=sorted(stops))[0, len(r):].tolist() for r in rows]
+    assert any(p[:len(q)] != q for p, q in zip(penalised, plain))      # the penalty would have changed the text
+
+
 def test_answer_starts_are_the_most_likely_distinct_first_tokens(tokenizer, tiny_model, prompts):
     rows = [token_ids(tokenizer, p) for p in prompts]
     starts = answer_starts(tiny_model, tokenizer, rows, 5, batch_size=2)
