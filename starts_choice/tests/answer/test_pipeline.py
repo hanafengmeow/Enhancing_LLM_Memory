@@ -34,7 +34,8 @@ def test_the_two_experiment_files_hold_the_design():
 
 
 @pytest.mark.parametrize("name, model", [("answer_starts_all_v3_72b.yaml", "qwen2.5-72b"),
-                                         ("answer_starts_all_v3_gemma31b.yaml", "gemma-4-31b")])
+                                         ("answer_starts_all_v3_gemma31b.yaml", "gemma-4-31b"),
+                                         ("answer_starts_all_v3_olmo32b.yaml", "olmo-3.1-32b")])
 def test_another_model_s_file_is_the_32b_starts_file_with_that_model(name, model):
     """The other models' files (the user, 2026-12-07): every setting of the Qwen3-32B starts run, another model."""
     other, base = load_experiment(name), load_experiment("answer_starts_all_v3.yaml")

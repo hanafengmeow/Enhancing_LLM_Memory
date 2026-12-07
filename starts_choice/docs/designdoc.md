@@ -199,6 +199,12 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-07: a third model by config only: OLMo 3.1 32B Instruct (`answer_starts_all_v3_olmo32b.yaml`, core models.yaml
+  key `olmo-3.1-32b`, allenai/Olmo-3.1-32B-Instruct; no thinking mode; one H200). Its template (checked on the laptop
+  with its tokenizer): ChatML turns, the answer ends with `<|endoftext|>` (id 100257), which is also its stop token.
+  Gemma 4 31B is not run in full: its greedy continuations loop ("S. S. S.") under eager and sdpa alike (diagnostic,
+  2026-12-07). Mistral-Small-3.2-24B (the neighbouring group's model) needs code first: its Hugging Face tokenizer has
+  no chat template and its model type has no causal-LM class in transformers.
 - 2026-12-07: the answer step for a larger model (the user: "那 72b 的你先改一版出来跑 forced"): experiment file
   `answer_starts_all_v3_72b.yaml`, every setting of `answer_starts_all_v3.yaml` with the model Qwen2.5-72B-Instruct
   (core/config/models.yaml key `qwen2.5-72b`; no thinking mode). The input rows hold Qwen3-32B's answers

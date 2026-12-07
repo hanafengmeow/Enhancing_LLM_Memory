@@ -19,6 +19,11 @@ gemma-4-31b:                       # starts_choice's forced starts on another fa
   openrouter_id: null              # not checked
   thinking: false                  # Gemma 4 has a thinking mode: off (enable_thinking=False in its chat template)
 
+olmo-3.1-32b:                      # starts_choice's forced starts on another family, same size (user, 2026-12-07); training data public
+  hf_id: allenai/Olmo-3.1-32B-Instruct
+  openrouter_id: null              # not checked
+  thinking: false                  # the Instruct model has no thinking mode (Think is a separate model)
+
 qwen3-14b:
   hf_id: Qwen/Qwen3-14B
   openrouter_id: qwen/qwen3-14b
