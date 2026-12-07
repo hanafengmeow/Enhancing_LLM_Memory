@@ -1,0 +1,21 @@
+# starts_choice, the starts pool on ALL 9,108 papers with a larger model, Qwen2.5-72B-Instruct (the user, 2026-12-07:
+# "那 72b 的你先改一版出来跑 forced"). Every setting is answer_starts_all_v3.yaml's; only the model differs. The input
+# rows hold Qwen3-32B's answers: this model reads only each paper's title and year from them and is asked the open
+# question in its own chat template (answer/pipeline.py). bf16 weights about 145 GB: one B200 (180 GB) or two H200.
+#   python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3_72b.yaml --shard I/N   (I = 1..N, one GPU job each)
+#   python starts_choice/scripts/answer/run.py --exp answer_starts_all_v3_72b.yaml --limit 5     (the smoke test)
+description: >
+  Forced answer starts on all 9,108 papers with Qwen2.5-72B-Instruct: per paper the 32 most likely distinct first
+  answer tokens, each forced and continued greedily (the first is the greedy answer), and every candidate's forward
+  score; the same settings as the Qwen3-32B run answer_starts_all_v3.yaml, another model.
+step: answer
+model: qwen2.5-72b
+tag: starts-all-v3                     # -> data/runs/answer/<date>_qwen2.5-72b_starts-all-v3-s<I>of<N>/
+papers:                                # data/inputs/, read one after another: 3,446 + 1,833 + 3,829 = 9,108 papers (manifest.csv)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+pool: starts
+n_candidates: 32
+max_new_tokens: 96
+batch_size: 32

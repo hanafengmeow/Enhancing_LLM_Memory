@@ -9,6 +9,11 @@ qwen3-32b:
   openrouter_id: qwen/qwen3-32b
   thinking: false
 
+qwen2.5-72b:                       # starts_choice's forced starts on a larger model (user, 2026-12-07); no thinking mode exists
+  hf_id: Qwen/Qwen2.5-72B-Instruct
+  openrouter_id: null              # not checked
+  thinking: false
+
 qwen3-14b:
   hf_id: Qwen/Qwen3-14B
   openrouter_id: qwen/qwen3-14b

@@ -4,9 +4,15 @@ the gold-free view of a paper; nothing is grouped, picked or scored against the 
 2026-11-30: the model only generates; which candidates are author lists is judged afterwards, and the question over
 them is a later step). Writes data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/ through shared_core.common.runs.
 
+Another model (the user, 2026-12-07: the forced starts of a 72B model on all papers): the input rows hold Qwen3-32B's
+answers (cohort.INPUTS_MODEL). The starts pool reads only a paper's title and year from them and asks the open question
+in the run's own model's chat template, so for another model the stored question is not compared (its template differs,
+e.g. no empty thinking block) and nothing stored is used; the ordinary pool, which IS the stored samples, is refused.
+
 Refused: an experiment file with a key missing or unknown or a value out of range; an input row without a field,
-twice, or without a true author; a stored question that is not the open question the model is asked here; a paper with
-fewer candidates than the pool asks; a run folder holding other settings.
+twice, or without a true author; for the inputs' model, a stored question that is not the open question the model is
+asked here; the ordinary pool with another model; a paper with fewer candidates than the pool asks; a run folder
+holding other settings.
 """
 
 from __future__ import annotations
@@ -24,7 +30,7 @@ from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
 from shared_core.prompt import open_prompt
 
 from . import arms
-from .cohort import method_view, read_all
+from .cohort import INPUTS_MODEL, method_view, read_all
 from ..common.tagged_runs import shard_tag
 from .results import ARMS, CANDIDATES_FILE, ORDINARY, STEP, run_readme
 from .scores import forward_scores
@@ -70,6 +76,8 @@ def load_experiment(name: str | Path) -> dict:
         if not isinstance(exp[k], str) or not exp[k].strip():
             raise ConfigError(f"{file.name}: {k} must be non-empty text")
     model_spec(exp["model"])                                   # a key of models.yaml, else ConfigError
+    if exp["pool"] == ORDINARY and exp["model"] != INPUTS_MODEL:
+        raise ConfigError(f"{file.name}: the ordinary pool is {INPUTS_MODEL}'s stored samples; model is {exp['model']!r}")
     return {**exp, "file": file}
 
 
@@ -112,7 +120,10 @@ def run_answer(exp_name: str | Path, shard: tuple[int, int] | None = None, limit
     settings = {**settings, **model_identity(model, tokenizer)}
     check_settings(run_dir, settings)
     view = [method_view(p) for p in papers]
-    for p in view:                              # the pool answers the question the stored greedy answer answered
+    if exp["model"] != INPUTS_MODEL:
+        print(f"[{STEP}] model {exp['model']}: the stored {INPUTS_MODEL} question is not compared; each paper is asked "
+              "in this model's chat template")
+    for p in view if exp["model"] == INPUTS_MODEL else []:     # the pool answers the question the stored greedy answer answered
         if open_prompt(tokenizer, p["title"], p["year"]) != p["question"]:
             raise RunConfigError(f"the stored question of paper {p['paper_id']} is not the open question this model's "
                                  "chat template gives for its title and year")

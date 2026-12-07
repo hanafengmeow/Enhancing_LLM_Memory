@@ -33,6 +33,36 @@ def test_the_two_experiment_files_hold_the_design():
         assert (exp["model"], exp["n_candidates"], exp["max_new_tokens"], exp["batch_size"]) == ("qwen3-32b", 32, 96, 32)
 
 
+def test_the_72b_file_is_the_32b_starts_file_with_another_model():
+    """answer_starts_all_v3_72b.yaml (the user, 2026-12-07): every setting of the Qwen3-32B starts run, the model
+    Qwen2.5-72B-Instruct."""
+    big, base = load_experiment("answer_starts_all_v3_72b.yaml"), load_experiment("answer_starts_all_v3.yaml")
+    assert big["model"] == "qwen2.5-72b"
+    assert {k: v for k, v in big.items() if k not in ("model", "description", "file")} == \
+        {k: v for k, v in base.items() if k not in ("model", "description", "file")}
+
+
+def test_another_model_is_asked_in_its_own_template_and_the_stored_question_is_not_compared(
+        inputs, answer_exp, write_rows, input_rows, tokenizer, tiny_model):
+    """The rows' stored question is Qwen3-32B's (placeholders here): for the inputs' model it is refused (the test
+    below), for another model the paper is asked in that model's chat template and the run completes."""
+    from shared_core.prompt import open_prompt
+    write_rows(inputs / "data" / "inputs" / "papers_tune.jsonl", input_rows())          # placeholder questions
+    run = run_answer(answer_exp(model="qwen3-8b", pool="starts"), limit=2, model=tiny_model, tokenizer=tokenizer)
+    assert is_finished(run) and run.name.split("_")[1] == "qwen3-8b"
+    rows = _rows(run, "candidates")
+    first = rows[0]
+    paper = next(p for p in input_rows() if p["paper_id"] == first["paper_id"])
+    assert first["overhead_tokens"] == len(tokenizer(open_prompt(tokenizer, paper["title"], paper["year"]),
+                                                     add_special_tokens=False)["input_ids"])
+
+
+def test_the_ordinary_pool_with_another_model_is_refused(answer_exp):
+    """The ordinary pool IS the stored Qwen3-32B samples: another model cannot have them."""
+    with pytest.raises(ConfigError, match="ordinary pool is qwen3-32b's stored samples"):
+        load_experiment(answer_exp(model="qwen3-8b", pool="ordinary"))
+
+
 def test_the_three_input_files_hold_every_paper_of_the_dataset_once():
     """data/inputs/: 3,446 build + 1,833 tune + 3,829 test papers = the 9,108 papers, none twice; only the test file
     holds stored samples (32 a paper), so the comparator pool runs on it alone."""
