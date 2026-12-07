@@ -53,18 +53,20 @@ def test_cards_outside_data_runs_leave_the_index_alone(tmp, monkeypatch):
     assert not (tmp / "data" / index.INDEX_FILE).exists()
 
 
-def test_a_clone_without_the_runs_keeps_the_committed_index(tmp, monkeypatch):
-    """AICR's clone holds none of CAA's runs: rebuilding there would drop the rows of runs only another clone has
-    (2026-12-07: 8 Explorer-only steer shards). keep_committed_index puts the committed copy back instead."""
+def test_a_rebuild_keeps_the_committed_rows_of_runs_this_clone_does_not_hold(tmp, monkeypatch):
+    """Explorer's clone holds steer shards that are not in git; any other clone (AICR, Delta, the laptop) lacks their
+    folders, and a plain rebuild there dropped their rows (2026-12-07: AICR's sync dropped 8). The rebuild keeps the
+    last commit's rows of runs this clone does not hold, and rebuilds the rows of the runs it does hold."""
     monkeypatch.setattr(runs, "path", lambda key: tmp)
     git_repo(tmp)
-    row = "| 2026-10-18 | steer, shard 1 of 4 | elsewhere (not in git; status started) | m |  | x |\n"
-    committed = index.INDEX_HEADER + row
-    (tmp / index.INDEX_FILE).write_text(committed, encoding="utf-8")
+    other = "| 2026-10-18 | steer, shard 1 of 4 | 2026-10-18_m_full.shard1of4 (not in git; status started) | m |  | x |"
+    stale = "| 2026-10-05 | filter | [2026-10-05_m_full](runs/filter/2026-10-05_m_full/) | m | 10 | old result |"
+    (tmp / index.INDEX_FILE).write_text(index.INDEX_HEADER + stale + "\n" + other + "\n", encoding="utf-8")
     sh(tmp, "add", index.INDEX_FILE)
     sh(tmp, "commit", "-q", "-m", "index")
-    (tmp / "runs").mkdir()
-    index.rebuild_index()                                              # what the plain publish would write here
-    assert "elsewhere" not in (tmp / index.INDEX_FILE).read_text(encoding="utf-8")
-    assert index.keep_committed_index().read_text(encoding="utf-8") == committed
-    assert sh(tmp, "status", "--porcelain") == ""                      # nothing left for the publish to stage
+    held = tmp / "runs" / "filter" / "2026-10-05_m_full"
+    held.mkdir(parents=True)
+    runs.write_run_card(held, date="2026-10-05", model="m", n_papers=10, one_line_result="new result", status="complete")
+    rows = [ln for ln in index.rebuild_index().read_text(encoding="utf-8").splitlines() if ln.startswith("| 20")]
+    assert rows[1] == other                                            # another clone's run: its committed row, as it was
+    assert len(rows) == 2 and "new result" in rows[0] and "old result" not in rows[0]   # a run held here: rebuilt

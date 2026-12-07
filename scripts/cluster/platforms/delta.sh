@@ -28,7 +28,6 @@ elm_gpu_args() {
     *) return 1 ;;
   esac
 }
-export ELM_CAA_INDEX=rebuild      # as on Explorer (a Delta clone may hold CAA's runs)
 # No HyperQueue here: Delta charges every GPU hour, so each job is submitted by hand (submit.sh --hq is refused).
 export ELM_HQ=""
 export ELM_HQ_POOLS=""

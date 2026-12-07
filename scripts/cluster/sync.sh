@@ -35,13 +35,11 @@ elm_check_budget cpu 1 1 || exit 2     # the platform's hour budget (Delta; Expl
 # the old kind that runs the clone's code, and the sync would refuse itself (common/git/publish.py our_jobs).
 # the experiments first (each only commits), then CAA's sync (the one rebase and push); a failed step stops the rest (&&).
 # shared_core and the experiment come from the clone's core/src and <name>/src (the environment need not install them).
-# a clone that holds none of CAA's runs keeps data/INDEX.md as committed (the platform's ELM_CAA_INDEX; AICR: keep)
-KEEP_INDEX=""; [ "${ELM_CAA_INDEX:-rebuild}" != keep ] || KEEP_INDEX=" --keep-index"
 STEPS=""
 for e in $ELM_EXPERIMENTS; do STEPS+="PYTHONPATH=core/src:$e/src python core/scripts/push_results.py --experiment $e --commit && "; done
 CMD=(sbatch --partition="$ELM_CPU_PARTITION" $ELM_CPU_ARGS --account="$ELM_ACCOUNT" --time=00:30:00 --cpus-per-task=2 --mem=8G --job-name=elm_sync
      --chdir="$ELM_JOBS" --output="$ELM_LOGS/sync_%j.log" --export="ALL,ELM_PROJECT=$PROJECT"
-     --wrap "cd \"$PROJECT\" && source scripts/cluster/env.sh && ${STEPS}python scripts/cluster/push_results.py --sync$KEEP_INDEX")
+     --wrap "cd \"$PROJECT\" && source scripts/cluster/env.sh && ${STEPS}python scripts/cluster/push_results.py --sync")
 if [ "$DRY" = 1 ]; then
   shown=$(printf '%q ' "${CMD[@]}"); echo "${shown% }"
   exit 0

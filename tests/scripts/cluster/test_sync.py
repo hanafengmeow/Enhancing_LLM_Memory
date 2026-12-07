@@ -31,8 +31,7 @@ def test_sync_sh_submits_the_python_publish_as_a_cpu_job(cluster):
     assert call.startswith("sbatch --partition=short") and "Submitted batch job 4243" in p.stdout
     assert f"log: {cluster.logs}/sync_4243.log" in p.stdout
     aicr = shlex.split(cluster.run("scripts/cluster/sync.sh", "--platform", "aicr", "--dry-run").stdout.strip())
-    # a clone without CAA's runs keeps data/INDEX.md as committed (platforms/aicr.sh ELM_CAA_INDEX=keep)
-    assert aicr[aicr.index("--wrap") + 1].endswith(f"{CAA_SYNC} --keep-index") and "--partition=cpu" in aicr
+    assert aicr[aicr.index("--wrap") + 1].endswith(CAA_SYNC) and "--partition=cpu" in aicr   # the same publish everywhere
     p = cluster.run("scripts/cluster/sync.sh", "--what")
     assert p.returncode == 2 and "unknown option" in p.stderr
 

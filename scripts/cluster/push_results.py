@@ -17,7 +17,7 @@ code is GitHub's), 1 error (nothing was pushed; the message says why).
 
 Light on purpose: it imports only common/ (settings, run cards, git through subprocess), never torch, transformers
 or pandas (tests/scripts/cluster/test_push_results.py checks it), and data/INDEX.md is rebuilt from the run.json
-files alone.
+files and the committed copy's rows of runs this clone does not hold (common/index.py).
 """
 import argparse
 import os
@@ -37,9 +37,6 @@ def main() -> int:
     mode.add_argument("--unfinished", action="store_true", help="print the job's runs that are not complete")
     ap.add_argument("--runs-file", default=os.environ.get(runs.JOB_RUNS_ENV), help="--job, --unfinished: the job's list of runs")
     ap.add_argument("--label", default="", help="--job: added to the commit message, e.g. the job name and id")
-    ap.add_argument("--keep-index", action="store_true",
-                    help="--job, --sync: keep data/INDEX.md as committed instead of rebuilding it from this clone's runs "
-                         "(a clone that holds none of CAA's runs: the platform's ELM_CAA_INDEX=keep, AICR)")
     a = ap.parse_args()
     repo = data_root()            # the main clone: in a job the code runs from its snapshot, the results live here
     if a.unfinished:
@@ -49,12 +46,11 @@ def main() -> int:
     # A time limit, scancel or job.sh's timeout sends SIGTERM: leave through SystemExit, so the lock in .git/ is
     # released and an unfinished rebase is aborted (the finally and except blocks of common/git/publish.py run).
     signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
-    rebuild = index.keep_committed_index if a.keep_index else index.rebuild_index
     try:
         if a.job:
-            out = publish.publish_job(repo, publish.job_refs(a.runs_file), rebuild, label=a.label)
+            out = publish.publish_job(repo, publish.job_refs(a.runs_file), index.rebuild_index, label=a.label)
         else:
-            out = publish.sync(repo, rebuild)
+            out = publish.sync(repo, index.rebuild_index)
     except publish.PublishError as e:
         print(f"push_results: {e}", file=sys.stderr)
         return 1

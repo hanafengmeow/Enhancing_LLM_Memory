@@ -14,8 +14,9 @@
 # tasks are cancelled when the command ends and every run of the chain is complete, or when it fails with an error.
 # The partition, the GPU (--gres) and the time come from submit.sh's sbatch options: the merge job of a sharded
 # run (submit.sh --shards N) runs this same file on partition short without a GPU. A packed shard job (submit.sh
-# --shards N --pack, ELM_PACK=N) runs the command N times at once in this one job, with --shard K/N on its K-th GPU,
-# and decides the chain and the publish once from the N exit statuses (run_pack below).
+# --shards N --pack, ELM_PACK=N) runs the command N times at once in this one job, with --shard K/N on its K-th GPU
+# (with --only-shards: its listed shards K of N, ELM_PACK_SHARDS and ELM_PACK_OF, the k-th on its k-th GPU), and decides
+# the chain and the publish once from the exit statuses (run_pack below).
 # A task on HyperQueue's list (submit.sh --hq, ELM_JOB_KEY) runs this same file inside a worker's allocation: its
 # snapshot, its list of runs and its log are named by the key submit.sh made, not by the Slurm job (one allocation
 # runs many tasks, and a task cut by its worker's time limit starts again in another allocation and resumes the run
@@ -50,7 +51,8 @@ for v in ELM_COMMIT ELM_HEAD ELM_JOBS; do
 done
 git -C "$ELM_PROJECT" cat-file -e "${ELM_HEAD}^{commit}" 2>/dev/null || stop "commit $ELM_HEAD is not in $ELM_PROJECT"
 # A packed shard job needs its N GPUs before anything starts: the GPUs Slurm gave the job (CUDA_VISIBLE_DEVICES,
-# 0,...,N-1 when the job is confined to its cards; else nvidia-smi's list). Shard K gets the K-th. Fewer than N: STOP
+# 0,...,N-1 when the job is confined to its cards; else nvidia-smi's list). The k-th GPU runs the k-th of its shards
+# (1..N, or ELM_PACK_SHARDS of ELM_PACK_OF: submit.sh --pack --only-shards). Fewer than N: STOP
 # (no snapshot made, nothing run or cancelled; each waiting task of a chain stops the same way within seconds).
 PACK=${ELM_PACK:-}; GPUS=()
 if [ -n "$PACK" ]; then
@@ -65,7 +67,7 @@ if [ -n "$PACK" ]; then
   if [ -n "${ELM_PACK_SHARDS:-}" ]; then IFS=: read -r -a PACK_SHARDS <<< "$ELM_PACK_SHARDS"; else PACK_SHARDS=($(seq 1 "$PACK")); fi
   [ "${#PACK_SHARDS[@]}" -eq "$PACK" ] && [[ "$PACK_OF" =~ ^[0-9]+$ ]] || stop "ELM_PACK=$PACK with ELM_PACK_SHARDS=${ELM_PACK_SHARDS:-} and ELM_PACK_OF=$PACK_OF: one shard per GPU, each K of N (submit.sh --shards N --pack --only-shards ...)"
   for K in "${PACK_SHARDS[@]}"; do [[ "$K" =~ ^[0-9]+$ ]] && [ "$K" -ge 1 ] && [ "$K" -le "$PACK_OF" ] || stop "ELM_PACK_SHARDS=$ELM_PACK_SHARDS: shard $K is not one of 1..$PACK_OF"; done
-  [ "${#GPUS[@]}" -ge "$PACK" ] || stop "a packed job of $PACK shards needs $PACK GPUs and sees ${#GPUS[@]} (CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset}): submit it with submit.sh --shards $PACK --pack, which asks for $PACK"
+  [ "${#GPUS[@]}" -ge "$PACK" ] || stop "a packed job of $PACK shards needs $PACK GPUs and sees ${#GPUS[@]} (CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset}): submit it with submit.sh --shards N --pack (or --pack --only-shards with $PACK shards), which asks for $PACK"
 fi
 
 # The snapshot: one per job, or per chain (a job array's id), so every task of a chain runs the same code.
@@ -153,7 +155,8 @@ LAST_TASK=1                      # a single job, or the last task of an array: n
 if [ -n "${SLURM_ARRAY_JOB_ID:-}" ] && [ -n "${SLURM_ARRAY_TASK_MAX:-}" ] && [ "${SLURM_ARRAY_TASK_ID:-}" != "$SLURM_ARRAY_TASK_MAX" ]; then
   LAST_TASK=0
 fi
-# run_pack ARGS: a packed job's N shard commands at once, `python ARGS --shard K/N` on the K-th GPU, each with its own
+# run_pack ARGS: a packed job's shard commands at once, `python ARGS --shard K/N` for each of its shards (1..N, or
+# PACK_SHARDS of PACK_OF), the k-th on the k-th GPU, each with its own
 # log (<name>_shard<K>_<jobid>.log, a chain: <name>_shard<K>_<arrayid>_<task>.log) and its own list of the runs it
 # writes (merged into $ELM_JOB_RUNS when all ended, so no two processes append to one file). It waits for all N; a
 # shard that fails does not stop the others (they run to their end, as separate shard jobs would). One status for the
@@ -188,7 +191,6 @@ run_pack() {
 }
 # The publish: CAA's runs with scripts/cluster/push_results.py, an experiment's with core's (its <EXP>/data/ only).
 PUSH=(scripts/cluster/push_results.py)
-[ "${ELM_CAA_INDEX:-rebuild}" != keep ] || PUSH+=(--keep-index)    # a clone without CAA's runs (the platform file; AICR)
 [ -z "$EXP" ] || PUSH=(core/scripts/push_results.py --experiment "$EXP")
 set +e
 if [ -n "$PACK" ]; then
