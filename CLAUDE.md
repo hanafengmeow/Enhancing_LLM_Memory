@@ -5,6 +5,11 @@ NEU capstone: activation steering for long-tail authorship recall, built on the
 hanafengmeow/Enhancing_LLM_Memory (since 2026-10-13). Topics under discussion: docs/discussions/.
 State: @HANDOFF.md | Design: @docs/experiment_design.md | Next steps: @docs/next_steps.md
 
+## Most important: how to talk to the user (every session, every reply)
+- Be concise and speak plainly: conclusion first, each point said once, never restated in other words or
+  circled back to, no unexplained jargon; details only when asked. communication.md has the rest; this line
+  stays in CLAUDE.md at the user's request. (2026-12-08: user, "沟通的时候简洁 讲人话 不要车轱辘话来回讲")
+
 ## Never
 - Never write under ../dataset/ (the old team's repo). Read only.
 - Never read, print or copy .env.
