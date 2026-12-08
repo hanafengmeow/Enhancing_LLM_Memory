@@ -83,7 +83,7 @@ def test_several_workers_write_the_same_tables(chosen, evaluate_exp):
 def test_choose_runs_about_another_lists_run_are_refused(chosen, evaluate_exp, copy_root, monkeypatch):
     lists_run, choose_runs = chosen()
     real = pipeline.load_shards
-    monkeypatch.setattr(pipeline, "load_shards", lambda *a: {**real(*a), "settings": {**real(*a)["settings"], "lists_run": "lists/other"}})
+    monkeypatch.setattr(pipeline, "load_shards", lambda *a: {**real(*a), "settings": {**real(*a)["settings"], "options_run": "lists/other"}})
     with pytest.raises(UpstreamError, match="the choose runs asked about lists/other, the lists run read here is lists/"):
         run_evaluate(evaluate_exp())
 
@@ -110,7 +110,7 @@ def test_a_paper_with_enough_options_and_no_question_is_refused(chosen, evaluate
         run_evaluate(evaluate_exp())
     assert not list((copy_root / "data" / "runs").glob("evaluate/*"))
     options = {"p1": [{"option": 1}, {"option": 2}], "p2": [{"option": 1}]}                 # p1 at the limit, p2 below it, p3 without an option
-    choose = {"settings": {"papers_sha256": ["a"], "lists_run": "lists/x"}, "questions": {}}
+    choose = {"settings": {"papers_sha256": ["a"], "options_run": "lists/x"}, "questions": {}}
     with pytest.raises(UpstreamError, match="1 paper\\(s\\) have 2 options or more and no question in the choose runs \\(the first: p1, 2 options\\)"):
         pipeline.check_questions("lists/x", choose, options, ["a"], ["p1", "p2", "p3"])
     asked = {**choose, "questions": {"p1": [{"order": 0, "shown": [2, 1]}]}}

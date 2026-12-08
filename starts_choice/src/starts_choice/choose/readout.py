@@ -1,7 +1,9 @@
-"""The step's model calls: a question's answer as the model writes it, with the read-out of the positions a number is
-written at. A number above 9 is two tokens in this tokenizer ("17" = "1", "7"), so one position does not give a
-number's probability; ``written_answers`` reads the first position (the pass the written answer starts from) and
-``next_tokens`` the position after a given first digit. Rows are token ids.
+"""The step's model calls: a question's answer as the model writes it, with the log probability of each token it
+wrote and the read-out of the positions a number is written at. A number above 9 is two tokens in this tokenizer
+("17" = "1", "7"), so one position does not give a number's probability; ``written_answers`` reads the first position
+(the pass the written answer starts from) and ``next_tokens`` the position after a given first digit. Rows are token
+ids. ``word_ids``: the words an experiment reads at the first position beside the digits (the names question's
+"none"; the user, 2026-12-08: the probabilities are stored).
 
 Restored from the first design (starts_choice/src/starts_choice/answer/generate.py at 4a430b6), unchanged in what
 they compute.
@@ -12,9 +14,10 @@ from __future__ import annotations
 import torch
 
 from shared_core.llm.batching import TURN_END_TOKEN, pad_rows, pad_token_id, position_ids_of, token_ids
-from shared_core.llm.generation import decode_rows, stop_token_ids
+from shared_core.llm.generation import FINISH_REASONS, decode_rows, stop_token_ids
 
 DIGITS = "0123456789"
+STOP = FINISH_REASONS[0]                     # "stop": the finish reason of an answer the model ended itself
 
 
 def digit_ids(tokenizer) -> list[int]:
@@ -29,23 +32,42 @@ def digit_ids(tokenizer) -> list[int]:
     return out
 
 
-def read_out(logps: torch.Tensor, tokenizer, digits: list[int], top: int) -> dict:
+def word_ids(tokenizer, words: list[str]) -> dict[str, int]:
+    """``{word: its token id}`` for the words read at a first position, each written alone; refused when a word is not
+    one token (its probability is then not one position's)."""
+    out = {}
+    for w in words:
+        ids = token_ids(tokenizer, w)
+        if len(ids) != 1:
+            raise ValueError(f"the word {w!r} is {len(ids)} tokens in this tokenizer, not one")
+        out[w] = ids[0]
+    return out
+
+
+def read_out(logps: torch.Tensor, tokenizer, digits: list[int], top: int, words: dict[str, int] | None = None) -> dict:
     """One position's read-out from its log probabilities over the vocabulary: ``digits`` (the log p of the tokens 0..9,
     in that order), ``end`` (the log p of the end-of-turn token) and ``top`` (the ``top`` most likely tokens:
-    ``{token_id, text, logp}``, most likely first)."""
+    ``{token_id, text, logp}``, most likely first); with ``words`` (``word_ids``, not empty) also ``words``: the log p
+    of each word's token."""
     if not torch.isfinite(logps).all():
         raise ValueError("non-finite log probabilities at a read-out position")
     best = torch.topk(logps, top)
-    return {"digits": [float(logps[t]) for t in digits],
-            "end": float(logps[tokenizer.convert_tokens_to_ids(TURN_END_TOKEN)]),
-            "top": [{"token_id": int(t), "text": tokenizer.decode([int(t)]), "logp": float(v)}
-                    for v, t in zip(best.values.tolist(), best.indices.tolist())]}
+    out = {"digits": [float(logps[t]) for t in digits],
+           "end": float(logps[tokenizer.convert_tokens_to_ids(TURN_END_TOKEN)]),
+           "top": [{"token_id": int(t), "text": tokenizer.decode([int(t)]), "logp": float(v)}
+                   for v, t in zip(best.values.tolist(), best.indices.tolist())]}
+    return {**out, "words": {w: float(logps[t]) for w, t in words.items()}} if words else out
 
 
 @torch.no_grad()
-def written_answers(model, tokenizer, rows: list[list[int]], max_new_tokens: int, batch_size: int, top: int) -> list[tuple]:
-    """One greedy answer per row with the read-out of its first position: ``(Generated, read_out)``. The first
-    position's log probabilities are those the answer's first token was taken from (the same forward pass)."""
+def written_answers(model, tokenizer, rows: list[list[int]], max_new_tokens: int, batch_size: int, top: int,
+                    words: dict[str, int] | None = None) -> list[tuple]:
+    """One greedy answer per row with the read-out of its first position and the log probabilities of what it wrote:
+    ``(Generated, read_out, token_logps, end_logp)``. The first position's log probabilities are those the answer's
+    first token was taken from (the same forward pass); ``token_logps``: the log p of each token of the answer at its
+    place; ``end_logp``: that of the end token the model wrote after it (None for an answer cut at
+    ``max_new_tokens``); ``words``: as ``read_out``. The log probabilities are over the whole vocabulary, from the
+    raw logits of the pass that wrote the token."""
     pad_id, stops, digits = pad_token_id(tokenizer), stop_token_ids(model, tokenizer), digit_ids(tokenizer)
     device = model.get_input_embeddings().weight.device
     out = []
@@ -56,7 +78,14 @@ def written_answers(model, tokenizer, rows: list[list[int]], max_new_tokens: int
                              return_dict_in_generate=True, output_logits=True)
         first = gen.logits[0].float().log_softmax(-1)
         answers = decode_rows(gen.sequences, ids.shape[1], tokenizer, stops)
-        out += [(a, read_out(first[r], tokenizer, digits, top)) for r, a in enumerate(answers)]
+        new = gen.sequences[:, ids.shape[1]:]                                 # the tokens written, one column a step
+        chosen = torch.stack([step.float().log_softmax(-1).gather(1, new[:, t:t + 1])[:, 0]
+                              for t, step in enumerate(gen.logits)], dim=1).tolist()      # [row][step]
+        for r, a in enumerate(answers):
+            if new[r, :a.n_tokens].tolist() != a.token_ids:
+                raise ValueError("a written answer's tokens are not the first tokens generated for its row")
+            end = chosen[r][a.n_tokens] if a.finish_reason == STOP else None
+            out.append((a, read_out(first[r], tokenizer, digits, top, words), chosen[r][:a.n_tokens], end))
     return out
 
 

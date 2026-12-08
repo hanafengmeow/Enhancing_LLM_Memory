@@ -1,9 +1,18 @@
 """The numbered question over a paper's options (designdoc.md, Step choose; the user, 2026-12-01): every option of the
-paper's table from the lists step is shown, numbered 1..n, in a seeded base order and its rotations
+paper's table from the options run is shown, numbered 1..n, in a seeded base order and its rotations
 (shared_core.authorship.questions.numbered, gen-select's Step 3b), asked with the experiment's prompt file
 (config/prompts/). The model writes its answer; the answer is recorded as written, with the options at the numbers it
-was shown and the raw read-out of the answer's positions. Nothing is parsed, voted, averaged or picked here (the user,
-2026-11-30: the orders may disagree, so each is kept; reading them comes after the data).
+was shown, the log probability of each token it wrote and the raw read-out of the answer's positions. Nothing is
+parsed, voted, averaged or picked here (the user, 2026-11-30: the orders may disagree, so each is kept; reading them
+comes after the data).
+
+Two questions, one code path; the experiment file names the options run and the prompt (the user, 2026-12-08: which
+options are fed back is decided where the options are made, never here):
+
+    lists    one author list an option (the lists step); the model writes one number (mc_choose_lists_v2.txt)
+    people   one person an option (the people step); the model writes every number it takes for an author, separated
+             by commas, or "none" (mc_choose_names.txt, gen-select's names question); ``first_words`` reads the log p
+             of "none" at the first position
 
 The read-out. A number above 9 is two tokens ("17" = "1", "7"), so one position does not give a number's probability:
 
@@ -19,7 +28,8 @@ The read-out. A number above 9 is two tokens ("17" = "1", "7"), so one position 
              model would write after a second digit is read in neither (code review Q15; the user, 2026-12-01: the
              smoke test reads all, the run of all papers is decided on what it shows).
 
-A paper with one option or none is not asked and gets no row (a question with one option has one answer to give).
+A paper with fewer options than the options step's least (results.OPTION_STEPS: lists 2, since one list leaves
+nothing to choose; people 1, since one person is still a yes-or-no question) is not asked and gets no row.
 """
 
 from __future__ import annotations
@@ -30,8 +40,8 @@ from shared_core.authorship.questions.numbered import question_prompt, rotated, 
 from shared_core.common.config import ConfigError
 from shared_core.llm.batching import token_ids
 
-from .readout import digit_ids, next_tokens, written_answers
-from .results import MIN_ASKED
+from .readout import digit_ids, next_tokens, word_ids, written_answers
+from .results import MIN_ASKED                       # noqa: F401  (the list question's least, read by the tests)
 
 PROMPTS_DIR = Path(__file__).resolve().parents[3] / "config" / "prompts"
 TOP = 5                  # the most likely tokens kept at each read-out position
@@ -45,15 +55,15 @@ def prompt_file(name: str) -> Path:
     return file
 
 
-def planned(options: dict[str, list[dict]], paper_ids: list[str], seed: int, n_orders: int) -> list[dict]:
-    """Every question to ask: per paper of ``paper_ids`` with MIN_ASKED options or more (``options``: {paper: its option
-    rows of the lists run}), one question per rotation of the paper's seeded base order: ``{"paper_id", "order",
+def planned(options: dict[str, list[dict]], paper_ids: list[str], seed: int, n_orders: int, min_asked: int) -> list[dict]:
+    """Every question to ask: per paper of ``paper_ids`` with ``min_asked`` options or more (``options``: {paper: its
+    option rows of the options run}), one question per rotation of the paper's seeded base order: ``{"paper_id", "order",
     "shift", "shown" (the option numbers at the question's numbers 1..n), "texts" (their texts)}``, in the papers'
     order, then by order. The base order depends on the seed, the paper and the option's number only."""
     out = []
     for pid in paper_ids:
         rows = options.get(pid, [])
-        if len(rows) < MIN_ASKED:
+        if len(rows) < min_asked:
             continue
         base = shuffled([{"id": r["option"], "text": r["text"]} for r in rows], seed, pid)
         for order, shift in enumerate(shifts(len(base), n_orders)):
@@ -79,16 +89,17 @@ def digits_read(n_options: int, second_digits: str) -> list[int]:
 
 
 def ask(model, tokenizer, prompt: Path, papers: dict[str, dict], items: list[dict], max_new_tokens: int,
-        batch_size: int, second_digits: str) -> list[dict]:
+        batch_size: int, second_digits: str, first_words: list[str]) -> list[dict]:
     """The rows of the planned questions ``items`` (results.QUESTION_COLUMNS), in their order: the written answer of
-    each and its read-out (module docstring). ``papers``: {paper: its title and year}. The questions are asked longest
-    prompt first (a batch is padded to its longest prompt, and the largest batch comes first, so a run that does not
-    fit in memory fails at once)."""
+    each, its tokens' log probabilities and its read-out (module docstring). ``papers``: {paper: its title and year};
+    ``first_words``: the words whose log p is read at the first position beside the digits (each one token, else
+    refused; [] reads none). The questions are asked longest prompt first (a batch is padded to its longest prompt,
+    and the largest batch comes first, so a run that does not fit in memory fails at once)."""
     rows = [token_ids(tokenizer, question_prompt(tokenizer, prompt, papers[it["paper_id"]]["title"],
                                                  papers[it["paper_id"]]["year"], it["texts"])) for it in items]
     by_length = sorted(range(len(items)), key=lambda i: (-len(rows[i]), i))
     written = dict(zip(by_length, written_answers(model, tokenizer, [rows[i] for i in by_length], max_new_tokens,
-                                                  batch_size, TOP)))
+                                                  batch_size, TOP, word_ids(tokenizer, first_words))))
     digits = digit_ids(tokenizer)
     after = [(i, d) for i in by_length for d in digits_read(len(items[i]["shown"]), second_digits)]
     second: dict[int, dict[str, dict]] = {}
@@ -96,9 +107,9 @@ def ask(model, tokenizer, prompt: Path, papers: dict[str, dict], items: list[dic
         second.setdefault(i, {})[str(d)] = read
     out = []
     for i, it in enumerate(items):
-        answer, first = written[i]
+        answer, first, token_logps, end_logp = written[i]
         out.append({"paper_id": it["paper_id"], "order": it["order"], "shift": it["shift"], "shown": it["shown"],
                     "n_options": len(it["shown"]), "generated_text": answer.text, "finish_reason": answer.finish_reason,
-                    "n_tokens": answer.n_tokens, "token_ids": answer.token_ids, "prompt_tokens": len(rows[i]),
-                    "first": first, "second": second.get(i, {})})
+                    "n_tokens": answer.n_tokens, "token_ids": answer.token_ids, "token_logps": token_logps,
+                    "end_logp": end_logp, "prompt_tokens": len(rows[i]), "first": first, "second": second.get(i, {})})
     return out

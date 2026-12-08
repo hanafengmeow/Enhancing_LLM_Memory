@@ -46,6 +46,7 @@ the orders kept apart, raw rows only).
 | 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
 | 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | run on all 9,108 papers (Runs: judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55) |
 | 3. lists | code, CPU; `src/starts_choice/lists/` | per paper the candidates the judge labelled names (the text as written) or names_plus_text (the names read out) grouped into distinct author lists: the same people are one list, name order and spelling ignored. A list is one option of the choice question (the user, 2026-11-30); the step writes every paper's table of options, numbered from 1, each option's text checked (no stray space, line break or invisible character). What a plain name list does not hold is flagged, and a flagged list is no option: it is written apart (the user, 2026-12-01). Candidates labelled no_names or broken stay out | run on all 9,108 papers (Runs: lists/2026-12-01_qwen3-32b_starts-all-v3) |
+| 3b. people | code, CPU; `src/starts_choice/people/` (2026-12-08) | per paper the people of step 3's lists, one person an option of the names question: every person, or the k named by the most candidates (`show`, `rank_by`) | coded; not run |
 | 4. choose | the model, GPU; `src/starts_choice/choose/` | one numbered question a paper over all its options of step 3, in up to 4 orders; the answer as written and the raw probabilities of the numbers, stored; nothing parsed, averaged or picked | coded; smoke test run (Runs); the run of all papers in 24 shards |
 
 Why step 2 exists. The smoke test of the first design (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5: 5 papers,
@@ -199,6 +200,29 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-08: the names question over the forced starts' candidates (the user: "把强制开头选人名的 code 写好跑下"). Why:
+  the list question picks a whole list, one true author bundled with the list's made-up names, and a paper's true
+  authors may lie in several lists; gen-select's names question recovered more true authors than its list question
+  from the same 100 samples (+0.143 against +0.060 a paper on all papers, +0.058 against +0.013 at <=32 citations;
+  scratch read of 2026-12-07) while keeping 35% of the false names shown. Not run on forced starts before. Two parts:
+  (1) a new CPU step `people` (`src/starts_choice/people/`): per paper the people its lists name (the matcher's rule A
+  over the options' shown names, numbered by this step: a lists option's `people` is sorted and not parallel to its
+  names), each shown once by its first spelling, with the candidates that named it; `show` (all, or the k most
+  named) and `rank_by` say which people become options. (2) The choose step asks about the options run its
+  experiment file names (`options_step`: lists or people; `options_tag`), shows every option of that run, and does no
+  selection of its own, so feeding back only a part of the people later is another people run and its tag (the user:
+  "只用改调用的数据"). A names question is asked with 1 person or more; its rows also hold the log p of "none" at the
+  first position (`first_words`); every row now holds the log p of each written token and of the end token
+  (`token_logps`, `end_logp`; the user: the probabilities are stored). Experiment files: `people_starts_first8_v3.yaml`
+  and `people_starts_all_v3.yaml` (every person shown; the user: "给所有的名字", "B组可以先给全部看下情况"),
+  `choose_names_first8_v3.yaml` and `choose_names_all_v3.yaml` (gen-select's names prompt byte for byte, 4 orders, an
+  answer limit under which an answer naming every option is not cut). The runs of 2026-12-01 recorded `lists_tag` /
+  `lists_run`: `choose.results.recorded` reads them with today's names; checked on their 32 run cards (no setting
+  differs), so the same command on them still does nothing. Tests changed to the new names (the choose settings, the
+  4-tuple `written_answers` returns): an expected value follows the renamed key, no check is loosened. Limits of the
+  read-out for names: only an answer's first number is read digit by digit, and of a number of three digits (a
+  question of 100 options or more) the first two. The evaluate step does not read a names run yet (it refuses a
+  choose run that is not about its lists run).
 - 2026-12-07 (code review P2 on 27d2a483): the forward score's last position reads the probability that the answer
   ends there, summed over every turn-end token of the template (model_profile.turn_end_ids; OLMo 3's two), and each
   starts candidate records the token it stopped at (`stop_token_id`, null when cut). One end token for Qwen and Gemma,

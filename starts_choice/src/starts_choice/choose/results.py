@@ -20,7 +20,11 @@ from ..common import tagged_runs
 
 STEP = "choose"
 QUESTIONS_FILE = "questions.jsonl"
-MIN_ASKED = 2                                        # a paper with fewer options is not asked: one option leaves nothing to choose
+# The step whose run gives a question's options -> the fewest options a paper is asked with. lists: one author list
+# an option, the model writes one number, so one option leaves nothing to choose. people: one person an option, the
+# model writes every number it takes for an author, or "none", so one person is still a question (gen-select's Step 3b).
+OPTION_STEPS = {"lists": 2, "people": 1}
+MIN_ASKED = OPTION_STEPS["lists"]                    # the list question's (the evaluate step reads it)
 PER_SHARD = ("shard", "n_papers")                    # the settings that differ between the shards of one run
 READ_OUT = ("{digits: the log p of the tokens 0..9 in that order, end: the log p of the end-of-turn token, top: the 5 "
             "most likely tokens, each {token_id, text, logp}}; raw log probabilities over the whole vocabulary, nothing "
@@ -29,15 +33,20 @@ QUESTION_COLUMNS = {
     "paper_id": "the paper",
     "order": "which of the paper's orders this is, from 0",
     "shift": "the rotation of the paper's seeded base order: number i + 1 shows the base order's option (i + shift) mod n",
-    "shown": "the options at the question's numbers 1..n: shown[x - 1] is the option number (lists run, options.jsonl) "
-             "behind the number x",
+    "shown": "the options at the question's numbers 1..n: shown[x - 1] is the option number (options.jsonl of the run "
+             "that gave the options: settings.options_run) behind the number x",
     "n_options": "n, the options shown: every option of the paper",
     "generated_text": "the model's answer as written (greedy), special tokens left out; not parsed",
     "finish_reason": "stop (the model ended the answer) or length (cut at answer_max_new_tokens)",
     "n_tokens": "tokens of the written answer, up to the end-of-turn token (not counted)",
     "token_ids": "the token ids of the written answer",
+    "token_logps": "the log p of each token of token_ids at the place the model wrote it (greedy: the most likely token "
+                   "there), raw over the whole vocabulary",
+    "end_logp": "the log p of the end token the model wrote after the answer; null for an answer cut at "
+                "answer_max_new_tokens",
     "prompt_tokens": "tokens of the question's prompt",
-    "first": f"the read-out of the answer's first position {READ_OUT}",
+    "first": f"the read-out of the answer's first position {READ_OUT}; with the run's first_words (not empty), also "
+             "words: {word: the log p of the word's one token there} (the names question: none)",
     "second": "per digit d of the run's second_digits (key 'd'; leading: each digit that begins a two-digit number of the "
               "question, 10 * d <= n, none for at most 9 options; all: every digit 1..9): the same read-out of the "
               "position after the prompt followed by d. What would follow a second digit (a third digit, the end) is "
@@ -56,13 +65,26 @@ def complete_run_dir(ref: str | Path) -> Path:
     return d
 
 
+def recorded(settings: dict) -> dict:
+    """A run card's settings with today's names. A run written before 2026-12-08 asked about a lists run only and
+    named it lists_tag / lists_run; it read no word at the first position (choose/2026-12-01_qwen3-32b_starts-all-v3-s*,
+    _starts-first8-v3-s*). Their rows hold no token_logps and no end_logp."""
+    if "lists_tag" not in settings:
+        return settings
+    rest = {k: v for k, v in settings.items() if k not in ("lists_tag", "lists_run")}
+    return {**rest, "options_step": "lists", "options_tag": settings["lists_tag"], "options_run": settings.get("lists_run"),
+            "first_words": []}
+
+
 def load_run(ref: str | Path) -> dict:
-    """A complete run's questions by paper: ``{"card", "questions": {paper: [rows in the order of their orders]}}``.
+    """A complete run's questions by paper: ``{"card" (its settings with today's names: ``recorded``), "questions":
+    {paper: [rows in the order of their orders]}}``.
     Refused (UpstreamError): a missing file; a paper whose rows are not the orders 0, 1, ... of one set of options (each
     row showing every option once; as many rows as the distinct rotations of n options in the run's n_orders); another
     number of rows than run.json recorded."""
     d = complete_run_dir(ref)
     card = read_run_card(d)
+    card = {**card, "settings": recorded(card["settings"])}
     if not (d / QUESTIONS_FILE).exists() and not (d / (QUESTIONS_FILE + ".gz")).exists():
         raise UpstreamError(f"{run_ref(d)}: the complete run has no {QUESTIONS_FILE}.gz here; fetch it: "
                             f"python core/scripts/fetch.py --experiment starts_choice --runs {run_ref(d)}")
@@ -82,9 +104,9 @@ def load_run(ref: str | Path) -> dict:
         if len(rows) != want:
             raise UpstreamError(f"{run_ref(d)}: paper {pid} has {len(rows)} orders, {want} are the rotations of "
                                 f"{rows[0]['n_options']} options")
-    n, recorded = sum(len(v) for v in out.values()), (card.get("written") or {}).get("questions")
-    if n != recorded:
-        raise UpstreamError(f"{run_ref(d)}: {n} question rows, run.json recorded {recorded}")
+    n, counted = sum(len(v) for v in out.values()), (card.get("written") or {}).get("questions")
+    if n != counted:
+        raise UpstreamError(f"{run_ref(d)}: {n} question rows, run.json recorded {counted}")
     return {"card": card, "questions": out}
 
 
@@ -119,18 +141,19 @@ def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> di
 
 def run_readme(card: dict) -> str:
     """A run's README.md: what it is, its settings and inputs, the file with every column."""
-    s = card.get("settings") or {}
+    s = recorded(card.get("settings") or {})
     return "\n".join([
         f"# {card.get('run_id')}", "",
         "starts_choice, the choose step (starts_choice/docs/designdoc.md): per paper one numbered question over all the "
-        "paper's options (the lists run's), asked in up to n_orders rotations of a seeded order; per order the answer as "
-        "written and the raw read-out of the positions a number is written at. Nothing is parsed, picked or scored "
-        "against the true authors here.", "",
+        "paper's options (the options run's: author lists of a lists run, or people of a people run), asked in up to "
+        "n_orders rotations of a seeded order; per order the answer as written, its tokens' log probabilities and the raw "
+        "read-out of the positions a number is written at. Nothing is parsed, picked or scored against the true authors "
+        "here.", "",
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; shard: {s.get('shard')}; limit: {s.get('limit')}",
         f"- model: {s.get('model')} (revision {s.get('model_revision')})",
-        f"- options: {s.get('lists_run')}; prompt {s.get('prompt')}, {s.get('n_orders')} orders, "
-        f"{s.get('answer_max_new_tokens')} tokens a written answer; second position read after the {s.get('second_digits')} "
-        f"digits; seed {s.get('seed')}",
+        f"- options: {s.get('options_run')} (a {s.get('options_step')} run); prompt {s.get('prompt')}, {s.get('n_orders')} "
+        f"orders, at most {s.get('answer_max_new_tokens')} tokens a written answer; second position read after the "
+        f"{s.get('second_digits')} digits; words read at the first position: {s.get('first_words')}; seed {s.get('seed')}",
         "- inputs: " + ", ".join(f"{e['file']} ({e['sha256'][:8]})" for e in card.get("inputs", [])),
         f"- written: {card.get('written')}",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",

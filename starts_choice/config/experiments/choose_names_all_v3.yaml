@@ -1,0 +1,26 @@
+description: >
+  The names question over the people of all 32 forced starts, all 9,108 papers (the user, 2026-12-08: "B组可以先给全部
+  看下情况"): as choose_names_first8_v3.yaml, over the people run starts-all-v3 (every person of the lists of all 32
+  starts: a median of 83 a paper, at most 303, all shown). It says whether the true authors the 24 further starts
+  add are picked when names are chosen; gen-select's names question answered "none" more often with 50 names than
+  with 30, so this run shows what happens with every name. Nothing is parsed or picked on the GPU.
+step: choose
+model: qwen3-32b
+tag: names-all-v3                      # -> data/runs/choose/<date>_qwen3-32b_names-all-v3[-s<I>of<N>]/
+papers:                                # the inputs of the answer runs, in their order (the papers' order, the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+options_step: people                   # the step whose run gives the options: a people run, one person an option
+options_tag: starts-all-v3             # the complete people run <date>_qwen3-32b_starts-all-v3. Showing only a part of the
+                                       # people later (the top 30 by candidates, say) is another people run: name its tag here
+prompt: mc_choose_names.txt            # config/prompts/: gen-select's names prompt, byte for byte
+n_orders: 4                            # rotations of the seeded base order, as the list question's runs
+answer_max_new_tokens: 1420            # no answer is cut: "1, 2, ..., 303" (the most people a paper has, lists run
+                                       # starts-all-v3) is 1,406 tokens with the end token (Qwen3 tokenizer, 2026-12-08)
+second_digits: leading                 # as choose_names_first8_v3.yaml (three-digit numbers: the first two digits only)
+first_words:                           # words whose log p is read at the first position beside the digits
+  - none                               # the prompt's answer for "no name is an author"
+seed: 42                               # the base order of each paper's options
+batch_size: 8                          # questions a forward pass: prompts of up to 303 names, and the logits of every
+                                       # written token are held until the batch ends (up to 1,420 steps)

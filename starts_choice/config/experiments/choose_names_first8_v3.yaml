@@ -1,0 +1,28 @@
+description: >
+  The names question over the people of the first 8 forced starts, all 9,108 papers (the user, 2026-12-08: "把强制开头
+  选人名的 code 写好跑下", "给所有的名字"): per paper every person of the people run starts-first8-v3 is one numbered
+  option, and the model writes every number it takes for an author, or "none" (gen-select's names prompt, byte for
+  byte). The same answers as choose_starts_first8_v3.yaml chose a whole list from: the two runs say whether picking
+  names recovers more true authors than picking a list. 4 rotations of a seeded order; the answers as written, their
+  tokens' log probabilities and the read-out of the first number's positions. Nothing is parsed or picked on the GPU.
+step: choose
+model: qwen3-32b
+tag: names-first8-v3                   # -> data/runs/choose/<date>_qwen3-32b_names-first8-v3[-s<I>of<N>]/
+papers:                                # the inputs of the answer runs, in their order (the papers' order, the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+options_step: people                   # the step whose run gives the options: a people run, one person an option
+options_tag: starts-first8-v3          # the complete people run <date>_qwen3-32b_starts-first8-v3. Showing only a part of
+                                       # the people later is another people run (its show and rank_by): name its tag here
+prompt: mc_choose_names.txt            # config/prompts/: gen-select's names prompt, byte for byte
+n_orders: 4                            # rotations of the seeded base order, as the list question's runs
+answer_max_new_tokens: 480             # no answer is cut: "1, 2, ..., 115" (the most people a paper has, lists run
+                                       # starts-first8-v3) is 466 tokens with the end token (Qwen3 tokenizer, 2026-12-08)
+second_digits: leading                 # the second position is read after each digit that begins a two-digit number of the
+                                       # question. A question of 100 options or more has three-digit numbers: the read-out
+                                       # then gives a number's first two digits only (the third position is never read)
+first_words:                           # words whose log p is read at the first position beside the digits
+  - none                               # the prompt's answer for "no name is an author"
+seed: 42                               # the base order of each paper's options
+batch_size: 16                         # questions a forward pass (prompts: a median of 24 names, at most 115)

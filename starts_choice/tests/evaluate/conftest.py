@@ -6,8 +6,9 @@ import pytest
 
 EVALUATE = dict(description="test", step="evaluate", model="qwen3-32b", tag="e", papers=["papers_tune.jsonl"], lists_tag="l",
                 choose_tag="c", shards=2, bootstrap_n=100, bootstrap_seed=3, bootstrap_level=0.95, workers=1)
-CHOOSE = dict(description="test", step="choose", model="qwen3-32b", tag="c", papers=["papers_tune.jsonl"], lists_tag="l",
-              prompt="mc_choose_lists_v2.txt", n_orders=2, answer_max_new_tokens=3, second_digits="leading", seed=11, batch_size=4)
+CHOOSE = dict(description="test", step="choose", model="qwen3-32b", tag="c", papers=["papers_tune.jsonl"], options_step="lists",
+              options_tag="l", prompt="mc_choose_lists_v2.txt", n_orders=2, answer_max_new_tokens=3, second_digits="leading",
+              first_words=[], seed=11, batch_size=4)
 
 
 @pytest.fixture

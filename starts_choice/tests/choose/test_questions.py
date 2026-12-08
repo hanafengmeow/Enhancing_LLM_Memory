@@ -49,17 +49,17 @@ def test_every_option_of_a_paper_is_shown_and_a_paper_with_one_option_is_not_ask
     """The user, 2026-12-01: as many options as the paper has, all in one question. p1 has 3, p2 has 1 (not asked), p3
     has 12, p4 none; the papers are asked in the order given, not the order of the options' table."""
     options = {"p1": _options("p1", 3), "p2": _options("p2", 1), "p3": _options("p3", 12)}
-    items = questions.planned(options, ["p3", "p1", "p2", "p4"], seed=11, n_orders=2)
+    items = questions.planned(options, ["p3", "p1", "p2", "p4"], seed=11, n_orders=2, min_asked=2)
     assert [(it["paper_id"], it["order"], len(it["shown"])) for it in items] == [("p3", 0, 12), ("p3", 1, 12), ("p1", 0, 3), ("p1", 1, 3)]
     assert all(list(it) == ITEM_KEYS and sorted(it["shown"]) == list(range(1, len(it["shown"]) + 1)) for it in items)
-    assert questions.planned({}, ["p1"], 11, 2) == [] and questions.planned(options, ["p2"], 11, 2) == []
-    assert questions.planned(options, [], 11, 2) == [] and questions.MIN_ASKED == 2
+    assert questions.planned({}, ["p1"], 11, 2, 2) == [] and questions.planned(options, ["p2"], 11, 2, 2) == []
+    assert questions.planned(options, [], 11, 2, 2) == [] and questions.MIN_ASKED == 2
 
 
 def test_the_orders_are_rotations_of_the_paper_s_seeded_base_order():
     """10 options in 3 orders: the base order is the options sorted by sha256("<seed>|<paper>|<option number>"), and
     order j shows it rotated by the shifts 0, 3, 6 ((j * 10) // 3): number i + 1 shows base option (i + shift) mod 10."""
-    items = questions.planned({"p1": _options("p1", 10)}, ["p1"], seed=11, n_orders=3)
+    items = questions.planned({"p1": _options("p1", 10)}, ["p1"], seed=11, n_orders=3, min_asked=2)
     assert [(it["order"], it["shift"]) for it in items] == [(0, 0), (1, 3), (2, 6)] == list(enumerate(shifts(10, 3)))
     base = sorted(range(1, 11), key=lambda i: hashlib.sha256(f"11|p1|{i}".encode()).hexdigest())
     assert items[0]["shown"] == base and base != list(range(1, 11))
@@ -70,7 +70,7 @@ def test_the_orders_are_rotations_of_the_paper_s_seeded_base_order():
 
 
 def test_the_base_order_depends_on_the_seed_and_the_paper_only():
-    first = lambda pid, rows, seed=11: questions.planned({pid: rows}, [pid], seed, 3)[0]["shown"]      # noqa: E731
+    first = lambda pid, rows, seed=11: questions.planned({pid: rows}, [pid], seed, 3, 2)[0]["shown"]      # noqa: E731
     rows = _options("p1", 10)
     assert first("p1", rows) == first("p1", list(reversed(rows)))                # not on the rows' order
     assert first("p1", rows, seed=12) != first("p1", rows) != first("p2", _options("p2", 10))
@@ -78,11 +78,11 @@ def test_the_base_order_depends_on_the_seed_and_the_paper_only():
 
 def test_never_more_orders_than_distinct_rotations():
     """2 options in 3 orders: the shifts (j * 2) // 3 are 0, 0, 1, so 2 questions; 3 options in 2 orders: shifts 0 and 1."""
-    two = questions.planned({"p1": _options("p1", 2)}, ["p1"], 11, 3)
+    two = questions.planned({"p1": _options("p1", 2)}, ["p1"], 11, 3, 2)
     assert [(it["order"], it["shift"]) for it in two] == [(0, 0), (1, 1)] and two[1]["shown"] == two[0]["shown"][::-1]
-    three = questions.planned({"p1": _options("p1", 3)}, ["p1"], 11, 2)
+    three = questions.planned({"p1": _options("p1", 3)}, ["p1"], 11, 2, 2)
     assert [(it["order"], it["shift"]) for it in three] == [(0, 0), (1, 1)]
-    assert len(questions.planned({"p1": _options("p1", 3)}, ["p1"], 11, 1)) == 1
+    assert len(questions.planned({"p1": _options("p1", 3)}, ["p1"], 11, 1, 2)) == 1
 
 
 # ── asking, on the tiny model ────────────────────────────────────────────────────────────────────────────────────────
@@ -103,12 +103,21 @@ ITEMS = [_item("a", 3), _item("b", 12), _item("c", 20), _item("a", 3, order=1, s
 
 @pytest.fixture(scope="module")
 def asked(tokenizer, tiny_model):
-    return questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=4, second_digits="leading")
+    return questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=4, second_digits="leading", first_words=[])
 
 
 def _prompt_ids(tokenizer, item):
     p = PAPERS[item["paper_id"]]
     return token_ids(tokenizer, question_prompt(tokenizer, questions.prompt_file(PROMPT), p["title"], p["year"], item["texts"]))
+
+
+LOGPS = ("token_logps", "end_logp")              # log probabilities: equal within 1e-4 between two batchings
+
+
+def _near(a: dict, b: dict) -> bool:
+    """Two rows' token_logps and end_logp agree within 1e-4 (another batching pads the rows otherwise)."""
+    return a["token_logps"] == pytest.approx(b["token_logps"], abs=1e-4) and \
+        (a["end_logp"] is None) == (b["end_logp"] is None) and (a["end_logp"] is None or abs(a["end_logp"] - b["end_logp"]) < 1e-4)
 
 
 def _close(a: dict, b: dict) -> bool:
@@ -161,18 +170,19 @@ def test_second_is_read_after_each_digit_that_begins_a_two_digit_number(tokenize
 
 
 def test_the_batch_size_does_not_change_the_rows(tokenizer, tiny_model, asked):
-    one = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=1, second_digits="leading")
+    one = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=1, second_digits="leading", first_words=[])
     assert [(r["generated_text"], r["token_ids"], r["finish_reason"]) for r in one] == \
         [(r["generated_text"], r["token_ids"], r["finish_reason"]) for r in asked]
     for a, b in zip(one, asked):
         assert _close(a["first"], b["first"]) and list(a["second"]) == list(b["second"])
         assert all(_close(a["second"][d], b["second"][d]) for d in a["second"])
-        assert all(a[k] == b[k] for k in QUESTION_COLUMNS if k not in ("first", "second"))
+        assert all(a[k] == b[k] for k in QUESTION_COLUMNS if k not in ("first", "second", *LOGPS))
+        assert _near(a, b)
 
 
 def test_no_question_gives_no_row_and_the_token_limit_is_kept(tokenizer, tiny_model):
-    assert questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, [], max_new_tokens=3, batch_size=4, second_digits="leading") == []
-    (row,) = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS[1:2], max_new_tokens=1, batch_size=4, second_digits="leading")
+    assert questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, [], max_new_tokens=3, batch_size=4, second_digits="leading", first_words=[]) == []
+    (row,) = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS[1:2], max_new_tokens=1, batch_size=4, second_digits="leading", first_words=[])
     assert row["n_tokens"] == 1 and list(row["second"]) == ["1"]
 
 
@@ -185,7 +195,7 @@ def test_second_digits_all_reads_the_position_after_every_digit(tokenizer, tiny_
     with pytest.raises(ValueError, match="second_digits is one of"):
         questions.digits_read(32, "every")
     rows = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=4,
-                         second_digits="all")
+                         second_digits="all", first_words=[])
     assert all(list(r["second"]) == [str(d) for d in range(1, 10)] for r in rows)
     digits = digit_ids(tokenizer)
     for i, d in ((0, 4), (2, 9)):                                  # after a digit that begins no number of the question
@@ -193,4 +203,47 @@ def test_second_digits_all_reads_the_position_after_every_digit(tokenizer, tiny_
         assert _close(rows[i]["second"][str(d)], read)
     for a, b in zip(rows, asked):
         assert all(_close(a["second"][d], b["second"][d]) for d in b["second"]) and _close(a["first"], b["first"])
-        assert all(a[k] == b[k] for k in QUESTION_COLUMNS if k not in ("first", "second"))
+        assert all(a[k] == b[k] for k in QUESTION_COLUMNS if k not in ("first", "second", *LOGPS))
+        assert _near(a, b)
+
+
+NAMES_PROMPT = "mc_choose_names.txt"
+
+
+def test_the_names_prompt_is_gen_select_s_byte_for_byte():
+    """The names question asked here is the one gen-select's Step 3b asked (the user, 2026-12-08): the same prompt."""
+    theirs = FOLDER.parent / "gen_select" / "config" / "prompts" / NAMES_PROMPT
+    assert questions.prompt_file(NAMES_PROMPT).read_bytes() == theirs.read_bytes()
+    text = theirs.read_text(encoding="utf-8")
+    assert all(f"{{{field}}}" in text for field in ("title", "year", "options")) and '"none"' in text
+
+
+def test_the_least_options_a_paper_is_asked_with_is_the_options_step_s():
+    """A lists run: one option leaves nothing to choose (2). A people run: one person is still a question (1; the
+    user, 2026-12-08, as gen-select's names question), in the one order one option has."""
+    from starts_choice.choose.results import OPTION_STEPS
+    assert OPTION_STEPS == {"lists": 2, "people": 1} and questions.MIN_ASKED == OPTION_STEPS["lists"]
+    options = {"p1": _options("p1", 1), "p2": _options("p2", 2)}
+    assert [it["paper_id"] for it in questions.planned(options, ["p1", "p2", "p3"], 11, 4, OPTION_STEPS["lists"])] == ["p2", "p2"]
+    people = questions.planned(options, ["p1", "p2", "p3"], 11, 4, OPTION_STEPS["people"])
+    assert [(it["paper_id"], it["order"], it["shown"]) for it in people[:1]] == [("p1", 0, [1])]
+    assert [it["paper_id"] for it in people] == ["p1", "p2", "p2"]             # a paper without an option is never asked
+
+
+def test_the_first_words_are_read_at_the_first_position_and_every_written_token_has_its_log_probability(tokenizer, tiny_model, asked):
+    """The names question's rows: ``first.words`` holds the log p of "none" at the position the answer starts at; the
+    rest of the row is the row without the word. ``token_logps`` has one value a written token."""
+    rows = questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS, max_new_tokens=3, batch_size=4,
+                         second_digits="leading", first_words=["none"])
+    none = token_ids(tokenizer, "none")
+    assert len(none) == 1
+    for row, plain, it in zip(rows, asked, ITEMS):
+        assert list(row) == list(QUESTION_COLUMNS) and list(row["first"]) == ["digits", "end", "top", "words"]
+        assert list(plain["first"]) == ["digits", "end", "top"] and all("words" not in r for r in row["second"].values())
+        (read,) = next_tokens(tiny_model, tokenizer, [_prompt_ids(tokenizer, it)], batch_size=1, top=questions.TOP)
+        assert list(row["first"]["words"]) == ["none"] and row["first"]["words"]["none"] < 0 and _close(row["first"], read)
+        assert len(row["token_logps"]) == row["n_tokens"] and (row["end_logp"] is None) == (row["finish_reason"] == "length")
+        assert all(row[k] == plain[k] for k in QUESTION_COLUMNS if k not in ("first", "second", *LOGPS)) and _near(row, plain)
+    with pytest.raises(ValueError, match="the word 'not one token' is .* tokens in this tokenizer, not one"):
+        questions.ask(tiny_model, tokenizer, questions.prompt_file(PROMPT), PAPERS, ITEMS[:1], max_new_tokens=3, batch_size=4,
+                      second_digits="leading", first_words=["not one token"])

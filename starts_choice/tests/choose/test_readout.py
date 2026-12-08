@@ -9,7 +9,7 @@ from shared_core.llm.batching import token_ids                          # noqa: 
 from shared_core.prompt import open_prompt                              # noqa: E402
 
 from starts_choice.answer.generate import continue_rows                 # noqa: E402
-from starts_choice.choose.readout import digit_ids, next_tokens, read_out, written_answers   # noqa: E402
+from starts_choice.choose.readout import digit_ids, next_tokens, read_out, word_ids, written_answers   # noqa: E402
 
 TITLES = [("Student Team Learning", 1984), ("Attention Is All You Need", 2017),
           ("One-Dimensional Simulation of Clay Drying", 2000)]
@@ -90,9 +90,9 @@ def test_written_answers_come_with_the_read_out_of_their_first_position(tokenize
     rows = [token_ids(tokenizer, p) for p in prompts]                             # 3 lengths: two of them are padded
     got = written_answers(tiny_model, tokenizer, rows, 5, batch_size=2, top=5)
     greedy = continue_rows(tiny_model, tokenizer, rows, 5, batch_size=2)
-    assert [(a.text, a.token_ids, a.finish_reason) for a, _ in got] == [(g.text, g.token_ids, g.finish_reason) for g in greedy]
+    assert [(a.text, a.token_ids, a.finish_reason) for a, *_ in got] == [(g.text, g.token_ids, g.finish_reason) for g in greedy]
     digits, after = digit_ids(tokenizer), next_tokens(tiny_model, tokenizer, rows, batch_size=3, top=5)
-    for row, (answer, first), again in zip(rows, got, after):
+    for row, (answer, first, _, _), again in zip(rows, got, after):
         assert 1 <= answer.n_tokens <= 5 and list(first) == ["digits", "end", "top"] and len(first["top"]) == 5
         assert first["top"][0]["token_id"] == answer.token_ids[0]              # the answer starts with its read-out's best token
         assert [t["logp"] for t in first["top"]] == sorted((t["logp"] for t in first["top"]), reverse=True)
@@ -103,10 +103,10 @@ def test_written_answers_come_with_the_read_out_of_their_first_position(tokenize
         assert float(alone[tokenizer.convert_tokens_to_ids("<|im_end|>")]) == pytest.approx(first["end"], abs=1e-4)
     for batch_size in (1, 3):                                                  # another batching: the same answers and read-outs
         other = written_answers(tiny_model, tokenizer, rows, 5, batch_size=batch_size, top=5)
-        assert [a.token_ids for a, _ in other] == [a.token_ids for a, _ in got]
-        assert all(_close(r, first) for (_, r), (_, first) in zip(other, got))
+        assert [a.token_ids for a, *_ in other] == [a.token_ids for a, *_ in got]
+        assert all(_close(o[1], g[1]) for o, g in zip(other, got))
     short = written_answers(tiny_model, tokenizer, rows, 2, batch_size=2, top=1)
-    assert [a.token_ids for a, _ in short] == [a.token_ids[:2] for a, _ in got] and all(len(r["top"]) == 1 for _, r in short)
+    assert [s[0].token_ids for s in short] == [g[0].token_ids[:2] for g in got] and all(len(s[1]["top"]) == 1 for s in short)
     assert written_answers(tiny_model, tokenizer, [], 5, batch_size=2, top=5) == []
 
 
@@ -125,3 +125,41 @@ def test_next_tokens_read_the_position_after_each_row(tokenizer, tiny_model, pro
         assert plain["digits"] != after_one["digits"]
     one_by_one = next_tokens(tiny_model, tokenizer, rows, batch_size=1, top=5)
     assert all(_close(a, b) for a, b in zip(one_by_one, got[:3])) and next_tokens(tiny_model, tokenizer, [], 4, 5) == []
+
+
+def test_each_word_read_at_a_first_position_is_one_token_or_refused(tokenizer):
+    """The names question reads "none" at the first position: one token in the Qwen3 tokenizer."""
+    assert word_ids(tokenizer, ["none"]) == {"none": token_ids(tokenizer, "none")[0]} and word_ids(tokenizer, []) == {}
+    assert word_ids(_Words(), [" Lee", "1"]) == {" Lee": 12, "1": 10}
+    with pytest.raises(ValueError, match="the word ' Lee' is 2 tokens in this tokenizer, not one"):
+        word_ids(_Words({" Lee": 2}), [" Lee"])
+
+
+def test_read_out_adds_the_words_log_probabilities_only_when_words_are_given():
+    tok = _Words()
+    logps = torch.arange(len(VOCAB), dtype=torch.float).log_softmax(-1)
+    plain = read_out(logps, tok, digit_ids(tok), 3)
+    assert list(plain) == ["digits", "end", "top"] and read_out(logps, tok, digit_ids(tok), 3, {}) == plain
+    r = read_out(logps, tok, digit_ids(tok), 3, {" Lee": 12, "1": 10})
+    assert list(r) == ["digits", "end", "top", "words"] and {k: r[k] for k in plain} == plain
+    assert r["words"] == {" Lee": float(logps[12]), "1": float(logps[10])} and r["words"]["1"] == r["digits"][1]
+
+
+def test_written_answers_come_with_the_log_probability_of_each_token_written(tokenizer, tiny_model, prompts):
+    """``token_logps[t]`` is the log p of the answer's token t at its place: the same number as a forward pass over the
+    prompt followed by the answer's first t tokens, run alone. ``end_logp`` is the end token's after the whole answer
+    (None when the answer was cut). The first token's is the best token's of the first read-out."""
+    rows = [token_ids(tokenizer, p) for p in prompts]
+    got = written_answers(tiny_model, tokenizer, rows, 5, batch_size=2, top=5, words=word_ids(tokenizer, ["none"]))
+    assert any(a.n_tokens >= 2 for a, *_ in got)                                 # else the loop below checks one position only
+    for row, (answer, first, logps, end) in zip(rows, got):
+        assert len(logps) == answer.n_tokens and all(v <= 0 for v in logps)
+        for t, token in enumerate(answer.token_ids):
+            assert float(_alone(tiny_model, row + answer.token_ids[:t])[token]) == pytest.approx(logps[t], abs=1e-4)
+        assert logps[0] == pytest.approx(first["top"][0]["logp"], abs=1e-5)
+        assert (end is None) == (answer.finish_reason == "length")
+        if end is not None:
+            assert float(_alone(tiny_model, row + answer.token_ids)[answer.stop_token_id]) == pytest.approx(end, abs=1e-4)
+        assert first["words"] == {"none": pytest.approx(float(_alone(tiny_model, row)[token_ids(tokenizer, "none")[0]]), abs=1e-4)}
+    plain = written_answers(tiny_model, tokenizer, rows, 5, batch_size=2, top=5)
+    assert all("words" not in p[1] and p[2] == pytest.approx(g[2], abs=1e-5) for p, g in zip(plain, got))

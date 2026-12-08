@@ -65,3 +65,21 @@ def test_every_column_is_in_the_step_readme_s_metrics_table():
     text = (FOLDER / "src" / "starts_choice" / "choose" / "README.md").read_text()
     metrics = re.search(r"^## Metrics\n(.*?)(?=^## |\Z)", text, re.S | re.M).group(1)
     assert not set(QUESTION_COLUMNS) - set(re.findall(r"`([a-z_]+)`", metrics))
+
+
+def test_a_run_card_written_before_the_options_step_is_read_with_today_s_names(data_root):
+    """Until 2026-12-08 a choose run asked about a lists run only (lists_tag, lists_run) and read no word; its card is
+    read as a lists-options run without first words, and a card of today is left as it is."""
+    from starts_choice.choose.results import recorded
+    old = {"model": "qwen3-32b", "lists_tag": "starts-first8-v3", "lists_run": "lists/2026-12-01_qwen3-32b_starts-first8-v3",
+           "prompt": "mc_choose_lists_v2.txt", "n_orders": 4, "seed": 42}
+    new = recorded(old)
+    assert new == {"model": "qwen3-32b", "prompt": "mc_choose_lists_v2.txt", "n_orders": 4, "seed": 42, "options_step": "lists",
+                   "options_tag": "starts-first8-v3", "options_run": "lists/2026-12-01_qwen3-32b_starts-first8-v3", "first_words": []}
+    assert recorded(new) == new and "lists_tag" in old                          # today's card unchanged; the input not touched
+    d = _run(data_root, GOOD)
+    card = json.loads((d / "run.json").read_text())
+    (d / "run.json").write_text(json.dumps({**card, "settings": {**card["settings"], "lists_tag": "l", "lists_run": "lists/x"}}))
+    s = load_run(d)["card"]["settings"]
+    assert (s["options_step"], s["options_tag"], s["options_run"], s["first_words"]) == ("lists", "l", "lists/x", []) and "lists_run" not in s
+    assert "lists/x (a lists run)" in run_readme({"run_id": "x", "settings": {"lists_tag": "l", "lists_run": "lists/x"}})

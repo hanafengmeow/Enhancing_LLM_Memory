@@ -1,0 +1,12 @@
+# starts_choice, the smoke test of the names question over the people of all 32 forced starts
+# (config/experiments/choose_names_all_v3.yaml): the first 5 papers of the build input, each asked which of its people
+# are authors (every person shown: a median of 83 a paper on all papers), in up to 4 orders. About 15 min, mostly the
+# model load. It needs the complete people run people/<date>_qwen3-32b_starts-all-v3 in the clone. Writes
+# choose/<date>_qwen3-32b_names-all-v3-smoke5/. Its log gives the time a question takes: the shards of the run of all
+# papers are sized on it.
+#   scripts/cluster/submit.sh --job starts_choice/jobs/choose_names_all_v3_smoke.job --dry-run
+JOB_SCRIPT=starts_choice/scripts/choose/run.py
+JOB_ARGS=(--exp choose_names_all_v3.yaml --limit=5)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=starts-choice-names-all-smoke

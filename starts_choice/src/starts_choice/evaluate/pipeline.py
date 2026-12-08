@@ -79,8 +79,8 @@ def check_questions(lists_ref: str, choose: dict, options: dict[str, list[dict]]
         theirs = choose["settings"].get("papers_sha256") or []
         raise UpstreamError(f"the choose runs read input files with the sha256 {[s[:8] for s in theirs]}, the input files read "
                             f"here have {[s[:8] for s in papers_sha256]}")
-    if choose["settings"].get("lists_run") != lists_ref:
-        raise UpstreamError(f"the choose runs asked about {choose['settings'].get('lists_run')}, the lists run read here is {lists_ref}")
+    if choose["settings"].get("options_run") != lists_ref:          # today's names (choose.results.recorded)
+        raise UpstreamError(f"the choose runs asked about {choose['settings'].get('options_run')}, the lists run read here is {lists_ref}")
     for pid, rows in choose["questions"].items():
         numbers = sorted(o["option"] for o in options.get(pid, []))
         for q in rows:

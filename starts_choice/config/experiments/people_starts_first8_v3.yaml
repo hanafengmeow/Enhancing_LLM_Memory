@@ -1,0 +1,16 @@
+description: >
+  The options of the names question over the menu of 8 for all 9,108 papers: the people named in the lists of the
+  first 8 forced starts (the options of the lists run starts-first8-v3), one person an option. Every person is shown
+  (the user, 2026-12-08: "给所有的名字"), in the order first written, as the first spelling written. To show only a
+  part of the people later, only show and rank_by change (show: a number k, rank_by: candidates: the k people named
+  by the most candidates); nothing else of the step changes.
+step: people
+model: qwen3-32b                       # the lists run's model (the run folder's name)
+tag: starts-first8-v3                  # -> data/runs/people/<date>_qwen3-32b_starts-first8-v3/
+papers:                                # the inputs the lists run read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+lists_tag: starts-first8-v3            # the complete lists run <date>_qwen3-32b_starts-first8-v3: the lists of the first 8 starts
+show: all                              # all: every person; or a whole number k: the k people named by the most candidates
+rank_by: null                          # null with show: all; candidates with show: k (a tie: the person written first)

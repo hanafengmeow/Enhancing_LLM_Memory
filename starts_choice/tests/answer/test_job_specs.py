@@ -2,7 +2,8 @@
 (a value that starts with "-" must be written --opt=value; experimental/tests/test_job_specs.py, gpu-jobs 2026-11-17).
 The parse is stopped before main() does any work. Also: each spec names a script and an experiment file that exist,
 and the specs are the 40 shards of the answer run of all papers and its smoke test, the 24 shards of the choice
-question over all lists and its smoke test, and the 8 shards of the choice question over the menu of 8."""
+question over all lists and its smoke test, the 8 shards of the choice question over the menu of 8, and the smoke
+tests of the names question (over the people of the first 8 starts and of all starts)."""
 
 import argparse
 import importlib.util
@@ -35,6 +36,7 @@ FIRST8_SHARDS = 8
 def test_there_are_the_shard_specs_and_the_smoke_test():
     assert sorted(s.name for s in SPECS) == sorted([*(f"answer_starts_all_v3_s{i}of{SHARDS}.job" for i in range(1, SHARDS + 1)),
                                                     "answer_starts_all_v3_smoke.job", "choose_starts_all_v3_smoke.job",
+                                                    "choose_names_first8_v3_smoke.job", "choose_names_all_v3_smoke.job",
                                                     *(f"choose_starts_all_v3_s{i}of{CHOOSE_SHARDS}.job" for i in range(1, CHOOSE_SHARDS + 1)),
                                                     *(f"choose_starts_first8_v3_s{i}of{FIRST8_SHARDS}.job" for i in range(1, FIRST8_SHARDS + 1))])
 
@@ -95,3 +97,11 @@ def test_the_choose_smoke_test_takes_five_papers():
     jobs = {s.name: _spec(s) for s in SPECS}
     smoke = jobs["choose_starts_all_v3_smoke.job"]
     assert (smoke["SCRIPT"], smoke["GPU"], smoke["ARGS"]) == ("starts_choice/scripts/choose/run.py", "h200", ["--exp", "choose_starts_all_v3.yaml", "--limit=5"])
+
+
+@pytest.mark.parametrize("stem, name", [("choose_names_first8_v3", "starts-choice-names-first8-smoke"),
+                                        ("choose_names_all_v3", "starts-choice-names-all-smoke")])
+def test_the_names_smoke_tests_take_five_papers(stem, name):
+    job = _spec(FOLDER / "jobs" / f"{stem}_smoke.job")
+    assert (job["SCRIPT"], job["GPU"], job["HOURS"], job["NAME"]) == ("starts_choice/scripts/choose/run.py", "h200", "1", name)
+    assert job["ARGS"] == ["--exp", f"{stem}.yaml", "--limit=5"]
