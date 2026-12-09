@@ -1,7 +1,8 @@
 """Every job spec of popqa/jobs/ goes through its script's own argument parser exactly as the job would run it (as
 starts_choice/tests/answer/test_job_specs.py; a value that starts with "-" must be written --opt=value); the parse is
 stopped before main() does any work. Also: each spec names a script and an experiment file that exist, and the smoke
-specs of the forced starts and the direct answer take the same 200 texts on an H200."""
+specs of the forced starts, the direct answer and the four sampling temperatures take the same 200 texts on
+an H200."""
 
 import argparse
 import importlib.util
@@ -26,8 +27,9 @@ def _spec(path: Path) -> dict:
     return {**out, "ARGS": shlex.split(re.search(r"^JOB_ARGS=\((.*)\)", text, re.M).group(1))}
 
 
-def test_the_specs_are_the_two_smoke_runs():
-    assert [s.name for s in SPECS] == ["answer_starts_all_smoke.job", "greedy_all_smoke.job"]
+def test_the_specs_are_the_smoke_runs():
+    assert [s.name for s in SPECS] == ["answer_starts_all_smoke.job", "greedy_all_smoke.job",
+                                       *(f"sample_t{t}_n100_smoke.job" for t in ("07", "10", "13", "16"))]
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=[s.name for s in SPECS])

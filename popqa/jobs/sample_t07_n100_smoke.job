@@ -1,0 +1,10 @@
+# popqa, the smoke run of sampling at temperature 0.7 (config/experiments/sample_t07_n100.yaml; docs/designdoc.md,
+# sample): the same 200 distinct question texts as the other smoke runs, 100 sampled answers each (20,000 answers).
+# Read before the full run: the speed and how many answers reach 32, 48 and 96 tokens (max_new_tokens). Resumable.
+# Writes sample/<date>_qwen3-32b_t07-n100-smoke200/.
+#   scripts/cluster/submit.sh --job popqa/jobs/sample_t07_n100_smoke.job --dry-run
+JOB_SCRIPT=popqa/scripts/sample/run.py
+JOB_ARGS=(--exp sample_t07_n100.yaml --limit=200)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=popqa-sample-t07-smoke

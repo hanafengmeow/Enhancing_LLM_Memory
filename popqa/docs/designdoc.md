@@ -268,7 +268,8 @@ read by hand before the full run.
 
 ## Open (the user's choice)
 1. After the smoke runs of the forced starts and the direct answer (decided: user, 2026-12-09, "我们优先跑 Force
-   Start", "两个一起试跑"; popqa/jobs/answer_starts_all_smoke.job, greedy_all_smoke.job): the full runs, and
+   Start", "两个一起试跑"; then the sampling smoke runs at the 4 temperatures, user: "先提交强制开头 然后提交采样";
+   popqa/jobs/*_smoke.job): the full runs, and
    `max_new_tokens` (96 as told, or lower). The forced starts go first: their judge, merge, choose and evaluate are
    written before gen_select's (user, 2026-12-09). Later, with the sampling smoke run's speed: whether the 4 sampling
    temperatures still run in full (the estimate is now up to about 45-50 H200 hours each, about twice what she was
