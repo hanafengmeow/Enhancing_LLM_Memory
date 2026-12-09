@@ -62,7 +62,7 @@ def _review_inputs(exp: dict):
     bs = base_card["settings"]
     if (bs["source_step"], bs["source_tag"], bs["source_shards"]) != (exp["source_step"], exp["source_tag"], exp["source_shards"]):
         raise ConfigError(f"the judge run {exp['rules_tag']} is not a judge run of {exp['source_step']}/{exp['source_tag']}")
-    if bs["labeller"] == SUBAGENT and base_card.get("review_scope", FLAGGED) != FLAGGED:
+    if bs["labeller"] == SUBAGENT and base_card["review_scope"] != FLAGGED:
         raise ConfigError(f"the judge run {exp['rules_tag']} is already a wide review: a third review is not coded")
     scope = FLAGGED if bs["labeller"] == RULES else WIDE_SCOPE
     rows, texts, _ = read_rows(exp["source_step"], exp["model"], exp["source_tag"], exp["source_shards"],

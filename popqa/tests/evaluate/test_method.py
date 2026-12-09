@@ -33,3 +33,21 @@ def test_one_answer_per_order_and_texts_not_asked():
     got = method_answers(o, [{"order": 1, "text": "Lyon", "shown": [0, 1]}, {"order": 0, "text": "Paris", "shown": [1, 0]}])
     assert [(a["order"], a["how"], a["option"]["option"], a["position"]) for a in got] == [(0, EXACT, 0, 1), (1, EXACT, 1, 1)]
     assert method_answers(opts("Paris"), [])[0]["how"] == SINGLE and method_answers([], [])[0]["how"] == NO_OPTIONS
+
+
+@pytest.mark.parametrize("written,how,option", [
+    ("Answer: Paris", EXACT, 0), ("answer:  Lyon", EXACT, 1), ("Answer: none", ABSTAIN, None),
+    ("Answer: Veliko Tarnovo", EXACT, 3), ("He was born in Veliko Tarnovo.", CONTAINED, 3),
+    ("Rodgers; Hart", SEVERAL, None), ("Answer: Marseille", OTHER, None),
+])
+def test_the_echoed_label_and_an_option_inside_another(written, how, option):
+    """The smoke run of 2026-12-09: 281 of 804 replies began with the prompt's last word "Answer:" ("Answer: none" read
+    as other, "Answer: Veliko Tarnovo" as several since it holds the option "Tarnovo" too); the widest option is named."""
+    o = opts("Paris", "Lyon", "Tarnovo", "Veliko Tarnovo", "Rodgers", "Hart")
+    got_how, got = named_option(written, o)
+    assert got_how == how and (got["option"] if got else None) == option
+
+
+def test_an_option_that_itself_begins_with_answer_is_still_read():
+    o = opts("Answer Records", "Lyon")
+    assert named_option("Answer Records", o)[1]["option"] == 0

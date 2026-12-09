@@ -269,8 +269,11 @@ message, thinking off, greedy; `max_new_tokens` per text = the token count of it
 "none" when unsure and to follow the new-method session's names prompt: two examples from outside the data, none
 of them a question of the four files.) Recorded raw per text id and order: the options in the order
 shown, the written text, its token ids and log p, finish reason. Which option the text names is read in evaluate:
-first the option equal to it after the merge's normalisation; else the one option it holds as whole words, recorded as
-a fallback; a text naming none or several is kept as written and counted; in the answer channel it is
+first a leading "Answer:" is taken off (the prompt's last word, repeated in 281 of the smoke run's 804 replies); then
+the option equal to it after the merge's normalisation; else the one option it holds as whole words, or of several
+it holds the one that holds all the others ("Veliko Tarnovo" over "Tarnovo"), recorded as a fallback; a text naming
+none or several is kept as written and counted (the smoke run read this way: 721 exact, 81 "none", 1 several, 1
+other); in the answer channel it is
 wrong (the method selects, it does not answer anew), and the text channel is reported with and without such replies.
 
 How many options a question may show (**open**): starts shows every option (up to 32, more when several splits

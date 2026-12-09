@@ -11,7 +11,6 @@ from shared_core.common.files import iter_jsonl_resume, stored_path
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, run_ref
 
 from ..common.answer_run import readme_text
-from .review import FLAGGED
 from .rules import LABELS
 
 STEP = "judge"
@@ -50,8 +49,8 @@ def load_verdicts(run_dir: Path) -> dict[str, dict]:
 def run_readme(card: dict) -> str:
     what = ("every candidate labelled by the rules (no model): answer, no_answer or unsure"
             if (card.get("settings") or {}).get("labeller") != "subagent" else
-            f"the labels of the judge run reviewed ({', '.join(card.get('upstream_runs') or [])}), with the candidates "
-            f"of the review scope {card.get('review_scope', FLAGGED)} read by Claude subagents (review.py: flagged, "
+            f"the labels of the judge run reviewed ({', '.join(card['upstream_runs'])}), with the candidates "
+            f"of the review scope {card['review_scope']} read by Claude subagents (review.py: flagged, "
             f"what the rules could not settle; wide, the rule answers a list, a label, a leading phrase or a refusal word "
             f"marks); {REVIEW_FILE}.gz holds the subagents' answer lines as written")
     return readme_text(card, what, VERDICTS_FILE, "distinct question text", VERDICT_COLUMNS)
