@@ -85,6 +85,11 @@ The identity is set in this clone only, so every commit the cluster makes is the
 make a push fail within about a minute instead of hanging when GitHub cannot be reached (`BatchMode`: never
 ask for a password).
 
+AICR's clone `~/Enhancing_LLM_Memory` is set up the same way since 2026-12-09: origin
+`git@github.com:hanafengmeow/Enhancing_LLM_Memory.git`, its own deploy key `~/.ssh/elm_deploy` (on GitHub as "AICR",
+read-write) through `core.sshCommand`. Before, origin was a bare relay repository `~/elm_origin.git` on AICR that the
+laptop pushed to; it is no longer used (kept, not deleted).
+
 ## b. The environment and the model (once; again only if the course folder is lost)
 
 On a login node, from the clone:
@@ -357,8 +362,12 @@ back (finished tasks are no longer listed). On a GPU (2026-11-12, partition shar
 stay at or under the partition's per-user limits (gpu-short 2 running and 8 submitted, gpu-interactive 2 and 4,
 sharing 2 and 4, gpu 4 and 8). Not on Delta, which charges every GPU hour.
 On AICR (2026-12-09, user: "用Hyper queue"): the same binary (copied from Explorer, sha256 checked), its server in
-the tmux session hq on AICR's login node; no allocation queue: a worker is an sbatch job submitted by hand (e.g. a
-whole b200-fullnode node: `--resource "gpus/nvidia=[0,1,2,3,4,5,6,7]" --resource "vram=sum(1432)"`, 8 x 179), and
+the tmux session hq on AICR's login node, started as `~/bin/hq-v0.27.0/hq server start --host 172.23.1.11
+--client-port 34646 --worker-port 34647 --journal ~/hq/journal.bin`. The host is the login node's internal address
+(InfiniBand ib0; 172.21.1.11 on bond0 works too if ib0 is down), given as an IP: without it the server advertised the
+public 192.69.103.11, which compute nodes cannot reach (workers "Connection timed out", Slurm 2108817-2108819), and
+the name `login` resolves to that public address on compute nodes. No allocation queue: a worker is an sbatch job
+submitted by hand (e.g. a whole b200-fullnode node: `--resource "gpus/nvidia=[0,1,2,3,4,5,6,7]" --resource "vram=sum(1432)"`, 8 x 179), and
 `submit.sh --platform aicr --hq --gpu b200` asks for one card and 179 GiB (platforms/aicr.sh). A queued sbatch job
 runs the commit it was submitted with; a queued worker runs whatever tasks are on the list when it starts.
 
