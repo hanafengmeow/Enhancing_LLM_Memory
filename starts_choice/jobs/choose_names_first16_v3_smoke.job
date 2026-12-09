@@ -1,6 +1,6 @@
 # starts_choice, the smoke test of the names question over the first 16 forced starts
-# (config/experiments/choose_names_first16_v3.yaml): 20 papers covering all 13 citation bins (the user, 2026-12-09: "冒烟用 20 个
-# paper，尽量覆盖各种 citation bin"): shard 215 of 455, every 455th paper of the inputs (stored bin by bin) from the
+# (config/experiments/choose_names_first16_v3.yaml): 20 papers covering all 13 citation bins (the user, 2026-12-09: smoke tests on 20
+# papers, covering the citation bins as widely as possible): shard 215 of 455, every 455th paper of the inputs (stored bin by bin) from the
 # 215th, which holds 1 to 3 papers of each of the 13 bins (counted on the inputs, 2026-12-09); each shown every distinct name spelling of its people run (not counted yet) on one
 # line, separated by "; ", in up to 4 orders; the model writes the names it is sure of. About 15 min, mostly the model
 # load. It needs the complete people run people/<date>_qwen3-32b_starts-first16-v3b in the clone (a CPU run of the laptop,

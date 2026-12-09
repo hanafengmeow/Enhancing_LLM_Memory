@@ -1,5 +1,5 @@
 """Everything in the answer step that depends on which model runs and is not a decoding rule (the user, 2026-12-07:
-"要单独抽出来 这样随时可以换不同的模型跑"): whether a model's stored inputs are its own. The decoding rules (the stop
+pull it out on its own, so any model can be run at any time): whether a model's stored inputs are its own. The decoding rules (the stop
 tokens, plain greedy decoding, the control tokens) are shared with the choose step in common/decoding.py. A model is
 added with one entry in core/config/models.yaml and one experiment file, with no code change.
 

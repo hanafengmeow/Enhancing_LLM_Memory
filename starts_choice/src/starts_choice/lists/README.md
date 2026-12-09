@@ -26,7 +26,7 @@ run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the id
 
 - Which candidates are read (`first_candidates`: `all`, or a whole number N): every candidate of the paper's pool, or
   the first N, the starts with the N most likely first tokens (candidate 0 is the greedy answer). The menu of 8 (the
-  user, 2026-12-01: "再做一轮 8 个 head 的") reads the first 8; the menu of 16 reads the first 16 (the user,
+  user, 2026-12-01: one more round with 8 heads) reads the first 8; the menu of 16 reads the first 16 (the user,
   2026-12-09: three groups, the first 8, the first 16 and all 32, for each model; `lists_starts_first16_v3.yaml`,
   `lists_starts_first8_v3_72b.yaml`, `lists_starts_first16_v3_72b.yaml`). A number above a paper's candidates is refused. A run
   card written before the key existed (lists/2026-12-01_qwen3-32b_starts-all-v3) is read as `all`.
@@ -81,7 +81,7 @@ option; an option that carries an excluded flag; two options of a paper with the
 text.
 
 Flags (`flags`, counted in `run.json`): what a plain list of names does not hold but a model may write. A list with
-a flag named in the experiment file's `exclude_flags` is no option (the user, 2026-12-01: "带标记的先不进数据集"; the
+a flag named in the experiment file's `exclude_flags` is no option (the user, 2026-12-01: flagged lists stay out of the dataset for now; the
 run on all papers excludes every flag). Nothing is deleted: the list is written to `flagged.jsonl.gz` with its flags
 and its candidates say `out: flagged`, so a later decision can take a kind of flagged list back in. The options are
 numbered over the lists that remain; a paper may end with fewer options, or none.
