@@ -25,9 +25,8 @@ def _open() -> dict:
 
 
 def open_messages(question: str) -> list[dict]:
-    """The system and the user message of one question (the text exactly as in the data file)."""
-    if not question.strip():
-        raise ValueError("an empty question")
+    """The system and the user message of one question (the text exactly as in the data file; the reader refuses an
+    empty one, questions.load_questions)."""
     p = _open()
     return [{"role": "system", "content": p["system"]}, {"role": "user", "content": p["user"].replace("{question}", question)}]
 

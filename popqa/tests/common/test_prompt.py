@@ -19,11 +19,6 @@ def test_braces_in_a_question_are_kept_as_written():
     assert open_messages('Who wrote "{x}"?')[1]["content"] == 'Who wrote "{x}"? Answer briefly.'
 
 
-def test_an_empty_question_is_refused():
-    with pytest.raises(ValueError):
-        open_messages("  ")
-
-
 def test_chat_template_byte_for_byte(tokenizer):
     assert open_prompt(tokenizer, Q) == (
         "<|im_start|>system\nYou are a knowledgeable assistant. Answer factually and concisely.<|im_end|>\n"

@@ -181,3 +181,15 @@ def test_refuses_a_row_with_a_missing_cell(inputs_copy):
     _rewrite_manifest(d)
     with pytest.raises(QuestionsError, match="number of cells"):
         load_questions(d)
+
+
+def test_refuses_an_empty_question(inputs_copy):
+    """The one check of an empty question (prompt.open_messages has none: every question it gets comes from here)."""
+    d = inputs_copy()
+
+    def broken(h, rows):
+        rows[0]["question"] = "   "
+    _edit_csv(d / FILES[ENTITYQA], ",", broken)
+    _rewrite_manifest(d)
+    with pytest.raises(QuestionsError, match="empty question"):
+        load_questions(d)

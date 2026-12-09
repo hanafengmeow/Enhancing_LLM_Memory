@@ -1,6 +1,7 @@
 """Sampled answers to the open question, one seed per batch: copied from gen_select/src/gen_select/sample/sampling.py at
 commit fd4b5768, unchanged (the user, 2026-12-09: popqa holds a copy, so gen_select stays untouched; docs/designdoc.md
-"Code"). In ``batch_seed`` the second part of the key is a question's text id where gen-select had a paper id.
+"Code"). In ``batch_seed`` and SEED_RULE the second part of the key is a question's text id where gen-select had a paper
+id (the same string format, so the same seed for the same key; code review, 2026-12-09).
 
 gen-select's text follows. The
 user's choice (2026-10-28, option A): the model library's own sampler (``model.generate(do_sample=True)``) in large
@@ -33,15 +34,15 @@ from transformers import LogitsProcessor, LogitsProcessorList
 
 TOP_P_OFF, TOP_K_OFF = 1.0, 0          # the values with which transformers adds no top-p / top-k cut
 SEED_BITS = 63                         # torch.manual_seed takes a non-negative 64-bit integer
-SEED_RULE = ("torch.manual_seed(int.from_bytes(sha256('<seed>:<paper_id>:<sample_index>' of the batch's first row)[:8]) "
-             ">> 1) right before each batch's generate; batches of batch_size rows in paper order, each paper's "
+SEED_RULE = ("torch.manual_seed(int.from_bytes(sha256('<seed>:<text_id>:<sample_index>' of the batch's first row)[:8]) "
+             ">> 1) right before each batch's generate; batches of batch_size rows in text order, each text's "
              "sample indices 0..n_samples-1 in order")
 
 
-def batch_seed(base_seed: int, paper_id: str, sample_index: int) -> int:
-    """The seed of a batch whose first row is sample ``sample_index`` of ``paper_id`` (SEED_RULE). Example:
-    ``batch_seed(42, "e7f4...", 0)`` is the same number in every run, on every machine."""
-    digest = hashlib.sha256(f"{int(base_seed)}:{paper_id}:{int(sample_index)}".encode("utf-8")).digest()
+def batch_seed(base_seed: int, text_id: str, sample_index: int) -> int:
+    """The seed of a batch whose first row is sample ``sample_index`` of the distinct question text ``text_id``
+    (SEED_RULE). Example: ``batch_seed(42, "popqa:4222235", 0)`` is the same number in every run, on every machine."""
+    digest = hashlib.sha256(f"{int(base_seed)}:{text_id}:{int(sample_index)}".encode("utf-8")).digest()
     return int.from_bytes(digest[:8], "big") >> (64 - SEED_BITS)
 
 
