@@ -40,7 +40,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # caches) are not checked. A new top-level folder is an experiment: registered below, or the test fails.
 ROOT_ENTRIES = {"CLAUDE.md", "HANDOFF.md", "README.md", "SESSIONS.md", "config", "data", "docs", "experiments.txt",
                 "pyproject.toml", "requirements.txt", "requirements-gpu.txt", "scripts", "src", "tests",
-                "observations"}           # observations/: the Markdown-only log of objective observations (user, 2026-11-01)
+                "observations",           # observations/: the Markdown-only log of objective observations (user, 2026-11-01)
+                "CRITICAL_NOTES.md"}      # issues put aside so the main runs go first, at the root (user, 2026-12-09)
 CORE, CORE_PACKAGE = "core", "shared_core"  # the copied core (user, 2026-10-27): core/src/shared_core/
 ANALYSIS = "analysis"                       # cross-method analysis (user, 2026-11-04): registered like an experiment, reads the others' results modules
 EXPERIMENTAL = "experimental"               # exploratory method studies (user, 2026-11-13): registered, one sub-folder per study, exempt from the by-step layout
