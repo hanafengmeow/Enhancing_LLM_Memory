@@ -242,8 +242,9 @@ all 4 orders for only 55 of 201 texts, so the full run asks 8 orders (the user, 
 0f06b66b's code, whose choose README text still says "order 0 .. up to 3" and "in up to 4 orders" (fixed in the code
 for later runs, and in choose_starts_all.yaml's description line in a later commit: 0f7a5bda left that line until
 the run ended, giving as its reason that a resumed shard checks its experiment file; that reason was wrong (the code
-review of 0f7a5bda): a resume compares only the settings, which leave out the description, nothing reads back the
-experiment file's sha256, and an hq retry runs its own snapshot of the submitted commit); their rows hold orders 0..7 (n_orders 8 in their settings). Whether their READMEs are corrected after
+review of 0f7a5bda): a resume compares the settings (description left out) and refuses on any change to a
+row-changing file since the run's commit (every popqa/config file counts); the retries run 0f06b66b's snapshot, and
+main already differs from it in choose .py files, so editing this line changes nothing for the running shards); their rows hold orders 0..7 (n_orders 8 in their settings). Whether their READMEs are corrected after
 the run is the user's call. 0f06b66b's message counts 22 job-spec test failures; at 0706d7f5 itself there were 2
 (the spec list and the missing limit), the 20 others came with 0f06b66b's own specs. Written on one line separated by "; ", without numbers. One user
 message, thinking off, greedy; `max_new_tokens` per text = the token count of its longest option plus a margin
