@@ -1,7 +1,7 @@
 # popqa, the merge step on the judge run of the full forced starts (docs/designdoc.md, merge): CPU only.
 #   python popqa/scripts/merge/run.py --exp merge_starts_all.yaml
-description: the options of every distinct question text from the judge run starts-all-subagent
+description: the options of every distinct question text from the judge run starts-all-subagent2
 step: merge
 model: qwen3-32b
 tag: starts-all2                 # the first merge (starts-all, from the rules run starts-all-rules) stays as it was
-judge_tag: starts-all-subagent
+judge_tag: starts-all-subagent2

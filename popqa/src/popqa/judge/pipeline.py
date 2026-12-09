@@ -1,8 +1,9 @@
 """The judge step (docs/designdoc.md), ``run_judge``: every text of a GPU run labelled by the rules (rules.py): each
 candidate of an answer run (``source_step: answer``) or the one reply of a greedy run (``source_step: greedy``), read
 through common/upstream.py (every shard complete, every text once). CPU only, no model, no cost. The texts the rules
-leave unsure are counted in run.json; a model resolves them in a later run of this step (not coded yet: OpenRouter or
-Claude subagents, chosen by the user when the full run's unsure share is known).
+leave unsure are counted in run.json; Claude subagents read them, and the answers the rules may have cut badly, in a
+later run of this step (labeller subagent: review.py, scope flagged), and a second subagent run reads the rule answers
+a list, a label, a leading phrase or a refusal word marks (scope wide; the audit of 2026-12-09, docs/designdoc.md).
 
 Refused: an experiment file with a key missing or unknown; an upstream run that is partial; a run folder holding
 other settings."""
@@ -22,7 +23,7 @@ from ..common.answer_run import complete_cpu_run
 from ..common.experiment import load_experiment
 from ..common.upstream import read_rows, shard_runs
 from .results import REVIEW_FILE, STEP, VERDICTS_FILE, load_verdicts, run_readme
-from .review import ANSWERS_FILE, INSTRUCTIONS, MANIFEST, export_review, import_review
+from .review import ANSWERS_FILE, FLAGGED, INSTRUCTIONS, MANIFEST, WIDE_SCOPE, ReviewError, export_review, import_review
 from .rules import MAX_WORDS, label
 
 KEYS = ("description", "step", "model", "tag", "source_step", "source_tag", "source_shards", "labeller", "rules_tag",
@@ -52,16 +53,21 @@ def review_dir(exp: dict) -> Path:
 
 
 def _review_inputs(exp: dict):
-    """The rules run's verdicts, the candidates' texts and the questions of the texts, for the subagent labeller."""
-    rules_run = shard_runs(STEP, exp["model"], exp["rules_tag"], 1)[0]
-    rs = read_run_card(rules_run)["settings"]
-    if (rs["labeller"], rs["source_step"], rs["source_tag"], rs["source_shards"]) != \
-            (RULES, exp["source_step"], exp["source_tag"], exp["source_shards"]):
-        raise ConfigError(f"the rules run {exp['rules_tag']} is not the rules run of {exp['source_step']}/{exp['source_tag']}")
+    """``(run reviewed, its verdicts, the candidates' texts, the questions of the texts, the review scope)`` for the
+    subagent labeller. ``rules_tag`` names the judge run reviewed (the key keeps its first name, so the finished runs'
+    settings stay as they are): a rules run is reviewed in the scope flagged, a subagent run of the same source once
+    more in the scope wide (review.py); anything else is refused."""
+    base = shard_runs(STEP, exp["model"], exp["rules_tag"], 1)[0]
+    bs = read_run_card(base)["settings"]
+    if (bs["source_step"], bs["source_tag"], bs["source_shards"]) != (exp["source_step"], exp["source_tag"], exp["source_shards"]):
+        raise ConfigError(f"the judge run {exp['rules_tag']} is not a judge run of {exp['source_step']}/{exp['source_tag']}")
+    if bs["labeller"] == SUBAGENT and read_run_card(base).get("review_scope", FLAGGED) != FLAGGED:
+        raise ConfigError(f"the judge run {exp['rules_tag']} is already a wide review: a third review is not coded")
+    scope = FLAGGED if bs["labeller"] == RULES else WIDE_SCOPE
     rows, texts, _ = read_rows(exp["source_step"], exp["model"], exp["source_tag"], exp["source_shards"],
                                SOURCES[exp["source_step"]], key=lambda r: r["text_id"])
-    return rules_run, load_verdicts(rules_run), {r["text_id"]: texts_of(exp["source_step"], r) for r in rows}, \
-        {t["text_id"]: t["question"] for t in texts}
+    return base, load_verdicts(base), {r["text_id"]: texts_of(exp["source_step"], r) for r in rows}, \
+        {t["text_id"]: t["question"] for t in texts}, scope
 
 
 def run_export(exp_name: str | Path) -> Path:
@@ -73,9 +79,9 @@ def run_export(exp_name: str | Path) -> Path:
     out = review_dir(exp)
     if (out / MANIFEST).exists():
         raise ConfigError(f"{out} already holds an export; a new export needs a new tag")
-    _, verdicts, texts, questions = _review_inputs(exp)
-    m = export_review(verdicts, texts, questions, out, exp["review_batch"])
-    print(json.dumps({"review_dir": str(out), "items": len(m["items"]), "batches": m["batches"]}))
+    _, verdicts, texts, questions, scope = _review_inputs(exp)
+    m = export_review(verdicts, texts, questions, out, exp["review_batch"], scope)
+    print(json.dumps({"review_dir": str(out), "scope": scope, "items": len(m["items"]), "batches": m["batches"]}))
     return out
 
 
@@ -123,13 +129,15 @@ def _run_subagent(exp: dict, settings: dict) -> Path:
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
         return run_dir
     check_settings(run_dir, settings)
-    rules_run, verdicts, texts, _ = _review_inputs(exp)
+    base, verdicts, texts, _, scope = _review_inputs(exp)
     folder = review_dir(exp)
-    out, counts = import_review(verdicts, texts, folder)
     manifest = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
+    if manifest.get("scope", FLAGGED) != scope:
+        raise ReviewError(f"{folder} was exported in the scope {manifest.get('scope', FLAGGED)}, the run reviewed needs {scope}")
+    out, counts = import_review(verdicts, texts, folder)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
-                   upstream_runs=[run_ref(rules_run)], review={"batches_sha256": manifest["sha256"],
-                                                               "instructions_sha256": sha256_file(INSTRUCTIONS)})
+                   upstream_runs=[run_ref(base)], review_scope=scope,
+                   review={"batches_sha256": manifest["sha256"], "instructions_sha256": sha256_file(INSTRUCTIONS)})
     write_jsonl(run_dir / VERDICTS_FILE, list(out.values()))
     write_jsonl(run_dir / REVIEW_FILE, [json.loads(l) for n in range(manifest["batches"])
                                          for l in (folder / ANSWERS_FILE.format(n)).read_text(encoding="utf-8").splitlines() if l.strip()])

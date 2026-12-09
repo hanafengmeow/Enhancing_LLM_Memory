@@ -11,6 +11,13 @@ import_review: every exported item must have exactly one answer line with a know
     counted; an answer or several label left with no answer becomes unsure (unresolved) and is counted. The rules
     run's verdict of every candidate not exported is kept as it was.
 
+Two scopes (the run reviewed decides which; judge/pipeline.py): ``flagged`` reviews a rules run (the above);
+``wide`` reviews a first subagent run once more, exporting every candidate the rules labelled answer, which no subagent
+read yet (``how`` rule) and whose answer holds a word or sign a list, a label, a leading phrase or a refusal shows
+(``WIDE``: "Bobbie Wygand and Randal Kleiser", "in Romania", "B: reality television", "No official capital"). Why
+(the audit of 2026-12-09, docs/designdoc.md): of 2,000 random rule-labelled answers a subagent read again, 103 differ
+from the rules, and WIDE holds 100 of them; it selects 54,660 of the 547,556 rule-labelled answers of starts-all-rules2.
+
 The gold answers are never read; the subagents see the question and the text only."""
 
 from __future__ import annotations
@@ -29,6 +36,10 @@ SEVERAL = "several"
 REVIEW_LABELS = (ANSWER, SEVERAL, NO_ANSWER)
 LABEL_PREFIX = re.compile(r"^[^:\n]{2,40}:\s+\S")
 LIST = re.compile(r",.*\b(?:and|&)\b|,.*,")
+WIDE = re.compile(r"\b(?:and|or)\b|&|[,;/(:]|^(?:in|they|it|its|capital of|located in|the capital|mainly|probably)\b"
+                  r"|^[A-Za-z]\s|\b(?:unknown|none|not|no|answer|n/a)\b", re.I)
+FLAGGED, WIDE_SCOPE = "flagged", "wide"
+SCOPES = (FLAGGED, WIDE_SCOPE)
 
 
 class ReviewError(ValueError):
@@ -40,11 +51,26 @@ def flagged(label: str, answers: list[str]) -> bool:
     return label == UNSURE or (label == ANSWER and any(LABEL_PREFIX.match(a) or LIST.search(a) for a in answers))
 
 
+def widened(label: str, answers: list[str], how: str) -> bool:
+    """True for a candidate the wide scope exports: a rule's answer that WIDE matches (module docstring)."""
+    return how == "rule" and label == ANSWER and any(WIDE.search(a) for a in answers)
+
+
+def selected(scope: str, label: str, answers: list[str], how: str) -> bool:
+    if scope == FLAGGED:
+        return flagged(label, answers)
+    if scope == WIDE_SCOPE:
+        return widened(label, answers, how)
+    raise ValueError(f"scope is one of {SCOPES}, not {scope!r}")
+
+
 def export_review(verdicts: dict[str, dict], texts: dict[str, list[str]], questions: dict[str, str], out_dir: Path,
-                  batch_size: int) -> dict:
-    """Write the batches (module docstring); ``texts``: {text id: its candidates' texts}. Returns the manifest."""
+                  batch_size: int, scope: str) -> dict:
+    """Write the batches of ``scope`` (module docstring); ``texts``: {text id: its candidates' texts}. Returns the
+    manifest, which records the scope."""
     items = [{"text_id": tid, "candidate": i, "question": questions[tid], "text": texts[tid][i]}
-             for tid, v in verdicts.items() for i, (lab, ans) in enumerate(zip(v["labels"], v["answers"])) if flagged(lab, ans)]
+             for tid, v in verdicts.items()
+             for i, (lab, ans, how) in enumerate(zip(v["labels"], v["answers"], v["how"])) if selected(scope, lab, ans, how)]
     out_dir.mkdir(parents=True, exist_ok=True)
     batches = [items[b:b + batch_size] for b in range(0, len(items), batch_size)]
     for n, batch in enumerate(batches):
@@ -52,7 +78,7 @@ def export_review(verdicts: dict[str, dict], texts: dict[str, list[str]], questi
             for k, it in enumerate(batch):
                 f.write(json.dumps({"item": n * batch_size + k, "question": it["question"], "text": it["text"]},
                                    ensure_ascii=False) + "\n")
-    manifest = {"items": [[it["text_id"], it["candidate"]] for it in items], "batch_size": batch_size,
+    manifest = {"scope": scope, "items": [[it["text_id"], it["candidate"]] for it in items], "batch_size": batch_size,
                 "batches": len(batches), "sha256": {BATCH_FILE.format(n): hashlib.sha256(
                     (out_dir / BATCH_FILE.format(n)).read_bytes()).hexdigest() for n in range(len(batches))}}
     (out_dir / MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")

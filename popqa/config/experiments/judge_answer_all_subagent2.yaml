@@ -1,0 +1,15 @@
+# popqa, the judge step with Claude subagents on the full answer run (docs/designdoc.md, judge; the user, 2026-12-09: the
+# subagents read what the rules cannot settle; the audit of the same day: a second, wide pass). First the export (scripts/judge/export.py), then one subagent per batch
+# with config/prompts/review_candidates.txt, then the import (scripts/judge/run.py).
+#   python popqa/scripts/judge/export.py --exp judge_answer_all_subagent2.yaml
+#   python popqa/scripts/judge/run.py --exp judge_answer_all_subagent2.yaml
+description: the subagent run starts-all-subagent with the rule answers that a list, a label, a leading phrase or a refusal word marks read by Claude subagents (the wide scope)
+step: judge
+model: qwen3-32b
+tag: starts-all-subagent2
+source_step: answer
+source_tag: starts-all
+source_shards: 20
+labeller: subagent
+rules_tag: starts-all-subagent         # the judge run reviewed: a subagent run, so the scope is wide
+review_batch: 1500              # items per subagent batch

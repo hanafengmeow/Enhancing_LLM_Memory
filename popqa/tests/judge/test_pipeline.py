@@ -112,3 +112,65 @@ def test_the_subagent_labeller_exports_then_imports_a_review(answered, exp_file)
 def test_the_labeller_s_keys_must_fit_it(inputs, exp_file, change):
     with pytest.raises(ConfigError):
         run_judge(exp_file("judge_t.yaml", {**JUDGE, "rules_tag": None, "review_batch": None, **change}))
+
+
+def _answer_all(folder, label, answers_of):
+    from popqa.judge.review import ANSWERS_FILE, MANIFEST
+    manifest = json.loads((folder / MANIFEST).read_text())
+    for n in range(manifest["batches"]):
+        lines = [json.loads(l) for l in (folder / f"batch_{n:03d}.jsonl").read_text().splitlines()]
+        (folder / ANSWERS_FILE.format(n)).write_text("".join(
+            json.dumps({"item": l["item"], "label": label, "answers": answers_of(l)}) + "\n" for l in lines))
+    return manifest
+
+
+def test_a_second_pass_reviews_the_first_in_the_wide_scope(answered, exp_file, monkeypatch):
+    """Rules run r, first pass s (scope flagged), second pass w over s (scope wide): w exports only rule answers the wide
+    pattern marks, keeps s's subagent verdicts, records its scope; a third pass over w and a manifest of the other scope
+    are refused."""
+    import re
+
+    from popqa.judge.pipeline import run_export
+    from popqa.judge.review import MANIFEST, ReviewError
+    run_judge(exp_file("judge_r.yaml", {**JUDGE, "tag": "r"}))
+    first = {**JUDGE, "tag": "s", "labeller": "subagent", "rules_tag": "r", "review_batch": 5}
+    with monkeypatch.context() as mp:                               # tiny-model text: the first pass reads some answers
+        mp.setattr("popqa.judge.review.flagged", lambda label, answers: label == "answer" and len(answers[0]) % 2 == 0)
+        _answer_all(run_export(exp_file("judge_s.yaml", first)), "no_answer", lambda l: [])
+    s_rows = {r["text_id"]: r for r in rows_of(run_judge(exp_file("judge_s.yaml", first)))}
+    assert {h for r in s_rows.values() for h in r["how"]} == {"rule", "subagent"}
+    monkeypatch.setattr("popqa.judge.review.WIDE", re.compile(r"."))                    # and the second pass the rest
+    second = {**first, "tag": "w", "rules_tag": "s"}
+    folder = run_export(exp_file("judge_w.yaml", second))
+    manifest = json.loads((folder / MANIFEST).read_text())
+    expected = [[tid, i] for tid, r in s_rows.items() for i, (l, h) in enumerate(zip(r["labels"], r["how"]))
+                if l == "answer" and h == "rule"]
+    assert manifest["scope"] == "wide" and manifest["items"] == expected and expected
+    _answer_all(folder, "no_answer", lambda l: [])
+    w = run_judge(exp_file("judge_w.yaml", second))
+    card = read_run_card(w)
+    assert card["review_scope"] == "wide" and card["review_counts"]["items"] == len(expected)
+    for r in rows_of(w):
+        s = s_rows[r["text_id"]]
+        for i, h in enumerate(r["how"]):
+            if s["how"][i] == "subagent" or [r["text_id"], i] in expected:
+                assert h == "subagent"
+            else:
+                assert (r["labels"][i], r["answers"][i], h) == (s["labels"][i], s["answers"][i], "rule")
+    with pytest.raises(ConfigError, match="third review"):
+        run_export(exp_file("judge_x.yaml", {**first, "tag": "x", "rules_tag": "w"}))
+    other = {**second, "tag": "w2"}
+    folder2 = run_export(exp_file("judge_w2.yaml", other))
+    _answer_all(folder2, "no_answer", lambda l: [])
+    m = json.loads((folder2 / MANIFEST).read_text())
+    (folder2 / MANIFEST).write_text(json.dumps({**m, "scope": "flagged"}))
+    with pytest.raises(ReviewError, match="scope"):
+        run_judge(exp_file("judge_w2.yaml", other))
+
+
+def test_a_judge_run_of_another_source_is_not_reviewed(answered, exp_file):
+    from popqa.judge.pipeline import run_export
+    run_judge(exp_file("judge_r.yaml", {**JUDGE, "tag": "r"}))
+    with pytest.raises(ConfigError, match="not a judge run of"):
+        run_export(exp_file("judge_s.yaml", {**JUDGE, "tag": "s", "labeller": "subagent", "rules_tag": "r",
+                                             "review_batch": 5, "source_tag": "a-smoke4b"}))

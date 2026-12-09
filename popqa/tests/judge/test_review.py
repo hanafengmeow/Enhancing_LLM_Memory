@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from popqa.judge.review import (ANSWERS_FILE, BATCH_FILE, ReviewError, export_review, flagged, import_review)
+from popqa.judge.review import (ANSWERS_FILE, BATCH_FILE, MANIFEST, ReviewError, export_review, flagged, import_review,
+                                selected, widened)
 
 VERDICTS = {
     "popqa:1": {"text_id": "popqa:1", "n_candidates": 3, "labels": ["answer", "unsure", "no_answer"],
@@ -23,7 +24,7 @@ def test_flagged():
 
 
 def export(tmp_path):
-    return export_review(VERDICTS, TEXTS, QUESTIONS, tmp_path, batch_size=2)
+    return export_review(VERDICTS, TEXTS, QUESTIONS, tmp_path, batch_size=2, scope="flagged")
 
 
 def answer(tmp_path, lines_by_batch):
@@ -84,3 +85,39 @@ def test_a_missing_answers_file_or_a_changed_batch_is_refused(tmp_path):
     (tmp_path / BATCH_FILE.format(0)).write_text("changed\n")
     with pytest.raises(ReviewError, match="changed"):
         import_review(VERDICTS, TEXTS, tmp_path)
+
+
+@pytest.mark.parametrize("answer", ["Bobbie Wygand and Randal Kleiser", "synth-pop or new wave", "Roz & Henry Zebrowski",
+                                    "in Romania", "capital of Egypt", "B: reality television", "T Czech Republic",
+                                    "football (soccer)", "No official capital", "Unknown (not a recognized place)",
+                                    "Answer only:", "None provided", "electronic/techno", "Washington, D.C."])
+def test_the_wide_scope_marks_the_audit_s_differences(answer):
+    """The answers the audit of 2026-12-09 found the rules got wrong (docs/designdoc.md), each read in the wide pass."""
+    assert widened("answer", [answer], "rule")
+
+
+@pytest.mark.parametrize("answer", ["Lyon", "Sigmund Freud", "The Beatles", "Andorra", "Oregon", "Annapolis", "Nora"])
+def test_the_wide_scope_leaves_a_plain_answer(answer):
+    """No false hit on a word inside another (and in Andorra, or in Oregon, no in Annapolis or Nora)."""
+    assert not widened("answer", [answer], "rule")
+
+
+def test_the_wide_scope_reads_rule_answers_only():
+    assert not widened("answer", ["a and b"], "subagent") and not widened("no_answer", [], "rule")
+    assert not widened("unsure", [], "rule")
+    assert selected("flagged", "unsure", [], "rule") and not selected("wide", "unsure", [], "rule")
+    with pytest.raises(ValueError, match="scope"):
+        selected("all", "answer", ["a"], "rule")
+
+
+def test_a_wide_export_skips_what_a_subagent_read_and_records_its_scope(tmp_path):
+    verdicts = {"popqa:3": {"text_id": "popqa:3", "n_candidates": 4, "labels": ["answer", "answer", "answer", "unsure"],
+                            "answers": [["Romania"], ["in Romania"], ["A and B"], []], "how": ["rule", "rule", "subagent", "rule"]}}
+    texts = {"popqa:3": ["Romania", "in Romania", "A and B", "hmm"]}
+    m = export_review(verdicts, texts, {"popqa:3": "In what country is X?"}, tmp_path, batch_size=5, scope="wide")
+    assert m["items"] == [["popqa:3", 1]] and m["scope"] == "wide"
+    assert json.loads((tmp_path / MANIFEST).read_text())["scope"] == "wide"
+    (tmp_path / ANSWERS_FILE.format(0)).write_text(json.dumps({"item": 0, "label": "answer", "answers": ["Romania"]}) + "\n")
+    out, counts = import_review(verdicts, texts, tmp_path)
+    assert out["popqa:3"]["answers"] == [["Romania"], ["Romania"], ["A and B"], []]
+    assert out["popqa:3"]["how"] == ["rule", "subagent", "subagent", "rule"] and counts["items"] == 1

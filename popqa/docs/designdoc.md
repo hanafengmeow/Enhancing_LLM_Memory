@@ -354,16 +354,28 @@ median place 15, none at place 0), and counts them per text (n_non_english): a f
 read; 85 questions hold a gold string in another script, each beside Latin ones. The first merge
 (merge/2026-12-09_qwen3-32b_starts-all) stays as it was; the reviewed one is tag starts-all2.
 
+The audit and the second pass (user, 2026-12-09: "if they differ, widen the range"). A subagent read again 2,000
+answers drawn at random (seed 20261209) from the 547,556 candidates starts-all-rules2 labelled answer and the first
+pass does not read, without seeing the rules' answers (scratch: data/cache/review/audit-starts-rules2/, not a run).
+It agreed with the rules on 1,897 (94.9%). It found several answers in one string on 86 ("Bobbie Wygand and Randal
+Kleiser" for the director of Grease: one option holding two names, which the main score would count right if either
+is gold), a cleaner wording on 10 ("in Romania", "capital of Egypt", "B: reality television") and no answer on 7
+("Answer only:", "None provided"). So a second subagent pass (scope wide, review.py ``WIDE``) reads every rule answer
+holding and, or, &, a comma, semicolon, slash, parenthesis or colon, a leading phrase (in, they, capital of, a
+single letter, ...) or a refusal word (unknown, none, not, no, answer): 100 of the 103 differences, 54,660 candidates
+of starts-all-rules2 (estimate for the second pass: a few fewer, the candidates the first pass read are left out).
+Its judge runs are tags starts-all-subagent2 and greedy-all-subagent2 (each reads the first subagent run, tag
+*-subagent); merge starts-all2 and evaluate read them. Left as the rules have them: answers no pattern marks, as
+"Psychoanalyst Sigmund Freud" (3 of the 2,000).
+
 ## State (2026-12-09)
-Coded for the forced starts: greedy, answer (GPU), judge by rules, merge (CPU), choose (GPU), evaluate (CPU); the
-model labeller of the judge (for the texts the rules leave unsure) is not coded: OpenRouter or Claude subagents, the
-user's choice once the full run's unsure share is known. Until then the answer channel leaves out direct answers the
-rules left unsure, and unsure candidates give no option. Running: the full greedy, answer and sampling runs (option-B
-prompt). gen_select's merge and choose wait for the sampling runs.
+Coded for the forced starts: greedy, answer (GPU), judge by rules and by Claude subagents in two passes, merge
+(CPU), choose (GPU), evaluate (CPU). Done: the full greedy and answer runs (option-B prompt), the rules runs
+starts-all-rules2 and greedy-all-rules2; the first subagent pass is being answered (29 + 1 batches). Running: the
+sampling runs. gen_select's merge and choose wait for the sampling runs.
 
 ## Open (the user's choice)
-1. The texts the rules leave unsure: OpenRouter or Claude subagents, once the full answer run's unsure share is known
-   (the option-B prompt's 200 direct answers: 12 unsure).
+1. (closed 2026-12-09: Claude subagents, two passes, section "The subagent review".)
 2. The full choose run of the forced starts (a GPU run), after the judge and merge runs.
 3. gen_select: whether a free rule filters the sampled texts that give no answer; every distinct text or the top k,
    by count or by probability; one choice run per temperature or one over all (after the full sampling runs).
@@ -377,7 +389,7 @@ prompt). gen_select's merge and choose wait for the sampling runs.
 - answer: authorship took about 10-12 H200 hours for 9,108 papers x 32 candidates of up to 96 tokens; 18,647 texts x
   32 is about 2 times that, less if `max_new_tokens` is lower.
 - sample: section "sample".
-- judge: about 70 USD, section "judge".
+- judge: no money: rules, then Claude subagents in this session (the user, 2026-12-09); the first estimate, about 70 USD through OpenRouter, is in section "judge".
 - choose: up to 4 short questions per text id.
 
 ## Changes
