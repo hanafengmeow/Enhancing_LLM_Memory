@@ -1,0 +1,35 @@
+"""method.py: which option a written choice names, on each kind of reply."""
+
+import pytest
+
+from popqa.common.normal import normal_form
+from popqa.evaluate.method import (ABSTAIN, CONTAINED, EXACT, NO_OPTIONS, OTHER, SEVERAL, SINGLE, method_answers,
+                                   named_option)
+
+
+def opts(*texts):
+    return [{"option": i, "text": t, "normal": normal_form(t)} for i, t in enumerate(texts)]
+
+
+@pytest.mark.parametrize("written,how,option", [
+    ("Paris", EXACT, 0), ("paris.", EXACT, 0), ("The answer is Lyon.", CONTAINED, 1), ("none", ABSTAIN, None),
+    ("I don't know.", ABSTAIN, None), ("Paris or Lyon", SEVERAL, None), ("Marseille", OTHER, None),
+    ("Washington", OTHER, None),
+])
+def test_named_option(written, how, option):
+    o = opts("Paris", "Lyon", "Washington, D.C.")
+    got_how, got = named_option(written, o)
+    assert got_how == how and (got["option"] if got else None) == option
+
+
+def test_nested_options_are_read_exactly_first():
+    """"Washington" and "Washington, D.C." are both options: an exact match decides, not containment."""
+    o = opts("Washington", "Washington, D.C.")
+    assert named_option("Washington, D.C.", o)[1]["option"] == 1 and named_option("Washington", o)[1]["option"] == 0
+
+
+def test_one_answer_per_order_and_texts_not_asked():
+    o = opts("Paris", "Lyon")
+    got = method_answers(o, [{"order": 1, "text": "Lyon"}, {"order": 0, "text": "Paris"}])
+    assert [(a["order"], a["how"], a["option"]["option"]) for a in got] == [(0, EXACT, 0), (1, EXACT, 1)]
+    assert method_answers(opts("Paris"), [])[0]["how"] == SINGLE and method_answers([], [])[0]["how"] == NO_OPTIONS

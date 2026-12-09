@@ -301,6 +301,13 @@ a DisambPopQA row that differs from PopQA elsewhere than the question): each mus
 byte for byte. Each GPU step is run first on 200 texts (`--limit`, the smoke run, on the user's yes) and its rows
 read by hand before the full run.
 
+## State (2026-12-09)
+Coded for the forced starts: greedy, answer (GPU), judge by rules, merge (CPU), choose (GPU), evaluate (CPU); the
+model labeller of the judge (for the texts the rules leave unsure) is not coded: OpenRouter or Claude subagents, the
+user's choice once the full run's unsure share is known. Until then the answer channel leaves out direct answers the
+rules left unsure, and unsure candidates give no option. Running: the full greedy, answer and sampling runs (option-B
+prompt). gen_select's merge and choose wait for the sampling runs.
+
 ## Open (the user's choice)
 1. After the smoke runs of the forced starts and the direct answer (decided: user, 2026-12-09, "我们优先跑 Force
    Start", "两个一起试跑"; then the sampling smoke runs at the 4 temperatures, user: "先提交强制开头 然后提交采样";

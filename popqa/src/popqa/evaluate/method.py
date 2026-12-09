@@ -1,0 +1,48 @@
+"""What the method answers for one question text (docs/designdoc.md, choose and evaluate): per order of its choice
+question, the option the written text names, read here (the choose step stores the text only).
+
+    exact      the written text's normal form equals one option's
+    contained  else, exactly one option occurs in it as whole words (common/normal.occurs_in): the fallback, recorded
+    abstain    the text is "none" or a refusal (the model was told to write "none" when unsure)
+    several    more than one option occurs in it
+    other      no option occurs in it (the model wrote an answer of its own)
+
+A text with 1 option was not asked: that option is the method's answer (how "single"); with none, the method has no
+answer (how "no_options")."""
+
+from __future__ import annotations
+
+from ..common.normal import normal_form, occurs_in
+from .scoring import is_refusal
+
+EXACT, CONTAINED, ABSTAIN, SEVERAL, OTHER, SINGLE, NO_OPTIONS = ("exact", "contained", "abstain", "several", "other",
+                                                                 "single", "no_options")
+NAMED = (EXACT, CONTAINED, SINGLE)          # the kinds whose answer is an option
+
+
+def named_option(written: str, options: list[dict]) -> tuple[str, dict | None]:
+    """``(how, option or None)`` for one written choice text."""
+    w = normal_form(written)
+    exact = [o for o in options if o["normal"] == w]
+    if w and len(exact) == 1:
+        return EXACT, exact[0]
+    if is_refusal(written):
+        return ABSTAIN, None
+    found = [o for o in options if occurs_in(o["text"], written)]
+    if len(found) == 1:
+        return CONTAINED, found[0]
+    return (SEVERAL, None) if found else (OTHER, None)
+
+
+def method_answers(options: list[dict], choices: list[dict]) -> list[dict]:
+    """The method's answers of one text, one per order (``choices``: its choose rows): ``{"order", "written", "how",
+    "option"}``; one answer (order null) for a text with fewer than 2 options."""
+    if len(options) == 1:
+        return [{"order": None, "written": options[0]["text"], "how": SINGLE, "option": options[0]}]
+    if not options:
+        return [{"order": None, "written": None, "how": NO_OPTIONS, "option": None}]
+    out = []
+    for c in sorted(choices, key=lambda c: c["order"]):
+        how, opt = named_option(c["text"], options)
+        out.append({"order": c["order"], "written": c["text"], "how": how, "option": opt})
+    return out

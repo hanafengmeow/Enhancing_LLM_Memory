@@ -1,0 +1,23 @@
+# evaluate
+
+The one step that reads the gold answers (CPU; popqa/docs/designdoc.md, evaluate): every question scored, the direct
+answer (greedy) against the method's choice, on the main score (Mallen et al.'s rule) and the strict one, in the text
+channel (the reply as written) and the answer channel (the short answer); per source and PopQA's long tail, the mean
+difference with a bootstrap interval over blocks of questions sharing a subject or a text.
+
+| File | What |
+|---|---|
+| `scoring.py` | the two scores of one reply, the gold strings cleaned |
+| `method.py` | which option a written choice names (exact, contained, abstain, several, other) |
+| `tables.py` | one question's scores, the blocks, the summary |
+| `pipeline.py` | `run_evaluate`: the upstream runs joined per question, the tables written |
+| `results.py` | the file names, the summary's columns, the run's README |
+
+Run: `python popqa/scripts/evaluate/run.py --exp evaluate_starts_all.yaml`.
+
+## Metrics
+
+| Column | Meaning |
+|---|---|
+| greedy_* / method_* (questions.jsonl) | main_text, strict_text, main_answer, strict_answer of the direct answer and of the method (tables.py) |
+| summary.csv | group, metric, n, greedy, method, diff, ci_low, ci_high (results.py) |
