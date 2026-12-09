@@ -20,7 +20,7 @@ from popqa.merge.results import OPTIONS_FILE, load_options               # noqa:
 ANSWER = dict(description="t", step="answer", model="qwen3-32b", prompt="open_question.json", tag="a", n_candidates=3,
               batch_size=2, max_new_tokens=4)
 JUDGE = dict(description="t", step="judge", model="qwen3-32b", tag="j", source_step="answer", source_tag="a-smoke4",
-             source_shards=1, labeller="rules")
+             source_shards=1, labeller="rules", rules_tag=None, review_batch=None)
 MERGE = dict(description="t", step="merge", model="qwen3-32b", tag="m", judge_tag="j")
 
 

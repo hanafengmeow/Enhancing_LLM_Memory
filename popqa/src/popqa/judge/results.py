@@ -15,12 +15,15 @@ from .rules import LABELS
 
 STEP = "judge"
 VERDICTS_FILE = "verdicts.jsonl"
+REVIEW_FILE = "review_answers.jsonl"          # a subagent run: the subagents' answer lines as written (item, label, answers)
 VERDICT_COLUMNS = {
     "text_id": "the distinct question text (the qid of its first question)",
     "n_candidates": "the texts judged for it: the answer run's candidates in order, or the one direct answer",
     "labels": "per text its label: answer (a short answer and nothing else), no_answer, unsure (left to a model)",
-    "answers": "per text the answer it gives (for answer: the text without a leading 'A:' or a final full stop); null otherwise",
-    "how": "per text who decided its label: rule (judge/rules.py) or the model step that resolved an unsure text",
+    "answers": "per text the answers it gives, a list: for answer by the rules the text itself (without a leading 'A:' or a "
+               "final full stop) or the answer after an echoed question's 'A:'; for answer by a subagent the answers it "
+               "copied (several when the text gives several); empty for no_answer and unsure",
+    "how": "per text who decided its label: rule (judge/rules.py) or subagent (judge/review.py: a Claude subagent read it)",
 }
 
 
@@ -36,12 +39,16 @@ def load_verdicts(run_dir: Path) -> dict[str, dict]:
     for r in iter_jsonl_resume(run_dir / VERDICTS_FILE):
         n = r["n_candidates"]
         if r["text_id"] in out or not (len(r["labels"]) == len(r["answers"]) == len(r["how"]) == n) \
-                or set(r["labels"]) - set(LABELS):
+                or set(r["labels"]) - set(LABELS) or any(not isinstance(a, list) for a in r["answers"]) \
+                or any(bool(a) != (l == "answer") for l, a in zip(r["labels"], r["answers"])):
             raise UpstreamError(f"{run_ref(run_dir)}: a bad row for text {r['text_id']}")
         out[r["text_id"]] = r
     return out
 
 
 def run_readme(card: dict) -> str:
-    return readme_text(card, "every candidate labelled by the rules (no model): answer, no_answer or unsure", VERDICTS_FILE,
-                       "distinct question text", VERDICT_COLUMNS)
+    what = ("every candidate labelled by the rules (no model): answer, no_answer or unsure"
+            if (card.get("settings") or {}).get("labeller") != "subagent" else
+            "the rules run's labels with the candidates the rules could not settle read by Claude subagents (review.py); "
+            f"{REVIEW_FILE}.gz holds the subagents' answer lines as written")
+    return readme_text(card, what, VERDICTS_FILE, "distinct question text", VERDICT_COLUMNS)

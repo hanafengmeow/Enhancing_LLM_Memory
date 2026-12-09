@@ -42,6 +42,12 @@ from popqa.judge.rules import ANSWER, NO_ANSWER, UNSURE, label
     ("Insufficient information.", NO_ANSWER, None),
     ("Not found.", NO_ANSWER, None),
     ("Hard to say.", NO_ANSWER, None),
+    ("What is Eleanor Davis's occupation? A: cartoonist", ANSWER, "cartoonist"),
+    ("Q: In what country is Volgodonsk? A: Russia", ANSWER, "Russia"),
+    ("What is X? A: I don't know.", NO_ANSWER, None),
+    ("unavailable", NO_ANSWER, None),
+    ("Not applicable", NO_ANSWER, None),
+    ("Who Framed Roger Rabbit?", ANSWER, "Who Framed Roger Rabbit?"),   # a title ending in "?" with no "A:" stays as written
     ("Not specified.", NO_ANSWER, None),
     ("C\u00f4te d\u2019Ivoire", ANSWER, "C\u00f4te d\u2019Ivoire"),
     ("University of Wisconsin\u2013Madison", ANSWER, "University of Wisconsin\u2013Madison"),

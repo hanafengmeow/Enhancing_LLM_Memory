@@ -7,10 +7,10 @@ model: qwen3-32b
 tag: starts-all
 greedy_tag: greedy-all
 greedy_shards: 4
-greedy_judge_tag: greedy-all-rules
+greedy_judge_tag: greedy-all-subagent
 answer_tag: starts-all
 answer_shards: 20
-merge_tag: starts-all
+merge_tag: starts-all2
 choose_tag: starts-all
 choose_shards: 20
 n_boot: 2000                    # as core/config/base.yaml evaluate.n_bootstrap

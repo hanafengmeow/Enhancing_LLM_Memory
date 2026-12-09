@@ -18,7 +18,17 @@ def test_a_row_whose_lists_do_not_fit_is_refused(tmp_path):
     d = tmp_path / "judge" / "r"
     d.mkdir(parents=True)
     (d / "run.json").write_text(json.dumps({"status": "complete"}))
-    row = {"text_id": "popqa:1", "n_candidates": 2, "labels": ["answer"], "answers": ["x", None], "how": ["rule", "rule"]}
+    row = {"text_id": "popqa:1", "n_candidates": 2, "labels": ["answer"], "answers": [["x"], []], "how": ["rule", "rule"]}
+    (d / VERDICTS_FILE).write_text(json.dumps(row) + "\n")
+    with pytest.raises(UpstreamError, match="bad row"):
+        load_verdicts(d)
+
+
+def test_an_answer_list_that_does_not_fit_its_label_is_refused(tmp_path):
+    d = tmp_path / "judge" / "r"
+    d.mkdir(parents=True)
+    (d / "run.json").write_text(json.dumps({"status": "complete"}))
+    row = {"text_id": "popqa:1", "n_candidates": 1, "labels": ["no_answer"], "answers": [["x"]], "how": ["rule"]}
     (d / VERDICTS_FILE).write_text(json.dumps(row) + "\n")
     with pytest.raises(UpstreamError, match="bad row"):
         load_verdicts(d)

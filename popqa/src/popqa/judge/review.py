@@ -1,0 +1,113 @@
+"""The subagent review of a rules judge run (docs/designdoc.md, judge; the user, 2026-12-09: Claude subagents read what
+the rules cannot settle). Two halves, with the subagents between them:
+
+export_review: every candidate of the rules run that the rules left unsure, or labelled answer but whose answer may
+    not be clean (``flagged``: a label before a colon, "occupation: lawyer"; a list, "actor, singer, and manager"), is
+    written with its question to batch files under data/cache/review/<tag>/ (batch_NNN.jsonl, items numbered across
+    batches; manifest.json). Each subagent reads one batch and the instructions config/prompts/review_candidates.txt
+    and writes answers_NNN.jsonl beside it: one line per item, {item, label (answer, several or no_answer), answers}.
+import_review: every exported item must have exactly one answer line with a known label; an answer the subagent copied
+    counts only when it occurs in the candidate's text as whole words (common/normal.occurs_in), else it is dropped and
+    counted; an answer or several label left with no answer becomes unsure (unresolved) and is counted. The rules
+    run's verdict of every candidate not exported is kept as it was.
+
+The gold answers are never read; the subagents see the question and the text only."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from ..common.normal import occurs_in
+from .rules import ANSWER, NO_ANSWER, UNSURE
+
+BATCH_FILE, ANSWERS_FILE, MANIFEST = "batch_{:03d}.jsonl", "answers_{:03d}.jsonl", "manifest.json"
+INSTRUCTIONS = Path(__file__).resolve().parents[3] / "config" / "prompts" / "review_candidates.txt"
+SEVERAL = "several"
+REVIEW_LABELS = (ANSWER, SEVERAL, NO_ANSWER)
+LABEL_PREFIX = re.compile(r"^[^:\n]{2,40}:\s+\S")
+LIST = re.compile(r",.*\b(?:and|&)\b|,.*,")
+
+
+class ReviewError(ValueError):
+    """The subagents' answer files do not fit the exported batches."""
+
+
+def flagged(label: str, answers: list[str]) -> bool:
+    """True for a candidate the subagents read: unsure, or an answer that may hold a label or a list."""
+    return label == UNSURE or (label == ANSWER and any(LABEL_PREFIX.match(a) or LIST.search(a) for a in answers))
+
+
+def export_review(verdicts: dict[str, dict], texts: dict[str, list[str]], questions: dict[str, str], out_dir: Path,
+                  batch_size: int) -> dict:
+    """Write the batches (module docstring); ``texts``: {text id: its candidates' texts}. Returns the manifest."""
+    items = [{"text_id": tid, "candidate": i, "question": questions[tid], "text": texts[tid][i]}
+             for tid, v in verdicts.items() for i, (lab, ans) in enumerate(zip(v["labels"], v["answers"])) if flagged(lab, ans)]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    batches = [items[b:b + batch_size] for b in range(0, len(items), batch_size)]
+    for n, batch in enumerate(batches):
+        with open(out_dir / BATCH_FILE.format(n), "w", encoding="utf-8") as f:
+            for k, it in enumerate(batch):
+                f.write(json.dumps({"item": n * batch_size + k, "question": it["question"], "text": it["text"]},
+                                   ensure_ascii=False) + "\n")
+    manifest = {"items": [[it["text_id"], it["candidate"]] for it in items], "batch_size": batch_size,
+                "batches": len(batches), "sha256": {BATCH_FILE.format(n): hashlib.sha256(
+                    (out_dir / BATCH_FILE.format(n)).read_bytes()).hexdigest() for n in range(len(batches))}}
+    (out_dir / MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+    return manifest
+
+
+def read_answers(out_dir: Path) -> tuple[dict, list[dict]]:
+    """``(manifest, answer lines in item order)``; ReviewError unless every item has exactly one line with a known label
+    and a list of strings, and the batch files are the ones exported (sha256)."""
+    manifest = json.loads((out_dir / MANIFEST).read_text(encoding="utf-8"))
+    for name, sha in manifest["sha256"].items():
+        if hashlib.sha256((out_dir / name).read_bytes()).hexdigest() != sha:
+            raise ReviewError(f"{name} changed since it was exported")
+    lines: dict[int, dict] = {}
+    for n in range(manifest["batches"]):
+        f = out_dir / ANSWERS_FILE.format(n)
+        if not f.exists():
+            raise ReviewError(f"{f.name} is missing: batch {n} was not answered")
+        for raw in f.read_text(encoding="utf-8").splitlines():
+            if not raw.strip():
+                continue
+            try:
+                a = json.loads(raw)
+            except json.JSONDecodeError as e:
+                raise ReviewError(f"{f.name}: a line that is no JSON ({e})") from None
+            ok = isinstance(a, dict) and isinstance(a.get("item"), int) and a.get("label") in REVIEW_LABELS \
+                and isinstance(a.get("answers"), list) and all(isinstance(x, str) for x in a["answers"])
+            if not ok:
+                raise ReviewError(f"{f.name}: a line that is not {{item, label, answers}}: {raw[:120]}")
+            if a["item"] in lines:
+                raise ReviewError(f"item {a['item']} answered twice")
+            lines[a["item"]] = a
+    if sorted(lines) != list(range(len(manifest["items"]))):
+        missing = sorted(set(range(len(manifest["items"]))) - set(lines))
+        raise ReviewError(f"{len(missing)} items have no answer line (the first: {missing[:3]}), or items that were not exported")
+    return manifest, [lines[i] for i in range(len(lines))]
+
+
+def import_review(verdicts: dict[str, dict], texts: dict[str, list[str]], out_dir: Path) -> tuple[dict[str, dict], dict]:
+    """``(the reviewed verdicts, counts)`` (module docstring)."""
+    manifest, answers = read_answers(out_dir)
+    out = {tid: {**v, "labels": list(v["labels"]), "answers": [list(a) for a in v["answers"]], "how": list(v["how"])}
+           for tid, v in verdicts.items()}
+    counts = {"items": len(answers), "answer": 0, "several": 0, "no_answer": 0, "copies_dropped": 0, "unresolved": 0}
+    for (tid, i), a in zip(manifest["items"], answers):
+        v, text = out[tid], texts[tid][i]
+        kept = [x.strip() for x in a["answers"] if x.strip() and occurs_in(x, text)]
+        counts["copies_dropped"] += sum(1 for x in a["answers"] if x.strip()) - len(kept)
+        counts[a["label"]] += 1
+        if a["label"] == NO_ANSWER:
+            v["labels"][i], v["answers"][i] = NO_ANSWER, []
+        elif kept:
+            v["labels"][i], v["answers"][i] = ANSWER, kept
+        else:
+            v["labels"][i], v["answers"][i] = UNSURE, []
+            counts["unresolved"] += 1
+        v["how"][i] = "subagent"
+    return out, counts

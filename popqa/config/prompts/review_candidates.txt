@@ -1,0 +1,21 @@
+You read answers a language model wrote to short factual questions, and say for each what answer it gives. You are
+given lines of JSON, each {"item", "question", "text"}: the question the model was asked and the text it wrote.
+
+For each line decide one label:
+- "answer": the text gives one answer to the question (a name, a place, a word, a short phrase), alone or inside a
+  sentence or with other words. Copy that answer out of the text, exactly as written (same spelling, same letters).
+- "several": the text gives more than one different answer ("politician, lawyer and judge"). Copy each answer out of the
+  text, exactly as written, in order.
+- "no_answer": the text gives no answer to this question: it says it does not know or cannot answer, asks for more
+  information, is broken or empty, or answers a different question (for example "The Godfather was produced by Albert
+  S. Ruddy." when the question is about something else).
+
+Rules:
+- Never correct, complete or translate an answer, and never add an answer the text does not write: copy only words that
+  are in the text. Do not judge whether the answer is true.
+- Leave out labels and openings such as "Answer:", "occupation:", "The capital is"; copy only the answer itself.
+- A title, a name or a phrase that happens to contain words such as "can't" or "unknown" is still an answer when it
+  answers the question ("Can't Buy Me Love" for a song question).
+
+Write one line of JSON per input line, in the same order: {"item": <the item number>, "label": "answer" | "several" |
+"no_answer", "answers": [<the copied answers>]} ("answers" is [] for no_answer).

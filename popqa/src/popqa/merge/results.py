@@ -17,7 +17,8 @@ OPTIONS_FILE = "options.jsonl"
 OPTION_ROW_COLUMNS = {
     "text_id": "the distinct question text (the qid of its first question)",
     "n_candidates": "the candidates of the answer run for this text",
-    "n_unsure": "candidates the judge left unsure (they give no option until a model resolves them)",
+    "n_unsure": "candidates the judge left unsure (they give no option)",
+    "n_non_english": "answers left out because they hold a letter of a script other than Latin (merge/options.non_english)",
     "options": "the distinct answers, most candidates first (ties: the first candidate first); each {option, text, "
                "normal, candidates, spellings}",
 }

@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from shared_core.common.answer_runs.batches import append_batches, plan_batches
-from shared_core.common.runs import (RunConfigError, STARTED, check_settings, experiment_entry, finished_with_settings,
+from shared_core.common.runs import (STARTED, check_settings, experiment_entry, finished_with_settings,
                                      new_run_dir, read_run_card, run_ref, write_run_card)
 from shared_core.common.files import compress_jsonl
 from shared_core.common.shards import SHARD_FIELD, shard_card, shard_tag, take_shard
@@ -67,9 +67,8 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
     model, tokenizer = model_for_run(run_dir, exp["model"], settings, model, tokenizer)
     questions = {t["text_id"]: t["question"] for t in run_texts(None, None)}
     items = plan_items(options, questions, tokenizer, exp, shard)
-    if not items:
-        raise RunConfigError("no text with 2 or more options in this run")
     write_run_card(run_dir, expected={STEP: len(items)})
+    (run_dir / CHOICES_FILE).touch()                  # a shard whose texts all have fewer than 2 options asks nothing
 
     def answer(b: int, batch: list[dict]) -> list[dict]:
         rows = [token_ids(tokenizer, question_prompt(tokenizer, it["question"], it["texts"])) for it in batch]

@@ -22,7 +22,7 @@ ANSWER = dict(description="t", step="answer", model="qwen3-32b", prompt="open_qu
 GREEDY = dict(description="t", step="greedy", model="qwen3-32b", prompt="open_question.json", tag="g", batch_size=2,
               max_new_tokens=4)
 JUDGE = dict(description="t", step="judge", model="qwen3-32b", tag="j", source_step="answer", source_tag="a-smoke4",
-             source_shards=2, labeller="rules")
+             source_shards=2, labeller="rules", rules_tag=None, review_batch=None)
 
 
 def rows_of(run_dir):
@@ -49,7 +49,8 @@ def test_every_candidate_is_labelled_by_the_rules_in_the_run_s_order(answered, e
     assert [r["text_id"] for r in rows] == [t["text_id"] for t in run_texts(4, None)]
     for r in rows:
         assert r["labels"] == [label(t)[0] for t in cands[r["text_id"]]]
-        assert r["answers"] == [label(t)[1] for t in cands[r["text_id"]]] and r["how"] == ["rule"] * 3
+        assert r["answers"] == [[label(t)[1]] if label(t)[1] is not None else [] for t in cands[r["text_id"]]]
+        assert r["how"] == ["rule"] * 3
     card = read_run_card(run)
     assert card["status"] == "complete" and sum(card["label_counts"].values()) == 12
     assert len(card["upstream_runs"]) == 2 and load_verdicts(run).keys() == {r["text_id"] for r in rows}
@@ -79,3 +80,35 @@ def test_a_shard_count_that_does_not_fit_is_refused(answered, exp_file):
 def test_a_bad_experiment_file_is_refused(inputs, exp_file, change, match):
     with pytest.raises(ConfigError, match=match):
         run_judge(exp_file("judge_t.yaml", {**JUDGE, **change}))
+
+
+def test_the_subagent_labeller_exports_then_imports_a_review(answered, exp_file):
+    """The rules run, the export of what it could not settle, answers written as a subagent would, the import."""
+    from popqa.judge.pipeline import review_dir, run_export
+    from popqa.judge.review import ANSWERS_FILE, MANIFEST
+    run_judge(exp_file("judge_r.yaml", {**JUDGE, "tag": "r", "rules_tag": None, "review_batch": None}))
+    sub = {**JUDGE, "tag": "s", "labeller": "subagent", "rules_tag": "r", "review_batch": 5}
+    folder = run_export(exp_file("judge_s.yaml", sub))
+    manifest = json.loads((folder / MANIFEST).read_text())
+    for n in range(manifest["batches"]):
+        lines = [json.loads(l) for l in (folder / f"batch_{n:03d}.jsonl").read_text().splitlines()]
+        (folder / ANSWERS_FILE.format(n)).write_text("".join(
+            json.dumps({"item": l["item"], "label": "no_answer", "answers": []}) + "\n" for l in lines))
+    run = run_judge(exp_file("judge_s.yaml", sub))
+    rows = rows_of(run)
+    exported = {tuple(x) for x in manifest["items"]}
+    for r in rows:
+        for i, h in enumerate(r["how"]):
+            assert (h == "subagent") == ((r["text_id"], i) in exported)
+    card = read_run_card(run)
+    assert card["review_counts"]["items"] == len(exported) and card["upstream_runs"]
+    assert (run / "review_answers.jsonl.gz").exists() and folder == review_dir({"tag": "s"})
+    with pytest.raises(ConfigError, match="already holds"):
+        run_export(exp_file("judge_s.yaml", sub))
+
+
+@pytest.mark.parametrize("change", [{"rules_tag": "r"}, {"labeller": "subagent"}, {"labeller": "subagent", "rules_tag": "r",
+                                                                                  "review_batch": 0}])
+def test_the_labeller_s_keys_must_fit_it(inputs, exp_file, change):
+    with pytest.raises(ConfigError):
+        run_judge(exp_file("judge_t.yaml", {**JUDGE, "rules_tag": None, "review_batch": None, **change}))

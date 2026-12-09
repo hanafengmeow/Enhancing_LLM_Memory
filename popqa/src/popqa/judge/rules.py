@@ -4,8 +4,10 @@ decide): one label per text, decided from the text alone (never the question's g
     no_answer   the text gives no answer: empty or nothing but punctuation once a leading "A:" is off, a refusal
                 phrase ("I don't know", "I cannot", "unable to find", "no information", "there is no ...", "unclear",
                 "insufficient information", "not found", ...; a text that starts "Cannot determine", "Can't say",
-                ...; all read on a folded copy, curly apostrophes straight), or the whole text is "none", "unknown", "N/A" or "N.A."
+                ...; all read on a folded copy, curly apostrophes straight), or the whole text is "none", "unknown", "unavailable", "unspecified", "not applicable", "N/A", "N.A." or the like
                 ("NA" stays an answer: it is a gold string of Namibia); all read after a leading "A:" is taken off
+    (A text that echoes a question and then gives "A: <answer>" on one line is read as the answer after "A:":
+    "What is Eleanor Davis's occupation? A: cartoonist" -> answer "cartoonist".)
     answer      a short answer and nothing else: one line, at most MAX_WORDS words, no second sentence, no verb of a
                 sentence (is, was, are, were, born, ...: "X was born in Vienna" is a sentence, not an answer), no ";"
                 and no " or " (several answers); a leading "A:" (the few-shot prompt's form) and a final full stop
@@ -37,7 +39,9 @@ REFUSAL = re.compile(r"\b(i don't know|i do not know|i'm not sure|i am not sure|
                      r"(?:don't|do not) have (?:any )?(?:information|data|details)|no idea)\b", re.I)
 REFUSAL_START = re.compile(r"^(?:cannot|can't|can not) (?:determine|say|tell|answer|confirm|verify|find|identify|"
                            r"be determined)\b", re.I)
-EMPTY_WORDS = {"none", "unknown", "n a", "no answer"}      # "N/A" is "n a"; "NA" stays an answer (Namibia's gold "na")
+EMPTY_WORDS = {"none", "unknown", "n a", "no answer", "unavailable", "unspecified", "not applicable",
+               "no answer provided", "not available", "not known", "none known"}   # "N/A" is "n a"; "NA" stays an answer
+ECHO = re.compile(r"^.{3,200}\?\s*A\s*:\s*(?P<answer>.+)$", re.S)     # "What is X's occupation? A: cartoonist"
 PREFIX = re.compile(r"^\s*a\s*:\s*", re.I)
 NA_FORM = re.compile(r"^\s*n\s*[./]\s*a\s*\.?\s*$", re.I)       # "N/A", "N.A." (a plain "NA" stays an answer: Namibia)
 SENTENCE_VERB = re.compile(r"\b(is|was|are|were|has|have|had|been|born|played|plays|directed|written|composed|"
@@ -64,6 +68,9 @@ def label(text: str) -> tuple[str, str | None]:
     (the refusal checks read a folded copy: curly quotes straight, dashes "-"; the answer keeps its own characters,
     "Côte d’Ivoire", "1918–1919"); else None."""
     a = PREFIX.sub("", text.strip()).strip()                  # "A: none" is judged as "none"
+    echo = ECHO.match(a)
+    if echo and "\n" not in a:
+        a = echo.group("answer").strip()                      # the question echoed: the answer after its "A:"
     folded = a.translate(FOLD)
     if not normal_form(a) or normal_form(a) in EMPTY_WORDS or NA_FORM.match(folded):
         return NO_ANSWER, None

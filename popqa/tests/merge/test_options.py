@@ -4,7 +4,10 @@ from popqa.merge.options import options_of, shown
 
 
 def verdict(labels, answers):
-    return {"text_id": "popqa:1", "n_candidates": len(labels), "labels": labels, "answers": answers, "how": ["rule"] * len(labels)}
+    """A judge row; ``answers`` given as one answer (or None) per candidate, stored as lists as the judge writes them."""
+    return {"text_id": "popqa:1", "n_candidates": len(labels), "labels": labels,
+            "answers": [a if isinstance(a, list) else ([] if a is None else [a]) for a in answers],
+            "how": ["rule"] * len(labels)}
 
 
 def test_the_design_example():
@@ -33,3 +36,13 @@ def test_no_answer_gives_no_option():
 
 def test_a_semicolon_in_an_answer_never_splits_the_list():
     assert shown("Rock;  Roll") == "Rock, Roll" and shown("a; b\n c") == "a, b c"
+
+
+def test_answers_in_another_script_are_left_out_and_counted():
+    row = options_of(verdict(["answer"] * 4, ["racing game", "\u8d5b\u8f66\u6e38\u620f", "Hawai\u02bbi", "\u041c\u043e\u0441\u043a\u0432\u0430"]))
+    assert [o["text"] for o in row["options"]] == ["racing game", "Hawai\u02bbi"] and row["n_non_english"] == 2
+
+
+def test_a_candidate_with_several_answers_gives_each_of_them():
+    row = options_of(verdict(["answer", "answer"], [["politician", "lawyer"], "lawyer"]))
+    assert [(o["text"], o["candidates"]) for o in row["options"]] == [("lawyer", [0, 1]), ("politician", [0])]

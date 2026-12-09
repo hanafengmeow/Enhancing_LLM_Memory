@@ -1,0 +1,15 @@
+# popqa, the judge step with Claude subagents on the full greedy run (docs/designdoc.md, judge; the user, 2026-12-09: the
+# subagents read what the rules cannot settle). First the export (scripts/judge/export.py), then one subagent per batch
+# with config/prompts/review_candidates.txt, then the import (scripts/judge/run.py).
+#   python popqa/scripts/judge/export.py --exp judge_greedy_all_subagent.yaml
+#   python popqa/scripts/judge/run.py --exp judge_greedy_all_subagent.yaml
+description: the rules run greedy-all-rules2 with the candidates the rules could not settle read by Claude subagents
+step: judge
+model: qwen3-32b
+tag: greedy-all-subagent
+source_step: greedy
+source_tag: greedy-all
+source_shards: 4
+labeller: subagent
+rules_tag: greedy-all-rules2
+review_batch: 1500              # items per subagent batch

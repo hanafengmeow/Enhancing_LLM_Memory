@@ -31,9 +31,9 @@ def chain(inputs, exp_file, tiny_model, tokenizer):
     run_greedy(exp_file("g.yaml", {**M, **P, "step": "greedy", "tag": "g"}), limit=6, **kw)
     run_answer(exp_file("a.yaml", {**M, **P, "step": "answer", "tag": "a", "n_candidates": 4}), limit=6, **kw)
     run_judge(exp_file("jg.yaml", {**M, "step": "judge", "tag": "jg", "source_step": "greedy", "source_tag": "g-smoke6",
-                                   "source_shards": 1, "labeller": "rules"}))
+                                   "source_shards": 1, "labeller": "rules", "rules_tag": None, "review_batch": None}))
     run_judge(exp_file("ja.yaml", {**M, "step": "judge", "tag": "ja", "source_step": "answer", "source_tag": "a-smoke6",
-                                   "source_shards": 1, "labeller": "rules"}))
+                                   "source_shards": 1, "labeller": "rules", "rules_tag": None, "review_batch": None}))
     run_merge(exp_file("m.yaml", {**M, "step": "merge", "tag": "m", "judge_tag": "ja"}))
     return exp_file, kw
 

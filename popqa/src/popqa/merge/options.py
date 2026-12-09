@@ -8,6 +8,7 @@ Example (invented): candidates "Paris", "paris.", "Lyon", "The answer is Paris."
 
 from __future__ import annotations
 
+import unicodedata
 from collections import Counter
 
 from ..common.normal import normal_form
@@ -18,19 +19,34 @@ def shown(spelling: str) -> str:
     return " ".join(spelling.replace("; ", ", ").replace(";", ",").split())
 
 
+def non_english(text: str) -> bool:
+    """True when the text holds a letter of a script other than Latin (CJK, Cyrillic, Arabic, Greek, ...); modifier
+    letters such as the okina of "Hawaiʻi" count as Latin. The user, 2026-12-09: such answers are left out of the
+    options (the questions are English, a gold string in another script never stands alone: 85 questions hold one,
+    each beside Latin ones); a format rule, decided from the text alone, the gold answers never read."""
+    return any(ch.isalpha() and not unicodedata.name(ch, "").startswith(("LATIN", "MODIFIER")) for ch in text)
+
+
 def options_of(verdict: dict) -> dict:
-    """The merge row of one text (results.OPTION_ROW_COLUMNS) from its judge verdict row."""
+    """The merge row of one text (results.OPTION_ROW_COLUMNS) from its judge verdict row. A candidate that gives
+    several answers (a subagent's several) gives each of them; an answer in another script is left out and counted."""
     groups: dict[str, list[tuple[int, str]]] = {}
-    for i, (lab, ans) in enumerate(zip(verdict["labels"], verdict["answers"])):
-        if lab == ANSWER and ans is not None and normal_form(ans):
-            groups.setdefault(normal_form(ans), []).append((i, ans))
+    dropped = 0
+    for i, (lab, answers) in enumerate(zip(verdict["labels"], verdict["answers"])):
+        if lab != ANSWER:
+            continue
+        for ans in answers:
+            if non_english(ans):
+                dropped += 1
+            elif normal_form(ans):
+                groups.setdefault(normal_form(ans), []).append((i, ans))
     ordered = sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[1][0][0]))
     options = []
     for n, (key, members) in enumerate(ordered):
         counts = Counter(s for _, s in members)
         first = {s: i for i, s in reversed(members)}
         best = max(counts, key=lambda s: (counts[s], -first[s]))
-        options.append({"option": n, "text": shown(best), "normal": key, "candidates": [i for i, _ in members],
+        options.append({"option": n, "text": shown(best), "normal": key, "candidates": sorted({i for i, _ in members}),
                         "spellings": [[s, counts[s]] for s in sorted(counts, key=lambda s: (-counts[s], first[s]))]})
     return {"text_id": verdict["text_id"], "n_candidates": verdict["n_candidates"],
-            "n_unsure": sum(1 for l in verdict["labels"] if l == UNSURE), "options": options}
+            "n_unsure": sum(1 for l in verdict["labels"] if l == UNSURE), "n_non_english": dropped, "options": options}

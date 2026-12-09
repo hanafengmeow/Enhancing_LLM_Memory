@@ -1,0 +1,12 @@
+# popqa, the judge step by rules on the full answer run, second version (rules of 2026-12-09: echoed questions, more non-answer words) (docs/designdoc.md, judge): CPU only, no model, no cost.
+#   python popqa/scripts/judge/run.py --exp judge_answer_all_rules.yaml
+description: every text of the full answer run (starts-all, 20 shards) labelled by the rules (answer, no_answer, unsure)
+step: judge
+model: qwen3-32b
+tag: starts-all-rules2
+source_step: answer
+source_tag: starts-all
+source_shards: 20
+labeller: rules
+rules_tag: null                 # the subagent labeller only
+review_batch: null

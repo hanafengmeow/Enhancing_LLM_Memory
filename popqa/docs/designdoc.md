@@ -336,6 +336,24 @@ a DisambPopQA row that differs from PopQA elsewhere than the question): each mus
 byte for byte. Each GPU step is run first on 200 texts (`--limit`, the smoke run, on the user's yes) and its rows
 read by hand before the full run.
 
+## The subagent review and the non-English rule (decided: user, 2026-12-09)
+The full forced-starts run's candidates were judged by the rules first (judge/2026-12-09_qwen3-32b_starts-all-rules:
+547,976 answer, 6,745 no_answer, 41,983 unsure of 596,704). The user chose Claude subagents, not OpenRouter, to read
+what the rules cannot settle ("use your subagents as the LLM judge"; "send more agents"): judge/review.py exports
+every unsure candidate, and every answer that may hold a label ("occupation: lawyer") or a list ("actor, singer, and
+manager"), with its question, in batches of review_batch items to data/cache/review/<tag>/; one subagent per batch
+labels each answer, several or no_answer and copies the answers out of the text (config/prompts/review_candidates.txt);
+the import keeps a copied answer only when it occurs in the text as whole words, counts the dropped copies and the
+items left unresolved, and records the batches' and the instructions' sha256 and the subagents' lines in the run.
+The rules gained two forms first (an echoed question "...? A: cartoonist" is read as its answer; "unavailable",
+"unspecified", "not applicable" and the like are no answer): judge tag starts-all-rules2.
+A verdict's answers are a list per candidate (several answers give several options).
+Merge leaves out an answer holding a letter of a script other than Latin (6,583 CJK, 1,297 Cyrillic, 205 Arabic, ...
+of the first merge's options; the forced starts reach such tokens far down their 32 places: 1.1% of the candidates,
+median place 15, none at place 0), and counts them per text (n_non_english): a format rule, the gold answers never
+read; 85 questions hold a gold string in another script, each beside Latin ones. The first merge
+(merge/2026-12-09_qwen3-32b_starts-all) stays as it was; the reviewed one is tag starts-all2.
+
 ## State (2026-12-09)
 Coded for the forced starts: greedy, answer (GPU), judge by rules, merge (CPU), choose (GPU), evaluate (CPU); the
 model labeller of the judge (for the texts the rules leave unsure) is not coded: OpenRouter or Claude subagents, the
