@@ -1,0 +1,4 @@
+path,kind,bytes,sha256,hf_path,uploaded
+popqa/data/runs/greedy/2026-12-09_qwen3-32b_greedy-all-smoke200/README.md,file,1716,7aae1cca48e0e99229aecdbb45a96cd33fd1a35d0d8c984d8acb69e9bdfbe215,popqa/data/runs/greedy/2026-12-09_qwen3-32b_greedy-all-smoke200/README.md,2026-12-09
+popqa/data/runs/greedy/2026-12-09_qwen3-32b_greedy-all-smoke200/greedy.jsonl.gz,file,61998,2b8078065c8d16cb78e998cd2e89efc69b774a63e4e207de783ec16067602d64,popqa/data/runs/greedy/2026-12-09_qwen3-32b_greedy-all-smoke200/greedy.jsonl.gz,2026-12-09
+popqa/data/runs/greedy/2026-12-09_qwen3-32b_greedy-all-smoke200/run.json,file,3238,93edea3e9728c2ecb9fb5ce6bd929323d2744a7a7e1b4d17497e5ef9746d3554,popqa/data/runs/greedy/2026-12-09_qwen3-32b_greedy-all-smoke200/run.json,2026-12-09
