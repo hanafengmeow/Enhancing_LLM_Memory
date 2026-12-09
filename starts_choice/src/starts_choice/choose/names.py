@@ -26,11 +26,8 @@ from .readout import written_answers
 
 def names_text(prompt: Path, title: str, year, names: list[str]) -> str:
     """The names question of ``prompt`` for the names in the order shown: {title}, {year} and {names}, the names joined
-    by NAME_SEPARATOR on one line. ValueError for an empty name or one holding the separator's ";" (the people step
-    refuses both before they are written; here the line would read otherwise)."""
-    bad = [n for n in names if not n or NAME_SEPARATOR.strip() in n]
-    if bad or not names:
-        raise ValueError(f"the names question needs names without {NAME_SEPARATOR.strip()!r}, at least one: {bad or names}")
+    by NAME_SEPARATOR on one line. An empty name or one holding the separator's ";" never reaches here: the people step
+    refuses both before a run is written, and questions.planned asks no paper without names."""
     return prompt.read_text(encoding="utf-8").format(title=title, year=year, names=NAME_SEPARATOR.join(names))
 
 

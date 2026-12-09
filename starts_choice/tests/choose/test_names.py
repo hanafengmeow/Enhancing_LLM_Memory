@@ -55,12 +55,6 @@ def test_the_names_question_shows_the_names_on_one_line_separated_by_semicolons(
     assert one.endswith("titled 'T {x}' which was published in 1999?\nCandidate names: Ann Lee\nAnswer:\n")
 
 
-@pytest.mark.parametrize("names", [[], [""], ["Ann Lee", ""], ["Ann Lee; Bo Park"], ["Lee;Ann"]])
-def test_names_that_would_misread_on_the_line_are_refused(names):
-    with pytest.raises(ValueError, match="the names question needs names without ';', at least one"):
-        question.names_text(questions.prompt_file(NAMES_PROMPT), "T", 2000, names)
-
-
 NAME_ITEMS = [{"paper_id": "a", "order": 0, "shift": 0, "shown": [1, 2, 3], "texts": ["Ann Lee", "Bo Park", "Cy Diaz"]},
               {"paper_id": "b", "order": 0, "shift": 0, "shown": [2, 1], "texts": ["Ivy Chen", "Jo Kim"]},
               {"paper_id": "a", "order": 1, "shift": 1, "shown": [2, 3, 1], "texts": ["Bo Park", "Cy Diaz", "Ann Lee"]}]
