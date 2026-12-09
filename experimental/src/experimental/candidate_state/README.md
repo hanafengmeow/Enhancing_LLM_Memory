@@ -1,6 +1,6 @@
 # candidate_state: can the model's state after each name pick the best of its own forced-start candidates?
 
-Started 2026-12-09 (the user: "可以 任务的代码你写到 experimental 里 … 单独有自己的文件夹", then "直接全量跑完"). An
+Started 2026-12-09 (the user: write the code into experimental/ in its own folder, then run the full job directly). An
 exploratory read: no pass threshold.
 
 ## Question and why it matters

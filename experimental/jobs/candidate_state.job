@@ -1,4 +1,4 @@
-# Study candidate_state, the full pass (no smoke run: the user, 2026-12-09, "直接全量跑完"): the 168,928 forced-start
+# Study candidate_state, the full pass (no smoke run: the user, 2026-12-09, "run the full job directly"): the 168,928 forced-start
 # candidates of the 5,279 build and tune papers (experimental/config/candidate_state.yaml), one forward pass each (about
 # 130 tokens: the open question and the candidate), batch 32, the hidden state after every name (about 870,000 names) at
 # blocks 24, 26, 40, 48, 52, 56, 62 (the user, 2026-12-09: around 24/26, 40 and 52, matching Zhiqi's J-Lens reads).
