@@ -123,8 +123,11 @@ special or white-space token: `start.rank` 1); evaluate reports how often the tw
 
 ### answer (GPU)
 starts_choice's forced starts, copied and unchanged in what they compute: k = 32 distinct first tokens (text stripped,
-lower case), stop and special tokens left out; each forced and continued greedily to `max_new_tokens` in all; every
-candidate's forward score. Recorded raw per candidate: text, token ids, finish reason, start (token, text, log p,
+lower case), stop and special tokens left out; each forced and continued greedily to `max_new_tokens` in all. Every
+candidate's forward score is read over the token ids the model wrote (the forced start and its continuation), not
+over its text tokenized again as starts_choice does: "P" + "aris" written is scored as those 2 tokens, where
+starts_choice would score the 1 token "Paris" (**decided**, user, 2026-12-09; found by code-review). The score is the
+probability of what the model generated; it cannot be compared token for token with starts_choice's. Recorded raw per candidate: text, token ids, finish reason, start (token, text, log p,
 rank), forward score with every token's log p.
 
 ### sample (GPU; decided: user, 2026-12-09, "4 个温度全跑")
