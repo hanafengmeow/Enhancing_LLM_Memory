@@ -1,8 +1,6 @@
 """The open question byte for byte (docs/designdoc.md): the system message, the question as given plus " Answer
 briefly.", in Qwen3's chat template with thinking off."""
 
-import pytest
-
 from popqa.common.prompt import open_messages, open_prompt
 
 Q = "What is John Finlay's occupation?"

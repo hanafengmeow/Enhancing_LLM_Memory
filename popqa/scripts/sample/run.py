@@ -1,7 +1,7 @@
 """popqa, the sample step: n_samples sampled answers per distinct question text at one temperature (popqa/src/popqa/sample/).
 
-    python popqa/scripts/greedy/run.py --exp sample_t07_n100.yaml --limit 200      (the smoke run: 200 texts spread over all)
-    python popqa/scripts/greedy/run.py --exp sample_t07_n100.yaml --shard K/N       (shard K of N; or no --shard: one run)
+    python popqa/scripts/sample/run.py --exp sample_t07_n100.yaml --limit 200      (the smoke run: 200 texts spread over all)
+    python popqa/scripts/sample/run.py --exp sample_t07_n100.yaml --shard K/N       (shard K of N; or no --shard: one run)
 """
 
 from __future__ import annotations
