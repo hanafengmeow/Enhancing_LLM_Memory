@@ -1,0 +1,11 @@
+# popqa, the prompt test, option B (user, 2026-12-09): the greedy step with the combined prompt whose 16 examples are
+# facts from outside the data (config/prompts/open_question_combined_outside.json), on the same 200 smoke texts, to
+# check that it keeps the combined prompt's short answers (92% of 200 replies the answer alone).
+#   python popqa/scripts/greedy/run.py --exp greedy_prompt_combined_outside.yaml --limit 200
+description: the prompt test - greedy replies with open_question_combined_outside.json
+step: greedy
+model: qwen3-32b
+tag: greedy-prompt-combined-outside
+prompt: open_question_combined_outside.json
+batch_size: 128
+max_new_tokens: 96

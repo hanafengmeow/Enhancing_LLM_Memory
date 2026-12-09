@@ -1,0 +1,105 @@
+{
+  "_source": "The combined prompt with examples from outside the data (user, 2026-12-09: option B): open_question_combined.json (the ELM system message and instruction, Mallen's 'Q: ... A: ...' form) with its 16 PopQA examples replaced by 16 well-known facts, one per PopQA relation, whose subject and answer pair is asked by no question of the four files (checked by popqa/tests/common/test_prompt.py), so no question of the experiment is shown with its answer.",
+  "system": "You are a knowledgeable assistant. Answer factually and concisely. Return the answer only, with no additional text.",
+  "instruction": "Return the answer only, with no additional text.",
+  "template": "Q: {question} A:",
+  "join": "\n\n",
+  "examples": [
+    {
+      "relation": "author",
+      "qid": "outside:1",
+      "question": "Who is the author of Moby-Dick?",
+      "answer": "Herman Melville"
+    },
+    {
+      "relation": "capital",
+      "qid": "outside:2",
+      "question": "What is the capital of Bavaria?",
+      "answer": "Munich"
+    },
+    {
+      "relation": "capital of",
+      "qid": "outside:3",
+      "question": "What is Seville the capital of?",
+      "answer": "Andalusia"
+    },
+    {
+      "relation": "color",
+      "qid": "outside:4",
+      "question": "What color is chlorophyll?",
+      "answer": "green"
+    },
+    {
+      "relation": "composer",
+      "qid": "outside:5",
+      "question": "Who was the composer of The Four Seasons?",
+      "answer": "Antonio Vivaldi"
+    },
+    {
+      "relation": "country",
+      "qid": "outside:6",
+      "question": "In what country is Machu Picchu?",
+      "answer": "Peru"
+    },
+    {
+      "relation": "director",
+      "qid": "outside:7",
+      "question": "Who was the director of Psycho?",
+      "answer": "Alfred Hitchcock"
+    },
+    {
+      "relation": "father",
+      "qid": "outside:8",
+      "question": "Who is the father of Charles Darwin?",
+      "answer": "Robert Darwin"
+    },
+    {
+      "relation": "genre",
+      "qid": "outside:9",
+      "question": "What genre is Metallica?",
+      "answer": "heavy metal"
+    },
+    {
+      "relation": "mother",
+      "qid": "outside:10",
+      "question": "Who is the mother of Louis XIV?",
+      "answer": "Anne of Austria"
+    },
+    {
+      "relation": "occupation",
+      "qid": "outside:11",
+      "question": "What is Marie Curie's occupation?",
+      "answer": "physicist"
+    },
+    {
+      "relation": "place of birth",
+      "qid": "outside:12",
+      "question": "In what city was Albert Einstein born?",
+      "answer": "Ulm"
+    },
+    {
+      "relation": "producer",
+      "qid": "outside:13",
+      "question": "Who was the producer of The Godfather?",
+      "answer": "Albert S. Ruddy"
+    },
+    {
+      "relation": "religion",
+      "qid": "outside:14",
+      "question": "What is the religion of Pope Francis?",
+      "answer": "Catholic Church"
+    },
+    {
+      "relation": "screenwriter",
+      "qid": "outside:15",
+      "question": "Who was the screenwriter for Chinatown?",
+      "answer": "Robert Towne"
+    },
+    {
+      "relation": "sport",
+      "qid": "outside:16",
+      "question": "What sport does Serena Williams play?",
+      "answer": "tennis"
+    }
+  ]
+}

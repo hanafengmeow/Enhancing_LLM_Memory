@@ -109,6 +109,13 @@ config/prompts/, recorded with its sha256):
 | open_question_elm.json | the ELM open question (core/config/prompts/open_question.json) with "the answer" for the author list: system "You are a knowledgeable assistant. Answer factually and concisely. Return the answer only, with no additional text.", user "<question> Return the answer only, with no additional text." |
 | open_question_mallen.json | Mallen et al.'s prompt: "Q: <question> A: <answer>" examples joined by a blank line, one per PopQA relation other than the question's own (15 of 16), then "Q: <question> A:"; no system message. The 16 examples are fixed PopQA rows (one per relation, outside the smoke set; Mallen draws them anew per question), so their own 16 questions are not clean if it is chosen |
 | open_question_combined.json | the ELM system message, "Return the answer only, with no additional text." first in the user message, then the Mallen examples and question |
+| open_question_combined_outside.json | the combined prompt with its 16 PopQA examples replaced by 16 well-known facts from outside the data, one per relation (Moby-Dick's author, Bavaria's capital, ...), none of them a question of the four files |
+
+Result on the 200 smoke texts (greedy, Qwen3-32B; a reply "the answer alone" = at most 6 words, no second sentence, no
+refusal phrase): open_question.json 10% the answer alone (median 17 tokens), ELM 40% (12), Mallen 43% (15),
+combined 92% (3); the share correct under Mallen's rule was 26-28% for all four (a check that no prompt hurts
+correctness on 200 texts, not a result). The user chose the combined prompt with outside examples (option B,
+2026-12-09), to be checked on the same 200 texts before the full runs (jobs/greedy_prompt_combined_outside_smoke.job).
 
 The four sampling smoke runs (2026-12-09) were asked with open_question.json: kept for their speed only, their answers
 are not used (user, 2026-12-09: "跑完看下也可以 没用就标注不要用").

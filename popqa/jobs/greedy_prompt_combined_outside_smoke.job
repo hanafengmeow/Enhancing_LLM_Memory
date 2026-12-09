@@ -1,0 +1,8 @@
+# popqa, the prompt test option B (config/experiments/greedy_prompt_combined_outside.yaml): 200 smoke texts, one greedy
+# reply each with open_question_combined_outside.json. Writes greedy/<date>_qwen3-32b_greedy-prompt-combined-outside-smoke200/.
+#   scripts/cluster/submit.sh --job popqa/jobs/greedy_prompt_combined_outside_smoke.job --dry-run
+JOB_SCRIPT=popqa/scripts/greedy/run.py
+JOB_ARGS=(--exp greedy_prompt_combined_outside.yaml --limit=200)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=popqa-prompt-combined-outside-smoke

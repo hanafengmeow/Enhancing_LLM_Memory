@@ -29,7 +29,7 @@ def _spec(path: Path) -> dict:
 
 def test_the_specs_are_the_smoke_runs():
     assert [s.name for s in SPECS] == ["answer_starts_all_smoke.job", "greedy_all_smoke.job",
-                                       *(f"greedy_prompt_{p}_smoke.job" for p in ("combined", "elm", "mallen")),
+                                       *(f"greedy_prompt_{p}_smoke.job" for p in ("combined_outside", "combined", "elm", "mallen")),
                                        *(f"sample_t{t}_n100_smoke.job" for t in ("07", "10", "13", "16"))]
 
 

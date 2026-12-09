@@ -94,3 +94,21 @@ def test_an_unknown_prompt_file_is_refused():
         prompt_file("no_such.json")
     with pytest.raises(PromptError):
         prompt_file("../prompts/open_question.json/../x.json")
+
+
+def test_the_outside_examples_are_the_combined_prompt_s_form_and_no_question_of_the_data(inputs):
+    """Option B (user, 2026-12-09): the combined prompt with 16 facts from outside the data, one per PopQA relation; no
+    example's question is a question of the four files, and the two capital examples' inverse questions are not asked
+    either (Munich is not asked as a capital, Andalusia's capital is not asked), so no question is shown with its
+    answer."""
+    from popqa.common.questions import load_questions
+    out = load_prompt("open_question_combined_outside.json")
+    comb = load_prompt("open_question_combined.json")
+    assert {k: out[k] for k in ("system", "instruction", "template", "join")} == \
+           {k: comb[k] for k in ("system", "instruction", "template", "join")}
+    assert {e["relation"] for e in out["examples"]} == {e["relation"] for e in comb["examples"]}
+    asked = {q["question"] for q in load_questions(inputs / "data" / "inputs")}
+    assert not {e["question"] for e in out["examples"]} & asked
+    by = {e["relation"]: e for e in out["examples"]}
+    assert f"What is {by['capital']['answer']} the capital of?" not in asked
+    assert f"What is the capital of {by['capital of']['answer']}?" not in asked
