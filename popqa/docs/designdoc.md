@@ -190,7 +190,9 @@ that gen_select has no such step and did not object). Labels (**proposed**):
 | no_answer | no answer: does not know, cannot answer, asks for more, talks about something else | nothing |
 | broken | gibberish or a repetition with no answer | nothing |
 
-The rules' recorded answer is the text as written (a leading "A:" and a final full stop off); the refusal checks read
+A refusal phrase in a text that looks like a title (at most 8 words, no final full stop, the first word and every word
+but small ones such as "to", "of", "the" capitalised: "Can't Tell Me Nothing", "I Don't Know") is left unsure, for the
+model. The rules' recorded answer is the text as written (a leading "A:" and a final full stop off); the refusal checks read
 a folded copy (curly quotes straight, dashes "-"), so "Côte d’Ivoire" stays as written. As authorship's judge does
 for names_plus_text, the judge copies answers out of a sentence. A copied answer is kept
 only when it occurs in its text as whole words after both are put in merge's normal form (below), so the judge cannot
@@ -285,11 +287,14 @@ Scores (proposed):
 - Main: Mallen et al.'s rule as their code has it: the reply's first line after a leading "\n\n" is dropped; correct
   when some non-empty gold string is in it as written, in lower case or capitalised (dataset_facts.md section 12).
 - Strict: the reply's first answer only (the text before the first ";" or line break; in the answer channel the
-  judge's first answer); a gold string of 3 or fewer characters (emoji included) counts only when it is the whole
-  first answer once surrounding punctuation and spaces are trimmed, compared case-insensitively (otherwise "IN" of
+  judge's first answer); a reply of nothing but symbols or emoji is no answer, so an emoji gold never counts; a gold
+  string of 3 or fewer characters counts only when it is the whole first answer once surrounding punctuation and
+  spaces are trimmed, compared case-insensitively (otherwise "IN" of
   India, "no", "be", "at" match common words: 92 questions hold such a lowercase gold string, and "US", "CAN" more);
   every longer gold string counts when it occurs in the first answer with no letter or digit right before or after
-  it, in any case, with or without its own final full stop ("Warner Bros.", "polit."); every refusal is wrong.
+  it, in any case ("Warner Bros."); a gold string ending in a full stop also counts when the whole first answer is it
+  without the stop ("polit." against "polit"), never inside a longer answer ("U.S." does not match "U.S.S.R.");
+  every refusal is wrong.
   Scoring only the first answer when a reply gives several was approved by the user (2026-12-09); applying it to the
   direct answer too is proposed.
 - Gold strings: empty ones are left out (the 26 WITQA rows would accept any reply), and invisible format characters

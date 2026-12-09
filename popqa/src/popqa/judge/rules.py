@@ -12,8 +12,9 @@ decide): one label per text, decided from the text alone (never the question's g
                 are taken off the answer it records ("A: politician." -> "politician"), but not the stop of an
                 abbreviation ("John F. Kennedy Jr.", "Warner Bros.")
     unsure      anything else (a sentence with the answer inside, several answers, other words), and a refusal
-                phrase in a text that looks like a title (short, no final full stop, every word capitalised: "Can't
-                Tell Me Nothing", "I Don't Know", "CANNOT DETERMINE"): left to the model
+                phrase in a text that looks like a title (at most MAX_WORDS words, no final full stop, the first word
+                and every word but small ones such as "to", "of", "the" capitalised: "Can't Tell Me Nothing", "Unable
+                to Say Goodbye", "I Don't Know", "CANNOT DETERMINE"): left to the model
 
 Example: "Japanese cuisine" -> answer; "Charles Pergler was born in Vienna, Austria." -> unsure; "There is no widely
 known public figure named Paul Garnault." -> no_answer."""
@@ -32,7 +33,7 @@ REFUSAL = re.compile(r"\b(i don't know|i do not know|i'm not sure|i am not sure|
                      r"answer|determine|identify|confirm|locate|verify|say)|cannot be (?:determined|confirmed|found|identified)|"
                      r"no (?:information|record|records|data|known)|couldn't find|could not find|not (?:aware|able|available)|"
                      r"there (?:is|are|was|were) no|i'm sorry|i am sorry|unclear|no widely known|not publicly|"
-                     r"insufficient information|not found|"
+                     r"insufficient information|not found|hard to say|not specified|"
                      r"(?:don't|do not) have (?:any )?(?:information|data|details)|no idea)\b", re.I)
 REFUSAL_START = re.compile(r"^(?:cannot|can't|can not) (?:determine|say|tell|answer|confirm|verify|find|identify|"
                            r"be determined)\b", re.I)
@@ -54,7 +55,7 @@ def looks_like_title(a: str) -> bool:
     start with a capital: "Can't Tell Me Nothing", "Unable to Say Goodbye", "I Don't Know", "CANNOT DETERMINE". A
     refusal phrase in such a text may be a title, so it is left unsure."""
     words = a.split()
-    return 0 < len(words) <= MAX_WORDS and not a.rstrip().endswith(".") and words[0][:1].isupper() and all(
+    return len(words) <= MAX_WORDS and not a.rstrip().endswith(".") and words[0][:1].isupper() and all(
         not w[:1].isalpha() or w[:1].isupper() or w.lower() in TITLE_SMALL_WORDS for w in words[1:])
 
 

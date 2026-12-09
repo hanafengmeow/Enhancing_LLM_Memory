@@ -21,6 +21,9 @@ def test_gold_strings_are_cleaned():
     ("A: politician.", ["politician"], True, True),
     ("Warner Bros.", ["Warner Bros."], True, True),                  # a gold ending in a full stop
     ("polit", ["polit."], False, True),                              # ... matched without its full stop on strict
+    ("U.S.S.R.", ["U.S."], True, False),                             # ... but only as the whole answer (main is a substring rule)
+    ("Mexico, but it can vary", ["Can."], False, False),
+    ("Tex Avery", ["Tex."], False, False),
     ("ROCK MUSIC", ["Rock music"], False, True),                     # main tries as written, lower, capitalised only
     ("\n\nParis\nmore", ["Paris"], True, True),
     ("Lyon\nParis", ["Paris"], False, False),                        # only the first line counts

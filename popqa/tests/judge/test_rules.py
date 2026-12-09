@@ -41,6 +41,8 @@ from popqa.judge.rules import ANSWER, NO_ANSWER, UNSURE, label
     ("Cannot identify.", NO_ANSWER, None),
     ("Insufficient information.", NO_ANSWER, None),
     ("Not found.", NO_ANSWER, None),
+    ("Hard to say.", NO_ANSWER, None),
+    ("Not specified.", NO_ANSWER, None),
     ("C\u00f4te d\u2019Ivoire", ANSWER, "C\u00f4te d\u2019Ivoire"),
     ("University of Wisconsin\u2013Madison", ANSWER, "University of Wisconsin\u2013Madison"),
     ("1918\u20131919", ANSWER, "1918\u20131919"),
