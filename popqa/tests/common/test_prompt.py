@@ -112,3 +112,33 @@ def test_the_outside_examples_are_the_combined_prompt_s_form_and_no_question_of_
     by = {e["relation"]: e for e in out["examples"]}
     assert f"What is {by['capital']['answer']} the capital of?" not in asked
     assert f"What is the capital of {by['capital of']['answer']}?" not in asked
+
+
+def test_the_option_b_prompt_of_the_full_runs_byte_for_byte(tokenizer):
+    """The prompt every full GPU run asks (open_question_combined_outside.json), rendered for one real question
+    (witqa:1, relation capital: the capital example is left out, the other 15 in its text id's order), in Qwen3's chat
+    template with thinking off. Code review P3, 2026-12-09: the design said this was tested byte for byte."""
+    shots = [("Who is the author of Moby-Dick?", "Herman Melville"), ("What is Marie Curie's occupation?", "physicist"),
+             ("In what city was Albert Einstein born?", "Ulm"), ("Who is the mother of Louis XIV?", "Anne of Austria"),
+             ("What sport does Serena Williams play?", "tennis"), ("What color is chlorophyll?", "green"),
+             ("What is the religion of Pope Francis?", "Catholic Church"), ("Who is the father of Charles Darwin?", "Robert Darwin"),
+             ("What genre is Metallica?", "heavy metal"), ("Who was the composer of The Four Seasons?", "Antonio Vivaldi"),
+             ("Who was the screenwriter for Chinatown?", "Robert Towne"), ("In what country is Machu Picchu?", "Peru"),
+             ("Who was the producer of The Godfather?", "Albert S. Ruddy"), ("Who was the director of Psycho?", "Alfred Hitchcock"),
+             ("What is Seville the capital of?", "Andalusia")]
+    user = "\n\n".join(["Return the answer only, with no additional text.", *(f"Q: {q} A: {a}" for q, a in shots),
+                        "Q: What is the capital of Tattnall County? A:"])
+    assert open_prompt(tokenizer, "What is the capital of Tattnall County?", "open_question_combined_outside.json",
+                       "witqa:1", "capital") == (
+        "<|im_start|>system\nYou are a knowledgeable assistant. Answer factually and concisely. Return the answer only, "
+        "with no additional text.<|im_end|>\n<|im_start|>user\n" + user + "<|im_end|>\n"
+        "<|im_start|>assistant\n<think>\n\n</think>\n\n")
+
+
+def test_a_capitalised_relation_name_does_not_leave_out_its_example():
+    """A property of the full runs (code review P2, 2026-12-09), recorded, not changed while they run: the left-out
+    example is found by the exact relation name, so EntityQA's capitalised names ("Occupation") leave none out (1,044
+    of its 2,877 texts are shown their own relation's example), and one is dropped by the text id instead."""
+    p = load_prompt("open_question_combined_outside.json")
+    shown = examples_for(p, "entityqa:1444", "Occupation")
+    assert len(shown) == 15 and "occupation" in {e["relation"] for e in shown}

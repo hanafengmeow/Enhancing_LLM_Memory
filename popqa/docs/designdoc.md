@@ -125,26 +125,29 @@ new smoke run; jobs popqa/jobs/<step>_s<K>of<N>.job (greedy 4 shards, answer 20,
 The four sampling smoke runs (2026-12-09) were asked with open_question.json: kept for their speed only, their answers
 are not used (user, 2026-12-09: "跑完看下也可以 没用就标注不要用").
 
-### The open question (proposed; "Answer briefly" decided, user, 2026-12-09: "要加"; under test, section above)
-In the model's chat template, thinking off, one turn:
+### The open question (decided: user, 2026-12-09, option B of the prompt test above)
+Every full GPU run (greedy, answer, sample) asks config/prompts/open_question_combined_outside.json, in the model's
+chat template, thinking off, one turn: the system message "You are a knowledgeable assistant. Answer factually and
+concisely. Return the answer only, with no additional text."; the user message "Return the answer only, with no
+additional text.", a blank line, 15 examples "Q: <question> A: <answer>" (16 facts from outside the data, one per
+PopQA relation, the question's own relation left out, in an order fixed by its text id), and "Q: <question> A:".
+Tested byte for byte for one question (tests/common/test_prompt.py). The first smoke runs asked open_question.json
+("<question> Answer briefly."; the user had asked for an instruction to answer briefly).
 
-    system: You are a knowledgeable assistant. Answer factually and concisely.
-    user:   <question> Answer briefly.
+Two properties of the full runs, recorded, not changed while they run (code review, 2026-12-09):
+- The left-out example is found by the exact relation name. EntityQA's relation names are capitalised ("Occupation",
+  "Country"), so none matches and one example is dropped by the text id instead: 1,044 of EntityQA's 2,877 texts are
+  shown their own relation's example (entityqa:1444, an occupation question, sees "What is Marie Curie's
+  occupation? A: physicist"). PopQA's and WITQA's lower-case names match. Whether later runs change this is the
+  user's call.
+- 16 texts are shown an example whose answer is one of their gold strings (by this session's count; the review
+  counted 17), e.g. "Who was the producer of Vertigo?" with the example "Who was the director of Psycho? A: Alfred
+  Hitchcock". evaluate can list them apart.
 
-The system message is the authorship question's without its sentence about authors; the user message is the question
-as given plus "Answer briefly." (the user's "请简短回答"). The user has not seen this exact text. File:
-popqa/config/prompts/open_question.json, tested byte for byte.
-
-`max_new_tokens` (**proposed**): set from a smoke run before the full runs. A batch runs until its longest row stops
-(model.generate), so one rambling answer in a batch of 128 makes the whole batch run to the limit; a forced start
-such as "I" or "The", or a sample at temperature 1.3, makes that likely. The smoke run (`--limit` 200 texts, each GPU
-step) records how many answers reach 32, 48 and 96 tokens; the limit is the smallest of them that cuts off few correct
-answers, read by hand. Authorship used 96, and the user was told on 2026-12-08 that 96 stays; a lower limit is her
-call after the smoke run. The smoke run's 200 texts are taken in turn from every (source, relation) group (85 groups:
-PopQA 16, its rewritten part 14, EntityQA 23, WITQA 32), so every kind of question is in it (the first 200 texts in
-file order would all be PopQA occupation questions). Another way to cut the cost (proposed, not coded): generate to a
-short limit first, then continue only the unfinished rows (exact for greedy and the forced starts; not for sampling,
-whose random draws would change). The smoke runs are GPU runs and are made only on the user's yes.
+`max_new_tokens` 96 for every step (decided: user, 2026-12-09, after the first smoke runs: 18% of the forced-start
+candidates of the old prompt ran past 32 tokens, 2% reached 96). A batch runs until its longest row stops, so one
+rambling answer sets a batch's time. Smoke runs take 200 texts in turn from every (source, relation) group (85 groups:
+PopQA 16, its rewritten part 14, EntityQA 23, WITQA 32), so every kind of question is in them.
 
 ### greedy (GPU; decided: the user was told on 2026-12-09 that one direct answer per question is run as the baseline)
 One greedy reply per text id with the decoding arguments of the copied continuation (`GREEDY`: no sampling,
@@ -309,21 +312,14 @@ rules left unsure, and unsure candidates give no option. Running: the full greed
 prompt). gen_select's merge and choose wait for the sampling runs.
 
 ## Open (the user's choice)
-1. After the smoke runs of the forced starts and the direct answer (decided: user, 2026-12-09, "我们优先跑 Force
-   Start", "两个一起试跑"; then the sampling smoke runs at the 4 temperatures, user: "先提交强制开头 然后提交采样";
-   popqa/jobs/*_smoke.job): the full runs, and
-   `max_new_tokens` (96 as told, or lower). The forced starts go first: their judge, merge, choose and evaluate are
-   written before gen_select's (user, 2026-12-09). Later, with the sampling smoke run's speed: whether the 4 sampling
-   temperatures still run in full (the estimate is now up to about 45-50 H200 hours each, about twice what she was
-   told when she chose them).
-2. Every item marked proposed above that shapes a GPU or paid run: the open-question and choice prompts' exact text;
-   asking each distinct text once; fewer than 4 orders when a question has 2 or 3 options, and no choice question with
-   0 or 1 option; judging the direct answers (paid) and the judge's labels (several is new); not judging gen_select's
-   samples.
+1. The texts the rules leave unsure: OpenRouter or Claude subagents, once the full answer run's unsure share is known
+   (the option-B prompt's 200 direct answers: 12 unsure).
+2. The full choose run of the forced starts (a GPU run), after the judge and merge runs.
 3. gen_select: whether a free rule filters the sampled texts that give no answer; every distinct text or the top k,
-   by count or by probability; one choice run per temperature or one over all.
-4. How many options the choice question may show (starts and gen_select).
-5. Not this experiment's, for the user: whether starts_choice on authorship also switches to the unnumbered choice
+   by count or by probability; one choice run per temperature or one over all (after the full sampling runs).
+4. How many options the choice question may show for gen_select (the forced starts show all: user, 2026-12-09).
+5. Whether later runs fix the capitalised relation names of the few-shot prompt (above).
+6. Not this experiment's, for the user: whether starts_choice on authorship also switches to the unnumbered choice
    question (asked on 2026-12-09, not answered).
 
 ## Cost (estimates, not measured)

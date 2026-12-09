@@ -19,14 +19,20 @@ loading) and itself only. The model code it shares with starts_choice and gen_se
 | `src/popqa/greedy/` | GPU: the direct answer per distinct question text (the baseline) |
 | `src/popqa/answer/` | GPU: 32 forced starts per distinct question text |
 | `src/popqa/sample/` | GPU: sampled answers per distinct question text, one temperature a run |
+| `src/popqa/judge/` | CPU: every candidate labelled by rules (answer, no_answer, unsure) |
+| `src/popqa/merge/` | CPU: per question text the options of the choice question |
+| `src/popqa/choose/` | GPU: the choice question over the options, up to 4 orders |
+| `src/popqa/evaluate/` | CPU: every question scored, the direct answer against the method |
 | `scripts/<step>/run.py` | the commands |
-| `config/prompts/open_question.json` | the open question |
-| `config/experiments/` | greedy_all, answer_starts_all, sample_t07/t10/t13/t16_n100 |
+| `config/prompts/` | the open question (the full runs: open_question_combined_outside.json; the others are the prompt test's) and the choice question (choose_answer.txt) |
+| `config/experiments/` | the full runs (greedy_all, answer_starts_all, sample_t07/t10/t13/t16_n100, judge_*_rules, merge_starts_all, choose_starts_all, evaluate_starts_all) and the prompt test (greedy_prompt_*) |
+| `jobs/` | the job specs: the smoke runs and the shards of the full runs |
 | `tests/` | the tests (a tiny random model, no GPU), mirroring `src/` |
 | `data/inputs/` | the four data files as downloaded and `manifest.csv` (source URL, sha256) |
 | `data/runs/` | the results, one folder per run (written by code only) |
 
-The judge, merge, choose and evaluate steps are not written yet (designdoc, Steps). No run has been made.
+State: the smoke runs and the prompt test are done; the full greedy, answer and sampling runs were submitted on
+2026-12-09 (designdoc, State). The model labeller of the judge's unsure texts is not written yet.
 
 ## How to run (each GPU run only on the user's yes; the smoke run of 200 texts first)
 
