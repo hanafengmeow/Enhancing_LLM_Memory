@@ -3,7 +3,11 @@ repository, and the fetch back (docs/offsite_data.md; core/scripts/backup.py and
 ``run_fetch``).
 
 backup: every object of the named targets (local.objects_of: files of what never changes, a snapshot of what may) is
-checked before anything is uploaded; each target's new objects go up in one Hugging Face commit and are listed in
+checked before anything is uploaded, and the list of targets and that check (complete or not, files or a snapshot) are
+made under the clone's publish lock (git_cli.repo_lock, the lock push_results and sync hold while they commit and
+rebase), so a rebase that briefly removes a run's tracked run.json never turns a complete run into a snapshot
+(2026-12-09: shard17of20 of a popqa answer run was uploaded as a snapshot that way); each target's new objects go up
+in one Hugging Face commit and are listed in
 data/offsite.csv at once (a backup killed half-way keeps the rows of what it sent). An object already listed with the
 same sha256 is skipped; another sha256 at a listed path is refused (manifest.add). An object on Hugging Face but not
 listed (a backup killed between its upload and its manifest write) is adopted, listed with today's date, when the
@@ -93,7 +97,8 @@ def backup(refs: list[str], store, today: str, manifest: Path, scratch: Path, lo
     """Upload what of ``refs`` is not uploaded yet, one Hugging Face commit per target; returns
     {"uploaded": [hf paths], "adopted": [hf paths already there with the same sha256, listed now], "skipped": [hf paths]}."""
     snapshots = settings()["snapshots"]
-    plan = [(ref, objects_of(ref)) for ref in refs]          # every target is checked before anything is sent
+    with lock(repo()):                                        # no rebase of the clone while the targets are checked
+        plan = [(ref, objects_of(ref)) for ref in refs]      # every target is checked before anything is sent
     entries, there = mf.read(manifest), store.paths()
     out = {"uploaded": [], "adopted": [], "skipped": []}
     for ref, objects in plan:
@@ -208,13 +213,14 @@ def run_backup(refs: list[str] | None, exclude: list[str], list_only: bool, no_c
     the complete runs a job listed in ``runs_file`` (its $ELM_JOB_RUNS: the backup job submit.sh queues after a GPU
     job), minus ``exclude``; --list prints what would be backed up, else back them up and commit <experiment>/data/offsite.csv.
     Returns the exit status: 0, or BUSY when another backup held the claim for CLAIM_WAIT_S (nothing done)."""
-    if runs_file is not None:
-        listed = job_refs(runs_file)
-        refs = complete_runs(listed)
-        log(f"{runs_file}: {len(listed)} run(s) listed, {len(refs)} complete: {', '.join(refs) or 'nothing to back up'}")
-        if not refs:
-            return 0
-    chosen = refs_of(refs, exclude)
+    with repo_lock(repo()):                                  # the list of targets, as the plan (backup): no rebase meanwhile
+        if runs_file is not None:
+            listed = job_refs(runs_file)
+            refs = complete_runs(listed)
+            log(f"{runs_file}: {len(listed)} run(s) listed, {len(refs)} complete: {', '.join(refs) or 'nothing to back up'}")
+            if not refs:
+                return 0
+        chosen = refs_of(refs, exclude)
     if list_only:
         for ref in chosen:
             for o in objects_of(ref):

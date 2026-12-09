@@ -88,7 +88,7 @@ def test_rows_another_backup_wrote_meanwhile_are_kept_and_a_disagreement_is_refu
             yield
     monkeypatch.setattr(store, "upload", upload_and_write_other)
     out = transfer.backup(["vectors/caa/full_knr"], store, DAY, transfer.manifest_file(), tmp_dir / "scratch", log=lambda *_: None, lock=lock)
-    assert out["uploaded"] == [DIFFS, CARD, MEAN] and locked == [transfer.manifest_file().parent]
+    assert out["uploaded"] == [DIFFS, CARD, MEAN] and locked == [transfer.repo(), transfer.manifest_file().parent]   # plan, write
     assert [e.hf_path for e in mf.read(transfer.manifest_file())] == [other.hf_path, DIFFS, CARD, MEAN]
     disagree = mf.Entry(SHARD, mf.SNAPSHOT, 1, "c" * 64, f"snapshots/{DAY}/{SHARD}.tar.gz", DAY)
     monkeypatch.setattr(store, "upload", lambda files, message: (upload(files, message),
@@ -208,3 +208,33 @@ def test_a_job_s_runs_file_backs_up_its_complete_runs_only(runs, store, tmp_dir,
     assert not transfer.claim_file().exists()                                  # released at the end
     assert transfer.run_backup(None, [], False, True, str(tmp_dir / "runs_none.txt"), log=lines.append) == 0
     assert "nothing to back up" in lines[-1] and len(store.commits) == 1
+
+
+def test_a_rebase_that_removes_a_run_card_never_turns_a_complete_run_into_a_snapshot(runs, store, tmp_dir):
+    """2026-12-09 (popqa answer shard17of20): a sync's rebase briefly removed a complete run's tracked run.json while a
+    backup checked its targets, and the run went up as a snapshot that the fetch then skipped. The rebase holds the
+    clone's publish lock; the backup now checks its targets under the same lock, so it waits for the rebase and sees
+    the run complete: its files go up one by one."""
+    import threading
+    from shared_core.common.git import git_cli
+    card = runs / CARD
+    held, done = threading.Event(), threading.Event()
+
+    def rebase():                                     # as publish.sync: the lock held while run.json is gone
+        with git_cli.repo_lock(runs, step_s=0.05):
+            saved = card.read_bytes()
+            card.unlink()
+            held.set()
+            done.wait(0.5)                            # the backup starts meanwhile and must wait for the lock
+            card.write_bytes(saved)
+    t = threading.Thread(target=rebase)
+    t.start()
+    held.wait(5)
+    try:
+        out = transfer.backup(["vectors/caa/full_knr"], store, DAY, transfer.manifest_file(), tmp_dir / "scratch",
+                              log=lambda *_: None, lock=lambda repo: git_cli.repo_lock(repo, step_s=0.05))
+    finally:
+        done.set()
+        t.join()
+    assert out["uploaded"] == [DIFFS, CARD, MEAN] and not any(p.startswith("snapshots/") for p in store.uploads)
+
