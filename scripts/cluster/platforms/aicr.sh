@@ -51,8 +51,8 @@ elm_gpu_args() {
 # "gpus/nvidia=[0..n-1]" and "vram=sum(n x 179)"; each task asks for one card and 179 GiB
 # (a B200 holds about 180 GB; only the match between the worker's declaration and the task's request matters).
 # Pool rtx (2026-12-09: the B200 stays for Qwen2.5-72B): the RTX PRO 6000 workers declare --resource
-# "gpus/nvidia=[0..n-1]" and "pool_rtx=sum(n)" and no vram, and a task of --gpu rtx6000 --pool rtx asks for one card and
-# pool_rtx=1, so it runs on those workers only and never on a B200's. A B200 task asks for vram, which they lack.
+# "gpus/nvidia=[0..n-1]" and "poolrtx=sum(n)" and no vram, and a task of --gpu rtx6000 --pool rtx asks for one card and
+# poolrtx=1 (no "_" in the name: hq v0.27.0 refuses pool_rtx=1, tried on AICR 2026-12-09), so it runs on those workers only and never on a B200's. A B200 task asks for vram, which they lack.
 # rtx6000 has no vram here, so --hq --gpu rtx6000 without --pool rtx is refused.
 export ELM_HQ=${ELM_HQ-$HOME/bin/hq-v0.27.0/hq}
 export ELM_HQ_POOLS="rtx:rtx6000"

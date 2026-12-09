@@ -91,13 +91,13 @@ def test_hq_on_aicr_asks_for_one_b200_and_its_memory(cluster):
 def test_hq_on_aicr_runs_an_rtx_pro_6000_task_in_pool_rtx_only(cluster):
     """AICR (2026-12-09; platforms/aicr.sh): the RTX PRO 6000 workers form pool rtx and declare no vram, so Qwen3-32B
     work queued there never takes a B200 worker (kept for Qwen2.5-72B): a task of --gpu rtx6000 --pool rtx asks for
-    pool_rtx=1 and no vram; --pool rtx with --gpu b200 is refused, and so is --gpu rtx6000 without the pool (it would
+    poolrtx=1 and no vram; --pool rtx with --gpu b200 is refused, and so is --gpu rtx6000 without the pool (it would
     ask for vram, which only the B200 workers declare)."""
     p = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "rtx6000", "--pool", "rtx", STAGE,
                     "complete", "0")
     assert p.returncode == 0, p.stdout + p.stderr
     line = hq_line(p.stdout)
-    assert "--resource gpus/nvidia=1 --resource pool_rtx=1 --cwd " in line and "vram" not in line
+    assert "--resource gpus/nvidia=1 --resource poolrtx=1 --cwd " in line and "vram" not in line
     assert "--env ELM_GPU=rtx6000 " in line and "--env ELM_PLATFORM=aicr " in line
     b200 = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "b200", "--pool", "rtx", STAGE,
                        "complete", "0")
@@ -105,7 +105,7 @@ def test_hq_on_aicr_runs_an_rtx_pro_6000_task_in_pool_rtx_only(cluster):
     bare = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "rtx6000", STAGE, "complete", "0")
     assert bare.returncode == 2 and "no HyperQueue workers on card rtx6000 on aicr (elm_hq_vram); --pool rtx holds it" in bare.stderr
     plain = hq_line(cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "b200", STAGE, "complete", "0").stdout)
-    assert "--resource vram=179 " in plain and "pool_" not in plain
+    assert "--resource vram=179 " in plain and "--resource pool" not in plain
     for q in (b200, bare):
         assert q.stdout == ""
     assert cluster.calls() == []
@@ -167,10 +167,10 @@ def test_a_pool_task_asks_for_its_pool_and_no_card_memory(cluster):
     p = cluster.run(SUBMIT, "--hq", "--dry-run", "--pool", "ta", "--priority", "200", "--name", "bipo", STAGE, "complete", "0")
     assert p.returncode == 0, p.stdout + p.stderr
     line = hq_line(p.stdout)
-    assert "--resource gpus/nvidia=1 --resource pool_ta=1 --cwd " in line and "vram" not in line
+    assert "--resource gpus/nvidia=1 --resource poolta=1 --cwd " in line and "vram" not in line
     assert " submit --name bipo --priority 200 " in line and "--env ELM_GPU=h200 " in line
     plain = hq_line(cluster.run(SUBMIT, "--hq", "--dry-run", STAGE, "complete", "0").stdout)
-    assert "--resource vram=141 " in plain and "pool_" not in plain
+    assert "--resource vram=141 " in plain and "--resource pool" not in plain
 
 
 def test_pool_refusals(cluster):
@@ -182,6 +182,10 @@ def test_pool_refusals(cluster):
     assert sbatch.returncode == 2 and "go with --hq" in sbatch.stderr
     for p in (unknown, card, sbatch):
         assert p.stdout == ""
+    for name in ("t_a", "t-a", "rtx_"):       # hq v0.27.0 refuses "_" and "-" in a resource name (AICR, 2026-12-09)
+        bad = cluster.run(SUBMIT, "--hq", "--dry-run", "--pool", name, STAGE, "complete", "0")
+        assert bad.returncode == 2 and "--pool needs a name of letters and digits only" in bad.stderr, name
+        assert bad.stdout == ""
     assert cluster.calls() == []
 
 
@@ -192,4 +196,4 @@ def test_a_pool_task_s_summary_names_its_pool(cluster):
     assert p.returncode == 0, p.stdout + p.stderr
     assert "gpu: h200 (pool ta only) | priority: 0" in p.stdout
     (call,) = cluster.calls()
-    assert "--resource pool_ta=1 " in call and "vram" not in call
+    assert "--resource poolta=1 " in call and "vram" not in call

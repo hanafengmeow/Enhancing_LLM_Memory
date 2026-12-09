@@ -102,10 +102,11 @@
 #   --pool P     with --hq: only the workers of pool P take the task, and it asks for no card memory (a pool's queue
 #                is made for one card: the platform's ELM_HQ_POOLS, P:CARD; Explorer: ta, the H200 queue on partition
 #                gpu under the account cs5180.202710-staff; AICR: rtx, the RTX PRO 6000 workers, the only way a task
-#                reaches that card there). A pool's workers declare the resource pool_<P> and no
+#                reaches that card there). A pool's workers declare the resource pool<P> (poolta, poolrtx) and no
 #                vram, so a task without --pool never runs on them: cards kept for one line of work (user,
 #                2026-11-13: BiPO's jobs on the cards of the other account, the choose round's tasks not). --gpu must
-#                be the pool's card
+#                be the pool's card. A pool's name is letters and digits only: hq v0.27.0 refuses a resource name with
+#                "_" or "-" (poolrtx=1 accepted, pool_rtx=1 and pool-rtx=1 refused on AICR, 2026-12-09)
 #   --crash-limit N  with --hq: how often the task may lose its worker unexpectedly before hq marks it failed (default
 #                10). A worker that ends at its time limit does not count; a worker killed with our other processes
 #                when one of our jobs on its node ends (Research Computing's epilog, docs/cluster_explorer.md d) does
@@ -347,11 +348,12 @@ if [ "$HQ" = 1 ]; then
   if [ -z "$POOL" ]; then          # a card's workers outside the pools declare its vram (elm_hq_vram)
     VRAM=$(elm_hq_vram "$GPU") || { echo "submit.sh: --hq: no HyperQueue workers on card $GPU on $ELM_PLATFORM (elm_hq_vram)$(for p in ${ELM_HQ_POOLS:-}; do [ "${p#*:}" != "$GPU" ] || printf '; --pool %s holds it' "${p%%:*}"; done)" >&2; exit 2; }
     HQ_CARD=(--resource "vram=$VRAM"); HQ_WHERE="a worker with at least $VRAM GiB"
-  else                             # a pool's workers: the resource pool_<P>, no vram (the pool's queue is one card type)
+  else                             # a pool's workers: the resource pool<P>, no vram (the pool's queue is one card type)
+    [[ "$POOL" =~ ^[A-Za-z0-9]+$ ]] || { echo "submit.sh: --pool needs a name of letters and digits only (hq refuses a resource name with _ or -), got $POOL" >&2; exit 2; }
     POOL_CARD=""; for p in ${ELM_HQ_POOLS:-}; do [ "${p%%:*}" != "$POOL" ] || POOL_CARD=${p#*:}; done
     [ -n "$POOL_CARD" ] || { echo "submit.sh: --pool must be one of the platform's HyperQueue pools ($(for p in ${ELM_HQ_POOLS:-}; do printf '%s ' "${p%%:*}"; done | sed 's/ $//'; [ -n "${ELM_HQ_POOLS:-}" ] || printf none)), got $POOL" >&2; exit 2; }
     [ "$GPU" = "$POOL_CARD" ] || { echo "submit.sh: --pool $POOL holds $POOL_CARD cards, and the job asks for --gpu $GPU" >&2; exit 2; }
-    HQ_CARD=(--resource "pool_$POOL=1"); HQ_WHERE="pool $POOL only"
+    HQ_CARD=(--resource "pool$POOL=1"); HQ_WHERE="pool $POOL only"
   fi
 fi
 for arg in "$@"; do

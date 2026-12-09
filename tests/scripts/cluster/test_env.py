@@ -86,6 +86,9 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
         "8 b200 rtx6000 | --gres=gpu:b200:8 | hq 179",
         "--gres=gpu:rtx_pro_6000:2 | rtx:rtx6000 | b200-batch b200-fullnode b200-devel | rtx-batch rtx-devel",
         "refused", "refused", "refused", "refused"]                   # rtx6000: no vram, only pool rtx (next test file)
+    for platform in ("explorer", "delta", "aicr"):   # a pool's resource pool<NAME>: hq v0.27.0 refuses "_" and "-" in it
+        pools = env_sh(cluster, 'for p in $ELM_HQ_POOLS; do echo "${p%%:*}"; done', ELM_PLATFORM=platform, ELM_STORE="")
+        assert pools.returncode == 0 and all(n.isascii() and n.isalnum() for n in pools.stdout.split()), (platform, pools.stdout)
     other = env_sh(cluster, "echo reached", ELM_PLATFORM="nowhere")
     assert other.returncode == 2 and "reached" not in other.stdout
     assert "no platform file scripts/cluster/platforms/nowhere.sh (written: aicr delta explorer )" in other.stderr
