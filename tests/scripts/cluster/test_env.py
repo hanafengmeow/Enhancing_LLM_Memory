@@ -76,16 +76,16 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
                             "/projects/bjkt/tester/conda_pkgs | h200\n"), store.stderr
     aicr = env_sh(cluster, 'echo "$ELM_PLATFORM $ELM_ACCOUNT $ELM_GPU_PARTITION $ELM_CPU_PARTITION | $ELM_GPU_PARTITIONS | '
                            '$ELM_GPU_MAX_PER_JOB $ELM_GPU_CARDS | $(elm_gpu_args b200 8) | ${ELM_HQ:+hq} $(elm_hq_vram b200)"; '
-                           'echo "$(elm_gpu_args rtx6000 2) | $(elm_hq_vram rtx6000) | $(elm_card_partitions b200) | '
+                           'echo "$(elm_gpu_args rtx6000 2) | $ELM_HQ_POOLS | $(elm_card_partitions b200) | '
                            '$(elm_card_partitions rtx6000)"; elm_hq_vram h200 || echo refused; elm_gpu_args h200 1 || echo refused; '
-                           'elm_card_partitions h200 || echo refused',
+                           'elm_card_partitions h200 || echo refused; elm_hq_vram rtx6000 || echo refused',
                   ELM_PLATFORM="aicr", ELM_STORE="")
     assert aicr.returncode == 0, aicr.stderr
     assert aicr.stdout.splitlines() == [
         "aicr p2026_0141_neu b200-batch cpu | b200-batch:24 b200-fullnode:24 b200-devel:4 rtx-batch:24 rtx-devel:4 | "
         "8 b200 rtx6000 | --gres=gpu:b200:8 | hq 179",
-        "--gres=gpu:rtx_pro_6000:2 | 95 | b200-batch b200-fullnode b200-devel | rtx-batch rtx-devel",
-        "refused", "refused", "refused"]
+        "--gres=gpu:rtx_pro_6000:2 | rtx:rtx6000 | b200-batch b200-fullnode b200-devel | rtx-batch rtx-devel",
+        "refused", "refused", "refused", "refused"]                   # rtx6000: no vram, only pool rtx (next test file)
     other = env_sh(cluster, "echo reached", ELM_PLATFORM="nowhere")
     assert other.returncode == 2 and "reached" not in other.stdout
     assert "no platform file scripts/cluster/platforms/nowhere.sh (written: aicr delta explorer )" in other.stderr

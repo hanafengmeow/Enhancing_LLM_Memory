@@ -1,11 +1,11 @@
 #!/bin/bash
 # Submit a GPU job on the cluster (run it on a login node, from the clone ~/Enhancing_LLM_Memory):
-#   scripts/cluster/submit.sh [--platform P] [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu h200|a100]
-#                             [--mem SIZE] [--partition gpu|gpu-short|gpu-interactive] [--run-date YYYY-MM-DD]
+#   scripts/cluster/submit.sh [--platform P] [--hours H] [--chain N | --shards N [--pack] | --checks-job] [--gpu CARD|none]
+#                             [--mem SIZE] [--partition P] [--run-date YYYY-MM-DD]
 #                             [--only-shards K,... [--merge-after IDS]]
 #                             [--name NAME] [--after IDS] [--no-backup] [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #   scripts/cluster/submit.sh [--platform P] --job <folder>/jobs/<name>.job [the options above, which override the job's]
-#   scripts/cluster/submit.sh --hq [--priority N] [--min-minutes M] [--crash-limit N] [--gpu h200|a100] [--pool P] [--name NAME]
+#   scripts/cluster/submit.sh --hq [--priority N] [--min-minutes M] [--crash-limit N] [--gpu CARD] [--pool P] [--name NAME]
 #                             [--run-date YYYY-MM-DD] [--no-backup] [--no-sync] [--dry-run] (<script.py> [args] | --job FILE)
 #
 #   --platform P the cluster: scripts/cluster/platforms/<P>.sh (default explorer, the only one written): the account,
@@ -101,7 +101,8 @@
 #                the model load and some batches; a command that cannot resume needs its whole time)
 #   --pool P     with --hq: only the workers of pool P take the task, and it asks for no card memory (a pool's queue
 #                is made for one card: the platform's ELM_HQ_POOLS, P:CARD; Explorer: ta, the H200 queue on partition
-#                gpu under the account cs5180.202710-staff). A pool's workers declare the resource pool_<P> and no
+#                gpu under the account cs5180.202710-staff; AICR: rtx, the RTX PRO 6000 workers, the only way a task
+#                reaches that card there). A pool's workers declare the resource pool_<P> and no
 #                vram, so a task without --pool never runs on them: cards kept for one line of work (user,
 #                2026-11-13: BiPO's jobs on the cards of the other account, the choose round's tasks not). --gpu must
 #                be the pool's card
@@ -343,9 +344,10 @@ case "$GPU" in
 esac
 if [ "$HQ" = 1 ]; then
   [ "$GPU" != none ] || { echo "submit.sh: --gpu none does not go with --hq: its workers hold cards; a CPU job goes through sbatch (--gpu none without --hq)" >&2; exit 2; }
-  VRAM=$(elm_hq_vram "$GPU") || { echo "submit.sh: --hq: no HyperQueue workers on card $GPU on $ELM_PLATFORM (elm_hq_vram)" >&2; exit 2; }
-  HQ_CARD=(--resource "vram=$VRAM"); HQ_WHERE="a worker with at least $VRAM GiB"
-  if [ -n "$POOL" ]; then          # a pool's workers: the resource pool_<P>, no vram (the pool's queue is one card type)
+  if [ -z "$POOL" ]; then          # a card's workers outside the pools declare its vram (elm_hq_vram)
+    VRAM=$(elm_hq_vram "$GPU") || { echo "submit.sh: --hq: no HyperQueue workers on card $GPU on $ELM_PLATFORM (elm_hq_vram)$(for p in ${ELM_HQ_POOLS:-}; do [ "${p#*:}" != "$GPU" ] || printf '; --pool %s holds it' "${p%%:*}"; done)" >&2; exit 2; }
+    HQ_CARD=(--resource "vram=$VRAM"); HQ_WHERE="a worker with at least $VRAM GiB"
+  else                             # a pool's workers: the resource pool_<P>, no vram (the pool's queue is one card type)
     POOL_CARD=""; for p in ${ELM_HQ_POOLS:-}; do [ "${p%%:*}" != "$POOL" ] || POOL_CARD=${p#*:}; done
     [ -n "$POOL_CARD" ] || { echo "submit.sh: --pool must be one of the platform's HyperQueue pools ($(for p in ${ELM_HQ_POOLS:-}; do printf '%s ' "${p%%:*}"; done | sed 's/ $//'; [ -n "${ELM_HQ_POOLS:-}" ] || printf none)), got $POOL" >&2; exit 2; }
     [ "$GPU" = "$POOL_CARD" ] || { echo "submit.sh: --pool $POOL holds $POOL_CARD cards, and the job asks for --gpu $GPU" >&2; exit 2; }

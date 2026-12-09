@@ -74,7 +74,7 @@ def test_platform_aicr_packs_eight_b200_shards_into_one_full_node_job(cluster):
 def test_platform_aicr_puts_an_rtx_pro_6000_job_on_its_own_partitions(cluster):
     """AICR's RTX PRO 6000 (platforms/aicr.sh, 2026-12-09): --gpu rtx6000 asks for gres gpu:rtx_pro_6000 on partition
     rtx-batch by default (never on the B200's b200-batch), takes rtx-devel's 4 hours when asked, is refused on a B200
-    partition (and a B200 on an RTX one), and with --hq asks for one card and 95 GiB; the B200's default is unchanged."""
+    partition (and a B200 on an RTX one); the B200's default is unchanged. Its HyperQueue pool: test_submit_hq.py."""
     def sbatch_lines(*options):
         p = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", *options, STAGE, "complete", "0")
         assert p.returncode == 0, p.stderr
@@ -93,11 +93,6 @@ def test_platform_aicr_puts_an_rtx_pro_6000_job_on_its_own_partitions(cluster):
     long = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "rtx6000", "--partition",
                        "rtx-devel", "--hours", "5", STAGE, "complete", "0")
     assert long.returncode == 2 and "partition rtx-devel allows at most 4 hours" in long.stderr
-    hq = cluster.run("scripts/cluster/submit.sh", "--hq", "--dry-run", "--platform", "aicr", "--gpu", "rtx6000", STAGE,
-                     "complete", "0")
-    assert hq.returncode == 0, hq.stdout + hq.stderr
-    (line,) = [ln for ln in hq.stdout.splitlines() if " submit --name " in ln]
-    assert "--resource gpus/nvidia=1 --resource vram=95 " in line and "--env ELM_GPU=rtx6000 " in line
     assert cluster.calls() == []
 
 

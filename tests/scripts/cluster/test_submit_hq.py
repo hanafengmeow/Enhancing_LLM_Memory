@@ -88,6 +88,29 @@ def test_hq_on_aicr_asks_for_one_b200_and_its_memory(cluster):
     assert h200.returncode == 2 and h200.stdout == ""
 
 
+def test_hq_on_aicr_runs_an_rtx_pro_6000_task_in_pool_rtx_only(cluster):
+    """AICR (2026-12-09; platforms/aicr.sh): the RTX PRO 6000 workers form pool rtx and declare no vram, so Qwen3-32B
+    work queued there never takes a B200 worker (kept for Qwen2.5-72B): a task of --gpu rtx6000 --pool rtx asks for
+    pool_rtx=1 and no vram; --pool rtx with --gpu b200 is refused, and so is --gpu rtx6000 without the pool (it would
+    ask for vram, which only the B200 workers declare)."""
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "rtx6000", "--pool", "rtx", STAGE,
+                    "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    line = hq_line(p.stdout)
+    assert "--resource gpus/nvidia=1 --resource pool_rtx=1 --cwd " in line and "vram" not in line
+    assert "--env ELM_GPU=rtx6000 " in line and "--env ELM_PLATFORM=aicr " in line
+    b200 = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "b200", "--pool", "rtx", STAGE,
+                       "complete", "0")
+    assert b200.returncode == 2 and "--pool rtx holds rtx6000 cards, and the job asks for --gpu b200" in b200.stderr
+    bare = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "rtx6000", STAGE, "complete", "0")
+    assert bare.returncode == 2 and "no HyperQueue workers on card rtx6000 on aicr (elm_hq_vram); --pool rtx holds it" in bare.stderr
+    plain = hq_line(cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "b200", STAGE, "complete", "0").stdout)
+    assert "--resource vram=179 " in plain and "pool_" not in plain
+    for q in (b200, bare):
+        assert q.stdout == ""
+    assert cluster.calls() == []
+
+
 def test_hq_leaves_a_spec_s_hours_and_chain_unused_and_refuses_its_shards(cluster):
     path = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete 0)\nJOB_GPU=a100\nJOB_HOURS=2\nJOB_CHAIN=3\nJOB_NAME=t07\n")
     p = cluster.run(SUBMIT, "--hq", "--dry-run", "--priority", "2", "--job", path)
