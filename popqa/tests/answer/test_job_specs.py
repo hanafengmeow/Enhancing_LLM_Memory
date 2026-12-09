@@ -27,10 +27,23 @@ def _spec(path: Path) -> dict:
     return {**out, "ARGS": shlex.split(re.search(r"^JOB_ARGS=\((.*)\)", text, re.M).group(1))}
 
 
-def test_the_specs_are_the_smoke_runs():
-    assert [s.name for s in SPECS] == ["answer_starts_all_smoke.job", "greedy_all_smoke.job",
-                                       *(f"greedy_prompt_{p}_smoke.job" for p in ("combined_outside", "combined", "elm", "mallen")),
-                                       *(f"sample_t{t}_n100_smoke.job" for t in ("07", "10", "13", "16"))]
+SMOKES = ["answer_starts_all_smoke.job", "greedy_all_smoke.job",
+          *(f"greedy_prompt_{p}_smoke.job" for p in ("combined_outside", "combined", "elm", "mallen")),
+          *(f"sample_t{t}_n100_smoke.job" for t in ("07", "10", "13", "16"))]
+FULL = {"greedy_all": 4, "answer_starts_all": 20, **{f"sample_t{t}_n100": 20 for t in ("07", "10", "13", "16")}}
+
+
+def test_the_specs_are_the_smoke_runs_and_the_shards_of_the_full_runs():
+    want = SMOKES + [f"{stem}_s{k}of{n}.job" for stem, n in FULL.items() for k in range(1, n + 1)]
+    assert sorted(s.name for s in SPECS) == sorted(want)
+
+
+def test_the_shards_of_each_full_run_cover_every_text_once():
+    """Each full run's specs name its experiment file and shards 1..N of N once (every text in exactly one shard)."""
+    for stem, n in FULL.items():
+        specs = [_spec(FOLDER / "jobs" / f"{stem}_s{k}of{n}.job") for k in range(1, n + 1)]
+        assert all(s["ARGS"][:2] == ["--exp", f"{stem}.yaml"] and s["GPU"] == "h200" for s in specs)
+        assert [s["ARGS"][2] for s in specs] == [f"--shard={k}/{n}" for k in range(1, n + 1)]
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=[s.name for s in SPECS])
@@ -51,4 +64,5 @@ def test_job_args_parse(spec, monkeypatch):
     with pytest.raises(Parsed):
         module.main(job["ARGS"])
     assert (FOLDER / "config" / "experiments" / seen["args"].exp).is_file()
-    assert seen["args"].limit == 200 and seen["args"].shard is None and job["GPU"] == "h200"
+    smoke = spec.name in SMOKES
+    assert (seen["args"].limit, seen["args"].shard is None) == ((200, True) if smoke else (None, False)) and job["GPU"] == "h200"

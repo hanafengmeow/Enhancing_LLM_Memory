@@ -1,13 +1,13 @@
 # popqa, the sample step at temperature 1.6 on every distinct question text (popqa/docs/designdoc.md, sample; the
-# user, 2026-12-09: the 4 temperatures of authorship, 100 samples each). Not run: a GPU run waits for the user's yes,
-# the smoke run first.
+# user, 2026-12-09: the 4 temperatures of authorship, 100 samples each). The full run (user, 2026-12-09: run the full
+# jobs directly), sharded: popqa/jobs/.
 #   python popqa/scripts/sample/run.py --exp sample_t16_n100.yaml --limit 200      (smoke run)
 #   python popqa/scripts/sample/run.py --exp sample_t16_n100.yaml --shard K/N       (K = 1..N, one GPU job each)
 description: 100 sampled answers per distinct question text (18,647) at temperature 1.6, no cut
 step: sample
 model: qwen3-32b              # a key of core/config/models.yaml
 tag: t16-n100
-prompt: open_question.json      # config/prompts/; "Answer briefly" (the first smoke runs; the prompt test of 2026-12-09 may change it)
+prompt: open_question_combined_outside.json   # config/prompts/; the combined prompt with outside examples (user, 2026-12-09: option B)
 n_samples: 100
 temperature: 1.6
 top_p: null                   # no cut: the temperature alone shapes the draw (as authorship's sweep)

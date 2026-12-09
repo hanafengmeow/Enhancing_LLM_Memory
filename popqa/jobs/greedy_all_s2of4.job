@@ -1,0 +1,9 @@
+# popqa, the full run, shard 2 of 4 (config/experiments/greedy_all.yaml; docs/designdoc.md; the user, 2026-12-09: run the
+# full jobs directly, with the combined prompt with outside examples): the direct answer of every distinct question text (18,647), about 4,660 texts a shard. Resumable batch by batch: a cut job
+# continues where it stopped. Writes <step>/<date>_qwen3-32b_<tag>.shard2of4/.
+#   scripts/cluster/submit.sh --job popqa/jobs/greedy_all_s2of4.job --dry-run
+JOB_SCRIPT=popqa/scripts/greedy/run.py
+JOB_ARGS=(--exp greedy_all.yaml --shard=2/4)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=popqa-greedy-all-s2of4

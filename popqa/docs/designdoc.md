@@ -115,7 +115,12 @@ Result on the 200 smoke texts (greedy, Qwen3-32B; a reply "the answer alone" = a
 refusal phrase): open_question.json 10% the answer alone (median 17 tokens), ELM 40% (12), Mallen 43% (15),
 combined 92% (3); the share correct under Mallen's rule was 26-28% for all four (a check that no prompt hurts
 correctness on 200 texts, not a result). The user chose the combined prompt with outside examples (option B,
-2026-12-09), to be checked on the same 200 texts before the full runs (jobs/greedy_prompt_combined_outside_smoke.job).
+2026-12-09), checked on the same 200 texts (greedy/2026-12-09_qwen3-32b_greedy-prompt-combined-outside-smoke200):
+92% the answer alone, median 3 tokens, 24% correct under Mallen's rule (28% with the PopQA examples; of the 22
+questions where the two differ, most differ in the answer's wording, e.g. "United States" against EntityQA's one
+gold string "United States of America", which the PopQA examples' wording taught). **Decided** (user, 2026-12-09):
+every GPU step's full run asks open_question_combined_outside.json, with max_new_tokens 96, run directly without a
+new smoke run; jobs popqa/jobs/<step>_s<K>of<N>.job (greedy 4 shards, answer 20, each sampling temperature 20).
 
 The four sampling smoke runs (2026-12-09) were asked with open_question.json: kept for their speed only, their answers
 are not used (user, 2026-12-09: "跑完看下也可以 没用就标注不要用").

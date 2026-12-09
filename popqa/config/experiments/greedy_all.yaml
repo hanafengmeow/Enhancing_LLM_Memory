@@ -1,11 +1,11 @@
 # popqa, the greedy step on every distinct question text (popqa/docs/designdoc.md, greedy): the direct answer, the
-# baseline of both methods. Not run: a GPU run waits for the user's yes, the smoke run first.
+# baseline of both methods. The full run (user, 2026-12-09: run the full jobs directly), sharded: popqa/jobs/.
 #   python popqa/scripts/greedy/run.py --exp greedy_all.yaml --limit 200      (smoke run)
 #   python popqa/scripts/greedy/run.py --exp greedy_all.yaml
 description: one greedy reply to the open question per distinct question text (18,647), with its forward score
 step: greedy
 model: qwen3-32b                 # a key of core/config/models.yaml
 tag: greedy-all                  # -> data/runs/greedy/<date>_qwen3-32b_greedy-all/
-prompt: open_question.json      # config/prompts/; "Answer briefly" (the first smoke runs; the prompt test of 2026-12-09 may change it)
+prompt: open_question_combined_outside.json   # config/prompts/; the combined prompt with outside examples (user, 2026-12-09: option B)
 batch_size: 128                  # texts per batch, as gen-select's sampling (estimate for an H200; not measured on popqa)
 max_new_tokens: 96               # as authorship (designdoc: may be lowered after the smoke run, the user's call)

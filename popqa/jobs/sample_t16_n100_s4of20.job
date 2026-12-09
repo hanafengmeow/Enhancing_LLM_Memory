@@ -1,0 +1,9 @@
+# popqa, the full run, shard 4 of 20 (config/experiments/sample_t16_n100.yaml; docs/designdoc.md; the user, 2026-12-09: run the
+# full jobs directly, with the combined prompt with outside examples): 100 samples at temperature 1.6 of every distinct question text, about 930 texts (93,000 answers) a shard. Resumable batch by batch: a cut job
+# continues where it stopped. Writes <step>/<date>_qwen3-32b_<tag>.shard4of20/.
+#   scripts/cluster/submit.sh --job popqa/jobs/sample_t16_n100_s4of20.job --dry-run
+JOB_SCRIPT=popqa/scripts/sample/run.py
+JOB_ARGS=(--exp sample_t16_n100.yaml --shard=4/20)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=popqa-sample-t16-s4of20
