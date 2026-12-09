@@ -291,6 +291,12 @@ if [ "$HQ" = 1 ]; then
 fi
 HOURS=${HOURS:-8}; CHAIN=${CHAIN:-1}; SHARDS=${SHARDS:-0}; PACK=${PACK:-0}; CHECKS=${CHECKS:-0}; GPU=${GPU:-h200}
 PARTITION=$ELM_GPU_PARTITION
+# A platform whose cards sit on partitions of their own (AICR) names them per card, the first the default
+# (elm_card_partitions); elsewhere every GPU partition takes every card. An unknown card is refused below (elm_gpu_args).
+CARD_PARTITIONS=""
+if [ "$GPU" != none ] && declare -F elm_card_partitions >/dev/null && CARD_PARTITIONS=$(elm_card_partitions "$GPU"); then
+  PARTITION=${CARD_PARTITIONS%% *}
+fi
 [[ "$HOURS" =~ ^[0-9]+$ ]] && [ "$HOURS" -ge 1 ] || { echo "submit.sh: --hours needs whole hours, got $HOURS" >&2; exit 2; }
 [[ "$CHAIN" =~ ^[0-9]+$ ]] && [ "$CHAIN" -ge 1 ] || { echo "submit.sh: --chain needs a number >= 1, got $CHAIN" >&2; exit 2; }
 [[ "$SHARDS" =~ ^[0-9]+$ ]] && { [ "$SHARDS" -eq 0 ] || [ "$SHARDS" -ge 2 ]; } || { echo "submit.sh: --shards needs a number >= 2, got $SHARDS" >&2; exit 2; }
@@ -322,12 +328,13 @@ fi
 [ -z "$MEM" ] || [[ "$MEM" =~ ^[0-9]+[KMGTkmgt]?$ ]] || { echo "submit.sh: --mem needs a size sbatch takes, such as 64G, got $MEM" >&2; exit 2; }
 [ -z "$RUN_DATE" ] || [[ "$RUN_DATE" =~ ^20[0-9]{2}-[01][0-9]-[0-3][0-9]$ ]] || { echo "submit.sh: --run-date needs YYYY-MM-DD, got $RUN_DATE" >&2; exit 2; }
 MAX_HOURS=""
-for p in $ELM_GPU_PARTITIONS; do [ "${p%%:*}" != "${PARTITION_ASKED:-$ELM_GPU_PARTITION}" ] || MAX_HOURS=${p#*:}; done
+for p in $ELM_GPU_PARTITIONS; do [ "${p%%:*}" != "${PARTITION_ASKED:-$PARTITION}" ] || MAX_HOURS=${p#*:}; done
 [ -n "$MAX_HOURS" ] || { echo "submit.sh: --partition must be $(for p in $ELM_GPU_PARTITIONS; do printf '%s\n' "${p%%:*}"; done | paste -sd ' ' - | sed 's/ / or /g'), got $PARTITION_ASKED" >&2; exit 2; }
 [ -z "$PARTITION_ASKED" ] || [ "$GPU" != none ] || { echo "submit.sh: --partition picks a GPU partition; --gpu none runs on partition $ELM_CPU_PARTITION" >&2; exit 2; }
 [ -z "$PARTITION_ASKED" ] || PARTITION="$PARTITION_ASKED"
+[ -z "$CARD_PARTITIONS" ] || [[ " $CARD_PARTITIONS " == *" $PARTITION "* ]] || { echo "submit.sh: --partition $PARTITION holds no $GPU cards on $ELM_PLATFORM; --gpu $GPU takes $(echo $CARD_PARTITIONS | sed 's/ / or /g')" >&2; exit 2; }
 # Over the partition's limit Slurm accepts the job but keeps it pending for ever: refuse it here.
-[ "$HOURS" -le "$MAX_HOURS" ] || { echo "submit.sh: --hours $HOURS: partition ${PARTITION_ASKED:-$ELM_GPU_PARTITION} allows at most $MAX_HOURS hours per job; use --chain N for longer work" >&2; exit 2; }
+[ "$HOURS" -le "$MAX_HOURS" ] || { echo "submit.sh: --hours $HOURS: partition $PARTITION allows at most $MAX_HOURS hours per job; use --chain N for longer work" >&2; exit 2; }
 case "$GPU" in
   none) GPU_ARGS=($ELM_CPU_ARGS); PARTITION=$ELM_CPU_PARTITION     # Delta: one A40 (its account takes GPU jobs only)
         [ "$CHECKS" -eq 0 ] || { echo "submit.sh: --checks-job splits a GPU job from its CPU tail; with --gpu none there is no GPU job" >&2; exit 2; }

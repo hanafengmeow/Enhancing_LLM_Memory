@@ -64,10 +64,40 @@ def test_platform_aicr_packs_eight_b200_shards_into_one_full_node_job(cluster):
                        "--pack", "--only-shards", "3", STAGE, "complete", "0")
     assert lone.returncode == 2 and "needs at least 2 shards" in lone.stderr
     h200 = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "h200", STAGE, "complete", "0")
-    assert h200.returncode == 2 and "--gpu must be b200 or none on aicr, got h200" in h200.stderr
+    assert h200.returncode == 2 and "--gpu must be b200, rtx6000 or none on aicr, got h200" in h200.stderr
     long = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "b200", "--partition",
                        "b200-devel", "--hours", "5", STAGE, "complete", "0")
     assert long.returncode == 2 and "allows at most 4 hours" in long.stderr
+    assert cluster.calls() == []
+
+
+def test_platform_aicr_puts_an_rtx_pro_6000_job_on_its_own_partitions(cluster):
+    """AICR's RTX PRO 6000 (platforms/aicr.sh, 2026-12-09): --gpu rtx6000 asks for gres gpu:rtx_pro_6000 on partition
+    rtx-batch by default (never on the B200's b200-batch), takes rtx-devel's 4 hours when asked, is refused on a B200
+    partition (and a B200 on an RTX one), and with --hq asks for one card and 95 GiB; the B200's default is unchanged."""
+    def sbatch_lines(*options):
+        p = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", *options, STAGE, "complete", "0")
+        assert p.returncode == 0, p.stderr
+        return [ln for ln in p.stdout.splitlines() if ln.startswith("sbatch ")]
+    rtx = sbatch_lines("--gpu", "rtx6000", "--hours", "24")
+    assert rtx[0].startswith("sbatch --partition=rtx-batch --gres=gpu:rtx_pro_6000:1 --time=24:00:00 ")
+    assert all(ln.startswith("sbatch --partition=cpu ") for ln in rtx[1:])
+    devel = sbatch_lines("--gpu", "rtx6000", "--partition", "rtx-devel", "--hours", "4")
+    assert devel[0].startswith("sbatch --partition=rtx-devel --gres=gpu:rtx_pro_6000:1 --time=4:00:00 ")
+    assert sbatch_lines("--gpu", "b200")[0].startswith("sbatch --partition=b200-batch --gres=gpu:b200:1 --time=8:00:00 ")
+    for card, partition in (("rtx6000", "b200-batch"), ("rtx6000", "b200-fullnode"), ("b200", "rtx-batch")):
+        p = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", card, "--partition",
+                        partition, STAGE, "complete", "0")
+        assert p.returncode == 2 and f"--partition {partition} holds no {card} cards on aicr" in p.stderr, (card, partition)
+        assert p.stdout == ""
+    long = cluster.run("scripts/cluster/submit.sh", "--platform", "aicr", "--dry-run", "--gpu", "rtx6000", "--partition",
+                       "rtx-devel", "--hours", "5", STAGE, "complete", "0")
+    assert long.returncode == 2 and "partition rtx-devel allows at most 4 hours" in long.stderr
+    hq = cluster.run("scripts/cluster/submit.sh", "--hq", "--dry-run", "--platform", "aicr", "--gpu", "rtx6000", STAGE,
+                     "complete", "0")
+    assert hq.returncode == 0, hq.stdout + hq.stderr
+    (line,) = [ln for ln in hq.stdout.splitlines() if " submit --name " in ln]
+    assert "--resource gpus/nvidia=1 --resource vram=95 " in line and "--env ELM_GPU=rtx6000 " in line
     assert cluster.calls() == []
 
 

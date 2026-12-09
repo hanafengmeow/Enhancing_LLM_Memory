@@ -13,8 +13,18 @@ export ELM_CONDA_MODULE=miniforge3/25.3.0-3
 # 2026-12-07 sbatch --test-only put a full node 4 days before one b200-batch card. b200-devel: up to 4 h, 2 GPUs per
 # user, its own 2 nodes. The job priority is fairshare (weight 1000) and age (10) only: partition and QOS weights 0.
 # Partition preemptable is not offered: a preempted job starts again from the beginning, and our shards cannot resume.
+# RTX PRO 6000 (96 GB: one card holds Qwen3-32B in bf16, about 65 GB; not Qwen2.5-72B), 8 a node, 17 nodes, gres
+# gpu:rtx_pro_6000 (sinfo, sacctmgr, 2026-12-09): rtx-batch up to 24 h (QOS rtx-batch: 32 GPUs per user), rtx-devel up
+# to 4 h (2 GPUs per user). Each card sits on its own partitions: elm_card_partitions names them, the first the default.
 export ELM_GPU_PARTITION=b200-batch
-export ELM_GPU_PARTITIONS="b200-batch:24 b200-fullnode:24 b200-devel:4"
+export ELM_GPU_PARTITIONS="b200-batch:24 b200-fullnode:24 b200-devel:4 rtx-batch:24 rtx-devel:4"
+elm_card_partitions() {
+  case "$1" in
+    b200) echo "b200-batch b200-fullnode b200-devel" ;;
+    rtx6000) echo "rtx-batch rtx-devel" ;;
+    *) return 1 ;;
+  esac
+}
 export ELM_CPU_PARTITION=cpu
 export ELM_CPU_ARGS=""
 # Our own caps (the QOS allows 32 GPUs a job on b200-batch): at most 8 GPU jobs submitted at once (ELM_GPU_MAX_SUBMIT),
@@ -23,10 +33,11 @@ export ELM_CPU_ARGS=""
 export ELM_GPU_MAX_SUBMIT=${ELM_GPU_MAX_SUBMIT:-8}
 export ELM_GPU_MAX_GPUS=${ELM_GPU_MAX_GPUS:-8}
 export ELM_GPU_MAX_PER_JOB=${ELM_GPU_MAX_PER_JOB:-8}
-export ELM_GPU_CARDS="b200"
+export ELM_GPU_CARDS="b200 rtx6000"
 elm_gpu_args() {
   case "$1" in
     b200) echo "--gres=gpu:b200:$2" ;;
+    rtx6000) echo "--gres=gpu:rtx_pro_6000:$2" ;;
     *) return 1 ;;
   esac
 }
@@ -38,11 +49,14 @@ elm_gpu_args() {
 # workers are submitted by hand (sbatch ... hq worker start). A worker on n cards declares --resource
 # "gpus/nvidia=[0..n-1]" and "vram=sum(n x 179)"; each task asks for one card and 179 GiB
 # (a B200 holds about 180 GB; only the match between the worker's declaration and the task's request matters).
+# An RTX PRO 6000 worker declares 95 GiB a card (97,887 MiB, the figure nvidia-smi usually gives for this card; not read
+# on AICR), and a task of --gpu rtx6000 asks for 95, so a B200 worker takes it too, whichever comes first.
 export ELM_HQ=${ELM_HQ-$HOME/bin/hq-v0.27.0/hq}
 export ELM_HQ_POOLS=""
 elm_hq_vram() {
   case "$1" in
     b200) echo 179 ;;
+    rtx6000) echo 95 ;;
     *) return 1 ;;
   esac
 }

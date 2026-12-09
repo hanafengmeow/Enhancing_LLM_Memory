@@ -12,6 +12,8 @@
 #   ELM_GPU_MAX_SUBMIT, ELM_GPU_MAX_GPUS, ELM_GPU_MAX_PER_JOB   the per-user limits submit.sh refuses beyond
 #   ELM_GPU_CARDS        the cards --gpu takes here
 #   elm_gpu_args CARD N  prints the sbatch options asking for N cards of CARD (one of ELM_GPU_CARDS); fails for another
+#   elm_card_partitions CARD   optional: the GPU partitions that hold CARD, the first its default (AICR: B200 and
+#                        RTX PRO 6000 on partitions of their own); without it every partition takes every card
 #   elm_check_budget CARD HOURS GPUS [CARD HOURS GPUS ...]   fails, saying why, when a submission's jobs (cpu: the CPU
 #                        jobs) could use more hours than the allocation holds
 #   ELM_HQ               the HyperQueue program submit.sh --hq calls (empty: no HyperQueue on this platform)
