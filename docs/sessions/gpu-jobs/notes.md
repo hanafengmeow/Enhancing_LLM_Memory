@@ -36,5 +36,9 @@
   possible without asking: check the queue and the free cards first, and when none is free, start hand-made HyperQueue
   workers (cs5180.202710-staff or yif.hu, whichever `sbatch --test-only` says starts first; gpu, gpu-short or
   gpu-interactive; within the per-user limits; `--idle-timeout 10m`) (user, 2026-11-18: "新方法 session 的任务来 你记得
-  检查下排卡的情况 有没有手动拿 5180 啥的 反正就是最快给他的任务排上"). Not covered: other sessions' requests,
-  cancelling or deleting anything, and NCSA Delta.
+  检查下排卡的情况 有没有手动拿 5180 啥的 反正就是最快给他的任务排上"). Not covered: cancelling or deleting
+  anything, and NCSA Delta.
+- Since 2026-12-09 the same holds for every session's run request, not only method-v4's: submit it without asking,
+  report it in one or two lines, log it. Where it runs is fixed by the card: H200 jobs on Explorer (the school's
+  cluster), B200 jobs on AICR, and only the big models (72B) need a B200 (user, 2026-12-09: "不需要我点头 别的 session
+  让你跑的你就跑 你只需要分清楚 h200 的再学校跑 b200 的去 aicr 跑，只有大的模型用 b200 就是 72b 的").
