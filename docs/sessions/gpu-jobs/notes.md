@@ -53,3 +53,6 @@
 - Explorer H200 per-user limits to fill when tasks wait (2026-12-09): gpu 4 running / 8 submitted (8 h), gpu-short 2 / 8
   (2 h), gpu-interactive 2 / 4 (2 h), sharing 2 / 4 (1 h only; it was left unused until 12-09). Give urgent short
   tasks a higher hq priority than long batches already on the list (same priority runs in submission order).
+- Before every commit that touches docs/runs/gpu_log.md: cite every experiment file by its full path
+  (<experiment>/config/experiments/<file>.yaml), run `tests/common/test_config.py`, and put its counts in the commit
+  message; a bare file name is read as a CAA config and fails the suite (code-review, third time on 2026-12-09).
