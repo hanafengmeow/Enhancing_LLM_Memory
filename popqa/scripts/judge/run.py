@@ -1,6 +1,8 @@
-"""popqa, the judge step: every candidate (or direct answer) of a GPU run labelled by the rules (popqa/src/popqa/judge/).
+"""popqa, the judge step: every candidate (or direct answer) of a GPU run labelled by the rules, or a rules or subagent
+run with the subagents' review imported (popqa/src/popqa/judge/).
 
-    python popqa/scripts/judge/run.py --exp judge_answer_all_rules.yaml
+    python popqa/scripts/judge/run.py --exp judge_answer_all_rules2.yaml
+    python popqa/scripts/judge/run.py --exp judge_answer_all_subagent.yaml     # after export.py and the subagents
 """
 
 from __future__ import annotations

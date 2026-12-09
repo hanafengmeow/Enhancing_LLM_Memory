@@ -134,6 +134,8 @@ def _run_subagent(exp: dict, settings: dict) -> Path:
     manifest = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
     if manifest.get("scope", FLAGGED) != scope:
         raise ReviewError(f"{folder} was exported in the scope {manifest.get('scope', FLAGGED)}, the run reviewed needs {scope}")
+    if manifest["batch_size"] != exp["review_batch"]:
+        raise ReviewError(f"{folder} was exported in batches of {manifest['batch_size']}, the experiment file says {exp['review_batch']}")
     out, counts = import_review(verdicts, texts, folder)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    upstream_runs=[run_ref(base)], review_scope=scope,

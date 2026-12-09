@@ -47,4 +47,5 @@ def occurs_in(answer: str, text: str) -> bool:
     """True when the answer's normal form occurs in the text's as whole words ("iran" is not found in "iranian"; an
     article the text puts before it does not matter). An answer with no letter or digit occurs nowhere."""
     a = normal_form(answer)
-    return bool(a) and f" {a} " in f" {normal_form('x ' + text)} "     # "x " keeps the text's own leading article
+    t = normal_form("x " + text)[2:]          # "x " keeps the text's own leading article, and is cut off again: "X" is
+    return bool(a) and f" {a} " in f" {t} "   # no word of "He was born in Paris" (code review of 9726f52e, P2)

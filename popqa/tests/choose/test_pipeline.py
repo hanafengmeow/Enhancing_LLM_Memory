@@ -89,3 +89,12 @@ def test_shards_split_the_texts_not_their_orders(merged, exp_file, tiny_model, t
 def test_a_missing_merge_run_is_refused(inputs, exp_file):
     with pytest.raises(UpstreamError):
         run_choose(exp_file("choose_t.yaml", CHOOSE))
+
+
+def test_a_shard_whose_texts_all_have_fewer_than_2_options_finishes_empty(merged, exp_file, tiny_model, tokenizer):
+    """Only the 2 texts with 2 or more options are split over the shards, so shards 3 and 4 of 4 get none: each
+    finishes, empty."""
+    for k in (3, 4):
+        run = run_choose(exp_file("choose_t.yaml", CHOOSE), tag="e", shard=(k, 4), model=tiny_model, tokenizer=tokenizer)
+        card = read_run_card(run)
+        assert card["status"] == COMPLETE and card["written"] == {"choose": 0} and rows_of(run) == []

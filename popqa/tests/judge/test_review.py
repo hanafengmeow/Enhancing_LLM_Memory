@@ -49,7 +49,8 @@ def test_the_answers_come_back_checked_against_the_text(tmp_path):
     assert out["popqa:1"]["labels"] == ["answer", "answer", "no_answer"] and out["popqa:1"]["answers"][1] == ["Lyon"]
     assert out["popqa:1"]["how"] == ["rule", "subagent", "rule"]
     assert out["popqa:2"]["labels"] == ["unsure", "answer"] and out["popqa:2"]["answers"][1] == ["actor", "singer", "manager"]
-    assert counts == {"items": 3, "answer": 2, "several": 1, "no_answer": 0, "copies_dropped": 1, "unresolved": 1}
+    assert counts == {"items": 3, "answer": 2, "several": 1, "no_answer": 0, "copies_dropped": 1, "unresolved": 1,
+                      "repeats_dropped": 0, "answer_with_aliases": 0}
     assert VERDICTS["popqa:1"]["labels"][1] == "unsure"            # the rules run's verdicts are not changed in place
 
 
@@ -121,3 +122,43 @@ def test_a_wide_export_skips_what_a_subagent_read_and_records_its_scope(tmp_path
     out, counts = import_review(verdicts, texts, tmp_path)
     assert out["popqa:3"]["answers"] == [["Romania"], ["Romania"], ["A and B"], []]
     assert out["popqa:3"]["how"] == ["rule", "subagent", "subagent", "rule"] and counts["items"] == 1
+
+
+def test_x_is_not_found_in_every_text(tmp_path):
+    """Code review of 9726f52e, P2: the sentinel of occurs_in made "X" a word of every text, so this copy was kept."""
+    export(tmp_path)
+    answer(tmp_path, [[{"item": 0, "label": "answer", "answers": ["X"]}, {"item": 1, "label": "answer", "answers": ["lawyer"]}],
+                      [{"item": 2, "label": "answer", "answers": ["actor"]}]])
+    out, counts = import_review(VERDICTS, TEXTS, tmp_path)
+    assert out["popqa:1"]["labels"][1] == "unsure" and counts["copies_dropped"] == 1 and counts["unresolved"] == 1
+
+
+def test_one_answer_is_kept_once_and_names_of_one_thing_are_counted(tmp_path):
+    texts = {**TEXTS, "popqa:2": ["occupation: lawyer", "actor, Actor, singer, and manager"]}
+    export(tmp_path)
+    answer(tmp_path, [[{"item": 0, "label": "answer", "answers": ["Lyon", "France"]},
+                       {"item": 1, "label": "answer", "answers": ["lawyer"]}],
+                      [{"item": 2, "label": "several", "answers": ["actor", "Actor", "actor", "singer"]}]])
+    out, counts = import_review(VERDICTS, texts, tmp_path)
+    assert out["popqa:2"]["answers"][1] == ["actor", "singer"] and counts["repeats_dropped"] == 2
+    assert out["popqa:1"]["answers"][1] == ["Lyon", "France"] and counts["answer_with_aliases"] == 1
+
+
+@pytest.mark.parametrize("line", [{"item": 0, "label": "no_answer", "answers": ["Lyon"]},
+                                  {"item": 0, "label": "answer", "answers": []},
+                                  {"item": 0, "label": "answer", "answers": [" "]},
+                                  {"item": 0, "label": "several", "answers": ["Lyon"]}])
+def test_answers_that_contradict_the_label_are_refused(tmp_path, line):
+    export(tmp_path)
+    answer(tmp_path, [[line, {"item": 1, "label": "answer", "answers": ["lawyer"]}],
+                      [{"item": 2, "label": "answer", "answers": ["actor"]}]])
+    with pytest.raises(ReviewError, match="contradict"):
+        import_review(VERDICTS, TEXTS, tmp_path)
+
+
+def test_an_item_number_that_is_a_boolean_is_refused(tmp_path):
+    export(tmp_path)
+    answer(tmp_path, [[{"item": 0, "label": "answer", "answers": ["Lyon"]}, {"item": True, "label": "answer", "answers": ["lawyer"]}],
+                      [{"item": 2, "label": "answer", "answers": ["actor"]}]])
+    with pytest.raises(ReviewError, match="not {item"):
+        import_review(VERDICTS, TEXTS, tmp_path)

@@ -105,6 +105,18 @@ def test_the_subagent_labeller_exports_then_imports_a_review(answered, exp_file)
     assert (run / "review_answers.jsonl.gz").exists() and folder == review_dir({"tag": "s"})
     with pytest.raises(ConfigError, match="already holds"):
         run_export(exp_file("judge_s.yaml", sub))
+    assert card["settings"]["review_batch"] == manifest["batch_size"]
+
+
+def test_a_review_batch_other_than_the_export_s_is_refused(answered, exp_file, monkeypatch):
+    from popqa.judge.pipeline import run_export
+    from popqa.judge.review import ReviewError
+    run_judge(exp_file("judge_r.yaml", {**JUDGE, "tag": "r"}))
+    sub = {**JUDGE, "tag": "s", "labeller": "subagent", "rules_tag": "r", "review_batch": 5}
+    monkeypatch.setattr("popqa.judge.review.flagged", lambda label, answers: label == "answer")
+    _answer_all(run_export(exp_file("judge_s.yaml", sub)), "no_answer", lambda l: [])
+    with pytest.raises(ReviewError, match="batches of 5"):
+        run_judge(exp_file("judge_s.yaml", {**sub, "review_batch": 7}))
 
 
 @pytest.mark.parametrize("change", [{"rules_tag": "r"}, {"labeller": "subagent"}, {"labeller": "subagent", "rules_tag": "r",

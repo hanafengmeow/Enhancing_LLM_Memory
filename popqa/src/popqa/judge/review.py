@@ -6,10 +6,13 @@ export_review: every candidate of the rules run that the rules left unsure, or l
     written with its question to batch files under data/cache/review/<tag>/ (batch_NNN.jsonl, items numbered across
     batches; manifest.json). Each subagent reads one batch and the instructions config/prompts/review_candidates.txt
     and writes answers_NNN.jsonl beside it: one line per item, {item, label (answer, several or no_answer), answers}.
-import_review: every exported item must have exactly one answer line with a known label; an answer the subagent copied
-    counts only when it occurs in the candidate's text as whole words (common/normal.occurs_in), else it is dropped and
-    counted; an answer or several label left with no answer becomes unsure (unresolved) and is counted. The rules
-    run's verdict of every candidate not exported is kept as it was.
+import_review: every exported item must have exactly one answer line with a known label, and answers that fit it
+    (no_answer: none; answer: at least one; several: at least two; else refused); an answer the subagent copied counts
+    only when it occurs in the candidate's text as whole words (common/normal.occurs_in), else it is dropped and
+    counted; answers of one normal form are kept once (counted); an answer or several label left with no answer
+    becomes unsure (unresolved) and is counted. An answer label with two or more strings is one thing under several
+    names ("SGP (Singapore)", 144 lines of the first pass): each name is kept, as for several, and counted
+    (answer_with_aliases). The run reviewed keeps the verdict of every candidate not exported.
 
 Two scopes (the run reviewed decides which; judge/pipeline.py): ``flagged`` reviews a rules run (the above);
 ``wide`` reviews a first subagent run once more, exporting every candidate the rules labelled answer, which no subagent
@@ -22,12 +25,13 @@ The gold answers are never read; the subagents see the question and the text onl
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from pathlib import Path
 
-from ..common.normal import occurs_in
+from shared_core.common.files import sha256_file, write_json_atomic
+
+from ..common.normal import normal_form, occurs_in
 from .rules import ANSWER, NO_ANSWER, UNSURE
 
 BATCH_FILE, ANSWERS_FILE, MANIFEST = "batch_{:03d}.jsonl", "answers_{:03d}.jsonl", "manifest.json"
@@ -79,9 +83,9 @@ def export_review(verdicts: dict[str, dict], texts: dict[str, list[str]], questi
                 f.write(json.dumps({"item": n * batch_size + k, "question": it["question"], "text": it["text"]},
                                    ensure_ascii=False) + "\n")
     manifest = {"scope": scope, "items": [[it["text_id"], it["candidate"]] for it in items], "batch_size": batch_size,
-                "batches": len(batches), "sha256": {BATCH_FILE.format(n): hashlib.sha256(
-                    (out_dir / BATCH_FILE.format(n)).read_bytes()).hexdigest() for n in range(len(batches))}}
-    (out_dir / MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+                "batches": len(batches), "sha256": {BATCH_FILE.format(n): sha256_file(out_dir / BATCH_FILE.format(n))
+                                                    for n in range(len(batches))}}
+    write_json_atomic(out_dir / MANIFEST, manifest)
     return manifest
 
 
@@ -90,7 +94,7 @@ def read_answers(out_dir: Path) -> tuple[dict, list[dict]]:
     and a list of strings, and the batch files are the ones exported (sha256)."""
     manifest = json.loads((out_dir / MANIFEST).read_text(encoding="utf-8"))
     for name, sha in manifest["sha256"].items():
-        if hashlib.sha256((out_dir / name).read_bytes()).hexdigest() != sha:
+        if sha256_file(out_dir / name) != sha:
             raise ReviewError(f"{name} changed since it was exported")
     lines: dict[int, dict] = {}
     for n in range(manifest["batches"]):
@@ -104,10 +108,13 @@ def read_answers(out_dir: Path) -> tuple[dict, list[dict]]:
                 a = json.loads(raw)
             except json.JSONDecodeError as e:
                 raise ReviewError(f"{f.name}: a line that is no JSON ({e})") from None
-            ok = isinstance(a, dict) and isinstance(a.get("item"), int) and a.get("label") in REVIEW_LABELS \
+            ok = isinstance(a, dict) and type(a.get("item")) is int and a.get("label") in REVIEW_LABELS \
                 and isinstance(a.get("answers"), list) and all(isinstance(x, str) for x in a["answers"])
             if not ok:
                 raise ReviewError(f"{f.name}: a line that is not {{item, label, answers}}: {raw[:120]}")
+            given = [x for x in a["answers"] if x.strip()]
+            if (a["label"] == NO_ANSWER) != (not given) or (a["label"] == SEVERAL and len(given) < 2):
+                raise ReviewError(f"{f.name}: a line whose answers contradict its label: {raw[:120]}")
             if a["item"] in lines:
                 raise ReviewError(f"item {a['item']} answered twice")
             lines[a["item"]] = a
@@ -122,12 +129,20 @@ def import_review(verdicts: dict[str, dict], texts: dict[str, list[str]], out_di
     manifest, answers = read_answers(out_dir)
     out = {tid: {**v, "labels": list(v["labels"]), "answers": [list(a) for a in v["answers"]], "how": list(v["how"])}
            for tid, v in verdicts.items()}
-    counts = {"items": len(answers), "answer": 0, "several": 0, "no_answer": 0, "copies_dropped": 0, "unresolved": 0}
+    counts = {"items": len(answers), "answer": 0, "several": 0, "no_answer": 0, "copies_dropped": 0, "unresolved": 0,
+              "repeats_dropped": 0, "answer_with_aliases": 0}
     for (tid, i), a in zip(manifest["items"], answers):
         v, text = out[tid], texts[tid][i]
-        kept = [x.strip() for x in a["answers"] if x.strip() and occurs_in(x, text)]
-        counts["copies_dropped"] += sum(1 for x in a["answers"] if x.strip()) - len(kept)
+        copied = [x.strip() for x in a["answers"] if x.strip() and occurs_in(x, text)]
+        counts["copies_dropped"] += sum(1 for x in a["answers"] if x.strip()) - len(copied)
+        kept, seen = [], set()
+        for x in copied:                                    # one answer once: "Paris", "paris" -> "Paris"
+            if normal_form(x) not in seen:
+                seen.add(normal_form(x))
+                kept.append(x)
+        counts["repeats_dropped"] += len(copied) - len(kept)
         counts[a["label"]] += 1
+        counts["answer_with_aliases"] += a["label"] == ANSWER and len(kept) > 1
         if a["label"] == NO_ANSWER:
             v["labels"][i], v["answers"][i] = NO_ANSWER, []
         elif kept:

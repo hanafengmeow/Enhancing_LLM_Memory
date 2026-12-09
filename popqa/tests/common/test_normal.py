@@ -27,6 +27,8 @@ def test_equal_normal_forms_are_one_option():
                                               ("Iran", "He is Iranian.", False), ("The Beatles", "It was the Beatles.", True),
                                               ("Beatles", "The Beatles", True), ("Washington DC", "Washington, D.C.", True),
                                               ("", "anything", False), ("\U0001F3C8", "\U0001F3C8 football", False),
-                                              ("New York", "York", False)])
+                                              ("New York", "York", False), ("X", "He was born in Paris, France.", False),
+                                              ("X Japan", "Japan", False), ("X-Men", "Men", False), ("x", "", False),
+                                              ("X", "X Japan", True), ("The", "The Beatles", True)])
 def test_occurs_in_as_whole_words(answer, text, want):
     assert occurs_in(answer, text) is want

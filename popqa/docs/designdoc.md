@@ -175,7 +175,10 @@ to 96 tokens). The user was told about 7.5 million short answers; the cost per t
 `max_new_tokens` (above) and is measured on the smoke run before the full runs (estimate: up to about 45-50 H200
 hours per temperature if most batches still run to 96 tokens).
 
-### judge (API; decided provisionally, user, 2026-12-09: "先用 api ... 先暂定")
+### judge (first design, superseded on 2026-12-09)
+Not what runs: the user first chose a hosted model through OpenRouter provisionally (the user, 2026-12-09: "use the API
+first ... provisional"), then the same day rules and Claude subagents (section "The subagent review and the non-English
+rule"). The first design is kept below because the rules, the copy check and the labels come from it.
 The candidates of the answer run are labelled by a hosted model through OpenRouter, one request per text id, its 32
 texts in order, with the question (so an answer can be taken out of a sentence) and never the gold answers. The
 direct answers are judged too (**proposed**: the answer channel of evaluate needs the direct answer's own answer; 1
@@ -321,8 +324,7 @@ Copied, not moved (**decided**, user, 2026-12-09: copy, so starts_choice and gen
 code.md's no-copy rule): popqa/src/popqa/common/decoding.py holds starts_choice's `continue_rows`, `answer_starts`,
 `score_spans` (answer/generate.py) and `GREEDY`, `special_ids`, `turn_end_id(s)` (answer/model_profile.py), and
 common/sampling.py gen_select's sample/sampling.py, each unchanged in what it computes and naming the commit it was
-copied from; the tests of the copied code are copied with it. Later the judge's OpenRouter client and batch
-bookkeeping, and choose's answer-with-log-p, the same way. popqa writes its own run plumbing (gen_select's is tied to
+copied from; the tests of the copied code are copied with it. Later choose's answer-with-log-p the same way. popqa writes its own run plumbing (gen_select's is tied to
 papers). Found while planning: starts_choice's choose (`written_answers`) does not pass repetition_penalty 1.0, so
 with Qwen2.5-72B (generation_config 1.05) it would decode with a penalty; reported to the starts_choice session, not
 changed here.
@@ -351,8 +353,17 @@ A verdict's answers are a list per candidate (several answers give several optio
 Merge leaves out an answer holding a letter of a script other than Latin (6,583 CJK, 1,297 Cyrillic, 205 Arabic, ...
 of the first merge's options; the forced starts reach such tokens far down their 32 places: 1.1% of the candidates,
 median place 15, none at place 0), and counts them per text (n_non_english): a format rule, the gold answers never
-read; 85 questions hold a gold string in another script, each beside Latin ones. The first merge
-(merge/2026-12-09_qwen3-32b_starts-all) stays as it was; the reviewed one is tag starts-all2.
+read; under this rule 50 questions (43 distinct texts) hold a gold string in another script (28 distinct strings),
+each beside Latin ones, so none loses all its golds (counted by the code review of 9726f52e). The first merge
+(merge/2026-12-09_qwen3-32b_starts-all) stays as it was; the reviewed one is tag starts-all2. Since a verdict's
+answers became lists, the judge loader refuses the older shape: the first rules runs (starts-all-rules,
+greedy-all-rules) can no longer be read by merge or evaluate and the first merge cannot be rebuilt from them; no
+experiment file reads them now (the rules runs read are *-rules2).
+The import (code review of 9726f52e): a line whose answers contradict its label is refused (no_answer with answers,
+answer with none, several with fewer than two); an answer label with two or more strings is one thing under several
+names ("SGP (Singapore)"; 144 lines of the first pass) and each name is kept and counted (answer_with_aliases);
+answers of one normal form are kept once; the batch size recorded is the export's, and a different review_batch is
+refused.
 
 The audit and the second pass (user, 2026-12-09: "if they differ, widen the range"). A subagent read again 2,000
 answers drawn at random (seed 20261209) from the 547,556 candidates starts-all-rules2 labelled answer and the first
