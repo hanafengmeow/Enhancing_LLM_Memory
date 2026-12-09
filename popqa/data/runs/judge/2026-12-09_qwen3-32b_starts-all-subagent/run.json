@@ -1,0 +1,91 @@
+{
+  "run_id": "2026-12-09_qwen3-32b_starts-all-subagent",
+  "created": "2026-12-09T11:38:21",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "source_step": "answer",
+    "source_tag": "starts-all",
+    "source_shards": 20,
+    "labeller": "subagent",
+    "rules_tag": "starts-all-rules2",
+    "review_batch": 1500,
+    "max_words": 8
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/judge_answer_all_subagent.yaml",
+    "sha256": "86f53c699b6769c85a5f617047256cf4802234cad8036023893e8c8286b3960e"
+  },
+  "upstream_runs": [
+    "judge/2026-12-09_qwen3-32b_starts-all-rules2"
+  ],
+  "review_scope": "flagged",
+  "review": {
+    "batches_sha256": {
+      "batch_000.jsonl": "7bc4fa6271003d8ac0f8f27edabe9bac566d738a40470daed6c862168988a505",
+      "batch_001.jsonl": "9c799aff09b5150833e3659e7e4e5a34ab657102f89112d197cd3fdbe4438e07",
+      "batch_002.jsonl": "b498832603bf72ffb29d5d425adad4f763611999b81d1a68d5403e14f23da13f",
+      "batch_003.jsonl": "3ff4e97d591d26b83bcac07ba978392c99ae73e8b5f42f3b9037cc7d8ac4c07b",
+      "batch_004.jsonl": "c3752f2b98cc66e48cef49cbb9abcbc659d344a6db4bb8b09c3a376295ce9dd1",
+      "batch_005.jsonl": "744fa10a8370b9730bbcbb75f10f624ccd2bd859aaa68d2a4391e81fbf49c12b",
+      "batch_006.jsonl": "26cd1ebf0624578e7e4afe9f5a1268b763c3e2659ad3334a0708cd447df834f6",
+      "batch_007.jsonl": "5963bb777138059f3ff4b45be7973ce0e76804221821bd45027d9e3c4ca06100",
+      "batch_008.jsonl": "1d8b702da33bcc9ce4a5a844d02229cadd3b5bbb75d4b8e0807f629ad463cb9a",
+      "batch_009.jsonl": "b57c3c6d6dd68f85a131702d29ff64443ca88b90624ba379526db68d8a6fae20",
+      "batch_010.jsonl": "d22c1639ef56cad733395e9bc1d14f7b32575ad6fa1bea97e76932742fb4f841",
+      "batch_011.jsonl": "7539c5c89f57d05db521d65895212d10fb3fd43bca250d9406a0ec1a2d0a4cf3",
+      "batch_012.jsonl": "77e1f2f8b9a440a22f7377e65063f6deef97a51fdb30d3133ce19e622b13386f",
+      "batch_013.jsonl": "a8b6982d24f3e1fc4d8811173e0eb1ac7ed1defb58d03ca0d86e1e52cd7f15c7",
+      "batch_014.jsonl": "be45345934b4560c7e170c415082c0a8d433b518bbc2bdf45d445fdb76a7336d",
+      "batch_015.jsonl": "b970a4a03869be387edefedf2bdf6a7feb813dbc4bc6ddce903d08a12fd7f685",
+      "batch_016.jsonl": "a41ad3fb381e3f3ab036bffa0b892220815d7853f6ac282ee3eaea492b6e108e",
+      "batch_017.jsonl": "25a47490549c26a9426ce36f40105bac850804bd58eefdc13ab48e127877b04c",
+      "batch_018.jsonl": "90482cc6e6ac214673ec875dcad9ad7ab403370f951832fb8bb0dc27e32c5dc4",
+      "batch_019.jsonl": "3efe6793e0c027fed3539b7239c00bbb68a024471016925cd140a12fb374189e",
+      "batch_020.jsonl": "e7c36c1f4466c9df074bdc60b5a0b0eb6a9a1b7b807669de5f3b5ca9ddedaad1",
+      "batch_021.jsonl": "c8436cc6e2e2ac9a28dcd9b083fbd05f15d70e02e5295480beaea71cf13251c2",
+      "batch_022.jsonl": "8b349ad82a5bfbe2b6bc446a3f281b46c851b1ca3bcb741859f529f0382e5f35",
+      "batch_023.jsonl": "3d57ed3ddabb1103db91f1022992532cd4c15bf0e389563898bcb3671c1644c9",
+      "batch_024.jsonl": "4130896e55fc31c7897d378464aa481ec8696bc45078ad9c2367a249c43d6830",
+      "batch_025.jsonl": "dbd4b38c6c4c10e380acf7aafab5da6f1f4b0b24984a73da8be2228cc6ccfdc1",
+      "batch_026.jsonl": "1ec48c044bea4d3831e9ec0392782c8d2d8473edff7a5c520d46c49f19d289db",
+      "batch_027.jsonl": "fb6623d6a83d0a8437ae97ef9671101912d369ac293519968a481a3252a8306e",
+      "batch_028.jsonl": "d0383d48bb06a843698fc5956e199e6907623236220b13bde8304e995c85a208"
+    },
+    "instructions_sha256": "175e2099883f263a90abb8652d9bb2c81c98fee0261914fb27242e2600756391"
+  },
+  "segments": [
+    {
+      "git_commit": "04162ad776db51702e6638836e290eb362c2591f",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-09T11:38:21"
+    }
+  ],
+  "git_commit": "04162ad776db51702e6638836e290eb362c2591f",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-09T11:38:22",
+  "written": {
+    "judge": 18647
+  },
+  "label_counts": {
+    "answer": 581241,
+    "no_answer": 15460,
+    "unsure": 3
+  },
+  "review_counts": {
+    "items": 42065,
+    "answer": 26958,
+    "several": 6730,
+    "no_answer": 8377,
+    "copies_dropped": 8,
+    "unresolved": 3,
+    "repeats_dropped": 3,
+    "answer_with_aliases": 142
+  }
+}

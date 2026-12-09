@@ -1,0 +1,42 @@
+{
+  "run_id": "2026-12-09_qwen3-32b_starts-all2",
+  "created": "2026-12-09T11:47:52",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "judge_tag": "starts-all-subagent2"
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/merge_starts_all.yaml",
+    "sha256": "086150712a5ac7482e3ed898dbdd17311f9da9f3911494fc639bc3ebd8513494"
+  },
+  "upstream_runs": [
+    "judge/2026-12-09_qwen3-32b_starts-all-subagent2"
+  ],
+  "segments": [
+    {
+      "git_commit": "04162ad776db51702e6638836e290eb362c2591f",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-09T11:47:52"
+    }
+  ],
+  "git_commit": "04162ad776db51702e6638836e290eb362c2591f",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-09T11:47:58",
+  "written": {
+    "merge": 18647
+  },
+  "options_per_text": {
+    "6": 2,
+    "7": 1,
+    "9": 4,
+    "10+": 18640
+  },
+  "unsure_candidates": 15
+}
