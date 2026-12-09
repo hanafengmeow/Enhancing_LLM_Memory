@@ -1,0 +1,59 @@
+{
+  "run_id": "2026-12-09_qwen3-32b_starts-all.shard7of20",
+  "created": "2026-12-09T16:28:32",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "merge_tag": "starts-all2",
+    "n_orders": 8,
+    "seed": 42,
+    "margin_tokens": 8,
+    "batch_size": 64,
+    "prompt_file": "choose_answer.txt",
+    "prompt_sha256": "c6cf27617246e2da65503723a99fa94000476b891b492e041d8f80c2bc8b45e3",
+    "decoding": {
+      "do_sample": false,
+      "temperature": null,
+      "top_p": null,
+      "top_k": null,
+      "repetition_penalty": 1.0
+    },
+    "shard": {
+      "k": 7,
+      "n": 20
+    },
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/choose_starts_all.yaml",
+    "sha256": "3fa8e6adbcf4185f426f23e855ccde88b2f528073a10739c62d2e5c6c977bc8d"
+  },
+  "upstream_runs": [
+    "merge/2026-12-09_qwen3-32b_starts-all2"
+  ],
+  "compressed": true,
+  "segments": [
+    {
+      "git_commit": "0f06b66be155342017c25e7a4f6403b0ba46550b",
+      "submitted_commit": "0f06b66be155342017c25e7a4f6403b0ba46550b",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-12-09T16:28:32"
+    }
+  ],
+  "git_commit": "0f06b66be155342017c25e7a4f6403b0ba46550b",
+  "submitted_commit": "0f06b66be155342017c25e7a4f6403b0ba46550b",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-12-09T16:45:59",
+  "expected": {
+    "choose": 7464
+  },
+  "written": {
+    "choose": 7464
+  }
+}
