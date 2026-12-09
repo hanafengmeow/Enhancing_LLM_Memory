@@ -60,6 +60,7 @@ from __future__ import annotations
 from shared_core.authorship.people import assign_people
 from shared_core.authorship.questions.numbered import one_line
 
+from ..common.name_flags import flags_of
 from .results import NAME_SEPARATOR
 
 ALL = "all"                                  # show: every spelling, in the order first written
@@ -100,16 +101,29 @@ def members_problem(options: list[dict], candidates: list[dict]) -> str | None:
     return None
 
 
-def paper_spellings(options: list[dict], candidates: list[dict]) -> list[dict]:
+def flagged_spelling(name: str, exclude: tuple[str, ...]) -> bool:
+    """Whether one spelling carries a format flag the lists run excluded (common.name_flags.flags_of on the name alone,
+    as the lists step flags a list by its names). The flag invisible_removed is not judged here: it is read from a
+    candidate's raw text, which the lists run does not keep (3 of the 280,964 lists of lists/2026-12-01_qwen3-32b_
+    starts-all-v3 carried it)."""
+    return bool(set(flags_of([name], False)) & set(exclude))
+
+
+def paper_spellings(options: list[dict], candidates: list[dict], exclude: tuple[str, ...] = ()) -> list[dict]:
     """The spellings of one paper in the order first written, each ``{spelling, name, person, candidates, lists,
     rank}`` (module docstring). ``options``: the paper's rows of the lists run (``option``, ``members``, ``shown``; its
     ``people`` is not read); ``candidates``: the paper's candidate rows of the lists run (``candidate``, ``names``),
-    agreeing with the options (``members_problem``); no option gives no spelling."""
+    agreeing with the options (``members_problem``); ``exclude``: the format flags the lists run kept out
+    (settings.exclude_flags): a non-shown member's spelling that carries one is left out (``flagged_spelling``); the
+    shown member's names are the option's, which the lists step flagged already, and are never filtered here (a
+    broken one is check_rows' to refuse); no option gives no spelling."""
     by_number = {c["candidate"]: c for c in candidates}
     seen: dict[str, dict] = {}                                                 # a dict keeps the order first met
     for o in sorted(options, key=lambda o: o["option"]):
         for m in [o["shown"], *sorted(set(o["members"]) - {o["shown"]})]:     # the shown member first: its names are the option's
             for name in _written(by_number[m]["names"]):
+                if m != o["shown"] and name not in seen and flagged_spelling(name, exclude):
+                    continue                                            # the shown names are the option's: the lists step flagged them
                 s = seen.setdefault(name, {"members": set(), "lists": set()})
                 s["members"].add(m)
                 s["lists"].add(o["option"])

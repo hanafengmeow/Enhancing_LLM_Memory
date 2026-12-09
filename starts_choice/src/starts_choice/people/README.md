@@ -78,7 +78,13 @@ Experiment files: `people_starts_first8_v3.yaml`, `people_starts_first16_v3.yaml
   row of its `candidates.jsonl.gz` whose `option` is not null (the splitter's names of `used_text`, the cut rule
   applied, repeats included), each put on one line as the lists step puts an option's names
   (`shared_core.authorship.questions.numbered.one_line`). Candidates in a flagged list or in no option stay out. A
-  name is the same spelling when it is the same text.
+  non-shown member's spelling that carries a format flag the lists run excluded (its `settings.exclude_flags`, recorded
+  in this run's settings) stays out too: the lists step flags a list by its shown names only, so without this a
+  member's "Takashi Kato, Jr" or "Takashi Kato¹" would reach the question (code review, 2026-12-09). Each spelling is
+  flagged alone with the lists step's own rule (`common/name_flags.flags_of`); the flag invisible_removed is not
+  judged per spelling (it needs the raw answer text, which the lists run does not keep; 3 of the 280,964 lists of
+  lists/2026-12-01_qwen3-32b_starts-all-v3 carried it). The shown member's names are the option's and are never
+  filtered here. A name is the same spelling when it is the same text.
 - The order "first written": the options by number; within an option first the shown candidate's names in the order
   written (they are the option's names, so the order of the rule before is a prefix and nothing shown before moves),
   then the other members by candidate number, each member's names in the order written. A spelling's number counts
@@ -112,7 +118,8 @@ Experiment files: `people_starts_first8_v3.yaml`, `people_starts_first16_v3.yaml
 
 Refused before anything is written, as a lists run that does not fit (`options.members_problem`): the options'
 `members` and the candidates' `option` numbers disagree (a member whose candidate row names another option or none, or
-a candidate with an option number that is no member of it), or an option's `names` are not its shown candidate's
+a candidate with an option number that is no member of it; a candidate listed as a member of two options is refused
+only when its row names the first of them: the lists step cannot write that case), or an option's `names` are not its shown candidate's
 names put on one line, each once (none of the 4 lists runs of Qwen3-32B and Qwen2.5-72B read on 2026-12-09 disagrees).
 
 Refused before anything is written (`options.check_rows`; the run stops, it is a bug and not data): options not

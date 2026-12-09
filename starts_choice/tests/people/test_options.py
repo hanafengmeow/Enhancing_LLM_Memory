@@ -7,8 +7,8 @@ import re
 
 import pytest
 
-from starts_choice.people.options import (ALL, BY_CANDIDATES, check_rows, lists_run_people, members_problem, paper_rows,
-                                           paper_spellings, show_problem, shown_spellings)
+from starts_choice.people.options import (ALL, BY_CANDIDATES, check_rows, flagged_spelling, lists_run_people,
+                                           members_problem, paper_rows, paper_spellings, show_problem, shown_spellings)
 
 
 def spell(rows: list[dict], written: dict | None = None) -> list[dict]:
@@ -224,3 +224,26 @@ def test_a_name_of_dots_only_is_shown_as_the_lists_run_wrote_it():
     """numbered.one_line keeps a "name" of dots only as written, so the check lets it pass as the lists run's does."""
     options, spellings = paper_rows(spell([{"option": 1, "names": ["..."], "members": [0]}]), ALL, None)
     check_rows("p", options, spellings)
+
+
+EXCLUDE = ("one_token_name", "initials_only_name", "no_letter_name", "comma_in_name", "and_word", "digit", "symbol",
+           "non_latin", "invisible_removed")
+
+
+def test_a_member_s_spelling_with_an_excluded_flag_stays_out():
+    """Code review of 2026-12-09: the lists step flags a list by its shown names only, so a non-shown member's flagged
+    name would reach the names question. Each member spelling is flagged alone and kept out like a flagged list:
+    "Takashi Kato¹" (digit), "Takashi Katо" with a Cyrillic о (non_latin), "Shigeo Asano†" (symbol), "Takashi Kato,
+    Jr" (comma_in_name), "Kato" (one_token_name). The plain spellings of the same members stay."""
+    rows = [{"option": 1, "names": ["Takashi Kato", "Shigeo Asano"], "members": [1, 18, 22, 28, 30], "shown": 1}]
+    written = {1: ["Takashi Kato", "Shigeo Asano"], 18: ["Takashi Kato\u00b9", "Shigeo Asano"],
+               22: ["Takashi Kat\u043e", "Shigeo Asano\u2020"], 28: ["Takashi Kato, Jr", "Teruhiko Kato"],
+               30: ["Kato", "Shigeo Asano"]}
+    candidates = [{"candidate": c, "names": n} for c, n in sorted(written.items())]
+    assert [s["name"] for s in paper_spellings(rows, candidates, EXCLUDE)] == ["Takashi Kato", "Shigeo Asano", "Teruhiko Kato"]
+    assert [s["name"] for s in paper_spellings(rows, candidates)] == [       # no flag excluded: every spelling
+        "Takashi Kato", "Shigeo Asano", "Takashi Kato\u00b9", "Takashi Kat\u043e", "Shigeo Asano\u2020", "Takashi Kato, Jr",
+        "Teruhiko Kato", "Kato"]
+    assert [flagged_spelling(n, EXCLUDE) for n in ("Takashi Kato", "Takashi Kato\u00b9", "Takashi Kat\u043e",
+                                                   "Shigeo Asano\u2020", "Takashi Kato, Jr", "Kato")] == [False] + [True] * 5
+    assert not flagged_spelling("Kato", ("digit",))                    # only the flags the lists run excluded

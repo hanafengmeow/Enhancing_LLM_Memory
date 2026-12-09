@@ -45,10 +45,10 @@ from shared_core.authorship.metrics.panel import answer_names
 from shared_core.authorship.questions.numbered import NAME_JOIN, one_line
 from shared_core.llm.generation import FINISH_REASONS
 
+from ..common.name_flags import flags_of
 from ..judge.results import NAMES, NAMES_PLUS_TEXT
 from .results import OUT_FLAGGED, OUT_LABEL, OUT_NO_NAME
 
-PLAIN_PUNCTUATION = ".-'’,"                  # what a plain name list holds besides letters and spaces
 INVISIBLE = ("Cc", "Cf")                     # control and format characters: never part of a shown name
 # "; and C" (also "*;* and C"): the list word before the last item, on the line of its semicolon. The item may follow
 # on the next line ("A; and\nB"). A line that starts with the word is left alone ("A; B;\nAnd I am not sure" is a remark;
@@ -57,7 +57,6 @@ _GAP = r"(?:[^\S\n]|[*_])*"
 AND_ITEM = re.compile(rf";{_GAP}and(?:[^\S\n]+|[^\S\n]*\n[^\S\n]*)(?=\S)", re.IGNORECASE)
 KEEPABLE = (NAMES, NAMES_PLUS_TEXT)          # the labels a run may keep: the ones used_text has a rule for
 STOP = FINISH_REASONS[0]                     # "stop": the finish reason of an answer the model ended itself
-ORDINALS = "ªº"                              # "M.ª Teresa": Spanish abbreviations, no other script
 
 
 def visible(text: str) -> str:
@@ -82,25 +81,6 @@ def used_text(label: str, text: str, read_names: list[str] | None, keep: tuple[s
     if label == NAMES_PLUS_TEXT:
         return AND_ITEM.sub("; ", visible(SHOWN_JOIN.join(read_names or [])))
     raise ValueError(f"no rule for a kept candidate labelled {label!r}")
-
-
-def flags_of(names: list[str], removed: bool) -> list[str]:
-    """The format flags of an option with these shown names (results.FLAG_MEANING), in that table's order."""
-    text = NAME_JOIN.join(names)
-    letters = [ch for ch in text if ch.isalpha()]
-    tokens = [[t.strip(PLAIN_PUNCTUATION) for t in n.split()] for n in names]
-    found = {
-        "one_token_name": any(len(n.split()) == 1 for n in names),
-        "initials_only_name": any(t and all(len(x) == 1 and x.isalpha() for x in t) for t in tokens),
-        "no_letter_name": any(not any(ch.isalpha() for ch in n) for n in names),
-        "comma_in_name": any("," in n for n in names),
-        "and_word": any(n.lower() == "and" or n.lower().startswith("and ") for n in names),
-        "digit": any(unicodedata.category(ch).startswith("N") for ch in text),      # Nd, and "Ⅲ" (Nl), "³" (No)
-        "symbol": any(not (ch.isalnum() or ch == " " or ch in PLAIN_PUNCTUATION) for ch in text),
-        "non_latin": any("LATIN" not in unicodedata.name(ch, "") and ch not in ORDINALS for ch in letters),
-        "invisible_removed": removed,
-    }
-    return [k for k, v in found.items() if v]
 
 
 def paper_options(candidates: list[dict], labels: list[str], read_names: list, keep: tuple[str, ...],

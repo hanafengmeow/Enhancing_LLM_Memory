@@ -78,13 +78,14 @@ def run_people(exp_name: str | Path, tag: str | None = None) -> Path:
     lists = load_options(lists_dir)
     check_options_run(lists, run_ref(lists_dir), ids, [sha256_file(f) for f in papers_files])
     written_by = load_candidates(lists_dir)["candidates"]           # every member's names, not only the shown one's
+    exclude = tuple(lists["card"]["settings"]["exclude_flags"])     # the lists run's excluded flags: a member's flagged spelling stays out
     for pid in ids:
         problem = members_problem(lists["options"].get(pid, []), written_by.get(pid, []))
         if problem:
             raise UpstreamError(f"{run_ref(lists_dir)}: paper {pid}: {problem}")
     settings = {"model": exp["model"], "lists_tag": exp["lists_tag"], "lists_run": run_ref(lists_dir), "show": exp["show"],
                 "rank_by": exp["rank_by"], "people_rule": PEOPLE_RULE, "name_rule": NAME_RULE, "count_rule": COUNT_RULE,
-                "n_papers": len(ids)}
+                "exclude_flags": list(exclude), "n_papers": len(ids)}
     run_dir = new_run_dir(STEP, exp["model"], tag or exp["tag"])
     if finished_with_settings(run_dir, settings):
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
@@ -92,7 +93,7 @@ def run_people(exp_name: str | Path, tag: str | None = None) -> Path:
     check_settings(run_dir, settings)
     done = []                                                        # (paper, option rows, spelling rows), in the papers' order
     for pid in ids:
-        spelled = paper_spellings(lists["options"].get(pid, []), written_by.get(pid, []))
+        spelled = paper_spellings(lists["options"].get(pid, []), written_by.get(pid, []), exclude)
         rows, spellings = paper_rows(spelled, exp["show"], exp["rank_by"])
         try:
             check_rows(pid, rows, spellings)

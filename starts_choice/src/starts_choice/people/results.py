@@ -27,7 +27,9 @@ NAME_RULE = ("every distinct spelling is shown, nothing merged: the distinct nam
              "not null), each on one line as the lists step writes an option's names (numbered.one_line), in the order "
              "first written (the options by number; within an option first the shown candidate's names, then the other "
              "members' by candidate number, each in the order written); candidates in a flagged list or in no option "
-             "stay out; the person of each spelling (shared_core.authorship.people, settings.people_rule) is recorded "
+             "stay out, and so does a member's spelling that carries a format flag the lists run excluded "
+             "(settings.exclude_flags; common.name_flags.flags_of on the name alone; invisible_removed is not judged per "
+             "spelling); the person of each spelling (shared_core.authorship.people, settings.people_rule) is recorded "
              "and changes nothing shown")
 COUNT_RULE = ("candidates = the candidates in an option of the lists run that wrote that exact spelling themselves "
               "(their names in candidates.jsonl), each counted once; lists = the options whose members wrote it")

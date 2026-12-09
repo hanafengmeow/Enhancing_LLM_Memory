@@ -15,6 +15,9 @@ from starts_choice.people import pipeline
 from starts_choice.people.pipeline import load_experiment, run_people
 from starts_choice.people.results import OPTION_COLUMNS, SPELLING_COLUMNS
 
+EXCLUDE = ["one_token_name", "initials_only_name", "no_letter_name", "comma_in_name", "and_word", "digit", "symbol",
+           "non_latin", "invisible_removed"]          # conftest.EXCLUDE: what the hand-written lists run records
+
 
 def read(run, name):
     return list(iter_jsonl_resume(run / f"{name}.jsonl"))
@@ -191,6 +194,20 @@ def test_every_member_s_spelling_is_an_option_the_kato_paper(lists_run, people_e
     assert card["written"]["papers_where_people_differ_from_lists"] == 0
 
 
+def test_the_flags_the_lists_run_excluded_keep_a_member_s_spelling_out(lists_run, people_exp, worked_lists, kato):
+    """The flags come from the lists run's settings.exclude_flags and are recorded: with the design's flags a member's
+    "Teruhiko Kato, Jr" (comma_in_name) stays out; a lists run that excluded no flag lets it in."""
+    options, written = kato
+    written = {**written, 18: ["Teruhiko Kato, Jr", "Shigeo Asano"]}
+    lists_run({**worked_lists, "p6": options}, written={"p6": written})
+    run = run_people(people_exp())
+    assert "Teruhiko Kato, Jr" not in texts(run, "p6") and "Tsuneo Kato" in texts(run, "p6")
+    assert read_run_card(run)["settings"]["exclude_flags"] == EXCLUDE
+    lists_run({**worked_lists, "p6": options}, written={"p6": written}, tag="l0", exclude=())
+    loose = run_people(people_exp(name="people_l0.yaml", lists_tag="l0", tag="n0"))
+    assert "Teruhiko Kato, Jr" in texts(loose, "p6") and read_run_card(loose)["settings"]["exclude_flags"] == []
+
+
 def test_the_schmitz_and_imai_pairs_are_four_options(lists_run, people_exp, worked_lists):
     """The real case (lists run lists/2026-12-01_qwen3-32b_starts-all-v3): "Karen L. Schmitz" / "Kathryn H. Schmitz"
     and "Tetsuo Imai" / "Toshio Imai" share surname and first initial. All four are shown."""
@@ -261,7 +278,7 @@ def test_the_design_s_files_load_and_read_their_group_s_lists_run(group, suffix)
     """Six experiment files, one per model and group, every spelling shown; each reads the lists run of its model with
     the first 8, the first 16 or all 32 candidates of each paper's pool."""
     exp = load_experiment(f"people_starts_{group}_v3{suffix}.yaml")
-    tag = f"starts-{group}-v3b" if suffix == "" else f"starts-{group}-v3"   # Qwen3-32B's v3 runs of 2026-12-09 lacked spellings
+    tag = f"starts-{group}-v3c" if suffix == "" else f"starts-{group}-v3"   # Qwen3-32B's v3 and v3b runs of 2026-12-09: rules before
     assert (exp["tag"], exp["lists_tag"]) == (tag, f"starts-{group}-v3")
     assert (exp["step"], exp["model"], exp["show"], exp["rank_by"]) == ("people", MODELS[suffix], "all", None)
     assert exp["papers"] == ["papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"]

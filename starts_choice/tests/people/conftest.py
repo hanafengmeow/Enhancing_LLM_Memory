@@ -36,6 +36,9 @@ IDS = ["p1", "p2", "p3", "p4", "p5", "p6"]                    # the papers of th
 # The Kato paper (lists run lists/2026-12-01_qwen3-32b_starts-all-v3, paper fb36e824e30ba656d693498dcaf11347ee879980,
 # option 2): the option shows candidate 1's "Takashi Kato, Shigeo Asano"; its members 18, 22 and 28 wrote three other
 # Katos, which the option does not show. Candidate 5's "Tadashi Kato" is in a flagged list. Tests put it in place of p6.
+# The flags a lists run of the design excludes (lists_starts_*_v3.yaml), recorded in its settings.exclude_flags.
+EXCLUDE = ("one_token_name", "initials_only_name", "no_letter_name", "comma_in_name", "and_word", "digit", "symbol",
+           "non_latin", "invisible_removed")
 KATO = [(["Ken Ito"], [0], [0]), (["Takashi Kato", "Shigeo Asano"], [1, 2], [1, 18, 22, 28])]
 KATO_WRITTEN = {18: ["Teruhiko Kato", "Shigeo Asano"], 22: ["Tsuneo Kato", "Shigeo Asano"],
                 28: ["Takeo Kato", "Shigeo Asano"], 5: ["Tadashi Kato", "Shigeo Asano"]}
@@ -123,14 +126,15 @@ def lists_run(data_root, input_rows, write_rows):
     from shared_core.common.files import compress_jsonl, write_jsonl
     from shared_core.common.runs import COMPLETE, file_entry, new_run_dir, write_run_card
 
-    def make(options=None, tag="l", n_papers=6, inputs=None, date=None, written=None):
+    def make(options=None, tag="l", n_papers=6, inputs=None, date=None, written=None, exclude=EXCLUDE):
         papers = write_rows(data_root / "data" / "inputs" / "papers_tune.jsonl", input_rows())
         options = LISTED if options is None else options
         rows, candidates = option_rows(options), candidate_rows(options, written)
         run = new_run_dir("lists", "qwen3-32b", tag, date=date)
         compress_jsonl(write_jsonl(run / "options.jsonl", rows))
         compress_jsonl(write_jsonl(run / "candidates.jsonl", candidates))
-        write_run_card(run, status=COMPLETE, settings={"model": "qwen3-32b", "n_papers": n_papers},
+        write_run_card(run, status=COMPLETE, settings={"model": "qwen3-32b", "n_papers": n_papers,
+                                                             "exclude_flags": list(exclude)},
                        inputs=[file_entry(papers)] if inputs is None else inputs,
                        written={"papers": len({r["paper_id"] for r in candidates}), "candidates": len(candidates),
                                 "options": len(rows), "papers_with_options": len({r["paper_id"] for r in rows})})

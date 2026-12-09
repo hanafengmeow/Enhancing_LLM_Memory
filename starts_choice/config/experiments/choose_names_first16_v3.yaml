@@ -12,7 +12,7 @@ papers:                                # the inputs of the answer runs, in their
   - papers_tune_v3.jsonl
   - papers_test_v3.jsonl
 options_step: people                   # a people run, one name spelling an option: the names question
-options_tag: starts-first16-v3b        # the complete people run <date>_qwen3-32b_starts-first16-v3b
+options_tag: starts-first16-v3c        # the complete people run <date>_qwen3-32b_starts-first16-v3c
 prompt: mc_write_names.txt             # config/prompts/: the names on one line, the model writes names (the user, 2026-12-09)
 n_orders: 4                            # rotations of the seeded base order: each name stands once in each quarter of the line
 answer_max_new_tokens: 128             # as first8: one candidate answer is at most 96 tokens, so copying one whole list fits;
