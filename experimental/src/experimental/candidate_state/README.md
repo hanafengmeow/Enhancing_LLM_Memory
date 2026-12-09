@@ -36,9 +36,10 @@ Built by scripts/candidate_state/build_inputs.py.
 
 Each candidate is read once after its open question (teacher forcing, nothing generated). Stored: the log probability
 of every candidate token, every segment between semicolons with its first and last token, and the hidden state at the
-segment's last token at blocks 24, 26, 40, 48, 52, 56, 62 (states_<k>.pt, the model's dtype): the user (2026-12-09)
+segment's last token at blocks 24, 40, 48, 52, 56, 62 (states_<k>.pt, the model's dtype): the user (2026-12-09)
 asked for the layers around CAA's 24/26, around 40 and around 52, matching Zhiqi's J-Lens reads (his title probe at
-L40, J-Lens L48, title knockout L24-L52, logit lens L62); name_state's best block for cold papers was 52. No label is
+L40, J-Lens L48, title knockout L24-L52, logit lens L62); name_state's best block for cold papers was 52. Six layers,
+not seven, so the run fits the cluster home folder (26 left out; it can be added later as a run of its own). No label is
 used or computed there.
 
 ## The read (picking.py, scripts/candidate_state/read.py)

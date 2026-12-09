@@ -1,9 +1,10 @@
 # Study candidate_state, the full pass (no smoke run: the user, 2026-12-09, "run the full job directly"): the 168,928 forced-start
 # candidates of the 5,279 build and tune papers (experimental/config/candidate_state.yaml), one forward pass each (about
 # 130 tokens: the open question and the candidate), batch 32, the hidden state after every name (about 870,000 names) at
-# blocks 24, 26, 40, 48, 52, 56, 62 (the user, 2026-12-09: around 24/26, 40 and 52, matching Zhiqi's J-Lens reads).
+# blocks 24, 40, 48, 52, 56, 62 (the user, 2026-12-09: around 24/26, 40 and 52, matching Zhiqi's J-Lens reads; 6 layers
+# to fit the cluster home folder).
 # Writes experimental/data/runs/candidate_state/<date>_qwen3-32b_build-tune-starts/: run.json (git), rows.jsonl.gz and
-# states_000.pt .. (about 61 GB in bf16, about 1.4 GB a file: Hugging Face, not git; check the clone's free space first).
+# states_000.pt .. (about 52 GB in bf16, about 1.2 GB a file: Hugging Face, not git; check the clone's free space first).
 # Time: about 1 hour by estimate (5,279 batches; name_state's 811 batches of longer rows took under 30 minutes, not
 # measured here). Peak GPU memory: the weights plus one batch's hidden states at all 65 levels (32 x 200 x 65 x 5120 x 2
 # bytes = about 4.3 GB): either card fits.

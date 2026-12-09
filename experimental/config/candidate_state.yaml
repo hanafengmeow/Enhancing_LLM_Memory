@@ -5,11 +5,12 @@ model: qwen3-32b
 candidates: candidate_state/candidates.jsonl     # under experimental/data/inputs/ (stored .gz; manifest.csv)
 papers: name_state/papers.jsonl                  # the open question per paper (the same text starts_choice asked), and for the read the true authors
 model_choice: candidate_state/model_choice.csv   # the read only: starts_choice's own choice per paper (evaluate), for the comparison
-layers: [24, 26, 40, 48, 52, 56, 62]             # the user (2026-12-09): around CAA's 24/26, around 40, around 52, matching Zhiqi's
+layers: [24, 40, 48, 52, 56, 62]                 # the user (2026-12-09): around CAA's 24/26, around 40, around 52, matching Zhiqi's
                                                  # J-Lens reads (title probe L40, J-Lens L48, knockout L24-L52, logit lens L62);
-                                                 # name_state's best block for cold papers was 52
+                                                 # name_state's best block for cold papers was 52; 6 layers, not 7, to fit the
+                                                 # cluster home folder (the user, 2026-12-09); 26 left out: one layer per region
 batch_size: 32
-part_names: 20000                                # names per state file (about 1.4 GB at 7 layers, d 5120, bf16)
+part_names: 20000                                # names per state file (about 1.2 GB at 6 layers, d 5120, bf16)
 tag: build-tune-starts
 # the read (scripts/candidate_state/read.py)
 folds: 5                                         # cross-validation folds over author blocks

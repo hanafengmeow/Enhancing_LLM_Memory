@@ -68,7 +68,7 @@ def data_root(tmp_path, monkeypatch):
 def test_a_run_and_its_read_on_the_first_papers(tiny_model, data_root, tmp_path):
     exp = tmp_path / "candidate_state_test.yaml"
     exp.write_text((FOLDER / "config" / "candidate_state.yaml").read_text(encoding="utf-8")
-                   .replace("layers: [24, 26, 40, 48, 52, 56, 62]", "layers: [1, 3]").replace("batch_size: 32", "batch_size: 13")
+                   .replace("layers: [24, 40, 48, 52, 56, 62]", "layers: [1, 3]").replace("batch_size: 32", "batch_size: 13")
                    .replace("part_names: 20000", "part_names: 300").replace("folds: 5", "folds: 2")
                    .replace("probe_iters: 200", "probe_iters: 20").replace("n_boot: 2000", "n_boot: 20"), encoding="utf-8")
     run_dir = _script("run").main(["--exp", str(exp), "--limit", str(N_PAPERS)], model=tiny_model, tokenizer=ByteTokenizer())
