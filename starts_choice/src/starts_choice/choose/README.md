@@ -53,7 +53,7 @@ all 32 starts). The model, the options' tags and the batch size are the only dif
 
 - The prompt: gen-select's of 2026-11-25 (`mc_choose_lists_v2.txt`, byte for byte): the title, the year, the options
   as numbered lines, "a single number from 1 to n", the order said to be random. There is no option "none of these".
-- The names prompt (`mc_write_names.txt`, the user's text of 2026-12-09, byte for byte): the title, the year, the
+- The names prompt (`mc_write_names_v2.txt` since 2026-12-09, the user's text, byte for byte; v1 `mc_write_names.txt` is kept for the smoke runs that used it; designdoc Changes): the title, the year, the
   candidate names on one line separated by "; " (`{names}`), "the names are in random order", write only the names
   you are sure of as written in the list, separated by "; ", or "none". Two examples. Each prompt holds its
   question's placeholder (`{options}` or `{names}`) and not the other's, else the experiment file is refused.

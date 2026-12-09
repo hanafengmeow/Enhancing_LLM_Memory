@@ -272,7 +272,7 @@ def test_the_names_experiment_files_load_and_name_their_people_runs(group, suffi
     exp = load_experiment(f"choose_names_{group}_v3{suffix}.yaml")
     model, batch = MODELS[suffix]
     tag = f"starts-{group}-v3c" if suffix == "" else f"starts-{group}-v3"   # Qwen3-32B's v3 and v3b people runs of 2026-12-09: rules before
-    assert (exp["options_step"], exp["options_tag"], exp["prompt"]) == ("people", tag, "mc_write_names.txt")
+    assert (exp["options_step"], exp["options_tag"], exp["prompt"]) == ("people", tag, "mc_write_names_v2.txt")
     assert (exp["n_orders"], exp["seed"], exp["batch_size"], exp["model"]) == (4, 42, batch, model)
     assert exp["answer_max_new_tokens"] == 512           # the user, 2026-12-09, after the smoke tests cut 18-33 of 80 answers
     assert exp["tag"] == f"names-{group}-v3" and not set(NOT_READ) & set(exp)

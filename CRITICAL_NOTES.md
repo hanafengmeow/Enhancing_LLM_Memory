@@ -24,7 +24,14 @@ Each item says what the issue is, why it matters, and what would resolve it. Del
 - How to resolve: decide the scoring rule for written answers with two spellings of one surname, and check it on the
   greedy baseline's answers, so both sides are scored alike.
 
-## 3. Format flags keep some true lists out of the choice (2026-12-09)
+## 3. A tune paper's true authors in a names prompt (2026-12-09)
+- What: the first example of gen-select's names prompt (gen_select/config/prompts/mc_choose_names.txt), copied into
+  starts_choice's names prompt v1, is "Why men are at higher risk for hepatocellular carcinoma?" (2012), a tune paper of
+  split v3, shown with its true authors. starts_choice's prompt v2 replaces it (no example of v2 is in the input files).
+- Why it matters: gen-select's names-question runs saw the answer of that one paper in every prompt.
+- How to resolve: leave that paper out of gen-select's names-question results, or report it; one paper of 9,108.
+
+## 4. Format flags keep some true lists out of the choice (2026-12-09)
 - What: the lists step writes a list with a format flag apart (flagged.jsonl), never as an option (the user,
   2026-12-01). The comma_in_name flag also catches "..., Jr", which Qwen2.5-72B writes more often: 267 flagged lists
   against Qwen3-32B's 62; 29 of the 267 name a true author ("Lawrence F. Brass, Gregg L. Semenza, William G.
@@ -34,7 +41,7 @@ Each item says what the issue is, why it matters, and what would resolve it. Del
 - How to resolve: let a "Jr"/"Sr" suffix pass the comma flag, rebuild the lists runs and redo the choice, or report
   the loss per model.
 
-## 4. The judge step uses a stronger outside model (2026-12-09)
+## 5. The judge step uses a stronger outside model (2026-12-09)
 - What: starts_choice's judge step has Claude Sonnet 5.5 (OpenRouter) read each forced-start candidate and drop
   non-lists or pull the names out of a sentence. It sees the candidate texts only, never the title or the true authors.
 - Why it matters: the method claims recall without outside help; a reviewer may ask whether the gain comes from the

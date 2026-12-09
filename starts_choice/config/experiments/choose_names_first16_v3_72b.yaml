@@ -1,7 +1,7 @@
 description: >
   The names question over the first 16 forced starts, all 9,108 papers, on Qwen2.5-72B (the user, 2026-12-09): per paper every
   distinct name spelling of the people run starts-first16-v3 on one line, separated by "; ", in 4 rotations of a seeded
-  order; the model writes the names it is sure of, separated by "; ", or "none" (mc_write_names.txt). The answer
+  order; the model writes the names it is sure of, separated by "; ", or "none" (mc_write_names_v2.txt). The answer
   is generated greedily and stored raw (text, token ids, each token's log p, finish reason) with the order shown;
   nothing is parsed or scored on the GPU and no position is read out.
 step: choose
@@ -13,7 +13,7 @@ papers:                                # the inputs of the answer runs, in their
   - papers_test_v3.jsonl
 options_step: people                   # a people run, one name spelling an option: the names question
 options_tag: starts-first16-v3         # the complete people run <date>_qwen2.5-72b_starts-first16-v3
-prompt: mc_write_names.txt             # config/prompts/: the names on one line, the model writes names (the user, 2026-12-09)
+prompt: mc_write_names_v2.txt          # v2 (the user, 2026-12-09): the task stated as choosing from the list, "most candidate names are not authors", most sure first, longer example lists with short answers and a "none" example; v1 copied long runs of the line in the smoke tests and its first example was a tune paper. config/prompts/: the names on one line, the model writes names (the user, 2026-12-09)
 n_orders: 4                            # rotations of the seeded base order: each name stands once in each quarter of the line
 answer_max_new_tokens: 512             # the smoke tests of 2026-12-09 (choose/2026-12-09_qwen3-32b_names-<group>-v3-s215of455) cut
                                        # 23, 18 and 33 of 80 answers at 128/128/192 tokens: the model copies long runs of the line

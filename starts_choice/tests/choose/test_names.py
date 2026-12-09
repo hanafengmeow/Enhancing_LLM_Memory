@@ -94,3 +94,25 @@ def test_the_names_question_shows_the_line_in_the_order_of_each_question(tokeniz
     a1 = question.names_prompt(tokenizer, questions.prompt_file(NAMES_PROMPT), "Student Team Learning", 1984, NAME_ITEMS[2]["texts"])
     assert "Candidate names: Ann Lee; Bo Park; Cy Diaz\nAnswer:" in a0 and "Candidate names: Bo Park; Cy Diaz; Ann Lee\nAnswer:" in a1
     assert a0.startswith("<|im_start|>user\n") and a0 != a1
+
+
+def test_the_names_prompt_v2_is_the_user_s_text_and_its_examples_are_not_dataset_papers():
+    """Prompt v2 (the user, 2026-12-09): the task stated as choosing from the list, most candidates are no authors, the
+    surest name first, long example lists with short answers and a "none" example. v1's first example ("Why men are at
+    higher risk for hepatocellular carcinoma?") is a tune paper of split v3; no example title of v2 is a paper of the
+    input files."""
+    import json
+    from starts_choice.choose.questions import prompt_file
+    text = prompt_file("mc_write_names_v2.txt").read_text(encoding="utf-8")
+    assert text.startswith("You are an academic assistant. Your task is to choose, from a list of candidate names, the names "
+                           "that are authors of an academic paper, and write them out.")
+    for piece in ("Most of the candidate names are not authors of the paper.", "the name you are most sure of first.",
+                  "Answer: Kaiming He; Xiangyu Zhang; Shaoqing Ren; Jian Sun", "Answer: K. R. Jolls", "Answer: none",
+                  "Candidate names: {names}\nAnswer:"):
+        assert piece in text, piece
+    titles = {json.loads(l)["title"].lower().strip(" .?") for f in ("build", "tune", "test")
+              for l in (prompt_file("mc_write_names_v2.txt").parents[2] / "data" / "inputs" / f"papers_{f}_v3.jsonl")
+              .read_text(encoding="utf-8").split("\n") if l}
+    examples = ["deep residual learning for image recognition", "research as an influence on teaching", "attention is all you need"]
+    assert not [t for t in examples if t in titles]
+    assert "why men are at higher risk for hepatocellular carcinoma" in titles         # v1's first example: a dataset paper
