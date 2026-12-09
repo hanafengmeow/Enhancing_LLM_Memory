@@ -324,6 +324,48 @@ found 0 mismatches in t07 (51,150 rows) and t10 (455,400 rows).
 - Open for the user: the .gitignore scope ("all data files" vs "over 95 MB"); data.md and the offsite docs are not
   updated with the policy.
 
+## Reviews of 2026-12-07 to 2026-12-09
+Each range was reviewed by read-only subagents in scratch worktrees; the verdict went to the author through the coordinator.
+Full-suite counts are passed / skipped / failed on the head named. "Light" = read-only diff check, no tests run.
+The track has a gap from 2026-10-28 to 2026-12-06: those reviews are in the session transcript, not here.
+
+| Range or commit | Session | What | Verdict | Tests |
+|---|---|---|---|---|
+| 003ea92c | method-v4 | starts_choice evaluate | cleared | full 2448/0 failed |
+| aa79db13 | method-v4 | first8 lists/choose/evaluate | cleared | full 2465/0 failed |
+| ..1bb68508 | method-v4, gpu-jobs | Qwen2.5-72B, Gemma 4 31B, AICR platform | cleared | full 2477/0 failed |
+| 8eb4c8b6 | method-v4 | follow-up | cleared | full 2479/0 failed |
+| 0ca9bded, 82443666 | gpu-jobs | data/INDEX.md rebuild keeps not-in-git rows | cleared | full 2480/0 failed |
+| 1bb68508..832c6efd | method-v4 | OLMo 3.1 32B: every turn-end token stops and scores an answer | cleared | full 2485/1/0 |
+| d345b525 | method-v4 | names question over the forced starts (people step) | cleared, 3 P3 | full 2593/1/0 |
+| a284a8e1 | gpu-jobs | HyperQueue on AICR | cleared, 2 P3 (platforms/README fixed 71e1c9b3) | full 2593/1/1 (CRITICAL_NOTES root check, fixed c363d3f1) |
+| c76721bc | popqa-port | popqa/ folder: reader, resumable runs, greedy/answer/sample | cleared, 3 P3; side finding: choose readout ignored GREEDY (repetition_penalty) | full 2704/1/1 (same root check) |
+| 9c2a8211..d70ea4ba (+adc9f3a9) | method-v4 | names redesign (spellings), 20-paper smoke, the repetition-penalty fix | cleared; the penalty fix verified; 72B choice run made before it was redone as v3b | full 2756/1/1 (gpu_log cite, fixed 65d06fb8) |
+| a784be5d, f8bf1910, 2f4de536 | popqa-port | smoke job specs, .gitignore, seed rule wording | cleared, 3 P3 | popqa+arch 154/0 failed |
+| d8181bf8..65d06fb8 | method-v4 | every member's spellings | NOT cleared: P1 flagged non-shown spellings reached the prompt | full 2773/1/0 |
+| 4fad04fa, 74e49fd4 | method-v4 | flags applied per spelling, tag v3c; P3 fixes | cleared | full 2789/1/1 (gpu_log cite) |
+| dcdcc5c8, 42ca6f22, 5f575bfa | popqa-port | prompt setting, combined prompt, full-run specs | cleared; P2 EntityQA relation case never left out (recorded, b59bd3fb) | popqa+arch 276/0 failed |
+| 040a5d5f, 894840e1, 7a1eec6e, b59bd3fb | popqa-port | judge rules, merge, choose, evaluate | judge/merge/choose cleared; evaluate 3 P2 (upstream checks, LongTailQA set, refusal asymmetry) | full 3011/1/0 |
+| 6d7b5938 | popqa-port | evaluate fixes | P2 fixes hold; new P2 "A: none" labelled an answer | full 3031/1/0 |
+| 6ea28d73 | popqa-port | rules fix | cleared, 4 P3 | full 3042/1/0 |
+| 7308e1b6 | popqa-port | refusal/title rules, article rule | NOT cleared: P2 fold changed the recorded answer (60 strict, 52 main credits lost) | full 3055/1/0 |
+| f21c0392 | popqa-port | unfolded answers, unsure titles | judge/merge cleared; P2 strict stop-less gold matched other entities (U.S.S.R./U.S.) | full 3066/1/0 |
+| 8d0c63e6 | popqa-port | strict stop-less form only as whole answer | cleared, no findings | full 3071/1/0 |
+| 3ba634e4, 0c565248 | method-v4 | names cap 512; evaluate vs the model's own greedy answer; 72B evaluate configs | cleared, 2 P3 | full 3076/1/0 |
+| 9726f52e | popqa-port | subagent judge export/import, answer lists, non-Latin filter | P2 occurs_in "x " sentinel let "X" pass the copy check | full 3098/1/0 |
+| e0599d65, afeabb87 | popqa-port | wide second pass; sentinel fix, dedup | cleared; P2 direct answer scored on first alias only (user decided, ba142b50) | full 3138/1/0 |
+| 04162ad7, f50cabcb | popqa-port | manifest base_run; base_run_checked | cleared | full 3139/1/0; f50cabcb light |
+| ed5fded5, c5c28354 | method-v4 | P3 fixes; names prompt v2 | cleared, 4 P3 (v2 example 1 holds 3 true authors of a test paper) | starts_choice+arch 640/0 failed; full not run (disk) |
+| 789bdc6d, f01a44b7 | core-builder | backup targets checked under the publish lock; its test | cleared | core+arch 436/0 failed; full at 8d5ec038 3148/1/1 (gpu_log:177 bare cites) |
+| f50cabcb..ba142b50 | popqa-port | choose 8 orders and 20 full-run specs, evaluate reading, alias decision | no P0/P1; P2 READMEs said 4 orders; P2 hedge asymmetry (with the user) | full 3188/1/0 |
+| 0f7a5bda, 9e8a8c29 | popqa-port | P2/P3 fixes, docs | cleared | full 3190/1/0; 9e8a8c29 light |
+
+Open after these reviews:
+- With the user: on main, a direct answer judged as several different answers scores 1 while the method's same hedge scores 0 (popqa evaluate).
+- docs/runs/gpu_log.md:177 cites choose_names_all_v3.yaml and choose_names_first16_v3.yaml without their folder, so tests/common/test_config.py fails on main (author of that row).
+- CAA's src/elm/common/offsite/transfer.py:93 keeps the backup race 789bdc6d fixed in core (the user's call).
+- 2026-12-09 lesson: review scratch worktrees moved to ~/.Trash kept their space; the disk fell to 3.1 GB. Reviewers now remove their own scratch worktree with `git worktree remove` and run pytest with --basetemp inside it.
+
 ## Lessons
 - 2026-10-28: J7 was a wrong finding (an over-defensive call made from reading, not from running the case in the
   stand-in); a finding that removes a check is validated by running the case before it is sent.
