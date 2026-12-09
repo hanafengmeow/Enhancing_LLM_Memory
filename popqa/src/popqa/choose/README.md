@@ -1,7 +1,7 @@
 # choose
 
 The choice question (GPU): per question text with 2 or more options, the options on one line separated by "; ", in
-up to 4 seeded orders, and the model writes the one it is sure of or "none" (popqa/docs/designdoc.md, choose; the
+up to n_orders seeded orders (the full run: 8), and the model writes the one it is sure of or "none" (popqa/docs/designdoc.md, choose; the
 prompt config/prompts/choose_answer.txt, approved by the user on 2026-12-09). Stored raw; evaluate reads which option
 the text names.
 

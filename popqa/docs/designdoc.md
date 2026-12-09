@@ -240,8 +240,10 @@ orders). n_orders was 4 (the user was told "ask 4 times"); the smoke run of 2026
 starts-all.shard1of93, 201 texts, 4 orders) put half the picks in the first quarter of the line and gave one pick in
 all 4 orders for only 55 of 201 texts, so the full run asks 8 orders (the user, 2026-12-09). The full run's shards were submitted with
 0f06b66b's code, whose choose README text still says "order 0 .. up to 3" and "in up to 4 orders" (fixed in the code
-for later runs; choose_starts_all.yaml's description line says "up to 4 orders" too and is left until the run
-ends, since a resumed shard checks its experiment file); their rows hold orders 0..7 (n_orders 8 in their settings). Whether their READMEs are corrected after
+for later runs, and in choose_starts_all.yaml's description line in a later commit: 0f7a5bda left that line until
+the run ended, giving as its reason that a resumed shard checks its experiment file; that reason was wrong (the code
+review of 0f7a5bda): a resume compares only the settings, which leave out the description, nothing reads back the
+experiment file's sha256, and an hq retry runs its own snapshot of the submitted commit); their rows hold orders 0..7 (n_orders 8 in their settings). Whether their READMEs are corrected after
 the run is the user's call. 0f06b66b's message counts 22 job-spec test failures; at 0706d7f5 itself there were 2
 (the spec list and the missing limit), the 20 others came with 0f06b66b's own specs. Written on one line separated by "; ", without numbers. One user
 message, thinking off, greedy; `max_new_tokens` per text = the token count of its longest option plus a margin
@@ -275,7 +277,7 @@ message, thinking off, greedy; `max_new_tokens` per text = the token count of it
 of them a question of the four files.) Recorded raw per text id and order: the options in the order
 shown, the written text, its token ids and log p, finish reason. Which option the text names is read in evaluate:
 first a leading "Answer:" is taken off (the prompt's last word, repeated in 281 of the smoke run's 804 replies); then
-the option equal to it after the merge's normalisation; else the one option it holds as whole words, , recorded as a fallback (a text holding two options is several, even when one holds the other: "Georgia, not
+the option equal to it after the merge's normalisation; else the one option it holds as whole words, recorded as a fallback (a text holding two options is several, even when one holds the other: "Georgia, not
 Georgia Tech"; the rule that preferred the wider one, 094ad878, changed nothing on the smoke run and was dropped after
 the code review of ba142b50); a text naming
 none or several is kept as written and counted (the smoke run read this way: 721 exact, 81 "none", 1 several, 1
@@ -424,7 +426,7 @@ sampling runs. gen_select's merge and choose wait for the sampling runs.
   32 is about 2 times that, less if `max_new_tokens` is lower.
 - sample: section "sample".
 - judge: no money: rules, then Claude subagents in this session (the user, 2026-12-09); the first estimate, about 70 USD through OpenRouter, is in section "judge".
-- choose: up to 4 short questions per text id.
+- choose: up to 8 short questions per text id (n_orders 8: 149,171 for the 18,647 texts, of which 2 have 6 options and 1 has 7).
 
 ## Changes
 - 2026-12-09: written (popqa-port); revised three times the same day after three rounds of two independent reviews (one
