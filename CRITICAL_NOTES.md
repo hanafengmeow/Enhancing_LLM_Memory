@@ -13,7 +13,18 @@ Each item says what the issue is, why it matters, and what would resolve it. Del
 - How to resolve: run one of the two pools with the other's prompt (a GPU run), or report the two as different
   prompts and compare each only with its own greedy baseline.
 
-## 2. The judge step uses a stronger outside model (2026-12-09)
+## 2. Scoring when one person is written in two spellings (2026-12-09)
+- What: the names question shows every distinct spelling on its own line (the user, 2026-12-09), so the model may
+  write one person twice, e.g. "J. D. Winefordner" and "John D. Winefordner". How such an answer is scored is not
+  decided: counted once (as the greedy baseline's each-name-once scoring does), or otherwise.
+- Why it matters: the person rule (shared_core.authorship.people.assign_people) merges spellings by surname and first
+  initial, so it also merges different people: Karen L. Schmitz / Kathryn H. Schmitz, Tetsuo Imai / Toshio Imai
+  (read on the lists runs lists/2026-12-01_qwen3-32b_starts-all-v3 and -first8-v3; 9.2% and 6.6% of their people have
+  more than one spelling). Counting by that rule could count a true and a made-up name as one person.
+- How to resolve: decide the scoring rule for written answers with two spellings of one surname, and check it on the
+  greedy baseline's answers, so both sides are scored alike.
+
+## 3. The judge step uses a stronger outside model (2026-12-09)
 - What: starts_choice's judge step has Claude Sonnet 5.5 (OpenRouter) read each forced-start candidate and drop
   non-lists or pull the names out of a sentence. It sees the candidate texts only, never the title or the true authors.
 - Why it matters: the method claims recall without outside help; a reviewer may ask whether the gain comes from the
