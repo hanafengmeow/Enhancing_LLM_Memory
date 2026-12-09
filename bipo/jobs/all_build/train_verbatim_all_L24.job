@@ -3,7 +3,7 @@
 # bipo/config/experiments/all_build/train_verbatim_all.yaml -> bipo/data/runs/train/2026-11-17_qwen3-32b_all-verbatim-L24/
 # (also the W&B run's id). About 1.2 times the known-only training's pairs, so about 3-3.5 H200 hours (estimate from the
 # 2.5-2.8 hours of a known-only training). Submit with --run-date 2026-11-17: the tune and test files name that run.
-#   scripts/cluster/submit.sh --hq --pool ta --priority N --run-date 2026-11-17 --job bipo/jobs/all_build/train_verbatim_all_L24.job --dry-run
+#   scripts/cluster/submit.sh --hq --priority N --run-date 2026-11-17 --job bipo/jobs/all_build/train_verbatim_all_L24.job --dry-run
 JOB_SCRIPT=bipo/scripts/train/run.py
 JOB_ARGS=(--exp all_build/train_verbatim_all.yaml --layer 24)
 JOB_GPU=h200

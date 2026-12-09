@@ -2,7 +2,7 @@
 # layer-24 vector gave the largest gain on tune and the rewritten vectors' eval loss was lowest at layers 40 and 32;
 # submitted only after the user's yes in gpu-jobs' session): bipo/config/experiments/train_verbatim.yaml ->
 # bipo/data/runs/train/<date>_qwen3-32b_verbatim-L40/. As train_verbatim_L52.job.
-#   scripts/cluster/submit.sh --hq --pool ta --priority N --job bipo/jobs/train_verbatim_L40.job --dry-run
+#   scripts/cluster/submit.sh --hq --priority N --job bipo/jobs/train_verbatim_L40.job --dry-run
 JOB_SCRIPT=bipo/scripts/train/run.py
 JOB_ARGS=(--exp train_verbatim.yaml --layer 40)
 JOB_GPU=h200

@@ -2,7 +2,7 @@
 # every held-out training number is the best of the trained layers in both versions and layer 52 falls back, so layers
 # 44 and 48 look for the turn and 36 fills the step from 32; submitted only after the user's yes in gpu-jobs' session):
 # bipo/config/experiments/train_verbatim.yaml -> bipo/data/runs/train/<date>_qwen3-32b_verbatim-L48/. As train_verbatim_L40.job.
-#   scripts/cluster/submit.sh --hq --pool ta --priority N --job bipo/jobs/train_verbatim_L48.job --dry-run
+#   scripts/cluster/submit.sh --hq --priority N --job bipo/jobs/train_verbatim_L48.job --dry-run
 JOB_SCRIPT=bipo/scripts/train/run.py
 JOB_ARGS=(--exp train_verbatim.yaml --layer 48)
 JOB_GPU=h200

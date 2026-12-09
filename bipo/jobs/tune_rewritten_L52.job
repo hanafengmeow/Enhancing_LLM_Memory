@@ -6,7 +6,7 @@
 # CPU summary: bipo/scripts/tune/summarize.py --run tune/<the run>. Order of the GPU work (user, 2026-11-13): the
 # layer-24 rewritten chain, then the other three running trainings' chains, then the new layers 32, 16, 40.
 # Sharded instead, through sbatch only: submit.sh --shards 2 ... bipo/scripts/tune/run.py --exp tune_rewritten_L52.yaml
-#   scripts/cluster/submit.sh --hq --pool ta --priority N --job bipo/jobs/tune_rewritten_L52.job --dry-run
+#   scripts/cluster/submit.sh --hq --priority N --job bipo/jobs/tune_rewritten_L52.job --dry-run
 JOB_SCRIPT=bipo/scripts/tune/run.py
 JOB_ARGS=(--exp tune_rewritten_L52.yaml)
 JOB_GPU=h200
