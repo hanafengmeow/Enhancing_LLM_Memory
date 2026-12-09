@@ -17,6 +17,7 @@ export ELM_CONDA_MODULE=miniforge3/25.3.0-3
 # gpu:rtx_pro_6000 (sinfo, sacctmgr, 2026-12-09): rtx-batch up to 24 h (QOS rtx-batch: 32 GPUs per user), rtx-devel up
 # to 4 h (2 GPUs per user). Each card sits on its own partitions: elm_card_partitions names them, the first the default.
 export ELM_GPU_PARTITION=b200-batch
+# The partition names are written twice, here with their hours and in elm_card_partitions: change both together.
 export ELM_GPU_PARTITIONS="b200-batch:24 b200-fullnode:24 b200-devel:4 rtx-batch:24 rtx-devel:4"
 elm_card_partitions() {
   case "$1" in

@@ -370,6 +370,20 @@ the name `login` resolves to that public address on compute nodes. No allocation
 submitted by hand (e.g. a whole b200-fullnode node: `--resource "gpus/nvidia=[0,1,2,3,4,5,6,7]" --resource "vram=sum(1432)"`, 8 x 179), and
 `submit.sh --platform aicr --hq --gpu b200` asks for one card and 179 GiB (platforms/aicr.sh). A queued sbatch job
 runs the commit it was submitted with; a queued worker runs whatever tasks are on the list when it starts.
+AICR's RTX PRO 6000 (96 GB a card: Qwen3-32B fits on one, Qwen2.5-72B does not; gres `gpu:rtx_pro_6000`, 8 a node,
+nodes a0001-a0017; partitions rtx-batch up to 24 h and rtx-devel up to 4 h; 2026-12-09) is pool rtx
+(platforms/aicr.sh `ELM_HQ_POOLS`): an RTX worker on n cards declares `--resource "gpus/nvidia=[0..n-1]" --resource
+"pool_rtx=sum(n)"` and NO vram. That is what keeps the two apart: a B200 task asks for vram, which an RTX worker lacks,
+and a task of `submit.sh --platform aicr --hq --gpu rtx6000 --pool rtx` asks for `pool_rtx=1`, which a B200 worker
+lacks (`--hq --gpu rtx6000` without the pool is refused). A worker on one RTX card for 2 hours:
+
+```bash
+sbatch -p rtx-batch -A p2026_0141_neu --gres=gpu:rtx_pro_6000:1 --cpus-per-task=4 --mem=120G --time=02:00:00 --wrap "$HOME/bin/hq-v0.27.0/hq worker start --cpus 4 --resource \"gpus/nvidia=[0]\" --resource \"pool_rtx=sum(1)\" --time-limit 1h58m --idle-timeout 10m --on-server-lost finish-running"
+```
+
+The code guarantees only that pool-rtx tasks stay on RTX workers (and B200 tasks on B200 workers); a Qwen3-32B job
+submitted with `--gpu b200` would still run on a B200. The user's rule that the B200 is for Qwen2.5-72B only is kept by
+submitting every 32B job with `--gpu rtx6000 --pool rtx` (or `--gpu rtx6000` through sbatch).
 
 ## e. Results: from the job to GitHub to the laptop
 
