@@ -142,3 +142,12 @@ def test_a_capitalised_relation_name_does_not_leave_out_its_example():
     p = load_prompt("open_question_combined_outside.json")
     shown = examples_for(p, "entityqa:1444", "Occupation")
     assert len(shown) == 15 and "occupation" in {e["relation"] for e in shown}
+
+
+def test_how_many_entityqa_texts_see_their_own_relation_s_example(inputs):
+    """The count the design records (code review P2, 2026-12-09): 1,044 of EntityQA's 2,877 texts."""
+    from popqa.common.questions import load_questions, method_view, texts
+    p = load_prompt("open_question_combined_outside.json")
+    ts = [t for t in texts([method_view(q) for q in load_questions(inputs / "data" / "inputs")]) if t["text_id"].startswith("entityqa:")]
+    own = sum(1 for t in ts if t["relation"].lower() in {e["relation"] for e in examples_for(p, t["text_id"], t["relation"])})
+    assert (len(ts), own) == (2877, 1044)

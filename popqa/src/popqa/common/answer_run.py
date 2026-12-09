@@ -131,6 +131,16 @@ def finish_run(step: str, run_dir: Path, out_name: str, readme) -> Path:
     return run_dir
 
 
+def complete_cpu_run(step: str, run_dir: Path, out_name: str, readme, written: int, **fields) -> dict:
+    """The end of a CPU step's run (judge, merge, evaluate): ``written`` rows and ``fields`` into run.json, the README,
+    status complete, then the rows file compressed last. Returns the card."""
+    card = write_run_card(run_dir, written={step: written}, **fields)
+    write_text_atomic(run_dir / "README.md", readme({**card, "status": COMPLETE}))
+    write_run_card(run_dir, status=COMPLETE)
+    compress_jsonl(run_dir / out_name)
+    return card
+
+
 def readme_text(card: dict, what: str, out_name: str, row: str, columns: dict) -> str:
     """A run's README.md: what it is, its settings, its rows file and every column, the accepted code changes."""
     s = card.get("settings") or {}

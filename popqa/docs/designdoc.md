@@ -144,7 +144,8 @@ Two properties of the full runs, recorded, not changed while they run (code revi
   counted 17), e.g. "Who was the producer of Vertigo?" with the example "Who was the director of Psycho? A: Alfred
   Hitchcock". evaluate can list them apart.
 
-`max_new_tokens` 96 for every step (decided: user, 2026-12-09, after the first smoke runs: 18% of the forced-start
+`max_new_tokens` 96 for every step that asks the open question (greedy, answer, sample; the choose step's limit is
+per question, below) (decided: user, 2026-12-09, after the first smoke runs: 18% of the forced-start
 candidates of the old prompt ran past 32 tokens, 2% reached 96). A batch runs until its longest row stops, so one
 rambling answer sets a batch's time. Smoke runs take 200 texts in turn from every (source, relation) group (85 groups:
 PopQA 16, its rewritten part 14, EntityQA 23, WITQA 32), so every kind of question is in them.
@@ -228,17 +229,32 @@ third and fourth order would repeat the first two). Written on one line separate
 message, thinking off, greedy; `max_new_tokens` per text = the token count of its longest option plus a margin
 (proposed: a copied option must never be cut, and gen_select's options can be whole sampled sentences):
 
-    You will be given a question and its candidate answers. The candidates are on one line, separated by
-    semicolons, in random order: the position of a candidate says nothing about whether it is correct.
+    You are a knowledgeable assistant. Your task is to answer a question by choosing from candidate answers. You
+    will be given a question and candidate answers separated by semicolons (;). The candidates are in random order:
+    the position of a candidate says nothing about whether it is correct.
 
-    Choose the one candidate that correctly answers the question. Reply with that one candidate exactly as it is
-    written in the list, and nothing else: no explanation and no second candidate.
+    - Write the one candidate you are sure is the correct answer, as it is written in the list.
+    - If you are sure of none of them, write "none".
+    - Do not add any explanation, notes, or extra content.
 
+    Here are some examples:
+
+    Question: Who wrote the novel Moby-Dick?
+    Candidate answers: Nathaniel Hawthorne; Herman Melville; Mark Twain
+    Answer: Herman Melville
+
+    Question: What is the largest ocean on Earth?
+    Candidate answers: Atlantic Ocean; Indian Ocean; Pacific Ocean; Arctic Ocean
+    Answer: Pacific Ocean
+
+    Now, answer the following question:
     Question: <question>
-    Candidates: <option>; <option>; ...
+    Candidate answers: <option>; <option>; ...
     Answer:
 
-(The prompt text is proposed; the user has not seen it.) Recorded raw per text id and order: the options in the order
+(**Decided**, user, 2026-12-09: this text, config/prompts/choose_answer.txt, after she asked that the model may write
+"none" when unsure and to follow the new-method session's names prompt: two examples from outside the data, none
+of them a question of the four files.) Recorded raw per text id and order: the options in the order
 shown, the written text, its token ids and log p, finish reason. Which option the text names is read in evaluate:
 first the option equal to it after the merge's normalisation; else the one option it holds as whole words, recorded as
 a fallback; a text naming none or several is kept as written and counted; in the answer channel it is
@@ -256,6 +272,10 @@ Two channels, both reported (proposed: a full sentence collects chance matches a
   the option the method's text names.
 
 Scores (proposed):
+- One rule for both sides (code review, 2026-12-09): a refusal of the direct answer and the method's "none" or
+  refusal are scored alike: as written on main (Mallen's substring rule, as the prior work did; "I do not have
+  information" holds "IN" and so scores 1 on the 122 questions with such a gold string, for either side), and wrong on
+  strict. Questions are counted apart when the direct answer is a refusal (counts.csv).
 - Main: Mallen et al.'s rule as their code has it: the reply's first line after a leading "\n\n" is dropped; correct
   when some non-empty gold string is in it as written, in lower case or capitalised (dataset_facts.md section 12).
 - Strict: the reply's first answer only (the text before the first ";" or line break; in the answer channel the

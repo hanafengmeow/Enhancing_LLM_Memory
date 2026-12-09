@@ -39,7 +39,7 @@ def chain(inputs, exp_file, tiny_model, tokenizer):
 
 
 EVAL = dict(description="t", step="evaluate", model="qwen3-32b", tag="e", greedy_tag="g-smoke6", greedy_shards=1,
-            greedy_judge_tag="jg", merge_tag="m", choose_tag="c", choose_shards=2, n_boot=100, seed=1)
+            greedy_judge_tag="jg", answer_tag="a-smoke6", answer_shards=1, merge_tag="m", choose_tag="c", choose_shards=2, n_boot=100, seed=1)
 
 
 def test_the_whole_chain_scores_every_question_of_the_smoke_texts(chain):
@@ -65,3 +65,38 @@ def test_a_choose_run_that_does_not_fit_the_merge_run_is_refused(chain):
                                    "margin_tokens": 2, "batch_size": 4}), **kw)
     with pytest.raises(UpstreamError):
         run_evaluate(exp_file("e.yaml", EVAL))           # the evaluate file names 2 shards; the run has 1
+
+
+CHOOSE = dict(description="t", step="choose", model="qwen3-32b", tag="c", merge_tag="m", n_orders=4, seed=42,
+              margin_tokens=2, batch_size=4)
+
+
+def test_the_counts_and_positions_are_written(chain):
+    exp_file, kw = chain
+    for k in (1, 2):
+        run_choose(exp_file("c.yaml", CHOOSE), shard=(k, 2), **kw)
+    run = run_evaluate(exp_file("e.yaml", EVAL))
+    from popqa.evaluate.results import COUNTS_COLUMNS, COUNTS_FILE, POSITIONS_COLUMNS, POSITIONS_FILE
+    with open(run / COUNTS_FILE, encoding="utf-8") as f:
+        assert list(csv.DictReader(f).fieldnames) == list(COUNTS_COLUMNS)
+    with open(run / POSITIONS_FILE, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert list(rows[0]) == list(POSITIONS_COLUMNS) if rows else True
+
+
+def test_a_judge_run_of_another_run_is_refused(chain):
+    """Code review P2-1: the answer run's judge named as the greedy run's is refused."""
+    exp_file, kw = chain
+    for k in (1, 2):
+        run_choose(exp_file("c.yaml", CHOOSE), shard=(k, 2), **kw)
+    with pytest.raises(UpstreamError, match="judged"):
+        run_evaluate(exp_file("e.yaml", {**EVAL, "greedy_judge_tag": "ja"}))
+
+
+def test_choose_shards_with_other_settings_are_refused(chain):
+    """Code review P2-1: shards asked with another number of orders and seed do not make one run."""
+    exp_file, kw = chain
+    run_choose(exp_file("c1.yaml", CHOOSE), shard=(1, 2), **kw)
+    run_choose(exp_file("c2.yaml", {**CHOOSE, "n_orders": 2, "seed": 7}), shard=(2, 2), **kw)
+    with pytest.raises(UpstreamError, match="differ"):
+        run_evaluate(exp_file("e.yaml", EVAL))

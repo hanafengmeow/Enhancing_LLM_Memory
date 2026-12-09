@@ -30,6 +30,6 @@ def test_nested_options_are_read_exactly_first():
 
 def test_one_answer_per_order_and_texts_not_asked():
     o = opts("Paris", "Lyon")
-    got = method_answers(o, [{"order": 1, "text": "Lyon"}, {"order": 0, "text": "Paris"}])
-    assert [(a["order"], a["how"], a["option"]["option"]) for a in got] == [(0, EXACT, 0), (1, EXACT, 1)]
+    got = method_answers(o, [{"order": 1, "text": "Lyon", "shown": [0, 1]}, {"order": 0, "text": "Paris", "shown": [1, 0]}])
+    assert [(a["order"], a["how"], a["option"]["option"], a["position"]) for a in got] == [(0, EXACT, 0, 1), (1, EXACT, 1, 1)]
     assert method_answers(opts("Paris"), [])[0]["how"] == SINGLE and method_answers([], [])[0]["how"] == NO_OPTIONS

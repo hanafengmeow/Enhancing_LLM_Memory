@@ -8,7 +8,9 @@ from popqa.common.normal import normal_form, occurs_in
 @pytest.mark.parametrize("text,want", [('"The Beatles."', "beatles"), ("the beatles", "beatles"),
                                        ("Washington, D.C.", "washington dc"), ("rock-and-roll", "rock and roll"),
                                        ("O’Neill", "oneill"), ("  Paris \n", "paris"), ("The", "the"),
-                                       ("A", "a"), ("\U0001F3C8", ""), ("Ｐａｒｉｓ", "paris"), ("St. Louis", "st louis")])
+                                       ("A", "a"), ("\U0001F3C8", ""), ("\uff30\uff41\uff52\uff49\uff53", "paris"),
+                                       ("St. Louis", "st louis"), ("A. Lincoln", "a lincoln"), ("C++", "c++"), ("C#", "c#"),
+                                       ("C", "c"), ("3.5", "3.5"), ("35", "35"), ("A: ?", "a")])
 def test_normal_form(text, want):
     assert normal_form(text) == want
 

@@ -8,10 +8,10 @@ option (2 options: 2 orders), so every option stands once in each quarter of the
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 
 from shared_core.authorship.questions.numbered import rotated, shifts, shuffled
+from shared_core.common.files import sha256_file
 from shared_core.llm.chat import render_chat
 
 PROMPT_FILE = Path(__file__).resolve().parents[3] / "config" / "prompts" / "choose_answer.txt"
@@ -27,7 +27,7 @@ def template() -> str:
 
 
 def prompt_sha256() -> str:
-    return hashlib.sha256(PROMPT_FILE.read_bytes()).hexdigest()
+    return sha256_file(PROMPT_FILE)
 
 
 def question_text(question: str, options: list[str]) -> str:

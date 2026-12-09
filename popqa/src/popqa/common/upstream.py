@@ -37,21 +37,26 @@ def shard_runs(step: str, model: str, tag: str, n_shards: int) -> list[Path]:
     return found
 
 
+def check_agree(runs: list[Path], what: str) -> dict:
+    """The settings the runs share (all but the shard and the text count); UpstreamError when they differ."""
+    settings = [{k: v for k, v in (read_run_card(r) or {})["settings"].items() if k not in (SHARD_FIELD, "n_texts")}
+                for r in runs]
+    if any(s != settings[0] for s in settings[1:]):
+        raise UpstreamError(f"the shards of {what} differ in their settings")
+    return settings[0]
+
+
 def read_rows(step: str, model: str, tag: str, n_shards: int, out_name: str, key) -> tuple[list[dict], list[dict], list[Path]]:
     """``(rows, texts, runs)``: every row of the run's shards (``key(row)`` its text id), the texts the run answered
     (answer_run.run_texts with the limit the shards recorded) and the shard folders. Refused: shards whose settings
     differ but for the shard; a missing rows file (fetch it from Hugging Face); a text id with no row, or a row for a
     text outside the run's list, or a shard holding a text of another shard."""
     runs = shard_runs(step, model, tag, n_shards)
-    cards = [read_run_card(r) for r in runs]
-    settings = [{k: v for k, v in c["settings"].items() if k not in (SHARD_FIELD, "n_texts")} for c in cards]
-    if any(s != settings[0] for s in settings[1:]):
-        raise UpstreamError(f"the shards of {step}/{tag} differ in their settings")
-    limit = settings[0]["limit"]
+    limit = check_agree(runs, f"{step}/{tag}")["limit"]
     texts = run_texts(limit, None)
     want = {t["text_id"] for t in texts}
     rows, owner = [], {}
-    for r, card in zip(runs, cards):
+    for r in runs:
         f = r / out_name
         if not stored_path(f).exists():
             raise UpstreamError(f"{run_ref(r)}: no {out_name}(.gz) here; fetch it: python core/scripts/fetch.py "

@@ -5,9 +5,12 @@ question_row: one question's scores, the direct answer (greedy) against the meth
              option)
     answer   the short answer: the greedy reply's answer as the judge read it (null while the judge left it unsure);
              the option the method's text names (an abstention, several options or an answer of its own score 0)
-and on two scores (scoring.py: main, strict). The method's score is the mean over its orders.
+and on two scores (scoring.py: main, strict), each side by the same rule: a refusal or the method's "none" is scored as
+written on main (Mallen's substring rule, as the prior work did; it rarely matches by chance) and is wrong on strict.
+The method's score is the mean over its orders.
 
-summary: per group (each source; PopQA's long tail s_pop < 100 with the rewritten questions, LongTailQA's own set),
+summary: per group (each source; PopQA's 1,399 originals with s_pop < 100; LongTailQA's own set: the 939 of them it did
+not rewrite plus its 460 rewritten questions, so the numbers compare with that paper),
 per metric, the mean of greedy, of the method, and of the method minus greedy, with a percentile bootstrap interval
 that resamples blocks of questions sharing a subject or a question text (shared_core.stats.paired.bootstrap_ci)."""
 
@@ -17,10 +20,13 @@ import math
 
 from shared_core.stats.paired import bootstrap_ci
 
-from .method import NAMED, method_answers
-from .scoring import main_correct, strict_correct
+from collections import Counter
+
+from .method import ABSTAIN, CONTAINED, EXACT, NAMED, NO_OPTIONS, OTHER, SEVERAL, SINGLE, method_answers
+from .scoring import is_refusal, main_correct, strict_correct
 
 METRICS = ("main_text", "strict_text", "main_answer", "strict_answer")
+HOWS = (EXACT, CONTAINED, ABSTAIN, SEVERAL, OTHER, SINGLE, NO_OPTIONS)
 
 
 def _mean(xs: list[float]) -> float:
@@ -28,26 +34,30 @@ def _mean(xs: list[float]) -> float:
 
 
 def question_row(q: dict, greedy_text: str, greedy_answer: str | None, greedy_resolved: bool, options: list[dict],
-                 choices: list[dict]) -> dict:
+                 choices: list[dict], candidate0: str | None) -> dict:
     """One question's scores (module docstring). ``greedy_answer``: the judge's answer of the greedy reply (None for no
-    answer); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel scores are null)."""
+    answer); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel scores are null);
+    ``candidate0``: the answer run's candidate 0 of the text (the greedy start), to count how often it differs."""
     golds = q["answers"]
     answers = method_answers(options, choices)
-    text = [main_correct(a["written"] or "", golds) and a["how"] != "abstain" for a in answers]
-    strict = [strict_correct(a["written"] or "", golds) for a in answers]
     named = [a["option"]["text"] if a["how"] in NAMED else None for a in answers]
     g_ans = greedy_answer if greedy_resolved else None
     return {
         "qid": q["qid"], "source": q["source"], "relation": q["relation"], "s_pop": q["s_pop"],
         "subject_key": q["subject_key"], "question": q["question"], "n_options": len(options),
         "method_how": [a["how"] for a in answers], "method_written": [a["written"] for a in answers],
+        "method_order": [a["order"] for a in answers],
+        "method_option": [a["option"]["option"] if a["option"] else None for a in answers],
+        "method_position": [a["position"] for a in answers], "method_n_shown": [a["n_shown"] for a in answers],
         "greedy_text": greedy_text, "greedy_answer": greedy_answer, "greedy_resolved": greedy_resolved,
+        "greedy_refusal": is_refusal(greedy_text),
+        "greedy_is_candidate0": None if candidate0 is None else greedy_text == candidate0,
         "greedy_main_text": float(main_correct(greedy_text, golds)),
         "greedy_strict_text": float(strict_correct(greedy_text, golds)),
         "greedy_main_answer": float(main_correct(g_ans or "", golds)) if greedy_resolved else None,
         "greedy_strict_answer": float(strict_correct(g_ans or "none", golds)) if greedy_resolved else None,
-        "method_main_text": _mean([float(x) for x in text]),
-        "method_strict_text": _mean([float(x) for x in strict]),
+        "method_main_text": _mean([float(main_correct(a["written"] or "", golds)) for a in answers]),
+        "method_strict_text": _mean([float(strict_correct(a["written"] or "", golds)) for a in answers]),
         "method_main_answer": _mean([float(main_correct(n, golds)) if n else 0.0 for n in named]),
         "method_strict_answer": _mean([float(strict_correct(n, golds)) if n else 0.0 for n in named]),
     }
@@ -70,20 +80,25 @@ def blocks_of(rows: list[dict]) -> list[int]:
     return [find(i) for i in range(len(rows))]
 
 
-GROUPS = {
-    "popqa": lambda r: r["source"] == "popqa",
-    "popqa-disamb": lambda r: r["source"] == "popqa-disamb",
-    "entityqa": lambda r: r["source"] == "entityqa",
-    "witqa": lambda r: r["source"] == "witqa",
-    "popqa s_pop<100": lambda r: r["source"] == "popqa" and r["s_pop"] < 100,
-}
+def groups(rewritten: set[str]) -> dict:
+    """The groups of the summary; ``rewritten``: the PopQA ids LongTailQA rewrote (its 460)."""
+    pid = lambda r: r["qid"].split(":", 1)[1]
+    return {
+        "popqa": lambda r: r["source"] == "popqa",
+        "popqa-disamb": lambda r: r["source"] == "popqa-disamb",
+        "entityqa": lambda r: r["source"] == "entityqa",
+        "witqa": lambda r: r["source"] == "witqa",
+        "popqa s_pop<100": lambda r: r["source"] == "popqa" and r["s_pop"] < 100,
+        "longtailqa (939 + 460)": lambda r: r["source"] == "popqa-disamb" or (
+            r["source"] == "popqa" and r["s_pop"] < 100 and pid(r) not in rewritten),
+    }
 
 
-def summary(rows: list[dict], n_boot: int, seed: int, level: float) -> list[dict]:
+def summary(rows: list[dict], n_boot: int, seed: int, level: float, rewritten: set[str]) -> list[dict]:
     """Per group and metric: n (questions with both scores), greedy, method, diff and its interval over blocks."""
     blocks = blocks_of(rows)
     out = []
-    for group, keep in GROUPS.items():
+    for group, keep in groups(rewritten).items():
         idx = [i for i, r in enumerate(rows) if keep(r)]
         for m in METRICS:
             pairs = [(rows[i][f"greedy_{m}"], rows[i][f"method_{m}"], blocks[i]) for i in idx
@@ -93,3 +108,36 @@ def summary(rows: list[dict], n_boot: int, seed: int, level: float) -> list[dict
             out.append({"group": group, "metric": m, "n": len(pairs), "greedy": _mean([a for a, _, _ in pairs]),
                         "method": _mean([b for _, b, _ in pairs]), "diff": _mean(d), "ci_low": lo, "ci_high": hi})
     return out
+
+
+def counts(rows: list[dict], rewritten: set[str]) -> list[dict]:
+    """Per group (designdoc, evaluate "Also reported"): questions; the shares of direct answers that are refusals, that
+    the judge left unsure, that differ from the answer run's candidate 0; and the shares of the method's answers (over
+    its orders) of each kind: exact, contained, abstain, several, other, single, no_options."""
+    out = []
+    for group, keep in groups(rewritten).items():
+        sel = [r for r in rows if keep(r)]
+        hows = Counter(h for r in sel for h in r["method_how"])
+        n_how = sum(hows.values())
+        c0 = [r["greedy_is_candidate0"] for r in sel if r["greedy_is_candidate0"] is not None]
+        out.append({"group": group, "questions": len(sel),
+                    "greedy_refusal": _mean([float(r["greedy_refusal"]) for r in sel]),
+                    "greedy_unsure": _mean([float(not r["greedy_resolved"]) for r in sel]),
+                    "greedy_differs_from_candidate0": _mean([float(not x) for x in c0]),
+                    **{f"method_{h}": (hows[h] / n_how if n_how else math.nan) for h in HOWS}})
+    return out
+
+
+def positions(rows: list[dict]) -> list[dict]:
+    """The check promised to the user (does the model keep taking the first option?): for every choice that names an
+    option, its place in the order shown, counted per number of options shown: ``{"n_shown", "position", "choices",
+    "share"}`` (share: of that n_shown's choices; with no position effect each place gets 1 / n_shown)."""
+    tally: Counter = Counter()
+    for r in rows:
+        for pos, n in zip(r["method_position"], r["method_n_shown"]):
+            if pos is not None and n >= 2:
+                tally[(n, pos)] += 1
+    per_n = Counter()
+    for (n, _), c in tally.items():
+        per_n[n] += c
+    return [{"n_shown": n, "position": p, "choices": c, "share": c / per_n[n]} for (n, p), c in sorted(tally.items())]

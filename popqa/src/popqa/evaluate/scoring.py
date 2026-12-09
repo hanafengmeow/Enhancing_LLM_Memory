@@ -23,10 +23,9 @@ import re
 import unicodedata
 
 from ..common.normal import normal_form
-from ..judge.rules import NO_ANSWER, label
+from ..judge.rules import NO_ANSWER, PREFIX, label
 
 SHORT = 3
-PREFIX = re.compile(r"^\s*a\s*:\s*", re.I)
 TRIM = " \t\n.,;:!?\"'()[]*"
 
 

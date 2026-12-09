@@ -1,10 +1,12 @@
 """The evaluate step (docs/designdoc.md), ``run_evaluate``: the one step that reads the gold answers. It joins, per
 question (a question's text id gives its runs' rows): the greedy reply (a greedy run, all shards) and its judge
-verdict, the text's options (a merge run) and the method's choices (a choose run, all shards), scores every question
+verdict, the answer run's candidate 0, the text's options (a merge run) and the method's choices (a choose run, all shards), scores every question
 (tables.question_row) and sums them up per group (tables.summary). CPU only; can be run again at any time.
 
-Refused: an experiment file with a key missing or unknown; an upstream run missing, partial or not fitting the others
-(a choose run that does not hold exactly the merge run's texts with 2 or more options, once per order)."""
+Refused: an experiment file with a key missing or unknown; an upstream run missing, partial or not fitting the others:
+a judge run that did not judge this greedy run; choose shards whose settings differ or that were asked over another
+merge run or model; a choose run that does not hold exactly the merge run's texts with 2 or more options, once per
+order; runs that do not hold the same texts."""
 
 from __future__ import annotations
 
@@ -13,30 +15,35 @@ import json
 from pathlib import Path
 
 from shared_core.common.config import load_config
-from shared_core.common.files import compress_jsonl, iter_jsonl_resume, stored_path, write_jsonl, write_text_atomic
-from shared_core.common.runs import (COMPLETE, STARTED, UpstreamError, check_settings, experiment_entry,
-                                     finished_with_settings, new_run_dir, run_ref, write_run_card)
+from shared_core.common.files import iter_jsonl_resume, stored_path, write_jsonl
+from shared_core.common.runs import (STARTED, UpstreamError, check_settings, experiment_entry, finished_with_settings,
+                                     new_run_dir, read_run_card, run_ref, write_run_card)
 
 from ..choose.pipeline import MIN_ASKED
 from ..choose.results import CHOICES_FILE, STEP as CHOOSE
-from ..common.answer_run import inputs_dir
+from ..common.answer_run import complete_cpu_run, inputs_dir
 from ..common.experiment import load_experiment
-from ..common.questions import load_questions, texts
-from ..common.upstream import read_rows, shard_runs
+from ..common.questions import DISAMB, load_questions, texts
+from ..common.upstream import check_agree, read_rows, shard_runs
 from ..judge.results import STEP as JUDGE, load_verdicts
 from ..judge.rules import ANSWER, UNSURE
 from ..merge.results import STEP as MERGE, load_options
-from .results import QUESTIONS_FILE, STEP, SUMMARY_COLUMNS, SUMMARY_FILE, run_readme
-from .tables import question_row, summary
+from .results import (COUNTS_COLUMNS, COUNTS_FILE, POSITIONS_COLUMNS, POSITIONS_FILE, QUESTIONS_FILE, STEP,
+                      SUMMARY_COLUMNS, SUMMARY_FILE, run_readme)
+from .tables import counts, positions, question_row, summary
 
-KEYS = ("description", "step", "model", "tag", "greedy_tag", "greedy_shards", "greedy_judge_tag", "merge_tag",
-        "choose_tag", "choose_shards", "n_boot", "seed")
+KEYS = ("description", "step", "model", "tag", "greedy_tag", "greedy_shards", "greedy_judge_tag", "answer_tag",
+        "answer_shards", "merge_tag", "choose_tag", "choose_shards", "n_boot", "seed")
 
 
-def load_choices(model: str, tag: str, n_shards: int, asked: set[str]) -> tuple[dict[str, list[dict]], list[Path]]:
-    """``{text id: its choose rows}`` of every shard; refused unless the texts are exactly ``asked`` and no (text, order)
-    is there twice."""
+def load_choices(model: str, tag: str, n_shards: int, asked: set[str], merge_tag: str) -> tuple[dict[str, list[dict]], list[Path]]:
+    """``{text id: its choose rows}`` of every shard; refused unless the shards share their settings (orders, seed,
+    prompt, model), were asked over the merge run ``merge_tag``, hold exactly the texts ``asked`` and no (text, order)
+    twice."""
     runs = shard_runs(CHOOSE, model, tag, n_shards)
+    s = check_agree(runs, f"{CHOOSE}/{tag}")
+    if s["merge_tag"] != merge_tag or s["model"] != model:
+        raise UpstreamError(f"the choose run {tag} was asked over merge run {s['merge_tag']} ({s['model']}), not {merge_tag} ({model})")
     out: dict[str, list[dict]] = {}
     for r in runs:
         if not stored_path(r / CHOICES_FILE).exists():
@@ -65,15 +72,21 @@ def run_evaluate(exp_name: str | Path) -> Path:
                                        key=lambda r: r["text_id"])
     greedy = {r["text_id"]: r for r in greedy}
     judge_run = shard_runs(JUDGE, exp["model"], exp["greedy_judge_tag"], 1)[0]
+    js = read_run_card(judge_run)["settings"]
+    if (js["source_step"], js["source_tag"], js["source_shards"]) != ("greedy", exp["greedy_tag"], exp["greedy_shards"]):
+        raise UpstreamError(f"the judge run {exp['greedy_judge_tag']} judged {js['source_step']}/{js['source_tag']}, not this greedy run")
     verdicts = load_verdicts(judge_run)
+    answers, _, answer_runs = read_rows("answer", exp["model"], exp["answer_tag"], exp["answer_shards"], "candidates.jsonl",
+                                        key=lambda r: r["text_id"])
+    candidate0 = {r["text_id"]: r["candidates"][0]["text"] for r in answers}
     merge_run = shard_runs(MERGE, exp["model"], exp["merge_tag"], 1)[0]
     options = load_options(merge_run)
     asked = {t for t, r in options.items() if len(r["options"]) >= MIN_ASKED}
-    choices, choose_runs = load_choices(exp["model"], exp["choose_tag"], exp["choose_shards"], asked)
-    if set(greedy) != set(options) or set(verdicts) != set(greedy):
-        raise UpstreamError("the greedy run, its judge run and the merge run do not hold the same texts")
+    choices, choose_runs = load_choices(exp["model"], exp["choose_tag"], exp["choose_shards"], asked, exp["merge_tag"])
+    if not (set(greedy) == set(options) == set(verdicts) == set(candidate0)):
+        raise UpstreamError("the greedy run, its judge run, the answer run and the merge run do not hold the same texts")
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
-                   upstream_runs=[run_ref(r) for r in (*greedy_runs, judge_run, merge_run, *choose_runs)])
+                   upstream_runs=[run_ref(r) for r in (*greedy_runs, judge_run, *answer_runs, merge_run, *choose_runs)])
     questions = load_questions(inputs_dir())
     text_of = {qid: t["text_id"] for t in texts(questions) for qid in t["qids"]}
     rows = []
@@ -83,16 +96,16 @@ def run_evaluate(exp_name: str | Path) -> Path:
             continue                                         # a smoke run's texts: the others are not in it
         v = verdicts[tid]
         rows.append(question_row(q, greedy[tid]["text"], v["answers"][0] if v["labels"][0] == ANSWER else None,
-                                 v["labels"][0] != UNSURE, options[tid]["options"], choices.get(tid, [])))
+                                 v["labels"][0] != UNSURE, options[tid]["options"], choices.get(tid, []), candidate0[tid]))
     write_jsonl(run_dir / QUESTIONS_FILE, rows)
-    table = summary(rows, exp["n_boot"], exp["seed"], level)
-    with open(run_dir / SUMMARY_FILE, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(SUMMARY_COLUMNS), lineterminator="\n")
-        w.writeheader()
-        w.writerows(table)
-    card = write_run_card(run_dir, written={STEP: len(rows)})
-    write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
-    write_run_card(run_dir, status=COMPLETE)
-    compress_jsonl(run_dir / QUESTIONS_FILE)
+    rewritten = {q["qid"].split(":", 1)[1] for q in questions if q["source"] == DISAMB}
+    for name, cols, table in ((SUMMARY_FILE, list(SUMMARY_COLUMNS), summary(rows, exp["n_boot"], exp["seed"], level, rewritten)),
+                              (COUNTS_FILE, list(COUNTS_COLUMNS), counts(rows, rewritten)),
+                              (POSITIONS_FILE, list(POSITIONS_COLUMNS), positions(rows))):
+        with open(run_dir / name, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=cols, lineterminator="\n")
+            w.writeheader()
+            w.writerows(table)
+    complete_cpu_run(STEP, run_dir, QUESTIONS_FILE, run_readme, len(rows))
     print(json.dumps({"run": run_ref(run_dir), "questions": len(rows)}))
     return run_dir

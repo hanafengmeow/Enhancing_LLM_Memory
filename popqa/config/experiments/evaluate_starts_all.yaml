@@ -8,6 +8,8 @@ tag: starts-all
 greedy_tag: greedy-all
 greedy_shards: 4
 greedy_judge_tag: greedy-all-rules
+answer_tag: starts-all
+answer_shards: 20
 merge_tag: starts-all
 choose_tag: starts-all
 choose_shards: 20

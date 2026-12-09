@@ -53,3 +53,27 @@ def test_another_text_gets_another_base_order():
 
 def test_the_prompt_file_has_no_trailing_newline():
     assert PROMPT_FILE.read_text(encoding="utf-8").endswith("Answer:")
+
+
+def test_the_whole_question_byte_for_byte_with_the_options_in_the_order_given():
+    """The approved prompt (2026-12-09) as one string, for one question; the options stay in the order given (an order
+    is shown as it is, never sorted)."""
+    text = question_text("What is the capital of Tattnall County?", ["Savannah", "Reidsville", "Glennville"])
+    assert text == (
+        "You are a knowledgeable assistant. Your task is to answer a question by choosing from candidate answers. "
+        "You will be given a question and candidate answers separated by semicolons (;). The candidates are in random "
+        "order: the position of a candidate says nothing about whether it is correct.\n\n"
+        "- Write the one candidate you are sure is the correct answer, as it is written in the list.\n"
+        '- If you are sure of none of them, write "none".\n'
+        "- Do not add any explanation, notes, or extra content.\n\n"
+        "Here are some examples:\n\n"
+        "Question: Who wrote the novel Moby-Dick?\n"
+        "Candidate answers: Nathaniel Hawthorne; Herman Melville; Mark Twain\n"
+        "Answer: Herman Melville\n\n"
+        "Question: What is the largest ocean on Earth?\n"
+        "Candidate answers: Atlantic Ocean; Indian Ocean; Pacific Ocean; Arctic Ocean\n"
+        "Answer: Pacific Ocean\n\n"
+        "Now, answer the following question:\n"
+        "Question: What is the capital of Tattnall County?\n"
+        "Candidate answers: Savannah; Reidsville; Glennville\n"
+        "Answer:")

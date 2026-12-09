@@ -14,13 +14,14 @@ from collections import Counter
 from pathlib import Path
 
 from shared_core.common.config import ConfigError, check_keys
-from shared_core.common.files import compress_jsonl, write_jsonl, write_text_atomic
-from shared_core.common.runs import (COMPLETE, STARTED, check_settings, experiment_entry, finished_with_settings,
-                                     new_run_dir, run_ref, write_run_card)
+from shared_core.common.files import write_jsonl
+from shared_core.common.runs import (STARTED, check_settings, experiment_entry, finished_with_settings, new_run_dir,
+                                     run_ref, write_run_card)
 
+from ..common.answer_run import complete_cpu_run
 from ..common.experiment import load_experiment
 from ..common.upstream import read_rows
-from .results import STEP, VERDICT_COLUMNS, VERDICTS_FILE, run_readme
+from .results import STEP, VERDICTS_FILE, run_readme
 from .rules import MAX_WORDS, label
 
 KEYS = ("description", "step", "model", "tag", "source_step", "source_tag", "source_shards", "labeller")
@@ -63,14 +64,8 @@ def run_judge(exp_name: str | Path) -> Path:
                    upstream_runs=[run_ref(r) for r in runs])
     order = {t["text_id"]: i for i, t in enumerate(texts)}
     out = sorted((verdict(r, exp["source_step"]) for r in rows), key=lambda v: order[v["text_id"]])
-    for v in out:
-        if set(v) != set(VERDICT_COLUMNS):
-            raise ValueError(f"a verdict row with fields {sorted(v)}")
     write_jsonl(run_dir / VERDICTS_FILE, out)
     counts = Counter(l for v in out for l in v["labels"])
-    card = write_run_card(run_dir, written={STEP: len(out)}, label_counts=dict(counts))
-    write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
-    write_run_card(run_dir, status=COMPLETE)
-    compress_jsonl(run_dir / VERDICTS_FILE)
+    complete_cpu_run(STEP, run_dir, VERDICTS_FILE, run_readme, len(out), label_counts=dict(counts))
     print(json.dumps({"run": run_ref(run_dir), "texts": len(out), "labels": dict(counts)}))
     return run_dir

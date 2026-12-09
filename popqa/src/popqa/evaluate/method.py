@@ -36,13 +36,16 @@ def named_option(written: str, options: list[dict]) -> tuple[str, dict | None]:
 
 def method_answers(options: list[dict], choices: list[dict]) -> list[dict]:
     """The method's answers of one text, one per order (``choices``: its choose rows): ``{"order", "written", "how",
-    "option"}``; one answer (order null) for a text with fewer than 2 options."""
+    "option", "position", "n_shown"}`` (position: the named option's place in the order shown, 0 = first; null when no
+    option is named); one answer (order null) for a text with fewer than 2 options."""
     if len(options) == 1:
-        return [{"order": None, "written": options[0]["text"], "how": SINGLE, "option": options[0]}]
+        return [{"order": None, "written": options[0]["text"], "how": SINGLE, "option": options[0], "position": None,
+                 "n_shown": 1}]
     if not options:
-        return [{"order": None, "written": None, "how": NO_OPTIONS, "option": None}]
+        return [{"order": None, "written": None, "how": NO_OPTIONS, "option": None, "position": None, "n_shown": 0}]
     out = []
     for c in sorted(choices, key=lambda c: c["order"]):
         how, opt = named_option(c["text"], options)
-        out.append({"order": c["order"], "written": c["text"], "how": how, "option": opt})
+        out.append({"order": c["order"], "written": c["text"], "how": how, "option": opt,
+                    "position": c["shown"].index(opt["option"]) if opt is not None else None, "n_shown": len(c["shown"])})
     return out

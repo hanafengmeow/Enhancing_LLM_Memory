@@ -10,15 +10,16 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from shared_core.common.files import compress_jsonl, write_jsonl, write_text_atomic
-from shared_core.common.runs import (COMPLETE, STARTED, check_settings, experiment_entry, finished_with_settings,
-                                     new_run_dir, run_ref, write_run_card)
+from shared_core.common.files import write_jsonl
+from shared_core.common.runs import (STARTED, check_settings, experiment_entry, finished_with_settings, new_run_dir,
+                                     run_ref, write_run_card)
 
+from ..common.answer_run import complete_cpu_run
 from ..common.experiment import load_experiment
 from ..common.upstream import shard_runs
 from ..judge.results import STEP as JUDGE, load_verdicts
 from .options import options_of
-from .results import OPTION_COLUMNS, OPTION_ROW_COLUMNS, OPTIONS_FILE, STEP, run_readme
+from .results import OPTIONS_FILE, STEP, run_readme
 
 KEYS = ("description", "step", "model", "tag", "judge_tag")
 
@@ -37,16 +38,10 @@ def run_merge(exp_name: str | Path) -> Path:
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    upstream_runs=[run_ref(judge_run)])
     rows = [options_of(v) for v in verdicts.values()]
-    for r in rows:
-        if set(r) != set(OPTION_ROW_COLUMNS) or any(set(o) != set(OPTION_COLUMNS) for o in r["options"]):
-            raise ValueError(f"a merge row of text {r['text_id']} with other fields")
     write_jsonl(run_dir / OPTIONS_FILE, rows)
     sizes = Counter(min(len(r["options"]), 10) for r in rows)
-    card = write_run_card(run_dir, written={STEP: len(rows)},
-                          options_per_text={("10+" if k == 10 else str(k)): v for k, v in sorted(sizes.items())},
-                          unsure_candidates=sum(r["n_unsure"] for r in rows))
-    write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
-    write_run_card(run_dir, status=COMPLETE)
-    compress_jsonl(run_dir / OPTIONS_FILE)
+    card = complete_cpu_run(STEP, run_dir, OPTIONS_FILE, run_readme, len(rows),
+                            options_per_text={("10+" if k == 10 else str(k)): v for k, v in sorted(sizes.items())},
+                            unsure_candidates=sum(r["n_unsure"] for r in rows))
     print(json.dumps({"run": run_ref(run_dir), "texts": len(rows), "options_per_text": card["options_per_text"]}))
     return run_dir

@@ -1,8 +1,10 @@
 """The rule labeller (docs/designdoc.md, judge; the user, 2026-12-09: rules first, a model only for what they cannot
 decide): one label per text, decided from the text alone (never the question's gold answers).
 
-    no_answer   the text gives no answer: empty, or a refusal phrase ("I don't know", "cannot", "no information",
-                "there is no ...", "unclear", ...), or the whole text is "none", "unknown" or "n/a"
+    no_answer   the text gives no answer: empty or nothing but punctuation once a leading "A:" is off, a refusal
+                phrase ("I don't know", "I cannot", "unable to find", "no information", "there is no ...", "unclear",
+                ...; not a bare "can't", which is in titles such as "Can't Buy Me Love"), or the whole text is
+                "none", "unknown" or "n/a" ("NA" stays an answer: it is a gold string of Namibia)
     answer      a short answer and nothing else: one line, at most MAX_WORDS words, no second sentence, no verb of a
                 sentence (is, was, are, were, born, ...: "X was born in Vienna" is a sentence, not an answer), no ";"
                 and no " or " (several answers); a leading "A:" (the few-shot prompt's form) and a final full stop
@@ -22,16 +24,18 @@ from ..common.normal import normal_form
 ANSWER, NO_ANSWER, UNSURE = "answer", "no_answer", "unsure"
 LABELS = (ANSWER, NO_ANSWER, UNSURE)
 MAX_WORDS = 8
-REFUSAL = re.compile(r"\b(i don't know|i do not know|i'm not sure|i am not sure|not sure|cannot|can't|unable to|"
+REFUSAL = re.compile(r"\b(i don't know|i do not know|i'm not sure|i am not sure|not sure|"
+                     r"(?:i|we) (?:cannot|can't|can not|am unable|'m unable|are unable)|unable to (?:find|provide|"
+                     r"answer|determine|identify|confirm|locate)|cannot be (?:determined|confirmed|found|identified)|"
                      r"no (?:information|record|records|data|known)|couldn't find|could not find|not (?:aware|able|available)|"
                      r"there (?:is|are|was|were) no|i'm sorry|i am sorry|unclear|no widely known|not publicly|"
                      r"(?:don't|do not) have (?:any )?(?:information|data|details)|no idea)\b", re.I)
-EMPTY_WORDS = {"none", "unknown", "n a", "na", "no answer"}
+EMPTY_WORDS = {"none", "unknown", "n a", "no answer"}      # "N/A" is "n a"; "NA" stays an answer (Namibia's gold "na")
 PREFIX = re.compile(r"^\s*a\s*:\s*", re.I)
 SENTENCE_VERB = re.compile(r"\b(is|was|are|were|has|have|had|been|born|played|plays|directed|written|composed|"
                            r"produced|located|known|refers|belongs)\b", re.I)
 SECOND_SENTENCE = re.compile(r"[a-z]{2,}[.!?]\s+\S")     # "Rock. It is ..." (not the initial in "John F. Kennedy")
-ABBREVIATIONS = {"jr", "sr", "st", "co", "inc", "ltd", "corp", "bros", "dr", "mr", "mrs", "no", "vs", "jr", "u.s", "d.c"}
+ABBREVIATIONS = {"jr", "sr", "st", "co", "inc", "ltd", "corp", "bros", "dr", "mr", "mrs", "no", "vs", "u.s", "d.c"}
 
 
 def label(text: str) -> tuple[str, str | None]:
@@ -40,6 +44,8 @@ def label(text: str) -> tuple[str, str | None]:
     if not normal_form(t) or normal_form(t) in EMPTY_WORDS or REFUSAL.search(t):
         return NO_ANSWER, None
     a = PREFIX.sub("", t).strip()
+    if not normal_form(a):
+        return NO_ANSWER, None                                # "A: ?" gives no answer once its prefix is off
     last = a.rstrip(".").split()[-1].lower() if a.rstrip(".").split() else ""
     if a.endswith(".") and not re.search(r"\b[A-Z]\.$", a) and last not in ABBREVIATIONS:
         a = a[:-1].rstrip()
