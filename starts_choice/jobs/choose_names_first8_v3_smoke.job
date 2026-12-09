@@ -1,13 +1,14 @@
 # starts_choice, the smoke test of the names question over the first 8 forced starts
-# (config/experiments/choose_names_first8_v3.yaml; experiments.md: the same command with --limit 5 on the real model): the
-# first 5 papers of the build input, each shown every distinct name spelling of its people run (a median of 26 a paper) on one
+# (config/experiments/choose_names_first8_v3.yaml): 20 papers covering all 13 citation bins (the user, 2026-12-09: "冒烟用 20 个
+# paper，尽量覆盖各种 citation bin"): shard 215 of 455, every 455th paper of the inputs (stored bin by bin) from the
+# 215th, which holds 1 to 3 papers of each of the 13 bins (counted on the inputs, 2026-12-09); each shown every distinct name spelling of its people run (a median of 26 a paper) on one
 # line, separated by "; ", in up to 4 orders; the model writes the names it is sure of. About 15 min, mostly the model
 # load. It needs the complete people run people/<date>_qwen3-32b_starts-first8-v3 in the clone (a CPU run of the laptop,
-# in git and in the backup). Writes choose/<date>_qwen3-32b_names-first8-v3-smoke5/; its log gives the time a question
+# in git and in the backup). Writes choose/<date>_qwen3-32b_names-first8-v3-s215of455/; its log gives the time a question
 # takes, and its rows whether answer_max_new_tokens cuts answers (finish_reason length).
 #   scripts/cluster/submit.sh --job starts_choice/jobs/choose_names_first8_v3_smoke.job --dry-run
 JOB_SCRIPT=starts_choice/scripts/choose/run.py
-JOB_ARGS=(--exp choose_names_first8_v3.yaml --limit=5)
+JOB_ARGS=(--exp choose_names_first8_v3.yaml --shard=215/455)
 JOB_GPU=h200
 JOB_HOURS=1
 JOB_NAME=starts-choice-names-first8-smoke

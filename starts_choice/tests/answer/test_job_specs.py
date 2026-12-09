@@ -8,11 +8,14 @@ the user, 2026-12-09; no 72B spec: gpu-jobs submits those jobs itself)."""
 
 import argparse
 import importlib.util
+import json
 import re
 import shlex
 from pathlib import Path
 
 import pytest
+
+from shared_core.common.shards import take_shard
 
 FOLDER = Path(__file__).resolve().parents[2]                 # starts_choice/
 REPO = FOLDER.parent
@@ -103,7 +106,11 @@ def test_the_choose_smoke_test_takes_five_papers():
 @pytest.mark.parametrize("stem, name", [("choose_names_first8_v3", "starts-choice-names-first8-smoke"),
                                         ("choose_names_first16_v3", "starts-choice-names-first16-smoke"),
                                         ("choose_names_all_v3", "starts-choice-names-all-smoke")])
-def test_the_names_smoke_tests_take_five_papers(stem, name):
+def test_the_names_smoke_tests_take_20_papers_over_all_citation_bins(stem, name):
     job = _spec(FOLDER / "jobs" / f"{stem}_smoke.job")
     assert (job["SCRIPT"], job["GPU"], job["HOURS"], job["NAME"]) == ("starts_choice/scripts/choose/run.py", "h200", "1", name)
-    assert job["ARGS"] == ["--exp", f"{stem}.yaml", "--limit=5"]
+    assert job["ARGS"] == ["--exp", f"{stem}.yaml", "--shard=215/455"]
+    rows = [json.loads(l) for f in ("build", "tune", "test")
+            for l in (FOLDER / "data" / "inputs" / f"papers_{f}_v3.jsonl").read_text(encoding="utf-8").split("\n") if l]
+    sample = take_shard(rows, (215, 455))
+    assert len(sample) == 20 and len({r["citation_bin"] for r in sample}) == 13   # the user, 2026-12-09
