@@ -10,7 +10,8 @@ options of the names question, and the checks every row must pass before a run i
   lists/2026-12-01_qwen3-32b_starts-all-v3, paper fb36e824e30ba656d693498dcaf11347ee879980, option 2 shows "Takashi
   Kato, Shigeo Asano" while its members 18, 22 and 28 wrote "Teruhiko Kato", "Tsuneo Kato" and "Takeo Kato"; 711,
   1,511 and 3,309 spellings of Qwen3-32B's first-8, first-16 and all-32 lists runs were lost so). Candidates in a
-  flagged list or in no option stay out.
+  flagged list or in no option stay out, and so does a non-shown member's spelling that carries a flag the lists run
+  excluded (``flagged_spelling``, common/name_flags.flags_of on the name alone; code review of 2026-12-09).
 - The order "first written": the options by number; within an option first the shown candidate's names in the order
   written (they are the option's names, so the order of the rule before is a prefix and nothing shown before moves),
   then the other members by candidate number, each member's names in the order written. A spelling counts from 0
@@ -104,12 +105,12 @@ def members_problem(options: list[dict], candidates: list[dict]) -> str | None:
 def flagged_spelling(name: str, exclude: tuple[str, ...]) -> bool:
     """Whether one spelling carries a format flag the lists run excluded (common.name_flags.flags_of on the name alone,
     as the lists step flags a list by its names). The flag invisible_removed is not judged here: it is read from a
-    candidate's raw text, which the lists run does not keep (3 of the 280,964 lists of lists/2026-12-01_qwen3-32b_
+    candidate's raw text, which the lists run does not keep (3 of the 286,844 lists (280,964 options and 5,880 flagged lists) of lists/2026-12-01_qwen3-32b_
     starts-all-v3 carried it)."""
     return bool(set(flags_of([name], False)) & set(exclude))
 
 
-def paper_spellings(options: list[dict], candidates: list[dict], exclude: tuple[str, ...] = ()) -> list[dict]:
+def paper_spellings(options: list[dict], candidates: list[dict], exclude: tuple[str, ...]) -> list[dict]:
     """The spellings of one paper in the order first written, each ``{spelling, name, person, candidates, lists,
     rank}`` (module docstring). ``options``: the paper's rows of the lists run (``option``, ``members``, ``shown``; its
     ``people`` is not read); ``candidates``: the paper's candidate rows of the lists run (``candidate``, ``names``),

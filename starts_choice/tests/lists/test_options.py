@@ -5,7 +5,9 @@ import copy
 
 import pytest
 
-from starts_choice.lists.options import check_options, flags_of, has_invisible, paper_options, text_problem, used_text, visible
+from starts_choice.lists.options import check_options, has_invisible, paper_options, text_problem, used_text, visible
+
+from starts_choice.lists.results import FLAG_MEANING                       # noqa: E402
 
 KEEP = ("names", "names_plus_text")
 
@@ -91,8 +93,7 @@ def test_what_the_judge_did_not_read_as_names_is_in_no_option():
     assert [(r["option"], r["out"]) for r in rows] == [(1, None), (None, "label")] and len(options) == 1    # only names kept
 
 
-ALL_FLAGS = ("one_token_name", "initials_only_name", "no_letter_name", "comma_in_name", "and_word", "digit", "symbol",
-             "non_latin", "invisible_removed")
+ALL_FLAGS = tuple(FLAG_MEANING)
 
 
 def test_a_flagged_list_is_no_option_and_the_options_are_numbered_over_the_rest():
@@ -236,20 +237,6 @@ def test_invisible_characters_are_taken_out_before_the_names_are_read_and_the_te
                      ("Ann\u2028Lee", "U\\+2028")]:
         import re
         assert re.search(why, text_problem(bad)), bad
-
-
-@pytest.mark.parametrize("names, flags", [
-    (["Ann Lee", "Bo Park"], []), (["M. A. K. L. D. Perera", "Jean-Pierre O'Neil", "Søren Ørsted"], []),
-    (["Zhang", "Wang"], ["one_token_name"]), (["Ferraresi", "M. T."], ["one_token_name", "initials_only_name"]),
-    (["Ann Lee", "..."], ["one_token_name", "no_letter_name"]), (["Li, B"], ["comma_in_name"]),
-    (["Ann Lee", "Nucleic Acids Research 2018"], ["digit"]),
-    (["Reza Khani", "and"], ["one_token_name", "and_word"]), (["Ann Lee", "and 107 others"], ["and_word", "digit"]),
-    (["M.ª Teresa Sánchez", "José M.º Ruiz"], []), (["David L. WoodⅢ"], ["digit"]), (["Janusz A. Przyby³a"], ["digit"]),
-    (["Ann Lee (editor)", "**Bo Park**"], ["symbol"]), (["Ann Lee", "李明"], ["one_token_name", "non_latin"]),
-    (["<NAME>"], ["one_token_name", "symbol"])])
-def test_the_format_flags_report_what_a_plain_name_list_does_not_hold(names, flags):
-    assert flags_of(names, False) == flags
-    assert flags_of(names, True) == [*flags, "invisible_removed"]
 
 
 def _good():

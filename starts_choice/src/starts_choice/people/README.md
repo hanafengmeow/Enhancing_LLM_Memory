@@ -82,7 +82,7 @@ Experiment files: `people_starts_first8_v3.yaml`, `people_starts_first16_v3.yaml
   in this run's settings) stays out too: the lists step flags a list by its shown names only, so without this a
   member's "Takashi Kato, Jr" or "Takashi Kato¹" would reach the question (code review, 2026-12-09). Each spelling is
   flagged alone with the lists step's own rule (`common/name_flags.flags_of`); the flag invisible_removed is not
-  judged per spelling (it needs the raw answer text, which the lists run does not keep; 3 of the 280,964 lists of
+  judged per spelling (it needs the raw answer text, which the lists run does not keep; 3 of the 286,844 lists (280,964 options and 5,880 flagged lists) of
   lists/2026-12-01_qwen3-32b_starts-all-v3 carried it). The shown member's names are the option's and are never
   filtered here. A name is the same spelling when it is the same text.
 - The order "first written": the options by number; within an option first the shown candidate's names in the order

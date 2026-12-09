@@ -14,9 +14,9 @@ from shared_core.common.runs import RunConfigError, UpstreamError, is_finished, 
 from starts_choice.people import pipeline
 from starts_choice.people.pipeline import load_experiment, run_people
 from starts_choice.people.results import OPTION_COLUMNS, SPELLING_COLUMNS
+from starts_choice.lists.results import FLAG_MEANING
 
-EXCLUDE = ["one_token_name", "initials_only_name", "no_letter_name", "comma_in_name", "and_word", "digit", "symbol",
-           "non_latin", "invisible_removed"]          # conftest.EXCLUDE: what the hand-written lists run records
+EXCLUDE = list(FLAG_MEANING)          # conftest.EXCLUDE: what the hand-written lists run records
 
 
 def read(run, name):

@@ -6,6 +6,7 @@ step itself."""
 import json
 
 import pytest
+from starts_choice.lists.results import FLAG_MEANING
 
 PEOPLE = dict(description="test", step="people", model="qwen3-32b", tag="n", papers=["papers_tune.jsonl"], lists_tag="l",
               show="all", rank_by=None)
@@ -37,8 +38,7 @@ IDS = ["p1", "p2", "p3", "p4", "p5", "p6"]                    # the papers of th
 # option 2): the option shows candidate 1's "Takashi Kato, Shigeo Asano"; its members 18, 22 and 28 wrote three other
 # Katos, which the option does not show. Candidate 5's "Tadashi Kato" is in a flagged list. Tests put it in place of p6.
 # The flags a lists run of the design excludes (lists_starts_*_v3.yaml), recorded in its settings.exclude_flags.
-EXCLUDE = ("one_token_name", "initials_only_name", "no_letter_name", "comma_in_name", "and_word", "digit", "symbol",
-           "non_latin", "invisible_removed")
+EXCLUDE = tuple(FLAG_MEANING)
 KATO = [(["Ken Ito"], [0], [0]), (["Takashi Kato", "Shigeo Asano"], [1, 2], [1, 18, 22, 28])]
 KATO_WRITTEN = {18: ["Teruhiko Kato", "Shigeo Asano"], 22: ["Tsuneo Kato", "Shigeo Asano"],
                 28: ["Takeo Kato", "Shigeo Asano"], 5: ["Tadashi Kato", "Shigeo Asano"]}
