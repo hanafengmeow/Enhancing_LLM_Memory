@@ -3,8 +3,9 @@ equal, and a copied answer counts as occurring in its text when its normal form 
 gold answers are never used here (the method stays free of the answer).
 
 normal_form: Unicode NFKC, lower case, curly quotes and dashes folded; leading quotes and other non-letters removed; a
-leading "the", "a" or "an" followed by a space and a word of two or more letters removed ("A. Lincoln", "A J
-Quinnell" and "A. J. Quinnell" keep their initial, and the last two are one form); apostrophes removed and full stops removed unless between two digits ("D.C."
+leading "the", "a" or "an" written as a word (not "A.") removed when the next word, once cleaned, has two or more
+characters ("the U.S." = "U.S." = "us"; "A. Lincoln", "A J Quinnell" and "A. J. Quinnell" keep their initial, and the
+last two are one form; "The 7 Samurai" keeps "the"); apostrophes removed and full stops removed unless between two digits ("D.C."
 -> "dc", "O'Neill" -> "oneill", "3.5" stays "3.5"); "+" and "#" kept ("C++", "C#" and "C" stay apart); every other
 character that is not a letter, a digit or white space made a space (commas, hyphens, quotes, emoji, symbols); white
 space collapsed. Example:
@@ -17,7 +18,6 @@ import re
 import unicodedata
 
 ARTICLES = ("the", "a", "an")
-ARTICLE = re.compile(r"^(?:the|a|an)\s+(?=\w\w)")         # not before an initial: "A J Quinnell" keeps its "a"
 KEPT = "+#"
 FOLD = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-",
                       "−": "-", " ": " "})
@@ -27,7 +27,6 @@ def normal_form(text: str) -> str:
     """The answer's normal form (module docstring); "" for a text with no letter or digit."""
     t = unicodedata.normalize("NFKC", text).translate(FOLD).lower().strip()
     t = t.lstrip("".join(ch for ch in set(t) if not ch.isalnum()))      # leading quotes and the like
-    t = ARTICLE.sub("", t) if len(t.split()) > 1 else t
     out = []
     for i, ch in enumerate(t):
         if ch == ".":
@@ -37,7 +36,11 @@ def normal_form(text: str) -> str:
             out.append("")
         else:
             out.append(ch if (ch.isalnum() or ch.isspace() or ch in KEPT) else " ")
-    return " ".join("".join(out).split())
+    words = "".join(out).split()
+    first = t.split()[0] if t.split() else ""
+    if first in ARTICLES and len(words) > 1 and words[0] == first and len(words[1]) >= 2:
+        words = words[1:]                                     # "the U.S." -> "us"; "A. Lincoln", "A J Quinnell" keep "a"
+    return " ".join(words)
 
 
 def occurs_in(answer: str, text: str) -> bool:

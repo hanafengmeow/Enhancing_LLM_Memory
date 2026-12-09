@@ -3,8 +3,9 @@ decide): one label per text, decided from the text alone (never the question's g
 
     no_answer   the text gives no answer: empty or nothing but punctuation once a leading "A:" is off, a refusal
                 phrase ("I don't know", "I cannot", "unable to find", "no information", "there is no ...", "unclear",
-                ...; a text that starts "Cannot determine", "Can't say", ...; not a bare "can't" elsewhere, which
-                is in titles such as "Can't Buy Me Love"), or the whole text is "none", "unknown", "N/A" or "N.A."
+                ...; a text that starts "Cannot determine", "Can't say", "Cannot find", ... with the verb in lower
+                case, so titles such as "Can't Tell Me Nothing" and "Can't Buy Me Love" stay answers; curly
+                apostrophes read as straight ones), or the whole text is "none", "unknown", "N/A" or "N.A."
                 ("NA" stays an answer: it is a gold string of Namibia); all read after a leading "A:" is taken off
     answer      a short answer and nothing else: one line, at most MAX_WORDS words, no second sentence, no verb of a
                 sentence (is, was, are, were, born, ...: "X was born in Vienna" is a sentence, not an answer), no ";"
@@ -20,7 +21,7 @@ from __future__ import annotations
 
 import re
 
-from ..common.normal import normal_form
+from ..common.normal import FOLD, normal_form
 
 ANSWER, NO_ANSWER, UNSURE = "answer", "no_answer", "unsure"
 LABELS = (ANSWER, NO_ANSWER, UNSURE)
@@ -28,12 +29,13 @@ MAX_WORDS = 8
 REFUSAL = re.compile(r"\b(i don't know|i do not know|i'm not sure|i am not sure|not sure|"
                      r"(?:i|we) (?:cannot|can't|can not|am unable|'m unable|are unable)|unable to (?:find|provide|"
                      r"answer|determine|identify|confirm|locate)|cannot be (?:determined|confirmed|found|identified)|"
-                     r"^(?:cannot|can't|can not) (?:determine|say|tell|answer|confirm|verify|be determined)|"
-                     r"unable to verify|no (?:information|record|records|data|known)|couldn't find|could not find|not (?:aware|able|available)|"
+                     r"unable to (?:verify|say)|no (?:information|record|records|data|known)|couldn't find|could not find|not (?:aware|able|available)|"
                      r"there (?:is|are|was|were) no|i'm sorry|i am sorry|unclear|no widely known|not publicly|"
                      r"(?:don't|do not) have (?:any )?(?:information|data|details)|no idea)\b", re.I)
 EMPTY_WORDS = {"none", "unknown", "n a", "no answer"}      # "N/A" is "n a"; "NA" stays an answer (Namibia's gold "na")
 PREFIX = re.compile(r"^\s*a\s*:\s*", re.I)
+REFUSAL_START = re.compile(r"^(?:[Cc]annot|[Cc]an't|[Cc]an not) (?:determine|say|tell|answer|confirm|verify|find|"
+                           r"be determined)\b")        # lower-case verb: "Can't Tell Me Nothing" is a title, not a refusal
 NA_FORM = re.compile(r"^\s*n\s*[./]\s*a\s*\.?\s*$", re.I)       # "N/A", "N.A." (a plain "NA" stays an answer: Namibia)
 SENTENCE_VERB = re.compile(r"\b(is|was|are|were|has|have|had|been|born|played|plays|directed|written|composed|"
                            r"produced|located|known|refers|belongs)\b", re.I)
@@ -43,8 +45,8 @@ ABBREVIATIONS = {"jr", "sr", "st", "co", "inc", "ltd", "corp", "bros", "dr", "mr
 
 def label(text: str) -> tuple[str, str | None]:
     """``(label, answer)``: the text's label (module docstring) and, for ``answer``, the answer it records; else None."""
-    a = PREFIX.sub("", text.strip()).strip()                  # "A: none" is judged as "none"
-    if not normal_form(a) or normal_form(a) in EMPTY_WORDS or NA_FORM.match(a) or REFUSAL.search(a):
+    a = PREFIX.sub("", text.translate(FOLD).strip()).strip()   # "A: none" is judged as "none"; curly apostrophes folded
+    if not normal_form(a) or normal_form(a) in EMPTY_WORDS or NA_FORM.match(a) or REFUSAL.search(a) or REFUSAL_START.match(a):
         return NO_ANSWER, None
     last = a.rstrip(".").split()[-1].lower() if a.rstrip(".").split() else ""
     if a.endswith(".") and not re.search(r"\b[A-Z]\.$", a) and last not in ABBREVIATIONS:

@@ -214,9 +214,10 @@ limit of 100 USD stopped the 72B judge run several times (commit cf3371eb), so t
   samples wrote it or by its probability (the user was told on 2026-12-08 that the ranking by count and by probability
   stays); and one choice run per temperature (4) or one over the samples of all temperatures.
 - Two answers are one option when they are equal after (common/normal.py): Unicode NFKC, lower case, leading quotes
-  removed, a leading "the", "a" or "an" removed when a word of two or more letters follows ("A J Quinnell" keeps its
-  initial), apostrophes and full stops removed (but a full stop between digits kept: "3.5"), "+" and "#" kept ("C++",
-  "C#" and "C" stay apart), other punctuation made a space, white space collapsed. The gold answers are never used
+  removed, a leading "the", "a" or "an" written as a word removed when the next word has two or more characters
+  ("A J Quinnell" keeps its initial; "the U.S." = "U.S."), apostrophes and full stops removed (but a full stop
+  between digits kept: "3.5"), "+" and "#" kept ("C++", "C#" and "C" stay apart), other punctuation made a space,
+  white space collapsed. The gold answers are never used
   (the method stays free of the answer). An option is shown as the spelling most of its candidates wrote (a tie: the
   first in candidate order), its white space collapsed to single spaces and a "; " inside it written ", " (nothing
   else changed: a final "." stays, "Warner Bros."). Recorded per option: its candidates and every spelling.
@@ -292,7 +293,8 @@ Scores (proposed):
   (zero-width and direction marks, 16 WITQA strings) are removed; both counted.
 - Also reported: the share of refusals, of several-answer replies, of choice texts that name no option, of questions
   whose direct answer differs from the answer run's candidate 0, and the position of the chosen option in the order
-  shown (the check the user was promised: does the model keep taking the first one?).
+  shown, each text's choices counted once however many questions share it (the check the user was promised: does the
+  model keep taking the first one?).
 
 Tables: per source (never pooled across sources: EntityQA has one gold string per question), per relation, per s_pop
 band (PopQA), LongTailQA's own set (PopQA's 1,399 rows with s_pop < 100: the 939 originals plus the 460 rewritten
