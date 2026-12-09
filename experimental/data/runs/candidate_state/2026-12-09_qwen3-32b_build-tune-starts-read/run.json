@@ -1,0 +1,63 @@
+{
+  "run_id": "2026-12-09_qwen3-32b_build-tune-starts-read",
+  "created": "2026-12-09T15:33:42",
+  "status": "complete",
+  "settings": {
+    "run": "candidate_state/2026-12-09_qwen3-32b_build-tune-starts",
+    "model_choice": "candidate_state/model_choice.csv",
+    "folds": 5,
+    "probe_l2": 1.0,
+    "probe_iters": 200,
+    "shuffles": 1,
+    "n_boot": 2000,
+    "seed": 11
+  },
+  "upstream_runs": [
+    "candidate_state/2026-12-09_qwen3-32b_build-tune-starts"
+  ],
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/candidate_state/candidates.jsonl.gz",
+      "sha256": "52768e9bdb6fa2784f0970c37d815609edee1232af7cff72e249a94d6232ff00"
+    },
+    {
+      "file": "experimental/data/inputs/name_state/papers.jsonl",
+      "sha256": "b211f19a18e640ee0368c083fbe8686510d40a0621083743f24edbe59e995054"
+    },
+    {
+      "file": "experimental/data/inputs/candidate_state/model_choice.csv",
+      "sha256": "bbb15efbfb90472a3e14a01083019e23a8c0b349efe070977172bd21af249bbd"
+    }
+  ],
+  "segments": [
+    {
+      "git_commit": "789bdc6d0cdb6bf5ec3268fe46db276750d8c607",
+      "submitted_commit": "789bdc6d0cdb6bf5ec3268fe46db276750d8c607",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-12-09T15:33:42"
+    }
+  ],
+  "git_commit": "789bdc6d0cdb6bf5ec3268fe46db276750d8c607",
+  "submitted_commit": "789bdc6d0cdb6bf5ec3268fe46db276750d8c607",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-12-09T15:54:05",
+  "written": {
+    "papers": 5279,
+    "segments": 821788,
+    "trainable": 792161
+  },
+  "layers": [
+    24,
+    40,
+    48,
+    52,
+    56,
+    62
+  ],
+  "device": "cuda"
+}
