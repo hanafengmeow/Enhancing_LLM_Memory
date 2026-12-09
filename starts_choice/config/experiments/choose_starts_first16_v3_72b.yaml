@@ -1,0 +1,22 @@
+description: >
+  The choice question over the menu of 16 for all 9,108 papers on Qwen2.5-72B (the user, 2026-12-09: three groups for
+  every model): choose_starts_all_v3_72b.yaml over the options of Qwen2.5-72B's lists run starts-first16-v3 (the lists
+  of the first 16 forced starts, at most 16 options) and nothing else changed: the prompt, 4 rotations of a seeded
+  order, the read-out, batch size 8. Nothing is parsed, averaged or picked on the GPU.
+step: choose
+model: qwen2.5-72b
+tag: starts-first16-v3                 # -> data/runs/choose/<date>_qwen2.5-72b_starts-first16-v3[-s<I>of<N>]/
+papers:                                # the inputs of the answer runs, in their order (the papers' order, the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+options_step: lists                    # the step whose run gives the options: a lists run, one author list an option
+options_tag: starts-first16-v3         # the complete lists run <date>_qwen2.5-72b_starts-first16-v3: the options
+prompt: mc_choose_lists_v2.txt         # config/prompts/: gen-select's prompt of 2026-11-25, byte for byte
+n_orders: 4                            # rotations of the seeded base order: each option stands once in each quarter of the numbers
+answer_max_new_tokens: 16              # one number: "32" is 2 tokens; the rest is room for a word around it
+second_digits: leading                 # as for Qwen3-32B: the second position is read after the digits that begin a two-digit number of the question
+first_words: []                        # no word is read at the first position beside the digits
+seed: 42                               # the base order of each paper's options
+batch_size: 8                          # questions a forward pass (Qwen3-32B: 16 on an H200). An estimate, not measured: the 72B weights take about
+                                       # 145 GB of a B200's 180 GB; the smoke test's log decides it. It changes no answer beyond batching noise.

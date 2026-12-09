@@ -1,0 +1,24 @@
+description: >
+  The choice question over the menu of 16 for all 9,108 papers (the user, 2026-12-09: three groups, the first 8, the
+  first 16 and all 32 starts): as choose_starts_first8_v3.yaml (the prompt, 4 rotations of a seeded order, the
+  read-out), over the options of the lists run starts-first16-v3 (the lists of the first 16 forced starts, at most 16
+  options). Only the menu differs. Nothing is parsed, averaged or picked on the GPU.
+step: choose
+model: qwen3-32b
+tag: starts-first16-v3                 # -> data/runs/choose/<date>_qwen3-32b_starts-first16-v3[-s<I>of<N>]/
+papers:                                # the inputs of the answer runs, in their order (the papers' order, the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+options_step: lists                    # the step whose run gives the options: a lists run, one author list an option
+options_tag: starts-first16-v3         # the complete lists run <date>_qwen3-32b_starts-first16-v3: the options
+prompt: mc_choose_lists_v2.txt         # config/prompts/: gen-select's prompt of 2026-11-25, byte for byte
+n_orders: 4                            # rotations of the seeded base order: each option stands once in each quarter of the numbers
+answer_max_new_tokens: 16              # one number; the rest is room for a word around it (as choose_starts_all_v3)
+second_digits: leading                 # the second position is read after the digits that begin a two-digit number of the
+                                       # question (not after all of 1..9). The smoke test read all (choose/2026-12-01_
+                                       # qwen3-32b_starts-all-v3-smoke5): after a digit that begins no number of the question
+                                       # the probability of a further digit was at most 0.000002 (the user, 2026-12-01)
+first_words: []                        # no word is read at the first position beside the digits (the names question reads none)
+seed: 42                               # the base order of each paper's options
+batch_size: 16                         # questions a forward pass, as choose_starts_all_v3 (prompts shorter: at most 16 options)

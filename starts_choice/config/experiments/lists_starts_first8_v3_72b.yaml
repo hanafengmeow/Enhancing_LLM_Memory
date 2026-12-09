@@ -1,0 +1,31 @@
+description: >
+  The options of the menu of 8 for all 9,108 papers on Qwen2.5-72B (the user, 2026-12-09: three groups, the first 8,
+  the first 16 and all 32 starts, for every model): lists_starts_all_v3_72b.yaml with only the first 8 candidates of
+  each paper's pool entering (the starts with the 8 most likely first tokens; candidate 0 is the greedy answer), as
+  lists_starts_first8_v3.yaml does for Qwen3-32B. Everything else as there: the same answer runs, judge run, kept
+  labels, flags and list rule.
+step: lists
+model: qwen2.5-72b                     # the answer runs' model (the run folder's name)
+tag: starts-first8-v3                  # -> data/runs/lists/<date>_qwen2.5-72b_starts-first8-v3/
+answer_tag: starts-all-v3              # the answer runs <date>_qwen2.5-72b_starts-all-v3-s<I>of32
+shards: 32
+papers:                                # the inputs the answer runs read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+judge_tag: starts-all-v3-sonnet55      # the complete judge run <date>_qwen2.5-72b_starts-all-v3-sonnet55
+first_candidates: 8                    # the first 8 of each paper's pool of 32 starts
+keep:                                  # the judge's labels whose candidates enter
+  - names
+  - names_plus_text
+exclude_flags:                         # a list with one of these format flags is no option; it is written to
+  - one_token_name                     # flagged.jsonl with its flags, nothing is deleted. All flags of
+  - initials_only_name                 # lists/results.FLAG_MEANING, as for Qwen3-32B.
+  - no_letter_name
+  - comma_in_name
+  - and_word
+  - digit
+  - symbol
+  - non_latin
+  - invisible_removed
+workers: 6                             # processes; changes no row
