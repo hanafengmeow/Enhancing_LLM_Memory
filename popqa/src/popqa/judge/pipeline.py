@@ -142,7 +142,8 @@ def _run_subagent(exp: dict, settings: dict) -> Path:
     out, counts = import_review(verdicts, texts, folder)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    upstream_runs=[run_ref(base)], review_scope=scope,
-                   review={"batches_sha256": manifest["sha256"], "instructions_sha256": sha256_file(INSTRUCTIONS)})
+                   review={"batches_sha256": manifest["sha256"], "instructions_sha256": sha256_file(INSTRUCTIONS),
+                           "base_run_checked": "base_run" in manifest})
     write_jsonl(run_dir / VERDICTS_FILE, list(out.values()))
     write_jsonl(run_dir / REVIEW_FILE, [json.loads(l) for n in range(manifest["batches"])
                                          for l in (folder / ANSWERS_FILE.format(n)).read_text(encoding="utf-8").splitlines() if l.strip()])

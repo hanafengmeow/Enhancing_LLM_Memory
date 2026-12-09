@@ -102,6 +102,7 @@ def test_the_subagent_labeller_exports_then_imports_a_review(answered, exp_file)
             assert (h == "subagent") == ((r["text_id"], i) in exported)
     card = read_run_card(run)
     assert card["review_counts"]["items"] == len(exported) and card["upstream_runs"]
+    assert card["review"]["base_run_checked"] is True and "review scope flagged" in (run / "README.md").read_text()
     assert (run / "review_answers.jsonl.gz").exists() and folder == review_dir({"tag": "s"})
     with pytest.raises(ConfigError, match="already holds"):
         run_export(exp_file("judge_s.yaml", sub))
@@ -162,6 +163,8 @@ def test_a_second_pass_reviews_the_first_in_the_wide_scope(answered, exp_file, m
     w = run_judge(exp_file("judge_w.yaml", second))
     card = read_run_card(w)
     assert card["review_scope"] == "wide" and card["review_counts"]["items"] == len(expected)
+    assert card["review"]["base_run_checked"] is True
+    assert "review scope wide" in (w / "README.md").read_text()
     for r in rows_of(w):
         s = s_rows[r["text_id"]]
         for i, h in enumerate(r["how"]):
@@ -202,3 +205,18 @@ def test_an_export_is_imported_only_onto_the_run_it_came_from(answered, exp_file
     _answer_all(folder, "no_answer", lambda l: [])
     with pytest.raises(ReviewError, match="exported from"):
         run_judge(exp_file("judge_s.yaml", {**sub, "rules_tag": "r2"}))
+
+
+def test_a_manifest_without_its_run_is_imported_and_the_skipped_check_recorded(answered, exp_file, monkeypatch):
+    """The first pass's real export predates base_run: it imports, and the run card says the check did not run."""
+    from popqa.judge.pipeline import run_export
+    from popqa.judge.review import MANIFEST
+    run_judge(exp_file("judge_r.yaml", {**JUDGE, "tag": "r"}))
+    sub = {**JUDGE, "tag": "s", "labeller": "subagent", "rules_tag": "r", "review_batch": 5}
+    monkeypatch.setattr("popqa.judge.review.flagged", lambda label, answers: label == "answer")
+    folder = run_export(exp_file("judge_s.yaml", sub))
+    m = json.loads((folder / MANIFEST).read_text())
+    del m["base_run"], m["scope"]
+    (folder / MANIFEST).write_text(json.dumps(m))
+    _answer_all(folder, "no_answer", lambda l: [])
+    assert read_run_card(run_judge(exp_file("judge_s.yaml", sub)))["review"]["base_run_checked"] is False
