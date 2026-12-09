@@ -396,6 +396,11 @@ sampling runs. gen_select's merge and choose wait for the sampling runs.
 5. Whether later runs fix the capitalised relation names of the few-shot prompt (above).
 6. Not this experiment's, for the user: whether starts_choice on authorship also switches to the unnumbered choice
    question (asked on 2026-12-09, not answered).
+7. CRITICAL, decided at evaluation (the user, 2026-12-09): the strict score of a direct answer that names several
+   answers ("singer and music manager", split by the subagents into "singer" and "music manager"): only its first
+   name, or any. 751 questions hold such a direct answer; in 54 the first name is wrong and a later one matches a gold
+   (main and strict alike). The main score's rule for them (any name, as the prior work scores the whole reply) is
+   proposed to the user, not decided; evaluate still reads the first name only.
 
 ## Cost (estimates, not measured)
 - greedy: 18,647 short answers, under an hour on one H200.
