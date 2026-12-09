@@ -50,3 +50,6 @@
   have a subagent write it, so it does not slow this session; when it is done, have 2-3 other isolated subagents check
   it; you are now the manager of GPU work: how to get cards fast, when to take cs5180 cards by hand and the like, you
   decide; arrange your helpers' work sensibly yourself").
+- Explorer H200 per-user limits to fill when tasks wait (2026-12-09): gpu 4 running / 8 submitted (8 h), gpu-short 2 / 8
+  (2 h), gpu-interactive 2 / 4 (2 h), sharing 2 / 4 (1 h only; it was left unused until 12-09). Give urgent short
+  tasks a higher hq priority than long batches already on the list (same priority runs in submission order).
