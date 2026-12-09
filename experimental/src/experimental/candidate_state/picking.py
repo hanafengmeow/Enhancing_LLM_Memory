@@ -8,14 +8,15 @@ EVERY stored segment of the held-out fold (weak, repeat or unaligned segments to
 candidate's probe score is the mean (or the maximum) over all its segments. A candidate with no segment scores -inf.
 
 Picks per paper (one candidate each; ties go to the lower candidate number):
-    greedy        candidate 0, the model's greedy answer
-    logp_token    the highest forward_mean (the model's own log p per token of the candidate)
-    logp_sum      the highest forward_sum
-    random        one candidate drawn with the read's seed
-    probe_mean    the highest mean probe score over the candidate's segments
-    probe_max     the highest single segment score
-    shuffled_mean the same as probe_mean with a probe fit on labels shuffled within papers (the probe's null)
-    best          the candidate naming the most true authors (uses the true authors: the ceiling, not a method)
+    greedy             candidate 0, the model's greedy answer
+    logp_token         the highest forward_mean (the model's own log p per token of the candidate)
+    logp_sum           the highest forward_sum
+    random             one candidate drawn with the read's seed
+    best               the candidate naming the most true authors (uses the true authors: the ceiling, not a method)
+and per stored layer l (one probe per layer):
+    probe_mean_L<l>    the highest mean probe score over the candidate's segments
+    probe_max_L<l>     the highest single segment score
+    shuffled_mean_L<l> the same as probe_mean_L<l> with a probe fit on labels shuffled within papers (its null)
 The model's own choice (starts_choice's choose step, model_choice.csv `method_m`) is carried beside them as read from
 its evaluate run. Every pick is scored by the metric panel (M: true authors named, levels 1-4; M strict: 1-3).
 """
@@ -33,8 +34,13 @@ from shared_core.stats.paired import bootstrap_ci
 from experimental.name_state.labels import MADE_UP, TRUE, author_index, label_answer
 from experimental.name_state.probe import fit_logistic
 
-PICKS = ("greedy", "logp_token", "logp_sum", "random", "probe_mean", "probe_max", "shuffled_mean", "best")
-COMPARED = ("greedy", "logp_token", "random", "shuffled_mean", "model_choice")   # probe_mean minus each, paired
+BASE_PICKS = ("greedy", "logp_token", "logp_sum", "random", "best")
+COMPARED = ("greedy", "logp_token", "random", "model_choice")    # each layer's probe_mean minus each, and minus its shuffled_mean
+
+
+def probe_picks(layer: int) -> tuple[str, str, str]:
+    """The names of one layer's picks: (probe_mean, probe_max, shuffled_mean)."""
+    return f"probe_mean_L{layer}", f"probe_max_L{layer}", f"shuffled_mean_L{layer}"
 BANDS = ("all", "<=32", "33-512", ">512")
 
 
@@ -96,9 +102,9 @@ def _argmax(cands: list[dict], key) -> dict:
 
 def pick_table(candidates: list[dict], papers: dict[str, dict], choice: dict[str, dict], probe: dict[str, dict],
                seed: int) -> list[dict]:
-    """One row per paper: for every pick of PICKS the candidate it chose and that candidate's M and strict M, and the
-    model's own choice from ``choice`` (model_choice.csv rows by paper_id). ``probe``: {"mean", "max", "shuffled_mean"}
-    -> {answer_id: score}."""
+    """One row per paper: for every pick of BASE_PICKS and of ``probe`` the candidate it chose and that candidate's M
+    and strict M, and the model's own choice from ``choice`` (model_choice.csv rows by paper_id). ``probe``: pick name
+    (probe_picks) -> {answer_id: score}; a candidate without a score counts as -inf."""
     by_paper = {}
     for c in candidates:
         by_paper.setdefault(c["paper_id"], []).append(c)
@@ -111,10 +117,8 @@ def pick_table(candidates: list[dict], papers: dict[str, dict], choice: dict[str
             "logp_token": _argmax(cands, lambda c: c["forward_mean"]),
             "logp_sum": _argmax(cands, lambda c: c["forward_sum"]),
             "random": sorted(cands, key=lambda c: c["candidate"])[int(rng.integers(len(cands)))],
-            "probe_mean": _argmax(cands, lambda c: probe["mean"].get(c["answer_id"], -math.inf)),
-            "probe_max": _argmax(cands, lambda c: probe["max"].get(c["answer_id"], -math.inf)),
-            "shuffled_mean": _argmax(cands, lambda c: probe["shuffled_mean"].get(c["answer_id"], -math.inf)),
             "best": _argmax(cands, lambda c: scored[c["answer_id"]]["m"]),
+            **{name: _argmax(cands, lambda c, s=s: s.get(c["answer_id"], -math.inf)) for name, s in probe.items()},
         }
         row = {"paper_id": pid, "part": p["part"], "group": p["group"], "citation_bin": p["citation_bin"], "band": ch["band"],
                "block_id": p["block_id"], "n_candidates": len(cands)}
@@ -127,9 +131,11 @@ def pick_table(candidates: list[dict], papers: dict[str, dict], choice: dict[str
     return out
 
 
-def summary_table(picks: list[dict], n_boot: int, seed: int) -> list[dict]:
+def summary_table(picks: list[dict], layers: list[int], n_boot: int, seed: int) -> list[dict]:
     """Per part (all, build, tune) x paper group (all, known) x band: true authors named per 100 papers by every pick,
-    and probe_mean minus each pick of COMPARED with a 95% interval over author blocks (paired by paper)."""
+    and each layer's probe_mean minus each pick of COMPARED and minus its own shuffled_mean, with a 95% interval over
+    author blocks (paired by paper)."""
+    names = [*BASE_PICKS, *(n for l in layers for n in probe_picks(l)), "model_choice"]
     out = []
     for part in ("all", "build", "tune"):
         for group in ("all", "known"):
@@ -139,13 +145,16 @@ def summary_table(picks: list[dict], n_boot: int, seed: int) -> list[dict]:
                 if not sel:
                     continue
                 row = {"part": part, "group": group, "band": band, "papers": len(sel)}
-                for k in (*PICKS, "model_choice"):
+                for k in names:
                     row[f"{k}_per100"] = 100 * float(np.mean([r[f"{k}_m"] for r in sel]))
                 blocks = [r["block_id"] for r in sel]
-                for k in COMPARED:
-                    d = 100 * (np.array([r["probe_mean_m"] for r in sel], dtype=float) - np.array([r[f"{k}_m"] for r in sel], dtype=float))
-                    low, high = bootstrap_ci(d, n_boot, seed, 0.95, blocks=blocks)
-                    row[f"probe_minus_{k}"], row[f"probe_minus_{k}_low"], row[f"probe_minus_{k}_high"] = float(d.mean()), low, high
+                for layer in layers:
+                    mean_pick, _, null_pick = probe_picks(layer)
+                    for k in (*COMPARED, null_pick):
+                        d = 100 * (np.array([r[f"{mean_pick}_m"] for r in sel], dtype=float) - np.array([r[f"{k}_m"] for r in sel], dtype=float))
+                        low, high = bootstrap_ci(d, n_boot, seed, 0.95, blocks=blocks)
+                        tag = "shuffled" if k == null_pick else k
+                        row[f"L{layer}_minus_{tag}"], row[f"L{layer}_minus_{tag}_low"], row[f"L{layer}_minus_{tag}_high"] = float(d.mean()), low, high
                 out.append(row)
     return out
 

@@ -36,16 +36,20 @@ READ_KEYS = ("model_choice", "folds", "probe_l2", "probe_iters", "shuffles", "n_
 FOLDER = Path(__file__).resolve().parents[2]
 
 
-def load_states(run_dir: Path, n_names: int) -> tuple[list[int], torch.Tensor]:
-    """``(layers, states [names, layers, d])`` of a run's state files, in row order; refused when rows are missing."""
-    parts = sorted(run_dir.glob("states_*.pt"))
-    loaded = [torch.load(p, map_location="cpu") for p in parts]
-    if not loaded or [x["first_row"] for x in loaded] != list(np.cumsum([0] + [x["states"].shape[0] for x in loaded[:-1]])):
-        raise RunConfigError(f"{run_dir}: its state files are not one unbroken sequence of rows")
-    states = torch.cat([x["states"] for x in loaded])
-    if states.shape[0] != n_names or any(x["layers"] != loaded[0]["layers"] for x in loaded):
-        raise RunConfigError(f"{run_dir}: {states.shape[0]} states for {n_names} names, or state files of different layers")
-    return list(loaded[0]["layers"]), states
+def load_layer(run_dir: Path, layer: int, n_names: int) -> torch.Tensor:
+    """``[names, d]``: the states of one stored layer from every state file, in row order (one file in memory at a
+    time); refused when rows are missing, a file lacks the layer, or the files disagree on their layers."""
+    parts, chunks, first_layers = sorted(run_dir.glob("states_*.pt")), [], None
+    for p in parts:
+        x = torch.load(p, map_location="cpu")
+        first_layers = first_layers if first_layers is not None else list(x["layers"])
+        if list(x["layers"]) != first_layers or layer not in first_layers or x["first_row"] != sum(c.shape[0] for c in chunks):
+            raise RunConfigError(f"{p}: not the next rows of layer {layer} (its layers {x['layers']}, first row {x['first_row']})")
+        chunks.append(x["states"][:, first_layers.index(layer)].clone())
+        del x
+    if not chunks or sum(c.shape[0] for c in chunks) != n_names:
+        raise RunConfigError(f"{run_dir}: {sum(c.shape[0] for c in chunks)} states for {n_names} names")
+    return torch.cat(chunks)
 
 
 def write_csv(file: Path, rows: list[dict]) -> None:
@@ -83,9 +87,7 @@ def main(argv=None) -> Path:
     papers = {p["paper_id"]: p for p in read_jsonl(inputs_dir / cfg["papers"])}
     choice = {r["paper_id"]: r for r in csv.DictReader(open(inputs_dir / exp["model_choice"], encoding="utf-8"))}
     segments = picking.segment_table(rows, by_id, papers)
-    layers, states = load_states(src, len(segments))
-    if len(layers) != 1:
-        raise RunConfigError(f"{a.run}: the read fits one probe; its states hold layers {layers}")
+    layers = list(cfg["layers"])
 
     trainable = picking.usable(segments)
     if not trainable.any():
@@ -97,29 +99,34 @@ def main(argv=None) -> Path:
     shuffled = [y.copy() for _ in range(settings["shuffles"])]
     for s in shuffled:                                       # shuffled among each paper's trainable names only
         s[trainable] = probe.shuffled_within(y[trainable], paper_of[trainable], rng)
+    if settings["shuffles"] < 1:
+        raise RunConfigError("the read needs at least 1 label shuffle: the probe's null pick")
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    X = states[:, 0].to(device)
-    scores = picking.out_of_fold_all(X, [y, *shuffled], trainable, folds, settings["probe_l2"], settings["probe_iters"])
-    del X
-    mean, top = picking.candidate_scores(segments, scores[0])
-    shuffled_mean, _ = picking.candidate_scores(segments, scores[1]) if settings["shuffles"] else ({}, {})
-    picks = picking.pick_table(candidates, papers, choice, {"mean": mean, "max": top, "shuffled_mean": shuffled_mean},
-                               settings["seed"])
-
-    write_csv(out / "picks.csv", picks)
-    write_csv(out / "summary.csv", picking.summary_table(picks, settings["n_boot"], settings["seed"]))
-    write_csv(out / "names.csv", [{**{k: v for k, v in s.items() if k != "state_row"}, f"probe_L{layers[0]}": float(scores[0][i]),
-                                   **{f"shuffled{j + 1}_L{layers[0]}": float(o[i]) for j, o in enumerate(scores[1:])}}
-                                  for i, s in enumerate(segments)])
     band_of = {pid: r["band"] for pid, r in choice.items()}
     band = np.array([band_of[p] for p in paper_of])
-    aucs = []
-    for b in picking.BANDS:
-        m = trainable & ((band == b) if b != "all" else True)
-        for label, sc, yy in [("real", scores[0], y)] + [(f"shuffled{j + 1}", o, s) for j, (o, s) in enumerate(zip(scores[1:], shuffled))]:
-            within, n_papers = within_paper_auc(sc[m], yy[m], paper_of[m])
-            aucs.append({"band": b, "probe": label, "n_true": int((yy & m).sum()), "n_made_up": int((~yy & m).sum()),
-                         "auc": probe.auc(sc[m], yy[m]), "auc_within_paper": within, "papers_with_both": n_papers})
+    probe_scores, name_scores, aucs = {}, {}, []
+    for layer in layers:                                     # one probe per layer, the states of one layer in memory
+        X = load_layer(src, layer, len(segments)).to(device)
+        scores = picking.out_of_fold_all(X, [y, *shuffled], trainable, folds, settings["probe_l2"], settings["probe_iters"])
+        del X
+        mean_pick, max_pick, null_pick = picking.probe_picks(layer)
+        probe_scores[mean_pick], probe_scores[max_pick] = picking.candidate_scores(segments, scores[0])
+        probe_scores[null_pick] = picking.candidate_scores(segments, scores[1])[0]
+        name_scores[f"probe_L{layer}"] = scores[0]
+        name_scores.update({f"shuffled{j + 1}_L{layer}": o for j, o in enumerate(scores[1:])})
+        for b in picking.BANDS:
+            m = trainable & ((band == b) if b != "all" else True)
+            for label, sc, yy in [("real", scores[0], y)] + [(f"shuffled{j + 1}", o, s) for j, (o, s) in enumerate(zip(scores[1:], shuffled))]:
+                within, n_papers = within_paper_auc(sc[m], yy[m], paper_of[m])
+                aucs.append({"layer": layer, "band": b, "probe": label, "n_true": int((yy & m).sum()), "n_made_up": int((~yy & m).sum()),
+                             "auc": probe.auc(sc[m], yy[m]), "auc_within_paper": within, "papers_with_both": n_papers})
+        print(f"[candidate_state] read: layer {layer} done", flush=True)
+    picks = picking.pick_table(candidates, papers, choice, probe_scores, settings["seed"])
+
+    write_csv(out / "picks.csv", picks)
+    write_csv(out / "summary.csv", picking.summary_table(picks, layers, settings["n_boot"], settings["seed"]))
+    write_csv(out / "names.csv", [{**{k: v for k, v in s.items() if k != "state_row"}, **{k: float(v[i]) for k, v in name_scores.items()}}
+                                  for i, s in enumerate(segments)])
     write_csv(out / "auc.csv", aucs)
     write_run_card(out, written={"papers": len(picks), "segments": len(segments), "trainable": int(trainable.sum())},
                    layers=layers, device=device)

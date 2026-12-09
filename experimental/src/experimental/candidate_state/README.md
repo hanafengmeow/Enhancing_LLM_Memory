@@ -36,18 +36,21 @@ Built by scripts/candidate_state/build_inputs.py.
 
 Each candidate is read once after its open question (teacher forcing, nothing generated). Stored: the log probability
 of every candidate token, every segment between semicolons with its first and last token, and the hidden state at the
-segment's last token at block 52 (states_<k>.pt, the model's dtype). No label is used or computed there.
+segment's last token at blocks 24, 26, 40, 48, 52, 56, 62 (states_<k>.pt, the model's dtype): the user (2026-12-09)
+asked for the layers around CAA's 24/26, around 40 and around 52, matching Zhiqi's J-Lens reads (his title probe at
+L40, J-Lens L48, title knockout L24-L52, logit lens L62); name_state's best block for cold papers was 52. No label is
+used or computed there.
 
 ## The read (picking.py, scripts/candidate_state/read.py)
 
-Each segment is labelled by name_state's labels.py (the metric panel's matches). A logistic probe (name_state's) is fit
+Each segment is labelled by name_state's labels.py (the metric panel's matches). Per stored layer, a logistic probe (name_state's) is fit
 under 5-fold cross-validation over author blocks on the segments labelled true or made_up, and scores every segment of
 the held-out fold. A candidate's probe score is the mean (or the maximum) over all its segments; no label enters a pick.
 Per paper one candidate is picked by each rule: greedy, the highest log p per token, the highest summed log p, random,
-the probe (mean, max), the probe fit on labels shuffled within papers (its null), and the best candidate (the ceiling,
-uses the true authors). Each pick is scored by the metric panel. summary.csv gives true authors per 100 papers by
-every rule per part (all, build, tune), paper group (all, known) and band (<=32, 33-512, >512 citations), and the probe's
-pick minus greedy, log p, random, the shuffled probe and the model's own choice, paired by paper, with 95% intervals
+each layer's probe (mean, max), each layer's probe fit on labels shuffled within papers (its null), and the best
+candidate (the ceiling, uses the true authors). Each pick is scored by the metric panel. summary.csv gives true authors per 100 papers by
+every rule per part (all, build, tune), paper group (all, known) and band (<=32, 33-512, >512 citations), and each
+layer's probe pick minus greedy, log p, random, its shuffled probe and the model's own choice, paired by paper, with 95% intervals
 over author blocks.
 
 Rival readings to keep apart: the probe may favour longer candidates or candidates that write full first names (more

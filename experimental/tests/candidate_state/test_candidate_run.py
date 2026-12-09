@@ -68,8 +68,8 @@ def data_root(tmp_path, monkeypatch):
 def test_a_run_and_its_read_on_the_first_papers(tiny_model, data_root, tmp_path):
     exp = tmp_path / "candidate_state_test.yaml"
     exp.write_text((FOLDER / "config" / "candidate_state.yaml").read_text(encoding="utf-8")
-                   .replace("layers: [52]", "layers: [3]").replace("batch_size: 32", "batch_size: 13")
-                   .replace("part_names: 100000", "part_names: 300").replace("folds: 5", "folds: 2")
+                   .replace("layers: [24, 26, 40, 48, 52, 56, 62]", "layers: [1, 3]").replace("batch_size: 32", "batch_size: 13")
+                   .replace("part_names: 20000", "part_names: 300").replace("folds: 5", "folds: 2")
                    .replace("probe_iters: 200", "probe_iters: 20").replace("n_boot: 2000", "n_boot: 20"), encoding="utf-8")
     run_dir = _script("run").main(["--exp", str(exp), "--limit", str(N_PAPERS)], model=tiny_model, tokenizer=ByteTokenizer())
     assert is_finished(run_dir) and data_root in run_dir.parents
@@ -83,7 +83,7 @@ def test_a_run_and_its_read_on_the_first_papers(tiny_model, data_root, tmp_path)
     state_rows = [s["state_row"] for r in rows for s in r["segments"]]
     assert state_rows == list(range(card["written"]["names"])) and card["written"]["state_files"] >= 2
     parts = [torch.load(p) for p in sorted(run_dir.glob("states_*.pt"))]
-    assert sum(p["states"].shape[0] for p in parts) == len(state_rows) and parts[0]["states"].shape[1:] == (1, 32)
+    assert sum(p["states"].shape[0] for p in parts) == len(state_rows) and parts[0]["states"].shape[1:] == (2, 32)
     # the stored state is the hidden state at a name's last token: recompute one by hand
     r = rows[5]
     s = r["segments"][0]
@@ -91,6 +91,8 @@ def test_a_run_and_its_read_on_the_first_papers(tiny_model, data_root, tmp_path)
     with torch.inference_mode():
         hidden = tiny_model(input_ids=torch.tensor([q + r["answer_token_ids"]]), output_hidden_states=True).hidden_states
     stored = torch.cat([p["states"] for p in parts])[s["state_row"], 0]
+    assert torch.allclose(stored.float(), hidden[1][0, len(q) + s["token_last"]].float(), atol=1e-4)
+    stored = torch.cat([p["states"] for p in parts])[s["state_row"], 1]
     assert torch.allclose(stored.float(), hidden[3][0, len(q) + s["token_last"]].float(), atol=1e-4)
 
     out = _script("read").main(["--run", run_ref(run_dir), "--exp", str(exp)])
@@ -101,15 +103,16 @@ def test_a_run_and_its_read_on_the_first_papers(tiny_model, data_root, tmp_path)
     by_id = {c["answer_id"]: c for c in expected}
     for p in picks:
         assert p["greedy_candidate"] == "0"
-        for k in picking.PICKS:                              # each pick's M is the panel's M of the candidate it names
+        all_picks = [*picking.BASE_PICKS, *picking.probe_picks(1), *picking.probe_picks(3)]
+        for k in all_picks:                                  # each pick's M is the panel's M of the candidate it names
             c = by_id[f"{p['paper_id']}|{p[f'{k}_candidate']}"]
             assert int(p[f"{k}_m"]) == panel(papers[p["paper_id"]]["authors"], c["text"], c["finish_reason"])["m"]
-        assert int(p["best_m"]) >= max(int(p[f"{k}_m"]) for k in picking.PICKS)
+        assert int(p["best_m"]) >= max(int(p[f"{k}_m"]) for k in all_picks)
         best_logp = max((c for c in expected if c["paper_id"] == p["paper_id"]), key=lambda c: (c["forward_mean"], -c["candidate"]))
         assert int(p["logp_token_candidate"]) == best_logp["candidate"]
     summary = list(csv.DictReader(open(out / "summary.csv", encoding="utf-8")))
     assert summary[0]["part"] == "all" and summary[0]["band"] == "all" and int(summary[0]["papers"]) == N_PAPERS
-    assert {"probe_minus_greedy", "probe_minus_model_choice_low", "model_choice_per100"} <= set(summary[0])
+    assert {"L1_minus_greedy", "L3_minus_model_choice_low", "L3_minus_shuffled", "model_choice_per100", "probe_mean_L3_per100"} <= set(summary[0])
     names = list(csv.DictReader(open(out / "names.csv", encoding="utf-8")))
-    assert len(names) == len(state_rows) and all(n["probe_L3"] not in ("", "nan") for n in names)
-    assert list(csv.DictReader(open(out / "auc.csv", encoding="utf-8")))
+    assert len(names) == len(state_rows) and all(n[k] not in ("", "nan") for n in names for k in ("probe_L1", "probe_L3", "shuffled1_L3"))
+    assert {r["layer"] for r in csv.DictReader(open(out / "auc.csv", encoding="utf-8"))} == {"1", "3"}

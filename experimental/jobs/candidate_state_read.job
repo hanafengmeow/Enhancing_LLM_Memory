@@ -1,12 +1,12 @@
 # Study candidate_state, the read (experimental/scripts/candidate_state/read.py), after the full pass is complete: labels
-# every stored name, fits the probe at block 52 (5 folds x the real labels and 1 shuffle = 10 fits on about 800,000 names
-# of 5,120 features), picks one candidate per paper by each rule and writes picks.csv, summary.csv, names.csv, auc.csv.
-# On a GPU because of the fits (the states, about 9 GB in bf16, sit on the card; one fold's float32 copy about 14 GB); no
-# model is loaded. Assumes the full pass is dated 2026-12-09 (another date: another run id, change JOB_ARGS).
-# Time: under 1 hour by estimate (not measured).
+# every stored name, fits one probe per stored layer (7 layers x 5 folds x the real labels and 1 shuffle = 70 fits on
+# about 800,000 names of 5,120 features), picks one candidate per paper by each rule and writes picks.csv, summary.csv,
+# names.csv, auc.csv. On a GPU because of the fits; one layer at a time in memory (its states about 9 GB in bf16 on the
+# card, one fold's float32 copy about 14 GB); no model is loaded. Assumes the full pass is dated 2026-12-09 (another date: another run id, change JOB_ARGS).
+# Time: about 2 hours by estimate (reading the 61 GB of state files once per layer included; not measured).
 #   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/candidate_state_read.job --dry-run
 JOB_SCRIPT=experimental/scripts/candidate_state/read.py
 JOB_ARGS=(--run candidate_state/2026-12-09_qwen3-32b_build-tune-starts)
 JOB_GPU=h200
-JOB_HOURS=2
+JOB_HOURS=4
 JOB_NAME=experimental-candidate-state-read
