@@ -1,0 +1,88 @@
+{
+  "run_id": "2026-12-09_qwen2.5-72b_starts-all-v3b-s17of32",
+  "created": "2026-12-09T08:29:26",
+  "status": "complete",
+  "settings": {
+    "model": "qwen2.5-72b",
+    "options_step": "lists",
+    "options_tag": "starts-all-v3",
+    "prompt": "mc_choose_lists_v2.txt",
+    "n_orders": 4,
+    "answer_max_new_tokens": 16,
+    "second_digits": "leading",
+    "first_words": [],
+    "seed": 42,
+    "batch_size": 8,
+    "options_run": "lists/2026-12-09_qwen2.5-72b_starts-all-v3",
+    "prompt_sha256": "06878ce573ff677d8884ce8342406efc0a47a8ba760ec5fc565a9061e87bd1c1",
+    "papers_files": [
+      "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "starts_choice/data/inputs/papers_test_v3.jsonl"
+    ],
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "limit": null,
+    "shard": {
+      "k": 17,
+      "n": 32
+    },
+    "n_papers": 285,
+    "model_revision": "495f39366efef23836d0cfae4fbe635880d2be31",
+    "chat_template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f"
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/choose_starts_all_v3_72b.yaml",
+    "sha256": "e3b6b0e2ea0af2f38f11203f5060386cffd5f03bf96ebc045b004f15a0c6f9f3"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/mc_choose_lists_v2.txt",
+      "sha256": "06878ce573ff677d8884ce8342406efc0a47a8ba760ec5fc565a9061e87bd1c1"
+    }
+  ],
+  "upstream_runs": [
+    "lists/2026-12-09_qwen2.5-72b_starts-all-v3"
+  ],
+  "segments": [
+    {
+      "git_commit": "2272cad12d3f328bc426d8b88ce24cd796dca601",
+      "submitted_commit": "2272cad12d3f328bc426d8b88ce24cd796dca601",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA B200",
+      "time": "2026-12-09T08:29:26"
+    }
+  ],
+  "git_commit": "2272cad12d3f328bc426d8b88ce24cd796dca601",
+  "submitted_commit": "2272cad12d3f328bc426d8b88ce24cd796dca601",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA B200",
+  "updated": "2026-12-09T08:53:16",
+  "written": {
+    "papers": 285,
+    "papers_not_asked": 0,
+    "questions": 1140,
+    "prompt_tokens": 1660244,
+    "second_position_passes": 3332,
+    "answers_cut": 0
+  },
+  "not_asked": "a paper with fewer than 2 options has no question"
+}
