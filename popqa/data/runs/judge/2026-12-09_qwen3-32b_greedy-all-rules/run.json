@@ -1,0 +1,47 @@
+{
+  "run_id": "2026-12-09_qwen3-32b_greedy-all-rules",
+  "created": "2026-12-09T09:38:16",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "source_step": "greedy",
+    "source_tag": "greedy-all",
+    "source_shards": 4,
+    "labeller": "rules",
+    "max_words": 8
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/judge_greedy_all_rules.yaml",
+    "sha256": "1ba382751634adcd30cf661b150f45bf1b68895c8dc907de864daa34ef5d6d67"
+  },
+  "upstream_runs": [
+    "greedy/2026-12-09_qwen3-32b_greedy-all.shard1of4",
+    "greedy/2026-12-09_qwen3-32b_greedy-all.shard2of4",
+    "greedy/2026-12-09_qwen3-32b_greedy-all.shard3of4",
+    "greedy/2026-12-09_qwen3-32b_greedy-all.shard4of4"
+  ],
+  "segments": [
+    {
+      "git_commit": "8d0c63e649339ca32c3f6081e3ddd458de7d1b02",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-09T09:38:16"
+    }
+  ],
+  "git_commit": "8d0c63e649339ca32c3f6081e3ddd458de7d1b02",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-09T09:38:16",
+  "written": {
+    "judge": 18647
+  },
+  "label_counts": {
+    "answer": 17885,
+    "no_answer": 208,
+    "unsure": 554
+  }
+}
