@@ -356,6 +356,11 @@ back (finished tasks are no longer listed). On a GPU (2026-11-12, partition shar
 10% round's four tasks finished after two cuts each (docs/runs/gpu_log.md). The queue's `--max-worker-count` and `--backlog`
 stay at or under the partition's per-user limits (gpu-short 2 running and 8 submitted, gpu-interactive 2 and 4,
 sharing 2 and 4, gpu 4 and 8). Not on Delta, which charges every GPU hour.
+On AICR (2026-12-09, user: "用Hyper queue"): the same binary (copied from Explorer, sha256 checked), its server in
+the tmux session hq on AICR's login node; no allocation queue: a worker is an sbatch job submitted by hand (e.g. a
+whole b200-fullnode node: `--resource "gpus/nvidia=[0,1,2,3,4,5,6,7]" --resource "vram=sum(1432)"`, 8 x 179), and
+`submit.sh --platform aicr --hq --gpu b200` asks for one card and 179 GiB (platforms/aicr.sh). A queued sbatch job
+runs the commit it was submitted with; a queued worker runs whatever tasks are on the list when it starts.
 
 ## e. Results: from the job to GitHub to the laptop
 

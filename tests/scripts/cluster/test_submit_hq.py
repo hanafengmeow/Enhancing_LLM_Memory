@@ -77,6 +77,17 @@ def test_hq_is_refused_on_a_platform_without_it(cluster):
     assert p.returncode == 2 and "no HyperQueue on platform delta" in p.stderr and p.stdout == ""
 
 
+def test_hq_on_aicr_asks_for_one_b200_and_its_memory(cluster):
+    """AICR (2026-12-09): one card and 179 GiB, which every B200 worker declares per card (platforms/aicr.sh)."""
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "b200", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    line = hq_line(p.stdout)
+    assert "--resource gpus/nvidia=1 --resource vram=179 " in line
+    assert "--env ELM_GPU=b200 " in line and "--env ELM_PLATFORM=aicr " in line
+    h200 = cluster.run(SUBMIT, "--hq", "--dry-run", "--platform", "aicr", "--gpu", "h200", STAGE, "complete", "0")
+    assert h200.returncode == 2 and h200.stdout == ""
+
+
 def test_hq_leaves_a_spec_s_hours_and_chain_unused_and_refuses_its_shards(cluster):
     path = spec(cluster, f"JOB_SCRIPT={STAGE}\nJOB_ARGS=(complete 0)\nJOB_GPU=a100\nJOB_HOURS=2\nJOB_CHAIN=3\nJOB_NAME=t07\n")
     p = cluster.run(SUBMIT, "--hq", "--dry-run", "--priority", "2", "--job", path)

@@ -30,9 +30,20 @@ elm_gpu_args() {
     *) return 1 ;;
   esac
 }
-# No HyperQueue here (submit.sh --hq is refused).
-export ELM_HQ=""
+# HyperQueue (user, 2026-12-09: "用Hyper queue"): the same static binary as Explorer's (v0.27.0, copied from there,
+# sha256 2714bb22... on both), its server in the tmux session hq on the login node (journal ~/hq/journal.bin). A worker
+# job waits in Slurm's queue like any job, but the tasks it runs are chosen when it starts, so a long wait for a whole
+# node no longer fixes the code (a queued sbatch job runs the command and commit it was submitted with). No allocation queue:
+# workers are submitted by hand (sbatch ... hq worker start). A worker on n cards declares --resource
+# "gpus/nvidia=[0..n-1]" and "vram=sum(n x 179)"; each task asks for one card and 179 GiB
+# (a B200 holds about 180 GB; only the match between the worker's declaration and the task's request matters).
+export ELM_HQ=${ELM_HQ-$HOME/bin/hq-v0.27.0/hq}
 export ELM_HQ_POOLS=""
-elm_hq_vram() { return 1; }
+elm_hq_vram() {
+  case "$1" in
+    b200) echo 179 ;;
+    *) return 1 ;;
+  esac
+}
 # The project's usage lowers its fairshare; no hour budget is stated (docs.aicr.ai, RC's mails).
 elm_check_budget() { return 0; }
