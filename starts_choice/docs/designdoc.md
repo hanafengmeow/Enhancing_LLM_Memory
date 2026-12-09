@@ -46,8 +46,8 @@ the orders kept apart, raw rows only).
 | 1. answer | the model, GPU | per paper the 32 forced-start answers and their forward scores, stored; nothing else | coded; this document's "Step answer" |
 | 2. judge | Claude Sonnet 5.5 through OpenRouter (the user, 2026-11-30), no GPU; `src/starts_choice/judge/` | every stored candidate read, one call a paper: a list of author names, names with other words (the names read out), no names, or broken. The judge sees the candidates' texts only | run on all 9,108 papers (Runs: judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55) |
 | 3. lists | code, CPU; `src/starts_choice/lists/` | per paper the candidates the judge labelled names (the text as written) or names_plus_text (the names read out) grouped into distinct author lists: the same people are one list, name order and spelling ignored. A list is one option of the choice question (the user, 2026-11-30); the step writes every paper's table of options, numbered from 1, each option's text checked (no stray space, line break or invisible character). What a plain name list does not hold is flagged, and a flagged list is no option: it is written apart (the user, 2026-12-01). Candidates labelled no_names or broken stay out | run on all 9,108 papers (Runs: lists/2026-12-01_qwen3-32b_starts-all-v3) |
-| 3b. people | code, CPU; `src/starts_choice/people/` (2026-12-08) | per paper the people of step 3's lists, one person an option of the names question: every person, or the k named by the most candidates (`show`, `rank_by`) | coded; not run |
-| 4. choose | the model, GPU; `src/starts_choice/choose/` | one numbered question a paper over all its options of step 3, in up to 4 orders; the answer as written and the raw probabilities of the numbers, stored; nothing parsed, averaged or picked | coded; smoke test run (Runs); the run of all papers in 24 shards |
+| 3b. people | code, CPU; `src/starts_choice/people/` (2026-12-08; 2026-12-09: spellings) | per paper every distinct name spelling of step 3's lists, one spelling an option of the names question, nothing merged (each spelling's person recorded only): every spelling, or the k written by the most candidates (`show`, `rank_by`); three groups (the lists of the first 8, the first 16, all 32 starts), two models | coded; not run |
+| 4. choose | the model, GPU; `src/starts_choice/choose/` | one question a paper over all its options, in up to 4 orders: over step 3's lists, numbered (the answer as written and the raw probabilities of the numbers); over step 3b's spellings, the names on one line separated by "; " and the model writes the names it is sure of (the answer as written, 2026-12-09); stored raw, nothing parsed, averaged or picked | list question: run (Runs); names question: coded, not run |
 
 Why step 2 exists. The smoke test of the first design (answer/2026-11-30_qwen3-32b_starts-all-v3-smoke5: 5 papers,
 160 candidates) showed candidates that are no author lists: for one paper the starts "To", "There" and "It" (ranks
@@ -200,6 +200,34 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-09: the names question redesigned (the user): (1) every distinct spelling is an option, nothing merged. The
+  people step showed one person an option, told apart by the core's assign_people (surname + first initial) and shown
+  by its first spelling; that merged different people (lists/2026-12-01_qwen3-32b_starts-all-v3: "Karen L. Schmitz" /
+  "Kathryn H. Schmitz", "Tetsuo Imai" / "Toshio Imai"). The people step now writes one option per distinct spelling in
+  the order first written (`options.jsonl`, and every spelling in `spellings.jsonl`, which replaces `people.jsonl`);
+  each spelling's person is still recorded, for later counts only; `show` / `rank_by` now rank spellings. Spellings a
+  paper (counted on the lists runs, 2026-12-09): Qwen3-32B median 26 (first 8 starts, max 117) and 93 (all 32, max
+  326); Qwen2.5-72B all 32: median 104, max 362; no name holds ";" in any of the three. The step keeps its name: a
+  rename moves files and needs the user's plan. (2) No numbers: the names on one line separated by "; ", the model
+  writes the names it is sure of, separated by "; ", or "none" (`config/prompts/mc_write_names.txt`, the user's text
+  byte for byte); the answer generated greedily and stored raw (text, token ids, each token's log p, the end token's,
+  finish reason) with the order shown; no position is read out, nothing parsed. In the choose step the options step
+  decides the question (lists: numbered; people: the names line); `second_digits` and `first_words` belong to the
+  numbered question and a names experiment file that sets them is refused; a prompt must hold its question's
+  placeholder; `run.json` counts the answers cut at the token limit (`answers_cut`, now for the list question too);
+  a non-finite log p of a written token stops a run (both questions). `answer_max_new_tokens` 128 (first 8, first 16)
+  and 192 (all 32): one candidate answer is at most 96 tokens, so copying one list fits; the smoke test's
+  `answers_cut` says whether the cap cuts. (3) Three groups, two models, config only: lists files for the first 16
+  (`lists_starts_first16_v3.yaml`) and for Qwen2.5-72B's first 8 and 16 (`lists_starts_first{8,16}_v3_72b.yaml`,
+  copies of `lists_starts_all_v3_72b.yaml` with `first_candidates`); people and names files per group and model
+  (`people_starts_{first8,first16,all}_v3[_72b].yaml`, `choose_names_{first8,first16,all}_v3[_72b].yaml`; batch 16 on
+  Qwen3-32B, 8 on Qwen2.5-72B as its list question); the list question for the new lists runs
+  (`choose_starts_first16_v3.yaml`, `choose_starts_first{8,16}_v3_72b.yaml`, copies with the model, tags and batch
+  size changed: the coordinating session); smoke job specs for Qwen3-32B, one a group
+  (`jobs/choose_names_{first8,first16,all}_v3_smoke.job`). Replaced: the numbered names question of 2026-12-08 and its
+  prompt `mc_choose_names.txt` (never run; deleted). Tests changed with it: the people tests now expect spellings (an
+  expected value changes because the rule changed: p2 shows 5 spellings, not 3 people), the names-question tests now
+  test the new question; no check is loosened.
 - 2026-12-08: the names question over the forced starts' candidates (the user: "把强制开头选人名的 code 写好跑下"). Why:
   the list question picks a whole list, one true author bundled with the list's made-up names, and a paper's true
   authors may lie in several lists; gen-select's names question recovered more true authors than its list question

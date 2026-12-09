@@ -26,13 +26,13 @@ never `src/elm`, `experimental/` or another experiment (structure.md section 6).
 | `src/starts_choice/answer/` | the GPU step: one pool a run (forced starts; stored ordinary samples) and the candidates' forward scores |
 | `src/starts_choice/judge/` | the paid step, no GPU: every candidate labelled by a hosted Claude model (names, names with other words, no names, broken) |
 | `src/starts_choice/lists/` | the CPU step: per paper the candidates judged to be names grouped into distinct author lists, the options of the choice question, numbered and checked |
-| `src/starts_choice/people/` | the CPU step: per paper the people its lists name, one person an option of the names question; which people are shown (all, or the most named) is a setting here |
-| `src/starts_choice/choose/` | the GPU step: one numbered question a paper over all its options (the lists of a lists run: pick one; or the people of a people run: pick every author), in up to 4 orders; the answers, their tokens' log probabilities and the numbers' probabilities stored raw |
+| `src/starts_choice/people/` | the CPU step: per paper every distinct name spelling its lists hold, one spelling an option of the names question, nothing merged (each spelling's person recorded only); which spellings are shown (all, or the most written) is a setting here |
+| `src/starts_choice/choose/` | the GPU step: one question a paper over all its options, in up to 4 orders: the lists of a lists run as numbered lines (the model writes one number; the numbers' probabilities read out too), or the spellings of a people run on one line separated by "; " (the model writes the names it is sure of); the answers and their tokens' log probabilities stored raw |
 | `src/starts_choice/common/` | what several steps share: finding a step's runs by their tag, and the check of the run a step reads its options from |
 | `src/starts_choice/evaluate/` | the CPU step that reads the true authors: per paper the mean over the orders of the answer the model chose, against the stored greedy answer; summed up per part, group, citation band and citation bin |
 | `scripts/answer/run.py`, `scripts/answer/build_inputs.py`, `scripts/judge/run.py`, `scripts/judge/batches.py`, `scripts/lists/run.py`, `scripts/people/run.py`, `scripts/choose/run.py`, `scripts/evaluate/run.py` | the commands |
-| `config/experiments/` | `answer_starts_all_v3.yaml` (the method's pool on all 9,108 papers) and `answer_ordinary_test_v3.yaml` (the comparator pool on the 3,829 test papers) |
-| `jobs/` | the job specs the cluster launcher reads: the 40 shards of the starts run and its smoke test |
+| `config/experiments/` | one file a step and run: e.g. `answer_starts_all_v3.yaml` (the method's pool on all 9,108 papers), `answer_ordinary_test_v3.yaml` (the comparator pool on the 3,829 test papers); for the lists, people and choose steps one file per group (the first 8, the first 16, all 32 starts) and model (`_72b`: Qwen2.5-72B) |
+| `jobs/` | the job specs the cluster launcher reads: the 40 shards of the starts run and its smoke test, the shards of the list questions, the smoke tests of the names question (Qwen3-32B, one a group) |
 | `tests/` | the tests (a tiny random model, no GPU), mirroring `src/` |
 | `data/inputs/` | the three input files (build, tune, test) and `manifest.csv` (source, sha256) |
 | `data/runs/answer/`, `data/runs/judge/`, `data/runs/lists/`, `data/runs/people/`, `data/runs/choose/`, `data/runs/evaluate/` | the results, one folder per run (written by code only) |

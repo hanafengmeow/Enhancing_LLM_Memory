@@ -1,15 +1,15 @@
-"""The people step (starts_choice/docs/designdoc.md), ``run_people``: for every paper of the input files, the people
-named in the paper's options of one complete lists run, and which of them the names question shows, one person an
-option (options.py). CPU only; it reads no true author, scores nothing and chooses nothing. Writes
+"""The people step (starts_choice/docs/designdoc.md), ``run_people``: for every paper of the input files, the distinct
+name spellings of the paper's options of one complete lists run, and which of them the names question shows, one
+spelling an option, nothing merged (options.py; the user, 2026-12-09). CPU only; it reads no true author, scores nothing and chooses nothing. Writes
 data/runs/people/<date>_<model>_<tag>/ through shared_core.common.runs; the same command on a complete run does nothing.
 
 Refused: an experiment file with a key missing or unknown or a value out of range; a ``show`` and ``rank_by`` that do
 not fit (options.show_problem); no complete lists run of the tag, or two; a lists run of other input files (sha256) or
 other papers than the ones read here (common.upstream.check_options_run); a paper whose rows fail the checks
-(options.check_rows); a run folder holding other settings. A paper without an option in the lists run has no person:
-it is written with none and counted (run.json: options_per_paper, people_per_paper). Not a refusal, a count: the papers
-where this step tells another number of people apart than the lists run did (run.json: written.
-papers_where_people_differ_from_lists; options.py says why they differ).
+(options.check_rows); a run folder holding other settings. A paper without an option in the lists run has no
+spelling: it is written with none and counted (run.json: options_per_paper, spellings_per_paper). Not a refusal, a
+count: the papers where the recorded persons tell another number of people apart than the lists run did (run.json:
+written.papers_where_people_differ_from_lists).
 """
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_se
 from ..answer.results import load_inputs
 from ..common.upstream import check_options_run
 from ..lists.results import load_options, run_of_tag
-from .options import check_rows, lists_run_people, paper_people, paper_rows, show_problem
-from .results import COUNT_RULE, NAME_RULE, OPTIONS_FILE, PEOPLE_FILE, STEP, run_readme
+from .options import check_rows, lists_run_people, paper_rows, paper_spellings, show_problem
+from .results import COUNT_RULE, NAME_RULE, OPTIONS_FILE, SPELLINGS_FILE, STEP, run_readme
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
 EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
@@ -82,31 +82,32 @@ def run_people(exp_name: str | Path, tag: str | None = None) -> Path:
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
         return run_dir
     check_settings(run_dir, settings)
-    done = []                                                        # (paper, option rows, people rows), in the papers' order
+    done = []                                                        # (paper, option rows, spelling rows), in the papers' order
     for pid in ids:
-        rows, people = paper_rows(paper_people(lists["options"].get(pid, [])), exp["show"], exp["rank_by"])
+        rows, spellings = paper_rows(paper_spellings(lists["options"].get(pid, [])), exp["show"], exp["rank_by"])
         try:
-            check_rows(pid, rows, people)
+            check_rows(pid, rows, spellings)
         except ValueError as e:
             raise RunConfigError(str(e)) from None
-        done.append((pid, rows, people))
+        done.append((pid, rows, spellings))
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    inputs=[file_entry(f) for f in papers_files], upstream_runs=[run_ref(lists_dir)])
     options = [{"paper_id": pid, **o} for pid, rows, _ in done for o in rows]
-    people = [{"paper_id": pid, **p} for pid, _, rows in done for p in rows]
+    spellings = [{"paper_id": pid, **s} for pid, _, rows in done for s in rows]
     compress_jsonl(write_jsonl(run_dir / OPTIONS_FILE, options))
-    compress_jsonl(write_jsonl(run_dir / PEOPLE_FILE, people))
-    shown, named = [len(rows) for _, rows, _ in done], [len(rows) for _, _, rows in done]
+    compress_jsonl(write_jsonl(run_dir / SPELLINGS_FILE, spellings))
+    shown, written = [len(rows) for _, rows, _ in done], [len(rows) for _, _, rows in done]
+    people = [len({s["person"] for s in rows}) for _, _, rows in done]                  # the recorded persons
     theirs = [lists_run_people(lists["options"].get(pid, [])) for pid in ids]         # the lists run's own person numbers
     card = write_run_card(
         run_dir,
-        written={"papers": len(done), "people": len(people), "options": len(options),
-                 "papers_with_options": sum(n > 0 for n in shown), "papers_without_people": sum(n == 0 for n in named),
-                 "papers_where_people_differ_from_lists": sum(a != b for a, b in zip(named, theirs))},
+        written={"papers": len(done), "spellings": len(spellings), "people": sum(people), "options": len(options),
+                 "papers_with_options": sum(n > 0 for n in shown), "papers_without_spellings": sum(n == 0 for n in written),
+                 "papers_where_people_differ_from_lists": sum(a != b for a, b in zip(people, theirs))},
         options_per_paper={**_per_paper(shown), "papers_by_number": {str(k): v for k, v in sorted(Counter(shown).items())}},
-        people_per_paper=_per_paper(named), lists_run_people=sum(theirs))
+        spellings_per_paper=_per_paper(written), people_per_paper=_per_paper(people), lists_run_people=sum(theirs))
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
     write_run_card(run_dir, status=COMPLETE)
     print(json.dumps({"run": str(run_dir), **card["written"], "options_per_paper": {k: card["options_per_paper"][k] for k in ("min", "max", "mean")},
-                      "people_per_paper": card["people_per_paper"]}))
+                      "spellings_per_paper": card["spellings_per_paper"]}))
     return run_dir

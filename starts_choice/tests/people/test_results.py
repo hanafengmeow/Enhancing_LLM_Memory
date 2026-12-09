@@ -11,18 +11,18 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.runs import UpstreamError
 
 from starts_choice.people.pipeline import run_people
-from starts_choice.people.results import (OPTION_COLUMNS, OPTIONS_FILE, PEOPLE_COLUMNS, PEOPLE_FILE, STEP, load_options,
-                                          run_of_tag, run_readme)
+from starts_choice.people.results import (NAME_SEPARATOR, OPTION_COLUMNS, OPTIONS_FILE, SPELLING_COLUMNS, SPELLINGS_FILE,
+                                          STEP, load_options, run_of_tag, run_readme)
 
 
 def test_the_names_of_the_interface():
-    assert (STEP, OPTIONS_FILE, PEOPLE_FILE) == ("people", "options.jsonl", "people.jsonl")
-    assert list(OPTION_COLUMNS) == ["paper_id", "option", "text", "names", "person", "candidates", "lists"]
-    assert list(PEOPLE_COLUMNS) == ["paper_id", "person", "name", "candidates", "lists", "rank", "option"]
+    assert (STEP, OPTIONS_FILE, SPELLINGS_FILE, NAME_SEPARATOR) == ("people", "options.jsonl", "spellings.jsonl", "; ")
+    assert list(OPTION_COLUMNS) == ["paper_id", "option", "text", "names", "spelling", "person", "candidates", "lists"]
+    assert list(SPELLING_COLUMNS) == ["paper_id", "spelling", "name", "person", "candidates", "lists", "rank", "option"]
 
 
 def test_the_options_are_read_back_by_paper(lists_run, people_exp):
-    """The worked example: p4 has no person, so no entry; every option's names is its one text, as a lists option's
+    """The worked example: p4 has no spelling, so no entry; every option's names is its one text, as a lists option's
     names are the names of its text."""
     lists_run()
     run = run_people(people_exp())
@@ -30,7 +30,7 @@ def test_the_options_are_read_back_by_paper(lists_run, people_exp):
     assert sorted(got["options"]) == ["p1", "p2", "p3", "p5", "p6"]
     assert [(o["option"], o["text"]) for o in got["options"]["p1"]] == [(1, "Ann Lee"), (2, "Bo Park"), (3, "Quin Wrong")]
     assert all(o["names"] == [o["text"]] for rows in got["options"].values() for o in rows)
-    assert got["card"]["written"]["options"] == sum(len(v) for v in got["options"].values()) == 13
+    assert got["card"]["written"]["options"] == sum(len(v) for v in got["options"].values()) == 15
     assert got["card"]["settings"]["show"] == "all" and load_options(f"people/{run.name}")["options"] == got["options"]
     assert run_of_tag("n", "qwen3-32b") == run
     with pytest.raises(UpstreamError, match="0 complete runs tagged other under people/"):
@@ -48,10 +48,10 @@ def test_a_run_that_does_not_hold_what_it_recorded_is_refused(lists_run, people_
         with gzip.open(run / "options.jsonl.gz", "wt", encoding="utf-8") as f:
             f.write("".join(json.dumps(r) + "\n" for r in rows))
     write(rows[:-1])                                                     # p6's one option gone: a row and a paper fewer
-    with pytest.raises(UpstreamError, match="12 options of 4 papers, run.json recorded 13 of 5"):
+    with pytest.raises(UpstreamError, match="14 options of 4 papers, run.json recorded 15 of 5"):
         load_options(run)
     write([*rows, {**rows[-1], "option": 2}])                            # a row more than recorded
-    with pytest.raises(UpstreamError, match="14 options of 5 papers, run.json recorded 13 of 5"):
+    with pytest.raises(UpstreamError, match="16 options of 5 papers, run.json recorded 15 of 5"):
         load_options(run)
     write([{**r, "option": r["option"] + 1} if i == 1 else r for i, r in enumerate(rows)])
     with pytest.raises(UpstreamError, match="option 3 of paper p1 is out of order"):
@@ -83,8 +83,8 @@ def test_a_run_s_readme_names_every_column_and_the_settings(lists_run, people_ex
     lists_run()
     run = run_people(people_exp("people_2.yaml", show=2, rank_by="candidates"))
     text = (run / "README.md").read_text()
-    assert all(f"| `{c}` |" in text for c in [*OPTION_COLUMNS, *PEOPLE_COLUMNS]) and text.startswith(f"# {run.name}\n")
-    assert "people shown: 2 " in text and "ranked by: candidates" in text and "lists run: lists/" in text
+    assert all(f"| `{c}` |" in text for c in [*OPTION_COLUMNS, *SPELLING_COLUMNS]) and text.startswith(f"# {run.name}\n")
+    assert "spellings shown: 2 " in text and "ranked by: candidates" in text and "lists run: lists/" in text
     assert "papers_tune.jsonl (" in text and "people_2.yaml" in text
     assert run_readme({"run_id": "x"}).startswith("# x")                 # a card without its parts still gives a page
 
@@ -92,4 +92,4 @@ def test_a_run_s_readme_names_every_column_and_the_settings(lists_run, people_ex
 def test_every_column_is_in_the_step_readme():
     text = (Path(__file__).resolve().parents[2] / "src" / "starts_choice" / "people" / "README.md").read_text()
     metrics = re.search(r"^## Metrics\n(.*?)(?=^## |\Z)", text, re.S | re.M).group(1)
-    assert not {*OPTION_COLUMNS, *PEOPLE_COLUMNS} - set(re.findall(r"`([a-z_]+)`", metrics))
+    assert not {*OPTION_COLUMNS, *SPELLING_COLUMNS} - set(re.findall(r"`([a-z_]+)`", metrics))

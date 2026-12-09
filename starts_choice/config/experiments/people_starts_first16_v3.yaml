@@ -1,0 +1,17 @@
+description: >
+  The options of the names question for all 9,108 papers on Qwen3-32B: every distinct name spelling in the lists of
+  the first 16 forced starts (the options of Qwen3-32B's lists run starts-first16-v3), one spelling an option, nothing
+  merged (the user, 2026-12-09). Its lists run is not made yet, so its spellings are not counted. Each spelling's
+  person (the core's rule) is recorded for later counts and changes nothing shown. To show only a part of the
+  spellings later, only show and rank_by change (show: a number k, rank_by: candidates: the k spellings written by the
+  most candidates).
+step: people
+model: qwen3-32b                       # the lists run's model (the run folder's name)
+tag: starts-first16-v3                 # -> data/runs/people/<date>_qwen3-32b_starts-first16-v3/
+papers:                                # the inputs the lists run read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+lists_tag: starts-first16-v3           # the complete lists run <date>_qwen3-32b_starts-first16-v3
+show: all                              # all: every spelling; or a whole number k: the k spellings written by the most candidates
+rank_by: null                          # null with show: all; candidates with show: k (a tie: the spelling written first)

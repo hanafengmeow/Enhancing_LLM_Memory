@@ -207,20 +207,37 @@ def test_second_digits_all_reads_the_position_after_every_digit(tokenizer, tiny_
         assert _near(a, b)
 
 
-NAMES_PROMPT = "mc_choose_names.txt"
+@pytest.mark.parametrize("prompt, step, ok", [("mc_write_names.txt", "people", True), ("mc_choose_lists_v2.txt", "lists", True),
+                                              ("mc_write_names.txt", "lists", False), ("mc_choose_lists_v2.txt", "people", False)])
+def test_a_prompt_must_hold_its_question_s_placeholder(prompt, step, ok, tmp_path):
+    """The numbered question puts its options at {options}, the names question at {names}: a prompt of the other
+    question would show no option, so it is refused when the experiment file is read."""
+    if ok:
+        questions.check_prompt(questions.prompt_file(prompt), step)
+    else:
+        with pytest.raises(ConfigError, match=f"the question over a {step} run puts its options at"):
+            questions.check_prompt(questions.prompt_file(prompt), step)
+    both = tmp_path / "both.txt"
+    both.write_text("{title} {year} {names} {options}", encoding="utf-8")
+    with pytest.raises(ConfigError, match="holds"):
+        questions.check_prompt(both, "people")
 
 
-def test_the_names_prompt_is_gen_select_s_byte_for_byte():
-    """The names question asked here is the one gen-select's Step 3b asked (the user, 2026-12-08): the same prompt."""
-    theirs = FOLDER.parent / "gen_select" / "config" / "prompts" / NAMES_PROMPT
-    assert questions.prompt_file(NAMES_PROMPT).read_bytes() == theirs.read_bytes()
-    text = theirs.read_text(encoding="utf-8")
-    assert all(f"{{{field}}}" in text for field in ("title", "year", "options")) and '"none"' in text
+def test_each_name_stands_once_in_each_quarter_of_the_line_over_the_4_orders():
+    """8 spellings, 4 orders: the shifts 0, 2, 4, 6 of the seeded base order, so each name stands at places 1-2, 3-4,
+    5-6 and 7-8 once each over the 4 questions; the texts are the names in the order shown."""
+    rows = [{"option": i, "text": f"Name{i} Surname"} for i in range(1, 9)]
+    items = questions.planned({"p1": rows}, ["p1"], seed=42, n_orders=4, min_asked=1)
+    assert [it["shift"] for it in items] == [0, 2, 4, 6]
+    for option in range(1, 9):
+        places = sorted(it["shown"].index(option) // 2 for it in items)           # the quarter it stands in
+        assert places == [0, 1, 2, 3]
+    assert all(it["texts"] == [f"Name{i} Surname" for i in it["shown"]] for it in items)
 
 
 def test_the_least_options_a_paper_is_asked_with_is_the_options_step_s():
-    """A lists run: one option leaves nothing to choose (2). A people run: one person is still a question (1; the
-    user, 2026-12-08, as gen-select's names question), in the one order one option has."""
+    """A lists run: one option leaves nothing to choose (2). A people run: one name is still a question (1: "none" or
+    the name), in the one order one option has."""
     from starts_choice.choose.results import OPTION_STEPS
     assert OPTION_STEPS == {"lists": 2, "people": 1} and questions.MIN_ASKED == OPTION_STEPS["lists"]
     options = {"p1": _options("p1", 1), "p2": _options("p2", 2)}

@@ -1,2 +1,2 @@
-"""The people step (CPU): per paper the people named in the options of a lists run, one person an option of the names
-question."""
+"""The people step (CPU): per paper every distinct name spelling in the options of a lists run, one spelling an option
+of the names question, nothing merged (each spelling's person recorded only)."""

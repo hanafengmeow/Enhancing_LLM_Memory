@@ -1,20 +1,24 @@
-"""The numbered question over a paper's options (designdoc.md, Step choose; the user, 2026-12-01): every option of the
-paper's table from the options run is shown, numbered 1..n, in a seeded base order and its rotations
-(shared_core.authorship.questions.numbered, gen-select's Step 3b), asked with the experiment's prompt file
-(config/prompts/). The model writes its answer; the answer is recorded as written, with the options at the numbers it
-was shown, the log probability of each token it wrote and the raw read-out of the answer's positions. Nothing is
-parsed, voted, averaged or picked here (the user, 2026-11-30: the orders may disagree, so each is kept; reading them
-comes after the data).
+"""The question over a paper's options (designdoc.md, Step choose; the user, 2026-12-01): every option of the paper's
+table from the options run is shown, in a seeded base order and its rotations (shared_core.authorship.questions.
+numbered, gen-select's Step 3b), asked with the experiment's prompt file (config/prompts/). The model writes its
+answer; the answer is recorded as written, with the options in the order shown and the log probability of each token
+it wrote. Nothing is parsed, voted, averaged or picked here (the user, 2026-11-30: the orders may disagree, so each is
+kept; reading them comes after the data).
 
-Two questions, one code path; the experiment file names the options run and the prompt (the user, 2026-12-08: which
-options are fed back is decided where the options are made, never here):
+Two questions; the experiment file names the options run and the prompt, and the options step decides the question
+(the user, 2026-12-08: which options are fed back is decided where the options are made, never here):
 
-    lists    one author list an option (the lists step); the model writes one number (mc_choose_lists_v2.txt)
-    people   one person an option (the people step); the model writes every number it takes for an author, separated
-             by commas, or "none" (mc_choose_names.txt, gen-select's names question); ``first_words`` reads the log p
-             of "none" at the first position
+    lists    one author list an option (the lists step), numbered 1..n one a line ("1: <list>"); the model writes one
+             number (mc_choose_lists_v2.txt); the positions a number is written at are read out (below). ``ask``
+    people   one name spelling an option (the people step), all on one line separated by "; " in the order shown;
+             the model writes the names it is sure of, separated by "; ", or "none" (mc_write_names.txt; the user,
+             2026-12-09). There is no number, so no position is read out. Its prompt and rows: names.py
 
-The read-out. A number above 9 is two tokens ("17" = "1", "7"), so one position does not give a number's probability:
+Each prompt names its options by its own placeholder ({options}: the numbered lines; {names}: the line of names);
+``check_prompt`` refuses a prompt file that lacks its question's placeholder or holds the other's.
+
+The read-out of the numbered question. A number above 9 is two tokens ("17" = "1", "7"), so one position does not
+give a number's probability:
 
     first    the first position of the answer: the log p of each digit 0..9, of the end-of-turn token, and the 5 most
              likely tokens (the same forward pass the written answer starts from)
@@ -29,7 +33,7 @@ The read-out. A number above 9 is two tokens ("17" = "1", "7"), so one position 
              smoke test reads all, the run of all papers is decided on what it shows).
 
 A paper with fewer options than the options step's least (results.OPTION_STEPS: lists 2, since one list leaves
-nothing to choose; people 1, since one person is still a yes-or-no question) is not asked and gets no row.
+nothing to choose; people 1, since one name is still a yes-or-no question) is not asked and gets no row.
 """
 
 from __future__ import annotations
@@ -47,12 +51,28 @@ PROMPTS_DIR = Path(__file__).resolve().parents[3] / "config" / "prompts"
 TOP = 5                  # the most likely tokens kept at each read-out position
 
 
+NUMBER_KEYS = ("second_digits", "first_words")      # the experiment keys only the numbered question reads
+FORM_KEYS = {"lists": NUMBER_KEYS, "people": ()}     # options_step -> the experiment keys its question reads beyond the rest
+PLACEHOLDERS = {"lists": "{options}", "people": "{names}"}       # options_step -> where its prompt puts the options
+
+
 def prompt_file(name: str) -> Path:
     """The prompt file ``name`` of starts_choice/config/prompts/; ConfigError when there is none."""
     file = PROMPTS_DIR / name
     if not file.is_file():
         raise ConfigError(f"no prompt file {file}")
     return file
+
+
+def check_prompt(file: Path, options_step: str) -> None:
+    """ConfigError when the prompt file does not hold the placeholder of ``options_step``'s question, or holds the
+    other question's (a numbered prompt asked over names, or the reverse, would show no option)."""
+    text = file.read_text(encoding="utf-8")
+    mine = PLACEHOLDERS[options_step]
+    others = [p for step, p in PLACEHOLDERS.items() if step != options_step and p in text]
+    if mine not in text or others:
+        raise ConfigError(f"{file.name}: the question over a {options_step} run puts its options at {mine}; this prompt "
+                          f"{'holds ' + ', '.join(others) if others else 'lacks it'}")
 
 
 def planned(options: dict[str, list[dict]], paper_ids: list[str], seed: int, n_orders: int, min_asked: int) -> list[dict]:
@@ -105,11 +125,15 @@ def ask(model, tokenizer, prompt: Path, papers: dict[str, dict], items: list[dic
     second: dict[int, dict[str, dict]] = {}
     for (i, d), read in zip(after, next_tokens(model, tokenizer, [rows[i] + [digits[d]] for i, d in after], batch_size, TOP)):
         second.setdefault(i, {})[str(d)] = read
-    out = []
-    for i, it in enumerate(items):
-        answer, first, token_logps, end_logp = written[i]
-        out.append({"paper_id": it["paper_id"], "order": it["order"], "shift": it["shift"], "shown": it["shown"],
-                    "n_options": len(it["shown"]), "generated_text": answer.text, "finish_reason": answer.finish_reason,
-                    "n_tokens": answer.n_tokens, "token_ids": answer.token_ids, "token_logps": token_logps,
-                    "end_logp": end_logp, "prompt_tokens": len(rows[i]), "first": first, "second": second.get(i, {})})
-    return out
+    return [{**answer_row(it, written[i], len(rows[i])), "first": written[i][1], "second": second.get(i, {})}
+            for i, it in enumerate(items)]
+
+
+def answer_row(item: dict, written: tuple, prompt_tokens: int) -> dict:
+    """The columns every question's row has (results.ANSWER_COLUMNS), from a planned item and its ``written_answers``
+    tuple (the numbered question here, the names question in names.py)."""
+    answer, _, token_logps, end_logp = written
+    return {"paper_id": item["paper_id"], "order": item["order"], "shift": item["shift"], "shown": item["shown"],
+            "n_options": len(item["shown"]), "generated_text": answer.text, "finish_reason": answer.finish_reason,
+            "n_tokens": answer.n_tokens, "token_ids": answer.token_ids, "token_logps": token_logps,
+            "end_logp": end_logp, "prompt_tokens": prompt_tokens}

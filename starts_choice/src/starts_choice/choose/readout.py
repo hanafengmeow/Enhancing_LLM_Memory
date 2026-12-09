@@ -2,8 +2,9 @@
 wrote and the read-out of the positions a number is written at. A number above 9 is two tokens in this tokenizer
 ("17" = "1", "7"), so one position does not give a number's probability; ``written_answers`` reads the first position
 (the pass the written answer starts from) and ``next_tokens`` the position after a given first digit. Rows are token
-ids. ``word_ids``: the words an experiment reads at the first position beside the digits (the names question's
-"none"; the user, 2026-12-08: the probabilities are stored).
+ids. ``word_ids``: the words an experiment reads at the first position beside the digits (the user, 2026-12-08: the
+probabilities are stored). The names question (the model writes names, no number; the user, 2026-12-09) reads no
+position: ``written_answers`` with ``top`` None gives the written answer and its tokens' log probabilities only.
 
 Restored from the first design (starts_choice/src/starts_choice/answer/generate.py at 4a430b6), unchanged in what
 they compute.
@@ -60,15 +61,19 @@ def read_out(logps: torch.Tensor, tokenizer, digits: list[int], top: int, words:
 
 
 @torch.no_grad()
-def written_answers(model, tokenizer, rows: list[list[int]], max_new_tokens: int, batch_size: int, top: int,
+def written_answers(model, tokenizer, rows: list[list[int]], max_new_tokens: int, batch_size: int, top: int | None,
                     words: dict[str, int] | None = None) -> list[tuple]:
     """One greedy answer per row with the read-out of its first position and the log probabilities of what it wrote:
     ``(Generated, read_out, token_logps, end_logp)``. The first position's log probabilities are those the answer's
-    first token was taken from (the same forward pass); ``token_logps``: the log p of each token of the answer at its
+    first token was taken from (the same forward pass); ``top`` None reads no position (the read-out is None: the
+    names question) and ``words`` must then be empty; ``token_logps``: the log p of each token of the answer at its
     place; ``end_logp``: that of the end token the model wrote after it (None for an answer cut at
     ``max_new_tokens``); ``words``: as ``read_out``. The log probabilities are over the whole vocabulary, from the
     raw logits of the pass that wrote the token."""
-    pad_id, stops, digits = pad_token_id(tokenizer), stop_token_ids(model, tokenizer), digit_ids(tokenizer)
+    if top is None and words:
+        raise ValueError("words are read at the first position, which top None does not read")
+    pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer)
+    digits = None if top is None else digit_ids(tokenizer)
     device = model.get_input_embeddings().weight.device
     out = []
     for b in range(0, len(rows), batch_size):
@@ -80,12 +85,16 @@ def written_answers(model, tokenizer, rows: list[list[int]], max_new_tokens: int
         answers = decode_rows(gen.sequences, ids.shape[1], tokenizer, stops)
         new = gen.sequences[:, ids.shape[1]:]                                 # the tokens written, one column a step
         chosen = torch.stack([step.float().log_softmax(-1).gather(1, new[:, t:t + 1])[:, 0]
-                              for t, step in enumerate(gen.logits)], dim=1).tolist()      # [row][step]
+                              for t, step in enumerate(gen.logits)], dim=1)               # [row][step]
+        if not torch.isfinite(chosen).all():                       # a stored log p is never NaN or infinite
+            raise ValueError("non-finite log probabilities of written tokens")
+        chosen = chosen.tolist()
         for r, a in enumerate(answers):
             if new[r, :a.n_tokens].tolist() != a.token_ids:
                 raise ValueError("a written answer's tokens are not the first tokens generated for its row")
             end = chosen[r][a.n_tokens] if a.finish_reason == STOP else None
-            out.append((a, read_out(first[r], tokenizer, digits, top, words), chosen[r][:a.n_tokens], end))
+            read = None if top is None else read_out(first[r], tokenizer, digits, top, words)
+            out.append((a, read, chosen[r][:a.n_tokens], end))
     return out
 
 

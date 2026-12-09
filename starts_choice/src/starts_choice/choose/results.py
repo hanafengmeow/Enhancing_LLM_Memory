@@ -21,20 +21,21 @@ from ..common import tagged_runs
 STEP = "choose"
 QUESTIONS_FILE = "questions.jsonl"
 # The step whose run gives a question's options -> the fewest options a paper is asked with. lists: one author list
-# an option, the model writes one number, so one option leaves nothing to choose. people: one person an option, the
-# model writes every number it takes for an author, or "none", so one person is still a question (gen-select's Step 3b).
+# an option, the model writes one number, so one option leaves nothing to choose. people: one name spelling an option,
+# the model writes the names it is sure of, or "none", so one name is still a question (the user, 2026-12-09).
 OPTION_STEPS = {"lists": 2, "people": 1}
 MIN_ASKED = OPTION_STEPS["lists"]                    # the list question's (the evaluate step reads it)
 PER_SHARD = ("shard", "n_papers")                    # the settings that differ between the shards of one run
 READ_OUT = ("{digits: the log p of the tokens 0..9 in that order, end: the log p of the end-of-turn token, top: the 5 "
             "most likely tokens, each {token_id, text, logp}}; raw log probabilities over the whole vocabulary, nothing "
             "renormalised")
-QUESTION_COLUMNS = {
+ANSWER_COLUMNS = {                                   # every row of either question
     "paper_id": "the paper",
     "order": "which of the paper's orders this is, from 0",
     "shift": "the rotation of the paper's seeded base order: number i + 1 shows the base order's option (i + shift) mod n",
-    "shown": "the options at the question's numbers 1..n: shown[x - 1] is the option number (options.jsonl of the run "
-             "that gave the options: settings.options_run) behind the number x",
+    "shown": "the options in the order the question shows them: shown[x - 1] is the option number (options.jsonl of the "
+             "run that gave the options: settings.options_run) at place x: behind the number x of the numbered question "
+             "(a lists run), or the x-th name of the names question's line (a people run)",
     "n_options": "n, the options shown: every option of the paper",
     "generated_text": "the model's answer as written (greedy), special tokens left out; not parsed",
     "finish_reason": "stop (the model ended the answer) or length (cut at answer_max_new_tokens)",
@@ -45,6 +46,8 @@ QUESTION_COLUMNS = {
     "end_logp": "the log p of the end token the model wrote after the answer; null for an answer cut at "
                 "answer_max_new_tokens",
     "prompt_tokens": "tokens of the question's prompt",
+}
+READ_OUT_COLUMNS = {                                 # the numbered question's rows only (a lists run)
     "first": f"the read-out of the answer's first position {READ_OUT}; with the run's first_words (not empty), also "
              "words: {word: the log p of the word's one token there} (the names question: none)",
     "second": "per digit d of the run's second_digits (key 'd'; leading: each digit that begins a two-digit number of the "
@@ -52,6 +55,10 @@ QUESTION_COLUMNS = {
               "position after the prompt followed by d. What would follow a second digit (a third digit, the end) is "
               "never read",
 }
+QUESTION_COLUMNS = {**ANSWER_COLUMNS, **READ_OUT_COLUMNS}        # a row of the numbered question (options of a lists run)
+NAMES_QUESTION_COLUMNS = ANSWER_COLUMNS                          # a row of the names question (options of a people run)
+COLUMNS = {"lists": QUESTION_COLUMNS, "people": NAMES_QUESTION_COLUMNS}      # options_step -> the columns of its rows
+assert set(COLUMNS) == set(OPTION_STEPS)
 
 
 def complete_run_dir(ref: str | Path) -> Path:
@@ -140,23 +147,28 @@ def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> di
 
 
 def run_readme(card: dict) -> str:
-    """A run's README.md: what it is, its settings and inputs, the file with every column."""
+    """A run's README.md: what it is, its settings and inputs, the file with every column (those of its question)."""
     s = recorded(card.get("settings") or {})
+    names = s.get("options_step") == "people"
+    what = ("per paper one names question over all the paper's name spellings (a people run's options), shown on one "
+            "line separated by '; ' and asked in up to n_orders rotations of a seeded order; per order the names the "
+            "model wrote, as written, and its tokens' log probabilities. No position is read out" if names else
+            "per paper one numbered question over all the paper's options (the options run's: author lists of a lists "
+            "run), asked in up to n_orders rotations of a seeded order; per order the answer as written, its tokens' log "
+            "probabilities and the raw read-out of the positions a number is written at")
+    read = "" if names else (f"; second position read after the {s.get('second_digits')} digits; words read at the first "
+                             f"position: {s.get('first_words')}")
     return "\n".join([
         f"# {card.get('run_id')}", "",
-        "starts_choice, the choose step (starts_choice/docs/designdoc.md): per paper one numbered question over all the "
-        "paper's options (the options run's: author lists of a lists run, or people of a people run), asked in up to "
-        "n_orders rotations of a seeded order; per order the answer as written, its tokens' log probabilities and the raw "
-        "read-out of the positions a number is written at. Nothing is parsed, picked or scored against the true authors "
-        "here.", "",
+        f"starts_choice, the choose step (starts_choice/docs/designdoc.md): {what}. Nothing is parsed, picked or scored "
+        "against the true authors here.", "",
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; shard: {s.get('shard')}; limit: {s.get('limit')}",
         f"- model: {s.get('model')} (revision {s.get('model_revision')})",
         f"- options: {s.get('options_run')} (a {s.get('options_step')} run); prompt {s.get('prompt')}, {s.get('n_orders')} "
-        f"orders, at most {s.get('answer_max_new_tokens')} tokens a written answer; second position read after the "
-        f"{s.get('second_digits')} digits; words read at the first position: {s.get('first_words')}; seed {s.get('seed')}",
+        f"orders, at most {s.get('answer_max_new_tokens')} tokens a written answer{read}; seed {s.get('seed')}",
         "- inputs: " + ", ".join(f"{e['file']} ({e['sha256'][:8]})" for e in card.get("inputs", [])),
         f"- written: {card.get('written')}",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
         "## Columns", "", f"`{QUESTIONS_FILE}.gz`, one row per paper and order:", "", "| Column | Meaning |", "|---|---|",
-        *(f"| `{k}` | {v} |" for k, v in QUESTION_COLUMNS.items()), "",
+        *(f"| `{k}` | {v} |" for k, v in COLUMNS[s.get("options_step") or "lists"].items()), "",
     ])

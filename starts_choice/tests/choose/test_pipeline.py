@@ -164,44 +164,134 @@ def test_a_complete_run_recorded_with_the_old_names_is_still_the_same_run(listed
         run_choose(choose_exp("choose_words.yaml", first_words=["none"]), model=tiny_model, tokenizer=tokenizer)
 
 
-def test_the_names_question_asks_about_the_people_of_a_people_run(listed, choose_exp, tmp_path, tokenizer, tiny_model):
-    """The user, 2026-12-08: the options are the people of the people run the experiment file names, every one of them
-    shown; a paper with one person or more is asked; "none" is read at the first position. Nothing is parsed."""
+NAMES = dict(options_step="people", options_tag="pp", prompt="mc_write_names.txt", tag="n", answer_max_new_tokens=4)
+NOT_READ = ("second_digits", "first_words")                  # the keys only the numbered question reads
+
+
+def _people_run(tmp_path, show="all", rank_by=None):
+    """A people run (tag pp) over the lists run tagged l: every spelling shown (the user, 2026-12-09); its folder."""
     from starts_choice.people.pipeline import run_people
-    from starts_choice.people.results import load_options as load_people
-    listed()
     exp = tmp_path / "exp" / "people_pp.yaml"
     exp.parent.mkdir(parents=True, exist_ok=True)
     exp.write_text(json.dumps(dict(description="test", step="people", tag="pp", model="qwen3-32b", papers=["papers_tune.jsonl"],
-                                   lists_tag="l", show="all", rank_by=None)), encoding="utf-8")
-    people_run = run_people(exp)
+                                   lists_tag="l", show=show, rank_by=rank_by)), encoding="utf-8")
+    return run_people(exp)
+
+
+def test_the_names_question_asks_about_every_spelling_of_a_people_run(listed, choose_exp, tmp_path, tokenizer, tiny_model):
+    """The user, 2026-12-09: the options are the spellings of the people run the experiment file names, every one of
+    them shown on one line, separated by "; ", in a seeded order and its rotations; a paper with one spelling or more
+    is asked; the answer is stored raw (no read-out, nothing parsed)."""
+    from starts_choice.choose.names import names_prompt
+    from starts_choice.choose.questions import prompt_file
+    from starts_choice.choose.results import NAMES_QUESTION_COLUMNS
+    from starts_choice.people.results import load_options as load_people
+    listed()
+    people_run = _people_run(tmp_path)
     people = load_people(people_run)["options"]
-    names = dict(options_step="people", options_tag="pp", prompt="mc_choose_names.txt", first_words=["none"], tag="n",
-                 answer_max_new_tokens=4)
-    run = run_choose(choose_exp("choose_n.yaml", **names), model=tiny_model, tokenizer=tokenizer)
+    run = run_choose(choose_exp("choose_n.yaml", drop=NOT_READ, **NAMES), model=tiny_model, tokenizer=tokenizer)
     rows = read(run)
     assert rows and {r["paper_id"] for r in rows} == {pid for pid, opts in people.items() if opts}
+    papers = {p["paper_id"]: p for p in map(json.loads, (copy_root_of(run) / "data" / "inputs" / "papers_tune.jsonl").read_text().splitlines())}
     for r in rows:
-        n = len(people[r["paper_id"]])
-        assert list(r) == list(QUESTION_COLUMNS) and r["n_options"] == n and sorted(r["shown"]) == list(range(1, n + 1))
-        assert list(r["first"]["words"]) == ["none"] and len(r["token_logps"]) == r["n_tokens"] <= 4
-    lists = load_options(read_run_card(people_run)["settings"]["lists_run"])["options"]
-    assert all(o["names"] == [o["text"]] for opts in people.values() for o in opts)          # one person an option
-    assert any(len(people[pid]) != len(lists[pid]) for pid in people)          # the people's options, not the lists'
+        opts = people[r["paper_id"]]
+        n = len(opts)
+        assert list(r) == list(NAMES_QUESTION_COLUMNS) and r["n_options"] == n and sorted(r["shown"]) == list(range(1, n + 1))
+        assert len(r["token_logps"]) == r["n_tokens"] <= 4 and (r["end_logp"] is None) == (r["finish_reason"] == "length")
+        p = papers[r["paper_id"]]
+        line = [opts[x - 1]["text"] for x in r["shown"]]                  # the names in the order this question showed them
+        prompt = names_prompt(tokenizer, prompt_file("mc_write_names.txt"), p["title"], p["year"], line)
+        assert r["prompt_tokens"] == len(tokenizer(prompt, add_special_tokens=False)["input_ids"])
+    p1 = [r for r in rows if r["paper_id"] == "p1"]
+    assert [r["shift"] for r in p1] == shifts(len(people["p1"]), 2) and p1[0]["shown"] != p1[1]["shown"]
     card = read_run_card(run)
-    s = card["settings"]
+    s, w = card["settings"], card["written"]
     assert (s["options_step"], s["options_tag"], s["options_run"]) == ("people", "pp", f"people/{people_run.name}")
-    assert card["upstream_runs"] == [f"people/{people_run.name}"] and s["first_words"] == ["none"]
-    assert [e["file"].rsplit("/", 1)[-1] for e in card["inputs"]] == ["papers_tune.jsonl", "mc_choose_names.txt"]
-    assert card["written"]["papers"] + card["written"]["papers_not_asked"] == 6
+    assert not set(NOT_READ) & set(s) and card["upstream_runs"] == [f"people/{people_run.name}"]
+    assert [e["file"].rsplit("/", 1)[-1] for e in card["inputs"]] == ["papers_tune.jsonl", "mc_write_names.txt"]
+    assert w["papers"] + w["papers_not_asked"] == 6 and "second_position_passes" not in w
+    assert w["answers_cut"] == sum(r["finish_reason"] == "length" for r in rows)
     assert "a paper with fewer than 1 options has no question" in card["not_asked"]
+    text = (run / "README.md").read_text()
+    assert "names question" in text and "| `first` |" not in text and all(f"| `{c}` |" in text for c in NAMES_QUESTION_COLUMNS)
+    assert "Cy Diaz" not in json.dumps(rows)                                       # a true author of p1 never written
+    assert run_choose(choose_exp("choose_n.yaml", drop=NOT_READ, **NAMES), model=tiny_model, tokenizer=tokenizer) == run
     with pytest.raises(UpstreamError, match="0 complete runs tagged l under people/"):       # a lists tag is no people run
-        run_choose(choose_exp("choose_wrong.yaml", **{**names, "options_tag": "l", "tag": "w"}), model=tiny_model, tokenizer=tokenizer)
+        run_choose(choose_exp("choose_wrong.yaml", drop=NOT_READ, **{**NAMES, "options_tag": "l", "tag": "w"}),
+                   model=tiny_model, tokenizer=tokenizer)
 
 
-def test_the_names_experiment_files_load_and_name_the_people_runs():
-    for name, tag, limit, batch in (("choose_names_first8_v3.yaml", "starts-first8-v3", 480, 16), ("choose_names_all_v3.yaml", "starts-all-v3", 1420, 8)):
-        exp = load_experiment(name)
-        assert (exp["options_step"], exp["options_tag"], exp["prompt"], exp["first_words"]) == ("people", tag, "mc_choose_names.txt", ["none"])
-        assert (exp["n_orders"], exp["seed"], exp["second_digits"], exp["answer_max_new_tokens"], exp["batch_size"]) == (4, 42, "leading", limit, batch)
-        assert exp["tag"] == name[len("choose_"):-len(".yaml")].replace("_", "-") and exp["model"] == "qwen3-32b"
+def copy_root_of(run):
+    """The data root a run folder lies in (<root>/data/runs/choose/<run>)."""
+    return run.parents[3]
+
+
+def test_a_people_run_that_does_not_fit_is_refused(listed, choose_exp, tmp_path, tokenizer, tiny_model):
+    """A people run of other input files (sha256) or another number of papers is refused before anything is asked."""
+    listed()
+    people_run = _people_run(tmp_path)
+    card = json.loads((people_run / "run.json").read_text())
+    changed = json.loads(json.dumps(card))
+    changed["inputs"][0]["sha256"] = "0" * 64
+    (people_run / "run.json").write_text(json.dumps(changed))
+    with pytest.raises(UpstreamError, match="its input files have the sha256 \\['00000000'\\]"):
+        run_choose(choose_exp("choose_n.yaml", drop=NOT_READ, **NAMES), model=tiny_model, tokenizer=tokenizer)
+    changed = json.loads(json.dumps(card))
+    changed["settings"]["n_papers"] = 5
+    (people_run / "run.json").write_text(json.dumps(changed))
+    with pytest.raises(UpstreamError, match="a run of 5 papers"):
+        run_choose(choose_exp("choose_n.yaml", drop=NOT_READ, **NAMES), model=tiny_model, tokenizer=tokenizer)
+    assert not list(copy_root_of(people_run).glob("data/runs/choose/*"))
+
+
+@pytest.mark.parametrize("change, drop, message", [
+    ({**NAMES, "first_words": ["none"]}, ("second_digits",), "\\['first_words'\\] are not read by the question over a people run"),
+    ({**NAMES, "second_digits": "leading"}, ("first_words",), "\\['second_digits'\\] are not read"),
+    (NAMES, (), "\\['second_digits', 'first_words'\\] are not read"),
+    ({}, ("second_digits",), "missing keys \\['second_digits'\\]"),
+    ({**NAMES, "prompt": "mc_choose_lists_v2.txt"}, NOT_READ, "the question over a people run puts its options at \\{names\\}"),
+    ({"prompt": "mc_write_names.txt"}, (), "the question over a lists run puts its options at \\{options\\}"),
+    ({**NAMES, "answer_max_new_tokens": 0}, NOT_READ, "answer_max_new_tokens"),
+    ({}, ("options_step",), "options_step is one of")])
+def test_the_keys_of_each_question_are_required_and_no_other(choose_exp, change, drop, message):
+    """The numbered question (a lists run) reads second_digits and first_words; the names question (a people run)
+    reads neither, so a file that sets them is refused (a setting nothing reads would look as if it mattered)."""
+    with pytest.raises(ConfigError, match=message):
+        load_experiment(choose_exp(drop=drop, **change))
+
+
+GROUPS = ("first8", "first16", "all")
+MODELS = {"": ("qwen3-32b", 16), "_72b": ("qwen2.5-72b", 8)}
+
+
+@pytest.mark.parametrize("group", GROUPS)
+@pytest.mark.parametrize("suffix", MODELS)
+def test_the_names_experiment_files_load_and_name_their_people_runs(group, suffix):
+    """Six files, one per model and group (the user, 2026-12-09): the names question over the people run of the group,
+    4 rotations, seed 42, the user's prompt; only the model, the group and the batch size differ."""
+    exp = load_experiment(f"choose_names_{group}_v3{suffix}.yaml")
+    model, batch = MODELS[suffix]
+    assert (exp["options_step"], exp["options_tag"], exp["prompt"]) == ("people", f"starts-{group}-v3", "mc_write_names.txt")
+    assert (exp["n_orders"], exp["seed"], exp["batch_size"], exp["model"]) == (4, 42, batch, model)
+    assert exp["answer_max_new_tokens"] == {"first8": 128, "first16": 128, "all": 192}[group]
+    assert exp["tag"] == f"names-{group}-v3" and not set(NOT_READ) & set(exp)
+    assert exp["papers"] == ["papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"]
+    from starts_choice.people.pipeline import load_experiment as people_experiment
+    people = people_experiment(f"people_starts_{group}_v3{suffix}.yaml")       # the people run it reads
+    assert (people["tag"], people["model"], people["papers"]) == (exp["options_tag"], model, exp["papers"])
+
+
+@pytest.mark.parametrize("name, model, tag, batch", [("choose_starts_first16_v3.yaml", "qwen3-32b", "starts-first16-v3", 16),
+                                                     ("choose_starts_first8_v3_72b.yaml", "qwen2.5-72b", "starts-first8-v3", 8),
+                                                     ("choose_starts_first16_v3_72b.yaml", "qwen2.5-72b", "starts-first16-v3", 8)])
+def test_the_list_question_files_of_the_new_groups_change_only_the_model_menu_and_batch(name, model, tag, batch):
+    """The list question over the lists of the first 16 starts (Qwen3-32B) and of the first 8 and 16 (Qwen2.5-72B): as
+    the list question's existing files, with only the model, the lists run's tag, the run's tag and the batch size."""
+    exp = load_experiment(name)
+    base = load_experiment("choose_starts_first8_v3.yaml")
+    assert (exp["model"], exp["options_tag"], exp["tag"], exp["batch_size"]) == (model, tag, tag, batch)
+    same = [k for k in base if k not in ("description", "model", "options_tag", "tag", "batch_size", "file")]
+    assert {k: exp[k] for k in same} == {k: base[k] for k in same}
+    from starts_choice.lists.pipeline import load_experiment as lists_experiment
+    lists = lists_experiment(f"lists_{name.removeprefix('choose_')}")
+    assert (lists["tag"], lists["model"]) == (exp["options_tag"], model)

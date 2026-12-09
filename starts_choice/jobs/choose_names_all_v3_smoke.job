@@ -1,9 +1,10 @@
-# starts_choice, the smoke test of the names question over the people of all 32 forced starts
-# (config/experiments/choose_names_all_v3.yaml): the first 5 papers of the build input, each asked which of its people
-# are authors (every person shown: a median of 83 a paper on all papers), in up to 4 orders. About 15 min, mostly the
-# model load. It needs the complete people run people/<date>_qwen3-32b_starts-all-v3 in the clone. Writes
-# choose/<date>_qwen3-32b_names-all-v3-smoke5/. Its log gives the time a question takes: the shards of the run of all
-# papers are sized on it.
+# starts_choice, the smoke test of the names question over all 32 forced starts
+# (config/experiments/choose_names_all_v3.yaml; experiments.md: the same command with --limit 5 on the real model): the
+# first 5 papers of the build input, each shown every distinct name spelling of its people run (a median of 93 a paper) on one
+# line, separated by "; ", in up to 4 orders; the model writes the names it is sure of. About 15 min, mostly the model
+# load. It needs the complete people run people/<date>_qwen3-32b_starts-all-v3 in the clone (a CPU run of the laptop,
+# in git and in the backup). Writes choose/<date>_qwen3-32b_names-all-v3-smoke5/; its log gives the time a question
+# takes, and its rows whether answer_max_new_tokens cuts answers (finish_reason length).
 #   scripts/cluster/submit.sh --job starts_choice/jobs/choose_names_all_v3_smoke.job --dry-run
 JOB_SCRIPT=starts_choice/scripts/choose/run.py
 JOB_ARGS=(--exp choose_names_all_v3.yaml --limit=5)

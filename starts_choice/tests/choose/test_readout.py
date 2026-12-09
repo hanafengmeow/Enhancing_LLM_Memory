@@ -163,3 +163,41 @@ def test_written_answers_come_with_the_log_probability_of_each_token_written(tok
         assert first["words"] == {"none": pytest.approx(float(_alone(tiny_model, row)[token_ids(tokenizer, "none")[0]]), abs=1e-4)}
     plain = written_answers(tiny_model, tokenizer, rows, 5, batch_size=2, top=5)
     assert all("words" not in p[1] and p[2] == pytest.approx(g[2], abs=1e-5) for p, g in zip(plain, got))
+
+
+def test_top_none_reads_no_position_and_writes_the_same_answers(tokenizer, tiny_model, prompts):
+    """The names question (the user, 2026-12-09) has no number to read: ``top`` None gives the same answers, tokens and
+    log probabilities with no read-out (None in its place); words cannot be read at a position that is not read."""
+    rows = [token_ids(tokenizer, p) for p in prompts]
+    read = written_answers(tiny_model, tokenizer, rows, 5, batch_size=2, top=5)
+    plain = written_answers(tiny_model, tokenizer, rows, 5, batch_size=2, top=None)
+    for (a, first, logps, end), (b, none, logps_b, end_b) in zip(read, plain):
+        assert first is not None and none is None
+        assert (a.text, a.token_ids, a.finish_reason) == (b.text, b.token_ids, b.finish_reason)
+        assert logps == pytest.approx(logps_b, abs=1e-6) and (end is None) == (end_b is None)
+    with pytest.raises(ValueError, match="top None does not read"):
+        written_answers(tiny_model, tokenizer, rows, 5, batch_size=2, top=None, words=word_ids(tokenizer, ["none"]))
+
+
+class _NaNAfterFirst:
+    """The tiny model, whose generate() returns NaN logits from the second step on (a broken card or model)."""
+
+    def __init__(self, model):
+        self._model = model
+
+    def __getattr__(self, name):
+        return getattr(self._model, name)
+
+    def generate(self, **kw):
+        out = self._model.generate(**kw)
+        out.logits = (out.logits[0], *(torch.full_like(x, float("nan")) for x in out.logits[1:]))
+        return out
+
+
+def test_non_finite_log_probabilities_of_written_tokens_are_refused(tokenizer, tiny_model, prompts):
+    """A NaN log p is never stored: the answer's rows stop the run (the numbered question's read-out refused NaN at its
+    positions already; the names question reads no position, so the written tokens are checked)."""
+    rows = [token_ids(tokenizer, p) for p in prompts]
+    assert written_answers(tiny_model, tokenizer, rows, 3, batch_size=3, top=None)               # the plain model passes
+    with pytest.raises(ValueError, match="non-finite log probabilities of written tokens"):
+        written_answers(_NaNAfterFirst(tiny_model), tokenizer, rows, 3, batch_size=3, top=None)

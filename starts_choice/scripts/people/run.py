@@ -1,5 +1,5 @@
-"""starts_choice, the people step (starts_choice/src/starts_choice/people/; CPU, no model): per paper the people named
-in the options of a lists run, one person an option of the names question.
+"""starts_choice, the people step (starts_choice/src/starts_choice/people/; CPU, no model): per paper the distinct name
+spellings of the options of a lists run, one spelling an option of the names question, nothing merged.
 
     python starts_choice/scripts/people/run.py --exp people_starts_all_v3.yaml [--tag T]
 
