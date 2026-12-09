@@ -35,7 +35,7 @@ A test placed under `tests/` runs with the whole repository's tests, so it must 
 | [conditioned](src/experimental/conditioned/README.md) | Does a push computed from the question's own state return more true answers than one trained constant push (same objective, block, positions, cap)? | code complete and tested on a tiny model (2026-11-17); two trainings, then generation and read |
 | [routes](src/experimental/routes/README.md) | Do answer-free routes (forced answer starts, self-generated cues) reach true answers that ordinary sampling misses on cold facts, and can the model's own choice pick them out? | code complete and tested on a tiny model (2026-11-17); smoke and full run next |
 | [name_state](src/experimental/name_state/README.md) | After the model has written a name, does its hidden state there tell a true author from a made-up one, also for rarely cited papers? | run on 2026-11-13: the state pass and its read (observations/internals.md, post-name-state-by-citation-band) |
-| [candidate_state](src/experimental/candidate_state/README.md) | Among the model's own forced-start candidates, does a probe on the state after each name pick one naming more true authors than its log p or its own choice? | code complete and tested on a tiny model (2026-12-09); the full pass and its read next |
+| [candidate_state](src/experimental/candidate_state/README.md) | Among the model's own forced-start candidates, does a probe on the state after each name pick one naming more true authors than its log p or its own choice? | run on 2026-12-09: the state pass and its read (src/experimental/candidate_state/README.md, Runs) |
 
 ## Code changed after the runs
 

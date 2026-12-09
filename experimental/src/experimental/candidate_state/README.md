@@ -60,7 +60,17 @@ probes fit on other author blocks, so build and tune are both held out from thei
 
 ## Runs
 
-Under data/runs/candidate_state/ (run.json in git; the rows, states and tables on Hugging Face): none yet.
+Under data/runs/candidate_state/ (run.json in git; the rows, states and tables on Hugging Face):
+
+| Run | What |
+|---|---|
+| 2026-12-09_qwen3-32b_build-tune-starts | the state pass (hq task 350, H200): 168,928 candidates, 821,788 name segments, blocks 24, 40, 48, 52, 56, 62, 41 state files (about 50.6 GB) |
+| 2026-12-09_qwen3-32b_build-tune-starts-read | the read (hq task 378): picks.csv, summary.csv, names.csv, auc.csv; 792,161 segments labelled true or made_up |
+
+What the read showed (summary.csv, part all, group all, true authors per 100 of the 5,279 papers): greedy 14.2, log p
+per token 17.7, probe mean at block 48 17.8 (52: 17.4), the model's own choice 20.0, random 8.9, best 51.8. Probe
+block 48 minus log p per token +0.1 [-1.5, +1.6]; minus the model's own choice -2.3 [-3.7, -1.0]; minus its shuffled
+probe +7.2 [+5.7, +8.5] (95% over author blocks).
 
 ## Who writes what
 
