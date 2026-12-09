@@ -11,7 +11,17 @@ Q = {"qid": "popqa:1", "source": "popqa", "relation": "occupation", "s_pop": 50,
 
 
 def opts(*texts):
-    return [{"option": i, "text": t, "normal": normal_form(t)} for i, t in enumerate(texts)]
+    return [{"option": i, "text": t, "normal": normal_form(t), "candidates": [i]} for i, t in enumerate(texts)]
+
+
+def opts_c(*pairs):
+    """Options with their candidates: ``(text, [candidate ids])``."""
+    return [{**o, "candidates": c} for o, (_, c) in zip(opts(*(t for t, _ in pairs)), pairs)]
+
+
+def cands(*scores):
+    """Candidates with ``(text, forward_sum, forward_mean)``."""
+    return [{"candidate": i, "text": t, "forward_sum": s, "forward_mean": m} for i, (t, s, m) in enumerate(scores)]
 
 
 def choice(order, text, shown=(0, 1)):
@@ -21,7 +31,8 @@ def choice(order, text, shown=(0, 1)):
 def test_a_question_s_scores_in_both_channels():
     """Greedy wrote a sentence holding the gold; the method chose politician in 3 orders and abstained in 1."""
     choices = [choice(k, t) for k, t in enumerate(["politician", "politician", "none", "Politician."])]
-    r = question_row(Q, "X was a politician from Ohio.", ["politician"], True, opts("politician", "lawyer"), choices, None)
+    r = question_row(Q, "X was a politician from Ohio.", ["politician"], True, opts("politician", "lawyer"), choices,
+                     cands(("politician", -1.0, -0.5), ("lawyer", -2.0, -1.0)))
     assert (r["greedy_main_text"], r["greedy_strict_text"], r["greedy_strict_answer"]) == (1.0, 1.0, 1.0)
     assert r["method_strict_answer"] == 0.75 and r["method_strict_text"] == 0.75 and r["method_main_text"] == 0.75
     assert r["method_how"] == ["exact", "exact", "abstain", "exact"] and r["method_position"] == [0, 0, None, 0]
@@ -33,7 +44,8 @@ def test_a_refusal_is_scored_by_the_same_rule_on_both_sides():
     direct answer and for the method when both write it."""
     q = {**Q, "answers": ["IN", "India"]}
     refusal = "I do not have information about this person."
-    r = question_row(q, refusal, [], True, opts("India", "Pakistan"), [choice(0, refusal), choice(1, refusal)], None)
+    r = question_row(q, refusal, [], True, opts("India", "Pakistan"), [choice(0, refusal), choice(1, refusal)],
+                     cands(("India", -1.0, -1.0), ("Pakistan", -2.0, -2.0)))
     assert r["greedy_main_text"] == r["method_main_text"] == 1.0
     assert r["greedy_strict_text"] == r["method_strict_text"] == 0.0 and r["greedy_refusal"] is True
 
@@ -44,16 +56,29 @@ def test_a_direct_answer_naming_several_counts_on_main_when_any_holds_a_gold():
     (designdoc Open 7). 54 of 19,865 questions are such a case."""
     q = {**Q, "answers": ["music manager", "talent manager"]}
     r = question_row(q, "singer and music manager", ["singer", "music manager"], True, opts("music manager", "singer"),
-                     [choice(0, "music manager"), choice(1, "singer")], None)
+                     [choice(0, "music manager"), choice(1, "singer")],
+                     cands(("singer", -1.0, -1.0), ("music manager", -2.0, -1.0)))
     assert r["greedy_main_answer"] == 1.0 and r["greedy_strict_answer"] == 0.0 and r["greedy_main_text"] == 1.0
     assert r["greedy_answer"] == "singer" and r["greedy_answers"] == ["singer", "music manager"]
     assert r["method_main_answer"] == 0.5
 
 
 def test_an_unsure_greedy_reply_has_no_answer_channel_and_no_options_score_zero():
-    r = question_row(Q, "Hmm, X might be a politician or a lawyer.", [], False, [], [], "Hmm")
+    r = question_row(Q, "Hmm, X might be a politician or a lawyer.", [], False, [], [], cands(("Hmm", -1.0, -1.0)))
     assert r["greedy_strict_answer"] is None and r["method_strict_answer"] == 0.0 and r["method_how"] == ["no_options"]
     assert r["greedy_is_candidate0"] is False
+    assert r["fwd_sum_option"] is None and r["fwd_sum_strict_answer"] == 0.0 and r["fwd_mean_main_answer"] == 0.0
+
+
+def test_the_forward_selectors_pick_by_whole_and_per_token_score():
+    """The selector's worked example: "lawyer" alone has the best whole score; "politician" is held by a longer
+    candidate with the better per-token score. The written choice does not matter to them."""
+    c = cands(("lawyer", -0.5, -0.25), ("He is a politician", -1.2, -0.2), ("politician", -2.0, -1.0))
+    r = question_row(Q, "lawyer", ["lawyer"], True, opts_c(("politician", [1, 2]), ("lawyer", [0])),
+                     [choice(0, "none"), choice(1, "none")], c)
+    assert (r["fwd_sum_option"], r["fwd_sum_text"], r["fwd_sum_main_answer"]) == (1, "lawyer", 0.0)
+    assert (r["fwd_mean_option"], r["fwd_mean_text"], r["fwd_mean_strict_answer"]) == (0, "politician", 1.0)
+    assert r["greedy_is_candidate0"] is True and r["method_main_answer"] == 0.0
 
 
 def test_longtailqa_s_set_is_the_unrewritten_originals_plus_the_rewritten_questions():
@@ -72,16 +97,26 @@ def test_blocks_join_a_shared_subject_or_text():
 
 
 def make_rows():
-    return [question_row({**Q, "qid": f"popqa:{i}", "subject_key": f"Q{i}"}, "lawyer", "lawyer", i != 2,
-                         opts("politician", "lawyer"), [choice(0, "politician", (0, 1)), choice(1, "lawyer", (0, 1))], "lawyer")
+    return [question_row({**Q, "qid": f"popqa:{i}", "subject_key": f"Q{i}"}, "lawyer", ["lawyer"], i != 2,
+                         opts_c(("politician", [1]), ("lawyer", [0])),
+                         [choice(0, "politician", (0, 1)), choice(1, "lawyer", (0, 1))],
+                         cands(("lawyer", -0.1, -0.1), ("politician", -3.0, -1.5)))
             for i in range(4)]
 
 
 def test_the_summary_pairs_only_questions_scored_on_both_sides():
-    s = {(r["group"], r["metric"]): r for r in summary(make_rows(), 200, 1, 0.95, set())}
-    assert s[("popqa", "strict_answer")]["n"] == 3 and s[("popqa", "strict_text")]["n"] == 4
-    assert s[("popqa", "strict_text")]["diff"] == 0.5 and s[("popqa", "strict_text")]["greedy"] == 0.0
-    assert s[("popqa s_pop<100", "strict_text")]["n"] == 4 and math.isnan(s[("witqa", "main_text")]["diff"])
+    s = {(r["group"], r["side"], r["metric"]): r for r in summary(make_rows(), 200, 1, 0.95, set())}
+    assert s[("popqa", "method", "strict_answer")]["n"] == 3 and s[("popqa", "method", "strict_text")]["n"] == 4
+    assert s[("popqa", "method", "strict_text")]["diff"] == 0.5 and s[("popqa", "method", "strict_text")]["greedy"] == 0.0
+    assert s[("popqa s_pop<100", "method", "strict_text")]["n"] == 4 and math.isnan(s[("witqa", "method", "main_text")]["diff"])
+
+
+def test_the_summary_compares_each_selector_with_greedy_in_the_answer_channel_only():
+    s = {(r["group"], r["side"], r["metric"]): r for r in summary(make_rows(), 200, 1, 0.95, set())}
+    assert {k[1:] for k in s if k[0] == "popqa" and k[1] != "method"} == {
+        (p, m) for p in ("fwd_sum", "fwd_mean") for m in ("main_answer", "strict_answer")}
+    assert s[("popqa", "fwd_sum", "strict_answer")]["side_mean"] == 0.0     # picks lawyer, gold politician
+    assert s[("popqa", "fwd_sum", "strict_answer")]["n"] == 3
 
 
 def test_counts_and_positions():

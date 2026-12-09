@@ -24,8 +24,12 @@ from collections import Counter
 
 from .method import ABSTAIN, CONTAINED, EXACT, NAMED, NO_OPTIONS, OTHER, SEVERAL, SINGLE, method_answers
 from .scoring import is_refusal, main_correct, strict_correct
+from .selector import forward_pick
 
 METRICS = ("main_text", "strict_text", "main_answer", "strict_answer")
+ANSWER_METRICS = ("main_answer", "strict_answer")
+FORWARD_SIDES = {"forward_sum": "fwd_sum", "forward_mean": "fwd_mean"}      # selector key -> column prefix
+SIDES = {"method": METRICS, **{p: ANSWER_METRICS for p in FORWARD_SIDES.values()}}
 HOWS = (EXACT, CONTAINED, ABSTAIN, SEVERAL, OTHER, SINGLE, NO_OPTIONS)
 
 
@@ -34,14 +38,20 @@ def _mean(xs: list[float]) -> float:
 
 
 def question_row(q: dict, greedy_text: str, greedy_answers: list[str], greedy_resolved: bool, options: list[dict],
-                 choices: list[dict], candidate0: str | None) -> dict:
+                 choices: list[dict], candidates: list[dict] | None) -> dict:
     """One question's scores (module docstring). ``greedy_answers``: the judge's answers of the greedy reply, in order
     ([] for no answer); on main the direct answer counts when any of them holds a gold, as the prior work scores the
     whole reply (the user, 2026-12-09: "one score as the prior work's"); on strict only the first counts (designdoc,
     Open 7, decided at evaluation); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel
     scores are null);
-    ``candidate0``: the answer run's candidate 0 of the text (the greedy start), to count how often it differs."""
+    ``candidates``: the answer run's candidates of the text (None when it has none): candidate 0 (the greedy start),
+    to count how often the direct answer differs from it, and their forward scores for the order-free selector
+    (selector.py; fwd_sum_* and fwd_mean_*, the answer channel only: the selector writes no text; no option scores 0)."""
     golds = q["answers"]
+    if options and not candidates:
+        raise ValueError(f"{q['qid']}: options without the answer run's candidates they come from")
+    candidate0 = candidates[0]["text"] if candidates else None
+    picks = {p: forward_pick(options, candidates or [], k) for k, p in FORWARD_SIDES.items()}
     answers = method_answers(options, choices)
     named = [a["option"]["text"] if a["how"] in NAMED else None for a in answers]
     g_ans = greedy_answers[0] if greedy_resolved and greedy_answers else None
@@ -64,6 +74,10 @@ def question_row(q: dict, greedy_text: str, greedy_answers: list[str], greedy_re
         "method_strict_text": _mean([float(strict_correct(a["written"] or "", golds)) for a in answers]),
         "method_main_answer": _mean([float(main_correct(n, golds)) if n else 0.0 for n in named]),
         "method_strict_answer": _mean([float(strict_correct(n, golds)) if n else 0.0 for n in named]),
+        **{k: v for p, o in picks.items() for k, v in (
+            (f"{p}_option", o["option"] if o else None), (f"{p}_text", o["text"] if o else None),
+            (f"{p}_main_answer", float(main_correct(o["text"], golds)) if o else 0.0),
+            (f"{p}_strict_answer", float(strict_correct(o["text"], golds)) if o else 0.0))},
     }
 
 
@@ -99,18 +113,21 @@ def groups(rewritten: set[str]) -> dict:
 
 
 def summary(rows: list[dict], n_boot: int, seed: int, level: float, rewritten: set[str]) -> list[dict]:
-    """Per group and metric: n (questions with both scores), greedy, method, diff and its interval over blocks."""
+    """Per group, side (the method; the forward-score selectors, answer channel only) and metric: n (questions with
+    both scores), greedy, the side's mean, diff (side minus greedy) and its interval over blocks."""
     blocks = blocks_of(rows)
     out = []
     for group, keep in groups(rewritten).items():
         idx = [i for i, r in enumerate(rows) if keep(r)]
-        for m in METRICS:
-            pairs = [(rows[i][f"greedy_{m}"], rows[i][f"method_{m}"], blocks[i]) for i in idx
-                     if rows[i][f"greedy_{m}"] is not None and not math.isnan(rows[i][f"method_{m}"])]
-            d = [b - a for a, b, _ in pairs]
-            lo, hi = bootstrap_ci(d, n_boot, seed, level, blocks=[k for _, _, k in pairs]) if pairs else (math.nan, math.nan)
-            out.append({"group": group, "metric": m, "n": len(pairs), "greedy": _mean([a for a, _, _ in pairs]),
-                        "method": _mean([b for _, b, _ in pairs]), "diff": _mean(d), "ci_low": lo, "ci_high": hi})
+        for side, metrics in SIDES.items():
+            for m in metrics:
+                pairs = [(rows[i][f"greedy_{m}"], rows[i][f"{side}_{m}"], blocks[i]) for i in idx
+                         if rows[i][f"greedy_{m}"] is not None and not math.isnan(rows[i][f"{side}_{m}"])]
+                d = [b - a for a, b, _ in pairs]
+                lo, hi = bootstrap_ci(d, n_boot, seed, level, blocks=[k for _, _, k in pairs]) if pairs else (math.nan, math.nan)
+                out.append({"group": group, "side": side, "metric": m, "n": len(pairs),
+                            "greedy": _mean([a for a, _, _ in pairs]), "side_mean": _mean([b for _, b, _ in pairs]),
+                            "diff": _mean(d), "ci_low": lo, "ci_high": hi})
     return out
 
 

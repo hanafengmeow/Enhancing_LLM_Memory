@@ -1,6 +1,6 @@
 """The evaluate step (docs/designdoc.md), ``run_evaluate``: the one step that reads the gold answers. It joins, per
 question (a question's text id gives its runs' rows): the greedy reply (a greedy run, all shards) and its judge
-verdict, the answer run's candidate 0, the text's options (a merge run) and the method's choices (a choose run, all shards), scores every question
+verdict, the answer run's candidates (candidate 0, the forward scores), the text's options (a merge run) and the method's choices (a choose run, all shards), scores every question
 (tables.question_row) and sums them up per group (tables.summary). CPU only; can be run again at any time.
 
 Refused: an experiment file with a key missing or unknown; an upstream run missing, partial or not fitting the others:
@@ -78,7 +78,10 @@ def run_evaluate(exp_name: str | Path) -> Path:
     verdicts = load_verdicts(judge_run)
     answers, _, answer_runs = read_rows("answer", exp["model"], exp["answer_tag"], exp["answer_shards"], "candidates.jsonl",
                                         key=lambda r: r["text_id"])
-    candidate0 = {r["text_id"]: r["candidates"][0]["text"] for r in answers}
+    candidates = {r["text_id"]: r["candidates"] for r in answers}
+    for tid, cs in candidates.items():
+        if [c["candidate"] for c in cs] != list(range(len(cs))):
+            raise UpstreamError(f"text {tid}: the answer run's candidates are not numbered 0, 1, ... in order")
     merge_run = shard_runs(MERGE, exp["model"], exp["merge_tag"], 1)[0]
     merge_judge = shard_runs(JUDGE, exp["model"], read_run_card(merge_run)["settings"]["judge_tag"], 1)[0]
     ms = read_run_card(merge_judge)["settings"]
@@ -88,7 +91,7 @@ def run_evaluate(exp_name: str | Path) -> Path:
     options = load_options(merge_run)
     asked = {t for t, r in options.items() if len(r["options"]) >= MIN_ASKED}
     choices, choose_runs = load_choices(exp["model"], exp["choose_tag"], exp["choose_shards"], asked, exp["merge_tag"])
-    if not (set(greedy) == set(options) == set(verdicts) == set(candidate0)):
+    if not (set(greedy) == set(options) == set(verdicts) == set(candidates)):
         raise UpstreamError("the greedy run, its judge run, the answer run and the merge run do not hold the same texts")
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    upstream_runs=[run_ref(r) for r in (*greedy_runs, judge_run, *answer_runs, merge_run, *choose_runs)])
@@ -101,7 +104,7 @@ def run_evaluate(exp_name: str | Path) -> Path:
             continue                                         # a smoke run's texts: the others are not in it
         v = verdicts[tid]
         rows.append(question_row(q, greedy[tid]["text"], v["answers"][0] if v["labels"][0] == ANSWER else [],
-                                 v["labels"][0] != UNSURE, options[tid]["options"], choices.get(tid, []), candidate0[tid]))
+                                 v["labels"][0] != UNSURE, options[tid]["options"], choices.get(tid, []), candidates[tid]))
     write_jsonl(run_dir / QUESTIONS_FILE, rows)
     rewritten = {q["qid"].split(":", 1)[1] for q in questions if q["source"] == DISAMB}
     for name, cols, table in ((SUMMARY_FILE, list(SUMMARY_COLUMNS), summary(rows, exp["n_boot"], exp["seed"], level, rewritten)),

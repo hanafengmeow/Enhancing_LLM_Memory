@@ -9,6 +9,7 @@ difference with a bootstrap interval over blocks of questions sharing a subject 
 |---|---|
 | `scoring.py` | the two scores of one reply, the gold strings cleaned |
 | `method.py` | which option a written choice names (exact, contained, abstain, several, other) |
+| `selector.py` | the order-free selector: the option whose candidates hold the best forward score (whole or per token) |
 | `tables.py` | one question's scores, the blocks, the summary |
 | `pipeline.py` | `run_evaluate`: the upstream runs joined per question, the tables written |
 | `results.py` | the file names, the summary's columns, the run's README |
@@ -25,6 +26,7 @@ Run: `python popqa/scripts/evaluate/run.py --exp evaluate_starts_all.yaml`.
 | method_written, method_n_shown (questions.jsonl) | per answer of the method: the text it wrote (the option's own text when the question has one option and was not asked; null when it has none), and how many options it was shown |
 | greedy_answer, greedy_answers (questions.jsonl) | the judge's first answer of the direct reply, and all its answers in order; main_answer counts any of them (the user, 2026-12-09: one score as the prior work's), strict_answer the first (designdoc Open 7) |
 | method_how, method_order, method_option, method_position (questions.jsonl) | per answer of the method: how its text was read, its order, the option it names and that option's place |
-| summary.csv | group, metric, n, greedy, method, diff, ci_low, ci_high (results.py) |
+| fwd_sum_*, fwd_mean_* (questions.jsonl) | the order-free selector by the candidates' whole / per-token forward score: the option it picks (option, text; null with no option) and its main_answer, strict_answer (selector.py) |
+| summary.csv | group, side (method, fwd_sum, fwd_mean), metric, n, greedy, side_mean, diff, ci_low, ci_high (results.py); the selectors in the answer channel only |
 | counts.csv | per group: refusal, unsure and candidate-0 shares of the direct answer; the method's kinds of answer |
 | positions.csv | the place of the chosen option in the order shown, per number of options shown, each text once |

@@ -1,7 +1,7 @@
 """What an evaluate run writes.
 
     data/runs/evaluate/<date>_<model>_<tag>/questions.jsonl.gz   one row per question (19,865): every score (Hugging Face)
-    data/runs/evaluate/<date>_<model>_<tag>/summary.csv          per group and metric: greedy, method, difference, interval (git)
+    data/runs/evaluate/<date>_<model>_<tag>/summary.csv          per group, side and metric: greedy, the side, difference, interval (git)
     data/runs/evaluate/<date>_<model>_<tag>/counts.csv           per group: refusals, unsure, candidate 0, the method's kinds of answer (git)
     data/runs/evaluate/<date>_<model>_<tag>/positions.csv        the place of the chosen option in the order shown (git)
 """
@@ -19,11 +19,14 @@ POSITIONS_COLUMNS = ("n_shown", "position", "choices", "share")
 SUMMARY_COLUMNS = {
     "group": "the questions: one source (popqa, popqa-disamb, entityqa, witqa), PopQA's 1,399 originals with s_pop < 100, "
              "or LongTailQA's set (its 939 unrewritten originals and 460 rewritten questions)",
-    "metric": "main_text, strict_text, main_answer or strict_answer (evaluate/scoring.py, tables.py: score and channel)",
+    "side": "what is compared with the direct answer: method (the written choice) or the order-free selector, fwd_sum "
+            "or fwd_mean (the option with the best forward score of its candidates, whole or per token; selector.py)",
+    "metric": "main_text, strict_text, main_answer or strict_answer (evaluate/scoring.py, tables.py: score and channel; "
+              "the selectors have the answer channel only)",
     "n": "questions scored on both sides (the answer channel leaves out direct answers the judge left unsure)",
     "greedy": "the mean score of the direct answer",
-    "method": "the mean score of the method's choice (each question: the mean over its orders)",
-    "diff": "method minus greedy, the mean over the questions",
+    "side_mean": "the mean score of the side (the method: each question's mean over its orders)",
+    "diff": "the side minus greedy, the mean over the questions",
     "ci_low": "the lower end of the bootstrap interval of diff (blocks of questions sharing a subject or a text)",
     "ci_high": "the upper end",
 }
@@ -51,12 +54,14 @@ QUESTION_EXTRA = {
         "counts any of them, strict the first)",
     "greedy_refusal, greedy_is_candidate0": "the direct answer is a refusal; it equals the answer run's candidate 0",
     "greedy_* / method_* scores": "main_text, strict_text, main_answer, strict_answer (tables.py)",
+    "fwd_sum_* / fwd_mean_*": "the order-free selector by the candidates' whole / per-token forward score (selector.py): "
+        "the option it picks (option, text; null when the text has no option) and its main_answer, strict_answer",
 }
 
 
 def run_readme(card: dict) -> str:
     text = readme_text(card, "every question scored, the direct answer against the method's choice", SUMMARY_FILE,
-                       "group and metric", SUMMARY_COLUMNS)
+                       "group, side and metric", SUMMARY_COLUMNS)
     extra = ["", f"`{COUNTS_FILE}`, one row per group:", "", "| Column | Meaning |", "|---|---|",
              *(f"| {k} | {v} |" for k, v in COUNTS_MEANING.items()), "",
              f"`{POSITIONS_FILE}`, one row per (options shown, place):", "", "| Column | Meaning |", "|---|---|",

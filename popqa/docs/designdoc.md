@@ -298,7 +298,10 @@ Two channels, both reported (proposed: a full sentence collects chance matches a
   2026-12-09: "one score as the prior work's", which scores the whole reply; 54 of 19,865 questions have a first
   answer that misses and a later one that holds a gold); on strict only its first (Open 7).
 - Also computed at evaluate (the user, 2026-12-09): an order-free selector, the option with the highest forward score
-  of its candidate (the answer run's stored log p), as a CPU baseline beside the written choice.
+  of its candidates (the answer run's stored log p), as a CPU baseline beside the written choice. Coded
+  (evaluate/selector.py): both the whole score (forward_sum, which favours short candidates) and the per-token one
+  (forward_mean) are kept, since no decision fixes one; an option takes its best candidate's score, a tie goes to the
+  option listed first; answer channel only (it writes no text); summary.csv has one side per selector.
 
 Scores (proposed):
 - One rule for both sides (code review, 2026-12-09): a refusal of the direct answer and the method's "none" or
@@ -403,13 +406,16 @@ Its judge runs are tags starts-all-subagent2 and greedy-all-subagent2 (each read
 
 ## State (2026-12-09)
 Coded for the forced starts: greedy, answer (GPU), judge by rules and by Claude subagents in two passes, merge
-(CPU), choose (GPU), evaluate (CPU). Done: the full greedy and answer runs (option-B prompt), the rules runs
-starts-all-rules2 and greedy-all-rules2; the first subagent pass is being answered (29 + 1 batches). Running: the
-sampling runs. gen_select's merge and choose wait for the sampling runs.
+(CPU), choose (GPU), evaluate (CPU, with the order-free selector). Done: the full greedy and answer runs (option-B
+prompt); judge starts-all-subagent2 and greedy-all-subagent2 (two subagent passes); merge starts-all2; the full choose
+run choose/2026-12-09_qwen3-32b_starts-all.shard1of20 .. shard20of20 (8 orders, 149,171 questions written of 149,171
+expected; shards 1-19 at 0f06b66b, shard 20 at 094ad878, which differs from 0f06b66b only in evaluate and judge code,
+so its choose rows come from the same code). Not run: evaluate. Running: the sampling runs. gen_select's merge and
+choose wait for the sampling runs.
 
 ## Open (the user's choice)
 1. (closed 2026-12-09: Claude subagents, two passes, section "The subagent review".)
-2. The full choose run of the forced starts (a GPU run), after the judge and merge runs.
+2. (closed 2026-12-09: the full choose run ran, State.)
 3. gen_select: whether a free rule filters the sampled texts that give no answer; every distinct text or the top k,
    by count or by probability; one choice run per temperature or one over all (after the full sampling runs).
 4. How many options the choice question may show for gen_select (the forced starts show all: user, 2026-12-09).
