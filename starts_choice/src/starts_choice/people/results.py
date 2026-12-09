@@ -4,9 +4,9 @@ rules a run records, the loader, and the run's README.
     data/runs/people/<date>_<model>_<tag>/options.jsonl.gz     one row per paper and shown spelling: an option of the names question
     data/runs/people/<date>_<model>_<tag>/spellings.jsonl.gz   one row per paper and spelling, shown or not
 
-An option here is one name spelling, as the lists run wrote it; nothing is merged (the user, 2026-12-09). Its number
-counts from 1 within its paper, in the order the spellings are shown (options.py); a question shows the options again
-in the order of its own. An option row has the columns ``text`` and ``names`` of a lists run's option (``names`` a
+An option here is one name spelling, as a candidate in an option of the lists run wrote it (every member of the option,
+not only the one it shows); nothing is merged (the user, 2026-12-09). Its number counts from 1 within its paper, in the
+order the spellings are shown (options.py); a question shows the options again in the order of its own. An option row has the columns ``text`` and ``names`` of a lists run's option (``names`` a
 list of one), so code that reads list options reads these too.
 """
 
@@ -22,35 +22,41 @@ from ..common import tagged_runs
 STEP = "people"
 OPTIONS_FILE, SPELLINGS_FILE = "options.jsonl", "spellings.jsonl"
 NAME_SEPARATOR = "; "            # between the names of the names question's line; a shown name never holds ";"
-NAME_RULE = ("every distinct spelling is shown, nothing merged: the distinct names of the paper's options of the lists "
-             "run, in the order first written (the options by number, each option's names in the order written), each "
-             "as the lists run wrote it; the person of each spelling (shared_core.authorship.people, settings.people_rule) "
-             "is recorded and changes nothing shown")
-COUNT_RULE = ("candidates = the candidates of the paper's pool that wrote the spelling: the members of every option of "
-              "the lists run that shows it, each candidate counted once")
+NAME_RULE = ("every distinct spelling is shown, nothing merged: the distinct names written by the candidates in an "
+             "option of the lists run (its candidates.jsonl names, cut rule applied, of every candidate whose option is "
+             "not null), each on one line as the lists step writes an option's names (numbered.one_line), in the order "
+             "first written (the options by number; within an option first the shown candidate's names, then the other "
+             "members' by candidate number, each in the order written); candidates in a flagged list or in no option "
+             "stay out; the person of each spelling (shared_core.authorship.people, settings.people_rule) is recorded "
+             "and changes nothing shown")
+COUNT_RULE = ("candidates = the candidates in an option of the lists run that wrote that exact spelling themselves "
+              "(their names in candidates.jsonl), each counted once; lists = the options whose members wrote it")
 PERSON = ("the spelling's person within the paper, from 0, in the order first written (shared_core.authorship.people, "
           "rule A, over the paper's spellings): recorded for later counts, never used for what is shown; two spellings "
           "with one person are two options")
-LISTS = "the numbers of the options of the lists run (its options.jsonl) that show the spelling, ascending"
+LISTS = ("the numbers of the options of the lists run (its options.jsonl) whose members wrote the spelling, "
+         "ascending")
 OPTION_COLUMNS = {
     "paper_id": "the paper",
     "option": "the option's number within its paper, from 1, in the order the spellings are shown (show all: the order "
               "first written; show k: the order of their ranks)",
     "text": "the option as a question shows it: the spelling, on one line with single spaces, without a final full stop "
-            "and without ';', as the lists run wrote it",
+            "and without ';', as a candidate in an option of the lists run wrote it",
     "names": "[text], a list of one name: the column a lists run's option has, so later code reads list options and name "
              "options alike",
     "spelling": "the spelling's number within the paper, from 0, in the order first written (spellings.jsonl)",
     "person": PERSON,
-    "candidates": "how many candidates of the paper's pool wrote the spelling (COUNT_RULE)",
+    "candidates": "how many candidates in an option of the lists run wrote that exact spelling, each counted once "
+                  "(COUNT_RULE)",
     "lists": LISTS,
 }
 SPELLING_COLUMNS = {
     "paper_id": "the paper",
     "spelling": "the spelling's number within the paper, from 0, in the order first written",
-    "name": "the spelling as the lists run wrote it",
+    "name": "the spelling as a candidate in an option of the lists run wrote it, on one line (numbered.one_line)",
     "person": PERSON,
-    "candidates": "how many candidates of the paper's pool wrote the spelling (COUNT_RULE)",
+    "candidates": "how many candidates in an option of the lists run wrote that exact spelling, each counted once "
+                  "(COUNT_RULE)",
     "lists": LISTS,
     "rank": "the spelling's rank within the paper, from 1: the most candidates first, a tie in the order first written",
     "option": "the spelling's number in options.jsonl; null when it is not shown",
@@ -104,8 +110,9 @@ def run_readme(card: dict) -> str:
         return ["| Column | Meaning |", "|---|---|", *(f"| `{k}` | {v} |" for k, v in columns.items()), ""]
     return "\n".join([
         f"# {card.get('run_id')}", "",
-        "starts_choice, the people step (starts_choice/docs/designdoc.md): per paper the distinct name spellings of the "
-        "options of a lists run, one spelling an option of the names question, nothing merged. Nothing is scored "
+        "starts_choice, the people step (starts_choice/docs/designdoc.md): per paper the distinct name spellings the "
+        "candidates in the options of a lists run wrote (every member of an option, not only the one it shows), one "
+        "spelling an option of the names question, nothing merged. Nothing is scored "
         "against the true authors and nothing is chosen here.", "",
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; lists run: {s.get('lists_run')}",
         f"- spellings shown: {s.get('show')} (all: every spelling, in the order first written; a number k: the k "
@@ -117,7 +124,7 @@ def run_readme(card: dict) -> str:
         f"- options a paper: {card.get('options_per_paper')}; spellings a paper: {card.get('spellings_per_paper')}; "
         f"people a paper: {card.get('people_per_paper')}",
         f"- the lists run told {card.get('lists_run_people')} people apart in the same options, over every spelling of "
-        f"every kept candidate; the recorded persons here are told apart over the options' names only: "
+        f"every kept candidate; the recorded persons here are told apart over the spellings of the candidates in an option only: "
         f"{w.get('papers_where_people_differ_from_lists')} papers have another number of people here (information, "
         "not an error)",
         "- inputs: " + ", ".join(f"{e['file']} ({e['sha256'][:8]})" for e in card.get("inputs", [])),

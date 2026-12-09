@@ -3,7 +3,7 @@
 # paper，尽量覆盖各种 citation bin"): shard 215 of 455, every 455th paper of the inputs (stored bin by bin) from the
 # 215th, which holds 1 to 3 papers of each of the 13 bins (counted on the inputs, 2026-12-09); each shown every distinct name spelling of its people run (a median of 26 a paper) on one
 # line, separated by "; ", in up to 4 orders; the model writes the names it is sure of. About 15 min, mostly the model
-# load. It needs the complete people run people/<date>_qwen3-32b_starts-first8-v3 in the clone (a CPU run of the laptop,
+# load. It needs the complete people run people/<date>_qwen3-32b_starts-first8-v3b in the clone (a CPU run of the laptop,
 # in git and in the backup). Writes choose/<date>_qwen3-32b_names-first8-v3-s215of455/; its log gives the time a question
 # takes, and its rows whether answer_max_new_tokens cuts answers (finish_reason length).
 #   scripts/cluster/submit.sh --job starts_choice/jobs/choose_names_first8_v3_smoke.job --dry-run

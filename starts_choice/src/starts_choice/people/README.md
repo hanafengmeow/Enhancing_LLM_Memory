@@ -1,7 +1,8 @@
 # people: the options of the names question (CPU, no model)
 
-Per paper, the distinct name spellings in the options of a lists run. **A spelling is one option of the names
-question, and nothing is merged** (the user, 2026-12-09): the model is shown every name the candidates wrote, on one
+Per paper, the distinct name spellings the candidates in the options of a lists run wrote (every member of an
+option, not only the one it shows). **A spelling is one option of the names question, and nothing is merged** (the
+user, 2026-12-09): the model is shown every name the candidates wrote, on one
 line separated by "; ", and writes the names it is sure of (the choose step). The lists step gives the question whose
 option is a whole author list; this step gives the question whose option is one name, from the same lists run. It
 reads no true author, scores nothing and chooses nothing.
@@ -36,13 +37,32 @@ With `show: all` the options are 1 "Ann Lee", 2 "Bo Park", 3 "Quin Wrong", 4 "A.
 matcher takes it for Ann Lee. With `show: 2` and `rank_by: candidates` they are 1 "Ann Lee", 2 "Bo Park"; the other
 two stay in `spellings.jsonl.gz` with no option.
 
+Why every member and not the option's names (fixed 2026-12-09, after an independent check of the people runs). A
+lists option groups the candidates whose lists hold the same people under the matcher (surname + first initial) and
+shows the names of one of them (`shown`); the step before read the options' names only, so the other members'
+spellings never reached the menu: 711, 1,511 and 3,309 spellings of Qwen3-32B's first-8, first-16 and all-32 lists
+runs (0.26-0.35% of them). Worked example, the real case (lists/2026-12-01_qwen3-32b_starts-all-v3, paper
+fb36e824e30ba656d693498dcaf11347ee879980; the tests' Kato paper):
+
+| Candidate | In option | Wrote |
+|---|---|---|
+| 1 (shown) | 2 "Takashi Kato, Shigeo Asano" | Takashi Kato; Shigeo Asano |
+| 18 | 2 | Teruhiko Kato; Shigeo Asano |
+| 22 | 2 | Tsuneo Kato; Shigeo Asano |
+| 28 | 2 | Takeo Kato; Shigeo Asano |
+
+The spellings of option 2, in order: Takashi Kato (1 candidate), Shigeo Asano (4), Teruhiko Kato (1), Tsuneo Kato
+(1), Takeo Kato (1). Before the fix only Takashi Kato and Shigeo Asano were options, and Takashi Kato was counted for
+all 4 candidates. The four Katos share one recorded person (the matcher's), and all four are shown.
+
 | File | What |
 |---|---|
 | `pipeline.py` | `run_people`: the experiment file, the lists run it reads, the check that the lists run fits, the run record |
-| `options.py` | one paper's options of the lists run turned into its spellings and the options of the names question; the checks before anything is written |
+| `options.py` | one paper's options and candidates of the lists run turned into its spellings and the options of the names question; the check that the lists run's candidates and options agree; the checks before anything is written |
 | `results.py` | the files, every column, the separator of the question's line (`NAME_SEPARATOR`), the loader, the run's README |
 
-Reads: the one complete lists run tagged `lists_tag` (`lists.results.run_of_tag`, `load_options`) and the ids of the
+Reads: the one complete lists run tagged `lists_tag` (`lists.results.run_of_tag`; its options with `load_options`
+and its candidates with `load_candidates`: `candidates.jsonl.gz` must be there, fetched if need be) and the ids of the
 input papers. Writes: `data/runs/people/<date>_<model>_<tag>/` (`options.jsonl.gz`, `spellings.jsonl.gz`, `run.json`,
 `README.md`).
 
@@ -54,17 +74,24 @@ Experiment files: `people_starts_first8_v3.yaml`, `people_starts_first16_v3.yaml
 
 ## The rules
 
-- The spellings: the distinct names of the paper's options of the lists run, in the order first written (the options
-  in the order of their numbers, each option's names in the order written). A name is the same spelling when it is
-  the same text. A spelling's number counts from 0 within the paper.
-- The name shown: the spelling itself, as the lists run wrote it (on one line, single spaces, no final full stop).
+- The spellings: the distinct names written by the candidates in an option of the lists run: the `names` of every
+  row of its `candidates.jsonl.gz` whose `option` is not null (the splitter's names of `used_text`, the cut rule
+  applied, repeats included), each put on one line as the lists step puts an option's names
+  (`shared_core.authorship.questions.numbered.one_line`). Candidates in a flagged list or in no option stay out. A
+  name is the same spelling when it is the same text.
+- The order "first written": the options by number; within an option first the shown candidate's names in the order
+  written (they are the option's names, so the order of the rule before is a prefix and nothing shown before moves),
+  then the other members by candidate number, each member's names in the order written. A spelling's number counts
+  from 0 within the paper, in that order.
+- The name shown: the spelling itself, as the candidate wrote it, on one line (single spaces, no final full stop).
 - The person (recorded only): the core's rule over the paper's spellings (`assign_people`, rule A). It never decides
   what is shown or how many options there are. `run.json` counts the people (`written.people`, `people_per_paper`) and
   the papers where they differ in number from the lists run's own people (`written.papers_where_people_differ_from_lists`,
   `lists_run_people`; the lists run numbered its people over every spelling of every kept candidate, flagged lists
   included). Information, not a refusal.
-- `candidates`: how many candidates of the paper's pool wrote the spelling: the members of every option that shows it,
-  each candidate counted once. `lists`: the numbers of those options.
+- `candidates`: how many candidates in an option of the lists run wrote that exact spelling themselves, each counted
+  once (in the example above Takashi Kato 1, Shigeo Asano 4). `lists`: the numbers of the options whose members wrote
+  it.
 - `rank`: 1 for the spelling written by the most candidates; a tie goes to the spelling written first.
 - Which spellings are shown (`show` and `rank_by` in the experiment file, both required, no default in code):
 
@@ -82,6 +109,11 @@ Experiment files: `people_starts_first8_v3.yaml`, `people_starts_first16_v3.yaml
   step reads list options and name options alike.
 
 ## The checks
+
+Refused before anything is written, as a lists run that does not fit (`options.members_problem`): the options'
+`members` and the candidates' `option` numbers disagree (a member whose candidate row names another option or none, or
+a candidate with an option number that is no member of it), or an option's `names` are not its shown candidate's
+names put on one line, each once (none of the 4 lists runs of Qwen3-32B and Qwen2.5-72B read on 2026-12-09 disagrees).
 
 Refused before anything is written (`options.check_rows`; the run stops, it is a bug and not data): options not
 numbered 1, 2, ...; a shown name that is empty, not on one line with single spaces and without a final full stop
@@ -103,12 +135,12 @@ Nothing is measured against the true authors here. What `run.json` counts: the p
 |---|---|
 | `paper_id` | the paper |
 | `option` | the option's number within its paper, from 1, in the order the spellings are shown (show all: the order first written; show k: the order of their ranks) |
-| `text` | the option as a question shows it: the spelling, on one line with single spaces, without a final full stop and without ";", as the lists run wrote it |
+| `text` | the option as a question shows it: the spelling, on one line with single spaces, without a final full stop and without ";", as a candidate in an option of the lists run wrote it |
 | `names` | [text], a list of one name: the column a lists run's option has, so later code reads list options and name options alike |
 | `spelling` | the spelling's number within the paper, from 0, in the order first written (spellings.jsonl) |
 | `person` | the spelling's person within the paper, from 0, in the order first written (shared_core.authorship.people, rule A, over the paper's spellings): recorded for later counts, never used for what is shown; two spellings with one person are two options |
-| `candidates` | how many candidates of the paper's pool wrote the spelling |
-| `lists` | the numbers of the options of the lists run (its options.jsonl) that show the spelling, ascending |
+| `candidates` | how many candidates in an option of the lists run wrote that exact spelling, each counted once |
+| `lists` | the numbers of the options of the lists run (its options.jsonl) whose members wrote the spelling, ascending |
 
 `spellings.jsonl.gz`, one row per paper and spelling, shown or not, in the order first written:
 
@@ -116,7 +148,7 @@ Nothing is measured against the true authors here. What `run.json` counts: the p
 |---|---|
 | `paper_id` | the paper |
 | `spelling` | the spelling's number within the paper, from 0, in the order first written |
-| `name` | the spelling as the lists run wrote it |
+| `name` | the spelling as a candidate in an option of the lists run wrote it, on one line |
 | `person` | as in options.jsonl |
 | `candidates` | as in options.jsonl |
 | `lists` | as in options.jsonl |
@@ -127,5 +159,7 @@ Nothing is measured against the true authors here. What `run.json` counts: the p
 
 An experiment file with a key missing or unknown or a value out of range; a `show` and `rank_by` that do not fit; no
 complete lists run of the tag, or two; a lists run of other input files (sha256) or of other papers than the ones
-read here (`common.upstream.check_options_run`); a paper whose rows fail the checks; a run folder holding other
+read here (`common.upstream.check_options_run`); a lists run without `candidates.jsonl.gz` or whose candidates are not
+what its `run.json` recorded (`lists.results.load_candidates`), or whose candidates and options disagree
+(`options.members_problem`); a paper whose rows fail the checks; a run folder holding other
 settings.

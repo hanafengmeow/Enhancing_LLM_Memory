@@ -1,13 +1,14 @@
 description: >
   The options of the names question for all 9,108 papers on Qwen3-32B: every distinct name spelling in the lists of
-  the first 16 forced starts (the options of Qwen3-32B's lists run starts-first16-v3), one spelling an option, nothing
-  merged (the user, 2026-12-09). Its lists run is not made yet, so its spellings are not counted. Each spelling's
-  person (the core's rule) is recorded for later counts and changes nothing shown. To show only a part of the
-  spellings later, only show and rank_by change (show: a number k, rank_by: candidates: the k spellings written by the
-  most candidates).
+  the first 16 forced starts (the options of Qwen3-32B's lists run starts-first16-v3), one spelling an option,
+  nothing merged (the user, 2026-12-09). Counted on its lists run lists/2026-12-09_qwen3-32b_starts-first16-v3 on
+  2026-12-09: a median of 50 spellings a paper, at most 207 (the same with every member's spellings, the rule since
+  2026-12-09). Each spelling's person (the core's rule) is recorded for later counts and changes nothing shown. To
+  show only a part of the spellings later, only show and rank_by change (show: a number k, rank_by: candidates: the
+  k spellings written by the most candidates).
 step: people
 model: qwen3-32b                       # the lists run's model (the run folder's name)
-tag: starts-first16-v3                 # -> data/runs/people/<date>_qwen3-32b_starts-first16-v3/
+tag: starts-first16-v3b                # -> data/runs/people/<date>_qwen3-32b_starts-first16-v3b/ (v3b: every member's spellings, 2026-12-09; the v3 run of that day lacked the spellings of non-shown members)
 papers:                                # the inputs the lists run read, in their order (the papers' order)
   - papers_build_v3.jsonl
   - papers_tune_v3.jsonl

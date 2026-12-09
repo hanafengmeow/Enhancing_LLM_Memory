@@ -271,7 +271,8 @@ def test_the_names_experiment_files_load_and_name_their_people_runs(group, suffi
     4 rotations, seed 42, the user's prompt; only the model, the group and the batch size differ."""
     exp = load_experiment(f"choose_names_{group}_v3{suffix}.yaml")
     model, batch = MODELS[suffix]
-    assert (exp["options_step"], exp["options_tag"], exp["prompt"]) == ("people", f"starts-{group}-v3", "mc_write_names.txt")
+    tag = f"starts-{group}-v3b" if suffix == "" else f"starts-{group}-v3"   # Qwen3-32B's v3 people runs of 2026-12-09 lacked spellings
+    assert (exp["options_step"], exp["options_tag"], exp["prompt"]) == ("people", tag, "mc_write_names.txt")
     assert (exp["n_orders"], exp["seed"], exp["batch_size"], exp["model"]) == (4, 42, batch, model)
     assert exp["answer_max_new_tokens"] == {"first8": 128, "first16": 128, "all": 192}[group]
     assert exp["tag"] == f"names-{group}-v3" and not set(NOT_READ) & set(exp)

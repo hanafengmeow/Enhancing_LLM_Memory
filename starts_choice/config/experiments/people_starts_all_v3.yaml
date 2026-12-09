@@ -7,7 +7,7 @@ description: >
   the most candidates).
 step: people
 model: qwen3-32b                       # the lists run's model (the run folder's name)
-tag: starts-all-v3                     # -> data/runs/people/<date>_qwen3-32b_starts-all-v3/
+tag: starts-all-v3b                    # -> data/runs/people/<date>_qwen3-32b_starts-all-v3b/ (v3b: every member's spellings, 2026-12-09; the v3 run of that day lacked the spellings of non-shown members)
 papers:                                # the inputs the lists run read, in their order (the papers' order)
   - papers_build_v3.jsonl
   - papers_tune_v3.jsonl

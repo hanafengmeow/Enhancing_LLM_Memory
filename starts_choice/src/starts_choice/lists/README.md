@@ -14,7 +14,7 @@ Kazman" holds one more person: option 2. The paper has 16 options.
 |---|---|
 | `pipeline.py` | `run_lists`: the experiment file, the answer runs and the judge run it reads, the check that they fit, the run record |
 | `options.py` | one paper's candidates turned into its options: what enters, the grouping, the option's text, the format flags, the checks before anything is written |
-| `results.py` | the files, every column, the format flags, the loader, the run's README |
+| `results.py` | the files, every column, the format flags, the loaders (`load_options`, `load_candidates`: the people step reads both), the run's README |
 
 Reads: the complete answer runs `<answer_tag>-s<i>of<shards>` (`answer.results.load_shards`), the one complete judge
 run tagged `judge_tag` (`judge.results.run_of_tag`, `load_verdicts`), and the ids of the input papers. Writes:

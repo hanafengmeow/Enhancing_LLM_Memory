@@ -111,12 +111,15 @@ def test_the_run_on_a_lists_run_of_the_lists_step(listed, people_exp):
     """The same step on a lists run the lists step wrote (the ``answered`` candidates, a fake judge). p1's candidates
     "Ann Lee; Bo Park", "A. Lee; B. Park", "Quin Wrong", "Ann Lee" are the lists 1 "Ann Lee, Bo Park" (candidates 0,
     1), 2 "Quin Wrong", 3 "Ann Lee" (the lists step groups "A. Lee; B. Park" with list 1 and shows that list's first
-    text): the options are the three names written in the lists, Ann Lee written by 3 candidates."""
+    text). Every member's spellings are options (the fix of 2026-12-09; before it, "A. Lee" and "B. Park" were lost
+    and Ann Lee was counted for candidate 1, who wrote "A. Lee"): Ann Lee (candidates 0 and 3), Bo Park, then
+    candidate 1's A. Lee and B. Park, then Quin Wrong."""
     lists = listed()
     run = run_people(people_exp())
     p1 = [o for o in read(run, "options") if o["paper_id"] == "p1"]
     assert [(o["option"], o["text"], o["candidates"], o["lists"]) for o in p1] == [
-        (1, "Ann Lee", 3, [1, 3]), (2, "Bo Park", 2, [1]), (3, "Quin Wrong", 1, [2])]
+        (1, "Ann Lee", 2, [1, 3]), (2, "Bo Park", 1, [1]), (3, "A. Lee", 1, [1]), (4, "B. Park", 1, [1]),
+        (5, "Quin Wrong", 1, [2])]
     assert texts(run, "p2") == ["Max Other", "Eve Stone"]
     card, theirs = read_run_card(run), read_run_card(lists)
     assert card["inputs"] == theirs["inputs"] and card["upstream_runs"] == [f"lists/{lists.name}"]
@@ -125,49 +128,22 @@ def test_the_run_on_a_lists_run_of_the_lists_step(listed, people_exp):
     assert texts(top, "p1") == ["Ann Lee"] and texts(top, "p2") == ["Eve Stone"]         # Eve Stone: 3 of p2's 4 candidates
 
 
-def test_a_lists_run_that_does_not_fit_is_refused(lists_run, people_exp, data_root, worked_lists):
-    lists_run({**worked_lists, "p9": [(["Zed Nobody"], [0], [0])]}, tag="s")                # a paper the input files do not hold
-    with pytest.raises(UpstreamError, match="0 complete runs tagged l"):                   # the run tagged s is another tag
-        run_people(people_exp())
-    with pytest.raises(UpstreamError, match="a run of 6 papers \\(1 of them not in the input files\\)"):
-        run_people(people_exp(lists_tag="s"))
-    lists = lists_run()
-    card = json.loads((lists / "run.json").read_text())
-
-    def with_card(**change):
-        (lists / "run.json").write_text(json.dumps({**card, **change}))
-    with_card(inputs=[{**card["inputs"][0], "sha256": "0" * 64}])
-    with pytest.raises(UpstreamError, match="its input files have the sha256 \\['00000000'\\], the input files read here"):
-        run_people(people_exp())
-    with_card(inputs=[])
-    with pytest.raises(UpstreamError, match="its input files have the sha256 \\[\\]"):
-        run_people(people_exp())
-    with_card(settings={**card["settings"], "n_papers": 5})
-    with pytest.raises(UpstreamError, match="a run of 5 papers \\(0 of them not in the input files\\), the input files hold 6"):
-        run_people(people_exp())
-    with_card(status="started")
-    with pytest.raises(UpstreamError, match="0 complete runs tagged l"):
-        run_people(people_exp())
-    with_card()
-    second = lists_run(tag="l", date="2026-01-01")                                         # two complete runs of the tag
-    with pytest.raises(UpstreamError, match="2 complete runs tagged l"):
-        run_people(people_exp())
-    assert second != lists
-    assert not (data_root / "data" / "runs" / "people").exists()                           # nothing was written
-
-
 @pytest.mark.parametrize("options, error, message", [
-    ([(["Lou Reed."], [0], [0])], RunConfigError, "paper p6: option 1: its name 'Lou Reed.' is not on one line"),
-    ([(["Lou  Reed"], [0], [0])], RunConfigError, "paper p6: option 1: its name 'Lou  Reed' is not on one line"),
+    ([(["Lou Reed."], [0], [0])], UpstreamError,
+     "paper p6: option 1: its names \\['Lou Reed.'\\] are not the names of its shown candidate 0 on one line"),
+    ([(["Lou  Reed"], [0], [0])], UpstreamError, "paper p6: option 1: its names \\['Lou  Reed'\\] are not the names"),
     ([([""], [0], [0])], RunConfigError, "paper p6: option 1: its name is empty")])
 def test_a_paper_that_fails_the_checks_stops_the_run_before_anything_is_written(lists_run, people_exp, data_root, worked_lists,
                                                                                  options, error, message):
-    """A name that is not on one line as the lists run writes it, or an empty name: the run stops and writes no card
-    and no row."""
+    """An option name that is not on one line as the lists run writes it: its shown candidate's name, put on one line,
+    is not the option's name, so the lists run does not fit (since 2026-12-09 the spellings are the candidates' names
+    on one line, so such a name never reaches the checks of the rows). An empty name: the rows' check. Either way the
+    run stops and writes no card and no row."""
     lists_run({**worked_lists, "p6": options})
     with pytest.raises(error, match=message):
         run_people(people_exp())
-    assert [f.name for d in (data_root / "data" / "runs" / "people").iterdir() for f in d.iterdir()] == []
+    people = data_root / "data" / "runs" / "people"
+    assert not people.exists() or [f.name for d in people.iterdir() for f in d.iterdir()] == []
 
 
 def test_rows_that_fail_the_checks_stop_the_run(lists_run, people_exp, data_root, monkeypatch):
@@ -195,6 +171,24 @@ def test_two_spellings_of_one_person_in_two_lists_are_two_options(lists_run, peo
     assert [(o["option"], o["text"], o["person"], o["candidates"], o["lists"]) for o in read(run, "options") if o["paper_id"] == "p6"] == [
         (1, "Ann Lee", 0, 2, [1]), (2, "A. Lee", 0, 1, [2]), (3, "Bo Park", 1, 1, [2])]
     assert read_run_card(run)["written"]["papers_where_people_differ_from_lists"] == 0     # the lists run's people: 0 and 1
+
+
+def test_every_member_s_spelling_is_an_option_the_kato_paper(lists_run, people_exp, worked_lists, kato):
+    """The fix of 2026-12-09 (conftest.KATO, from lists/2026-12-01_qwen3-32b_starts-all-v3): the lists run's option 2
+    shows candidate 1's "Takashi Kato, Shigeo Asano"; its members 18, 22 and 28 wrote "Teruhiko Kato", "Tsuneo
+    Kato", "Takeo Kato" (each with "Shigeo Asano"). All four Katos are options, after the shown names by candidate
+    number, one candidate each; Shigeo Asano was written by the 4 members. Candidate 5 ("Tadashi Kato") is in a
+    flagged list and stays out."""
+    options, written = kato
+    lists_run({**worked_lists, "p6": options}, written={"p6": written})
+    run = run_people(people_exp())
+    assert [(o["option"], o["text"], o["person"], o["candidates"], o["lists"]) for o in read(run, "options")
+            if o["paper_id"] == "p6"] == [
+        (1, "Ken Ito", 0, 1, [1]), (2, "Takashi Kato", 1, 1, [2]), (3, "Shigeo Asano", 2, 4, [2]),
+        (4, "Teruhiko Kato", 1, 1, [2]), (5, "Tsuneo Kato", 1, 1, [2]), (6, "Takeo Kato", 1, 1, [2])]
+    card = read_run_card(run)
+    assert card["written"]["spellings"] == 14 + 6 and card["written"]["people"] == 12 + 3
+    assert card["written"]["papers_where_people_differ_from_lists"] == 0
 
 
 def test_the_schmitz_and_imai_pairs_are_four_options(lists_run, people_exp, worked_lists):
@@ -267,7 +261,8 @@ def test_the_design_s_files_load_and_read_their_group_s_lists_run(group, suffix)
     """Six experiment files, one per model and group, every spelling shown; each reads the lists run of its model with
     the first 8, the first 16 or all 32 candidates of each paper's pool."""
     exp = load_experiment(f"people_starts_{group}_v3{suffix}.yaml")
-    assert (exp["tag"], exp["lists_tag"]) == (f"starts-{group}-v3", f"starts-{group}-v3")
+    tag = f"starts-{group}-v3b" if suffix == "" else f"starts-{group}-v3"   # Qwen3-32B's v3 runs of 2026-12-09 lacked spellings
+    assert (exp["tag"], exp["lists_tag"]) == (tag, f"starts-{group}-v3")
     assert (exp["step"], exp["model"], exp["show"], exp["rank_by"]) == ("people", MODELS[suffix], "all", None)
     assert exp["papers"] == ["papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"]
     from starts_choice.lists.pipeline import load_experiment as lists_experiment

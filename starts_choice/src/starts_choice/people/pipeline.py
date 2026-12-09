@@ -1,11 +1,14 @@
 """The people step (starts_choice/docs/designdoc.md), ``run_people``: for every paper of the input files, the distinct
-name spellings of the paper's options of one complete lists run, and which of them the names question shows, one
-spelling an option, nothing merged (options.py; the user, 2026-12-09). CPU only; it reads no true author, scores nothing and chooses nothing. Writes
+name spellings the candidates in the paper's options of one complete lists run wrote (every member of an option, not
+only the one it shows), and which of them the names question shows, one spelling an option, nothing merged
+(options.py; the user, 2026-12-09). CPU only; it reads no true author, scores nothing and chooses nothing. Writes
 data/runs/people/<date>_<model>_<tag>/ through shared_core.common.runs; the same command on a complete run does nothing.
 
 Refused: an experiment file with a key missing or unknown or a value out of range; a ``show`` and ``rank_by`` that do
 not fit (options.show_problem); no complete lists run of the tag, or two; a lists run of other input files (sha256) or
-other papers than the ones read here (common.upstream.check_options_run); a paper whose rows fail the checks
+other papers than the ones read here (common.upstream.check_options_run); a lists run whose candidates.jsonl is missing
+or does not hold what its run.json recorded (lists.results.load_candidates), or whose candidates and options disagree
+(options.members_problem); a paper whose rows fail the checks
 (options.check_rows); a run folder holding other settings. A paper without an option in the lists run has no
 spelling: it is written with none and counted (run.json: options_per_paper, spellings_per_paper). Not a refusal, a
 count: the papers where the recorded persons tell another number of people apart than the lists run did (run.json:
@@ -22,13 +25,13 @@ import yaml
 from shared_core.authorship.people import PEOPLE_RULE
 from shared_core.common.config import ConfigError, check_keys, model_spec, path
 from shared_core.common.files import compress_jsonl, sha256_file, write_jsonl, write_text_atomic
-from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, experiment_entry, file_entry,
-                                     finished_with_settings, new_run_dir, run_ref, write_run_card)
+from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, UpstreamError, check_settings, experiment_entry,
+                                     file_entry, finished_with_settings, new_run_dir, run_ref, write_run_card)
 
 from ..answer.results import load_inputs
 from ..common.upstream import check_options_run
-from ..lists.results import load_options, run_of_tag
-from .options import check_rows, lists_run_people, paper_rows, paper_spellings, show_problem
+from ..lists.results import load_candidates, load_options, run_of_tag
+from .options import check_rows, lists_run_people, members_problem, paper_rows, paper_spellings, show_problem
 from .results import COUNT_RULE, NAME_RULE, OPTIONS_FILE, SPELLINGS_FILE, STEP, run_readme
 
 FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
@@ -74,6 +77,11 @@ def run_people(exp_name: str | Path, tag: str | None = None) -> Path:
     lists_dir = run_of_tag(exp["lists_tag"], exp["model"])
     lists = load_options(lists_dir)
     check_options_run(lists, run_ref(lists_dir), ids, [sha256_file(f) for f in papers_files])
+    written_by = load_candidates(lists_dir)["candidates"]           # every member's names, not only the shown one's
+    for pid in ids:
+        problem = members_problem(lists["options"].get(pid, []), written_by.get(pid, []))
+        if problem:
+            raise UpstreamError(f"{run_ref(lists_dir)}: paper {pid}: {problem}")
     settings = {"model": exp["model"], "lists_tag": exp["lists_tag"], "lists_run": run_ref(lists_dir), "show": exp["show"],
                 "rank_by": exp["rank_by"], "people_rule": PEOPLE_RULE, "name_rule": NAME_RULE, "count_rule": COUNT_RULE,
                 "n_papers": len(ids)}
@@ -84,7 +92,8 @@ def run_people(exp_name: str | Path, tag: str | None = None) -> Path:
     check_settings(run_dir, settings)
     done = []                                                        # (paper, option rows, spelling rows), in the papers' order
     for pid in ids:
-        rows, spellings = paper_rows(paper_spellings(lists["options"].get(pid, [])), exp["show"], exp["rank_by"])
+        spelled = paper_spellings(lists["options"].get(pid, []), written_by.get(pid, []))
+        rows, spellings = paper_rows(spelled, exp["show"], exp["rank_by"])
         try:
             check_rows(pid, rows, spellings)
         except ValueError as e:

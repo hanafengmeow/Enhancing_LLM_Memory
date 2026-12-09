@@ -1,5 +1,5 @@
 """What a lists run writes and how it is read back: the names, the three files, every column with its meaning, the
-format flags, the loader, and the run's README.
+format flags, the loaders, and the run's README.
 
     data/runs/lists/<date>_<model>_<tag>/candidates.jsonl.gz   one row per paper and candidate: kept or not, and its option
     data/runs/lists/<date>_<model>_<tag>/options.jsonl.gz      one row per paper and option (a distinct author list)
@@ -99,21 +99,44 @@ def run_of_tag(tag: str, model: str) -> Path:
     return tagged_runs.run_of_tag(STEP, model, tag)
 
 
+def _rows_by_paper(d: Path, file: str, column: str, first: int) -> dict[str, list[dict]]:
+    """The rows of ``file`` by paper, each paper's rows numbered ``first``, ``first`` + 1, ... in ``column`` in the
+    file's order; UpstreamError for a missing file or a row out of that order."""
+    if not (d / file).exists() and not (d / (file + ".gz")).exists():
+        raise UpstreamError(f"{run_ref(d)}: the complete run has no {file}.gz here; fetch it: "
+                            f"python core/scripts/fetch.py --experiment starts_choice --runs {run_ref(d)}")
+    out: dict[str, list[dict]] = {}
+    for r in iter_jsonl_resume(d / file):
+        rows = out.setdefault(r["paper_id"], [])
+        if r[column] != len(rows) + first:
+            raise UpstreamError(f"{run_ref(d)}: {column} {r[column]} of paper {r['paper_id']} is out of order in {file}")
+        rows.append(r)
+    return out
+
+
+def load_candidates(ref: str | Path) -> dict:
+    """A complete run's candidates by paper: ``{"card", "candidates": {paper: [rows in the order of their numbers]}}``
+    (CANDIDATE_COLUMNS), every candidate of the pool read, in an option or not. Refused (UpstreamError): a missing file;
+    a paper whose candidates are not numbered 0, 1, ... in the file's order; another number of rows or of papers than
+    run.json recorded."""
+    d = complete_run_dir(ref)
+    card = read_run_card(d)
+    out = _rows_by_paper(d, CANDIDATES_FILE, "candidate", 0)
+    written = card.get("written") or {}
+    n = sum(len(v) for v in out.values())
+    if n != written.get("candidates") or len(out) != written.get("papers"):
+        raise UpstreamError(f"{run_ref(d)}: {n} candidates of {len(out)} papers, run.json recorded "
+                            f"{written.get('candidates')} of {written.get('papers')}")
+    return {"card": card, "candidates": out}
+
+
 def load_options(ref: str | Path) -> dict:
     """A complete run's options by paper: ``{"card", "options": {paper: [rows in the order of their numbers]}}``.
     Refused (UpstreamError): a missing file; a paper whose options are not numbered 1, 2, ... in the file's order;
     another number of rows or of papers than run.json recorded."""
     d = complete_run_dir(ref)
     card = read_run_card(d)
-    if not (d / OPTIONS_FILE).exists() and not (d / (OPTIONS_FILE + ".gz")).exists():
-        raise UpstreamError(f"{run_ref(d)}: the complete run has no {OPTIONS_FILE}.gz here; fetch it: "
-                            f"python core/scripts/fetch.py --experiment starts_choice --runs {run_ref(d)}")
-    out: dict[str, list[dict]] = {}
-    for r in iter_jsonl_resume(d / OPTIONS_FILE):
-        rows = out.setdefault(r["paper_id"], [])
-        if r["option"] != len(rows) + 1:
-            raise UpstreamError(f"{run_ref(d)}: option {r['option']} of paper {r['paper_id']} is out of order in {OPTIONS_FILE}")
-        rows.append(r)
+    out = _rows_by_paper(d, OPTIONS_FILE, "option", 1)
     written = card.get("written") or {}
     n = sum(len(v) for v in out.values())
     if n != written.get("options") or len(out) != written.get("papers_with_options"):
