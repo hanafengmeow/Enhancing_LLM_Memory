@@ -4,7 +4,8 @@ Some results are not in git: GitHub refuses files over 100 MB, some tensors are 
 complete is never committed. They live in the cluster's clone, which is gone with the account. So every run folder is
 backed up whole to Hugging Face, its files in git included, and so is everything else of data/ that git holds: the
 copy there holds every result without git, and the data of later runs goes there too (user, 2026-10-20; the
-cluster's copies are kept, never deleted). This file says
+cluster's copies are kept, and since 2026-12-09 a file may be deleted there only after a check confirms a
+byte-identical copy on Hugging Face and the user approves; the first such deletion: docs/runs/gpu_log.md, 12-09). This file says
 where the copy is, how it gets there, and how to get it back so the code can run on another machine.
 
 ## Where
