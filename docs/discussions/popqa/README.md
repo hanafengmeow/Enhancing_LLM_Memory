@@ -5,16 +5,16 @@ Wikidata entity, with the subject's page views as its popularity (user, 2026-12-
 
 | File | What it holds |
 |---|---|
-| dataset_facts.md | facts about PopQA and LongTailQA's DisambPopQA counted from the downloaded files, and how prior work scores PopQA |
+| dataset_facts.md | facts about PopQA and LongTailQA's three parts counted from the downloaded files, and how prior work scores PopQA (papers and code) |
 
 ## Items
-- Download of PopQA test.tsv and DisambPopQA.csv: decided (user, 2026-12-08).
-- Every one of the 14,267 questions is asked; the long tail, the ambiguous subjects and the guessable relations are
-  handled when the results are read: decided (user, 2026-12-08).
-- DisambPopQA's rewritten questions asked in addition to the originals, never instead: proposed (popqa-port,
-  2026-12-08).
-- Scoring: the common rule (any answer string inside the reply, case-insensitive) as the main number and a stricter
-  one beside it; the questions asked as given, one turn, thinking off, with an instruction to answer briefly:
-  proposed (popqa-port, 2026-12-08).
-- Where the port lives (a new folder popqa/ first, shared code moved into core when a second experiment uses it):
-  proposed (popqa-port, 2026-12-07).
+The design of the port, with every item marked decided, proposed or open, is popqa/docs/designdoc.md (2026-12-09).
+- Download of PopQA test.tsv and DisambPopQA.csv (2026-12-08) and of LongTailQA's DisambEntityQA.csv and
+  DisambWITQA.csv (2026-12-09): decided (user).
+- Every one of the 14,267 PopQA questions is asked, plus LongTailQA's 460 rewritten PopQA questions, its 2,882
+  EntityQuestions and 2,256 WITQA questions; the long tail and the ambiguous subjects are handled when the results are
+  read: decided (user, 2026-12-08 and 2026-12-09).
+- The port lives in popqa/ at the root; the model code it shares is copied from starts_choice and gen_select, not
+  moved; the data files are in git with a manifest and backed up to Hugging Face: decided (user, 2026-12-09).
+- Scoring, the prompts, the judge's labels and the choice question's details: in the design doc (decided, proposed
+  or open, each with its source).

@@ -1,0 +1,298 @@
+# popqa: the forced-starts and generate-then-select methods on single-answer fact questions
+
+Session popqa-port. Written 2026-12-09 from the discussion with the user of 2026-12-07 to 2026-12-09. The data facts
+are in docs/discussions/popqa/dataset_facts.md; every number about the data below comes from there or from a count
+named next to it. Each item is marked **decided** (the user's words or a choice she made, with the date), **proposed**
+(by popqa-port, not yet confirmed by the user) or **open** (her choice is needed; listed again under "Open").
+
+Words used below: *starts* is short for starts_choice's method (32 forced answer starts); a *candidate* is one
+answer the model wrote to the plain question; an *option* is one distinct answer shown back to the model in the choice
+question; the *direct answer* (greedy) is the model's reply to the plain question when it always takes its most likely
+next token; the *answer channel* scores the short answer itself (the direct answer as the judge read it, the option the
+method chose), the *text channel* the reply as written (section evaluate).
+
+## Goal
+
+Both methods were built on paper authorship: starts_choice (32 forced answer starts, then the model picks among its
+own answers) and gen_select (many sampled answers, then the model picks among them). This experiment runs them on
+questions whose answer is one short fact ("What is John Finlay's occupation?" -> politician), so that what they do on
+authorship can be checked on another kind of fact (**decided**, user, 2026-12-07: every experiment should also run on
+PopQA; the brief came from the coordinating session on the user's behalf). Its code is separate from the
+authorship experiments, which are not changed (**decided**, user, 2026-12-09: the code they share is copied into
+popqa/, chosen over moving it into the core).
+
+The question: on these questions, does the answer the method returns match the gold answer more often than the
+model's own direct answer? All questions are run; which subjects count as rare is chosen when the results are read
+(user, 2026-12-08: "先把结果全部跑出来 ... 统计的时候再说"). What would count against the method (**proposed**, in
+the weakest form; no threshold is fixed before the data): per source, the method's accuracy minus the direct
+answer's, on the answer channel's strict score (below), has an interval holding 0 or below 0; a gain on the main
+score alone is matching by chance, not a gain (the user was told so on 2026-12-09).
+
+Worked example (invented for illustration, not a run): "What is X's occupation?" The model's 32 candidates give three
+distinct answers: politician, lawyer, journalist. The model is shown them on one line, "politician; lawyer;
+journalist", in 3 orders (3 options give 3 rotations), and writes "journalist" twice and "lawyer" once. The method's
+score for the question is the mean of the three written answers' scores; the direct answer's is the score of the
+model's greedy reply to the plain question.
+
+## The questions (decided)
+
+| Source | File (popqa/data/inputs/) | Asked | Id of a question |
+|---|---|---|---|
+| PopQA (Mallen et al. 2023) | test.tsv | all 14,267 rows (user, 2026-12-08) | `popqa:<id>` |
+| LongTailQA's PopQA part | DisambPopQA.csv | the 460 rows whose question text differs from PopQA's, in addition to the originals, never instead (user, 2026-12-09: "加") | `popqa-disamb:<id>` |
+| LongTailQA's EntityQuestions part | DisambEntityQA.csv | all 2,882 rows (user, 2026-12-09) | `entityqa:<row>` (row = 1-based place in the file; the file has no id) |
+| LongTailQA's WITQA part | DisambWITQA.csv | all 2,256 rows (user, 2026-12-09) | `witqa:<row>` |
+
+19,865 questions with 18,647 distinct texts. Each distinct text is asked once (**proposed**): its answers, options and
+choices belong to every question with that text, keyed by its *text id* (the qid of its first question) in every
+step, so identical prompts never get answers that differ only by batching. Every question is still scored.
+
+The four files are copied unchanged into popqa/data/inputs/ with manifest.csv (file, source URL, sha256), in git, and
+backed up to the Hugging Face dataset like every experiment's data/; the cluster job reads the clone's copy, checked
+by its sha256 (**decided**, user, 2026-12-09).
+
+One reader (popqa/src/popqa/common/questions.py) turns every row of the four files into one question row:
+
+| Field | What | From |
+|---|---|---|
+| qid | the id above, unique over the 19,865 | |
+| source | popqa, popqa-disamb, entityqa, witqa | |
+| question | the question text exactly as in the file | `question` |
+| relation | the relation's name | PopQA `prop`, EntityQA `relation_name`, WITQA `predicate_label` |
+| subject | the subject's name | PopQA `subj`, EntityQA `subject`, WITQA `subject_label` |
+| subject_key | the subject's Wikidata id (Q...) | PopQA `s_uri` without its URL prefix, EntityQA `wikidata_id`, WITQA `subject` |
+| s_pop | monthly page views of the subject; null where the file has none (EntityQA, WITQA) | PopQA `s_pop` |
+| answers | the gold strings, as written | PopQA / WITQA `possible_answers` (a JSON list, parsed), EntityQA `[answer]` |
+
+The files are read with the csv module (test.tsv with a tab delimiter: its list cells are quoted with doubled
+quotes). A step that asks the model reads the *method view* only (qid, source, question); only evaluate reads the
+answers. Refused when read: a file whose sha256 is not the manifest's; a header other than the file's columns; a row
+count other than 14,267 / 1,399 (460 of them rewritten) / 2,882 / 2,256; a row with another number of cells; an id
+or qid twice; an answer list that does not parse, is not a list of strings, or has no non-empty string; a non-integer
+s_pop; a PopQA s_uri that is not a Wikidata entity URL; a DisambPopQA id that is not a PopQA id, or a DisambPopQA row whose other columns differ from PopQA's row.
+Kept as written, for evaluate: the 3 PopQA rows with an empty subject, the 26 WITQA rows whose answer list holds an
+empty string, repeated question texts with different gold answers.
+
+## Steps
+
+| Step | Where | Reads | Writes (one row per text id, or per text id and sample) |
+|---|---|---|---|
+| greedy | GPU | the distinct texts | the direct answer: text, tokens, finish reason, forward score |
+| answer | GPU | the distinct texts | 32 candidates: the 32 most likely distinct first answer tokens, each forced and continued greedily; each with its tokens, finish reason, start and forward score |
+| sample | GPU | the distinct texts | `n_samples` sampled answers at one temperature, with the log p of every token |
+| judge | API | the answer run's candidates and the direct answers, each with its question, never the gold answers | per text a label and the answer(s) it gives |
+| merge | CPU | the judge's answers (starts) or the sampled texts (gen_select) | per text id its options and the candidates behind each |
+| choose | GPU | the options | per text id and order the text the model wrote, raw, with the log p of its tokens |
+| evaluate | CPU | every run above and the gold answers | scores and tables |
+
+Every GPU step writes its rows batch by batch and continues where it stopped (shared_core
+common.answer_runs.batches: a batch counts once all its rows are written; a cut-off batch is answered again), runs as
+shards (`--shard K/N`, text ids K, K+N, ...), and takes `--accept-code-change`. A later step reads all the shards of a
+run by its tag and refuses a set that does not cover every text id once. Nothing after evaluate uses the GPU.
+
+The model of every GPU step: Qwen3-32B, thinking off (**decided**: the user was told so on 2026-12-09 and did not
+object; another model is one experiment file).
+
+### The open question (proposed; "Answer briefly" decided, user, 2026-12-09: "要加")
+In the model's chat template, thinking off, one turn:
+
+    system: You are a knowledgeable assistant. Answer factually and concisely.
+    user:   <question> Answer briefly.
+
+The system message is the authorship question's without its sentence about authors; the user message is the question
+as given plus "Answer briefly." (the user's "请简短回答"). The user has not seen this exact text. File:
+popqa/config/prompts/open_question.json, tested byte for byte.
+
+`max_new_tokens` (**proposed**): set from a smoke run before the full runs. A batch runs until its longest row stops
+(model.generate), so one rambling answer in a batch of 128 makes the whole batch run to the limit; a forced start
+such as "I" or "The", or a sample at temperature 1.3, makes that likely. The smoke run (`--limit` 200 texts, each GPU
+step) records how many answers reach 32, 48 and 96 tokens; the limit is the smallest of them that cuts off few correct
+answers, read by hand. Authorship used 96, and the user was told on 2026-12-08 that 96 stays; a lower limit is her
+call after the smoke run. The smoke run's 200 texts are taken in turn from every (source, relation) group (85 groups:
+PopQA 16, its rewritten part 14, EntityQA 23, WITQA 32), so every kind of question is in it (the first 200 texts in
+file order would all be PopQA occupation questions). Another way to cut the cost (proposed, not coded): generate to a
+short limit first, then continue only the unfinished rows (exact for greedy and the forced starts; not for sampling,
+whose random draws would change). The smoke runs are GPU runs and are made only on the user's yes.
+
+### greedy (GPU; decided: the user was told on 2026-12-09 that one direct answer per question is run as the baseline)
+One greedy reply per text id with the decoding arguments of the copied continuation (`GREEDY`: no sampling,
+repetition_penalty 1.0, whatever the model's generation_config holds), and its forward score (the log p of each
+token of the reply and of the end-of-turn token after the open question, read by one forward pass). The answer run's
+candidate 0 is the same answer up to batching (its start is the most likely first token unless that is a stop,
+special or white-space token: `start.rank` 1); evaluate reports how often the two differ.
+
+### answer (GPU)
+starts_choice's forced starts, copied and unchanged in what they compute: k = 32 distinct first tokens (text stripped,
+lower case), stop and special tokens left out; each forced and continued greedily to `max_new_tokens` in all; every
+candidate's forward score. Recorded raw per candidate: text, token ids, finish reason, start (token, text, log p,
+rank), forward score with every token's log p.
+
+### sample (GPU; decided: user, 2026-12-09, "4 个温度全跑")
+gen_select's sampler, copied and unchanged in what it computes (one seed per batch, `model.generate(do_sample=True)`,
+no top-p / top-k cut, the log p of every token under the model's own distribution): 100 samples per text at each of
+0.7, 1.0, 1.3 and 1.6, as authorship, a run per temperature with its own base seed (107, 110, 113, 116 as authorship).
+That is 1,864,700 answers per temperature, about 2 times authorship's 910,800 (22-25 H200 hours each with answers up
+to 96 tokens). The user was told about 7.5 million short answers; the cost per temperature depends on
+`max_new_tokens` (above) and is measured on the smoke run before the full runs (estimate: up to about 45-50 H200
+hours per temperature if most batches still run to 96 tokens).
+
+### judge (API; decided provisionally, user, 2026-12-09: "先用 api ... 先暂定")
+The candidates of the answer run are labelled by a hosted model through OpenRouter, one request per text id, its 32
+texts in order, with the question (so an answer can be taken out of a sentence) and never the gold answers. The
+direct answers are judged too (**proposed**: the answer channel of evaluate needs the direct answer's own answer; 1
+more text per text id). gen_select's sampled answers are not judged (**proposed**: the user was told on 2026-12-08
+that gen_select has no such step and did not object). Labels (**proposed**):
+
+| Label | Meaning | The judge returns |
+|---|---|---|
+| answer | an answer and nothing else (a name, a place, a word, a short phrase; it may be cut off) | nothing: the text is the answer |
+| answer_plus_text | one answer with other words ("The capital is Reidsville.") | the answer, copied from the text |
+| several | more than one different answer ("politician; lawyer") | each answer, copied from the text, in order (new: authorship has no such label) |
+| no_answer | no answer: does not know, cannot answer, asks for more, talks about something else | nothing |
+| broken | gibberish or a repetition with no answer | nothing |
+
+As authorship's judge does for names_plus_text, the judge copies answers out of a sentence. A copied answer is kept
+only when it occurs in its text as whole words after both are put in merge's normal form (below), so the judge cannot
+put in a fact the model did not write ("Iran" is not taken from "Iranian"); a copied answer that does not occur is
+dropped and counted, never re-asked (one stubborn answer would otherwise stop the paid run). A text the judge never
+answers within `max_attempts` is written as unjudged; the question is then left out of both arms of the comparison
+and counted, never scored as a loss for the method. An answer that does not
+parse, or does not label every text once, is asked again, at most `max_attempts` times, and never written with a
+guessed label. As in starts_choice: batch mode at the batch price, every answer received written at once, a paid run
+only on the user's word. The step reads its texts through one function, so a rule can replace the judge later
+without touching merge (user, 2026-12-09).
+
+Cost (estimate): 18,647 x 33 texts = 615,351 texts, about 2.1 times authorship's 291,456 (33.6 USD), so about 70 USD,
+more if many answers are answer_plus_text (each returns its answer). The user approved the API at the earlier
+estimate of about 50 USD (PopQA alone); EntityQA, WITQA and the direct answers were added since. The OpenRouter key's
+limit of 100 USD stopped the 72B judge run several times (commit cf3371eb), so the run is sent in parts.
+
+### merge (CPU; proposed)
+- starts: a text id's options are the answers its candidates give (answer: the text; answer_plus_text and several:
+  the answers the judge copied; no_answer and broken give none).
+- gen_select: the options are the sampled texts themselves; a text with no answer ("I don't know") would become an
+  option. **Open**: no filter, or a free rule (refusal phrases); every distinct text or the top k, ranked by how many
+  samples wrote it or by its probability (the user was told on 2026-12-08 that the ranking by count and by probability
+  stays); and one choice run per temperature (4) or one over the samples of all temperatures.
+- Two answers are one option when they are equal after: Unicode NFKC, lower case, punctuation removed, a leading
+  "the", "a" or "an" removed, white space collapsed. The gold answers are never used (the method stays free of the
+  answer). An option is shown as the spelling most of its candidates wrote (a tie: the first in candidate order), its
+  white space collapsed to single spaces and a "; " inside it written ", " (nothing else changed: a final "." stays,
+  "Warner Bros."). Recorded per option: its candidates and every spelling.
+
+### choose (GPU; decided: user, 2026-12-09: no numbers, one line, "; ", one answer, the order shuffled)
+A text id with 2 or more options is asked once per order; with 1 option that option is the method's answer and no
+question is asked; with none, the method has no answer (counted, scored wrong; proposed). The options are put in a
+seeded order of the text id (sha256 of seed, text id, option) and its rotations by a quarter of the list each
+(shared_core numbered.shifts: with 32 options, shifts 0, 8, 16, 24, so every option stands once in each
+quarter): 4 orders when there are 4 or more options, else one order per option (2 options: 2 orders; proposed: the user was told "问 4 遍"; with 2 options a
+third and fourth order would repeat the first two). Written on one line separated by "; ", without numbers. One user
+message, thinking off, greedy; `max_new_tokens` per text = the token count of its longest option plus a margin
+(proposed: a copied option must never be cut, and gen_select's options can be whole sampled sentences):
+
+    You will be given a question and its candidate answers. The candidates are on one line, separated by
+    semicolons, in random order: the position of a candidate says nothing about whether it is correct.
+
+    Choose the one candidate that correctly answers the question. Reply with that one candidate exactly as it is
+    written in the list, and nothing else: no explanation and no second candidate.
+
+    Question: <question>
+    Candidates: <option>; <option>; ...
+    Answer:
+
+(The prompt text is proposed; the user has not seen it.) Recorded raw per text id and order: the options in the order
+shown, the written text, its token ids and log p, finish reason. Which option the text names is read in evaluate:
+first the option equal to it after the merge's normalisation; else the one option it holds as whole words, recorded as
+a fallback; a text naming none or several is kept as written and counted; in the answer channel it is
+wrong (the method selects, it does not answer anew), and the text channel is reported with and without such replies.
+
+How many options a question may show (**open**): starts shows every option (up to 32, more when several splits
+answers). On authorship, with 11 to 32 numbered options, the choice followed the position more than the content
+(starts_choice designdoc, Runs); the unnumbered list may or may not avoid that, and evaluate measures it (below).
+
+### evaluate (CPU; changes at any time without the GPU, user, 2026-12-09)
+Two channels, both reported (proposed: a full sentence collects chance matches a short option does not):
+- the **text** channel: the direct reply as written against the method's written choice text (gen_select: the only
+  channel, since its options are not judged);
+- the **answer** channel (starts only): the direct answer's judged answer (its first when it gives several) against
+  the option the method's text names.
+
+Scores (proposed):
+- Main: Mallen et al.'s rule as their code has it: the reply's first line after a leading "\n\n" is dropped; correct
+  when some non-empty gold string is in it as written, in lower case or capitalised (dataset_facts.md section 12).
+- Strict: the reply's first answer only (the text before the first ";" or line break; in the answer channel the
+  judge's first answer); correct when some gold string occurs in it with no letter or digit right before or after it
+  (so "Warner Bros." and emoji golds can match); a gold string of 3 or fewer characters counts only when it is the
+  whole first answer once surrounding punctuation and spaces are trimmed, compared case-insensitively (otherwise
+  "IN" of India, "no", "be", "at" match common words: 92 questions hold such a lowercase gold string, and "US", "CAN"
+  more); every other gold string matches in any case ("red", "Rap"); every refusal is wrong. Scoring only the first
+  answer when a reply gives several was approved by the user (2026-12-09); applying it to the direct answer too is
+  proposed.
+- Gold strings: empty ones are left out (the 26 WITQA rows would accept any reply), and invisible format characters
+  (zero-width and direction marks, 16 WITQA strings) are removed; both counted.
+- Also reported: the share of refusals, of several-answer replies, of choice texts that name no option, of questions
+  whose direct answer differs from the answer run's candidate 0, and the position of the chosen option in the order
+  shown (the check the user was promised: does the model keep taking the first one?).
+
+Tables: per source (never pooled across sources: EntityQA has one gold string per question), per relation, per s_pop
+band (PopQA), LongTailQA's own set (PopQA's 1,399 rows with s_pop < 100: the 939 originals plus the 460 rewritten
+rows, so the numbers compare with that paper), and the 460 rewritten questions against their originals, question by
+question. Intervals: paired bootstrap (shared_core.stats.paired) over blocks = connected groups of questions sharing
+a subject or a question text (585 PopQA texts belong to different subjects).
+
+## Code (structure.md section 6)
+
+The folder popqa/ at the repository root, registered in experiments.txt in the commit that creates it (**decided**,
+user, 2026-12-09). It imports shared_core and itself only. Steps greedy, answer, sample (written first: the first GPU
+runs), then judge, merge, choose, evaluate, each with README.md, pipeline.py, results.py; common/ holds what several
+steps share.
+
+Copied, not moved (**decided**, user, 2026-12-09: copy, so starts_choice and gen_select stay untouched, against
+code.md's no-copy rule): popqa/src/popqa/common/decoding.py holds starts_choice's `continue_rows`, `answer_starts`,
+`score_spans` (answer/generate.py) and `GREEDY`, `special_ids`, `turn_end_id(s)` (answer/model_profile.py), and
+common/sampling.py gen_select's sample/sampling.py, each unchanged in what it computes and naming the commit it was
+copied from; the tests of the copied code are copied with it. Later the judge's OpenRouter client and batch
+bookkeeping, and choose's answer-with-log-p, the same way. popqa writes its own run plumbing (gen_select's is tied to
+papers). Found while planning: starts_choice's choose (`written_answers`) does not pass repetition_penalty 1.0, so
+with Qwen2.5-72B (generation_config 1.05) it would decode with a penalty; reported to the starts_choice session, not
+changed here.
+
+Tests (code.md "Tests"; user, 2026-12-09: no empty tests, the data reading must be right or the GPU runs for
+nothing): every module has a test file; tests use the tiny random model fixture, no GPU. The question reader is tested
+on the real files in popqa/data/inputs/ (counts per source, every qid unique, 18,647 distinct texts, the method view
+holds no answers, the 460 rewritten rows found by comparing texts, one known row per source read field by field) and
+on broken copies (a changed byte, a missing column, a missing row or cell, a duplicate id, an unparsable answer list,
+a DisambPopQA row that differs from PopQA elsewhere than the question): each must be refused. The prompts are tested
+byte for byte. Each GPU step is run first on 200 texts (`--limit`, the smoke run, on the user's yes) and its rows
+read by hand before the full run.
+
+## Open (the user's choice)
+1. The smoke runs (200 texts, each GPU step): a GPU run, made only on her yes; then `max_new_tokens` (96 as told, or
+   lower) and, with the measured speed, whether the 4 sampling temperatures still run in full (the estimate is now up
+   to about 45-50 H200 hours each, about twice what she was told when she chose them).
+2. Every item marked proposed above that shapes a GPU or paid run: the open-question and choice prompts' exact text;
+   asking each distinct text once; fewer than 4 orders when a question has 2 or 3 options, and no choice question with
+   0 or 1 option; judging the direct answers (paid) and the judge's labels (several is new); not judging gen_select's
+   samples.
+3. gen_select: whether a free rule filters the sampled texts that give no answer; every distinct text or the top k,
+   by count or by probability; one choice run per temperature or one over all.
+4. How many options the choice question may show (starts and gen_select).
+5. Not this experiment's, for the user: whether starts_choice on authorship also switches to the unnumbered choice
+   question (asked on 2026-12-09, not answered).
+
+## Cost (estimates, not measured)
+- greedy: 18,647 short answers, under an hour on one H200.
+- answer: authorship took about 10-12 H200 hours for 9,108 papers x 32 candidates of up to 96 tokens; 18,647 texts x
+  32 is about 2 times that, less if `max_new_tokens` is lower.
+- sample: section "sample".
+- judge: about 70 USD, section "judge".
+- choose: up to 4 short questions per text id.
+
+## Changes
+- 2026-12-09: written (popqa-port); revised three times the same day after three rounds of two independent reviews (one
+  against the conversation, one against the code and data), and with the user's answers of that day (copy the code;
+  data in git and on Hugging Face; 4 temperatures; the folder popqa/); a third round of reviews added the smoke run
+  spread over every (source, relation) group, the judge's whole-word copy check and unjudged texts, the choice reply
+  that names no option, the per-text choice token limit, the strict rule for gold strings of 3 characters or fewer,
+  and the Open list. Coded the same day: the question reader, the open question, the copied model code and the steps
+  greedy, answer, sample (not run).

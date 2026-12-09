@@ -1,0 +1,5 @@
+file,source,sha256
+test.tsv,https://huggingface.co/datasets/akariasai/PopQA/resolve/main/test.tsv (downloaded 2026-12-08),9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b
+DisambPopQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambPopQA.csv (downloaded 2026-12-08),4ebbc53819310279f8bab48c00b0c1324f6defdd8f3d434e867e00069493ec03
+DisambEntityQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambEntityQA.csv (downloaded 2026-12-09),f4f9aaa727e0f360c8e1c759c1ad186e2086ff46b3f869f1a7bfa22d6d977d3e
+DisambWITQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambWITQA.csv (downloaded 2026-12-09),9db2041b7dcf0cf8cbea2236f73c0b35ed721a704e7689919ad04e2779daf8ec

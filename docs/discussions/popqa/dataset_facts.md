@@ -1,9 +1,10 @@
 # PopQA: facts about the data (read 2026-12-08)
 
-Facts we may need when PopQA becomes the second testbed beside paper authorship. Every number below was counted by
-the popqa-port session from the two files named in section 1 (a CPU scan, Python standard library), unless the line
-names another source. Checked on 2026-12-08 by an independent agent that recounted every number with its own code
-and re-read the quoted sources; its 12 corrections are in. "Prior work" lines quote the paper they cite. Nothing here is a decision; the port's
+Facts we may need when PopQA (and LongTailQA's parts, sections 10-11) become the second testbed beside paper authorship. Every number below was counted by
+the popqa-port session from the files named in section 1 (a CPU scan, Python standard library), unless the line
+names another source. Sections 1-9 were checked on 2026-12-08 by an independent agent that recounted every number with
+its own code and re-read the quoted sources; its 12 corrections are in. Sections 10-12 were added on 2026-12-09 and checked the same day by another independent agent (its own code; 47
+items confirmed; its corrections and added facts are in). "Prior work" lines quote the paper they cite. Nothing here is a decision; the port's
 decisions go to README.md in this folder.
 
 ## 1. Files
@@ -12,8 +13,10 @@ decisions go to README.md in this folder.
 |---|---|---|---|
 | test.tsv (PopQA) | https://huggingface.co/datasets/akariasai/PopQA/resolve/main/test.tsv | 5,205,200 bytes | 9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b |
 | DisambPopQA.csv (LongTailQA's PopQA part) | https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambPopQA.csv | 514,713 bytes | 4ebbc53819310279f8bab48c00b0c1324f6defdd8f3d434e867e00069493ec03 |
+| DisambEntityQA.csv (LongTailQA's EntityQuestions part; section 10) | https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambEntityQA.csv | 344,817 bytes | f4f9aaa727e0f360c8e1c759c1ad186e2086ff46b3f869f1a7bfa22d6d977d3e |
+| DisambWITQA.csv (LongTailQA's WITQA part; section 11) | https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambWITQA.csv | 639,828 bytes | 9db2041b7dcf0cf8cbea2236f73c0b35ed721a704e7689919ad04e2779daf8ec |
 
-- Downloaded 2026-12-08 with the user's yes; not in the repo yet (they go into the port folder's data/inputs/ with
+- The first two downloaded 2026-12-08, the last two 2026-12-09, each with the user's yes; not in the repo yet (they go into the port folder's data/inputs/ with
   a manifest row once that folder is approved).
 - PopQA's paper: Mallen et al. 2023, "When Not to Trust Language Models" (arXiv 2212.10511). Licence of the data:
   not stated on its Hugging Face card; the paper's code repository (github.com/AlexTMallen/adaptive-retrieval) is MIT.
@@ -200,3 +203,84 @@ empty `subj` differ, section 4).
   (7,272 + 1,600 + 1,543 = 10,415 = the number of distinct subject names, so grouped by name: an inference); correct
   rate 27.8%, 27.9%, 24.9%; the model of that table is not stated on the slide.
 - Slide 16: their 4-option question = the correct answer and three answers of the same relation.
+
+## 10. DisambEntityQA (LongTailQA's EntityQuestions part; counted 2026-12-09)
+
+- Source dataset: EntityQuestions (Sciavolino et al. 2021; 22,075 template questions, 24 relations, LongTailQA Sec.
+  3.1.2). LongTailQA kept subjects under 30 average monthly page views in 2023 (it computed the views itself; the file
+  has no popularity column) and rewrote ambiguous questions; only the rewritten (disambiguated) text is in the file.
+- 2,882 rows, comma-separated, header row, UTF-8 without BOM, no empty cell, no cell with outer spaces. 7 columns:
+  `question`, `answer`, `subject`, `wikidata_id`, `wikipedia_title`, `relation` (P id), `relation_name`. No id column:
+  a row is known only by its place in the file.
+- `answer` is ONE string per row (no alias list; none starts with "[" or holds "|" or ";"): 3 to 49 characters,
+  median 10; 8 hold a comma ("Royal College, Colombo"). So a reply that writes the object another way ("USA" for
+  "United States of America") does not match it.
+- 23 relations: Location 462, Country 413, Place of birth 270, Place of death 224, Educated at 211, Occupation 207,
+  Position played on team / speciality 177, Performer 122, Capital 91, Language of work or name 83, Owned by 81,
+  Record label 79, Country of origin 74, Location of formation 73, Headquarters location 72, Author 69, Genre 62,
+  Manufacturer 44, Creator 22, Child 20, Founded by 13, Spouse 11, Notable work 2.
+- Guessable relations (share of the most common answer): Position played on team midfielder 144 / 177 = 81.4%;
+  Country of origin United States of America 45 / 74 = 60.8%; Occupation politician 102 / 207 = 49.3%; Language of
+  work French 14 / 83 = 16.9%; Country Iran 68 / 413 = 16.5%; Genre jazz 10 / 62 = 16.1%.
+- 2,881 distinct question texts; the one text twice, "Where is the painting Danaë by Titian housed?", has different
+  gold answers (Museo del Prado; Hermitage Museum, whose row's subject is another painting). 2,870 distinct
+  wikidata_id, 2,869 distinct subjects; no two rows identical. `subject` is inside the question in 2,872 rows; some of
+  the 10 others cannot be answered ("Who is the author of the book titled?"). In 2 rows the answer equals the subject.
+- Questions holding a double quote: 25; not ending in "?": 5.
+- The answer is inside the question (case-insensitive) in 172 rows, e.g. "Where is the headquarter of Unaizah
+  Municipality?" with answer Unaizah.
+- Questions with a non-ASCII character: 367; wrapped in double quotes: 5; all NFC.
+
+## 11. DisambWITQA (LongTailQA's WITQA part; counted 2026-12-09)
+
+- Source dataset: WITQA (Maekawa et al. 2024): questions written by GPT-3.5 from Wikidata triples and Wikipedia
+  passages, 32 relations; LongTailQA took the subset of subjects under 100 monthly page views that WITQA's authors
+  provided (Sec. 3.1.3; LongTailQA did not filter it itself) and rewrote ambiguous questions. The file
+  has no popularity column.
+- 2,256 rows, comma-separated, header row, UTF-8 without BOM, no empty cell, no cell with outer spaces. 11 columns:
+  `question`, `possible_answers` (a JSON list stored as a string; all 2,256 parse to lists of strings), `subject`,
+  `predicate`, `object` (Wikidata ids), `object_surfaceform`, `triple`, `sub_pred`, `subject_label`,
+  `predicate_label`, `object_label`. No id column: a row is known by its place in the file, or by `triple` (2,256
+  distinct) or `sub_pred` (2,256 distinct).
+- `possible_answers`: 1 to 257 strings, median 4, mean 5.67; `object_label` and `object_surfaceform` are inside it in
+  every row; 197 rows hold a string with a comma, 1 a string with ";".
+- **26 rows hold an EMPTY string in `possible_answers`** (capital of 15, cuisine 5, published in 2, language used,
+  occupation, characters, father 1 each), e.g. "What language is widely used in Cabatuan, a municipality in the
+  Philippines?" with ["", "tgl", "Kinaray-A", ...]. A substring match that keeps the empty string accepts ANY reply
+  on these 26 rows.
+- Strings of 1-2 characters: 992 (🇮🇷 50, ir 50, fr 32, FR 27, US 21, 🏈 21, ES 14, DE 13, de 13); with the 26 empty
+  strings, 1,018 of 0-2 characters. One-character strings: 35 (🏈 21, W 3, ⚾ 3, ॐ 2, 🛕 2, G 2, Y 1, 🤡 1): a
+  case-insensitive substring match accepts any reply holding the letter w, g or y on those rows. "I don't know." is
+  accepted on 13 rows by such a match without the empty strings, on 39 with them.
+- 233 rows hold strings that differ only in case (fr / FR). 564 cells write characters as \u escapes, so the cell
+  must be parsed (json.loads) before matching. Invisible characters: 16 zero-width or direction marks (U+200F 14,
+  U+200D, U+200E) inside answer strings, 3 no-break spaces in `subject_label`; one answer string holds a double space
+  ("Richard  Babington").
+- 32 relations: country 257, sport 242, capital 134, country of citizenship 130, religion 124, educated at 123, place
+  of birth 112, occupation 111, architectural style 110, author 64, father 63, publisher 62, director 60, relative 57,
+  composer 51, cuisine 50, capital of 50, genre 49, color 47, doctoral advisor 43, mother 41, industry 38, medical
+  condition 32, broadcast by 31, producer 29, language used 27, location of first performance 25, screenwriter 25,
+  characters 23, published in 22, executive producer 13, director of photography 11.
+- Guessable relations (share of the most common `object_label`): color black and white 36 / 47 = 76.6%; religion
+  Catholic Church 65 / 124 = 52.4%; sport association football 81 / 242 = 33.5%; architectural style Greek Revival
+  architecture 28 / 110 = 25.5%; medical condition tuberculosis 7 / 32 = 21.9%; country Iran 50 / 257 = 19.5%;
+  language used French 5 / 27 = 18.5%.
+- 2,255 distinct question texts; the one text twice, "What sport does the forward position participate in?", has
+  different gold answers in its two rows (association football; ice hockey). 2,241 distinct subjects;
+  `subject_label` is inside the question in 2,183 rows (as written). Some non-empty answer string is inside the
+  question in 294 rows by case-insensitive substring ("ng" inside "language" counts), 249 as written, 237 as whole
+  words.
+- Questions holding a double quote: 122; not ending in "?": 4.
+- Questions with a non-ASCII character: 286; wrapped in double quotes: 1; all NFC.
+
+## 12. Prior work's scoring code (read 2026-12-09 from the public repositories)
+
+- Mallen et al. (github.com/AlexTMallen/adaptive-retrieval, run_model.py): the prediction is the reply's first line
+  after a leading "\n\n" is dropped (lines 81-83 and 93-95); a row is correct when some string of `possible_answers` is in it as
+  written, in lower case, or capitalised (`pa in pred or pa.lower() in pred or pa.capitalize() in pred`, line 275). So
+  it is not fully case-insensitive: "PARIS" in a reply does not match "Paris".
+- Self-RAG (github.com/AkariAsai/self-rag, retrieval_lm/metrics.py lines 83-87, `match`): some gold string is in the
+  whole reply, case-sensitive (`gt in prediction`). Control tokens and line breaks are removed first only when the
+  model was asked once (run_short_form.py line 179) or on closed tasks (line 187); on an open task with retrieval the
+  best path's text is scored as written (lines 192-197).
+- LongTailQA: the paper says case-insensitive substring matching (Sec. 4.1); its code was not read.

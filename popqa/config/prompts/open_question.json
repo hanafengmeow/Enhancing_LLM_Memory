@@ -1,0 +1,6 @@
+{
+  "_source": "popqa/docs/designdoc.md, the open question: the system message of the authorship open question (core/config/prompts/open_question.json) without its sentence about authors; the user message is the question exactly as in the data file followed by one space and 'Answer briefly.' (the user, 2026-12-09: add an instruction to answer briefly).",
+  "system": "You are a knowledgeable assistant. Answer factually and concisely.",
+  "user": "{question} Answer briefly.",
+  "decoding": "chat template with enable_thinking=False (core/config/models.yaml), one turn"
+}
