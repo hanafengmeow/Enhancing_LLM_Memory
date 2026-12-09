@@ -21,7 +21,7 @@ def choice(order, text, shown=(0, 1)):
 def test_a_question_s_scores_in_both_channels():
     """Greedy wrote a sentence holding the gold; the method chose politician in 3 orders and abstained in 1."""
     choices = [choice(k, t) for k, t in enumerate(["politician", "politician", "none", "Politician."])]
-    r = question_row(Q, "X was a politician from Ohio.", "politician", True, opts("politician", "lawyer"), choices, None)
+    r = question_row(Q, "X was a politician from Ohio.", ["politician"], True, opts("politician", "lawyer"), choices, None)
     assert (r["greedy_main_text"], r["greedy_strict_text"], r["greedy_strict_answer"]) == (1.0, 1.0, 1.0)
     assert r["method_strict_answer"] == 0.75 and r["method_strict_text"] == 0.75 and r["method_main_text"] == 0.75
     assert r["method_how"] == ["exact", "exact", "abstain", "exact"] and r["method_position"] == [0, 0, None, 0]
@@ -33,13 +33,25 @@ def test_a_refusal_is_scored_by_the_same_rule_on_both_sides():
     direct answer and for the method when both write it."""
     q = {**Q, "answers": ["IN", "India"]}
     refusal = "I do not have information about this person."
-    r = question_row(q, refusal, None, True, opts("India", "Pakistan"), [choice(0, refusal), choice(1, refusal)], None)
+    r = question_row(q, refusal, [], True, opts("India", "Pakistan"), [choice(0, refusal), choice(1, refusal)], None)
     assert r["greedy_main_text"] == r["method_main_text"] == 1.0
     assert r["greedy_strict_text"] == r["method_strict_text"] == 0.0 and r["greedy_refusal"] is True
 
 
+def test_a_direct_answer_naming_several_counts_on_main_when_any_holds_a_gold():
+    """The user, 2026-12-09: one score as the prior work's, which scores the whole reply: "singer and music manager",
+    split by the judge into two answers, counts on main when the second holds a gold; strict reads the first only
+    (designdoc Open 7). 54 of 19,865 questions are such a case."""
+    q = {**Q, "answers": ["music manager", "talent manager"]}
+    r = question_row(q, "singer and music manager", ["singer", "music manager"], True, opts("music manager", "singer"),
+                     [choice(0, "music manager"), choice(1, "singer")], None)
+    assert r["greedy_main_answer"] == 1.0 and r["greedy_strict_answer"] == 0.0 and r["greedy_main_text"] == 1.0
+    assert r["greedy_answer"] == "singer" and r["greedy_answers"] == ["singer", "music manager"]
+    assert r["method_main_answer"] == 0.5
+
+
 def test_an_unsure_greedy_reply_has_no_answer_channel_and_no_options_score_zero():
-    r = question_row(Q, "Hmm, X might be a politician or a lawyer.", None, False, [], [], "Hmm")
+    r = question_row(Q, "Hmm, X might be a politician or a lawyer.", [], False, [], [], "Hmm")
     assert r["greedy_strict_answer"] is None and r["method_strict_answer"] == 0.0 and r["method_how"] == ["no_options"]
     assert r["greedy_is_candidate0"] is False
 

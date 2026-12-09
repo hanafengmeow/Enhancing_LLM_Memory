@@ -284,8 +284,12 @@ answers). On authorship, with 11 to 32 numbered options, the choice followed the
 Two channels, both reported (proposed: a full sentence collects chance matches a short option does not):
 - the **text** channel: the direct reply as written against the method's written choice text (gen_select: the only
   channel, since its options are not judged);
-- the **answer** channel (starts only): the direct answer's judged answer (its first when it gives several) against
-  the option the method's text names.
+- the **answer** channel (starts only): the direct answer's judged answers against the option the method's text
+  names. On main the direct answer counts when any of its judged answers holds a gold (decided, the user,
+  2026-12-09: "one score as the prior work's", which scores the whole reply; 54 of 19,865 questions have a first
+  answer that misses and a later one that holds a gold); on strict only its first (Open 7).
+- Also computed at evaluate (the user, 2026-12-09): an order-free selector, the option with the highest forward score
+  of its candidate (the answer run's stored log p), as a CPU baseline beside the written choice.
 
 Scores (proposed):
 - One rule for both sides (code review, 2026-12-09): a refusal of the direct answer and the method's "none" or
@@ -406,8 +410,7 @@ sampling runs. gen_select's merge and choose wait for the sampling runs.
 7. CRITICAL, decided at evaluation (the user, 2026-12-09): the strict score of a direct answer that names several
    answers ("singer and music manager", split by the subagents into "singer" and "music manager"): only its first
    name, or any. 751 questions hold such a direct answer; in 54 the first name is wrong and a later one matches a gold
-   (main and strict alike). The main score's rule for them (any name, as the prior work scores the whole reply) is
-   proposed to the user, not decided; evaluate still reads the first name only.
+   (main and strict alike). Main: any name counts (decided, the user, 2026-12-09; evaluate section).
 
 ## Cost (estimates, not measured)
 - greedy: 18,647 short answers, under an hour on one H200.

@@ -33,15 +33,18 @@ def _mean(xs: list[float]) -> float:
     return sum(xs) / len(xs) if xs else math.nan
 
 
-def question_row(q: dict, greedy_text: str, greedy_answer: str | None, greedy_resolved: bool, options: list[dict],
+def question_row(q: dict, greedy_text: str, greedy_answers: list[str], greedy_resolved: bool, options: list[dict],
                  choices: list[dict], candidate0: str | None) -> dict:
-    """One question's scores (module docstring). ``greedy_answer``: the judge's answer of the greedy reply (None for no
-    answer); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel scores are null);
+    """One question's scores (module docstring). ``greedy_answers``: the judge's answers of the greedy reply, in order
+    ([] for no answer); on main the direct answer counts when any of them holds a gold, as the prior work scores the
+    whole reply (the user, 2026-12-09: "one score as the prior work's"); on strict only the first counts (designdoc,
+    Open 7, decided at evaluation); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel
+    scores are null);
     ``candidate0``: the answer run's candidate 0 of the text (the greedy start), to count how often it differs."""
     golds = q["answers"]
     answers = method_answers(options, choices)
     named = [a["option"]["text"] if a["how"] in NAMED else None for a in answers]
-    g_ans = greedy_answer if greedy_resolved else None
+    g_ans = greedy_answers[0] if greedy_resolved and greedy_answers else None
     return {
         "qid": q["qid"], "source": q["source"], "relation": q["relation"], "s_pop": q["s_pop"],
         "subject_key": q["subject_key"], "question": q["question"], "n_options": len(options),
@@ -49,12 +52,13 @@ def question_row(q: dict, greedy_text: str, greedy_answer: str | None, greedy_re
         "method_order": [a["order"] for a in answers],
         "method_option": [a["option"]["option"] if a["option"] else None for a in answers],
         "method_position": [a["position"] for a in answers], "method_n_shown": [a["n_shown"] for a in answers],
-        "greedy_text": greedy_text, "greedy_answer": greedy_answer, "greedy_resolved": greedy_resolved,
+        "greedy_text": greedy_text, "greedy_answer": greedy_answers[0] if greedy_answers else None,
+        "greedy_answers": list(greedy_answers), "greedy_resolved": greedy_resolved,
         "greedy_refusal": is_refusal(greedy_text),
         "greedy_is_candidate0": None if candidate0 is None else greedy_text == candidate0,
         "greedy_main_text": float(main_correct(greedy_text, golds)),
         "greedy_strict_text": float(strict_correct(greedy_text, golds)),
-        "greedy_main_answer": float(main_correct(g_ans or "", golds)) if greedy_resolved else None,
+        "greedy_main_answer": float(any(main_correct(a, golds) for a in greedy_answers)) if greedy_resolved else None,
         "greedy_strict_answer": float(strict_correct(g_ans or "none", golds)) if greedy_resolved else None,
         "method_main_text": _mean([float(main_correct(a["written"] or "", golds)) for a in answers]),
         "method_strict_text": _mean([float(strict_correct(a["written"] or "", golds)) for a in answers]),

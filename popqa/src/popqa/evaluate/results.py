@@ -47,6 +47,8 @@ QUESTION_EXTRA = {
     "method_how / method_written / method_order / method_option / method_position / method_n_shown":
         "per answer of the method (one per order, or one for a text with fewer than 2 options): how the written text "
         "was read, the text, the order, the option it names, that option's place in the order shown, the options shown",
+    "greedy_answer / greedy_answers": "the judge's first answer of the direct reply / all its answers in order (main "
+        "counts any of them, strict the first)",
     "greedy_refusal, greedy_is_candidate0": "the direct answer is a refusal; it equals the answer run's candidate 0",
     "greedy_* / method_* scores": "main_text, strict_text, main_answer, strict_answer (tables.py)",
 }

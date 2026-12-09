@@ -100,7 +100,7 @@ def run_evaluate(exp_name: str | Path) -> Path:
         if tid not in greedy:
             continue                                         # a smoke run's texts: the others are not in it
         v = verdicts[tid]
-        rows.append(question_row(q, greedy[tid]["text"], v["answers"][0][0] if v["labels"][0] == ANSWER else None,
+        rows.append(question_row(q, greedy[tid]["text"], v["answers"][0] if v["labels"][0] == ANSWER else [],
                                  v["labels"][0] != UNSURE, options[tid]["options"], choices.get(tid, []), candidate0[tid]))
     write_jsonl(run_dir / QUESTIONS_FILE, rows)
     rewritten = {q["qid"].split(":", 1)[1] for q in questions if q["source"] == DISAMB}
