@@ -1,0 +1,11 @@
+# popqa, the prompt test of 2026-12-09 (user: "原作者的 prompt，我们 elm 的 open end question prompt 还有一个结合版的
+# prompt 你可以一起试跑"): the greedy step with the ELM open question with 'the answer' (config/prompts/open_question_elm.json),
+# on the same 200 smoke texts as greedy_all.yaml's smoke run, to compare how many replies are the answer alone.
+#   python popqa/scripts/greedy/run.py --exp greedy_prompt_elm.yaml --limit 200
+description: the prompt test - greedy replies with open_question_elm.json
+step: greedy
+model: qwen3-32b
+tag: greedy-prompt-elm
+prompt: open_question_elm.json
+batch_size: 128
+max_new_tokens: 96

@@ -6,6 +6,7 @@ description: per distinct question text (18,647) the 32 most likely distinct fir
 step: answer
 model: qwen3-32b                 # a key of core/config/models.yaml
 tag: starts-all                  # -> data/runs/answer/<date>_qwen3-32b_starts-all[.shard<K>of<N>]/
+prompt: open_question.json      # config/prompts/; "Answer briefly" (the first smoke runs; the prompt test of 2026-12-09 may change it)
 n_candidates: 32                 # as starts_choice
 batch_size: 32                   # texts per batch; the continuations and forward scores in batches of this many rows (as starts_choice)
 max_new_tokens: 96               # a candidate's token limit, the forced start included, as authorship (designdoc: may be lowered after the smoke run, the user's call)

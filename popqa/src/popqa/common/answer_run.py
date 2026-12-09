@@ -21,7 +21,7 @@ from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_se
 from shared_core.common.shards import SHARD_FIELD, shard_card, shard_tag, take_shard
 from shared_core.llm.loading import IDENTITY_KEYS, load_model, model_identity
 
-from .prompt import OPEN_FILE, prompt_sha256
+from .prompt import prompt_sha256
 from .questions import FILES, MANIFEST, load_questions, method_view, texts
 
 INPUTS = ("inputs",)                                          # under data/: the copied input files (data.md)
@@ -49,7 +49,7 @@ def smoke_texts(all_texts: list[dict], group_of: dict[str, tuple[str, str]], lim
 
 
 def run_texts(limit: int | None, shard: tuple[int, int] | None) -> list[dict]:
-    """The distinct question texts a run (or shard) answers, each ``{"text_id", "question", "qids"}``: all 18,647, or
+    """The distinct question texts a run (or shard) answers, each ``{"text_id", "question", "relation", "qids"}``: all 18,647, or
     ``limit`` of them taken in turn from every (source, relation) group (``smoke_texts``), then shard K of N's share.
     The texts are built from the method view: no answer reaches a GPU step (the relation only chooses a smoke run's
     texts)."""
@@ -73,7 +73,7 @@ def base_settings(exp: dict, n_texts: int, limit: int | None, shard: tuple[int, 
     inputs = inputs_dir()
     return {"model": exp["model"], "inputs": sorted(FILES.values()),
             "inputs_manifest": (inputs / MANIFEST).read_text(encoding="utf-8"), "n_texts": n_texts, "limit": limit,
-            "prompt_file": OPEN_FILE.name, "prompt_sha256": prompt_sha256(), "batch_size": exp["batch_size"],
+            "prompt_file": exp["prompt"], "prompt_sha256": prompt_sha256(exp["prompt"]), "batch_size": exp["batch_size"],
             "max_new_tokens": exp["max_new_tokens"], SHARD_FIELD: shard_card(shard)}
 
 

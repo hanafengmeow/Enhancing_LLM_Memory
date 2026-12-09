@@ -7,6 +7,7 @@ description: 100 sampled answers per distinct question text (18,647) at temperat
 step: sample
 model: qwen3-32b              # a key of core/config/models.yaml
 tag: t10-n100
+prompt: open_question.json      # config/prompts/; "Answer briefly" (the first smoke runs; the prompt test of 2026-12-09 may change it)
 n_samples: 100
 temperature: 1.0
 top_p: null                   # no cut: the temperature alone shapes the draw (as authorship's sweep)

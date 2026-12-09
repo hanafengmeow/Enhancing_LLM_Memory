@@ -27,7 +27,7 @@ def experiment_file(name: str | Path) -> Path:
 def load_experiment(name: str | Path, step: str, keys: tuple[str, ...], positive_ints: tuple[str, ...]) -> dict:
     """The settings of an experiment file of ``step``: every key of ``keys`` present, none other; ``step`` matching;
     ``description`` and ``tag`` non-empty text; each of ``positive_ints`` an integer of at least 1; ``model`` a key of
-    core/config/models.yaml. Returns the settings with ``file`` (the absolute path read)."""
+    core/config/models.yaml; ``prompt``, when the step has it, a checked prompt file (prompt.load_prompt). Returns the settings with ``file`` (the absolute path read)."""
     file = experiment_file(name)
     exp = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
     check_keys(exp, keys, file.name)
@@ -43,4 +43,10 @@ def load_experiment(name: str | Path, step: str, keys: tuple[str, ...], positive
     if bad:
         raise ConfigError(f"{file.name}: {bad} must be integers of at least 1")
     model_spec(exp["model"])                                   # a key of models.yaml, else ConfigError
+    if "prompt" in keys:
+        from .prompt import PromptError, load_prompt
+        try:
+            load_prompt(exp["prompt"])                         # a checked prompt file of popqa/config/prompts/
+        except (PromptError, TypeError) as e:
+            raise ConfigError(f"{file.name}: prompt: {e}") from None
     return {**exp, "file": file}

@@ -24,10 +24,10 @@ from ..common.answer_run import finish_run, open_run
 from ..common.decoding import GREEDY, answer_starts, continue_rows
 from ..common.experiment import load_experiment
 from ..common.forward import forward_scores
-from ..common.prompt import open_prompt
+from ..common.prompt import text_prompt
 from .results import ANSWER_COLUMNS, CANDIDATE_COLUMNS, CANDIDATES_FILE, STEP, run_readme
 
-KEYS = ("description", "step", "model", "tag", "n_candidates", "batch_size", "max_new_tokens")
+KEYS = ("description", "step", "model", "tag", "prompt", "n_candidates", "batch_size", "max_new_tokens")
 POSITIVE_INTS = ("n_candidates", "batch_size", "max_new_tokens")
 
 
@@ -73,7 +73,7 @@ def run_answer(exp_name: str | Path, limit: int | None = None, tag: str | None =
         return run_dir
 
     def answer(b: int, batch: list[dict]) -> list[dict]:
-        rows = [token_ids(tokenizer, open_prompt(tokenizer, t["question"])) for t in batch]
+        rows = [token_ids(tokenizer, text_prompt(tokenizer, t, exp["prompt"])) for t in batch]
         cands = candidates_of(model, tokenizer, rows, exp["n_candidates"], exp["max_new_tokens"], exp["batch_size"])
         return [{"text_id": t["text_id"], "batch_index": b, "prompt_tokens": len(r),
                  "candidates": [check_row(c, CANDIDATE_COLUMNS, f"{CANDIDATES_FILE} candidates") for c in cs]}

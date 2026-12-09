@@ -21,7 +21,7 @@ from popqa.common import answer_run                                      # noqa:
 from popqa.common.decoding import answer_starts, continue_rows, turn_end_id         # noqa: E402
 from popqa.common.prompt import open_prompt                              # noqa: E402
 
-SETTINGS = dict(description="test", step="answer", model="qwen3-32b", tag="a", n_candidates=3, batch_size=2,
+SETTINGS = dict(description="test", step="answer", model="qwen3-32b", prompt="open_question.json", tag="a", n_candidates=3, batch_size=2,
                 max_new_tokens=4)
 
 
@@ -42,7 +42,7 @@ def test_candidates_are_the_forced_starts_continued_greedily(inputs, answer_exp,
     end = turn_end_id(tokenizer)
     for r, t in zip(rows, texts):
         assert set(r) == set(ANSWER_COLUMNS) and len(r["candidates"]) == 3
-        prompt = token_ids(tokenizer, open_prompt(tokenizer, t["question"]))
+        prompt = token_ids(tokenizer, open_prompt(tokenizer, t["question"], "open_question.json"))
         assert r["prompt_tokens"] == len(prompt)
         starts = answer_starts(tiny_model, tokenizer, [prompt], 3, batch_size=1)[0]
         for j, (c, s) in enumerate(zip(r["candidates"], starts)):

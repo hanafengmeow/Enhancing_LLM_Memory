@@ -1,0 +1,105 @@
+{
+  "_source": "Mallen et al. 2023 (github.com/AlexTMallen/adaptive-retrieval, run_model.py): 'Q: {question} A: {obj}' few-shot examples joined by a blank line, then 'Q: {question} A:'; one example per relation other than the question's own (their 15 of 16), shuffled per question. Differences, for this test: the examples are a fixed set of one PopQA row per relation (picked by sha256('mallen-examples|<qid>') among rows whose text is asked once and is not in the 200-text smoke set), not drawn anew per question; they are shown to the model, so their own 16 questions are not clean if this prompt is used for a full run; one user message in the chat template (thinking off), no system message, where they used completion models.",
+  "system": null,
+  "instruction": null,
+  "template": "Q: {question} A:",
+  "join": "\n\n",
+  "examples": [
+    {
+      "relation": "author",
+      "qid": "popqa:3545210",
+      "question": "Who is the author of Bones?",
+      "answer": "Jonathan Kellerman"
+    },
+    {
+      "relation": "capital",
+      "qid": "popqa:5925",
+      "question": "What is the capital of The Gambia?",
+      "answer": "Banjul"
+    },
+    {
+      "relation": "capital of",
+      "qid": "popqa:1287587",
+      "question": "What is Pavlovsky Posad the capital of?",
+      "answer": "Pavlovo-Posadsky District"
+    },
+    {
+      "relation": "color",
+      "qid": "popqa:1646487",
+      "question": "What color is fire engine?",
+      "answer": "red"
+    },
+    {
+      "relation": "composer",
+      "qid": "popqa:405659",
+      "question": "Who was the composer of Criminal?",
+      "answer": "Max Martin"
+    },
+    {
+      "relation": "country",
+      "qid": "popqa:3088129",
+      "question": "In what country is Edmund S. Muskie Graduate Fellowship Program?",
+      "answer": "United States of America"
+    },
+    {
+      "relation": "director",
+      "qid": "popqa:6367074",
+      "question": "Who was the director of Southern Comfort?",
+      "answer": "Walter Hill"
+    },
+    {
+      "relation": "father",
+      "qid": "popqa:1283559",
+      "question": "Who is the father of Asher?",
+      "answer": "Jacob"
+    },
+    {
+      "relation": "genre",
+      "qid": "popqa:1896592",
+      "question": "What genre is Brain?",
+      "answer": "thriller"
+    },
+    {
+      "relation": "mother",
+      "qid": "popqa:4330249",
+      "question": "Who is the mother of Harald Molander?",
+      "answer": "Karin Molander"
+    },
+    {
+      "relation": "occupation",
+      "qid": "popqa:584816",
+      "question": "What is Francis Howard, 5th Baron Howard of Effingham's occupation?",
+      "answer": "politician"
+    },
+    {
+      "relation": "place of birth",
+      "qid": "popqa:596918",
+      "question": "In what city was Barbara Engel born?",
+      "answer": "Hamburg"
+    },
+    {
+      "relation": "producer",
+      "qid": "popqa:1195583",
+      "question": "Who was the producer of The Walk?",
+      "answer": "Robert Zemeckis"
+    },
+    {
+      "relation": "religion",
+      "qid": "popqa:6318750",
+      "question": "What is the religion of bhikkhu?",
+      "answer": "Buddhism"
+    },
+    {
+      "relation": "screenwriter",
+      "qid": "popqa:307016",
+      "question": "Who was the screenwriter for The Ax?",
+      "answer": "Costa-Gavras"
+    },
+    {
+      "relation": "sport",
+      "qid": "popqa:994916",
+      "question": "What sport does USR Sainte-Rose play?",
+      "answer": "association football"
+    }
+  ]
+}

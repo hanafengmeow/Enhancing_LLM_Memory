@@ -93,7 +93,27 @@ run by its tag and refuses a set that does not cover every text id once. Nothing
 The model of every GPU step: Qwen3-32B, thinking off (**decided**: the user was told so on 2026-12-09 and did not
 object; another model is one experiment file).
 
-### The open question (proposed; "Answer briefly" decided, user, 2026-12-09: "要加")
+### The prompt test (2026-12-09)
+The first smoke runs (answer/2026-12-09_qwen3-32b_starts-all-smoke200, greedy/2026-12-09_qwen3-32b_greedy-all-smoke200,
+200 texts, the "Answer briefly" prompt below) wrote sentences more than bare answers: the forced-start candidates have
+a median of 15 tokens, and a simple rule finds a bare answer in 35% of the 6,400, a refusal in 6%, and leaves 59%
+(sentences with the answer inside, e.g. "Charles Pergler was born in Vienna, Austria."). The user: try the original
+authors' prompt, our ELM open-question prompt and a combined one, on the same 200 texts with the greedy step
+(config/experiments/greedy_prompt_{elm,mallen,combined}.yaml, jobs greedy_prompt_*_smoke.job), and keep the one whose
+replies are most often the answer alone. The prompt is a setting of every GPU step (`prompt`, a file of
+config/prompts/, recorded with its sha256):
+
+| File | What |
+|---|---|
+| open_question.json | the first smoke runs: system "You are a knowledgeable assistant. Answer factually and concisely.", user "<question> Answer briefly." |
+| open_question_elm.json | the ELM open question (core/config/prompts/open_question.json) with "the answer" for the author list: system "You are a knowledgeable assistant. Answer factually and concisely. Return the answer only, with no additional text.", user "<question> Return the answer only, with no additional text." |
+| open_question_mallen.json | Mallen et al.'s prompt: "Q: <question> A: <answer>" examples joined by a blank line, one per PopQA relation other than the question's own (15 of 16), then "Q: <question> A:"; no system message. The 16 examples are fixed PopQA rows (one per relation, outside the smoke set; Mallen draws them anew per question), so their own 16 questions are not clean if it is chosen |
+| open_question_combined.json | the ELM system message, "Return the answer only, with no additional text." first in the user message, then the Mallen examples and question |
+
+The four sampling smoke runs (2026-12-09) were asked with open_question.json: kept for their speed only, their answers
+are not used (user, 2026-12-09: "跑完看下也可以 没用就标注不要用").
+
+### The open question (proposed; "Answer briefly" decided, user, 2026-12-09: "要加"; under test, section above)
 In the model's chat template, thinking off, one turn:
 
     system: You are a knowledgeable assistant. Answer factually and concisely.

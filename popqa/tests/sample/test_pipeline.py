@@ -19,7 +19,7 @@ from popqa.common.sampling import batch_seed, generate_sampled   # noqa: E402
 from popqa.sample import pipeline                            # noqa: E402
 from popqa.sample.results import SAMPLE_COLUMNS, SAMPLES_FILE    # noqa: E402
 
-EXP = dict(description="test", step="sample", model="qwen3-32b", tag="t", n_samples=3, temperature=1.0, top_p=None,
+EXP = dict(description="test", step="sample", model="qwen3-32b", prompt="open_question.json", tag="t", n_samples=3, temperature=1.0, top_p=None,
            top_k=None, seed=42, batch_size=4, max_new_tokens=6)
 LIMIT = 3
 
@@ -70,7 +70,7 @@ def test_a_run_cut_after_one_batch_and_resumed_draws_what_one_run_draws(inputs, 
     triple = lambda run: [(r["text_id"], r["sample_index"], r["text"]) for r in _rows(run)]  # noqa: E731
     assert triple(resumed) == triple(whole)
     second = [r for r in rows if r["batch_index"] == 1]                      # batch 1 drawn again from its recorded seed
-    prompts = {t["text_id"]: open_prompt(tokenizer, t["question"]) for t in texts}
+    prompts = {t["text_id"]: open_prompt(tokenizer, t["question"], "open_question.json") for t in texts}
     again = generate_sampled(tiny_model, tokenizer, [prompts[r["text_id"]] for r in second], seed=second[0]["batch_seed"],
                              max_new_tokens=EXP["max_new_tokens"], temperature=EXP["temperature"], top_p=None, top_k=None)
     assert [s.answer.text for s in again] == [r["text"] for r in second]

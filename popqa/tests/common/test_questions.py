@@ -45,7 +45,7 @@ def test_distinct_texts_cover_every_question_once(questions):
     q = by_qid(questions)
     assert all(q[qid]["question"] == t["question"] for t in ts for qid in t["qids"])
     assert all(t["text_id"] == t["qids"][0] for t in ts)
-    assert all("answers" not in t for t in ts)
+    assert all(set(t) == {"text_id", "question", "relation", "qids"} for t in ts)
 
 
 def test_a_repeated_text_is_asked_once():

@@ -20,7 +20,7 @@ from popqa.greedy import pipeline                                        # noqa:
 from popqa.greedy.pipeline import run_greedy                             # noqa: E402
 from popqa.greedy.results import GREEDY_COLUMNS, GREEDY_FILE             # noqa: E402
 
-SETTINGS = dict(description="test", step="greedy", model="qwen3-32b", tag="g", batch_size=2, max_new_tokens=5)
+SETTINGS = dict(description="test", step="greedy", model="qwen3-32b", prompt="open_question.json", tag="g", batch_size=2, max_new_tokens=5)
 
 
 def rows_of(run_dir):
@@ -39,7 +39,7 @@ def test_one_row_per_text_with_the_plain_greedy_reply_and_its_forward_score(inpu
     texts = answer_run.run_texts(5, None)
     assert [r["text_id"] for r in rows] == [t["text_id"] for t in texts] and len(rows) == 5
     assert all(set(r) == set(GREEDY_COLUMNS) for r in rows)
-    prompts = [token_ids(tokenizer, open_prompt(tokenizer, t["question"])) for t in texts]
+    prompts = [token_ids(tokenizer, open_prompt(tokenizer, t["question"], "open_question.json")) for t in texts]
     plain = continue_rows(tiny_model, tokenizer, prompts, 5, batch_size=1)
     assert [(r["text"], r["token_ids"], r["finish_reason"]) for r in rows] == [(g.text, g.token_ids, g.finish_reason) for g in plain]
     end = turn_end_id(tokenizer)
@@ -118,8 +118,26 @@ def test_a_missing_key_is_refused(inputs, exp_file):
 def test_no_answer_reaches_the_step(inputs, greedy_exp, tiny_model, tokenizer, monkeypatch):
     """The texts the step asks hold the question and its qids only: the gold answers never reach the model."""
     seen = []
-    real = pipeline.open_prompt
-    monkeypatch.setattr(pipeline, "open_prompt", lambda tok, q: seen.append(q) or real(tok, q))
+    real = pipeline.text_prompt
+    monkeypatch.setattr(pipeline, "text_prompt", lambda tok, t, p: seen.append(t) or real(tok, t, p))
     run_greedy(greedy_exp(), limit=3, model=tiny_model, tokenizer=tokenizer)
-    assert all(set(t) == {"text_id", "question", "qids"} for t in answer_run.run_texts(3, None))
-    assert seen == [t["question"] for t in answer_run.run_texts(3, None)]
+    assert all(set(t) == {"text_id", "question", "relation", "qids"} for t in seen)
+    assert [t["text_id"] for t in seen] == [t["text_id"] for t in answer_run.run_texts(3, None)]
+
+
+@pytest.mark.parametrize("prompt", ["open_question_elm.json", "open_question_mallen.json", "open_question_combined.json"])
+def test_a_run_asks_the_prompt_its_experiment_file_names(inputs, greedy_exp, tiny_model, tokenizer, prompt):
+    """The prompt test of 2026-12-09: each prompt file runs, is recorded with its sha256, and each text is asked in it
+    (a few-shot prompt with the text's own id and relation)."""
+    from popqa.common.prompt import prompt_sha256, text_prompt
+    run = run_greedy(greedy_exp(prompt=prompt, tag=prompt.split(".")[0]), limit=3, model=tiny_model, tokenizer=tokenizer)
+    s = read_run_card(run)["settings"]
+    assert (s["prompt_file"], s["prompt_sha256"]) == (prompt, prompt_sha256(prompt))
+    texts = answer_run.run_texts(3, None)
+    rows = continue_rows(tiny_model, tokenizer, [token_ids(tokenizer, text_prompt(tokenizer, t, prompt)) for t in texts], 5, 1)
+    assert [r["token_ids"] for r in rows_of(run)] == [g.token_ids for g in rows]
+
+
+def test_an_unknown_prompt_file_is_refused(inputs, greedy_exp):
+    with pytest.raises(ConfigError, match="prompt"):
+        run_greedy(greedy_exp(prompt="open_question_nope.json"), limit=3)

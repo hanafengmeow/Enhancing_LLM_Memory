@@ -6,5 +6,6 @@ description: one greedy reply to the open question per distinct question text (1
 step: greedy
 model: qwen3-32b                 # a key of core/config/models.yaml
 tag: greedy-all                  # -> data/runs/greedy/<date>_qwen3-32b_greedy-all/
+prompt: open_question.json      # config/prompts/; "Answer briefly" (the first smoke runs; the prompt test of 2026-12-09 may change it)
 batch_size: 128                  # texts per batch, as gen-select's sampling (estimate for an H200; not measured on popqa)
 max_new_tokens: 96               # as authorship (designdoc: may be lowered after the smoke run, the user's call)

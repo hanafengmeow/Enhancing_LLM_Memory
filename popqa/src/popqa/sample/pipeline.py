@@ -19,11 +19,11 @@ from shared_core.common.config import ConfigError
 
 from ..common.answer_run import finish_run, open_run
 from ..common.experiment import load_experiment
-from ..common.prompt import open_prompt
+from ..common.prompt import text_prompt
 from ..common.sampling import SEED_RULE, batch_seed, check_sampling, generate_sampled, sampling_kwargs
 from .results import SAMPLE_COLUMNS, SAMPLES_FILE, STEP, run_readme
 
-KEYS = ("description", "step", "model", "tag", "n_samples", "temperature", "top_p", "top_k", "seed", "batch_size",
+KEYS = ("description", "step", "model", "tag", "prompt", "n_samples", "temperature", "top_p", "top_k", "seed", "batch_size",
         "max_new_tokens")
 POSITIVE_INTS = ("n_samples", "batch_size", "max_new_tokens")
 
@@ -63,7 +63,7 @@ def run_sample(exp_name: str | Path, limit: int | None = None, tag: str | None =
                                                       exp["n_samples"], SAMPLES_FILE, sample_settings(exp), shard)
     if done:
         return run_dir
-    prompts = {t["text_id"]: open_prompt(tokenizer, t["question"]) for t in texts}
+    prompts = {t["text_id"]: text_prompt(tokenizer, t, exp["prompt"]) for t in texts}
 
     def sampled(b: int, batch: list[tuple[dict, int]]) -> list[dict]:
         seed = batch_seed(exp["seed"], batch[0][0]["text_id"], batch[0][1])

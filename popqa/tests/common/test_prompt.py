@@ -22,3 +22,75 @@ def test_chat_template_byte_for_byte(tokenizer):
         "<|im_start|>system\nYou are a knowledgeable assistant. Answer factually and concisely.<|im_end|>\n"
         "<|im_start|>user\nWhat is John Finlay's occupation? Answer briefly.<|im_end|>\n"
         "<|im_start|>assistant\n<think>\n\n</think>\n\n")
+
+
+# ── the prompt test of 2026-12-09: the ELM, Mallen and combined prompts ───────────────────────────────────────────
+
+import json                                                     # noqa: E402
+
+import pytest                                                   # noqa: E402
+
+from popqa.common.prompt import PROMPTS_DIR, PromptError, examples_for, load_prompt, prompt_file   # noqa: E402
+
+ELM_SYSTEM = "You are a knowledgeable assistant. Answer factually and concisely. Return the answer only, with no additional text."
+
+
+def test_the_elm_prompt_word_for_word():
+    """The ELM open question (core/config/prompts/open_question.json) with "the answer" for the author list."""
+    assert open_messages(Q, "open_question_elm.json") == [
+        {"role": "system", "content": ELM_SYSTEM},
+        {"role": "user", "content": "What is John Finlay's occupation? Return the answer only, with no additional text."}]
+    core = json.loads((PROMPTS_DIR.parents[2] / "core" / "config" / "prompts" / "open_question.json").read_text())
+    assert ELM_SYSTEM.startswith(core["system"].split(" When asked")[0])        # the first two sentences word for word
+
+
+def test_the_mallen_prompt_leaves_out_the_question_s_own_relation():
+    """Mallen's form: "Q: <question> A: <answer>" examples joined by a blank line, one per relation other than the
+    question's own (15 of 16), then "Q: <question> A:"; no system message."""
+    msgs = open_messages(Q, "open_question_mallen.json", text_id="popqa:1", relation="occupation")
+    assert [m["role"] for m in msgs] == ["user"]
+    parts = msgs[0]["content"].split("\n\n")
+    assert len(parts) == 16 and parts[-1] == "Q: What is John Finlay's occupation? A:"
+    p = load_prompt("open_question_mallen.json")
+    shown = [e for e in p["examples"] if f"Q: {e['question']} A: {e['answer']}" in parts]
+    assert len(shown) == 15 and "occupation" not in {e["relation"] for e in shown}
+    assert len(p["examples"]) == 16 and len({e["relation"] for e in p["examples"]}) == 16
+
+
+def test_the_examples_order_is_fixed_by_the_text_id_and_differs_between_questions():
+    p = load_prompt("open_question_mallen.json")
+    a = examples_for(p, "popqa:1", "occupation")
+    assert examples_for(p, "popqa:1", "occupation") == a                        # the same every time
+    assert examples_for(p, "popqa:2", "occupation") != a and sorted(map(str, examples_for(p, "popqa:2", "occupation"))) == sorted(map(str, a))
+
+
+def test_a_question_of_another_relation_sees_15_examples_too():
+    p = load_prompt("open_question_mallen.json")
+    shown = examples_for(p, "witqa:7", "architectural style")
+    assert len(shown) == 15 and len(examples_for(p, "witqa:8", "architectural style")) == 15
+
+
+def test_the_combined_prompt_is_the_elm_instructions_with_mallen_s_examples():
+    mallen = open_messages(Q, "open_question_mallen.json", text_id="popqa:1", relation="occupation")
+    combined = open_messages(Q, "open_question_combined.json", text_id="popqa:1", relation="occupation")
+    assert combined[0] == {"role": "system", "content": ELM_SYSTEM}
+    assert combined[1]["content"] == "Return the answer only, with no additional text.\n\n" + mallen[0]["content"]
+
+
+def test_no_example_is_one_of_the_smoke_texts_or_asked_twice(inputs):
+    from popqa.common.answer_run import run_texts
+    smoke = {t["question"] for t in run_texts(200, None)}
+    for name in ("open_question_mallen.json", "open_question_combined.json"):
+        assert not {e["question"] for e in load_prompt(name)["examples"]} & smoke
+
+
+def test_a_few_shot_prompt_without_a_text_id_is_refused():
+    with pytest.raises(PromptError, match="text id"):
+        open_messages(Q, "open_question_mallen.json")
+
+
+def test_an_unknown_prompt_file_is_refused():
+    with pytest.raises(PromptError):
+        prompt_file("no_such.json")
+    with pytest.raises(PromptError):
+        prompt_file("../prompts/open_question.json/../x.json")

@@ -9,7 +9,7 @@ questions"; the facts of each file: docs/discussions/popqa/dataset_facts.md).
 
 ``load_questions`` gives one row per question: qid, source, question, relation, subject, subject_key, s_pop (null
 where the file has none) and answers (the gold strings as written). A step that asks the model takes
-``method_view`` (qid, source, question) and nothing else; only evaluate reads the answers. ``texts`` gives the
+``method_view`` (qid, source, question, relation) and nothing else; only evaluate reads the answers. ``texts`` gives the
 distinct question texts, each asked once, and the qids each one answers.
 
 Every check refuses (QuestionsError) instead of reading on: a file whose sha256 is not its manifest row's, a header
@@ -43,7 +43,7 @@ REWRITTEN = 460                       # DisambPopQA rows whose question differs 
 WIKIDATA_PREFIX = "http://www.wikidata.org/entity/"         # PopQA's s_uri; subject_key keeps the Q id, as the other files
 
 QUESTION_FIELDS = ("qid", "source", "question", "relation", "subject", "subject_key", "s_pop", "answers")
-METHOD_FIELDS = ("qid", "source", "question")
+METHOD_FIELDS = ("qid", "source", "question", "relation")
 
 
 class QuestionsError(ValueError):
@@ -154,16 +154,19 @@ def load_questions(inputs: Path) -> list[dict]:
 
 
 def method_view(question: dict) -> dict:
-    """What a step that asks the model may see of a question: qid, source and the question text, never the answers."""
+    """What a step that asks the model may see of a question: qid, source, the question text and its relation (the
+    question's kind, which a few-shot prompt needs to leave out its own example), never the answers."""
     return {k: question[k] for k in METHOD_FIELDS}
 
 
 def texts(questions: list[dict]) -> list[dict]:
     """The distinct question texts, each asked once (designdoc: identical prompts get one set of answers): ``{"text_id",
-    "question", "qids"}`` in the order of their first question; ``text_id`` is the qid of that first question, and
-    ``qids`` every question with exactly this text. Takes method views or full rows; returns no answers."""
+    "question", "relation", "qids"}`` in the order of their first question; ``text_id`` is the qid of that first
+    question (its relation is that question's), and ``qids`` every question with exactly this text. Takes method views
+    or full rows; returns no answers."""
     out: dict[str, dict] = {}
     for q in questions:
-        t = out.setdefault(q["question"], {"text_id": q["qid"], "question": q["question"], "qids": []})
+        t = out.setdefault(q["question"], {"text_id": q["qid"], "question": q["question"], "relation": q["relation"],
+                                           "qids": []})
         t["qids"].append(q["qid"])
     return list(out.values())

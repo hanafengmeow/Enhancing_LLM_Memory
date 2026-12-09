@@ -18,10 +18,10 @@ from ..common.answer_run import finish_run, open_run
 from ..common.decoding import GREEDY, continue_rows
 from ..common.experiment import load_experiment
 from ..common.forward import forward_scores
-from ..common.prompt import open_prompt
+from ..common.prompt import text_prompt
 from .results import GREEDY_COLUMNS, GREEDY_FILE, STEP, run_readme
 
-KEYS = ("description", "step", "model", "tag", "batch_size", "max_new_tokens")
+KEYS = ("description", "step", "model", "tag", "prompt", "batch_size", "max_new_tokens")
 POSITIVE_INTS = ("batch_size", "max_new_tokens")
 
 
@@ -38,7 +38,7 @@ def run_greedy(exp_name: str | Path, limit: int | None = None, tag: str | None =
         return run_dir
 
     def answer(b: int, batch: list[dict]) -> list[dict]:
-        rows = [token_ids(tokenizer, open_prompt(tokenizer, t["question"])) for t in batch]
+        rows = [token_ids(tokenizer, text_prompt(tokenizer, t, exp["prompt"])) for t in batch]
         replies = continue_rows(model, tokenizer, rows, exp["max_new_tokens"], exp["batch_size"])
         scores = forward_scores(model, tokenizer, [(t["text_id"], r, g.token_ids) for t, r, g in zip(batch, rows, replies)],
                                 exp["batch_size"])

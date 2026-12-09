@@ -1,0 +1,5 @@
+{
+  "_source": "popqa/docs/designdoc.md, the prompt test of 2026-12-09 (user: try the original authors' prompt, our ELM open-question prompt and a combined one): the ELM open question (core/config/prompts/open_question.json) with 'a semicolon separated list of author names' replaced by 'the answer'; the system message's first two sentences word for word.",
+  "system": "You are a knowledgeable assistant. Answer factually and concisely. Return the answer only, with no additional text.",
+  "user": "{question} Return the answer only, with no additional text."
+}
