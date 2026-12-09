@@ -238,3 +238,36 @@ def test_a_rebase_that_removes_a_run_card_never_turns_a_complete_run_into_a_snap
         t.join()
     assert out["uploaded"] == [DIFFS, CARD, MEAN] and not any(p.startswith("snapshots/") for p in store.uploads)
 
+
+def test_a_job_s_runs_file_is_read_after_a_rebase_not_during_it(runs, store, tmp_dir, monkeypatch):
+    """run_backup lists a job's complete runs under the clone's publish lock (code review of 789bdc6d, P3): during a
+    rebase that holds the lock with the run's run.json removed, the listing waits, so the complete run is backed up;
+    listed during the rebase it would count as not complete and nothing would be backed up, without an error."""
+    import functools
+    import threading
+    from shared_core.common.git import git_cli
+    monkeypatch.setattr(transfer, "default_store", lambda: store)
+    monkeypatch.setattr(transfer, "repo_lock", functools.partial(git_cli.repo_lock, step_s=0.05))
+    runs_file = tmp_dir / "runs_4246.txt"
+    runs_file.write_text("vectors/caa/full_knr\n")
+    card = runs / CARD
+    held, done = threading.Event(), threading.Event()
+
+    def rebase():
+        with git_cli.repo_lock(runs, step_s=0.05):
+            saved = card.read_bytes()
+            card.unlink()
+            held.set()
+            done.wait(0.5)
+            card.write_bytes(saved)
+    t = threading.Thread(target=rebase)
+    t.start()
+    held.wait(5)
+    lines = []
+    try:
+        assert transfer.run_backup(None, [], False, True, str(runs_file), log=lines.append) == 0
+    finally:
+        done.set()
+        t.join()
+    assert "1 run(s) listed, 1 complete" in lines[0] and store.uploads == [DIFFS, CARD, MEAN]
+
