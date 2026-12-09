@@ -60,7 +60,8 @@ QUESTION_EXTRA = {
 
 
 def run_readme(card: dict) -> str:
-    text = readme_text(card, "every question scored, the direct answer against the method's choice", SUMMARY_FILE,
+    text = readme_text(card, "every question scored, the direct answer against the method's choice and against the "
+                       "order-free forward-score selectors (fwd_sum, fwd_mean)", SUMMARY_FILE,
                        "group, side and metric", SUMMARY_COLUMNS)
     extra = ["", f"`{COUNTS_FILE}`, one row per group:", "", "| Column | Meaning |", "|---|---|",
              *(f"| {k} | {v} |" for k, v in COUNTS_MEANING.items()), "",

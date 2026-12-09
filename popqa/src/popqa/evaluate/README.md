@@ -9,7 +9,7 @@ difference with a bootstrap interval over blocks of questions sharing a subject 
 |---|---|
 | `scoring.py` | the two scores of one reply, the gold strings cleaned |
 | `method.py` | which option a written choice names (exact, contained, abstain, several, other) |
-| `selector.py` | the order-free selector: the option whose candidates hold the best forward score (whole or per token) |
+| `selector.py` | the order-free selector: the option whose candidates hold the best forward score (whole or per token); an option takes its best candidate's score, a tie goes to the option listed first (more candidates) |
 | `tables.py` | one question's scores, the blocks, the summary |
 | `pipeline.py` | `run_evaluate`: the upstream runs joined per question, the tables written |
 | `results.py` | the file names, the summary's columns, the run's README |

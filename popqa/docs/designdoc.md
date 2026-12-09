@@ -410,7 +410,8 @@ Coded for the forced starts: greedy, answer (GPU), judge by rules and by Claude 
 prompt); judge starts-all-subagent2 and greedy-all-subagent2 (two subagent passes); merge starts-all2; the full choose
 run choose/2026-12-09_qwen3-32b_starts-all.shard1of20 .. shard20of20 (8 orders, 149,171 questions written of 149,171
 expected; shards 1-19 at 0f06b66b, shard 20 at 094ad878, which differs from 0f06b66b only in evaluate and judge code,
-so its choose rows come from the same code). Not run: evaluate. Running: the sampling runs. gen_select's merge and
+so its choose rows come from the same code; evaluate accepts shards of different commits, since check_agree compares
+settings only: right for this run only because of that diff, checked by code review on f26fe357). Not run: evaluate. Running: the sampling runs. gen_select's merge and
 choose wait for the sampling runs.
 
 ## Open (the user's choice)

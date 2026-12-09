@@ -7,11 +7,12 @@ question_row: one question's scores, the direct answer (greedy) against the meth
              the option the method's text names (an abstention, several options or an answer of its own score 0)
 and on two scores (scoring.py: main, strict), each side by the same rule: a refusal or the method's "none" is scored as
 written on main (Mallen's substring rule, as the prior work did; it rarely matches by chance) and is wrong on strict.
-The method's score is the mean over its orders.
+The method's score is the mean over its orders. Beside the method, the order-free selectors (selector.py: the option
+whose candidates hold the best forward score, whole or per token; fwd_sum_*, fwd_mean_*) in the answer channel.
 
 summary: per group (each source; PopQA's 1,399 originals with s_pop < 100; LongTailQA's own set: the 939 of them it did
 not rewrite plus its 460 rewritten questions, so the numbers compare with that paper),
-per metric, the mean of greedy, of the method, and of the method minus greedy, with a percentile bootstrap interval
+per side (the method, fwd_sum, fwd_mean) and metric, the mean of greedy, of the side, and of the side minus greedy, with a percentile bootstrap interval
 that resamples blocks of questions sharing a subject or a question text (shared_core.stats.paired.bootstrap_ci)."""
 
 from __future__ import annotations
@@ -24,11 +25,11 @@ from collections import Counter
 
 from .method import ABSTAIN, CONTAINED, EXACT, NAMED, NO_OPTIONS, OTHER, SEVERAL, SINGLE, method_answers
 from .scoring import is_refusal, main_correct, strict_correct
-from .selector import forward_pick
+from .selector import KEYS as FORWARD_KEYS, forward_pick
 
 METRICS = ("main_text", "strict_text", "main_answer", "strict_answer")
 ANSWER_METRICS = ("main_answer", "strict_answer")
-FORWARD_SIDES = {"forward_sum": "fwd_sum", "forward_mean": "fwd_mean"}      # selector key -> column prefix
+FORWARD_SIDES = {k: k.replace("forward_", "fwd_") for k in FORWARD_KEYS}  # forward_sum -> fwd_sum (column prefix)
 SIDES = {"method": METRICS, **{p: ANSWER_METRICS for p in FORWARD_SIDES.values()}}
 HOWS = (EXACT, CONTAINED, ABSTAIN, SEVERAL, OTHER, SINGLE, NO_OPTIONS)
 
@@ -38,20 +39,18 @@ def _mean(xs: list[float]) -> float:
 
 
 def question_row(q: dict, greedy_text: str, greedy_answers: list[str], greedy_resolved: bool, options: list[dict],
-                 choices: list[dict], candidates: list[dict] | None) -> dict:
+                 choices: list[dict], candidates: list[dict]) -> dict:
     """One question's scores (module docstring). ``greedy_answers``: the judge's answers of the greedy reply, in order
     ([] for no answer); on main the direct answer counts when any of them holds a gold, as the prior work scores the
     whole reply (the user, 2026-12-09: "one score as the prior work's"); on strict only the first counts (designdoc,
     Open 7, decided at evaluation); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel
     scores are null);
-    ``candidates``: the answer run's candidates of the text (None when it has none): candidate 0 (the greedy start),
+    ``candidates``: the answer run's candidates of the text (the options are built from them): candidate 0 (the greedy start),
     to count how often the direct answer differs from it, and their forward scores for the order-free selector
     (selector.py; fwd_sum_* and fwd_mean_*, the answer channel only: the selector writes no text; no option scores 0)."""
     golds = q["answers"]
-    if options and not candidates:
-        raise ValueError(f"{q['qid']}: options without the answer run's candidates they come from")
     candidate0 = candidates[0]["text"] if candidates else None
-    picks = {p: forward_pick(options, candidates or [], k) for k, p in FORWARD_SIDES.items()}
+    picks = {p: forward_pick(options, candidates, k) for k, p in FORWARD_SIDES.items()}
     answers = method_answers(options, choices)
     named = [a["option"]["text"] if a["how"] in NAMED else None for a in answers]
     g_ans = greedy_answers[0] if greedy_resolved and greedy_answers else None
