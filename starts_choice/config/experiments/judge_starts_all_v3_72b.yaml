@@ -1,0 +1,35 @@
+# starts_choice, the judge step on Qwen2.5-72B's starts pool of all 9,108 papers (starts_choice/docs/designdoc.md,
+# step 2): judge_starts_all_v3.yaml with the answer runs' model and shard count changed and nothing else, so the 72B
+# candidates are read by the same judge model with the same prompt as Qwen3-32B's (the user, 2026-12-09: the judge is
+# format cleaning, the same flow for every model). The judge sees the candidates' texts only. A PAID run: only when
+# the user asked for it.
+#   python starts_choice/scripts/judge/run.py --exp judge_starts_all_v3_72b.yaml --limit 20 --mode sync      (a first look, cents)
+#   python starts_choice/scripts/judge/run.py --exp judge_starts_all_v3_72b.yaml
+description: >
+  Every candidate of Qwen2.5-72B's answer runs starts-all-v3 (32 shards, 9,108 papers, 32 forced-start answers each) read by a
+  Claude model through OpenRouter, one call a paper: is the text a list of author names, names with other words, no
+  names, or broken. No title and no true authors are sent.
+step: judge
+model: qwen2.5-72b                     # the answer runs' model (the run folder's name)
+tag: starts-all-v3-sonnet55            # -> data/runs/judge/<date>_qwen2.5-72b_starts-all-v3-sonnet55/
+answer_tag: starts-all-v3              # the answer runs <date>_qwen2.5-72b_starts-all-v3-s<I>of32, one complete run per shard
+shards: 32
+papers:                                # the inputs the answer runs read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+judge_model: anthropic/claude-sonnet-5.5  # OpenRouter's id; the user chose it (2026-11-30). Its model list that day: 2 USD per million input tokens, 10 output
+prompt: judge_candidates_v1.txt        # config/prompts/
+reasoning_effort: low                  # a reading task; the reasoning tokens are billed as output
+max_tokens: 4000                       # 32 short codes (about 100 tokens), the names of the candidates coded T, and the reasoning
+# How it is asked (may change when a stopped run is continued):
+mode: batch                            # batch: submitted as batches at the service's batch price (half), answered within minutes
+                                       # to 24 hours; sync: one call a paper at the full price, at once (--mode sync with --limit)
+max_attempts: 3                        # answers a paper may receive before the run stops (an answer that does not parse or cover every candidate)
+workers: 8                             # sync: calls at once
+batch_size: 1000                       # batch: papers a submitted batch (10 batches for the 9,108 papers)
+call_tries: 5                          # tries of one HTTP request (408, 409, 429, 5xx, 529, network errors)
+timeout_seconds: 180                   # one HTTP request
+retry_pause_seconds: 2                 # before the second try, doubling after each
+poll_seconds: 60                       # batch: between two looks at the open batches
+unknown_looks: 10                      # batch: looks at which the service may answer that it does not know a submitted batch (a 404 right after the submit) before the run stops
