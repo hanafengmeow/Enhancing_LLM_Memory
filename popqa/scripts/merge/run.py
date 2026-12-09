@@ -1,6 +1,6 @@
 """popqa, the merge step: the options of every question text from a judge run (popqa/src/popqa/merge/).
 
-    python popqa/scripts/judge/run.py --exp merge_starts_all.yaml
+    python popqa/scripts/merge/run.py --exp merge_starts_all.yaml
 """
 
 from __future__ import annotations

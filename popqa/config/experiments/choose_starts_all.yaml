@@ -1,0 +1,12 @@
+# popqa, the choose step on the merge run of the full forced starts (docs/designdoc.md, choose; the prompt
+# config/prompts/choose_answer.txt approved by the user on 2026-12-09). A GPU run: only on the user's yes.
+#   python popqa/scripts/choose/run.py --exp choose_starts_all.yaml --shard K/N
+description: the choice question over every text's options (2 or more), in up to 4 orders
+step: choose
+model: qwen3-32b
+tag: starts-all
+merge_tag: starts-all
+n_orders: 4                     # min(options, 4) orders, each option once in each quarter of the line
+seed: 42                        # the seeded base order of a text's options, as starts_choice's choose step
+margin_tokens: 8                # a question's token limit: its longest option's tokens plus this
+batch_size: 64                  # questions per batch (estimate; not measured)
