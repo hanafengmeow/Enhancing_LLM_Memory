@@ -376,7 +376,9 @@ holding and, or, &, a comma, semicolon, slash, parenthesis or colon, a leading p
 single letter, ...) or a refusal word (unknown, none, not, no, answer): 100 of the 103 differences, 54,660 candidates
 of starts-all-rules2 (the first pass reads none of them, so the second pass exports the same 54,660). The second
 pass's manifest records the run it was exported from, and the import refuses any other (the first pass's export
-predates the field).
+predates the field). Since f50cabcb a subagent run's card records review.base_run_checked; the four finished subagent
+runs (starts-all-subagent, greedy-all-subagent and their *2 runs) predate it: the second-pass manifests carry base_run
+and were checked, the first-pass ones do not, and that skipped check is recorded only in commit f50cabcb's message.
 Its judge runs are tags starts-all-subagent2 and greedy-all-subagent2 (each reads the first subagent run, tag
 *-subagent); merge starts-all2 and evaluate read them. Left as the rules have them: answers no pattern marks, as
 "Psychoanalyst Sigmund Freud" (3 of the 2,000).
