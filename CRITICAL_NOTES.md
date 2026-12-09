@@ -24,7 +24,17 @@ Each item says what the issue is, why it matters, and what would resolve it. Del
 - How to resolve: decide the scoring rule for written answers with two spellings of one surname, and check it on the
   greedy baseline's answers, so both sides are scored alike.
 
-## 3. The judge step uses a stronger outside model (2026-12-09)
+## 3. Format flags keep some true lists out of the choice (2026-12-09)
+- What: the lists step writes a list with a format flag apart (flagged.jsonl), never as an option (the user,
+  2026-12-01). The comma_in_name flag also catches "..., Jr", which Qwen2.5-72B writes more often: 267 flagged lists
+  against Qwen3-32B's 62; 29 of the 267 name a true author ("Lawrence F. Brass, Gregg L. Semenza, William G.
+  Kaelin, Jr"). Over all flags, a flagged list names more true authors than every option of its paper in 26 papers
+  (72B) and 40 (Qwen3-32B). (Independent check of lists/2026-12-09_qwen2.5-72b_starts-all-v3, 2026-12-09.)
+- Why it matters: small, but it differs by model, and it drops true lists before the model can choose them.
+- How to resolve: let a "Jr"/"Sr" suffix pass the comma flag, rebuild the lists runs and redo the choice, or report
+  the loss per model.
+
+## 4. The judge step uses a stronger outside model (2026-12-09)
 - What: starts_choice's judge step has Claude Sonnet 5.5 (OpenRouter) read each forced-start candidate and drop
   non-lists or pull the names out of a sentence. It sees the candidate texts only, never the title or the true authors.
 - Why it matters: the method claims recall without outside help; a reviewer may ask whether the gain comes from the
