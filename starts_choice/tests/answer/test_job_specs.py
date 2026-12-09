@@ -41,6 +41,7 @@ def test_there_are_the_shard_specs_and_the_smoke_test():
     assert sorted(s.name for s in SPECS) == sorted([*(f"answer_starts_all_v3_s{i}of{SHARDS}.job" for i in range(1, SHARDS + 1)),
                                                     "answer_starts_all_v3_smoke.job", "choose_starts_all_v3_smoke.job",
                                                     "choose_names_first8_v3_smoke.job", "choose_names_first16_v3_smoke.job", "choose_names_all_v3_smoke.job",
+                                                    "choose_names_first8_v3_smoke2.job", "choose_names_first16_v3_smoke2.job", "choose_names_all_v3_smoke2.job",
                                                     *(f"choose_starts_all_v3_s{i}of{CHOOSE_SHARDS}.job" for i in range(1, CHOOSE_SHARDS + 1)),
                                                     *(f"choose_starts_first8_v3_s{i}of{FIRST8_SHARDS}.job" for i in range(1, FIRST8_SHARDS + 1))])
 
@@ -114,3 +115,15 @@ def test_the_names_smoke_tests_take_20_papers_over_all_citation_bins(stem, name)
             for l in (FOLDER / "data" / "inputs" / f"papers_{f}_v3.jsonl").read_text(encoding="utf-8").split("\n") if l]
     sample = take_shard(rows, (215, 455))
     assert len(sample) == 20 and len({r["citation_bin"] for r in sample}) == 13   # the user, 2026-12-09
+
+
+@pytest.mark.parametrize("stem", ["choose_names_first8_v3", "choose_names_first16_v3", "choose_names_all_v3"])
+def test_the_second_names_smoke_tests_take_20_other_papers_over_all_citation_bins(stem):
+    """The user, 2026-12-09: smoke-test 40 papers. The second spec takes shard 221 of 455, 20 papers of all 13 bins,
+    none of them in shard 215's; the same tag as the first spec's prompt-v2 run."""
+    job, first = _spec(FOLDER / "jobs" / f"{stem}_smoke2.job"), _spec(FOLDER / "jobs" / f"{stem}_smoke.job")
+    assert job["ARGS"] == [a.replace("--shard=215/455", "--shard=221/455") for a in first["ARGS"]] and job["GPU"] == "h200"
+    rows = [json.loads(l) for f in ("build", "tune", "test")
+            for l in (FOLDER / "data" / "inputs" / f"papers_{f}_v3.jsonl").read_text(encoding="utf-8").split("\n") if l]
+    second, first_ids = take_shard(rows, (221, 455)), {r["paper_id"] for r in take_shard(rows, (215, 455))}
+    assert len(second) == 20 and len({r["citation_bin"] for r in second}) == 13 and not first_ids & {r["paper_id"] for r in second}
