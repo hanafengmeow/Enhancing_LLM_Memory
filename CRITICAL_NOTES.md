@@ -23,6 +23,13 @@ Each item says what the issue is, why it matters, and what would resolve it. Del
   more than one spelling). Counting by that rule could count a true and a made-up name as one person.
 - How to resolve: decide the scoring rule for written answers with two spellings of one surname, and check it on the
   greedy baseline's answers, so both sides are scored alike.
+- Also to decide before the names question is scored (read of the smoke runs on 40 papers, 2026-12-09, scratch counts):
+  (a) text beyond a name list: 35 of 480 Qwen2.5-72B answers and 2 of 480 Qwen3-32B answers add explanation, some ending
+  with a "final answer" after a first, longer list (choose/2026-12-09_qwen2.5-72b_names-*-v3-s215of455, -s221of455);
+  (b) answers that loop on a few names or copy half the line or more (11-21% of answers; the prompt asks for the surest
+  name first, so a score over the first k names is possible); (c) answers cut at 512 tokens (0-21% by group and model);
+  (d) a leading "Answer:" in some Qwen3-32B answers; (e) Qwen2.5-72B answers "none" for 19-25% of questions,
+  Qwen3-32B for 0-4%.
 
 ## 3. A tune paper's true authors in a names prompt (2026-12-09)
 - What: the first example of gen-select's names prompt (gen_select/config/prompts/mc_choose_names.txt), copied into
