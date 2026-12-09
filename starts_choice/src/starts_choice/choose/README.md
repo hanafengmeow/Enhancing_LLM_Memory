@@ -55,7 +55,7 @@ all 32 starts). The model, the options' tags and the batch size are the only dif
   as numbered lines, "a single number from 1 to n", the order said to be random. There is no option "none of these".
 - The names prompt (`mc_write_names_v2.txt` since 2026-12-09, the user's text, byte for byte; v1 `mc_write_names.txt` is kept for the smoke runs that used it; designdoc Changes): the title, the year, the
   candidate names on one line separated by "; " (`{names}`), "the names are in random order", write only the names
-  you are sure of as written in the list, separated by "; ", or "none". Two examples. Each prompt holds its
+  you are sure of as written in the list, separated by "; ", the surest first, or "none". Three examples (v2; v1 had two). Each prompt holds its
   question's placeholder (`{options}` or `{names}`) and not the other's, else the experiment file is refused.
 - The options: every option of the paper's table (the options run's `options.jsonl`). The list question does not ask
   a paper with fewer than 2 options (none in the run on all papers: the fewest are 11); the names question asks a

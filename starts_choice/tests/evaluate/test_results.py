@@ -63,3 +63,13 @@ def test_loaders_refuse_what_is_not_a_complete_evaluate_run(data_root):
         load_table("evaluate/2000-01-01_qwen3-32b_none", "summary.csv")
     with pytest.raises(UpstreamError, match="not a table of the evaluate step"):
         load_table("evaluate/x", "other.csv")
+
+
+def test_the_readme_of_another_model_s_run_says_whose_groups_it_splits_by():
+    """Code review of ed5fded5: a run whose greedy answer comes from another model's answer runs says that the parts and
+    groups are Qwen3-32B's (Step 1); a run of the inputs' model does not."""
+    other = run_readme({"run_id": "x", "settings": {"greedy_source": ["answer/a-s1of2", "answer/a-s2of2"]}})
+    assert "parts and groups (known, notsure, recalled, unknown) are Qwen3-32B's" in other
+    assert "answer/a-s1of2, answer/a-s2of2" in other
+    for card in ({"run_id": "x", "settings": {"greedy_source": "inputs"}}, {"run_id": "x", "settings": {}}):
+        assert "are Qwen3-32B's, from its Step 1" not in run_readme(card)

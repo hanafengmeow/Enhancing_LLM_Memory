@@ -11,7 +11,7 @@ Two questions; the experiment file names the options run and the prompt, and the
     lists    one author list an option (the lists step), numbered 1..n one a line ("1: <list>"); the model writes one
              number (mc_choose_lists_v2.txt); the positions a number is written at are read out (below). ``ask``
     people   one name spelling an option (the people step), all on one line separated by "; " in the order shown;
-             the model writes the names it is sure of, separated by "; ", or "none" (mc_write_names.txt; the user,
+             the model writes the names it is sure of, separated by "; ", or "none" (mc_write_names_v2.txt; the user,
              2026-12-09). There is no number, so no position is read out. Its prompt and rows: names.py
 
 Each prompt names its options by its own placeholder ({options}: the numbered lines; {names}: the line of names);

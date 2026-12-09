@@ -1,7 +1,8 @@
 """The names question (designdoc.md, Step choose; the user, 2026-12-09): a paper's options are name spellings (a people
 run: every distinct spelling, nothing merged), shown on one line separated by "; " (people.results.NAME_SEPARATOR) in
 the order of the question (questions.planned: a seeded base order and its rotations); the model writes the names it
-is sure of, separated by "; ", or "none" (config/prompts/mc_write_names.txt, the user's text). The answer is written
+is sure of, separated by "; ", or "none" (the prompt the experiment file names: config/prompts/mc_write_names_v2.txt
+since 2026-12-09, the user's text). The answer is written
 greedily and stored raw: its text, token ids, finish reason, each token's log p and the end token's, with the options
 in the order shown. There is no number, so no position is read out, and nothing is parsed here: which names the model
 wrote is read later, on the CPU.

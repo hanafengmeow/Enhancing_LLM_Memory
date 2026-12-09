@@ -30,6 +30,10 @@ Each item says what the issue is, why it matters, and what would resolve it. Del
   split v3, shown with its true authors. starts_choice's prompt v2 replaces it (no example of v2 is in the input files).
 - Why it matters: gen-select's names-question runs saw the answer of that one paper in every prompt.
 - How to resolve: leave that paper out of gen-select's names-question results, or report it; one paper of 9,108.
+- Also (code review, 2026-12-09): v2's first example answer, "Kaiming He; Xiangyu Zhang; Shaoqing Ren; Jian Sun", holds
+  3 of the 4 true authors of "Faster R-CNN" (paper 424561d8, a recalled test paper, whose greedy answer already names
+  all four), so the effect is about zero; a test pins this as the only input paper with more than two of its authors in
+  an example answer.
 
 ## 4. Format flags keep some true lists out of the choice (2026-12-09)
 - What: the lists step writes a list with a format flag apart (flagged.jsonl), never as an option (the user,

@@ -2,6 +2,8 @@
 separated by "; ", names that would misread on the line refused, and, on the tiny model, the row of each question:
 the answer as written, stored raw with the order shown; no read-out, nothing parsed."""
 
+import re
+
 import pytest
 
 from shared_core.llm.batching import token_ids
@@ -96,23 +98,37 @@ def test_the_names_question_shows_the_line_in_the_order_of_each_question(tokeniz
     assert a0.startswith("<|im_start|>user\n") and a0 != a1
 
 
-def test_the_names_prompt_v2_is_the_user_s_text_and_its_examples_are_not_dataset_papers():
+def _norm(text: str) -> str:
+    """A title or a name compared loosely: lower case, letters and digits only."""
+    return "".join(ch for ch in text.lower() if ch.isalnum())
+
+
+def test_the_names_prompt_the_configs_use_is_the_user_s_v2_and_shows_no_input_paper_s_authors():
     """Prompt v2 (the user, 2026-12-09): the task stated as choosing from the list, most candidates are no authors, the
-    surest name first, long example lists with short answers and a "none" example. v1's first example ("Why men are at
-    higher risk for hepatocellular carcinoma?") is a tune paper of split v3; no example title of v2 is a paper of the
-    input files."""
+    surest name first, long example lists with short answers and a "none" example. Read through the six names configs:
+    every one names it. No example title is an input paper's (loose match), and no example answer holds more than two
+    true authors of one input paper, except the known case: v2's first answer holds 3 of the 4 authors of "Faster
+    R-CNN" (424561d8, a recalled test paper; CRITICAL_NOTES). v1's first example was a tune paper itself."""
     import json
+    from starts_choice.choose.pipeline import load_experiment
     from starts_choice.choose.questions import prompt_file
+    prompts = {load_experiment(f"choose_names_{g}_v3{m}.yaml")["prompt"] for g in ("first8", "first16", "all") for m in ("", "_72b")}
+    assert prompts == {"mc_write_names_v2.txt"}
     text = prompt_file("mc_write_names_v2.txt").read_text(encoding="utf-8")
     assert text.startswith("You are an academic assistant. Your task is to choose, from a list of candidate names, the names "
                            "that are authors of an academic paper, and write them out.")
     for piece in ("Most of the candidate names are not authors of the paper.", "the name you are most sure of first.",
-                  "Answer: Kaiming He; Xiangyu Zhang; Shaoqing Ren; Jian Sun", "Answer: K. R. Jolls", "Answer: none",
                   "Candidate names: {names}\nAnswer:"):
         assert piece in text, piece
-    titles = {json.loads(l)["title"].lower().strip(" .?") for f in ("build", "tune", "test")
+    papers = [json.loads(l) for f in ("build", "tune", "test")
               for l in (prompt_file("mc_write_names_v2.txt").parents[2] / "data" / "inputs" / f"papers_{f}_v3.jsonl")
-              .read_text(encoding="utf-8").split("\n") if l}
-    examples = ["deep residual learning for image recognition", "research as an influence on teaching", "attention is all you need"]
-    assert not [t for t in examples if t in titles]
-    assert "why men are at higher risk for hepatocellular carcinoma" in titles         # v1's first example: a dataset paper
+              .read_text(encoding="utf-8").split("\n") if l]
+    titles = {_norm(p["title"]) for p in papers}
+    examples = re.findall(r"paper titled '(.+?)' which", text)[:-1]                      # the last one is {title}
+    answers = [a for a in re.findall(r"^Answer: (.+)$", text, re.M) if a != "none"]
+    assert len(examples) == 3 and not [t for t in examples if _norm(t) in titles]
+    shown = [{_norm(n) for n in a.split("; ")} for a in answers]
+    overlap = {p["paper_id"][:8]: max(len(s & {_norm(n) for n in p["gold"]["authors"]}) for s in shown) for p in papers}
+    assert {k: v for k, v in overlap.items() if v > 2} == {"424561d8": 3}
+    v1 = prompt_file("mc_write_names.txt").read_text(encoding="utf-8")
+    assert _norm("Why men are at higher risk for hepatocellular carcinoma") in titles and "Why men are at higher risk" in v1
