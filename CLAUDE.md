@@ -11,6 +11,11 @@ State: @HANDOFF.md | Design: @docs/experiment_design.md | Next steps: @docs/next
   stays in CLAUDE.md at the user's request. (2026-12-08: user, "沟通的时候简洁 讲人话 不要车轱辘话来回讲")
 
 ## Never
+- STRICTEST RULE: never write Chinese into anything that is committed, pushed or sent to a cluster: repository
+  files, commit messages, job specs, scripts, comments, notes, quotes of the user (render them in English). Only
+  replies to the user in chat are Chinese. Before every commit, check the diff and the message for Chinese
+  characters; every subagent brief repeats this rule. Chinese written before 2026-12-09 stays as it is.
+  (2026-12-09: user, "from now on strictly none; this is the strictest rule")
 - Never write under ../dataset/ (the old team's repo). Read only.
 - Never read, print or copy .env.
 - Never make a paid API call unless the user asked for that run in this conversation.
