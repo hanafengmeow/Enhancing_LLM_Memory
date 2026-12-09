@@ -177,6 +177,49 @@ def test_a_paper_without_its_full_pool_is_refused(runs):
         load_shards("t", 2, "qwen3-32b", IDS)
 
 
+def _as_starts(runs, rank_of=lambda pid: 1) -> None:
+    """The ``answered`` runs rewritten as runs of the starts pool: every candidate gets a forced start, candidate 0 of a
+    paper with the rank ``rank_of(paper)`` (None: no start), the others ranks 2, 3, ..."""
+    def starts(rows):
+        for r in rows:
+            rank = rank_of(r["paper_id"]) if r["candidate"] == 0 else r["candidate"] + 1
+            r.update(pool="starts", sample_index=None,
+                     start=None if rank is None else {"token_id": 7, "text": r["text"][:2], "logp": -1.0, "rank": rank})
+    for d in runs:
+        _edit_rows(d, "candidates", starts)
+        _edit_card(d, lambda c: c["settings"].update(pool="starts"))
+
+
+def test_load_greedy_gives_candidate_0_of_the_starts_pool(runs):
+    """Candidate 0 of the starts pool, whose start has rank 1, is the model's greedy answer: its text and finish
+    reason, for every paper in the input's order."""
+    _as_starts(runs)
+    got = results.load_greedy("t", 2, "qwen3-32b", IDS)
+    assert got["runs"] == [run_ref(d) for d in runs] and got["settings"]["pool"] == "starts"
+    assert list(got["greedy"]) == IDS
+    assert got["greedy"]["p1"] == {"text": "Ann Lee; Bo Park", "finish_reason": "stop"}
+    assert got["greedy"]["p6"] == {"text": "Lou Reed", "finish_reason": "stop"}
+    assert results.has_stored_greedy("qwen3-32b") and not results.has_stored_greedy("qwen2.5-72b")
+
+
+def test_load_greedy_refuses_what_is_not_the_greedy_answer(runs, monkeypatch):
+    """The ordinary pool (candidate 0 is a stored sample); a candidate 0 whose start is not the most likely token
+    (rank 2), or that has no start; a paper without candidate 0."""
+    with pytest.raises(UpstreamError, match="hold the ordinary pool: only the starts pool's candidate 0 is the greedy answer"):
+        results.load_greedy("t", 2, "qwen3-32b", IDS)
+    _as_starts(runs, lambda pid: {"p3": 2, "p4": 2}.get(pid, 1))
+    with pytest.raises(UpstreamError, match="2 paper\\(s\\) whose candidate 0 has a start of rank other than 1, .*the first: p3, rank 2"):
+        results.load_greedy("t", 2, "qwen3-32b", IDS)
+    _as_starts(runs, lambda pid: None if pid == "p2" else 1)
+    with pytest.raises(UpstreamError, match="1 paper\\(s\\) whose candidate 0 .*the first: p2, rank None"):
+        results.load_greedy("t", 2, "qwen3-32b", IDS)
+    _as_starts(runs)
+    real = results.load_shards
+    monkeypatch.setattr(results, "load_shards", lambda *a: {**real(*a), "candidates": {**real(*a)["candidates"], "p5": []}})
+    with pytest.raises(UpstreamError, match="1 paper\\(s\\) have no candidate 0 in the answer runs tagged t \\(the first: p5\\)"):
+        results.load_greedy("t", 2, "qwen3-32b", IDS)
+
+
 def test_the_unsharded_run_is_one_shard(inputs, answer_exp, tokenizer, tiny_model):
     from starts_choice.answer.pipeline import run_answer
     run = run_answer(answer_exp(), model=tiny_model, tokenizer=tokenizer)

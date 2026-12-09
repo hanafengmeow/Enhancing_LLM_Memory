@@ -1,15 +1,16 @@
 """The read of one paper against its true authors (evaluator side only): the panel of an answer, and the paper's row:
-what the method returns against the paper's stored greedy answer.
+what the method returns against the paper's greedy answer (the run's model's own: pipeline.greedy_baseline).
 
     panel      true authors named (M; strict M = matches at levels L1-L3), made-up names (H), names written,
                coverage = M / (M + U) and recall = 1 - HR2 = M / (M + U + H) (docs/decisions.md, 2026-11-30: M/(M+U)
                is Coverage, always shown with H; 1 - HR2 is Recall, as in the prior work)
-    greedy     the stored greedy answer as written (Step 1's): ``greedy_*``, the zero of ``d_*``
+    greedy     the greedy answer as written (``paper["greedy_text"]``: Step 1's stored answer for Qwen3-32B, candidate 0 of
+               the model's starts answer runs for any other model): ``greedy_*``, the zero of ``d_*``
     once       the same answer with each name once (``once_*``, the zero of ``d_once_*``). An option shows each name
                once (lists step), so the method's made-up names, and with them its recall, are compared fairly with
                this one. The true authors named are almost always the same in both; they differ where a repeat itself
                was matched to a true author (the true list holds one name twice, or the matcher pairs the repeat with
-               another true author: 2 of the 9,108 stored greedy answers, code review)
+               another true author: 2 of Qwen3-32B's 9,108 stored greedy answers, code review)
     method     the mean, over the paper's orders, of the panel of the answer the model chose in each order, the option
                behind the number it wrote (the user, 2026-12-01: "不同顺序的 recall 求平均", "模型选出来的答案的
                recall h"); an order whose answer is no number of the question counts as the empty answer (no name,

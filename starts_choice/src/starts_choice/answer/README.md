@@ -26,7 +26,8 @@ answer), `ordinary_samples` (the first stored samples: `sample_index`, `text`, `
 file built for the starts pool only) and, apart, `gold: {authors}`.
 
 Writes: `data/runs/answer/<date>_<model>_<tag>[-s<i>of<n>]/` with `candidates.jsonl.gz`, `run.json`, `README.md`.
-Read through `results.load_run` and `results.load_shards`.
+Read through `results.load_run` and `results.load_shards`; `results.load_greedy` reads a model's greedy answer
+(candidate 0 of the starts pool, refused when its start's rank is not 1) for the evaluate step's baseline.
 
 ## Worked example (one paper, the starts pool)
 

@@ -28,8 +28,13 @@ METRIC_MEANING = {"m": "true authors named (M: identities matched at levels L1-L
                   "h": "made-up names (H: names written that match no true author)", "names": "names written",
                   "coverage": "M / (M + U), U = true authors not named: the share of the true authors named (Coverage; read it with H)",
                   "recall": "1 - HR2 = M / (M + U + H): the prior work's recall accuracy"}
-ANSWERS = {"greedy": "the stored greedy answer as written",
-           "once": "the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall)",
+FROM_INPUTS = "inputs"                                # settings.greedy_source of the model whose greedy answer the inputs store
+GREEDY_SOURCES = {FROM_INPUTS: "the input files' stored greedy answer (Step 1's), for the model whose answers they hold (Qwen3-32B)",
+                  "answer runs": "for any other model: candidate 0 of the model's own starts answer runs (the runs the lists "
+                                 "run read), the forced start of rank 1 continued greedily, that is the model's greedy answer"}
+ANSWERS = {"greedy": "the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it "
+                     "was read from)",
+           "once": "the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall)",
            "method": "the method: the mean over the paper's orders of the answer the model chose in each order, the option behind "
                      "the number it wrote (an answer that is no number of the question counts as the empty answer)",
            "probable": "beside the method: the same mean by the number with the highest probability as a whole"}
@@ -104,6 +109,13 @@ def load_table(ref: str | Path, name: str) -> pd.DataFrame:
                                                             "citation_bin": str, "options_written": str, "options_probable": str})
 
 
+def greedy_source_text(source: str | list[str]) -> str:
+    """The run README's words for settings.greedy_source: ``inputs`` or the answer runs' references (GREEDY_SOURCES)."""
+    if source == FROM_INPUTS:
+        return GREEDY_SOURCES[FROM_INPUTS]
+    return f"{GREEDY_SOURCES['answer runs']}: {', '.join(source)}"
+
+
 def run_readme(card: dict) -> str:
     """A run's README.md: what it is, its settings and upstream runs, every table with its columns."""
     s = card.get("settings") or {}
@@ -113,11 +125,12 @@ def run_readme(card: dict) -> str:
     return "\n".join([
         f"# {card.get('run_id')}", "",
         "starts_choice, the evaluate step (starts_choice/docs/designdoc.md): the method's answer of every paper scored "
-        "against the true authors and compared with the stored greedy answer. The method's score of a paper is the mean "
+        "against the true authors and compared with the model's own greedy answer. The method's score of a paper is the mean "
         "over the orders of its question of the score of the answer the model chose in each order, the option behind the "
         "number it wrote (the user, 2026-12-01).", "",
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}",
         f"- choose runs: {s.get('choose_tag')} ({s.get('shards')} shards); lists run: {s.get('lists_run')}",
+        f"- greedy answer compared with: {greedy_source_text(s.get('greedy_source', FROM_INPUTS))}",
         f"- intervals: {s.get('bootstrap')}",
         f"- written: {card.get('written')}",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",

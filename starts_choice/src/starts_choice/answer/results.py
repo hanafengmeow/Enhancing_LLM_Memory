@@ -18,10 +18,12 @@ from shared_core.common.shards import take_shard
 
 from ..common import tagged_runs
 from .cohort import read_all, read_papers
+from .model_profile import has_stored_greedy  # noqa: F401  (read by the evaluate step through this module)
 
 STEP = "answer"
 ORDINARY, STARTS = "ordinary", "starts"            # the comparator pool and the method's pool
 ARMS = (ORDINARY, STARTS)
+GREEDY_CANDIDATE, GREEDY_RANK = 0, 1               # starts: candidate 0 is the greedy answer when its start has rank 1
 CANDIDATES_FILE = "candidates.jsonl"
 PER_SHARD = ("shard", "n_papers")                    # the settings that differ between the shards of one run
 CANDIDATE_COLUMNS = {
@@ -120,6 +122,31 @@ def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> di
                 raise UpstreamError(f"{run_ref(d)}: paper {pid} has {len(cands)} candidates, not {shared['n_candidates']}")
         out["candidates"].update(run["candidates"])
     return out
+
+
+def load_greedy(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> dict:
+    """The model's own greedy answer of every paper of ``paper_ids``, read from its starts answer runs (``load_shards``):
+    candidate 0, whose forced start is the most likely first token (rank 1) continued greedily, is the greedy answer.
+    ``{"runs", "settings", "greedy": {paper: {"text", "finish_reason"}}}``. Refused (UpstreamError), besides the
+    refusals of ``load_shards``: runs of the ordinary pool (their candidate 0 is a stored sample); a paper without
+    candidate 0; a candidate 0 whose start has another rank than 1 (the most likely token was white space or a stop
+    token, so the forced start is not the greedy answer's first token)."""
+    shards = load_shards(tag, n_shards, model, paper_ids)
+    if shards["settings"].get("pool") != STARTS:
+        raise UpstreamError(f"the answer runs tagged {tag} hold the {shards['settings'].get('pool')} pool: only the {STARTS} "
+                            f"pool's candidate {GREEDY_CANDIDATE} is the greedy answer")
+    missing = [pid for pid in paper_ids if not shards["candidates"].get(pid)
+               or shards["candidates"][pid][0]["candidate"] != GREEDY_CANDIDATE]
+    if missing:
+        raise UpstreamError(f"{len(missing)} paper(s) have no candidate {GREEDY_CANDIDATE} in the answer runs tagged {tag} "
+                            f"(the first: {missing[0]})")
+    rank = {pid: (shards["candidates"][pid][0].get("start") or {}).get("rank") for pid in paper_ids}
+    other = [pid for pid in paper_ids if rank[pid] != GREEDY_RANK]
+    if other:
+        raise UpstreamError(f"{len(other)} paper(s) whose candidate {GREEDY_CANDIDATE} has a start of rank other than "
+                            f"{GREEDY_RANK}, so it is not the greedy answer (the first: {other[0]}, rank {rank[other[0]]})")
+    greedy = {pid: {k: shards["candidates"][pid][0][k] for k in ("text", "finish_reason")} for pid in paper_ids}
+    return {"runs": shards["runs"], "settings": shards["settings"], "greedy": greedy}
 
 
 def run_readme(card: dict) -> str:

@@ -1,5 +1,5 @@
 """starts_choice, the evaluate step (starts_choice/src/starts_choice/evaluate/; CPU): the method's answers scored
-against the true authors and compared with the stored greedy answer, per paper and summed up per part, group, citation
+against the true authors and compared with the model's own greedy answer, per paper and summed up per part, group, citation
 band and citation bin.
 
     python starts_choice/scripts/evaluate/run.py --exp evaluate_starts_all_v3.yaml [--tag T]

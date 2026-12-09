@@ -1,7 +1,7 @@
 # evaluate: step 5 of starts_choice (CPU)
 
-The one step that reads the true authors. For every paper it scores what the method returns against the stored greedy
-answer, and sums the papers up per part of the split, group, citation band and each of the dataset's 13 citation bins,
+The one step that reads the true authors. For every paper it scores what the method returns against the model's own
+greedy answer, and sums the papers up per part of the split, group, citation band and each of the dataset's 13 citation bins,
 with 95% intervals over author blocks. Nothing here feeds back into the method.
 
 **What the method returns for a paper** (the user, 2026-12-01: "不同顺序的 recall 求平均", "模型选出来的答案的 recall
@@ -22,7 +22,22 @@ questions an answer). An answer that is no number of the question counts as the 
 | `results.py` | the tables, every column, the writer, the loaders, the run's README |
 
 Reads: the input papers with their true authors and stored greedy answer, the complete choose runs
-`<choose_tag>-s<i>of<shards>` (`choose.results.load_shards`), the one complete lists run tagged `lists_tag`.
+`<choose_tag>-s<i>of<shards>` (`choose.results.load_shards`), the one complete lists run tagged `lists_tag`, and, for
+a model other than Qwen3-32B, that model's starts answer runs the lists run read (`answer.results.load_greedy`).
+
+**The greedy answer compared with** is the run's model's own (2026-12-09; `pipeline.greedy_baseline`, recorded in
+`run.json` as `settings.greedy_source`):
+
+| Model | Greedy answer | `greedy_source` |
+|---|---|---|
+| Qwen3-32B (`answer.model_profile.INPUTS_MODEL`) | the input files' stored greedy answer (Step 1's), as before | `inputs` |
+| any other model (Qwen2.5-72B, ...) | candidate 0 of the model's own starts answer runs, the runs named in the lists run's settings (`answer_tag`, `shards`, `answer_runs`): the most likely first token (rank 1) continued greedily, which is the greedy answer | the answer runs' references |
+
+Example: for "Tree-structured proportional hazards regression modeling." the input files store Qwen3-32B's greedy
+answer; Qwen2.5-72B's run compares its choice with Qwen2.5-72B's own candidate 0 of that paper instead, so
+`d_m` is the gain over that model's own greedy answer. A candidate 0 whose start has another rank than 1 (the most
+likely token was white space or a stop token) is not the greedy answer, and the run is refused. A run card written
+before `greedy_source` existed is read as `inputs` (`pipeline.recorded`): those runs were all Qwen3-32B's.
 Writes: `data/runs/evaluate/<date>_<model>_<tag>/` (`papers.csv`, `summary.csv`, `bins.csv`, `run.json`, `README.md`).
 
     python starts_choice/scripts/evaluate/run.py --exp evaluate_starts_all_v3.yaml
@@ -31,16 +46,16 @@ Writes: `data/runs/evaluate/<date>_<model>_<tag>/` (`papers.csv`, `summary.csv`,
 
 | Columns | Meaning |
 |---|---|
-| `greedy_*` | the stored greedy answer as written |
-| `once_*` | the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall) |
+| `greedy_*` | the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from) |
+| `once_*` | the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall) |
 | `method_*` | the method: the mean over the paper's orders of the answer the model chose in each order, the option behind the number it wrote (an answer that is no number of the question counts as the empty answer) |
 | `probable_*` | beside the method: the same mean by the number with the highest probability as a whole |
 
-Why `once`: an option shows each name once (lists step), and the stored greedy answer may hold a name several times
-(1,085 of the 9,108 stored greedy answers, 11.9%: code review's count). Its repeated made-up names lower its Recall,
+Why `once`: an option shows each name once (lists step), and a greedy answer may hold a name several times
+(1,085 of Qwen3-32B's 9,108 stored greedy answers, 11.9%: code review's count). Its repeated made-up names lower its Recall,
 so the method's made-up names and Recall are compared fairly with the greedy answer taken the same way (`d_once_*`);
 `d_*` is against the greedy answer as written. The true authors named are almost always the same in both; they differ
-where a repeat itself was matched to a true author (2 of the 9,108 greedy answers).
+where a repeat itself was matched to a true author (2 of Qwen3-32B's 9,108 greedy answers).
 
 ## Metrics
 
@@ -70,18 +85,18 @@ over the papers of its row; its interval is a percentile bootstrap that resample
 | `options_written` | the option the model chose in each order (the number it wrote), in the orders' order, separated by spaces (-: the answer is no number of the question) |
 | `options_probable` | the option behind the most probable number in each order |
 | `true_share` | the share of the paper's orders whose chosen answer (as written) names a true author: the chance that the method's answer names one when the question is asked once (a paper not asked: 1 or 0 by its one answer) |
-| `greedy_m` | the stored greedy answer as written: true authors named (M: identities matched at levels L1-L4) |
-| `greedy_m_strict` | the stored greedy answer as written: true authors named at match levels L1-L3 (strict M: surname + first initial alone, L4, is not enough) |
-| `greedy_h` | the stored greedy answer as written: made-up names (H: names written that match no true author) |
-| `greedy_names` | the stored greedy answer as written: names written |
-| `greedy_coverage` | the stored greedy answer as written: M / (M + U), U = true authors not named: the share of the true authors named (Coverage; read it with H) |
-| `greedy_recall` | the stored greedy answer as written: 1 - HR2 = M / (M + U + H): the prior work's recall accuracy |
-| `once_m` | the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall): true authors named (M: identities matched at levels L1-L4) |
-| `once_m_strict` | the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall): true authors named at match levels L1-L3 (strict M: surname + first initial alone, L4, is not enough) |
-| `once_h` | the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall): made-up names (H: names written that match no true author) |
-| `once_names` | the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall): names written |
-| `once_coverage` | the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall): M / (M + U), U = true authors not named: the share of the true authors named (Coverage; read it with H) |
-| `once_recall` | the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall): 1 - HR2 = M / (M + U + H): the prior work's recall accuracy |
+| `greedy_m` | the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from): true authors named (M: identities matched at levels L1-L4) |
+| `greedy_m_strict` | the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from): true authors named at match levels L1-L3 (strict M: surname + first initial alone, L4, is not enough) |
+| `greedy_h` | the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from): made-up names (H: names written that match no true author) |
+| `greedy_names` | the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from): names written |
+| `greedy_coverage` | the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from): M / (M + U), U = true authors not named: the share of the true authors named (Coverage; read it with H) |
+| `greedy_recall` | the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from): 1 - HR2 = M / (M + U + H): the prior work's recall accuracy |
+| `once_m` | the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall): true authors named (M: identities matched at levels L1-L4) |
+| `once_m_strict` | the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall): true authors named at match levels L1-L3 (strict M: surname + first initial alone, L4, is not enough) |
+| `once_h` | the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall): made-up names (H: names written that match no true author) |
+| `once_names` | the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall): names written |
+| `once_coverage` | the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall): M / (M + U), U = true authors not named: the share of the true authors named (Coverage; read it with H) |
+| `once_recall` | the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall): 1 - HR2 = M / (M + U + H): the prior work's recall accuracy |
 | `method_m` | the method: the mean over the paper's orders of the answer the model chose in each order, the option behind the number it wrote (an answer that is no number of the question counts as the empty answer): true authors named (M: identities matched at levels L1-L4) |
 | `method_m_strict` | the method: the mean over the paper's orders of the answer the model chose in each order, the option behind the number it wrote (an answer that is no number of the question counts as the empty answer): true authors named at match levels L1-L3 (strict M: surname + first initial alone, L4, is not enough) |
 | `method_h` | the method: the mean over the paper's orders of the answer the model chose in each order, the option behind the number it wrote (an answer that is no number of the question counts as the empty answer): made-up names (H: names written that match no true author) |
@@ -115,18 +130,18 @@ over the papers of its row; its interval is a percentile bootstrap that resample
 | `group` | the papers' group, or all |
 | `band` | the papers' citation band, or all |
 | `papers` | papers in the row |
-| `greedy_m` | mean over the papers: the stored greedy answer as written, m |
-| `greedy_m_strict` | mean over the papers: the stored greedy answer as written, m_strict |
-| `greedy_h` | mean over the papers: the stored greedy answer as written, h |
-| `greedy_names` | mean over the papers: the stored greedy answer as written, names |
-| `greedy_coverage` | mean over the papers: the stored greedy answer as written, coverage |
-| `greedy_recall` | mean over the papers: the stored greedy answer as written, recall |
-| `once_m` | mean over the papers: the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall), m |
-| `once_m_strict` | mean over the papers: the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall), m_strict |
-| `once_h` | mean over the papers: the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall), h |
-| `once_names` | mean over the papers: the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall), names |
-| `once_coverage` | mean over the papers: the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall), coverage |
-| `once_recall` | mean over the papers: the stored greedy answer with each name once (an option shows each name once: the fair zero for H and recall), recall |
+| `greedy_m` | mean over the papers: the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from), m |
+| `greedy_m_strict` | mean over the papers: the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from), m_strict |
+| `greedy_h` | mean over the papers: the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from), h |
+| `greedy_names` | mean over the papers: the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from), names |
+| `greedy_coverage` | mean over the papers: the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from), coverage |
+| `greedy_recall` | mean over the papers: the greedy answer of the run's model as written (settings.greedy_source: inputs, or the answer runs it was read from), recall |
+| `once_m` | mean over the papers: the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall), m |
+| `once_m_strict` | mean over the papers: the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall), m_strict |
+| `once_h` | mean over the papers: the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall), h |
+| `once_names` | mean over the papers: the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall), names |
+| `once_coverage` | mean over the papers: the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall), coverage |
+| `once_recall` | mean over the papers: the same greedy answer with each name once (an option shows each name once: the fair zero for H and recall), recall |
 | `method_m` | mean over the papers: the method: the mean over the paper's orders of the answer the model chose in each order, the option behind the number it wrote (an answer that is no number of the question counts as the empty answer), m |
 | `method_m_strict` | mean over the papers: the method: the mean over the paper's orders of the answer the model chose in each order, the option behind the number it wrote (an answer that is no number of the question counts as the empty answer), m_strict |
 | `method_h` | mean over the papers: the method: the mean over the paper's orders of the answer the model chose in each order, the option behind the number it wrote (an answer that is no number of the question counts as the empty answer), h |
@@ -192,4 +207,7 @@ over the papers of its row; its interval is a percentile bootstrap that resample
 An experiment file with a key missing or unknown or a value out of range; choose runs that do not fit (a shard
 missing, incomplete or twice; other papers than its share); no complete lists run of the tag, or two; choose runs that
 of other input files (their sha256) or about another lists run; a question that shows another set of options than the
-paper's; a paper with two options or more and no question; a run folder holding other settings.
+paper's; a paper with two options or more and no question; for a model other than Qwen3-32B, answer runs that do not
+give its greedy answer (another pool than starts, a paper without candidate 0, a candidate 0 whose start has another
+rank than 1), other answer runs than the lists run read, or answer runs of other input files (their sha256); a run
+folder holding other settings. All before anything is written.

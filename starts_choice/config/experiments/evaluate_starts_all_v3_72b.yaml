@@ -1,0 +1,20 @@
+description: >
+  Qwen2.5-72B's list choice (all 32 forced starts) scored as evaluate_starts_all_v3.yaml scores Qwen3-32B's (the
+  user, 2026-12-09: score the 72B list choice and compare it with 32B): per paper the mean over the orders of its question
+  of the option behind the number the model wrote, against the true authors and Qwen2.5-72B's own greedy answer
+  (candidate 0 of its answer runs, evaluate's greedy_source); per
+  part, group, citation band and bin, with 95% intervals over author blocks. Only the model and the runs differ.
+step: evaluate
+model: qwen2.5-72b
+tag: starts-all-v3                     # -> data/runs/evaluate/<date>_qwen2.5-72b_starts-all-v3/
+papers:                                # the inputs of the answer runs (here with their true authors and the greedy answer)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+lists_tag: starts-all-v3               # the lists run: the options
+choose_tag: starts-all-v3b             # the choose runs <date>_qwen2.5-72b_starts-all-v3b-s<I>of32 (the v3b runs, made after the greedy fix d70ea4ba)
+shards: 32
+bootstrap_n: 2000                      # resamples of the author blocks (as gen-select's and CAA's evaluate)
+bootstrap_seed: 42
+bootstrap_level: 0.95
+workers: 6                             # processes; changes no row
