@@ -1,0 +1,18 @@
+# Study candidate_state (experimental/src/experimental/candidate_state/README.md): the hidden state after every name of
+# every forced-start candidate of starts_choice (Qwen3-32B, 32 a paper), build and tune papers; then a probe on it picks
+# one candidate per paper. Every value is recorded in run.json.
+model: qwen3-32b
+candidates: candidate_state/candidates.jsonl     # under experimental/data/inputs/ (stored .gz; manifest.csv)
+papers: name_state/papers.jsonl                  # the open question per paper (the same text starts_choice asked), and for the read the true authors
+model_choice: candidate_state/model_choice.csv   # the read only: starts_choice's own choice per paper (evaluate), for the comparison
+layers: [52]                                     # name_state's read: the best block for cold papers (AUC 0.709 pooled, <=32 citations)
+batch_size: 32
+part_names: 100000                               # names per state file (about 1 GB at 1 layer, d 5120, bf16)
+tag: build-tune-starts
+# the read (scripts/candidate_state/read.py)
+folds: 5                                         # cross-validation folds over author blocks
+probe_l2: 1.0                                    # L2 penalty of the logistic probe (scikit-learn's C = 1), as name_state
+probe_iters: 200
+shuffles: 1                                      # labels shuffled within papers: the probe's null, picked the same way
+n_boot: 2000                                     # resamples over author blocks for every paired difference
+seed: 11

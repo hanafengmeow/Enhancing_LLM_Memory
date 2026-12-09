@@ -1,0 +1,14 @@
+# Study candidate_state, the full pass (no smoke run: the user, 2026-12-09, "直接全量跑完"): the 168,928 forced-start
+# candidates of the 5,279 build and tune papers (experimental/config/candidate_state.yaml), one forward pass each (about
+# 130 tokens: the open question and the candidate), batch 32, the hidden state at block 52 after every name (about
+# 870,000 names). Writes experimental/data/runs/candidate_state/<date>_qwen3-32b_build-tune-starts/: run.json (git),
+# rows.jsonl.gz and states_000.pt .. (about 9 GB in bf16: Hugging Face, not git).
+# Time: about 1 hour by estimate (5,279 batches; name_state's 811 batches of longer rows took under 30 minutes, not
+# measured here). Peak GPU memory: the weights plus one batch's hidden states at all 65 levels (32 x 200 x 65 x 5120 x 2
+# bytes = about 4.3 GB): either card fits.
+#   scripts/cluster/submit.sh --hq --priority N --job experimental/jobs/candidate_state.job --dry-run
+JOB_SCRIPT=experimental/scripts/candidate_state/run.py
+JOB_ARGS=()
+JOB_GPU=h200
+JOB_HOURS=3
+JOB_NAME=experimental-candidate-state
