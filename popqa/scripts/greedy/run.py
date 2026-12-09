@@ -15,7 +15,7 @@ from shared_core.common.shards import parse_shard
 EXPERIMENT = "popqa"
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exp", required=True, help="an experiment file (path, or its name in popqa/config/experiments/)")
     ap.add_argument("--limit", type=int, help="only N texts spread evenly over all (tag <tag>-smokeN)")
@@ -23,7 +23,7 @@ def main() -> None:
     ap.add_argument("--shard", metavar="K/N", help="run shard K of N (texts K, K+N, ...) into <run>.shardKofN")
     ap.add_argument("--accept-code-change", metavar="REASON",
                     help="continue a run although files that can change its rows changed (recorded in run.json)")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     use_experiment(EXPERIMENT)
     run_greedy(args.exp, limit=args.limit, tag=args.tag, accept_code_change=args.accept_code_change,
                shard=parse_shard(args.shard) if args.shard else None)

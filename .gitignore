@@ -80,3 +80,7 @@ starts_choice/data/runs/**/*.jsonl
 starts_choice/data/runs/**/*.jsonl.gz
 starts_choice/data/runs/evaluate/**/papers.csv
 starts_choice/data/runs/evaluate/**/pools.csv
+# popqa's row files (direct answers, forced-start candidates, samples) go to Hugging Face only; git keeps each run's
+# run.json and README.md (user, 2026-12-09: "加这两行")
+popqa/data/runs/**/*.jsonl
+popqa/data/runs/**/*.jsonl.gz

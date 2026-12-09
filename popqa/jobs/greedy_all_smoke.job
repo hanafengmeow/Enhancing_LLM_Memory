@@ -1,0 +1,9 @@
+# popqa, the smoke run of the direct answer (config/experiments/greedy_all.yaml; docs/designdoc.md, greedy): the same
+# 200 distinct question texts as the forced starts' smoke run, one greedy reply each and its forward score (the
+# baseline of the comparison). Writes greedy/<date>_qwen3-32b_greedy-all-smoke200/. Resumable.
+#   scripts/cluster/submit.sh --job popqa/jobs/greedy_all_smoke.job --dry-run
+JOB_SCRIPT=popqa/scripts/greedy/run.py
+JOB_ARGS=(--exp greedy_all.yaml --limit=200)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=popqa-greedy-smoke

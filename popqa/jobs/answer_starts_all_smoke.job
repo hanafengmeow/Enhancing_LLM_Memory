@@ -1,0 +1,10 @@
+# popqa, the smoke run of the forced starts (config/experiments/answer_starts_all.yaml; docs/designdoc.md, answer): 200
+# distinct question texts taken in turn from all 85 (source, relation) groups, 32 forced starts each and their forward
+# scores. Read by hand before the full run: how many candidates reach 32, 48 and 96 tokens (max_new_tokens), the
+# speed. Writes answer/<date>_qwen3-32b_starts-all-smoke200/. Resumable: a cut job continues where it stopped.
+#   scripts/cluster/submit.sh --job popqa/jobs/answer_starts_all_smoke.job --dry-run
+JOB_SCRIPT=popqa/scripts/answer/run.py
+JOB_ARGS=(--exp answer_starts_all.yaml --limit=200)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=popqa-starts-smoke

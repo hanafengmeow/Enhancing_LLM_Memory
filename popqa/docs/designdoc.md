@@ -267,9 +267,12 @@ byte for byte. Each GPU step is run first on 200 texts (`--limit`, the smoke run
 read by hand before the full run.
 
 ## Open (the user's choice)
-1. The smoke runs (200 texts, each GPU step): a GPU run, made only on her yes; then `max_new_tokens` (96 as told, or
-   lower) and, with the measured speed, whether the 4 sampling temperatures still run in full (the estimate is now up
-   to about 45-50 H200 hours each, about twice what she was told when she chose them).
+1. After the smoke runs of the forced starts and the direct answer (decided: user, 2026-12-09, "我们优先跑 Force
+   Start", "两个一起试跑"; popqa/jobs/answer_starts_all_smoke.job, greedy_all_smoke.job): the full runs, and
+   `max_new_tokens` (96 as told, or lower). The forced starts go first: their judge, merge, choose and evaluate are
+   written before gen_select's (user, 2026-12-09). Later, with the sampling smoke run's speed: whether the 4 sampling
+   temperatures still run in full (the estimate is now up to about 45-50 H200 hours each, about twice what she was
+   told when she chose them).
 2. Every item marked proposed above that shapes a GPU or paid run: the open-question and choice prompts' exact text;
    asking each distinct text once; fewer than 4 orders when a question has 2 or 3 options, and no choice question with
    0 or 1 option; judging the direct answers (paid) and the judge's labels (several is new); not judging gen_select's
