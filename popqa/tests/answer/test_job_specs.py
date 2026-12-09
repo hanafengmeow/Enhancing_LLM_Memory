@@ -2,7 +2,7 @@
 starts_choice/tests/answer/test_job_specs.py; a value that starts with "-" must be written --opt=value); the parse is
 stopped before main() does any work. Also: each spec names a script and an experiment file that exist, and the smoke
 specs of the forced starts, the direct answer and the four sampling temperatures take the same 200 texts on
-an H200."""
+an H200; the choose step has no --limit, so its smoke spec takes shard 1 of 93 (201 texts) of the full run's file."""
 
 import argparse
 import importlib.util
@@ -30,11 +30,13 @@ def _spec(path: Path) -> dict:
 SMOKES = ["answer_starts_all_smoke.job", "greedy_all_smoke.job",
           *(f"greedy_prompt_{p}_smoke.job" for p in ("combined_outside", "combined", "elm", "mallen")),
           *(f"sample_t{t}_n100_smoke.job" for t in ("07", "10", "13", "16"))]
-FULL = {"greedy_all": 4, "answer_starts_all": 20, **{f"sample_t{t}_n100": 20 for t in ("07", "10", "13", "16")}}
+SHARD_SMOKES = {"choose_starts_all_smoke.job": "1/93"}      # a step without --limit: one thin shard of the full run
+FULL = {"greedy_all": 4, "answer_starts_all": 20, "choose_starts_all": 20,
+        **{f"sample_t{t}_n100": 20 for t in ("07", "10", "13", "16")}}
 
 
 def test_the_specs_are_the_smoke_runs_and_the_shards_of_the_full_runs():
-    want = SMOKES + [f"{stem}_s{k}of{n}.job" for stem, n in FULL.items() for k in range(1, n + 1)]
+    want = SMOKES + list(SHARD_SMOKES) + [f"{stem}_s{k}of{n}.job" for stem, n in FULL.items() for k in range(1, n + 1)]
     assert sorted(s.name for s in SPECS) == sorted(want)
 
 
@@ -64,5 +66,9 @@ def test_job_args_parse(spec, monkeypatch):
     with pytest.raises(Parsed):
         module.main(job["ARGS"])
     assert (FOLDER / "config" / "experiments" / seen["args"].exp).is_file()
+    args = seen["args"]
+    if spec.name in SHARD_SMOKES:
+        assert args.shard == SHARD_SMOKES[spec.name] and not hasattr(args, "limit") and job["GPU"] == "h200"
+        return
     smoke = spec.name in SMOKES
-    assert (seen["args"].limit, seen["args"].shard is None) == ((200, True) if smoke else (None, False)) and job["GPU"] == "h200"
+    assert (getattr(args, "limit", None), args.shard is None) == ((200, True) if smoke else (None, False)) and job["GPU"] == "h200"

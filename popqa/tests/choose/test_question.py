@@ -1,6 +1,8 @@
 """question.py: the approved prompt word for word, the options on one line, and the orders (min(n, 4), every option
 once per order, the same orders every time)."""
 
+from pathlib import Path
+
 import pytest
 
 from popqa.choose.question import PROMPT_FILE, orders, question_prompt, question_text
@@ -44,6 +46,28 @@ def test_with_32_options_every_option_stands_once_in_each_quarter():
     got = orders(opts, 42, "popqa:1", 4)
     for opt in range(32):
         assert sorted(o["shown"].index(opt) // 8 for o in got) == [0, 1, 2, 3]
+
+
+@pytest.mark.parametrize("n", [6, 7, 8, 9, 30, 32, 69])
+def test_8_orders_the_full_run_s_setting(n):
+    """choose_starts_all.yaml asks 8 orders (the user, 2026-12-09): min(n, 8) distinct permutations, and with 8 or more
+    options each option stands at 8 different places (once in each eighth when 8 divides the count; 6 to 69 options a
+    text in merge starts-all2)."""
+    opts = [{"option": i, "text": f"o{i}"} for i in range(n)]
+    got = orders(opts, 42, "popqa:1", 8)
+    assert len(got) == min(n, 8) and len({tuple(o["shown"]) for o in got}) == len(got)
+    assert all(sorted(o["shown"]) == list(range(n)) for o in got)
+    for opt in range(n):
+        places = [o["shown"].index(opt) for o in got]
+        assert len(set(places)) == len(got)
+        if n % 8 == 0:
+            assert sorted(q * 8 // n for q in places) == list(range(8))
+
+
+def test_the_full_run_asks_8_orders():
+    import yaml
+    exp = yaml.safe_load((Path(__file__).resolve().parents[2] / "config" / "experiments" / "choose_starts_all.yaml").read_text())
+    assert exp["n_orders"] == 8 and exp["merge_tag"] == "starts-all2"
 
 
 def test_another_text_gets_another_base_order():

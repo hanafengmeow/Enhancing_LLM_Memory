@@ -1,0 +1,13 @@
+# popqa, the full choose run, shard 20 of 20 (config/experiments/choose_starts_all.yaml; docs/designdoc.md, choose; the
+# user, 2026-12-09: 8 orders, then run the full set): every 20th of the 18,647 distinct question texts from the 20-th
+# (about 930 texts), each shown all its options of merge/2026-12-09_qwen3-32b_starts-all2 in min(options, 8) orders;
+# the model writes one option or "none". About 7,460 questions a shard; the smoke run took about 0.21 s a question
+# (choose/2026-12-09_qwen3-32b_starts-all.shard1of93), so about 26 minutes plus the model load (estimate).
+# Resumable batch by batch: a cut job continues where it stopped. Writes choose/<date>_qwen3-32b_starts-all.shard20of20/.
+# Needs merge/2026-12-09_qwen3-32b_starts-all2/options.jsonl.gz in the clone (fetched for the smoke run).
+#   scripts/cluster/submit.sh --job popqa/jobs/choose_starts_all_s20of20.job --dry-run
+JOB_SCRIPT=popqa/scripts/choose/run.py
+JOB_ARGS=(--exp choose_starts_all.yaml --shard=20/20)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=popqa-choose-s20of20

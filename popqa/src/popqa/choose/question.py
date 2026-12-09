@@ -3,8 +3,9 @@ user's approval of 2026-12-09) with the question and the options put in by repla
 in a question or an option are sent as written), one user message in the chat template (thinking off).
 
 Orders: the options in a seeded order of the text (shared_core numbered.shuffled: sha256 of seed, text id, option)
-and its rotations by a quarter of the list (numbered.shifts, rotated): 4 orders with 4 or more options, else one per
-option (2 options: 2 orders), so every option stands once in each quarter of the line."""
+and its n_orders rotations, each by 1/n_orders of the list (numbered.shifts, rotated): n_orders orders with that many
+options or more, else one per option (2 options: 2 orders), so every option stands once in each 1/n_orders of the
+line (the full run: n_orders 8)."""
 
 from __future__ import annotations
 

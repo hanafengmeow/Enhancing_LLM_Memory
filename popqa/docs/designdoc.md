@@ -233,10 +233,12 @@ limit of 100 USD stopped the 72B judge run several times (commit cf3371eb), so t
 ### choose (GPU; decided: user, 2026-12-09: no numbers, one line, "; ", one answer, the order shuffled)
 A text id with 2 or more options is asked once per order; with 1 option that option is the method's answer and no
 question is asked; with none, the method has no answer (counted, scored wrong; proposed). The options are put in a
-seeded order of the text id (sha256 of seed, text id, option) and its rotations by a quarter of the list each
-(shared_core numbered.shifts: with 32 options, shifts 0, 8, 16, 24, so every option stands once in each
-quarter): 4 orders when there are 4 or more options, else one order per option (2 options: 2 orders; proposed: the user was told "问 4 遍"; with 2 options a
-third and fourth order would repeat the first two). Written on one line separated by "; ", without numbers. One user
+seeded order of the text id (sha256 of seed, text id, option) and its rotations by 1/n_orders of the list each
+(shared_core numbered.shifts: with 32 options and 8 orders, shifts 0, 4, 8, ..., 28, so every option stands once in
+each eighth): n_orders orders when there are that many options or more, else one order per option (2 options: 2
+orders). n_orders was 4 (the user was told "ask 4 times"); the smoke run of 2026-12-09 (choose/2026-12-09_qwen3-32b_
+starts-all.shard1of93, 201 texts, 4 orders) put half the picks in the first quarter of the line and gave one pick in
+all 4 orders for only 55 of 201 texts, so the full run asks 8 orders (the user, 2026-12-09). Written on one line separated by "; ", without numbers. One user
 message, thinking off, greedy; `max_new_tokens` per text = the token count of its longest option plus a margin
 (proposed: a copied option must never be cut, and gen_select's options can be whole sampled sentences):
 
