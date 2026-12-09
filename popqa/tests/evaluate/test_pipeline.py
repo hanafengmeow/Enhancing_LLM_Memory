@@ -80,8 +80,7 @@ def test_the_counts_and_positions_are_written(chain):
     with open(run / COUNTS_FILE, encoding="utf-8") as f:
         assert list(csv.DictReader(f).fieldnames) == list(COUNTS_COLUMNS)
     with open(run / POSITIONS_FILE, encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    assert list(rows[0]) == list(POSITIONS_COLUMNS) if rows else True
+        assert list(csv.DictReader(f).fieldnames) == list(POSITIONS_COLUMNS)
 
 
 def test_a_judge_run_of_another_run_is_refused(chain):
@@ -100,3 +99,25 @@ def test_choose_shards_with_other_settings_are_refused(chain):
     run_choose(exp_file("c2.yaml", {**CHOOSE, "n_orders": 2, "seed": 7}), shard=(2, 2), **kw)
     with pytest.raises(UpstreamError, match="differ"):
         run_evaluate(exp_file("e.yaml", EVAL))
+
+
+def test_a_choose_run_over_another_merge_run_is_refused(chain):
+    """Code review P3 (3): the choose shards must have been asked over this evaluate's merge run."""
+    exp_file, kw = chain
+    import shutil
+    from popqa.merge.pipeline import run_merge
+    run_merge(exp_file("m2.yaml", {**M, "step": "merge", "tag": "m2", "judge_tag": "ja"}))
+    for k in (1, 2):
+        run_choose(exp_file("c.yaml", {**CHOOSE, "merge_tag": "m2"}), shard=(k, 2), **kw)
+    with pytest.raises(UpstreamError, match="merge run"):
+        run_evaluate(exp_file("e.yaml", EVAL))
+
+
+def test_a_merge_run_not_built_from_this_answer_run_is_refused(chain):
+    """Code review P3 (4): candidate 0 and the options come from the same answer run."""
+    exp_file, kw = chain
+    for k in (1, 2):
+        run_choose(exp_file("c.yaml", CHOOSE), shard=(k, 2), **kw)
+    run_answer(exp_file("a2.yaml", {**M, **P, "step": "answer", "tag": "a2", "n_candidates": 4}), limit=6, **kw)
+    with pytest.raises(UpstreamError, match="built from"):
+        run_evaluate(exp_file("e.yaml", {**EVAL, "answer_tag": "a2-smoke6"}))

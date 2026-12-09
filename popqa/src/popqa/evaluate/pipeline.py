@@ -4,7 +4,7 @@ verdict, the answer run's candidate 0, the text's options (a merge run) and the 
 (tables.question_row) and sums them up per group (tables.summary). CPU only; can be run again at any time.
 
 Refused: an experiment file with a key missing or unknown; an upstream run missing, partial or not fitting the others:
-a judge run that did not judge this greedy run; choose shards whose settings differ or that were asked over another
+a judge run that did not judge this greedy run; a merge run not built from this answer run; choose shards whose settings differ or that were asked over another
 merge run or model; a choose run that does not hold exactly the merge run's texts with 2 or more options, once per
 order; runs that do not hold the same texts."""
 
@@ -80,6 +80,11 @@ def run_evaluate(exp_name: str | Path) -> Path:
                                         key=lambda r: r["text_id"])
     candidate0 = {r["text_id"]: r["candidates"][0]["text"] for r in answers}
     merge_run = shard_runs(MERGE, exp["model"], exp["merge_tag"], 1)[0]
+    merge_judge = shard_runs(JUDGE, exp["model"], read_run_card(merge_run)["settings"]["judge_tag"], 1)[0]
+    ms = read_run_card(merge_judge)["settings"]
+    if (ms["source_step"], ms["source_tag"], ms["source_shards"]) != ("answer", exp["answer_tag"], exp["answer_shards"]):
+        raise UpstreamError(f"the merge run {exp['merge_tag']} was built from {ms['source_step']}/{ms['source_tag']}, "
+                            f"not from the answer run {exp['answer_tag']}")
     options = load_options(merge_run)
     asked = {t for t, r in options.items() if len(r["options"]) >= MIN_ASKED}
     choices, choose_runs = load_choices(exp["model"], exp["choose_tag"], exp["choose_shards"], asked, exp["merge_tag"])

@@ -213,11 +213,13 @@ limit of 100 USD stopped the 72B judge run several times (commit cf3371eb), so t
   option. **Open**: no filter, or a free rule (refusal phrases); every distinct text or the top k, ranked by how many
   samples wrote it or by its probability (the user was told on 2026-12-08 that the ranking by count and by probability
   stays); and one choice run per temperature (4) or one over the samples of all temperatures.
-- Two answers are one option when they are equal after: Unicode NFKC, lower case, punctuation removed, a leading
-  "the", "a" or "an" removed, white space collapsed. The gold answers are never used (the method stays free of the
-  answer). An option is shown as the spelling most of its candidates wrote (a tie: the first in candidate order), its
-  white space collapsed to single spaces and a "; " inside it written ", " (nothing else changed: a final "." stays,
-  "Warner Bros."). Recorded per option: its candidates and every spelling.
+- Two answers are one option when they are equal after (common/normal.py): Unicode NFKC, lower case, leading quotes
+  removed, a leading "the", "a" or "an" removed when a word of two or more letters follows ("A J Quinnell" keeps its
+  initial), apostrophes and full stops removed (but a full stop between digits kept: "3.5"), "+" and "#" kept ("C++",
+  "C#" and "C" stay apart), other punctuation made a space, white space collapsed. The gold answers are never used
+  (the method stays free of the answer). An option is shown as the spelling most of its candidates wrote (a tie: the
+  first in candidate order), its white space collapsed to single spaces and a "; " inside it written ", " (nothing
+  else changed: a final "." stays, "Warner Bros."). Recorded per option: its candidates and every spelling.
 
 ### choose (GPU; decided: user, 2026-12-09: no numbers, one line, "; ", one answer, the order shuffled)
 A text id with 2 or more options is asked once per order; with 1 option that option is the method's answer and no
@@ -273,9 +275,9 @@ Two channels, both reported (proposed: a full sentence collects chance matches a
 
 Scores (proposed):
 - One rule for both sides (code review, 2026-12-09): a refusal of the direct answer and the method's "none" or
-  refusal are scored alike: as written on main (Mallen's substring rule, as the prior work did; "I do not have
-  information" holds "IN" and so scores 1 on the 122 questions with such a gold string, for either side), and wrong on
-  strict. Questions are counted apart when the direct answer is a refusal (counts.csv).
+  refusal are scored alike: as written on main (Mallen's substring rule, as the prior work did; the reply "I do not
+  have information about this person." scores 1 on 122 questions through a short gold string such as "IN" or "ON",
+  for either side), and wrong on strict. Questions are counted apart when the direct answer is a refusal (counts.csv).
 - Main: Mallen et al.'s rule as their code has it: the reply's first line after a leading "\n\n" is dropped; correct
   when some non-empty gold string is in it as written, in lower case or capitalised (dataset_facts.md section 12).
 - Strict: the reply's first answer only (the text before the first ";" or line break; in the answer channel the

@@ -76,5 +76,7 @@ def test_counts_and_positions():
     c = {r["group"]: r for r in counts(make_rows(), set())}["popqa"]
     assert c["questions"] == 4 and c["method_exact"] == 1.0 and c["greedy_unsure"] == 0.25
     assert c["greedy_differs_from_candidate0"] == 0.0 and c["greedy_refusal"] == 0.0
-    pos = positions(make_rows())
-    assert pos == [{"n_shown": 2, "position": 0, "choices": 4, "share": 0.5}, {"n_shown": 2, "position": 1, "choices": 4, "share": 0.5}]
+    pos = positions(make_rows())                       # the 4 rows share one question text: counted once
+    assert pos == [{"n_shown": 2, "position": 0, "choices": 1, "share": 0.5}, {"n_shown": 2, "position": 1, "choices": 1, "share": 0.5}]
+    other = [{**r, "question": f"q{i}"} for i, r in enumerate(make_rows())]
+    assert positions(other)[0]["choices"] == 4

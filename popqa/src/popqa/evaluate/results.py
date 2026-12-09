@@ -29,6 +29,36 @@ SUMMARY_COLUMNS = {
 }
 
 
+COUNTS_MEANING = {
+    "group": "as summary.csv",
+    "questions": "the questions of the group",
+    "greedy_refusal": "share of direct answers that are refusals (judge rules or 'none')",
+    "greedy_unsure": "share of direct answers the judge left unsure (no answer channel for them)",
+    "greedy_differs_from_candidate0": "share of texts whose direct answer differs from the answer run's candidate 0",
+    **{f"method_{h}": f"share of the method's answers (over its orders) read as {h} (method.py)"
+       for h in ("exact", "contained", "abstain", "several", "other", "single", "no_options")},
+}
+POSITIONS_MEANING = {
+    "n_shown": "options shown in the order", "position": "the chosen option's place (0 = first)",
+    "choices": "choices naming an option at that place, each text counted once",
+    "share": "of that n_shown's choices (with no position effect, 1 / n_shown)",
+}
+QUESTION_EXTRA = {
+    "method_how / method_written / method_order / method_option / method_position / method_n_shown":
+        "per answer of the method (one per order, or one for a text with fewer than 2 options): how the written text "
+        "was read, the text, the order, the option it names, that option's place in the order shown, the options shown",
+    "greedy_refusal, greedy_is_candidate0": "the direct answer is a refusal; it equals the answer run's candidate 0",
+    "greedy_* / method_* scores": "main_text, strict_text, main_answer, strict_answer (tables.py)",
+}
+
+
 def run_readme(card: dict) -> str:
-    return readme_text(card, "every question scored, the direct answer against the method's choice", SUMMARY_FILE,
+    text = readme_text(card, "every question scored, the direct answer against the method's choice", SUMMARY_FILE,
                        "group and metric", SUMMARY_COLUMNS)
+    extra = ["", f"`{COUNTS_FILE}`, one row per group:", "", "| Column | Meaning |", "|---|---|",
+             *(f"| {k} | {v} |" for k, v in COUNTS_MEANING.items()), "",
+             f"`{POSITIONS_FILE}`, one row per (options shown, place):", "", "| Column | Meaning |", "|---|---|",
+             *(f"| {k} | {v} |" for k, v in POSITIONS_MEANING.items()), "",
+             f"`{QUESTIONS_FILE}.gz`, one row per question (besides its fields from the reader):", "",
+             "| Column | Meaning |", "|---|---|", *(f"| {k} | {v} |" for k, v in QUESTION_EXTRA.items()), ""]
+    return text + "\n".join(extra)

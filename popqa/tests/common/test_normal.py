@@ -10,7 +10,9 @@ from popqa.common.normal import normal_form, occurs_in
                                        ("O’Neill", "oneill"), ("  Paris \n", "paris"), ("The", "the"),
                                        ("A", "a"), ("\U0001F3C8", ""), ("\uff30\uff41\uff52\uff49\uff53", "paris"),
                                        ("St. Louis", "st louis"), ("A. Lincoln", "a lincoln"), ("C++", "c++"), ("C#", "c#"),
-                                       ("C", "c"), ("3.5", "3.5"), ("35", "35"), ("A: ?", "a")])
+                                       ("C", "c"), ("3.5", "3.5"), ("35", "35"), ("A: ?", "a"),
+                                       ("A J Quinnell", "a j quinnell"), ("A. J. Quinnell", "a j quinnell"),
+                                       ("A Tribe Called Quest", "tribe called quest")])
 def test_normal_form(text, want):
     assert normal_form(text) == want
 

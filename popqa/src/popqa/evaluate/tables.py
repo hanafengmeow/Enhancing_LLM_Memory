@@ -130,10 +130,15 @@ def counts(rows: list[dict], rewritten: set[str]) -> list[dict]:
 
 def positions(rows: list[dict]) -> list[dict]:
     """The check promised to the user (does the model keep taking the first option?): for every choice that names an
-    option, its place in the order shown, counted per number of options shown: ``{"n_shown", "position", "choices",
-    "share"}`` (share: of that n_shown's choices; with no position effect each place gets 1 / n_shown)."""
+    option, its place in the order shown, counted per number of options shown, once per choice (questions sharing a
+    text share its choices: each text is counted once): ``{"n_shown", "position", "choices", "share"}`` (share: of that
+    n_shown's choices; with no position effect each place gets 1 / n_shown)."""
     tally: Counter = Counter()
+    seen = set()
     for r in rows:
+        if r["question"] in seen:
+            continue
+        seen.add(r["question"])
         for pos, n in zip(r["method_position"], r["method_n_shown"]):
             if pos is not None and n >= 2:
                 tally[(n, pos)] += 1

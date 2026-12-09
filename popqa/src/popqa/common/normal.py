@@ -2,8 +2,9 @@
 equal, and a copied answer counts as occurring in its text when its normal form is found there as whole words. The
 gold answers are never used here (the method stays free of the answer).
 
-normal_form: Unicode NFKC, lower case, curly quotes and dashes folded; a leading "the", "a" or "an" followed by a space
-removed ("A. Lincoln" keeps its initial); apostrophes removed and full stops removed unless between two digits ("D.C."
+normal_form: Unicode NFKC, lower case, curly quotes and dashes folded; leading quotes and other non-letters removed; a
+leading "the", "a" or "an" followed by a space and a word of two or more letters removed ("A. Lincoln", "A J
+Quinnell" and "A. J. Quinnell" keep their initial, and the last two are one form); apostrophes removed and full stops removed unless between two digits ("D.C."
 -> "dc", "O'Neill" -> "oneill", "3.5" stays "3.5"); "+" and "#" kept ("C++", "C#" and "C" stay apart); every other
 character that is not a letter, a digit or white space made a space (commas, hyphens, quotes, emoji, symbols); white
 space collapsed. Example:
@@ -16,7 +17,7 @@ import re
 import unicodedata
 
 ARTICLES = ("the", "a", "an")
-ARTICLE = re.compile(r"^(?:the|a|an)\s+")
+ARTICLE = re.compile(r"^(?:the|a|an)\s+(?=\w\w)")         # not before an initial: "A J Quinnell" keeps its "a"
 KEPT = "+#"
 FOLD = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-",
                       "−": "-", " ": " "})
