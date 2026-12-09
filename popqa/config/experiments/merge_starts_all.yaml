@@ -1,0 +1,7 @@
+# popqa, the merge step on the judge run of the full forced starts (docs/designdoc.md, merge): CPU only.
+#   python popqa/scripts/merge/run.py --exp merge_starts_all.yaml
+description: the options of every distinct question text from the judge run starts-all-rules
+step: merge
+model: qwen3-32b
+tag: starts-all
+judge_tag: starts-all-rules

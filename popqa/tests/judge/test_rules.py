@@ -1,0 +1,37 @@
+"""rules.py: the rule labeller on the design's examples and on real smoke-run texts."""
+
+import pytest
+
+from popqa.judge.rules import ANSWER, NO_ANSWER, UNSURE, label
+
+
+@pytest.mark.parametrize("text,want,answer", [
+    ("Japanese cuisine", ANSWER, "Japanese cuisine"),
+    ("A: politician", ANSWER, "politician"),
+    ("Rugby.", ANSWER, "Rugby"),
+    ("Washington, D.C.", ANSWER, "Washington, D.C."),
+    ("Wartislaw X, Duke of Pomerania", ANSWER, "Wartislaw X, Duke of Pomerania"),
+    ("John F. Kennedy Jr.", ANSWER, "John F. Kennedy Jr."),
+    ("Charles Pergler was born in Vienna, Austria.", UNSURE, None),
+    ("politician; lawyer", UNSURE, None),
+    ("France or Belgium", UNSURE, None),
+    ("Paris\nFrance", UNSURE, None),
+    ("There is no widely known public figure named Paul Garnault.", NO_ANSWER, None),
+    ("I don't know.", NO_ANSWER, None),
+    ("none", NO_ANSWER, None),
+    ("A: I don't have information on this.", NO_ANSWER, None),
+    ("Unknown", NO_ANSWER, None),
+    ("", NO_ANSWER, None),
+    ("   ", NO_ANSWER, None),
+    ("This question is unclear. If you are referring to a specific work, please provide more context.", NO_ANSWER, None),
+    ("Alabat does not have a recognized capital, as it is a municipality in the Philippines.", UNSURE, None),
+])
+def test_labels(text, want, answer):
+    assert label(text) == (want, answer)
+
+
+def test_the_recorded_answer_always_occurs_in_the_text():
+    from popqa.common.normal import occurs_in
+    for t in ("A: Metal Blade Records", "Rock.", "United States of America", "GK (goalkeeper)"):
+        lab, ans = label(t)
+        assert lab == ANSWER and occurs_in(ans, t)

@@ -1,0 +1,69 @@
+"""Reading back a GPU step's run as a later step needs it: every shard of one run (folders
+``<date>_<model>_<tag>.shard<K>of<N>``, any date; or the unsharded ``<date>_<model>_<tag>``), each complete, all with
+the same settings but the shard (the prompt, the inputs, the model identity), and together holding every text of the
+run's list exactly once. Anything else is refused (UpstreamError), so a later step never reads a partial run."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from shared_core.common.config import runs_dir
+from shared_core.common.files import iter_jsonl_resume, stored_path
+from shared_core.common.runs import COMPLETE, UpstreamError, model_slug, read_run_card, run_ref
+from shared_core.common.shards import SHARD_FIELD, shard_tag
+
+from .answer_run import run_texts
+
+
+def _complete(step: str, model: str, tag: str) -> list[Path]:
+    """The complete runs of ``step`` whose folder is ``<date>_<model>_<tag>`` (a longer tag is another tag)."""
+    out = []
+    for p in sorted(runs_dir(step).glob(f"*_{model_slug(model)}_{tag}")):
+        if p.is_dir() and p.name.split("_", 2)[2:] == [tag] and (read_run_card(p) or {}).get("status") == COMPLETE:
+            out.append(p)
+    return out
+
+
+def shard_runs(step: str, model: str, tag: str, n_shards: int) -> list[Path]:
+    """The one complete run of each shard (``n_shards`` 1: the unsharded run), in shard order; UpstreamError when a
+    shard has none or two."""
+    found = []
+    for k in range(1, n_shards + 1):
+        want = tag if n_shards == 1 else shard_tag(tag, (k, n_shards))
+        runs = _complete(step, model, want)
+        if len(runs) != 1:
+            raise UpstreamError(f"{len(runs)} complete runs tagged {want} under {step}/ (exactly one is needed)")
+        found.append(runs[0])
+    return found
+
+
+def read_rows(step: str, model: str, tag: str, n_shards: int, out_name: str, key) -> tuple[list[dict], list[dict], list[Path]]:
+    """``(rows, texts, runs)``: every row of the run's shards (``key(row)`` its text id), the texts the run answered
+    (answer_run.run_texts with the limit the shards recorded) and the shard folders. Refused: shards whose settings
+    differ but for the shard; a missing rows file (fetch it from Hugging Face); a text id with no row, or a row for a
+    text outside the run's list, or a shard holding a text of another shard."""
+    runs = shard_runs(step, model, tag, n_shards)
+    cards = [read_run_card(r) for r in runs]
+    settings = [{k: v for k, v in c["settings"].items() if k not in (SHARD_FIELD, "n_texts")} for c in cards]
+    if any(s != settings[0] for s in settings[1:]):
+        raise UpstreamError(f"the shards of {step}/{tag} differ in their settings")
+    limit = settings[0]["limit"]
+    texts = run_texts(limit, None)
+    want = {t["text_id"] for t in texts}
+    rows, owner = [], {}
+    for r, card in zip(runs, cards):
+        f = r / out_name
+        if not stored_path(f).exists():
+            raise UpstreamError(f"{run_ref(r)}: no {out_name}(.gz) here; fetch it: python core/scripts/fetch.py "
+                                f"--experiment popqa --runs {run_ref(r)}")
+        for row in iter_jsonl_resume(f):
+            tid = key(row)
+            if tid not in want:
+                raise UpstreamError(f"{run_ref(r)}: a row of text {tid}, which is not in the run's list")
+            if owner.setdefault(tid, r) != r:
+                raise UpstreamError(f"text {tid} is in two shards: {run_ref(owner[tid])} and {run_ref(r)}")
+            rows.append(row)
+    missing = want - set(owner)
+    if missing:
+        raise UpstreamError(f"{step}/{tag}: {len(missing)} texts have no row (the first: {sorted(missing)[0]})")
+    return rows, texts, runs
