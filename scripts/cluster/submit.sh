@@ -100,13 +100,12 @@
 #   --min-minutes M  with --hq: the time a worker must have left to take the task (default 20: a run that resumes needs
 #                the model load and some batches; a command that cannot resume needs its whole time)
 #   --pool P     with --hq: only the workers of pool P take the task, and it asks for no card memory (a pool's queue
-#                is made for one card: the platform's ELM_HQ_POOLS, P:CARD; Explorer: ta, the H200 queue on partition
-#                gpu under the account cs5180.202710-staff; AICR: rtx, the RTX PRO 6000 workers, the only way a task
-#                reaches that card there). A pool's workers declare the resource pool<P> (poolta, poolrtx) and no
-#                vram, so a task without --pool never runs on them: cards kept for one line of work (user,
-#                2026-11-13: BiPO's jobs on the cards of the other account, the choose round's tasks not). --gpu must
-#                be the pool's card. A pool's name is letters and digits only: hq v0.27.0 refuses a resource name with
-#                "_" or "-" (poolrtx=1 accepted, pool_rtx=1 and pool-rtx=1 refused on AICR, 2026-12-09)
+#                is made for one card: the platform's ELM_HQ_POOLS, P:CARD; AICR: rtx, the RTX PRO 6000 workers, the
+#                only way a task reaches that card there; Explorer: ta is listed, but no poolta queue or worker exists
+#                there, so a --pool ta task is accepted and waits for ever: docs/cluster_explorer.md d). A pool's
+#                workers declare the resource pool<P> (poolrtx) and no vram, so a task without --pool never runs on
+#                them: cards kept for one line of work. --gpu must be the pool's card. A pool's name is letters and
+#                digits only (hq v0.27.0 refuses "_" and "-" in a resource name; platforms/explorer.sh)
 #   --crash-limit N  with --hq: how often the task may lose its worker unexpectedly before hq marks it failed (default
 #                10). A worker that ends at its time limit does not count; a worker killed with our other processes
 #                when one of our jobs on its node ends (Research Computing's epilog, docs/cluster_explorer.md d) does
@@ -136,7 +135,7 @@ unset ELM_EXPERIMENT CORE_DATA_ROOT CORE_EXPERIMENT   # the same: only an experi
 # The resource options start unset: a job spec (--job) fills what the command line left out, then the defaults.
 HOURS=""; CHAIN=""; SHARDS=""; PACK=""; CHECKS=""; GPU=""; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""; BACKUP=1
 ONLY=""; MERGE_AFTER=""
-HQ=0; PRIORITY=""; MIN_MINUTES=""; CRASH_LIMIT=""; POOL=""
+HQ=0; PRIORITY=""; MIN_MINUTES=""; CRASH_LIMIT=""; POOL=""; POOL_GIVEN=0
 PLATFORM=""; SPEC=""
 ORIG_ARGS=("$@")   # every option as given: submit.sh starts again with them after a pull (below)
 while [ $# -gt 0 ]; do
@@ -164,12 +163,14 @@ while [ $# -gt 0 ]; do
     --priority) PRIORITY="$2"; shift 2 ;;
     --min-minutes) MIN_MINUTES="$2"; shift 2 ;;
     --crash-limit) CRASH_LIMIT="$2"; shift 2 ;;
-    --pool) POOL="$2"; shift 2 ;;
+    --pool) POOL="$2"; POOL_GIVEN=1; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "submit.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
     *) break ;;
   esac
 done
+# An empty --pool would otherwise read as no pool, and the task would run on any worker with the card's memory.
+[ "$POOL_GIVEN" = 0 ] || [ -n "$POOL" ] || { echo "submit.sh: --pool needs a pool's name, got an empty value" >&2; exit 2; }
 # The sync (see the top): before anything is read from the clone (a job spec, a script, the registry, the platform's
 # settings), so all of them are the pulled commit's. It runs in a subshell: env.sh's exported defaults (the account,
 # the limits, the folders) stay there. After a pull submit.sh starts again from the pulled commit with the same options
@@ -349,7 +350,6 @@ if [ "$HQ" = 1 ]; then
     VRAM=$(elm_hq_vram "$GPU") || { echo "submit.sh: --hq: no HyperQueue workers on card $GPU on $ELM_PLATFORM (elm_hq_vram)$(for p in ${ELM_HQ_POOLS:-}; do [ "${p#*:}" != "$GPU" ] || printf '; --pool %s holds it' "${p%%:*}"; done)" >&2; exit 2; }
     HQ_CARD=(--resource "vram=$VRAM"); HQ_WHERE="a worker with at least $VRAM GiB"
   else                             # a pool's workers: the resource pool<P>, no vram (the pool's queue is one card type)
-    [[ "$POOL" =~ ^[A-Za-z0-9]+$ ]] || { echo "submit.sh: --pool needs a name of letters and digits only (hq refuses a resource name with _ or -), got $POOL" >&2; exit 2; }
     POOL_CARD=""; for p in ${ELM_HQ_POOLS:-}; do [ "${p%%:*}" != "$POOL" ] || POOL_CARD=${p#*:}; done
     [ -n "$POOL_CARD" ] || { echo "submit.sh: --pool must be one of the platform's HyperQueue pools ($(for p in ${ELM_HQ_POOLS:-}; do printf '%s ' "${p%%:*}"; done | sed 's/ $//'; [ -n "${ELM_HQ_POOLS:-}" ] || printf none)), got $POOL" >&2; exit 2; }
     [ "$GPU" = "$POOL_CARD" ] || { echo "submit.sh: --pool $POOL holds $POOL_CARD cards, and the job asks for --gpu $GPU" >&2; exit 2; }

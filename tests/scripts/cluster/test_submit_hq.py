@@ -182,10 +182,14 @@ def test_pool_refusals(cluster):
     assert sbatch.returncode == 2 and "go with --hq" in sbatch.stderr
     for p in (unknown, card, sbatch):
         assert p.stdout == ""
-    for name in ("t_a", "t-a", "rtx_"):       # hq v0.27.0 refuses "_" and "-" in a resource name (AICR, 2026-12-09)
-        bad = cluster.run(SUBMIT, "--hq", "--dry-run", "--pool", name, STAGE, "complete", "0")
-        assert bad.returncode == 2 and "--pool needs a name of letters and digits only" in bad.stderr, name
+    for name in ("t_a", "t-a", "ta_"):        # hq v0.27.0 refuses "_" and "-" in a resource name (AICR, 2026-12-09): no
+        bad = cluster.run(SUBMIT, "--hq", "--dry-run", "--pool", name, STAGE, "complete", "0")   # platform lists one
+        assert bad.returncode == 2 and f"HyperQueue pools (ta), got {name}" in bad.stderr, name   # (test_env.py)
         assert bad.stdout == ""
+    for hq in (["--hq"], []):                 # an empty --pool is refused, never read as no pool
+        empty = cluster.run(SUBMIT, *hq, "--dry-run", "--pool", "", STAGE, "complete", "0")
+        assert empty.returncode == 2 and "--pool needs a pool's name, got an empty value" in empty.stderr, hq
+        assert empty.stdout == ""
     assert cluster.calls() == []
 
 

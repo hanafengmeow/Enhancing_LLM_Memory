@@ -58,10 +58,11 @@ elm_gpu_args() {
 # the 80 GB A100 or the H200, whichever comes first, and --gpu h200 the H200 only (user, 2026-11-11: cards may mix;
 # only the memory decides).
 export ELM_HQ=${ELM_HQ-$HOME/bin/hq-v0.27.0/hq}
-# Pool ta (user, 2026-11-12/13): the H200 queue on partition gpu under the Slurm account cs5180.202710-staff (the
-# user's TA account: two members, never used, so its jobs start at once where cs7980.202710's wait a day), kept for
-# the jobs submitted with --pool ta. Its queue: hq alloc add slurm ... --resource "gpus/nvidia=[0]" --resource
-# "poolta=sum(1)" ... -- --partition=gpu --account=cs5180.202710-staff ... (docs/cluster_explorer.md d).
+# Pool ta (user, 2026-11-12/13) was meant as the H200 queue on partition gpu under the Slurm account
+# cs5180.202710-staff (the user's TA account). No poolta queue or worker exists: queue 12 gpu-h200-ta and the manual
+# workers on that account declared vram=sum(141), not a pool (docs/runs/gpu_log.md, 11-13 and 11-17), and no task used
+# --pool ta. A --pool ta task is accepted and waits for ever until a worker declares "poolta=sum(1)"
+# (docs/cluster_explorer.md d).
 export ELM_HQ_POOLS="ta:h200"
 elm_hq_vram() {
   case "$1" in
