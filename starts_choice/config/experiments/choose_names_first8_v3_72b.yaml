@@ -15,7 +15,8 @@ options_step: people                   # a people run, one name spelling an opti
 options_tag: starts-first8-v3          # the complete people run <date>_qwen2.5-72b_starts-first8-v3
 prompt: mc_write_names.txt             # config/prompts/: the names on one line, the model writes names (the user, 2026-12-09)
 n_orders: 4                            # rotations of the seeded base order: each name stands once in each quarter of the line
-answer_max_new_tokens: 128             # one candidate answer is at most 96 tokens (the answer step's cap), so copying one whole list fits;
-                                       # a chosen answer is a few names; a cut answer has finish_reason length (run.json counts them)
+answer_max_new_tokens: 512             # the smoke tests of 2026-12-09 (choose/2026-12-09_qwen3-32b_names-<group>-v3-s215of455) cut
+                                       # 23, 18 and 33 of 80 answers at 128/128/192 tokens: the model copies long runs of the line
+                                       # (up to 40 names); 512 tokens hold about 60 names (the user, 2026-12-09: raise it to 512 and smoke-test again)
 seed: 42                               # the base order of each paper's options
 batch_size: 8                          # as choose_starts_all_v3_72b.yaml: the 72B weights take about 145 GB of a B200's 180 GB (estimate; the smoke test's log decides)

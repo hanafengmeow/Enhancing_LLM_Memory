@@ -109,7 +109,7 @@ def test_the_choose_smoke_test_takes_five_papers():
 def test_the_names_smoke_tests_take_20_papers_over_all_citation_bins(stem, name):
     job = _spec(FOLDER / "jobs" / f"{stem}_smoke.job")
     assert (job["SCRIPT"], job["GPU"], job["HOURS"], job["NAME"]) == ("starts_choice/scripts/choose/run.py", "h200", "1", name)
-    assert job["ARGS"] == ["--exp", f"{stem}.yaml", "--shard=215/455"]
+    assert job["ARGS"] == ["--exp", f"{stem}.yaml", "--shard=215/455", f"--tag={stem.removeprefix('choose_').removesuffix('_v3')}-v3-cap512".replace("names_", "names-")]
     rows = [json.loads(l) for f in ("build", "tune", "test")
             for l in (FOLDER / "data" / "inputs" / f"papers_{f}_v3.jsonl").read_text(encoding="utf-8").split("\n") if l]
     sample = take_shard(rows, (215, 455))
