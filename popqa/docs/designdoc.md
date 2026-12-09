@@ -238,7 +238,12 @@ seeded order of the text id (sha256 of seed, text id, option) and its rotations 
 each eighth): n_orders orders when there are that many options or more, else one order per option (2 options: 2
 orders). n_orders was 4 (the user was told "ask 4 times"); the smoke run of 2026-12-09 (choose/2026-12-09_qwen3-32b_
 starts-all.shard1of93, 201 texts, 4 orders) put half the picks in the first quarter of the line and gave one pick in
-all 4 orders for only 55 of 201 texts, so the full run asks 8 orders (the user, 2026-12-09). Written on one line separated by "; ", without numbers. One user
+all 4 orders for only 55 of 201 texts, so the full run asks 8 orders (the user, 2026-12-09). The full run's shards were submitted with
+0f06b66b's code, whose choose README text still says "order 0 .. up to 3" and "in up to 4 orders" (fixed in the code
+for later runs; choose_starts_all.yaml's description line says "up to 4 orders" too and is left until the run
+ends, since a resumed shard checks its experiment file); their rows hold orders 0..7 (n_orders 8 in their settings). Whether their READMEs are corrected after
+the run is the user's call. 0f06b66b's message counts 22 job-spec test failures; at 0706d7f5 itself there were 2
+(the spec list and the missing limit), the 20 others came with 0f06b66b's own specs. Written on one line separated by "; ", without numbers. One user
 message, thinking off, greedy; `max_new_tokens` per text = the token count of its longest option plus a margin
 (proposed: a copied option must never be cut, and gen_select's options can be whole sampled sentences):
 
@@ -270,8 +275,9 @@ message, thinking off, greedy; `max_new_tokens` per text = the token count of it
 of them a question of the four files.) Recorded raw per text id and order: the options in the order
 shown, the written text, its token ids and log p, finish reason. Which option the text names is read in evaluate:
 first a leading "Answer:" is taken off (the prompt's last word, repeated in 281 of the smoke run's 804 replies); then
-the option equal to it after the merge's normalisation; else the one option it holds as whole words, or of several
-it holds the one that holds all the others ("Veliko Tarnovo" over "Tarnovo"), recorded as a fallback; a text naming
+the option equal to it after the merge's normalisation; else the one option it holds as whole words, , recorded as a fallback (a text holding two options is several, even when one holds the other: "Georgia, not
+Georgia Tech"; the rule that preferred the wider one, 094ad878, changed nothing on the smoke run and was dropped after
+the code review of ba142b50); a text naming
 none or several is kept as written and counted (the smoke run read this way: 721 exact, 81 "none", 1 several, 1
 other); in the answer channel it is
 wrong (the method selects, it does not answer anew), and the text channel is reported with and without such replies.

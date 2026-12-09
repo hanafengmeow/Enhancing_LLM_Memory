@@ -37,12 +37,13 @@ def test_one_answer_per_order_and_texts_not_asked():
 
 @pytest.mark.parametrize("written,how,option", [
     ("Answer: Paris", EXACT, 0), ("answer:  Lyon", EXACT, 1), ("Answer: none", ABSTAIN, None),
-    ("Answer: Veliko Tarnovo", EXACT, 3), ("He was born in Veliko Tarnovo.", CONTAINED, 3),
-    ("Rodgers; Hart", SEVERAL, None), ("Answer: Marseille", OTHER, None),
+    ("Answer: Veliko Tarnovo", EXACT, 3), ("He was born in Veliko Tarnovo.", SEVERAL, None),
+    ("Rodgers; Hart", SEVERAL, None), ("Answer: Marseille", OTHER, None), ("Paris, not Lyon", SEVERAL, None),
 ])
 def test_the_echoed_label_and_an_option_inside_another(written, how, option):
     """The smoke run of 2026-12-09: 281 of 804 replies began with the prompt's last word "Answer:" ("Answer: none" read
-    as other, "Answer: Veliko Tarnovo" as several since it holds the option "Tarnovo" too); the widest option is named."""
+    as other, "Answer: Veliko Tarnovo" as several since it holds the option "Tarnovo" too). A text holding two options
+    stays several even when one holds the other (code review of ba142b50: "Georgia, not Georgia Tech")."""
     o = opts("Paris", "Lyon", "Tarnovo", "Veliko Tarnovo", "Rodgers", "Hart")
     got_how, got = named_option(written, o)
     assert got_how == how and (got["option"] if got else None) == option

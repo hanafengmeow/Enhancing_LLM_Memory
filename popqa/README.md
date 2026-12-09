@@ -21,7 +21,7 @@ loading) and itself only. The model code it shares with starts_choice and gen_se
 | `src/popqa/sample/` | GPU: sampled answers per distinct question text, one temperature a run |
 | `src/popqa/judge/` | CPU: every candidate labelled by rules (answer, no_answer, unsure) |
 | `src/popqa/merge/` | CPU: per question text the options of the choice question |
-| `src/popqa/choose/` | GPU: the choice question over the options, up to 4 orders |
+| `src/popqa/choose/` | GPU: the choice question over the options, up to n_orders orders (the full run: 8) |
 | `src/popqa/evaluate/` | CPU: every question scored, the direct answer against the method |
 | `scripts/<step>/run.py` | the commands |
 | `config/prompts/` | the open question (the full runs: open_question_combined_outside.json; the others are the prompt test's) and the choice question (choose_answer.txt) |

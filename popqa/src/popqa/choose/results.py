@@ -11,7 +11,7 @@ STEP = "choose"
 CHOICES_FILE = "choices.jsonl"
 CHOICE_COLUMNS = {
     "text_id": "the distinct question text (the qid of its first question)",
-    "order": "which order of its options (0 .. up to 3)",
+    "order": "which order of its options (0 .. min(options, n_orders) - 1; the run's n_orders is in its settings)",
     "shift": "the rotation of the text's seeded base order this order is",
     "shown": "the option numbers (the merge run's) in the order shown",
     "n_options": "the options shown",
@@ -31,5 +31,6 @@ CHOICE_COLUMNS = {
 
 
 def run_readme(card: dict) -> str:
-    return readme_text(card, "the choice question over each text's options, in up to 4 orders", CHOICES_FILE,
+    n = (card.get("settings") or {}).get("n_orders", "n_orders")
+    return readme_text(card, f"the choice question over each text's options, in up to {n} orders", CHOICES_FILE,
                        "(distinct text, order)", CHOICE_COLUMNS)

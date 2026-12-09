@@ -20,6 +20,7 @@ Run: `python popqa/scripts/evaluate/run.py --exp evaluate_starts_all.yaml`.
 | Column | Meaning |
 |---|---|
 | greedy_* / method_* (questions.jsonl) | main_text, strict_text, main_answer, strict_answer of the direct answer and of the method (tables.py) |
+| greedy_answer, greedy_answers (questions.jsonl) | the judge's first answer of the direct reply, and all its answers in order; main_answer counts any of them (the user, 2026-12-09: one score as the prior work's), strict_answer the first (designdoc Open 7) |
 | method_how, method_order, method_option, method_position (questions.jsonl) | per answer of the method: how its text was read, its order, the option it names and that option's place |
 | summary.csv | group, metric, n, greedy, method, diff, ci_low, ci_high (results.py) |
 | counts.csv | per group: refusal, unsure and candidate-0 shares of the direct answer; the method's kinds of answer |

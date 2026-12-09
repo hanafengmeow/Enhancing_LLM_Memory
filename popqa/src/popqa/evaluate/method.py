@@ -2,14 +2,15 @@
 question, the option the written text names, read here (the choose step stores the text only).
 
     exact      the written text's normal form equals one option's
-    contained  else, exactly one option occurs in it as whole words (common/normal.occurs_in), or several do and one
-               of them holds all the others ("Veliko Tarnovo" holds the option "Tarnovo"): the fallback, recorded
+    contained  else, exactly one option occurs in it as whole words (common/normal.occurs_in): the fallback, recorded
     abstain    the text is "none" or a refusal (the model was told to write "none" when unsure)
-    several    more than one option occurs in it and none holds all the others ("Rodgers; Hart")
+    several    more than one option occurs in it ("Rodgers; Hart"; also "Georgia, not Georgia Tech": a wider option
+               holding a narrower one is not preferred, since a negation would be misread)
     other      no option occurs in it (the model wrote an answer of its own)
 
 The text is read without a leading "Answer:", the prompt's own last word, which the model repeats in about a third of
-its replies (the smoke run choose/2026-12-09_qwen3-32b_starts-all.shard1of93: 281 of 804; "Answer: none" is abstain).
+its replies (the smoke run choose/2026-12-09_qwen3-32b_starts-all.shard1of93: 281 of 804; "Answer: none" is abstain;
+"Answer: Veliko Tarnovo" is exact once the label is off, though it also holds the option "Tarnovo").
 
 A text with 1 option was not asked: that option is the method's answer (how "single"); with none, the method has no
 answer (how "no_options")."""
@@ -37,9 +38,8 @@ def named_option(written: str, options: list[dict]) -> tuple[str, dict | None]:
     if is_refusal(written):
         return ABSTAIN, None
     found = [o for o in options if occurs_in(o["text"], written)]
-    widest = [o for o in found if all(occurs_in(other["text"], o["text"]) for other in found)]
-    if len(found) == 1 or len(widest) == 1:
-        return CONTAINED, (found[0] if len(found) == 1 else widest[0])
+    if len(found) == 1:
+        return CONTAINED, found[0]
     return (SEVERAL, None) if found else (OTHER, None)
 
 
