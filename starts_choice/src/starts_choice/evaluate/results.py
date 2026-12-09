@@ -131,6 +131,9 @@ def run_readme(card: dict) -> str:
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}",
         f"- choose runs: {s.get('choose_tag')} ({s.get('shards')} shards); lists run: {s.get('lists_run')}",
         f"- greedy answer compared with: {greedy_source_text(s.get('greedy_source', FROM_INPUTS))}",
+        *([] if s.get("greedy_source", FROM_INPUTS) == FROM_INPUTS else [
+            "- the papers' parts and groups (known, notsure, recalled, unknown) are Qwen3-32B's, from its Step 1 answers "
+            "(the input files), not this model's"]),
         f"- intervals: {s.get('bootstrap')}",
         f"- written: {card.get('written')}",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",

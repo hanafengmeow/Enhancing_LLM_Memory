@@ -202,9 +202,9 @@ def test_load_greedy_gives_candidate_0_of_the_starts_pool(runs):
     assert results.has_stored_greedy("qwen3-32b") and not results.has_stored_greedy("qwen2.5-72b")
 
 
-def test_load_greedy_refuses_what_is_not_the_greedy_answer(runs, monkeypatch):
+def test_load_greedy_refuses_what_is_not_the_greedy_answer(runs):
     """The ordinary pool (candidate 0 is a stored sample); a candidate 0 whose start is not the most likely token
-    (rank 2), or that has no start; a paper without candidate 0."""
+    (rank 2), or that has no start (load_shards refuses a paper without every candidate in its place)."""
     with pytest.raises(UpstreamError, match="hold the ordinary pool: only the starts pool's candidate 0 is the greedy answer"):
         results.load_greedy("t", 2, "qwen3-32b", IDS)
     _as_starts(runs, lambda pid: {"p3": 2, "p4": 2}.get(pid, 1))
@@ -212,11 +212,6 @@ def test_load_greedy_refuses_what_is_not_the_greedy_answer(runs, monkeypatch):
         results.load_greedy("t", 2, "qwen3-32b", IDS)
     _as_starts(runs, lambda pid: None if pid == "p2" else 1)
     with pytest.raises(UpstreamError, match="1 paper\\(s\\) whose candidate 0 .*the first: p2, rank None"):
-        results.load_greedy("t", 2, "qwen3-32b", IDS)
-    _as_starts(runs)
-    real = results.load_shards
-    monkeypatch.setattr(results, "load_shards", lambda *a: {**real(*a), "candidates": {**real(*a)["candidates"], "p5": []}})
-    with pytest.raises(UpstreamError, match="1 paper\\(s\\) have no candidate 0 in the answer runs tagged t \\(the first: p5\\)"):
         results.load_greedy("t", 2, "qwen3-32b", IDS)
 
 
