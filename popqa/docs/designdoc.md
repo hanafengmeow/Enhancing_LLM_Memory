@@ -190,7 +190,9 @@ that gen_select has no such step and did not object). Labels (**proposed**):
 | no_answer | no answer: does not know, cannot answer, asks for more, talks about something else | nothing |
 | broken | gibberish or a repetition with no answer | nothing |
 
-As authorship's judge does for names_plus_text, the judge copies answers out of a sentence. A copied answer is kept
+The rules' recorded answer is the text as written (a leading "A:" and a final full stop off); the refusal checks read
+a folded copy (curly quotes straight, dashes "-"), so "Côte d’Ivoire" stays as written. As authorship's judge does
+for names_plus_text, the judge copies answers out of a sentence. A copied answer is kept
 only when it occurs in its text as whole words after both are put in merge's normal form (below), so the judge cannot
 put in a fact the model did not write ("Iran" is not taken from "Iranian"); a copied answer that does not occur is
 dropped and counted, never re-asked (one stubborn answer would otherwise stop the paid run). A text the judge never
@@ -213,9 +215,10 @@ limit of 100 USD stopped the 72B judge run several times (commit cf3371eb), so t
   option. **Open**: no filter, or a free rule (refusal phrases); every distinct text or the top k, ranked by how many
   samples wrote it or by its probability (the user was told on 2026-12-08 that the ranking by count and by probability
   stays); and one choice run per temperature (4) or one over the samples of all temperatures.
-- Two answers are one option when they are equal after (common/normal.py): Unicode NFKC, lower case, leading quotes
-  removed, a leading "the", "a" or "an" written as a word removed when the next word has two or more characters
-  ("A J Quinnell" keeps its initial; "the U.S." = "U.S."), apostrophes and full stops removed (but a full stop
+- Two answers are one option when they are equal after (common/normal.py): Unicode NFKC, lower case, curly quotes
+  and dashes folded, every leading character that is not a letter or digit removed, a leading "the", "a" or "an"
+  written as a word removed when the next word, once cleaned, has two or more characters ("A J Quinnell" keeps its
+  initial; "the U.S." = "U.S."; "The A-Team" keeps "the", "A-Team" has no article), apostrophes and full stops removed (but a full stop
   between digits kept: "3.5"), "+" and "#" kept ("C++", "C#" and "C" stay apart), other punctuation made a space,
   white space collapsed. The gold answers are never used
   (the method stays free of the answer). An option is shown as the spelling most of its candidates wrote (a tie: the
@@ -282,13 +285,13 @@ Scores (proposed):
 - Main: Mallen et al.'s rule as their code has it: the reply's first line after a leading "\n\n" is dropped; correct
   when some non-empty gold string is in it as written, in lower case or capitalised (dataset_facts.md section 12).
 - Strict: the reply's first answer only (the text before the first ";" or line break; in the answer channel the
-  judge's first answer); correct when some gold string occurs in it with no letter or digit right before or after it
-  (so "Warner Bros." and emoji golds can match); a gold string of 3 or fewer characters counts only when it is the
-  whole first answer once surrounding punctuation and spaces are trimmed, compared case-insensitively (otherwise
-  "IN" of India, "no", "be", "at" match common words: 92 questions hold such a lowercase gold string, and "US", "CAN"
-  more); every other gold string matches in any case ("red", "Rap"); every refusal is wrong. Scoring only the first
-  answer when a reply gives several was approved by the user (2026-12-09); applying it to the direct answer too is
-  proposed.
+  judge's first answer); a gold string of 3 or fewer characters (emoji included) counts only when it is the whole
+  first answer once surrounding punctuation and spaces are trimmed, compared case-insensitively (otherwise "IN" of
+  India, "no", "be", "at" match common words: 92 questions hold such a lowercase gold string, and "US", "CAN" more);
+  every longer gold string counts when it occurs in the first answer with no letter or digit right before or after
+  it, in any case, with or without its own final full stop ("Warner Bros.", "polit."); every refusal is wrong.
+  Scoring only the first answer when a reply gives several was approved by the user (2026-12-09); applying it to the
+  direct answer too is proposed.
 - Gold strings: empty ones are left out (the 26 WITQA rows would accept any reply), and invisible format characters
   (zero-width and direction marks, 16 WITQA strings) are removed; both counted.
 - Also reported: the share of refusals, of several-answer replies, of choice texts that name no option, of questions

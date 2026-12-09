@@ -20,6 +20,7 @@ def test_gold_strings_are_cleaned():
     ("politician; lawyer", ["lawyer"], True, False),                 # strict reads the first answer only
     ("A: politician.", ["politician"], True, True),
     ("Warner Bros.", ["Warner Bros."], True, True),                  # a gold ending in a full stop
+    ("polit", ["polit."], False, True),                              # ... matched without its full stop on strict
     ("ROCK MUSIC", ["Rock music"], False, True),                     # main tries as written, lower, capitalised only
     ("\n\nParis\nmore", ["Paris"], True, True),
     ("Lyon\nParis", ["Paris"], False, False),                        # only the first line counts

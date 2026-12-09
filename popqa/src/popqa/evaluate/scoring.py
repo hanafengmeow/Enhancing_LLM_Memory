@@ -7,7 +7,8 @@
              a refusal or "none" is wrong; a gold string of 3 characters or fewer counts only
              when it is the whole first answer (compared case-insensitively, punctuation and spaces around trimmed);
              any longer gold string counts when it occurs in the first answer with no letter or digit right before or
-             after it, in any case.
+             after it, in any case, with or without its own final full stop ("polit." matches a reply "polit"; the
+             judge's answers drop a final full stop).
 
 Gold strings are cleaned first: invisible format characters removed (zero-width and direction marks), white space
 collapsed, empty strings left out (26 WITQA rows hold one, which would accept any reply).
@@ -68,6 +69,7 @@ def strict_correct(reply: str, golds: list[str]) -> bool:
         if len(g) <= SHORT:
             if a.strip(TRIM).casefold() == g.strip(TRIM).casefold():
                 return True
-        elif re.search(r"(?<![^\W_])" + re.escape(g) + r"(?![^\W_])", a, re.IGNORECASE):
+        elif any(re.search(r"(?<![^\W_])" + re.escape(form) + r"(?![^\W_])", a, re.IGNORECASE)
+                 for form in {g, g.rstrip(".").rstrip()} if form):
             return True
     return False

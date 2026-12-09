@@ -37,8 +37,8 @@ def normal_form(text: str) -> str:
         else:
             out.append(ch if (ch.isalnum() or ch.isspace() or ch in KEPT) else " ")
     words = "".join(out).split()
-    first = t.split()[0] if t.split() else ""
-    if first in ARTICLES and len(words) > 1 and words[0] == first and len(words[1]) >= 2:
+    raw = t.split()
+    if raw and raw[0] in ARTICLES and len(words) > 1 and len(words[1]) >= 2:
         words = words[1:]                                     # "the U.S." -> "us"; "A. Lincoln", "A J Quinnell" keep "a"
     return " ".join(words)
 
