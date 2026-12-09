@@ -1,0 +1,17 @@
+# popqa, the smoke run of the choose step (config/experiments/choose_starts_all.yaml; docs/designdoc.md, choose; the
+# user said yes on 2026-12-09): shard 1 of 93, every 93rd of the 18,647 distinct question texts with 2 or more options
+# (201 texts: 141 PopQA, 31 EntityQA, 24 WITQA, 5 rewritten DisambPopQA; spread over the relations, as the texts are stored group by group), each shown all its
+# options (median 30) on one line separated by "; ", in up to 4 orders; the model writes one option or "none". Read by
+# hand before the full run: whether the written text is an option as written, how often "none", whether the token
+# limit (longest option + margin_tokens) cuts a reply, the time a question takes.
+# It needs the complete merge run merge/2026-12-09_qwen3-32b_starts-all2 in the clone: its run.json and README.md are
+# in git; options.jsonl.gz is on Hugging Face (popqa/data/offsite.csv), fetched with
+#   python core/scripts/fetch.py --experiment popqa --runs merge/2026-12-09_qwen3-32b_starts-all2
+# Writes choose/<date>_qwen3-32b_starts-all.shard1of93/ (the full run's shards are KofN with another N, so they do not
+# meet it). About 30 minutes, mostly the model load (estimate).
+#   scripts/cluster/submit.sh --job popqa/jobs/choose_starts_all_smoke.job --dry-run
+JOB_SCRIPT=popqa/scripts/choose/run.py
+JOB_ARGS=(--exp choose_starts_all.yaml --shard=1/93)
+JOB_GPU=h200
+JOB_HOURS=1
+JOB_NAME=popqa-choose-smoke
