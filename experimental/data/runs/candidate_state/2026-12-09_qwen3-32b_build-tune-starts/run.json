@@ -1,0 +1,61 @@
+{
+  "run_id": "2026-12-09_qwen3-32b_build-tune-starts",
+  "created": "2026-12-09T14:15:45",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "candidates": "candidate_state/candidates.jsonl",
+    "papers": "name_state/papers.jsonl",
+    "layers": [
+      24,
+      40,
+      48,
+      52,
+      56,
+      62
+    ],
+    "batch_size": 32,
+    "part_names": 20000,
+    "limit": null,
+    "n_candidates": 168928,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "experimental/config/candidate_state.yaml",
+    "sha256": "f60f46e4a738c63c5f72b905f741967f61292e75a18264e1e8b8b3f016d65f1f"
+  },
+  "inputs": [
+    {
+      "file": "experimental/data/inputs/candidate_state/candidates.jsonl.gz",
+      "sha256": "52768e9bdb6fa2784f0970c37d815609edee1232af7cff72e249a94d6232ff00"
+    },
+    {
+      "file": "experimental/data/inputs/name_state/papers.jsonl",
+      "sha256": "b211f19a18e640ee0368c083fbe8686510d40a0621083743f24edbe59e995054"
+    }
+  ],
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "19e8029400d55a22102783a465e3f686eb7699ea",
+      "submitted_commit": "19e8029400d55a22102783a465e3f686eb7699ea",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-12-09T14:15:45"
+    }
+  ],
+  "git_commit": "19e8029400d55a22102783a465e3f686eb7699ea",
+  "submitted_commit": "19e8029400d55a22102783a465e3f686eb7699ea",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-12-09T15:23:21",
+  "written": {
+    "candidates": 168928,
+    "names": 821788,
+    "state_files": 41
+  }
+}
