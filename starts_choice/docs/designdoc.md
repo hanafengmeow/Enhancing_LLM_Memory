@@ -200,6 +200,7 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-09: the choose step decodes with plain greedy and stops where the answer step stops (code review of 2026-12-09): its generate() call passed no repetition_penalty, so Qwen2.5-72B's generation_config value 1.05 was applied, which also lowers the option numbers already in the prompt; and it stopped only at the generation_config's stop tokens, not at every token the chat template writes after an answer, and read `end` at the fixed <|im_end|>. The decoding rules (GREEDY, turn_end_id(s), special_ids) moved from answer/model_profile.py to common/decoding.py, shared by both steps. Unchanged for Qwen3-32B (no penalty in its generation_config; <|im_end|> its only turn end). The Qwen2.5-72B list-choice run of 2026-12-09 (all 32 starts) was made by the old code: its answers are not greedy.
 - 2026-12-09: the names question redesigned (the user): (1) every distinct spelling is an option, nothing merged. The
   people step showed one person an option, told apart by the core's assign_people (surname + first initial) and shown
   by its first spelling; that merged different people (lists/2026-12-01_qwen3-32b_starts-all-v3: "Karen L. Schmitz" /
@@ -252,7 +253,7 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
   question of 100 options or more) the first two. The evaluate step does not read a names run yet (it refuses a
   choose run that is not about its lists run).
 - 2026-12-07 (code review P2 on 27d2a483): the forward score's last position reads the probability that the answer
-  ends there, summed over every turn-end token of the template (model_profile.turn_end_ids; OLMo 3's two), and each
+  ends there, summed over every turn-end token of the template (common/decoding.turn_end_ids, then model_profile.turn_end_ids; OLMo 3's two), and each
   starts candidate records the token it stopped at (`stop_token_id`, null when cut). One end token for Qwen and Gemma,
   so their scores are the same numbers; runs before this lack the new column.
 - 2026-12-07: a continuation also ends at every token the chat template writes after an answer

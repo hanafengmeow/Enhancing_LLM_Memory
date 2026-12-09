@@ -14,14 +14,14 @@ import torch
 from shared_core.llm.batching import pad_rows, pad_token_id, position_ids_of
 from shared_core.llm.generation import decode_rows, stop_token_ids
 
-from .model_profile import GREEDY, special_ids, turn_end_ids
+from ..common.decoding import GREEDY, special_ids, turn_end_ids
 
 
 @torch.no_grad()
 def continue_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int, batch_size: int) -> list:
-    """One greedy continuation per row (``Generated``: text, token ids, finish reason), with model_profile.GREEDY's
+    """One greedy continuation per row (``Generated``: text, token ids, finish reason), with common.decoding.GREEDY's
     arguments whatever the model's generation_config holds; it ends at a stop token of the generation_config or any
-    token the chat template writes after an answer (model_profile.turn_end_ids)."""
+    token the chat template writes after an answer (common.decoding.turn_end_ids)."""
     pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer) | turn_end_ids(tokenizer)
     device = model.get_input_embeddings().weight.device
     out = []
@@ -36,7 +36,7 @@ def continue_rows(model, tokenizer, rows: list[list[int]], max_new_tokens: int, 
 @torch.no_grad()
 def answer_starts(model, tokenizer, rows: list[list[int]], k: int, batch_size: int) -> list[list[dict]]:
     """For each prompt row, the ``k`` most likely first answer tokens that differ as text (stripped, lower case),
-    leaving out stop tokens, the tokenizer's special tokens (model_profile.special_ids) and tokens that are only white
+    leaving out stop tokens, the tokenizer's special tokens (common.decoding.special_ids) and tokens that are only white
     space: ``{"token_id", "text", "logp", "rank"}``, rank 1 = the most likely token of the whole vocabulary."""
     pad_id, stops = pad_token_id(tokenizer), stop_token_ids(model, tokenizer)
     stops = set(stops) | special_ids(tokenizer)
@@ -75,7 +75,7 @@ def score_spans(model, tokenizer, spans: list[tuple[str, list[int], list[int]]],
     and target are joined, padded on the right, and only the target positions' logits are read (float32 for the log
     softmax); the first target token is predicted by the last prefix position. With ``end_ids`` of more than one token,
     the last target position reads the log of their summed probability ("the answer ends here", whichever end token;
-    model_profile.turn_end_ids); with one, its own log probability as for any token. Nothing is truncated, and a
+    common.decoding.turn_end_ids); with one, its own log probability as for any token. Nothing is truncated, and a
     non-finite score is refused."""
     if model.training:
         raise ValueError("score_spans requires model.eval(); dropout would change the measurement")

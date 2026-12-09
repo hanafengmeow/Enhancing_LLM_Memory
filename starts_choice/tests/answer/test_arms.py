@@ -10,7 +10,7 @@ from shared_core.prompt import open_prompt
 from starts_choice.answer import arms
 from starts_choice.answer.cohort import method_view
 from starts_choice.answer.generate import continue_rows
-from starts_choice.answer.model_profile import turn_end_ids
+from starts_choice.common.decoding import turn_end_ids
 from starts_choice.answer.results import CANDIDATE_COLUMNS
 
 KEYS = ["pool", "text", "finish_reason", "prompt_tokens", "new_tokens", "start", "sample_index", "token_ids", "stop_token_id"]

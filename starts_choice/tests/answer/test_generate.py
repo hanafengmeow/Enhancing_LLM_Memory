@@ -58,7 +58,7 @@ def test_continue_rows_ignores_a_repetition_penalty_in_the_generation_config(tok
 
 
 def test_a_continuation_ends_at_any_token_the_template_writes_after_an_answer(tokenizer, tiny_model, prompts, monkeypatch):
-    """A token of model_profile.turn_end_ids that the generation_config does not list (OLMo 3's <|im_end|>) ends a
+    """A token of common.decoding.turn_end_ids that the generation_config does not list (OLMo 3's <|im_end|>) ends a
     continuation like a stop token: here the third token of the plain continuation is declared such a token."""
     from starts_choice.answer import generate
     rows = [token_ids(tokenizer, prompts[0])]

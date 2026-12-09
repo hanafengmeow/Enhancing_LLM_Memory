@@ -9,6 +9,7 @@ from shared_core.llm.batching import token_ids                          # noqa: 
 from shared_core.prompt import open_prompt                              # noqa: E402
 
 from starts_choice.answer.generate import continue_rows                 # noqa: E402
+from starts_choice.choose import readout                                # noqa: E402
 from starts_choice.choose.readout import digit_ids, next_tokens, read_out, word_ids, written_answers   # noqa: E402
 
 TITLES = [("Student Team Learning", 1984), ("Attention Is All You Need", 2017),
@@ -21,6 +22,7 @@ def prompts(tokenizer):
 
 
 VOCAB = ["<pad>", "9", "8", "<|im_end|>", "7", "6", "5", "4", "3", "2", "1", "0", " Lee"]      # a token's id is its place
+END = VOCAB.index("<|im_end|>")                  # the end-of-turn token (a chat template's; this fake tokenizer has none)
 
 
 class _Words:
@@ -57,7 +59,7 @@ def test_read_out_of_one_position_on_crafted_log_probabilities():
     logits = torch.full((len(VOCAB),), -3.0)
     logits[8], logits[10], logits[3], logits[12] = 4.0, 3.0, 2.0, 1.0
     logps = logits.log_softmax(-1)
-    r = read_out(logps, tok, digit_ids(tok), 3)
+    r = read_out(logps, tok, digit_ids(tok), 3, end_id=END)
     assert list(r) == ["digits", "end", "top"] and len(r["digits"]) == 10
     assert r["digits"] == [float(logps[i]) for i in (11, 10, 9, 8, 7, 6, 5, 4, 2, 1)]
     assert max(range(10), key=lambda d: r["digits"][d]) == 3 and r["digits"][1] == float(logps[10]) > r["digits"][0]
@@ -65,12 +67,12 @@ def test_read_out_of_one_position_on_crafted_log_probabilities():
     assert [(t["token_id"], t["text"]) for t in r["top"]] == [(8, "3"), (10, "1"), (3, "<|im_end|>")]
     assert [t["logp"] for t in r["top"]] == [pytest.approx(float(logps[i])) for i in (8, 10, 3)]
     assert sum(torch.tensor(r["digits"]).exp()) + torch.exp(torch.tensor(r["end"])) < 1               # raw: nothing renormalised
-    assert [t["token_id"] for t in read_out(logps, tok, digit_ids(tok), 4)["top"]] == [8, 10, 3, 12]
+    assert [t["token_id"] for t in read_out(logps, tok, digit_ids(tok), 4, end_id=END)["top"]] == [8, 10, 3, 12]
     for bad in (float("-inf"), float("nan"), float("inf")):
         broken = logps.clone()
         broken[0] = bad                                                           # one token, not even a digit
         with pytest.raises(ValueError, match="non-finite log probabilities at a read-out position"):
-            read_out(broken, tok, digit_ids(tok), 3)
+            read_out(broken, tok, digit_ids(tok), 3, end_id=END)
 
 
 def _alone(tiny_model, row):
@@ -138,9 +140,9 @@ def test_each_word_read_at_a_first_position_is_one_token_or_refused(tokenizer):
 def test_read_out_adds_the_words_log_probabilities_only_when_words_are_given():
     tok = _Words()
     logps = torch.arange(len(VOCAB), dtype=torch.float).log_softmax(-1)
-    plain = read_out(logps, tok, digit_ids(tok), 3)
-    assert list(plain) == ["digits", "end", "top"] and read_out(logps, tok, digit_ids(tok), 3, {}) == plain
-    r = read_out(logps, tok, digit_ids(tok), 3, {" Lee": 12, "1": 10})
+    plain = read_out(logps, tok, digit_ids(tok), 3, end_id=END)
+    assert list(plain) == ["digits", "end", "top"] and read_out(logps, tok, digit_ids(tok), 3, {}, end_id=END) == plain
+    r = read_out(logps, tok, digit_ids(tok), 3, {" Lee": 12, "1": 10}, end_id=END)
     assert list(r) == ["digits", "end", "top", "words"] and {k: r[k] for k in plain} == plain
     assert r["words"] == {" Lee": float(logps[12]), "1": float(logps[10])} and r["words"]["1"] == r["digits"][1]
 
@@ -201,3 +203,55 @@ def test_non_finite_log_probabilities_of_written_tokens_are_refused(tokenizer, t
     assert written_answers(tiny_model, tokenizer, rows, 3, batch_size=3, top=None)               # the plain model passes
     with pytest.raises(ValueError, match="non-finite log probabilities of written tokens"):
         written_answers(_NaNAfterFirst(tiny_model), tokenizer, rows, 3, batch_size=3, top=None)
+
+
+def test_the_end_read_out_is_the_chat_templates_end_token(tokenizer):
+    """``end`` is the log p of the token the model's chat template writes after an answer (common.decoding.turn_end_id),
+    not a fixed token: for Qwen <|im_end|>."""
+    logps = torch.randn(len(tokenizer)).log_softmax(-1)
+    end = tokenizer.convert_tokens_to_ids("<|im_end|>")
+    assert read_out(logps, tokenizer, digit_ids(tokenizer), 3)["end"] == pytest.approx(float(logps[end]))
+
+
+def _argmax_answer(model, row, n, stops):
+    """The plain most likely continuation of one row, a token at a time, no cache: the reference greedy answer."""
+    ids, out = list(row), []
+    with torch.no_grad():
+        for _ in range(n):
+            t = int(model(input_ids=torch.tensor([ids])).logits[0, -1].argmax())
+            if t in stops:
+                break
+            out.append(t)
+            ids.append(t)
+    return out
+
+
+def test_written_answers_ignore_a_repetition_penalty_in_the_generation_config(tokenizer, tiny_model, prompts):
+    """Qwen2.5-Instruct's generation_config holds repetition_penalty 1.05, which also lowers the option numbers already
+    in the prompt (code review, 2026-12-09): the written answer stays the plain most likely one. A copy of the tiny model
+    gets a strong penalty; the default generate() call on it does change the text, written_answers does not."""
+    import copy
+    from shared_core.llm.generation import stop_token_ids
+    model = copy.deepcopy(tiny_model)
+    model.generation_config.repetition_penalty = 5.0
+    stops = stop_token_ids(model, tokenizer)
+    rows = [token_ids(tokenizer, p) for p in prompts]
+    ours = written_answers(model, tokenizer, rows, 60, batch_size=1, top=None)
+    plain = [_argmax_answer(model, r, 60, stops) for r in rows]
+    assert [a.token_ids for a, *_ in ours] == plain
+    penalised = [model.generate(input_ids=torch.tensor([r]), max_new_tokens=60, do_sample=False, temperature=None, top_p=None,
+                                top_k=None, eos_token_id=sorted(stops))[0, len(r):].tolist() for r in rows]
+    assert any(p[:len(q)] != q for p, q in zip(penalised, plain))      # the penalty would have changed the text
+
+
+def test_a_written_answer_ends_at_any_token_the_template_writes_after_an_answer(tokenizer, tiny_model, prompts, monkeypatch):
+    """A token of common.decoding.turn_end_ids that the generation_config does not list (OLMo 3's <|im_end|>) ends a
+    written answer like a stop token: here the third token of the plain answer is declared such a token."""
+    from shared_core.llm.generation import stop_token_ids
+    rows = [token_ids(tokenizer, prompts[0])]
+    plain = written_answers(tiny_model, tokenizer, rows, 8, batch_size=1, top=None)[0][0]
+    third = plain.token_ids[2]
+    assert third not in stop_token_ids(tiny_model, tokenizer)
+    monkeypatch.setattr(readout, "turn_end_ids", lambda tok: {third})
+    cut = written_answers(tiny_model, tokenizer, rows, 8, batch_size=1, top=None)[0][0]
+    assert cut.token_ids == plain.token_ids[:plain.token_ids.index(third)] and cut.finish_reason == "stop"

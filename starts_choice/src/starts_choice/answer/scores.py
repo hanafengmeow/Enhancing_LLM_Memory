@@ -7,7 +7,7 @@ from shared_core.llm.batching import token_ids
 from shared_core.prompt import open_prompt
 
 from .generate import score_spans
-from .model_profile import turn_end_id, turn_end_ids
+from ..common.decoding import turn_end_id, turn_end_ids
 
 
 def forward_scores(model, tokenizer, papers: dict[str, dict], answers: list[tuple[str, str]], batch_size: int) -> list[dict]:
@@ -15,7 +15,7 @@ def forward_scores(model, tokenizer, papers: dict[str, dict], answers: list[tupl
     question, the tokens it took, and ``token_logps``: the log p of every scored token in order (the text's tokens, then
     the end-of-turn token), the raw measurement the two scores are computed from. The end-of-turn position reads the
     probability that the answer ends there, summed over every token the chat template ends an answer with
-    (model_profile.turn_end_ids: one token for Qwen and Gemma, so their scores are unchanged; OLMo 3's two, code review
+    (common.decoding.turn_end_ids: one token for Qwen and Gemma, so their scores are unchanged; OLMo 3's two, code review
     P2, 2026-12-07)."""
     end = turn_end_id(tokenizer)
     spans = []
