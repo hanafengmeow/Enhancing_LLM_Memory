@@ -22,7 +22,7 @@ def shown(spelling: str) -> str:
 def non_english(text: str) -> bool:
     """True when the text holds a letter of a script other than Latin (CJK, Cyrillic, Arabic, Greek, ...); modifier
     letters such as the okina of "Hawaiʻi" count as Latin. The user, 2026-12-09: such answers are left out of the
-    options (the questions are English, a gold string in another script never stands alone: 85 questions hold one,
+    options (the questions are English, a gold string in another script never stands alone: 50 questions hold one,
     each beside Latin ones); a format rule, decided from the text alone, the gold answers never read."""
     return any(ch.isalpha() and not unicodedata.name(ch, "").startswith(("LATIN", "MODIFIER")) for ch in text)
 

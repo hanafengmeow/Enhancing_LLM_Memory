@@ -24,7 +24,7 @@ def test_flagged():
 
 
 def export(tmp_path):
-    return export_review(VERDICTS, TEXTS, QUESTIONS, tmp_path, batch_size=2, scope="flagged")
+    return export_review(VERDICTS, TEXTS, QUESTIONS, tmp_path, batch_size=2, scope="flagged", base_run="judge/r")
 
 
 def answer(tmp_path, lines_by_batch):
@@ -115,7 +115,7 @@ def test_a_wide_export_skips_what_a_subagent_read_and_records_its_scope(tmp_path
     verdicts = {"popqa:3": {"text_id": "popqa:3", "n_candidates": 4, "labels": ["answer", "answer", "answer", "unsure"],
                             "answers": [["Romania"], ["in Romania"], ["A and B"], []], "how": ["rule", "rule", "subagent", "rule"]}}
     texts = {"popqa:3": ["Romania", "in Romania", "A and B", "hmm"]}
-    m = export_review(verdicts, texts, {"popqa:3": "In what country is X?"}, tmp_path, batch_size=5, scope="wide")
+    m = export_review(verdicts, texts, {"popqa:3": "In what country is X?"}, tmp_path, batch_size=5, scope="wide", base_run="judge/s")
     assert m["items"] == [["popqa:3", 1]] and m["scope"] == "wide"
     assert json.loads((tmp_path / MANIFEST).read_text())["scope"] == "wide"
     (tmp_path / ANSWERS_FILE.format(0)).write_text(json.dumps({"item": 0, "label": "answer", "answers": ["Romania"]}) + "\n")

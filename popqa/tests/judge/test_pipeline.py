@@ -186,3 +186,19 @@ def test_a_judge_run_of_another_source_is_not_reviewed(answered, exp_file):
     with pytest.raises(ConfigError, match="not a judge run of"):
         run_export(exp_file("judge_s.yaml", {**JUDGE, "tag": "s", "labeller": "subagent", "rules_tag": "r",
                                              "review_batch": 5, "source_tag": "a-smoke4b"}))
+
+
+def test_an_export_is_imported_only_onto_the_run_it_came_from(answered, exp_file, monkeypatch):
+    """Code review of afeabb87: rules_tag edited between export and import to another first-pass run went through;
+    the manifest now records the run reviewed and the import refuses any other."""
+    from popqa.judge.pipeline import run_export
+    from popqa.judge.review import MANIFEST, ReviewError
+    run_judge(exp_file("judge_r.yaml", {**JUDGE, "tag": "r"}))
+    run_judge(exp_file("judge_r2.yaml", {**JUDGE, "tag": "r2"}))
+    sub = {**JUDGE, "tag": "s", "labeller": "subagent", "rules_tag": "r", "review_batch": 5}
+    monkeypatch.setattr("popqa.judge.review.flagged", lambda label, answers: label == "answer")
+    folder = run_export(exp_file("judge_s.yaml", sub))
+    assert json.loads((folder / MANIFEST).read_text())["base_run"].endswith("_qwen3-32b_r")
+    _answer_all(folder, "no_answer", lambda l: [])
+    with pytest.raises(ReviewError, match="exported from"):
+        run_judge(exp_file("judge_s.yaml", {**sub, "rules_tag": "r2"}))

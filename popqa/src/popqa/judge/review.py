@@ -69,9 +69,9 @@ def selected(scope: str, label: str, answers: list[str], how: str) -> bool:
 
 
 def export_review(verdicts: dict[str, dict], texts: dict[str, list[str]], questions: dict[str, str], out_dir: Path,
-                  batch_size: int, scope: str) -> dict:
-    """Write the batches of ``scope`` (module docstring); ``texts``: {text id: its candidates' texts}. Returns the
-    manifest, which records the scope."""
+                  batch_size: int, scope: str, base_run: str) -> dict:
+    """Write the batches of ``scope`` (module docstring); ``texts``: {text id: its candidates' texts}; ``base_run``: the
+    ref of the judge run reviewed. Returns the manifest, which records the scope and that run."""
     items = [{"text_id": tid, "candidate": i, "question": questions[tid], "text": texts[tid][i]}
              for tid, v in verdicts.items()
              for i, (lab, ans, how) in enumerate(zip(v["labels"], v["answers"], v["how"])) if selected(scope, lab, ans, how)]
@@ -82,7 +82,7 @@ def export_review(verdicts: dict[str, dict], texts: dict[str, list[str]], questi
             for k, it in enumerate(batch):
                 f.write(json.dumps({"item": n * batch_size + k, "question": it["question"], "text": it["text"]},
                                    ensure_ascii=False) + "\n")
-    manifest = {"scope": scope, "items": [[it["text_id"], it["candidate"]] for it in items], "batch_size": batch_size,
+    manifest = {"scope": scope, "base_run": base_run, "items": [[it["text_id"], it["candidate"]] for it in items], "batch_size": batch_size,
                 "batches": len(batches), "sha256": {BATCH_FILE.format(n): sha256_file(out_dir / BATCH_FILE.format(n))
                                                     for n in range(len(batches))}}
     write_json_atomic(out_dir / MANIFEST, manifest)

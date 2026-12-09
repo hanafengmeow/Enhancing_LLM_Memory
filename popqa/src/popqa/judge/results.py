@@ -49,6 +49,8 @@ def load_verdicts(run_dir: Path) -> dict[str, dict]:
 def run_readme(card: dict) -> str:
     what = ("every candidate labelled by the rules (no model): answer, no_answer or unsure"
             if (card.get("settings") or {}).get("labeller") != "subagent" else
-            "the rules run's labels with the candidates the rules could not settle read by Claude subagents (review.py); "
-            f"{REVIEW_FILE}.gz holds the subagents' answer lines as written")
+            f"the labels of the judge run reviewed ({', '.join(card.get('upstream_runs') or [])}), with the candidates "
+            f"of the review scope {card.get('review_scope', 'flagged')} read by Claude subagents (review.py: flagged, "
+            f"what the rules could not settle; wide, the rule answers a list, a label, a leading phrase or a refusal word "
+            f"marks); {REVIEW_FILE}.gz holds the subagents' answer lines as written")
     return readme_text(card, what, VERDICTS_FILE, "distinct question text", VERDICT_COLUMNS)

@@ -1,5 +1,6 @@
 # popqa, the evaluate step of the forced starts (docs/designdoc.md, evaluate): the direct answers (greedy-all, 4 shards,
-# judged by rules) against the method's choices (choose starts-all, 20 shards, over the options of merge starts-all).
+# judged by rules and two subagent passes: greedy-all-subagent2) against the method's choices (choose starts-all, over
+# the options of merge starts-all2, which reads starts-all-subagent2).
 #   python popqa/scripts/evaluate/run.py --exp evaluate_starts_all.yaml
 description: every question scored, the direct answer against the forced starts' choice
 step: evaluate

@@ -58,10 +58,11 @@ def _review_inputs(exp: dict):
     settings stay as they are): a rules run is reviewed in the scope flagged, a subagent run of the same source once
     more in the scope wide (review.py); anything else is refused."""
     base = shard_runs(STEP, exp["model"], exp["rules_tag"], 1)[0]
-    bs = read_run_card(base)["settings"]
+    base_card = read_run_card(base)
+    bs = base_card["settings"]
     if (bs["source_step"], bs["source_tag"], bs["source_shards"]) != (exp["source_step"], exp["source_tag"], exp["source_shards"]):
         raise ConfigError(f"the judge run {exp['rules_tag']} is not a judge run of {exp['source_step']}/{exp['source_tag']}")
-    if bs["labeller"] == SUBAGENT and read_run_card(base).get("review_scope", FLAGGED) != FLAGGED:
+    if bs["labeller"] == SUBAGENT and base_card.get("review_scope", FLAGGED) != FLAGGED:
         raise ConfigError(f"the judge run {exp['rules_tag']} is already a wide review: a third review is not coded")
     scope = FLAGGED if bs["labeller"] == RULES else WIDE_SCOPE
     rows, texts, _ = read_rows(exp["source_step"], exp["model"], exp["source_tag"], exp["source_shards"],
@@ -79,8 +80,8 @@ def run_export(exp_name: str | Path) -> Path:
     out = review_dir(exp)
     if (out / MANIFEST).exists():
         raise ConfigError(f"{out} already holds an export; a new export needs a new tag")
-    _, verdicts, texts, questions, scope = _review_inputs(exp)
-    m = export_review(verdicts, texts, questions, out, exp["review_batch"], scope)
+    base, verdicts, texts, questions, scope = _review_inputs(exp)
+    m = export_review(verdicts, texts, questions, out, exp["review_batch"], scope, run_ref(base))
     print(json.dumps({"review_dir": str(out), "scope": scope, "items": len(m["items"]), "batches": m["batches"]}))
     return out
 
@@ -134,6 +135,8 @@ def _run_subagent(exp: dict, settings: dict) -> Path:
     manifest = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
     if manifest.get("scope", FLAGGED) != scope:
         raise ReviewError(f"{folder} was exported in the scope {manifest.get('scope', FLAGGED)}, the run reviewed needs {scope}")
+    if manifest.get("base_run", run_ref(base)) != run_ref(base):       # the first pass's export predates the field
+        raise ReviewError(f"{folder} was exported from {manifest['base_run']}, not from {run_ref(base)}")
     if manifest["batch_size"] != exp["review_batch"]:
         raise ReviewError(f"{folder} was exported in batches of {manifest['batch_size']}, the experiment file says {exp['review_batch']}")
     out, counts = import_review(verdicts, texts, folder)

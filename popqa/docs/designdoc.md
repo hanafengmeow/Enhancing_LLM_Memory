@@ -374,7 +374,9 @@ is gold), a cleaner wording on 10 ("in Romania", "capital of Egypt", "B: reality
 ("Answer only:", "None provided"). So a second subagent pass (scope wide, review.py ``WIDE``) reads every rule answer
 holding and, or, &, a comma, semicolon, slash, parenthesis or colon, a leading phrase (in, they, capital of, a
 single letter, ...) or a refusal word (unknown, none, not, no, answer): 100 of the 103 differences, 54,660 candidates
-of starts-all-rules2 (estimate for the second pass: a few fewer, the candidates the first pass read are left out).
+of starts-all-rules2 (the first pass reads none of them, so the second pass exports the same 54,660). The second
+pass's manifest records the run it was exported from, and the import refuses any other (the first pass's export
+predates the field).
 Its judge runs are tags starts-all-subagent2 and greedy-all-subagent2 (each reads the first subagent run, tag
 *-subagent); merge starts-all2 and evaluate read them. Left as the rules have them: answers no pattern marks, as
 "Psychoanalyst Sigmund Freud" (3 of the 2,000).
