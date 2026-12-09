@@ -30,7 +30,7 @@ elm_gpu_args() {
     *) return 1 ;;
   esac
 }
-# HyperQueue (user, 2026-12-09: "用Hyper queue"): the same static binary as Explorer's (v0.27.0, copied from there,
+# HyperQueue (user, 2026-12-09: "use HyperQueue"): the same static binary as Explorer's (v0.27.0, copied from there,
 # sha256 2714bb22... on both), its server in the tmux session hq on the login node (journal ~/hq/journal.bin), started
 # with --host 172.23.1.11 --client-port 34646 --worker-port 34647 (the login node's internal address; why: docs/cluster_explorer.md d). A worker
 # job waits in Slurm's queue like any job, but the tasks it runs are chosen when it starts, so a long wait for a whole

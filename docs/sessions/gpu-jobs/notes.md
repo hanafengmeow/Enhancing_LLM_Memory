@@ -40,11 +40,13 @@
   anything, and NCSA Delta.
 - Since 2026-12-09 the same holds for every session's run request, not only method-v4's: submit it without asking,
   report it in one or two lines, log it. Where it runs is fixed by the card: H200 jobs on Explorer (the school's
-  cluster), B200 jobs on AICR, and only the big models (72B) need a B200 (user, 2026-12-09: "不需要我点头 别的 session
-  让你跑的你就跑 你只需要分清楚 h200 的再学校跑 b200 的去 aicr 跑，只有大的模型用 b200 就是 72b 的").
+  cluster), B200 jobs on AICR, and only the big models (72B) need a B200 (user, 2026-12-09: "no need for my yes; whatever
+  other sessions ask you to run, just run it; only keep them apart: H200 jobs run at school, B200 jobs go to AICR;
+  only the big models use a B200, that is the 72B ones").
 - gpu-jobs is the manager of GPU work (user, 2026-12-09): it decides how to get cards fast (when to start hand-made
   workers on cs5180 and the like) without asking. Scripts and code it needs are written by subagents, not in this
   session, so it stays free to take requests; each one is then checked by 2-3 other subagents that do not see each
-  other's work before it is used (user, 2026-12-09: "以后需要写什么脚本或者代码 你让子 agent 去写 不要占用你这个会话的速度
-  子 agent 写完你用隔离 2-3 个别的子 agent 确认一下 你现在就是 gpu 工作的管理者 怎么安排快速拿卡 什么时候手动那 5180啥的
-  你来决定 自己合理安排你的小弟给你工作").
+  other's work before it is used (user, 2026-12-09: "from now on, any script or code you need,
+  have a subagent write it, so it does not slow this session; when it is done, have 2-3 other isolated subagents check
+  it; you are now the manager of GPU work: how to get cards fast, when to take cs5180 cards by hand and the like, you
+  decide; arrange your helpers' work sensibly yourself").

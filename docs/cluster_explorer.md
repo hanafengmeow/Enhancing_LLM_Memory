@@ -361,7 +361,7 @@ back (finished tasks are no longer listed). On a GPU (2026-11-12, partition shar
 10% round's four tasks finished after two cuts each (docs/runs/gpu_log.md). The queue's `--max-worker-count` and `--backlog`
 stay at or under the partition's per-user limits (gpu-short 2 running and 8 submitted, gpu-interactive 2 and 4,
 sharing 2 and 4, gpu 4 and 8). Not on Delta, which charges every GPU hour.
-On AICR (2026-12-09, user: "用Hyper queue"): the same binary (copied from Explorer, sha256 checked), its server in
+On AICR (2026-12-09, user: "use HyperQueue"): the same binary (copied from Explorer, sha256 checked), its server in
 the tmux session hq on AICR's login node, started as `~/bin/hq-v0.27.0/hq server start --host 172.23.1.11
 --client-port 34646 --worker-port 34647 --journal ~/hq/journal.bin`. The host is the login node's internal address
 (InfiniBand ib0; 172.21.1.11 on bond0 works too if ib0 is down), given as an IP: without it the server advertised the
