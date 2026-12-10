@@ -1,6 +1,6 @@
 {
   "run_id": "2026-12-09_qwen3-32b_names-first16-v3-s61of65",
-  "created": "2026-12-09T21:46:01",
+  "created": "2026-12-09T20:32:24",
   "status": "complete",
   "settings": {
     "model": "qwen3-32b",
@@ -63,8 +63,8 @@
       "submitted_commit": "f01a44b72b851e1234782ef03b3ee55e6726b72c",
       "torch_version": "2.11.0+cu128",
       "transformers_version": "5.18.0",
-      "gpu": "NVIDIA H200",
-      "time": "2026-12-09T21:46:01"
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "time": "2026-12-09T20:32:24"
     }
   ],
   "git_commit": "f01a44b72b851e1234782ef03b3ee55e6726b72c",
@@ -72,8 +72,8 @@
   "code_warning": null,
   "torch_version": "2.11.0+cu128",
   "transformers_version": "5.18.0",
-  "gpu": "NVIDIA H200",
-  "updated": "2026-12-09T22:13:19",
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "updated": "2026-12-09T20:59:14",
   "written": {
     "papers": 140,
     "papers_not_asked": 0,

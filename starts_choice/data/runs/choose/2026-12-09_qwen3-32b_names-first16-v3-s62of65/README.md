@@ -6,7 +6,7 @@ starts_choice, the choose step (starts_choice/docs/designdoc.md): per paper one 
 - model: qwen3-32b (revision 9216db5781bf21249d130ec9da846c4624c16137)
 - options: people/2026-12-09_qwen3-32b_starts-first16-v3c (a people run); prompt mc_write_names_v2.txt, 4 orders, at most 512 tokens a written answer; seed 42
 - inputs: starts_choice/data/inputs/papers_build_v3.jsonl (f1b5761a), starts_choice/data/inputs/papers_tune_v3.jsonl (742539cc), starts_choice/data/inputs/papers_test_v3.jsonl (b5ee3e98), starts_choice/config/prompts/mc_write_names_v2.txt (c354b244)
-- written: {'papers': 140, 'papers_not_asked': 0, 'questions': 560, 'prompt_tokens': 559232, 'answers_cut': 44}
+- written: {'papers': 140, 'papers_not_asked': 0, 'questions': 560, 'prompt_tokens': 559232, 'answers_cut': 37}
 - experiment file: starts_choice/config/experiments/choose_names_first16_v3.yaml; code commit: f01a44b72b851e1234782ef03b3ee55e6726b72c
 
 ## Columns
