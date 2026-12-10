@@ -459,8 +459,9 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
 - **Kept snapshots** (a failed job keeps its `$ELM_JOBS/<id>` for a look; a job killed by `scancel` or the
   last time limit keeps it too): list them with `git -C ~/Enhancing_LLM_Memory worktree list` and remove each
   one, once no job of that id is queued or running, with
-  `git -C ~/Enhancing_LLM_Memory worktree remove --force $ELM_JOBS/<id>` after `source scripts/cluster/env.sh`
-  (`~/elm_jobs` on Explorer, `/work/neu/p2026_0141_neu/$USER/elm_jobs` on AICR). For a HyperQueue task (`<id>` is its key,
+  `git -C ~/Enhancing_LLM_Memory worktree remove --force <path>`, where `<path>` is the snapshot's path as
+  `worktree list` prints it (usually `~/elm_jobs/<id>` on Explorer, `/work/neu/p2026_0141_neu/$USER/elm_jobs/<id>` on
+  AICR; a task submitted from a shell that still exported an older ELM_JOBS has its snapshot there). For a HyperQueue task (`<id>` is its key,
   `hq_...`) also remove its copy of job.sh, `~/elm_logs/job_<key>.sh`. A snapshot folder deleted by hand
   (`rm -rf`) leaves a note in `.git/worktrees/`; `git -C ~/Enhancing_LLM_Memory worktree prune` clears it.
 - **`job.sh: STOP: no environment`**: build it (section b).
