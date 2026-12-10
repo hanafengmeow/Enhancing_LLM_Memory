@@ -4,6 +4,7 @@
 # platform file defines exactly these names (NCSA Delta: delta.sh).
 #   ELM_ACCOUNT          the Slurm account every job is charged to (the default account is cs5180.202710: never rely on it)
 #   ELM_STORE            where the environment envs/elm and the model cache hf_cache live (never purged monthly)
+#   ELM_JOBS             optional: where the code snapshots go when not ~/elm_jobs (env.sh's default; AICR: /work)
 #   ELM_CONDA_MODULE     the module setup_env.sh loads for conda
 #   ELM_GPU_PARTITION    the GPU partition a job runs on by default ...
 #   ELM_GPU_PARTITIONS   ... and every GPU partition submit.sh --partition takes, each NAME:MAX_HOURS

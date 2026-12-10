@@ -3,7 +3,7 @@
 # Every job and every interactive session does this first. Where things live (docs/cluster_explorer.md):
 #   ELM_PROJECT  the git clone of this repository, ~/Enhancing_LLM_Memory (home: private, never purged);
 #                every run folder is written here and reaches GitHub through git
-#   ELM_JOBS     the jobs' code snapshots, ~/elm_jobs/<job id> (home): each job runs the code of the commit it was
+#   ELM_JOBS     the jobs' code snapshots, $ELM_JOBS/<job id> (~/elm_jobs; a platform file may move it, AICR: /work): each job runs the code of the commit it was
 #                submitted from, in a git worktree of the clone without data/ (job.sh makes it and removes it when
 #                the job or chain ends well), so a pull into the clone never changes the code under a job
 #   ELM_STORE    the course folder: the environment envs/elm, the model cache hf_cache and conda's package
@@ -19,7 +19,7 @@
 # CORE_DATA_ROOT and CORE_EXPERIMENT would point shared_core at another data/ than job.sh's (set after this file).
 unset PYTHONPATH HF_HUB_CACHE TRANSFORMERS_CACHE HUGGINGFACE_HUB_CACHE CORE_DATA_ROOT CORE_EXPERIMENT
 export ELM_PROJECT=${ELM_PROJECT:-$HOME/Enhancing_LLM_Memory}
-# The cluster: scripts/cluster/platforms/<ELM_PLATFORM>.sh (explorer when unset) sets the account, ELM_STORE, the
+# The cluster: scripts/cluster/platforms/<ELM_PLATFORM>.sh (explorer when unset) sets the account, ELM_STORE (and ELM_JOBS, if not home), the
 # partitions, the per-user limits and how to ask for a card; everything else here is the same on every platform.
 export ELM_PLATFORM=${ELM_PLATFORM:-explorer}
 ELM_HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)    # the checkout this file is in: the clone or a job's snapshot

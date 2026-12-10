@@ -2,7 +2,7 @@
 # The body of every GPU job; submit it with scripts/cluster/submit.sh (name, time, GPU, chain, account):
 #   sbatch scripts/cluster/job.sh <script.py> [args]
 # Runs the code of the commit submit.sh recorded, from the job's own snapshot: a git worktree of the clone at
-# $ELM_HEAD, without data/, in ~/elm_jobs/<job id> (made by the first task, reused by the later tasks of a chain).
+# $ELM_HEAD, without data/, in $ELM_JOBS/<job id> (made by the first task, reused by the later tasks of a chain).
 # python imports elm from the snapshot (PYTHONPATH) and writes every result into the clone's data/
 # (ELM_DATA_ROOT), so a pull into the clone while the job waits or runs changes nothing under it. An experiment's job
 # (ELM_EXPERIMENT=<name>, set by submit.sh for a script in a registered folder) imports shared_core and <name> from the

@@ -117,7 +117,7 @@
 # fast-forward, and after a pull start again from the pulled commit (--no-sync), so the job spec, the registry and the
 # platform's settings are the pulled ones. Refused when both sides have new commits (a rebase: sync.sh); when only the
 # push fails, the code is still GitHub's, the job is submitted and the results wait. The job then runs exactly the clone's commit at this moment
-# (ELM_HEAD; its last code commit is ELM_COMMIT): job.sh makes a snapshot of it, ~/elm_jobs/<job id> (a git
+# (ELM_HEAD; its last code commit is ELM_COMMIT): job.sh makes a snapshot of it, $ELM_JOBS/<job id> (a git
 # worktree without data/), runs python there and writes the results into this clone's data/, so later pulls
 # never change a queued or running job. <script.py> is relative to the project root, e.g.
 # scripts/filter/run_local.py. A script in a registered experiment folder (experiments.txt: <name>/scripts/...) is an

@@ -339,7 +339,7 @@ submits Slurm jobs itself ("allocation queues", one per partition and card) whil
 job takes the waiting task of the highest priority that fits it, runs it, takes the next, and leaves after a short
 idle time. `submit.sh --hq [--priority N] [--min-minutes M] [--gpu h200|a100] ...` puts a job on the list instead of
 calling sbatch (its `--help`): the task is the same job.sh with the same snapshot, publish and run date, named by a
-key (`hq_<date>-<time>_<name>_<pid>`: snapshot `~/elm_jobs/<key>`, log `~/elm_logs/<name>_<key>_<start>.log`, its own
+key (`hq_<date>-<time>_<name>_<pid>`: snapshot `$ELM_JOBS/<key>`, log `~/elm_logs/<name>_<key>_<start>.log`, its own
 copy of job.sh `~/elm_logs/job_<key>.sh`, taken at submission and removed with the snapshot), and its backup runs at
 the end of the task, whatever the command's outcome. A task cut by its worker's time limit goes back on the list and the next worker
 resumes the run, so a 1-hour partition can carry a long resumable run in pieces; `--min-minutes` keeps a task away
@@ -449,17 +449,18 @@ Every commit holds only the paths it publishes, and its `run.json` names the las
 
 - **`job.sh: STOP: ... is not set: submit jobs with scripts/cluster/submit.sh`**: the job was submitted with
   a bare `sbatch`, or by the submit.sh of before 2026-10-15. Submit it with today's `submit.sh`.
-- **`job.sh: STOP: ~/elm_jobs/<id> holds commit X, not Y`** or **`... is not a git worktree`**: a folder of
+- **`job.sh: STOP: $ELM_JOBS/<id> holds commit X, not Y`** or **`... is not a git worktree`**: a folder of
   that name is left from something else. Remove it (below) and submit again.
 - **`job.sh: STOP: code files in the snapshot ... differ from its commit`**: someone edited code in a kept
   snapshot between two tasks of a chain. Remove the snapshot and submit again; code changes are made on the
   laptop.
 - **`submit.sh: code files in ... differ from its commit`**: someone edited code in the clone. Restore the
   files (`git restore <file>`).
-- **Kept snapshots** (a failed job keeps its `~/elm_jobs/<id>` for a look; a job killed by `scancel` or the
+- **Kept snapshots** (a failed job keeps its `$ELM_JOBS/<id>` for a look; a job killed by `scancel` or the
   last time limit keeps it too): list them with `git -C ~/Enhancing_LLM_Memory worktree list` and remove each
   one, once no job of that id is queued or running, with
-  `git -C ~/Enhancing_LLM_Memory worktree remove --force ~/elm_jobs/<id>`. For a HyperQueue task (`<id>` is its key,
+  `git -C ~/Enhancing_LLM_Memory worktree remove --force $ELM_JOBS/<id>` after `source scripts/cluster/env.sh`
+  (`~/elm_jobs` on Explorer, `/work/neu/p2026_0141_neu/$USER/elm_jobs` on AICR). For a HyperQueue task (`<id>` is its key,
   `hq_...`) also remove its copy of job.sh, `~/elm_logs/job_<key>.sh`. A snapshot folder deleted by hand
   (`rm -rf`) leaves a note in `.git/worktrees/`; `git -C ~/Enhancing_LLM_Memory worktree prune` clears it.
 - **`job.sh: STOP: no environment`**: build it (section b).
