@@ -3,9 +3,11 @@
 # about it, the same names as explorer.sh (its header lists them). Read on 2026-12-07 (docs.aicr.ai, scontrol, sacctmgr).
 export ELM_ACCOUNT=${ELM_ACCOUNT:-p2026_0141_neu}
 # /work/neu/p2026_0141_neu (1 TB, 7-day snapshots, never purged) is the project's group folder, shared with its other
-# members: ours is a subfolder of mode 700. The clone, logs and code snapshots are in home (/home/$USER, 100 GiB, private).
+# members: ours is a subfolder of mode 700. The clone and logs are in home (/home/$USER, 100 GiB, private).
 # /scratch is purged after 30 days, so nothing lives there.
 export ELM_STORE=${ELM_STORE:-/work/neu/p2026_0141_neu/$USER}
+# Code snapshots in /work, not home: /home allows 500,000 files and a snapshot holds about 2,000 (249 filled it, 2026-12-09).
+export ELM_JOBS=${ELM_JOBS:-$ELM_STORE/elm_jobs}
 export ELM_CONDA_MODULE=miniforge3/25.3.0-3
 # B200 (180 GB: one card holds Qwen2.5-72B in bf16, about 145 GB; Qwen3-32B with room to spare), 8 a node.
 # b200-batch: up to 24 h, QOS b200-batch 32 GPUs a job; b200-fullnode: whole nodes (GPUs in multiples of 8), up to 24 h,

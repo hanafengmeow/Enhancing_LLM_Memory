@@ -94,6 +94,22 @@ def test_the_platform_file_sets_the_cluster_and_an_unknown_platform_is_refused(c
     assert "no platform file scripts/cluster/platforms/nowhere.sh (written: aicr delta explorer )" in other.stderr
 
 
+def test_aicr_puts_the_code_snapshots_in_work_and_a_caller_s_elm_jobs_wins(cluster):
+    """AICR's /home allows 500,000 files and a snapshot holds about 2,000 (249 filled it, 2026-12-09): its platform
+    file puts ELM_JOBS in the project's /work folder; Explorer keeps ~/elm_jobs; an ELM_JOBS given by the caller wins."""
+    jobs = 'echo "$ELM_JOBS"'
+    aicr = env_sh(cluster, 'echo "$ELM_JOBS $ELM_STORE"', ELM_PLATFORM="aicr", ELM_JOBS="", ELM_STORE="")  # the stand-in sets both
+    assert aicr.returncode == 0, aicr.stderr
+    got_jobs, store = aicr.stdout.split()
+    assert store.startswith("/work/neu/p2026_0141_neu/") and got_jobs == f"{store}/elm_jobs"
+    explorer = env_sh(cluster, jobs, ELM_JOBS="")
+    assert explorer.returncode == 0, explorer.stderr
+    assert explorer.stdout == f"{cluster.env['HOME']}/elm_jobs\n"
+    for platform in ("aicr", "explorer"):
+        given = env_sh(cluster, jobs, ELM_PLATFORM=platform, ELM_JOBS="/given/jobs")
+        assert given.stdout == "/given/jobs\n", (platform, given.stderr)
+
+
 def test_the_stand_in_python_sees_elm_from_the_clone_and_no_shared_core(cluster):
     """As the cluster's environment: elm comes from the clone (its editable install), shared_core only when a job or
     sync.sh puts it on PYTHONPATH; nothing comes from the checkout that runs these tests."""

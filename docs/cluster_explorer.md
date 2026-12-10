@@ -88,7 +88,9 @@ ask for a password).
 AICR's clone `~/Enhancing_LLM_Memory` is set up the same way since 2026-12-09: origin
 `git@github.com:hanafengmeow/Enhancing_LLM_Memory.git`, its own deploy key `~/.ssh/elm_deploy` (on GitHub as "AICR",
 read-write) through `core.sshCommand`. Before, origin was a bare relay repository `~/elm_origin.git` on AICR that the
-laptop pushed to; it is no longer used (kept, not deleted).
+laptop pushed to; it is no longer used (kept, not deleted). AICR's job code snapshots live in
+`$ELM_STORE/elm_jobs` = `/work/neu/p2026_0141_neu/$USER/elm_jobs` (platforms/aicr.sh `ELM_JOBS`), not `~/elm_jobs`: AICR's /home allows
+500,000 files, a snapshot holds about 2,000, and 249 of them filled it on 2026-12-09.
 
 ## b. The environment and the model (once; again only if the course folder is lost)
 
