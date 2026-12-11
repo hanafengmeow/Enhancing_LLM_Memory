@@ -1,0 +1,91 @@
+{
+  "run_id": "2026-12-09_qwen3-32b_t10-n100.shard13of20",
+  "created": "2026-12-11T08:42:25",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "inputs": [
+      "DisambEntityQA.csv",
+      "DisambPopQA.csv",
+      "DisambWITQA.csv",
+      "test.tsv"
+    ],
+    "inputs_manifest": "file,source,sha256\ntest.tsv,https://huggingface.co/datasets/akariasai/PopQA/resolve/main/test.tsv (downloaded 2026-12-08),9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b\nDisambPopQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambPopQA.csv (downloaded 2026-12-08),4ebbc53819310279f8bab48c00b0c1324f6defdd8f3d434e867e00069493ec03\nDisambEntityQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambEntityQA.csv (downloaded 2026-12-09),f4f9aaa727e0f360c8e1c759c1ad186e2086ff46b3f869f1a7bfa22d6d977d3e\nDisambWITQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambWITQA.csv (downloaded 2026-12-09),9db2041b7dcf0cf8cbea2236f73c0b35ed721a704e7689919ad04e2779daf8ec\n",
+    "n_texts": 932,
+    "limit": null,
+    "prompt_file": "open_question_combined_outside.json",
+    "prompt_sha256": "14740a9da5ace25a23baa82103f43cc2f0858b70da25cd63e5dd26854042bd76",
+    "batch_size": 128,
+    "max_new_tokens": 96,
+    "shard": {
+      "k": 13,
+      "n": 20
+    },
+    "n_samples": 100,
+    "temperature": 1.0,
+    "top_p": null,
+    "top_k": null,
+    "generate": {
+      "do_sample": true,
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "top_k": 0,
+      "min_p": null
+    },
+    "seed": 110,
+    "seed_rule": "torch.manual_seed(int.from_bytes(sha256('<seed>:<text_id>:<sample_index>' of the batch's first row)[:8]) >> 1) right before each batch's generate; batches of batch_size rows in text order, each text's sample indices 0..n_samples-1 in order",
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/sample_t10_n100.yaml",
+    "sha256": "67206865036e1f89c50811f7f281c455a87df60576d2d6eaf28777b71d028725"
+  },
+  "inputs": [
+    {
+      "file": "popqa/data/inputs/DisambEntityQA.csv",
+      "sha256": "f4f9aaa727e0f360c8e1c759c1ad186e2086ff46b3f869f1a7bfa22d6d977d3e"
+    },
+    {
+      "file": "popqa/data/inputs/DisambPopQA.csv",
+      "sha256": "4ebbc53819310279f8bab48c00b0c1324f6defdd8f3d434e867e00069493ec03"
+    },
+    {
+      "file": "popqa/data/inputs/DisambWITQA.csv",
+      "sha256": "9db2041b7dcf0cf8cbea2236f73c0b35ed721a704e7689919ad04e2779daf8ec"
+    },
+    {
+      "file": "popqa/data/inputs/test.tsv",
+      "sha256": "9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b"
+    },
+    {
+      "file": "popqa/data/inputs/manifest.csv",
+      "sha256": "50e1652927a2d8bc294ad5933ac8484306d95e5f1c5e768d8c8624877b86c1c8"
+    }
+  ],
+  "expected": {
+    "sample": 93200
+  },
+  "compressed": true,
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "5f575bfab18b852a25f48e5fd6382d78a63205a2",
+      "submitted_commit": "5f575bfab18b852a25f48e5fd6382d78a63205a2",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200 NVL",
+      "time": "2026-12-11T08:42:25"
+    }
+  ],
+  "git_commit": "5f575bfab18b852a25f48e5fd6382d78a63205a2",
+  "submitted_commit": "5f575bfab18b852a25f48e5fd6382d78a63205a2",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200 NVL",
+  "updated": "2026-12-11T11:07:06",
+  "written": {
+    "sample": 93200
+  }
+}
