@@ -9,8 +9,8 @@ code for every authorship experiment, every method and both models, so that ever
 by the same steps. This analysis is that code. It reads the answers a method gave and the same model's own greedy
 answer, scores both by the same steps, and writes one row per paper and one row per citation bin.
 
-It holds the shared scorer and six sources: the list question and the names question of the forced-starts experiment
-(starts_choice), the list question and the names question of gen-select (gen_select), and the test runs of the two
+It holds the shared scorer and seven sources: the list question and the names question of the forced-starts experiment
+(starts_choice) and its pool before the pick, the list question and the names question of gen-select (gen_select), and the test runs of the two
 steering experiments (BiPO's and CAA's; see "Sources").
 
 ## The scoring steps
@@ -71,6 +71,7 @@ A source turns one experiment's runs into, per paper, the list of answers the me
 |---|---|---|
 | `starts_lists` | the author list behind the number the model wrote (the evaluate step's own reading, `starts_choice.evaluate.results.method_answers`); the empty answer when it wrote no number of the question. A paper not asked (fewer than two options): its one option | the choose runs of the list question, the lists run (the options) |
 | `starts_names` | the reply as written, or the paragraph its reader's label names. A paper not asked (no name to show): one answer without names | the choose runs of the names question, the `final_answer` labels run |
+| `starts_pool` | the pool before the pick: the candidate with the highest Recall among the paper's first k forced starts (k = `first`), chosen with the true authors, the earliest of a tie; one a paper (orders 1). An upper bound of the list question over the same starts ("best of k"), not a method | the answer runs' candidates through `starts_choice.answer.results.load_shards` (text and finish reason of the first k alone); the paper table |
 | `gen_select_lists` | the author list behind the number the model wrote, read by the same code as `starts_lists` (the reply is one number of the question); the empty answer otherwise. A paper not asked (fewer than two lists): its one list, or nothing | one choose run of gen-select's question `lists`, its group run (the lists) |
 | `gen_select_names` | the names behind the numbers the model wrote ("Reading a numbered reply" below). A paper not asked (no name to show): one answer without names | one choose run of gen-select's question `names`, its group run (the people) |
 | `bipo_answers` | the answer as written under the pushed setting of a BiPO test run (`bipo-ep20-m1`), one a paper (orders 1) | the run's `answers.jsonl` through `bipo.tune.results.load_answers`; the paper table |
@@ -95,6 +96,30 @@ greedy answer. So every method is scored against the same true authors, in the s
 of another experiment checks its own papers against the table before it scores anything: gen-select's papers file
 (analysis's copy, `data/inputs/papers_9108.csv`) must have the sha256 the choose run recorded, hold exactly the table's
 papers, and give each the same true authors.
+
+### The pool before the pick (`starts_pool`)
+
+The generation stage measured by the same metric as the choice stage (the user, 2026-12-14). A paper's pool is the
+candidates of its first k forced starts as the answer runs wrote them (candidate 0 is the greedy start). Each is read
+and scored like any answer (steps 2 to 7); the paper's answer is the candidate with the highest Recall
+(`best_by: recall`), the earliest where several have it. The choice uses the true authors, so the result is what the
+pool holds for a perfect picker of one answer: compare it with the list question's score over the same starts, never
+with a method. The run's settings count the papers whose best candidate is the greedy start and those where it is a
+later start.
+
+| Paper (true authors: Ann Lee, Bo Park), first 4 starts | Recall |
+|---|---|
+| candidate 0 `Zed Nobody` | 0 |
+| candidate 1 `Ann Lee; Zed Nobody` | 1/3 |
+| candidate 2 `Ann Lee` | 1/2: the best of 4, the earliest with 1/2 |
+| candidate 3 `Ann Lee; Cy Di`, cut at the token limit | 1/2 (the cut name is dropped) |
+
+The candidates are the raw texts, not the list question's options (those are the candidates a judge kept as author
+lists); a candidate the judge dropped scores no true author, so it is the best of a paper only where no candidate
+names one. Section keys: `folder`, `inputs` (the paper table), `answer_tag`, `shards`, `first`, `best_by`. Baseline:
+`inputs` for Qwen3-32B, `answer_runs` (candidate 0 of the same runs) for any other model. Files:
+`score_pool_{first8,first16,all}_v3[_72b|_olmo32b].yaml`. Measured on the laptop (2026-12-14, nothing written):
+Qwen2.5-72B, first 8 starts, 9,108 papers, 90 s and 267 MB at its peak.
 
 ### gen-select's sources: reading a numbered reply
 

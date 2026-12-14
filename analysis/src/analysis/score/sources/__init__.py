@@ -2,9 +2,9 @@
 of its section in the experiment file, ``check_section`` (its values) and ``load`` (the papers and each paper's
 answers); adding a kind is one new module and one line of SOURCES, and changes no other."""
 
-from . import bipo_answers, caa_answers, gen_select_lists, gen_select_names, starts_lists, starts_names
+from . import bipo_answers, caa_answers, gen_select_lists, gen_select_names, starts_lists, starts_names, starts_pool
 
-SOURCES = {m.KIND: m for m in (starts_lists, starts_names, gen_select_lists, gen_select_names, bipo_answers, caa_answers)}
+SOURCES = {m.KIND: m for m in (starts_lists, starts_names, starts_pool, gen_select_lists, gen_select_names, bipo_answers, caa_answers)}
 
 
 def has_own_baseline(kind: str) -> bool:

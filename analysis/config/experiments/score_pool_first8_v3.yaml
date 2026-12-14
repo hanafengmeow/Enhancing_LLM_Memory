@@ -1,0 +1,26 @@
+# analysis score: the pool of the forced starts BEFORE the pick, Qwen3-32B, the first 8 starts of every paper (the
+# user, 2026-12-14: the generation stage measured by the same metric as the choice stage). Per paper the candidate with
+# the highest Recall among its first 8 forced starts, chosen with the true authors: an upper bound of the list
+# question over the same starts, not a method. All 9,108 papers; CPU only.
+#   python analysis/scripts/score/run.py --exp score_pool_first8_v3.yaml
+description: best of the first 8 forced starts by Recall (the pool before the pick) on Qwen3-32B, scored against the model's own greedy answer
+step: score
+model: qwen3-32b
+tag: pool-first8-v3                   # -> analysis/data/runs/score/<date>_qwen3-32b_pool-first8-v3/
+source:
+  kind: starts_pool                    # analysis/src/analysis/score/sources/starts_pool.py
+  folder: starts_choice                # the experiment folder whose runs are read
+  inputs:                              # its input files, in the order the answer runs read them (the shards)
+    - papers_build_v3.jsonl
+    - papers_tune_v3.jsonl
+    - papers_test_v3.jsonl
+  answer_tag: starts-all-v3            # answer/<date>_qwen3-32b_starts-all-v3-s<I>of40
+  shards: 40
+  first: 8                             # the first 8 candidates of each paper's pool of 32 (candidate 0 is the greedy start)
+  best_by: recall                      # the paper's answer: the candidate with the highest Recall (the earliest of a tie)
+baseline:
+  kind: inputs                         # the greedy answer the input files store (Step 1's answer of Qwen3-32B)
+papers: all                           # all, or one part of split v3 (build, tune, test)
+bootstrap_n: 2000                     # resamples of the author blocks (as every score run)
+bootstrap_level: 0.95
+seed: 42

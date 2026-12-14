@@ -103,7 +103,7 @@ def compute(exp: dict) -> dict:
                 "bootstrap": {"n": exp["bootstrap_n"], "seed": exp["seed"], "level": exp["bootstrap_level"], "unit": "author block"},
                 "rules": RULES}
     return {"rows": rows, "bins": bins, "settings": settings, "inputs": source["inputs"],
-            "upstream_runs": [*source["upstream_runs"], *base["upstream_runs"]],
+            "upstream_runs": list(dict.fromkeys([*source["upstream_runs"], *base["upstream_runs"]])),   # each run once
             "answers": {k: total[k] for k in ("baseline_answers", "method_answers", "baseline_answers_no_names", "method_answers_no_names",
                                               "baseline_papers_no_precision", "method_papers_no_precision")},
             "readers": source["readers"]}
