@@ -8,6 +8,7 @@ The section of an experiment file that names them (KEYS, every key required):
 
     folder        the experiment folder read (starts_choice)
     inputs        its input files (data/inputs/), in the order the answer runs read them: the papers' order, the shards
+                  (the paper table of every score source: paper_table.py)
     choose_tag    the tag of the choose runs: <date>_<model>_<choose_tag>-s<i>of<shards>, whatever their dates
     shards        N, the shards of that run
     read_shards   all, or the list of shard numbers to read. A run of N shards is complete only when all N are there:
@@ -23,28 +24,23 @@ files (sha256), or about another kind of options than the caller expects.
 
 from __future__ import annotations
 
-from shared_core.common.config import ConfigError, path
-from shared_core.common.files import sha256_file
-from shared_core.common.runs import UpstreamError, file_entry
+from shared_core.common.config import ConfigError
+from shared_core.common.runs import UpstreamError
 from shared_core.common.shards import take_shard
-from starts_choice.answer.results import load_inputs
 from starts_choice.choose.results import load_shards
 
-from .experiment import reading, sibling_folder
+from .experiment import reading
+from .paper_table import PAPER_FIELDS, TABLE_KEYS, check_table_keys, load_paper_table  # noqa: F401  (PAPER_FIELDS: read by the tests)
 
-KEYS = ("folder", "inputs", "choose_tag", "shards", "read_shards")
+KEYS = (*TABLE_KEYS, "choose_tag", "shards", "read_shards")
 ALL = "all"
-PAPER_FIELDS = ("paper_id", "part", "group", "citation_bin", "block_id", "greedy_text", "greedy_finish")   # + authors
 REPLY_COLUMNS = ("paper_id", "order", "generated_text", "finish_reason")      # what a reader of the written answer keeps
 
 
 def check_section(spec: dict, where: str) -> None:
     """Refuse (ConfigError) a section whose values do not fit (module docstring); the keys are checked by the caller
     (common.experiment.load_section)."""
-    sibling_folder(spec["folder"])
-    files = spec["inputs"]
-    if not (isinstance(files, list) and files and all(isinstance(f, str) and f.strip() for f in files) and len(set(files)) == len(files)):
-        raise ConfigError(f"{where}: inputs must be a list of different file names of the folder's data/inputs/")
+    check_table_keys(spec, where)
     if not isinstance(spec["choose_tag"], str) or not spec["choose_tag"].strip():
         raise ConfigError(f"{where}: choose_tag must be non-empty text")
     n = spec["shards"]
@@ -65,14 +61,10 @@ def load_choose_rows(spec: dict, model: str, options_step: str, columns: tuple[s
     "read_shards"}``. ``options_step``: what the questions must be about (lists: the list question; people: the names
     question)."""
     only = None if spec["read_shards"] == ALL else list(spec["read_shards"])
+    table = load_paper_table(spec["folder"], spec["inputs"])
+    papers, entries, sha = table["papers"], table["inputs"], table["sha256"]
+    ids = [p["paper_id"] for p in papers]
     with reading(spec["folder"]):
-        files = [path("data") / "inputs" / f for f in spec["inputs"]]
-        missing = [str(f) for f in files if not f.is_file()]
-        if missing:
-            raise ConfigError(f"input files missing: {missing}")
-        papers = [{**{k: p[k] for k in PAPER_FIELDS}, "authors": list(p["gold"]["authors"])} for p in load_inputs(files)]
-        entries, sha = [file_entry(f) for f in files], [sha256_file(f) for f in files]
-        ids = [p["paper_id"] for p in papers]
         choose = load_shards(spec["choose_tag"], spec["shards"], model, ids, columns=columns, only=only)
     s = choose["settings"]
     if s.get("model") != model:
