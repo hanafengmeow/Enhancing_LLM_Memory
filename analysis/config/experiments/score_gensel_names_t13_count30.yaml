@@ -1,0 +1,25 @@
+# analysis score: gen-select's names question on Qwen3-32B, all 9,108 papers (the user, 2026-12-14: one scoring code for every
+# authorship experiment). The paper's own candidate names from 100 answers sampled at temperature 1.3, the top 30 by
+# the number of answers that name the person (answer_count), numbered;
+# the model writes the numbers of every name it takes for an author, or "none"; per order the names behind the numbers.
+#   python analysis/scripts/score/run.py --exp score_gensel_names_t13_count30.yaml
+description: gen-select's names question (temperature 1.3, top 30 by count) on Qwen3-32B, scored against the model's own greedy answer
+step: score
+model: qwen3-32b
+tag: gensel-t13-names-count30                  # -> analysis/data/runs/score/<date>_qwen3-32b_gensel-t13-names-count30/
+source:
+  kind: gen_select_names                 # analysis/src/analysis/score/sources/gen_select_names.py
+  folder: gen_select                   # the experiment folder whose runs are read
+  choose_run: choose/2026-11-12_qwen3-32b_t13-nocut-n100-names-count30     # its group run and options are the run card's
+  paper_table:                         # the paper table every source scores against: part, group, bin, author block, true authors, greedy answer
+    folder: starts_choice
+    inputs:
+      - papers_build_v3.jsonl
+      - papers_tune_v3.jsonl
+      - papers_test_v3.jsonl
+baseline:
+  kind: inputs                         # the greedy answer the paper table stores: Step 1's answer of Qwen3-32B
+papers: all                           # all, or one part of split v3 (build, tune, test: to compare with the steering runs on the test part)
+bootstrap_n: 2000                     # resamples of the author blocks (as starts_choice's, gen-select's and CAA's evaluate)
+bootstrap_level: 0.95
+seed: 42

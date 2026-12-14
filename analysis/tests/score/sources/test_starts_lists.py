@@ -15,7 +15,8 @@ SPEC = {k: v for k, v in LISTS_SOURCE.items() if k != "kind"}
 
 
 def test_the_kind_is_registered_with_its_keys():
-    assert SOURCES["starts_lists"] is starts_lists and {"starts_lists", "starts_names"} <= set(SOURCES)
+    assert SOURCES["starts_lists"] is starts_lists
+    assert set(SOURCES) == {"starts_lists", "starts_names", "gen_select_lists", "gen_select_names", "bipo_answers", "caa_answers"}
     assert starts_lists.KEYS == ("folder", "inputs", "choose_tag", "shards", "read_shards", "lists_tag")
     starts_lists.check_section(SPEC, "x.yaml")
     for change in ({"lists_tag": ""}, {"shards": 0}, {"read_shards": "some"}):

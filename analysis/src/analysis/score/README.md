@@ -9,8 +9,9 @@ code for every authorship experiment, every method and both models, so that ever
 by the same steps. This analysis is that code. It reads the answers a method gave and the same model's own greedy
 answer, scores both by the same steps, and writes one row per paper and one row per citation bin.
 
-This first piece holds the shared scorer and the two sources of the forced-starts experiment (starts_choice): the list
-question and the names question. Sources for gen-select, CAA and BiPO are one new module each (see "Sources").
+It holds the shared scorer and four sources: the list question and the names question of the forced-starts experiment
+(starts_choice), and the list question and the names question of gen-select (gen_select). Sources for CAA and BiPO are
+one new module each (see "Sources").
 
 ## The scoring steps
 
@@ -25,7 +26,7 @@ Each step applies to a method's answer and to the baseline's answer alike.
 | 5. cut answers | an answer cut at the token limit (`finish_reason` "length") loses its last name, unless it ends in a separator | the same function (the panel's cut rule) |
 | 6. once | a name written more than once counts once: the same text once it is on one line with single spaces and without a final full stop. Two spellings of one person stay two names | `starts_choice.evaluate.results.names_once` (starts_choice's rule) |
 | 7. matching | the prior work's matcher: a name matched to a true author at levels L1 to L4 is a true author named (M); a name matched to nobody, or only at L5 (the surname alone), is made-up (H); a true author not matched is missed (U). Strict M: levels L1 to L3 | `shared_core.authorship.metrics.panel.panel` |
-| 8. per paper | the mean of each measure over the paper's answers: one an order of its question (4 for the forced-starts questions), one for the greedy answer | `papers.py` |
+| 8. per paper | the mean of each measure over the paper's answers: one an order of its question (4 for the forced-starts questions, up to 3 for gen-select's), one for the greedy answer | `papers.py` |
 | 9. per bin | the mean over the bin's papers (a mean per paper, never per 100 papers); the paired difference, method minus baseline, with a 95% interval by bootstrap over author blocks | `tables.py`, `shared_core.stats.paired.bootstrap_ci` |
 
 Nothing here splits or matches a name itself: the splitter, the matcher and the levels are the core's.
@@ -70,11 +71,60 @@ A source turns one experiment's runs into, per paper, the list of answers the me
 |---|---|---|
 | `starts_lists` | the author list behind the number the model wrote (the evaluate step's own reading, `starts_choice.evaluate.results.method_answers`); the empty answer when it wrote no number of the question. A paper not asked (fewer than two options): its one option | the choose runs of the list question, the lists run (the options) |
 | `starts_names` | the reply as written, or the paragraph its reader's label names. A paper not asked (no name to show): one answer without names | the choose runs of the names question, the `final_answer` labels run |
+| `gen_select_lists` | the author list behind the number the model wrote, read by the same code as `starts_lists` (the reply is one number of the question); the empty answer otherwise. A paper not asked (fewer than two lists): its one list, or nothing | one choose run of gen-select's question `lists`, its group run (the lists) |
+| `gen_select_names` | the names behind the numbers the model wrote ("Reading a numbered reply" below). A paper not asked (no name to show): one answer without names | one choose run of gen-select's question `names`, its group run (the people) |
 
 What a source module holds: `KIND`, `KEYS` (the keys of its section in the experiment file), `check_section` (their
 values) and `load(spec, model)`, which returns the papers (ids, part, group, citation bin, author block, true authors,
 stored greedy answer), each paper's answers (`answers.Answer`), the orders read, what to record in the run, whether it
 read a partial set, and the answer runs the options were made from when it knows them (the baseline checks them).
+
+### The paper table
+
+Every source takes the papers from one table (`common/paper_table.py`): starts_choice's input files, which hold for
+each of the 9,108 papers its part of split v3, group, citation bin, author block, true authors and Qwen3-32B's stored
+greedy answer. So every method is scored against the same true authors, in the same bins and author blocks. A source
+of another experiment checks its own papers against the table before it scores anything: gen-select's papers file
+(analysis's copy, `data/inputs/papers_9108.csv`) must have the sha256 the choose run recorded, hold exactly the table's
+papers, and give each the same true authors.
+
+### gen-select's sources: reading a numbered reply
+
+gen-select shows a paper its own candidates, numbered 1..n (the top k lists, or the top k names, of a ranking rule of
+its group run), in up to 3 orders. Which names stand behind an option id is asked of gen-select's own code
+(`gen_select.choose.results.option_ids`, `option_names`: the names as the prompt showed them, each on one line without
+a final full stop), and an option's names are joined by "; ".
+
+The list question (`gen_select_lists`): the model writes ONE number. The reading is the forced-starts list question's
+(`starts_choice.evaluate.results.chosen_options`): the reply, stripped, is one ASCII number within 1..n, else the order
+has no choice and counts as the empty answer.
+
+The names question (`gen_select_names`, `common/numbered_replies.py`): the model writes the numbers of every name it
+takes for an author, or "none". Worked examples with n = 30 options:
+
+| Reply as written | Read as | The answer scored |
+|---|---|---|
+| `3, 17, 5` | a list of numbers | the names shown at numbers 3, 17 and 5, in that order |
+| `Answer: 3; 17;` | a list of numbers (a leading "Answer:" removed; ";" separates too; one trailing separator) | the names at 3 and 17 |
+| `3, 31, 3, 5` | a list of numbers; 31 is no number of the question, the second 3 counts once | the names at 3 and 5 |
+| `4, 1`, cut at the token limit | a cut list that does not end in a separator loses its last number (it may be the start of "12") | the name at 4 |
+| `4, 1,`, cut at the token limit | cut between two numbers: nothing is dropped | the names at 4 and 1 |
+| `none` (also `None.`, `Answer: none`) | none | no names |
+| `Kaiming He, Jian Sun` or `34: none` | other text | the reply as written, with its own finish reason: steps 2 to 7 read whatever names it holds |
+
+Each run records how many replies took each form (`run.json`, `settings.source_runs.replies`): `none`, `number_lists`,
+`other_text`, `answer_prefix`, `out_of_range`, `repeated`, `cut`, `cut_last_number_dropped`; for the list question
+`numbers` and `no_number`. No reader's label is used for gen-select: a reply is numbers, not a text with paragraphs.
+
+Refused before anything is scored (`common/gen_select_rows.py`):
+
+| What | Refused when |
+|---|---|
+| the choose run | not complete; of another step, model or question than the kind's; asked on a share of the papers (`paper_fraction`, the `-frac10` runs); its card's counts (rows written, papers asked, papers) are not what is read |
+| a row | its paper is not in the table; `n_options` is not the length of `shown`; a paper's rows are not exactly the orders its question has (a duplicate or a missing order; fewer than `n_orders` only when the paper has fewer options) |
+| the papers file | no copy in analysis's `data/inputs/`; another sha256 than the choose run's; other papers or other true authors than the table |
+| the group run | not complete; of another model; not ranked by the choose run's rule; its file not here (it is never fetched: the message gives the fetch command); another sha256 than the choose card lists |
+| a group line | a paper not in the table, or twice; a table paper without a line; a question that does not show exactly the options the line gives; a paper with enough options to be asked (2 lists, 1 name) and no row |
 
 The baseline (`baseline.py`) is the same model's own greedy answer to the open question:
 
@@ -89,6 +139,8 @@ The baseline (`baseline.py`) is the same model's own greedy answer to the open q
 |---|---|
 | the experiment file (`config/experiments/score_<what>.yaml`) | every key required, no default in code: `description`, `step`, `model`, `tag`, `source` (`kind` and the kind's keys), `baseline` (`kind` and the kind's keys), `papers` (`all`, or one part of split v3: `build`, `tune`, `test`), `bootstrap_n`, `bootstrap_level`, `seed` |
 | the source's keys for starts_choice | `folder` (starts_choice), `inputs` (its input files, in order), `choose_tag`, `shards` (N), `read_shards` (`all`, or the list of shard numbers to read), and `lists_tag` (the list question) or `labels_tag` (the names question) |
+| the source's keys for gen-select | `folder` (gen_select), `choose_run` (the run reference, `choose/<date>_<model>_<tag>`; its group run, question, options and rule are the run card's), `paper_table` (`folder`: starts_choice, `inputs`: its input files, in order) |
+| a gen-select choose run and its group run | the rows first (small), then the group file as a stream, one paper's line at a time (about 145 kB a paper): only the answers made of a line are kept (`common/gen_select_rows.py`) |
 | the choose runs | read as a stream, each row cut down to the columns scoring needs (`common/starts_rows.py`): the token lists a row carries are never held for a whole run |
 
 A run of N shards is complete only when all N are there. `read_shards: all` refuses a missing or unfinished shard. A
@@ -151,11 +203,24 @@ small csv files kept in git. `pipeline.compute` builds everything in memory and 
 
     python analysis/scripts/score/run.py --exp score_lists_first8_v3_72b.yaml
     python analysis/scripts/score/run.py --exp score_names_first8_v3_72b.yaml     # after its final_answer labels run
+    python analysis/scripts/score/run.py --exp score_gensel_names_t10_count30.yaml
+
+gen-select's 24 settings are one file each, `score_gensel_<question>_t<T>_<rule><k>.yaml` (temperatures t07, t10, t13,
+t16; lists-totalprob20 and -30; names-count30, -count50, -totalprob30, -totalprob50). A gen-select file needs its
+choose run's `choices.jsonl.gz` and its group run's `groups.jsonl.gz` on disk
+(`core/scripts/fetch.py --experiment gen_select --runs ...`).
 
 The runs it reads must be on disk with their row files (`core/scripts/fetch.py --experiment starts_choice --runs ...`).
 Measured on the laptop (2026-12-14, nothing written): the list question of Qwen2.5-72B's first 8 starts, 9,108 papers,
 35 s and 228 to 246 MB at its peak; the names question of all 32 starts (100 shards, 36,432 replies), 91 s and 211 to 216 MB.
 It imports numpy, pandas and pyyaml, no scipy and no model library.
+
+A gen-select file is the exception: gen-select's results modules import the model library (torch and transformers,
+through `gen_select/src/gen_select/common/answer_run.py`), so they are imported only when a gen-select run is named
+(`common/gen_select_rows.py` `gen_select_results`), and such a score run needs an environment that has both. Measured
+on the laptop (2026-12-14, nothing written, the six settings of temperature 1.0, 9,108 papers each): the list question
+40 to 45 s, the names question 59 to 64 s; 528 to 587 MB at the peak, of which about 420 MB are the imports and about
+3 MB the group file read as a stream.
 
 ## Checked against the finished runs
 

@@ -20,7 +20,7 @@ inputs: when the greedy first name is true, are the later names true more often 
 ## score (2026-12-14, user)
 
 Question: what does each method add to the same model's own greedy answer, measured by one code? Decision it serves:
-every comparison of methods and models in the report (the forced-starts questions now; gen-select, CAA and BiPO when
+every comparison of methods and models in the report (the forced-starts questions and gen-select now; CAA and BiPO when
 their sources are added) rests on numbers computed by the same steps, so a difference between two methods is never a
 difference between two scorers. Decided by the user on 2026-12-14: a name once; levels L1-L4 matched; a cut answer loses
 its last name; a leading "Answer:" removed; "none" is an answer without names; per paper the mean over the orders; per
@@ -29,8 +29,9 @@ paired per paper with a 95% bootstrap interval over author blocks; papers gained
 naming a true author. The steps, every metric and the worked examples: src/analysis/score/README.md.
 
 Data: starts_choice's choose runs (the list question: with its lists run; the names question: with the final_answer
-labels), its input files (the true authors, Qwen3-32B's stored greedy answer) and, for another model, its starts answer
-runs (candidate 0), all through starts_choice's results modules.
+labels), its input files (the paper table: the true authors, Qwen3-32B's stored greedy answer) and, for another model,
+its starts answer runs (candidate 0), all through starts_choice's results modules; gen-select's choose runs with their
+group runs, through gen-select's results modules.
 
 ## final_answer (2026-12-14, user)
 
@@ -41,6 +42,13 @@ wants every such reply read in full and judged by Claude subagents (the preceden
 the batches, the labels and what the import refuses: src/analysis/final_answer/README.md.
 
 ## Changes
+- 2026-12-14: `score` reads gen-select: two sources, `gen_select_lists` and `gen_select_names` (one choose run each, with
+  its group run), and 24 experiment files, one a setting (`score_gensel_<question>_t<T>_<rule><k>.yaml`). Every source
+  now takes the papers from one paper table (src/analysis/common/paper_table.py: starts_choice's input files), and
+  gen-select's papers file is checked against it. The list question is read by starts_choice's own code; the names
+  question's numbers by src/analysis/common/numbered_replies.py (the cut rule applied to a number list: the user,
+  2026-12-14). gen-select's choose/results.py gives the names an option id showed (`option_ids`, `option_names`). The
+  reading rules, what is refused and the worked examples: src/analysis/score/README.md, "Sources".
 - 2026-12-14: the readers' labels for Qwen2.5-72B's names question are in: final_answer/2026-12-14_qwen2.5-72b_names-first8-v3, -first16-v3, -all-v3 (1,781 / 2,481 / 2,196 replies in scope, 65 batches of about 100, one Claude Sonnet 5.5 subagent a batch; the final answer is none for 786 / 902 / 604; the last-paragraph rule agrees with 85.6% / 84.0% / 84.0% of the labels, most disagreements being replies cut inside an explanation). Check: 300 replies drawn at random over the three groups were read again by three other subagents (the session's own model) without the first labels: the same final answer for 299 of 300. The readers' instructions gained one line before most batches were read: a one-paragraph line of names whose last item is the word none concludes with none (90 such replies over the three groups).
 - 2026-12-14: `score` and `final_answer` added (the user: one scoring code for every authorship experiment; a reader, not
   a rule, decides the final answer of a reply with extra text). With them src/analysis/common/replies.py (how a raw

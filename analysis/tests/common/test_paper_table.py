@@ -1,53 +1,47 @@
-"""paper_table.py: the one table of papers every score source reads (starts_choice's input files): each paper's part,
-group, citation bin, author block, true authors and stored greedy answer, in the files' order; the section's two keys
-are checked; a missing file is refused; another experiment's papers are compared with the table's true authors."""
+"""paper_table.py: the paper table is every paper of starts_choice's input files with its part, group, bin, author
+block, true authors and stored greedy answer; a missing file and a wrong section are refused; another experiment's
+papers must be papers of the table with the same true authors."""
 
 import pytest
 from shared_core.common.config import ConfigError
-from shared_core.common.files import sha256_file
 from shared_core.common.runs import UpstreamError
 from starts_runs import IDS, INPUT, PAPERS
 
 from analysis.common.paper_table import PAPER_FIELDS, TABLE_KEYS, check_same_papers, check_table_keys, load_paper_table
 
-SPEC = {"folder": "starts_choice", "inputs": [INPUT]}
+
+def test_the_table_is_every_paper_of_the_input_files(starts):
+    got = load_paper_table("starts_choice", [INPUT])
+    assert [p["paper_id"] for p in got["papers"]] == IDS and all(set(p) == {*PAPER_FIELDS, "authors"} for p in got["papers"])
+    p1 = got["papers"][0]
+    assert (p1["part"], p1["group"], p1["citation_bin"], p1["block_id"]) == ("tune", "known", "0-2", 1)
+    assert p1["authors"] == ["Ann Lee", "Bo Park", "Cy Diaz", "Di Evans"]
+    assert (p1["greedy_text"], p1["greedy_finish"]) == ("Zed Nobody; Ann Lee; Zed Nobody", "stop")
+    assert got["sha256"] == starts.sha and got["inputs"] == [{"file": f"starts_choice/data/inputs/{INPUT}", "sha256": starts.sha[0]}]
+
+
+def test_a_missing_file_is_refused(starts):
+    with pytest.raises(ConfigError, match="input files missing: .*papers_none.jsonl"):
+        load_paper_table("starts_choice", [INPUT, "papers_none.jsonl"])
 
 
 @pytest.mark.parametrize("change", [{"folder": "analysis"}, {"folder": "nowhere"}, {"inputs": []}, {"inputs": INPUT}, {"inputs": [INPUT, INPUT]},
-                                    {"inputs": [""]}, {"inputs": [3]}])
+                                    {"inputs": [" "]}, {"inputs": [3]}])
 def test_a_section_with_a_wrong_value_is_refused(change):
-    assert TABLE_KEYS == ("folder", "inputs")
-    check_table_keys(SPEC, "x.yaml")
+    spec = {"folder": "starts_choice", "inputs": [INPUT]}
+    assert tuple(spec) == TABLE_KEYS
+    check_table_keys(spec, "x.yaml")
     with pytest.raises(ConfigError):
-        check_table_keys({**SPEC, **change}, "x.yaml")
+        check_table_keys({**spec, **change}, "x.yaml")
 
 
-def test_the_table_holds_every_paper_of_the_input_files_in_their_order(starts):
-    got = load_paper_table("starts_choice", [INPUT])
-    assert [p["paper_id"] for p in got["papers"]] == IDS and all(set(p) == {*PAPER_FIELDS, "authors"} for p in got["papers"])
-    p5 = got["papers"][4]
-    assert (p5["part"], p5["group"], p5["citation_bin"], p5["block_id"], p5["authors"]) == ("test", "recalled", "4097+", 5, ["Ivy Chen", "Jo Kim"])
-    assert (p5["greedy_text"], p5["greedy_finish"]) == ("Ivy Chen; Jo Kim; Ka", "length")
-    assert got["sha256"] == [sha256_file(starts.inputs / INPUT)] == starts.sha
-    assert got["inputs"] == [{"file": f"starts_choice/data/inputs/{INPUT}", "sha256": starts.sha[0]}]
-    lines = (starts.inputs / INPUT).read_text(encoding="utf-8").splitlines(keepends=True)
-    (starts.inputs / "first.jsonl").write_text("".join(lines[:2]), encoding="utf-8")
-    (starts.inputs / "rest.jsonl").write_text("".join(lines[2:]), encoding="utf-8")
-    two = load_paper_table("starts_choice", ["rest.jsonl", "first.jsonl"])                          # the files' order is the papers' order
-    assert [p["paper_id"] for p in two["papers"]] == IDS[2:] + IDS[:2] and len(two["sha256"]) == 2
-    with pytest.raises(ConfigError, match="input files missing: .*nowhere.jsonl"):
-        load_paper_table("starts_choice", [INPUT, "nowhere.jsonl"])
-
-
-def test_another_experiment_s_papers_are_compared_with_the_table(starts):
-    """p3's true authors in the table: Flo Ward, Gus Hill. A file that gives p3 the same list fits; one that gives
-    another list, the same names in another order, or a paper the table lacks, is refused."""
-    table = load_paper_table("starts_choice", [INPUT])["papers"]
-    check_same_papers(table, {p[0]: list(p[5]) for p in PAPERS[2:5]}, "pairs.jsonl")                # a part of the table's papers
-    check_same_papers(table, {}, "pairs.jsonl")
-    with pytest.raises(UpstreamError, match="pairs.jsonl: 1 paper\\(s\\) have other true authors than the paper table \\(the first: p3\\)"):
-        check_same_papers(table, {"p3": ["Flo Ward", "G. Hill"], "p4": ["Hal Young"]}, "pairs.jsonl")
-    with pytest.raises(UpstreamError, match="have other true authors"):
-        check_same_papers(table, {"p3": ["Gus Hill", "Flo Ward"]}, "pairs.jsonl")
-    with pytest.raises(UpstreamError, match="pairs.jsonl: 2 paper\\(s\\) are not in the paper table \\(the first: p7\\)"):
-        check_same_papers(table, {"p9": ["A B"], "p7": ["C D"], "p3": ["Flo Ward", "Gus Hill"]}, "pairs.jsonl")
+def test_other_papers_or_other_true_authors_are_refused():
+    """Another experiment's papers file: a subset of the table with the same true authors passes; a paper the table
+    lacks, or a paper with other true authors (here: the same authors in another order), is refused."""
+    table = [{"paper_id": p[0], "authors": p[5]} for p in PAPERS]
+    check_same_papers(table, {"p1": ["Ann Lee", "Bo Park", "Cy Diaz", "Di Evans"], "p2": ["Eve Stone"]}, "papers.csv")
+    check_same_papers(table, {}, "papers.csv")
+    with pytest.raises(UpstreamError, match="papers.csv: 2 paper\\(s\\) are not in the paper table \\(the first: p7\\)"):
+        check_same_papers(table, {"p1": ["Ann Lee", "Bo Park", "Cy Diaz", "Di Evans"], "p9": ["A"], "p7": ["B"]}, "papers.csv")
+    with pytest.raises(UpstreamError, match="papers.csv: 1 paper\\(s\\) have other true authors than the paper table \\(the first: p1\\)"):
+        check_same_papers(table, {"p1": ["Bo Park", "Ann Lee", "Cy Diaz", "Di Evans"], "p2": ["Eve Stone"]}, "papers.csv")

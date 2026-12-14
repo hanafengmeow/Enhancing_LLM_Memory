@@ -3,8 +3,9 @@
 results loaders read the runs); a fake tokenizer whose tokens are the words and ';' of a text; a throwaway data root ($CORE_DATA_ROOT =
 analysis/tests/.tmp_data_*/analysis/, its data/inputs/ holding the first three papers of papers_9108.csv with their
 Step 1 greedy rows and labels, beside an empty sibling gen_select/ for the sample runs the tests write), so no test
-writes under analysis/data/ or gen_select/data/; and ``starts`` (common/starts_runs.py): a throwaway
-analysis/ beside a hand-written starts_choice/ for the score and final_answer tests."""
+writes under analysis/data/ or gen_select/data/; ``starts`` (common/starts_runs.py): a throwaway
+analysis/ beside a hand-written starts_choice/ for the score and final_answer tests; and ``gensel``
+(common/gen_select_runs.py): hand-written gen-select runs beside them, for the score sources that read gen-select."""
 
 import json
 import os
@@ -166,3 +167,11 @@ def starts(tmp_path, monkeypatch):
     monkeypatch.setenv(DATA_ROOT_ENV, str(tmp_path / EXPERIMENT))
     monkeypatch.setenv(EXPERIMENT_ENV, EXPERIMENT)
     return Starts(tmp_path)
+
+
+@pytest.fixture
+def gensel(starts):
+    """Hand-written gen-select runs (gen_select_runs.GenSelect) in a gen_select/ beside the throwaway analysis/ and the
+    starts_choice/ of ``starts`` (its input file is the paper table), and analysis's copy of the papers file."""
+    from gen_select_runs import GenSelect
+    return GenSelect(starts.root)
