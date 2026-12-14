@@ -13,11 +13,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from shared_core.authorship.questions.numbered import one_line
 from shared_core.common.answer_runs.rows import checked_rows
 from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.provenance import code_changes_lines
 
 from ..common.answer_run import complete_run_dir
+from .questions.lists import list_names
 
 STEP = "choose"
 CHOICES_FILE = "choices.jsonl"
@@ -43,6 +45,27 @@ def iter_choices(ref: str | Path):
     CHOICE_COLUMNS is refused (shared_core.common.answer_runs.rows)."""
     rows = iter_jsonl_resume(complete_run_dir(ref, STEP, CHOICES_FILE) / CHOICES_FILE)
     yield from checked_rows(rows, CHOICE_COLUMNS, f"{ref}/{CHOICES_FILE}")
+
+
+def option_names(question: str, line: dict, option_id: int) -> list[str]:
+    """The names that option ``option_id`` of a choose row showed, each as the prompt showed it (numbered.one_line),
+    in the order shown. ``question``: the run's question (its settings' ``question``: lists or names); ``line``: the
+    paper's line of the Step 2 run the choose run read (group.results); ``option_id``: an id of the row's ``shown``.
+    The same question code that built the prompt (questions/lists.py list_names, names.py one_line), so a reader
+    gets the names the model saw: a lists option is its list's names (the prompt joined them with ", "), a names
+    option is its person's one name. An unknown question or an id the line does not hold is refused.
+
+    Example: a lists line holding list 2 with shown_text "Di Diaz; Ann Adams." gives ["Di Diaz", "Ann Adams"]."""
+    if question == "lists":
+        by_id, key = {lst["list_id"]: lst for lst in line["lists"]}, "list"
+    elif question == "names":
+        by_id, key = {p["person"]: p for p in line["people"]}, "person"
+    else:
+        raise ValueError(f"unknown question {question!r}: lists or names")
+    if option_id not in by_id:
+        raise ValueError(f"no {key} {option_id!r} in the paper's Step 2 line (it holds {sorted(by_id)})")
+    shown = list_names(by_id[option_id]) if question == "lists" else [by_id[option_id]["name"]]
+    return [one_line(n) for n in shown]
 
 
 def run_readme(card: dict) -> str:

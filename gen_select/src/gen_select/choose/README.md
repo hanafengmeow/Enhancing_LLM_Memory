@@ -54,6 +54,8 @@ compressed once the run is complete; `run.json`, `README.md`. The data file goes
 
 Defined once in `results.py` (`CHOICE_COLUMNS`); every run's README prints them, and every row written or read is
 checked against them (`shared_core.common.answer_runs.rows`). `shown[x - 1]` is the option id behind number x of an answer.
+`results.option_names(question, line, option_id)` gives back the names the prompt showed for an option id (the
+same question code that built the prompt; `line` is the paper's line of the Step 2 run), for readers outside gen-select.
 
 ## Resume
 

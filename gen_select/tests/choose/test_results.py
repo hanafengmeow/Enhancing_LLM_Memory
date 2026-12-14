@@ -1,11 +1,13 @@
 """results.py: the reader of a choose run refuses a run of another step and a row missing a column; the README lists
-every column."""
+every column; option_names gives back, for an option id of a row, the names the prompt showed for it."""
 
 import json
 
 import pytest
 
-from gen_select.choose.results import CHOICE_COLUMNS, CHOICES_FILE, iter_choices, run_readme
+from gen_select.choose.questions import lists, names
+from gen_select.choose.results import CHOICE_COLUMNS, CHOICES_FILE, iter_choices, option_names, run_readme
+from shared_core.authorship.lists import NAME_JOIN
 from shared_core.common.answer_runs.rows import RowSchemaError
 from shared_core.common.config import runs_dir
 from shared_core.common.runs import UpstreamError, write_run_card
@@ -31,3 +33,28 @@ def test_another_step_and_a_missing_column_are_refused():
 def test_the_readme_explains_every_column():
     text = run_readme({"run_id": "r", "settings": {"question": "lists", "n_orders": 3, "seed": 42}})
     assert all(f"| {k} |" in text for k in CHOICE_COLUMNS) and "seed 42" in text
+
+
+LISTS_LINE = {"lists": [{"list_id": 0, "shown_text": "The authors are:\n\nJosé Luis  Reynoso; Carlos\nSáinz.", "people": [0, 1]},
+                        {"list_id": 1, "shown_text": "Cy Chen", "people": [2]},
+                        {"list_id": 2, "shown_text": "Di Diaz; Ann Adams.", "people": [3, 4]}]}
+NAMES_LINE = {"people": [{"person": 0, "name": "Sharon L. Tan  \nChen", "spellings": {}},
+                         {"person": 1, "name": "A. One.", "spellings": {}}]}
+
+
+def test_option_names_are_the_names_the_prompt_showed():
+    assert option_names("lists", LISTS_LINE, 2) == ["Di Diaz", "Ann Adams"]          # the docstring's example
+    assert option_names("lists", LISTS_LINE, 0) == ["José Luis Reynoso", "Carlos Sáinz"]
+    assert option_names("names", NAMES_LINE, 0) == ["Sharon L. Tan Chen"]
+    for question, module, line in (("lists", lists, LISTS_LINE), ("names", names, NAMES_LINE)):
+        shown = module.options_of(line, "all", None)                                    # what the prompt numbered
+        assert [NAME_JOIN.join(option_names(question, line, o["id"])) for o in shown] == [o["text"] for o in shown]
+
+
+def test_option_names_refuses_an_unknown_question_or_id():
+    with pytest.raises(ValueError, match="unknown question"):
+        option_names("letters", LISTS_LINE, 0)
+    with pytest.raises(ValueError, match="no list 9"):
+        option_names("lists", LISTS_LINE, 9)
+    with pytest.raises(ValueError, match="no person 2"):
+        option_names("names", NAMES_LINE, 2)
