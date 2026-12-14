@@ -9,9 +9,9 @@ code for every authorship experiment, every method and both models, so that ever
 by the same steps. This analysis is that code. It reads the answers a method gave and the same model's own greedy
 answer, scores both by the same steps, and writes one row per paper and one row per citation bin.
 
-It holds the shared scorer and four sources: the list question and the names question of the forced-starts experiment
-(starts_choice), and the list question and the names question of gen-select (gen_select). Sources for CAA and BiPO are
-one new module each (see "Sources").
+It holds the shared scorer and six sources: the list question and the names question of the forced-starts experiment
+(starts_choice), the list question and the names question of gen-select (gen_select), and the test runs of the two
+steering experiments (BiPO's and CAA's; see "Sources").
 
 ## The scoring steps
 
@@ -73,11 +73,19 @@ A source turns one experiment's runs into, per paper, the list of answers the me
 | `starts_names` | the reply as written, or the paragraph its reader's label names. A paper not asked (no name to show): one answer without names | the choose runs of the names question, the `final_answer` labels run |
 | `gen_select_lists` | the author list behind the number the model wrote, read by the same code as `starts_lists` (the reply is one number of the question); the empty answer otherwise. A paper not asked (fewer than two lists): its one list, or nothing | one choose run of gen-select's question `lists`, its group run (the lists) |
 | `gen_select_names` | the names behind the numbers the model wrote ("Reading a numbered reply" below). A paper not asked (no name to show): one answer without names | one choose run of gen-select's question `names`, its group run (the people) |
+| `bipo_answers` | the answer as written under the pushed setting of a BiPO test run (`bipo-ep20-m1`), one a paper (orders 1) | the run's `answers.jsonl` through `bipo.tune.results.load_answers`; the paper table |
+| `caa_answers` | the answer as written under the pushed setting of CAA's test run (`real-c1-mean-L24-a0.1544-p1gen-plus`), one a paper (orders 1) | the byte copy of the run's `answers.jsonl.gz` in `analysis/data/inputs/` (manifest.csv: source and sha256; analysis/ never imports elm); the paper table |
 
 What a source module holds: `KIND`, `KEYS` (the keys of its section in the experiment file), `check_section` (their
 values) and `load(spec, model)`, which returns the papers (ids, part, group, citation bin, author block, true authors,
 stored greedy answer), each paper's answers (`answers.Answer`), the orders read, what to record in the run, whether it
 read a partial set, and the answer runs the options were made from when it knows them (the baseline checks them).
+
+A steering source (`bipo_answers`, `caa_answers`; shared code: `common/steer_rows.py`) also hands over the baseline:
+`load` returns one more key, `baseline_answers` ({paper: (text, finish_reason)}: the unpushed answers of the same
+answers run), and its module says `OWN_BASELINE = True` and `PART = "test"` (the one part of split v3 its runs hold).
+A steering source names the paper table (below) in its section (`paper_table`) and checks its run against it before
+anything is scored.
 
 ### The paper table
 
@@ -126,12 +134,44 @@ Refused before anything is scored (`common/gen_select_rows.py`):
 | the group run | not complete; of another model; not ranked by the choose run's rule; its file not here (it is never fetched: the message gives the fetch command); another sha256 than the choose card lists |
 | a group line | a paper not in the table, or twice; a table paper without a line; a question that does not show exactly the options the line gives; a paper with enough options to be asked (2 lists, 1 name) and no row |
 
+### The steering sources: BiPO's and CAA's test runs
+
+What a steering source refuses, before anything is scored:
+
+| Refused | Why |
+|---|---|
+| a BiPO run that is not a complete run of the tune step, is its summary run or one shard, was answered on another part than test or by another model | the run must be the whole test answers run of the model the file names |
+| a BiPO run whose `answers.jsonl` is not on disk | the run data live on Hugging Face (`core/scripts/fetch.py --experiment bipo --runs <ref>`); nothing is fetched by the analysis, and bipo's loader would read a missing file as no rows |
+| a BiPO answers file with another number of rows than the run's card recorded | a cut file |
+| a CAA copy that is missing, not listed in manifest.csv, listed twice, or whose sha256 is not the manifest's | the copy must be the file the manifest names |
+| a CAA copy whose manifest source is not `data/runs/steer/<date>_<model>_<tag>/answers.jsonl.gz` of the model named | the right stage, the right model (a run id carries its model; the run's card is not copied, so completeness is checked on the rows) |
+| `setting` or `baseline_setting` without a row (the message names the file's settings), or both the same | a misspelt setting is never scored as an empty method |
+| a paper with two rows under one of the two settings; a test paper of the table without a row; a row of a paper that is no test paper of the table | exactly one answer for every test paper (3,829) on each side |
+| an answer or a finish reason that is no text | an empty answer is an answer without names; a missing one is a broken file |
+| BiPO: a row whose group, author block or citation bin is not the table's | the bins and the intervals' author blocks are the table's |
+| a row whose stored m + u is not the number of the table's true authors | the run was scored against another author list than the one it is scored against here |
+
+Worked example (BiPO, test run `tune/2026-11-16_qwen3-32b_test-verbatim-L24`, 84,238 rows = 22 settings x 3,829 test
+papers): the source keeps the 3,829 rows under `bipo-ep20-m1` (the method) and the 3,829 under `baseline` (the
+baseline), and drops the 20 `random-s<k>-m1` controls. Paper c3442392... (true author: A. Kim): its unpushed answer
+"Xiaoping Zhang; Yaping Zhang; Yaxin Liu; Xuejun Li; Jianping Sheng; Yuming Li; Jianjun Zhang; Yaxin Liu; Yaping Zhang;
+Xiaoping Zhang" has 10 names, 7 different: the run's own panel stored H = 10, this analysis scores H = 7 (step 6, a
+name once).
+
 The baseline (`baseline.py`) is the same model's own greedy answer to the open question:
 
-| Baseline kind | Model | Read from |
+| Baseline kind | For | Read from |
 |---|---|---|
-| `inputs` | Qwen3-32B | the greedy answer stored in starts_choice's input files (`greedy_text`, `greedy_finish`: Step 1's answer) |
-| `answer_runs` | any other model | candidate 0 (the start of rank 1) of the model's forced-starts answer runs (`starts_choice.answer.results.load_greedy`) |
+| `inputs` | a forced-starts or gen-select source, Qwen3-32B | the greedy answer stored in starts_choice's input files (`greedy_text`, `greedy_finish`: Step 1's answer) |
+| `answer_runs` | a forced-starts source, any other model | candidate 0 (the start of rank 1) of the model's forced-starts answer runs (`starts_choice.answer.results.load_greedy`) |
+| `same_run` | a steering source (`bipo_answers`, `caa_answers`), any model | the unpushed answer of the same answers run (the row under `baseline_setting`), handed over by the source |
+
+`same_run` has no keys beside `kind`. It is the one baseline of a steering source and is refused for every other
+source; `inputs` and `answer_runs` are refused for a steering source. Why: in this project a pushed and an unpushed
+answer are always compared within one job at the same batch size, because batching alone changes the text of 45.5% of
+greedy answers (analysis C3). In CAA's test run the unpushed answer has the text of Step 1's stored greedy answer for
+only 2,000 of the 3,829 test papers (in BiPO's two runs read: 2,050 and 2,013), so the stored greedy answer is another
+baseline than the one the run was made against.
 
 ## Reads
 
@@ -142,6 +182,11 @@ The baseline (`baseline.py`) is the same model's own greedy answer to the open q
 | the source's keys for gen-select | `folder` (gen_select), `choose_run` (the run reference, `choose/<date>_<model>_<tag>`; its group run, question, options and rule are the run card's), `paper_table` (`folder`: starts_choice, `inputs`: its input files, in order) |
 | a gen-select choose run and its group run | the rows first (small), then the group file as a stream, one paper's line at a time (about 145 kB a paper): only the answers made of a line are kept (`common/gen_select_rows.py`) |
 | the choose runs | read as a stream, each row cut down to the columns scoring needs (`common/starts_rows.py`): the token lists a row carries are never held for a whole run |
+| the source's keys for a BiPO test run (`bipo_answers`) | `folder` (bipo), `answers_run` (the run's reference, `tune/<date>_<model>_test-<name>`), `setting` (the pushed setting's id, `bipo-ep<epoch>-m<strength>`), `baseline_setting` (`baseline`), `paper_table` (a mapping: `folder: starts_choice`, `inputs`: its three input files in order) |
+| the source's keys for CAA's test run (`caa_answers`) | `input` (the copy's file name in `analysis/data/inputs/`), `setting`, `baseline_setting`, `paper_table` (as above) |
+
+A steering file says `papers: test` (its run holds the test part alone; another value is refused) and
+`baseline: {kind: same_run}`.
 
 A run of N shards is complete only when all N are there. `read_shards: all` refuses a missing or unfinished shard. A
 list of shard numbers reads those shards alone; the run's settings and README then say "a partial set". A shard under
@@ -222,9 +267,29 @@ on the laptop (2026-12-14, nothing written, the six settings of temperature 1.0,
 40 to 45 s, the names question 59 to 64 s; 528 to 587 MB at the peak, of which about 420 MB are the imports and about
 3 MB the group file read as a stream.
 
+    python analysis/scripts/score/run.py --exp score_caa_test_full2_knr_L24.yaml
+    python analysis/scripts/score/run.py --exp score_bipo_test_verbatim_L24.yaml   # one file per BiPO test run (14)
+
+A BiPO run's `answers.jsonl` must be on disk (`core/scripts/fetch.py --experiment bipo --runs tune/<run>`); on
+2026-12-14 two of the 14 were (test-verbatim-L24, test-all-verbatim-L24). Measured on the laptop (2026-12-14, nothing
+written): CAA's test run 8.5 s and 252 to 289 MB at its peak (the 88,067 rows are streamed); a BiPO test run 8.6 to
+8.8 s and 370 to 376 MB (bipo's loader reads the 84,238 rows whole).
+
 ## Checked against the finished runs
 
 Scored in memory, the list question gives the same per-paper values as starts_choice's five finished evaluate runs
 (`once_*` there = the baseline here; `method_*`; m, h, coverage, recall, strict m, names, orders, the share of orders
 naming a true author): 9,108 papers and 127,512 cells a run, 0 cells differ (Qwen2.5-72B first 8, first 16, all;
 Qwen3-32B first 8, all; 2026-12-14).
+
+The steering runs (2026-12-14, in memory, nothing written). The rows of a steering run store the m, h, u its own job
+computed with the same panel, counting a repeated name each time. Over the three runs read (CAA's test run, BiPO's
+test-verbatim-L24 and test-all-verbatim-L24; both settings each; 22,974 rows), the 18,993 rows whose answer repeats no
+name have the same m, h, u here as stored (0 differ); the other 3,981 rows repeat a name, and there this analysis
+counts fewer made-up names (mean H per paper: CAA 5.49 -> 4.77 unpushed and 5.38 -> 4.71 pushed; BiPO verbatim L24
+5.49 -> 4.81 unpushed and 5.07 -> 3.37 pushed) and at most 3 fewer true authors over a setting's 3,829 papers (a
+repeated name had counted for two true authors: paper a76d43ea..., whose unpushed answer repeats "Yan Li" and "Yan
+Zhang", stored M 2, here M 1). On the known test papers
+(2,274) the effect on M is the experiments' own: CAA +0.48 per 100 papers, -0.58 to +1.52 (evaluate/2026-10-26_qwen3-32b_test_full2_knr_L24,
+tests.csv: +0.48, -0.58 to +1.52); BiPO verbatim L24 301 -> 299 true authors, -0.09 per 100, -2.09 to +2.07
+(observations/interventions.md 2026-11-16: the same).

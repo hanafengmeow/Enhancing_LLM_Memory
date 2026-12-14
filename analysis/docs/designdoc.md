@@ -20,8 +20,7 @@ inputs: when the greedy first name is true, are the later names true more often 
 ## score (2026-12-14, user)
 
 Question: what does each method add to the same model's own greedy answer, measured by one code? Decision it serves:
-every comparison of methods and models in the report (the forced-starts questions and gen-select now; CAA and BiPO when
-their sources are added) rests on numbers computed by the same steps, so a difference between two methods is never a
+every comparison of methods and models in the report (the forced-starts questions, gen-select, CAA and BiPO) rests on numbers computed by the same steps, so a difference between two methods is never a
 difference between two scorers. Decided by the user on 2026-12-14: a name once; levels L1-L4 matched; a cut answer loses
 its last name; a leading "Answer:" removed; "none" is an answer without names; per paper the mean over the orders; per
 citation bin the mean per paper; the baseline is the model's own greedy answer scored the same way; the difference
@@ -31,7 +30,9 @@ naming a true author. The steps, every metric and the worked examples: src/analy
 Data: starts_choice's choose runs (the list question: with its lists run; the names question: with the final_answer
 labels), its input files (the paper table: the true authors, Qwen3-32B's stored greedy answer) and, for another model,
 its starts answer runs (candidate 0), all through starts_choice's results modules; gen-select's choose runs with their
-group runs, through gen-select's results modules.
+group runs, through gen-select's results modules. For the steering experiments: a BiPO test run's answers through bipo's
+results module, CAA's test answers through their copy in data/inputs/, both checked against the same paper table and
+scored against the unpushed answers of the same run.
 
 ## final_answer (2026-12-14, user)
 
@@ -42,6 +43,7 @@ wants every such reply read in full and judged by Claude subagents (the preceden
 the batches, the labels and what the import refuses: src/analysis/final_answer/README.md.
 
 ## Changes
+- 2026-12-14: `score` reads the two steering experiments' test runs (the user: every authorship experiment scored by one code): sources `bipo_answers` (a BiPO test run through bipo.tune.results) and `caa_answers` (CAA's test run from a byte copy in data/inputs/, caa_test_full2_knr_L24_answers.jsonl.gz, listed in manifest.csv), their shared code in src/analysis/common/steer_rows.py, and the baseline kind `same_run`: the unpushed answer of the same answers run, never the stored greedy answer (a pushed and an unpushed answer are compared within one job; CAA's unpushed text is Step 1's stored text for 2,000 of 3,829 test papers). 15 experiment files (score_bipo_test_<name>.yaml for BiPO's 14 test runs, score_caa_test_full2_knr_L24.yaml). Checked in memory on the three runs whose answers are on the laptop: 18,993 rows without a repeated name score as stored (0 differ); on the known test papers CAA's M effect is +0.48 per 100 (-0.58 to +1.52) and BiPO verbatim L24's -0.09 (-2.09 to +2.07), the experiments' own numbers. No score run of them is written yet.
 - 2026-12-14: `score` reads gen-select: two sources, `gen_select_lists` and `gen_select_names` (one choose run each, with
   its group run), and 24 experiment files, one a setting (`score_gensel_<question>_t<T>_<rule><k>.yaml`). Every source
   now takes the papers from one paper table (src/analysis/common/paper_table.py: starts_choice's input files), and

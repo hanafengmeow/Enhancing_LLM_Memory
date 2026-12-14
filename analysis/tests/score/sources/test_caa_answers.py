@@ -18,7 +18,7 @@ from analysis.score.sources import SOURCES, caa_answers, has_own_baseline, only_
 
 def test_the_kind_is_registered_with_its_keys():
     assert SOURCES["caa_answers"] is caa_answers and has_own_baseline("caa_answers") and only_part("caa_answers") == "test"
-    assert set(SOURCES) == {"starts_lists", "starts_names", "bipo_answers", "caa_answers"}
+    assert {"bipo_answers", "caa_answers"} <= set(SOURCES)          # the whole set: test_starts_lists.py
     assert caa_answers.KEYS == ("input", "setting", "baseline_setting", "paper_table")
     caa_answers.check_section(CAA_SPEC, "x.yaml")
     for change in ({"input": ""}, {"input": None}, {"input": "sub/answers.jsonl.gz"}, {"input": "../x.jsonl.gz"}, {"input": "manifest.csv"},
