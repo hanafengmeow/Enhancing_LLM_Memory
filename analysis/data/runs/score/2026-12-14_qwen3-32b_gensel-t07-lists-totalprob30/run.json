@@ -1,0 +1,135 @@
+{
+  "run_id": "2026-12-14_qwen3-32b_gensel-t07-lists-totalprob30",
+  "created": "2026-12-14T15:24:03",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "source": {
+      "kind": "gen_select_lists",
+      "folder": "gen_select",
+      "choose_run": "choose/2026-11-12_qwen3-32b_t07-nocut-n100-lists-totalprob30",
+      "paper_table": {
+        "folder": "starts_choice",
+        "inputs": [
+          "papers_build_v3.jsonl",
+          "papers_tune_v3.jsonl",
+          "papers_test_v3.jsonl"
+        ]
+      }
+    },
+    "source_runs": {
+      "choose_run": "choose/2026-11-12_qwen3-32b_t07-nocut-n100-lists-totalprob30",
+      "group_run": "group/2026-11-11_qwen3-32b_t07-nocut-n100-first100",
+      "question": "lists",
+      "options": 30,
+      "rule": "total_probability",
+      "n_orders": 3,
+      "papers_asked": 9078,
+      "papers_not_asked": 30,
+      "reading": "the list behind the number the model wrote (the reply is one number of the question), else the empty answer",
+      "replies": {
+        "replies": 27214,
+        "numbers": 27212,
+        "no_number": 2
+      }
+    },
+    "baseline": {
+      "kind": "inputs"
+    },
+    "baseline_source": "inputs",
+    "papers": "all",
+    "n_papers": 9108,
+    "partial": null,
+    "bootstrap": {
+      "n": 2000,
+      "seed": 42,
+      "level": 0.95,
+      "unit": "author block"
+    },
+    "rules": {
+      "names": "split by the core's panel (the prior work's splitter); a name written more than once counts once (the same text on one line, single spaces, no final full stop)",
+      "matching": "the prior work's matcher: levels L1-L4 are a true author named (M); a name matched to nobody, or only at L5 (the surname alone), is made-up (H); a true author not matched is missed (U); strict M: levels L1-L3",
+      "cut answers": "an answer cut at the token limit (finish_reason length) loses its last name, unless it ends in a separator",
+      "Answer:": "a leading 'Answer:' is removed",
+      "none": "the answer 'none' has no names (M 0, H 0, U all true authors); an item 'none' in a list is no name",
+      "final answer": "decided by a reader's label (final_answer), never by a rule; scope: a reply is read by a reader unless, after a leading 'Answer:' is removed, it is empty, is 'none', or is one clean line of names: one paragraph (no line break), not a preamble or a refusal to the core's panel (classify), without the word 'none' and without any of ( ) :; a paragraph is a line of the reply that is not blank, numbered from 1 (a line break ends a paragraph)",
+      "per paper": "the mean of each measure over the paper's answers (one an order of its question; one greedy answer)",
+      "baseline": "the same model's own greedy answer to the open question, each name once, scored by the same steps",
+      "difference": "method minus baseline on the same papers, paired per paper; interval: percentile bootstrap over author blocks"
+    }
+  },
+  "experiment": {
+    "file": "analysis/config/experiments/score_gensel_lists_t07_totalprob30.yaml",
+    "sha256": "ede1fbebecc50a3d82654202c7f969b82c07c711b17359c4d131c365c786a5ec"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "analysis/data/inputs/papers_9108.csv",
+      "sha256": "86a63d1dade56e9e156d0a4fa5a1bd6ffc90bd1dcbe695e666756b8c9462d079"
+    }
+  ],
+  "upstream_runs": [
+    "choose/2026-11-12_qwen3-32b_t07-nocut-n100-lists-totalprob30",
+    "group/2026-11-11_qwen3-32b_t07-nocut-n100-first100"
+  ],
+  "expected": {
+    "papers": 9108
+  },
+  "segments": [
+    {
+      "git_commit": "45b266ebbe8370c527b0368de671fb11ee41745e",
+      "submitted_commit": "45b266ebbe8370c527b0368de671fb11ee41745e",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-14T15:24:03"
+    }
+  ],
+  "git_commit": "45b266ebbe8370c527b0368de671fb11ee41745e",
+  "submitted_commit": "45b266ebbe8370c527b0368de671fb11ee41745e",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-14T15:24:03",
+  "written": {
+    "papers": 9108,
+    "bins": 13
+  },
+  "answers": {
+    "baseline_answers": 9108,
+    "method_answers": 27244,
+    "baseline_answers_no_names": 53,
+    "method_answers_no_names": 4,
+    "baseline_papers_no_precision": 53,
+    "method_papers_no_precision": 1
+  },
+  "readers": {},
+  "all_papers": {
+    "papers": 9108,
+    "baseline_m": 0.13076416337285904,
+    "method_m": 0.19061996779388082,
+    "d_m": 0.059855804421021806,
+    "d_m_low": 0.05044452898762961,
+    "d_m_high": 0.06957437192362745,
+    "baseline_recall": 0.030648242399523896,
+    "method_recall": 0.041647833220045345,
+    "d_recall": 0.01099959082052145,
+    "d_recall_low": 0.008777186987605419,
+    "d_recall_high": 0.013292111180208989,
+    "gained": 509.66666666666663,
+    "lost": 211.66666666666669
+  }
+}
