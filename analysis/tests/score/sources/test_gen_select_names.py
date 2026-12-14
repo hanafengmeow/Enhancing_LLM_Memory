@@ -7,7 +7,7 @@ from gen_select_runs import LISTS, PAPER_TABLE
 from shared_core.common.runs import UpstreamError
 from starts_runs import IDS
 
-from analysis.common.numbered_replies import COUNTS, read_numbers
+from analysis.score.rows.numbered_replies import COUNTS, read_numbers
 from analysis.score import pipeline
 from analysis.score.answers import Answer
 from analysis.score.sources import gen_select_names

@@ -71,18 +71,32 @@ A source turns one experiment's runs into, per paper, the list of answers the me
 |---|---|---|
 | `starts_lists` | the author list behind the number the model wrote (the evaluate step's own reading, `starts_choice.evaluate.results.method_answers`); the empty answer when it wrote no number of the question. A paper not asked (fewer than two options): its one option | the choose runs of the list question, the lists run (the options) |
 | `starts_names` | the reply as written, or the paragraph its reader's label names. A paper not asked (no name to show): one answer without names | the choose runs of the names question, the `final_answer` labels run |
-| `starts_pool` | the pool before the pick: the candidate with the highest Recall among the paper's first k forced starts (k = `first`), chosen with the true authors, the earliest of a tie; one a paper (orders 1). An upper bound of the list question over the same starts ("best of k"), not a method | the answer runs' candidates through `starts_choice.answer.results.load_shards` (text and finish reason of the first k alone); the paper table |
+| `starts_pool` | the pool before the pick: the candidate with the highest Recall among the paper's first k forced starts (k = `first`), chosen with the true authors, the earliest of a tie; one a paper (orders 1). An upper bound of the list question's Recall over the same starts, up to the text cleaning the options get ("best of k"; "The pool before the pick" below), not a method | the answer runs' candidates through `starts_choice.answer.results.load_shards` (text and finish reason of the first k alone); the paper table |
 | `gen_select_lists` | the author list behind the number the model wrote, read by the same code as `starts_lists` (the reply is one number of the question); the empty answer otherwise. A paper not asked (fewer than two lists): its one list, or nothing | one choose run of gen-select's question `lists`, its group run (the lists) |
 | `gen_select_names` | the names behind the numbers the model wrote ("Reading a numbered reply" below). A paper not asked (no name to show): one answer without names | one choose run of gen-select's question `names`, its group run (the people) |
 | `bipo_answers` | the answer as written under the pushed setting of a BiPO test run (`bipo-ep20-m1`), one a paper (orders 1) | the run's `answers.jsonl` through `bipo.tune.results.load_answers`; the paper table |
 | `caa_answers` | the answer as written under the pushed setting of CAA's test run (`real-c1-mean-L24-a0.1544-p1gen-plus`), one a paper (orders 1) | the byte copy of the run's `answers.jsonl.gz` in `analysis/data/inputs/` (manifest.csv: source and sha256; analysis/ never imports elm); the paper table |
 
 What a source module holds: `KIND`, `KEYS` (the keys of its section in the experiment file), `check_section` (their
-values) and `load(spec, model)`, which returns the papers (ids, part, group, citation bin, author block, true authors,
-stored greedy answer), each paper's answers (`answers.Answer`), the orders read, what to record in the run, whether it
-read a partial set, and the answer runs the options were made from when it knows them (the baseline checks them).
+values), `FINAL_ANSWER` (below) and `load(spec, model)`, which returns the papers (ids, part, group, citation bin,
+author block, true authors, stored greedy answer), each paper's answers (`answers.Answer`), the orders read, what to
+record in the run, whether it read a partial set, and the answer runs the options were made from when it knows them
+(the baseline checks them).
 
-A steering source (`bipo_answers`, `caa_answers`; shared code: `common/steer_rows.py`) also hands over the baseline:
+`FINAL_ANSWER` is the line a run of the kind records as its rule "final answer" (`run.json`, `settings.rules`; the
+other rules are the same for every kind, `pipeline.py` `RULES`):
+
+| Kind | Recorded as the rule "final answer" |
+|---|---|
+| `starts_names` | "decided by a reader's label (final_answer), never by a rule; scope: ...": the one kind whose replies a reader labels |
+| `gen_select_names` | "no reader: every answer is read as written (a reply that is neither numbers nor 'none' is scored as written)" |
+| every other kind | "no reader: every answer is read as written" (`answers.py` `NO_READER`) |
+
+Until this was split by source (2026-12-14), every run recorded the readers' line, also where no reader took part: the
+score runs of 2026-12-14 that are not names-question runs of starts_choice carry it in their `run.json` and README.
+Nothing in their tables depends on it, and a finished run is not rewritten.
+
+A steering source (`bipo_answers`, `caa_answers`; shared code: `rows/steer_rows.py`) also hands over the baseline:
 `load` returns one more key, `baseline_answers` ({paper: (text, finish_reason)}: the unpushed answers of the same
 answers run), and its module says `OWN_BASELINE = True` and `PART = "test"` (the one part of split v3 its runs hold).
 A steering source names the paper table (below) in its section (`paper_table`) and checks its run against it before
@@ -104,8 +118,8 @@ candidates of its first k forced starts as the answer runs wrote them (candidate
 and scored like any answer (steps 2 to 7); the paper's answer is the candidate with the highest Recall
 (`best_by: recall`), the earliest where several have it. The choice uses the true authors, so the result is what the
 pool holds for a perfect picker of one answer: compare it with the list question's score over the same starts, never
-with a method. The run's settings count the papers whose best candidate is the greedy start and those where it is a
-later start.
+with a method. The run's settings count the papers whose best candidate is candidate 0 (`best_is_greedy`) and those
+where it is a later start (`best_is_later`).
 
 | Paper (true authors: Ann Lee, Bo Park), first 4 starts | Recall |
 |---|---|
@@ -116,7 +130,17 @@ later start.
 
 The candidates are the raw texts, not the list question's options (those are the candidates a judge kept as author
 lists); a candidate the judge dropped scores no true author, so it is the best of a paper only where no candidate
-names one. Section keys: `folder`, `inputs` (the paper table), `answer_tag`, `shards`, `first`, `best_by`. Baseline:
+names one.
+
+How far the pool is an upper bound (the numbers were measured by the code review of 8036c9f3, 2026-12-14):
+
+| What a pool run is read as | What holds |
+|---|---|
+| an upper bound of the list question over the same starts | of its Recall, and up to the text cleaning the options get: the pool scores a candidate's raw text, an option is a cleaned candidate (starts_choice's lists step: a candidate with text beside its names enters as the names the judge read out of it; invisible characters and an "and" at the start of an item are taken out), so an option can score above every raw candidate. Qwen3-32B, all 32 starts: 3 papers where an option beats the pool's best, mean Recall gap 0.00012; Qwen2.5-72B, first 8 starts: none |
+| its M, H, precision and coverage | not bounds: they are those of the best-Recall answer, and picking by Recall can lower M. Four true authors: `Ann Lee` (M 1, Recall 1/4) is picked before an answer with 2 true and 8 made-up names (M 2, Recall 2/12) |
+| the pool against the baseline, Qwen3-32B | the baseline is the stored Step 1 greedy answer (`inputs`), whose text differs from candidate 0's in 4,109 of the 9,108 papers (another job), so a paper's pool can score below its baseline (first 8 starts: 62 papers below). `best_is_greedy` counts candidate 0, not the baseline. For any other model the baseline is candidate 0 itself |
+
+Section keys: `folder`, `inputs` (the paper table), `answer_tag`, `shards`, `first`, `best_by`. Baseline:
 `inputs` for Qwen3-32B, `answer_runs` (candidate 0 of the same runs) for any other model. Files:
 `score_pool_{first8,first16,all}_v3[_72b|_olmo32b].yaml`. Measured on the laptop (2026-12-14, nothing written):
 Qwen2.5-72B, first 8 starts, 9,108 papers, 90 s and 267 MB at its peak.
@@ -132,7 +156,7 @@ The list question (`gen_select_lists`): the model writes ONE number. The reading
 (`starts_choice.evaluate.results.chosen_options`): the reply, stripped, is one ASCII number within 1..n, else the order
 has no choice and counts as the empty answer.
 
-The names question (`gen_select_names`, `common/numbered_replies.py`): the model writes the numbers of every name it
+The names question (`gen_select_names`, `rows/numbered_replies.py`): the model writes the numbers of every name it
 takes for an author, or "none". Worked examples with n = 30 options:
 
 | Reply as written | Read as | The answer scored |
@@ -149,7 +173,7 @@ Each run records how many replies took each form (`run.json`, `settings.source_r
 `other_text`, `answer_prefix`, `out_of_range`, `repeated`, `cut`, `cut_last_number_dropped`; for the list question
 `numbers` and `no_number`. No reader's label is used for gen-select: a reply is numbers, not a text with paragraphs.
 
-Refused before anything is scored (`common/gen_select_rows.py`):
+Refused before anything is scored (`rows/gen_select_rows.py`):
 
 | What | Refused when |
 |---|---|
@@ -205,7 +229,7 @@ baseline than the one the run was made against.
 | the experiment file (`config/experiments/score_<what>.yaml`) | every key required, no default in code: `description`, `step`, `model`, `tag`, `source` (`kind` and the kind's keys), `baseline` (`kind` and the kind's keys), `papers` (`all`, or one part of split v3: `build`, `tune`, `test`), `bootstrap_n`, `bootstrap_level`, `seed` |
 | the source's keys for starts_choice | `folder` (starts_choice), `inputs` (its input files, in order), `choose_tag`, `shards` (N), `read_shards` (`all`, or the list of shard numbers to read), and `lists_tag` (the list question) or `labels_tag` (the names question) |
 | the source's keys for gen-select | `folder` (gen_select), `choose_run` (the run reference, `choose/<date>_<model>_<tag>`; its group run, question, options and rule are the run card's), `paper_table` (`folder`: starts_choice, `inputs`: its input files, in order) |
-| a gen-select choose run and its group run | the rows first (small), then the group file as a stream, one paper's line at a time (about 145 kB a paper): only the answers made of a line are kept (`common/gen_select_rows.py`) |
+| a gen-select choose run and its group run | the rows first (small), then the group file as a stream, one paper's line at a time (about 145 kB a paper): only the answers made of a line are kept (`rows/gen_select_rows.py`) |
 | the choose runs | read as a stream, each row cut down to the columns scoring needs (`common/starts_rows.py`): the token lists a row carries are never held for a whole run |
 | the source's keys for a BiPO test run (`bipo_answers`) | `folder` (bipo), `answers_run` (the run's reference, `tune/<date>_<model>_test-<name>`), `setting` (the pushed setting's id, `bipo-ep<epoch>-m<strength>`), `baseline_setting` (`baseline`), `paper_table` (a mapping: `folder: starts_choice`, `inputs`: its three input files in order) |
 | the source's keys for CAA's test run (`caa_answers`) | `input` (the copy's file name in `analysis/data/inputs/`), `setting`, `baseline_setting`, `paper_table` (as above) |
@@ -287,7 +311,7 @@ It imports numpy, pandas and pyyaml, no scipy and no model library.
 
 A gen-select file is the exception: gen-select's results modules import the model library (torch and transformers,
 through `gen_select/src/gen_select/common/answer_run.py`), so they are imported only when a gen-select run is named
-(`common/gen_select_rows.py` `gen_select_results`), and such a score run needs an environment that has both. Measured
+(`rows/gen_select_rows.py` `gen_select_results`), and such a score run needs an environment that has both. Measured
 on the laptop (2026-12-14, nothing written, the six settings of temperature 1.0, 9,108 papers each): the list question
 40 to 45 s, the names question 59 to 64 s; 528 to 587 MB at the peak, of which about 420 MB are the imports and about
 3 MB the group file read as a stream.

@@ -1,13 +1,15 @@
 """paper_table.py: the paper table is every paper of starts_choice's input files with its part, group, bin, author
-block, true authors and stored greedy answer; a missing file and a wrong section are refused; another experiment's
-papers must be papers of the table with the same true authors."""
+block, true authors and stored greedy answer; a missing file and a wrong section are refused, and so is a nested
+``paper_table`` mapping that is not exactly the two keys with fitting values; another experiment's papers must be
+papers of the table with the same true authors."""
 
 import pytest
 from shared_core.common.config import ConfigError
 from shared_core.common.runs import UpstreamError
 from starts_runs import IDS, INPUT, PAPERS
 
-from analysis.common.paper_table import PAPER_FIELDS, TABLE_KEYS, check_same_papers, check_table_keys, load_paper_table
+from analysis.common.paper_table import (PAPER_FIELDS, TABLE_KEYS, check_same_papers, check_table_keys, check_table_section,
+                                         load_paper_table)
 
 
 def test_the_table_is_every_paper_of_the_input_files(starts):
@@ -33,6 +35,21 @@ def test_a_section_with_a_wrong_value_is_refused(change):
     check_table_keys(spec, "x.yaml")
     with pytest.raises(ConfigError):
         check_table_keys({**spec, **change}, "x.yaml")
+
+
+def test_a_nested_paper_table_mapping_holds_exactly_the_two_keys():
+    """The ``paper_table`` of a steering or a gen-select section (score/rows/): a mapping with ``folder`` and
+    ``inputs``, both and nothing else, each value checked as in a forced-starts section; the message names the place."""
+    table = {"folder": "starts_choice", "inputs": [INPUT]}
+    check_table_section(table, "x.yaml: source: paper_table")
+    for wrong, message in ((None, "x.yaml: source: paper_table: missing keys \\['folder', 'inputs'\\] \\(every key is required\\)"),
+                           ({"folder": "starts_choice"}, "x.yaml: source: paper_table: missing keys \\['inputs'\\] \\(every key is required\\)"),
+                           ("starts_choice", "x.yaml: source: paper_table: expected a mapping, got str"),
+                           ({**table, "part": "test"}, "x.yaml: source: paper_table: unknown keys \\['part'\\]; allowed: folder, inputs"),
+                           ({**table, "inputs": []}, "x.yaml: source: paper_table: inputs must be a list of different file names"),
+                           ({**table, "folder": "nowhere"}, "nowhere")):
+        with pytest.raises(ConfigError, match=message):
+            check_table_section(wrong, "x.yaml: source: paper_table")
 
 
 def test_other_papers_or_other_true_authors_are_refused():

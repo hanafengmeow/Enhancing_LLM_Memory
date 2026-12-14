@@ -28,7 +28,7 @@ for name in (EXPERIMENT, SIBLING, STARTS, BIPO):
     sys.path.insert(0, str(REPO / name / "src"))
     if getattr(sys.modules.get(name), "__file__", "") is None:
         del sys.modules[name]
-sys.path.insert(0, str(FOLDER / "tests" / "common"))         # starts_runs.py: the hand-written starts_choice runs
+sys.path.insert(0, str(FOLDER / "tests" / "common"))         # the hand-written runs: starts_runs.py, gen_select_runs.py, steer_runs.py
 
 
 @pytest.fixture(scope="session", autouse=True)

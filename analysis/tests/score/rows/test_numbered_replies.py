@@ -4,7 +4,7 @@ number unless it ends in a separator; the counts of a run."""
 
 import pytest
 
-from analysis.common.numbered_replies import COUNTS, NONE, NUMBERS, OTHER, NumberedReply, read_numbers, reply_counts
+from analysis.score.rows.numbered_replies import COUNTS, NONE, NUMBERS, OTHER, NumberedReply, read_numbers, reply_counts
 
 
 def test_the_docstring_s_worked_examples():

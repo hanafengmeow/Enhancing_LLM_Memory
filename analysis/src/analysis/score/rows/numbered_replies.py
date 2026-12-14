@@ -3,9 +3,9 @@ numbered 1..n and the model writes the numbers of every name it takes for an aut
 Pure functions of the reply's text, its finish reason and n; which name stands behind a number is the caller's
 (``shown`` of the row, gen_select.choose.results.option_names).
 
-The three forms of a reply (``read_numbers``), after a leading "Answer:" is removed (replies.without_answer_prefix):
+The three forms of a reply (``read_numbers``), after a leading "Answer:" is removed (common.replies.without_answer_prefix):
 
-    none      the reply "none" (replies.is_none): the model takes no name
+    none      the reply "none" (common.replies.is_none): the model takes no name
     numbers   nothing but ASCII numbers separated by "," or ";" (spaces allowed, one trailing separator allowed). The
               answer is the options behind the numbers within 1..n, each once, in the order written. A number that is
               no number of the question stands for nothing; a number written again counts once
@@ -32,7 +32,7 @@ from typing import Iterable, NamedTuple
 
 from shared_core.authorship.metrics.panel import CUT_OFF_REASON
 
-from .replies import is_none, without_answer_prefix
+from ...common.replies import is_none, without_answer_prefix
 
 NONE, NUMBERS, OTHER = "none", "numbers", "other"            # the forms of a reply
 SEPARATORS = ",;"

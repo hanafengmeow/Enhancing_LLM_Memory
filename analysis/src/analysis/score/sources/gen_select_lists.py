@@ -9,21 +9,22 @@ list, or with nothing: one answer.
 An option's names are the names the question showed (gen_select.choose.results.option_names), joined by "; "
 (shared_core.authorship.lists.SHOWN_JOIN): a complete answer, never cut.
 
-The section of the experiment file: common/gen_select_rows.py's keys. ``load`` returns what sources/starts_lists.py
+The section of the experiment file: rows/gen_select_rows.py's keys. ``load`` returns what sources/starts_lists.py
 documents; its ``settings`` hold the runs, the question and ``replies`` (REPLY_COUNTS). Refused: what
-common/gen_select_rows.py refuses.
+rows/gen_select_rows.py refuses.
 """
 
 from __future__ import annotations
 
 from starts_choice.evaluate.results import chosen_options, option_answer
 
-from ...common import gen_select_rows
-from ..answers import Answer
+from ..answers import NO_READER, Answer
+from ..rows import gen_select_rows
 
 KIND = "gen_select_lists"
 KEYS = gen_select_rows.KEYS
 QUESTION = "lists"
+FINAL_ANSWER = NO_READER
 READING = "the list behind the number the model wrote (the reply is one number of the question), else the empty answer"
 REPLY_COUNTS = {"replies": "replies read (one an order of every paper asked)",
                 "numbers": "replies that are one number of the question",

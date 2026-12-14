@@ -24,8 +24,6 @@ def test_the_mean_over_the_orders():
     assert got["precision"] == pytest.approx((1 + 0.5 + 0) / 3)                           # the order without names is left out
     assert list(got) == list(METRICS)
     assert mean_metrics(_scored("none", ""))["precision"] is None and mean_metrics(_scored("none"))["m"] == 0
-    with pytest.raises(ValueError, match="without an answer"):
-        mean_metrics([])
 
 
 def test_a_paper_s_row_and_its_gained_and_lost():

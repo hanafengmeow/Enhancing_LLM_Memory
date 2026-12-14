@@ -25,7 +25,6 @@ ALL = "all"                                   # the citation_bin of the row over
 SIDES = ("baseline", "method")
 SIDE_MEANING = {"baseline": "the same model's own greedy answer to the open question",
                 "method": "the method's answers, one an order of the paper's question"}
-assert len(BINS) == 13                        # the dataset's citation bins, 0-2 .. 4097+ (starts_choice.evaluate.results)
 
 PAPER_COLUMNS = {
     "paper_id": "the paper",
@@ -46,7 +45,7 @@ PAPER_COLUMNS = {
     "method_cut_before_final": "of those, the answers a reader marked as cut before the final answer was given",
 }
 BIN_COLUMNS = {
-    "citation_bin": f"the papers' citation bin (one of the dataset's 13), or '{ALL}'",
+    "citation_bin": f"the papers' citation bin (one of the dataset's {len(BINS)}), or '{ALL}'",   # 13: 0-2 .. 4097+
     "papers": "papers in the row",
     **{f"{side}_answers": f"answers scored on the {side} side, summed over the papers" for side in SIDES},
     **{f"{side}_answers_no_names": f"of those, the answers without names ({side})" for side in SIDES},

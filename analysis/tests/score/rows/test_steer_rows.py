@@ -10,7 +10,7 @@ from shared_core.common.config import ConfigError
 from shared_core.common.runs import UpstreamError
 from steer_runs import BASELINE, BIPO_SETTING, PUSHED, TABLE, TEST_IDS, answers, rows
 
-from analysis.common import steer_rows
+from analysis.score.rows import steer_rows
 
 SPEC = {"setting": BIPO_SETTING, "baseline_setting": "baseline", "paper_table": TABLE}
 PAPER_COLUMNS = ("group", "block_id", "citation_bin")

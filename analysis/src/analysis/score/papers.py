@@ -17,10 +17,8 @@ from .results import SIDES
 
 
 def mean_metrics(scored: list[dict]) -> dict:
-    """The mean of every measure of METRICS over the answers ``scored`` (answers.score_answer); NO_VALUE where no
-    answer has a value. No answers at all is refused."""
-    if not scored:
-        raise ValueError("a paper without an answer on one side")
+    """The mean of every measure of METRICS over the answers ``scored`` (answers.score_answer: at least one; every
+    source hands over one answer or more a paper, the baseline exactly one); NO_VALUE where no answer has a value."""
     out = {}
     for x in METRICS:
         values = [s[x] for s in scored if s[x] is not NO_VALUE]

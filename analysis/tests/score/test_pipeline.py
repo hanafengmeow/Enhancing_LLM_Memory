@@ -7,6 +7,7 @@ import csv
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from shared_core.common.config import ConfigError
@@ -14,13 +15,17 @@ from shared_core.common.runs import RunConfigError, UpstreamError, read_run_card
 from steer_runs import BIPO_SETTING, BIPO_SPEC, CAA_SETTING, CAA_SPEC, answers, bipo_run, caa_copy
 
 from analysis.score import pipeline
+from analysis.score.answers import NO_READER
 from analysis.score.results import BIN_COLUMNS, PAPER_COLUMNS, load_table
+from analysis.score.sources import SOURCES
 
 from .conftest import GREEDY_72B, LABELS, LISTS_SOURCE, NAMES_SOURCE
 
 RUNS = {"kind": "answer_runs", "answer_tag": "s", "shards": 2}
 BIPO = dict(source={"kind": "bipo_answers", **BIPO_SPEC}, baseline={"kind": "same_run"}, papers="test")
 CAA = dict(source={"kind": "caa_answers", **CAA_SPEC}, baseline={"kind": "same_run"}, papers="test")
+# A finished starts_names run of the repository (its card is in git): the rules such a run recorded.
+STORED_NAMES_RUN = Path(__file__).resolve().parents[2] / "data" / "runs" / "score" / "2026-12-14_qwen2.5-72b_names-first8-v3" / "run.json"
 
 
 def _runs(starts):
@@ -60,6 +65,24 @@ def test_a_wrong_experiment_file_of_a_steering_run_is_refused(make_exp, change):
         pipeline.load_score_experiment(make_exp(**{**CAA, "baseline": {"kind": "inputs"}}))
     with pytest.raises(ConfigError, match="a caa_answers source's run holds the test part alone: papers is test"):
         pipeline.load_score_experiment(make_exp(**{**CAA, "papers": "all"}))
+
+
+def test_the_final_answer_rule_a_run_records_is_its_source_s(asked_lists, make_exp):
+    """A starts_names run records the rules the finished run names-first8-v3 of Qwen2.5-72B recorded, the same texts in
+    the same order (its readers' label and their scope). A run of any other kind differs from it in one line: no
+    reader took part, so "final answer" says that every answer is read as written (before 2026-12-14's cleanup every
+    kind recorded the readers' line)."""
+    stored = json.loads(STORED_NAMES_RUN.read_text(encoding="utf-8"))["settings"]["rules"]
+    names = pipeline.rules_of("starts_names")
+    assert names == stored and list(names) == list(stored)
+    assert stored["final answer"].startswith("decided by a reader's label (final_answer), never by a rule; scope: ")
+    for kind in set(SOURCES) - {"starts_names"}:
+        rules = pipeline.rules_of(kind)
+        assert list(rules) == list(stored) and {k for k in rules if rules[k] != stored[k]} == {"final answer"}
+        assert rules["final answer"].startswith(NO_READER) and "label" not in rules["final answer"]
+    assert pipeline.rules_of("caa_answers")["final answer"] == "no reader: every answer is read as written"
+    asked_lists()                                                                    # and it is what compute hands to the run card
+    assert pipeline.compute(pipeline.load_score_experiment(make_exp()))["settings"]["rules"] == pipeline.rules_of("starts_lists")
 
 
 def test_a_bipo_test_run_is_scored_against_the_unpushed_answers_of_the_same_run(starts, make_exp):
@@ -169,6 +192,7 @@ def test_the_names_question_is_scored_with_the_readers_labels(asked_names, start
     assert (total["method_read"], total["method_rule_agrees"], total["method_cut_before_final"]) == (3, 2, 1)
     assert got["readers"]["read"] == 3 and got["settings"]["baseline_source"] == answer_runs
     assert got["upstream_runs"][-2:] == answer_runs and got["settings"]["source_runs"]["labels_run"].startswith("final_answer/")
+    assert got["settings"]["rules"] == json.loads(STORED_NAMES_RUN.read_text(encoding="utf-8"))["settings"]["rules"]
 
 
 def test_a_run_is_written_once_and_read_back(asked_names, starts, make_exp, capsys):

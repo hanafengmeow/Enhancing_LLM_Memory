@@ -1,7 +1,7 @@
 """Source ``gen_select_names``: the names question of gen-select (gen_select/, question ``names``). The options of a
 paper are its own candidate names (the top k people of a ranking rule of its group run), numbered; in each order of
 the question the model writes the numbers of every name it takes for an author, or "none". The method's answer in an
-order (common/numbered_replies.py, the rule and its worked examples):
+order (rows/numbered_replies.py, the rule and its worked examples):
 
     "none"               no names
     a list of numbers    the names the question showed behind the numbers (gen_select.choose.results.option_names),
@@ -14,22 +14,23 @@ order (common/numbered_replies.py, the rule and its worked examples):
 A paper that was not asked (no name to show) answers with nothing: one answer without names. No reader's label is
 used: a reply is numbers, not a text with paragraphs.
 
-The section of the experiment file: common/gen_select_rows.py's keys. ``load`` returns what sources/starts_lists.py
+The section of the experiment file: rows/gen_select_rows.py's keys. ``load`` returns what sources/starts_lists.py
 documents; its ``settings`` hold the runs, the question and ``replies`` (numbered_replies.COUNTS). Refused: what
-common/gen_select_rows.py refuses.
+rows/gen_select_rows.py refuses.
 """
 
 from __future__ import annotations
 
 from shared_core.authorship.lists import SHOWN_JOIN
 
-from ...common import gen_select_rows
-from ...common.numbered_replies import NUMBER_RULE, OTHER, NumberedReply, read_numbers, reply_counts
-from ..answers import Answer
+from ..answers import NO_READER, Answer
+from ..rows import gen_select_rows
+from ..rows.numbered_replies import NUMBER_RULE, OTHER, NumberedReply, read_numbers, reply_counts
 
 KIND = "gen_select_names"
 KEYS = gen_select_rows.KEYS
 QUESTION = "names"
+FINAL_ANSWER = f"{NO_READER} (a reply that is neither numbers nor 'none' is scored as written)"
 
 check_section = gen_select_rows.check_section
 

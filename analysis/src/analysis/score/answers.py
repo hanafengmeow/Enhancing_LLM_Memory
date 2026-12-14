@@ -40,6 +40,9 @@ METRICS = {
     "no_names": "1 when the answer has no names (M + H = 0: 'none', a refusal, an empty or wholly cut answer), else 0",
 }
 NO_VALUE = None                               # precision of an answer without names
+# The final-answer rule a source without readers records (its module's FINAL_ANSWER; sources/__init__.py): nothing
+# chooses a part of the text, the scoring steps read the whole answer.
+NO_READER = "no reader: every answer is read as written"
 
 
 class Answer(NamedTuple):

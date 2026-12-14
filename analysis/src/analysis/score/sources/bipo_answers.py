@@ -4,14 +4,14 @@ the trained vector at one strength (``bipo-ep<k>-m<x>``) and the random controls
 its answer under ``setting``, one a paper (orders 1); the baseline is its unpushed answer of the same run
 (``baseline_setting``), which ``load`` hands over as ``baseline_answers`` (the baseline kind ``same_run``: a pushed and
 an unpushed answer are compared within one job at the same batch size). The rows are read through bipo's own loader
-(bipo.tune.results.load_answers) and the two settings picked and checked by common/steer_rows.py.
+(bipo.tune.results.load_answers) and the two settings picked and checked by rows/steer_rows.py.
 
 The section of the experiment file (KEYS): ``folder`` (bipo), ``answers_run`` (the run's reference:
-tune/2026-11-16_qwen3-32b_test-verbatim-L24) and common/steer_rows.py's keys (``setting``, ``baseline_setting``,
+tune/2026-11-16_qwen3-32b_test-verbatim-L24) and rows/steer_rows.py's keys (``setting``, ``baseline_setting``,
 ``paper_table``). ``load`` returns what sources/starts_lists.py documents, and ``baseline_answers``: {paper: (text,
 finish_reason)}.
 
-Refused (besides common/steer_rows.py): another folder than bipo; a run that is not a complete run of the tune step,
+Refused (besides rows/steer_rows.py): another folder than bipo; a run that is not a complete run of the tune step,
 is its summary run or one shard of it (bipo's loader), was answered on another part than test, or with another model;
 a run whose answers file is not on disk (run data live on Hugging Face; nothing is fetched here); another number of
 rows than the run's card recorded.
@@ -23,15 +23,16 @@ from bipo.tune.results import ANSWERS_FILE, STEP, complete_run_dir, load_answers
 from shared_core.common.config import ConfigError
 from shared_core.common.runs import UpstreamError, read_run_card, run_ref
 
-from ...common import steer_rows
 from ...common.experiment import reading, sibling_folder
-from ..answers import Answer
+from ..answers import NO_READER, Answer
+from ..rows import steer_rows
 
 KIND = "bipo_answers"
 FOLDER = "bipo"                                           # the experiment whose loader reads the run
 KEYS = ("folder", "answers_run", *steer_rows.KEYS)
 OWN_BASELINE = True                                       # ``load`` hands over the unpushed answers of the same run
 PART = steer_rows.PART
+FINAL_ANSWER = NO_READER
 SETTING_COLUMN, TEXT_COLUMN = "setting", "text"           # bipo.tune.results.ANSWER_COLUMNS
 PAPER_COLUMNS = ("group", "block_id", "citation_bin")     # what a row repeats from the split: compared with the table's
 RUN_SETTINGS = ("train_run", "layer", "version", "position", "epochs", "multipliers", "n_random", "batch_size", "max_new_tokens")

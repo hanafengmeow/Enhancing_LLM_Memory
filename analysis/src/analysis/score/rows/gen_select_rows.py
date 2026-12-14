@@ -7,7 +7,7 @@ The section of an experiment file (KEYS, every key required):
 
     folder        the experiment folder read (gen_select)
     choose_run    the choose run, as a run reference: choose/<date>_<model>_<tag>
-    paper_table   the paper table every source scores against (paper_table.py): a mapping with ``folder`` and
+    paper_table   the paper table every source scores against (common/paper_table.py): a mapping with ``folder`` and
                   ``inputs`` (starts_choice's input files, in order)
 
 Memory: the choose rows are small (a row holds its reply and up to 50 option ids) and are read first; the group file
@@ -37,12 +37,12 @@ from typing import Callable
 
 from shared_core.authorship.papers import load_papers
 from shared_core.authorship.questions.numbered import shifts
-from shared_core.common.config import ConfigError, check_keys, path
+from shared_core.common.config import ConfigError, path
 from shared_core.common.files import sha256_file, stored_path
 from shared_core.common.runs import COMPLETE, UpstreamError, file_entry, read_run_card, resolve_run, run_ref
 
-from .experiment import reading, sibling_folder
-from .paper_table import TABLE_KEYS, check_same_papers, check_table_keys, load_paper_table
+from ...common.experiment import reading, sibling_folder
+from ...common.paper_table import check_same_papers, check_table_section, load_paper_table
 
 KEYS = ("folder", "choose_run", "paper_table")
 COLUMNS = ("paper_id", "order", "shift", "shown", "n_options", "generated_text", "finish_reason")   # what a row keeps
@@ -65,16 +65,12 @@ def gen_select_results():
 
 def check_section(spec: dict, where: str) -> None:
     """Refuse (ConfigError) a section whose values do not fit (module docstring); the section's own keys are checked
-    by the caller (common.experiment.load_section), the paper table's here."""
+    by the caller (common.experiment.load_section), the paper table's by paper_table.check_table_section."""
     sibling_folder(spec["folder"])
     ref, step = spec["choose_run"], gen_select_results()[0].STEP
     if not isinstance(ref, str) or not ref.startswith(f"{step}/") or not ref[len(step) + 1:].strip():
         raise ConfigError(f"{where}: choose_run is a run reference, {step}/<date>_<model>_<tag>")
-    table = check_keys(spec["paper_table"], TABLE_KEYS, f"{where}: paper_table")
-    missing = [k for k in TABLE_KEYS if k not in table]
-    if missing:
-        raise ConfigError(f"{where}: paper_table: missing keys {missing} (every key is required)")
-    check_table_keys(table, f"{where}: paper_table")
+    check_table_section(spec["paper_table"], f"{where}: paper_table")
 
 
 def complete_card(ref: str, step: str) -> tuple[Path, dict]:

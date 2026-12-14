@@ -5,13 +5,13 @@ for every test paper, the answer to the open question under each setting: the un
 (``real-c1-mean-L24-a0.1544-p1gen-plus``), the random and the label-shuffled controls. The method's answer of a paper
 is its answer under ``setting``, one a paper (orders 1); the baseline is its unpushed answer of the same run
 (``baseline_setting``), which ``load`` hands over as ``baseline_answers`` (the baseline kind ``same_run``). The file is
-read as a stream; the two settings are picked and checked by common/steer_rows.py.
+read as a stream; the two settings are picked and checked by rows/steer_rows.py.
 
 The section of the experiment file (KEYS): ``input`` (the copy's file name in analysis/data/inputs/) and
-common/steer_rows.py's keys (``setting``, ``baseline_setting``, ``paper_table``). ``load`` returns what
+rows/steer_rows.py's keys (``setting``, ``baseline_setting``, ``paper_table``). ``load`` returns what
 sources/starts_lists.py documents, and ``baseline_answers``: {paper: (text, finish_reason)}.
 
-Refused (besides common/steer_rows.py): a copy that is missing, not listed in manifest.csv, or whose sha256 is not the
+Refused (besides rows/steer_rows.py): a copy that is missing, not listed in manifest.csv, or whose sha256 is not the
 manifest's; a copy whose manifest source is not the answers file of a steer run of the model named
 (data/runs/steer/<date>_<model>_<tag>/answers.jsonl.gz: a run id carries its model, data.md). The run's card is not
 copied, so its completeness is checked on the rows: exactly one row for every test paper under each of the two
@@ -28,14 +28,15 @@ from shared_core.common.config import ConfigError, path
 from shared_core.common.files import iter_lines, sha256_file
 from shared_core.common.runs import UpstreamError, file_entry, model_slug
 
-from ...common import steer_rows
 from ...common.experiment import EXPERIMENT
-from ..answers import Answer
+from ..answers import NO_READER, Answer
+from ..rows import steer_rows
 
 KIND = "caa_answers"
 KEYS = ("input", *steer_rows.KEYS)
 OWN_BASELINE = True                                       # ``load`` hands over the unpushed answers of the same run
 PART = steer_rows.PART
+FINAL_ANSWER = NO_READER
 MANIFEST = "manifest.csv"                                 # analysis/data/inputs/manifest.csv: file, source, sha256
 SOURCE_RUNS = PurePosixPath("data/runs/steer")            # CAA's steer runs, below the repository root
 SOURCE_FILE = "answers.jsonl.gz"                          # a complete steer run's answers, compressed

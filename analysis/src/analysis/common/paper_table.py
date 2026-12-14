@@ -8,11 +8,14 @@ The two keys of an experiment-file section that name the table (TABLE_KEYS, both
 
     folder    the experiment folder whose input files are the table (starts_choice)
     inputs    its input files (data/inputs/), in the order the papers are read
+
+A forced-starts section holds the two keys itself (``check_table_keys``); a steering or a gen-select section names the
+table in a nested mapping, ``paper_table``, with the two keys and nothing else (``check_table_section``).
 """
 
 from __future__ import annotations
 
-from shared_core.common.config import ConfigError, path
+from shared_core.common.config import ConfigError, check_keys, path
 from shared_core.common.files import sha256_file
 from shared_core.common.runs import UpstreamError, file_entry
 from starts_choice.answer.results import load_inputs
@@ -30,6 +33,17 @@ def check_table_keys(spec: dict, where: str) -> None:
     files = spec["inputs"]
     if not (isinstance(files, list) and files and all(isinstance(f, str) and f.strip() for f in files) and len(set(files)) == len(files)):
         raise ConfigError(f"{where}: inputs must be a list of different file names of the folder's data/inputs/")
+
+
+def check_table_section(section: dict | None, where: str) -> None:
+    """Refuse (ConfigError) the nested mapping of a section that names the table (its ``paper_table``) unless it is a
+    mapping with TABLE_KEYS, both and nothing else, whose values fit (``check_table_keys``). ``where``: the file, the
+    section and the key (x.yaml: source: paper_table), for the messages."""
+    table = check_keys(section, TABLE_KEYS, where)
+    missing = [k for k in TABLE_KEYS if k not in table]
+    if missing:
+        raise ConfigError(f"{where}: missing keys {missing} (every key is required)")
+    check_table_keys(table, where)
 
 
 def load_paper_table(folder: str, inputs: list[str]) -> dict:

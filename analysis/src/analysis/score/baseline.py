@@ -14,6 +14,10 @@ steps as the method's answers (the user, 2026-12-14). Named in the experiment fi
                    are compared within one job at the same batch size: batching alone changes the text of 45.5% of
                    greedy answers (CAA's test run: its unpushed text is Step 1's stored greedy text for 2,000 of 3,829
                    papers). The one kind of a source that has its own baseline, and refused for every other source
+
+Which kind fits which source and model is checked once, when the experiment file is loaded (``check_section``, called
+by pipeline.load_score_experiment, the one way to ``load_baseline``): no run scores a steering source against another
+job's answer, or another source against a run it has no unpushed answer of.
 """
 
 from __future__ import annotations
@@ -52,15 +56,17 @@ def check_section(spec: dict, model: str, where: str, own_baseline: bool) -> Non
 
 def load_baseline(spec: dict, model: str, source: dict) -> dict:
     """``{"answers": {paper: (text, finish_reason)} for every paper of the source's inputs, "source": where they came
-    from (INPUTS, the answer runs' references, or SAME_RUN), "upstream_runs"}``. ``source``: what a source module's
-    ``load`` returns (its papers, folder, papers_sha256 and, when known, the answer runs its options were made from;
-    ``baseline_answers`` when it has its own baseline: then SAME_RUN is the one kind, and every other source's kind is
-    another, UpstreamError otherwise)."""
-    own = source.get("baseline_answers")
-    if (own is not None) != (spec["kind"] == SAME_RUN):
-        raise UpstreamError(f"the baseline kind {spec['kind']} does not fit the source {source.get('kind')}: {SAME_RUN} is the "
-                            "baseline of a source that hands over its own unpushed answers, and its only one")
+    from (INPUTS, the answer runs' references, or SAME_RUN), "upstream_runs"}``. ``spec``: a baseline section that
+    passed ``check_section`` for the source's kind (module docstring: the kind is fitted to the source there, not
+    again here). ``source``: what a source module's ``load`` returns (its papers, folder, papers_sha256 and, when
+    known, the answer runs its options were made from; ``baseline_answers`` when it has its own baseline). A source
+    whose module says it has its own baseline and whose ``load`` hands none over is refused (UpstreamError)."""
     if spec["kind"] == SAME_RUN:
+        own = source.get("baseline_answers")
+        if own is None:
+            raise UpstreamError(f"the baseline kind {SAME_RUN} does not fit the source {source.get('kind')}: {SAME_RUN} is the "
+                                "baseline of a source that hands over its own unpushed answers (baseline_answers), and this "
+                                "one handed over none")
         return {"answers": dict(own), "source": SAME_RUN, "upstream_runs": []}
     papers = source["papers"]
     if spec["kind"] == INPUTS:

@@ -27,13 +27,17 @@ from starts_choice.people.results import complete_run_dir as people_run_dir
 
 from ...common import starts_rows
 from ...common.experiment import reading
-from ...common.replies import LAST_PARAGRAPH_RULE, NONE, SCOPE_RULE, last_paragraph, needs_reader, paragraphs, text_sha256
+from ...common.replies import (LAST_PARAGRAPH_RULE, NONE, PARAGRAPH_RULE, SCOPE_RULE, last_paragraph, needs_reader, paragraphs,
+                               text_sha256)
 from ...final_answer.results import load_labels, run_of_tag
 from ..answers import Answer
 
 KIND = "starts_names"
 KEYS = (*starts_rows.KEYS, "labels_tag")
 OPTIONS_STEP = "people"
+# The one kind that reads the readers' labels: the rule a run records (sources.final_answer_rule; the text every
+# finished starts_names run recorded, byte for byte).
+FINAL_ANSWER = f"decided by a reader's label (final_answer), never by a rule; scope: {SCOPE_RULE}; {PARAGRAPH_RULE}"
 
 
 def check_section(spec: dict, where: str) -> None:

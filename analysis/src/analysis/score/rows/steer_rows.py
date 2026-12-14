@@ -5,7 +5,7 @@ job at the same batch size, because batching alone changes the text of 45.5% of 
 paper; the rows of every other setting (the random and shuffled controls) are dropped as they pass.
 
 Both steering experiments answered on the test part of split v3 alone (PART), so the run's papers must be exactly the
-test papers of the paper table (paper_table.py: the one table every score source reads).
+test papers of the paper table (common/paper_table.py: the one table every score source reads).
 
 The keys both kinds' sections share (KEYS, every key required):
 
@@ -30,10 +30,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from shared_core.common.config import ConfigError, check_keys
+from shared_core.common.config import ConfigError
 from shared_core.common.runs import UpstreamError
 
-from .paper_table import TABLE_KEYS, check_table_keys, load_paper_table
+from ...common.paper_table import check_table_section, load_paper_table
 
 PART = "test"                                   # the part of split v3 both steering experiments' test runs answered
 TABLE = "paper_table"
@@ -45,18 +45,14 @@ SCORE_COLUMNS = ("finish_reason", "m", "u")     # read from every row beside its
 
 def check_section(spec: dict, where: str) -> None:
     """Refuse (ConfigError) a section whose shared values do not fit (module docstring); the section's own keys are
-    checked by the caller (common.experiment.load_section), the paper table's here."""
+    checked by the caller (common.experiment.load_section), the paper table's by paper_table.check_table_section."""
     for k in ("setting", "baseline_setting"):
         if not isinstance(spec[k], str) or not spec[k].strip():
             raise ConfigError(f"{where}: {k} must be non-empty text (a setting's id in the answers file)")
     if spec["setting"] == spec["baseline_setting"]:
         raise ConfigError(f"{where}: setting and baseline_setting are both {spec['setting']!r}: the pushed and the unpushed "
                           "setting are two settings of the run")
-    table = check_keys(spec[TABLE], TABLE_KEYS, f"{where}: {TABLE}")
-    missing = [k for k in TABLE_KEYS if k not in table]
-    if missing:
-        raise ConfigError(f"{where}: {TABLE}: missing keys {missing} (every key is required)")
-    check_table_keys(table, f"{where}: {TABLE}")
+    check_table_section(spec[TABLE], f"{where}: {TABLE}")
 
 
 def pick_settings(rows: Iterable[dict], wanted: tuple[str, ...], setting_column: str, columns: tuple[str, ...],

@@ -21,17 +21,17 @@ from shared_core.common.runs import (COMPLETE, STARTED, check_settings, experime
                                      run_ref, write_run_card)
 
 from ..common.experiment import load_experiment, load_section
-from ..common.replies import PARAGRAPH_RULE, SCOPE_RULE
 from . import baseline as baseline_
 from .answers import score_answer
 from .papers import paper_row
 from .results import BINS_FILE, PAPERS_FILE, STEP, run_readme, write_table
-from .sources import SOURCES, has_own_baseline, only_part
+from .sources import SOURCES, final_answer_rule, has_own_baseline, only_part
 from .tables import bin_table
 
 KEYS = ("description", "step", "model", "tag", "source", "baseline", "papers", "bootstrap_n", "bootstrap_level", "seed")
 ALL_PAPERS = "all"
 PARTS = (ALL_PAPERS, "build", "tune", "test")              # every paper read, or one part of split v3
+FINAL_ANSWER = "final answer"                              # the one rule that is the source's own (``rules_of``)
 RULES = {                                                  # what a run records about how it read and scored (README.md)
     "names": "split by the core's panel (the prior work's splitter); a name written more than once counts once (the same "
              "text on one line, single spaces, no final full stop)",
@@ -40,11 +40,18 @@ RULES = {                                                  # what a run records 
     "cut answers": "an answer cut at the token limit (finish_reason length) loses its last name, unless it ends in a separator",
     "Answer:": "a leading 'Answer:' is removed",
     "none": "the answer 'none' has no names (M 0, H 0, U all true authors); an item 'none' in a list is no name",
-    "final answer": f"decided by a reader's label (final_answer), never by a rule; scope: {SCOPE_RULE}; {PARAGRAPH_RULE}",
+    FINAL_ANSWER: None,                                    # the source's line, at this place (sources.final_answer_rule)
     "per paper": "the mean of each measure over the paper's answers (one an order of its question; one greedy answer)",
     "baseline": "the same model's own greedy answer to the open question, each name once, scored by the same steps",
     "difference": "method minus baseline on the same papers, paired per paper; interval: percentile bootstrap over author blocks",
 }
+
+
+def rules_of(kind: str) -> dict:
+    """The rules a run of a ``kind`` source records (settings["rules"]): RULES in their order, the final answer's as
+    the source states it. Only starts_names reads the readers' labels; every other kind records that no reader is
+    used, so a run never claims a reader that took no part in it."""
+    return {k: final_answer_rule(kind) if k == FINAL_ANSWER else v for k, v in RULES.items()}
 
 
 def load_score_experiment(name: str | Path) -> dict:
@@ -101,7 +108,7 @@ def compute(exp: dict) -> dict:
     settings = {"model": exp["model"], "source": dict(exp["source"]), "source_runs": source["settings"], "baseline": dict(exp["baseline"]),
                 "baseline_source": base["source"], "papers": exp["papers"], "n_papers": len(rows), "partial": source["partial"],
                 "bootstrap": {"n": exp["bootstrap_n"], "seed": exp["seed"], "level": exp["bootstrap_level"], "unit": "author block"},
-                "rules": RULES}
+                "rules": rules_of(exp["source"]["kind"])}
     return {"rows": rows, "bins": bins, "settings": settings, "inputs": source["inputs"],
             "upstream_runs": list(dict.fromkeys([*source["upstream_runs"], *base["upstream_runs"]])),   # each run once
             "answers": {k: total[k] for k in ("baseline_answers", "method_answers", "baseline_answers_no_names", "method_answers_no_names",

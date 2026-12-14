@@ -28,11 +28,12 @@ from starts_choice.lists.results import load_options, run_of_tag
 
 from ...common import starts_rows
 from ...common.experiment import reading
-from ..answers import Answer
+from ..answers import NO_READER, Answer
 
 KIND = "starts_lists"
 KEYS = (*starts_rows.KEYS, "lists_tag")
 OPTIONS_STEP = "lists"
+FINAL_ANSWER = NO_READER
 COLUMNS = ("paper_id", "order", "generated_text", "n_options", "shown")     # what the written number's reading needs
 OPTION_COLUMNS = ("option", "names")
 

@@ -14,7 +14,7 @@ from shared_core.common.config import ConfigError
 from shared_core.common.runs import UpstreamError
 from starts_runs import IDS, PAPERS
 
-from analysis.common.gen_select_rows import COLUMNS, KEYS, answers_by_paper, check_section, load_rows, source
+from analysis.score.rows.gen_select_rows import COLUMNS, KEYS, answers_by_paper, check_section, load_rows, source
 
 SPEC = {"folder": "gen_select", "choose_run": "choose/c", "paper_table": PAPER_TABLE}
 ASKED = {pid: ["1", "2"] for pid in IDS if pid != "p4"}                 # the list question: p4 has one list, not asked
@@ -230,7 +230,7 @@ def test_the_group_file_is_read_as_a_stream(gensel, monkeypatch):
 def test_gen_select_is_imported_only_when_a_gen_select_run_is_named():
     """gen-select's results modules import the model library; the score pipeline with its sources registered must not
     (a score run of the forced-starts questions runs where there is none)."""
-    code = ("import sys, analysis.score.pipeline, analysis.common.gen_select_rows; "
+    code = ("import sys, analysis.score.pipeline, analysis.score.rows.gen_select_rows; "
             "print(sorted({m.split('.')[0] for m in sys.modules} & {'gen_select', 'torch', 'transformers'}))")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr

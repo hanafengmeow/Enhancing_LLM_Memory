@@ -4,13 +4,26 @@ paper the candidates of its first ``first`` forced starts (the answer runs: cand
 first token, the greedy answer; candidate i the start of rank i + 1 among the kept first tokens) are each read and
 scored like any answer (answers.score_answer), and the paper's answer is the candidate with the highest ``best_by``
 (recall), the earliest candidate where several have it: "best of k". The choice is made with the true authors, so
-this is what the pool holds for a perfect picker of one answer, an upper bound of the list question over the same
-starts, never a method. One answer a paper (orders 1).
+this is what the pool holds for a perfect picker of one answer, never a method: an upper bound of the list question's
+Recall over the same starts, up to the text cleaning the options get (below). One answer a paper (orders 1).
 
 The candidates are the answer runs' texts as generated. The list question's options are made from the same candidates
 after a judge kept the author lists among them (starts_choice's judge and lists steps); a candidate the judge dropped
 (a sentence, a refusal) is read here like any answer and scores no true author, so it is the best of a paper only
 where no candidate names one.
+
+How far the bound goes (README.md, "The pool before the pick"; the numbers were measured by the code review of 8036c9f3,
+2026-12-14):
+- up to the text cleaning: the pool scores a candidate's raw text, an option is a cleaned candidate (the lists step:
+  a candidate with text beside its names enters as the names the judge read out of it; invisible characters and an
+  "and" at the start of an item are taken out), so an option can score above every raw candidate. Qwen3-32B, all 32
+  starts: 3 papers where an option beats the pool's best, mean Recall gap 0.00012; Qwen2.5-72B, first 8 starts: none;
+- on Recall only: picking by Recall can lower M (one true name alone, Recall 1/4 of four true authors, is picked
+  before 2 true names among 8 made-up ones, Recall 2/12), so the M, H, precision and coverage of a pool run are those
+  of the best-Recall answer and are not bounds;
+- the baseline of Qwen3-32B is the stored Step 1 greedy answer (baseline kind ``inputs``), whose text differs from
+  candidate 0's in 4,109 of 9,108 papers, so a paper's pool can score below its baseline (first 8 starts: 62 papers
+  below), and ``best_is_greedy`` counts candidate 0, not the baseline.
 
 The section of the experiment file (KEYS, every key required): the paper table's keys (``folder``: starts_choice,
 ``inputs``: its input files in the order the answer runs read them), ``answer_tag`` and ``shards`` (the answer runs
@@ -32,10 +45,11 @@ from starts_choice.answer.results import STARTS, load_shards
 
 from ...common.experiment import reading
 from ...common.paper_table import TABLE_KEYS, check_table_keys, load_paper_table
-from ..answers import Answer, score_answer
+from ..answers import NO_READER, Answer, score_answer
 
 KIND = "starts_pool"
 KEYS = (*TABLE_KEYS, "answer_tag", "shards", "first", "best_by")
+FINAL_ANSWER = NO_READER
 BEST_BY = ("recall",)                              # the measures a pool's best answer may be chosen by
 COLUMNS = ("text", "finish_reason")                # what a candidate keeps while the runs are read
 READING = ("the candidate with the highest {best_by} among the paper's first {first} forced starts, chosen with the true "
