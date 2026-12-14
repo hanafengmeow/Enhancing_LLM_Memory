@@ -41,6 +41,7 @@ wants every such reply read in full and judged by Claude subagents (the preceden
 the batches, the labels and what the import refuses: src/analysis/final_answer/README.md.
 
 ## Changes
+- 2026-12-14: the readers' labels for Qwen2.5-72B's names question are in: final_answer/2026-12-14_qwen2.5-72b_names-first8-v3, -first16-v3, -all-v3 (1,781 / 2,481 / 2,196 replies in scope, 65 batches of about 100, one Claude Sonnet 5.5 subagent a batch; the final answer is none for 786 / 902 / 604; the last-paragraph rule agrees with 85.6% / 84.0% / 84.0% of the labels, most disagreements being replies cut inside an explanation). Check: 300 replies drawn at random over the three groups were read again by three other subagents (the session's own model) without the first labels: the same final answer for 299 of 300. The readers' instructions gained one line before most batches were read: a one-paragraph line of names whose last item is the word none concludes with none (90 such replies over the three groups).
 - 2026-12-14: `score` and `final_answer` added (the user: one scoring code for every authorship experiment; a reader, not
   a rule, decides the final answer of a reply with extra text). With them src/analysis/common/replies.py (how a raw
   reply is read) and starts_rows.py (starts_choice's choose rows, streamed and cut down to the columns scoring needs:

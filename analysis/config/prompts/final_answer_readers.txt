@@ -20,7 +20,8 @@ For each line decide:
      paragraph of its own or inside a sentence ("... therefore, the correct answer is: none").
    - A sentence that only announces or explains ("However, to adhere to the instruction, the answer is:", "This is
      because ...") is never the final answer: give the paragraph that holds the names.
-   - A reply of one paragraph: "final" is 1, unless its own conclusion is "none".
+   - A reply of one paragraph: "final" is 1, unless its own conclusion is "none". A line of names whose last item is
+     the word "none" ("A; B; C; none") concludes with "none": "final" is "none".
 2. "cut_before_final": true or false. It is true only when "finish_reason" is "length" and the reply was cut before the
    model wrote the final answer it was leading up to: it ends inside an explanation, or right after announcing an
    answer that never came. Then "final" is the paragraph holding the names it had given so far (its last complete
