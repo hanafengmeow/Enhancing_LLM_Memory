@@ -21,7 +21,7 @@ SUMMARY_COLUMNS = {
              "or LongTailQA's set (its 939 unrewritten originals and 460 rewritten questions)",
     "side": "what is compared with the direct answer: method (the written choice) or the order-free selector, fwd_sum "
             "or fwd_mean (the option with the best forward score of its candidates, whole or per token; selector.py)",
-    "metric": "main_text, strict_text, main_answer or strict_answer (evaluate/scoring.py, tables.py: score and channel; "
+    "metric": "main_text or main_answer (evaluate/scoring.py, tables.py: Mallen's rule in the text or the answer channel; "
               "the selectors have the answer channel only)",
     "n": "questions scored on both sides (the answer channel leaves out direct answers the judge left unsure)",
     "greedy": "the mean score of the direct answer",
@@ -51,11 +51,11 @@ QUESTION_EXTRA = {
         "per answer of the method (one per order, or one for a text with fewer than 2 options): how the written text "
         "was read, the text, the order, the option it names, that option's place in the order shown, the options shown",
     "greedy_answer / greedy_answers": "the judge's first answer of the direct reply / all its answers in order (main "
-        "counts any of them, strict the first)",
+        "counts any of them)",
     "greedy_refusal, greedy_is_candidate0": "the direct answer is a refusal; it equals the answer run's candidate 0",
-    "greedy_* / method_* scores": "main_text, strict_text, main_answer, strict_answer (tables.py)",
+    "greedy_* / method_* scores": "main_text, main_answer (tables.py)",
     "fwd_sum_* / fwd_mean_*": "the order-free selector by the candidates' whole / per-token forward score (selector.py): "
-        "the option it picks (option, text; null when the text has no option) and its main_answer, strict_answer",
+        "the option it picks (option, text; null when the text has no option) and its main_answer",
 }
 
 

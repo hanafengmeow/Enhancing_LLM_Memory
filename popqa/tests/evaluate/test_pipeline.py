@@ -52,7 +52,7 @@ def test_the_whole_chain_scores_every_question_of_the_smoke_texts(chain):
     qids = [q for t in run_texts(6, None) for q in t["qids"]]
     assert sorted(r["qid"] for r in rows) == sorted(qids)
     for r in rows:
-        assert r["greedy_main_text"] in (0.0, 1.0) and 0.0 <= r["method_strict_answer"] <= 1.0
+        assert r["greedy_main_text"] in (0.0, 1.0) and 0.0 <= r["method_main_answer"] <= 1.0
     with open(run / SUMMARY_FILE, encoding="utf-8") as f:
         table = list(csv.DictReader(f))
     assert table and list(table[0]) == list(SUMMARY_COLUMNS)

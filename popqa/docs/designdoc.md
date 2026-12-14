@@ -25,8 +25,8 @@ The question: on these questions, does the answer the method returns match the g
 model's own direct answer? All questions are run; which subjects count as rare is chosen when the results are read
 (user, 2026-12-08: "先把结果全部跑出来 ... 统计的时候再说"). What would count against the method (**proposed**, in
 the weakest form; no threshold is fixed before the data): per source, the method's accuracy minus the direct
-answer's, on the answer channel's strict score (below), has an interval holding 0 or below 0; a gain on the main
-score alone is matching by chance, not a gain (the user was told so on 2026-12-09).
+answer's, on the answer channel's score (Mallen's rule, the only score since 2026-12-14; below), has an interval
+holding 0 or below 0.
 
 Worked example (invented for illustration, not a run): "What is X's occupation?" The model's 32 candidates give three
 distinct answers: politician, lawyer, journalist. The model is shown them on one line, "politician; lawyer;
@@ -296,31 +296,26 @@ Two channels, both reported (proposed: a full sentence collects chance matches a
 - the **answer** channel (starts only): the direct answer's judged answers against the option the method's text
   names. On main the direct answer counts when any of its judged answers holds a gold (decided, the user,
   2026-12-09: "one score as the prior work's", which scores the whole reply; 54 of 19,865 questions have a first
-  answer that misses and a later one that holds a gold); on strict only its first (Open 7).
+  answer that misses and a later one that holds a gold).
 - Also computed at evaluate (the user, 2026-12-09): an order-free selector, the option with the highest forward score
   of its candidates (the answer run's stored log p), as a CPU baseline beside the written choice. Coded
   (evaluate/selector.py): both the whole score (forward_sum, which favours short candidates) and the per-token one
   (forward_mean) are kept, since no decision fixes one; an option takes its best candidate's score, a tie goes to the
   option listed first; answer channel only (it writes no text); summary.csv has one side per selector.
 
-Scores (proposed):
+Score (decided: the user, 2026-12-14, "score only as the original authors do"): Mallen et al.'s rule, the only
+score. The papers that use PopQA after it keep the same containment rule (Self-RAG, Asai et al. 2024: "whether gold
+answers are included in the model generations instead of strictly requiring exact matching"; CRAG and InstructRAG
+follow Self-RAG; read from search excerpts of the papers, 2026-12-14); none found uses exact match or an LLM judge on
+PopQA, and the open question's prompt does not constrain the reply's form. The strict score of 2026-12-09 (the first
+answer only, whole-word matching, short gold strings as the whole answer) and the normalized exact match discussed
+with Antigravity on 2026-12-14 were dropped with it; git keeps the code (scoring.py before this change).
 - One rule for both sides (code review, 2026-12-09): a refusal of the direct answer and the method's "none" or
-  refusal are scored alike: as written on main (Mallen's substring rule, as the prior work did; the reply "I do not
-  have information about this person." scores 1 on 122 questions through a short gold string such as "IN" or "ON",
-  for either side), and wrong on strict. Questions are counted apart when the direct answer is a refusal (counts.csv).
+  refusal are scored as written (Mallen's substring rule, as the prior work did; the reply "I do not have
+  information about this person." scores 1 on 122 questions through a short gold string such as "IN" or "ON", for
+  either side). Questions are counted apart when the direct answer is a refusal (counts.csv).
 - Main: Mallen et al.'s rule as their code has it: the reply's first line after a leading "\n\n" is dropped; correct
   when some non-empty gold string is in it as written, in lower case or capitalised (dataset_facts.md section 12).
-- Strict: the reply's first answer only (the text before the first ";" or line break; in the answer channel the
-  judge's first answer); a reply of nothing but symbols or emoji is no answer, so an emoji gold never counts; a gold
-  string of 3 or fewer characters counts only when it is the whole first answer once surrounding punctuation and
-  spaces are trimmed, compared case-insensitively (otherwise "IN" of
-  India, "no", "be", "at" match common words: 92 questions hold such a lowercase gold string, and "US", "CAN" more);
-  every longer gold string counts when it occurs in the first answer with no letter or digit right before or after
-  it, in any case ("Warner Bros."); a gold string ending in a full stop also counts when the whole first answer is it
-  without the stop ("polit." against "polit"), never inside a longer answer ("U.S." does not match "U.S.S.R.");
-  every refusal is wrong.
-  Scoring only the first answer when a reply gives several was approved by the user (2026-12-09); applying it to the
-  direct answer too is proposed.
 - Gold strings: empty ones are left out (the 26 WITQA rows would accept any reply), and invisible format characters
   (zero-width and direction marks, 16 WITQA strings) are removed; both counted.
 - Also reported: the share of refusals, of several-answer replies, of choice texts that name no option, of questions
@@ -423,10 +418,8 @@ choose wait for the sampling runs.
 5. Whether later runs fix the capitalised relation names of the few-shot prompt (above).
 6. Not this experiment's, for the user: whether starts_choice on authorship also switches to the unnumbered choice
    question (asked on 2026-12-09, not answered).
-7. CRITICAL, decided at evaluation (the user, 2026-12-09): the strict score of a direct answer that names several
-   answers ("singer and music manager", split by the subagents into "singer" and "music manager"): only its first
-   name, or any. 751 questions hold such a direct answer; in 54 the first name is wrong and a later one matches a gold
-   (main and strict alike). Main: any name counts (decided, the user, 2026-12-09; evaluate section).
+7. (closed 2026-12-14: the strict score was dropped, the user; one score, Mallen's rule, on which any judged answer
+   of the direct reply counts; evaluate section.)
 
 ## Cost (estimates, not measured)
 - greedy: 18,647 short answers, under an hour on one H200.
@@ -437,6 +430,8 @@ choose wait for the sampling runs.
 - choose: up to 8 short questions per text id (n_orders 8: 149,171 for the 18,647 texts, of which 2 have 6 options and 1 has 7).
 
 ## Changes
+- 2026-12-14: evaluate scores with Mallen et al.'s rule only (the user: score as the original authors do); the
+  strict score and its columns removed (scoring.py, tables.py); Open 7 closed.
 - 2026-12-09: written (popqa-port); revised three times the same day after three rounds of two independent reviews (one
   against the conversation, one against the code and data), and with the user's answers of that day (copy the code;
   data in git and on Hugging Face; 4 temperatures; the folder popqa/); a third round of reviews added the smoke run

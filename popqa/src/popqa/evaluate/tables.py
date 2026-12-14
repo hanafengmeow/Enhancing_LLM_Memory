@@ -5,8 +5,8 @@ question_row: one question's scores, the direct answer (greedy) against the meth
              option)
     answer   the short answer: the greedy reply's answer as the judge read it (null while the judge left it unsure);
              the option the method's text names (an abstention, several options or an answer of its own score 0)
-and on two scores (scoring.py: main, strict), each side by the same rule: a refusal or the method's "none" is scored as
-written on main (Mallen's substring rule, as the prior work did; it rarely matches by chance) and is wrong on strict.
+on one score (scoring.py: Mallen's substring rule, the prior work's; the user, 2026-12-14), each side by the same rule:
+a refusal or the method's "none" is scored as written (as the prior work did; it rarely matches by chance).
 The method's score is the mean over its orders. Beside the method, the order-free selectors (selector.py: the option
 whose candidates hold the best forward score, whole or per token; fwd_sum_*, fwd_mean_*) in the answer channel.
 
@@ -24,11 +24,11 @@ from shared_core.stats.paired import bootstrap_ci
 from collections import Counter
 
 from .method import ABSTAIN, CONTAINED, EXACT, NAMED, NO_OPTIONS, OTHER, SEVERAL, SINGLE, method_answers
-from .scoring import is_refusal, main_correct, strict_correct
+from .scoring import is_refusal, main_correct
 from .selector import KEYS as FORWARD_KEYS, forward_pick
 
-METRICS = ("main_text", "strict_text", "main_answer", "strict_answer")
-ANSWER_METRICS = ("main_answer", "strict_answer")
+METRICS = ("main_text", "main_answer")
+ANSWER_METRICS = ("main_answer",)
 FORWARD_SIDES = {k: k.replace("forward_", "fwd_") for k in FORWARD_KEYS}  # forward_sum -> fwd_sum (column prefix)
 SIDES = {"method": METRICS, **{p: ANSWER_METRICS for p in FORWARD_SIDES.values()}}
 HOWS = (EXACT, CONTAINED, ABSTAIN, SEVERAL, OTHER, SINGLE, NO_OPTIONS)
@@ -41,9 +41,8 @@ def _mean(xs: list[float]) -> float:
 def question_row(q: dict, greedy_text: str, greedy_answers: list[str], greedy_resolved: bool, options: list[dict],
                  choices: list[dict], candidates: list[dict]) -> dict:
     """One question's scores (module docstring). ``greedy_answers``: the judge's answers of the greedy reply, in order
-    ([] for no answer); on main the direct answer counts when any of them holds a gold, as the prior work scores the
-    whole reply (the user, 2026-12-09: "one score as the prior work's"); on strict only the first counts (designdoc,
-    Open 7, decided at evaluation); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel
+    ([] for no answer); the direct answer counts when any of them holds a gold, as the prior work scores the whole
+    reply (the user, 2026-12-09: "one score as the prior work's"); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel
     scores are null);
     ``candidates``: the answer run's candidates of the text (the options are built from them): candidate 0 (the greedy start),
     to count how often the direct answer differs from it, and their forward scores for the order-free selector
@@ -53,7 +52,6 @@ def question_row(q: dict, greedy_text: str, greedy_answers: list[str], greedy_re
     picks = {p: forward_pick(options, candidates, k) for k, p in FORWARD_SIDES.items()}
     answers = method_answers(options, choices)
     named = [a["option"]["text"] if a["how"] in NAMED else None for a in answers]
-    g_ans = greedy_answers[0] if greedy_resolved and greedy_answers else None
     return {
         "qid": q["qid"], "source": q["source"], "relation": q["relation"], "s_pop": q["s_pop"],
         "subject_key": q["subject_key"], "question": q["question"], "n_options": len(options),
@@ -66,17 +64,12 @@ def question_row(q: dict, greedy_text: str, greedy_answers: list[str], greedy_re
         "greedy_refusal": is_refusal(greedy_text),
         "greedy_is_candidate0": None if candidate0 is None else greedy_text == candidate0,
         "greedy_main_text": float(main_correct(greedy_text, golds)),
-        "greedy_strict_text": float(strict_correct(greedy_text, golds)),
         "greedy_main_answer": float(any(main_correct(a, golds) for a in greedy_answers)) if greedy_resolved else None,
-        "greedy_strict_answer": float(strict_correct(g_ans or "none", golds)) if greedy_resolved else None,
         "method_main_text": _mean([float(main_correct(a["written"] or "", golds)) for a in answers]),
-        "method_strict_text": _mean([float(strict_correct(a["written"] or "", golds)) for a in answers]),
         "method_main_answer": _mean([float(main_correct(n, golds)) if n else 0.0 for n in named]),
-        "method_strict_answer": _mean([float(strict_correct(n, golds)) if n else 0.0 for n in named]),
         **{k: v for p, o in picks.items() for k, v in (
             (f"{p}_option", o["option"] if o else None), (f"{p}_text", o["text"] if o else None),
-            (f"{p}_main_answer", float(main_correct(o["text"], golds)) if o else 0.0),
-            (f"{p}_strict_answer", float(strict_correct(o["text"], golds)) if o else 0.0))},
+            (f"{p}_main_answer", float(main_correct(o["text"], golds)) if o else 0.0))},
     }
 
 
