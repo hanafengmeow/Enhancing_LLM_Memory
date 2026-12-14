@@ -1,4 +1,4 @@
-"""Finding a step's runs by their tag: the complete ones and the others, the exact tag only."""
+"""The shards of a step's runs found by their tag (the tag helpers themselves are the core's: shared_core.common.tagged_runs, tested in core/tests)."""
 
 import json
 
@@ -6,7 +6,9 @@ import pytest
 
 from shared_core.common.runs import UpstreamError
 
-from starts_choice.common.tagged_runs import run_of_tag, runs_of_tag, shard_runs, shard_tag
+from shared_core.common.tagged_runs import run_of_tag, runs_of_tag
+
+from starts_choice.common.tagged_runs import shard_runs, shard_tag
 
 
 def test_the_runs_of_a_tag_are_split_into_complete_and_other(data_root):

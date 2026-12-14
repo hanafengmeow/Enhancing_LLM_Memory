@@ -45,13 +45,13 @@ def test_what_is_not_a_complete_labels_run_is_refused(starts):
 
 
 def test_the_run_of_a_tag_is_the_one_complete_run_whatever_its_date(starts):
-    with pytest.raises(UpstreamError, match="0 complete runs tagged t of qwen3-32b"):
+    with pytest.raises(UpstreamError, match="0 complete runs tagged t under final_answer/ of model qwen3-32b"):
         results.run_of_tag("t", "qwen3-32b")
     first = starts.labels("t", [])
     starts.labels("t-v2", []), starts.labels("t", [], model="qwen2.5-72b")                   # another tag, another model
     assert results.run_of_tag("t", "qwen3-32b").name == first.split("/")[1]
     starts.labels("t", [], date="2026-12-15")
-    with pytest.raises(UpstreamError, match="2 complete runs tagged t of qwen3-32b"):
+    with pytest.raises(UpstreamError, match="2 complete runs tagged t under final_answer/ of model qwen3-32b"):
         results.run_of_tag("t", "qwen3-32b")
 
 

@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from shared_core.common.config import runs_dir
+from shared_core.common import tagged_runs
 from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.provenance import code_changes_lines
-from shared_core.common.runs import COMPLETE, UpstreamError, model_slug, read_run_card, resolve_run, run_ref
+from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 
 from ..common.replies import NONE
 
@@ -43,15 +43,9 @@ def complete_run_dir(ref: str | Path) -> Path:
 
 
 def run_of_tag(tag: str, model: str) -> Path:
-    """The one complete final_answer run ``<date>_<model>_<tag>``, whatever its date; UpstreamError when there is none
-    or more than one (as starts_choice finds a step's run by its tag: when a third folder needs this, it moves into the
-    core)."""
-    mine = [p for p in sorted(runs_dir(STEP).glob("*")) if p.is_dir() and p.name.split("_", 2)[1:] == [model_slug(model), tag]]
-    done = [p for p in mine if (read_run_card(p) or {}).get("status") == COMPLETE]
-    if len(done) != 1:
-        raise UpstreamError(f"{len(done)} complete runs tagged {tag} of {model} under {STEP}/ (exactly one is needed)"
-                            + (": " + ", ".join(run_ref(p) for p in done) if done else ""))
-    return done[0]
+    """The one complete final_answer run ``<date>_<model>_<tag>``, whatever its date
+    (shared_core.common.tagged_runs.run_of_tag); UpstreamError when there is none or more than one."""
+    return tagged_runs.run_of_tag(STEP, model, tag)
 
 
 def load_labels(ref: str | Path) -> dict:

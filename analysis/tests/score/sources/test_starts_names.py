@@ -62,7 +62,7 @@ def test_a_reply_in_scope_without_a_label_refuses_the_run(asked_names):
 
 def test_no_labels_run_and_labels_of_other_replies_are_refused(asked_names, starts):
     asked_names(labels=None)
-    with pytest.raises(UpstreamError, match="0 complete runs tagged t of qwen3-32b under final_answer/"):
+    with pytest.raises(UpstreamError, match="0 complete runs tagged t under final_answer/ of model qwen3-32b"):
         starts_names.load(SPEC, "qwen3-32b")
     edited = [label("p1", 1, SECOND_THOUGHT + " ", 3), *LABELS[1:]]                             # a label given for another text
     starts.labels("u", edited)

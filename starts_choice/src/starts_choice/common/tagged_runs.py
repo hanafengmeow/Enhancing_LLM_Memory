@@ -1,33 +1,14 @@
-"""The runs of one step that carry a tag: a step that reads another step's run names it by the tag its experiment
-file gives, whatever the date in the run folder's name (``<date>_<model>_<tag>``). Used by the answer step's shards
-(answer.results.shard_runs, choose.results.shard_runs) and by the runs a later step reads (``run_of_tag``: the judge
-run, the lists run)."""
+"""The shards of a step's runs: a run split into shards is ``n`` complete runs tagged ``<tag>-s<i>of<n>``, found by
+their tag whatever the date in the run folder's name (shared_core.common.tagged_runs: runs_of_tag, run_of_tag, which
+the steps' results modules call for the one run a later step reads: the judge run, the lists run). Used by the answer
+and choose steps' shards (answer.results.shard_runs, choose.results.shard_runs)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from shared_core.common.config import runs_dir
-from shared_core.common.runs import COMPLETE, UpstreamError, model_slug, read_run_card, run_ref
-
-
-def runs_of_tag(step: str, model: str, tag: str) -> tuple[list[Path], list[Path]]:
-    """``(the complete runs, the other runs)`` of ``step`` whose folder is ``<date>_<model>_<tag>``, each in the order
-    of the folder names. ``model``: a key of models.yaml. A tag that only starts with ``tag`` (``<tag>-smoke5``) is
-    another tag."""
-    mine = [p for p in sorted(runs_dir(step).glob("*")) if p.is_dir() and p.name.split("_", 2)[1:] == [model_slug(model), tag]]
-    done = [p for p in mine if (read_run_card(p) or {}).get("status") == COMPLETE]
-    return done, [p for p in mine if p not in done]
-
-
-def run_of_tag(step: str, model: str, tag: str) -> Path:
-    """The one complete run of ``step`` tagged ``tag``, whatever its date. UpstreamError when there is none or more than
-    one."""
-    done, _ = runs_of_tag(step, model, tag)
-    if len(done) != 1:
-        raise UpstreamError(f"{len(done)} complete runs tagged {tag} under {step}/ (exactly one is needed)"
-                            + (": " + ", ".join(run_ref(p) for p in done) if done else ""))
-    return done[0]
+from shared_core.common.runs import UpstreamError, run_ref
+from shared_core.common.tagged_runs import runs_of_tag
 
 
 def shard_tag(tag: str, shard: tuple[int, int] | None) -> str:

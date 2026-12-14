@@ -16,9 +16,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from shared_core.common.files import iter_jsonl_resume
+from shared_core.common import tagged_runs
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 
-from ..common import tagged_runs
 
 STEP = "lists"
 CANDIDATES_FILE, OPTIONS_FILE, FLAGGED_FILE = "candidates.jsonl", "options.jsonl", "flagged.jsonl"
@@ -95,7 +95,7 @@ def complete_run_dir(ref: str | Path) -> Path:
 
 
 def run_of_tag(tag: str, model: str) -> Path:
-    """The one complete lists run tagged ``tag`` of ``model``, whatever its date (common.tagged_runs.run_of_tag)."""
+    """The one complete lists run tagged ``tag`` of ``model``, whatever its date (shared_core.common.tagged_runs.run_of_tag)."""
     return tagged_runs.run_of_tag(STEP, model, tag)
 
 
