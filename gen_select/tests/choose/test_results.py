@@ -6,7 +6,7 @@ import json
 import pytest
 
 from gen_select.choose.questions import lists, names
-from gen_select.choose.results import CHOICE_COLUMNS, CHOICES_FILE, iter_choices, option_names, run_readme
+from gen_select.choose.results import CHOICE_COLUMNS, CHOICES_FILE, iter_choices, option_ids, option_names, run_readme
 from shared_core.authorship.lists import NAME_JOIN
 from shared_core.common.answer_runs.rows import RowSchemaError
 from shared_core.common.config import runs_dir
@@ -58,3 +58,14 @@ def test_option_names_refuses_an_unknown_question_or_id():
         option_names("lists", LISTS_LINE, 9)
     with pytest.raises(ValueError, match="no person 2"):
         option_names("names", NAMES_LINE, 2)
+
+
+def test_option_ids_are_what_options_of_selects_before_the_shuffle():
+    assert option_ids("lists", LISTS_LINE, "all", None) == [0, 1, 2]
+    assert option_ids("names", NAMES_LINE, "all", None) == [0, 1]
+    ranked = {**LISTS_LINE, "ranks": {"total_probability": [2, 0, 1]}}
+    assert option_ids("lists", ranked, 2, "total_probability") == [2, 0]                # the rule's order, top k
+    one = {"lists": LISTS_LINE["lists"][1:2]}
+    assert option_ids("lists", one, "all", None) == [1]           # a paper with one list is not asked, its option is
+    with pytest.raises(ValueError, match="unknown question"):
+        option_ids("letters", LISTS_LINE, "all", None)

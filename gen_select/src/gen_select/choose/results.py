@@ -19,6 +19,7 @@ from shared_core.common.files import iter_jsonl_resume
 from shared_core.common.provenance import code_changes_lines
 
 from ..common.answer_run import complete_run_dir
+from .questions import QUESTIONS
 from .questions.lists import list_names
 
 STEP = "choose"
@@ -66,6 +67,17 @@ def option_names(question: str, line: dict, option_id: int) -> list[str]:
         raise ValueError(f"no {key} {option_id!r} in the paper's Step 2 line (it holds {sorted(by_id)})")
     shown = list_names(by_id[option_id]) if question == "lists" else [by_id[option_id]["name"]]
     return [one_line(n) for n in shown]
+
+
+def option_ids(question: str, line: dict, options, rule) -> list[int]:
+    """The option ids the question shows for a paper, before the seeded shuffle: what questions/<question>.py
+    options_of selects (``options`` all: every list or person in id order; an integer k: the top k of ``rule``, in the
+    rule's order), ids only. ``question``, ``options`` and ``rule`` are the choose run's settings; ``line`` the paper's
+    Step 2 line. It is defined for any paper, so a reader can see the options of a paper that was not asked (fewer
+    options than MIN_ASKED: lists 2, names 1). An unknown question is refused."""
+    if question not in QUESTIONS:
+        raise ValueError(f"unknown question {question!r}: one of {sorted(QUESTIONS)}")
+    return [o["id"] for o in QUESTIONS[question].options_of(line, options, rule)]
 
 
 def run_readme(card: dict) -> str:
