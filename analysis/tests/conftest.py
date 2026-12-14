@@ -1,9 +1,10 @@
 """analysis's test setup: ``import analysis`` must come from analysis/src/analysis/ (structure.md section 6) and
-``import gen_select`` from gen_select/src/gen_select/ of the same checkout (its results loaders read the sample runs); a
-fake tokenizer whose tokens are the words and ';' of a text; and a throwaway data root ($CORE_DATA_ROOT =
+``import gen_select`` and ``import starts_choice`` from their folders of the same checkout (their results loaders read
+the runs); a fake tokenizer whose tokens are the words and ';' of a text; a throwaway data root ($CORE_DATA_ROOT =
 analysis/tests/.tmp_data_*/analysis/, its data/inputs/ holding the first three papers of papers_9108.csv with their
 Step 1 greedy rows and labels, beside an empty sibling gen_select/ for the sample runs the tests write), so no test
-writes under analysis/data/ or gen_select/data/."""
+writes under analysis/data/ or gen_select/data/; and ``starts`` (common/starts_runs.py): a throwaway
+analysis/ beside a hand-written starts_choice/ for the score and final_answer tests."""
 
 import json
 import os
@@ -18,22 +19,25 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 
 FOLDER = Path(__file__).resolve().parents[1]                 # analysis/
 REPO = FOLDER.parent
-EXPERIMENT, SIBLING = "analysis", "gen_select"
+EXPERIMENT, SIBLING, STARTS = "analysis", "gen_select", "starts_choice"
 
 # `python -m pytest` from the repo root puts the root first on sys.path, where analysis/ (the folder) would be found as an
-# empty namespace package before the package: the two packages' own src/ go first, this checkout's.
-for name in (EXPERIMENT, SIBLING):
+# empty namespace package before the package: the packages' own src/ go first, this checkout's.
+for name in (EXPERIMENT, SIBLING, STARTS):
     sys.path.insert(0, str(REPO / name / "src"))
     if getattr(sys.modules.get(name), "__file__", "") is None:
         del sys.modules[name]
+sys.path.insert(0, str(FOLDER / "tests" / "common"))         # starts_runs.py: the hand-written starts_choice runs
 
 
 @pytest.fixture(scope="session", autouse=True)
 def packages_come_from_their_folders():
     import analysis
     import gen_select.sample.results as sample_results
+    import starts_choice.choose.results as choose_results
     assert Path(analysis.__file__).resolve().parent == FOLDER / "src" / EXPERIMENT
     assert Path(sample_results.__file__).resolve().parents[1] == REPO / SIBLING / "src" / SIBLING
+    assert Path(choose_results.__file__).resolve().parents[1] == REPO / STARTS / "src" / STARTS
 
 
 class FakeTokenizer:
@@ -148,3 +152,15 @@ def make_exp(tmp_path):
         f.write_text(json.dumps(exp), encoding="utf-8")
         return f
     return make
+
+
+@pytest.fixture
+def starts(tmp_path, monkeypatch):
+    """A throwaway analysis/ (the data root of the test) beside a hand-written starts_choice/ (starts_runs.Starts):
+    six papers, and the runs a test writes with its methods."""
+    from shared_core.common.config import DATA_ROOT_ENV, EXPERIMENT_ENV
+    from starts_runs import Starts
+    (tmp_path / EXPERIMENT / "data" / "runs").mkdir(parents=True)
+    monkeypatch.setenv(DATA_ROOT_ENV, str(tmp_path / EXPERIMENT))
+    monkeypatch.setenv(EXPERIMENT_ENV, EXPERIMENT)
+    return Starts(tmp_path)

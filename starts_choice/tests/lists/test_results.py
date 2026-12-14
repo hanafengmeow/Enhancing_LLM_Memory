@@ -19,6 +19,9 @@ def test_the_options_are_read_back_by_paper(judged, lists_exp):
     assert sorted(got["options"]) == ["p1", "p2", "p3", "p4", "p5", "p6"]
     assert [o["text"] for o in got["options"]["p1"]] == ["Ann Lee, Bo Park", "Quin Wrong", "Ann Lee"]
     assert got["card"]["written"]["options"] == sum(len(v) for v in got["options"].values())
+    cut = load_options(run, columns=("option", "names"))                  # a reader that scores an option keeps these alone
+    assert cut["options"]["p1"] == [{"option": i, "names": o["names"]} for i, o in enumerate(got["options"]["p1"], start=1)]
+    assert sorted(cut["options"]) == sorted(got["options"]) and cut["card"] == got["card"]
     text = (run / "README.md").read_text()
     assert all(f"`{c}`" in text for c in [*CANDIDATE_COLUMNS, *OPTION_COLUMNS, *FLAGGED_COLUMNS, *FLAG_MEANING]) and "status: complete" in text
     assert run_readme({"run_id": "x"}).startswith("# x")

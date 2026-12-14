@@ -1,0 +1,27 @@
+# analysis score: the names question over the first 16 forced starts, Qwen3-32B, all 9,108 papers (the user, 2026-12-14: one scoring
+# code for every authorship experiment). Per order the names the model wrote, or "none"; a reply that holds more is
+# read by the readers' label (the final_answer run of labels_tag: final_answer_names_first16_v3.yaml first).
+# Not complete yet: 52 of the 65 shards were here on 2026-12-14;
+# the run is refused until all 65 are, or read_shards names the shards to read.
+#   python analysis/scripts/score/run.py --exp score_names_first16_v3.yaml
+description: the names question over the first 16 forced starts on Qwen3-32B, scored against the model's own greedy answer
+step: score
+model: qwen3-32b
+tag: names-first16-v3                  # -> analysis/data/runs/score/<date>_qwen3-32b_names-first16-v3/
+source:
+  kind: starts_names                   # analysis/src/analysis/score/sources/starts_names.py
+  folder: starts_choice                # the experiment folder whose runs are read
+  inputs:                              # its input files, in the order the answer runs read them (the shards)
+    - papers_build_v3.jsonl
+    - papers_tune_v3.jsonl
+    - papers_test_v3.jsonl
+  choose_tag: names-first16-v3           # choose/<date>_qwen3-32b_names-first16-v3-s<I>of65, whatever their dates
+  shards: 65
+  read_shards: all                     # all, or the list of shard numbers to read (a partial set is said so in the run)
+  labels_tag: names-first16-v3           # the final_answer run <date>_qwen3-32b_names-first16-v3: the readers' labels
+baseline:
+  kind: inputs                         # the greedy answer the input files store: Step 1's answer of Qwen3-32B
+papers: all                           # all, or one part of split v3 (build, tune, test: to compare with the steering runs on the test part)
+bootstrap_n: 2000                     # resamples of the author blocks (as starts_choice's, gen-select's and CAA's evaluate)
+bootstrap_level: 0.95
+seed: 42

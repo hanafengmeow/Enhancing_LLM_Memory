@@ -258,3 +258,17 @@ def test_every_column_is_in_the_step_readme_s_metrics_table():
     metrics = re.search(r"^## Metrics\n(.*?)(?=^## |\Z)", text, re.S | re.M).group(1)
     documented = set(re.findall(r"`([a-z_]+)`", metrics))
     assert not set(CANDIDATE_COLUMNS) - documented
+
+
+def test_a_reader_of_the_greedy_answer_keeps_candidate_0_s_columns_only(runs):
+    """``columns`` and ``first`` cut a row down once it is checked: the named columns of the first candidates, an empty
+    row for every later one (still counted in its place), so no reader holds the token lists of a whole run; the
+    refusals stay (a candidate out of its place)."""
+    _as_starts(runs)
+    got = load_shards("t", 2, "qwen3-32b", IDS, columns=("text", "finish_reason"), first=1)
+    assert got["candidates"]["p1"] == [{"text": "Ann Lee; Bo Park", "finish_reason": "stop"}, {}, {}, {}]
+    assert load_shards("t", 2, "qwen3-32b", IDS, columns=("candidate",))["candidates"]["p2"] == [{"candidate": i} for i in range(4)]
+    assert "token_ids" in load_shards("t", 2, "qwen3-32b", IDS)["candidates"]["p1"][3]      # without them: the row as stored
+    _edit_rows(runs[0], "candidates", lambda rows: rows[2].update(candidate=7))
+    with pytest.raises(UpstreamError, match="candidate 7 of paper p1 is out of order"):
+        load_shards("t", 2, "qwen3-32b", IDS, columns=("text",), first=1)

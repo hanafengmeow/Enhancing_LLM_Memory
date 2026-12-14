@@ -14,11 +14,13 @@ methods stays in docs/experiment_design.md (CAA) and each experiment's docs/desi
 | Analysis | Question | Doc |
 |---|---|---|
 | `first_name` | how far the true first author is from the first name the model writes (gen-select's sampled answers vs CAA's greedy answers); whether a true first name goes with more true names after it | [src/analysis/first_name/README.md](src/analysis/first_name/README.md) |
+| `score` | the one scoring of every authorship experiment (the user, 2026-12-14): a method's answers and the same model's own greedy answer, read and scored by the same steps; per paper, per citation bin, with the paired difference and its interval over author blocks. Sources so far: starts_choice's list question and names question | [src/analysis/score/README.md](src/analysis/score/README.md) |
+| `final_answer` | which paragraph of a names-question reply with extra text is the model's final answer, decided by readers (Claude subagents), not by a rule (the user, 2026-12-14); `score` reads its labels | [src/analysis/final_answer/README.md](src/analysis/final_answer/README.md) |
 
 Layout: `src/analysis/<analysis>/` (README.md, pipeline.py, results.py, its own logic), `src/analysis/common/`,
-`scripts/<analysis>/run.py`, `config/experiments/<analysis>_<what>.yaml`, `tests/<analysis>/`, `data/inputs/`,
-`data/runs/`, `docs/designdoc.md` (the change log).
+`scripts/<analysis>/run.py`, `config/experiments/<analysis>_<what>.yaml`, `config/prompts/` (the readers' instructions of
+`final_answer`), `tests/<analysis>/`, `data/inputs/`, `data/runs/`, `docs/designdoc.md` (the change log).
 
-Install (the tests need gen_select importable too):
+Install (the tests need gen_select and starts_choice importable too):
 
     .venv/bin/python -m pip install -e analysis --no-deps

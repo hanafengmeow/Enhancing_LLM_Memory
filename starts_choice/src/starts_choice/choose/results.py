@@ -83,9 +83,11 @@ def recorded(settings: dict) -> dict:
             "first_words": []}
 
 
-def load_run(ref: str | Path) -> dict:
+def load_run(ref: str | Path, columns: tuple[str, ...] | None = None) -> dict:
     """A complete run's questions by paper: ``{"card" (its settings with today's names: ``recorded``), "questions":
-    {paper: [rows in the order of their orders]}}``.
+    {paper: [rows in the order of their orders]}}``. The file is read as a stream, one row at a time; with ``columns``
+    a row keeps only those columns once it is checked, so a reader that needs the written answer alone never holds the
+    token lists (token_ids, token_logps: up to 512 numbers each a row of the names question) of a whole run.
     Refused (UpstreamError): a missing file; a paper whose rows are not the orders 0, 1, ... of one set of options (each
     row showing every option once; as many rows as the distinct rotations of n options in the run's n_orders); another
     number of rows than run.json recorded."""
@@ -96,41 +98,47 @@ def load_run(ref: str | Path) -> dict:
         raise UpstreamError(f"{run_ref(d)}: the complete run has no {QUESTIONS_FILE}.gz here; fetch it: "
                             f"python core/scripts/fetch.py --experiment starts_choice --runs {run_ref(d)}")
     out: dict[str, list[dict]] = {}
+    first: dict[str, tuple[list, int]] = {}          # paper -> (the options of its first order, sorted; its n_options)
     for r in iter_jsonl_resume(d / QUESTIONS_FILE):
         rows = out.setdefault(r["paper_id"], [])
-        if r["order"] != len(rows) or (rows and sorted(r["shown"]) != sorted(rows[0]["shown"])):
+        if r["order"] != len(rows) or (rows and sorted(r["shown"]) != first[r["paper_id"]][0]):
             raise UpstreamError(f"{run_ref(d)}: order {r['order']} of paper {r['paper_id']} is out of order, or shows "
                                 f"other options than the paper's first order, in {QUESTIONS_FILE}")
         if len(r["shown"]) != r["n_options"] or len(set(r["shown"])) != len(r["shown"]):
             raise UpstreamError(f"{run_ref(d)}: order {r['order']} of paper {r['paper_id']} does not show {r['n_options']} "
                                 "different options")
-        rows.append(r)
+        first.setdefault(r["paper_id"], (sorted(r["shown"]), r["n_options"]))
+        rows.append(r if columns is None else {k: r[k] for k in columns})
     n_orders = card["settings"]["n_orders"]
     for pid, rows in out.items():
-        want = len(shifts(rows[0]["n_options"], n_orders))
+        want = len(shifts(first[pid][1], n_orders))
         if len(rows) != want:
             raise UpstreamError(f"{run_ref(d)}: paper {pid} has {len(rows)} orders, {want} are the rotations of "
-                                f"{rows[0]['n_options']} options")
+                                f"{first[pid][1]} options")
     n, counted = sum(len(v) for v in out.values()), (card.get("written") or {}).get("questions")
     if n != counted:
         raise UpstreamError(f"{run_ref(d)}: {n} question rows, run.json recorded {counted}")
     return {"card": card, "questions": out}
 
 
-def shard_runs(tag: str, n_shards: int, model: str) -> tuple[list[Path], list[str]]:
-    """The complete run of each shard of the choose runs tagged ``tag`` (common.tagged_runs.shard_runs)."""
-    return tagged_runs.shard_runs(STEP, tag, n_shards, model)
+def shard_runs(tag: str, n_shards: int, model: str, only: list[int] | None = None) -> tuple[list[Path], list[str]]:
+    """The complete run of each shard of the choose runs tagged ``tag``, or of the shards ``only`` names
+    (common.tagged_runs.shard_runs)."""
+    return tagged_runs.shard_runs(STEP, tag, n_shards, model, only)
 
 
-def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> dict:
+def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str], columns: tuple[str, ...] | None = None,
+                only: list[int] | None = None) -> dict:
     """The shard runs of ``tag`` read as one: ``{"runs", "ignored", "settings": the settings they share, "questions"}``
-    (as ``load_run``). Refused (UpstreamError): a shard missing, incomplete or present twice; settings that differ
+    (as ``load_run``; ``columns``: the columns a row keeps). ``only``: the shard numbers read instead of all of
+    1..n_shards (the caller names them and says so in what it writes; the questions are then those shards' papers).
+    Refused (UpstreamError): a shard missing, incomplete or present twice; settings that differ
     between the shards; a shard holding a paper that is not of its share of ``paper_ids`` (shard i: papers i-1, i-1+n,
     ...), or whose asked and not asked papers together are not its share (run.json: papers, papers_not_asked)."""
-    dirs, ignored = shard_runs(tag, n_shards, model)
+    dirs, ignored = shard_runs(tag, n_shards, model, only)
     out = {"runs": [run_ref(d) for d in dirs], "ignored": ignored, "settings": None, "questions": {}}
-    for i, d in enumerate(dirs, start=1):
-        run = load_run(d)
+    for i, d in zip(range(1, n_shards + 1) if only is None else only, dirs):
+        run = load_run(d, columns)
         shared = {k: v for k, v in run["card"]["settings"].items() if k not in PER_SHARD}
         if out["settings"] is None:
             out["settings"] = shared
@@ -144,6 +152,31 @@ def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> di
                                 f"not asked, not exactly the {len(expected)} of shard {i} of {n_shards} of the input")
         out["questions"].update(run["questions"])
     return out
+
+
+def check_questions(options_ref: str, choose: dict, options: dict[str, list[dict]], papers_sha256: list[str], ids: list[str],
+                    min_asked: int = MIN_ASKED) -> None:
+    """Refuse (UpstreamError) choose runs (``choose``: as ``load_shards`` returns them; the rows need ``order`` and
+    ``shown``) that are not about the input files and the options run a reader has: other input files (data.md: the
+    same sha256 or refuse), another options run in their settings, a question that does not show exactly the paper's
+    options, or a paper of ``ids`` with enough options to be asked (``min_asked``: OPTION_STEPS of the options' step;
+    the list question's by default) and no question. For a reader of these runs, before it writes anything."""
+    if choose["settings"].get("papers_sha256") != papers_sha256:
+        theirs = choose["settings"].get("papers_sha256") or []
+        raise UpstreamError(f"the choose runs read input files with the sha256 {[s[:8] for s in theirs]}, the input files read "
+                            f"here have {[s[:8] for s in papers_sha256]}")
+    if choose["settings"].get("options_run") != options_ref:        # today's names (``recorded``)
+        raise UpstreamError(f"the choose runs asked about {choose['settings'].get('options_run')}, the lists run read here is {options_ref}")
+    for pid, rows in choose["questions"].items():
+        numbers = sorted(o["option"] for o in options.get(pid, []))
+        for q in rows:
+            if sorted(q["shown"]) != numbers:
+                raise UpstreamError(f"paper {pid}, order {q['order']}: the question shows the options {sorted(q['shown'])[:5]}..., "
+                                    f"the lists run has {len(numbers)} options for it")
+    unasked = [pid for pid in ids if len(options.get(pid, [])) >= min_asked and not choose["questions"].get(pid)]
+    if unasked:
+        raise UpstreamError(f"{len(unasked)} paper(s) have {min_asked} options or more and no question in the choose runs (the "
+                            f"first: {unasked[0]}, {len(options[unasked[0]])} options)")
 
 
 def run_readme(card: dict) -> str:

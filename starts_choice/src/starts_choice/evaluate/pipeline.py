@@ -30,7 +30,7 @@ from shared_core.common.runs import (COMPLETE, STARTED, UpstreamError, check_set
                                      finished_with_settings, new_run_dir, run_ref, write_run_card)
 
 from ..answer.results import has_stored_greedy, load_greedy, load_inputs
-from ..choose.results import MIN_ASKED, load_shards
+from ..choose.results import check_questions, load_shards
 from ..lists.results import load_options, run_of_tag
 from .endpoints import paper_row
 from .results import BINS_FILE, FROM_INPUTS, PAPERS_FILE, STEP, SUMMARY_FILE, run_readme, write_table
@@ -79,29 +79,6 @@ def load_experiment(name: str | Path) -> dict:
             raise ConfigError(f"{file.name}: {k} must be non-empty text")
     model_spec(exp["model"])                                   # the runs' model, a key of models.yaml
     return {**exp, "file": file}
-
-
-def check_questions(lists_ref: str, choose: dict, options: dict[str, list[dict]], papers_sha256: list[str], ids: list[str]) -> None:
-    """Refuse (UpstreamError) choose runs that are not about the input files and the lists run read here: other input
-    files (data.md: the same sha256 or refuse), another lists run in their settings, a question that does not show
-    exactly the paper's options, or a paper of ``ids`` with enough options to be asked (choose's MIN_ASKED) and no
-    question. Called before anything is written."""
-    if choose["settings"].get("papers_sha256") != papers_sha256:
-        theirs = choose["settings"].get("papers_sha256") or []
-        raise UpstreamError(f"the choose runs read input files with the sha256 {[s[:8] for s in theirs]}, the input files read "
-                            f"here have {[s[:8] for s in papers_sha256]}")
-    if choose["settings"].get("options_run") != lists_ref:          # today's names (choose.results.recorded)
-        raise UpstreamError(f"the choose runs asked about {choose['settings'].get('options_run')}, the lists run read here is {lists_ref}")
-    for pid, rows in choose["questions"].items():
-        numbers = sorted(o["option"] for o in options.get(pid, []))
-        for q in rows:
-            if sorted(q["shown"]) != numbers:
-                raise UpstreamError(f"paper {pid}, order {q['order']}: the question shows the options {sorted(q['shown'])[:5]}..., "
-                                    f"the lists run has {len(numbers)} options for it")
-    unasked = [pid for pid in ids if len(options.get(pid, [])) >= MIN_ASKED and not choose["questions"].get(pid)]
-    if unasked:
-        raise UpstreamError(f"{len(unasked)} paper(s) have {MIN_ASKED} options or more and no question in the choose runs (the "
-                            f"first: {unasked[0]}, {len(options[unasked[0]])} options)")
 
 
 def greedy_baseline(model: str, lists_card: dict, papers: list[dict], papers_sha256: list[str]) -> tuple[list[dict], str | list[str]]:

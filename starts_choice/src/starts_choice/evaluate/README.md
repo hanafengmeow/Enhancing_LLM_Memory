@@ -19,7 +19,7 @@ questions an answer). An answer that is no number of the question counts as the 
 | `reading.py` | a stored question read into the option the model chose: the number it wrote, and beside it the number with the highest probability as a whole |
 | `endpoints.py` | the panel of an answer against the true authors, the greedy answer with each name once, the paper's row |
 | `tables.py` | the summary per part, group and citation band, the same per citation bin, the intervals |
-| `results.py` | the tables, every column, the writer, the loaders, the run's README |
+| `results.py` | the tables, every column, the writer, the loaders, the run's README; and what a reader of the choose runs needs without the true authors: the method's answers of a paper (`method_answers`), each name once (`names_once`, `once`). analysis/ reads them here |
 
 Reads: the input papers with their true authors and stored greedy answer, the complete choose runs
 `<choose_tag>-s<i>of<shards>` (`choose.results.load_shards`), the one complete lists run tagged `lists_tag`, and, for

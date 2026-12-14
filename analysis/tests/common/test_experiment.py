@@ -60,3 +60,15 @@ def test_reading_without_a_data_root_variable_sets_the_experiment_only(monkeypat
 def test_only_another_registered_experiment_can_be_read(name):
     with pytest.raises(ConfigError):
         sibling_folder(name)
+
+
+def test_a_nested_section_needs_every_key_and_no_other(tmp_path):
+    from analysis.common.experiment import load_section
+    exp = {"file": tmp_path / "s_test.yaml", "source": {"kind": "k", "tag": "t"}, "flat": 3}
+    assert load_section(exp, "source", ("kind", "tag")) == {"kind": "k", "tag": "t"}
+    with pytest.raises(ConfigError, match="s_test.yaml: source: missing keys \\['shards'\\]"):
+        load_section(exp, "source", ("kind", "tag", "shards"))
+    with pytest.raises(ConfigError, match="s_test.yaml: source: unknown keys \\['tag'\\]"):
+        load_section(exp, "source", ("kind",))
+    with pytest.raises(ConfigError, match="expected a mapping"):
+        load_section(exp, "flat", ("kind",))

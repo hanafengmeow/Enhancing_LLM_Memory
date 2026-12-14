@@ -99,9 +99,10 @@ def run_of_tag(tag: str, model: str) -> Path:
     return tagged_runs.run_of_tag(STEP, model, tag)
 
 
-def _rows_by_paper(d: Path, file: str, column: str, first: int) -> dict[str, list[dict]]:
+def _rows_by_paper(d: Path, file: str, column: str, first: int, columns: tuple[str, ...] | None = None) -> dict[str, list[dict]]:
     """The rows of ``file`` by paper, each paper's rows numbered ``first``, ``first`` + 1, ... in ``column`` in the
-    file's order; UpstreamError for a missing file or a row out of that order."""
+    file's order, read as a stream; with ``columns`` a row keeps only those columns once its number is checked;
+    UpstreamError for a missing file or a row out of that order."""
     if not (d / file).exists() and not (d / (file + ".gz")).exists():
         raise UpstreamError(f"{run_ref(d)}: the complete run has no {file}.gz here; fetch it: "
                             f"python core/scripts/fetch.py --experiment starts_choice --runs {run_ref(d)}")
@@ -110,7 +111,7 @@ def _rows_by_paper(d: Path, file: str, column: str, first: int) -> dict[str, lis
         rows = out.setdefault(r["paper_id"], [])
         if r[column] != len(rows) + first:
             raise UpstreamError(f"{run_ref(d)}: {column} {r[column]} of paper {r['paper_id']} is out of order in {file}")
-        rows.append(r)
+        rows.append(r if columns is None else {k: r[k] for k in columns})
     return out
 
 
@@ -130,13 +131,14 @@ def load_candidates(ref: str | Path) -> dict:
     return {"card": card, "candidates": out}
 
 
-def load_options(ref: str | Path) -> dict:
-    """A complete run's options by paper: ``{"card", "options": {paper: [rows in the order of their numbers]}}``.
+def load_options(ref: str | Path, columns: tuple[str, ...] | None = None) -> dict:
+    """A complete run's options by paper: ``{"card", "options": {paper: [rows in the order of their numbers]}}``; with
+    ``columns`` a row keeps only those columns (a reader that scores an option needs ``option`` and ``names`` alone).
     Refused (UpstreamError): a missing file; a paper whose options are not numbered 1, 2, ... in the file's order;
     another number of rows or of papers than run.json recorded."""
     d = complete_run_dir(ref)
     card = read_run_card(d)
-    out = _rows_by_paper(d, OPTIONS_FILE, "option", 1)
+    out = _rows_by_paper(d, OPTIONS_FILE, "option", 1, columns)
     written = card.get("written") or {}
     n = sum(len(v) for v in out.values())
     if n != written.get("options") or len(out) != written.get("papers_with_options"):

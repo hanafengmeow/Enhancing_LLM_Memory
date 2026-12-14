@@ -67,10 +67,13 @@ def complete_run_dir(ref: str | Path) -> Path:
     return d
 
 
-def load_run(ref: str | Path) -> dict:
-    """A complete run's rows by paper: ``{"card", "candidates": {paper: [rows]}}``. Refused (UpstreamError): a missing
-    file; a candidate out of order; a row of another pool than the run's; another number of rows than run.json recorded
-    (``written.candidates``)."""
+def load_run(ref: str | Path, columns: tuple[str, ...] | None = None, first: int | None = None) -> dict:
+    """A complete run's rows by paper: ``{"card", "candidates": {paper: [rows]}}``. The file is read as a stream, one
+    row at a time; with ``columns`` a row keeps only those columns once it is checked, and with ``first`` only the
+    candidates 0 .. first-1 of a paper keep anything (a later one stays as an empty row, so every candidate is still
+    counted in its place): a reader of the greedy answer never holds the token lists of a whole run. Refused
+    (UpstreamError): a missing file; a candidate out of order; a row of another pool than the run's; another number of
+    rows than run.json recorded (``written.candidates``)."""
     d = complete_run_dir(ref)
     card = read_run_card(d)
     pool = card["settings"]["pool"]
@@ -85,7 +88,8 @@ def load_run(ref: str | Path) -> dict:
         if r["candidate"] != len(rows):
             raise UpstreamError(f"{run_ref(d)}: candidate {r['candidate']} of paper {r['paper_id']} is out of order in "
                                 f"{CANDIDATES_FILE}")
-        rows.append(r)
+        kept = r if columns is None else {k: r[k] for k in columns}
+        rows.append(kept if first is None or len(rows) < first else {})
     n, recorded = sum(len(v) for v in out["candidates"].values()), (card.get("written") or {}).get("candidates")
     if n != recorded:
         raise UpstreamError(f"{run_ref(d)}: {n} candidates rows, run.json recorded {recorded}")
@@ -97,16 +101,18 @@ def shard_runs(tag: str, n_shards: int, model: str) -> tuple[list[Path], list[st
     return tagged_runs.shard_runs(STEP, tag, n_shards, model)
 
 
-def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> dict:
+def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str], columns: tuple[str, ...] | None = None,
+                first: int | None = None) -> dict:
     """The shard runs of ``tag`` read as one: ``{"runs": [references], "ignored": [incomplete runs beside them],
-    "settings": the settings they share, "candidates"}`` (as ``load_run``). Refused (UpstreamError): a shard missing,
+    "settings": the settings they share, "candidates"}`` (as ``load_run``; ``columns`` and ``first``: what a row
+    keeps). Refused (UpstreamError): a shard missing,
     incomplete or present twice (``shard_runs``); settings (the inputs' sha256 among them) that differ between the
     shards; a shard whose papers are not exactly its share of ``paper_ids`` (the inputs' papers in the order read: shard
     i holds papers i-1, i-1+n, ...), so every paper is there once; a paper without its full pool."""
     dirs, ignored = shard_runs(tag, n_shards, model)
     out = {"runs": [run_ref(d) for d in dirs], "ignored": ignored, "settings": None, "candidates": {}}
     for i, d in enumerate(dirs, start=1):
-        run = load_run(d)
+        run = load_run(d, columns, first)
         shared = {k: v for k, v in run["card"]["settings"].items() if k not in PER_SHARD}
         if out["settings"] is None:
             out["settings"] = shared
@@ -130,8 +136,9 @@ def load_greedy(tag: str, n_shards: int, model: str, paper_ids: list[str]) -> di
     ``{"runs", "settings", "greedy": {paper: {"text", "finish_reason"}}}``. Refused (UpstreamError), besides the
     refusals of ``load_shards`` (which already refuse a paper without every candidate in its place): runs of the
     ordinary pool (their candidate 0 is a stored sample); a candidate 0 whose start has another rank than 1 (the most likely token was white space or a stop
-    token, so the forced start is not the greedy answer's first token)."""
-    shards = load_shards(tag, n_shards, model, paper_ids)
+    token, so the forced start is not the greedy answer's first token). While the runs are read only candidate 0 keeps
+    anything, and of it the text, the finish reason and the start (``load_run``: columns, first)."""
+    shards = load_shards(tag, n_shards, model, paper_ids, columns=("text", "finish_reason", "start"), first=GREEDY_CANDIDATE + 1)
     if shards["settings"].get("pool") != STARTS:
         raise UpstreamError(f"the answer runs tagged {tag} hold the {shards['settings'].get('pool')} pool: only the {STARTS} "
                             f"pool's candidate {GREEDY_CANDIDATE} is the greedy answer")

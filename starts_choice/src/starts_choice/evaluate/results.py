@@ -4,6 +4,10 @@ writer, the loaders and the run's README.
     data/runs/evaluate/<date>_<model>_<tag>/papers.csv     one row per paper (PAPER_COLUMNS)
     data/runs/evaluate/<date>_<model>_<tag>/summary.csv    per part, group and citation band (SUMMARY_COLUMNS)
     data/runs/evaluate/<date>_<model>_<tag>/bins.csv       per part, group and citation bin, the dataset's 13 (the same columns)
+
+And what a reader of the choose runs needs to turn a paper's questions into the answers the method gives, without the
+true authors (``chosen_options``, ``option_answer``, ``method_answers``; ``names_once``, ``once``): the evaluate step
+reads them here (endpoints.py), and so does the cross-method scoring (analysis/, which imports results modules only).
 """
 
 from __future__ import annotations
@@ -13,7 +17,12 @@ import math
 from pathlib import Path
 
 import pandas as pd
+from shared_core.authorship.lists import SHOWN_JOIN
+from shared_core.authorship.metrics.panel import answer_names
+from shared_core.authorship.questions.numbered import one_line
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
+
+from .reading import READINGS, order_choice
 
 STEP = "evaluate"
 ALL = "all"                                           # the row over every part, every group, or every citation band
@@ -71,6 +80,41 @@ _STATS = {
 SUMMARY_COLUMNS = {**_STRATUM, "band": "the papers' citation band, or all", **_STATS}
 BIN_COLUMNS = {**_STRATUM, "citation_bin": "the papers' citation bin (one of the dataset's 13)", **_STATS}
 TABLES = {PAPERS_FILE: PAPER_COLUMNS, SUMMARY_FILE: SUMMARY_COLUMNS, BINS_FILE: BIN_COLUMNS}
+
+
+def names_once(names: list[str]) -> list[str]:
+    """Names with each one once, at its first place (lists step, REPEAT_RULE): the same name is the same text once it
+    is on one line with single spaces and without a final full stop; two spellings of one person stay two names."""
+    return list(dict.fromkeys(one_line(n) for n in names))
+
+
+def once(text: str, finish_reason) -> str:
+    """An answer with each name once, as an option shows it: its names as the scores read them (the last name of an
+    answer cut at the token limit left out), ``names_once``, joined by "; "."""
+    return SHOWN_JOIN.join(names_once(answer_names(text, finish_reason)))
+
+
+def chosen_options(options: list[dict], questions: list[dict], reading: str = READINGS[0]) -> list[int | None]:
+    """The option a paper's answer is in each order of its question, under ``reading`` (reading.py; the method's is
+    ``written``): the option behind the number, None for an answer that is no number of the question. ``options``: the
+    paper's rows of the lists run; ``questions``: its rows of the choose runs (they need ``generated_text``,
+    ``n_options`` and ``shown``; the reading ``probable`` also ``first`` and ``second``). A paper that was not asked
+    (no question: fewer options than choose asks about) has one answer: its one option, or None without any."""
+    if questions:
+        return [order_choice(q, reading) for q in questions]
+    return [options[0]["option"] if options else None]
+
+
+def option_answer(options: list[dict], option: int | None) -> str:
+    """The text an option is scored as: its names joined by "; "; the empty answer for None (no option chosen)."""
+    return "" if option is None else SHOWN_JOIN.join(next(o for o in options if o["option"] == option)["names"])
+
+
+def method_answers(options: list[dict], questions: list[dict]) -> list[str]:
+    """The answers the method gives for one paper, as text: per order of its question the author list behind the
+    number the model wrote, the empty answer where it wrote no number of the question (``chosen_options``,
+    ``option_answer``). Each is a complete answer (an option is never cut)."""
+    return [option_answer(options, o) for o in chosen_options(options, questions)]
 
 
 def write_table(run_dir: Path, name: str, rows: list[dict]) -> None:

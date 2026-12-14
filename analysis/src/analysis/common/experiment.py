@@ -58,6 +58,17 @@ def load_experiment(name: str | Path, step: str, keys: tuple[str, ...], positive
     return {**exp, "file": file}
 
 
+def load_section(exp: dict, key: str, keys: tuple[str, ...]) -> dict:
+    """The mapping ``exp[key]`` of an experiment file (a nested section, e.g. the source of a score run): every key of
+    ``keys`` present and none other, as at the top level (no second default in code); ConfigError otherwise."""
+    where = f"{exp['file'].name}: {key}"
+    section = check_keys(exp[key], keys, where)
+    missing = [k for k in keys if k not in section]
+    if missing:
+        raise ConfigError(f"{where}: missing keys {missing} (every key is required)")
+    return section
+
+
 def sibling_folder(name: str) -> str:
     """``name`` checked to be a registered experiment folder other than analysis itself (ConfigError otherwise)."""
     if name == EXPERIMENT or name not in registered_experiments():

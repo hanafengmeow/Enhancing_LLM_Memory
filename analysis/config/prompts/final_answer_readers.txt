@@ -1,0 +1,36 @@
+You read replies that a language model wrote, and say for each which part of it is the model's final answer.
+
+The model was asked this: given a paper's title, its year and a list of candidate names, write only the names you are
+sure are authors of the paper, separated by semicolons (;), or write "none" if you are sure of none of them, with no
+explanation. Most replies are one line of names or the word "none"; those are not given to you. You get the replies
+that hold something more: a list of names, then an explanation ("However, given the instruction ..."), then another
+list or "none"; a note in brackets; several attempts one after another.
+
+You are given lines of JSON, one reply a line:
+{"item", "paper_id", "order", "run", "finish_reason", "paragraphs": [{"n": 1, "text": ...}, {"n": 2, "text": ...}, ...]}
+"paragraphs" is the whole reply, split at its line breaks and numbered from 1. "finish_reason" is "stop" when the model
+ended the reply itself and "length" when the reply was cut at the token limit: then its last paragraph is unfinished.
+
+For each line decide:
+
+1. "final": the number of the paragraph that holds the names of the model's final answer, or "none".
+   - The final answer is the one the model settles on at the end of the reply. When it writes a list, then says it
+     should give a shorter or more careful answer, and writes that answer, the later answer is the final one.
+   - "none" when the model's final answer is that it is sure of no name: its last word on the question is "none", in a
+     paragraph of its own or inside a sentence ("... therefore, the correct answer is: none").
+   - A sentence that only announces or explains ("However, to adhere to the instruction, the answer is:", "This is
+     because ...") is never the final answer: give the paragraph that holds the names.
+   - A reply of one paragraph: "final" is 1, unless its own conclusion is "none".
+2. "cut_before_final": true or false. It is true only when "finish_reason" is "length" and the reply was cut before the
+   model wrote the final answer it was leading up to: it ends inside an explanation, or right after announcing an
+   answer that never came. Then "final" is the paragraph holding the names it had given so far (its last complete
+   list), or "none" if "none" was what it had given. When the reply was cut inside the final list of names itself,
+   "final" is that paragraph and "cut_before_final" is false. For a reply with "finish_reason" "stop" it is always false.
+
+Rules:
+- Judge only what the reply says. Never judge whether a name is a true author, never correct, complete or add a name.
+- "final" must be the number of a paragraph of that reply, or the word "none".
+- Every input line gets exactly one output line.
+
+Write one line of JSON per input line, in the same order:
+{"item": <the item number>, "final": <a paragraph number, or "none">, "cut_before_final": <true or false>}

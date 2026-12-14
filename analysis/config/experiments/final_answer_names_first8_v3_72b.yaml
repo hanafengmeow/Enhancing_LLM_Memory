@@ -1,0 +1,18 @@
+# analysis final_answer: the replies of the names question over the first 8 forced starts, Qwen2.5-72B, that hold more than "none"
+# or one clean line of names, read by Claude subagents (the user, 2026-12-14: a reader decides the final answer, no rule).
+#   python analysis/scripts/final_answer/export.py --exp final_answer_names_first8_v3_72b.yaml   (the batches)
+#   one reader a batch: analysis/config/prompts/final_answer_readers.txt, batch_NNN.jsonl -> labels_NNN.jsonl beside it
+#   python analysis/scripts/final_answer/run.py --exp final_answer_names_first8_v3_72b.yaml      (the labels run)
+description: the final answer of the names-question replies with extra text, the first 8 forced starts, Qwen2.5-72B, by readers
+step: final_answer
+model: qwen2.5-72b
+tag: names-first8-v3                  # -> analysis/data/runs/final_answer/<date>_qwen2.5-72b_names-first8-v3/; the batches: analysis/data/cache/final_answer/qwen2.5-72b_names-first8-v3/
+folder: starts_choice                  # the experiment folder whose runs are read
+inputs:                                # its input files, in the order the answer runs read them (the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+choose_tag: names-first8-v3             # choose/<date>_qwen2.5-72b_names-first8-v3-s<I>of45, whatever their dates
+shards: 45
+read_shards: all                       # all, or the list of shard numbers to read
+batch_size: 100                        # replies a reader batch (a reply is up to 512 tokens)

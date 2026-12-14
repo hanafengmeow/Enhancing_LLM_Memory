@@ -17,5 +17,34 @@ own distribution, the same prompt as CAA's Step 1) and CAA's Step 1 greedy answe
 run (copies in data/inputs/). Reading rule: src/analysis/first_name/README.md. Side question answered from the same
 inputs: when the greedy first name is true, are the later names true more often (the chain question)?
 
+## score (2026-12-14, user)
+
+Question: what does each method add to the same model's own greedy answer, measured by one code? Decision it serves:
+every comparison of methods and models in the report (the forced-starts questions now; gen-select, CAA and BiPO when
+their sources are added) rests on numbers computed by the same steps, so a difference between two methods is never a
+difference between two scorers. Decided by the user on 2026-12-14: a name once; levels L1-L4 matched; a cut answer loses
+its last name; a leading "Answer:" removed; "none" is an answer without names; per paper the mean over the orders; per
+citation bin the mean per paper; the baseline is the model's own greedy answer scored the same way; the difference
+paired per paper with a 95% bootstrap interval over author blocks; papers gained and lost from the shares of orders
+naming a true author. The steps, every metric and the worked examples: src/analysis/score/README.md.
+
+Data: starts_choice's choose runs (the list question: with its lists run; the names question: with the final_answer
+labels), its input files (the true authors, Qwen3-32B's stored greedy answer) and, for another model, its starts answer
+runs (candidate 0), all through starts_choice's results modules.
+
+## final_answer (2026-12-14, user)
+
+Question: in a reply of the names question that holds more than "none" or one clean line of names, which paragraph is
+the model's final answer? Decision it serves: what `score` scores for those replies (about 5 to 7% of Qwen2.5-72B's,
+0.1% of Qwen3-32B's). The rule "the last paragraph is the answer" was proposed and replaced the same day: the user
+wants every such reply read in full and judged by Claude subagents (the precedent: popqa's judge review). The scope,
+the batches, the labels and what the import refuses: src/analysis/final_answer/README.md.
+
 ## Changes
+- 2026-12-14: `score` and `final_answer` added (the user: one scoring code for every authorship experiment; a reader, not
+  a rule, decides the final answer of a reply with extra text). With them src/analysis/common/replies.py (how a raw
+  reply is read) and starts_rows.py (starts_choice's choose rows, streamed and cut down to the columns scoring needs:
+  the real runs execute on a cluster CPU node). starts_choice's results modules got what analysis/ may import: the
+  evaluate step's reading of a paper's answers and each-name-once (evaluate/results.py), `check_questions`
+  (choose/results.py), column-limited loaders and a named subset of the shards (choose, answer, lists results).
 - 2026-11-04: analysis/ created with first_name (user: "在最外面写个 analysis 的文件夹 说明这个是 crossing 方法进行数据分析的").

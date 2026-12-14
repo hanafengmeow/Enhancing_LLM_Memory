@@ -37,12 +37,18 @@ def shard_tag(tag: str, shard: tuple[int, int] | None) -> str:
     return tag if shard is None else f"{tag}-s{shard[0]}of{shard[1]}"
 
 
-def shard_runs(step: str, tag: str, n_shards: int, model: str) -> tuple[list[Path], list[str]]:
+def shard_runs(step: str, tag: str, n_shards: int, model: str, only: list[int] | None = None) -> tuple[list[Path], list[str]]:
     """``(the one complete run of each shard, the references of the incomplete runs beside them)`` for the runs of
     ``step`` tagged ``<tag>-s<i>of<n_shards>`` (``n_shards`` 1: the unsharded run ``<tag>``) of ``model``, whatever
-    their dates. UpstreamError when a shard has no run, no complete run, or two complete runs."""
+    their dates. ``only``: the shard numbers to find, in that order, instead of all of 1..n_shards (a reader that
+    names the shards it reads; the others are not looked at); numbers twice or outside 1..n_shards are refused
+    (ValueError). UpstreamError when a shard has no run, no complete run, or two complete runs. A run tagged with
+    another total (``<tag>-s3of455``: a smoke test) or a longer tag (``<tag>-p2-s3of45``) is never one of these."""
+    numbers = list(range(1, n_shards + 1)) if only is None else list(only)
+    if len(set(numbers)) != len(numbers) or not numbers or any(type(i) is not int or not 1 <= i <= n_shards for i in numbers):
+        raise ValueError(f"the shards to read must be different numbers of 1..{n_shards}, at least one: {numbers}")
     found, ignored = [], []
-    for i in range(1, n_shards + 1):
+    for i in numbers:
         want = shard_tag(tag, None if n_shards == 1 else (i, n_shards))
         done, other = runs_of_tag(step, model, want)
         if not done and not other:

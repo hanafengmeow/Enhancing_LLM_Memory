@@ -18,18 +18,15 @@ what the method returns against the paper's greedy answer (the run's model's own
     probable   the same mean by the number with the highest probability as a whole, kept beside it: ``probable_*``
 
 A paper that was not asked (fewer than two options) returns its one option, or the empty answer when it has none; a
-paper with two options or more and no question never reaches this module (pipeline.check_questions refuses the run).
+paper with two options or more and no question never reaches this module (choose.results.check_questions refuses the run).
 """
 
 from __future__ import annotations
 
-from shared_core.authorship.metrics.panel import STRICT_THRESHOLD, answer_matches, answer_names, copies
-from shared_core.authorship.questions.numbered import one_line
+from shared_core.authorship.metrics.panel import STRICT_THRESHOLD, answer_matches, copies
 
-from .reading import READINGS, order_choice
-from .results import BANDS, METRICS
-
-SHOWN_JOIN = "; "
+from .reading import READINGS
+from .results import BANDS, METRICS, chosen_options, once, option_answer
 
 
 def band_of(citation_bin: str) -> str:
@@ -63,30 +60,20 @@ def panel_of(m: dict) -> dict:
             "coverage": len(m["true"]) / g, "recall": len(m["true"]) / (g + m["h"])}
 
 
-def once(text: str, finish_reason) -> str:
-    """An answer with each name once, as an option shows it (lists step, REPEAT_RULE): its names as the scores read
-    them, a name whose text on one line stood before taken out, joined by "; "."""
-    return SHOWN_JOIN.join(dict.fromkeys(one_line(n) for n in answer_names(text, finish_reason)))
-
-
 def paper_row(paper: dict, options: list[dict], questions: list[dict]) -> dict:
     """The row of one paper (results.PAPER_COLUMNS). ``paper``: an input row with its gold part; ``options``: the
     paper's option rows of the lists run; ``questions``: its rows of the choose runs ([] for a paper not asked)."""
     gold = paper["gold"]["authors"]
-    by_number = {o["option"]: o for o in options}
     cache: dict = {}
 
     def panel(option) -> dict:
         """The panel of an option of the paper (None: the empty answer), each scored once. The questions show the
-        paper's options and no other (pipeline.check_questions)."""
+        paper's options and no other (choose.results.check_questions)."""
         if option not in cache:
-            cache[option] = panel_of(matched(gold, SHOWN_JOIN.join(by_number[option]["names"]) if option is not None else "", "stop"))
+            cache[option] = panel_of(matched(gold, option_answer(options, option), "stop"))
         return cache[option]
 
-    if questions:
-        chosen = {reading: [order_choice(q, reading) for q in questions] for reading in READINGS}
-    else:                                  # not asked (pipeline.check_questions: fewer options than choose asks about):
-        chosen = {reading: [options[0]["option"] if options else None] for reading in READINGS}      # its one option, or nothing
+    chosen = {reading: chosen_options(options, questions, reading) for reading in READINGS}   # not asked: its one option, or nothing
     mean = {reading: {x: sum(panel(o)[x] for o in picks) / len(picks) for x in METRICS} for reading, picks in chosen.items()}
     greedy = panel_of(matched(gold, paper["greedy_text"], paper["greedy_finish"]))
     once_ = panel_of(matched(gold, once(paper["greedy_text"], paper["greedy_finish"]), "stop"))
