@@ -1,0 +1,219 @@
+{
+  "run_id": "2026-12-14_qwen2.5-72b_lists-first8-v3",
+  "created": "2026-12-14T08:58:19",
+  "status": "complete",
+  "settings": {
+    "model": "qwen2.5-72b",
+    "source": {
+      "kind": "starts_lists",
+      "folder": "starts_choice",
+      "inputs": [
+        "papers_build_v3.jsonl",
+        "papers_tune_v3.jsonl",
+        "papers_test_v3.jsonl"
+      ],
+      "choose_tag": "starts-first8-v3",
+      "shards": 16,
+      "read_shards": "all",
+      "lists_tag": "starts-first8-v3"
+    },
+    "source_runs": {
+      "choose_runs": [
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s1of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s2of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s3of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s4of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s5of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s6of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s7of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s8of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s9of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s10of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s11of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s12of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s13of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s14of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s15of16",
+        "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s16of16"
+      ],
+      "lists_run": "lists/2026-12-09_qwen2.5-72b_starts-first8-v3",
+      "reading": "the option behind the number the model wrote"
+    },
+    "baseline": {
+      "kind": "answer_runs",
+      "answer_tag": "starts-all-v3",
+      "shards": 32
+    },
+    "baseline_source": [
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s1of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s2of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s3of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s4of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s5of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s6of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s7of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s8of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s9of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s10of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s11of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s12of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s13of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s14of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s15of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s16of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s17of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s18of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s19of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s20of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s21of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s22of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s23of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s24of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s25of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s26of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s27of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s28of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s29of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s30of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s31of32",
+      "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s32of32"
+    ],
+    "papers": "all",
+    "n_papers": 9108,
+    "partial": null,
+    "bootstrap": {
+      "n": 2000,
+      "seed": 42,
+      "level": 0.95,
+      "unit": "author block"
+    },
+    "rules": {
+      "names": "split by the core's panel (the prior work's splitter); a name written more than once counts once (the same text on one line, single spaces, no final full stop)",
+      "matching": "the prior work's matcher: levels L1-L4 are a true author named (M); a name matched to nobody, or only at L5 (the surname alone), is made-up (H); a true author not matched is missed (U); strict M: levels L1-L3",
+      "cut answers": "an answer cut at the token limit (finish_reason length) loses its last name, unless it ends in a separator",
+      "Answer:": "a leading 'Answer:' is removed",
+      "none": "the answer 'none' has no names (M 0, H 0, U all true authors); an item 'none' in a list is no name",
+      "final answer": "decided by a reader's label (final_answer), never by a rule; scope: a reply is read by a reader unless, after a leading 'Answer:' is removed, it is empty, is 'none', or is one clean line of names: one paragraph (no line break), not a preamble or a refusal to the core's panel (classify), without the word 'none' and without any of ( ) :; a paragraph is a line of the reply that is not blank, numbered from 1 (a line break ends a paragraph)",
+      "per paper": "the mean of each measure over the paper's answers (one an order of its question; one greedy answer)",
+      "baseline": "the same model's own greedy answer to the open question, each name once, scored by the same steps",
+      "difference": "method minus baseline on the same papers, paired per paper; interval: percentile bootstrap over author blocks"
+    }
+  },
+  "experiment": {
+    "file": "analysis/config/experiments/score_lists_first8_v3_72b.yaml",
+    "sha256": "e6c1b38b0fa604c6b1ed28a761e30f8417554e011a87a4f6e4ee62fd27617f39"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s1of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s2of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s3of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s4of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s5of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s6of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s7of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s8of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s9of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s10of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s11of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s12of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s13of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s14of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s15of16",
+    "choose/2026-12-09_qwen2.5-72b_starts-first8-v3-s16of16",
+    "lists/2026-12-09_qwen2.5-72b_starts-first8-v3",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s1of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s2of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s3of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s4of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s5of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s6of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s7of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s8of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s9of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s10of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s11of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s12of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s13of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s14of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s15of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s16of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s17of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s18of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s19of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s20of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s21of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s22of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s23of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s24of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s25of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s26of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s27of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s28of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s29of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s30of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s31of32",
+    "answer/2026-12-08_qwen2.5-72b_starts-all-v3-s32of32"
+  ],
+  "expected": {
+    "papers": 9108
+  },
+  "segments": [
+    {
+      "git_commit": "b13b47072683d5c34531179ec7eb0af6d4c9405e",
+      "submitted_commit": "b13b47072683d5c34531179ec7eb0af6d4c9405e",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-14T08:58:19"
+    }
+  ],
+  "git_commit": "b13b47072683d5c34531179ec7eb0af6d4c9405e",
+  "submitted_commit": "b13b47072683d5c34531179ec7eb0af6d4c9405e",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-14T08:58:20",
+  "written": {
+    "papers": 9108,
+    "bins": 13
+  },
+  "answers": {
+    "baseline_answers": 9108,
+    "method_answers": 36398,
+    "baseline_answers_no_names": 0,
+    "method_answers_no_names": 1,
+    "baseline_papers_no_precision": 0,
+    "method_papers_no_precision": 1
+  },
+  "readers": {},
+  "all_papers": {
+    "papers": 9108,
+    "baseline_m": 0.22024593763724198,
+    "method_m": 0.2674754794320012,
+    "d_m": 0.04722954179475919,
+    "d_m_low": 0.0369813404076558,
+    "d_m_high": 0.058581828849470365,
+    "baseline_recall": 0.049819658098129986,
+    "method_recall": 0.05919728095062057,
+    "d_recall": 0.009377622852490589,
+    "d_recall_low": 0.006771963387894582,
+    "d_recall_high": 0.012197944327433213,
+    "gained": 497.75,
+    "lost": 292.5
+  }
+}
