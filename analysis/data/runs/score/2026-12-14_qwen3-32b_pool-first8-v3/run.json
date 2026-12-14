@@ -1,0 +1,207 @@
+{
+  "run_id": "2026-12-14_qwen3-32b_pool-first8-v3",
+  "created": "2026-12-14T16:08:59",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "source": {
+      "kind": "starts_pool",
+      "folder": "starts_choice",
+      "inputs": [
+        "papers_build_v3.jsonl",
+        "papers_tune_v3.jsonl",
+        "papers_test_v3.jsonl"
+      ],
+      "answer_tag": "starts-all-v3",
+      "shards": 40,
+      "first": 8,
+      "best_by": "recall"
+    },
+    "source_runs": {
+      "answer_runs": [
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s2of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s3of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s4of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s5of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s6of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s7of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s8of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s9of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s10of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s11of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s12of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s13of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s14of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s15of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s16of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s17of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s18of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s19of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s20of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s21of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s22of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s23of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s24of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s25of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s26of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s27of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s28of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s29of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s30of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s31of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s32of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s33of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s34of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s35of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s36of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s37of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s38of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s39of40",
+        "answer/2026-11-30_qwen3-32b_starts-all-v3-s40of40"
+      ],
+      "first": 8,
+      "best_by": "recall",
+      "n_candidates": 32,
+      "reading": "the candidate with the highest recall among the paper's first 8 forced starts, chosen with the true authors (the earliest where several have it): an upper bound, not a method",
+      "pool": {
+        "papers": 9108,
+        "candidates": 72864,
+        "best_is_greedy": 7469,
+        "best_is_later": 1639
+      }
+    },
+    "baseline": {
+      "kind": "inputs"
+    },
+    "baseline_source": "inputs",
+    "papers": "all",
+    "n_papers": 9108,
+    "partial": null,
+    "bootstrap": {
+      "n": 2000,
+      "seed": 42,
+      "level": 0.95,
+      "unit": "author block"
+    },
+    "rules": {
+      "names": "split by the core's panel (the prior work's splitter); a name written more than once counts once (the same text on one line, single spaces, no final full stop)",
+      "matching": "the prior work's matcher: levels L1-L4 are a true author named (M); a name matched to nobody, or only at L5 (the surname alone), is made-up (H); a true author not matched is missed (U); strict M: levels L1-L3",
+      "cut answers": "an answer cut at the token limit (finish_reason length) loses its last name, unless it ends in a separator",
+      "Answer:": "a leading 'Answer:' is removed",
+      "none": "the answer 'none' has no names (M 0, H 0, U all true authors); an item 'none' in a list is no name",
+      "final answer": "decided by a reader's label (final_answer), never by a rule; scope: a reply is read by a reader unless, after a leading 'Answer:' is removed, it is empty, is 'none', or is one clean line of names: one paragraph (no line break), not a preamble or a refusal to the core's panel (classify), without the word 'none' and without any of ( ) :; a paragraph is a line of the reply that is not blank, numbered from 1 (a line break ends a paragraph)",
+      "per paper": "the mean of each measure over the paper's answers (one an order of its question; one greedy answer)",
+      "baseline": "the same model's own greedy answer to the open question, each name once, scored by the same steps",
+      "difference": "method minus baseline on the same papers, paired per paper; interval: percentile bootstrap over author blocks"
+    }
+  },
+  "experiment": {
+    "file": "analysis/config/experiments/score_pool_first8_v3.yaml",
+    "sha256": "dd4d24c6a591a8baabafe3274eef972294937189cfcb27c9a2d918b60e0f1cef"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s2of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s3of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s4of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s5of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s6of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s7of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s8of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s9of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s10of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s11of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s12of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s13of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s14of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s15of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s16of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s17of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s18of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s19of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s20of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s21of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s22of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s23of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s24of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s25of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s26of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s27of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s28of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s29of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s30of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s31of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s32of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s33of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s34of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s35of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s36of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s37of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s38of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s39of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s40of40"
+  ],
+  "expected": {
+    "papers": 9108
+  },
+  "segments": [
+    {
+      "git_commit": "8036c9f3d1e84c2f1bb59b4e906cf86f8111061c",
+      "submitted_commit": "8036c9f3d1e84c2f1bb59b4e906cf86f8111061c",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-14T16:08:59"
+    }
+  ],
+  "git_commit": "8036c9f3d1e84c2f1bb59b4e906cf86f8111061c",
+  "submitted_commit": "8036c9f3d1e84c2f1bb59b4e906cf86f8111061c",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-14T16:08:59",
+  "written": {
+    "papers": 9108,
+    "bins": 13
+  },
+  "answers": {
+    "baseline_answers": 9108,
+    "method_answers": 9108,
+    "baseline_answers_no_names": 53,
+    "method_answers_no_names": 56,
+    "baseline_papers_no_precision": 53,
+    "method_papers_no_precision": 56
+  },
+  "readers": {},
+  "all_papers": {
+    "papers": 9108,
+    "baseline_m": 0.13076416337285904,
+    "method_m": 0.3528765920070268,
+    "d_m": 0.22211242863416777,
+    "d_m_low": 0.20170465126748788,
+    "d_m_high": 0.2428888130554918,
+    "baseline_recall": 0.030648242399523896,
+    "method_recall": 0.07544087369285048,
+    "d_recall": 0.0447926312933266,
+    "d_recall_low": 0.041440583384626854,
+    "d_recall_high": 0.04828129683925147,
+    "gained": 1335.0,
+    "lost": 13.0
+  }
+}
