@@ -1,0 +1,27 @@
+# analysis score: BiPO's test run tune/2026-11-16_qwen3-32b_test-verbatim-L48-m05 (the vector of its train run
+# train/2026-11-13_qwen3-32b_verbatim-L48: layer 48, epoch 20, strength 0.5) on the 3,829 test papers of split v3,
+# Qwen3-32B (the user, 2026-12-14: one scoring code for every authorship experiment). Per paper the answer under the pushed
+# setting against the unpushed answer of the same run.
+#   python analysis/scripts/score/run.py --exp score_bipo_test_verbatim_L48_m05.yaml
+description: BiPO's test run test-verbatim-L48-m05 on Qwen3-32B (layer 48, epoch 20, strength 0.5), scored against the unpushed answer of the same run
+step: score
+model: qwen3-32b
+tag: bipo-test-verbatim-L48-m05   # -> analysis/data/runs/score/<date>_qwen3-32b_bipo-test-verbatim-L48-m05/
+source:
+  kind: bipo_answers                   # analysis/src/analysis/score/sources/bipo_answers.py
+  folder: bipo                         # the experiment folder whose run is read
+  answers_run: tune/2026-11-16_qwen3-32b_test-verbatim-L48-m05
+  setting: bipo-ep20-m0.5         # the pushed setting: the trained vector of epoch 20 at strength 0.5
+  baseline_setting: baseline           # the unpushed setting of the same run
+  paper_table:                         # the one paper table of every score source (analysis/src/analysis/common/paper_table.py)
+    folder: starts_choice              # its input files: part, group, citation bin, author block, true authors
+    inputs:
+      - papers_build_v3.jsonl
+      - papers_tune_v3.jsonl
+      - papers_test_v3.jsonl
+baseline:
+  kind: same_run                       # the unpushed answer of the same answers run (the same job, the same batches)
+papers: test                          # the steering test runs answered the test part of split v3 alone (3,829 papers)
+bootstrap_n: 2000                     # resamples of the author blocks (as starts_choice's, gen-select's and CAA's evaluate)
+bootstrap_level: 0.95
+seed: 42

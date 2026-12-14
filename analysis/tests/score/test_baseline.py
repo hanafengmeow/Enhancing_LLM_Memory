@@ -1,6 +1,6 @@
 """baseline.py: the same model's own greedy answer. Qwen3-32B: the answer the input files store; any other model:
-candidate 0 of its forced-starts answer runs; the kind that does not fit the model, and runs that do not fit the
-source, are refused."""
+candidate 0 of its forced-starts answer runs; a steering source: the unpushed answer of its own answers run
+(same_run); the kind that does not fit the model or the source, and runs that do not fit the source, are refused."""
 
 import pytest
 from shared_core.common.config import ConfigError
@@ -20,16 +20,45 @@ def _source(starts, **change):
 
 
 def test_the_kind_must_fit_the_model():
-    baseline.check_section({"kind": "inputs"}, "qwen3-32b", "x.yaml")
-    baseline.check_section(RUNS, "qwen2.5-72b", "x.yaml")
+    baseline.check_section({"kind": "inputs"}, "qwen3-32b", "x.yaml", False)
+    baseline.check_section(RUNS, "qwen2.5-72b", "x.yaml", False)
     with pytest.raises(ConfigError, match="do not store the greedy answer of qwen2.5-72b: its baseline kind is answer_runs"):
-        baseline.check_section({"kind": "inputs"}, "qwen2.5-72b", "x.yaml")
+        baseline.check_section({"kind": "inputs"}, "qwen2.5-72b", "x.yaml", False)
     with pytest.raises(ConfigError, match="store the greedy answer of qwen3-32b: its baseline kind is inputs"):
-        baseline.check_section(RUNS, "qwen3-32b", "x.yaml")
+        baseline.check_section(RUNS, "qwen3-32b", "x.yaml", False)
     for change in ({"answer_tag": ""}, {"shards": 0}, {"shards": True}):
         with pytest.raises(ConfigError):
-            baseline.check_section({**RUNS, **change}, "qwen2.5-72b", "x.yaml")
-    assert set(baseline.KINDS) == {"inputs", "answer_runs"} and baseline.KINDS["answer_runs"] == ("answer_tag", "shards")
+            baseline.check_section({**RUNS, **change}, "qwen2.5-72b", "x.yaml", False)
+    assert set(baseline.KINDS) == {"inputs", "answer_runs", "same_run"} and baseline.KINDS["answer_runs"] == ("answer_tag", "shards")
+
+
+def test_same_run_is_the_baseline_of_a_source_with_its_own_unpushed_answers_and_of_no_other():
+    """A steering source (bipo_answers, caa_answers) hands over the unpushed answers of its own run: same_run, whatever
+    the model, and neither the stored greedy answer (another job, other batches) nor answer runs. A forced-starts
+    source has no unpushed setting: same_run is refused there."""
+    assert baseline.KINDS["same_run"] == ()
+    for model in ("qwen3-32b", "qwen2.5-72b"):
+        baseline.check_section({"kind": "same_run"}, model, "x.yaml", True)
+        with pytest.raises(ConfigError, match="same_run is the baseline of a source whose answers run holds an unpushed setting; this "
+                                              "source has none: its baseline kind is inputs or answer_runs"):
+            baseline.check_section({"kind": "same_run"}, model, "x.yaml", False)
+    for spec, model in (({"kind": "inputs"}, "qwen3-32b"), (RUNS, "qwen2.5-72b")):
+        with pytest.raises(ConfigError, match="the source's answers run holds its own unpushed answers: its baseline kind is same_run"):
+            baseline.check_section(spec, model, "x.yaml", True)
+
+
+def test_the_same_run_baseline_is_what_the_source_hands_over(starts):
+    own = {"p3": ("Flo Ward", "stop"), "p5": ("Ivy Chen; Jo Ki", "length")}
+    source = {**_source(starts), "kind": "bipo_answers", "baseline_answers": own}
+    got = baseline.load_baseline({"kind": "same_run"}, "qwen3-32b", source)
+    assert got == {"answers": own, "source": "same_run", "upstream_runs": []} and got["answers"] is not own
+    with pytest.raises(UpstreamError, match="the baseline kind inputs does not fit the source bipo_answers"):
+        baseline.load_baseline({"kind": "inputs"}, "qwen3-32b", source)                             # never the stored greedy answer
+    with pytest.raises(UpstreamError, match="the baseline kind answer_runs does not fit the source bipo_answers"):
+        baseline.load_baseline(RUNS, "qwen2.5-72b", source)
+    for without in (_source(starts), {**_source(starts), "baseline_answers": None}):               # a source without its own baseline
+        with pytest.raises(UpstreamError, match="the baseline kind same_run does not fit the source"):
+            baseline.load_baseline({"kind": "same_run"}, "qwen3-32b", {**without, "kind": "starts_lists"})
 
 
 def test_qwen3_32b_s_baseline_is_the_stored_greedy_answer(starts):

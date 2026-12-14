@@ -1,6 +1,7 @@
 """pipeline.py: the experiment file is checked at every level; ``compute`` scores the list question and the names
-question end to end on the six papers; ``run_score`` writes the run once; what does not fit is refused before a run
-folder exists; the modules import no scipy and no model library."""
+question end to end on the six papers, and a steering test run (BiPO's, CAA's) on its three test papers against the
+unpushed answers of the same run; ``run_score`` writes the run once; what does not fit is refused before a run folder
+exists; the modules import no scipy and no model library."""
 
 import csv
 import json
@@ -10,6 +11,7 @@ import sys
 import pytest
 from shared_core.common.config import ConfigError
 from shared_core.common.runs import RunConfigError, UpstreamError, read_run_card
+from steer_runs import BIPO_SETTING, BIPO_SPEC, CAA_SETTING, CAA_SPEC, answers, bipo_run, caa_copy
 
 from analysis.score import pipeline
 from analysis.score.results import BIN_COLUMNS, PAPER_COLUMNS, load_table
@@ -17,6 +19,8 @@ from analysis.score.results import BIN_COLUMNS, PAPER_COLUMNS, load_table
 from .conftest import GREEDY_72B, LABELS, LISTS_SOURCE, NAMES_SOURCE
 
 RUNS = {"kind": "answer_runs", "answer_tag": "s", "shards": 2}
+BIPO = dict(source={"kind": "bipo_answers", **BIPO_SPEC}, baseline={"kind": "same_run"}, papers="test")
+CAA = dict(source={"kind": "caa_answers", **CAA_SPEC}, baseline={"kind": "same_run"}, papers="test")
 
 
 def _runs(starts):
@@ -29,13 +33,80 @@ def _runs(starts):
     {"source": "starts_lists"}, {"source": {**LISTS_SOURCE, "kind": "gen_select"}}, {"source": {**LISTS_SOURCE, "labels_tag": "t"}},
     {"source": {k: v for k, v in LISTS_SOURCE.items() if k != "lists_tag"}}, {"source": {**LISTS_SOURCE, "read_shards": [7]}},
     {"source": NAMES_SOURCE | {"labels_tag": ""}}, {"baseline": {"kind": "greedy"}}, {"baseline": RUNS},
-    {"baseline": {"kind": "inputs", "answer_tag": "s"}}, {"model": "qwen2.5-72b"}, {"model": "qwen2.5-72b", "baseline": {"kind": "answer_runs"}}])
+    {"baseline": {"kind": "inputs", "answer_tag": "s"}}, {"model": "qwen2.5-72b"}, {"model": "qwen2.5-72b", "baseline": {"kind": "answer_runs"}},
+    {"baseline": {"kind": "same_run"}}])                                             # a forced-starts source has no unpushed setting
 def test_a_wrong_experiment_file_is_refused(make_exp, change):
     exp = pipeline.load_score_experiment(make_exp())
     assert exp["source"]["kind"] == "starts_lists" and exp["baseline"] == {"kind": "inputs"}
     assert pipeline.load_score_experiment(make_exp(source=NAMES_SOURCE, model="qwen2.5-72b", baseline=RUNS))["papers"] == "all"
     with pytest.raises(ConfigError):
         pipeline.load_score_experiment(make_exp(**change))
+
+
+@pytest.mark.parametrize("change", [
+    {"baseline": {"kind": "inputs"}}, {"baseline": RUNS}, {"baseline": {"kind": "same_run", "answer_tag": "s"}},   # never another job's answer
+    {"papers": "all"}, {"papers": "tune"},                                                                          # the run holds the test part alone
+    {"source": {**BIPO["source"], "choose_tag": "c"}}, {"source": {k: v for k, v in BIPO["source"].items() if k != "paper_table"}},
+    {"source": {**BIPO["source"], "paper_table": {**BIPO_SPEC["paper_table"], "part": "test"}}},
+    {"source": {**BIPO["source"], "setting": "baseline"}}, {"source": {**BIPO["source"], "folder": "starts_choice"}},
+    {"source": {**CAA["source"], "folder": "bipo"}}, {"source": {**CAA["source"], "input": "a/b.jsonl.gz"}}])
+def test_a_wrong_experiment_file_of_a_steering_run_is_refused(make_exp, change):
+    for good in (BIPO, CAA, {**BIPO, "model": "qwen2.5-72b"}):                      # same_run whatever the model
+        exp = pipeline.load_score_experiment(make_exp(**good))
+        assert exp["baseline"] == {"kind": "same_run"} and exp["papers"] == "test"
+    with pytest.raises(ConfigError):
+        pipeline.load_score_experiment(make_exp(**{**BIPO, **change}))
+    with pytest.raises(ConfigError, match="its baseline kind is same_run \\(a pushed and an unpushed answer are compared within one job\\)"):
+        pipeline.load_score_experiment(make_exp(**{**CAA, "baseline": {"kind": "inputs"}}))
+    with pytest.raises(ConfigError, match="a caa_answers source's run holds the test part alone: papers is test"):
+        pipeline.load_score_experiment(make_exp(**{**CAA, "papers": "all"}))
+
+
+def test_a_bipo_test_run_is_scored_against_the_unpushed_answers_of_the_same_run(starts, make_exp):
+    """The three test papers by hand. p3 (Flo Ward, Gus Hill): unpushed "Flo Ward", pushed "Flo Ward; Gus Hill": M 1 ->
+    2. p4 (Hal Young): unpushed a refusal, pushed "Hal Young": gained. p5 (Ivy Chen, Jo Kim): unpushed "Ivy Chen; Jo
+    Ki" cut at the token limit (the unfinished name is dropped: M 1), pushed the empty answer: lost. The stored greedy
+    answers of the paper table (p5: "Ivy Chen; Jo Kim; Ka", M 2) are not the baseline."""
+    ref = bipo_run(starts)
+    got = pipeline.compute(pipeline.load_score_experiment(make_exp(**BIPO)))
+    rows = {r["paper_id"]: r for r in got["rows"]}
+    assert list(rows) == ["p3", "p4", "p5"] and all(list(r) == list(PAPER_COLUMNS) for r in got["rows"])
+    assert all((r["orders"], r["baseline_answers"], r["method_answers"], r["part"], r["method_read"]) == (1, 1, 1, "test", 0) for r in got["rows"])
+    p3, p4, p5 = rows["p3"], rows["p4"], rows["p5"]
+    assert (p3["baseline_m"], p3["baseline_u"], p3["method_m"], p3["method_perfect"], p3["gained"], p3["lost"]) == (1, 1, 2, 1, 0, 0)
+    assert (p3["group"], p3["citation_bin"], p3["block_id"]) == ("known", "33-64", 3)
+    assert (p4["baseline_no_names"], p4["baseline_precision"], p4["method_m"], p4["gained"], p4["lost"]) == (1, None, 1, 1, 0)
+    assert (p5["baseline_m"], p5["baseline_names"], p5["method_m"], p5["method_no_names"], p5["method_u"], p5["lost"]) == (1, 1, 0, 1, 2, 1)
+    total = got["bins"][-1]
+    assert [b["citation_bin"] for b in got["bins"]] == ["0-2", "33-64", "4097+", "all"] and total["papers"] == 3
+    assert total["baseline_m"] == pytest.approx(2 / 3) and total["method_m"] == 1 and total["d_m"] == pytest.approx(1 / 3)
+    assert (total["gained"], total["lost"], total["baseline_answers"], total["method_answers"]) == (1, 1, 3, 3)
+    assert (total["baseline_answers_no_names"], total["method_answers_no_names"]) == (1, 1)
+    s = got["settings"]
+    assert s["baseline_source"] == "same_run" and s["baseline"] == {"kind": "same_run"} and s["source"] == BIPO["source"]
+    assert (s["papers"], s["n_papers"], s["partial"]) == ("test", 3, None) and s["source_runs"]["answers_run"] == ref
+    assert got["upstream_runs"] == [ref] and got["readers"] == {} and len(got["inputs"]) == 1
+
+
+def test_caa_s_test_run_is_scored_from_its_copy_and_a_run_is_written(starts, make_exp):
+    """p5's pushed answer "Ivy Chen; Ivy Chen; Zed Nobody": one true author and one made-up name (each name once), where
+    the run's own panel counted the repeat."""
+    caa_copy(starts, answers(CAA_SETTING, p5=("Ivy Chen; Ivy Chen; Zed Nobody", "stop")))
+    got = pipeline.compute(pipeline.load_score_experiment(make_exp(**CAA)))
+    p5 = {r["paper_id"]: r for r in got["rows"]}["p5"]
+    assert (p5["method_m"], p5["method_h"], p5["method_names"], p5["baseline_m"], p5["lost"]) == (1, 1, 2, 1, 0)
+    assert got["bins"][-1]["d_m"] == pytest.approx(2 / 3) and got["settings"]["baseline_source"] == "same_run"
+    assert got["upstream_runs"] == [] and [e["file"].rsplit("/", 1)[-1] for e in got["inputs"]] == ["papers_all.jsonl", "caa_test_answers.jsonl.gz"]
+    run = pipeline.run_score(make_exp(**CAA))
+    card = read_run_card(run)
+    assert card["status"] == "complete" and card["written"] == {"papers": 3, "bins": 3} and card["all_papers"]["gained"] == 1
+    assert card["settings"]["source_runs"]["caa_run"] == "steer/2026-10-22_qwen3-32b_test_x" and len(card["inputs"]) == 2
+    readme = (run / "README.md").read_text()
+    assert "- baseline: {'kind': 'same_run'}; read from: same_run" in readme and "- source: caa_answers: input caa_test_answers.jsonl.gz" in readme
+    bipo_run(starts, answers(BIPO_SETTING), part="tune")
+    with pytest.raises(UpstreamError, match="was answered on the part 'tune'"):                    # refused before a run folder exists
+        pipeline.run_score(make_exp(**BIPO, tag="b"))
+    assert _runs(starts) == [run.name]
 
 
 def test_the_list_question_is_scored_against_the_stored_greedy_answer(asked_lists, make_exp):

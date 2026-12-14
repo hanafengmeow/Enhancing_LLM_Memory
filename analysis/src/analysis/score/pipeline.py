@@ -5,8 +5,9 @@ paper's row (papers.py) and the bin table (tables.py), all in memory; ``run_scor
 
 Refused, before a run folder exists: an experiment file with a key missing or unknown or a value out of range, at any
 level; what the source and the baseline refuse (an incomplete set of shards that the file does not name shard by
-shard, runs of other input files, a reply in the readers' scope without a label, ...); no paper of the part asked
-for; a run folder holding other settings.
+shard, runs of other input files, a reply in the readers' scope without a label, ...); a baseline kind that does not
+fit the source (``same_run`` for a source with its own unpushed answers, and for no other); another ``papers`` than
+the one part a steering source's run holds; no paper of the part asked for; a run folder holding other settings.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from . import baseline as baseline_
 from .answers import score_answer
 from .papers import paper_row
 from .results import BINS_FILE, PAPERS_FILE, STEP, run_readme, write_table
-from .sources import SOURCES
+from .sources import SOURCES, has_own_baseline, only_part
 from .tables import bin_table
 
 KEYS = ("description", "step", "model", "tag", "source", "baseline", "papers", "bootstrap_n", "bootstrap_level", "seed")
@@ -63,8 +64,11 @@ def load_score_experiment(name: str | Path) -> dict:
         if kind not in kinds:
             raise ConfigError(f"{where}: {key}.kind is one of {sorted(kinds)}")
         load_section(exp, key, ("kind", *kinds[kind]))
-    SOURCES[exp["source"]["kind"]].check_section(exp["source"], f"{where}: source")
-    baseline_.check_section(exp["baseline"], exp["model"], f"{where}: baseline")
+    kind = exp["source"]["kind"]
+    SOURCES[kind].check_section(exp["source"], f"{where}: source")
+    baseline_.check_section(exp["baseline"], exp["model"], f"{where}: baseline", has_own_baseline(kind))
+    if only_part(kind) not in (None, exp["papers"]):
+        raise ConfigError(f"{where}: a {kind} source's run holds the {only_part(kind)} part alone: papers is {only_part(kind)}")
     return exp
 
 

@@ -1,6 +1,6 @@
 """analysis's test setup: ``import analysis`` must come from analysis/src/analysis/ (structure.md section 6) and
-``import gen_select`` and ``import starts_choice`` from their folders of the same checkout (their results loaders read
-the runs); a fake tokenizer whose tokens are the words and ';' of a text; a throwaway data root ($CORE_DATA_ROOT =
+``import gen_select``, ``import starts_choice`` and ``import bipo`` from their folders of the same checkout (their
+results loaders read the runs); a fake tokenizer whose tokens are the words and ';' of a text; a throwaway data root ($CORE_DATA_ROOT =
 analysis/tests/.tmp_data_*/analysis/, its data/inputs/ holding the first three papers of papers_9108.csv with their
 Step 1 greedy rows and labels, beside an empty sibling gen_select/ for the sample runs the tests write), so no test
 writes under analysis/data/ or gen_select/data/; and ``starts`` (common/starts_runs.py): a throwaway
@@ -19,11 +19,11 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 
 FOLDER = Path(__file__).resolve().parents[1]                 # analysis/
 REPO = FOLDER.parent
-EXPERIMENT, SIBLING, STARTS = "analysis", "gen_select", "starts_choice"
+EXPERIMENT, SIBLING, STARTS, BIPO = "analysis", "gen_select", "starts_choice", "bipo"
 
 # `python -m pytest` from the repo root puts the root first on sys.path, where analysis/ (the folder) would be found as an
 # empty namespace package before the package: the packages' own src/ go first, this checkout's.
-for name in (EXPERIMENT, SIBLING, STARTS):
+for name in (EXPERIMENT, SIBLING, STARTS, BIPO):
     sys.path.insert(0, str(REPO / name / "src"))
     if getattr(sys.modules.get(name), "__file__", "") is None:
         del sys.modules[name]
@@ -33,11 +33,13 @@ sys.path.insert(0, str(FOLDER / "tests" / "common"))         # starts_runs.py: t
 @pytest.fixture(scope="session", autouse=True)
 def packages_come_from_their_folders():
     import analysis
+    import bipo.tune.results as tune_results
     import gen_select.sample.results as sample_results
     import starts_choice.choose.results as choose_results
     assert Path(analysis.__file__).resolve().parent == FOLDER / "src" / EXPERIMENT
     assert Path(sample_results.__file__).resolve().parents[1] == REPO / SIBLING / "src" / SIBLING
     assert Path(choose_results.__file__).resolve().parents[1] == REPO / STARTS / "src" / STARTS
+    assert Path(tune_results.__file__).resolve().parents[1] == REPO / BIPO / "src" / BIPO
 
 
 class FakeTokenizer:
