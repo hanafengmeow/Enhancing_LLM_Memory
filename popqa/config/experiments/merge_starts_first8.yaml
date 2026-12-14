@@ -1,0 +1,9 @@
+# popqa, the merge step on the judge run of the full forced starts, only the first 8 candidates of each text
+# (docs/designdoc.md, merge; the user, 2026-12-14: groups of the first 8 and the first 16 beside all). CPU only.
+#   python popqa/scripts/merge/run.py --exp merge_starts_first8.yaml
+description: the options of every distinct question text from the first 8 candidates of the judge run starts-all-subagent2
+step: merge
+model: qwen3-32b
+tag: starts-first8
+judge_tag: starts-all-subagent2
+first_candidates: 8              # the starts with the 8 most likely first tokens (candidate 0 is the greedy start)

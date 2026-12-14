@@ -1,0 +1,13 @@
+# popqa, the choose step on the merge run of the first 16 forced starts (docs/designdoc.md, choose; the prompt
+# config/prompts/choose_answer.txt approved by the user on 2026-12-09). A GPU run: only on the user's yes.
+#   python popqa/scripts/choose/run.py --exp choose_starts_first16.yaml --shard K/N
+description: the choice question over every text's options from its first 16 candidates (2 or more), in up to 8 orders
+step: choose
+model: qwen3-32b
+tag: starts-first16
+merge_tag: starts-first16
+n_orders: 8                     # min(options, 8) orders, each option once in each eighth of the line (the user, 2026-12-09:
+                                # 8, not 4, after the smoke run's order effect: half the picks in the first quarter)
+seed: 42                        # the seeded base order of a text's options, as starts_choice's choose step
+margin_tokens: 8                # a question's token limit: its longest option's tokens plus this
+batch_size: 64                  # questions per batch (estimate; not measured)

@@ -216,6 +216,11 @@ limit of 100 USD stopped the 72B judge run several times (commit cf3371eb), so t
 ### merge (CPU; proposed)
 - starts: a text id's options are the answers its candidates give (answer: the text; answer_plus_text and several:
   the answers the judge copied; no_answer and broken give none).
+- Three groups of starts (decided: the user, 2026-12-14, as starts_choice has them on authorship): the options from
+  every candidate (32 starts; merge starts-all2), from the first 16 and from the first 8 (the starts with the 16 / 8
+  most likely first tokens; candidate 0 is the greedy start): `first_candidates` in the experiment file
+  (merge_starts_first16.yaml, merge_starts_first8.yaml). The same answer and judge runs; only merge, choose and
+  evaluate run per group (choose_starts_first*.yaml, 10 shards each; evaluate_starts_first*.yaml).
 - gen_select: the options are the sampled texts themselves; a text with no answer ("I don't know") would become an
   option. **Open**: no filter, or a free rule (refusal phrases); every distinct text or the top k, ranked by how many
   samples wrote it or by its probability (the user was told on 2026-12-08 that the ranking by count and by probability
@@ -430,6 +435,8 @@ choose wait for the sampling runs.
 - choose: up to 8 short questions per text id (n_orders 8: 149,171 for the 18,647 texts, of which 2 have 6 options and 1 has 7).
 
 ## Changes
+- 2026-12-14: merge takes `first_candidates` (all, or the first N); configs for the groups of the first 8 and 16
+  starts (merge, choose, evaluate; the user).
 - 2026-12-14: evaluate scores with Mallen et al.'s rule only (the user: score as the original authors do); the
   strict score and its columns removed (scoring.py, tables.py); Open 7 closed.
 - 2026-12-09: written (popqa-port); revised three times the same day after three rounds of two independent reviews (one

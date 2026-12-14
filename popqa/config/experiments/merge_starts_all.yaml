@@ -5,3 +5,4 @@ step: merge
 model: qwen3-32b
 tag: starts-all2                 # the first merge (starts-all, from the rules run starts-all-rules) stays as it was
 judge_tag: starts-all-subagent2
+first_candidates: all            # every candidate (32 starts); not in this run's card, written before the key

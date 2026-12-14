@@ -34,7 +34,7 @@ def chain(inputs, exp_file, tiny_model, tokenizer):
                                    "source_shards": 1, "labeller": "rules", "rules_tag": None, "review_batch": None}))
     run_judge(exp_file("ja.yaml", {**M, "step": "judge", "tag": "ja", "source_step": "answer", "source_tag": "a-smoke6",
                                    "source_shards": 1, "labeller": "rules", "rules_tag": None, "review_batch": None}))
-    run_merge(exp_file("m.yaml", {**M, "step": "merge", "tag": "m", "judge_tag": "ja"}))
+    run_merge(exp_file("m.yaml", {**M, "step": "merge", "tag": "m", "judge_tag": "ja", "first_candidates": "all"}))
     return exp_file, kw
 
 
@@ -106,7 +106,7 @@ def test_a_choose_run_over_another_merge_run_is_refused(chain):
     exp_file, kw = chain
     import shutil
     from popqa.merge.pipeline import run_merge
-    run_merge(exp_file("m2.yaml", {**M, "step": "merge", "tag": "m2", "judge_tag": "ja"}))
+    run_merge(exp_file("m2.yaml", {**M, "step": "merge", "tag": "m2", "judge_tag": "ja", "first_candidates": "all"}))
     for k in (1, 2):
         run_choose(exp_file("c.yaml", {**CHOOSE, "merge_tag": "m2"}), shard=(k, 2), **kw)
     with pytest.raises(UpstreamError, match="merge run"):

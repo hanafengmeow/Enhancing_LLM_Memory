@@ -1,5 +1,7 @@
 """options.py: the options of one text on the design's example and the edge cases (no answer, ties, separators)."""
 
+import pytest
+
 from popqa.merge.options import options_of, shown
 
 
@@ -46,3 +48,17 @@ def test_answers_in_another_script_are_left_out_and_counted():
 def test_a_candidate_with_several_answers_gives_each_of_them():
     row = options_of(verdict(["answer", "answer"], [["politician", "lawyer"], "lawyer"]))
     assert [(o["text"], o["candidates"]) for o in row["options"]] == [("lawyer", [0, 1]), ("politician", [0])]
+
+
+def test_only_the_first_candidates_enter():
+    """The design's example with first = 2: only candidates 0 and 1 enter, the one option "Paris"."""
+    v = verdict(["answer", "answer", "answer", "unsure", "no_answer"], ["Paris", "paris", "Lyon", None, None])
+    row = options_of(v, 2)
+    assert [(o["text"], o["candidates"]) for o in row["options"]] == [("Paris", [0, 1])]
+    assert row["n_candidates"] == 2 and row["n_unsure"] == 0
+    assert options_of(v, 5) == options_of(v) and options_of(v, 4)["n_unsure"] == 1
+
+
+def test_first_above_the_candidates_is_refused():
+    with pytest.raises(ValueError, match="first_candidates 6 above its 5"):
+        options_of(verdict(["answer"] * 5, ["a", "b", "c", "d", "e"]), 6)
