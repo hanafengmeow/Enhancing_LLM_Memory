@@ -20,6 +20,10 @@ the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-3
   the user, sends files or keys outside, makes paid API calls or writes outside the project (2026-10-30: working.md).
 
 ## Content
+- Never touch text other people wrote in the report: only add or change hana's own sections (Introduction,
+  2.1, Methods/Results: Activation Steering, and new sections this session adds) (2026-12-15: user, emphatic).
+- 2026-12-15 report round (user): write into the existing course report; the CAA Methods and Results sections
+  stay as they are; new content is added after them.
 - Zhiqi's and Minyan's sections keep their own wording and are never improved; gen-select results belong to Minyan's
   section, not ours (2026-10-13: user; 2026-10-30: coordinator).
 - Update only what has been done. What the proposal planned and we have not done (ITI, BiPO, the open-answer
