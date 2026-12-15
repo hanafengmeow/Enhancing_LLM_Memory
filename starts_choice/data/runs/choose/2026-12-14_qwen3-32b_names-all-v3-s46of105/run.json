@@ -1,0 +1,93 @@
+{
+  "run_id": "2026-12-14_qwen3-32b_names-all-v3-s46of105",
+  "created": "2026-12-14T02:01:13",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "options_step": "people",
+    "options_tag": "starts-all-v3c",
+    "prompt": "mc_write_names_v2.txt",
+    "n_orders": 4,
+    "answer_max_new_tokens": 512,
+    "seed": 42,
+    "batch_size": 16,
+    "options_run": "people/2026-12-09_qwen3-32b_starts-all-v3c",
+    "prompt_sha256": "c354b2440f0ba191a7d65dc256429a06c04fa581e948769fa0b57809f37ab87a",
+    "papers_files": [
+      "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "starts_choice/data/inputs/papers_test_v3.jsonl"
+    ],
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "limit": null,
+    "shard": {
+      "k": 46,
+      "n": 105
+    },
+    "n_papers": 87,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/choose_names_all_v3.yaml",
+    "sha256": "5f0b19c5755fffe3821aaea55fbb2d882dd15ec77bf3b0510af3ff6aedf65511"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/mc_write_names_v2.txt",
+      "sha256": "c354b2440f0ba191a7d65dc256429a06c04fa581e948769fa0b57809f37ab87a"
+    }
+  ],
+  "upstream_runs": [
+    "people/2026-12-09_qwen3-32b_starts-all-v3c"
+  ],
+  "segments": [
+    {
+      "git_commit": "f01a44b72b851e1234782ef03b3ee55e6726b72c",
+      "submitted_commit": "f01a44b72b851e1234782ef03b3ee55e6726b72c",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "time": "2026-12-14T02:01:13"
+    },
+    {
+      "git_commit": "f01a44b72b851e1234782ef03b3ee55e6726b72c",
+      "submitted_commit": "f01a44b72b851e1234782ef03b3ee55e6726b72c",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA B200",
+      "time": "2026-12-15T03:16:22"
+    }
+  ],
+  "git_commit": "f01a44b72b851e1234782ef03b3ee55e6726b72c",
+  "submitted_commit": "f01a44b72b851e1234782ef03b3ee55e6726b72c",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA B200",
+  "updated": "2026-12-15T03:35:23",
+  "written": {
+    "papers": 87,
+    "papers_not_asked": 0,
+    "questions": 348,
+    "prompt_tokens": 441216,
+    "answers_cut": 45
+  },
+  "not_asked": "a paper with fewer than 1 options has no question"
+}
