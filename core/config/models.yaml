@@ -24,6 +24,16 @@ olmo-3.1-32b:                      # starts_choice's forced starts on another fa
   openrouter_id: null              # not checked
   thinking: false                  # the Instruct model has no thinking mode (Think is a separate model)
 
+llama-3.3-70b:                     # starts_choice's forced starts on another family, the size of Qwen2.5-72B (user, 2026-12-16); gated (Meta's licence, accepted on the user's account)
+  hf_id: meta-llama/Llama-3.3-70B-Instruct
+  openrouter_id: null              # not checked
+  thinking: false                  # no thinking mode
+
+llama-3.1-8b:                      # starts_choice's forced starts on a small model of the same family (user, 2026-12-16); gated (as above)
+  hf_id: meta-llama/Llama-3.1-8B-Instruct
+  openrouter_id: null              # not checked
+  thinking: false                  # no thinking mode
+
 qwen3-14b:
   hf_id: Qwen/Qwen3-14B
   openrouter_id: qwen/qwen3-14b
