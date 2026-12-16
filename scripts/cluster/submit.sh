@@ -5,7 +5,7 @@
 #                             [--only-shards K,... [--merge-after IDS]]
 #                             [--name NAME] [--after IDS] [--no-backup] [--mail] [--no-sync] [--dry-run] <script.py> [args]
 #   scripts/cluster/submit.sh [--platform P] --job <folder>/jobs/<name>.job [the options above, which override the job's]
-#   scripts/cluster/submit.sh --hq [--priority N] [--min-minutes M] [--crash-limit N] [--gpu CARD] [--pool P] [--name NAME]
+#   scripts/cluster/submit.sh --hq [--priority N] [--min-minutes M] [--crash-limit N] [--gpu CARD] [--gpus N] [--pool P] [--name NAME]
 #                             [--run-date YYYY-MM-DD] [--no-backup] [--no-sync] [--dry-run] (<script.py> [args] | --job FILE)
 #
 #   --platform P the cluster: scripts/cluster/platforms/<P>.sh (default explorer, the only one written): the account,
@@ -99,6 +99,10 @@
 #   --priority N     with --hq: the task's priority, a whole number, the higher first (default 0)
 #   --min-minutes M  with --hq: the time a worker must have left to take the task (default 20: a run that resumes needs
 #                the model load and some batches; a command that cannot resume needs its whole time)
+#   --gpus N     with --hq: the task asks for N cards in one worker, and (without --pool) for N times the card's memory
+#                (default 1). For a model larger than one card, which the model code spreads over all the cards it sees:
+#                Llama 3.3 70B in bf16 (about 141 GB) on two H200 (--gpus 2: gpus/nvidia=2, vram=282). Only a worker
+#                started on N cards takes it (docs/cluster_explorer.md d); refused without --hq (sbatch's jobs: --shards --pack)
 #   --pool P     with --hq: only the workers of pool P take the task, and it asks for no card memory (a pool's queue
 #                is made for one card: the platform's ELM_HQ_POOLS, P:CARD; AICR: rtx, the RTX PRO 6000 workers, the
 #                only way a task reaches that card there; Explorer: ta is listed, but no poolta queue or worker exists
@@ -135,7 +139,7 @@ unset ELM_EXPERIMENT CORE_DATA_ROOT CORE_EXPERIMENT   # the same: only an experi
 # The resource options start unset: a job spec (--job) fills what the command line left out, then the defaults.
 HOURS=""; CHAIN=""; SHARDS=""; PACK=""; CHECKS=""; GPU=""; MEM=""; NAME=""; MAIL=0; DRY=0; SYNC=1; AFTER=""; PARTITION_ASKED=""; RUN_DATE=""; BACKUP=1
 ONLY=""; MERGE_AFTER=""
-HQ=0; PRIORITY=""; MIN_MINUTES=""; CRASH_LIMIT=""; POOL=""; POOL_GIVEN=0
+HQ=0; PRIORITY=""; MIN_MINUTES=""; CRASH_LIMIT=""; POOL=""; POOL_GIVEN=0; HQ_GPUS=""; GPUS_GIVEN=0
 PLATFORM=""; SPEC=""
 ORIG_ARGS=("$@")   # every option as given: submit.sh starts again with them after a pull (below)
 while [ $# -gt 0 ]; do
@@ -164,6 +168,7 @@ while [ $# -gt 0 ]; do
     --min-minutes) MIN_MINUTES="$2"; shift 2 ;;
     --crash-limit) CRASH_LIMIT="$2"; shift 2 ;;
     --pool) POOL="$2"; POOL_GIVEN=1; shift 2 ;;
+    --gpus) HQ_GPUS="$2"; GPUS_GIVEN=1; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "submit.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
     *) break ;;
@@ -255,6 +260,8 @@ if [ "$HQ" = 1 ]; then
   done
 elif [ -n "$PRIORITY$MIN_MINUTES$CRASH_LIMIT$POOL" ]; then
   echo "submit.sh: --priority, --min-minutes, --crash-limit and --pool go with --hq" >&2; exit 2
+elif [ "$GPUS_GIVEN" = 1 ]; then
+  echo "submit.sh: --gpus goes with --hq (a HyperQueue task on N cards of one worker); an sbatch job on several cards is --shards N --pack" >&2; exit 2
 fi
 if [ -n "$SPEC" ]; then
   [ $# -eq 0 ] || { echo "submit.sh: --job $SPEC names the script and its arguments; leave them off the command line: $*" >&2; exit 2; }
@@ -286,10 +293,11 @@ export ELM_PROJECT="$PROJECT"
 source "$PROJECT/scripts/cluster/env.sh"
 if [ "$HQ" = 1 ]; then
   [ -n "${ELM_HQ:-}" ] || { echo "submit.sh: --hq: no HyperQueue on platform $ELM_PLATFORM (its platform file sets no ELM_HQ)" >&2; exit 2; }
-  PRIORITY=${PRIORITY:-0}; MIN_MINUTES=${MIN_MINUTES:-20}; CRASH_LIMIT=${CRASH_LIMIT:-10}
+  PRIORITY=${PRIORITY:-0}; MIN_MINUTES=${MIN_MINUTES:-20}; CRASH_LIMIT=${CRASH_LIMIT:-10}; [ "$GPUS_GIVEN" = 1 ] || HQ_GPUS=1   # an empty --gpus is refused below, never read as 1
   [[ "$PRIORITY" =~ ^-?[0-9]+$ ]] || { echo "submit.sh: --priority needs a whole number, got $PRIORITY" >&2; exit 2; }
   [[ "$MIN_MINUTES" =~ ^[0-9]+$ ]] && [ "$MIN_MINUTES" -ge 1 ] || { echo "submit.sh: --min-minutes needs whole minutes >= 1, got $MIN_MINUTES" >&2; exit 2; }
   [[ "$CRASH_LIMIT" =~ ^[0-9]+$ ]] && [ "$CRASH_LIMIT" -ge 1 ] || { echo "submit.sh: --crash-limit needs a number >= 1, got $CRASH_LIMIT" >&2; exit 2; }
+  [[ "$HQ_GPUS" =~ ^[1-9][0-9]*$ ]] || { echo "submit.sh: --gpus needs a whole number of cards >= 1, got $HQ_GPUS" >&2; exit 2; }
   [ -z "$MEM" ] || { echo "submit.sh: --mem does not go with --hq: the RAM is that of the worker's allocation (its queue's sbatch options)" >&2; exit 2; }
 fi
 HOURS=${HOURS:-8}; CHAIN=${CHAIN:-1}; SHARDS=${SHARDS:-0}; PACK=${PACK:-0}; CHECKS=${CHECKS:-0}; GPU=${GPU:-h200}
@@ -348,6 +356,7 @@ if [ "$HQ" = 1 ]; then
   [ "$GPU" != none ] || { echo "submit.sh: --gpu none does not go with --hq: its workers hold cards; a CPU job goes through sbatch (--gpu none without --hq)" >&2; exit 2; }
   if [ -z "$POOL" ]; then          # a card's workers outside the pools declare its vram (elm_hq_vram)
     VRAM=$(elm_hq_vram "$GPU") || { echo "submit.sh: --hq: no HyperQueue workers on card $GPU on $ELM_PLATFORM (elm_hq_vram)$(for p in ${ELM_HQ_POOLS:-}; do [ "${p#*:}" != "$GPU" ] || printf '; --pool %s holds it' "${p%%:*}"; done)" >&2; exit 2; }
+    VRAM=$((HQ_GPUS * VRAM))       # --gpus N: N cards' memory
     HQ_CARD=(--resource "vram=$VRAM"); HQ_WHERE="a worker with at least $VRAM GiB"
   else                             # a pool's workers: the resource pool<P>, no vram (the pool's queue is one card type)
     POOL_CARD=""; for p in ${ELM_HQ_POOLS:-}; do [ "${p%%:*}" != "$POOL" ] || POOL_CARD=${p#*:}; done
@@ -427,7 +436,7 @@ GPU_EXPORT="$EXPORT,ELM_GPU=$GPU"
 if [ "$HQ" = 1 ]; then
   # One task on HyperQueue's list: job.sh with the variables sbatch --export would hand it (no value holds a comma),
   # the platform, and the key that names its snapshot, list of runs and log through every start (job.sh ELM_JOB_KEY).
-  # It asks for one card and for the card's memory, so only a worker with as much takes it. The key ends with this
+  # It asks for one card (--gpus N: N) and for that many cards' memory, so only a worker with as much takes it. The key ends with this
   # submission's process id: two tasks of one name put on the list in the same second must not share a snapshot.
   KEY="hq_$(date +%Y%m%d-%H%M%S)_${NAME}_$$"
   # The task runs its own copy of job.sh, taken now, at every start (as Slurm runs the copy sbatch stored): a pull
@@ -438,7 +447,7 @@ if [ "$HQ" = 1 ]; then
   [ "$BACKUP" != 1 ] || PAIRS+=("ELM_BACKUP=1")
   HQ_ENV=(); for pair in "${PAIRS[@]}"; do HQ_ENV+=(--env "$pair"); done
   HQ_CMD=("$ELM_HQ" submit --name "$NAME" --priority "$PRIORITY" --time-request "${MIN_MINUTES}m" --crash-limit "$CRASH_LIMIT"
-          --resource "gpus/nvidia=1" "${HQ_CARD[@]}" --cwd "$ELM_JOBS" --stdout "$ELM_LOGS/${NAME}_${KEY}_%{INSTANCE_ID}.log"
+          --resource "gpus/nvidia=$HQ_GPUS" "${HQ_CARD[@]}" --cwd "$ELM_JOBS" --stdout "$ELM_LOGS/${NAME}_${KEY}_%{INSTANCE_ID}.log"
           --stderr none "${HQ_ENV[@]}" -- bash "$JOB_COPY" "$SCRIPT" "$@")
   if [ "$DRY" = 1 ]; then
     shown=$(printf '%q ' "${HQ_CMD[@]}"); echo "${shown% }"
@@ -447,7 +456,7 @@ if [ "$HQ" = 1 ]; then
   cp "$PROJECT/scripts/cluster/job.sh" "$JOB_COPY"
   OUT=$("${HQ_CMD[@]}") || { rm -f "$JOB_COPY"; echo "submit.sh: hq submit failed (above): nothing was put on the list. Is the server running (tmux session hq; docs/cluster_explorer.md d)?" >&2; exit 1; }
   echo "$OUT"
-  echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/$KEY) | gpu: $GPU ($HQ_WHERE) | priority: $PRIORITY | needs $MIN_MINUTES min left | log: $ELM_LOGS/${NAME}_${KEY}_<start>.log | backup: $([ "$BACKUP" = 1 ] && echo "at the end of the task" || echo none) | results reach GitHub at the end of the task or with the next submit.sh"
+  echo "code: ${COMMIT:0:7} (snapshot of ${HEAD_COMMIT:0:7} in $ELM_JOBS/$KEY) | gpu: $GPU$([ "$HQ_GPUS" = 1 ] || echo " x $HQ_GPUS") ($HQ_WHERE) | priority: $PRIORITY | needs $MIN_MINUTES min left | log: $ELM_LOGS/${NAME}_${KEY}_<start>.log | backup: $([ "$BACKUP" = 1 ] && echo "at the end of the task" || echo none) | results reach GitHub at the end of the task or with the next submit.sh"
   exit 0
 fi
 GPU_JOB=(--partition="$PARTITION" "${GPU_ARGS[@]}" --time="$HOURS:00:00")

@@ -345,7 +345,11 @@ the end of the task, whatever the command's outcome. A task cut by its worker's 
 resumes the run, so a 1-hour partition can carry a long resumable run in pieces; `--min-minutes` keeps a task away
 from a worker with less time left. `--gpu a100` asks for 80 GiB, which an H200's worker has too; `--gpu h200` for
 141, the H200 only (platforms/explorer.sh `elm_hq_vram`; a queue's workers declare `--resource "vram=sum(141)"` or
-`sum(80)`).
+`sum(80)`). `--gpus N` asks for N cards and N times the card's memory (Llama 3.3 70B in bf16, about 141 GB:
+`--gpu h200 --gpus 2`, `gpus/nvidia=2` and `vram=282`), which only a worker started on two cards has, e.g.
+`sbatch --partition=gpu-short --account=cs7980.202710 --gres=gpu:h200:2 --cpus-per-task=8 --mem=96G --time=02:00:00 --wrap "$HOME/bin/hq-v0.27.0/hq worker start --cpus 8 --resource \"gpus/nvidia=[0,1]\" --resource \"vram=sum(282)\" --time-limit 1h58m --idle-timeout 10m --on-server-lost finish-running"`
+(platforms/explorer.sh: gpu-short's QOS allows 2 GPUs per user; gpu's and gpu-interactive's 1 GPU a job, sacctmgr
+2026-10-18 and 2026-11-11).
 
 | Step | Command (login node; `HQ=~/bin/hq-v0.27.0/hq`) |
 |---|---|

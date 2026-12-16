@@ -201,3 +201,47 @@ def test_a_pool_task_s_summary_names_its_pool(cluster):
     assert "gpu: h200 (pool ta only) | priority: 0" in p.stdout
     (call,) = cluster.calls()
     assert "--resource poolta=1 " in call and "vram" not in call
+
+
+def test_hq_gpus_asks_for_n_cards_and_n_times_their_memory(cluster):
+    """--gpus N (2026-12-16): Llama 3.3 70B in bf16 (about 141 GB) needs two H200 in one task; the model code spreads
+    over every card it sees. The task asks for 2 cards and 2 x 141 GiB, which only a worker started on two cards has;
+    the default stays exactly one card and one card's memory."""
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--gpus", "2", "--gpu", "h200", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "--resource gpus/nvidia=2 --resource vram=282 --cwd " in hq_line(p.stdout)
+    a100 = hq_line(cluster.run(SUBMIT, "--hq", "--dry-run", "--gpus", "3", "--gpu", "a100", STAGE, "complete", "0").stdout)
+    assert "--resource gpus/nvidia=3 --resource vram=240 --cwd " in a100
+    plain = hq_line(cluster.run(SUBMIT, "--hq", "--dry-run", STAGE, "complete", "0").stdout)
+    assert "--resource gpus/nvidia=1 --resource vram=141 --cwd " in plain
+    one = hq_line(cluster.run(SUBMIT, "--hq", "--dry-run", "--gpus", "1", STAGE, "complete", "0").stdout)
+    def keyless(line: str) -> str:                       # the task's key (date, time, process id) differs per submission
+        return line.replace(re.search(r"ELM_JOB_KEY=(\S+)", line).group(1), "KEY")
+    assert keyless(one) == keyless(plain)                                            # --gpus 1 is the default
+
+
+def test_hq_gpus_with_a_pool_keeps_the_pool_and_asks_for_n_cards(cluster):
+    p = cluster.run(SUBMIT, "--hq", "--dry-run", "--gpus", "2", "--pool", "ta", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    line = hq_line(p.stdout)
+    assert "--resource gpus/nvidia=2 --resource poolta=1 --cwd " in line and "vram" not in line
+
+
+def test_hq_gpus_summary_names_the_cards(cluster):
+    hq = executable(cluster.root / "bin" / "hq", '#!/bin/sh\necho "hq $*" >> "$STUB_LOG"\necho "Job submitted successfully, job ID: 8"\n')
+    cluster.env["ELM_HQ"] = str(hq)
+    p = cluster.run(SUBMIT, "--hq", "--no-sync", "--gpus", "2", "--name", "llama70", STAGE, "complete", "0")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "gpu: h200 x 2 (a worker with at least 282 GiB) | priority: 0" in p.stdout
+    (call,) = cluster.calls()
+    assert "--resource gpus/nvidia=2 --resource vram=282 " in call
+
+
+def test_hq_gpus_refusals(cluster):
+    sbatch = cluster.run(SUBMIT, "--dry-run", "--gpus", "2", STAGE, "complete", "0")              # --gpus without --hq
+    assert sbatch.returncode == 2 and "--gpus goes with --hq" in sbatch.stderr and sbatch.stdout == ""
+    for value in ("0", "x", "-1", "1.5", "", "02"):   # "02": bash would read 08 as octal
+        p = cluster.run(SUBMIT, "--hq", "--dry-run", "--gpus", value, STAGE, "complete", "0")
+        assert p.returncode == 2 and f"--gpus needs a whole number of cards >= 1, got {value}" in p.stderr, value
+        assert p.stdout == ""
+    assert cluster.calls() == []
