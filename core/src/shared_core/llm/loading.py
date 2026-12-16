@@ -7,6 +7,15 @@ plainly (one copy, on the CPU, or moved to ``device`` when one is given) and a n
 without accelerate still runs the tiny-model tests and smoke tests. ``free_memory`` is the end of a stage's GPU
 work: once the caller has dropped its references to the model, it collects the garbage and hands the cached GPU
 memory back, so a CPU-only tail (the vectors checks) holds no GPU memory.
+
+A model whose Hugging Face files do not load as a plain causal LM with its own chat template says how in its
+models.yaml entry, key ``loading`` (``loading_of``; every other model loads exactly as before, with no argument
+added): ``model_class`` (causal_lm, or image_text_to_text for a model transformers maps only there, e.g.
+Mistral3ForConditionalGeneration, used on text alone), ``tokenizer_kwargs`` (passed to AutoTokenizer.from_pretrained,
+e.g. fix_mistral_regex), ``special_tokens`` (bos_token, eos_token, pad_token names the tokenizer files leave unset)
+and ``chat_template`` (a file under core/config/, refused when the tokenizer already has a template). Example:
+mistral-small-3.2-24b, whose repository holds only tekken.json and no chat template (core/README.md, "Chat
+templates": the template was checked id for id against mistral_common).
 """
 
 from __future__ import annotations
@@ -17,9 +26,9 @@ import importlib.util
 from pathlib import Path
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
 
-from ..common.config import load_config, model_spec
+from ..common.config import CONFIG_DIR, ConfigError, check_keys, load_config, load_models, model_spec
 from ..common.files import sha256_file
 
 AUTO = "auto"
@@ -28,6 +37,12 @@ SNAPSHOTS_DIR = "snapshots"       # Hugging Face cache: models--<org>--<name>/sn
 # A model loaded from a plain folder: the first of these files that exists is hashed (a sharded model has the
 # index, a model in one file only its config).
 REVISION_FILES = ("model.safetensors.index.json", CONFIG_FILE)
+
+
+LOADING_KEYS = ("model_class", "tokenizer_kwargs", "special_tokens", "chat_template")   # models.yaml -> <model> -> loading
+CAUSAL_LM = "causal_lm"
+MODEL_CLASSES = {CAUSAL_LM: AutoModelForCausalLM, "image_text_to_text": AutoModelForImageTextToText}
+SPECIAL_TOKEN_KEYS = ("bos_token", "eos_token", "pad_token")
 
 
 class ModelIdentityError(RuntimeError):
@@ -47,19 +62,51 @@ def device_map(verbose: bool = True) -> str | None:
     return AUTO
 
 
+def loading_of(hf_id: str | None) -> dict:
+    """models.yaml -> ``loading`` of the model with this Hugging Face id (the module docstring), checked: unknown keys,
+    an unknown model_class or special token name are refused (ConfigError); ``{}`` for a model without one and for an
+    id no entry names (a tiny test model, a folder)."""
+    specs = [spec for spec in load_models().values() if spec.get("hf_id") == hf_id]
+    loading = check_keys(specs[0].get("loading") if specs else None, LOADING_KEYS, f"models.yaml loading of {hf_id}")
+    if loading.get("model_class", CAUSAL_LM) not in MODEL_CLASSES:
+        raise ConfigError(f"models.yaml loading of {hf_id}: model_class {loading['model_class']!r} is not one of "
+                          f"{', '.join(MODEL_CLASSES)}")
+    check_keys(loading.get("special_tokens"), SPECIAL_TOKEN_KEYS, f"models.yaml loading of {hf_id}: special_tokens")
+    return loading
+
+
+def load_tokenizer(hf_id: str):
+    """The tokenizer of ``hf_id``, as models.yaml's ``loading`` says (tokenizer_kwargs, special_tokens, chat_template);
+    exactly ``AutoTokenizer.from_pretrained(hf_id)`` for a model without one."""
+    loading = loading_of(hf_id)
+    if not loading:
+        return AutoTokenizer.from_pretrained(hf_id)
+    tokenizer = AutoTokenizer.from_pretrained(hf_id, **(loading.get("tokenizer_kwargs") or {}),
+                                              **(loading.get("special_tokens") or {}))
+    if loading.get("chat_template"):
+        if getattr(tokenizer, "chat_template", None):
+            raise ConfigError(f"{hf_id} has its own chat template; models.yaml's chat_template "
+                              f"{loading['chat_template']} would replace it")
+        tokenizer.chat_template = (CONFIG_DIR / loading["chat_template"]).read_text(encoding="utf-8")
+    return tokenizer
+
+
 def load_model(hf_id: str | None = None, dtype: str | torch.dtype | None = None, device: str | torch.device | None = None):
     """Load a causal LM (default: the model of base.yaml -> model.default) in the dtype of base.yaml
     (bfloat16): across the available GPUs with ``device_map="auto"``, or plainly (``device_map``) and
-    moved to ``device`` when one is given. Returns ``(model, tokenizer)``; the model is in eval mode."""
+    moved to ``device`` when one is given. Returns ``(model, tokenizer)``; the model is in eval mode. A model with a
+    models.yaml ``loading`` is built as it says (``load_tokenizer``; its model_class); the callers use it the same way
+    (input_ids and attention_mask, logits, generate)."""
     cfg = load_config()["model"]
     hf_id = hf_id or model_spec()["hf_id"]
     dtype = dtype or cfg.get("dtype", "bfloat16")
     torch_dtype = getattr(torch, dtype) if isinstance(dtype, str) else dtype
 
-    tokenizer = AutoTokenizer.from_pretrained(hf_id)
+    tokenizer = load_tokenizer(hf_id)
     placement = device_map()
     kwargs = {"dtype": torch_dtype, **({"device_map": placement} if placement else {})}
-    model = AutoModelForCausalLM.from_pretrained(hf_id, **kwargs)
+    model_class = MODEL_CLASSES[loading_of(hf_id).get("model_class", CAUSAL_LM)]
+    model = model_class.from_pretrained(hf_id, **kwargs)
     if placement is None and device is not None:
         model = model.to(device)
     model.eval()

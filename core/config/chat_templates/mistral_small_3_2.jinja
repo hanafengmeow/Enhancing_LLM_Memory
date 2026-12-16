@@ -1,0 +1,21 @@
+{#- Mistral Small 3.2 (tekken v11, InstructTokenizerV11), written to give the token ids mistral_common's ChatCompletionRequest encoding gives (core/README.md, "Chat templates"): <s>, then [SYSTEM_PROMPT]system[/SYSTEM_PROMPT] when the first message is a system message, then per user turn [INST]text[/INST] and per assistant turn text</s>. A prompt ends at [/INST], where the answer starts: add_generation_prompt adds nothing. -#}
+{%- if messages[0]['role'] == 'system' -%}
+{%- set system_message = messages[0]['content'] -%}
+{%- set loop_messages = messages[1:] -%}
+{%- else -%}
+{%- set system_message = none -%}
+{%- set loop_messages = messages -%}
+{%- endif -%}
+<s>
+{%- if system_message is not none -%}
+[SYSTEM_PROMPT]{{ system_message }}[/SYSTEM_PROMPT]
+{%- endif -%}
+{%- for message in loop_messages -%}
+{%- if message['role'] == 'user' -%}
+[INST]{{ message['content'] }}[/INST]
+{%- elif message['role'] == 'assistant' -%}
+{{ message['content'] }}</s>
+{%- else -%}
+{{ raise_exception('only a first system message, then user and assistant messages') }}
+{%- endif -%}
+{%- endfor -%}

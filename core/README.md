@@ -111,3 +111,20 @@ gen_select's `group_paper` before the move against after it, on the real T = 0.7
 each), with k = 32 and k = 8: 7,658 groupings, 145,038 lists, 0 different. tests/authorship/: test_people.py and
 questions/test_numbered.py moved with their modules from gen_select/tests/ (imports moved to shared_core), test_lists.py
 new.
+
+## Chat templates and per-model loading rules (2026-12-16)
+
+A model whose Hugging Face files do not load as a plain causal LM with its own chat template carries a `loading` key in
+its config/models.yaml entry (shared_core.llm.loading.loading_of, every key checked; every other model loads exactly
+as before). One so far: mistral-small-3.2-24b (mistralai/Mistral-Small-3.2-24B-Instruct-2506), whose repository holds
+tekken.json and no tokenizer.json or chat template: model class image_text_to_text (transformers maps mistral3 only to
+Mistral3ForConditionalGeneration; used on text alone: input_ids and attention_mask, logits, generate), tokenizer with
+fix_mistral_regex (transformers warns the pre-tokenizer regex is wrong without it), bos / eos / pad named <s> / </s> /
+<pad> (ids 1, 2, 11; unset in the files), and the template config/chat_templates/mistral_small_3_2.jinja, written here.
+
+The template was checked id for id against Mistral's own encoding (mistral_common 1.13.1, tokenizer v11), by
+docs/runs/mistral_template_check.py (its docstring has the command): on 203 real papers' open questions (our system
+message and the user message, as every model gets them), the conversation with Step 1's stored answer, the prompt
+alone (ending where the answer starts) and a second user turn give 0 differing ids; the token after an answer is </s>
+(id 2), a special token. mistral_common is needed only for that check, not to load the model.
+

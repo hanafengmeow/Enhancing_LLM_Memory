@@ -152,3 +152,103 @@ def test_model_identity_names_the_template():
     assert len(a["chat_template_sha256"]) == 64 and len(c["chat_template_sha256"]) == 64
     assert a["chat_template_sha256"] != b["chat_template_sha256"]                 # any change of the template shows
     assert model_identity(SimpleNamespace(), SimpleNamespace()) == {"model_revision": None, "chat_template_sha256": None}
+
+
+# ── a model with models.yaml loading rules (Mistral Small 3.2: tekken.json only, no chat template) ──────────────────
+
+MISTRAL = "mistral-small-3.2-24b"
+SPECIAL_NAMES = ("<unk>", "<s>", "</s>", "[INST]", "[/INST]", "[AVAILABLE_TOOLS]", "[/AVAILABLE_TOOLS]", "[TOOL_RESULTS]",
+                 "[/TOOL_RESULTS]", "[TOOL_CALLS]", "[IMG]", "<pad>", "[IMG_BREAK]", "[IMG_END]", "[PREFIX]", "[MIDDLE]",
+                 "[SUFFIX]", "[SYSTEM_PROMPT]", "[/SYSTEM_PROMPT]", "[TOOL_CONTENT]")   # tekken.json's first 20, by rank
+
+
+@pytest.fixture()
+def tiny_tekken(tmp_dir):
+    """A folder holding a tekken.json in the real file's format (version v11, the regex of Mistral Small 3.2, its 1,000
+    control tokens with the first 20 names) over a 256-byte vocabulary, so every text encodes; nothing downloaded."""
+    import base64
+    import json
+    pattern = (r"[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+|[^\r\n\p{L}\p{N}]?"
+               r"[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+")
+    tekken = {"config": {"pattern": pattern, "num_vocab_tokens": 256, "default_vocab_size": 1256,
+                         "default_num_special_tokens": 1000, "version": "v11"},
+              "vocab": [{"rank": i, "token_bytes": base64.b64encode(bytes([i])).decode(),
+                         "token_str": chr(i) if 32 <= i < 127 else None} for i in range(256)],
+              "special_tokens": [{"rank": i, "token_str": SPECIAL_NAMES[i] if i < len(SPECIAL_NAMES) else f"<SPECIAL_{i}>",
+                                  "is_control": True} for i in range(1000)]}
+    (tmp_dir / "tekken.json").write_text(json.dumps(tekken), encoding="utf-8")
+    return tmp_dir
+
+
+def _entry(monkeypatch, hf_id, loading_rules):
+    """models.yaml with one more entry, ``hf_id`` loaded by ``loading_rules`` (load_tokenizer and render_chat read it)."""
+    from shared_core.llm import chat
+    real = loading.load_models()
+    models = {**real, "test-model": {"hf_id": hf_id, "openrouter_id": None, "thinking": False, "loading": loading_rules}}
+    monkeypatch.setattr(loading, "load_models", lambda: models)
+    monkeypatch.setattr(chat, "load_models", lambda: models)
+
+
+def test_only_mistral_has_loading_rules_and_they_are_the_checked_ones():
+    """Every other model loads exactly as before (no loading rules, so no argument is added); Mistral's are read."""
+    models = loading.load_models()
+    assert [k for k, spec in models.items() if loading.loading_of(spec["hf_id"])] == [MISTRAL]
+    rules = loading.loading_of(models[MISTRAL]["hf_id"])
+    assert rules["model_class"] == "image_text_to_text" and rules["tokenizer_kwargs"] == {"fix_mistral_regex": True}
+    assert rules["special_tokens"] == {"bos_token": "<s>", "eos_token": "</s>", "pad_token": "<pad>"}
+    assert (loading.CONFIG_DIR / rules["chat_template"]).is_file()
+    assert loading.loading_of("some/model") == {}
+
+
+def test_the_tokenizer_gets_its_names_and_the_template_writes_mistrals_format(tiny_tekken, monkeypatch):
+    """The open question rendered in the template: <s>[SYSTEM_PROMPT]..[/SYSTEM_PROMPT][INST]..[/INST], the prompt ending
+    where the answer starts; after an answer the end token </s> (id 2), a control token. (The template gave
+    mistral_common's ids on 203 real papers: core/README.md, "Chat templates".)"""
+    from shared_core.authorship.questions.open import open_messages
+    from shared_core.llm.chat import render_chat
+    _entry(monkeypatch, str(tiny_tekken), loading.loading_of(loading.load_models()[MISTRAL]["hf_id"]))
+    tok = loading.load_tokenizer(str(tiny_tekken))
+    assert (tok.bos_token_id, tok.eos_token_id, tok.pad_token_id) == (1, 2, 11)
+    messages = open_messages("A Title", 2000)
+    prompt = render_chat(tok, messages)
+    assert prompt == f"<s>[SYSTEM_PROMPT]{messages[0]['content']}[/SYSTEM_PROMPT][INST]{messages[1]['content']}[/INST]"
+    full = render_chat(tok, messages + [{"role": "assistant", "content": "Kay Moss; Lou Reed"}], add_generation_prompt=False)
+    assert full == prompt + "Kay Moss; Lou Reed</s>"
+    ids = tok(full, add_special_tokens=False)["input_ids"]
+    assert ids[:2] == [1, 17] and ids[-1] == 2 and tok.added_tokens_decoder[2].special and 4 in ids
+    with pytest.raises(Exception, match="only a first system message"):
+        render_chat(tok, [{"role": "tool", "content": "x"}])
+
+
+def test_loading_rules_are_checked_and_never_replace_a_tokenizer_s_own_template(tokenizer, monkeypatch):
+    for rules, match in (({"model_klass": "causal_lm"}, "unknown keys"), ({"model_class": "seq2seq"}, "not one of"),
+                         ({"special_tokens": {"sep_token": "x"}}, "unknown keys")):
+        _entry(monkeypatch, "some/rules", rules)
+        with pytest.raises(loading.ConfigError, match=match):
+            loading.loading_of("some/rules")
+    _entry(monkeypatch, "some/qwen", {"chat_template": "chat_templates/mistral_small_3_2.jinja"})
+    monkeypatch.setattr(loading.AutoTokenizer, "from_pretrained", lambda hf_id, **kw: tokenizer)   # has its own template
+    with pytest.raises(loading.ConfigError, match="has its own chat template"):
+        loading.load_tokenizer("some/qwen")
+
+
+def test_a_model_class_from_the_rules_is_loaded_and_runs_on_text_alone(tiny_tekken, monkeypatch):
+    """model_class image_text_to_text: AutoModelForImageTextToText (Mistral3ForConditionalGeneration), used as the
+    callers use a causal LM: input_ids and attention_mask, logits, generate."""
+    from transformers import Mistral3Config, MistralConfig, PixtralVisionConfig
+    cfg = Mistral3Config(text_config=MistralConfig(vocab_size=1256, hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                                                   num_attention_heads=2, num_key_value_heads=2, head_dim=16),
+                         vision_config=PixtralVisionConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=1,
+                                                           num_attention_heads=2, image_size=28, patch_size=14))
+    torch.manual_seed(0)
+    loading.AutoModelForImageTextToText.from_config(cfg).save_pretrained(tiny_tekken)
+    _entry(monkeypatch, str(tiny_tekken), {"model_class": "image_text_to_text", "tokenizer_kwargs": {"fix_mistral_regex": True},
+                                           "special_tokens": {"bos_token": "<s>", "eos_token": "</s>", "pad_token": "<pad>"},
+                                           "chat_template": "chat_templates/mistral_small_3_2.jinja"})
+    _gpu(monkeypatch, False, False)
+    model, tok = loading.load_model(str(tiny_tekken), "float32")
+    assert type(model).__name__ == "Mistral3ForConditionalGeneration" and not model.training and tok.pad_token_id == 11
+    ids = torch.tensor([tok("[INST]hi[/INST]", add_special_tokens=False)["input_ids"]])
+    assert model(input_ids=ids, attention_mask=torch.ones_like(ids)).logits.shape == (1, ids.shape[1], 1256)
+    out = model.generate(input_ids=ids, attention_mask=torch.ones_like(ids), max_new_tokens=2, do_sample=False, pad_token_id=11)
+    assert out.shape == (1, ids.shape[1] + 2)
