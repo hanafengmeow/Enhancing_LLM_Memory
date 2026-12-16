@@ -1,0 +1,88 @@
+{
+  "run_id": "2026-12-15_qwen3-32b_starts-first16-v3-s16of16",
+  "created": "2026-12-15T19:27:22",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "options_step": "lists",
+    "options_tag": "starts-first16-v3",
+    "prompt": "mc_choose_lists_v2.txt",
+    "n_orders": 4,
+    "answer_max_new_tokens": 16,
+    "second_digits": "leading",
+    "first_words": [],
+    "seed": 42,
+    "batch_size": 16,
+    "options_run": "lists/2026-12-09_qwen3-32b_starts-first16-v3",
+    "prompt_sha256": "06878ce573ff677d8884ce8342406efc0a47a8ba760ec5fc565a9061e87bd1c1",
+    "papers_files": [
+      "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "starts_choice/data/inputs/papers_test_v3.jsonl"
+    ],
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "limit": null,
+    "shard": {
+      "k": 16,
+      "n": 16
+    },
+    "n_papers": 569,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/choose_starts_first16_v3.yaml",
+    "sha256": "d06358997fc2abc9ccd717915296e176aaf7b552a9117a7627b07796c43d6874"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/mc_choose_lists_v2.txt",
+      "sha256": "06878ce573ff677d8884ce8342406efc0a47a8ba760ec5fc565a9061e87bd1c1"
+    }
+  ],
+  "upstream_runs": [
+    "lists/2026-12-09_qwen3-32b_starts-first16-v3"
+  ],
+  "segments": [
+    {
+      "git_commit": "0f8454e4a8cf1dd97b86e215181af8f880c89b64",
+      "submitted_commit": "0f8454e4a8cf1dd97b86e215181af8f880c89b64",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200 NVL",
+      "time": "2026-12-15T19:27:22"
+    }
+  ],
+  "git_commit": "0f8454e4a8cf1dd97b86e215181af8f880c89b64",
+  "submitted_commit": "0f8454e4a8cf1dd97b86e215181af8f880c89b64",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200 NVL",
+  "updated": "2026-12-15T19:41:00",
+  "written": {
+    "papers": 569,
+    "papers_not_asked": 0,
+    "questions": 2276,
+    "prompt_tokens": 1927120,
+    "second_position_passes": 2268,
+    "answers_cut": 0
+  },
+  "not_asked": "a paper with fewer than 2 options has no question"
+}
