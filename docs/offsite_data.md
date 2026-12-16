@@ -80,8 +80,15 @@ The public copy was checked again (43 of 43, size and sha256) right before the d
 (the user, 2026-12-16: "squash it", after being told that elm-data's past versions are then gone; the record of what was
 backed up stays in git: each offsite.csv, the commits, this file): head 1afc488c1348976e26beff54e5e6442e5979e089 (1,196
 commits) became 83ff48cb414159362e1af77d5c335c89308e0e90 (1 commit); the 4,395 current files are identical before and
-after (path, size, sha256: checked). Right after the squash the billing page still showed 95.7 of 100 GB private
-(public 0.05 TB); Hugging Face may count the freed space later. elm-data has no older versions from here on.
+after (path, size, sha256: checked). elm-data has no older versions from here on.
+The squash freed nothing (checked with HfApi.list_lfs_files): deleting files and squashing the history leave the large
+(LFS) objects in the repository; still 1,805 objects, 95.63 GB, 46 of them used by no current file (the 42 candidate_state
+objects, 50.57 GB, and 4 gen_select group/sample files deleted earlier, 0.14 GB). With the user's yes the 42
+candidate_state objects were permanently deleted (HfApi.permanently_delete_lfs_files, 2026-12-16), after checking that
+each of them is in the public dataset with the same sha256, size and path; the 4 other unused objects were left. After:
+elm-data 1,763 objects, 45.06 GB; the storage page shows 45.1 of 100 GB private; the public dataset still lists its 42
+objects (50.57 GB). Explorer's clone keeps the folder (48 GiB) as a fallback. Lesson: on Hugging Face only a permanent
+deletion of the LFS objects frees private storage.
 The 43 rows stay in experimental/data/offsite.csv on purpose: the backup skips a listed object, so Explorer's clone,
 which still holds the folder (48 GiB), never uploads it to elm-data again.
 
