@@ -222,7 +222,8 @@ def test_the_tokenizer_gets_its_names_and_the_template_writes_mistrals_format(ti
 
 def test_loading_rules_are_checked_and_never_replace_a_tokenizer_s_own_template(tokenizer, monkeypatch):
     for rules, match in (({"model_klass": "causal_lm"}, "unknown keys"), ({"model_class": "seq2seq"}, "not one of"),
-                         ({"special_tokens": {"sep_token": "x"}}, "unknown keys")):
+                         ({"special_tokens": {"sep_token": "x"}}, "unknown keys"),
+                         ({"tokenizer_kwargs": {"fix_mistral_regx": True}}, "tokenizer_kwargs: unknown keys")):
         _entry(monkeypatch, "some/rules", rules)
         with pytest.raises(loading.ConfigError, match=match):
             loading.loading_of("some/rules")
@@ -252,3 +253,15 @@ def test_a_model_class_from_the_rules_is_loaded_and_runs_on_text_alone(tiny_tekk
     assert model(input_ids=ids, attention_mask=torch.ones_like(ids)).logits.shape == (1, ids.shape[1], 1256)
     out = model.generate(input_ids=ids, attention_mask=torch.ones_like(ids), max_new_tokens=2, do_sample=False, pad_token_id=11)
     assert out.shape == (1, ids.shape[1] + 2)
+
+
+def test_a_model_without_rules_is_loaded_with_exactly_the_arguments_of_before(monkeypatch, tiny_model, tokenizer):
+    """Code review of dcd548d9: the plain path passes the id alone to the tokenizer and only dtype and device_map to
+    the model, as before the loading rules (an added argument such as trust_remote_code would change every model)."""
+    seen = {}
+    monkeypatch.setattr(loading.AutoTokenizer, "from_pretrained", lambda *a, **kw: seen.setdefault("tokenizer", (a, kw)) and tokenizer)
+    monkeypatch.setattr(loading.AutoModelForCausalLM, "from_pretrained", lambda *a, **kw: seen.setdefault("model", (a, kw)) and tiny_model)
+    _gpu(monkeypatch, True, True)
+    loading.load_model("some/model", "float32")
+    assert seen == {"tokenizer": (("some/model",), {}), "model": (("some/model",), {"dtype": torch.float32, "device_map": "auto"})}
+

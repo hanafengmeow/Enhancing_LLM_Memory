@@ -43,6 +43,7 @@ LOADING_KEYS = ("model_class", "tokenizer_kwargs", "special_tokens", "chat_templ
 CAUSAL_LM = "causal_lm"
 MODEL_CLASSES = {CAUSAL_LM: AutoModelForCausalLM, "image_text_to_text": AutoModelForImageTextToText}
 SPECIAL_TOKEN_KEYS = ("bos_token", "eos_token", "pad_token")
+TOKENIZER_KWARG_KEYS = ("fix_mistral_regex",)   # AutoTokenizer.from_pretrained arguments a loading rule may set
 
 
 class ModelIdentityError(RuntimeError):
@@ -64,7 +65,7 @@ def device_map(verbose: bool = True) -> str | None:
 
 def loading_of(hf_id: str | None) -> dict:
     """models.yaml -> ``loading`` of the model with this Hugging Face id (the module docstring), checked: unknown keys,
-    an unknown model_class or special token name are refused (ConfigError); ``{}`` for a model without one and for an
+    an unknown model_class, special token name or tokenizer argument are refused (ConfigError); ``{}`` for a model without one and for an
     id no entry names (a tiny test model, a folder)."""
     specs = [spec for spec in load_models().values() if spec.get("hf_id") == hf_id]
     loading = check_keys(specs[0].get("loading") if specs else None, LOADING_KEYS, f"models.yaml loading of {hf_id}")
@@ -72,6 +73,7 @@ def loading_of(hf_id: str | None) -> dict:
         raise ConfigError(f"models.yaml loading of {hf_id}: model_class {loading['model_class']!r} is not one of "
                           f"{', '.join(MODEL_CLASSES)}")
     check_keys(loading.get("special_tokens"), SPECIAL_TOKEN_KEYS, f"models.yaml loading of {hf_id}: special_tokens")
+    check_keys(loading.get("tokenizer_kwargs"), TOKENIZER_KWARG_KEYS, f"models.yaml loading of {hf_id}: tokenizer_kwargs")
     return loading
 
 

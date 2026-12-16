@@ -125,6 +125,9 @@ fix_mistral_regex (transformers warns the pre-tokenizer regex is wrong without i
 The template was checked id for id against Mistral's own encoding (mistral_common 1.13.1, tokenizer v11), by
 docs/runs/mistral_template_check.py (its docstring has the command): on 203 real papers' open questions (our system
 message and the user message, as every model gets them), the conversation with Step 1's stored answer, the prompt
-alone (ending where the answer starts) and a second user turn give 0 differing ids; the token after an answer is </s>
-(id 2), a special token. mistral_common is needed only for that check, not to load the model.
+alone (ending where the answer starts) and a second user turn give 0 differing ids; so do the user-only questions (the
+open question's user message alone, and starts_choice's names question as choose/names.py sends it), as prompts and
+with the answer; the token after an answer is </s> (id 2), a special token. mistral_common is needed only for that
+check, not to load the model. Mistral's default system prompt (the repository's SYSTEM_PROMPT.txt) is not used: a
+question with a system message gets ours, one without gets none, as for every model.
 
