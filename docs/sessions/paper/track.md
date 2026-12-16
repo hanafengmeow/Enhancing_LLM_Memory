@@ -74,3 +74,15 @@
 ## Waiting for the user
 - Overleaf access (the built-in browser is not signed in; the 10-13 PDF in ~/Downloads was read instead).
 - The choice of a skill, if any; RQ3; figure redraws by results-present; then edits one section at a time.
+
+## 2026-12-15/16: the final report in the new Overleaf project (6b21cd5d5c8c4294d646721d)
+- Hana's sections 5.1, 5.4, 5.5, 5.7 filled from her handoff, then expanded; slide figures (ELM_TrainningData/slides_2026-12-14)
+  as two-column figures; main.tex switched to the ACM sigconf template (user); 16 references added after checking
+  each against its arXiv page (two citation audits with the Citation Integrity Auditor procedure).
+- User, 2026-12-16: Abstract, Introduction, new Section 2.6 (citation-matched multiple choice, label run bin_table.csv)
+  and Conclusion written; Section 2 changed only by one phrase and one pointer sentence; other authors' text intact
+  (checked after every edit).
+- paper-check on the new text (about 165 numbers, 158 matched; 15 findings) fixed the same night. Open: the PopQA
+  best-of numbers (34.3/38.5/42.9) come from a scratch read and are marked preliminary in the text; no source comments
+  in the Overleaf text.
+
