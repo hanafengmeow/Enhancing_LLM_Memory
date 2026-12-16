@@ -44,3 +44,8 @@
 - Waiting for the user (2026-10-28, decisions.md a033e49): GPU run data go to Hugging Face, never into git; core's
   push_results.py and backup.py still commit experiment run folders; gpu-jobs proposes the new path, no code change
   before the user's choice.
+- 2026-12-16, Mistral Small 3.2 24B (for method-v4): per-model loading rules and a chat template in core (dcd548d9;
+  review fixes 316884af); a rule model's tokenizer read from its cached snapshot so tekken.json is found offline
+  (45285016; Explorer smoke hq 649 had failed); the template checked against mistral_common on 203 papers in seven
+  forms and on the choose step's 480 questions, 0 differing ids (docs/runs/mistral_template_check.py, cfb0437b);
+  run.json's gpu field names every card (e7a0d886). All cleared by code-review.
