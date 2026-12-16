@@ -31,7 +31,8 @@ def test_the_runs_of_a_tag_are_split_into_complete_and_other(data_root):
 
 def test_the_one_run_of_a_tag_and_the_runs_of_its_shards(data_root):
     """What a later step asks for: the one complete run of a tag (none or two are refused), and the complete run of
-    each shard ``<tag>-s<i>of<n>`` (a shard missing, incomplete or present twice is refused)."""
+    each shard ``<tag>-s<i>of<n>`` (a shard missing or incomplete is refused; of two complete runs of a shard the earlier is read, the later
+    listed as ignored)."""
     def run(step, name, status="complete"):
         d = data_root / "data" / "runs" / step / name
         d.mkdir(parents=True)

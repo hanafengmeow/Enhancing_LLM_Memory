@@ -104,7 +104,7 @@ def test_the_two_shards_read_as_one(answered, runs):
     assert got["settings"]["papers_sha256"] == read_run_card(answered[1][0])["settings"]["papers_sha256"]
 
 
-def test_a_missing_incomplete_or_doubled_shard_is_refused(runs):
+def test_a_missing_or_incomplete_shard_is_refused_and_a_doubled_one_reads_its_earlier_run(runs):
     one, two = runs
     with pytest.raises(UpstreamError, match="shard 1 of 3 is missing: no run tagged t-s1of3"):
         load_shards("t", 3, "qwen3-32b", IDS)

@@ -57,7 +57,8 @@ def load_choose_rows(spec: dict, model: str, options_step: str, columns: tuple[s
     """The papers and the choose rows a section names (``check_section`` first): ``{"folder", "papers": every paper of
     the input files in their order (PAPER_FIELDS and ``authors``, the true authors), "read_ids": the papers of the
     shards read, in that order, "questions": {paper: its rows in the order of their orders, cut down to ``columns``;
-    no entry for a paper that was not asked}, "runs": the shard runs read, "ignored": unfinished folders beside them,
+    no entry for a paper that was not asked}, "runs": the shard runs read, "ignored": the folders beside them not read (unfinished ones, the later
+    complete run of a shard run twice),
     "settings": the settings the shards share, "inputs": the input files' run.json entries, "papers_sha256",
     "read_shards"}``. ``options_step``: what the questions must be about (lists: the list question; people: the names
     question)."""

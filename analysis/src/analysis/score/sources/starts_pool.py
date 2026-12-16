@@ -33,7 +33,7 @@ documents; ``answer_runs``: the runs read, so the baseline (candidate 0 of the s
 of Qwen3-32B) is checked against them; ``settings["pool"]``: counts over the papers (POOL_COUNTS).
 
 Refused (ConfigError for the section; UpstreamError): what starts_choice.answer.results.load_shards refuses (a shard
-missing, incomplete or twice, shards with other settings, a paper without its whole pool); runs of the ordinary pool,
+missing or incomplete (of two complete runs of a shard the earlier is read), shards with other settings, a paper without its whole pool); runs of the ordinary pool,
 of another model or of other input files (sha256); ``first`` above the pool's size.
 """
 

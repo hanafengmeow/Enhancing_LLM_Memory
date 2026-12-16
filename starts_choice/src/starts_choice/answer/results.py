@@ -103,7 +103,8 @@ def shard_runs(tag: str, n_shards: int, model: str) -> tuple[list[Path], list[st
 
 def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str], columns: tuple[str, ...] | None = None,
                 first: int | None = None) -> dict:
-    """The shard runs of ``tag`` read as one: ``{"runs": [references], "ignored": [incomplete runs beside them],
+    """The shard runs of ``tag`` read as one: ``{"runs": [references], "ignored": [the runs beside them not read: incomplete ones, and
+    the later complete runs of a shard run twice],
     "settings": the settings they share, "candidates"}`` (as ``load_run``; ``columns`` and ``first``: what a row
     keeps). Refused (UpstreamError): a shard missing,
     incomplete (``shard_runs``; of two complete runs the earlier is read); settings (the inputs' sha256 among them) that differ between the
