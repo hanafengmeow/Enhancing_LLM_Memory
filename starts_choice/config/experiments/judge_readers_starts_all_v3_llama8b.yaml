@@ -1,0 +1,28 @@
+# starts_choice, the judge step on Llama-3.1-8B-Instruct's starts pool of all 9,108 papers (starts_choice/docs/designdoc.md, step 2),
+# READ BY CLAUDE SUBAGENTS instead of the paid judge (the user, 2026-12-16: subagents on a cheaper model; the paid
+# judge would cost about 34 USD a model). judge/readers.py: a candidate the rule judge/screen.py clears as a clean
+# list of names is labelled names; every other candidate is read by a subagent with the paid judge's four labels and
+# definitions (config/prompts/judge_readers_v1.txt). The output is a judge run with the paid judge's verdict columns,
+# so the lists step reads it unchanged. No paid call, no GPU.
+#   python starts_choice/scripts/judge/readers.py export --exp judge_readers_starts_all_v3_llama8b.yaml
+#   (one subagent a batch: starts_choice/data/cache/judge_readers/llama-3.1-8b_starts-all-v3-readers/batch_NNN.jsonl -> labels_NNN.jsonl)
+#   python starts_choice/scripts/judge/readers.py import --exp judge_readers_starts_all_v3_llama8b.yaml
+description: >
+  Every candidate of Llama-3.1-8B-Instruct's answer runs starts-all-v3 (8 shards, 9,108 papers, 32 forced-start answers each):
+  cleared by the rule screen_v1 as a clean list of names, or read by a Claude subagent and labelled names,
+  names_plus_text (with the names read out), no_names or broken. No title and no true authors are shown.
+step: judge
+way: readers
+model: llama-3.1-8b
+tag: starts-all-v3-readers             # -> data/runs/judge/<date>_llama-3.1-8b_starts-all-v3-readers/
+answer_tag: starts-all-v3              # the answer runs <date>_llama-3.1-8b_starts-all-v3-s<I>of8, one complete run per shard
+shards: 8
+papers:                                # the inputs the answer runs read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+reader_model: claude-haiku-5-5         # the subagents' model (the user, 2026-12-16: a cheaper model, the task is simple). Checked
+                                       # 2026-12-16 on 2,000 of Qwen3-32B's uncleared candidates against the paid judge
+                                       # (Sonnet 5.5): the same label for 97.0%, kept-or-dropped differs for 0.6% (12)
+prompt: judge_readers_v1.txt           # config/prompts/: the paid judge's labels and definitions, written for a reader
+batch_candidates: 300                  # a batch closes at 300 uncleared candidates (whole papers); the check above read 300 a subagent

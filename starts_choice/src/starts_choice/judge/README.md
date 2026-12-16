@@ -22,6 +22,8 @@ run is made only when the user asked for it (experiments.md).
 | `book.py` | the run's files while it is written: every answer received, every verdict, every event of a batch |
 | `client.py` | the calls to OpenRouter (one completion; a batch: submit, state, results, the account's batches), what is tried again, where the key comes from |
 | `results.py` | the labels, every column, the loader, the run's README |
+| `screen.py` | (added 2026-12-16) the rule that clears a candidate as a clean list of names, so that only the others are read by Claude subagents |
+| `readers.py` | (added 2026-12-16) the second way: `run_export` (the batches for the subagents) and `run_import` (their labels checked, the judge run written) |
 
 Reads: the complete answer runs tagged `<answer_tag>-s<i>of<shards>` (through `answer.results.load_shards`), the input
 files (for the papers' order), and `config/prompts/<prompt>`.
@@ -79,6 +81,34 @@ this paper." and "P. S. S. S. S. S." are labelled names, names_plus_text (names:
 - The attempts of a paper count over resumes (from `calls.jsonl`). How the papers are asked (the mode, the attempts,
   the workers, the batch size, the timeouts) may change on a resume; what is asked (the judge model, the prompt, the
   answer runs) may not. `--accept-code-change REASON` continues a run after a code change, recorded in `run.json`.
+
+## The second way: read by Claude subagents (added 2026-12-16)
+
+For the models added on 2026-12-16 (Llama 3.1 8B, Mistral Small 3.2 24B, Qwen3 14B, Llama 3.3 70B) the user chose
+Claude subagents on a cheaper model instead of the paid judge (about 34 USD a model). Nothing above changes, and the
+paid judge runs of Qwen3-32B and Qwen2.5-72B stay as they are. `readers.py` and `screen.py` say in their docstrings how
+the second way differs; in short:
+
+| | paid judge | readers |
+|---|---|---|
+| experiment file | `judge_starts_all_v3*.yaml` (`run.py`) | `judge_readers_starts_all_v3_<model>.yaml` (`way: readers`; `scripts/judge/readers.py export` / `import`) |
+| who reads | a hosted model, one call a paper | one Claude subagent a batch of whole papers (`reader_model`), launched by the session |
+| what is read | every candidate | only the candidates `screen.py` does not clear as a clean list of names (the cleared ones are names, source `rule`) |
+| labels | the four above | the same four, the same definitions (`config/prompts/judge_readers_v1.txt`) |
+| the run | `data/runs/judge/<date>_<model>_<tag>/` | the same place, the same verdict columns plus `label_sources` and per-paper counts (`n_names`, `n_names_plus_text`, `n_no_names`, `n_broken`, `n_cleared`, `n_read`), and `readers.jsonl.gz` (what each reader wrote, raw) |
+
+The batches go to `data/cache/judge_readers/<model>_<tag>/` (not in git); each subagent writes only its own
+`labels_NNN.jsonl` there, so no two writers share a file. The import refuses a missing batch, an item labelled twice
+or not at all, an unknown label, a names_plus_text label without names or with a name not in its text, names on
+another label, and a batch file changed after the export. The lists step reads the run exactly as a paid one.
+
+Checked before the runs (2026-12-16, scratch, no run written): on Qwen3-32B's 291,456 candidates the rule clears
+273,276 (93.8%), of which the paid judge labelled 273,246 names, 18 names_plus_text, 12 broken, none no_names; on 2,000
+of its uncleared candidates (whole papers drawn with seed 42) seven Claude Haiku 5.5 subagents gave the paid judge's
+label to 97.0%, and the label that decides whether a candidate enters the lists (names or names_plus_text against
+no_names or broken) differs for 12 (0.6%), all texts of a name followed by long runs of repeated initials or surnames,
+which the paid judge itself labels both ways. Shares to read on the new models: Llama 3.1 8B 36.7%, Mistral Small 3.2
+24B 6.3%, Qwen3 14B 15.0%.
 
 ## Metrics
 

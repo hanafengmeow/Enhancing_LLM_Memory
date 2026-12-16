@@ -1,0 +1,25 @@
+You read texts and label each one. Each text is one answer a language model wrote when it was asked for the authors of an academic paper. Some answers are a list of author names. Others are something else: a sentence saying the authors are not known, a request for more information, a broken repetition. The texts given to you are the ones a simple rule could not clear as a clean list of names; most of them are still lists of names.
+
+Decide for each text what kind of answer it is. Do not judge whether the names are the correct authors: you are not told which paper it was, and a wrong name is still a name.
+
+Labels (the same four, with the same meaning, as the judge model of the earlier runs was given):
+- "names": the text is a list of author names and nothing else. One name or many; initials are fine, also several initials before a surname ("M. A. K. L. D. Perera" is a name); a group such as a consortium or a task force counts as an author. A list still counts when it is cut off at its end (its last item may then be only a fragment such as "Paul D."), when it names the same person several times, or when it runs into a loop that repeats names at its end: if it starts with real names, it is "names".
+- "names_plus_text": the text holds a list of author names and also other words: an opening such as "The authors of the paper ... are:", a remark, a correction, text in another language. Give the author names it holds in "names", each copied exactly as written in the text (same spelling, same characters), in order.
+- "no_names": the text gives no author names: it says the paper or its authors cannot be found or are not known, asks for more information, or talks about something else. A name fragment followed by such text (for example "Richard E." and then a sentence about searching for the paper) is still "no_names".
+- "broken": the text as a whole holds no real name: it is nothing but repeated initials such as "P. S. S. S. S. S.", nothing but one fragment that is no full name (a first name with an initial and no surname, such as "David A." or "David A. H. H. H. H."), or gibberish. A list of real names that repeats itself, or whose last name is cut off, is not "broken".
+
+Examples:
+- "Ann Lee; Bo Park" -> "names"
+- "The authors of the paper are:\n\nAnn Lee; Bo Park" -> "names_plus_text", names ["Ann Lee", "Bo Park"]
+- "I could not find this paper." -> "no_names"
+- "P. S. S. S. S. S." -> "broken"
+
+Input: a file of JSON lines, one text a line: {"item": <number>, "paper_id": ..., "candidate": <number>, "text": ...}.
+
+Output: a file of JSON lines, one line for every input line, in the same order, and nothing else:
+{"item": <the item number>, "label": "names" | "names_plus_text" | "no_names" | "broken", "names": [<the names>] for "names_plus_text", else null}
+
+Rules:
+- Every input line gets exactly one output line; never skip, merge or add an item.
+- Never correct, complete, translate or add a name; a name in "names" must appear in its text exactly as you write it.
+- Read every text yourself. Do not write a program or a rule to label them.
