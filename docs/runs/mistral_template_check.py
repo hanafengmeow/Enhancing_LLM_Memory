@@ -22,6 +22,8 @@ Result (2026-12-16, mistral_common 1.13.1, tokenizer v11): papers 203 differing:
 token after an answer is </s> (id 2), a special token. With fix_mistral_regex=False the ids were also identical on
 these papers. Rerun with the user-only cases (2026-12-16): papers 203
 differing: 0 in each of the seven forms; the token after an answer </s> (id 2), special.
+The choose step's questions (the section at the end; 2026-12-16, the same versions, torch 2.14.1): 60 papers x 4
+orders = 240 list questions and 240 names questions, 0 differing ids in both; the longest prompts 3,012 and 2,061 tokens.
 """
 import json
 import sys
@@ -80,3 +82,54 @@ for r in rows:
 special = {i for i, t in tok.added_tokens_decoder.items() if t.special}
 print(f"papers {len(rows)} differing: {differing}; token after an answer {sorted(ends)} "
       f"({tok.convert_ids_to_tokens(sorted(ends)[0])}, special: {ends <= special})")
+
+
+# The choose step's two questions (added 2026-12-16 for method-v4, before Mistral's choose step), rendered by
+# starts_choice's own code exactly as a choose run renders them: the list question (choose_starts_all_v3.yaml:
+# questions.question_prompt over the options of lists/2026-12-01_qwen3-32b_starts-all-v3) and the names question
+# (choose_names_all_v3.yaml: names.names_prompt over the options of people/2026-12-09_qwen3-32b_starts-all-v3c), each
+# one user message through render_chat (add_generation_prompt=True), tokenized by batching.token_ids, every order of
+# questions.planned (the configs' seed and n_orders), on the first CHOOSE_PAPERS papers of the config's inputs that have
+# options in both runs. Reference: the same user message (question_text / names_text) encoded by mistral_common for
+# serving. Needs, besides the packages above, torch and the two option runs fetched
+# (core/scripts/fetch.py --experiment starts_choice --runs <the two runs>) and starts_choice/src on PYTHONPATH.
+from shared_core.authorship.questions.numbered import question_text  # noqa: E402
+from shared_core.common.config import use_experiment  # noqa: E402
+
+use_experiment("starts_choice")
+from starts_choice.answer.cohort import method_view  # noqa: E402
+from starts_choice.answer.results import load_inputs  # noqa: E402
+from starts_choice.choose.names import names_prompt, names_text  # noqa: E402
+from starts_choice.choose.pipeline import load_experiment  # noqa: E402
+from starts_choice.choose.questions import planned, prompt_file, question_prompt  # noqa: E402
+from starts_choice.choose.results import OPTION_STEPS  # noqa: E402
+from starts_choice.lists import results as lists_results  # noqa: E402
+from starts_choice.people import results as people_results  # noqa: E402
+from shared_core.common.config import path  # noqa: E402
+from shared_core.llm.batching import token_ids  # noqa: E402
+
+CHOOSE_PAPERS = 60
+tok.name_or_path = "mistralai/Mistral-Small-3.2-24B-Instruct-2506"   # render_chat's models.yaml lookup, as load_tokenizer sets it
+FORMS = (("lists", "choose_starts_all_v3.yaml", lists_results, "lists/2026-12-01_qwen3-32b_starts-all-v3",
+          question_prompt, question_text),
+         ("people", "choose_names_all_v3.yaml", people_results, "people/2026-12-09_qwen3-32b_starts-all-v3c",
+          names_prompt, names_text))
+exps = {step: load_experiment(cfg) for step, cfg, *_ in FORMS}
+options = {step: src.load_options(ref)["options"] for step, _, src, ref, *_ in FORMS}
+every = [method_view(p) for p in load_inputs([path("data") / "inputs" / f for f in exps["lists"]["papers"]])]
+by_id = {p["paper_id"]: p for p in every}
+chosen = [p["paper_id"] for p in every
+          if all(len(options[s].get(p["paper_id"], [])) >= OPTION_STEPS[s] for s in options)][:CHOOSE_PAPERS]
+choose_differing, questions, longest = {}, {}, {}
+for step, _, _, _, render, text_of in FORMS:
+    exp, template = exps[step], prompt_file(exps[step]["prompt"])
+    items = planned(options[step], chosen, exp["seed"], exp["n_orders"], OPTION_STEPS[step])
+    n = 0
+    for it in items:
+        p = by_id[it["paper_id"]]
+        ids = token_ids(tok, render(tok, template, p["title"], p["year"], it["texts"]))
+        user = [{"role": "user", "content": text_of(template, p["title"], p["year"], it["texts"])}]
+        n += ids != reference(user, serving)
+        longest[step] = max(longest.get(step, 0), len(ids))
+    choose_differing[step], questions[step] = n, len(items)
+print(f"choose step: papers {len(chosen)}; questions {questions}; differing {choose_differing}; longest prompt {longest} tokens")
