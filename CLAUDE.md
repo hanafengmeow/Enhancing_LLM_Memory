@@ -8,7 +8,7 @@ State: @HANDOFF.md | Design: @docs/experiment_design.md | Next steps: @docs/next
 ## Most important: how to talk to the user (every session, every reply)
 - Be concise and speak plainly: conclusion first, each point said once, never restated in other words or
   circled back to, no unexplained jargon; details only when asked. communication.md has the rest; this line
-  stays in CLAUDE.md at the user's request. (2026-12-08: user, "沟通的时候简洁 讲人话 不要车轱辘话来回讲")
+  stays in CLAUDE.md at the user's request. (2026-12-08: user, "be concise when talking, speak plainly, do not go round in circles")
 
 ## Never
 - STRICTEST RULE: never write Chinese into anything that is committed, pushed or sent to a cluster: repository
@@ -16,6 +16,11 @@ State: @HANDOFF.md | Design: @docs/experiment_design.md | Next steps: @docs/next
   replies to the user in chat are Chinese. Before every commit, check the diff and the message for Chinese
   characters; every subagent brief repeats this rule. Chinese written before 2026-12-09 stays as it is.
   (2026-12-09: user, "from now on strictly none; this is the strictest rule")
+- STRICT: never download model weights onto the user's laptop, for any reason (not to relay them to a cluster, not to
+  test, not "only the small one"). Weights are downloaded only on a cluster, by its own download. When a cluster cannot
+  download a model (gated repository, token without access): stop, tell the user what to change, and wait. Only
+  tokenizer/config files of a few MB may be read on the laptop for a check, into a scratch folder, deleted after;
+  details in cluster.md. (2026-12-16: user, "write a strict rule: no downloading models onto the local computer!!!")
 - Never write under ../dataset/ (the old team's repo). Read only.
 - Never read, print or copy .env.
 - Never make a paid API call unless the user asked for that run in this conversation.

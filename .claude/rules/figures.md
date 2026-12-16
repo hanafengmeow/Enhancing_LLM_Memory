@@ -19,7 +19,7 @@ every deck and asks the session that owns the results to draw each figure (2026-
   - diverging (centred on a meaningful middle: effect minus controls around 0): PuOr, the middle class at 0.
   - qualitative (categories without order: the 4 aggregations, the groups, vector vs control): Dark2's purple, orange and
     pink (a fourth: Dark2 brown), plus a distinct marker per series so colour is never the only cue.
-- No green and no yellow series (2026-11-16: user, "图我不喜欢绿色系 我喜欢紫色 橙色 粉色系列"); src/elm/common/plots.py
+- No green and no yellow series (2026-11-16: user, "I do not like greens in figures; I like purples, oranges and pinks"); src/elm/common/plots.py
   still holds the 10-26 schemes, which only the stages' run figures use.
 - Controls and baselines in grey (#737373, band #d9d9d9); the thing being tested in a colour.
 
@@ -37,7 +37,7 @@ every deck and asks the session that owns the results to draw each figure (2026-
 - The prior work is named by its title, "Dreaming Up Authors", never "Zhong et al." (2026-10-26: user).
 - One panel per image, wide (about 7.6 x 4 in), 300 dpi, thin lines and small markers, boxed axes (2026-11-16: user).
 - Comparing with a baseline on the same papers: plot the per-paper change and its 95% interval, not each mean's own
-  interval (2026-11-25: user, "配对差").
+  interval (2026-11-25: user, "paired difference").
 - Metric names: Recall = 1 - HR2 (the prior work's "recall accuracy") and Coverage = M/(M+U), shown with H
   (docs/decisions.md, 2026-11-30: user); the axis names the metric, its definition is written above the figure (2026-11-16: user).
 - Series that would overlap are shifted sideways so every error bar shows; one line style means one thing (dashed =
