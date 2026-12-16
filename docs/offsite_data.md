@@ -87,7 +87,7 @@ objects, 50.57 GB, and 4 gen_select group/sample files deleted earlier, 0.14 GB)
 candidate_state objects were permanently deleted (HfApi.permanently_delete_lfs_files, 2026-12-16), after checking that
 each of them is in the public dataset with the same sha256, size and path; the 4 other unused objects were left. After:
 elm-data 1,763 objects, 45.06 GB; the storage page shows 45.1 of 100 GB private; the public dataset still lists its 42
-objects (50.57 GB). Explorer's clone keeps the folder (48 GiB) as a fallback. Lesson: on Hugging Face only a permanent
+objects (50.57 GB), and after the deletion an anonymous download of one file from it (states_005.pt, Explorer CPU job 12657214) gave the size and sha256 of offsite.csv: the public copy does not depend on elm-data. Explorer's clone keeps the folder (48 GiB) as a fallback. Lesson: on Hugging Face only a permanent
 deletion of the LFS objects frees private storage.
 The 43 rows stay in experimental/data/offsite.csv on purpose: the backup skips a listed object, so Explorer's clone,
 which still holds the folder (48 GiB), never uploads it to elm-data again.
