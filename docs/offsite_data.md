@@ -98,7 +98,7 @@ which still holds the folder (48 GiB), never uploads it to elm-data again.
 | Where | `datasets/hanafeng/llm-hidden-states-dec2026`, public, the same relative paths; head 12b03c319f16ea767c66a531d319b2238bb17113 after 11 commits |
 | How | an Explorer CPU job (12657068, gpu-jobs, the user's yes in that session): each local file's size and sha256 checked against offsite.csv before upload (any mismatch: nothing uploaded), uploaded in commits of about 5 GB, then every remote file's size and LFS sha256 checked |
 | Checked | 43 of 43 equal to offsite.csv (the job's report); checked again from the laptop by method-v4 (read-only file listing of the public repo: 0 files differ, none missing, no extra file but `.gitattributes`) |
-| Record | `experimental/data/offsite_public_copies.tsv`: per file the path, bytes, sha256, remote size and sha256, the commit that wrote it, verified |
+| Record | `docs/offsite_public_copies.tsv`: per file the path, bytes, sha256, remote size and sha256, the commit that wrote it, verified |
 | Token | write access to the new dataset was added to the cluster token `elm-cluster-backup` (repository permissions, the same as for elm-data), in the user's browser on 2026-12-16 |
 | Get it back | `core/scripts/fetch.py` reads only `hanafeng/elm-data`, so for these 43 files it now fails (not on Hugging Face at elm-data's head). Instead: `hf download hanafeng/llm-hidden-states-dec2026 --repo-type dataset --include "experimental/data/runs/candidate_state/2026-12-09_qwen3-32b_build-tune-starts/*" --local-dir <clone>` on a cluster (never the laptop: CLAUDE.md), then check each file against offsite_public_copies.tsv |
 
