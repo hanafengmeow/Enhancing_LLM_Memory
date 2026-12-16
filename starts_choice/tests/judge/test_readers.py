@@ -73,6 +73,9 @@ def test_good_labels_are_taken_as_written():
     ([{**GOOD[0], "names": ["Ann Lee", "Cy Diaz"]}, *GOOD[1:]], "'Cy Diaz' is not in its text"),
     ([GOOD[0], {**GOOD[1], "names": ["Ann Lee"]}, GOOD[2]], "no_names with names"),
     ([GOOD[0], GOOD[1], {"item": 3, "label": "broken"}], "keys"),
+    ([GOOD[0], GOOD[1], {**GOOD[2], "item": True}], "item True is not an item"),
+    ([GOOD[0], GOOD[1], {**GOOD[2], "item": 3.0}], "item 3.0 is not an item"),
+    ([GOOD[0], GOOD[1], {**GOOD[2], "item": [3]}], r"item \[3\] is not an item"),
     (["not json", *map(json.dumps, GOOD[1:])], "not a JSON line"),
 ])
 def test_bad_labels_are_refused_and_nothing_is_guessed(lines, message):
@@ -179,3 +182,30 @@ def test_a_missing_key_is_refused_and_the_paid_judge_refuses_this_file(readers_e
     with pytest.raises(ConfigError):
         paid(readers_exp())
     assert set(LABELS) == {"names", "names_plus_text", "no_names", "broken"}
+
+
+def test_a_rule_changed_after_the_export_is_refused_at_the_import(answered, copy_root, readers_exp, monkeypatch):
+    folder = run_export(readers_exp())
+    write_labels(folder, 1, [{"item": 1, "label": "no_names", "names": None}])
+    real = readers.is_clean_list
+    monkeypatch.setattr(readers, "is_clean_list", lambda t: real(t) and t != "Max Other")   # now leaves one more uncleared
+    with pytest.raises(ReaderLabelsError, match="now leaves 1 candidate"):
+        run_import(readers_exp())
+
+
+def test_a_reader_s_names_plus_text_reaches_the_lists_step_with_the_names_it_read(answered, copy_root, readers_exp, lists_exp,
+                                                                                    monkeypatch):
+    from starts_choice.lists.pipeline import run_lists
+    real = readers.is_clean_list
+    monkeypatch.setattr(readers, "is_clean_list", lambda t: real(t) and t != "Ann Lee; Bo Park")   # p1's first: to a reader
+    folder = run_export(readers_exp())
+    items = [json.loads(x) for x in (folder / "batch_001.jsonl").read_text().splitlines()]
+    assert [(i["paper_id"], i["candidate"]) for i in items] == [("p1", 0), ("p4", 3)]
+    write_labels(folder, 1, [{"item": 1, "label": "names_plus_text", "names": ["Ann Lee"]},
+                             {"item": 2, "label": "no_names", "names": None}])
+    run = run_import(readers_exp())
+    p1 = read_rows(run, "verdicts")[0]
+    assert p1["labels"][0] == "names_plus_text" and p1["names"][0] == ["Ann Lee"] and p1["label_sources"][0] == "reader"
+    lists = run_lists(lists_exp(judge_tag="r"))
+    (c0,) = [c for c in read_rows(lists, "candidates") if c["paper_id"] == "p1" and c["candidate"] == 0]
+    assert (c0["label"], c0["kept"], c0["used_text"]) == ("names_plus_text", True, "Ann Lee")    # the names read, not the text

@@ -16,9 +16,11 @@ person's name, and nothing else:
 Everything else goes to a reader: refusals, sentences, names with other words, repeated initials, one-word items.
 
 Checked against the paid judge (2026-12-16, scratch, not a run): on all 291,456 candidates of Qwen3-32B's answer runs
-starts-all-v3 the rule clears 273,276 (93.8%); the paid judge (judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55)
-labelled 273,246 of them names, 18 names_plus_text and 12 broken, none no_names. Shares sent to a reader on the new
-models' answer runs (same day): Llama 3.1 8B 36.7%, Mistral Small 3.2 24B 6.3%, Qwen3 14B 15.0%.
+starts-all-v3 the rule clears 272,237 (93.4%); the paid judge (judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55)
+labelled 272,210 of them names, 16 names_plus_text and 11 broken, none no_names (on Qwen2.5-72B's candidates the code
+review counted, with this rule before a lone capital counted as an initial, 10 of 275,950 cleared ones labelled
+otherwise, 2 of them no_names). Shares sent to a reader on the new models' answer runs (same day): Llama 3.1 8B 36.8%,
+Mistral Small 3.2 24B 6.5%, Qwen3 14B 15.2%.
 
 Why a rule at all: the readers then read about 6 to 37% of the candidates instead of all 291,456 a model. What it gives
 up: a text the rule clears is never read, so a list of real-looking but made-up words passes as names (as it would
@@ -33,7 +35,7 @@ RULE = "screen_v1"                        # recorded in run.json; a changed rule
 PARTICLES = frozenset({"van", "der", "den", "de", "la", "le", "von", "da", "di", "du", "del", "della", "dos", "das", "do",
                        "y", "e", "al", "el", "bin", "ben", "ter", "ten", "zu", "st.", "dela", "des", "het", "af"})
 _NOT_IN_A_LIST = re.compile(r'[0-9"():\u201c\u201d\u3000-\u9fff\uac00-\ud7af]')
-_INITIAL = re.compile(r"^[A-Z][a-z]?\.$")
+_INITIAL = re.compile(r"^[A-Z](?:[a-z]?\.)?$")          # "M.", "Th.", or a lone capital "S" (an initial without its ".")
 _WORD = re.compile(r"^(?:[A-Z][a-z]?\.(?:-?[A-Z][a-z]?\.)*|[A-ZÀ-ɏ][\w'À-ɏ.-]*)$")
 MIN_WORDS, MAX_WORDS = 2, 10
 

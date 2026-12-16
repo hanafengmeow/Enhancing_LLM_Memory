@@ -5,32 +5,22 @@ model). Used for starts_choice step 2 (judge, designdoc.md) on the models added 
 3.2 24B, Qwen3 14B and Llama 3.3 70B. The runs of Qwen3-32B and Qwen2.5-72B keep their paid judge runs; nothing of
 pipeline.py, results.py or the earlier runs changes.
 
-How it differs from the paid judge (pipeline.run_judge):
+How it differs from the paid judge (pipeline.run_judge; the side-by-side table is in judge/README.md, "The second
+way"): the paid judge sends every candidate to a hosted model; here a candidate the rule screen.py clears as a clean
+list of names is labelled names (source "rule"), and only the others are read by Claude subagents, with the same four
+labels and definitions (config/prompts/judge_readers_v1.txt). The run has the paid judge's place and verdict columns,
+plus per candidate its source and per paper the counts, so the lists step reads it as a paid one
+(lists.pipeline.check_judge: the same answer runs, pool and no limit).
 
-| | paid judge (pipeline.py) | readers (this file) |
-|---|---|---|
-| who reads | a hosted model through OpenRouter, one call a paper | Claude subagents, one a batch of papers, launched by the session |
-| what is read | every candidate | only the candidates the rule (screen.py) does not clear as a clean list of names |
-| the cleared candidates | read like the others | labelled names by the rule, source "rule" |
-| the labels and their meaning | results.LABELS | the same four, the same definitions (config/prompts/judge_readers_v1.txt) |
-| the run | data/runs/judge/<date>_<model>_<tag>/ | the same place and the same verdict columns, plus per candidate its source and per paper the counts |
-
-So the lists step reads a readers run exactly as a paid one (lists.pipeline.check_judge: the same answer runs, pool and
-no limit).
-
-The steps:
-1. ``run_export``: the candidates the rule does not clear, grouped into batches of whole papers (a paper is never split,
-   so one reader sees all of a paper's uncleared candidates and no two readers label the same candidate), written to
-   ``data/cache/judge_readers/<model>_<tag>/batch_NNN.jsonl`` with ``manifest.json`` (not in git). A reader is sent
-   the candidates' texts only: no title, no true authors. The same command again changes nothing; other settings on
-   an existing folder are refused, so labels already written are never orphaned.
-2. The readers (one subagent a batch, the session launches them): each reads ``config/prompts/<prompt>`` and its batch
-   and writes only its own ``labels_NNN.jsonl`` beside it. One writer a file: no lock is needed.
-3. ``run_import``: every batch's labels checked (check_labels: every item exactly once, a known label, the names of a
-   names_plus_text candidate present and each found in its text, no names on another label; the batch file as
-   exported, by sha256), then the run written: ``verdicts.jsonl`` (one row a paper, the paid judge's columns plus
-   ``label_sources`` and the counts), ``readers.jsonl`` (one row per candidate read: what its reader wrote, raw).
-   Anything wrong stops the import and names the batch and item; nothing is guessed.
+The steps (judge/README.md, "The second way", has the checks in full):
+1. ``run_export``: the uncleared candidates in batches of whole papers (no two readers label the same candidate), to
+   ``data/cache/judge_readers/<model>_<tag>/batch_NNN.jsonl`` and ``manifest.json`` (not in git); texts only, no title,
+   no true authors. Again: nothing changes; other settings on an existing folder: refused.
+2. One subagent a batch reads ``config/prompts/<prompt>`` and writes only its own ``labels_NNN.jsonl``: one writer a file.
+3. ``run_import``: every label checked (check_labels), each batch file as exported (sha256), the rule's uncleared
+   candidates exactly the exported ones (a rule edited after the export never turns a reader's label into the rule's);
+   then ``verdicts.jsonl`` (the paid judge's columns, ``label_sources``, the counts) and ``readers.jsonl`` (each reader's
+   line, raw). Anything wrong stops the import, naming the batch and item; nothing is guessed.
 """
 
 from __future__ import annotations
@@ -42,9 +32,9 @@ from pathlib import Path
 
 import yaml
 from shared_core.common.config import ConfigError, check_keys, model_spec, path
-from shared_core.common.files import compress_jsonl, iter_jsonl_resume, sha256_file, write_text_atomic
+from shared_core.common.files import compress_jsonl, sha256_file, write_text_atomic
 from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, default_tag, experiment_entry,
-                                     file_entry, finished_with_settings, new_run_dir, read_run_card, run_ref, write_run_card)
+                                     file_entry, finished_with_settings, new_run_dir, run_ref, write_run_card)
 
 from ..answer.results import load_inputs, load_shards
 from .results import LABELS, NAMES, NAMES_PLUS_TEXT, STEP, VERDICT_COLUMNS, VERDICTS_FILE
@@ -65,11 +55,9 @@ EXTRA_COLUMNS = {
     "n_broken": "candidates labelled broken", "n_cleared": "candidates cleared by the rule", "n_read": "candidates read by a reader",
 }
 READER_COLUMNS = {
-    "paper_id": "the paper", "candidate": "the candidate's place in the paper's pool, from 0",
-    "batch": "the batch it was read in (batch_NNN.jsonl)", "item": "its item number in the batch",
-    "text_sha256": "the sha256 of the text the reader was given",
-    "label": "the label the reader wrote", "names": "the names it read out of a names_plus_text text; else null",
-    "raw": "the reader's line as written",
+    "paper_id": "the paper", "candidate": "the candidate's place in the paper's pool, from 0", "batch": "the batch it was read in",
+    "item": "its item number in the batch", "text_sha256": "the sha256 of the text the reader was given",
+    "label": "the label the reader wrote", "names": "the names read out of a names_plus_text text; else null", "raw": "the reader's line",
 }
 
 
@@ -95,8 +83,7 @@ def load_experiment(name: str | Path) -> dict:
     for k in ("shards", "batch_candidates"):
         if not isinstance(exp[k], int) or isinstance(exp[k], bool) or exp[k] < 1:
             raise ConfigError(f"{file.name}: {k} must be a whole number, at least 1")
-    files = exp["papers"]
-    if not (isinstance(files, list) and files and all(isinstance(f, str) and f.strip() for f in files) and len(set(files)) == len(files)):
+    if not (isinstance(f := exp["papers"], list) and f and all(isinstance(x, str) and x.strip() for x in f) and len(set(f)) == len(f)):
         raise ConfigError(f"{file.name}: papers must be a list of different file names of data/inputs/")
     for k in ("description", "tag", "answer_tag", "reader_model", "prompt"):
         if not isinstance(exp[k], str) or not exp[k].strip():
@@ -135,7 +122,7 @@ def check_labels(items: list[dict], lines: list[str], where: str) -> list[dict]:
             problems.append(f"line {n}: keys must be {LABEL_KEYS}")
             continue
         item, label, names = r["item"], r["label"], r["names"]
-        if item not in texts:
+        if not isinstance(item, int) or isinstance(item, bool) or item not in texts:
             problems.append(f"item {item} is not an item of the batch")
             continue
         if item in got:
@@ -181,7 +168,6 @@ def verdict_rows(ids: list[str], texts: dict[str, list[str]], read: dict[tuple[s
                      "source": ("readers: " + ", ".join(f"batch_{b:03d}" for b in sorted(batches))) if batches else RULE_SOURCE,
                      "label_sources": sources, **{f"n_{lab}": c[lab] for lab in LABELS},
                      "n_cleared": sources.count(RULE_SOURCE), "n_read": sources.count(READER_SOURCE)})
-        assert list(rows[-1])[:len(VERDICT_COLUMNS)] == list(VERDICT_COLUMNS)
     return rows
 
 
@@ -224,12 +210,9 @@ def run_export(exp_name: str | Path, limit: int | None = None, tag: str | None =
         write_text_atomic(f, "".join(json.dumps({"item": i, "paper_id": pid, "candidate": k, "text": texts[pid][k]},
                                                 ensure_ascii=False) + "\n" for i, (pid, k) in enumerate(batch, 1)))
         entries.append({"file": f.name, "sha256": sha256_file(f), "papers": sorted({pid for pid, _ in batch}), "items": len(batch)})
-    n = sum(len(t) for t in texts.values())
-    n_read = sum(len(v) for v in to_read.values())
-    write_text_atomic(old, json.dumps({"settings": s["settings"], "counts": {"papers": len(ids), "candidates": n,
-                                                                             "cleared": n - n_read, "to_read": n_read,
-                                                                             "batches": len(batches)},
-                                       "batches": entries}, indent=1))
+    n, n_read = sum(len(t) for t in texts.values()), sum(len(v) for v in to_read.values())
+    counts = {"papers": len(ids), "candidates": n, "cleared": n - n_read, "to_read": n_read, "batches": len(batches)}
+    write_text_atomic(old, json.dumps({"settings": s["settings"], "counts": counts, "batches": entries}, indent=1))
     print(json.dumps({"folder": str(folder), "batches": len(batches), "to_read": n_read, "candidates": n}))
     return folder
 
@@ -262,6 +245,12 @@ def run_import(exp_name: str | Path, limit: int | None = None, tag: str | None =
             read[(it["paper_id"], it["candidate"])] = {**r, "batch": b, "text": it["text"]}
     if missing:
         raise ReaderLabelsError(f"{folder}: {len(missing)} batch(es) have no labels yet: {', '.join(missing[:10])}")
+    uncleared = {(pid, k) for pid in ids for k, t in enumerate(texts[pid]) if not is_clean_list(t)}
+    exported = set(read)                                     # every exported item has its label by now (check_labels)
+    if uncleared != exported:
+        raise ReaderLabelsError(f"{folder}: the rule ({RULE}) now leaves {len(uncleared - exported)} candidate(s) uncleared that "
+                                f"were not exported and clears {len(exported - uncleared)} that were; a changed rule needs a new "
+                                "RULE name and a new export")
     rows = verdict_rows(ids, texts, read, settings["pool"], settings["reader_model"])
     check_settings(run_dir, settings, accept_code_change=accept_code_change)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(s["exp"]["file"]),
@@ -269,8 +258,9 @@ def run_import(exp_name: str | Path, limit: int | None = None, tag: str | None =
                    expected={STEP: len(ids)}, upstream_runs=s["shards"]["runs"])
     write_text_atomic(run_dir / VERDICTS_FILE, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
     write_text_atomic(run_dir / READERS_FILE, "".join(json.dumps(
-        {"paper_id": pid, "candidate": k, "batch": r["batch"], "item": r["item"], "text_sha256": _sha(r["text"]),
-         "label": r["label"], "names": r["names"], "raw": r["raw"]}, ensure_ascii=False) + "\n"
+        {"paper_id": pid, "candidate": k, "batch": r["batch"], "item": r["item"],
+         "text_sha256": hashlib.sha256(r["text"].encode("utf-8")).hexdigest(), "label": r["label"], "names": r["names"],
+         "raw": r["raw"]}, ensure_ascii=False) + "\n"
         for (pid, k), r in sorted(read.items(), key=lambda x: (x[1]["batch"], x[1]["item"]))))
     labels = Counter(lab for r in rows for lab in r["labels"])
     sources = Counter(src for r in rows for src in r["label_sources"])
@@ -286,21 +276,15 @@ def run_import(exp_name: str | Path, limit: int | None = None, tag: str | None =
     return run_dir
 
 
-def _sha(text: str) -> str:
-    """The sha256 of a text as UTF-8."""
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def run_readme(card: dict) -> str:
     """A readers run's README.md: what it is, how it differs from a paid judge run, its settings, the counts, the columns."""
     s = card.get("settings") or {}
     return "\n".join([
         f"# {card.get('run_id')}", "",
-        "starts_choice, the judge step (starts_choice/docs/designdoc.md, step 2), READ BY CLAUDE SUBAGENTS, not by the "
-        "paid judge (judge/readers.py, added 2026-12-16): a candidate the rule judge/screen.py clears as a clean list of "
-        "names is labelled names; every other candidate was read by a reader and given one of the paid judge's four "
-        "labels with the same definitions. The readers saw the candidates' texts only: no title, no true authors. The "
-        "verdict file has the paid judge's columns, so the lists step reads this run as it reads a paid one.", "",
+        "starts_choice, the judge step (designdoc.md, step 2), READ BY CLAUDE SUBAGENTS, not by the paid judge "
+        "(judge/readers.py, 2026-12-16): a candidate the rule judge/screen.py clears as a clean list of names is labelled "
+        "names; every other was read by a reader (texts only: no title, no true authors) and given one of the paid judge's "
+        "four labels, same definitions. The paid judge's verdict columns: the lists step reads this run like a paid one.", "",
         f"- status: {card.get('status')}; papers: {s.get('n_papers')}; limit: {s.get('limit')}",
         f"- rule: {s.get('rule')}; readers: {s.get('reader_model')}, instructions {s.get('prompt')} "
         f"({str(s.get('prompt_sha256'))[:8]}); batches of at least {s.get('batch_candidates')} candidates, whole papers",

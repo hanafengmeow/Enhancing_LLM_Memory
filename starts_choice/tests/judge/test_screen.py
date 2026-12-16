@@ -33,6 +33,7 @@ def test_clean_lists_of_names_are_cleared(text):
     "S. S. S. S. S. S. S. S.",                                         # the judge: broken (initials only)
     "P. S. S. S. S. S. S. S. S. S. S. S.",
     "P. S. S. S. S.",                                                  # short: the last initial keeps its "."
+    "P. S. S. S. S",                                                   # the same without the final "."
     "Sherman Chen; H. B. L. S. S. S. S. S. S. S. S. S. S. S. S.",     # an item of repeated initials
     "Chao; Wang; Zhang; Zhou; Zhu; Yang",                              # one-word items (the judge: broken)
     "Y. Zhang; Y. Zhang; Y. Zhang; Y. Zhang; Y. Zhang; J. Li",        # more than half of the items repeated

@@ -103,12 +103,14 @@ or not at all, an unknown label, a names_plus_text label without names or with a
 another label, and a batch file changed after the export. The lists step reads the run exactly as a paid one.
 
 Checked before the runs (2026-12-16, scratch, no run written): on Qwen3-32B's 291,456 candidates the rule clears
-273,276 (93.8%), of which the paid judge labelled 273,246 names, 18 names_plus_text, 12 broken, none no_names; on 2,000
+272,237 (93.4%), of which the paid judge labelled 272,210 names, 16 names_plus_text, 11 broken, none no_names (on
+Qwen2.5-72B the code review counted 10 of 275,950 cleared ones labelled otherwise, 2 of them no_names); on 2,000
 of its uncleared candidates (whole papers drawn with seed 42) seven Claude Haiku 5.5 subagents gave the paid judge's
 label to 97.0%, and the label that decides whether a candidate enters the lists (names or names_plus_text against
 no_names or broken) differs for 12 (0.6%), all texts of a name followed by long runs of repeated initials or surnames,
-which the paid judge itself labels both ways. Shares to read on the new models: Llama 3.1 8B 36.7%, Mistral Small 3.2
-24B 6.3%, Qwen3 14B 15.0%.
+which the paid judge itself labels both ways. Shares to read on the new models: Llama 3.1 8B 36.8%, Mistral Small 3.2
+24B 6.5%, Qwen3 14B 15.2%. The import also refuses when the rule now leaves other candidates uncleared than were
+exported (a rule edited after the export).
 
 ## Metrics
 
