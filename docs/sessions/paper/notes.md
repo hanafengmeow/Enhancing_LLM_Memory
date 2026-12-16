@@ -25,6 +25,9 @@ the NEU capstone (Canvas course 261066). Started by the coordinator on 2026-10-3
 - Never name a person in the report text and never label a result as someone's: other people's sections are
   left alone; when the text uses a result that another author wrote up, it refers to that section by number.
   A result no section of the report holds yet is left out (2026-12-15: user).
+- The report now lives in the new Overleaf project 6b21cd5d5c8c4294d646721d (ACM sigconf since 2026-12-16, user);
+  Hana's parts are sections 5.1, 5.4, 5.5 and 5.7 of sections/05_interventions.tex. Do not save a PDF for the user
+  after every change; check compiles in the scratchpad only (2026-12-16: user).
 - 2026-12-15 report round (user): write into the existing course report; the CAA Methods and Results sections
   stay as they are; new content is added after them.
 - Zhiqi's and Minyan's sections keep their own wording and are never improved; gen-select results belong to Minyan's
