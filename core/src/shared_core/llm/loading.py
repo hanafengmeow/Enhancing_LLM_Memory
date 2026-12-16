@@ -79,12 +79,21 @@ def loading_of(hf_id: str | None) -> dict:
 
 def load_tokenizer(hf_id: str):
     """The tokenizer of ``hf_id``, as models.yaml's ``loading`` says (tokenizer_kwargs, special_tokens, chat_template);
-    exactly ``AutoTokenizer.from_pretrained(hf_id)`` for a model without one."""
+    exactly ``AutoTokenizer.from_pretrained(hf_id)`` for a model without one.
+
+    A model with loading rules is read from its cached snapshot folder (``weights_folder``) when the cache holds one,
+    and named by its id afterwards: transformers finds a vocabulary file other than tokenizer.json (Mistral's
+    tekken.json) by listing the repository's files, which for an id means asking the Hub; a job runs offline
+    (HF_HUB_OFFLINE=1), so loading by id failed there although tekken.json was cached (Explorer, hq 649,
+    2026-12-16), while a folder is listed on disk. Not cached: by id (online only; offline it fails as before)."""
     loading = loading_of(hf_id)
     if not loading:
         return AutoTokenizer.from_pretrained(hf_id)
-    tokenizer = AutoTokenizer.from_pretrained(hf_id, **(loading.get("tokenizer_kwargs") or {}),
+    folder = weights_folder(hf_id)
+    tokenizer = AutoTokenizer.from_pretrained(str(folder) if folder is not None else hf_id,
+                                              **(loading.get("tokenizer_kwargs") or {}),
                                               **(loading.get("special_tokens") or {}))
+    tokenizer.name_or_path = hf_id                       # as loaded by id: render_chat finds the models.yaml entry
     if loading.get("chat_template"):
         if getattr(tokenizer, "chat_template", None):
             raise ConfigError(f"{hf_id} has its own chat template; models.yaml's chat_template "

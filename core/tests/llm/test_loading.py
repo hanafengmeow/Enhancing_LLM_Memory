@@ -265,3 +265,25 @@ def test_a_model_without_rules_is_loaded_with_exactly_the_arguments_of_before(mo
     loading.load_model("some/model", "float32")
     assert seen == {"tokenizer": (("some/model",), {}), "model": (("some/model",), {"dtype": torch.float32, "device_map": "auto"})}
 
+
+def test_a_model_with_rules_finds_its_tekken_vocabulary_in_the_cache_offline(fake_cache, tiny_tekken, monkeypatch):
+    """Explorer, hq 649 (2026-12-16): loaded by id with HF_HUB_OFFLINE=1, transformers could not list the repository
+    and never found the cached tekken.json. The tokenizer is now read from the cached snapshot folder, offline, and
+    keeps the model's id as its name (render_chat's models.yaml lookup)."""
+    import shutil
+    import huggingface_hub
+    snapshot = fake_cache / "models--org--tekken-only" / "snapshots" / COMMIT
+    snapshot.mkdir(parents=True)
+    shutil.copy(tiny_tekken / "tekken.json", snapshot / "tekken.json")
+    (snapshot / "config.json").write_text('{"model_type": "mistral"}', encoding="utf-8")
+    (fake_cache / "models--org--tekken-only" / "refs").mkdir()
+    (fake_cache / "models--org--tekken-only" / "refs" / "main").write_text(COMMIT)
+
+    def no_hub(*args, **kwargs):
+        raise OSError("offline: the Hub cannot be asked")
+    monkeypatch.setattr(huggingface_hub.HfApi, "list_repo_files", no_hub)
+    _entry(monkeypatch, "org/tekken-only", loading.loading_of(loading.load_models()[MISTRAL]["hf_id"]))
+    tok = loading.load_tokenizer("org/tekken-only")
+    assert tok.name_or_path == "org/tekken-only" and (tok.bos_token_id, tok.eos_token_id, tok.pad_token_id) == (1, 2, 11)
+    assert tok("[INST]hi[/INST]", add_special_tokens=False)["input_ids"][0] == 3
+
