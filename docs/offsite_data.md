@@ -73,8 +73,13 @@ it was made).
 Why: the private storage of the account was at 95.6 of 100 GB (the user, 2026-12-16); the largest object, the hidden
 states of experimental/candidate_state (50.6 GB), is not needed by any later step, so the user approved a copy to a
 new PUBLIC dataset (its name carries no project words: the paper is under double-blind review) and asked that the
-migration be recorded here. Deleting the originals from `hanafeng/elm-data` (and squashing its history, which is what
-frees private storage) is NOT done: the user will decide after looking at the copy.
+migration be recorded here. The originals were then deleted from `hanafeng/elm-data` (the user, 2026-12-16: "delete
+the originals in elm-data, do not squash the history yet"): commit a4c89604df1a31434225101289955d33513710a2 removed the
+43 files (head before 4abd9c857b753961c93c00ed240aacf46f98b1f5); the read run `..._build-tune-starts-read` stays there.
+The public copy was checked again (43 of 43, size and sha256) right before the deletion. The history is not squashed,
+so the files are still in elm-data's history and private storage is not freed yet; squashing is the user's later call.
+The 43 rows stay in experimental/data/offsite.csv on purpose: the backup skips a listed object, so Explorer's clone,
+which still holds the folder (48 GiB), never uploads it to elm-data again.
 
 | | |
 |---|---|
@@ -84,7 +89,7 @@ frees private storage) is NOT done: the user will decide after looking at the co
 | Checked | 43 of 43 equal to offsite.csv (the job's report); checked again from the laptop by method-v4 (read-only file listing of the public repo: 0 files differ, none missing, no extra file but `.gitattributes`) |
 | Record | `experimental/data/offsite_public_copies.tsv`: per file the path, bytes, sha256, remote size and sha256, the commit that wrote it, verified |
 | Token | write access to the new dataset was added to the cluster token `elm-cluster-backup` (repository permissions, the same as for elm-data), in the user's browser on 2026-12-16 |
-| Get it back | `core/scripts/fetch.py` reads only `hanafeng/elm-data`; while the originals stay there nothing changes. After a deletion from elm-data: `hf download hanafeng/llm-hidden-states-dec2026 --repo-type dataset --include "experimental/data/runs/candidate_state/2026-12-09_qwen3-32b_build-tune-starts/*" --local-dir <clone>` on a cluster (never the laptop: CLAUDE.md), then check each file against offsite_public_copies.tsv |
+| Get it back | `core/scripts/fetch.py` reads only `hanafeng/elm-data`, so for these 43 files it now fails (not on Hugging Face at elm-data's head). Instead: `hf download hanafeng/llm-hidden-states-dec2026 --repo-type dataset --include "experimental/data/runs/candidate_state/2026-12-09_qwen3-32b_build-tune-starts/*" --local-dir <clone>` on a cluster (never the laptop: CLAUDE.md), then check each file against offsite_public_copies.tsv |
 
 ## The token
 A fine-grained Hugging Face token with write access to `hanafeng/elm-data` only, in `~/.config/elm/hf_token` on the

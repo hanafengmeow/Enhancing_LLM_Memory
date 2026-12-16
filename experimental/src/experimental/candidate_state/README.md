@@ -68,7 +68,7 @@ Under data/runs/candidate_state/ (run.json in git; the rows, states and tables o
 | 2026-12-09_qwen3-32b_build-tune-starts-read | the read (hq task 378): picks.csv, summary.csv, names.csv, auc.csv; 792,161 segments labelled true or made_up |
 
 The state pass's 43 files are also in the public dataset `hanafeng/llm-hidden-states-dec2026` (copied and checked on
-2026-12-16; still in `hanafeng/elm-data` too): docs/offsite_data.md, "Copies in the public dataset".
+2026-12-16; deleted from `hanafeng/elm-data` the same day, commit a4c89604; core/scripts/fetch.py no longer gets them): docs/offsite_data.md, "Copies in the public dataset".
 
 What the read showed (summary.csv, part all, group all, true authors per 100 of the 5,279 papers): greedy 14.2, log p
 per token 17.7, probe mean at block 48 17.8 (52: 17.4), the model's own choice 20.0, random 8.9, best 51.8. Probe
