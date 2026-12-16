@@ -237,3 +237,21 @@ def test_a_slow_git_at_job_start_is_waited_for_and_a_timeout_is_still_recorded(t
     info = provenance.git_info()
     assert info["git_commit"] is None and info["code_warning"].startswith("could not read git state")
 
+
+def test_the_gpu_field_names_every_card_the_process_sees(monkeypatch):
+    """Code review, 2026-12-16: a 70B run on 2 H200 cards recorded only card 0's name. One card reads as before."""
+    assert provenance.cards([]) == "cpu"
+    assert provenance.cards(["NVIDIA H200"]) == "NVIDIA H200"
+    assert provenance.cards(["NVIDIA H200", "NVIDIA H200"]) == "2 x NVIDIA H200"
+    assert provenance.cards(["NVIDIA H200", "NVIDIA A100 80GB PCIe"]) == "NVIDIA H200, NVIDIA A100 80GB PCIe"
+
+    class Cuda:
+        is_available = staticmethod(lambda: True)
+        device_count = staticmethod(lambda: 2)
+        get_device_name = staticmethod(lambda i: "NVIDIA H200")
+
+    class Torch:
+        cuda = Cuda
+    monkeypatch.setitem(provenance.sys.modules, "torch", Torch)
+    assert provenance.environment_info()["gpu"] == "2 x NVIDIA H200"
+

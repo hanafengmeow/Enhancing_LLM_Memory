@@ -16,7 +16,7 @@
                         change the rows a run holds (2026-10-15: the vectors runs a and c_mid, whose GPU tensors were
                         complete when their CPU tail was OOM-killed, finished at a later commit). ``is_accepted`` tells
                         whether a pair of commits is recorded there; ``code_changes_lines`` states the entries in a README
-    environment_info()  torch_version, transformers_version and the GPU this process used
+    environment_info()  torch_version, transformers_version and the GPUs this process used (``cards``)
     peak_memory_gb()    the most RAM this process has held so far (the figure Slurm's MaxRSS reports), for a job
                         log to say what the memory limit must cover
     SEGMENT_KEYS        the fields of one segment in run.json's ``segments`` list (``segments_with``: runs.write_run_card
@@ -132,17 +132,30 @@ def code_changes_lines(card: dict) -> list[str]:
     return lines + [""]
 
 
+def cards(names: list[str]) -> str:
+    """The ``gpu`` field for the cards a process sees, in their order: "cpu" for none, the name for one (as before),
+    "<n> x <name>" for n cards of one kind, the names joined by ", " otherwise (code review, 2026-12-16: a run on 2
+    cards recorded only card 0's name and read as one H200)."""
+    if not names:
+        return "cpu"
+    if len(set(names)) == 1:
+        return names[0] if len(names) == 1 else f"{len(names)} x {names[0]}"
+    return ", ".join(names)
+
+
 def environment_info() -> dict:
-    """The torch and transformers versions (null when not installed) and the GPU this process used
-    (``torch.cuda.get_device_name(0)``; "cpu" when torch was not used or no GPU is available)."""
+    """The torch and transformers versions (null when not installed) and the GPUs this process used: ``cards`` of
+    every card it sees (``torch.cuda.device_count``, the cards Slurm or HyperQueue gave the job; "cpu" when torch was
+    not used or no GPU is available). A change of the card count between segments starts a new segment."""
     def version(package):
         try:
             return metadata.version(package)
         except metadata.PackageNotFoundError:
             return None
     torch = sys.modules.get("torch")          # only a process that loaded a model has imported torch
-    gpu = torch.cuda.get_device_name(0) if torch is not None and torch.cuda.is_available() else "cpu"
-    return {"torch_version": version("torch"), "transformers_version": version("transformers"), "gpu": gpu}
+    names = ([torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
+             if torch is not None and torch.cuda.is_available() else [])
+    return {"torch_version": version("torch"), "transformers_version": version("transformers"), "gpu": cards(names)}
 
 
 def segments_with(card: dict, prov: dict, now: str) -> list[dict]:
