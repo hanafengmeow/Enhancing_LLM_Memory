@@ -76,8 +76,12 @@ new PUBLIC dataset (its name carries no project words: the paper is under double
 migration be recorded here. The originals were then deleted from `hanafeng/elm-data` (the user, 2026-12-16: "delete
 the originals in elm-data, do not squash the history yet"): commit a4c89604df1a31434225101289955d33513710a2 removed the
 43 files (head before 4abd9c857b753961c93c00ed240aacf46f98b1f5); the read run `..._build-tune-starts-read` stays there.
-The public copy was checked again (43 of 43, size and sha256) right before the deletion. The history is not squashed,
-so the files are still in elm-data's history and private storage is not freed yet; squashing is the user's later call.
+The public copy was checked again (43 of 43, size and sha256) right before the deletion. Then the history was squashed
+(the user, 2026-12-16: "squash it", after being told that elm-data's past versions are then gone; the record of what was
+backed up stays in git: each offsite.csv, the commits, this file): head 1afc488c1348976e26beff54e5e6442e5979e089 (1,196
+commits) became 83ff48cb414159362e1af77d5c335c89308e0e90 (1 commit); the 4,395 current files are identical before and
+after (path, size, sha256: checked). Right after the squash the billing page still showed 95.7 of 100 GB private
+(public 0.05 TB); Hugging Face may count the freed space later. elm-data has no older versions from here on.
 The 43 rows stay in experimental/data/offsite.csv on purpose: the backup skips a listed object, so Explorer's clone,
 which still holds the folder (48 GiB), never uploads it to elm-data again.
 
