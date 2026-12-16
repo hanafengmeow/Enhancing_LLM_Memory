@@ -53,9 +53,10 @@ def test_the_one_run_of_a_tag_and_the_runs_of_its_shards(data_root):
         shard_runs("choose", "c", 2, "qwen3-32b")
     b = run("choose", "2026-12-02_qwen3-32b_c-s2of2")
     assert shard_runs("choose", "c", 2, "qwen3-32b") == ([a, b], ["choose/2026-12-01_qwen3-32b_c-s1of2", "choose/2026-12-01_qwen3-32b_c-s2of2"])
-    run("choose", "2026-12-03_qwen3-32b_c-s2of2")
-    with pytest.raises(UpstreamError, match="shard 2 of 2 is present twice"):
-        shard_runs("choose", "c", 2, "qwen3-32b")
+    run("choose", "2026-12-03_qwen3-32b_c-s2of2")                 # the same shard complete again, later: the earlier is read
+    assert shard_runs("choose", "c", 2, "qwen3-32b") == ([a, b], ["choose/2026-12-01_qwen3-32b_c-s1of2", "choose/2026-12-03_qwen3-32b_c-s2of2",
+                                                                  "choose/2026-12-01_qwen3-32b_c-s2of2"])
+    run("choose", "2026-12-01_qwen3-32b_c-s1of2b")                  # another tag, never a shard of c
     whole = run("choose", "2026-12-01_qwen3-32b_w")
     assert shard_runs("choose", "w", 1, "qwen3-32b") == ([whole], []) and old.exists()
 

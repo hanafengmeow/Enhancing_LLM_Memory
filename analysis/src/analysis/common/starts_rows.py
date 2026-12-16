@@ -15,8 +15,9 @@ The section of an experiment file that names them (KEYS, every key required):
                   ``all`` refuses a missing or unfinished shard; a list reads those shards alone, and whoever writes a
                   run from them says so (its settings and README: a partial set is never scored silently)
 
-Refused before anything is returned (UpstreamError, ConfigError): a shard missing, incomplete or present twice (two
-dates: the complete folder is read, a started one beside it is listed as ignored; a smoke folder of another total such
+Refused before anything is returned (UpstreamError, ConfigError): a shard missing or incomplete (a shard under two
+dates: the complete folder is read, a started one beside it is listed as ignored; two complete folders: the
+earlier is read and the later listed as ignored (the user, 2026-12-15; starts_choice.common.tagged_runs); a smoke folder of another total such
 as -s215of455, or of a longer tag such as -p2-s3of45, is never a shard: starts_choice.common.tagged_runs); shards whose
 settings differ; a shard whose papers are not its share of the inputs; choose runs of another model, of other input
 files (sha256), or about another kind of options than the caller expects.

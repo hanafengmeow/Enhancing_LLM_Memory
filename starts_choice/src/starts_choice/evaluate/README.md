@@ -205,7 +205,7 @@ over the papers of its row; its interval is a percentile bootstrap that resample
 ## Refusals
 
 An experiment file with a key missing or unknown or a value out of range; choose runs that do not fit (a shard
-missing, incomplete or twice; other papers than its share); no complete lists run of the tag, or two; choose runs that
+missing or incomplete; of two complete runs of a shard the earlier is read; other papers than its share); no complete lists run of the tag, or two; choose runs that
 of other input files (their sha256) or about another lists run; a question that shows another set of options than the
 paper's; a paper with two options or more and no question; for a model other than Qwen3-32B, answer runs that do not
 give its greedy answer (another pool than starts, a paper without candidate 0, a candidate 0 whose start has another

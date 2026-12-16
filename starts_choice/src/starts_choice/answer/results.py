@@ -106,7 +106,7 @@ def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str], colum
     """The shard runs of ``tag`` read as one: ``{"runs": [references], "ignored": [incomplete runs beside them],
     "settings": the settings they share, "candidates"}`` (as ``load_run``; ``columns`` and ``first``: what a row
     keeps). Refused (UpstreamError): a shard missing,
-    incomplete or present twice (``shard_runs``); settings (the inputs' sha256 among them) that differ between the
+    incomplete (``shard_runs``; of two complete runs the earlier is read); settings (the inputs' sha256 among them) that differ between the
     shards; a shard whose papers are not exactly its share of ``paper_ids`` (the inputs' papers in the order read: shard
     i holds papers i-1, i-1+n, ...), so every paper is there once; a paper without its full pool."""
     dirs, ignored = shard_runs(tag, n_shards, model)

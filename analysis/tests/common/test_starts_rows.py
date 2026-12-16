@@ -55,7 +55,8 @@ def test_an_incomplete_set_is_refused_unless_the_shards_are_named(starts):
 def test_a_started_folder_and_smoke_folders_are_never_read(starts):
     """The cluster's folders (2026-12-14): shard 2 under two dates, started on the first and complete on the second;
     smoke runs of another total (-s2of455) and of longer tags (-p2, -cap512). The complete folder of each shard is
-    read; the started one is listed as ignored; a shard with two complete folders is refused."""
+    read; the started one is listed as ignored; of two complete folders of a shard the earlier is read (the user,
+    2026-12-15), the later is listed as ignored."""
     starts.choose("n", 3, REPLIES, "people", "people/x", skip=(2,))
     starts.choose("n", 3, {}, "people", "people/x", skip=(1, 3), date="2026-12-08", status="started")
     second = starts.choose("n", 3, REPLIES, "people", "people/x", skip=(1, 3), date="2026-12-10")
@@ -65,9 +66,10 @@ def test_a_started_folder_and_smoke_folders_are_never_read(starts):
     got = load_choose_rows(SPEC, "qwen3-32b", "people", REPLY_COLUMNS)
     assert got["runs"][1] == second[0] and got["ignored"] == ["choose/2026-12-08_qwen3-32b_n-s2of3"]
     assert all(r["generated_text"] != "SMOKE" for rows in got["questions"].values() for r in rows) and len(got["questions"]) == 6
-    starts.choose("n", 3, REPLIES, "people", "people/x", skip=(1, 3), date="2026-12-11")
-    with pytest.raises(UpstreamError, match="shard 2 of 3 is present twice"):
-        load_choose_rows(SPEC, "qwen3-32b", "people", REPLY_COLUMNS)
+    later = starts.choose("n", 3, {pid: ["LATER"] for pid in IDS}, "people", "people/x", skip=(1, 3), date="2026-12-11")
+    got = load_choose_rows(SPEC, "qwen3-32b", "people", REPLY_COLUMNS)
+    assert got["runs"][1] == second[0] and got["ignored"] == [later[0], "choose/2026-12-08_qwen3-32b_n-s2of3"]
+    assert all(r["generated_text"] != "LATER" for rows in got["questions"].values() for r in rows)
 
 
 def test_runs_that_are_not_what_the_section_names_are_refused(starts):

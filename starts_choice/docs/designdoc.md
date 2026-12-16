@@ -200,6 +200,7 @@ pool of ordinary samples, the donor null) is replaced; it is in git before this 
 
 ## Changes
 
+- 2026-12-15: a shard with two complete runs (the same shard run again on another card: Qwen3-32B names-first8 s21, s54 and names-all s5, s7, s8, s10, s11, s17, s18, s19, s21, s23, s25, s40, s41, s46, s54, s55, s56, the 12-09 or 12-12 H200 runs and the 12-14 B200 or RTX PRO 6000 runs) is read from the earlier run, the later one listed as ignored and kept (common/tagged_runs.shard_runs; the user, 2026-12-15: read the earlier copy of each shard, keep the other aside, nothing deleted). Before, such a shard was refused. The two copies' replies differ in 23 to 52% of the orders; scored side by side (in memory, not a run) their M, H, precision, Coverage and Recall differ within the 95% intervals (names-all, 1,479 papers: M -0.006, -0.014 to +0.001).
 - 2026-12-14: what the cross-method scoring (analysis/, the score and final_answer analyses; the user, 2026-12-14: one
   scoring code for every authorship experiment) reads here, moved into or added to the results modules, the only ones
   analysis/ may import; no run of this folder changes. evaluate/results.py: how a paper's questions become the method's

@@ -116,8 +116,8 @@ def test_a_missing_incomplete_or_doubled_shard_is_refused(runs):
         load_shards("t", 1, "qwen3-32b", IDS)                                  # the shards are not the unsharded run
     later = two.parent / two.name.replace(two.name.split("_")[0], "2031-01-01")
     shutil.copytree(two, later)
-    with pytest.raises(UpstreamError, match="shard 2 of 2 is present twice"):
-        load_shards("t", 2, "qwen3-32b", IDS)
+    got = load_shards("t", 2, "qwen3-32b", IDS)                                  # the same shard complete twice: the earlier is read
+    assert got["runs"][1] == run_ref(two) and got["ignored"] == [run_ref(later)]
     _edit_card(later, lambda c: c.update(status="started"))                    # a cut job's folder beside the complete run
     got = load_shards("t", 2, "qwen3-32b", IDS)
     assert got["ignored"] == [run_ref(later)] and got["runs"][1] == run_ref(two)

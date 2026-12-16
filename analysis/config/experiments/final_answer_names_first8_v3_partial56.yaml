@@ -1,0 +1,18 @@
+# analysis final_answer: Qwen3-32B's names question over the first 8 forced starts, the 56 of 60 choose shards that were
+# complete on 2026-12-15 (the user, through the slides session: score it now; the other 4 shards' GPU jobs had not
+# finished; a shard run twice is read from its earlier run, the user 2026-12-15). A PARTIAL set: shard i holds every 60th paper, so the 56 shards are an even sample of the 9,108 papers;
+# the run's settings and README say so. final_answer_names_first8_v3.yaml is the file for all 60 shards.
+#   python analysis/scripts/final_answer/run.py --exp final_answer_names_first8_v3_partial56.yaml
+description: the final answer of the names-question replies with extra text, the first 8 forced starts, Qwen3-32B, by readers (56 of 60 shards, a partial set)
+step: final_answer
+model: qwen3-32b
+tag: names-first8-v3-partial56                  # -> analysis/data/runs/final_answer/<date>_qwen3-32b_names-first8-v3-partial56/; the batches: analysis/data/cache/final_answer/qwen3-32b_names-first8-v3-partial56/
+folder: starts_choice                  # the experiment folder whose runs are read
+inputs:                                # its input files, in the order the answer runs read them (the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+choose_tag: names-first8-v3             # choose/<date>_qwen3-32b_names-first8-v3-s<I>of60, whatever their dates
+shards: 60
+read_shards: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 49, 50, 51, 53, 54, 55, 56, 57, 58, 59, 60]   # the 56 complete shards of 60: a partial set
+batch_size: 100                        # replies a reader batch (a reply is up to 512 tokens)

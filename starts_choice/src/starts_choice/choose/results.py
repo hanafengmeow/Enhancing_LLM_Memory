@@ -132,7 +132,7 @@ def load_shards(tag: str, n_shards: int, model: str, paper_ids: list[str], colum
     """The shard runs of ``tag`` read as one: ``{"runs", "ignored", "settings": the settings they share, "questions"}``
     (as ``load_run``; ``columns``: the columns a row keeps). ``only``: the shard numbers read instead of all of
     1..n_shards (the caller names them and says so in what it writes; the questions are then those shards' papers).
-    Refused (UpstreamError): a shard missing, incomplete or present twice; settings that differ
+    Refused (UpstreamError): a shard missing or incomplete (of two complete runs the earlier is read); settings that differ
     between the shards; a shard holding a paper that is not of its share of ``paper_ids`` (shard i: papers i-1, i-1+n,
     ...), or whose asked and not asked papers together are not its share (run.json: papers, papers_not_asked)."""
     dirs, ignored = shard_runs(tag, n_shards, model, only)
