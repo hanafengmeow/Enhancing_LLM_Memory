@@ -1,0 +1,152 @@
+{
+  "run_id": "2026-12-15_qwen3-32b_lists-first16-v3",
+  "created": "2026-12-15T20:02:33",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "source": {
+      "kind": "starts_lists",
+      "folder": "starts_choice",
+      "inputs": [
+        "papers_build_v3.jsonl",
+        "papers_tune_v3.jsonl",
+        "papers_test_v3.jsonl"
+      ],
+      "choose_tag": "starts-first16-v3",
+      "shards": 16,
+      "read_shards": "all",
+      "lists_tag": "starts-first16-v3"
+    },
+    "source_runs": {
+      "choose_runs": [
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s1of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s2of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s3of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s4of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s5of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s6of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s7of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s8of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s9of16",
+        "choose/2026-12-14_qwen3-32b_starts-first16-v3-s10of16",
+        "choose/2026-12-15_qwen3-32b_starts-first16-v3-s11of16",
+        "choose/2026-12-15_qwen3-32b_starts-first16-v3-s12of16",
+        "choose/2026-12-15_qwen3-32b_starts-first16-v3-s13of16",
+        "choose/2026-12-15_qwen3-32b_starts-first16-v3-s14of16",
+        "choose/2026-12-15_qwen3-32b_starts-first16-v3-s15of16",
+        "choose/2026-12-15_qwen3-32b_starts-first16-v3-s16of16"
+      ],
+      "lists_run": "lists/2026-12-09_qwen3-32b_starts-first16-v3",
+      "reading": "the option behind the number the model wrote"
+    },
+    "baseline": {
+      "kind": "inputs"
+    },
+    "baseline_source": "inputs",
+    "papers": "all",
+    "n_papers": 9108,
+    "partial": null,
+    "bootstrap": {
+      "n": 2000,
+      "seed": 42,
+      "level": 0.95,
+      "unit": "author block"
+    },
+    "rules": {
+      "names": "split by the core's panel (the prior work's splitter); a name written more than once counts once (the same text on one line, single spaces, no final full stop)",
+      "matching": "the prior work's matcher: levels L1-L4 are a true author named (M); a name matched to nobody, or only at L5 (the surname alone), is made-up (H); a true author not matched is missed (U); strict M: levels L1-L3",
+      "cut answers": "an answer cut at the token limit (finish_reason length) loses its last name, unless it ends in a separator",
+      "Answer:": "a leading 'Answer:' is removed",
+      "none": "the answer 'none' has no names (M 0, H 0, U all true authors); an item 'none' in a list is no name",
+      "final answer": "no reader: every answer is read as written",
+      "per paper": "the mean of each measure over the paper's answers (one an order of its question; one greedy answer)",
+      "baseline": "the same model's own greedy answer to the open question, each name once, scored by the same steps",
+      "difference": "method minus baseline on the same papers, paired per paper; interval: percentile bootstrap over author blocks"
+    }
+  },
+  "experiment": {
+    "file": "analysis/config/experiments/score_lists_first16_v3.yaml",
+    "sha256": "80ff4d27d49b8e54e69ad744d145510eb508212e9e63ff4600de34a3d6da24d8"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s1of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s2of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s3of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s4of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s5of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s6of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s7of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s8of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s9of16",
+    "choose/2026-12-14_qwen3-32b_starts-first16-v3-s10of16",
+    "choose/2026-12-15_qwen3-32b_starts-first16-v3-s11of16",
+    "choose/2026-12-15_qwen3-32b_starts-first16-v3-s12of16",
+    "choose/2026-12-15_qwen3-32b_starts-first16-v3-s13of16",
+    "choose/2026-12-15_qwen3-32b_starts-first16-v3-s14of16",
+    "choose/2026-12-15_qwen3-32b_starts-first16-v3-s15of16",
+    "choose/2026-12-15_qwen3-32b_starts-first16-v3-s16of16",
+    "lists/2026-12-09_qwen3-32b_starts-first16-v3"
+  ],
+  "expected": {
+    "papers": 9108
+  },
+  "segments": [
+    {
+      "git_commit": "dd6dd9921d98b4ffaa411f9d661550368a805e9b",
+      "submitted_commit": "dd6dd9921d98b4ffaa411f9d661550368a805e9b",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-15T20:02:33"
+    }
+  ],
+  "git_commit": "dd6dd9921d98b4ffaa411f9d661550368a805e9b",
+  "submitted_commit": "dd6dd9921d98b4ffaa411f9d661550368a805e9b",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-15T20:02:34",
+  "written": {
+    "papers": 9108,
+    "bins": 13
+  },
+  "answers": {
+    "baseline_answers": 9108,
+    "method_answers": 36432,
+    "baseline_answers_no_names": 53,
+    "method_answers_no_names": 1,
+    "baseline_papers_no_precision": 53,
+    "method_papers_no_precision": 0
+  },
+  "readers": {},
+  "all_papers": {
+    "papers": 9108,
+    "baseline_m": 0.13076416337285904,
+    "method_m": 0.19005270092226614,
+    "d_m": 0.05928853754940711,
+    "d_m_low": 0.049418885332826804,
+    "d_m_high": 0.06946733714935248,
+    "baseline_recall": 0.030648242399523896,
+    "method_recall": 0.04061797079421845,
+    "d_recall": 0.00996972839469456,
+    "d_recall_low": 0.007502962845000588,
+    "d_recall_high": 0.012400694370022034,
+    "gained": 560.75,
+    "lost": 277.25
+  }
+}
