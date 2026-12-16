@@ -104,7 +104,7 @@ another label, and a batch file changed after the export. The lists step reads t
 
 Checked before the runs (2026-12-16, scratch, no run written): on Qwen3-32B's 291,456 candidates the rule clears
 272,237 (93.4%), of which the paid judge labelled 272,210 names, 16 names_plus_text, 11 broken, none no_names (on
-Qwen2.5-72B the code review counted 10 of 275,950 cleared ones labelled otherwise, 2 of them no_names); on 2,000
+Qwen2.5-72B the code review counted 10 of 275,268 cleared ones labelled otherwise, 2 of them no_names); on 2,000
 of its uncleared candidates (whole papers drawn with seed 42) seven Claude Haiku 5.5 subagents gave the paid judge's
 label to 97.0%, and the label that decides whether a candidate enters the lists (names or names_plus_text against
 no_names or broken) differs for 12 (0.6%), all texts of a name followed by long runs of repeated initials or surnames,

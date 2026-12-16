@@ -9,7 +9,8 @@ person's name, and nothing else:
   - no digit, no quote mark, no ( ) :, no CJK or Hangul letter;
   - a trailing ";" is allowed (an answer cut at the token limit); an empty item inside the list is not;
   - an item is "Given Surname" or "Surname, Given" of 2 to 10 words; every word starts with a capital letter (letters
-    with accents, hyphens and apostrophes allowed), or is an initial ("M."), or a name particle (van, der, de, ...);
+    with accents, hyphens and apostrophes allowed), or is an initial ("M.", "Th.", or a lone capital "S" without its
+    full stop), or a name particle (van, der, de, ...);
     an item of initials only, or of 3 or more words of which half or more repeat ("S. S. S. S."), is not a name;
   - a name may be written twice, but a list where more than half of the items are repeats is a degenerate loop and
     goes to a reader.
@@ -18,8 +19,7 @@ Everything else goes to a reader: refusals, sentences, names with other words, r
 Checked against the paid judge (2026-12-16, scratch, not a run): on all 291,456 candidates of Qwen3-32B's answer runs
 starts-all-v3 the rule clears 272,237 (93.4%); the paid judge (judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55)
 labelled 272,210 of them names, 16 names_plus_text and 11 broken, none no_names (on Qwen2.5-72B's candidates the code
-review counted, with this rule before a lone capital counted as an initial, 10 of 275,950 cleared ones labelled
-otherwise, 2 of them no_names). Shares sent to a reader on the new models' answer runs (same day): Llama 3.1 8B 36.8%,
+review counted 10 of 275,268 cleared ones labelled otherwise, 2 of them no_names). Shares sent to a reader on the new models' answer runs (same day): Llama 3.1 8B 36.8%,
 Mistral Small 3.2 24B 6.5%, Qwen3 14B 15.2%.
 
 Why a rule at all: the readers then read about 6 to 37% of the candidates instead of all 291,456 a model. What it gives
