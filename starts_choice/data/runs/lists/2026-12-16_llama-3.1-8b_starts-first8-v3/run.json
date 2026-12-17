@@ -1,0 +1,139 @@
+{
+  "run_id": "2026-12-16_llama-3.1-8b_starts-first8-v3",
+  "created": "2026-12-16T20:19:01",
+  "status": "complete",
+  "settings": {
+    "answer_tag": "starts-all-v3",
+    "shards": 8,
+    "answer_runs": [
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s1of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s2of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s3of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s4of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s5of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s6of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s7of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s8of8"
+    ],
+    "judge_tag": "starts-all-v3-readers",
+    "judge_run": "judge/2026-12-16_llama-3.1-8b_starts-all-v3-readers",
+    "model": "llama-3.1-8b",
+    "pool": "starts",
+    "first_candidates": 8,
+    "keep": [
+      "names",
+      "names_plus_text"
+    ],
+    "exclude_flags": [
+      "one_token_name",
+      "initials_only_name",
+      "no_letter_name",
+      "comma_in_name",
+      "and_word",
+      "digit",
+      "symbol",
+      "non_latin",
+      "invisible_removed"
+    ],
+    "list_rule": "one list = the same multiset of people, name order ignored; shown as its answer that stopped by itself written most often (a tie: the earliest), or, when all were cut, the earliest answer's names joined by '; '",
+    "cut_rule": "an answer cut at the token limit: a candidate labelled names loses its last name, as the scores drop it; a candidate labelled names_plus_text enters with every name the judge read and counts as an answer that stopped by itself, also in the choice of the answer a list is shown as",
+    "repeat_rule": "a name written more than once in an answer is kept once, at its first place; the same name is the same text once it is on one line with single spaces and without a final full stop (two spellings of one person stay two names); the lists are formed from the names that remain",
+    "n_papers": 9108,
+    "workers": 6
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/lists_starts_first8_v3_llama8b.yaml",
+    "sha256": "6aa8ce98b5ae5687275861d040ab46ebeeaa6a7820ac1c4ec8d1f4a2656aaa19"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s1of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s2of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s3of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s4of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s5of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s6of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s7of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s8of8",
+    "judge/2026-12-16_llama-3.1-8b_starts-all-v3-readers"
+  ],
+  "segments": [
+    {
+      "git_commit": "bf2813b62b0b842f2ef2dc8db9dcfe5a96b70a7a",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-16T20:19:01"
+    }
+  ],
+  "git_commit": "bf2813b62b0b842f2ef2dc8db9dcfe5a96b70a7a",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-16T20:19:06",
+  "written": {
+    "papers": 9108,
+    "candidates": 72864,
+    "kept": 47238,
+    "in_an_option": 34722,
+    "options": 34476,
+    "options_with_repeats_removed": 7469,
+    "flagged_lists": 12401,
+    "papers_with_options": 8772
+  },
+  "label_counts": {
+    "broken": 9,
+    "names": 45505,
+    "names_plus_text": 1733,
+    "no_names": 25617
+  },
+  "out_counts": {
+    "flagged": 12513,
+    "in_an_option": 34722,
+    "label": 25626,
+    "no_name": 3
+  },
+  "options_per_paper": {
+    "min": 0,
+    "max": 8,
+    "mean": 3.785,
+    "papers_by_number": {
+      "0": 336,
+      "1": 657,
+      "2": 1146,
+      "3": 1710,
+      "4": 1923,
+      "5": 1806,
+      "6": 1097,
+      "7": 371,
+      "8": 62
+    }
+  },
+  "flag_counts": {
+    "lists_without_a_flag": 34476,
+    "one_token_name": 12208,
+    "initials_only_name": 4457,
+    "no_letter_name": 5,
+    "comma_in_name": 162,
+    "and_word": 3,
+    "digit": 14,
+    "symbol": 42,
+    "non_latin": 0,
+    "invisible_removed": 0
+  }
+}

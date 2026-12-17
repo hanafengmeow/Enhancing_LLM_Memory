@@ -1,0 +1,101 @@
+{
+  "run_id": "2026-12-16_llama-3.1-8b_starts-all-v3-readers",
+  "created": "2026-12-16T20:18:35",
+  "status": "complete",
+  "settings": {
+    "way": "readers",
+    "answer_tag": "starts-all-v3",
+    "shards": 8,
+    "answer_runs": [
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s1of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s2of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s3of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s4of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s5of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s6of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s7of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s8of8"
+    ],
+    "model": "llama-3.1-8b",
+    "pool": "starts",
+    "rule": "screen_v1",
+    "reader_model": "claude-haiku-5-5",
+    "prompt": "judge_readers_v1.txt",
+    "prompt_sha256": "f0ca0283107840c5931f1ea8003b019ed6b9641d739921d8bd599b86e65d5626",
+    "batch_candidates": 300,
+    "limit": null,
+    "n_papers": 9108
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/judge_readers_starts_all_v3_llama8b.yaml",
+    "sha256": "8af217ae65a4fa0f009f2ed06c3aceb577b62b9cc093c9e53c60c96ff2d6f7a4"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/judge_readers_v1.txt",
+      "sha256": "f0ca0283107840c5931f1ea8003b019ed6b9641d739921d8bd599b86e65d5626"
+    }
+  ],
+  "expected": {
+    "judge": 9108
+  },
+  "upstream_runs": [
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s1of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s2of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s3of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s4of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s5of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s6of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s7of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s8of8"
+  ],
+  "segments": [
+    {
+      "git_commit": "bf2813b62b0b842f2ef2dc8db9dcfe5a96b70a7a",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-16T20:18:35"
+    }
+  ],
+  "git_commit": "bf2813b62b0b842f2ef2dc8db9dcfe5a96b70a7a",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-16T20:18:36",
+  "written": {
+    "judge": 9108
+  },
+  "label_counts": {
+    "broken": 88,
+    "names": 229359,
+    "names_plus_text": 6654,
+    "no_names": 55355
+  },
+  "sources": {
+    "rule": 184145,
+    "reader": 107311
+  },
+  "labels_by_source": {
+    "reader:broken": 88,
+    "reader:names": 45214,
+    "reader:names_plus_text": 6654,
+    "reader:no_names": 55355,
+    "rule:names": 184145
+  },
+  "batches": 350
+}

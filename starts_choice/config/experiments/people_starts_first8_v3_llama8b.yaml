@@ -1,0 +1,15 @@
+description: >
+  The options of the names question for all 9,108 papers on Llama-3.1-8B-Instruct: every distinct name spelling in the lists
+  of the first 8 forced starts (the options of Llama-3.1-8B-Instruct's lists run starts-first8-v3), one spelling an option, nothing
+  merged (the user, 2026-12-09); people_starts_first8_v3_72b.yaml with the model changed and nothing else. Each
+  spelling's person (the core's rule) is recorded for later counts and changes nothing shown.
+step: people
+model: llama-3.1-8b                     # the lists run's model (the run folder's name)
+tag: starts-first8-v3                  # -> data/runs/people/<date>_llama-3.1-8b_starts-first8-v3/
+papers:                                # the inputs the lists run read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+lists_tag: starts-first8-v3            # the complete lists run <date>_llama-3.1-8b_starts-first8-v3
+show: all                              # all: every spelling; or a whole number k: the k spellings written by the most candidates
+rank_by: null                          # null with show: all; candidates with show: k (a tie: the spelling written first)
