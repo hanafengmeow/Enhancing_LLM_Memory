@@ -24,8 +24,11 @@ reflection_2026-12-16.md (item 3), which already said this and which I did not r
 4. Workers follow tasks: when no task of a card type waits, cancel that card type's pending workers.
 
 ## The same idea on Explorer (H200, everything but 70B/72B)
-Use every partition at once on the 5180 account first (the user's rule): gpu (8 h, 4 running per user), gpu-short
-(2 h, 2), gpu-interactive (2 h, 2), sharing (1 h, 2). Workers expire; keep them topped up by a refill loop
+Use every partition at once, half the workers on each account (cs5180.202710-staff and cs7980.202710): gpu (8 h,
+4 running per user), gpu-short (2 h, 2), gpu-interactive (2 h, 2), sharing (1 h, 2). The user first said "5180 first";
+after a day of 5180-only workers its fairshare fell below 7980's (0.096 vs 0.208; a gpu card estimated 12-18 22:05
+on 5180 vs 12-17 18:34 on 7980), and the user then said to queue both accounts together. The per-user caps hold
+across both accounts, so the split changes which job starts first, not how many run. Workers expire; keep them topped up by a refill loop
 (on 12-17 four 8-hour workers expired at 11:55 and nothing replaced them until I looked).
 
 ## Wrong on 12-17, for the record
