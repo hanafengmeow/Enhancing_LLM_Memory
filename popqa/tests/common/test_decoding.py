@@ -248,3 +248,27 @@ def test_a_template_that_ends_a_final_and_an_earlier_answer_differently_gives_bo
     ids = {tokenizer.convert_tokens_to_ids(t) for t in ("<|endoftext|>", "<|im_end|>")}
     assert turn_end_ids(tokenizer) == ids
     assert turn_end_id(tokenizer) == tokenizer.convert_tokens_to_ids("<|endoftext|>")
+
+
+class _Mistral3LikeConfig:
+    """The model's own config, except that max_position_embeddings is only in the text config (as Mistral3Config)."""
+
+    def __init__(self, real, context):
+        self._real, self._text = real, type("TextConfig", (), {"max_position_embeddings": context})()
+
+    def get_text_config(self, *args, **kwargs):
+        return self._text
+
+    def __getattr__(self, name):
+        if name == "max_position_embeddings":
+            raise AttributeError(name)
+        return getattr(self._real, name)
+
+
+def test_score_spans_guards_the_context_of_a_text_config(tokenizer, tiny_model, prompts, monkeypatch):
+    """Mistral-Small-3.2 (Mistral3) keeps the context under text_config: the guard reads it there, never skips."""
+    row = token_ids(tokenizer, prompts[0])
+    monkeypatch.setattr(tiny_model, "config", _Mistral3LikeConfig(tiny_model.config, len(row) + 2))
+    assert not hasattr(tiny_model.config, "max_position_embeddings")
+    with pytest.raises(ValueError, match="exceed context limit"):
+        score_spans(tiny_model, tokenizer, [("s", row, row[:3])], batch_size=1)

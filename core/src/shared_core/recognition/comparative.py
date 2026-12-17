@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import torch
 
-from ..llm.batching import pad_rows, pad_token_id, token_ids
+from ..llm.batching import context_length, pad_rows, pad_token_id, token_ids
 from ..llm.generation import FINISH_REASONS, split_at_stop
 from ..llm.scoring import NonFiniteProbabilityError
 from .grouping import appearances, companions
@@ -110,17 +110,6 @@ def generate_windows(model, tokenizer, prompts: list[str], budgets: list[int], b
             out[i] = {"text": tokenizer.decode(ids), "token_ids": ids, "token_logps": logps, "finish_reason": why,
                       "budget": budgets[i]}
     return out
-
-
-def context_length(model) -> int:
-    """The model's context in tokens: its config's max_position_embeddings, else its text config's (a multimodal
-    wrapper such as Mistral3Config holds it only there); a model with neither is refused."""
-    context = getattr(model.config, "max_position_embeddings", None)
-    if context is None and hasattr(model.config, "get_text_config"):
-        context = getattr(model.config.get_text_config(), "max_position_embeddings", None)
-    if not isinstance(context, int) or context < 1:
-        raise ValueError(f"the model's config gives no max_position_embeddings (top level or text config): {context!r}")
-    return context
 
 
 def _batches(rows: list[list[int]], budgets: list[int], batch_size: int, context: int) -> list[list[int]]:

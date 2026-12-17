@@ -58,3 +58,25 @@ def letter(chosen, **probs):
 
 def by_name(checks):
     return {c.name: c for c in checks}
+
+
+def test_context_length_reads_the_top_level_then_the_text_config():
+    """Qwen3: the config's own max_position_embeddings; Mistral3 (Mistral-Small-3.2): only its text config has it;
+    neither: refused, never skipped."""
+    from shared_core.llm.batching import context_length
+
+    def model(config):
+        return SimpleNamespace(config=config)
+
+    class Nested:
+        def __init__(self, text):
+            self._text = text
+
+        def get_text_config(self, *args, **kwargs):
+            return self._text
+
+    assert context_length(model(SimpleNamespace(max_position_embeddings=2048))) == 2048
+    assert context_length(model(Nested(SimpleNamespace(max_position_embeddings=131072)))) == 131072
+    for bad in (Nested(SimpleNamespace()), SimpleNamespace(), SimpleNamespace(max_position_embeddings=0)):
+        with pytest.raises(ValueError, match="max_position_embeddings"):
+            context_length(model(bad))

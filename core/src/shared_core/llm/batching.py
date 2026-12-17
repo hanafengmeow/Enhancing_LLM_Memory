@@ -29,6 +29,17 @@ def pad_token_id(tokenizer) -> int:
     return tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
 
 
+def context_length(model) -> int:
+    """The model's context in tokens: its config's max_position_embeddings, else its text config's (a multimodal
+    wrapper such as Mistral3Config holds it only there); a model with neither is refused."""
+    context = getattr(model.config, "max_position_embeddings", None)
+    if context is None and hasattr(model.config, "get_text_config"):
+        context = getattr(model.config.get_text_config(), "max_position_embeddings", None)
+    if not isinstance(context, int) or context < 1:
+        raise ValueError(f"the model's config gives no max_position_embeddings (top level or text config): {context!r}")
+    return context
+
+
 def pad_rows(rows: list[list[int]], pad_id: int, side: str = "left",
              device=None) -> tuple[torch.Tensor, torch.Tensor]:
     """``(input_ids, attention_mask)`` as ``[B, T]`` long tensors, ``T`` the longest row."""

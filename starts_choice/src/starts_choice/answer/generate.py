@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import torch
 
-from shared_core.llm.batching import pad_rows, pad_token_id, position_ids_of
+from shared_core.llm.batching import context_length, pad_rows, pad_token_id, position_ids_of
 from shared_core.llm.generation import decode_rows, stop_token_ids
 
 from ..common.decoding import GREEDY, special_ids, turn_end_ids
@@ -83,12 +83,12 @@ def score_spans(model, tokenizer, spans: list[tuple[str, list[int], list[int]]],
     pad = pad_token_id(tokenizer)
     if pad is None:
         raise ValueError("tokenizer has neither a padding nor an EOS token id")
-    context_limit = getattr(model.config, "max_position_embeddings", None)
+    context_limit = context_length(model)                 # the text config's for Mistral3; refused if none
     for example_id, prefix_ids, target_ids in spans:
         if not prefix_ids or not target_ids:
             raise ValueError(f"{example_id}: prefix and target must each contain at least one token")
         total = len(prefix_ids) + len(target_ids)
-        if context_limit is not None and total > context_limit:
+        if total > context_limit:
             raise ValueError(f"{example_id}: {total} tokens exceed context limit {context_limit}; not truncated")
     out = []
     for offset in range(0, len(spans), batch_size):
