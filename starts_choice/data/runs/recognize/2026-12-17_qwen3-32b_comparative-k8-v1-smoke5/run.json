@@ -1,0 +1,185 @@
+{
+  "run_id": "2026-12-17_qwen3-32b_comparative-k8-v1-smoke5",
+  "created": "2026-12-17T04:30:13",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "method": "comparative",
+    "version": "v1",
+    "k": 8,
+    "pool_run": "people/2026-12-09_qwen3-32b_starts-first8-v3c",
+    "lists_run": "lists/2026-12-01_qwen3-32b_starts-first8-v3",
+    "prompt": "recognize_comparative_v1.txt",
+    "prompt_sha256": "67e779839c418525792b8528fd1837bcc0c1a67cb9e822520fbdcb981b7d604d",
+    "papers_files": [
+      "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "starts_choice/data/inputs/papers_test_v3.jsonl"
+    ],
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "batch_size": 32,
+    "group_size": 8,
+    "seed": 42,
+    "reply_format": "multi",
+    "empty_reply": "NO_MATCH",
+    "reply_margin_tokens": 16,
+    "limit": 5,
+    "shard": null,
+    "n_papers": 5,
+    "n_papers_all": 5,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/recognize_comparative_v1.yaml",
+    "sha256": "d3fe6beda8ef253a43829ec75f3fa5c0924118e3f1aa883049b357489869f029"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/recognize_comparative_v1.txt",
+      "sha256": "67e779839c418525792b8528fd1837bcc0c1a67cb9e822520fbdcb981b7d604d"
+    }
+  ],
+  "upstream_runs": [
+    "people/2026-12-09_qwen3-32b_starts-first8-v3c",
+    "lists/2026-12-01_qwen3-32b_starts-first8-v3",
+    "judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s2of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s3of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s4of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s5of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s6of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s7of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s8of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s9of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s10of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s11of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s12of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s13of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s14of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s15of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s16of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s17of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s18of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s19of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s20of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s21of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s22of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s23of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s24of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s25of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s26of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s27of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s28of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s29of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s30of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s31of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s32of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s33of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s34of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s35of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s36of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s37of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s38of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s39of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s40of40"
+  ],
+  "upstream_chain": {
+    "people": "people/2026-12-09_qwen3-32b_starts-first8-v3c",
+    "lists": "lists/2026-12-01_qwen3-32b_starts-first8-v3",
+    "judge": "judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55",
+    "answer": [
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s2of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s3of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s4of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s5of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s6of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s7of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s8of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s9of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s10of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s11of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s12of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s13of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s14of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s15of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s16of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s17of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s18of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s19of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s20of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s21of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s22of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s23of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s24of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s25of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s26of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s27of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s28of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s29of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s30of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s31of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s32of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s33of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s34of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s35of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s36of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s37of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s38of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s39of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s40of40"
+    ]
+  },
+  "expected": {
+    "windows.jsonl": 197
+  },
+  "stop_ids": [
+    151643,
+    151645
+  ],
+  "segments": [
+    {
+      "git_commit": "a5d0ed44eb9c819ce90c5717ca84d2bf6c381ff4",
+      "submitted_commit": "a5d0ed44eb9c819ce90c5717ca84d2bf6c381ff4",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-12-17T04:30:13"
+    }
+  ],
+  "git_commit": "a5d0ed44eb9c819ce90c5717ca84d2bf6c381ff4",
+  "submitted_commit": "a5d0ed44eb9c819ce90c5717ca84d2bf6c381ff4",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-12-17T04:32:03",
+  "written": {
+    "papers": 5,
+    "empty_pools": 0,
+    "windows": 197,
+    "statuses": {
+      "invalid": 1,
+      "partial": 164,
+      "valid": 32
+    }
+  }
+}
