@@ -1,0 +1,145 @@
+{
+  "run_id": "2026-12-17_qwen3-32b_binary-k8-v1-select-v1",
+  "created": "2026-12-17T14:26:54",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "method": "binary",
+    "k": 8,
+    "score_runs": [
+      "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s1of6",
+      "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s2of6",
+      "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s3of6",
+      "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s4of6",
+      "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s5of6",
+      "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s6of6"
+    ],
+    "pool_run": "people/2026-12-09_qwen3-32b_starts-first8-v3c",
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "greedy_source": "inputs",
+    "policy": "threshold",
+    "folds": 5,
+    "fold_seed": 42,
+    "h_at_most": "greedy",
+    "n_papers": 9108
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/select_v1.yaml",
+    "sha256": "e5aac39e0c5caa80ad6200958dcacb97184b5016e5d7c05dc5e748926b1d258b"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [
+    "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s1of6",
+    "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s2of6",
+    "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s3of6",
+    "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s4of6",
+    "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s5of6",
+    "recognize/2026-12-17_qwen3-32b_binary-k8-v1-s6of6",
+    "people/2026-12-09_qwen3-32b_starts-first8-v3c"
+  ],
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-17T14:26:54"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-17T14:26:54",
+  "calibration": {
+    "tau": 2.2499998956918716,
+    "fit": {
+      "tau": 2.2499998956918716,
+      "m": 257,
+      "h": 7317,
+      "budget": 7411,
+      "n_taus": 8793
+    },
+    "folds": [
+      {
+        "fold": 0,
+        "tau": 2.2499998956918716,
+        "papers": 367,
+        "m": 204,
+        "h": 5855,
+        "budget": 5901,
+        "oof_m": 53,
+        "oof_h": 1462
+      },
+      {
+        "fold": 1,
+        "tau": 2.0000001043081284,
+        "papers": 367,
+        "m": 202,
+        "h": 5842,
+        "budget": 5912,
+        "oof_m": 56,
+        "oof_h": 1577
+      },
+      {
+        "fold": 2,
+        "tau": 2.0000001043081284,
+        "papers": 367,
+        "m": 212,
+        "h": 5967,
+        "budget": 5999,
+        "oof_m": 46,
+        "oof_h": 1452
+      },
+      {
+        "fold": 3,
+        "tau": 2.0000001043081284,
+        "papers": 366,
+        "m": 198,
+        "h": 5980,
+        "budget": 5991,
+        "oof_m": 60,
+        "oof_h": 1439
+      },
+      {
+        "fold": 4,
+        "tau": 2.2499999329447746,
+        "papers": 366,
+        "m": 213,
+        "h": 5786,
+        "budget": 5841,
+        "oof_m": 42,
+        "oof_h": 1421
+      }
+    ]
+  },
+  "pool_reading": {
+    "papers": 9108,
+    "differ": []
+  },
+  "written": {
+    "papers": 9108,
+    "selected": 42541,
+    "changed": 0,
+    "empty_pools": 1
+  }
+}

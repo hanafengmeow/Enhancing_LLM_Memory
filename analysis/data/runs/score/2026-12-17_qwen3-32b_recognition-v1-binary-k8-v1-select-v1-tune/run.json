@@ -1,0 +1,185 @@
+{
+  "run_id": "2026-12-17_qwen3-32b_recognition-v1-binary-k8-v1-select-v1-tune",
+  "created": "2026-12-17T14:27:08",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "source": {
+      "kind": "recognition_select",
+      "folder": "starts_choice",
+      "inputs": [
+        "papers_build_v3.jsonl",
+        "papers_tune_v3.jsonl",
+        "papers_test_v3.jsonl"
+      ],
+      "select_run": "select/2026-12-17_qwen3-32b_binary-k8-v1-select-v1",
+      "pools": {
+        "qwen3-32b": [
+          "people/2026-12-09_qwen3-32b_starts-first8-v3c",
+          "people/2026-12-09_qwen3-32b_starts-first16-v3c",
+          "people/2026-12-09_qwen3-32b_starts-all-v3c"
+        ],
+        "qwen2.5-72b": [
+          "people/2026-12-09_qwen2.5-72b_starts-first8-v3",
+          "people/2026-12-09_qwen2.5-72b_starts-first16-v3",
+          "people/2026-12-09_qwen2.5-72b_starts-all-v3"
+        ],
+        "llama-3.1-8b": [
+          "people/2026-12-16_llama-3.1-8b_starts-first8-v3",
+          "people/2026-12-16_llama-3.1-8b_starts-first16-v3",
+          "people/2026-12-16_llama-3.1-8b_starts-all-v3"
+        ],
+        "llama-3.3-70b": [
+          "people/2026-12-16_llama-3.3-70b_starts-first8-v3",
+          "people/2026-12-16_llama-3.3-70b_starts-first16-v3",
+          "people/2026-12-16_llama-3.3-70b_starts-all-v3"
+        ],
+        "mistral-small-3.2-24b": [
+          "people/2026-12-16_mistral-small-3.2-24b_starts-first8-v3",
+          "people/2026-12-16_mistral-small-3.2-24b_starts-first16-v3",
+          "people/2026-12-16_mistral-small-3.2-24b_starts-all-v3"
+        ],
+        "olmo-3.1-32b": [
+          "people/2026-12-16_olmo-3.1-32b_starts-first8-v3",
+          "people/2026-12-16_olmo-3.1-32b_starts-first16-v3",
+          "people/2026-12-16_olmo-3.1-32b_starts-all-v3"
+        ],
+        "qwen3-14b": [
+          "people/2026-12-16_qwen3-14b_starts-first8-v3",
+          "people/2026-12-16_qwen3-14b_starts-first16-v3",
+          "people/2026-12-16_qwen3-14b_starts-all-v3"
+        ]
+      }
+    },
+    "source_runs": {
+      "select_run": "select/2026-12-17_qwen3-32b_binary-k8-v1-select-v1",
+      "pool_run": "people/2026-12-09_qwen3-32b_starts-first8-v3c",
+      "reading": "the selected spellings in option order, joined by '; ', read by the score's name reader as every method's answer; a paper with nothing selected has no names",
+      "changed_texts": []
+    },
+    "baseline": {
+      "kind": "inputs"
+    },
+    "baseline_source": "inputs",
+    "papers": "tune",
+    "n_papers": 1833,
+    "partial": null,
+    "bootstrap": {
+      "n": 2000,
+      "seed": 42,
+      "level": 0.95,
+      "unit": "author block"
+    },
+    "rules": {
+      "names": "split by the core's panel (the prior work's splitter); a name written more than once counts once (the same text on one line, single spaces, no final full stop)",
+      "matching": "the prior work's matcher: levels L1-L4 are a true author named (M); a name matched to nobody, or only at L5 (the surname alone), is made-up (H); a true author not matched is missed (U); strict M: levels L1-L3",
+      "cut answers": "an answer cut at the token limit (finish_reason length) loses its last name, unless it ends in a separator",
+      "Answer:": "a leading 'Answer:' is removed",
+      "none": "the answer 'none' has no names (M 0, H 0, U all true authors); an item 'none' in a list is no name",
+      "final answer": "no reader: every answer is read as written",
+      "per paper": "the mean of each measure over the paper's answers (one an order of its question; one greedy answer)",
+      "baseline": "the same model's own greedy answer to the open question, each name once, scored by the same steps",
+      "difference": "method minus baseline on the same papers, paired per paper; interval: percentile bootstrap over author blocks"
+    },
+    "overrides": {
+      "model": "qwen3-32b",
+      "select_run": "select/2026-12-17_qwen3-32b_binary-k8-v1-select-v1",
+      "papers": "tune"
+    }
+  },
+  "experiment": {
+    "file": "analysis/config/experiments/score_recognition_v1.yaml",
+    "sha256": "0181486d20f38ab2f6f6c4c294c5a0949eb6cb5e0b19853a30b5151b4a0a20bf"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [
+    "select/2026-12-17_qwen3-32b_binary-k8-v1-select-v1",
+    "people/2026-12-09_qwen3-32b_starts-first8-v3c"
+  ],
+  "expected": {
+    "papers": 1833
+  },
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-17T14:27:08"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-17T14:27:08",
+  "written": {
+    "papers": 1833,
+    "bins": 13
+  },
+  "answers": {
+    "baseline_answers": 1833,
+    "method_answers": 1833,
+    "baseline_answers_no_names": 21,
+    "method_answers_no_names": 249,
+    "baseline_papers_no_precision": 21,
+    "method_papers_no_precision": 249
+  },
+  "readers": {},
+  "transitions": {
+    "all": {
+      "papers": 1833,
+      "retained": 119,
+      "recovered": 138,
+      "lost": 29
+    },
+    "gold_repeated": {
+      "papers": 8,
+      "retained": 0,
+      "recovered": 6,
+      "lost": 0
+    },
+    "gold_same_initial": {
+      "papers": 2,
+      "retained": 0,
+      "recovered": 0,
+      "lost": 0
+    },
+    "unflagged": {
+      "papers": 1823,
+      "retained": 119,
+      "recovered": 132,
+      "lost": 29
+    }
+  },
+  "all_papers": {
+    "papers": 1833,
+    "baseline_m": 0.08074195308237861,
+    "method_m": 0.14020731042007636,
+    "d_m": 0.05946535733769776,
+    "d_m_low": 0.043596730245231606,
+    "d_m_high": 0.07583834412580939,
+    "baseline_recall": 0.03018412445796372,
+    "method_recall": 0.020072892683044755,
+    "d_recall": -0.01011123177491896,
+    "d_recall_low": -0.015609943268371713,
+    "d_recall_high": -0.0047656231948598506,
+    "gained": 99.0,
+    "lost": 13.0
+  }
+}
