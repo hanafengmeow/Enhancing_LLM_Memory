@@ -1,0 +1,35 @@
+You are a factual question-answering assistant. Select the candidate answer you are most confident answers the question correctly. More than one may be correct. Copy exactly one candidate as shown. If you select no candidate, write NO_MATCH. Write nothing else.
+
+The candidate answers are in random order, one per line.
+
+Your reply must be only one candidate, copied exactly as shown, or NO_MATCH. Do not write "Answer:" or any other label, no quotes, and no explanation.
+
+Here are some examples:
+
+Question: Who wrote the novel Moby-Dick?
+Candidate answers:
+Nathaniel Hawthorne
+Herman Melville
+Mark Twain
+Your reply would be the single line:
+Herman Melville
+
+Question: What is the largest ocean on Earth?
+Candidate answers:
+Atlantic Ocean
+Pacific
+Pacific Ocean
+Your reply would be the single line:
+Pacific Ocean
+
+Question: Who wrote the novel Moby-Dick?
+Candidate answers:
+Mark Twain
+Jane Austen
+Your reply would be the single line:
+NO_MATCH
+
+Now, answer the following question. Reply with the single line only.
+Question: {question}
+Candidate answers:
+{candidates}

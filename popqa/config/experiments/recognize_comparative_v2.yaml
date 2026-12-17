@@ -1,0 +1,23 @@
+# popqa, the recognize step, scheme B (docs/discussions/codex/design/2026-12-16_name_selection_ab.md sections 6, 8):
+# n windows of up to 8 options per pool of n, each option shown once in every position; the model copies one shown
+# option or writes NO_MATCH. One file for every model and K: the command line picks them. A GPU run: only on the
+# user's yes. v2 (2026-12-17) changes the prompt only: the smoke run recognize/2026-12-17_qwen3-32b_comparative-k8-v1-smoke5
+# found 21 of 33 Qwen3-32B replies written "Answer: <exact option>", which the strict parser reads invalid; the v2
+# prompt states the reply rule and shows each example's reply exactly as written. v1 and its runs stay as they are.
+#   python popqa/scripts/recognize/run.py --exp recognize_comparative_v2.yaml --model qwen3-32b --k 8 [--limit 5] [--shard K/N]
+description: scheme B, the candidates of a PopQA text's pool compared in balanced windows of up to 8 (prompt v2, the reply rule)
+step: recognize
+method: comparative
+tag: v2                         # the run tag is <method>-k<K>-<tag>: comparative-k8-v2
+pools:                          # model -> K -> the merge run (design section 8; the rules-only starts-all pool is not used)
+  qwen3-32b:
+    8: merge/2026-12-14_qwen3-32b_starts-first8
+    16: merge/2026-12-14_qwen3-32b_starts-first16
+    32: merge/2026-12-09_qwen3-32b_starts-all2
+prompt: recognize_comparative_v2.txt
+group_size: 8                   # m = min(n, 8) options per window
+seed: 42                        # the window schedule's seed (with the text id and K)
+reply_format: single            # PopQA: one option or none
+empty_reply: NO_MATCH           # the reserved reply: no option in this window
+reply_margin_tokens: 16         # a window's budget: its longest shown option (or NO_MATCH) plus this, stop token included
+batch_size: 64                  # windows generated per batch (estimate; not measured)

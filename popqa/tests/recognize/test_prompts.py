@@ -82,3 +82,55 @@ def test_a_window_prompt_shows_the_candidates_unnumbered_in_window_order(tokeniz
     assert where == sorted(where)
     assert not re.search(r"\b[1-3][.)] (Lyon|Paris|None)", p)          # unnumbered: the model copies text, never an index
     assert window_prompt(tokenizer, t, "Q?", list(reversed(shown))) != window_prompt(tokenizer, t, "Q?", shown)
+
+
+# ── v2 of the comparative prompt (2026-12-17): the smoke run recognize/2026-12-17_qwen3-32b_comparative-k8-v1-smoke5
+# found 21 of 33 Qwen3-32B replies written "Answer: <exact option>", which the strict parser rightly reads invalid. v2
+# states the reply rule and shows each example's reply exactly as the model must write it; v1 stays as it was. ──
+
+V2 = "recognize_comparative_v2.txt"
+V1_SHA256 = "172e322baa8ca2f4fd89caf860bbdeb45fbba8a44dc84a7733156a6d183a33aa"      # v1 as its runs recorded it
+
+
+def test_v1_is_unchanged_and_renders_as_before(tokenizer):
+    assert template_sha256(B) == V1_SHA256
+    t = load_template(B, "comparative")
+    got = window_prompt(tokenizer, t, "Q?", ["Lyon", "Paris"])
+    want = render_chat(tokenizer, [{"role": "user", "content": t.replace("{candidates}", "Lyon\nParis").replace("{question}", "Q?")}])
+    assert got == want and t.rstrip().endswith("Answer:")
+
+
+def test_v2_keeps_the_task_and_adds_the_reply_rule():
+    t = load_template(V2, "comparative")
+    for sentence in ("You are a factual question-answering assistant.",
+                     "Select the candidate answer you are most confident answers the question correctly.",
+                     "More than one may be correct.", "Copy exactly one candidate as shown.",
+                     "If you select no candidate, write NO_MATCH.", "Write nothing else.",
+                     "Your reply must be only one candidate, copied exactly as shown, or NO_MATCH.",
+                     'Do not write "Answer:" or any other label, no quotes, and no explanation.'):
+        assert sentence in t, sentence
+    assert t.count("{question}") == 1 and t.count("{candidates}") == 1
+    assert re.findall(r"\{[^}]*\}", t) == ["{question}", "{candidates}"]          # no other placeholder
+
+
+def test_v2_examples_show_each_reply_exactly_as_the_model_must_write_it():
+    """The same out-of-data examples as v1 (one answer, two valid alternatives, no match), each reply alone on the line
+    after the reply marker: "Answer:" appears only inside the rule that forbids it, so no example shows a label before
+    a reply."""
+    t = load_template(V2, "comparative")
+    assert t.count("Answer:") == 1 and 'Do not write "Answer:"' in t
+    replies = re.findall(r"^Your reply would be the single line:\n(.*)$", t, re.M)
+    assert replies == ["Herman Melville", "Pacific Ocean", "NO_MATCH"]
+    for shown in (("Nathaniel Hawthorne", "Herman Melville", "Mark Twain"), ("Atlantic Ocean", "Pacific", "Pacific Ocean"),
+                  ("Mark Twain", "Jane Austen")):
+        assert "Candidate answers:\n" + "\n".join(shown) + "\n" in t
+    assert t.count("Who wrote the novel Moby-Dick?") == 2 and t.count("What is the largest ocean on Earth?") == 1
+
+
+def test_v2_renders_the_window_with_no_placeholder_left_and_ends_with_the_candidates(tokenizer):
+    t = load_template(V2, "comparative")
+    q, shown = "What is {X}'s occupation?", ["politician", "None"]
+    p = window_prompt(tokenizer, t, q, shown)
+    want = render_chat(tokenizer, [{"role": "user", "content": t.replace("{candidates}", "politician\nNone").replace("{question}", q)}])
+    assert p == want and "{X}" in p and "{question}" not in p and "{candidates}" not in p
+    assert t.rstrip().endswith("{candidates}")                 # the reply starts the assistant turn: no label to complete

@@ -13,7 +13,7 @@ import pytest
 FOLDER = Path(__file__).resolve().parents[2]                 # popqa/
 REPO = FOLDER.parent
 SMOKES = {"recognize_binary_smoke.job": "recognize_binary_v1.yaml",
-          "recognize_comparative_smoke.job": "recognize_comparative_v1.yaml"}
+          "recognize_comparative_smoke.job": "recognize_comparative_v2.yaml"}   # v2: the reply rule (2026-12-17)
 
 
 class Parsed(Exception):

@@ -88,3 +88,23 @@ def test_a_binary_file_with_a_key_missing_unknown_or_out_of_range_is_refused(tmp
 def test_a_comparative_file_with_a_key_missing_unknown_or_out_of_range_is_refused(tmp_path, change):
     with pytest.raises(ConfigError):
         load_settings(_write(tmp_path, "recognize_comparative_v1.yaml", **change), "qwen3-32b", 8)
+
+
+def test_the_comparative_v2_file_is_v1_with_the_v2_prompt_and_tag():
+    """2026-12-17: v2 changes the prompt only (the reply rule); every other setting is v1's; v1 is unchanged."""
+    import hashlib
+    v1, v2 = read("recognize_comparative_v1.yaml"), read("recognize_comparative_v2.yaml")
+    assert (v2["tag"], v2["prompt"]) == ("v2", "recognize_comparative_v2.txt")
+    assert {k: v for k, v in v2.items() if k not in ("tag", "prompt", "description")} == \
+           {k: v for k, v in v1.items() if k not in ("tag", "prompt", "description")}
+    assert hashlib.sha256((EXPERIMENTS_DIR / "recognize_comparative_v1.yaml").read_bytes()).hexdigest() == \
+           "675ecfdda04501f1b39f9e1c976509845ca0930afed990aa4b345d50103f30c9"
+
+
+def test_the_v2_file_loads_and_names_its_runs_v2():
+    from popqa.recognize.pipeline import run_tag
+    s2 = load_settings("recognize_comparative_v2.yaml", "qwen3-32b", 8)
+    assert (s2["tag"], s2["prompt"], s2["pool"]) == ("v2", "recognize_comparative_v2.txt", POOLS[8])
+    assert run_tag(s2, None) == "comparative-k8-v2" and run_tag(s2, 5) == "comparative-k8-v2-smoke5"
+    s1 = load_settings("recognize_comparative_v1.yaml", "qwen3-32b", 8)
+    assert run_tag(s1, 5) == "comparative-k8-v1-smoke5" and s1["prompt"] == "recognize_comparative_v1.txt"

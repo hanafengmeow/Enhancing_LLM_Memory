@@ -1,11 +1,13 @@
-# popqa, the smoke run of the recognize step, scheme B (config/experiments/recognize_comparative_v1.yaml; design
+# popqa, the smoke run of the recognize step, scheme B (config/experiments/recognize_comparative_v2.yaml; design
 # docs/discussions/codex/design/2026-12-16_name_selection_ab.md section 9: every GPU step runs --limit 5 first, its
 # rows read by hand before the full run): Qwen3-32B over the pool of 8 forced starts, 5 PopQA texts, unsharded.
 # It needs the merge run merge/2026-12-14_qwen3-32b_starts-first8 (options.jsonl.gz from Hugging Face) and its
-# judge and answer run cards in the clone. Writes recognize/<date>_qwen3-32b_comparative-k8-v1-smoke5/.
+# judge and answer run cards in the clone. Writes recognize/<date>_qwen3-32b_comparative-k8-v2-smoke5/.
+# v2 (2026-12-17): the prompt with the reply rule, after the v1 smoke run read 21 of 33 replies "Answer: <option>"
+# (invalid under the strict parser).
 #   scripts/cluster/submit.sh --job popqa/jobs/recognize_comparative_smoke.job --dry-run
 JOB_SCRIPT=popqa/scripts/recognize/run.py
-JOB_ARGS=(--exp recognize_comparative_v1.yaml --model qwen3-32b --k 8 --limit 5)
+JOB_ARGS=(--exp recognize_comparative_v2.yaml --model qwen3-32b --k 8 --limit 5)
 JOB_GPU=h200
 JOB_HOURS=1
 JOB_NAME=popqa-recognize-comparative-smoke
