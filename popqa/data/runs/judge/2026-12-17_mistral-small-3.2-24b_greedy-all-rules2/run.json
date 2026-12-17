@@ -1,0 +1,54 @@
+{
+  "run_id": "2026-12-17_mistral-small-3.2-24b_greedy-all-rules2",
+  "created": "2026-12-17T04:49:01",
+  "status": "complete",
+  "settings": {
+    "model": "mistral-small-3.2-24b",
+    "source_step": "greedy",
+    "source_tag": "greedy-all",
+    "source_shards": 4,
+    "labeller": "rules",
+    "rules_tag": null,
+    "review_batch": null,
+    "max_words": 8
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/judge_greedy_all_rules2.yaml",
+    "sha256": "7c617ab8127f2fd5b1918a6dc5d2550da7385776d7532ffd58d66d174c23d129"
+  },
+  "upstream_runs": [
+    "greedy/2026-12-17_mistral-small-3.2-24b_greedy-all.shard1of4",
+    "greedy/2026-12-17_mistral-small-3.2-24b_greedy-all.shard2of4",
+    "greedy/2026-12-17_mistral-small-3.2-24b_greedy-all.shard3of4",
+    "greedy/2026-12-17_mistral-small-3.2-24b_greedy-all.shard4of4"
+  ],
+  "model_override": {
+    "file": "qwen3-32b",
+    "command_line": "mistral-small-3.2-24b"
+  },
+  "scope": "popqa",
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-17T04:49:01"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-17T04:49:01",
+  "written": {
+    "judge": 13068
+  },
+  "label_counts": {
+    "answer": 12908,
+    "no_answer": 53,
+    "unsure": 107
+  }
+}
