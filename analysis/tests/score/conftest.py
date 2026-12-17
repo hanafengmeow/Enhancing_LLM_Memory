@@ -1,10 +1,19 @@
 """What the score tests share: the list question and the names question asked on the six papers of
-common/starts_runs.py, and the experiment file a test writes."""
+common/starts_runs.py, the experiment file a test writes, and a select run of the recognition schemes (``select``:
+starts_choice.select.results.load_predictions replaced by a function that hands over a card and the per-paper
+predictions, and checks that it is called inside ``reading("starts_choice")``) with the pool it was made from."""
 
 import json
+import os
 
 import pytest
-from starts_runs import IDS, INPUT, label
+from shared_core.common.config import EXPERIMENT_ENV
+from shared_core.common.files import sha256_file
+from shared_core.common.runs import UpstreamError
+from starts_choice.people.results import NAME_SEPARATOR
+from starts_runs import IDS, INPUT, PAPERS, label
+
+from analysis.score.sources import recognition_select
 
 # The list question, two orders: {paper: [its options' names]}; and what the model wrote in each order.
 OPTIONS = {"p1": [["Zed Nobody", "Ann Lee"], ["Ann Lee", "Bo Park"]], "p2": [["Max Other"], ["Eve Stone"]],
@@ -64,6 +73,68 @@ def asked_names(starts):
         runs = starts.choose("n", 3, REPLIES, "people", people, model=model, **choose)
         return people, runs, (starts.labels("t", labels, model=model) if labels is not None else None)
     return ask
+
+
+# A select run of the recognition schemes on the six papers, and the pool (people run) it selected from.
+REF, REF_72B = "select/2026-12-17_qwen3-32b_binary-k8-v1", "select/2026-12-17_qwen2.5-72b_binary-k8-v1"
+POOL, POOL_72B = "people/2026-12-09_qwen3-32b_o", "people/2026-12-09_qwen2.5-72b_o"
+SELECT_SPEC = {"folder": "starts_choice", "inputs": [INPUT], "select_run": REF, "pools": {"qwen3-32b": [POOL], "qwen2.5-72b": [POOL_72B]}}
+SELECT_SOURCE = {"kind": "recognition_select", **SELECT_SPEC}
+# What the selection picked per paper: (candidate id, its spelling), in option order. True authors (starts_runs.PAPERS):
+# p1 Ann Lee, Bo Park, Cy Diaz, Di Evans; p2 Eve Stone; p3 Flo Ward, Gus Hill; p4 Hal Young; p5 Ivy Chen, Jo Kim; p6 Kay Moss.
+SELECTED = {"p1": [(2, "Ann Lee"), (5, "Bo Park")], "p2": [], "p3": [(1, "Gus Hill")], "p4": [(3, "Hal Young")],
+            "p5": [(1, "Ivy Chen"), (2, "Zed Nobody")], "p6": [(1, "Kay Moss")]}
+
+
+def predictions(selected=SELECTED, **change) -> dict:
+    """The per-paper predictions of a select run as starts_choice.select.results.load_predictions returns them (its
+    PREDICTION_COLUMNS but paper_id): part, author block, fold (tune papers only), tau, the pool's options, the selected
+    ids, their spellings, the serialised text, the names read with another text; ``change``: {paper: {field: value}}."""
+    out = {}
+    for pid, _bin, block, _group, part, *_ in PAPERS:
+        picks = selected[pid]
+        out[pid] = {"part": part, "block_id": block, "fold": 1 if part == "tune" else None, "tau": 0.5, "n_options": 9,
+                    "selected": [i for i, _ in picks], "names": [n for _, n in picks], "text": NAME_SEPARATOR.join(n for _, n in picks),
+                    "changed": [], **change.get(pid, {})}
+    return out
+
+
+@pytest.fixture
+def select(starts, monkeypatch):
+    """``make(preds=None, model="qwen3-32b", pool_run=POOL, sha=None, ref=REF, status="complete")``: a select run
+    ``ref`` (load_predictions replaced) whose card names ``model``, ``pool_run`` and the input files' sha256; returns
+    the references read."""
+    calls = []
+
+    def make(preds=None, model="qwen3-32b", pool_run=POOL, sha=None, ref=REF, status="complete"):
+        card = {"run_id": ref.split("/", 1)[1], "status": status,
+                "settings": {"model": model, "pool_run": pool_run, "papers_sha256": sha or starts.sha}}
+        preds = predictions() if preds is None else preds
+
+        def fake(r):
+            assert os.environ[EXPERIMENT_ENV] == "starts_choice"            # read through starts_choice's loader only
+            calls.append(str(r))
+            if str(r) != ref:
+                raise UpstreamError(f"{r}: no complete select run there")
+            return {"card": card, "predictions": preds}
+        monkeypatch.setattr(recognition_select, "load_predictions", fake)
+        return calls
+    return make
+
+
+def pool(starts, model="qwen3-32b", answer_runs=None) -> str:
+    """The lists and people runs of a pool (the people run is tagged o); returns the people run's reference."""
+    return starts.people("o", starts.lists("l", OPTIONS, model=model, answer_runs=answer_runs), model=model)
+
+
+def regold(starts, **gold):
+    """Rewrite the input file with other true authors for some papers (before the pool runs are written)."""
+    path = starts.inputs / INPUT
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    for r in rows:
+        r["gold"]["authors"] = gold.get(r["paper_id"], r["gold"]["authors"])
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    starts.sha = [sha256_file(path)]
 
 
 assert IDS == ["p1", "p2", "p3", "p4", "p5", "p6"]

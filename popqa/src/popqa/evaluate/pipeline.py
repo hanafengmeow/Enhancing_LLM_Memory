@@ -3,10 +3,17 @@ question (a question's text id gives its runs' rows): the greedy reply (a greedy
 verdict, the answer run's candidates (candidate 0, the forward scores), the text's options (a merge run) and the method's choices (a choose run, all shards), scores every question
 (tables.question_row) and sums them up per group (tables.summary). CPU only; can be run again at any time.
 
+The method is a choose run (``choose_tag``, ``choose_shards``) or a select run (``select_run``: its reference; design
+7.3): one pick per PopQA question, over the pool of this evaluate's merge run. Then only the PopQA questions of the
+scored texts are scored, each row also holds method_guessed and its transition from the direct answer
+(tables.transition), and transitions.csv is written; a choose-based run is written exactly as before.
+
 Refused: an experiment file with a key missing or unknown; an upstream run missing, partial or not fitting the others:
 a judge run that did not judge this greedy run; a merge run not built from this answer run; choose shards whose settings differ or that were asked over another
 merge run or model; a choose run that does not hold exactly the merge run's texts with 2 or more options, once per
-order; runs that do not hold the same texts."""
+order; runs that do not hold the same texts; an experiment file naming both a choose and a select run, or neither; a
+select run of another model or pool, missing a PopQA question of the scored texts or holding another, or whose pick is
+not an option of its text."""
 
 from __future__ import annotations
 
@@ -14,6 +21,7 @@ import csv
 import json
 from pathlib import Path
 
+import yaml
 from shared_core.common.config import load_config
 from shared_core.common.files import iter_jsonl_resume, stored_path, write_jsonl
 from shared_core.common.runs import (STARTED, UpstreamError, check_settings, experiment_entry, finished_with_settings,
@@ -22,18 +30,44 @@ from shared_core.common.runs import (STARTED, UpstreamError, check_settings, exp
 from ..choose.pipeline import MIN_ASKED
 from ..choose.results import CHOICES_FILE, STEP as CHOOSE
 from ..common.answer_run import complete_cpu_run, inputs_dir
-from ..common.experiment import load_experiment
-from ..common.questions import DISAMB, load_questions, texts
+from ..common.experiment import experiment_file, load_experiment
+from ..common.questions import DISAMB, POPQA, load_questions, texts
 from ..common.upstream import check_agree, read_rows, shard_runs
 from ..judge.results import STEP as JUDGE, load_verdicts
 from ..judge.rules import ANSWER, UNSURE
 from ..merge.results import STEP as MERGE, load_options
+from ..select.results import load_predictions
+from .method import select_answers
 from .results import (COUNTS_COLUMNS, COUNTS_FILE, POSITIONS_COLUMNS, POSITIONS_FILE, QUESTIONS_FILE, STEP,
-                      SUMMARY_COLUMNS, SUMMARY_FILE, run_readme)
-from .tables import counts, positions, question_row, summary
+                      SUMMARY_COLUMNS, SUMMARY_FILE, TRANSITIONS_COLUMNS, TRANSITIONS_FILE, run_readme)
+from .tables import counts, positions, question_row, summary, transition, transitions
 
 KEYS = ("description", "step", "model", "tag", "greedy_tag", "greedy_shards", "greedy_judge_tag", "answer_tag",
         "answer_shards", "merge_tag", "choose_tag", "choose_shards", "n_boot", "seed")
+SELECT_KEYS = tuple(k for k in KEYS if k not in ("choose_tag", "choose_shards")) + ("select_run",)
+
+
+def _keys(exp_name: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The keys and positive integers of the file: a select run as the method when it names ``select_run``."""
+    named = yaml.safe_load(experiment_file(exp_name).read_text(encoding="utf-8")) or {}
+    if "select_run" in named:
+        return SELECT_KEYS, ("greedy_shards", "n_boot")
+    return KEYS, ("greedy_shards", "choose_shards", "n_boot")
+
+
+def load_selection(ref: str, model: str, merge_run: Path, want: dict[str, str]) -> dict[str, dict]:
+    """``{qid: prediction}`` of the select run ``ref``; refused unless it is of ``model``, over ``merge_run``'s pool,
+    and holds exactly the PopQA questions ``want`` ({qid: text id}) with their text ids."""
+    got = load_predictions(ref)
+    s = got["settings"]
+    if s.get("model") != model or s.get("pool") != run_ref(merge_run):
+        raise UpstreamError(f"the select run {ref} picked from pool {s.get('pool')} ({s.get('model')}), not "
+                            f"{run_ref(merge_run)} ({model})")
+    rows = got["rows"]
+    if set(rows) != set(want) or any(rows[q]["text_id"] != t for q, t in want.items()):
+        raise UpstreamError(f"the select run {ref} holds {len(rows)} PopQA questions, the scored texts {len(want)}: "
+                            "they do not fit")
+    return rows
 
 
 def load_choices(model: str, tag: str, n_shards: int, asked: set[str], merge_tag: str) -> tuple[dict[str, list[dict]], list[Path]]:
@@ -60,9 +94,10 @@ def load_choices(model: str, tag: str, n_shards: int, asked: set[str], merge_tag
 
 def run_evaluate(exp_name: str | Path) -> Path:
     """The evaluate run of an experiment file; the same command on a complete run does nothing."""
-    exp = load_experiment(exp_name, STEP, KEYS, ("greedy_shards", "choose_shards", "n_boot"))
+    keys, positive = _keys(exp_name)
+    exp = load_experiment(exp_name, STEP, keys, positive)
     level = float(load_config()["evaluate"]["ci_level"])
-    settings = {**{k: exp[k] for k in KEYS if k not in ("description", "step", "tag")}, "ci_level": level}
+    settings = {**{k: exp[k] for k in keys if k not in ("description", "step", "tag")}, "ci_level": level}
     run_dir = new_run_dir(STEP, exp["model"], exp["tag"])
     if finished_with_settings(run_dir, settings):
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
@@ -89,27 +124,47 @@ def run_evaluate(exp_name: str | Path) -> Path:
         raise UpstreamError(f"the merge run {exp['merge_tag']} was built from {ms['source_step']}/{ms['source_tag']}, "
                             f"not from the answer run {exp['answer_tag']}")
     options = load_options(merge_run)
-    asked = {t for t, r in options.items() if len(r["options"]) >= MIN_ASKED}
-    choices, choose_runs = load_choices(exp["model"], exp["choose_tag"], exp["choose_shards"], asked, exp["merge_tag"])
+    questions = load_questions(inputs_dir())
+    text_of = {qid: t["text_id"] for t in texts(questions) for qid in t["qids"]}
+    selected = "select_run" in exp
+    if selected:
+        choices, method_runs = {}, []
+        picks = load_selection(exp["select_run"], exp["model"], merge_run, {
+            q["qid"]: text_of[q["qid"]] for q in questions if q["source"] == POPQA and text_of[q["qid"]] in greedy})
+    else:
+        asked = {t for t, r in options.items() if len(r["options"]) >= MIN_ASKED}
+        choices, choose_runs = load_choices(exp["model"], exp["choose_tag"], exp["choose_shards"], asked, exp["merge_tag"])
+        method_runs = [run_ref(r) for r in choose_runs]
     if not (set(greedy) == set(options) == set(verdicts) == set(candidates)):
         raise UpstreamError("the greedy run, its judge run, the answer run and the merge run do not hold the same texts")
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
-                   upstream_runs=[run_ref(r) for r in (*greedy_runs, judge_run, *answer_runs, merge_run, *choose_runs)])
-    questions = load_questions(inputs_dir())
-    text_of = {qid: t["text_id"] for t in texts(questions) for qid in t["qids"]}
+                   upstream_runs=[*(run_ref(r) for r in (*greedy_runs, judge_run, *answer_runs, merge_run)),
+                                  *([exp["select_run"]] if selected else method_runs)])
     rows = []
     for q in questions:
         tid = text_of[q["qid"]]
-        if tid not in greedy:
-            continue                                         # a smoke run's texts: the others are not in it
+        if tid not in greedy or (selected and q["qid"] not in picks):
+            continue                                         # a smoke run's texts; a select run: PopQA's questions only
         v = verdicts[tid]
-        rows.append(question_row(q, greedy[tid]["text"], v["answers"][0] if v["labels"][0] == ANSWER else [],
-                                 v["labels"][0] != UNSURE, options[tid]["options"], choices.get(tid, []), candidates[tid]))
+        answers = select_answers(picks[q["qid"]], options[tid]["options"]) if selected else None
+        row = question_row(q, greedy[tid]["text"], v["answers"][0] if v["labels"][0] == ANSWER else [],
+                           v["labels"][0] != UNSURE, options[tid]["options"], choices.get(tid, []), candidates[tid],
+                           answers=answers)
+        if selected:
+            row.update(method_guessed=picks[q["qid"]]["guessed"], method_zero_vote=picks[q["qid"]]["zero_vote"],
+                       transition=transition(row["greedy_main_answer"], row["method_main_answer"]))
+        rows.append(row)
     write_jsonl(run_dir / QUESTIONS_FILE, rows)
     rewritten = {q["qid"].split(":", 1)[1] for q in questions if q["source"] == DISAMB}
-    for name, cols, table in ((SUMMARY_FILE, list(SUMMARY_COLUMNS), summary(rows, exp["n_boot"], exp["seed"], level, rewritten)),
-                              (COUNTS_FILE, list(COUNTS_COLUMNS), counts(rows, rewritten)),
-                              (POSITIONS_FILE, list(POSITIONS_COLUMNS), positions(rows))):
+    tables = [(SUMMARY_FILE, list(SUMMARY_COLUMNS), summary(rows, exp["n_boot"], exp["seed"], level, rewritten)),
+              (COUNTS_FILE, list(COUNTS_COLUMNS), counts(rows, rewritten)),
+              (POSITIONS_FILE, list(POSITIONS_COLUMNS), positions(rows))]
+    if selected:
+        method = {p["method"] for p in picks.values()}
+        if len(method) != 1:
+            raise UpstreamError(f"the select run {exp['select_run']} holds picks of methods {sorted(method)}")
+        tables.append((TRANSITIONS_FILE, list(TRANSITIONS_COLUMNS), transitions(rows, rewritten, method.pop())))
+    for name, cols, table in tables:
         with open(run_dir / name, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=cols, lineterminator="\n")
             w.writeheader()

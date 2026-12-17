@@ -127,3 +127,68 @@ def test_counts_and_positions():
     assert pos == [{"n_shown": 2, "position": 0, "choices": 1, "share": 0.5}, {"n_shown": 2, "position": 1, "choices": 1, "share": 0.5}]
     other = [{**r, "question": f"q{i}"} for i, r in enumerate(make_rows())]
     assert positions(other)[0]["choices"] == 4
+
+
+def test_a_transition_per_question_from_the_direct_answer_to_the_method():
+    """Design 7.4 for PopQA: correct->correct, incorrect->correct, correct->incorrect per qid, in the answer channel;
+    none while the judge left the direct answer unsure."""
+    from popqa.evaluate.tables import transition
+    assert [transition(g, m) for g, m in ((1.0, 1.0), (0.0, 1.0), (1.0, 0.0), (0.0, 0.0), (None, 1.0))] == \
+           ["correct->correct", "incorrect->correct", "correct->incorrect", "incorrect->incorrect", None]
+
+
+def test_a_select_answer_is_scored_by_the_same_rule_as_the_choice():
+    """The select method's one answer goes through question_row with the same Mallen rule; its text and answer
+    channels both read the picked option."""
+    from popqa.evaluate.method import select_answers
+    o = opts("politician", "lawyer")
+    pred = {"method": "binary", "option": 0, "text": "politician", "guessed": False, "empty_pool": False}
+    r = question_row(Q, "lawyer", ["lawyer"], True, o, [], cands(("lawyer", -1.0, -1.0), ("politician", -2.0, -1.0)),
+                     answers=select_answers(pred, o))
+    assert (r["method_main_answer"], r["method_main_text"], r["method_how"], r["method_option"]) == \
+           (1.0, 1.0, ["scored"], [0])
+    assert r["greedy_main_answer"] == 0.0
+    empty = question_row(Q, "lawyer", ["lawyer"], True, [], [], [],
+                         answers=select_answers({"method": "binary", "option": None, "text": None, "guessed": False,
+                                                 "empty_pool": True}, []))
+    assert (empty["method_main_answer"], empty["method_main_text"], empty["method_how"]) == (0.0, 0.0, ["empty_pool"])
+
+
+def _select_rows(*specs):
+    """Question rows of a select run: ``(greedy main_answer, method main_answer, how, zero-vote kind)`` each."""
+    base = {"source": "popqa", "s_pop": 50, "question": "q", "subject_key": "Q"}
+    return [{**base, "qid": f"popqa:{i}", "greedy_main_answer": g, "method_main_answer": m, "method_how": [h],
+             "method_zero_vote": z} for i, (g, m, h, z) in enumerate(specs)]
+
+
+def test_the_transitions_table_of_a_scored_method_has_no_votes():
+    """A and the frequency control score every option: their picks are counted as scored, and the vote and
+    zero-vote columns are empty, not zero (they do not apply)."""
+    from popqa.evaluate.results import TRANSITIONS_COLUMNS
+    from popqa.evaluate.tables import transitions
+    rows = _select_rows((1.0, 1.0, "scored", None), (0.0, 1.0, "scored", None), (1.0, 0.0, "empty_pool", None),
+                        (None, 0.0, "scored", None))
+    for method in ("binary", "frequency"):
+        table = transitions(rows, set(), method)
+        assert list(table[0]) == list(TRANSITIONS_COLUMNS)
+        p = {r["group"]: r for r in table}["popqa"]
+        assert (p["method"], p["questions"], p["resolved"], p["correct_to_correct"], p["incorrect_to_correct"],
+                p["correct_to_incorrect"], p["incorrect_to_incorrect"]) == (method, 4, 3, 1, 1, 1, 0)
+        assert (p["scored"], p["scored_correct"], p["empty_pool"]) == (3, 2, 1)
+        assert all(p[c] is None for c in TRANSITIONS_COLUMNS if c.startswith(("voted", "all_", "abstain_")))
+
+
+def test_the_transitions_table_of_scheme_b_splits_votes_and_each_zero_vote_kind():
+    """B: the voted picks apart from the zero-vote guesses, each kind of zero-vote case (all_abstain,
+    abstain_and_failed, all_failed) with its count and how many are correct (a guessed hit is never read as
+    recognition, design 7.2); scored is empty."""
+    from popqa.evaluate.tables import transitions
+    rows = _select_rows((1.0, 1.0, "voted", None), (0.0, 0.0, "voted", None), (0.0, 1.0, "guessed", "all_abstain"),
+                        (1.0, 0.0, "guessed", "all_abstain"), (0.0, 0.0, "guessed", "abstain_and_failed"),
+                        (0.0, 1.0, "guessed", "all_failed"), (0.0, 0.0, "empty_pool", None))
+    p = {r["group"]: r for r in transitions(rows, set(), "comparative")}["popqa"]
+    assert (p["voted"], p["voted_correct"]) == (2, 1)
+    assert (p["all_abstain"], p["all_abstain_correct"], p["abstain_and_failed"], p["abstain_and_failed_correct"],
+            p["all_failed"], p["all_failed_correct"], p["empty_pool"]) == (2, 1, 1, 0, 1, 1, 1)
+    assert p["scored"] is None and p["scored_correct"] is None
+    assert {r["group"]: r for r in transitions(rows, set(), "comparative")}["witqa"]["questions"] == 0

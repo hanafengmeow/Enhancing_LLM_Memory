@@ -1,0 +1,17 @@
+description: >
+  The select step of the recognition A/B (docs/discussions/codex/design/2026-12-16_name_selection_ab.md 7.1): every
+  spelling of a pool whose recognition score is at least tau (scheme B: and at least one vote) is the answer. tau
+  maximises the true names named subject to no more made-up names than the greedy answer, fitted on the tune part only:
+  5 folds by author block (out-of-fold tune predictions), then refitted on all of tune and frozen for build and test.
+  One file for every model, K and method: the command names the recognize run (--scores, --shards) or, for the
+  same-pool frequency control, the people run (--frequency).
+step: select
+tag: select-v1                         # -> data/runs/select/<date>_<model>_<recognize tag or frequency-k<K>>-select-v1
+papers:                                # the inputs the pools were built from, in their order
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+policy: threshold                      # every spelling with score >= tau, ties at tau taken whole; nobody allowed
+folds: 5                               # tune folds by author block
+fold_seed: 42
+h_at_most: greedy                      # summed made-up names <= the greedy answer's on the same papers

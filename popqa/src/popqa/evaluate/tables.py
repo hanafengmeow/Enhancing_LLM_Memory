@@ -23,7 +23,8 @@ from shared_core.stats.paired import bootstrap_ci
 
 from collections import Counter
 
-from .method import ABSTAIN, CONTAINED, EXACT, NAMED, NO_OPTIONS, OTHER, SEVERAL, SINGLE, method_answers
+from .method import (ABSTAIN, CONTAINED, EMPTY_POOL, EXACT, GUESSED, NAMED, NO_OPTIONS, OTHER, SCORED, SEVERAL, SINGLE,
+                     VOTED, VOTING, method_answers)
 from .scoring import is_refusal, main_correct
 from .selector import KEYS as FORWARD_KEYS, forward_pick
 
@@ -39,18 +40,19 @@ def _mean(xs: list[float]) -> float:
 
 
 def question_row(q: dict, greedy_text: str, greedy_answers: list[str], greedy_resolved: bool, options: list[dict],
-                 choices: list[dict], candidates: list[dict]) -> dict:
+                 choices: list[dict], candidates: list[dict], answers: list[dict] | None = None) -> dict:
     """One question's scores (module docstring). ``greedy_answers``: the judge's answers of the greedy reply, in order
     ([] for no answer); the direct answer counts when any of them holds a gold, as the prior work scores the whole
     reply (the user, 2026-12-09: "one score as the prior work's"); ``greedy_resolved``: False while the judge left the reply unsure (its answer-channel
     scores are null);
     ``candidates``: the answer run's candidates of the text (the options are built from them): candidate 0 (the greedy start),
     to count how often the direct answer differs from it, and their forward scores for the order-free selector
-    (selector.py; fwd_sum_* and fwd_mean_*, the answer channel only: the selector writes no text; no option scores 0)."""
+    (selector.py; fwd_sum_* and fwd_mean_*, the answer channel only: the selector writes no text; no option scores 0).
+    ``answers``: the method's answers when they do not come from choices (a select run: method.select_answers)."""
     golds = q["answers"]
     candidate0 = candidates[0]["text"] if candidates else None
     picks = {p: forward_pick(options, candidates, k) for k, p in FORWARD_SIDES.items()}
-    answers = method_answers(options, choices)
+    answers = method_answers(options, choices) if answers is None else answers
     named = [a["option"]["text"] if a["how"] in NAMED else None for a in answers]
     return {
         "qid": q["qid"], "source": q["source"], "relation": q["relation"], "s_pop": q["s_pop"],
@@ -159,3 +161,39 @@ def positions(rows: list[dict]) -> list[dict]:
     for (n, _), c in tally.items():
         per_n[n] += c
     return [{"n_shown": n, "position": p, "choices": c, "share": c / per_n[n]} for (n, p), c in sorted(tally.items())]
+
+
+def transition(greedy: float | None, method: float) -> str | None:
+    """A question's move from the direct answer to the method in the answer channel (design 7.4): correct->correct,
+    incorrect->correct, correct->incorrect or incorrect->incorrect; None while the judge left the direct answer unsure."""
+    if greedy is None:
+        return None
+    word = lambda x: "correct" if x else "incorrect"
+    return f"{word(greedy)}->{word(method)}"
+
+
+ZERO_VOTE_KINDS = ("all_abstain", "abstain_and_failed", "all_failed")     # popqa.select.policy's kinds
+
+
+def transitions(rows: list[dict], rewritten: set[str], method: str) -> list[dict]:
+    """Per group, for a select run of ``method`` as the method: questions; those with a resolved direct answer and each
+    transition among them; then, labelled by method, the picks: A and the frequency control score every option
+    (scored, and how many are correct; the vote columns empty), B's voted picks apart from its zero-vote guesses, each
+    kind of zero-vote case with its count and correct count (a guessed hit is never read as recognition, design 7.2;
+    scored empty); the empty pools."""
+    voting = method == VOTING
+    out = []
+    for group, keep in groups(rewritten).items():
+        sel = [r for r in rows if keep(r)]
+        moves = Counter(transition(r["greedy_main_answer"], r["method_main_answer"]) for r in sel)
+        of = lambda how, kind=None: [r for r in sel if r["method_how"] == [how] and (kind is None or r["method_zero_vote"] == kind)]
+        count = lambda rs, on: (len(rs), sum(r["method_main_answer"] == 1.0 for r in rs)) if on else (None, None)
+        row = {"group": group, "method": method, "questions": len(sel), "resolved": sum(c for t, c in moves.items() if t),
+               **{f"{a}_to_{b}": moves[f"{a}->{b}"] for a in ("correct", "incorrect") for b in ("correct", "incorrect")}}
+        row["scored"], row["scored_correct"] = count(of(SCORED), not voting)
+        row["voted"], row["voted_correct"] = count(of(VOTED), voting)
+        for kind in ZERO_VOTE_KINDS:
+            row[kind], row[f"{kind}_correct"] = count(of(GUESSED, kind), voting)
+        row["empty_pool"] = len(of(EMPTY_POOL))
+        out.append(row)
+    return out

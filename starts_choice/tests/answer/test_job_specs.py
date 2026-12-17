@@ -42,6 +42,7 @@ def test_there_are_the_shard_specs_and_the_smoke_test():
                                                     "answer_starts_all_v3_smoke.job", "choose_starts_all_v3_smoke.job",
                                                     "choose_names_first8_v3_smoke.job", "choose_names_first16_v3_smoke.job", "choose_names_all_v3_smoke.job",
                                                     "choose_names_first8_v3_smoke2.job", "choose_names_first16_v3_smoke2.job", "choose_names_all_v3_smoke2.job",
+                                                    "recognize_binary_smoke.job", "recognize_comparative_smoke.job",
                                                     *(f"choose_starts_all_v3_s{i}of{CHOOSE_SHARDS}.job" for i in range(1, CHOOSE_SHARDS + 1)),
                                                     *(f"choose_starts_first8_v3_s{i}of{FIRST8_SHARDS}.job" for i in range(1, FIRST8_SHARDS + 1))])
 

@@ -2,9 +2,9 @@
 into the option the model chose in each order (reading.py), scored against the true authors and compared with the
 model's own greedy answer (endpoints.py: a paper's score is the mean over its orders), and summarised per part, group,
 citation band and citation bin (tables.py). CPU only; the one step that reads the true authors.
-The greedy answer compared with is the run's model's own (``greedy_baseline``): the input files' stored answer for the
-model whose answers they hold (answer.model_profile.INPUTS_MODEL, Qwen3-32B), candidate 0 of the model's starts
-answer runs (the runs the lists run read) for any other model.
+The greedy answer compared with is the run's model's own (common.greedy.greedy_baseline): the input files' stored
+answer for the model whose answers they hold (answer.model_profile.INPUTS_MODEL, Qwen3-32B), candidate 0 of the
+model's starts answer runs (the runs the lists run read) for any other model.
 Writes data/runs/evaluate/<date>_<model>_<tag>/ through shared_core.common.runs; the same command on a complete run
 does nothing.
 
@@ -26,11 +26,12 @@ from pathlib import Path
 import yaml
 from shared_core.common.config import ConfigError, check_keys, model_spec, path
 from shared_core.common.files import sha256_file, write_text_atomic
-from shared_core.common.runs import (COMPLETE, STARTED, UpstreamError, check_settings, experiment_entry, file_entry,
-                                     finished_with_settings, new_run_dir, run_ref, write_run_card)
+from shared_core.common.runs import (COMPLETE, STARTED, check_settings, experiment_entry, file_entry, finished_with_settings,
+                                     new_run_dir, run_ref, write_run_card)
 
-from ..answer.results import has_stored_greedy, load_greedy, load_inputs
+from ..answer.results import load_inputs
 from ..choose.results import check_questions, load_shards
+from ..common.greedy import greedy_baseline
 from ..lists.results import load_options, run_of_tag
 from .endpoints import paper_row
 from .results import BINS_FILE, FROM_INPUTS, PAPERS_FILE, STEP, SUMMARY_FILE, run_readme, write_table
@@ -79,30 +80,6 @@ def load_experiment(name: str | Path) -> dict:
             raise ConfigError(f"{file.name}: {k} must be non-empty text")
     model_spec(exp["model"])                                   # the runs' model, a key of models.yaml
     return {**exp, "file": file}
-
-
-def greedy_baseline(model: str, lists_card: dict, papers: list[dict], papers_sha256: list[str]) -> tuple[list[dict], str | list[str]]:
-    """``(the papers with the greedy answer compared with, where it came from)``. For the model whose greedy answer the
-    input files store (answer.results.has_stored_greedy) the papers are returned as read and the source is
-    FROM_INPUTS. For any other model, each paper's ``greedy_text`` and ``greedy_finish`` become the text and finish
-    reason of candidate 0 of the model's own starts answer runs, the ones the lists run read (its settings: answer_tag,
-    shards, answer_runs), and the source is those runs' references. Refused (UpstreamError) before anything is written:
-    answer runs that do not fit (answer.results.load_greedy), other runs than the lists run read (a run of the tag made
-    later), runs of other input files (their sha256)."""
-    if has_stored_greedy(model):
-        return papers, FROM_INPUTS
-    s = lists_card["settings"]
-    got = load_greedy(s["answer_tag"], s["shards"], model, [p["paper_id"] for p in papers])
-    if got["runs"] != s["answer_runs"]:
-        raise UpstreamError(f"the lists run read the answer runs {s['answer_runs'][:2]}..., the complete answer runs tagged "
-                            f"{s['answer_tag']} are now {got['runs'][:2]}...")
-    if got["settings"].get("papers_sha256") != papers_sha256:
-        theirs = got["settings"].get("papers_sha256") or []
-        raise UpstreamError(f"the answer runs read input files with the sha256 {[x[:8] for x in theirs]}, the input files read "
-                            f"here have {[x[:8] for x in papers_sha256]}")
-    g = got["greedy"]
-    return ([{**p, "greedy_text": g[p["paper_id"]]["text"], "greedy_finish": g[p["paper_id"]]["finish_reason"]} for p in papers],
-            got["runs"])
 
 
 def _one(job: tuple) -> dict:

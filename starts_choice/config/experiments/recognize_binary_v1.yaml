@@ -1,0 +1,48 @@
+description: >
+  Scheme A of name recognition (docs/discussions/codex/design/2026-12-16_name_selection_ab.md, section 5): per paper
+  every name spelling of the bound people pool asked alone, "is this candidate one of the authors of the paper?", with
+  the paper's title and year only; the log probability of the whole Yes and No labels stored raw (score L_yes - L_no,
+  the label mass, the top next tokens). One file for every model: the command line picks the model and K.
+step: recognize
+method: binary
+version: v1                            # -> data/runs/recognize/<date>_<model>_binary-k<K>-v1[-s<I>of<N>]/
+prompt: recognize_binary_v1.txt        # design 5: the task sentence, two papers with one Yes and one No each
+papers:                                # the inputs of the people runs, in their order (the papers order, the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+pools:                                 # model (a key of core/config/models.yaml) -> K (forced starts) -> the people run of that pool (design section 8)
+  qwen3-32b:
+    8: people/2026-12-09_qwen3-32b_starts-first8-v3c
+    16: people/2026-12-09_qwen3-32b_starts-first16-v3c
+    32: people/2026-12-09_qwen3-32b_starts-all-v3c
+  qwen2.5-72b:
+    8: people/2026-12-09_qwen2.5-72b_starts-first8-v3
+    16: people/2026-12-09_qwen2.5-72b_starts-first16-v3
+    32: people/2026-12-09_qwen2.5-72b_starts-all-v3
+  llama-3.1-8b:                         # this and the four below: the rule screen and Claude readers (the two above: the earlier judge)
+    8: people/2026-12-16_llama-3.1-8b_starts-first8-v3
+    16: people/2026-12-16_llama-3.1-8b_starts-first16-v3
+    32: people/2026-12-16_llama-3.1-8b_starts-all-v3
+  llama-3.3-70b:
+    8: people/2026-12-16_llama-3.3-70b_starts-first8-v3
+    16: people/2026-12-16_llama-3.3-70b_starts-first16-v3
+    32: people/2026-12-16_llama-3.3-70b_starts-all-v3
+  mistral-small-3.2-24b:
+    8: people/2026-12-16_mistral-small-3.2-24b_starts-first8-v3
+    16: people/2026-12-16_mistral-small-3.2-24b_starts-first16-v3
+    32: people/2026-12-16_mistral-small-3.2-24b_starts-all-v3
+  olmo-3.1-32b:
+    8: people/2026-12-16_olmo-3.1-32b_starts-first8-v3
+    16: people/2026-12-16_olmo-3.1-32b_starts-first16-v3
+    32: people/2026-12-16_olmo-3.1-32b_starts-all-v3
+  qwen3-14b:
+    8: people/2026-12-16_qwen3-14b_starts-first8-v3
+    16: people/2026-12-16_qwen3-14b_starts-first16-v3
+    32: people/2026-12-16_qwen3-14b_starts-all-v3
+batch_size: 64                         # forward rows a pass: one row per prompt when Yes and No are one token each (the
+                                       # fast path), one per prompt and label otherwise (estimate: prompts of about 250 tokens)
+labels:                                # the two label texts, each scored over all its tokens
+  "yes": "Yes"                         # keys quoted: YAML reads a bare yes or no as true or false
+  "no": "No"
+top_k: 20                              # next tokens stored at the first answer position (a model that wants to write something else is visible)

@@ -1,0 +1,31 @@
+You are a factual question-answering assistant. Select the candidate answer you are most confident answers the question correctly. More than one may be correct. Copy exactly one candidate as shown. If you select no candidate, write NO_MATCH. Write nothing else.
+
+The candidate answers are in random order, one per line.
+
+Here are some examples:
+
+Question: Who wrote the novel Moby-Dick?
+Candidate answers:
+Nathaniel Hawthorne
+Herman Melville
+Mark Twain
+Answer: Herman Melville
+
+Question: What is the largest ocean on Earth?
+Candidate answers:
+Atlantic Ocean
+Pacific
+Pacific Ocean
+Answer: Pacific Ocean
+
+Question: Who wrote the novel Moby-Dick?
+Candidate answers:
+Mark Twain
+Jane Austen
+Answer: NO_MATCH
+
+Now, answer the following question:
+Question: {question}
+Candidate answers:
+{candidates}
+Answer:

@@ -1,11 +1,9 @@
 # Selecting true answers from the model's own candidate pool by recognition (schemes A and B)
 
-**Date:** 2026-12-16. **Status:** Draft proposal. Shared parts agreed between Claude and Codex; items marked TBD are
-under discussion. Not implemented and not run: every run below that has a date in its name is an existing upstream
-run this design reads; everything else (A, B, select, the full-scale scope) is proposed.
-
-Written against origin/main at e86e5224. Lines that start with "Checked against origin/main" record where
-the code differs from the brief this draft was written from.
+The 2026-12-17 implementation covers recognition and selection for Paper Author and PopQA.
+Dated input runs refer to existing candidate pools. Section 9 lists the four Qwen3-32B smoke jobs.
+Each job exercises recognition only. Full runs and selection on validation remain separate steps.
+Section 12 records decisions to revisit after stage 2.
 
 ## 1. Purpose and scope
 
@@ -22,74 +20,129 @@ one person name, never a list. Out of scope: scheme C (paused, section 11); the 
 forward versus reverse scoring; any work on mechanisms. Compute is not a constraint: every item is scored, nothing
 is subsampled for cost.
 
+### Execution order
+
+1. Lock the existing candidate runs, prompts and scoring conventions. Build no new candidate pool.
+2. Run A and B independently, one score per displayed spelling or answer. Save the candidate-to-source
+   mapping, prompt version, scores and raw replies needed to replay selection. Complete the initial
+   spelling-level selection and validation before considering any person-level change. Do not implement
+   a person-level selector or a new extractor in this phase.
+3. Revisit the questions in section 12 using validation results. Freeze selection before reading test
+   outcomes. Neither a diagnostic nor a new threshold requires another model run on unchanged inputs.
+
 ## 2. File architecture
 
 One shared kernel in the core, and thin steps in each experiment. An experiment imports only shared_core and itself
-(structure.md section 6); nothing in the core branches on the dataset. Old steps and old results are not changed.
+(structure.md section 6); nothing in the core branches on the dataset. Existing evaluation steps also read the new predictions. Earlier results stay unchanged.
 
 ### 2.1 The core: `core/src/shared_core/recognition/`
 
 - `__init__.py`: the package's purpose, as every core folder has.
-- `schema.py`: the record types. `Candidate` (question id, candidate id, the text shown, the candidate's place in its
-  pool), `Question` (question id, the fields a prompt template fills), `ScoreRecord` (question id, candidate id,
-  method, score, and the raw fields the method stored).
-- `registry.py`: method name to implementation, `METHODS = {"binary": binary, "comparative": comparative}`. A new
+- `schema.py`: the record types and names. `Candidate` (question id, candidate id, the text shown, the candidate's
+  0-based place in its pool), `Question` (question id, the fields a prompt template fills, its candidates in pool
+  order; it refuses a candidate of another question, places out of order and a candidate id held twice). Also
+  `METHOD_NAMES`, `REPLY_FORMATS` (`multi`, `single`), `WINDOW_STATUSES` and `VOTING_STATUSES` (section 6.2). There is
+  no score record type: each method's raw row is described by its `ROW_COLUMNS`.
+- `registry.py`: method name to module path, `METHODS = {"binary": "shared_core.recognition.binary", "comparative":
+  "shared_core.recognition.comparative"}`, imported on use by `method(name)`; an unknown name is refused. A new
   method is one new module and one line here (code.md: variants are one file each plus one registry line).
-- `binary.py`: scheme A. Builds one prompt per candidate from a template the experiment passes in, reads the answer
-  continuations through `llm/continuation.py`, and turns the raw log-probabilities into a score.
-- `comparative.py`: scheme B. Builds the window prompts from `grouping.py`, parses the replies with the reply format
-  the config names (`multi` or `single`), counts votes, and turns them into scores.
-- `grouping.py`: B's window schedule (section 6). Pure functions of n, the group size, the seed and the question key.
-- `selection.py`: pure selection functions given scores and a policy: `threshold` (every candidate with score >= tau)
-  and `top1` (the highest score, ties broken by a fixed hash). No model, no gold answers, no file access.
+- `binary.py`: scheme A. `items` (one item per candidate, question order then place order), `score_rows` (the rendered
+  prompts the experiment passes in, read through `llm/continuation.py`, one raw row per candidate) and `scores`.
+- `comparative.py`: scheme B. `check_shown` (the preflight of section 6), `budget`, `generate_windows`, `parse_reply`
+  (reply format `multi` or `single`) and `vote_scores` (votes / m per place). The experiment renders the window
+  prompts from the windows `grouping.schedule` gives.
+- `grouping.py`: B's window schedule (section 6): `schedule`, `seed_int`, `windows`, and the counts `appearances` and
+  `companions`. Pure functions of n, the group size, the seed, the question key and K.
+- `selection.py`: pure selection functions given scores and policy values: `threshold` (every candidate with score
+  >= tau; with vote counts, a candidate with no vote is never selected), `tie_digest` and `top1` (the highest score,
+  exact ties broken by the digest of section 7.2). No model, no gold answers, no file access.
+- `settings.py`: the method keys of a recognize experiment file (`METHOD_KEYS`, `check_method_settings`), one rule for
+  both experiments: every key of the method required, a key of the other method refused.
 
-The prompt texts are not in the core. Each experiment keeps its prompt files under its own `config/prompts/` and
-passes the template to the core. The reply format (multi-select or single) is a config value, not a dataset branch.
+The prompt texts are not in the core. Each experiment keeps its prompt files under its own `config/prompts/`, renders
+the prompts itself and passes them to the core. The reply format (multi-select or single) is a config value, not a
+dataset branch.
 
 ### 2.2 The core: `core/src/shared_core/llm/continuation.py`
 
-The log-probability of fixed answer continuations after a chat-templated prompt: A's readout. Given the rendered
-prompt and one or more answer texts, it returns, per answer, the token ids, the log-probability of every answer token,
-and their sum. It checks the boundary (section 5) and refuses NaN or infinite values, as `llm/scoring.py` does for
-letters.
+The log-probability of fixed answer continuations after a chat-templated prompt: A's readout. `label_logps_batch`
+takes the rendered prompts and the labels and returns, per prompt and label, the token ids, the log-probability of
+every label token and their sum, the top next tokens at the first answer position and the sha256 of the prompt's token
+ids (`prompt_sha256`). `check_labels` and `check_boundary` (section 5) run on every prompt before the first forward.
+Rows are left-padded with position ids from the mask, and only the last positions' logits are computed. NaN or
+infinite values are refused (`scoring.NonFiniteProbabilityError`), as `llm/scoring.py` does for letters.
 
-Checked against origin/main: the core has no such function yet; `core/src/shared_core/llm/scoring.py` says the
-per-token log-probability of candidate answers was left out when the core was copied. Close relatives exist:
-`score_spans` in `starts_choice/src/starts_choice/answer/generate.py`, its copy in
-`popqa/src/popqa/common/decoding.py` (copied by the user's decision of 2026-12-09), another in
-`experimental/src/experimental/reverse_score/continuation.py`, and `sequence_logps` in
-`core/src/shared_core/llm/preference.py`. `continuation.py` is the core home that code.md's reuse rule asks for once a
-second experiment needs it; the existing copies stay as they are, since their steps are not changed.
+The older relatives stay as they are, since their steps are not changed: `score_spans` in
+`starts_choice/src/starts_choice/answer/generate.py`, its copy in `popqa/src/popqa/common/decoding.py` (copied by the
+user's decision of 2026-12-09), another in `experimental/src/experimental/reverse_score/continuation.py`, and
+`sequence_logps` in `core/src/shared_core/llm/preference.py`. `continuation.py` is the core home that code.md's reuse
+rule asks for now that two experiments need it.
+
+### 2.2a The core: one answer reader (`core/src/shared_core/authorship/metrics/answers.py`)
+
+The final-answer reading rules moved here unchanged from `analysis.common.replies` (`without_answer_prefix`,
+`is_none`), `starts_choice.evaluate.results` (`names_once`) and `analysis.score.answers` (`read_names`,
+`score_answer`, `METRICS`, `NO_VALUE`); those modules import them back under the same names, so a step of an
+experiment (the select step's fit) and the score analysis read an answer the same way. Two helpers of section 7.4 are
+new: `matched_gold_indices` (the true-author rows behind M) and `transitions` (retained, recovered, lost). They rest on
+two small read-only helpers: `Scorer.match_rows` in `recall.py` (the matcher's `gt_index` of each strong pair) and
+`matched_rows` in `panel.py` (the answer cleaned exactly as `panel` cleans it). Nothing in the vendor matcher changes.
+A parity test (`core/tests/authorship/metrics/test_answers.py`) holds, as literals, outputs the analysis functions
+gave before the move. The model's greedy baseline moved the same way, unchanged, from `starts_choice.evaluate.pipeline`
+to `starts_choice/src/starts_choice/common/greedy.py`, because the select step needs it too.
 
 ### 2.3 starts_choice (papers)
 
-- `starts_choice/src/starts_choice/recognize/`: `__init__.py`, `README.md`, `pipeline.py` (the experiment file, the
-  bound pool, the GPU pass through the registry, the run record), `results.py` (files, columns, the loader
-  `load_scores`, the run's README), `candidates.py` (one paper's options turned into `Candidate` records).
-- `starts_choice/src/starts_choice/select/`: `__init__.py`, `README.md`, `pipeline.py` (CPU: scores to selections),
-  `results.py` (files, columns, the loader `load_predictions`, the run's README), `calibration.py` (the threshold fit
-  of section 7.1).
-- Candidates are read only through `starts_choice.people.results.load_options(ref)`. One people option is one
-  spelling, nothing merged; its number within the paper (from 1) is the candidate id.
-- `scripts/recognize/run.py`, `scripts/select/run.py`; `tests/recognize/test_*.py`, `tests/select/test_*.py`
-  mirroring src; `config/experiments/recognize_<method>_<group>_v3[_<model>].yaml` and
-  `select_<method>_<group>_v3[_<model>].yaml`; the prompts in `config/prompts/`; job specs in `jobs/`.
-
-Checked against origin/main: `people.results.load_options` takes a run reference (`people/<run id>`) or a path and
-refuses an incomplete run or rows out of order; `people.results.run_of_tag` also exists, but this design binds by
-run reference (section 8), not by tag.
+- `starts_choice/src/starts_choice/recognize/`: `__init__.py`, `README.md`, `experiment.py` (the experiment file's
+  keys and its pools table, `pool_ref`), `prompts.py` (the template file, its placeholders, the chat rendering),
+  `candidates.py` (the papers' people options turned into `Question` and `Candidate` records), `passes.py` (each
+  method's items and the function that answers one batch, through the registry), `pipeline.py` (`run_recognize`: the
+  bound pool, the preflight, the run card, the batches) and `results.py` (files, columns, the loader `load_scores`, the
+  run's README).
+- `starts_choice/src/starts_choice/select/`: `__init__.py`, `README.md`, `calibration.py` (the threshold fit of
+  section 7.1), `adapter.py` (selected options to the answer text, read back: section 7.3), `pipeline.py` (CPU:
+  `run_select`, scores to selections, the frequency control of section 7.5) and `results.py` (the file, columns, the
+  writer, the loader `load_predictions`, the run's README).
+- `starts_choice/src/starts_choice/common/pool_binding.py` (`bind_people_pool`, `pool_k`: section 8, shared by
+  recognize and the select step's frequency control) and `common/greedy.py` (`greedy_baseline`, section 2.2a).
+- Candidates are read only through `starts_choice.people.results.load_options(ref)`, called by `bind_people_pool`
+  with the run reference of the experiment file's pools table (never `people.results.run_of_tag`). It refuses an
+  incomplete run or rows out of order. One people option is one spelling, nothing merged; its number within the
+  paper (from 1) is the candidate id, and its 0-based index the place.
+- `scripts/recognize/run.py`, `scripts/select/run.py`; `tests/recognize/test_*.py`, `tests/select/test_*.py`,
+  `tests/common/test_pool_binding.py`, `tests/common/test_greedy.py` mirroring src;
+  `config/experiments/recognize_binary_v1.yaml`, `recognize_comparative_v1.yaml` (one file per method for every model
+  and K) and `select_v1.yaml` (one file for every model, K and method); the prompts
+  `config/prompts/recognize_binary_v1.txt` and `recognize_comparative_v1.txt`; the smoke job specs
+  `jobs/recognize_binary_smoke.job` and `jobs/recognize_comparative_smoke.job` (section 9).
 
 ### 2.4 popqa
 
-- `popqa/src/popqa/recognize/` and `popqa/src/popqa/select/`, laid out as in 2.3, without `calibration.py` (PopQA has
-  no threshold).
-- Candidates are read only through `popqa.merge.results.load_options`. A merge option (`option`, `text`, `normal`,
-  `candidates`, `spellings`) is one candidate; `(text_id, option)` is its id.
-- Questions come from `popqa.common.questions.load_questions` and `method_view`; select never reads gold answers.
-- Scoring stays in popqa's evaluate step, the one step that reads the gold answers (section 7.3).
+- `popqa/src/popqa/recognize/`: `__init__.py`, `README.md`, `prompts.py` (the template file, its fields filled in
+  one pass of replacement, never `str.format`, the chat rendering), `pipeline.py` (`run_recognize`, with the
+  experiment file's checks in `load_settings`) and `results.py` (files, columns, the loader `load_scores`, the run's
+  README).
+- `popqa/src/popqa/select/`: `__init__.py`, `README.md`, `policy.py` (one text's pick: top1, the zero-vote kinds,
+  the frequency rows), `pipeline.py` (`run_select`) and `results.py` (the file, columns, the loader
+  `load_predictions`, the run's README). No calibration: PopQA has no threshold.
+- `popqa/src/popqa/common/pool_binding.py` (`bind_pool`: section 8) and `common/pool_candidates.py` (`popqa_texts`,
+  `pool_rows`, `to_questions`).
+- Candidates are read only through `popqa.merge.results.load_options`, called by `bind_pool`. A merge option
+  (`option`, `text`, `normal`, `candidates`, `spellings`) is one candidate; `(text_id, option)` is its id. A pool keeps
+  `option`, `text` and `normal` of each option; the options must be numbered 0, 1, ... in order, so an option's number
+  is also its place.
+- Questions come from `popqa.common.questions.load_questions` and `method_view` (`popqa_texts`); select never reads
+  gold answers.
+- Scoring stays in popqa's evaluate step, the one step that reads the gold answers (section 7.3); evaluate now also
+  reads a select run as the method (`select_run`) and then writes `transitions.csv`.
+- Scripts `popqa/scripts/recognize/run.py` and `popqa/scripts/select/run.py`; tests in `popqa/tests/recognize/`,
+  `popqa/tests/select/` and `popqa/tests/common/` (pool binding, pool candidates); the experiment files
+  `config/experiments/recognize_binary_v1.yaml`, `recognize_comparative_v1.yaml` and `select_v1.yaml`; the prompts
+  `config/prompts/recognize_binary_v1.txt` and `recognize_comparative_v1.txt`; the smoke job specs
+  `jobs/recognize_binary_smoke.job` and `jobs/recognize_comparative_smoke.job`.
 
-Checked against origin/main: `popqa.merge.results.load_options` takes a run folder (Path), not a run reference, so
-the step resolves the reference first (`shared_core.common.runs.resolve_run`). Merge options are numbered from 0
+`popqa.merge.results.load_options` takes a run folder (Path), not a run reference, so `bind_pool` resolves the
+reference first (`shared_core.common.runs.resolve_run`). Merge options are numbered from 0
 (most candidates first); people options from 1. The popqa runs hold 19,865 questions with 18,647 distinct texts over
 four files (PopQA plus LongTailQA's three parts), keyed by text id (the qid of a text's first question). PopQA's own
 file is 14,267 of those rows, with 13,068 distinct question texts (counted on popqa/data/inputs/test.tsv; every one of
@@ -98,36 +151,68 @@ the 14,267.
 
 ### 2.5 analysis
 
-- `analysis/src/analysis/score/sources/recognition_select.py` (name TBD) and one line in `sources/__init__.py`
+- `analysis/src/analysis/score/sources/recognition_select.py` and one line in `sources/__init__.py`
   (`SOURCES`). The module states `KIND`, `KEYS`, `check_section`, `FINAL_ANSWER` (`answers.NO_READER`: the answer is
-  built by code, no reader) and `load(spec, model)`, as every source does.
+  built by code, no reader) and `load(spec, model)`, as every source does, and also `run_tag` (the run's tag gets the
+  select run's own tag), `gold_flags` and `TRANSITIONS = True` (the extra output of section 7.4). Its section keys:
+  `folder`, `inputs`, `select_run` (null in the file, named on the command line) and `pools` (per model, the people
+  runs the recognize step binds). It refuses a select run of another model, of a pool not named for the model, of
+  other input files, or that does not hold exactly the table's papers with their part and author block.
 - It reads predictions only through `starts_choice.select.results.load_predictions` inside
   `analysis.common.experiment.reading("starts_choice")`. One answer per paper (orders 1), like `starts_pool`.
 - Baseline as the score analysis already has it: kind `inputs` (the stored Step 1 greedy answer) for Qwen3-32B,
-  `answer_runs` (candidate 0 of the same answer runs) for any other model.
+  `answer_runs` (candidate 0 of the same answer runs) for any other model. The experiment file
+  `analysis/config/experiments/score_recognition_v1.yaml` gives it per model (`baseline: {by_model: ...}`).
+- The score pipeline gained three command-line overrides, `--model`, `--select-run` and `--papers` (build, tune or
+  test), recorded in the run's settings (`overrides`); with `--papers` the part is added to the run tag. A source that
+  declares `TRANSITIONS` also writes `transitions.csv` (section 7.4); every other source's run is as before.
 
 Each new step gets its README, `__init__.py` and mirrored tests, and passes `tests/test_experiments.py` and
 `tests/test_architecture.py` (no file over 300 lines, no folder over 10 files without a recorded reason).
 
 ## 3. Configuration
 
-Every setting is in the experiment YAML; the code holds no second default (code.md). A recognize file names:
-`description`, `step`, `model` (a key of `core/config/models.yaml`), `tag`, the input files, the pool run reference
-and its K (`first_candidates`: 8, 16 or 32), `method` (`binary` or `comparative`), the prompt file and its version,
-`group_size` (8, for B), `seed` (42), `batch_size`, `max_new_tokens` (B: 48), `reply_format` (B), `shards`.
-A select file names: the recognize run references it reads, the policy (`threshold` for papers, `top1` for PopQA),
-and for papers the fitting settings (`folds`: 5, `fold_seed`, the constraint `h_at_most: greedy`).
+Every setting is in the experiment YAML or on the command line; the code holds no second default (code.md).
 
-Switching model or dataset is a new YAML file and no code change; a model's loading rules come from its
-`core/config/models.yaml` entry (`shared_core.llm.loading.loading_of`). Validation is strict: a key missing, unknown
-or out of range, a duplicate question or candidate, or an input of another model refuses the run. No silent
+There is one recognize file per method per experiment (`recognize_binary_v1.yaml`, `recognize_comparative_v1.yaml`
+in starts_choice and in popqa), serving every model and K. Its `pools` table maps a model (a key of
+`core/config/models.yaml`) to K (8, 16, 32) and K to the exact pool run reference (`people/...` for papers,
+`merge/...` for PopQA); the command line's `--model` and `--k` pick the entry, and `--shard` and `--limit` pick the
+part of the run. The file has no `model`, `first_candidates` or `shards` key. Its keys:
+
+- Shared, starts_choice: `description`, `step` (`recognize`), `method` (`binary` or `comparative`), `version` (`v1`,
+  part of the run folder's name), `prompt` (the template file), `papers` (the input files, in the people runs' order),
+  `pools`, `batch_size`. Shared, popqa: `description`, `step`, `method`, `tag` (`v1`), `pools`, `prompt`, `batch_size`
+  (the input files are popqa's fixed ones).
+- Scheme A: `labels` (`{"yes": "Yes", "no": "No"}`; the keys are quoted, since YAML reads a bare yes or no as true or
+  false) and `top_k` (20, the next tokens stored at the first answer position). `batch_size` (64) counts forward rows:
+  one row per prompt on the fast path (both labels one token), one per prompt and label otherwise.
+- Scheme B: `group_size` (8), `seed` (42), `reply_format` (`multi` for papers, `single` for PopQA), `empty_reply`
+  (`NO_MATCH`), `reply_margin_tokens` (16). `batch_size` counts windows per generation pass (32 for papers, 64 for
+  PopQA; estimates, not measured).
+
+The method keys are checked by `shared_core.recognition.settings` (every key of the method required, a key of the
+other method refused); the shared keys and the pools table by each experiment. The prompt file's sha256 is recorded
+in the run's settings.
+
+A select file: starts_choice `select_v1.yaml` names `description`, `step`, `tag` (`select-v1`), `papers`, `policy`
+(`threshold`), `folds` (5), `fold_seed` (42) and `h_at_most` (`greedy`); popqa `select_v1.yaml` names
+`description`, `step`, `tag` (`v1`), `policy` (`top1`) and `seed` (42). The recognize run is named on the command
+line (`--scores <ref> --shards N`), or the pool for the frequency control (`--frequency <ref>`). The score analysis
+reads `analysis/config/experiments/score_recognition_v1.yaml` (section 2.5).
+
+Switching model is a command-line choice when the pools table holds the model, and adding a model or a pool is a line
+of YAML, no code change; a model's loading rules come from its `core/config/models.yaml` entry
+(`shared_core.llm.loading.loading_of`). Validation is strict: a key missing, unknown or out of range, a model or K
+outside the pools table, a duplicate question or candidate, or an input of another model refuses the run. No silent
 fallbacks.
 
 ## 4. Full-scale scope (proposed, not run)
 
 - Papers: all 9,108, every K in {8, 16, 32}, every model whose people runs exist for that K.
-- PopQA: all 14,267 qids, every K in {8, 16, 32}, every model whose merge runs exist. Inference may be shared over the
-  distinct question texts (the popqa runs are keyed by text id), but every output row of select is restored per qid.
+- PopQA: all 14,267 qids, every K in {8, 16, 32}, every model whose merge runs exist. Inference is shared over the
+  13,068 distinct question texts (the popqa runs are keyed by text id; the recognize step asks each text once), and
+  every output row of select is restored per qid, in PopQA's file order.
 - Raw scores are computed on every item of every pool. Selection is CPU-only and runs afterwards on the stored scores,
   so a new policy never needs the GPU again (data.md: a GPU stage writes every raw measurement).
 
@@ -154,17 +239,24 @@ Agreed:
 - Stored raw, per candidate: the sha256 of the rendered prompt ids, the label texts and their token ids, every label
   token's log-probability, L_yes, L_no and the score; the label mass, exp(L_yes) + exp(L_no), the probability of the
   two complete labels (not a sum over first tokens, which differs for multi-token labels and counts a shared first
-  token twice); and, stored apart, the top-k next tokens at the first answer position, so a model that wants to write
-  something else is visible.
-- A row whose label mass is low is flagged, never dropped or rescored: a greedy format check reads what the model
-  writes there instead. A low mass is reported per model; it limits what the score can be said to measure, and the
-  method does not claim accuracy on such rows. The cut-off that counts as low is a config value, set under TBD below.
+  token twice); and the top-k next tokens at the first answer position (`top_k` 20, each [id, text, probability]), so
+  a model that wants to write something else is visible. As implemented these are the columns of one row per
+  candidate (`binary.jsonl.gz`: `prompt_sha256`, `label_ids`, `token_logps`, `l_yes`, `l_no`, `score`, `label_mass`,
+  `top_tokens`, with the paper or text id, the candidate id, its text and the batch index; starts_choice adds the
+  place); the top tokens are a column of that row, not a separate file.
+- Store label mass as a continuous diagnostic. Report its distribution per model and inspect the lowest
+  values during validation. There is no filtering, new generation or score adjustment based on this value.
 - No supervised probe on hidden states, no hidden states stored by default, and no subtraction of a question's mean
   score (a question with one candidate would always score 0).
 - Cache and reuse across K only when the model, the chat template, the exact rendered token ids and the readout are
   all identical; the key is their hashes, never an option index. PopQA's smaller pools hold 57 question-candidate
   pairs that the 32-start pool lacks (counted in the discussion; not re-counted here), so a smaller pool is never a
-  slice of the larger one by index.
+  slice of the larger one by index. As implemented there is no cache: each K is its own run, every candidate scored.
+- As implemented, the prompt is one user message rendered by `render_chat` (starts_choice through
+  `mc_messages`), ending where the answer begins. starts_choice fills `{title}`, `{year}` and `{candidate}` with
+  `str.format` after checking each placeholder appears once; popqa fills `{question}` and `{candidate}` in one pass of
+  replacement, so braces in a question or candidate are sent as written. The question carries the title and year (or
+  the PopQA question) only, never a gold answer.
 
 Agreed constraints on the prompt: it follows the form of starts_choice/config/prompts/mc_write_names_v2.txt and
 popqa/config/prompts/choose_answer.txt (a role, the task in one sentence, the rules of the reply, few-shot examples,
@@ -175,10 +267,19 @@ normalised title (papers) or subject (PopQA) before use. The three titles of the
 (starts_choice/config/prompts/mc_write_names_v2.txt) are not among the 9,108; the title "Why men are at higher risk
 for hepatocellular carcinoma?" of core's mc_recognition.txt and gen_select's mc_select.txt is, so it is not used.
 
-TBD:
+The versioned prompt must include these task instructions and demonstrate both labels. Each example uses
+the same fields as the query. The assistant starts directly after the chat template's response boundary.
+No matching rules, answer keys for the query or evaluation instructions appear in any inference prompt.
 
-- The exact prompt wording and examples for both tasks, within the constraints above.
-- The label-mass cut-off below which a row is flagged.
+- Papers. "You are an academic assistant. Determine whether the candidate is one of the authors of the
+  paper identified by its title and publication year. Answer Yes if so and No otherwise. Write only Yes
+  or No." Show title, year, candidate name and answer. Use Deep residual learning for image recognition
+  (2016) with Kaiming He (Yes) and Geoffrey Hinton (No), then Attention is all you need (2017) with
+  Kaiming He (No) and Llion Jones (Yes).
+- PopQA. "You are a factual question-answering assistant. Decide whether the candidate is a correct
+  answer to the question. More than one answer may be valid. Judge the given candidate independently.
+  Write only Yes or No." Use the author of Moby-Dick with Herman Melville (Yes) and Nathaniel Hawthorne
+  (No), then the largest ocean with Atlantic Ocean (No) and Pacific Ocean (Yes).
 
 ## 6. Scheme B: comparative recognition in balanced groups
 
@@ -187,42 +288,96 @@ Agreed:
 - For a question with n > 0 candidates, m = min(n, 8). A fixed permutation P of the n candidates and m distinct
   offsets d_0 .. d_{m-1} in [0, n) are drawn from one generator seeded by SHA256 of the config seed (42), the
   question key and K. For PopQA the question key is the text id, so every qid of one text gets the same windows.
+  As implemented (`grouping.schedule`): `random.Random` seeded by the first 8 bytes, big-endian, of the sha256 of the
+  compact JSON [seed, question_key, K] (literal Unicode), then P = `rng.sample(range(n), n)` and the offsets =
+  `rng.sample(range(n), m)`, in that order. For papers the question key is the paper id.
 - There are n windows. Window i shows at position j the candidate P[(i + d_j) mod n], for j = 0 .. m-1.
 - So every candidate appears exactly m times, once in each position; the m candidates of a window are distinct because
   the offsets are; there is no tail group and no candidate is borrowed from another question.
 - n = 0 is an explicit empty result (a row that says so), never a missing row.
-- Greedy decoding, `max_new_tokens` 48 (config).
-- The reply. Papers: the numbers of the names the model is sure of (several allowed), or "none". PopQA: one number,
-  or "none". A duplicate number counts once. An out-of-range number, "none" mixed with numbers, a reply cut at the
-  token limit, or one that does not parse gives no vote in that window, but the window still counts in the
-  candidate's denominator. "none" and parse errors are counted apart.
-- Stored raw, per window: the reply text, the window's candidate order, the finish reason, the token ids and their
-  log-probabilities.
-- Score = votes / m. A candidate with 0 votes is never selected, by any policy.
-- Each candidate's number of distinct companions (the other candidates it shared a window with) is recorded, since a
-  candidate of a small pool always meets the same few rivals.
+- For a paper, show the group as unnumbered names. A reply can select any subset, including the empty set.
+  For PopQA show unnumbered answers and request one or zero, even if several answers are correct. Only
+  internal records use option IDs. The model copies the displayed text. It never writes an index.
+- The reserved reply `NO_MATCH` means the model chooses no option in this group. Preflight rejects an
+  option that collides with the reserved reply, duplicate display texts, or a paper name containing a
+  semicolon. A literal `None` can be an answer. On the Qwen3-32B PopQA inputs it appears in 1, 2 and 5
+  options at K of 8, 16 and 32 respectively. Do not use the refusal reader to parse votes.
+- As implemented, the preflight (`comparative.check_shown`) runs on every question's whole pool before the run folder
+  is made (a window shows a subset of its pool) and also refuses an empty text and a text with outer whitespace (a
+  reply is compared after its outer whitespace is stripped); the semicolon check applies to the `multi` format only.
+  Papers show a window's names on one line joined by "; " (`Candidate names: ...`), PopQA one candidate per line
+  (`Candidate answers:`), both in window order.
 
-Worked example: n = 3 candidates a, b, c, P = (b, c, a), m = 3, offsets (0, 2, 1). Window 0 shows b, a, c; window 1
-shows c, b, a; window 2 shows a, c, b. Each candidate stands once in each of the 3 positions.
+### 6.1 Prompt and decoding
 
-Agreed constraints on the prompt: the house form as in A. The instruction does not say that most candidates are
-wrong: that holds for a whole pool, not for a window of 8; it says that any number of them, including none, may be
-correct. The examples include a window with no correct candidate (answered "none") and spread the correct numbers
-over the positions. PopQA: several candidates may be correct (a question with several gold answers, or two names of
-one answer), so the instruction asks for the one candidate the model is most sure of, and one example shows a window
-with two correct candidates answered with one of them; the existing choose_answer.txt has two examples, both with one
-correct candidate, and no "none" example, so B does not reuse it as it is.
+- Paper instruction. "You are an academic assistant. Given the title, year and candidate names, select all
+  authors of this paper from the candidates. Order is random. Copy each selected name exactly as shown, once,
+  in the order shown. Separate names with a semicolon and a space. If you select nobody, write NO_MATCH.
+  Write nothing else." Show the same title, year, candidate names and answer fields in the examples and
+  query. Demonstrate multiple, single and zero selections in different positions.
+- PopQA instruction. "You are a factual question-answering assistant. Select the candidate answer you are
+  most confident answers the question correctly. More than one may be correct. Copy exactly one candidate
+  as shown. If you select no candidate, write NO_MATCH. Write nothing else." Demonstrate a single answer,
+  a choice between two valid alternatives and a group with no match.
+- Use versioned few-shot templates with out-of-data examples checked offline. The prompt contains no
+  evaluation, tie-breaking, partition or frequency information. Log the template digest per run.
+- Use greedy decoding. Stop immediately at the model's configured end-of-turn or EOS. Compute a per-window
+  guard in the actual response context using the model's tokenizer. For Paper budget the full group joined
+  in display order by `; `. For PopQA budget the longest one of the displayed options. Take the larger of
+  that token count and the count for `NO_MATCH`, then add the configured margin (initially 16 tokens,
+  including room for the stop token). Verify that the prompt plus budget fits the context before inference.
+  Do not clip the prompt or candidates. Group batches by budget or stop each sequence individually. Record
+  the actual budget, token IDs, log probabilities, decoded text and stop reason. A guard hit is truncation.
+- As implemented (`comparative.budget`, `comparative.generate_windows`): the stop ids are the union of the model's
+  EOS ids (its generation config's `eos_token_id` and the tokenizer's EOS) and the chat template's end-of-turn tokens
+  (`turn_end_ids`: the token after a final answer and the one after an answer another turn follows); starts_choice
+  records them in the run card (`stop_ids`). Decoding is plain greedy whatever the model's generation config holds:
+  `do_sample=False`, the sampling values None and `repetition_penalty` fixed at 1.0 (Qwen2.5-72B-Instruct's config
+  sets 1.05). Before any inference a window whose prompt tokens plus budget exceed the model's context
+  (`max_position_embeddings`, read from the text config when the top-level config has none, as for Mistral3; a
+  model with neither is refused) is refused. Rows are batched in order of budget, at most `batch_size` a batch, and a
+  batch is closed early so that its padded width (its longest prompt plus its largest budget) stays within the
+  context. Each row is cut at its own budget and at its first stop id (the stop token not kept), so a reply does not
+  depend on its batch. A reply that reaches its
+  budget before a stop token has finish reason `length` and status `truncated`. Each window row stores the members,
+  their candidate ids (papers), the shown texts, `prompt_sha256`, `budget`, `text`, `token_ids`, `token_logps`,
+  `finish_reason` and the parse (`status`, `picked`, `unmatched`, `repeats`); starts_choice also stores
+  `prompt_tokens`.
 
-TBD: the prompt wording for both tasks (instruction, examples, how the numbers are shown).
+### 6.2 Reply mapping and votes
 
-Note: popqa's existing choose question shows its options without numbers and asks for one option's text; B numbers
-the window's candidates. This is a new question, not a rerun of choose.
+- Preserve the raw reply. Remove only the chat framing and outer whitespace. A standalone `NO_MATCH` is a
+  valid abstention. An empty reply, truncation, or mixing the marker with other items is invalid and earns
+  no votes. Failed inference or a missing window is an incomplete run, never an abstention.
+- Paper splits on semicolons only and strips whitespace around fields. Within a normally terminated reply,
+  each exact in-window name earns one vote at most. Log repeats and unmatched fields. A mixed reply with
+  valid and unmatched fields retains only the exact votes and is flagged partial. No exact hit is invalid.
+- PopQA treats the full reply as one field, including punctuation and commas. Only one exact match counts.
+  Neither task rewrites case, initials, periods, accents, apostrophes or internal whitespace. No L4 matching,
+  alias lookup, reader model or new candidate. Return the original option ID for each exact match.
+- Score each option by votes divided by its m scheduled appearances. Invalid and abstaining windows remain
+  in the denominator. Record per-window membership, order, status, parsed IDs and unmatched text. Report
+  distinct companion counts, invalid, partial, truncated and abstention rates, ties and zero-vote rates.
+  Distinguish immediate empty output from an explicit abstention on both tasks. During the smoke run
+  count legacy "none"/"None" replies, literal "None" options, and near misses from trailing punctuation
+  without repairing them. The abstention marker differs from the old Names prompt.
+  The first run uses one balanced schedule. No additional rotations or second model pass.
+- As implemented (`comparative.parse_reply`, `vote_scores`): a window's status is one of `valid`, `partial`,
+  `abstain`, `empty`, `truncated`, `mixed` (the marker beside other fields) or `invalid` (no exact hit); only `valid`
+  and `partial` windows vote. `vote_scores` refuses a missing or duplicate window, a window that is not m distinct
+  places, a place not shown exactly m times, and a picked position outside the window or picked twice; it also
+  computes each place's distinct companions. Stored per window: the status, the picked positions, the unmatched
+  fields and the repeats; a starts_choice run card counts the windows by status. The status rates and companion
+  counts are not yet reported by any step; popqa's evaluate reports the zero-vote kinds (section 7.4).
+
+Example for three candidates a, b and c with P = (b, c, a) and offsets (0, 2, 1). The windows are
+(b, a, c), (c, b, a) and (a, c, b). Each candidate occupies each position exactly once.
 
 ## 7. Selection and evaluation, kept apart
 
-### 7.1 Papers: a threshold fitted on tune only
+### 7.1 Papers: a threshold fitted on validation only
 
-- The selection is {a : score(a) >= tau}. Ties at tau are taken whole. Selecting nobody is allowed.
+- Use every spelling with score >= tau. For B also require at least one vote, even if tau is zero. Ties at tau are taken whole. Selecting nobody is allowed.
 - One tau per model x K x method, fitted on the tune part only, in `starts_choice.select.calibration`:
   1. The 1,833 tune papers are cut into 5 folds by author block (a paper's block from the input files), seeded.
   2. For each held-out fold, the training folds choose tau: the tau that maximises true names M subject to made-up
@@ -237,18 +392,38 @@ the window's candidates. This is a new question, not a rerun of choose.
 - The fit computes M and H with the core's panel (`shared_core.authorship.metrics.panel`), the same matcher the score
   analysis uses. The numbers that are reported come from the score analysis only.
 
-Checked against origin/main: the score analysis reads names with `analysis.score.answers.read_names`, which uses
-`analysis.common.replies` (`without_answer_prefix`, `is_none`) and `starts_choice.evaluate.results.names_once`.
-starts_choice cannot import analysis, so the fit cannot reuse those rules for the greedy answer's H as they stand.
-Where those reading rules live, so both sides share one copy, is TBD (Open).
+As implemented (`starts_choice.select.calibration`, `select.pipeline`): `block_folds` shuffles the tune papers'
+author blocks by `fold_seed` (from their sorted ids), then deals them largest first, each to the fold with the fewest
+papers so far; a block is never split. `paper_curve` gives one paper's selection and (M, H) at each of its distinct
+scores, plus "select nobody"; `fit_tau` sweeps the taus from the highest down and keeps the best under the budget
+(select nobody counts as the highest tau); `calibrate` fits per held-out fold on the other folds, then refits on all of
+tune. The reading rules are shared through the core (section 2.2a): M, H and the greedy answer's H come from
+`shared_core.authorship.metrics.answers.score_answer`, the score analysis's own reader and panel call, on the
+adapter's text (section 7.3); the greedy answer comes from `starts_choice.common.greedy.greedy_baseline` (the inputs'
+stored answer for Qwen3-32B, candidate 0 of the answer runs the lists run read for any other model). Only the tune
+papers' true authors are read. A tune paper's prediction row holds its fold and out-of-fold tau, a build or test
+paper's the frozen tau; run.json holds the calibration (the refit, and per fold its tau, training M, H and budget, and
+the held-out M and H). The select run refuses input files without a tune paper.
 
-### 7.2 PopQA: the top candidate, no threshold
+### 7.2 PopQA
 
-- The highest-scoring candidate when the pool is non-empty; ties broken by a fixed hash of the seed, the text id and
-  the candidate's normal form.
-- An empty pool, or a B question where every candidate has 0 votes, gives the empty answer, which scores zero (an
-  empty reply holds no non-empty gold string).
-- No fallback to the greedy answer, no threshold, and no gold answer read anywhere in recognize or select.
+- Both methods return one answer for every nonempty pool. Use the largest score. Among exact ties take
+  the smallest SHA-256 digest of the UTF-8 encoding of the compact JSON array [seed, text_id, normal],
+  with literal Unicode and no separator whitespace. Use one fixed seed for both methods and all K.
+  Do not use option order, frequency, Greedy, golds or any other signal to break ties.
+- B can abstain within a group. If the entire pool ties at zero, the same rule makes a reproducible
+  guess. Mark it explicitly. Report the count and accuracy of positive-vote and zero-vote cases separately.
+  Within zero-vote cases distinguish all valid abstentions, mixed abstentions and invalid replies, and
+  no valid replies at all. Never interpret a guessed hit as evidence of recognition.
+- A confirmed empty pool alone gives an empty prediction scored zero. A missing record is an error.
+  Restore each text's selection to all original qids before evaluation.
+- As implemented (`popqa.select.policy.pick` over `shared_core.recognition.selection.top1`): scheme A's score is
+  L_yes - L_no, scheme B's votes / m; a tie among options with equal normals is refused (no rule would decide). A
+  zero-vote pool of B is picked by the digest and marked `guessed`, with its kind in `zero_vote`: `all_abstain` (every
+  window a valid NO_MATCH), `abstain_and_failed` (some NO_MATCH, the others empty, truncated, mixed or invalid) or
+  `all_failed` (no valid reply). Rows that do not cover the pool exactly are refused. The predictions
+  (`predictions.jsonl.gz`, one row per PopQA qid in PopQA's file order) hold the qid, text id, method, K, n_options,
+  the picked option, its text and normal, top_score, n_tied, tie_broken, guessed, empty_pool and zero_vote.
 
 ### 7.3 Scoring
 
@@ -258,23 +433,74 @@ Where those reading rules live, so both sides share one copy, is TBD (Open).
 - PopQA: popqa's existing scoring, `popqa.evaluate.scoring.main_correct` (Mallen et al.'s containment rule on the
   reply's first line).
 - Predictions store arrays of candidate ids, and each selected candidate stays traceable to its pool row and its raw
-  text. One adapter (in `starts_choice.select.results`) serialises them in the candidates' original option order,
+  text. One adapter (`starts_choice.select.adapter`) serialises them in the candidates' original option order,
   joined with the existing joiner ("; ", `starts_choice.people.results.NAME_SEPARATOR`, the same as
-  `shared_core.authorship.lists.SHOWN_JOIN`), and the existing name reader (`analysis.score.answers.read_names`)
-  reads that text as it reads every other method's answer: its normalisation is kept, and the scorer is not changed.
-- The source module checks the reading against the selection, position by position. The number of names read must
-  equal the number of candidates selected: a name dropped, split or merged refuses the run and names the paper and
-  the candidate. A name read with a different text is allowed and recorded (paper, candidate id, raw text, text
-  read). Verified on Qwen3-32B's 32-start pool (people/2026-12-09_qwen3-32b_starts-all-v3c), each of its 935,827
+  `shared_core.authorship.lists.SHOWN_JOIN`), and the existing name reader (`read_names`, now in
+  `shared_core.authorship.metrics.answers` and imported back by `analysis.score.answers`) reads that text as it reads
+  every other method's answer: its normalisation is kept, and the scorer is not changed. A select row
+  (`predictions.jsonl`, one per paper) holds the paper id, part, author block, fold, tau, n_options, `selected` (the
+  option numbers, ascending), `names` (their spellings), `text` (the names joined) and `changed`.
+- The reading is checked against the selection, position by position, twice. The adapter (`read_back`) reads the
+  joined answer, not each spelling alone: the joined read count must equal the selected count, else the select run is
+  refused, naming the paper and the first option whose prefix of the answer reads as another number of names. A name
+  read with a different text is allowed and recorded as `{paper_id, candidate, raw, read}` in the row's `changed`.
+  Before the fit, a `pool_reading` preflight reads every paper's whole pool joined as one answer and records, in the
+  select run card, the papers whose pool reads as another number of names than it has options (recorded, never
+  refused), so a selection the adapter would refuse is visible up front. The score source re-checks the same rule:
+  the selected ids each once and ascending, as many as their spellings, the text equal to the spellings joined, and
+  the joined read count equal to the selected count; a dropped, split or merged name refuses the score run and names
+  the paper and the candidate, and changed texts are recorded in its settings (`changed_texts`). Verified on
+  Qwen3-32B's 32-start pool (people/2026-12-09_qwen3-32b_starts-all-v3c), each of its 935,827
   spellings read alone: 8 come back changed, all by a final apostrophe the reader removes from the last name of an
   answer ("Daniel Král'" is read as "Daniel Král"; also "Monica Paterno'", "V. A. Dogel'"). A check of exact text
   equality would refuse those papers; this rule records them.
 
-Checked against origin/main: popqa's evaluate step reads a choose run as the method (`choose_tag`). Scoring a select
-run there needs a new way for evaluate to read the method's answer from `popqa.select.results`; that changes the code
-of an old step, not its outputs, and a test rebuilds an existing evaluate run byte for byte.
+popqa's evaluate step reads either a choose run (`choose_tag`, `choose_shards`) or a select run (`select_run`: its
+reference) as the method; an experiment file naming both, or neither, is refused. With a select run it reads the
+predictions through `popqa.select.results.load_predictions`, refuses one of another model or pool, or that does not
+hold exactly the PopQA questions of the scored texts, and turns each pick into the method's one answer
+(`evaluate.method.select_answers`: kind `scored` for scheme A and the frequency control, `voted` or `guessed` for
+scheme B, or `empty_pool`; the pick checked against its text's merge options, and a guess of a method that does not
+vote refused); only PopQA's questions are scored, and each question row also holds `method_guessed`,
+`method_zero_vote` and its `transition`. This changes the code of an old step, not its outputs: a test rebuilds a choose-based evaluate on a tiny
+chain and compares it byte for byte with digests taken before the change.
 
-### 7.4 Comparisons
+For papers, the score analysis runs one part of split v3 at a time with
+`python analysis/scripts/score/run.py --exp score_recognition_v1.yaml --model <model> --select-run select/<run id>
+--papers <part>`; the run tag is `recognition-v1-<the select run's tag>-<part>`.
+
+### 7.4 Retained, recovered and lost answers
+
+Use the same final-answer reader and same strong one-to-one pairs used for M. Expose the existing
+`gt_index` from those pairs through a read-only scoring helper. No change to the vendor matcher, the L4
+cutoff, the treatment of L5 or the order of matching. For each paper form G (Greedy matched gold row
+indices) and S (selected answer matched gold row indices). Save the following sets and their counts in
+the analysis output only. Do not collapse equal names at different indices.
+
+- Retained = intersection of G and S.
+- Recovered = S minus G.
+- Lost = G minus S.
+
+Assert retained + lost = Greedy M, retained + recovered = method M, and recovered - lost = delta M on
+each paper. Flag gold records with repeated strings or ambiguous surname/initial matches and report the
+counts on those papers separately. Indices reflect scorer assignments, not verified identity. PopQA
+uses the analogous correct-to-correct, incorrect-to-correct and correct-to-incorrect transitions per qid.
+Keep these outcomes separate from inference. The published scoring definitions stay fixed.
+
+As implemented for papers: `matched_gold_indices` (core, section 2.2a) gives G and S from the same reading and panel
+call as M; the score pipeline's `transition_row` checks the three identities on every paper and refuses the run when
+one fails. `transitions.csv` (score runs of the `recognition_select` source only) holds one row per paper: part,
+citation bin, both M, the retained, recovered and lost rows as lists and their counts, and the flags `gold_repeated`
+(a string of the true list held twice or more) and `gold_same_initial` (two different true names with one surname and
+first initial). run.json `transitions` sums the counts over all papers, the papers with each flag, and the unflagged
+papers. As implemented for PopQA: evaluate's `transition` per question (`correct->correct`, `incorrect->correct`,
+`correct->incorrect`, `incorrect->incorrect` on main_answer; none while the judge left the direct answer unsure), and
+`transitions.csv` per group, labelled by the select run's method: questions, resolved, the four transitions; for A
+and the frequency control the scored picks, for B the voted picks and each zero-vote kind (`all_abstain`,
+`abstain_and_failed`, `all_failed`), each with how many are correct (the columns of the other method left empty); and
+the empty pools. A select run holding picks of more than one method is refused.
+
+### 7.5 Comparisons
 
 - The greedy answer is the main baseline.
 - Old results of the choose step (the names question for papers, the unnumbered choice for PopQA) are compared only
@@ -285,7 +511,10 @@ of an old step, not its outputs, and a test rebuilds an existing evaluate run by
 - A CPU control from the same pool, by frequency: a candidate's score is the number of distinct generations that
   wrote it, divided by K, then the same selection policy. Papers: people's `candidates` column (candidates of the
   lists run in an option that wrote that exact spelling, each once). PopQA: the length of the merge option's
-  `candidates`. This asks whether recognition adds anything over counting.
+  `candidates`. This asks whether recognition adds anything over counting. As implemented in both select steps:
+  `--frequency people/<run id>` (papers; K from the pool's lists run, the run tag `frequency-k<K>-select-v1`) or
+  `--frequency merge/<run id>` (PopQA; the merge run bound as recognize binds it, model and K read from its chain, the
+  run tag `frequency-k<K>-top1-v1`), then the same threshold fit or top1. A frequency pick is never a guess.
 - PopQA's existing order-free selector (`popqa.evaluate.selector`, best forward score) stays beside it. On the 14,267
   PopQA questions (main_answer, Qwen3-32B) it is above greedy at every K: fwd_mean +0.34, +0.45 and +0.48 points at 8,
   16 and 32 starts, while the written choice is -0.22, -0.41 and -0.91 points
@@ -310,8 +539,43 @@ options must equal that count and be confirmed by its lists run; the merge run w
 `options` list (3 PopQA texts at 8 starts), so a PopQA text with no row at all is refused. Never "the newest run that looks right". The select step binds its recognize runs
 the same way and refuses runs of different pools.
 
-The concrete pool for each model and K is TBD: at e86e5224 the people runs exist for Qwen3-32B and Qwen2.5-72B only;
-answer runs of other models exist without people runs. The binding rule is fixed; the list is not.
+As implemented for papers (`starts_choice.common.pool_binding.bind_people_pool`): the people run is read by its
+reference; it must be complete, of the model, of the same input files (sha256) and number of papers; its lists run
+complete and of the model; and the pool's K (`pool_k`) equal to the K asked for. `pool_k` is the lists run's
+`first_candidates`; when the key is missing or "all" (lists/2026-12-01_qwen3-32b_starts-all-v3 predates it) it is the
+`n_candidates` of the answer runs that lists run read, which must agree. A paper absent from the people run is an
+empty pool only when the number of absent papers equals `papers_by_number["0"]` and the lists run holds no option for
+any of them; such a paper gets an explicit row in the recognize run's `papers.jsonl.gz` (`empty_pool` true) and no
+score row. The recognize run card records the chain as `upstream_chain` ({people, lists, judge, answer runs}) and in
+`upstream_runs`, and the settings record the model, K, the people and lists runs, the input files and their sha256,
+and the prompt file and its sha256. The select step reads one recognize run, binds that run's pool again (same model,
+same input files), and refuses a recognize run of other input files or of another K than its pool's, and scores that
+do not cover exactly the options of every paper (none for a confirmed empty pool).
+
+As implemented for PopQA (`popqa.common.pool_binding.bind_pool`): the merge run must be complete and of the model,
+with exactly one judge run upstream, which judged an answer run of the same model; every shard of that answer run must
+be of the model and record the same inputs manifest as `popqa/data/inputs/manifest.csv`, and agree on
+`n_candidates`. K is the merge run's `first_candidates`, or, when it is missing or "all", the answer run's
+`n_candidates`; it must equal the K asked for. `pool_rows` refuses a text with no merge row and options not numbered
+0, 1, ... in order; an explicit empty `options` list is an empty pool, written as such in the recognize run's
+`pools.jsonl.gz`. The recognize run card's `upstream_runs` hold the chain (answer shards, judge, merge); its
+settings record the model, K, pool, input files and the prompt file's sha256. The select step reads the pool, model
+and K from the recognize run's settings.
+
+Verified run inventory at 2f063dab. Expand the following shorthand to one exact run reference per
+configuration. Resolve no date by search. In order of K = 8, 16, 32, use `first8`, `first16`, `all` for
+the part between `starts-` and the final version on papers.
+
+- `people/2026-12-09_qwen3-32b_starts-{part}-v3c` and `people/2026-12-09_qwen2.5-72b_starts-{part}-v3`.
+- `people/2026-12-16_{model}_starts-{part}-v3` for `llama-3.1-8b`, `llama-3.3-70b`, `mistral-small-3.2-24b`,
+  `olmo-3.1-32b` and `qwen3-14b`. These five use the rule screen and Claude readers for extraction.
+  The two earlier runs used the earlier judge. Record this difference for cross-model comparisons.
+- PopQA has verified merge pools for Qwen3-32B only. Use `merge/2026-12-14_qwen3-32b_starts-first8`,
+  `merge/2026-12-14_qwen3-32b_starts-first16` and `merge/2026-12-09_qwen3-32b_starts-all2`, all from
+  `starts-all-subagent2`. The rules-only `starts-all` pool is not the 32-start input.
+
+The 21 paper pool run cards are complete for 9,108 papers apiece. A run card alone does not establish
+that local payloads exist. Verify the actual files, their contents and provenance on the execution host.
 
 ## 9. Sharding, resumption, reproducibility
 
@@ -322,10 +586,47 @@ answer runs of other models exist without people runs. The binding rule is fixed
   or not at all (the pattern of `popqa.common.upstream.shard_runs` and `check_agree`).
 - Every GPU step runs `--limit 5` as a smoke test first, its rows read by hand, then the full run.
 
-## 10. Tests (written first)
+As implemented:
+
+- Run folders. starts_choice: `data/runs/recognize/<date>_<model>_<method>-k<K>-<version>[-smoke<N>][-s<i>of<n>]/`
+  (`papers.jsonl.gz` and `binary.jsonl.gz` or `windows.jsonl.gz`) and
+  `data/runs/select/<date>_<model>_<recognize tag or frequency-k<K>>-select-v1/` (`predictions.jsonl`). popqa:
+  `data/runs/recognize/<date>_<model>_<method>-k<K>-<tag>[-smoke<N>][.shard<K>of<N>]/` (`pools.jsonl.gz` and the
+  rows file) and `data/runs/select/<date>_<model>_<recognize tag>-top1-<tag>/` (`predictions.jsonl.gz`). Score:
+  `analysis/data/runs/score/<date>_<model>_recognition-v1-<select run's tag>[-<part>]/`.
+- Shards. starts_choice's `--shard I/N` makes N complete runs of their own (papers I-1, I-1+N, ...; tag suffix
+  `-s<I>of<N>`, as its earlier steps), and `recognize.results.load_scores(ref, n_shards)` finds exactly one complete
+  run per shard by tag. popqa's `--shard K/N` uses `shared_core.common.shards` (texts K, K+N, ...; suffix
+  `.shard<K>of<N>`), and its `load_scores` reads each shard folder, which must be complete and record its shard.
+- `load_scores` (both) refuses a missing, incomplete or duplicate shard, shards whose settings differ but for the
+  shard, a question held by two shards, a question count other than the run's, and a question whose rows are not its
+  pool's and its plan's: for A one row per candidate with the pool's id and text at that place, for B exactly the
+  windows of `grouping.schedule` (members and shown texts; papers also the candidate ids), so a stale or swapped row is
+  never read under another candidate's name. starts_choice also checks each `papers.jsonl` row against the bound people
+  run (option numbers and texts in order; an empty pool only for a paper without options). popqa re-binds the merge run its
+  settings name (the full check of section 8 again) and requires each row of the pools file the run wrote to equal the
+  pool rebuilt from that merge run (option ids, texts, normal forms, qids, question) before the rows are checked. B's scores then come from `vote_scores`.
+- A shard whose questions all have empty pools asks nothing and still writes its rows file, empty; `load_scores`
+  requires that file of every shard.
+- Rows are written batch by batch through `append_batches` with a `batch_index` column; a resumed run answers a cut
+  batch again; the same command on a complete run does nothing; `--accept-code-change REASON` is recorded.
+- CLIs. `python starts_choice/scripts/recognize/run.py --exp recognize_<method>_v1.yaml --model <key> --k <K>
+  [--shard I/N] [--limit N] [--accept-code-change REASON]`; `python starts_choice/scripts/select/run.py --exp
+  select_v1.yaml --scores recognize/<run id> --shards N [--tag T]` or `--frequency people/<run id>`; the popqa scripts
+  take the same recognize arguments (`--shard K/N`) and `--scores recognize/<run id> --shards N` or `--frequency
+  merge/<run id>` for select.
+- Smoke job specs (Qwen3-32B, K = 8, one H200 for 1 hour): `starts_choice/jobs/recognize_binary_smoke.job` and
+  `recognize_comparative_smoke.job` run `starts_choice/scripts/recognize/run.py` with `--exp
+  recognize_<method>_v1.yaml --model qwen3-32b --k 8 --limit 5` (the first 5 papers of the input files, pool
+  people/2026-12-09_qwen3-32b_starts-first8-v3c); `popqa/jobs/recognize_binary_smoke.job` and
+  `recognize_comparative_smoke.job` run `popqa/scripts/recognize/run.py` with the same arguments (5 PopQA texts taken
+  in turn from every relation, pool merge/2026-12-14_qwen3-32b_starts-first8). Each writes
+  `recognize/<date>_qwen3-32b_<method>-k8-v1-smoke5/`. For the specified inputs, expect 197 rows per Paper job and 33 per PopQA job.
+
+## 10. Tests
 
 - An empty pool, a single candidate, n < 8, n not a multiple of 8.
-- B's balance: for every n from 1 to 362 (the largest people pool counted on main), every candidate appears exactly
+- B's balance: for every n from 1 to 500, every candidate appears exactly
   m times and once in each position, and no window repeats a candidate.
 - A with multi-token "Yes" and "No" texts; the boundary check refuses a merging tokenizer.
 - A's label checks: one-token labels give the same L_yes, L_no and label mass on the fast path and the full-sequence
@@ -333,10 +634,12 @@ answer runs of other models exist without people runs. The binding rule is fixed
   in the mass; an empty label, two equal labels, or one label a prefix of the other is refused.
 - At least two chat templates (Qwen3 with thinking off, and Mistral's `core/config/chat_templates/mistral_small_3_2.jinja`
   or Llama's), on the tiny model fixtures.
-- Duplicate and variant spellings ("Ann Lee", "A. Lee"): two candidates and two scores; what the selection writes
-  when both pass depends on the selection unit (TBD, section 12).
-- Malformed and cut B replies: duplicates, out-of-range numbers, "none" mixed with numbers, a reply cut at the token
-  limit, an unparseable reply; each counted as section 6 says.
+- Keep "Ann Lee" and "A. Lee" as separate candidates and scores. Exact repeats in one reply vote once.
+- B checks exact spelling, punctuation, semicolons, multiword answers, a literal "None", NO_MATCH,
+  mixed markers, partial matches, empty replies, repeated fields, context overflow and guard hits.
+- Check early stopping, full-group copy budgets and batch-invariant truncation. Verify both tasks'
+  tie policies, a valid abstention versus failed output, and no forced selection for papers.
+- Check the three transition identities on repeated gold strings and weak matches. Rebuild the original metrics.
 - Threshold leakage: tau is fitted from tune rows only, and changing any build or test row's score leaves tau
   unchanged.
 - NaN and infinite log-probabilities refused.
@@ -351,28 +654,42 @@ answer runs of other models exist without people runs. The binding rule is fixed
   equal.
 - `tests/test_experiments.py` and `tests/test_architecture.py` pass.
 
+As implemented, the tests are in `core/tests/recognition/`, `core/tests/llm/test_continuation.py`,
+`core/tests/authorship/metrics/test_answers.py`, `starts_choice/tests/{recognize,select,common}/`,
+`popqa/tests/{recognize,select,common}/`, `popqa/tests/evaluate/` and `analysis/tests/score/`, all on tiny-model
+fixtures or hand-written runs. The balance test covers every n from 1 to 500 (its comment gives 433 as the largest
+real pool). The old-output checks as written: the core's reading rules against literal outputs of the analysis
+functions before the move, a choose-based popqa evaluate against digests taken before the change, and every stored
+score run's README rebuilt byte for byte.
+
 ## 11. C: paused
 
 Scheme C (recognition contrasted against control questions) is paused by the user. It is not part of this draft, and
 nothing in the architecture depends on it. The registry in `shared_core.recognition.registry` leaves room for a
 later method as one more module and one more line.
 
-## 12. Open
+## 12. Decisions deferred until after stage 2
 
-- Prompt wording and few-shot examples for A and B, on both tasks (TBD; the agreed constraints are in sections 5
-  and 6).
-- The cut-off of a low label mass in A (TBD).
-- The selection unit for papers: one spelling or one person (TBD). Facts: Qwen3-32B's 32-start pool
-  (people/2026-12-09_qwen3-32b_starts-all-v3c) holds 935,827 spellings of 822,498 persons (the people step's
-  `person`: a matcher heuristic, spellings matched at levels L1-L4 either way round with swap and surname-first
-  rescues, read from the pool alone; not a true identity); 77,536 persons have two or more
-  spellings. The scorer (shared_core.authorship.metrics.panel) counts a second spelling of a matched true author as a
-  made-up name: true list Kaiming He; Jian Sun; Xiangyu Zhang, answer "Kaiming He; K. He; Jian Sun" gives M 2, H 1
-  (run on the panel); exact repeats are removed before scoring (starts_choice.evaluate.results.names_once), other
-  spellings are not. In B's windows over spellings (seed 42, the scheme of section 6), 9.2% of windows hold two
-  spellings of one person, 1.3% of the slots. Whichever unit is chosen applies to every method compared on the same
-  pool, the frequency control and the old results included.
-- Which pool runs each model and K binds to, as new runs arrive (TBD).
-- Where the answer-reading rules live so that the threshold fit and the score analysis share one copy (TBD; 7.1).
-- The source module's name in the score analysis (TBD).
-- C: paused.
+Do not implement these alternatives now. Review them after raw A/B scores and the first spelling-level
+validation results are available. Use validation only to decide changes. Record any decision before test.
+
+- **One spelling per person.** Within a paper and a particular pool, `person` is a local group number.
+  Each spelling joins the first group whose representative (its first spelling) matches at L1 through L4
+  in either direction, including the existing name-order rescues. The group can merge different people or
+  split one person. Never treat it as a gold identity or carry its numeric value across pools.
+  The Qwen3-32B 32-start pool contains 935,827 spellings in 822,498 groups. A full name and an initial
+  form can earn one M and one H together. After stage 2, measure how often multiple selected spellings
+  share a group. If material, compare keeping all with keeping the highest-scoring spelling per group
+  on the same validation folds at the same Greedy error budget. Inspect M, H, Recall and recovered/lost
+  counts, including cases of distinct coauthors with matching initials. Preserve raw scores and the
+  original baselines. Apply any derived comparison consistently and label it separately.
+- **Number of groupings.** Review ties, companion counts, zero-vote cases and parse failures before
+  considering more exposures. Keep the single schedule for now.
+- **Extraction changes.** During implementation review, Codex checks PopQA sentence extraction,
+  multiple answers versus one compound name, punctuation, long titles, abstentions and the exact
+  merge binding against raw replies. Review the new Paper screen and readers separately, including
+  verbatim copying and cut names. Keep extraction independent of correctness. Do not relabel or change
+  pools in place. A confirmed systematic defect requires a versioned comparison before replacement.
+- **Shared reading rules.** Before threshold fitting, ensure calibration and reporting use exactly
+  the same final-answer parsing, scoring and Greedy inputs as section 7.1. This is required for
+  selection, not a dependency for recording raw recognition scores.

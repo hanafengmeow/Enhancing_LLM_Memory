@@ -121,3 +121,145 @@ def test_a_merge_run_not_built_from_this_answer_run_is_refused(chain):
     run_answer(exp_file("a2.yaml", {**M, **P, "step": "answer", "tag": "a2", "n_candidates": 4}), limit=6, **kw)
     with pytest.raises(UpstreamError, match="built from"):
         run_evaluate(exp_file("e.yaml", {**EVAL, "answer_tag": "a2-smoke6"}))
+
+
+# ── the choose-based evaluate rebuilt byte for byte (design 7.3: reading a select run changes evaluate's code, not
+# the outputs of a choose-based run). The digests were taken with the code before the select reading was added
+# (method-v4 at e274a327, 2026-12-16), on this tiny chain: the data files byte for byte, the README with the run id,
+# the commit and the experiment file's path written as placeholders (they differ per run), the settings as JSON. ──
+
+GOLDEN = {"files": ["README.md", "counts.csv", "positions.csv", "questions.jsonl.gz", "run.json", "summary.csv"],
+          "questions": "e695755d4221784453f0a38eabdfe60baa333055b8e96864f89503788012ae96",
+          "readme": "0a31c7c15116d95d0c78928a80430b06296efc8018b9b7572285456da4ef7c74",
+          "settings": "6faa28b23d1d0779b0cf4840c4d328602648037ab319e29fa35e53ce4ecdb277",
+          "summary.csv": "0a5ab6c309c6bc62fe078c7e31bc4c07b2c5ccf5d0443e29cd0856627d2bf16d",
+          "counts.csv": "a046d77cdb90f037fdbb5bf4e04daadf6582406ff909e395e0b098916e82eb5d",
+          "positions.csv": "32aa4a7572de75613f793fb10165e35acb53e7bd3b0be06e9416b9ec48f3845c"}
+
+
+def _digests(run):
+    import hashlib
+    card = read_run_card(run)
+    readme = (run / "README.md").read_text(encoding="utf-8")
+    for k, v in ((card["run_id"], "RUN"), (str(card.get("git_commit")), "COMMIT"),
+                 (str((card.get("experiment") or {}).get("file")), "EXPFILE")):
+        readme = readme.replace(k, v)
+    out = {"files": sorted(p.name for p in run.iterdir()),
+           "questions": hashlib.sha256(gzip.open(run / (QUESTIONS_FILE + ".gz")).read()).hexdigest(),
+           "readme": hashlib.sha256(readme.encode()).hexdigest(),
+           "settings": hashlib.sha256(json.dumps(card["settings"], sort_keys=True).encode()).hexdigest()}
+    for name in ("summary.csv", "counts.csv", "positions.csv"):
+        out[name] = hashlib.sha256((run / name).read_bytes()).hexdigest()
+    return out
+
+
+def test_a_choose_based_evaluate_is_rebuilt_byte_for_byte(chain):
+    exp_file, kw = chain
+    for k in (1, 2):
+        run_choose(exp_file("c.yaml", CHOOSE), shard=(k, 2), **kw)
+    got = _digests(run_evaluate(exp_file("e.yaml", EVAL)))
+    assert got == GOLDEN
+
+
+# ── evaluate reading a select run as the method (design 7.3, 7.4: popqa/select, one pick per PopQA qid) ──
+
+EVAL_SELECT = {k: v for k, v in EVAL.items() if k not in ("choose_tag", "choose_shards")}
+
+
+def select_run(data_root, pool_ref, drop=0, other_text=False):
+    """A complete select run of scheme A (written by hand, every column of select.results) over the PopQA qids of the
+    chain's texts: each picks its text's option 0 (none for an empty pool); ``drop`` qids left
+    out; ``other_text``: the first pick names a text its option does not have."""
+    from shared_core.common.runs import COMPLETE, write_run_card
+    from popqa.common.answer_run import inputs_dir
+    from popqa.common.questions import POPQA, load_questions, texts
+    from popqa.common.upstream import shard_runs as runs_of
+    from popqa.merge.results import load_options
+    from popqa.select.results import PREDICTION_COLUMNS, PREDICTIONS_FILE, STEP as SELECT
+    options = load_options(runs_of("merge", "qwen3-32b", "m", 1)[0])
+    qs = [q for q in load_questions(inputs_dir()) if q["source"] == POPQA]
+    text_of = {qid: t["text_id"] for t in texts(qs) for qid in t["qids"]}
+    rows = []
+    for q in qs:
+        tid = text_of[q["qid"]]
+        if tid not in options:
+            continue
+        opts = options[tid]["options"]
+        rows.append({**{c: None for c in PREDICTION_COLUMNS}, "qid": q["qid"], "text_id": tid, "method": "binary", "k": 8,
+                     "n_options": len(opts), "option": opts[0]["option"] if opts else None,
+                     "text": opts[0]["text"] if opts else None, "normal": opts[0]["normal"] if opts else None,
+                     "guessed": False, "empty_pool": not opts})
+    if other_text:
+        rows[0]["text"] = rows[0]["text"] + " (another pool)"
+    rows = rows[drop:]
+    d = data_root / "data" / "runs" / SELECT / "2026-12-16_qwen3-32b_binary-k8-v1-top1-v1"
+    d.mkdir(parents=True)
+    (d / PREDICTIONS_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    write_run_card(d, status=COMPLETE, upstream_runs=["recognize/2026-12-16_qwen3-32b_binary-k8-v1"], written={SELECT: len(rows)},
+                   settings={"model": "qwen3-32b", "pool": pool_ref, "method": "binary", "k": 8, "policy": "top1", "seed": 42,
+                             "scores": "recognize/2026-12-16_qwen3-32b_binary-k8-v1", "shards": 1})
+    return f"{SELECT}/{d.name}", rows
+
+
+def merge_ref():
+    from shared_core.common.runs import run_ref
+    from popqa.common.upstream import shard_runs as runs_of
+    return run_ref(runs_of("merge", "qwen3-32b", "m", 1)[0])
+
+
+def test_a_select_run_is_scored_as_the_method_with_a_transition_per_qid(chain, data_root):
+    from popqa.evaluate.results import TRANSITIONS_COLUMNS, TRANSITIONS_FILE
+    from popqa.evaluate.tables import transition
+    exp_file, _ = chain
+    ref, preds = select_run(data_root, merge_ref())
+    run = run_evaluate(exp_file("e.yaml", {**EVAL_SELECT, "tag": "e-select", "select_run": ref}))
+    rows = [json.loads(l) for l in gzip.open(run / (QUESTIONS_FILE + ".gz"), "rt")]
+    assert sorted(r["qid"] for r in rows) == sorted(p["qid"] for p in preds)           # PopQA's qids only
+    by_qid = {p["qid"]: p for p in preds}
+    for r in rows:
+        p = by_qid[r["qid"]]
+        assert r["method_how"] == (["empty_pool"] if p["empty_pool"] else ["scored"])        # a binary select run
+        assert r["method_option"] == [p["option"]] and r["method_guessed"] is p["guessed"]
+        assert r["method_zero_vote"] == p["zero_vote"]
+        assert r["transition"] == transition(r["greedy_main_answer"], r["method_main_answer"])
+    with open(run / TRANSITIONS_FILE, encoding="utf-8") as f:
+        table = list(csv.DictReader(f))
+    assert list(table[0]) == list(TRANSITIONS_COLUMNS) and {t["method"] for t in table} == {"binary"}
+    assert all(t["voted"] == "" for t in table)                       # not a voting method: empty, not zero
+    with open(run / SUMMARY_FILE, encoding="utf-8") as f:
+        assert {r["side"] for r in csv.DictReader(f)} >= {"method", "fwd_sum", "fwd_mean"}
+    card = read_run_card(run)
+    assert card["settings"]["select_run"] == ref and "choose_tag" not in card["settings"]
+    assert ref in card["upstream_runs"]
+
+
+def test_a_select_run_over_another_pool_is_refused(chain, data_root):
+    exp_file, _ = chain
+    ref, _ = select_run(data_root, "merge/2026-12-14_qwen3-32b_starts-first8")
+    with pytest.raises(UpstreamError, match="pool"):
+        run_evaluate(exp_file("e.yaml", {**EVAL_SELECT, "select_run": ref}))
+
+
+def test_a_select_run_naming_a_text_its_option_does_not_have_is_refused(chain, data_root):
+    exp_file, _ = chain
+    ref, _ = select_run(data_root, merge_ref(), other_text=True)
+    with pytest.raises((UpstreamError, ValueError)):
+        run_evaluate(exp_file("e.yaml", {**EVAL_SELECT, "select_run": ref}))
+
+
+def test_a_select_run_missing_a_qid_is_refused(chain, data_root):
+    """Every PopQA question of the scored texts needs its record; a missing one is an error, never a zero."""
+    exp_file, _ = chain
+    ref, _ = select_run(data_root, merge_ref(), drop=1)
+    with pytest.raises(UpstreamError):
+        run_evaluate(exp_file("e.yaml", {**EVAL_SELECT, "select_run": ref}))
+
+
+def test_an_evaluate_file_names_a_choose_run_or_a_select_run_not_both_nor_neither(chain, data_root):
+    from shared_core.common.config import ConfigError
+    exp_file, _ = chain
+    ref, _ = select_run(data_root, merge_ref())
+    with pytest.raises(ConfigError):
+        run_evaluate(exp_file("e.yaml", {**EVAL, "select_run": ref}))
+    with pytest.raises(ConfigError):
+        run_evaluate(exp_file("e.yaml", EVAL_SELECT))

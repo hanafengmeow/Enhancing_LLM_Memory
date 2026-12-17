@@ -124,6 +124,12 @@ class Scorer:
         matched exactly from one that matched on the initial only."""
         return [match_level_value(p["match_level"]) for p in self._pairs(gold, answer_text)[1]]
 
+    def match_rows(self, gold: list[str], answer_text: str) -> list[int]:
+        """The true author's row in ``gold`` (the matcher's ``gt_index``) of each pair of ``match_pairs``, in the same
+        order (the matcher's pair order, not sorted here): one row per match, so as many rows as ``score``'s ``m``,
+        and two equal strings of ``gold`` stay two rows. Read-only: the pairs are the matcher's, unchanged."""
+        return [p["gt_index"] for p in self._pairs(gold, answer_text)[1]]
+
     def weak_pairs(self, gold: list[str], answer_text: str) -> list[tuple[str, str]]:
         """The pairs above the threshold (L5, the last name only): ``[(the model's name, the true author)]``;
         ``score`` demotes them (the name counts in ``h``, the author in ``u``)."""

@@ -3,6 +3,8 @@ run's README prints them), the writer, the loader and the run's README.
 
     data/runs/score/<date>_<model>_<tag>/papers.csv   one row per paper (PAPER_COLUMNS)
                                          bins.csv     one row per citation bin, and one over all papers (BIN_COLUMNS)
+                                         transitions.csv   one row per paper (TRANSITION_COLUMNS): only a run of a
+                                                           source that declares TRANSITIONS (recognition_select)
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from starts_choice.evaluate.results import BINS
 from .answers import METRICS
 
 STEP = "score"
-PAPERS_FILE, BINS_FILE = "papers.csv", "bins.csv"
+PAPERS_FILE, BINS_FILE, TRANSITIONS_FILE = "papers.csv", "bins.csv", "transitions.csv"
 ALL = "all"                                   # the citation_bin of the row over every paper
 SIDES = ("baseline", "method")
 SIDE_MEANING = {"baseline": "the same model's own greedy answer to the open question",
@@ -65,13 +67,33 @@ BIN_COLUMNS = {
     "method_cut_before_final": "of those, the answers marked cut before the final answer, summed",
 }
 TABLES = {PAPERS_FILE: PAPER_COLUMNS, BINS_FILE: BIN_COLUMNS}
+# The extra table of a source that declares TRANSITIONS (design 7.4): never one of TABLES, so a run without it is
+# complete as before and its README is unchanged. Indices are gold rows (from 0) as the scorer assigned them.
+TRANSITION_COLUMNS = {
+    "paper_id": "the paper",
+    "part": "its part of split v3 (build, tune, test)",
+    "citation_bin": "its citation bin (the dataset's)",
+    "baseline_m": "M of the greedy answer (the baseline)",
+    "method_m": "M of the method's one answer",
+    "retained": "the gold rows both answers match (G & S), as a JSON list",
+    "recovered": "the gold rows only the method's answer matches (S - G)",
+    "lost": "the gold rows only the greedy answer matches (G - S)",
+    "n_retained": "how many rows are retained; n_retained + n_lost = baseline_m",
+    "n_recovered": "how many rows are recovered; n_retained + n_recovered = method_m",
+    "n_lost": "how many rows are lost; n_recovered - n_lost = method_m - baseline_m",
+    "gold_repeated": "the true list holds one string twice or more (each copy is its own row)",
+    "gold_same_initial": "the true list holds two different strings with one surname and first initial "
+                         "(shared_core.authorship.names.initial_surname)",
+}
+TRANSITION_GROUPS = ("all", "gold_repeated", "gold_same_initial", "unflagged")      # the counts a run card holds
+WRITABLE = {**TABLES, TRANSITIONS_FILE: TRANSITION_COLUMNS}                          # what write_table writes
 
 
 def write_table(run_dir: Path, name: str, rows: list[dict]) -> None:
-    """Write a table of TABLES with its columns in their documented order, atomically; a row with a column the table
+    """Write a table of TABLES (or the transitions table) with its columns in their documented order, atomically; a row with a column the table
     does not document, or without one it does, is refused, and so is an empty table. No value (None, NaN) is written
     empty."""
-    columns = list(TABLES[name])
+    columns = list(WRITABLE[name])
     if not rows:
         raise ValueError(f"{name}: no rows")
     for i, r in enumerate(rows):
@@ -111,7 +133,8 @@ def run_readme(card: dict) -> str:
     source, base, rules, boot = s.get("source") or {}, s.get("baseline") or {}, s.get("rules") or {}, s.get("bootstrap") or {}
     partial = s.get("partial")
     tables = []
-    for name, columns in TABLES.items():
+    shown = WRITABLE if "transitions" in card else TABLES
+    for name, columns in shown.items():
         tables += [f"## `{name}`", "", "| Column | Meaning |", "|---|---|", *(f"| `{k}` | {v} |" for k, v in columns.items()), ""]
     return "\n".join([
         f"# {card.get('run_id')}", "",
@@ -129,6 +152,8 @@ def run_readme(card: dict) -> str:
         f"- written: {w}",
         f"- answers: {card.get('answers')}",
         f"- readers (final_answer): {card.get('readers')}", "",
+        *([f"- retained, recovered and lost gold rows ({TRANSITIONS_FILE}), counts by group: {card['transitions']}", ""]
+          if "transitions" in card else []),
         "## Rules", "", "| Rule | As scored |", "|---|---|", *(f"| {k} | {v} |" for k, v in rules.items()), "",
         f"- experiment file: {(card.get('experiment') or {}).get('file')}; code commit: {card.get('git_commit')}", "",
         *tables,

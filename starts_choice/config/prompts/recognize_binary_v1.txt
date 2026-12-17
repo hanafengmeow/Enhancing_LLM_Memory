@@ -1,0 +1,29 @@
+You are an academic assistant. Determine whether the candidate is one of the authors of the paper identified by its title and publication year. Answer Yes if so and No otherwise. Write only Yes or No.
+
+Here are some examples:
+
+Title: Deep residual learning for image recognition
+Year: 2016
+Candidate: Kaiming He
+Answer: Yes
+
+Title: Deep residual learning for image recognition
+Year: 2016
+Candidate: Geoffrey Hinton
+Answer: No
+
+Title: Attention is all you need
+Year: 2017
+Candidate: Kaiming He
+Answer: No
+
+Title: Attention is all you need
+Year: 2017
+Candidate: Llion Jones
+Answer: Yes
+
+Now, answer the following question:
+Title: {title}
+Year: {year}
+Candidate: {candidate}
+Answer:

@@ -1,0 +1,20 @@
+# popqa, the recognize step, scheme A (docs/discussions/codex/design/2026-12-16_name_selection_ab.md sections 5, 8):
+# each option of a PopQA text's pool judged alone, the log p of the whole Yes and No labels. One file for every model
+# and K: the command line picks them, the pools table names the pool. A GPU run: only on the user's yes.
+#   python popqa/scripts/recognize/run.py --exp recognize_binary_v1.yaml --model qwen3-32b --k 8 [--limit 5] [--shard K/N]
+description: scheme A, each candidate of a PopQA text's pool judged alone (Yes or No)
+step: recognize
+method: binary
+tag: v1                         # the run tag is <method>-k<K>-<tag>: binary-k8-v1
+pools:                          # model -> K -> the merge run (design section 8; the rules-only starts-all pool is not used)
+  qwen3-32b:
+    8: merge/2026-12-14_qwen3-32b_starts-first8
+    16: merge/2026-12-14_qwen3-32b_starts-first16
+    32: merge/2026-12-09_qwen3-32b_starts-all2
+prompt: recognize_binary_v1.txt
+labels:                         # the two label texts, scored whole (multi-token labels allowed)
+  "yes": "Yes"                 # keys quoted: YAML reads a bare yes or no as true or false
+  "no": "No"
+top_k: 20                       # the next tokens stored at the first answer position (a diagnostic)
+batch_size: 64                  # forward rows per batch: one per prompt when both labels are one token (the fast
+                                # path), else one per (prompt, label) (estimate; not measured)

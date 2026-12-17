@@ -4,6 +4,8 @@
     data/runs/evaluate/<date>_<model>_<tag>/summary.csv          per group, side and metric: greedy, the side, difference, interval (git)
     data/runs/evaluate/<date>_<model>_<tag>/counts.csv           per group: refusals, unsure, candidate 0, the method's kinds of answer (git)
     data/runs/evaluate/<date>_<model>_<tag>/positions.csv        the place of the chosen option in the order shown (git)
+    data/runs/evaluate/<date>_<model>_<tag>/transitions.csv      a select run as the method only: per group, the
+                                                                 transitions from the direct answer and the guesses (git)
 """
 
 from __future__ import annotations
@@ -12,10 +14,28 @@ from ..common.answer_run import readme_text
 
 STEP = "evaluate"
 QUESTIONS_FILE, SUMMARY_FILE, COUNTS_FILE, POSITIONS_FILE = "questions.jsonl", "summary.csv", "counts.csv", "positions.csv"
+TRANSITIONS_FILE = "transitions.csv"
 COUNTS_COLUMNS = ("group", "questions", "greedy_refusal", "greedy_unsure", "greedy_differs_from_candidate0",
                   "method_exact", "method_contained", "method_abstain", "method_several", "method_other", "method_single",
                   "method_no_options")
 POSITIONS_COLUMNS = ("n_shown", "position", "choices", "share")
+TRANSITIONS_MEANING = {
+    "group": "as summary.csv", "method": "the select run's method: binary (A), comparative (B) or frequency (the control)",
+    "questions": "the questions of the group",
+    "resolved": "those whose direct answer the judge resolved (the answer channel)",
+    "correct_to_correct": "of the resolved: the direct answer and the pick both correct (main_answer)",
+    "correct_to_incorrect": "the direct answer correct, the pick not", "incorrect_to_correct": "the pick correct, the "
+    "direct answer not", "incorrect_to_incorrect": "neither correct",
+    "scored": "A and frequency: picks from a score of every option (empty for B)", "scored_correct": "of them, correct",
+    "voted": "B: picks with at least one vote (empty for A and frequency)", "voted_correct": "of them, correct",
+    **{k: v for kind, what in (("all_abstain", "every window a valid NO_MATCH"),
+                               ("abstain_and_failed", "some NO_MATCH, the other windows failed replies"),
+                               ("all_failed", "no valid reply at all"))
+       for k, v in ((kind, f"B: zero-vote guesses where {what} (a guess, never a recognition)"),
+                    (f"{kind}_correct", "of them, correct"))},
+    "empty_pool": "questions whose pool is empty (scored zero)",
+}
+TRANSITIONS_COLUMNS = tuple(TRANSITIONS_MEANING)
 SUMMARY_COLUMNS = {
     "group": "the questions: one source (popqa, popqa-disamb, entityqa, witqa), PopQA's 1,399 originals with s_pop < 100, "
              "or LongTailQA's set (its 939 unrewritten originals and 460 rewritten questions)",
@@ -69,4 +89,10 @@ def run_readme(card: dict) -> str:
              *(f"| {k} | {v} |" for k, v in POSITIONS_MEANING.items()), "",
              f"`{QUESTIONS_FILE}.gz`, one row per question (besides its fields from the reader):", "",
              "| Column | Meaning |", "|---|---|", *(f"| {k} | {v} |" for k, v in QUESTION_EXTRA.items()), ""]
+    if "select_run" in (card.get("settings") or {}):          # a select run as the method (a choose run: unchanged)
+        extra += [f"The method is the select run {card['settings']['select_run']}; each question row also holds "
+                  "method_guessed (the pick is a zero-vote guess), method_zero_vote (its kind) and transition "
+                  "(tables.transition).", "",
+                  f"`{TRANSITIONS_FILE}`, one row per group:", "", "| Column | Meaning |", "|---|---|",
+                  *(f"| {k} | {v} |" for k, v in TRANSITIONS_MEANING.items()), ""]
     return text + "\n".join(extra)

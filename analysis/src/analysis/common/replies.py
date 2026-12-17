@@ -4,6 +4,8 @@ final_answer analysis (which replies a reader must read) and the score analysis 
     without_answer_prefix   a leading "Answer:" is no part of the answer: "Answer: A; B" -> "A; B"
     is_none                 the reply "none" (the names question lets the model write it): an answer with no names,
                             never a made-up name called "none"
+                            (both live in the core since 2026-12-16, shared_core.authorship.metrics.answers, and are
+                            imported here under the same names)
     paragraphs              the reply's lines that are not blank, numbered from 1 by their place. A line break ends a
                             paragraph, a blank line too: the names question's answer is one ";"-separated line, so a
                             second line is always something else (an explanation, a second answer, "none")
@@ -26,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import re
 
+from shared_core.authorship.metrics.answers import is_none, without_answer_prefix
 from shared_core.authorship.metrics.panel import PREAMBLE, REFUSAL, classify
 
 NONE = "none"                                    # the reply the names question allows; also a label's ``final``
@@ -35,21 +38,8 @@ SCOPE_RULE = ("a reply is read by a reader unless, after a leading 'Answer:' is 
 PARAGRAPH_RULE = "a paragraph is a line of the reply that is not blank, numbered from 1 (a line break ends a paragraph)"
 LAST_PARAGRAPH_RULE = ("the last paragraph is the answer ('none' when it is the word none); proposed on 2026-12-14, replaced "
                        "by the readers' labels the same day, kept only to count how often it agrees with them")
-_PREFIX = re.compile(r"^\s*answer\s*:\s*", re.IGNORECASE)
-_NONE = re.compile(r"""^["'\u2018\u2019\u201c\u201d]?none["'\u2018\u2019\u201c\u201d]?\.?$""", re.IGNORECASE)
 _NONE_WORD = re.compile(r"\bnone\b", re.IGNORECASE)
 _NOT_IN_A_NAME_LIST = "():"
-
-
-def without_answer_prefix(text: str | None) -> str:
-    """The reply without surrounding white space and without a leading "Answer:" (any case)."""
-    return _PREFIX.sub("", text or "", count=1).strip()
-
-
-def is_none(text: str | None) -> bool:
-    """True for the reply "none": the word alone, any case, with or without quotes, a final full stop or a leading
-    "Answer:". "None of the above" and "A; none" are not it."""
-    return bool(_NONE.match(without_answer_prefix(text)))
 
 
 def paragraphs(text: str | None) -> list[str]:

@@ -1,0 +1,8 @@
+# popqa, the select step (docs/discussions/codex/design/2026-12-16_name_selection_ab.md section 7.2): one answer per
+# PopQA text from a recognize run's scores, restored to every qid of the text. CPU only.
+#   python popqa/scripts/select/run.py --exp select_v1.yaml --scores recognize/<run id> --shards N
+description: top1 over a recognize run's scores, exact ties broken by sha256 of [seed, text_id, normal]
+step: select
+tag: v1                         # the run tag is <the recognize run's tag>-<policy>-<tag>
+policy: top1                    # PopQA's only policy: one answer per question
+seed: 42                        # the tie digest's seed, the same for both methods and every K

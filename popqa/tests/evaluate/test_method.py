@@ -52,3 +52,28 @@ def test_the_echoed_label_and_an_option_inside_another(written, how, option):
 def test_an_option_that_itself_begins_with_answer_is_still_read():
     o = opts("Answer Records", "Lyon")
     assert named_option("Answer Records", o)[1]["option"] == 0
+
+
+def test_a_select_prediction_is_one_answer_naming_its_option():
+    """A select run (popqa/select) gives one pick per question: the option of its own pool, read by number and checked
+    against the text the select run stored (a select run over another pool is refused, never re-matched by text). Its
+    kind follows the method: A and the frequency control score every option (scored); B's pick is voted, or a
+    zero-vote guess."""
+    from popqa.evaluate.method import EMPTY_POOL, GUESSED, SCORED, VOTED, select_answers
+    o = opts("Paris", "Lyon")
+    pred = lambda method, guessed=False: {"method": method, "option": 1, "text": "Lyon", "guessed": guessed,
+                                          "empty_pool": False}
+    got = select_answers(pred("binary"), o)
+    assert [(a["order"], a["how"], a["written"], a["option"]["option"], a["position"], a["n_shown"]) for a in got] == \
+           [(None, SCORED, "Lyon", 1, None, 2)]
+    assert select_answers(pred("frequency"), o)[0]["how"] == SCORED
+    assert select_answers(pred("comparative"), o)[0]["how"] == VOTED
+    assert select_answers(pred("comparative", guessed=True), o)[0]["how"] == GUESSED
+    empty = select_answers({"method": "binary", "option": None, "text": None, "guessed": False, "empty_pool": True}, [])
+    assert [(a["how"], a["written"], a["option"]) for a in empty] == [(EMPTY_POOL, None, None)]
+    with pytest.raises(ValueError):
+        select_answers({**pred("binary"), "text": "Nice"}, o)                                   # another pool's text
+    with pytest.raises(ValueError):
+        select_answers({"method": "binary", "option": None, "text": None, "guessed": False, "empty_pool": True}, o)
+    with pytest.raises(ValueError):
+        select_answers(pred("binary", guessed=True), o)                                       # A never guesses

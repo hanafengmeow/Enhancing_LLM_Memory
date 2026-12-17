@@ -1,0 +1,90 @@
+"""The two recognize experiment files (one per method, design 3) and their reading (pipeline.load_settings): every key
+required and checked, a pools table model -> K -> the exact merge run reference of design section 8 (Qwen3-32B only:
+8 -> merge/2026-12-14_qwen3-32b_starts-first8, 16 -> ..._starts-first16, 32 -> merge/2026-12-09_qwen3-32b_starts-all2,
+never the rules-only starts-all pool), the model and K chosen on the command line, nothing else defaulted."""
+
+import pytest
+import yaml
+
+from shared_core.common.config import ConfigError
+
+from popqa.common.experiment import EXPERIMENTS_DIR
+from popqa.recognize.pipeline import load_settings
+
+from .conftest import POOLS
+
+COMMON = {"description", "step", "method", "tag", "pools", "prompt", "batch_size"}
+BINARY = COMMON | {"labels", "top_k"}
+COMPARATIVE = COMMON | {"group_size", "seed", "reply_format", "empty_reply", "reply_margin_tokens"}
+
+
+def read(name):
+    return yaml.safe_load((EXPERIMENTS_DIR / name).read_text(encoding="utf-8"))
+
+
+def test_the_binary_file():
+    e = read("recognize_binary_v1.yaml")
+    assert set(e) == BINARY and e["step"] == "recognize" and e["method"] == "binary" and e["tag"] == "v1"
+    assert e["prompt"] == "recognize_binary_v1.txt" and e["labels"] == {"yes": "Yes", "no": "No"}
+    assert isinstance(e["top_k"], int) and e["top_k"] >= 1 and isinstance(e["batch_size"], int)
+
+
+def test_the_comparative_file():
+    e = read("recognize_comparative_v1.yaml")
+    assert set(e) == COMPARATIVE and e["step"] == "recognize" and e["method"] == "comparative" and e["tag"] == "v1"
+    assert e["prompt"] == "recognize_comparative_v1.txt"
+    assert (e["group_size"], e["seed"], e["reply_format"], e["empty_reply"], e["reply_margin_tokens"]) == \
+           (8, 42, "single", "NO_MATCH", 16)
+
+
+@pytest.mark.parametrize("name", ["recognize_binary_v1.yaml", "recognize_comparative_v1.yaml"])
+def test_the_pools_table_holds_the_three_qwen3_32b_pools_of_design_section_8(name):
+    assert read(name)["pools"] == {"qwen3-32b": POOLS}
+    assert "merge/2026-12-09_qwen3-32b_starts-all" not in read(name)["pools"]["qwen3-32b"].values()
+
+
+@pytest.mark.parametrize("k", [8, 16, 32])
+def test_the_model_and_k_pick_one_pool(k):
+    s = load_settings("recognize_binary_v1.yaml", "qwen3-32b", k)
+    assert (s["model"], s["k"], s["pool"]) == ("qwen3-32b", k, POOLS[k])
+    assert s["file"] == EXPERIMENTS_DIR / "recognize_binary_v1.yaml"
+
+
+def test_a_model_or_k_outside_the_table_is_refused():
+    with pytest.raises(ConfigError):
+        load_settings("recognize_binary_v1.yaml", "qwen3-14b", 8)       # no PopQA pool of this model
+    with pytest.raises(ConfigError):
+        load_settings("recognize_binary_v1.yaml", "qwen3-32b", 12)
+    with pytest.raises(ConfigError):
+        load_settings("recognize_binary_v1.yaml", "no-such-model", 8)
+
+
+def _write(tmp_path, name, **change):
+    """The real file with ``change`` (None: the key removed), written as YAML (int keys of the pools table kept)."""
+    e = {**read(name), **change}
+    for k in [k for k, v in change.items() if v is None]:
+        del e[k]
+    f = tmp_path / name
+    f.write_text(yaml.safe_dump(e), encoding="utf-8")
+    return f
+
+
+@pytest.mark.parametrize("name", ["recognize_binary_v1.yaml", "recognize_comparative_v1.yaml"])
+def test_the_files_written_back_unchanged_are_read(tmp_path, name):
+    """The control of the refusals below: the same writing with no change is accepted."""
+    assert load_settings(_write(tmp_path, name), "qwen3-32b", 32)["pool"] == POOLS[32]
+
+
+@pytest.mark.parametrize("change", [{"top_k": None}, {"extra": 1}, {"step": "choose"}, {"method": "contrastive"},
+                                    {"batch_size": 0}, {"labels": {"yes": "Yes"}}, {"labels": {"yes": "Yes", "no": "No",
+                                                                                               "maybe": "?"}}])
+def test_a_binary_file_with_a_key_missing_unknown_or_out_of_range_is_refused(tmp_path, change):
+    with pytest.raises(ConfigError):
+        load_settings(_write(tmp_path, "recognize_binary_v1.yaml", **change), "qwen3-32b", 8)
+
+
+@pytest.mark.parametrize("change", [{"group_size": None}, {"top_k": 5}, {"reply_format": "several"},
+                                    {"empty_reply": ""}, {"group_size": 0}, {"reply_margin_tokens": 0}])
+def test_a_comparative_file_with_a_key_missing_unknown_or_out_of_range_is_refused(tmp_path, change):
+    with pytest.raises(ConfigError):
+        load_settings(_write(tmp_path, "recognize_comparative_v1.yaml", **change), "qwen3-32b", 8)

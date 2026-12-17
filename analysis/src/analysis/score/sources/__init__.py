@@ -4,8 +4,10 @@ and FINAL_ANSWER (how the final answer of a reply is decided: by a reader's labe
 kind is one new module and one line of SOURCES, and changes no other."""
 
 from . import bipo_answers, caa_answers, gen_select_lists, gen_select_names, starts_lists, starts_names, starts_pool
+from . import recognition_select
 
-SOURCES = {m.KIND: m for m in (starts_lists, starts_names, starts_pool, gen_select_lists, gen_select_names, bipo_answers, caa_answers)}
+SOURCES = {m.KIND: m for m in (starts_lists, starts_names, starts_pool, gen_select_lists, gen_select_names, bipo_answers, caa_answers,
+                                recognition_select)}
 
 
 def has_own_baseline(kind: str) -> bool:

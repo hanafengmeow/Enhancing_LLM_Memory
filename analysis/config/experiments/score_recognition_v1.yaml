@@ -1,0 +1,40 @@
+# analysis score: a select run of the papers' recognition (starts_choice select: scheme A, scheme B, or the same-pool
+# frequency control) read as the method's answer, scored against the same model's own greedy answer, with the gold rows
+# retained, recovered and lost per paper (design 2026-12-16_name_selection_ab.md, sections 2.5, 7.3, 7.4). One file
+# for every model and select run: the command line names both (the select run is null here and refused until named);
+# the run's tag gets the select run's own tag. CPU only.
+#   python analysis/scripts/score/run.py --exp score_recognition_v1.yaml --model qwen3-32b \
+#       --select-run select/<date>_qwen3-32b_<tag>
+description: a select run of the recognition schemes (one answer a paper, the selected spellings), scored against the same model's greedy answer, with retained, recovered and lost gold rows
+step: score
+model: qwen3-32b                       # replaced by --model
+tag: recognition-v1                    # -> analysis/data/runs/score/<date>_<model>_recognition-v1-<the select run's tag>/
+source:
+  kind: recognition_select             # analysis/src/analysis/score/sources/recognition_select.py
+  folder: starts_choice                # the experiment folder whose runs are read
+  inputs:                              # its input files (the paper table), in the order the runs read them
+    - papers_build_v3.jsonl
+    - papers_tune_v3.jsonl
+    - papers_test_v3.jsonl
+  select_run: null                     # named by --select-run (select/<date>_<model>_<tag>); a run without it is refused
+  pools:                               # the pools the recognize step binds per model (design section 8): K = 8, 16, 32
+    qwen3-32b: [people/2026-12-09_qwen3-32b_starts-first8-v3c, people/2026-12-09_qwen3-32b_starts-first16-v3c, people/2026-12-09_qwen3-32b_starts-all-v3c]
+    qwen2.5-72b: [people/2026-12-09_qwen2.5-72b_starts-first8-v3, people/2026-12-09_qwen2.5-72b_starts-first16-v3, people/2026-12-09_qwen2.5-72b_starts-all-v3]
+    llama-3.1-8b: [people/2026-12-16_llama-3.1-8b_starts-first8-v3, people/2026-12-16_llama-3.1-8b_starts-first16-v3, people/2026-12-16_llama-3.1-8b_starts-all-v3]
+    llama-3.3-70b: [people/2026-12-16_llama-3.3-70b_starts-first8-v3, people/2026-12-16_llama-3.3-70b_starts-first16-v3, people/2026-12-16_llama-3.3-70b_starts-all-v3]
+    mistral-small-3.2-24b: [people/2026-12-16_mistral-small-3.2-24b_starts-first8-v3, people/2026-12-16_mistral-small-3.2-24b_starts-first16-v3, people/2026-12-16_mistral-small-3.2-24b_starts-all-v3]
+    olmo-3.1-32b: [people/2026-12-16_olmo-3.1-32b_starts-first8-v3, people/2026-12-16_olmo-3.1-32b_starts-first16-v3, people/2026-12-16_olmo-3.1-32b_starts-all-v3]
+    qwen3-14b: [people/2026-12-16_qwen3-14b_starts-first8-v3, people/2026-12-16_qwen3-14b_starts-first16-v3, people/2026-12-16_qwen3-14b_starts-all-v3]
+baseline:
+  by_model:                            # the section of the run's model
+    qwen3-32b: {kind: inputs}          # the greedy answer the input files store (Step 1's answer of Qwen3-32B)
+    qwen2.5-72b: {kind: answer_runs, answer_tag: starts-all-v3, shards: 32}      # candidate 0 of the answer runs the pools were made from
+    llama-3.1-8b: {kind: answer_runs, answer_tag: starts-all-v3, shards: 8}
+    llama-3.3-70b: {kind: answer_runs, answer_tag: starts-all-v3, shards: 32}
+    mistral-small-3.2-24b: {kind: answer_runs, answer_tag: starts-all-v3, shards: 40}
+    olmo-3.1-32b: {kind: answer_runs, answer_tag: starts-all-v3, shards: 40}
+    qwen3-14b: {kind: answer_runs, answer_tag: starts-all-v3, shards: 20}
+papers: tune                          # one part of split v3 at a time (design 7.3): the tune part (out of fold)
+bootstrap_n: 2000                     # resamples of the author blocks (as every score run)
+bootstrap_level: 0.95
+seed: 42

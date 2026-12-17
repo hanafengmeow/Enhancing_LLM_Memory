@@ -75,3 +75,24 @@ def test_only_a_complete_run_with_its_tables_is_read(starts):
     assert results.load_table(d, results.BINS_FILE)["citation_bin"].tolist() == ["0-2"]
     with pytest.raises(ValueError, match="not one of"):
         results.load_table(d, "summary.csv")
+
+
+def test_the_transitions_table_is_written_apart_from_the_tables_every_run_has(tmp_path):
+    """transitions.csv (design 7.4) is not one of TABLES, so a run without it is complete as before and its README
+    names no such table; a card that holds transitions prints the table's columns and its counts."""
+    assert results.TRANSITIONS_FILE == "transitions.csv" and results.TRANSITIONS_FILE not in results.TABLES
+    assert list(results.TRANSITION_COLUMNS) == ["paper_id", "part", "citation_bin", "baseline_m", "method_m", "retained",
+                                                "recovered", "lost", "n_retained", "n_recovered", "n_lost", "gold_repeated",
+                                                "gold_same_initial"]
+    row = {**dict.fromkeys(results.TRANSITION_COLUMNS, 0), "paper_id": "p1", "retained": [0], "recovered": [1, 2], "lost": []}
+    results.write_table(tmp_path, results.TRANSITIONS_FILE, [row])
+    lines = (tmp_path / results.TRANSITIONS_FILE).read_text().splitlines()
+    assert lines[0].split(",") == list(results.TRANSITION_COLUMNS) and '"[1, 2]"' in lines[1]
+    with pytest.raises(ValueError, match="\\['surprise'\\]"):
+        results.write_table(tmp_path, results.TRANSITIONS_FILE, [{**row, "surprise": 1}])
+    card = {"run_id": "r", "status": "complete", "settings": {"source": {"kind": "starts_lists"}}}
+    assert "transitions" not in results.run_readme(card)
+    counts = {"all": {"papers": 6, "retained": 3, "recovered": 3, "lost": 2}}
+    text = results.run_readme({**card, "transitions": counts})
+    assert "## `transitions.csv`" in text and all(f"| `{k}` |" in text for k in results.TRANSITION_COLUMNS)
+    assert "'retained': 3" in text

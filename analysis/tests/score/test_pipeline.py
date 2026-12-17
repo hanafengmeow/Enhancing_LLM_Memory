@@ -244,3 +244,25 @@ def test_scoring_imports_no_scipy_and_no_model_library():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout.strip().replace("'", '"')) == []
+
+
+def test_an_existing_source_writes_no_extra_output(asked_lists, make_exp):
+    """The retained/recovered/lost output is the recognition source's alone: a list-question run computes none, its
+    settings hold the keys every finished run recorded, and it writes the four files it always wrote."""
+    asked_lists()
+    got = pipeline.compute(pipeline.load_score_experiment(make_exp()))
+    assert "transitions" not in got
+    assert set(got["settings"]) == set(json.loads(STORED_NAMES_RUN.read_text(encoding="utf-8"))["settings"])
+    run = pipeline.run_score(make_exp())
+    assert sorted(p.name for p in run.iterdir()) == ["README.md", "bins.csv", "papers.csv", "run.json"]
+    assert "transitions" not in read_run_card(run) and "transitions.csv" not in (run / "README.md").read_text(encoding="utf-8")
+
+
+def test_every_stored_run_s_readme_is_rebuilt_byte_for_byte():
+    """The finished score runs of the repository (their cards and READMEs are in git): the README the current code
+    writes from each card is the stored one, byte for byte."""
+    from analysis.score.results import run_readme
+    stored = sorted(p.parent for p in (STORED_NAMES_RUN.parents[1]).glob("*/run.json"))
+    assert len(stored) >= 63
+    for d in stored:
+        assert run_readme(read_run_card(d)) == (d / "README.md").read_text(encoding="utf-8"), d.name

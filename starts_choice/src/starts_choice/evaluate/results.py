@@ -8,6 +8,8 @@ writer, the loaders and the run's README.
 And what a reader of the choose runs needs to turn a paper's questions into the answers the method gives, without the
 true authors (``chosen_options``, ``option_answer``, ``method_answers``; ``names_once``, ``once``): the evaluate step
 reads them here (endpoints.py), and so does the cross-method scoring (analysis/, which imports results modules only).
+``names_once`` lives in the core since 2026-12-16 (shared_core.authorship.metrics.answers) and is imported here under
+the same name.
 """
 
 from __future__ import annotations
@@ -18,10 +20,11 @@ from pathlib import Path
 
 import pandas as pd
 from shared_core.authorship.lists import SHOWN_JOIN
+from shared_core.authorship.metrics.answers import names_once
 from shared_core.authorship.metrics.panel import answer_names
-from shared_core.authorship.questions.numbered import one_line
 from shared_core.common.runs import COMPLETE, UpstreamError, read_run_card, resolve_run, run_ref
 
+from ..common.greedy import FROM_INPUTS             # settings.greedy_source of the inputs' model (its owner: common.greedy)
 from .reading import READINGS, order_choice
 
 STEP = "evaluate"
@@ -37,7 +40,6 @@ METRIC_MEANING = {"m": "true authors named (M: identities matched at levels L1-L
                   "h": "made-up names (H: names written that match no true author)", "names": "names written",
                   "coverage": "M / (M + U), U = true authors not named: the share of the true authors named (Coverage; read it with H)",
                   "recall": "1 - HR2 = M / (M + U + H): the prior work's recall accuracy"}
-FROM_INPUTS = "inputs"                                # settings.greedy_source of the model whose greedy answer the inputs store
 GREEDY_SOURCES = {FROM_INPUTS: "the input files' stored greedy answer (Step 1's), for the model whose answers they hold (Qwen3-32B)",
                   "answer runs": "for any other model: candidate 0 of the model's own starts answer runs (the runs the lists "
                                  "run read), the forced start of rank 1 continued greedily, that is the model's greedy answer"}
@@ -80,12 +82,6 @@ _STATS = {
 SUMMARY_COLUMNS = {**_STRATUM, "band": "the papers' citation band, or all", **_STATS}
 BIN_COLUMNS = {**_STRATUM, "citation_bin": "the papers' citation bin (one of the dataset's 13)", **_STATS}
 TABLES = {PAPERS_FILE: PAPER_COLUMNS, SUMMARY_FILE: SUMMARY_COLUMNS, BINS_FILE: BIN_COLUMNS}
-
-
-def names_once(names: list[str]) -> list[str]:
-    """Names with each one once, at its first place (lists step, REPEAT_RULE): the same name is the same text once it
-    is on one line with single spaces and without a final full stop; two spellings of one person stay two names."""
-    return list(dict.fromkeys(one_line(n) for n in names))
 
 
 def once(text: str, finish_reason) -> str:

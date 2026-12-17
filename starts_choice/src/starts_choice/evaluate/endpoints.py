@@ -1,5 +1,5 @@
 """The read of one paper against its true authors (evaluator side only): the panel of an answer, and the paper's row:
-what the method returns against the paper's greedy answer (the run's model's own: pipeline.greedy_baseline).
+what the method returns against the paper's greedy answer (the run's model's own: common.greedy.greedy_baseline).
 
     panel      true authors named (M; strict M = matches at levels L1-L3), made-up names (H), names written,
                coverage = M / (M + U) and recall = 1 - HR2 = M / (M + U + H) (docs/decisions.md, 2026-11-30: M/(M+U)

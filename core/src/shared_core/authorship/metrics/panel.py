@@ -180,6 +180,12 @@ def answer_matches(true_authors: list[str], text: str | None, finish_reason: str
             "weak": _scorer().weak_pairs(list(true_authors), cleaned)}
 
 
+def matched_rows(true_authors: list[str], text: str | None, finish_reason: str | None = None) -> list[int]:
+    """The rows of ``true_authors`` behind the panel's ``m`` (``Scorer.match_rows``), the answer cleaned exactly as
+    ``panel`` cleans it: in the matcher's pair order, as many as ``m``."""
+    return _scorer().match_rows(list(true_authors), _scored(text, classify(text, finish_reason))[1])
+
+
 def copies(names) -> list[tuple[str, int]]:
     """Each name with the number of its copy, in the order given: ["Wei Wang", "Bo Li", "Wei Wang"] ->
     [("Wei Wang", 0), ("Bo Li", 0), ("Wei Wang", 1)]. For a reader that keeps the matched true authors of
