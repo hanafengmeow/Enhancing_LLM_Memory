@@ -46,3 +46,23 @@
   `.dash_recover/backup/`, because a session restart empties the scratchpad). The older Dashboard-type artifact
   (84DuFsNf3fZ7mfPtSacBtF) is not updated any more.
 - Leftovers to delete by hand with the user's OK: the snapshot folders of finished hq tasks in `~/elm_jobs/hq_*`.
+
+## Recognition A/B (name selection), handed to gpu-jobs on 2026-12-17
+Source: paper-tools (local_4a06bf08) and Codex, relayed by the user. gpu-jobs alone submits, places, watches, retries
+and cancels every GPU job of it; paper-tools checks raw outputs and runs select and scoring (CPU). Design:
+docs/discussions/codex/design/2026-12-16_name_selection_ab.md (section 4 the full scope, section 9 the shards).
+- Qwen3-32B, both datasets, schemes A (binary) and B (comparative): smokes already submitted by paper-tools (Explorer
+  sbatch 12677796 papers A, 12677798 papers B, 12677800 PopQA A, 12677802 PopQA B; --k 8 --limit 5; expected rows 197
+  per paper job, 33 per PopQA job); never resubmit them. On paper-tools' "smoke OK", submit the full set without asking
+  the user again: 12 runs (2 datasets x A/B x K = 8, 16, 32), entry points starts_choice/scripts/recognize/run.py and
+  popqa/scripts/recognize/run.py, --exp recognize_<binary|comparative>_v1.yaml --model qwen3-32b --k <K> [--shard I/N].
+  Report each full run's ref and shard count to paper-tools.
+- Paper Author, six more models (qwen2.5-72b, llama-3.1-8b, llama-3.3-70b, mistral-small-3.2-24b, olmo-3.1-32b,
+  qwen3-14b; config at a5d0ed44, pools checked by Codex): once paper-tools confirms no blocker, submit each model's A
+  and B smoke (--k 8 --limit 5; expected rows 206, 75, 235, 177, 54, 145); paper-tools checks the raw rows; when a
+  model passes, submit its A and B full runs for K = 8, 16, 32. A config or data mismatch goes back to paper-tools; never
+  borrow another model's pool. 70B and 72B on AICR B200, the rest on Explorer H200.
+- PopQA, the six other models: not ready (their upstream runs need Codex's code review first); wait for the notice.
+- 2026-12-17 verdicts: scheme A smoke OK on both datasets (paper-tools, confirmed by Codex); PopQA B v1 not OK ("Answer:"
+  echoes; v1 stays disabled); PopQA B is redone as a smoke with recognize_comparative_v2.yaml (main 087e442a), its
+  full K = 8, 16, 32 only after paper-tools passes the v2 smoke; Paper B waits for paper-tools' own verdict.
