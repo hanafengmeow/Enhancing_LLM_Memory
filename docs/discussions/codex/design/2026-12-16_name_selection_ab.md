@@ -111,10 +111,11 @@ to `starts_choice/src/starts_choice/common/greedy.py`, because the select step n
   paper (from 1) is the candidate id, and its 0-based index the place.
 - `scripts/recognize/run.py`, `scripts/select/run.py`; `tests/recognize/test_*.py`, `tests/select/test_*.py`,
   `tests/common/test_pool_binding.py`, `tests/common/test_greedy.py` mirroring src;
-  `config/experiments/recognize_binary_v1.yaml`, `recognize_comparative_v1.yaml` (one file per method for every model
-  and K) and `select_v1.yaml` (one file for every model, K and method); the prompts
-  `config/prompts/recognize_binary_v1.txt` and `recognize_comparative_v1.txt`; the smoke job specs
-  `jobs/recognize_binary_smoke.job` and `jobs/recognize_comparative_smoke.job` (section 9).
+  `config/experiments/recognize_binary_v1.yaml`, `recognize_comparative_v1.yaml`, `recognize_comparative_v2.yaml`
+  (one file per method and prompt version for every model and K) and `select_v1.yaml` (one file for every model, K and
+  method); the prompts `config/prompts/recognize_binary_v1.txt`, `recognize_comparative_v1.txt` and
+  `recognize_comparative_v2.txt`; the smoke job specs `jobs/recognize_binary_smoke.job` and
+  `jobs/recognize_comparative_smoke.job` (section 9; B's runs the v2 file).
 
 ### 2.4 popqa
 
@@ -327,8 +328,18 @@ Agreed:
   2026-12-17) keeps v1's task sentences and examples, adds the reply rule ("only one candidate, copied exactly as
   shown, or NO_MATCH; no "Answer:" or any other label, no quotes, no explanation"), shows each example's reply on its
   own line exactly as it must be written, and ends the query with the candidate list. PopQA B runs use v2; v1 and its
-  smoke run stay as they are. Whether Qwen3-32B follows v2 is checked on the v2 smoke run's raw replies. The Paper B
-  prompt is unchanged unless its own smoke run shows the same echo.
+  smoke run stay as they are. The v2 smoke run, recognize/2026-12-17_qwen3-32b_comparative-k8-v2-smoke5, read 33 of 33
+  windows valid with no "Answer:" label; PopQA B's full runs use v2.
+- Paper B prompt versions. v1 (`starts_choice/config/prompts/recognize_comparative_v1.txt`, version v1) ends the query
+  with "Answer:". Its Qwen3-32B smoke run, starts_choice recognize/2026-12-17_qwen3-32b_comparative-k8-v1-smoke5, wrote
+  165 of 197 replies as "Answer: <names>", so each first name was unmatched and 164 windows were partial; after the
+  label the names were exact in 196 of 197 (one window named a person not shown). v2
+  (`recognize_comparative_v2.txt`, `starts_choice/config/experiments/recognize_comparative_v2.yaml`, version v2,
+  2026-12-17, commit ea704973) keeps v1's task sentences and examples, adds the reply rule ("only the selected names,
+  each copied exactly as shown, separated by "; ", or NO_MATCH; no "Answer:" or any other label, no quotes, no
+  explanation"), shows each example's reply on its own line exactly as it must be written, and ends the query with the
+  candidate names. Paper B runs use v2 once its smoke run is accepted; v1 and its smoke run stay as they are. The
+  parser is the same strict one on both tasks. Each model's B runs are accepted on the version they actually ran.
 - Use versioned few-shot templates with out-of-data examples checked offline. The prompt contains no
   evaluation, tie-breaking, partition or frequency information. Log the template digest per run.
 - Use greedy decoding. Stop immediately at the model's configured end-of-turn or EOS. Compute a per-window
@@ -634,9 +645,10 @@ As implemented:
   recognize_<method>_v1.yaml --model qwen3-32b --k 8 --limit 5` (the first 5 papers of the input files, pool
   people/2026-12-09_qwen3-32b_starts-first8-v3c); `popqa/jobs/recognize_binary_smoke.job` and
   `recognize_comparative_smoke.job` run `popqa/scripts/recognize/run.py` with the same arguments (5 PopQA texts taken
-  in turn from every relation, pool merge/2026-12-14_qwen3-32b_starts-first8), the PopQA B job with
-  `recognize_comparative_v2.yaml`. Each writes `recognize/<date>_qwen3-32b_<method>-k8-v1-smoke5/` (PopQA B:
-  `comparative-k8-v2-smoke5`). For the specified inputs, expect 197 rows per Paper job and 33 per PopQA job.
+  in turn from every relation, pool merge/2026-12-14_qwen3-32b_starts-first8). Both B jobs run
+  `recognize_comparative_v2.yaml` (since 087e442a for PopQA and ea704973 for papers). The A jobs write
+  `recognize/<date>_qwen3-32b_binary-k8-v1-smoke5/`, the B jobs `recognize/<date>_qwen3-32b_comparative-k8-v2-smoke5/`;
+  the earlier B smoke runs with v1 (`comparative-k8-v1-smoke5`, both tasks) stay as records. For the specified inputs, expect 197 rows per Paper job and 33 per PopQA job.
 
 ## 10. Tests
 
