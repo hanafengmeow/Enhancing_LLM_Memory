@@ -1,0 +1,149 @@
+{
+  "run_id": "2026-12-16_llama-3.3-70b_starts-all-v3-readers",
+  "created": "2026-12-16T16:58:50",
+  "status": "complete",
+  "settings": {
+    "way": "readers",
+    "answer_tag": "starts-all-v3",
+    "shards": 32,
+    "answer_runs": [
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s1of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s2of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s3of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s4of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s5of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s6of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s7of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s8of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s9of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s10of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s11of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s12of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s13of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s14of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s15of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s16of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s17of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s18of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s19of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s20of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s21of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s22of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s23of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s24of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s25of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s26of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s27of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s28of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s29of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s30of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s31of32",
+      "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s32of32"
+    ],
+    "model": "llama-3.3-70b",
+    "pool": "starts",
+    "rule": "screen_v1",
+    "reader_model": "claude-haiku-5-5",
+    "prompt": "judge_readers_v1.txt",
+    "prompt_sha256": "f0ca0283107840c5931f1ea8003b019ed6b9641d739921d8bd599b86e65d5626",
+    "batch_candidates": 300,
+    "limit": null,
+    "n_papers": 9108
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/judge_readers_starts_all_v3_llama70b.yaml",
+    "sha256": "b286af58f718dc5b83a7cbd50d61e9a6678803cf193ec2da95361946490d8c28"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/judge_readers_v1.txt",
+      "sha256": "f0ca0283107840c5931f1ea8003b019ed6b9641d739921d8bd599b86e65d5626"
+    }
+  ],
+  "expected": {
+    "judge": 9108
+  },
+  "upstream_runs": [
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s1of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s2of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s3of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s4of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s5of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s6of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s7of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s8of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s9of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s10of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s11of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s12of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s13of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s14of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s15of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s16of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s17of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s18of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s19of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s20of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s21of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s22of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s23of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s24of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s25of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s26of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s27of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s28of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s29of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s30of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s31of32",
+    "answer/2026-12-16_llama-3.3-70b_starts-all-v3-s32of32"
+  ],
+  "segments": [
+    {
+      "git_commit": "d66fcc03982ad269d1f834174e32054883f5dcb6",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-16T16:58:50"
+    }
+  ],
+  "git_commit": "d66fcc03982ad269d1f834174e32054883f5dcb6",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-16T16:58:51",
+  "written": {
+    "judge": 9108
+  },
+  "label_counts": {
+    "broken": 3,
+    "names": 288225,
+    "names_plus_text": 1423,
+    "no_names": 1805
+  },
+  "sources": {
+    "rule": 278638,
+    "reader": 12818
+  },
+  "labels_by_source": {
+    "reader:broken": 3,
+    "reader:names": 9587,
+    "reader:names_plus_text": 1423,
+    "reader:no_names": 1805,
+    "rule:names": 278638
+  },
+  "batches": 43
+}
