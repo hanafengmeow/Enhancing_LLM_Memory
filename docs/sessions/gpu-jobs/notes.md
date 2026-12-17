@@ -63,3 +63,10 @@
 - Before every commit that touches docs/runs/gpu_log.md: cite every experiment file by its full path
   (<experiment>/config/experiments/<file>.yaml), run `tests/common/test_config.py`, and put its counts in the commit
   message; a bare file name is read as a CAA config and fails the suite (code-review, third time on 2026-12-09).
+- Full runs after a smoke need a double review (the user's rule of 2026-12-17, relayed by Codex; it replaces the
+  earlier "paper-tools alone releases"): every new smoke (reruns, every model, both datasets, every step) is read by
+  paper-tools and by Codex independently, and a full run is submitted only on Codex's final notice that says
+  "double review passed" (Chinese in the original) and names the smoke run ID, the code version and the scope. A notice from one
+  side only, a version that does not match, missing evidence or no reply: wait. Batches already submitted or released
+  before this rule stay as they are (not cancelled, not resubmitted). Smoke results still go to paper-tools; placement
+  stays gpu-jobs' own.
