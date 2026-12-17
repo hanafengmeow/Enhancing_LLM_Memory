@@ -14,6 +14,10 @@ pools:                          # model -> K -> the merge run (design section 8;
     8: merge/2026-12-14_qwen3-32b_starts-first8
     16: merge/2026-12-14_qwen3-32b_starts-first16
     32: merge/2026-12-09_qwen3-32b_starts-all2
+  qwen3-14b:                     # rules plus two Claude-subagent passes, scope popqa; reviewed 2026-12-17 (commit 3dabbd74)
+    8: merge/2026-12-17_qwen3-14b_starts-first8
+    16: merge/2026-12-17_qwen3-14b_starts-first16
+    32: merge/2026-12-17_qwen3-14b_starts-all2
 prompt: recognize_comparative_v2.txt
 group_size: 8                   # m = min(n, 8) options per window
 seed: 42                        # the window schedule's seed (with the text id and K)

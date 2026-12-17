@@ -37,10 +37,34 @@ def test_the_comparative_file():
            (8, 42, "single", "NO_MATCH", 16)
 
 
-@pytest.mark.parametrize("name", ["recognize_binary_v1.yaml", "recognize_comparative_v1.yaml"])
+# Qwen3-14B's pools (merge runs of 2026-12-17, reviewed by Codex on 2026-12-17) are bound only to the files in use:
+# scheme A's v1 and scheme B's v2; scheme B's v1 is archived (pinned by sha256 below) and keeps Qwen3-32B's pools only.
+POOLS_QWEN3_14B = {8: "merge/2026-12-17_qwen3-14b_starts-first8", 16: "merge/2026-12-17_qwen3-14b_starts-first16",
+                   32: "merge/2026-12-17_qwen3-14b_starts-all2"}
+
+
+@pytest.mark.parametrize("name", ["recognize_binary_v1.yaml", "recognize_comparative_v1.yaml",
+                                  "recognize_comparative_v2.yaml"])
 def test_the_pools_table_holds_the_three_qwen3_32b_pools_of_design_section_8(name):
-    assert read(name)["pools"] == {"qwen3-32b": POOLS}
+    assert read(name)["pools"]["qwen3-32b"] == POOLS
     assert "merge/2026-12-09_qwen3-32b_starts-all" not in read(name)["pools"]["qwen3-32b"].values()
+
+
+@pytest.mark.parametrize("name,models", [("recognize_binary_v1.yaml", {"qwen3-32b", "qwen3-14b"}),
+                                         ("recognize_comparative_v2.yaml", {"qwen3-32b", "qwen3-14b"}),
+                                         ("recognize_comparative_v1.yaml", {"qwen3-32b"})])
+def test_qwen3_14b_pools_are_bound_to_the_files_in_use_only(name, models):
+    pools = read(name)["pools"]
+    assert set(pools) == models
+    if "qwen3-14b" in models:
+        assert pools["qwen3-14b"] == POOLS_QWEN3_14B
+
+
+@pytest.mark.parametrize("k", [8, 16, 32])
+def test_qwen3_14b_and_k_pick_its_own_pool(k):
+    for name in ("recognize_binary_v1.yaml", "recognize_comparative_v2.yaml"):
+        s = load_settings(name, "qwen3-14b", k)
+        assert (s["model"], s["k"], s["pool"]) == ("qwen3-14b", k, POOLS_QWEN3_14B[k])
 
 
 @pytest.mark.parametrize("k", [8, 16, 32])
@@ -52,7 +76,7 @@ def test_the_model_and_k_pick_one_pool(k):
 
 def test_a_model_or_k_outside_the_table_is_refused():
     with pytest.raises(ConfigError):
-        load_settings("recognize_binary_v1.yaml", "qwen3-14b", 8)       # no PopQA pool of this model
+        load_settings("recognize_binary_v1.yaml", "mistral-small-3.2-24b", 8)   # a model with no PopQA pool yet
     with pytest.raises(ConfigError):
         load_settings("recognize_binary_v1.yaml", "qwen3-32b", 12)
     with pytest.raises(ConfigError):
@@ -95,8 +119,9 @@ def test_the_comparative_v2_file_is_v1_with_the_v2_prompt_and_tag():
     import hashlib
     v1, v2 = read("recognize_comparative_v1.yaml"), read("recognize_comparative_v2.yaml")
     assert (v2["tag"], v2["prompt"]) == ("v2", "recognize_comparative_v2.txt")
-    assert {k: v for k, v in v2.items() if k not in ("tag", "prompt", "description")} == \
-           {k: v for k, v in v1.items() if k not in ("tag", "prompt", "description")}
+    assert {k: v for k, v in v2.items() if k not in ("tag", "prompt", "description", "pools")} == \
+           {k: v for k, v in v1.items() if k not in ("tag", "prompt", "description", "pools")}
+    assert v2["pools"]["qwen3-32b"] == v1["pools"]["qwen3-32b"]       # v2 adds other models' pools, never changes v1's
     assert hashlib.sha256((EXPERIMENTS_DIR / "recognize_comparative_v1.yaml").read_bytes()).hexdigest() == \
            "675ecfdda04501f1b39f9e1c976509845ca0930afed990aa4b345d50103f30c9"
 

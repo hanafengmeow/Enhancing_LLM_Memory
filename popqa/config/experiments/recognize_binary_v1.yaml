@@ -11,6 +11,10 @@ pools:                          # model -> K -> the merge run (design section 8;
     8: merge/2026-12-14_qwen3-32b_starts-first8
     16: merge/2026-12-14_qwen3-32b_starts-first16
     32: merge/2026-12-09_qwen3-32b_starts-all2
+  qwen3-14b:                     # rules plus two Claude-subagent passes, scope popqa; reviewed 2026-12-17 (commit 3dabbd74)
+    8: merge/2026-12-17_qwen3-14b_starts-first8
+    16: merge/2026-12-17_qwen3-14b_starts-first16
+    32: merge/2026-12-17_qwen3-14b_starts-all2
 prompt: recognize_binary_v1.txt
 labels:                         # the two label texts, scored whole (multi-token labels allowed)
   "yes": "Yes"                 # keys quoted: YAML reads a bare yes or no as true or false
