@@ -229,3 +229,12 @@ def test_a_sparse_people_run_that_does_not_confirm_its_empty_pool_is_refused(bou
     with pytest.raises(UpstreamError, match="p4|papers_by_number"):
         run(exp, tiny_model, tokenizer)
     assert not list((people.parents[1] / "recognize").glob("*"))
+
+
+def test_the_v2_prompt_s_runs_land_as_comparative_v2(bound_exp, tiny_model, tokenizer):
+    """The experiment's version names the run: the v2 prompt's smoke run is comparative-k8-v2-smoke2, beside v1's."""
+    exp, _ = bound_exp("comparative", version="v2", prompt="recognize_comparative_v2.txt")
+    d = run(exp, tiny_model, tokenizer, limit=2)
+    assert d.name.endswith("_qwen3-32b_comparative-k8-v2-smoke2")
+    s = read_run_card(d)["settings"]
+    assert (s["version"], s["prompt"]) == ("v2", "recognize_comparative_v2.txt")

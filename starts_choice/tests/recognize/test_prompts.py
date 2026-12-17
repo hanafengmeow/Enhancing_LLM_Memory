@@ -103,3 +103,57 @@ def test_a_missing_prompt_file_is_refused():
     from shared_core.common.config import ConfigError
     with pytest.raises(ConfigError, match="no prompt file"):
         prompts.template_file("nothing.txt")
+
+
+# -- v2 of the comparative prompt (2026-12-17): the smoke run recognize/2026-12-17_qwen3-32b_comparative-k8-v1-smoke5
+# (Qwen3-32B, 197 windows) wrote 165 replies as "Answer: <names>", so the first field was unmatched and 164 windows
+# were partial, while after the label the names were exact in 196 of 197. The parser stays strict (design 6.2); v2
+# states the reply rule and shows each example's reply exactly as the model must write it; v1 stays as it was. --
+
+V1 = "recognize_comparative_v1.txt"
+V2 = "recognize_comparative_v2.txt"
+V1_SHA256 = "67e779839c418525792b8528fd1837bcc0c1a67cb9e822520fbdcb981b7d604d"      # v1 as its smoke run recorded it
+V2_EXAMPLE = re.compile(r"Title: (.+)\nYear: (\d{4})\nCandidate names: (.+)\nYour reply would be the single line:\n(.+)\n")
+RULE = ('Your reply must be only the selected names, each copied exactly as shown, separated by "; ", or NO_MATCH. '
+        'Do not write "Answer:" or any other label, no quotes, and no explanation.')
+
+
+def test_v1_is_unchanged():
+    import hashlib
+    assert hashlib.sha256(prompts.template_file(V1).read_bytes()).hexdigest() == V1_SHA256
+    assert _text(V1).rstrip().endswith("Answer:")
+
+
+def test_v2_keeps_the_task_and_adds_the_reply_rule():
+    text = _text(V2)
+    assert text.startswith(COMPARATIVE_TASK) and RULE in text
+    assert re.findall(r"\{[^}]*\}", text) == ["{title}", "{year}", "{candidates}"]        # each placeholder once, no other
+    assert text.count("Answer:") == 1 and 'Do not write "Answer:"' in text               # only inside the rule
+    prompts.check_template(prompts.template_file(V2), "comparative")
+
+
+def test_v2_shows_v1_s_examples_with_each_reply_alone_on_its_line():
+    """The same three out-of-data examples as v1 (several names, one name not at the first place, NO_MATCH), the
+    names shown as in v1, each reply on the line after the reply marker exactly as it must be written."""
+    assert V2_EXAMPLE.findall(_text(V2)) == COMPARATIVE_EXAMPLE.findall(_text(V1))
+    assert [m[3] for m in V2_EXAMPLE.findall(_text(V2))][2] == "NO_MATCH"
+
+
+def test_v2_ends_with_the_candidate_names_and_renders_with_no_placeholder_left(tokenizer):
+    text = _text(V2)
+    assert text.rstrip().endswith("Candidate names: {candidates}")      # the reply starts the assistant turn: no label to complete
+    fields = {"title": "Student Team Learning {x}", "year": 1984}
+    b = prompts.comparative_text(prompts.template_file(V2), fields, ["Bo Park", "Ann Lee", "A. Lee"])
+    assert b.rstrip().endswith("Title: Student Team Learning {x}\nYear: 1984\nCandidate names: Bo Park; Ann Lee; A. Lee")
+    assert "{title}" not in b and "{candidates}" not in b and "{year}" not in b
+    assert prompts.chat_prompt(tokenizer, b) == render_chat(tokenizer, [{"role": "user", "content": b}])
+
+
+def test_no_v2_example_paper_is_one_of_the_9108():
+    files = sorted((FOLDER / "data" / "inputs").glob("papers_*_v3.jsonl"))
+    if len(files) != 3:
+        pytest.skip("needs starts_choice/data/inputs/papers_{build,tune,test}_v3.jsonl")
+    import json
+    titles = {_normal(json.loads(line)["title"]) for f in files for line in f.open(encoding="utf-8")}
+    used = {_normal(m[0]) for m in V2_EXAMPLE.findall(_text(V2))}
+    assert len(used) == 3 and not used & titles

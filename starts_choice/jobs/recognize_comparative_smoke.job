@@ -1,10 +1,11 @@
 # starts_choice, the smoke test of the recognize step, scheme B (comparative)
-# (config/experiments/recognize_comparative_v1.yaml): Qwen3-32B over its pool of the first 8 forced starts
+# (config/experiments/recognize_comparative_v2.yaml, prompt v2: the reply rule; v1's smoke run wrote "Answer: " before
+# most replies): Qwen3-32B over its pool of the first 8 forced starts
 # (people/2026-12-09_qwen3-32b_starts-first8-v3c), the first 5 papers; its rows are read by hand before the full run.
-# It needs that people run and its lists run in the clone. Writes recognize/<date>_qwen3-32b_comparative-k8-v1-smoke5/.
+# It needs that people run and its lists run in the clone. Writes recognize/<date>_qwen3-32b_comparative-k8-v2-smoke5/.
 #   scripts/cluster/submit.sh --job starts_choice/jobs/recognize_comparative_smoke.job --dry-run
 JOB_SCRIPT=starts_choice/scripts/recognize/run.py
-JOB_ARGS=(--exp recognize_comparative_v1.yaml --model qwen3-32b --k 8 --limit 5)
+JOB_ARGS=(--exp recognize_comparative_v2.yaml --model qwen3-32b --k 8 --limit 5)
 JOB_GPU=h200
 JOB_HOURS=1
 JOB_NAME=starts-choice-recognize-comparative-smoke

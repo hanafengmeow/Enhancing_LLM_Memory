@@ -1,0 +1,55 @@
+# v2 (2026-12-17) changes the prompt only: the Qwen3-32B smoke run recognize/2026-12-17_qwen3-32b_comparative-k8-v1-smoke5
+# wrote 165 of its 197 replies as "Answer: <names>" (the prompt's examples ended in "Answer:"), so the strict parser
+# (design 6.2: only outer white space removed) left the first field unmatched and 164 windows partial; after the label
+# the names were exact in 196 of 197. The v2 prompt states the reply rule and shows each example's reply exactly as it
+# must be written; every other setting is v1's. v1 and its runs stay as they are.
+#   python starts_choice/scripts/recognize/run.py --exp recognize_comparative_v2.yaml --model qwen3-32b --k 8 [--limit 5] [--shard I/N]
+description: >
+  Scheme B of name recognition with prompt v2, the reply rule (docs/discussions/codex/design/2026-12-16_name_selection_ab.md,
+  section 6): per paper n windows of up to 8 of its name spellings (every spelling m times and once in each position, the schedule seeded by
+  the seed, the paper and K), unnumbered on one line; the model copies the names it picks, or NO_MATCH; the greedy
+  reply stored raw within its budget, with its exact-copy parse. One file for every model: the command line picks the
+  model and K.
+step: recognize
+method: comparative
+version: v2                            # -> data/runs/recognize/<date>_<model>_comparative-k<K>-v2[-s<I>of<N>]/
+prompt: recognize_comparative_v2.txt   # v1's task and examples, the reply rule, each example's reply alone on its line, no "Answer:"
+papers:                                # the inputs of the people runs, in their order (the papers order, the shards)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+pools:                                 # model (a key of core/config/models.yaml) -> K (forced starts) -> the people run of that pool (design section 8)
+  qwen3-32b:
+    8: people/2026-12-09_qwen3-32b_starts-first8-v3c
+    16: people/2026-12-09_qwen3-32b_starts-first16-v3c
+    32: people/2026-12-09_qwen3-32b_starts-all-v3c
+  qwen2.5-72b:
+    8: people/2026-12-09_qwen2.5-72b_starts-first8-v3
+    16: people/2026-12-09_qwen2.5-72b_starts-first16-v3
+    32: people/2026-12-09_qwen2.5-72b_starts-all-v3
+  llama-3.1-8b:                         # this and the four below: the rule screen and Claude readers (the two above: the earlier judge)
+    8: people/2026-12-16_llama-3.1-8b_starts-first8-v3
+    16: people/2026-12-16_llama-3.1-8b_starts-first16-v3
+    32: people/2026-12-16_llama-3.1-8b_starts-all-v3
+  llama-3.3-70b:
+    8: people/2026-12-16_llama-3.3-70b_starts-first8-v3
+    16: people/2026-12-16_llama-3.3-70b_starts-first16-v3
+    32: people/2026-12-16_llama-3.3-70b_starts-all-v3
+  mistral-small-3.2-24b:
+    8: people/2026-12-16_mistral-small-3.2-24b_starts-first8-v3
+    16: people/2026-12-16_mistral-small-3.2-24b_starts-first16-v3
+    32: people/2026-12-16_mistral-small-3.2-24b_starts-all-v3
+  olmo-3.1-32b:
+    8: people/2026-12-16_olmo-3.1-32b_starts-first8-v3
+    16: people/2026-12-16_olmo-3.1-32b_starts-first16-v3
+    32: people/2026-12-16_olmo-3.1-32b_starts-all-v3
+  qwen3-14b:
+    8: people/2026-12-16_qwen3-14b_starts-first8-v3
+    16: people/2026-12-16_qwen3-14b_starts-first16-v3
+    32: people/2026-12-16_qwen3-14b_starts-all-v3
+batch_size: 32                         # windows a generation pass (estimate: prompts of about 400 tokens)
+group_size: 8                          # names a window shows at most
+seed: 42                               # with the paper id and K, the seed of each paper's window schedule
+reply_format: multi                    # a paper's reply picks any subset, names separated by "; "
+empty_reply: NO_MATCH                  # the reserved reply: no name picked in this window
+reply_margin_tokens: 16                # added to the longest possible copy (stop token included)

@@ -1,0 +1,30 @@
+You are an academic assistant. Given the title, year and candidate names, select all authors of this paper from the candidates. Order is random. Copy each selected name exactly as shown, once, in the order shown. Separate names with a semicolon and a space. If you select nobody, write NO_MATCH. Write nothing else.
+
+The candidate names are in random order, on one line, separated by "; ".
+
+Your reply must be only the selected names, each copied exactly as shown, separated by "; ", or NO_MATCH. Do not write "Answer:" or any other label, no quotes, and no explanation.
+
+Here are some examples:
+
+Title: Deep residual learning for image recognition
+Year: 2016
+Candidate names: Wei Liu; Kaiming He; Laura M. Chen; Shaoqing Ren; David R. Miller; Xiangyu Zhang; Jian Sun; Anna K. Novak
+Your reply would be the single line:
+Kaiming He; Shaoqing Ren; Xiangyu Zhang; Jian Sun
+
+Title: Attention is all you need
+Year: 2017
+Candidate names: Michael J. Turner; Claire Dubois; Llion Jones; Priya Nair; Stefan Becker
+Your reply would be the single line:
+Llion Jones
+
+Title: Generative adversarial nets
+Year: 2014
+Candidate names: Hannah Schmidt; Geoffrey Hinton; Marco Ricci; Yuki Tanaka; Olivia Grant; Yann LeCun
+Your reply would be the single line:
+NO_MATCH
+
+Now, answer the following question. Reply with the single line only.
+Title: {title}
+Year: {year}
+Candidate names: {candidates}

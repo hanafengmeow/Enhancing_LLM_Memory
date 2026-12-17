@@ -57,10 +57,11 @@ def test_each_method_has_a_smoke_job_on_qwen3_32b_k8_five_papers(method, monkeyp
     script = re.search(r"^JOB_SCRIPT=(\S+)", text, re.M).group(1)
     args = shlex.split(re.search(r"^JOB_ARGS=\((.*)\)", text, re.M).group(1))
     assert script == "starts_choice/scripts/recognize/run.py" and re.search(r"^JOB_GPU=\S+", text, re.M)
-    assert args == ["--exp", f"recognize_{method}_v1.yaml", "--model", "qwen3-32b", "--k", "8", "--limit", "5"]
+    version = {"binary": "v1", "comparative": "v2"}[method]       # B's smoke test asks the v2 prompt (the reply rule, 2026-12-17)
+    assert args == ["--exp", f"recognize_{method}_{version}.yaml", "--model", "qwen3-32b", "--k", "8", "--limit", "5"]
     assert not re.search("[\\u3000-\\u9fff\\uac00-\\ud7af]", text)              # no CJK in a job spec
     module, seen = _script(), {}
     monkeypatch.setattr(module, "run_recognize", lambda *a, **k: seen.update(args=a, kwargs=k))
     module.main(args)                                                        # the job's arguments parse
     called = _called(seen)
-    assert (called["exp_name"], called["model_key"], called["k"], called["limit"]) == (f"recognize_{method}_v1.yaml", "qwen3-32b", 8, 5)
+    assert (called["exp_name"], called["model_key"], called["k"], called["limit"]) == (f"recognize_{method}_{version}.yaml", "qwen3-32b", 8, 5)

@@ -111,3 +111,19 @@ def test_a_wrong_pools_table_is_refused(recognize_exp, pools, message):
     reference (people/<run id>), nothing else."""
     with pytest.raises(ConfigError, match=message):
         load_experiment(recognize_exp("binary", pools=pools))
+
+
+V1_EXPERIMENT_SHA256 = "d3fe6beda8ef253a43829ec75f3fa5c0924118e3f1aa883049b357489869f029"   # v1 as its smoke run used it
+
+
+def test_the_comparative_v2_file_is_v1_with_the_v2_prompt_and_version():
+    """2026-12-17: v2 changes the prompt only (the reply rule, after the v1 smoke run's "Answer: " replies); every other
+    setting is v1's, so runs land as comparative-k<K>-v2; v1's file is unchanged."""
+    import hashlib
+    from starts_choice.recognize.experiment import EXPERIMENTS_DIR
+    v1, v2 = load_experiment("recognize_comparative_v1.yaml"), load_experiment("recognize_comparative_v2.yaml")
+    assert (v2["version"], v2["prompt"]) == ("v2", "recognize_comparative_v2.txt")
+    same = lambda e: {k: v for k, v in e.items() if k not in ("version", "prompt", "description", "file")}   # noqa: E731
+    assert same(v2) == same(v1) and v2["pools"] == DESIGN_POOLS
+    assert hashlib.sha256((EXPERIMENTS_DIR / "recognize_comparative_v1.yaml").read_bytes()).hexdigest() == V1_EXPERIMENT_SHA256
+    assert (v1["version"], v1["prompt"]) == ("v1", "recognize_comparative_v1.txt")
