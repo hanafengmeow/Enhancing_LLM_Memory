@@ -1,0 +1,181 @@
+{
+  "run_id": "2026-12-16_qwen3-14b_starts-all-v3",
+  "created": "2026-12-16T19:38:47",
+  "status": "complete",
+  "settings": {
+    "answer_tag": "starts-all-v3",
+    "shards": 20,
+    "answer_runs": [
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s1of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s2of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s3of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s4of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s5of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s6of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s7of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s8of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s9of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s10of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s11of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s12of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s13of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s14of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s15of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s16of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s17of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s18of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s19of20",
+      "answer/2026-12-16_qwen3-14b_starts-all-v3-s20of20"
+    ],
+    "judge_tag": "starts-all-v3-readers",
+    "judge_run": "judge/2026-12-16_qwen3-14b_starts-all-v3-readers",
+    "model": "qwen3-14b",
+    "pool": "starts",
+    "first_candidates": "all",
+    "keep": [
+      "names",
+      "names_plus_text"
+    ],
+    "exclude_flags": [
+      "one_token_name",
+      "initials_only_name",
+      "no_letter_name",
+      "comma_in_name",
+      "and_word",
+      "digit",
+      "symbol",
+      "non_latin",
+      "invisible_removed"
+    ],
+    "list_rule": "one list = the same multiset of people, name order ignored; shown as its answer that stopped by itself written most often (a tie: the earliest), or, when all were cut, the earliest answer's names joined by '; '",
+    "cut_rule": "an answer cut at the token limit: a candidate labelled names loses its last name, as the scores drop it; a candidate labelled names_plus_text enters with every name the judge read and counts as an answer that stopped by itself, also in the choice of the answer a list is shown as",
+    "repeat_rule": "a name written more than once in an answer is kept once, at its first place; the same name is the same text once it is on one line with single spaces and without a final full stop (two spellings of one person stay two names); the lists are formed from the names that remain",
+    "n_papers": 9108,
+    "workers": 6
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/lists_starts_all_v3_qwen14b.yaml",
+    "sha256": "864d2ebcd53f4ff27b107208c1da50ceecaf15880ccdff6823020ce46e337503"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s1of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s2of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s3of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s4of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s5of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s6of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s7of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s8of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s9of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s10of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s11of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s12of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s13of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s14of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s15of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s16of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s17of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s18of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s19of20",
+    "answer/2026-12-16_qwen3-14b_starts-all-v3-s20of20",
+    "judge/2026-12-16_qwen3-14b_starts-all-v3-readers"
+  ],
+  "segments": [
+    {
+      "git_commit": "c08aea59722b1db034ba492cf147c137e8fd1200",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-16T19:38:47"
+    }
+  ],
+  "git_commit": "c08aea59722b1db034ba492cf147c137e8fd1200",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-16T19:39:15",
+  "written": {
+    "papers": 9108,
+    "candidates": 291456,
+    "kept": 285485,
+    "in_an_option": 278672,
+    "options": 274929,
+    "options_with_repeats_removed": 57215,
+    "flagged_lists": 6753,
+    "papers_with_options": 9107
+  },
+  "label_counts": {
+    "broken": 4871,
+    "names": 285027,
+    "names_plus_text": 458,
+    "no_names": 1100
+  },
+  "out_counts": {
+    "flagged": 6766,
+    "in_an_option": 278672,
+    "label": 5971,
+    "no_name": 47
+  },
+  "options_per_paper": {
+    "min": 0,
+    "max": 32,
+    "mean": 30.185,
+    "papers_by_number": {
+      "0": 1,
+      "1": 1,
+      "3": 1,
+      "5": 1,
+      "6": 1,
+      "10": 1,
+      "11": 1,
+      "13": 2,
+      "14": 5,
+      "15": 8,
+      "16": 6,
+      "17": 4,
+      "18": 11,
+      "19": 8,
+      "20": 15,
+      "21": 14,
+      "22": 27,
+      "23": 40,
+      "24": 55,
+      "25": 115,
+      "26": 190,
+      "27": 320,
+      "28": 535,
+      "29": 939,
+      "30": 1660,
+      "31": 2435,
+      "32": 2712
+    }
+  },
+  "flag_counts": {
+    "lists_without_a_flag": 274929,
+    "one_token_name": 6453,
+    "initials_only_name": 1410,
+    "no_letter_name": 0,
+    "comma_in_name": 6,
+    "and_word": 0,
+    "digit": 11,
+    "symbol": 128,
+    "non_latin": 192,
+    "invisible_removed": 0
+  }
+}
