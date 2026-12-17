@@ -1,0 +1,55 @@
+{
+  "run_id": "2026-12-17_qwen3-14b_starts-first8",
+  "created": "2026-12-17T08:43:08",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-14b",
+    "judge_tag": "starts-all-subagent2",
+    "first_candidates": 8
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/merge_starts_first8.yaml",
+    "sha256": "b080e7e3e718f0184a6cb4be74fd8dc35322910a6800e1c7a86bb7f25b2dc09b"
+  },
+  "upstream_runs": [
+    "judge/2026-12-17_qwen3-14b_starts-all-subagent2"
+  ],
+  "model_override": {
+    "file": "qwen3-32b",
+    "command_line": "qwen3-14b"
+  },
+  "scope": "popqa",
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-17T08:43:08"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-17T08:43:09",
+  "written": {
+    "merge": 13068
+  },
+  "options_per_text": {
+    "0": 10,
+    "1": 16,
+    "2": 61,
+    "3": 164,
+    "4": 412,
+    "5": 906,
+    "6": 1519,
+    "7": 3022,
+    "8": 6458,
+    "9": 390,
+    "10+": 110
+  },
+  "unsure_candidates": 2
+}
