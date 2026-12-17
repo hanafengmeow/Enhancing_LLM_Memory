@@ -12,14 +12,24 @@ from shared_core.common.files import iter_jsonl_resume, stored_path
 from shared_core.common.runs import COMPLETE, UpstreamError, model_slug, read_run_card, run_ref
 from shared_core.common.shards import SHARD_FIELD, shard_tag
 
-from .answer_run import run_texts
+from .answer_run import run_texts, scope_of
 
 
 def _complete(step: str, model: str, tag: str) -> list[Path]:
-    """The complete runs of ``step`` whose folder is ``<date>_<model>_<tag>`` (a longer tag is another tag)."""
+    """The complete runs of ``step`` whose folder is ``<date>_<model>_<tag>`` (a longer tag is another tag). A run is
+    bound by its card, not by its folder name alone (the reviewer, 2026-12-17): its card must name ``model`` in its
+    settings and the folder's name as its run_id, else UpstreamError (another model's run in a renamed folder, a moved
+    run)."""
     out = []
     for p in sorted(runs_dir(step).glob(f"*_{model_slug(model)}_{tag}")):
-        if p.is_dir() and p.name.split("_", 2)[2:] == [tag] and (read_run_card(p) or {}).get("status") == COMPLETE:
+        card = read_run_card(p) or {}
+        if p.is_dir() and p.name.split("_", 2)[2:] == [tag] and card.get("status") == COMPLETE:
+            if (card.get("settings") or {}).get("model") != model:
+                raise UpstreamError(f"{step}/{p.name}: its run card says model {(card.get('settings') or {}).get('model')!r}, "
+                                    f"not {model!r}")
+            if card.get("run_id") != p.name:
+                raise UpstreamError(f"{step}/{p.name}: its run card's run_id is {card.get('run_id')!r}: the folder was "
+                                    "renamed or moved")
             out.append(p)
     return out
 
@@ -48,12 +58,12 @@ def check_agree(runs: list[Path], what: str) -> dict:
 
 def read_rows(step: str, model: str, tag: str, n_shards: int, out_name: str, key) -> tuple[list[dict], list[dict], list[Path]]:
     """``(rows, texts, runs)``: every row of the run's shards (``key(row)`` its text id), the texts the run answered
-    (answer_run.run_texts with the limit the shards recorded) and the shard folders. Refused: shards whose settings
+    (answer_run.run_texts with the limit and the scope the shards recorded) and the shard folders. Refused: shards whose settings
     differ but for the shard; a missing rows file (fetch it from Hugging Face); a text id with no row, or a row for a
     text outside the run's list, or a shard holding a text of another shard."""
     runs = shard_runs(step, model, tag, n_shards)
-    limit = check_agree(runs, f"{step}/{tag}")["limit"]
-    texts = run_texts(limit, None)
+    settings = check_agree(runs, f"{step}/{tag}")
+    texts = run_texts(settings["limit"], None, scope_of({"settings": settings}))
     want = {t["text_id"] for t in texts}
     rows, owner = [], {}
     for r in runs:

@@ -20,9 +20,9 @@ from shared_core.common.config import ConfigError
 from shared_core.common.runs import RunConfigError
 from shared_core.llm.batching import token_ids
 
-from ..common.answer_run import finish_run, open_run
+from ..common.answer_run import finish_run, open_run, run_scope
 from ..common.decoding import GREEDY, answer_starts, continue_rows
-from ..common.experiment import load_experiment
+from ..common.experiment import load_experiment, with_model
 from ..common.forward import forward_scores
 from ..common.prompt import text_prompt
 from .results import ANSWER_COLUMNS, CANDIDATE_COLUMNS, CANDIDATES_FILE, STEP, run_readme
@@ -61,14 +61,16 @@ def candidates_of(model, tokenizer, rows: list[list[int]], k: int, max_new_token
 
 def run_answer(exp_name: str | Path, limit: int | None = None, tag: str | None = None,
                accept_code_change: str | None = None, model=None, tokenizer=None,
-               shard: tuple[int, int] | None = None) -> Path:
+               shard: tuple[int, int] | None = None, model_key: str | None = None, scope: str | None = None) -> Path:
     """The candidates of every distinct text (``limit`` spread over them with --limit; shard K of N's share with
-    ``shard``). ``model``/``tokenizer``: an already loaded model (the tests' tiny one); else the experiment's model is
-    loaded. Returns the run folder."""
-    exp = load_answer_experiment(exp_name)
+    ``shard``). ``model_key``: --model, a model in place of the file's (experiment.with_model);
+    ``scope``: --scope, the texts asked (answer_run.run_scope: required with --model). ``model``/``tokenizer``:
+    an already loaded model (the tests' tiny one); else the experiment's model is loaded. Returns the run folder."""
+    exp = with_model(load_answer_experiment(exp_name), model_key)
+    scope = run_scope(model_key, scope)
     texts, run_dir, done, model, tokenizer = open_run(STEP, exp, limit, tag, accept_code_change, model, tokenizer, 1,
                                                       CANDIDATES_FILE, {"n_candidates": exp["n_candidates"],
-                                                                        "decoding": GREEDY}, shard)
+                                                                        "decoding": GREEDY}, shard, scope)
     if done:
         return run_dir
 

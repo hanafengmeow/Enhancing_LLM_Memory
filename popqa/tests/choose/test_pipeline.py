@@ -35,7 +35,7 @@ def merged(inputs, data_root):
              "options": [{"option": i, "text": o, "normal": o.lower(), "candidates": [i], "spellings": [[o, 1]]}
                          for i, o in enumerate(opts)]} for t, opts in zip(texts, OPTS)]
     (d / OPTIONS_FILE).write_text("".join(json.dumps(r) + "\n" for r in rows))
-    write_run_card(d, status=COMPLETE)
+    write_run_card(d, status=COMPLETE, settings={"model": "qwen3-32b", "judge_tag": "j"})   # as every real merge card
     return texts
 
 

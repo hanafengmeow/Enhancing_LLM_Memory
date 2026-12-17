@@ -58,3 +58,40 @@ def test_a_bad_first_candidates_is_refused(bad):
 def test_a_missing_judge_run_is_refused(inputs, exp_file):
     with pytest.raises(UpstreamError, match="exactly one"):
         run_merge(exp_file("merge_t.yaml", MERGE))
+
+
+def test_a_model_named_on_the_command_line_merges_that_model_s_judge_run(inputs, exp_file, tiny_model, tokenizer):
+    """--model (the user, 2026-12-17: six more models from the same files): that model's judge run of the same tag is
+    merged, the run named and recorded so; the main model's file without --model finds no judge run here (no fallback)."""
+    run_answer(exp_file("answer_t.yaml", ANSWER), limit=4, model_key="qwen3-14b", scope="popqa", model=tiny_model, tokenizer=tokenizer)
+    judge = run_judge(exp_file("judge_t.yaml", JUDGE), model_key="qwen3-14b", source_shards=1)
+    run = run_merge(exp_file("merge_t.yaml", MERGE), model_key="qwen3-14b")
+    card = read_run_card(run)
+    assert run.name.endswith("_qwen3-14b_m") and card["settings"] == {"model": "qwen3-14b", "judge_tag": "j"}
+    assert card["upstream_runs"] == [f"judge/{judge.name}"]
+    assert card["model_override"] == {"file": "qwen3-32b", "command_line": "qwen3-14b"}
+    with pytest.raises(UpstreamError, match="exactly one"):
+        run_merge(exp_file("merge_t.yaml", MERGE))
+
+
+def test_the_script_passes_the_model_on(monkeypatch):
+    import importlib.util
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[2] / "scripts" / "merge" / "run.py"
+    spec = importlib.util.spec_from_file_location("merge_run_script", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    seen = {}
+    monkeypatch.setattr(mod, "run_merge", lambda exp, **kw: seen.update(exp=exp, **kw))
+    mod.main(["--exp", "merge_starts_first8.yaml", "--model", "llama-3.3-70b"])
+    assert seen["model_key"] == "llama-3.3-70b"
+
+
+def test_the_judge_run_s_scope_is_carried(inputs, exp_file, tiny_model, tokenizer):
+    run_answer(exp_file("answer_t.yaml", ANSWER), limit=4, model_key="qwen3-14b", scope="popqa", model=tiny_model,
+               tokenizer=tokenizer)
+    run_judge(exp_file("judge_t.yaml", JUDGE), model_key="qwen3-14b", source_shards=1)
+    assert read_run_card(run_merge(exp_file("merge_t.yaml", MERGE), model_key="qwen3-14b"))["scope"] == "popqa"
+    run_answer(exp_file("answer_t.yaml", ANSWER), limit=4, model=tiny_model, tokenizer=tokenizer)
+    run_judge(exp_file("judge_t.yaml", JUDGE))
+    assert "scope" not in read_run_card(run_merge(exp_file("merge_t.yaml", MERGE)))     # the old runs' card, unchanged

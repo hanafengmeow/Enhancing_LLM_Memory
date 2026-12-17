@@ -20,7 +20,7 @@ from shared_core.common.shards import SHARD_FIELD, shard_card, shard_tag, take_s
 from shared_core.llm.batching import token_ids
 from shared_core.llm.loading import IDENTITY_KEYS
 
-from ..common.answer_run import finish_run, model_for_run, run_texts
+from ..common.answer_run import finish_run, model_for_run, run_texts, scope_of
 from ..common.decoding import GREEDY, continue_rows
 from ..common.experiment import load_experiment
 from ..common.forward import forward_scores
@@ -65,7 +65,7 @@ def run_choose(exp_name: str | Path, tag: str | None = None, accept_code_change:
     write_run_card(run_dir, status=STARTED, settings={**(read_run_card(run_dir) or {}).get("settings", {}), **settings},
                    **experiment_entry(exp["file"]), upstream_runs=[run_ref(merge_run)], compressed=True)
     model, tokenizer = model_for_run(run_dir, exp["model"], settings, model, tokenizer)
-    questions = {t["text_id"]: t["question"] for t in run_texts(None, None)}
+    questions = {t["text_id"]: t["question"] for t in run_texts(None, None, scope_of(read_run_card(merge_run)))}
     items = plan_items(options, questions, tokenizer, exp, shard)
     write_run_card(run_dir, expected={STEP: len(items)})
     (run_dir / CHOICES_FILE).touch()                  # a shard whose texts all have fewer than 2 options asks nothing

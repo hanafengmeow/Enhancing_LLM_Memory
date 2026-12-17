@@ -16,14 +16,15 @@ from pathlib import Path
 
 from shared_core.common.config import ConfigError, path
 from shared_core.common.files import compress_jsonl, sha256_file, write_jsonl
-from shared_core.common.runs import (STARTED, check_settings, experiment_entry, finished_with_settings, new_run_dir,
-                                     read_run_card, run_ref, write_run_card)
+from shared_core.common.runs import (STARTED, check_settings, experiment_entry, finished_with_settings, model_slug,
+                                     new_run_dir, read_run_card, run_ref, write_run_card)
 
-from ..common.answer_run import complete_cpu_run
-from ..common.experiment import load_experiment
+from ..common.answer_run import complete_cpu_run, scope_field, scope_of
+from ..common.experiment import load_experiment, override_fields, with_model
 from ..common.upstream import read_rows, shard_runs
 from .results import REVIEW_FILE, STEP, VERDICTS_FILE, load_verdicts, run_readme
-from .review import ANSWERS_FILE, FLAGGED, INSTRUCTIONS, MANIFEST, WIDE_SCOPE, ReviewError, export_review, import_review
+from .review import (ANSWERS_FILE, FLAGGED, INSTRUCTIONS, MANIFEST, WIDE_SCOPE, ReviewError, check_items, export_review,
+                     import_review)
 from .rules import MAX_WORDS, label
 
 KEYS = ("description", "step", "model", "tag", "source_step", "source_tag", "source_shards", "labeller", "rules_tag",
@@ -31,11 +32,21 @@ KEYS = ("description", "step", "model", "tag", "source_step", "source_tag", "sou
 SOURCES = {"answer": "candidates.jsonl", "greedy": "greedy.jsonl"}
 RULES, SUBAGENT = "rules", "subagent"
 LABELLERS = (RULES, SUBAGENT)
-REVIEW_DIR = ("cache", "review")                    # under data/: the batches and the subagents' answers, by tag
+REVIEW_DIR = ("cache", "review")                    # under data/: the batches and the subagents' answers, by model and tag
+TAG_ONLY_REVIEW_MODEL = "qwen3-32b"                 # its four review folders (2026-12-09) are named by the tag alone
 
 
-def load_judge_experiment(name: str | Path) -> dict:
+def load_judge_experiment(name: str | Path, model_key: str | None = None, source_shards: int | None = None) -> dict:
+    """The judge settings of an experiment file; with ``model_key`` (--model, experiment.with_model) the source run is
+    that model's and ``source_shards`` (--source-shards) its shard count: the two come together, so another model is
+    never read with the main model's shard count."""
+    if (model_key is None) != (source_shards is None):
+        raise ConfigError("give --model and --source-shards together (another model's source run has its own shard count)")
+    if source_shards is not None and (isinstance(source_shards, bool) or not isinstance(source_shards, int) or source_shards < 1):
+        raise ConfigError(f"--source-shards must be an integer of at least 1, not {source_shards!r}")
     exp = load_experiment(name, STEP, KEYS, ("source_shards",))
+    if model_key is not None:
+        exp = {**with_model(exp, model_key), "source_shards": source_shards}
     if exp["source_step"] not in SOURCES:
         raise ConfigError(f"{exp['file'].name}: source_step is one of {sorted(SOURCES)}")
     if exp["labeller"] not in LABELLERS:
@@ -49,7 +60,10 @@ def load_judge_experiment(name: str | Path) -> dict:
 
 
 def review_dir(exp: dict) -> Path:
-    return path("data").joinpath(*REVIEW_DIR, exp["tag"])
+    """data/cache/review/<model>_<tag>/; the main model's by the tag alone (its folders were written so), so two
+    models' reviews of the same tag never share a folder."""
+    name = exp["tag"] if exp["model"] == TAG_ONLY_REVIEW_MODEL else f"{model_slug(exp['model'])}_{exp['tag']}"
+    return path("data").joinpath(*REVIEW_DIR, name)
 
 
 def _review_inputs(exp: dict):
@@ -65,23 +79,27 @@ def _review_inputs(exp: dict):
     if bs["labeller"] == SUBAGENT and base_card["review_scope"] != FLAGGED:
         raise ConfigError(f"the judge run {exp['rules_tag']} is already a wide review: a third review is not coded")
     scope = FLAGGED if bs["labeller"] == RULES else WIDE_SCOPE
-    rows, texts, _ = read_rows(exp["source_step"], exp["model"], exp["source_tag"], exp["source_shards"],
-                               SOURCES[exp["source_step"]], key=lambda r: r["text_id"])
+    rows, texts, runs = read_rows(exp["source_step"], exp["model"], exp["source_tag"], exp["source_shards"],
+                                  SOURCES[exp["source_step"]], key=lambda r: r["text_id"])
+    source_scope = scope_of(read_run_card(runs[0]))
+    if scope_of(base_card) != source_scope:
+        raise ConfigError(f"the judge run {exp['rules_tag']} covers the scope {scope_of(base_card)}, its source run "
+                          f"{source_scope}: a review never mixes scopes")
     return base, load_verdicts(base), {r["text_id"]: texts_of(exp["source_step"], r) for r in rows}, \
-        {t["text_id"]: t["question"] for t in texts}, scope
+        {t["text_id"]: t["question"] for t in texts}, scope, source_scope
 
 
-def run_export(exp_name: str | Path) -> Path:
-    """Write the review batches of a subagent experiment file (review.export_review) to data/cache/review/<tag>/;
-    refused when that folder already holds batches (a second export would renumber the items). Returns the folder."""
-    exp = load_judge_experiment(exp_name)
+def run_export(exp_name: str | Path, model_key: str | None = None, source_shards: int | None = None) -> Path:
+    """Write the review batches of a subagent experiment file (review.export_review) to its review_dir; refused when
+    that folder already holds batches (a second export would renumber the items). Returns the folder."""
+    exp = load_judge_experiment(exp_name, model_key, source_shards)
     if exp["labeller"] != SUBAGENT:
         raise ConfigError(f"{exp['file'].name}: only a subagent experiment file is exported")
     out = review_dir(exp)
     if (out / MANIFEST).exists():
         raise ConfigError(f"{out} already holds an export; a new export needs a new tag")
-    base, verdicts, texts, questions, scope = _review_inputs(exp)
-    m = export_review(verdicts, texts, questions, out, exp["review_batch"], scope, run_ref(base))
+    base, verdicts, texts, questions, scope, _ = _review_inputs(exp)
+    m = export_review(verdicts, texts, questions, out, exp["review_batch"], scope, run_ref(base), model=exp["model"])
     print(json.dumps({"review_dir": str(out), "scope": scope, "items": len(m["items"]), "batches": m["batches"]}))
     return out
 
@@ -97,10 +115,11 @@ def verdict(row: dict, source_step: str) -> dict:
             "answers": [[a] if a is not None else [] for _, a in labelled], "how": ["rule"] * len(labelled)}
 
 
-def run_judge(exp_name: str | Path) -> Path:
+def run_judge(exp_name: str | Path, model_key: str | None = None, source_shards: int | None = None) -> Path:
     """The judge run of an experiment file: by rules, or (labeller subagent) the rules run with the subagents' review
-    imported; the same command on a complete run does nothing. Returns the run folder."""
-    exp = load_judge_experiment(exp_name)
+    imported; ``model_key`` and ``source_shards``: another model's source run (load_judge_experiment). The same command
+    on a complete run does nothing. Returns the run folder."""
+    exp = load_judge_experiment(exp_name, model_key, source_shards)
     settings = {k: exp[k] for k in KEYS if k not in ("description", "step", "tag")} | {"max_words": MAX_WORDS}
     if exp["labeller"] == SUBAGENT:
         return _run_subagent(exp, settings)
@@ -112,7 +131,8 @@ def run_judge(exp_name: str | Path) -> Path:
     rows, texts, runs = read_rows(exp["source_step"], exp["model"], exp["source_tag"], exp["source_shards"],
                                   SOURCES[exp["source_step"]], key=lambda r: r["text_id"])
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
-                   upstream_runs=[run_ref(r) for r in runs])
+                   upstream_runs=[run_ref(r) for r in runs], **override_fields(exp),
+                   **scope_field(scope_of(read_run_card(runs[0]))))
     order = {t["text_id"]: i for i, t in enumerate(texts)}
     out = sorted((verdict(r, exp["source_step"]) for r in rows), key=lambda v: order[v["text_id"]])
     write_jsonl(run_dir / VERDICTS_FILE, out)
@@ -130,18 +150,26 @@ def _run_subagent(exp: dict, settings: dict) -> Path:
         print(f"[{STEP}] {run_ref(run_dir)} is complete with these settings: nothing to do")
         return run_dir
     check_settings(run_dir, settings)
-    base, verdicts, texts, _, scope = _review_inputs(exp)
+    base, verdicts, texts, questions, scope, source_scope = _review_inputs(exp)
     folder = review_dir(exp)
     manifest = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
+    if exp["model"] != TAG_ONLY_REVIEW_MODEL:                       # only the main model's first exports lack these
+        for field in ("base_run", "model"):
+            if field not in manifest:
+                raise ReviewError(f"{folder}: the manifest names no {field}; an export of {exp['model']} must")
+    if manifest.get("model", exp["model"]) != exp["model"]:
+        raise ReviewError(f"{folder} holds an export of model {manifest['model']}, not {exp['model']}")
     if manifest.get("scope", FLAGGED) != scope:
         raise ReviewError(f"{folder} was exported in the scope {manifest.get('scope', FLAGGED)}, the run reviewed needs {scope}")
     if manifest.get("base_run", run_ref(base)) != run_ref(base):       # the first pass's export predates the field
         raise ReviewError(f"{folder} was exported from {manifest['base_run']}, not from {run_ref(base)}")
     if manifest["batch_size"] != exp["review_batch"]:
         raise ReviewError(f"{folder} was exported in batches of {manifest['batch_size']}, the experiment file says {exp['review_batch']}")
+    if "model" in manifest:                                          # an export since 2026-12-17
+        check_items(folder, manifest, texts, questions)
     out, counts = import_review(verdicts, texts, folder)
-    write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
-                   upstream_runs=[run_ref(base)], review_scope=scope,
+    write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]), **override_fields(exp),
+                   **scope_field(source_scope), upstream_runs=[run_ref(base)], review_scope=scope,
                    review={"batches_sha256": manifest["sha256"], "instructions_sha256": sha256_file(INSTRUCTIONS),
                            "base_run_checked": "base_run" in manifest})
     write_jsonl(run_dir / VERDICTS_FILE, list(out.values()))

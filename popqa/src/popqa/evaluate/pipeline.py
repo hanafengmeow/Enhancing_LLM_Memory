@@ -29,7 +29,7 @@ from shared_core.common.runs import (STARTED, UpstreamError, check_settings, exp
 
 from ..choose.pipeline import MIN_ASKED
 from ..choose.results import CHOICES_FILE, STEP as CHOOSE
-from ..common.answer_run import complete_cpu_run, inputs_dir
+from ..common.answer_run import complete_cpu_run, inputs_dir, scope_field, scope_of, scope_questions
 from ..common.experiment import experiment_file, load_experiment
 from ..common.questions import DISAMB, POPQA, load_questions, texts
 from ..common.upstream import check_agree, read_rows, shard_runs
@@ -124,7 +124,14 @@ def run_evaluate(exp_name: str | Path) -> Path:
         raise UpstreamError(f"the merge run {exp['merge_tag']} was built from {ms['source_step']}/{ms['source_tag']}, "
                             f"not from the answer run {exp['answer_tag']}")
     options = load_options(merge_run)
-    questions = load_questions(inputs_dir())
+    scopes = {f"greedy/{exp['greedy_tag']}": scope_of(read_run_card(greedy_runs[0])),
+              f"answer/{exp['answer_tag']}": scope_of(read_run_card(answer_runs[0])),
+              run_ref(judge_run): scope_of(read_run_card(judge_run)), run_ref(merge_judge): scope_of(read_run_card(merge_judge)),
+              run_ref(merge_run): scope_of(read_run_card(merge_run))}
+    if len(set(scopes.values())) != 1:
+        raise UpstreamError(f"the runs cover different scopes of texts, never compared: {scopes}")
+    scope = next(iter(scopes.values()))
+    questions = scope_questions(load_questions(inputs_dir()), scope)
     text_of = {qid: t["text_id"] for t in texts(questions) for qid in t["qids"]}
     selected = "select_run" in exp
     if selected:
@@ -139,7 +146,7 @@ def run_evaluate(exp_name: str | Path) -> Path:
         raise UpstreamError("the greedy run, its judge run, the answer run and the merge run do not hold the same texts")
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
                    upstream_runs=[*(run_ref(r) for r in (*greedy_runs, judge_run, *answer_runs, merge_run)),
-                                  *([exp["select_run"]] if selected else method_runs)])
+                                  *([exp["select_run"]] if selected else method_runs)], **scope_field(scope))
     rows = []
     for q in questions:
         tid = text_of[q["qid"]]

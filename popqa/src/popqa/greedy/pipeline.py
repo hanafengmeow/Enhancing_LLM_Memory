@@ -14,9 +14,9 @@ from pathlib import Path
 from shared_core.common.answer_runs.batches import append_batches, plan_batches
 from shared_core.llm.batching import token_ids
 
-from ..common.answer_run import finish_run, open_run
+from ..common.answer_run import finish_run, open_run, run_scope
 from ..common.decoding import GREEDY, continue_rows
-from ..common.experiment import load_experiment
+from ..common.experiment import load_experiment, with_model
 from ..common.forward import forward_scores
 from ..common.prompt import text_prompt
 from .results import GREEDY_COLUMNS, GREEDY_FILE, STEP, run_readme
@@ -27,13 +27,15 @@ POSITIVE_INTS = ("batch_size", "max_new_tokens")
 
 def run_greedy(exp_name: str | Path, limit: int | None = None, tag: str | None = None,
                accept_code_change: str | None = None, model=None, tokenizer=None,
-               shard: tuple[int, int] | None = None) -> Path:
+               shard: tuple[int, int] | None = None, model_key: str | None = None, scope: str | None = None) -> Path:
     """The greedy replies of every distinct text (``limit`` spread over them with --limit; shard K of N's share with
-    ``shard``). ``model``/``tokenizer``: an already loaded model (the tests' tiny one); else the experiment's model is
-    loaded. Returns the run folder."""
-    exp = load_experiment(exp_name, STEP, KEYS, POSITIVE_INTS)
+    ``shard``). ``model_key``: --model, a model in place of the file's (experiment.with_model);
+    ``scope``: --scope, the texts asked (answer_run.run_scope: required with --model). ``model``/``tokenizer``:
+    an already loaded model (the tests' tiny one); else the experiment's model is loaded. Returns the run folder."""
+    exp = with_model(load_experiment(exp_name, STEP, KEYS, POSITIVE_INTS), model_key)
+    scope = run_scope(model_key, scope)
     texts, run_dir, done, model, tokenizer = open_run(STEP, exp, limit, tag, accept_code_change, model, tokenizer, 1,
-                                                      GREEDY_FILE, {"decoding": GREEDY}, shard)
+                                                      GREEDY_FILE, {"decoding": GREEDY}, shard, scope)
     if done:
         return run_dir
 

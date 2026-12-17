@@ -103,7 +103,7 @@ def test_the_subagent_labeller_exports_then_imports_a_review(answered, exp_file)
     card = read_run_card(run)
     assert card["review_counts"]["items"] == len(exported) and card["upstream_runs"]
     assert card["review"]["base_run_checked"] is True and "review scope flagged" in (run / "README.md").read_text()
-    assert (run / "review_answers.jsonl.gz").exists() and folder == review_dir({"tag": "s"})
+    assert (run / "review_answers.jsonl.gz").exists() and folder == review_dir({"tag": "s", "model": "qwen3-32b"})
     with pytest.raises(ConfigError, match="already holds"):
         run_export(exp_file("judge_s.yaml", sub))
     assert card["settings"]["review_batch"] == manifest["batch_size"]

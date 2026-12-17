@@ -69,9 +69,11 @@ def selected(scope: str, label: str, answers: list[str], how: str) -> bool:
 
 
 def export_review(verdicts: dict[str, dict], texts: dict[str, list[str]], questions: dict[str, str], out_dir: Path,
-                  batch_size: int, scope: str, base_run: str) -> dict:
+                  batch_size: int, scope: str, base_run: str, *, model: str | None = None) -> dict:
     """Write the batches of ``scope`` (module docstring); ``texts``: {text id: its candidates' texts}; ``base_run``: the
-    ref of the judge run reviewed. Returns the manifest, which records the scope and that run."""
+    ref of the judge run reviewed; ``model``: the model whose candidates these are (judge/pipeline.py always gives it;
+    the main model's first exports predate the field). Returns the manifest, which records the scope, that run and the
+    model."""
     items = [{"text_id": tid, "candidate": i, "question": questions[tid], "text": texts[tid][i]}
              for tid, v in verdicts.items()
              for i, (lab, ans, how) in enumerate(zip(v["labels"], v["answers"], v["how"])) if selected(scope, lab, ans, how)]
@@ -82,7 +84,7 @@ def export_review(verdicts: dict[str, dict], texts: dict[str, list[str]], questi
             for k, it in enumerate(batch):
                 f.write(json.dumps({"item": n * batch_size + k, "question": it["question"], "text": it["text"]},
                                    ensure_ascii=False) + "\n")
-    manifest = {"scope": scope, "base_run": base_run, "items": [[it["text_id"], it["candidate"]] for it in items], "batch_size": batch_size,
+    manifest = {"scope": scope, "base_run": base_run, **({"model": model} if model is not None else {}), "items": [[it["text_id"], it["candidate"]] for it in items], "batch_size": batch_size,
                 "batches": len(batches), "sha256": {BATCH_FILE.format(n): sha256_file(out_dir / BATCH_FILE.format(n))
                                                     for n in range(len(batches))}}
     write_json_atomic(out_dir / MANIFEST, manifest)
@@ -93,9 +95,7 @@ def read_answers(out_dir: Path) -> tuple[dict, list[dict]]:
     """``(manifest, answer lines in item order)``; ReviewError unless every item has exactly one line with a known label
     and a list of strings, and the batch files are the ones exported (sha256)."""
     manifest = json.loads((out_dir / MANIFEST).read_text(encoding="utf-8"))
-    for name, sha in manifest["sha256"].items():
-        if sha256_file(out_dir / name) != sha:
-            raise ReviewError(f"{name} changed since it was exported")
+    check_export(out_dir, manifest)
     lines: dict[int, dict] = {}
     for n in range(manifest["batches"]):
         f = out_dir / ANSWERS_FILE.format(n)
@@ -122,6 +122,54 @@ def read_answers(out_dir: Path) -> tuple[dict, list[dict]]:
         missing = sorted(set(range(len(manifest["items"]))) - set(lines))
         raise ReviewError(f"{len(missing)} items have no answer line (the first: {missing[:3]}), or items that were not exported")
     return manifest, [lines[i] for i in range(len(lines))]
+
+
+def check_export(out_dir: Path, manifest: dict) -> None:
+    """The batch files as exported (sha256) and matching the manifest one to one (check_batches); every reader of
+    the batches calls it before it looks an item up."""
+    for name, sha in manifest["sha256"].items():
+        if sha256_file(out_dir / name) != sha:
+            raise ReviewError(f"{name} changed since it was exported")
+    check_batches(out_dir, manifest)
+
+
+def check_batches(out_dir: Path, manifest: dict) -> None:
+    """ReviewError unless the batch lines and the manifest's items match one to one: every line's item an integer in
+    range (never negative), no item twice, none missing, batch n holding the items n * batch_size onwards (the reviewer,
+    2026-12-17: the sha256 check sees a batch changed after the export, not an export that was wrong)."""
+    n_items, seen = len(manifest["items"]), set()
+    for n in range(manifest["batches"]):
+        for raw in (out_dir / BATCH_FILE.format(n)).read_text(encoding="utf-8").splitlines():
+            item = json.loads(raw).get("item")
+            if type(item) is not int or not 0 <= item < n_items or item // manifest["batch_size"] != n:
+                raise ReviewError(f"{BATCH_FILE.format(n)}: item {item!r} is out of range of the manifest's {n_items} "
+                                  "items or of its batch")
+            if item in seen:
+                raise ReviewError(f"{BATCH_FILE.format(n)}: item {item} twice in the batches")
+            seen.add(item)
+    if len(seen) != n_items:
+        missing = sorted(set(range(n_items)) - seen)
+        raise ReviewError(f"{len(missing)} items of the manifest are missing from the batches (the first: {missing[:3]})")
+
+
+def check_items(out_dir: Path, manifest: dict, texts: dict[str, list[str]], questions: dict[str, str]) -> None:
+    """ReviewError unless every exported item is a candidate of the run reviewed, once, and the batch line the
+    subagent read holds that candidate's text and its question as the run has them: an export of another model, source
+    run or candidate set is never imported onto this run (the user, 2026-12-17: each model's review apart). The batches
+    are checked against the manifest first (check_export), so no item is looked up before its number is known to be
+    one of the manifest's."""
+    check_export(out_dir, manifest)
+    items = [tuple(x) for x in manifest["items"]]
+    if len(set(items)) != len(items):
+        raise ReviewError("the manifest's items name a candidate twice")
+    for n in range(manifest["batches"]):
+        for raw in (out_dir / BATCH_FILE.format(n)).read_text(encoding="utf-8").splitlines():
+            line = json.loads(raw)
+            tid, i = items[line["item"]]
+            if tid not in texts or not 0 <= i < len(texts[tid]) or line["text"] != texts[tid][i] \
+                    or line["question"] != questions.get(tid):
+                raise ReviewError(f"the manifest's items do not fit the run reviewed: item {line['item']} ({tid}, "
+                                  f"candidate {i}) is not the text its batch line holds")
 
 
 def import_review(verdicts: dict[str, dict], texts: dict[str, list[str]], out_dir: Path) -> tuple[dict[str, dict], dict]:

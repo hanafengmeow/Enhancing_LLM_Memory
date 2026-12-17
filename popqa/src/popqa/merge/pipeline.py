@@ -16,10 +16,10 @@ from pathlib import Path
 from shared_core.common.config import ConfigError
 from shared_core.common.files import write_jsonl
 from shared_core.common.runs import (STARTED, check_settings, experiment_entry, finished_with_settings, new_run_dir,
-                                     run_ref, write_run_card)
+                                     read_run_card, run_ref, write_run_card)
 
-from ..common.answer_run import complete_cpu_run
-from ..common.experiment import load_experiment
+from ..common.answer_run import complete_cpu_run, scope_field, scope_of
+from ..common.experiment import load_experiment, override_fields, with_model
 from ..common.upstream import shard_runs
 from ..judge.results import STEP as JUDGE, load_verdicts
 from .options import options_of
@@ -38,9 +38,10 @@ def first_of(value) -> int | None:
     return value
 
 
-def run_merge(exp_name: str | Path) -> Path:
-    """The merge run of an experiment file; the same command on a complete run does nothing. Returns the run folder."""
-    exp = load_experiment(exp_name, STEP, KEYS, ())
+def run_merge(exp_name: str | Path, model_key: str | None = None) -> Path:
+    """The merge run of an experiment file (``model_key``: --model, that model's judge run of the same tag,
+    experiment.with_model); the same command on a complete run does nothing. Returns the run folder."""
+    exp = with_model(load_experiment(exp_name, STEP, KEYS, ()), model_key)
     first = first_of(exp["first_candidates"])
     settings = {"model": exp["model"], "judge_tag": exp["judge_tag"]}
     if first is not None:           # merge/2026-12-09_qwen3-32b_starts-all2 (every candidate) was written before the key
@@ -53,7 +54,7 @@ def run_merge(exp_name: str | Path) -> Path:
     judge_run = shard_runs(JUDGE, exp["model"], exp["judge_tag"], 1)[0]
     verdicts = load_verdicts(judge_run)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]),
-                   upstream_runs=[run_ref(judge_run)])
+                   upstream_runs=[run_ref(judge_run)], **override_fields(exp), **scope_field(scope_of(read_run_card(judge_run))))
     rows = [options_of(v, first) for v in verdicts.values()]
     write_jsonl(run_dir / OPTIONS_FILE, rows)
     sizes = Counter(min(len(r["options"]), 10) for r in rows)

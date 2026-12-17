@@ -101,3 +101,35 @@ def test_too_few_distinct_starts_is_refused(inputs, answer_exp, tiny_model, toke
 def test_a_bad_experiment_file_is_refused(inputs, answer_exp, change, match):
     with pytest.raises(ConfigError, match=match):
         run_answer(answer_exp(**change), limit=2)
+
+
+def test_a_model_named_on_the_command_line_names_the_run_and_is_recorded(inputs, answer_exp, tiny_model, tokenizer):
+    """As the greedy step: --model names the run folder and its settings, recorded as an override; K and every other
+    setting stay the file's."""
+    run = run_answer(answer_exp(), limit=2, shard=(1, 2), model_key="llama-3.1-8b", scope="all", model=tiny_model, tokenizer=tokenizer)
+    card = read_run_card(run)
+    assert run.name.endswith("_llama-3.1-8b_a-smoke2.shard1of2") and card["settings"]["model"] == "llama-3.1-8b"
+    assert card["settings"]["n_candidates"] == 3 and card["model_override"] == {"file": "qwen3-32b", "command_line": "llama-3.1-8b"}
+    plain = read_run_card(run_answer(answer_exp(), limit=2, shard=(1, 2), model=tiny_model, tokenizer=tokenizer))
+    assert plain["settings"]["model"] == "qwen3-32b" and "model_override" not in plain
+
+
+def test_the_script_passes_the_model_on(monkeypatch):
+    from pathlib import Path
+    import importlib.util
+    f = Path(__file__).resolve().parents[2] / "scripts" / "answer" / "run.py"
+    spec = importlib.util.spec_from_file_location("answer_run_script", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    seen = {}
+    monkeypatch.setattr(mod, "run_answer", lambda exp, **kw: seen.update(exp=exp, **kw))
+    mod.main(["--exp", "answer_starts_all.yaml", "--model", "olmo-3.1-32b", "--scope", "popqa", "--shard=3/40"])
+    assert seen["model_key"] == "olmo-3.1-32b" and seen["shard"] == (3, 40) and seen["scope"] == "popqa"
+
+
+def test_the_popqa_scope_is_asked_and_recorded(inputs, answer_exp, tiny_model, tokenizer):
+    run = run_answer(answer_exp(), limit=2, model_key="qwen3-14b", scope="popqa", model=tiny_model, tokenizer=tokenizer)
+    assert read_run_card(run)["settings"]["scope"] == "popqa"
+    assert [r["text_id"] for r in rows_of(run)] == [t["text_id"] for t in answer_run.run_texts(2, None, "popqa")]
+    with pytest.raises(ConfigError, match="--scope"):
+        run_answer(answer_exp(tag="a2"), limit=2, model_key="qwen3-14b", model=tiny_model, tokenizer=tokenizer)

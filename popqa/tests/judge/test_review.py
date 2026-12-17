@@ -162,3 +162,49 @@ def test_an_item_number_that_is_a_boolean_is_refused(tmp_path):
                       [{"item": 2, "label": "answer", "answers": ["actor"]}]])
     with pytest.raises(ReviewError, match="not {item"):
         import_review(VERDICTS, TEXTS, tmp_path)
+
+
+# The batch files against the manifest (the reviewer, 2026-12-17): every item of the manifest in exactly one batch
+# line, in range, none twice, none negative, none missing; and (check_items) each line holds the question and the
+# text of the (text id, candidate) the manifest records for it. A batch rewritten with its sha256 updated stands for a
+# bad export, which the sha256 check alone cannot see.
+
+def _rewrite_batch(tmp_path, n, change):
+    from shared_core.common.files import sha256_file
+    f = tmp_path / BATCH_FILE.format(n)
+    lines = change([json.loads(l) for l in f.read_text().splitlines()])
+    f.write_text("".join(json.dumps(l) + "\n" for l in lines))
+    m = json.loads((tmp_path / MANIFEST).read_text())
+    m["sha256"][BATCH_FILE.format(n)] = sha256_file(f)
+    (tmp_path / MANIFEST).write_text(json.dumps(m))
+    return m
+
+
+def _answered_export(tmp_path):
+    m = export(tmp_path)
+    answer(tmp_path, [[{"item": 0, "label": "no_answer", "answers": []}, {"item": 1, "label": "no_answer", "answers": []}],
+                      [{"item": 2, "label": "no_answer", "answers": []}]])
+    return m
+
+
+@pytest.mark.parametrize("change,match", [
+    (lambda ls: [ls[0], {**ls[1], "item": 0}], "twice"),                  # a duplicate item
+    (lambda ls: [{**ls[0], "item": -1}, ls[1]], "range"),                 # a negative index
+    (lambda ls: [ls[0], {**ls[1], "item": 7}], "range"),                  # an index past the manifest
+    (lambda ls: ls[:1], "missing"),                                       # an item with no batch line
+])
+def test_batch_lines_that_do_not_match_the_manifest_one_to_one_are_refused(tmp_path, change, match):
+    _answered_export(tmp_path)
+    _rewrite_batch(tmp_path, 0, change)
+    with pytest.raises(ReviewError, match=match):
+        import_review(VERDICTS, TEXTS, tmp_path)
+
+
+@pytest.mark.parametrize("field", ["text", "question"])
+def test_a_batch_line_altered_from_its_candidate_is_refused(tmp_path, field):
+    from popqa.judge.review import check_items
+    _answered_export(tmp_path)
+    check_items(tmp_path, json.loads((tmp_path / MANIFEST).read_text()), TEXTS, QUESTIONS)     # the control: unchanged
+    m = _rewrite_batch(tmp_path, 1, lambda ls: [{**ls[0], field: ls[0][field] + " (edited)"}])
+    with pytest.raises(ReviewError, match="do not fit"):
+        check_items(tmp_path, m, TEXTS, QUESTIONS)

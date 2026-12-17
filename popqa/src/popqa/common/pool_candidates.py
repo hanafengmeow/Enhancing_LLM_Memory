@@ -13,25 +13,19 @@ to_questions  the pools as the core's Question records (candidate id = option nu
 
 from __future__ import annotations
 
-from shared_core.common.runs import UpstreamError, default_tag
-from shared_core.common.shards import take_shard
+from shared_core.common.runs import UpstreamError
 from shared_core.recognition.schema import Candidate, Question
 
-from .answer_run import inputs_dir, smoke_texts
-from .questions import POPQA, load_questions, method_view, texts
+from .answer_run import run_texts
+from .questions import POPQA
 
 OPTION_FIELDS = ("option", "text", "normal")      # what a pool keeps of a merge option (candidates, spellings: not shown)
 
 
 def popqa_texts(limit: int | None, shard: tuple[int, int] | None = None) -> list[dict]:
-    """The distinct PopQA question texts a run answers (module docstring)."""
-    questions = [method_view(q) for q in load_questions(inputs_dir()) if q["source"] == POPQA]
-    out = texts(questions)
-    if limit is not None:
-        default_tag(limit)                                      # refuses a limit below 1
-        group = {q["qid"]: (q["source"], q["relation"]) for q in questions}
-        out = smoke_texts(out, {t["text_id"]: group[t["text_id"]] for t in out}, limit)
-    return take_shard(out, shard)
+    """The distinct PopQA question texts a run answers (module docstring): answer_run.run_texts over the scope POPQA,
+    the one rule the GPU steps' --scope popqa reads too."""
+    return run_texts(limit, shard, POPQA)
 
 
 def pool_rows(run_texts: list[dict], merge_rows: dict[str, dict]) -> list[dict]:

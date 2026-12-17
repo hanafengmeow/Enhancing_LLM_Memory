@@ -37,3 +37,16 @@ def test_a_missing_key_is_refused(exp_file):
     f = exp_file("x.yaml", {k: v for k, v in GOOD.items() if k != "tag"})
     with pytest.raises(ConfigError, match="missing keys"):
         load_experiment(f, "greedy", KEYS, ("batch_size", "max_new_tokens"))
+
+
+def test_a_model_named_on_the_command_line_replaces_the_file_s_and_is_recorded(exp_file):
+    """The user, 2026-12-17: PopQA's upstream steps on six more models from the same experiment files; --model replaces
+    the file's model and the run card records both (model_override); without it nothing changes and nothing is added."""
+    from popqa.common.experiment import override_fields, with_model
+    exp = load_experiment(exp_file("x.yaml", GOOD), "greedy", KEYS, ("batch_size", "max_new_tokens"))
+    assert with_model(exp, None) == exp and override_fields(with_model(exp, None)) == {}
+    other = with_model(exp, "qwen3-14b")
+    assert other["model"] == "qwen3-14b" and {k: other[k] for k in KEYS if k != "model"} == {k: GOOD[k] for k in KEYS if k != "model"}
+    assert override_fields(other) == {"model_override": {"file": "qwen3-32b", "command_line": "qwen3-14b"}}
+    with pytest.raises(ConfigError, match="unknown model"):
+        with_model(exp, "gpt")

@@ -141,3 +141,58 @@ def test_a_run_asks_the_prompt_its_experiment_file_names(inputs, greedy_exp, tin
 def test_an_unknown_prompt_file_is_refused(inputs, greedy_exp):
     with pytest.raises(ConfigError, match="prompt"):
         run_greedy(greedy_exp(prompt="open_question_nope.json"), limit=3)
+
+
+def test_a_model_named_on_the_command_line_names_the_run_and_is_recorded(inputs, greedy_exp, tiny_model, tokenizer):
+    """--model (the user, 2026-12-17: six more models from the same file): the run folder and settings carry that model,
+    the card records the override; the same file without it is today's run, with no override recorded."""
+    run = run_greedy(greedy_exp(), limit=3, model_key="qwen3-14b", scope="all", model=tiny_model, tokenizer=tokenizer)
+    card = read_run_card(run)
+    assert run.name.endswith("_qwen3-14b_g-smoke3") and card["settings"]["model"] == "qwen3-14b"
+    assert card["model_override"] == {"file": "qwen3-32b", "command_line": "qwen3-14b"}
+    plain = read_run_card(run_greedy(greedy_exp(), limit=3, model=tiny_model, tokenizer=tokenizer))
+    assert plain["run_id"].endswith("_qwen3-32b_g-smoke3") and plain["settings"]["model"] == "qwen3-32b"
+    assert "model_override" not in plain
+    with pytest.raises(ConfigError, match="unknown model"):
+        run_greedy(greedy_exp(), limit=3, model_key="gpt", scope="all", model=tiny_model, tokenizer=tokenizer)
+
+
+def test_the_script_passes_the_model_on(monkeypatch):
+    from pathlib import Path
+    import importlib.util
+    f = Path(__file__).resolve().parents[2] / "scripts" / "greedy" / "run.py"
+    spec = importlib.util.spec_from_file_location("greedy_run_script", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    seen = {}
+    monkeypatch.setattr(mod, "run_greedy", lambda exp, **kw: seen.update(exp=exp, **kw))
+    mod.main(["--exp", "greedy_all.yaml", "--model", "llama-3.1-8b", "--scope", "popqa", "--shard=2/6"])
+    assert seen["model_key"] == "llama-3.1-8b" and seen["shard"] == (2, 6)
+    mod.main(["--exp", "greedy_all.yaml"])
+    assert seen["model_key"] is None
+
+
+def test_the_popqa_scope_is_asked_and_recorded_and_another_model_must_name_its_scope(inputs, greedy_exp, tiny_model, tokenizer):
+    """--scope popqa: PopQA's own texts only (answer_run.run_texts), recorded in the settings; the old default records no
+    scope; --model without --scope is refused, so a new model never runs the four files by default."""
+    run = run_greedy(greedy_exp(), limit=3, model_key="qwen3-14b", scope="popqa", model=tiny_model, tokenizer=tokenizer)
+    assert read_run_card(run)["settings"]["scope"] == "popqa"
+    assert [r["text_id"] for r in rows_of(run)] == [t["text_id"] for t in answer_run.run_texts(3, None, "popqa")]
+    assert "scope" not in read_run_card(run_greedy(greedy_exp(), limit=3, model=tiny_model, tokenizer=tokenizer))["settings"]
+    with pytest.raises(ConfigError, match="--scope"):
+        run_greedy(greedy_exp(tag="g2"), limit=3, model_key="qwen3-14b", model=tiny_model, tokenizer=tokenizer)
+
+
+def test_the_script_passes_the_scope_on(monkeypatch):
+    from pathlib import Path
+    import importlib.util
+    f = Path(__file__).resolve().parents[2] / "scripts" / "greedy" / "run.py"
+    spec = importlib.util.spec_from_file_location("greedy_run_script_scope", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    seen = {}
+    monkeypatch.setattr(mod, "run_greedy", lambda exp, **kw: seen.update(exp=exp, **kw))
+    mod.main(["--exp", "greedy_all.yaml", "--model", "qwen3-14b", "--scope", "popqa", "--shard=1/2"])
+    assert seen["scope"] == "popqa"
+    mod.main(["--exp", "greedy_all.yaml"])
+    assert seen["scope"] is None

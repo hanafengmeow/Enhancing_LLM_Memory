@@ -50,3 +50,23 @@ def load_experiment(name: str | Path, step: str, keys: tuple[str, ...], positive
         except (PromptError, TypeError) as e:
             raise ConfigError(f"{file.name}: prompt: {e}") from None
     return {**exp, "file": file}
+
+
+OVERRIDE = "model_override"
+
+
+def with_model(exp: dict, model: str | None) -> dict:
+    """The settings of ``exp`` with the model named on the command line (``--model``, a key of models.yaml) in place of
+    the file's, the pair kept under ``model_override`` for the run card (override_fields); ``model`` None: ``exp``
+    unchanged. The user, 2026-12-17: the upstream steps run six more models from the same experiment files, every other
+    setting the file's."""
+    if model is None:
+        return exp
+    model_spec(model)                                          # a key of models.yaml, else ConfigError
+    return {**exp, "model": model, OVERRIDE: {"file": exp["model"], "command_line": model}}
+
+
+def override_fields(exp: dict) -> dict:
+    """The run card's record of a --model override (``{"model_override": {"file", "command_line"}}``), else nothing,
+    so a run without --model writes the card it always wrote."""
+    return {OVERRIDE: exp[OVERRIDE]} if OVERRIDE in exp else {}

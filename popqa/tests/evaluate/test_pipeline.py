@@ -263,3 +263,38 @@ def test_an_evaluate_file_names_a_choose_run_or_a_select_run_not_both_nor_neithe
         run_evaluate(exp_file("e.yaml", {**EVAL, "select_run": ref}))
     with pytest.raises(ConfigError):
         run_evaluate(exp_file("e.yaml", EVAL_SELECT))
+
+
+def _scoped_chain(exp_file, kw, greedy_scope, answer_scope):
+    """The chain of another model with the greedy and answer runs asked over the scopes given; returns the evaluate file."""
+    m = "qwen3-14b"
+    run_greedy(exp_file("g.yaml", {**M, **P, "step": "greedy", "tag": "g"}), limit=6, model_key=m, scope=greedy_scope, **kw)
+    run_answer(exp_file("a.yaml", {**M, **P, "step": "answer", "tag": "a", "n_candidates": 4}), limit=6, model_key=m,
+               scope=answer_scope, **kw)
+    j = dict(M, step="judge", source_shards=1, labeller="rules", rules_tag=None, review_batch=None)
+    run_judge(exp_file("jg.yaml", {**j, "tag": "jg", "source_step": "greedy", "source_tag": "g-smoke6"}), model_key=m, source_shards=1)
+    run_judge(exp_file("ja.yaml", {**j, "tag": "ja", "source_step": "answer", "source_tag": "a-smoke6"}), model_key=m, source_shards=1)
+    run_merge(exp_file("m.yaml", {**M, "step": "merge", "tag": "m", "judge_tag": "ja", "first_candidates": "all"}), model_key=m)
+    return exp_file("e14.yaml", {**EVAL, "model": m})
+
+
+def test_greedy_and_answer_runs_of_different_scopes_are_refused(inputs, exp_file, tiny_model, tokenizer):
+    """The reviewer, 2026-12-17: a greedy run over PopQA's texts and an answer run over all four files are never
+    compared."""
+    e = _scoped_chain(exp_file, dict(model=tiny_model, tokenizer=tokenizer), "popqa", "all")
+    with pytest.raises(UpstreamError, match="scope"):
+        run_evaluate(e)
+
+
+def test_a_popqa_scope_chain_scores_popqa_s_questions_only(inputs, exp_file, tiny_model, tokenizer):
+    """Both runs over PopQA's texts: the evaluate run (a choose run of 2 shards over the merge run) scores exactly the
+    PopQA qids of those texts and records the scope."""
+    kw = dict(model=tiny_model, tokenizer=tokenizer)
+    e = _scoped_chain(exp_file, kw, "popqa", "popqa")
+    for k in (1, 2):
+        run_choose(exp_file("c.yaml", {**M, "model": "qwen3-14b", "step": "choose", "tag": "c", "merge_tag": "m",
+                                       "n_orders": 4, "seed": 42, "margin_tokens": 2, "batch_size": 4}), shard=(k, 2), **kw)
+    run = run_evaluate(e)
+    rows = [json.loads(l) for l in gzip.open(run / (QUESTIONS_FILE + ".gz"), "rt")]
+    assert sorted(r["qid"] for r in rows) == sorted(q for t in run_texts(6, None, "popqa") for q in t["qids"])
+    assert read_run_card(run)["scope"] == "popqa"
