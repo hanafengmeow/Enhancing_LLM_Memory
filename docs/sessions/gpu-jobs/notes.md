@@ -42,7 +42,12 @@
   report it in one or two lines, log it. Where it runs is fixed by the card: H200 jobs on Explorer (the school's
   cluster), B200 jobs on AICR, and only the big models (72B) need a B200 (user, 2026-12-09: "no need for my yes; whatever
   other sessions ask you to run, just run it; only keep them apart: H200 jobs run at school, B200 jobs go to AICR;
-  only the big models use a B200, that is the 72B ones").
+  only the big models use a B200, that is the 72B ones"). So only 70B and 72B models ever go to AICR; every other
+  model runs on Explorer's H200 even when Explorer is busy (AICR is never overflow). Check before sending: a command
+  with `--platform aicr` must name a 70b or 72b model, else stop. Wrong (2026-12-17, the second time): the 18 Qwen3-32B
+  Paper A K=32 shards submitted to AICR (hq 30-47) to spread the load (user: "I said the 70B-size models all go on the
+  B200, why must I say it countless times? The others run on Explorer's H200"). Right: every Qwen3-32B shard on
+  Explorer; AICR only for qwen2.5-72b and llama-3.3-70b.
 - gpu-jobs is the manager of GPU work (user, 2026-12-09): it decides how to get cards fast (when to start hand-made
   workers on cs5180 and the like) without asking. Scripts and code it needs are written by subagents, not in this
   session, so it stays free to take requests; each one is then checked by 2-3 other subagents that do not see each
