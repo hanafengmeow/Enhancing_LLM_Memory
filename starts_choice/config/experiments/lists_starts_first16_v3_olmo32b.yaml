@@ -1,0 +1,32 @@
+description: >
+  The options of the list question for all 9,108 papers on OLMo-3.1-32B, from the first 16 forced starts of each paper's pool
+  (the user, 2026-12-09: three groups, the first 8, the first 16 and all 32 starts, for every model):
+  lists_starts_first16_v3_72b.yaml with the answer runs' model and shard count changed and the judge run of the
+  second way (judge/readers.py: the rule screen_v1 and Claude Haiku readers; the user, 2026-12-16) in place of
+  the paid judge. Everything else as there: the kept labels, the flags and the list rule (the user, 2026-12-16:
+  the rule unchanged).
+step: lists
+model: olmo-3.1-32b                     # the answer runs' model (the run folder's name)
+tag: starts-first16-v3                 # -> data/runs/lists/<date>_olmo-3.1-32b_starts-first16-v3/
+answer_tag: starts-all-v3              # the answer runs <date>_olmo-3.1-32b_starts-all-v3-s<I>of40
+shards: 40
+papers:                                # the inputs the answer runs read, in their order (the papers' order)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+judge_tag: starts-all-v3-readers       # the complete judge run <date>_olmo-3.1-32b_starts-all-v3-readers
+first_candidates: 16                   # the first 16 of each paper's pool of 32 starts
+keep:                                  # the judge's labels whose candidates enter
+  - names
+  - names_plus_text
+exclude_flags:                         # a list with one of these format flags is no option; it is written to
+  - one_token_name                     # flagged.jsonl with its flags, nothing is deleted. All flags of
+  - initials_only_name                 # lists/results.FLAG_MEANING, as for Qwen3-32B.
+  - no_letter_name
+  - comma_in_name
+  - and_word
+  - digit
+  - symbol
+  - non_latin
+  - invisible_removed
+workers: 6                             # processes; changes no row
