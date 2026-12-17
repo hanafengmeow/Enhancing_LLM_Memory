@@ -210,3 +210,9 @@ the quoted line in its "relies on" field. Only correctness, rule and requirement
   scheme A vs vote-based labels); none merged under another's name.
 - A prompt for free-text replies with a strict parser -> no parser is trusted before a real-model smoke run's raw
   replies are read by hand (a tiny random model only proves the plumbing); count statuses on those replies.
+- A run is found by folder name, tag or date -> its run card is checked too (settings.model, step, run_id equal to
+  the folder's). Catch: rename a scratch copy of model X's run to model Y's name; binding must refuse.
+- An index or id read from a file, an import or a model reply -> its type and range are checked before any lookup
+  (a negative int is a valid Python index), and exported and imported items match one to one. Catch: negative,
+  out-of-range, duplicate and missing items through the real entry point.
+- Pre-existing code that a new model, dataset or scope now exercises -> it is in the review's scope as if new.
