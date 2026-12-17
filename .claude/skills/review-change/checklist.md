@@ -183,3 +183,30 @@ the quoted line in its "relies on" field. Only correctness, rule and requirement
 - Do not ask writers to add checks beyond code.md's (refuse when a rule cannot be met; no silent fallback).
 - Wrong (this review, 2026-10-27): asking to count killed or limited test runs in the test-part guard (PE-1, PE-2),
   a stricter guard than the user decided.
+
+## S. Triggered checks (each: when it applies -> what to run; from the recognition A/B review, 2026-12-17)
+- A loader reads model-written rows back (scores, windows, picks) -> check each row's content (text, members,
+  candidate ids) against the upstream source the run was bound to, not only ids and counts, and not against a copy
+  the run wrote itself. Catch: swap two texts, or point the run at a stale pool, in a scratch copy; it must refuse.
+- Shards or batches may be empty (a shard of only empty pools, a paper with n = 0) -> run one such shard end to end
+  and read it back with the loader; every file the loader requires must exist.
+- Batched generation with padding -> the length guard uses the padded width: longest prompt in the batch plus the
+  largest budget, not each row's own sum. Catch: one long prompt and one large budget in different rows.
+- Generation through `model.generate` -> every decoding argument a model's generation_config may set
+  (repetition_penalty, top_k, top_p, temperature) is overridden, and stop ids are the union the other steps use
+  (generation_config EOS and the template's turn-end ids). Catch: set the value on the tiny model; output must not change.
+- A model config attribute is read (max_position_embeddings, vocab_size, eos) -> check every model of the pools
+  tables in core/config/models.yaml, including multimodal or nested configs (Mistral3ForConditionalGeneration keeps
+  text settings under text_config).
+- A cache, review folder or run name is keyed by a tag -> run it for two models or two passes with one tag; they
+  must not collide.
+- A default input set (files, sources, parts) -> it equals the design's scope (PopQA's 13,068 texts, not all four
+  files); print its count against the design's number.
+- A step reads an old run's settings key -> check that key in every real run the configs name, not only the
+  fixtures (older runs lack later keys: lists first_candidates). Catch: call the reader on each real card.
+- A rule applied to real spellings or options (a reader, a preflight, an adapter) -> run it read-only over every
+  real pool the configs name and count the refusals before calling it ready.
+- A report table that splits outcomes by kind -> every kind the design names has its own column (zero-vote kinds,
+  scheme A vs vote-based labels); none merged under another's name.
+- A prompt for free-text replies with a strict parser -> no parser is trusted before a real-model smoke run's raw
+  replies are read by hand (a tiny random model only proves the plumbing); count statuses on those replies.
