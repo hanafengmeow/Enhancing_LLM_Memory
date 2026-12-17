@@ -1,0 +1,7 @@
+group,method,questions,resolved,correct_to_correct,correct_to_incorrect,incorrect_to_correct,incorrect_to_incorrect,scored,scored_correct,voted,voted_correct,all_abstain,all_abstain_correct,abstain_and_failed,abstain_and_failed_correct,all_failed,all_failed_correct,empty_pool
+popqa,binary,14267,14267,2487,672,588,10520,14264,3075,,,,,,,,,3
+popqa-disamb,binary,0,0,0,0,0,0,0,0,,,,,,,,,0
+entityqa,binary,0,0,0,0,0,0,0,0,,,,,,,,,0
+witqa,binary,0,0,0,0,0,0,0,0,,,,,,,,,0
+popqa s_pop<100,binary,1399,1399,270,60,40,1029,1399,310,,,,,,,,,0
+longtailqa (939 + 460),binary,939,939,218,46,31,644,939,249,,,,,,,,,0
