@@ -1,0 +1,91 @@
+{
+  "run_id": "2026-12-17_llama-3.3-70b_starts-all.shard6of20",
+  "created": "2026-12-17T09:26:43",
+  "status": "complete",
+  "settings": {
+    "model": "llama-3.3-70b",
+    "inputs": [
+      "DisambEntityQA.csv",
+      "DisambPopQA.csv",
+      "DisambWITQA.csv",
+      "test.tsv"
+    ],
+    "inputs_manifest": "file,source,sha256\ntest.tsv,https://huggingface.co/datasets/akariasai/PopQA/resolve/main/test.tsv (downloaded 2026-12-08),9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b\nDisambPopQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambPopQA.csv (downloaded 2026-12-08),4ebbc53819310279f8bab48c00b0c1324f6defdd8f3d434e867e00069493ec03\nDisambEntityQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambEntityQA.csv (downloaded 2026-12-09),f4f9aaa727e0f360c8e1c759c1ad186e2086ff46b3f869f1a7bfa22d6d977d3e\nDisambWITQA.csv,https://huggingface.co/datasets/willx7890/LongTailQA/resolve/main/DisambWITQA.csv (downloaded 2026-12-09),9db2041b7dcf0cf8cbea2236f73c0b35ed721a704e7689919ad04e2779daf8ec\n",
+    "n_texts": 654,
+    "limit": null,
+    "prompt_file": "open_question_combined_outside.json",
+    "prompt_sha256": "14740a9da5ace25a23baa82103f43cc2f0858b70da25cd63e5dd26854042bd76",
+    "batch_size": 32,
+    "max_new_tokens": 96,
+    "shard": {
+      "k": 6,
+      "n": 20
+    },
+    "scope": "popqa",
+    "n_candidates": 32,
+    "decoding": {
+      "do_sample": false,
+      "temperature": null,
+      "top_p": null,
+      "top_k": null,
+      "repetition_penalty": 1.0
+    },
+    "model_revision": "6f6073b423013f6a7d4d9f39144961bfbfbc386b",
+    "chat_template_sha256": "e10ca381b1ccc5cf9db52e371f3b6651576caee0a630b452e2816b2d404d4b65"
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/answer_starts_all.yaml",
+    "sha256": "640575f834606ac9c12f6343b9ad5c7cdd251ca7e59f7cbd74171aed6e11c4ba"
+  },
+  "inputs": [
+    {
+      "file": "popqa/data/inputs/DisambEntityQA.csv",
+      "sha256": "f4f9aaa727e0f360c8e1c759c1ad186e2086ff46b3f869f1a7bfa22d6d977d3e"
+    },
+    {
+      "file": "popqa/data/inputs/DisambPopQA.csv",
+      "sha256": "4ebbc53819310279f8bab48c00b0c1324f6defdd8f3d434e867e00069493ec03"
+    },
+    {
+      "file": "popqa/data/inputs/DisambWITQA.csv",
+      "sha256": "9db2041b7dcf0cf8cbea2236f73c0b35ed721a704e7689919ad04e2779daf8ec"
+    },
+    {
+      "file": "popqa/data/inputs/test.tsv",
+      "sha256": "9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b"
+    },
+    {
+      "file": "popqa/data/inputs/manifest.csv",
+      "sha256": "50e1652927a2d8bc294ad5933ac8484306d95e5f1c5e768d8c8624877b86c1c8"
+    }
+  ],
+  "expected": {
+    "answer": 654
+  },
+  "compressed": true,
+  "upstream_runs": [],
+  "model_override": {
+    "file": "qwen3-32b",
+    "command_line": "llama-3.3-70b"
+  },
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA B200",
+      "time": "2026-12-17T09:26:43"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "submitted_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA B200",
+  "updated": "2026-12-17T10:16:45",
+  "written": {
+    "answer": 654
+  }
+}
