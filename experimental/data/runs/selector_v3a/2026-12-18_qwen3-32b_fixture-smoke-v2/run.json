@@ -1,0 +1,51 @@
+{
+  "run_id": "2026-12-18_qwen3-32b_fixture-smoke-v2",
+  "created": "2026-12-18T15:02:59",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "tag": "fixture-smoke-v1",
+    "fixture_mode": true,
+    "seed": 42,
+    "folds": 3,
+    "n_boot": 100,
+    "ci_level": 0.95,
+    "max_rematch_challengers": 10,
+    "n_fixture_papers": 48,
+    "tau_controls": [
+      0.0,
+      -0.005
+    ],
+    "schema_version": "selector_v3_1",
+    "is_smoke": true
+  },
+  "experiment": {
+    "file": "experimental/config/selector_v3a/smoke_v3a.yaml",
+    "sha256": "55a378e4e63e90d8f41ca6e7546a9e2f97f83fd0d3e13743a619364400994a14"
+  },
+  "inputs": [],
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "e53d78c7c34cfa704edad04b23910bdec571b0e0",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-18T15:02:59"
+    }
+  ],
+  "git_commit": "e53d78c7c34cfa704edad04b23910bdec571b0e0",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-18T15:03:02",
+  "written": {
+    "n_policies": 18,
+    "per_paper_rows": 288
+  },
+  "headline": {
+    "n_fixture_papers": 48
+  }
+}

@@ -25,5 +25,12 @@ PYTHONPATH=src:core/src:experimental/src .venv/bin/python experimental/scripts/s
 PYTHONPATH=src:core/src:experimental/src .venv/bin/python experimental/scripts/selector_v3a/run_smoke.py --exp experimental/config/selector_v3a/smoke_v3a.yaml --tag fixture-smoke-v1
 ```
 
-## Status
-- Pending Stage 4 CPU fixture smoke run and read-only A0 parity summary.
+## Status & Verified Checks
+- **A0 V2 Read-Only Parity (`verify_v2_parity.py`, no model fitting)**: **PASS**
+  - `4,554` build papers -> `121,179` unlocked pairs (`pos_dm=2,985`, `zero_dm=116,196`, `neg_dm=1,998`), exact match to V2 `events.csv`.
+  - `200` build papers / `5,469` pairs x `58` features (`schema_hash=551cc73d33f31f5b8833bf9366ad1092df40a46c568b9ce1f06882523933fb80`): `max_abs_diff_vs_v2 == 0.0`.
+- **Clean CPU Fixture Smoke Run**: `experimental/data/runs/selector_v3a/2026-12-18_qwen3-32b_fixture-smoke-v2/` (commit `e53d78c7`, `code_warning: null`, `is_smoke: true`, `18` policies, `288` verified `per_paper.jsonl.gz` rows, `48` synthetic papers, `tau=0.0` vs `-0.005` evaluated separately, `A0-A6` + `rgr_v1`/`rgr_v1_rematch`/`rgr_unlocked_rule`).
+- **Contract & Fixtures for V3-B**:
+  - `experimental/config/selector_v3a/schema_selector_v3_1.json`
+  - `experimental/config/selector_v3a/fixtures_for_b.jsonl` (5 deterministic edge cases: normal multi-author, empty pool, multiple spellings, unmatched incumbent, missing span).
+- **Note**: Real-data training, test-split evaluation, and GPU/cloud runs remain disabled (`fixture_mode: true` guard) until Codex reviews and approves V3-C integration.
