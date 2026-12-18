@@ -1,0 +1,132 @@
+{
+  "run_id": "2026-12-17_qwen3-32b_frequency-k16-select-v1",
+  "created": "2026-12-17T22:37:05",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "method": "frequency",
+    "k": 16,
+    "score_runs": [],
+    "pool_run": "people/2026-12-09_qwen3-32b_starts-first16-v3c",
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "greedy_source": "inputs",
+    "policy": "threshold",
+    "folds": 5,
+    "fold_seed": 42,
+    "h_at_most": "greedy",
+    "n_papers": 9108
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/select_v1.yaml",
+    "sha256": "e5aac39e0c5caa80ad6200958dcacb97184b5016e5d7c05dc5e748926b1d258b"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    }
+  ],
+  "upstream_runs": [
+    "people/2026-12-09_qwen3-32b_starts-first16-v3c"
+  ],
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-17T22:37:05"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-17T22:37:05",
+  "calibration": {
+    "tau": 0.1875,
+    "fit": {
+      "tau": 0.1875,
+      "m": 136,
+      "h": 4779,
+      "budget": 7411,
+      "n_taus": 17
+    },
+    "folds": [
+      {
+        "fold": 0,
+        "tau": 0.1875,
+        "papers": 367,
+        "m": 110,
+        "h": 3799,
+        "budget": 5901,
+        "oof_m": 26,
+        "oof_h": 980
+      },
+      {
+        "fold": 1,
+        "tau": 0.1875,
+        "papers": 367,
+        "m": 102,
+        "h": 3862,
+        "budget": 5912,
+        "oof_m": 34,
+        "oof_h": 917
+      },
+      {
+        "fold": 2,
+        "tau": 0.1875,
+        "papers": 367,
+        "m": 119,
+        "h": 3965,
+        "budget": 5999,
+        "oof_m": 17,
+        "oof_h": 814
+      },
+      {
+        "fold": 3,
+        "tau": 0.1875,
+        "papers": 366,
+        "m": 104,
+        "h": 3765,
+        "budget": 5991,
+        "oof_m": 32,
+        "oof_h": 1014
+      },
+      {
+        "fold": 4,
+        "tau": 0.1875,
+        "papers": 366,
+        "m": 109,
+        "h": 3725,
+        "budget": 5841,
+        "oof_m": 27,
+        "oof_h": 1054
+      }
+    ]
+  },
+  "pool_reading": {
+    "papers": 9108,
+    "differ": []
+  },
+  "written": {
+    "papers": 9108,
+    "selected": 29778,
+    "changed": 0,
+    "empty_pools": 0
+  }
+}
