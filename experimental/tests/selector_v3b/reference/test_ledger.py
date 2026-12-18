@@ -196,3 +196,30 @@ def test_columns_with_the_same_values_under_two_names_are_reported():
     man = ledger.manifest("v2", ledger.column_report(Xr, names, requested=names), drop=False)
     guard = ledger.Guarded(Recorder(), man).fit(Xr, np.arange(18.0), names)
     assert guard.identical_columns == [list(p) for p in ledger.identical_columns(Xr, names)]
+
+
+def test_the_running_report_over_chunks_is_the_report_of_the_whole_matrix():
+    """For a matrix too large to hold: the same rows from chunks (variance up to rounding)."""
+    X, names = reference()
+    X = np.where(np.arange(X.size).reshape(X.shape) % 37 == 0, np.nan, X)          # some missing cells
+    filled = np.zeros_like(X, dtype=bool)
+    filled[::5, 41:] = True
+    whole = ledger.column_report(X, names, requested=[*names, "new_reverse"], groups=v2_reference.GROUPS,
+                                 zero_filled=filled)
+    running = ledger.RunningReport(names, track_zero_filled=True)
+    for part in (slice(0, 7), slice(7, 7), slice(7, 18)):                           # an empty chunk in the middle
+        running.add(X[part], zero_filled=filled[part])
+    rows = running.rows(requested=[*names, "new_reverse"], groups=v2_reference.GROUPS)
+    assert [r["feature"] for r in rows] == [r["feature"] for r in whole]
+    for got, want in zip(rows, whole):
+        for key in ("group", "present", "computed", "n_rows", "n_missing", "n_zero_filled", "constant", "status",
+                    "reason"):
+            assert got[key] == want[key], (got["feature"], key)
+        if want["variance"] is None:
+            assert got["variance"] is None
+        else:
+            assert got["variance"] == pytest.approx(want["variance"], rel=1e-9, abs=1e-12)
+    with pytest.raises(contract.ContractError, match="columns"):
+        running.add(X[:, :5])
+    with pytest.raises(contract.ContractError, match="infinite"):
+        running.add(np.where(np.arange(X.size).reshape(X.shape) == 3, np.inf, X))

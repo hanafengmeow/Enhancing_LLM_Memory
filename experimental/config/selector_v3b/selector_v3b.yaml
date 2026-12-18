@@ -71,6 +71,26 @@ a_interface:
       experimental/src/experimental/selector_v3a/contract.py: 19887483c3af53793a682b8545c51a758b289820149e4db275ae3698ef3b493a
       experimental/src/experimental/selector_v3a/proposals.py: f7b083d4ebf07b165c724fa8a842e8b2e8defbfe8a49181808c00eaa6c0a0e3c
 
+# A's exported views (views_v1) that B reads for the check of B2 on real pairs: the three cells that also have a
+# complete B run. Each view's items and pairs files are pinned by the bytes and sha256 A's COMPLETE.json records; the
+# view's gold_and_meta file (the true authors) is never opened. schema is the pinned A version whose schema file each
+# view's own schema.json must be. chunk_items is how many items are turned into matrix rows at a time.
+a_views:
+  root: worktrees
+  dir: selector-v3a/experimental/data/inputs/selector_v3a/views_v1
+  schema: 1546d2e0
+  chunk_items: 200
+  cells:
+    qwen2.5-72b_k8:
+      items_enriched.jsonl.gz: {bytes: 36213737, sha256: b7b3920f0059f22522e21e28ea04d3a3a65ef07eadfbe7ba6773233de844ecdf}
+      pairs.jsonl.gz: {bytes: 15433892, sha256: 0fb8f400eb37c133187370b1f57dcf6c2f3e04fa578c7dea1332edfbee04c3d0}
+    qwen2.5-72b_k16:
+      items_enriched.jsonl.gz: {bytes: 67908010, sha256: a05f10522899f7db8fecdc2f21c246f579f5bd921701008055a1d08d9c17925e}
+      pairs.jsonl.gz: {bytes: 15633539, sha256: 533ab1fbc7d5229bfe2454352dbcf9a2d8e13094eb3b75008876326b59676876}
+    llama-3.3-70b_k8:
+      items_enriched.jsonl.gz: {bytes: 39081485, sha256: dfa933735096313555089e99680f387c20f114ad220898ded2255ff68ffd2348}
+      pairs.jsonl.gz: {bytes: 18107892, sha256: 05822ca133dfb2c99454150fbe6a8d90e46a98235ac489f237d1fcffa7b8965b}
+
 # B1: the prefixes of the view's K at which frequency is read again (shares of K; never a start beyond K).
 b1:
   prefix_shares: [0.25, 0.5]
