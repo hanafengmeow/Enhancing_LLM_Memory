@@ -1,0 +1,29 @@
+section,metric,source,temperature,samples_or_k,papers,value,unit,how
+3,spellings_per_paper,gen,0.7,32,9108,131.2,spellings,group run 2026-11-11 t07 first100; spellings with a sample index below 32
+3,share_already_scored_in_forced_k32,gen,0.7,32,9108,12.9,percent,exact (paper_id; text) in recognize 2026-12-17_qwen3-32b_binary-k32-v1
+3,papers_fully_scored,gen,0.7,32,9108,46,papers,every spelling of the paper already scored
+3,non_name_looking_share,gen,0.7,32,9108,1.1,percent,more than five words or a digit or a function word
+3,spellings_per_paper,gen,0.7,100,9108,363.1,spellings,all 100 samples
+3,share_already_scored_in_forced_k32,gen,0.7,100,9108,8.5,percent,as above
+3,spellings_per_paper,gen,1.0,32,9108,156.8,spellings,group run 2026-11-11 t10 first100; indices below 32
+3,share_already_scored_in_forced_k32,gen,1.0,32,9108,6.5,percent,as above
+3,spellings_per_paper,gen,1.0,100,9108,466.5,spellings,all 100 samples
+3,share_already_scored_in_forced_k32,gen,1.0,100,9108,4.4,percent,as above
+4,pairs_in_both_k8_and_k32,forced,,8 and 32,9108,275209,pairs,same (paper_id; text) in both recognize runs; prompt_sha256 identical for all
+4,identical_score,forced,,8 and 32,9108,36.1,percent,abs difference 0
+4,differ_by_0.25,forced,,8 and 32,9108,31.5,percent,86783 of 275209
+4,differ_by_0.5_or_more,forced,,8 and 32,9108,2.0,percent,5461 of 275209 above 0.25; max 2.25
+5,greedy_name_strictly_most_frequent,gen,0.7,32,9108,3783,papers,highest first-32 count among the paper's spellings
+5,greedy_name_strictly_most_frequent,forced,,32,9108,2968,papers,highest forced-path count
+5,greedy_name_tied_at_top,gen,0.7,32,9108,767,papers,
+5,greedy_name_tied_at_top,forced,,32,9108,667,papers,
+5,greedy_names_forced_ge20_gen_le2,both,0.7,32,1833,13,names,tune papers; none of the 13 is a true author
+6,greedy_names_in_pool,forced,,32,9108,82.0,percent,34221 of 41755 greedy names (shared_core read_names)
+6,greedy_names_in_pool,gen,0.7,32,9108,51.7,percent,21606 of 41755
+6,greedy_names_in_pool,gen,1.0,32,9108,30.8,percent,12853 of 41755
+6,correct_share_present,forced,,32,1833,2.20,percent,148 of 6727 tune greedy names (panel answer_matches)
+6,correct_share_absent,forced,,32,1833,0.32,percent,5 of 1553
+6,correct_share_present,gen,0.7,32,1833,3.65,percent,144 of 3943
+6,correct_share_absent,gen,0.7,32,1833,0.21,percent,9 of 4337
+6,correct_share_present,gen,1.0,32,1833,5.92,percent,137 of 2313
+6,correct_share_absent,gen,1.0,32,1833,0.27,percent,16 of 5967
