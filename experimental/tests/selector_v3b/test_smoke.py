@@ -18,7 +18,7 @@ def test_the_three_stages_share_the_pairs_and_every_column_has_one_ledger_row():
     assert (out["n_items"], out["n_items_with_pairs"], out["n_pairs"]) == (5, 3, 18)
     stages = {s: [r for r in out["ledger"] if r["stage"] == s] for s in ("v2", "b1", "b3")}
     assert (len(stages["v2"]), len(stages["b1"])) == (58, 94)
-    assert len(stages["b3"]) == len(out["manifests"]["b3"]["requested"]) == 28
+    assert len(stages["b3"]) == len(out["manifests"]["b3"]["requested"]) == 33
     names = [r["feature"] for r in out["ledger"]]
     assert len(names) == len(set(names))                                   # no column twice across the stages
     contract.check_feature_names(names)
@@ -36,6 +36,10 @@ def test_the_frozen_reference_keeps_all_58_and_the_new_stages_drop_with_reasons(
     assert (by["rule_greedy"]["status"], by["rule_greedy"]["reason"]) == ("dropped", "constant")
     dropped = {d["feature"] for d in out["manifests"]["b3"]["dropped"]}
     assert {"rule_vote", "rule_both", "rule_either", "rule_only_a", "rule_only_b", "rule_neither"} <= dropped
+    cut = [r for r in out["ledger"] if r["feature"].startswith(("rule_a_cutoff", "rule_freq_cutoff"))]
+    assert len(cut) == 4 and all((r["status"], r["reason"]) == (
+        "dropped", "historical control only: its threshold was tuned on the old split's labels") for r in cut)
+    assert not set(r["feature"] for r in cut) & set(out["manifests"]["b3"]["fitted"])
     for man in out["manifests"].values():
         assert len(man["names_sha256"]) == 64 and man["dimension"] == len(man["fitted"])
 

@@ -55,7 +55,7 @@ def test_as_real_export_reaches_every_feature_matrix_and_an_estimator():
     xv, nv, keys = v2_reference.matrix(its, pairs, "freq_a_path_span")
     xs, ns, keys_b1, used = signals.pair_matrix(its, pairs, CFG["b1"])
     xr = np.vstack([indicators.pair_indicators(i, p, CFG["b3"], None)[0] for i, p in zip(its, pairs)])
-    assert keys == keys_b1 and xv.shape == (8, 58) and xs.shape == (8, 94) and xr.shape == (8, 28)
+    assert keys == keys_b1 and xv.shape == (8, 58) and xs.shape == (8, 94) and xr.shape == (8, 33)
     assert np.isfinite(xv).all()
     names = dict(zip(ns, xs.T))
     assert not np.isnan(names["new_first_start_frac"]).any()               # A exports the supporting starts

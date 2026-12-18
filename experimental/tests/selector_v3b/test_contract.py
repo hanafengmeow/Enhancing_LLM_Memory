@@ -148,7 +148,7 @@ def test_every_column_of_every_stage_still_passes_the_stricter_filter():
     names = [*v2_reference.FEATURE_SETS["freq_a_path_span"], *signals.layout(cfg["b1"])[0], *features.FEATURE_NAMES,
              *indicators.names(cfg["b3"]), *actions.add_names(cfg["b3"]), *actions.delete_names(cfg["b3"])]
     contract.check_feature_names(names)
-    assert len(names) == 58 + 94 + 28 + 28 + 4
+    assert len(names) == 58 + 94 + 28 + 33 + 4
 
 
 @pytest.mark.parametrize("field, value", [("path_prob_sum", math.nan), ("span_logp_mean_max", math.inf),

@@ -83,6 +83,15 @@ def column_report(X: np.ndarray, names, requested, groups: dict | None = None,
     return rows
 
 
+def exclude(report: list[dict], names, reason: str) -> None:
+    """Mark the named columns of a report dropped for ``reason`` (a control that may be reported and never fitted),
+    whatever their values; a later ``manifest(..., drop=True)`` leaves them out."""
+    names = set(names)
+    for row in report:
+        if row["feature"] in names:
+            row["status"], row["reason"] = DROPPED, reason
+
+
 def manifest(feature_set: str, report: list[dict], drop: bool) -> dict:
     """The fitted columns of a report, in its order. ``drop`` False is for a frozen reference: every present column
     stays, constant or not (a column that is not in the matrix cannot stay and is refused)."""

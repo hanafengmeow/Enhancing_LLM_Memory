@@ -39,7 +39,7 @@ CONFIG_KEYS = {
     "b1": ("prefix_shares",), "b2": ("group_size", "seed", "reply_format", "empty_reply", "wilson_z"),
     "popqa": ("text_ids", "scoring_ids"), "a_interface": ("current", "versions"),
     "b3": ("gaps", "loo_min_extra_frequency", "add_levels", "add_min_frequency", "delete_levels",
-           "delete_frequency", "tie_gap", "top_filter_sizes", "a_cutoff", "freq_cutoff"),
+           "delete_frequency", "tie_gap", "top_filter_prob_sizes", "top_filter_freq_sizes", "cutoffs"),
     "smoke": ("model", "tag", "bundle", "papers", "b_cell", "b_shard"),
 }
 INT_COLUMNS = ("K", "expected_shards", "complete_cards", "indexed_pairs", "local_hash_pairs", "items_on_cards",

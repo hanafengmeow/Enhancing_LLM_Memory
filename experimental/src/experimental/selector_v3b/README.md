@@ -24,10 +24,10 @@ reads no test paper, and writes nothing outside its own four folders.
 | B0 | the V2 reference pinned: pair membership and 22 base + 19 path + 17 span columns, the controls freq_a (22), freq_a_path (41), freq_a_path_span (58); the V2 source run read-only for parity; the feature ledger and the guard at fit and predict | `reference/` |
 | B1 | 94 new inference-time columns in 13 groups, read from the item's own K only, NaN where the input holds no value | `signals.py` |
 | B2 | the B windows audited against pool, schedule and parser; the vote table as the existing parser scores it, alternates apart; 28 pair columns in 6 groups, NaN for a cell without a complete B run; the same rows with and without votes; PopQA schema and coverage only | `votes/` |
-| B3 | the historical rules as 0/1 columns (28 with the current settings, 7 groups), add and delete in their own tables | `rules/` |
+| B3 | the historical rules as 0/1 pair indicators (33 with the current settings, 7 groups), not policy outputs; the four cut-off columns are controls only and never fitted; add and delete in their own tables | `rules/` |
 | check | the ledger of all stages on a small sample of real rows, counts only | `smoke.py` |
 
-Columns of one row: the 58 of V2, the 94 of B1, the 28 of B2 and the 28 of B3 have distinct names
+Columns of one row: the 58 of V2, the 94 of B1, the 28 of B2 and the 33 of B3 have distinct names
 (`contract.check_feature_names`). The V2 reference and B1 return the pair keys of their rows; B2 and B3 take one
 item's pairs and return rows in that order; `votes.features.paired_views` and the small-sample check compare the
 ordered keys before two stages are put side by side.
@@ -69,15 +69,24 @@ name that was written is A's default for "unknown" and becomes None, not zero st
 | a model or K without a complete B run | NaN in every B2 column and B3's six B rules | unavailable (`sources.UnavailableCell` when a cell is asked for) |
 | a name no voting window showed | rate 0 by the existing parser (every window stays in its denominator), the alternate rate NaN | state abstained (a window answered NO_MATCH) or no_valid_reply (its windows were cut, empty, mixed or without an exact name), never measured |
 | a vote table of another paper, K or model | refused | `ContractError`: every table row carries its paper, K and model |
-| the two validation-tuned cut-offs (no value in the inventory) | no column | one report line, unavailable |
+| a model and K without a historical cut-off | NaN in the four cut-off columns | unavailable, "no historical calibration" |
 
-### Not reconstructed exactly
+### The historical rules, as replayed
 
-The inventory holds no replay code, so these follow the written description and are stated in the module docstrings:
-the candidates the pool median of the `median` rule runs over (all options), the tie-breaks of the equal-count,
-top-filter and add selections (pool order, the earlier option), which stored probability the top filter used
-(`path_prob_sum`), whether a gap is "at least" or "more than" (at least), the cut-offs' inequality. `rule_top_freq50`
-has no historical row (the table has freq30 only); it exists because one setting lists the sizes of both rankings.
+The inventory holds no replay code; Codex read the original replay on 2026-12-18 and settled what the written
+description left open. B3 follows it: the median is the median A of the whole pool, with old <= median < new; a gap
+needs new > old and a difference of at least the gap; cross is old < 0 < new; a re-selection (equal count, top
+filter) orders by score or frequency descending and breaks ties by the smaller original option; the top filter's
+probability is, per name, the log-sum-exp of forward_sum over the valid paths that wrote it (`path_prob_sum` is its
+softmax form and gives the same order), cut at N (30 and 50 by probability, 30 by frequency) and then re-selected by
+A (`rule_top_prob<N>_then_a`); a cut-off is "at least tau", frequency being candidates / K.
+
+The 18 cut-offs (3 models x 3 K x A and frequency) are pinned in the settings from the earlier selection runs' cards
+(branch method-v4 at cbe28154, `calibration.tau`; a test compares them with the cards when that commit is in the
+repository). They were tuned on the old split's validation labels, so their four columns are historical controls
+only: the ledger drops them from every manifest ("historical control only"), no new training or tuning reads them,
+and a view without a calibration has NaN there. Every B3 column is a pair indicator, not the output of a policy: a
+policy also pairs, resolves conflicts and re-parses, and none of that is in a column.
 
 ### Independent review (2026-12-18, commits up to 3d29c7b6)
 

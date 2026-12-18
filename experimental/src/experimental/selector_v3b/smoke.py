@@ -74,6 +74,9 @@ def feature_tables(items: list[dict], cfg: dict) -> dict:
         raise contract.ContractError("B3's rows are not the V2 reference's pairs")
     for stage, (x, names, groups, zero_filled, drop) in stages.items():
         report = ledger.column_report(x, names, requested=names, groups=groups, zero_filled=zero_filled)
+        if stage == "b3":
+            ledger.exclude(report, indicators.control_only(cfg["b3"]),
+                           "historical control only: its threshold was tuned on the old split's labels")
         manifests[stage] = ledger.manifest(stage, report, drop=drop)
         for r in report:                        # the ledger says what the manifest says: a frozen column is kept
             if r["status"] == ledger.DROPPED and r["feature"] in manifests[stage]["fitted"]:

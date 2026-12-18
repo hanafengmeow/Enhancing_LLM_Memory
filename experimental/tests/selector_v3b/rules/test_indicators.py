@@ -192,9 +192,10 @@ def test_probability_and_the_top_filters():
     bob_dee, ann_alee = table(item, rules.zip_pairs(item))
     # path probability sums: Dee Roe 0.20 > Bob Kay 0.05; A. Lee 0.15 < Ann Lee 0.25; a pool of 6 is inside any top 30
     assert (bob_dee["rule_prob"], ann_alee["rule_prob"]) == (1, 0)
-    for name in ("rule_top_prob30", "rule_top_prob50", "rule_top_freq30", "rule_top_freq50"):
+    for name in ("rule_top_prob30", "rule_top_prob50", "rule_top_freq30"):
         assert bob_dee[name] == 1 and ann_alee[name] == 1
-    small = {**SETTINGS, "top_filter_sizes": [2, 3]}
+    assert "rule_top_freq50" not in bob_dee                         # the historical table has freq30 only
+    small = {**SETTINGS, "top_filter_prob_sizes": [2, 3], "top_filter_freq_sizes": [2, 3]}
     # by probability: Ann Lee 0.25, Dee Roe 0.20, A. Lee 0.15, ...; by frequency: Ann Lee 5, Dee Roe 4, A. Lee 3
     bob_dee, ann_alee = table(item, rules.zip_pairs(item), small)
     assert (bob_dee["rule_top_prob2"], ann_alee["rule_top_prob2"], ann_alee["rule_top_prob3"]) == (1, 0, 1)
@@ -226,23 +227,7 @@ def test_a_missing_path_probability_is_nan_in_the_probability_rules_only():
     assert (bob_dee["rule_top_freq30"], bob_dee["rule_rgr"]) == (1, 1)
 
 
-# -- the tuned cut-offs -------------------------------------------------------------------------------------------
-
-def test_a_cut_off_without_a_value_is_no_column_and_is_reported_unavailable():
-    item = item_of("p-basic")
-    _, names, report = rules.pair_indicators(item, rules.zip_pairs(item), SETTINGS)
-    assert SETTINGS["a_cutoff"] is None and SETTINGS["freq_cutoff"] is None
-    assert "rule_a_cutoff" not in names and "rule_freq_cutoff" not in names
-    for name in ("rule_a_cutoff", "rule_freq_cutoff"):
-        entry = next(r for r in report if r["name"] == name)
-        assert (entry["produced"], entry["state"]) == (False, contract.UNAVAILABLE) and "no value" in entry["reason"]
-
-
-def test_a_cut_off_with_a_value_marks_a_challenger_above_it_and_an_incumbent_not_above_it():
-    item = item_of("p-basic")
-    bob_dee, ann_alee = table(item, rules.zip_pairs(item), {**SETTINGS, "a_cutoff": 1.0, "freq_cutoff": 2})
-    assert (bob_dee["rule_a_cutoff"], bob_dee["rule_freq_cutoff"]) == (1, 1)     # 2.5 > 1.0 >= -2.0; 4 > 2 >= 1
-    assert (ann_alee["rule_a_cutoff"], ann_alee["rule_freq_cutoff"]) == (0, 0)   # 0.5 is not above 1.0; Ann Lee 5 > 2
+CUTS = ("rule_a_cutoff_old", "rule_a_cutoff_new", "rule_freq_cutoff_old", "rule_freq_cutoff_new")
 
 
 # -- what the matrix may hold -------------------------------------------------------------------------------------
@@ -252,22 +237,24 @@ def test_the_matrix_holds_indicators_only_under_checked_names():
     matrix, names, _ = rules.pair_indicators(item, rules.zip_pairs(item), SETTINGS, B_RATES)
     contract.check_feature_names(names)
     assert all(n.startswith("rule_") for n in names)
-    assert set(np.unique(matrix).tolist()) <= {0.0, 1.0}
+    measured = matrix[:, [j for j, n in enumerate(names) if n not in CUTS]]     # the fixture model has no tau
+    assert set(np.unique(measured).tolist()) <= {0.0, 1.0} and np.isnan(matrix[:, [names.index(n) for n in CUTS]]).all()
     assert not any("add" in n or "delete" in n for n in names)        # another action space: actions.py
 
 
 def test_groups_cover_every_name_once_and_the_historical_controls_are_named():
-    names = rules.names({**SETTINGS, "a_cutoff": 1.0, "freq_cutoff": 2})
-    grouped = rules.groups({**SETTINGS, "a_cutoff": 1.0, "freq_cutoff": 2})
+    names = rules.names(SETTINGS)
+    grouped = rules.groups(SETTINGS)
     assert set(grouped) == set(rules.GROUPS) == {
         "b3_frequency", "b3_a_rules", "b3_b_rules", "b3_tie_policy", "b3_equal_count", "b3_probability_top_filter",
         "b3_tuned_cutoffs"}
     assert sorted(n for g in grouped.values() for n in g) == sorted(names)
     controls = rules.historical_controls(SETTINGS)
     assert {"rule_gap2", "rule_gap4", "rule_gap6", "rule_gap10", "rule_tie_gap6", "rule_tie_top_gap6",
-            "rule_a_cutoff", "rule_freq_cutoff"} == set(controls)
-    assert grouped["b3_tuned_cutoffs"] == ["rule_a_cutoff", "rule_freq_cutoff"]
-    assert rules.groups(SETTINGS)["b3_tuned_cutoffs"] == []              # no value: no column
+            *CUTS} == set(controls)
+    assert grouped["b3_tuned_cutoffs"] == list(CUTS) and len(names) == 33
+    assert grouped["b3_probability_top_filter"] == ["rule_prob", "rule_top_prob30", "rule_top_prob50",
+                                                    "rule_top_prob30_then_a", "rule_top_prob50_then_a", "rule_top_freq30"]
 
 
 def test_the_inputs_that_need_their_own_checks_are_named_and_not_computed():
