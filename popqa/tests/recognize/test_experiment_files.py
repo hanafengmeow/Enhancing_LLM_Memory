@@ -41,6 +41,11 @@ def test_the_comparative_file():
 # scheme A's v1 and scheme B's v2; scheme B's v1 is archived (pinned by sha256 below) and keeps Qwen3-32B's pools only.
 POOLS_QWEN3_14B = {8: "merge/2026-12-17_qwen3-14b_starts-first8", 16: "merge/2026-12-17_qwen3-14b_starts-first16",
                    32: "merge/2026-12-17_qwen3-14b_starts-all2"}
+# Qwen2.5-72B's and Llama-3.3-70B's pools (merge runs of 2026-12-17, commit f8dd9708; reviewed by Codex on 2026-12-18,
+# the same judging as Qwen3-14B's, the ECHO limit kept as known): bound to the same two files in use only.
+NEW_POOLS = {m: {8: f"merge/2026-12-17_{m}_starts-first8", 16: f"merge/2026-12-17_{m}_starts-first16",
+                 32: f"merge/2026-12-17_{m}_starts-all2"} for m in ("qwen2.5-72b", "llama-3.3-70b")}
+IN_USE = {"qwen3-32b", "qwen3-14b", *NEW_POOLS}
 
 
 @pytest.mark.parametrize("name", ["recognize_binary_v1.yaml", "recognize_comparative_v1.yaml",
@@ -50,14 +55,17 @@ def test_the_pools_table_holds_the_three_qwen3_32b_pools_of_design_section_8(nam
     assert "merge/2026-12-09_qwen3-32b_starts-all" not in read(name)["pools"]["qwen3-32b"].values()
 
 
-@pytest.mark.parametrize("name,models", [("recognize_binary_v1.yaml", {"qwen3-32b", "qwen3-14b"}),
-                                         ("recognize_comparative_v2.yaml", {"qwen3-32b", "qwen3-14b"}),
+@pytest.mark.parametrize("name,models", [("recognize_binary_v1.yaml", IN_USE),
+                                         ("recognize_comparative_v2.yaml", IN_USE),
                                          ("recognize_comparative_v1.yaml", {"qwen3-32b"})])
 def test_qwen3_14b_pools_are_bound_to_the_files_in_use_only(name, models):
     pools = read(name)["pools"]
     assert set(pools) == models
     if "qwen3-14b" in models:
         assert pools["qwen3-14b"] == POOLS_QWEN3_14B
+    for m, table in NEW_POOLS.items():
+        if m in models:
+            assert pools[m] == table
 
 
 @pytest.mark.parametrize("k", [8, 16, 32])
@@ -65,6 +73,16 @@ def test_qwen3_14b_and_k_pick_its_own_pool(k):
     for name in ("recognize_binary_v1.yaml", "recognize_comparative_v2.yaml"):
         s = load_settings(name, "qwen3-14b", k)
         assert (s["model"], s["k"], s["pool"]) == ("qwen3-14b", k, POOLS_QWEN3_14B[k])
+
+
+@pytest.mark.parametrize("model", sorted(NEW_POOLS))
+@pytest.mark.parametrize("k", [8, 16, 32])
+def test_each_new_model_and_k_pick_its_own_pool(model, k):
+    for name in ("recognize_binary_v1.yaml", "recognize_comparative_v2.yaml"):
+        s = load_settings(name, model, k)
+        assert (s["model"], s["k"], s["pool"]) == (model, k, NEW_POOLS[model][k])
+    with pytest.raises(ConfigError):
+        load_settings("recognize_comparative_v1.yaml", model, k)      # the archived v1 file keeps Qwen3-32B only
 
 
 @pytest.mark.parametrize("k", [8, 16, 32])
