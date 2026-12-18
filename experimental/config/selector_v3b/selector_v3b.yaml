@@ -1,0 +1,87 @@
+# Settings of the selector_v3b study (V3-B feature engineering, stages B0 to B3). Every value here is fixed by the
+# design note docs/discussions/codex/design/2026-12-18_selector_v3_inputs.md (main 11a9af94) or by the V2 reference
+# run (carbon-selector 03b71c73, learned_revision_gen); the code holds no second default.
+schema: selector_v3_1
+
+# The two pinned inventories, copied from docs/discussions/codex/design/ at main 11a9af94 (this branch was cut before
+# they reached main), with the sha256 of the copies.
+sources_csv:
+  file: selector_v3_sources.csv
+  sha256: aa6d5c7293b53760d7581733f6bd93351c683e3c8cb513a2c59dafd75e38a438
+evidence_csv:
+  file: selector_v3_evidence.csv
+  sha256: 6f03a9243b3ad21b698d159984e7813f4e063bc7a3c7c33dad5de19bf2363ff4
+
+# Local read-only source roots of the evidence index. "worktrees" is the folder that holds this worktree; the
+# inventory lies outside the repository and is named by an environment variable, with the design note's place as the
+# value when the variable is unset. Neither root is ever written to.
+roots:
+  worktrees: {env: SELECTOR_V3_WORKTREES}
+  inventory: {env: SELECTOR_V3_INVENTORY, default: "~/Documents/ChatGPT/capstone/selection_v3_inventory"}
+
+# The split every paper view uses, whatever an input file's name says.
+split:
+  root: worktrees
+  file: selector-signals/experimental/config/citation_502030_v1.csv
+  sha256: 187d365e11ea314e66eded05fff4172027c092a8351bb1dffd7477d511064d4b
+  counts: {build: 4554, tune: 1821, test: 2733}
+
+# The V2 reference, frozen within every comparison: pair membership (the top ten non-incumbents by frequency, path
+# probability sum, A and option id; a challenger at least as frequent as the incumbent), and its three nested feature
+# sets with their column counts.
+v2:
+  source_commit: 03b71c73
+  source_root: worktrees
+  source_dir: carbon-selector/experimental/src/experimental
+  source_sha256:
+    learned_revision/features.py: 2f0aa19524baf5b53105789bbc1f479d1538487236bb8b6acbaf290c7df64ddc
+    learned_revision/proposals.py: d5b8bcaf7c5dbd32d539cac475e1f169b2e8531640e4b794dac18966e0594cc9
+    learned_revision_gen/features.py: 8568b18e6fee69f60ea90b06c734b5224799c3d4b4663553c373f5de4ab4ddde
+    learned_revision_gen/matching.py: f5b65185f2ae7f5e598defccf3add1ac3ede5460b635b29c7fc92851afee6e0b
+    learned_revision_gen/signals.py: 4b2bffe1c9d4188dab90604c276514dd3ebb2b46b405732407dde5474696d03e
+  max_challengers: 10
+  allow_equal_frequency: true
+  feature_sets: {freq_a: 22, freq_a_path: 41, freq_a_path_span: 58}
+  bundles:                                   # the V2 input snapshots (root worktrees), tune-only except the first
+    qwen3-32b_k32: carbon-selector/experimental/data/inputs/learned_revision_gen/qwen3-32b_k32_build_tune.jsonl.gz
+    qwen3-32b_k16: carbon-selector/experimental/data/inputs/learned_revision_gen/qwen3-32b_k16_tune.jsonl.gz
+    qwen3-32b_k8: carbon-selector/experimental/data/inputs/learned_revision_gen/qwen3-32b_k8_tune.jsonl.gz
+    qwen2.5-72b_k32: carbon-selector/experimental/data/inputs/learned_revision_gen/qwen2.5-72b_k32_tune.jsonl.gz
+    llama-3.3-70b_k32: carbon-selector/experimental/data/inputs/learned_revision_gen/llama-3.3-70b_k32_tune.jsonl.gz
+
+# B1: the prefixes of the view's K at which frequency is read again (shares of K; never a start beyond K).
+b1:
+  prefix_shares: [0.25, 0.5]
+
+# B2: the settings of the B (comparative v2) runs, as their run cards hold them; the schedule of every paper's
+# windows is rebuilt from them and compared with the stored rows.
+b2:
+  group_size: 8
+  seed: 42
+  reply_format: multi
+  empty_reply: NO_MATCH
+  wilson_z: 1.959963984540054              # the 95% score interval of a vote rate
+
+# B3: the historical rules (I/history_1218/INDEX.md, "RGR full CPU replay"). The gaps and the add/delete levels are
+# historical controls, not settings to tune. The two validation-tuned cut-offs (A_cutoff, freq_cutoff) have no value
+# in the inventory: they stay null and the code reports them unavailable.
+b3:
+  gaps: [2, 4, 6, 10]
+  loo_min_extra_frequency: 2
+  add_levels: [0, 6]
+  add_min_frequency: 2
+  delete_levels: [0, 6]
+  delete_frequency: 1
+  tie_gap: 6
+  top_filter_sizes: [30, 50]
+  a_cutoff: null
+  freq_cutoff: null
+
+# The CPU check on a small sample of real rows (smoke.py): how many papers of a bundle and of a B shard it reads.
+smoke:
+  model: qwen3-32b
+  tag: smoke
+  bundle: qwen3-32b_k8
+  papers: 200
+  b_cell: {model: llama-3.3-70b, k: 8}
+  b_shard: 1
