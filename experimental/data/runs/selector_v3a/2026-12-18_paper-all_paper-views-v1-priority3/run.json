@@ -1,0 +1,112 @@
+{
+  "run_id": "2026-12-18_paper-all_paper-views-v1-priority3",
+  "created": "2026-12-18T15:44:54",
+  "status": "complete",
+  "settings": {
+    "split_version": "citation_502030_v1",
+    "split_manifest_sha256": "187d365e11ea314e66eded05fff4172027c092a8351bb1dffd7477d511064d4b",
+    "max_challengers": 10,
+    "cells_requested": "priority3",
+    "verify_existing": false,
+    "schema_version": "selector_v3_1",
+    "is_export_only": true,
+    "no_model_fitting": true
+  },
+  "experiment": {
+    "file": "experimental/config/selector_v3a/export_views_v1.yaml",
+    "sha256": "87fe51bebdafc5af1139e560e634d3c762366e87a6123fef4f90dc02b0ff59d1"
+  },
+  "inputs": [],
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "09ee2bdd1487f8e4cd9aa481b2312f04f335157b",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-18T15:44:54"
+    }
+  ],
+  "git_commit": "09ee2bdd1487f8e4cd9aa481b2312f04f335157b",
+  "code_warning": "uncommitted code changes when the run card was written",
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-18T15:44:54",
+  "written": {
+    "n_cells": 3,
+    "cells": [
+      {
+        "model": "qwen2.5-72b",
+        "k": 8,
+        "status": "COMPLETE",
+        "n_papers": 6375,
+        "build": 4554,
+        "tune": 1821,
+        "test_skipped": 2733,
+        "n_options": 221372,
+        "n_span_aligned": 219206,
+        "n_candidates": 221372,
+        "n_pairs": 248660,
+        "semi_token_id": 26,
+        "semi_checked": 5618,
+        "semi_agreed": 5598,
+        "v2_overlap_papers": null,
+        "v2_max_abs_diff": null,
+        "items_sha256": "b7b3920f0059f22522e21e28ea04d3a3a65ef07eadfbe7ba6773233de844ecdf",
+        "gold_sha256": "56973695b69f3d5b446fac6ca0af52207a45baf2f38cfad55ea6b31fa28ef4a0",
+        "candidates_sha256": "3fb00efcce09efd8ea10e7e5e1ff25ffe89c251fce8151a36880b1c30e0c6d4f",
+        "pairs_sha256": "0fb8f400eb37c133187370b1f57dcf6c2f3e04fa578c7dea1332edfbee04c3d0"
+      },
+      {
+        "model": "qwen2.5-72b",
+        "k": 16,
+        "status": "COMPLETE",
+        "n_papers": 6375,
+        "build": 4554,
+        "tune": 1821,
+        "test_skipped": 2733,
+        "n_options": 411824,
+        "n_span_aligned": 407655,
+        "n_candidates": 411824,
+        "n_pairs": 244707,
+        "semi_token_id": 26,
+        "semi_checked": 5667,
+        "semi_agreed": 5643,
+        "v2_overlap_papers": null,
+        "v2_max_abs_diff": null,
+        "items_sha256": "a05f10522899f7db8fecdc2f21c246f579f5bd921701008055a1d08d9c17925e",
+        "gold_sha256": "a2bea311b687fa33117af9fdd68cf492e426cff5707cc04399970646c39e3748",
+        "candidates_sha256": "d2b763461b5c1ecec7054287be62941a4690c1047b04b3e21e44a8b8520d627b",
+        "pairs_sha256": "533ab1fbc7d5229bfe2454352dbcf9a2d8e13094eb3b75008876326b59676876"
+      },
+      {
+        "model": "llama-3.3-70b",
+        "k": 8,
+        "status": "COMPLETE",
+        "n_papers": 6375,
+        "build": 4554,
+        "tune": 1821,
+        "test_skipped": 2733,
+        "n_options": 246426,
+        "n_span_aligned": 243270,
+        "n_candidates": 246426,
+        "n_pairs": 283379,
+        "semi_token_id": 26,
+        "semi_checked": 6100,
+        "semi_agreed": 6059,
+        "v2_overlap_papers": null,
+        "v2_max_abs_diff": null,
+        "items_sha256": "dfa933735096313555089e99680f387c20f114ad220898ded2255ff68ffd2348",
+        "gold_sha256": "d8862fefec06e4fcd5ceca8d8c1434e469e3483c6926491aed324896ff89f049",
+        "candidates_sha256": "cbc7588c63f4e15e5a557f3e976af2f76c88a44dc135e455abde460d317a3021",
+        "pairs_sha256": "05822ca133dfb2c99454150fbe6a8d90e46a98235ac489f237d1fcffa7b8965b"
+      }
+    ]
+  },
+  "headline": {
+    "all_complete": true,
+    "zero_test_leaked": true
+  }
+}
