@@ -1,0 +1,70 @@
+{
+  "run_id": "2026-12-17_qwen2.5-72b_starts-all-rules2",
+  "created": "2026-12-17T19:44:28",
+  "status": "complete",
+  "settings": {
+    "model": "qwen2.5-72b",
+    "source_step": "answer",
+    "source_tag": "starts-all",
+    "source_shards": 20,
+    "labeller": "rules",
+    "rules_tag": null,
+    "review_batch": null,
+    "max_words": 8
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/judge_answer_all_rules2.yaml",
+    "sha256": "2ece39937e71551ca9378c0d232ff514bb0837a9f39f16ce47dd3f5d78f1f385"
+  },
+  "upstream_runs": [
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard1of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard2of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard3of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard4of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard5of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard6of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard7of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard8of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard9of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard10of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard11of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard12of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard13of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard14of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard15of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard16of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard17of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard18of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard19of20",
+    "answer/2026-12-17_qwen2.5-72b_starts-all.shard20of20"
+  ],
+  "model_override": {
+    "file": "qwen3-32b",
+    "command_line": "qwen2.5-72b"
+  },
+  "scope": "popqa",
+  "segments": [
+    {
+      "git_commit": "b35b49b4a03fb23c522b1e3dd6de310ed0f7b089",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-17T19:44:28"
+    }
+  ],
+  "git_commit": "b35b49b4a03fb23c522b1e3dd6de310ed0f7b089",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-17T19:44:33",
+  "written": {
+    "judge": 13068
+  },
+  "label_counts": {
+    "answer": 374662,
+    "unsure": 34035,
+    "no_answer": 9479
+  }
+}
