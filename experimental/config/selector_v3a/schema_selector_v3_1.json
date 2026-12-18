@@ -74,6 +74,21 @@
     "abstention",
     "unavailable"
   ],
+  "signal_state_aliases": {
+    "abstained": "abstention"
+  },
+  "v3b_field_mapping": {
+    "schema_version": "schema",
+    "prompt_sha256": "prompt_hashes",
+    "source_sha256": "source_hashes",
+    "abstention": "abstained",
+    "score": "a_score",
+    "l_yes": "a_l_yes",
+    "l_no": "a_l_no",
+    "label_mass": "a_label_mass",
+    "candidates": "frequency",
+    "supporting_starts": "support_starts"
+  },
   "forbidden_feature_tokens": [
     "gold",
     "citation",

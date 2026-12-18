@@ -106,3 +106,39 @@ def test_l1_l4_evaluation_slices_and_totals_verifier():
     bad_summary = {**s, "net_m": 99}
     with pytest.raises(ValueError, match="net_m"):
         evaluation.verify_per_paper_totals(bad_summary, scored["per_paper"])
+
+
+def test_eval_strict_alignment_guards_and_13_citation_bins_plus_gt1024():
+    """score_policy_fast and paired_contrast reject length/order/block mismatches; slices cover all 13 bins + >1024."""
+    papers = [
+        {"paper_id": "p1", "block_id": "b1", "part": "tune", "citation_bin": "1025-2048",
+         "greedy_text": "Ann Lee; Wrong X", "greedy_finish": "stop", "gold": {"authors": ["Ann Lee", "Bo Park"]}},
+        {"paper_id": "p2", "block_id": "b2", "part": "tune", "citation_bin": "0-2",
+         "greedy_text": "Cy Kim", "greedy_finish": "stop", "gold": {"authors": ["Cy Kim"]}},
+    ]
+    outs = [
+        {"paper_id": "p1", "text": "Ann Lee; Bo Park", "finish_reason": "stop", "n_accepted": 1, "fallback": False},
+        {"paper_id": "p2", "text": "Cy Kim", "finish_reason": "stop", "n_accepted": 0, "fallback": False},
+    ]
+    with pytest.raises(ValueError, match="length"):
+        evaluation.score_policy_fast(papers, outs[:1])
+    with pytest.raises(ValueError, match="mismatch"):
+        evaluation.score_policy_fast(papers, list(reversed(outs)))
+
+    scored_a = evaluation.score_policy_outputs(papers, outs)["per_paper"]
+    scored_b = evaluation.score_policy_outputs(papers, outs)["per_paper"]
+    with pytest.raises(ValueError, match="length"):
+        evaluation.paired_contrast(scored_a, scored_b[:1], ["b1", "b2"], 10, 42, 0.95)
+    with pytest.raises(ValueError, match="paper_id"):
+        evaluation.paired_contrast(scored_a, list(reversed(scored_b)), ["b1", "b2"], 10, 42, 0.95)
+    with pytest.raises(ValueError, match="block_id"):
+        evaluation.paired_contrast(scored_a, scored_b, ["b_wrong", "b2"], 10, 42, 0.95)
+
+    assert len(evaluation.CITATION_BINS_13) == 13
+    slices = evaluation.compute_citation_slices("smoke", "qwen3-32b_k8", "pol", papers, scored_a)
+    snames = {r["slice"] for r in slices}
+    assert "high_cit_gt1024" in snames
+    assert "high_cit_gt512" in snames
+    for b in evaluation.CITATION_BINS_13:
+        assert f"bin:{b}" in snames
+

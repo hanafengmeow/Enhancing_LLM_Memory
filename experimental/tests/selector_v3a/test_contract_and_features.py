@@ -187,3 +187,73 @@ def test_v2_carbon_selector_exact_feature_parity_if_present():
     # Verify exact monotonic constraint entries
     cst = features.monotonic_constraints(names)
     assert cst[names.index("da")] == 1 and cst[names.index("d_start_rank_min")] == -1
+
+
+def test_v3b_non_breaking_aliases_mapping_and_shared_bundle_fixtures():
+    """Additive V3-B fields preserve legacy A keys; shared bundle fixtures ingest cleanly into selector_v3b if present."""
+    spec = contract.schema_spec_dict()
+    assert "v3b_field_mapping" in spec
+    mapping = spec["v3b_field_mapping"]
+    assert mapping["prompt_sha256"] == "prompt_hashes"
+    assert mapping["source_sha256"] == "source_hashes"
+    assert mapping["abstention"] == "abstained"
+    assert mapping["score"] == "a_score"
+
+    item = {
+        "paper_id": "p1", "block_id": "b1", "part": "build", "k": 8,
+        "options": [
+            {"option": 1, "text": "Ann Lee", "candidates": 2, "score": 1.2, "l_yes": -0.1, "l_no": -1.3,
+             "label_mass": 0.99, "signal_state": "measured", "supporting_starts": [0, 3]},
+            {"option": 2, "text": "Bo Park", "candidates": 1, "score": 0.0, "l_yes": -0.7, "l_no": -0.7,
+             "label_mass": 0.2, "signal_state": "abstained", "supporting_starts": [1]},
+        ],
+    }
+    meta = {
+        "task": "starts_choice", "split_version": "citation_502030_v1",
+        "model": "qwen3-32b", "model_revision": "rev1",
+        "prompt_sha256": "a" * 64, "pool_run": "people/fixture",
+        "greedy_origin": "inputs", "source_sha256": "b" * 64,
+    }
+    cands = contract.build_candidate_records(item, meta)
+    contract.validate_candidate_records(cands, expected_pool_run="people/fixture")
+    # Legacy A fields preserved alongside additive V3-B fields
+    assert cands[0]["schema_version"] == SCHEMA_VERSION and cands[0]["schema"] == SCHEMA_VERSION
+    assert cands[0]["prompt_sha256"] == "a" * 64 and cands[0]["prompt_hashes"] == {"A": "a" * 64}
+    assert cands[0]["source_sha256"] == "b" * 64 and cands[0]["source_hashes"] == {"primary": "b" * 64}
+    assert cands[0]["score"] == 1.2 and cands[0]["a_score"] == 1.2
+    assert cands[0]["candidates"] == 2 and cands[0]["frequency"] == 2
+    assert cands[0]["supporting_starts"] == [0, 3] and cands[0]["support_starts"] == [0, 3]
+    assert cands[1]["signal_state"] == "abstention" and cands[1]["v3b_signal_state"] == "abstained"
+
+    b_rows, m_rows = contract.generate_shared_bundle_fixtures(seed=42)
+    assert len(b_rows) >= 8 and len(m_rows) == len(b_rows) + 1
+    assert any(r["part"] == "test" for r in m_rows)
+    assert all(r["part"] != "test" for r in b_rows)
+    # Cross-check compatibility against sibling selector_v3b.adapter if present (read-only)
+    v3b_src = Path(__file__).resolve().parents[4] / "selector-v3b" / "experimental" / "src"
+    if v3b_src.is_dir():
+        import os, subprocess, sys, tempfile
+        with tempfile.TemporaryDirectory() as td:
+            fx_file = Path(td) / "b.json"
+            mf_file = Path(td) / "m.json"
+            fx_file.write_text(json.dumps(b_rows), encoding="utf-8")
+            mf_file.write_text(json.dumps(m_rows), encoding="utf-8")
+            code = (
+                "import json, sys\n"
+                "from experimental.selector_v3b import adapter\n"
+                "b_rows = json.load(open(sys.argv[1]))\n"
+                "m_rows = json.load(open(sys.argv[2]))\n"
+                "parts = {r['paper_id']: r['part'] for r in m_rows}\n"
+                "blocks = {r['paper_id']: int(r['block_id']) for r in m_rows}\n"
+                "counts = {p: sum(1 for v in parts.values() if v == p) for p in ('build','tune','test')}\n"
+                "split = {'version': 'citation_502030_v1', 'sha256': '0'*64, 'parts': parts, 'blocks': blocks,\n"
+                "         'test_ids': {p for p, v in parts.items() if v == 'test'}, 'counts': counts}\n"
+                "for row in b_rows:\n"
+                "    item, out = adapter.item_from_v2_bundle(row, split, task='starts_choice', model='tiny',\n"
+                "        model_revision='rev0', pool_run='people/fx', greedy_origin='inputs',\n"
+                "        prompt_hashes={'A':'a'*64}, source_hashes={'primary':'b'*64})\n"
+                "    assert 'gold' in out and item['item_id'] == row['paper_id']\n"
+            )
+            env = {**os.environ, "PYTHONPATH": f"{v3b_src.parents[1]}/src:{v3b_src.parents[1]}/core/src:{v3b_src}"}
+            subprocess.run([sys.executable, "-c", code, str(fx_file), str(mf_file)], check=True, env=env)
+

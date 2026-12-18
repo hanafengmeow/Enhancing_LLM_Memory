@@ -1,4 +1,4 @@
-"""L1-L4 panel evaluation, citation slices, paired block bootstrap, and independent total verification."""
+"""L1-L4 panel evaluation, 13-bin citation slices (+ >1024), strict paired bootstrap, and total verification."""
 
 from __future__ import annotations
 
@@ -9,7 +9,12 @@ import numpy as np
 from shared_core.authorship.metrics.answers import matched_gold_indices, score_answer, transitions
 from shared_core.stats.paired import bootstrap_ci
 
+CITATION_BINS_13 = (
+    "0-2", "3-4", "5-8", "9-16", "17-32", "33-64", "65-128",
+    "129-256", "257-512", "513-1024", "1025-2048", "2049-4096", "4097+",
+)
 HIGH_CIT_BINS = ("513-1024", "1025-2048", "2049-4096", "4097+")
+HIGH_CIT_GT1024_BINS = ("1025-2048", "2049-4096", "4097+")
 COLD_CIT_BINS = ("0-2", "3-4", "5-8", "9-16", "17-32")
 
 
@@ -26,10 +31,14 @@ def cached_matched_indices(gold: tuple[str, ...], text: str, finish_reason: str)
 
 
 def score_policy_fast(papers: list[dict], outputs: list[dict]) -> dict:
-    """Lightweight cached scorer for build-OOF threshold selection."""
+    """Lightweight cached scorer with strict length and paper_id order validation."""
+    if len(papers) != len(outputs):
+        raise ValueError(f"score_policy_fast length mismatch: {len(papers)} papers vs {len(outputs)} outputs")
     tot_rec = tot_lost_perf = n_edits = 0
     recalls = []
     for paper, out in zip(papers, outputs):
+        if paper["paper_id"] != out["paper_id"]:
+            raise ValueError(f"score_policy_fast paper_id mismatch: {paper['paper_id']} vs {out['paper_id']}")
         gold = tuple(paper["gold"]["authors"])
         gs = cached_score_answer(gold, paper["greedy_text"], paper["greedy_finish"])
         ps = cached_score_answer(gold, out["text"], out["finish_reason"])
@@ -104,37 +113,47 @@ def score_policy_outputs(papers: list[dict], outputs: list[dict]) -> dict:
     return {"per_paper": per_paper, "summary": summary}
 
 
+def _slice_row(protocol: str, model_tag: str, sname: str, policy: str, sub: list[dict]) -> dict:
+    return {
+        "protocol": protocol, "model": model_tag, "slice": sname, "policy": policy, "n_papers": len(sub),
+        "m": sum(r["m"] for r in sub), "m_strict": sum(r["m_strict"] for r in sub),
+        "h": sum(r["h"] for r in sub),
+        "coverage_pct": 100.0 * float(np.mean([r["coverage"] for r in sub])) if sub else 0.0,
+        "recall_pct": 100.0 * float(np.mean([r["recall"] for r in sub])) if sub else 0.0,
+        "recovered": sum(r["recovered"] for r in sub), "lost": sum(r["lost"] for r in sub),
+        "net_m": sum(r["net_m"] for r in sub),
+        "kept_perfect": sum(r["kept_perfect"] for r in sub), "lost_perfect": sum(r["lost_perfect"] for r in sub),
+    }
+
+
 def compute_citation_slices(protocol: str, model_tag: str, policy: str,
                             papers: list[dict], scored_per_paper: list[dict]) -> list[dict]:
-    """Slice summary over all, high_cit_gt512, cold_le32, and greedy_perfect_only."""
-    high_set, cold_set = set(HIGH_CIT_BINS), set(COLD_CIT_BINS)
-    masks = {
-        "all": list(range(len(papers))),
-        "high_cit_gt512": [i for i, p in enumerate(papers) if p.get("citation_bin") in high_set],
-        "cold_le32": [i for i, p in enumerate(papers) if p.get("citation_bin") in cold_set],
-        "greedy_perfect_only": [i for i, sc in enumerate(scored_per_paper) if sc["greedy_perfect"] == 1],
-    }
-    rows = []
-    for sname, idxs in masks.items():
-        if not idxs:
-            continue
-        sub = [scored_per_paper[i] for i in idxs]
-        rows.append({
-            "protocol": protocol, "model": model_tag, "slice": sname, "policy": policy, "n_papers": len(sub),
-            "m": sum(r["m"] for r in sub), "m_strict": sum(r["m_strict"] for r in sub),
-            "h": sum(r["h"] for r in sub),
-            "coverage_pct": 100.0 * float(np.mean([r["coverage"] for r in sub])),
-            "recall_pct": 100.0 * float(np.mean([r["recall"] for r in sub])),
-            "recovered": sum(r["recovered"] for r in sub), "lost": sum(r["lost"] for r in sub),
-            "net_m": sum(r["net_m"] for r in sub),
-            "kept_perfect": sum(r["kept_perfect"] for r in sub), "lost_perfect": sum(r["lost_perfect"] for r in sub),
-        })
-    return rows
+    """Slice summary over all, >512, >1024, cold <=32, greedy_perfect_only, and all 13 individual citation bins."""
+    if len(papers) != len(scored_per_paper):
+        raise ValueError(f"compute_citation_slices length mismatch: {len(papers)} vs {len(scored_per_paper)}")
+    high_set, gt1024_set, cold_set = set(HIGH_CIT_BINS), set(HIGH_CIT_GT1024_BINS), set(COLD_CIT_BINS)
+    masks: list[tuple[str, list[int]]] = [
+        ("all", list(range(len(papers)))),
+        ("high_cit_gt512", [i for i, p in enumerate(papers) if p.get("citation_bin") in high_set]),
+        ("high_cit_gt1024", [i for i, p in enumerate(papers) if p.get("citation_bin") in gt1024_set]),
+        ("cold_le32", [i for i, p in enumerate(papers) if p.get("citation_bin") in cold_set]),
+        ("greedy_perfect_only", [i for i, sc in enumerate(scored_per_paper) if sc["greedy_perfect"] == 1]),
+    ]
+    for bname in CITATION_BINS_13:
+        masks.append((f"bin:{bname}", [i for i, p in enumerate(papers) if p.get("citation_bin") == bname]))
+    return [_slice_row(protocol, model_tag, sname, policy, [scored_per_paper[i] for i in idxs]) for sname, idxs in masks]
 
 
 def paired_contrast(per_a: list[dict], per_b: list[dict], blocks: list[str],
                     n_boot: int, seed: int, ci_level: float) -> dict:
-    """Paired A - B differences with author-block bootstrap intervals."""
+    """Paired A - B differences with strict length, paper_id, and block_id alignment checks."""
+    if not (len(per_a) == len(per_b) == len(blocks)):
+        raise ValueError(f"paired_contrast length mismatch: a={len(per_a)}, b={len(per_b)}, blocks={len(blocks)}")
+    for idx, (a, b, blk) in enumerate(zip(per_a, per_b, blocks)):
+        if a["paper_id"] != b["paper_id"]:
+            raise ValueError(f"paired_contrast paper_id mismatch at {idx}: {a['paper_id']} vs {b['paper_id']}")
+        if str(a["block_id"]) != str(b["block_id"]) or str(a["block_id"]) != str(blk):
+            raise ValueError(f"paired_contrast block_id mismatch at {idx} ({a['paper_id']}): {a['block_id']} / {b['block_id']} / {blk}")
     dm = np.array([100.0 * (a["m"] - b["m"]) for a, b in zip(per_a, per_b)], dtype=float)
     d_cov = np.array([100.0 * (a["coverage"] - b["coverage"]) for a, b in zip(per_a, per_b)], dtype=float)
     d_rec = np.array([100.0 * (a["recall"] - b["recall"]) for a, b in zip(per_a, per_b)], dtype=float)
