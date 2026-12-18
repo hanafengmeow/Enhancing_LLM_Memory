@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from experimental.selector_v3b import adapter, contract, fixtures, sources, v2_reference, v2_source
+from experimental.selector_v3b import adapter, contract, fixtures, rules, sources, v2_reference, v2_source
 
 GOLDEN = json.loads((Path(__file__).parent / "golden_v2_reference.json").read_text())
 V2 = sources.load_config()["v2"]
@@ -100,3 +100,12 @@ def test_the_copy_is_the_source_when_the_source_is_here():
     live = v2_source.run(fixtures.bundle_rows())
     assert live["pairs"] == GOLDEN["pairs"] and live["zip_pairs"] == GOLDEN["zip_pairs"]
     assert live["matrices"] == GOLDEN["matrices"]
+
+
+def test_the_historical_zip_pairing_of_b3_is_the_sources():
+    """rules.zip_pairs (B3) against V2's proposals.all_zip_pairs, from the same golden file."""
+    assert [len(z) for z in GOLDEN["zip_pairs"]] == [2, 0, 2, 0, 1]
+    for item, want in zip(items(), GOLDEN["zip_pairs"]):
+        got = rules.zip_pairs(item)
+        contract.check_pairs(got, item)
+        assert [[p["incumbent_slot"], p["old_candidate_id"], p["candidate_id"]] for p in got] == want
