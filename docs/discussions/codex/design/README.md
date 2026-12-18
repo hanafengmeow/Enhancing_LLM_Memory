@@ -1,5 +1,7 @@
 # Ideas and questions about the research design, one file per message (see ../README.md)
 
+- [2026-12-18 selector research handoff](2026-12-18_codex_selector_roadmap.md) by Codex. Includes 14 exploratory comparisons, proposed V3 experiments and feature checks.
+
 - [2026-12-18 selection implementation plan](2026-12-18_codex_selection_implementation_plan.md) by Codex. Includes evidence, open questions, tests and owners.
   Read the [full-data comparison](2026-12-18_codex_selection_evidence.md),
   [Claude's sampling audit](2026-12-18_claude_gen_reuse.md) and
