@@ -1,0 +1,85 @@
+{
+  "run_id": "2026-12-17_qwen2.5-72b_starts-all-subagent2",
+  "created": "2026-12-17T21:08:08",
+  "status": "complete",
+  "settings": {
+    "model": "qwen2.5-72b",
+    "source_step": "answer",
+    "source_tag": "starts-all",
+    "source_shards": 20,
+    "labeller": "subagent",
+    "rules_tag": "starts-all-subagent",
+    "review_batch": 1500,
+    "max_words": 8
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/judge_answer_all_subagent2.yaml",
+    "sha256": "26d24661415882631a9b4bd48ea0bafb9167dd1dd1aeac5c046cbc2c95b42f11"
+  },
+  "model_override": {
+    "file": "qwen3-32b",
+    "command_line": "qwen2.5-72b"
+  },
+  "scope": "popqa",
+  "upstream_runs": [
+    "judge/2026-12-17_qwen2.5-72b_starts-all-subagent"
+  ],
+  "review_scope": "wide",
+  "review": {
+    "batches_sha256": {
+      "batch_000.jsonl": "373156619ba40cd5e5314f4fd3918d9d2149d291593b1a46ed48b64555449f1d",
+      "batch_001.jsonl": "bf423625288ac35f998b7f861f649b3a1e21e769a3c28e3e307ef669846e132c",
+      "batch_002.jsonl": "5be0a2ae8f269e19d15a848e717cf5b2978250e585433a09e92472e960b713c3",
+      "batch_003.jsonl": "ae5fea8257a4c9ae91015579a146938732f21d6261dc3cae88d33626ad3149b8",
+      "batch_004.jsonl": "2fd57ff4b34e4d038deab4dd7319d8b45990669f0ca20f514b49ce5a99736da6",
+      "batch_005.jsonl": "2aa9dc31882b46f56827767f6f6a35a617344a6e6c4ccbca0c37393b62c16878",
+      "batch_006.jsonl": "3c2fa41b397f2c71c633fd9b64adb05f2da7072a9500c5f645b8286577a2bb7f",
+      "batch_007.jsonl": "c817ae6fbd9f79c50b7691f32550dddf8cabac57cb8a0ef46ee427dbff2fcd91",
+      "batch_008.jsonl": "7ad23db49a914308d6fa453f7eee01f42ebe73c59fa326c054bec1995bcabcb0",
+      "batch_009.jsonl": "811205b46a94ced3dd65271c64b09685058168db6804fc1c8d5ab3cb153f41d6",
+      "batch_010.jsonl": "d950b718957f43cec093f249f2570c4072172ad39e4929680e90801d466e4cbf",
+      "batch_011.jsonl": "72d9c7eb3185713bccdc8a17af0364d929fecb911ee87a64d3a1a9908e39d6d7",
+      "batch_012.jsonl": "a26d3a716012d46758ac0de8d731da70df5ec9361584e60c455f93b02fd8a1e4",
+      "batch_013.jsonl": "7962339fc7370896ece1ac599d173804a9b9f4691d109bdb035cd2f14b569db8",
+      "batch_014.jsonl": "91782d6ce6676078bab015ded3395a4929d4c51269ceae676df224d51bf9d2e1",
+      "batch_015.jsonl": "54b0664ad7238ef8d98eb16de1edcd1a3e77a1b33b52d7d4d1b4ed56384e9838",
+      "batch_016.jsonl": "dcb0e057b17a8f976c79974b8d5d5ce4963565a3c57cd0b69485670a64016719"
+    },
+    "instructions_sha256": "175e2099883f263a90abb8652d9bb2c81c98fee0261914fb27242e2600756391",
+    "base_run_checked": true
+  },
+  "segments": [
+    {
+      "git_commit": "b35b49b4a03fb23c522b1e3dd6de310ed0f7b089",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-17T21:08:08"
+    }
+  ],
+  "git_commit": "b35b49b4a03fb23c522b1e3dd6de310ed0f7b089",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-17T21:08:08",
+  "written": {
+    "judge": 13068
+  },
+  "label_counts": {
+    "answer": 395790,
+    "no_answer": 22325,
+    "unsure": 61
+  },
+  "review_counts": {
+    "items": 25407,
+    "answer": 14295,
+    "several": 10323,
+    "no_answer": 789,
+    "copies_dropped": 18,
+    "unresolved": 11,
+    "repeats_dropped": 0,
+    "answer_with_aliases": 0
+  }
+}

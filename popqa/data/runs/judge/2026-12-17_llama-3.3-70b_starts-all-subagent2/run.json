@@ -1,0 +1,102 @@
+{
+  "run_id": "2026-12-17_llama-3.3-70b_starts-all-subagent2",
+  "created": "2026-12-17T21:08:16",
+  "status": "complete",
+  "settings": {
+    "model": "llama-3.3-70b",
+    "source_step": "answer",
+    "source_tag": "starts-all",
+    "source_shards": 20,
+    "labeller": "subagent",
+    "rules_tag": "starts-all-subagent",
+    "review_batch": 1500,
+    "max_words": 8
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/judge_answer_all_subagent2.yaml",
+    "sha256": "26d24661415882631a9b4bd48ea0bafb9167dd1dd1aeac5c046cbc2c95b42f11"
+  },
+  "model_override": {
+    "file": "qwen3-32b",
+    "command_line": "llama-3.3-70b"
+  },
+  "scope": "popqa",
+  "upstream_runs": [
+    "judge/2026-12-17_llama-3.3-70b_starts-all-subagent"
+  ],
+  "review_scope": "wide",
+  "review": {
+    "batches_sha256": {
+      "batch_000.jsonl": "67f78f4dc75991f171e036758c525e4349f0dd44f94949e60c359dd60b8e91c5",
+      "batch_001.jsonl": "e22df5a5e8d25ef85b1b8ed7ba10fc9d2acc14204648fe507045167a1431f220",
+      "batch_002.jsonl": "d2c0ece68003106c4e59f649459265b40d0a699c45ddea0d0f11d5d2b695973f",
+      "batch_003.jsonl": "5c04759307ef866db9bb791da3cb2c70481f49ee32b1bc5bd722737022a18edc",
+      "batch_004.jsonl": "aa3d3d1962cb7edd827099e774b81ceff1c6d978d5a34e2e435e740ebde8f87f",
+      "batch_005.jsonl": "e254d20c8570de00ee847d360771ec2820fe1fa35ee65f38e746ea24041a5656",
+      "batch_006.jsonl": "e235dbb4a090c465fa7248bb717aa720917ec5158a2c354db8cc7c61f4b94743",
+      "batch_007.jsonl": "f1a7adecf744c20c0ed09ff24d71e88c96d964631dec8d3a3dd62c1feeeeac03",
+      "batch_008.jsonl": "e4234fee0cb2a4fe7e0ed3816f956aacde547279abb31c8f24740996a12e6e54",
+      "batch_009.jsonl": "2361f390a2dfc04e8d6fb729518d4c3ad9cb33b4937230f8016c127d0b9b5e16",
+      "batch_010.jsonl": "e62fd6b6855b02366225feb58b8a79c0609358201f0ed7f748ea6311ffea8d45",
+      "batch_011.jsonl": "7431750a2f87b0d05ad642a7256ef273419229e39bb1c1e21f69038f2413ace3",
+      "batch_012.jsonl": "46983dcacadc8d1a92d8c0e7e57fddc46cbc2ff6688759ca95ae712a981762f7",
+      "batch_013.jsonl": "f7074e6d4ca66ae73e847a85af1210ca7ec69934c8c55abfca1b2036b89bf32f",
+      "batch_014.jsonl": "6f535858d627b0e7a830a79fab7e648fa37860eb413d829b6616ddd3e79480a3",
+      "batch_015.jsonl": "498d575022f603adfd4cde11067c7d0e83303362d51210c3916a0d2fa249abd0",
+      "batch_016.jsonl": "33ea9aecd0c44c52b64dd3b9d7a6bbe90e259d46b32336b10f98a7080da55884",
+      "batch_017.jsonl": "dfd630adaa686b78afbbf2a424c2d7bba679a7fc5456d651879ff186ac619f87",
+      "batch_018.jsonl": "592693c6f965cf5b5c13d0e2cafa1f1c02211afe32873dc22305c440f58dcf20",
+      "batch_019.jsonl": "a7215b34b34ed90b4f73d5a9e61bdc631c1edbbf0c336abcc94b5cf84de7913f",
+      "batch_020.jsonl": "3f05a0316ef3d57bb959ec48e6667404626f190e2e196beee918d29df2d31182",
+      "batch_021.jsonl": "cee362ddf4799fe11629cd0c886803cbb9219c767a7cedfcadbeb24f0b5041ad",
+      "batch_022.jsonl": "ff5bbfca34e9802862aa6ff213e904bb23c12d724d65b53070d82f067e6c15ce",
+      "batch_023.jsonl": "f963bd38f47f642706d6940703d2a2c6b2679687a14e5979557b5a4b573eeb75",
+      "batch_024.jsonl": "0a96fa813410d2b4b3e67d13bcdda56edfceb36015fb3e705467808bd41f555a",
+      "batch_025.jsonl": "97e0df71595c2d699d5a3ef58b181e281ab1046ccf3291bd8e1b87100a23fef5",
+      "batch_026.jsonl": "00b1d58e8e87eb7a24ed778abac04e2ca786520427733bda0b3ea6408295e67c",
+      "batch_027.jsonl": "f0fbe2d80a480b2dba46fa4e0589f7fe4a8b3787f57d13f56d0fa5547985b78a",
+      "batch_028.jsonl": "56d00e34421d3d753449f123bdeb258c780b70999cfc8c4713b169fc9290c888",
+      "batch_029.jsonl": "4ceb9cef03f8a864f7be56d0aef29120afff9bf6ffd4d520e119e0e4b42764fe",
+      "batch_030.jsonl": "7e5e3c77d9164d450a800f9e034a85f4f3310d471544d659f8b90cd5d103e559",
+      "batch_031.jsonl": "a8d02bcf5b997b30484fe37a60999f18c4d00546e4696d1be7ccefa24f85ddd1",
+      "batch_032.jsonl": "af6b366dcf0a5f49c79c68b434185f1fa32a684a3d2942136d4cdc9a50f57e74",
+      "batch_033.jsonl": "dad1aaf5ba3b52f361e31ebd15e4bf2345bfe29dec21d6cf69e9aa9d2678c671"
+    },
+    "instructions_sha256": "175e2099883f263a90abb8652d9bb2c81c98fee0261914fb27242e2600756391",
+    "base_run_checked": true
+  },
+  "segments": [
+    {
+      "git_commit": "b35b49b4a03fb23c522b1e3dd6de310ed0f7b089",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-17T21:08:16"
+    }
+  ],
+  "git_commit": "b35b49b4a03fb23c522b1e3dd6de310ed0f7b089",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-17T21:08:16",
+  "written": {
+    "judge": 13068
+  },
+  "label_counts": {
+    "no_answer": 20785,
+    "answer": 397384,
+    "unsure": 7
+  },
+  "review_counts": {
+    "items": 49745,
+    "answer": 12720,
+    "several": 35333,
+    "no_answer": 1692,
+    "copies_dropped": 2,
+    "unresolved": 0,
+    "repeats_dropped": 1,
+    "answer_with_aliases": 179
+  }
+}
