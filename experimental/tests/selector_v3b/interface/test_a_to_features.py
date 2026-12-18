@@ -97,3 +97,32 @@ def test_an_unavailable_a_readout_is_nan_in_b1_and_refused_by_the_reference_not_
     assert math.isnan(dict(zip(ns, xs[0]))["new_a_l_yes"])
     with pytest.raises(contract.ContractError, match="needs A"):
         v2_reference.matrix([item], [pair], "freq_a")
+
+
+def test_as_item_joins_a_vote_table_and_gives_the_same_rows_with_and_without_votes():
+    """B2 and B3's B rules on A's fx_spell (pool of 4, below the window size): synthetic windows in which the model
+    always copies "John Smith; Ada Lin". Without a vote table the same rows are NaN and unavailable, never 0."""
+    from experimental.selector_v3b.votes import features, synthetic, tables
+
+    item = adapted()["items"]["fx_spell"]
+    pairs = a_records.pairs_from_a_pair_records(a_pairs("fx_spell"), item)
+    paper = synthetic.paper_row("fx_spell", [c["text"] for c in item["candidates"]])
+    assert paper["candidate_ids"] == [c["candidate_id"] for c in item["candidates"]]
+    rows = synthetic.window_rows(paper, item["k"], synthetic.picker(CFG["b2"]["empty_reply"], "John Smith", "Ada Lin"),
+                                 CFG["b2"])
+    table = tables.vote_table(paper, rows, CFG["b2"], item["k"])
+    assert {t["text"]: t["b_rate"] for t in table} == {"J. Smith": 0.0, "John Smith": 1.0, "Other Wrong": 0.0,
+                                                       "Ada Lin": 1.0}
+    xb, nb, report = features.pair_vote_features(item, pairs, table)
+    xv, nv, _ = v2_reference.matrix([item], [pairs], "freq_a_path_span")
+    views = features.paired_views(pairs, xv, nv, pairs, xb, nb)
+    assert views["without"][0].shape == (4, 58) and views["with"][0].shape == (4, 58 + 28)
+    np.testing.assert_array_equal(views["with"][0][:, :58], views["without"][0])
+    assert report["availability"] == contract.MEASURED and dict(zip(nb, xb[0]))["b_rate_diff"] == 1.0
+    rates = {t["candidate_id"]: t["b_rate"] for t in table}
+    xr, nr, _ = indicators.pair_indicators(item, pairs, CFG["b3"], rates)
+    vote = dict(zip(nr, xr.T))["rule_vote"]              # pairs (slot, new): (0, 2), (0, 4), (1, 2), (1, 4)
+    assert vote.tolist() == [1.0, 0.0, 1.0, 1.0]         # (0, 4): Ada Lin is as frequent as J. Smith, not more
+    xn, _, none = features.pair_vote_features(item, pairs, None)
+    assert np.isnan(xn).all() and none["availability"] == contract.UNAVAILABLE
+    assert np.isnan(dict(zip(nr, indicators.pair_indicators(item, pairs, CFG["b3"], None)[0].T))["rule_vote"]).all()
