@@ -140,3 +140,65 @@ def test_the_shared_rows_give_the_same_58_columns_in_bs_copy_and_in_the_v2_sourc
     x, names, _ = v2_reference.matrix(items, pairs, "freq_a_path_span")
     assert list(names) == live["matrices"]["freq_a_path_span"]["names"] and x.shape[0] > 0
     np.testing.assert_array_equal(x, np.asarray(live["matrices"]["freq_a_path_span"]["X"]))
+
+
+# -- the exported views (views_v1): the item shape with three more fields ---------------------------------------
+
+def view_row() -> dict:
+    """A's fixture fx_spell in the shape its views_v1 exporter writes: paper_id beside item_id, the lists run, named
+    hash dictionaries whose "aggregate" entry is the single source hash, and a span token count per option."""
+    row = copy.deepcopy(lines("fixtures_for_b.jsonl")[2])
+    row.update(schema="selector_v3_1", paper_id=row["item_id"], lists_run="lists/fixture-lists",
+               prompt_hashes={"A": row["prompt_sha256"]},
+               source_hashes={"runs/lists/x.jsonl.gz": "2" * 64, "aggregate": row["source_sha256"]})
+    for o in row["options"]:
+        o["span_len"] = float(2 + o["option"])
+    return row
+
+
+def test_every_key_of_a_view_row_is_one_b_names():
+    row = view_row()
+    known = set(a_records.META_MAP) | {"schema_version", "options"} | set(a_records.VIEW_EXTRAS) | set(a_records.OUTSIDE_X)
+    assert set(row) <= known, sorted(set(row) - known)
+    assert {k for o in row["options"] for k in o} <= set(a_records.OPTION_MAP)
+
+
+def test_a_view_item_keeps_its_span_token_counts_its_lists_run_and_as_named_hashes():
+    items, _, report = a_records.items_from_a_items([view_row()], a_schema=SCHEMA)
+    item = items[0]
+    assert [c["span_len"] for c in item["candidates"]] == [3.0, 4.0, 5.0, 6.0]
+    assert item["lists_run"] == "lists/fixture-lists" and "paper_id" not in item
+    assert item["source_hashes"] == {"runs/lists/x.jsonl.gz": "2" * 64, "aggregate": "1" * 64}
+    assert not any("span token count" in m or "which prompt" in m for m in report["missing"])
+    pair = [{**{k: item[k] for k in contract.ITEM_KEY}, "incumbent_slot": 0, "candidate_id": 2}]
+    xs, names, _, _ = signals.pair_matrix([item], [pair], CFG["b1"])
+    row = dict(zip(names, xs[0]))
+    assert (row["old_span_token_count"], row["new_span_token_count"]) == (3.0, 4.0)      # no longer a NaN column
+
+
+@pytest.mark.parametrize("change, error", [
+    (lambda r: r.update(paper_id="fx_other"), "paper_id"),
+    (lambda r: r["options"][0].update(span_len=float("nan")), "span_len"),
+    (lambda r: r["options"][0].update(span_len=-1.0), "span_len"),
+    (lambda r: r.update(source_hashes={"runs/lists/x.jsonl.gz": "2" * 64}), "source_hashes"),
+])
+def test_a_view_item_that_contradicts_itself_is_refused(change, error):
+    row = view_row()
+    change(row)
+    with pytest.raises(contract.ContractError, match=error):
+        a_records.items_from_a_items([row], a_schema=SCHEMA)
+
+
+def test_an_option_without_a_span_has_no_token_count_either():
+    row = view_row()
+    row["options"][0].update(has_span=0, span_cov_frac=0.0, span_logp_mean_max=0.0, span_logp_mean_avg=0.0,
+                             span_logp_min_max=0.0, span_first_tok_logp_max=0.0, span_minus_path_fmean=0.0, span_len=0.0)
+    items, _, _ = a_records.items_from_a_items([row], a_schema=SCHEMA)
+    assert items[0]["candidates"][0]["span_len"] is None and items[0]["candidates"][1]["span_len"] == 4.0
+
+
+def test_records_without_any_span_signal_still_report_the_token_count_missing():
+    """A flat candidate record has no span flag at all: nothing says its token counts are there."""
+    _, report = a_records.item_from_a_candidate_records(candidates("fx_spell"), "J. Smith; Other Wrong", "stop",
+                                                        a_schema=SCHEMA)
+    assert any("span token count" in m for m in report["missing"])

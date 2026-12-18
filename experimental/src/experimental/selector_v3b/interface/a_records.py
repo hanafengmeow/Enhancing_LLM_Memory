@@ -29,6 +29,11 @@ record whose two spellings disagree is refused. The named hash dictionaries are 
 that the single hash is one of their values. ``a_schema`` (A's schema file of the version) turns on the aliases that
 version declares ("abstained" for "abstention"); without it only A's three own state words are read.
 
+A's exported views (views_v1, written by its exporter after 1546d2e0 under the same schema file) are items with
+three more fields: ``paper_id`` (must equal item_id), ``lists_run`` (kept), and per option ``span_len``, the token
+count of the name's span (kept; None where the option has no span). Their source_hashes name every source file and
+hold the single source hash under "aggregate".
+
 Worked example (A's fixture fx_unmatched, Greedy "Unseen Name; Seen Wrong", pool 1 "Seen Wrong", 2 "True Cand"):
 incumbents (slot 0, "Unseen Name", None) and (slot 1, "Seen Wrong", candidate 1); A's pair record (incumbent_slot 1,
 incumbent_candidate_id 1, candidate_id 2) becomes the pair (slot 1, old_candidate_id 1, candidate_id 2) after its
@@ -37,12 +42,15 @@ two texts were compared with the item's.
 
 from __future__ import annotations
 
+import math
+
 from shared_core.authorship.metrics.answers import read_names
 
 from .. import contract
 from ..adapter import PATH_FIELDS, SPAN_FIELDS, STATE_MAP
+from .a_report import HASH_KEY, MISSING, MISSING_IN_RECORDS
+from .a_report import report as _report
 
-HASH_KEY = "a_export"
 META_MAP = {"task": "task", "split_version": "split_version", "model": "model", "model_revision": "model_revision",
             "k": "k", "item_id": "item_id", "block_id": "block_id", "part": "part", "pool_run": "pool_run",
             "greedy_origin": "greedy_origin", "prompt_sha256": "prompt_hashes", "source_sha256": "source_hashes",
@@ -51,27 +59,14 @@ A_NUMBERS = {"score": "a_score", "l_yes": "a_l_yes", "l_no": "a_l_no", "label_ma
 CANDIDATE_MAP = {"candidate_id": "candidate_id", "text": "text", "candidates": "frequency", **A_NUMBERS,
                  "signal_state": "a_state", "supporting_starts": "support_starts"}
 OPTION_MAP = {"option": "candidate_id", **{k: v for k, v in CANDIDATE_MAP.items() if k != "candidate_id"},
-              "support_starts": "support_starts", "has_path": "has_path", "has_span": "has_span", **{f: f for f in PATH_FIELDS + SPAN_FIELDS}}
+              "support_starts": "support_starts", "span_len": "span_len", "has_path": "has_path", "has_span": "has_span", **{f: f for f in PATH_FIELDS + SPAN_FIELDS}}
 PAIR_MAP = {"incumbent_slot": "incumbent_slot", "candidate_id": "candidate_id",
             "incumbent_candidate_id": "old_candidate_id", "incumbent_text": None, "candidate_text": None}
 COMPANIONS = {"schema_version": "schema", "candidates": "frequency", **A_NUMBERS,        # A's field -> its mirror
               "supporting_starts": "support_starts", "signal_state": "v3b_signal_state"}
 OUTSIDE_X = ("gold_authors", "citation_bin", "fixture_case")
+VIEW_EXTRAS = ("schema", "paper_id", "lists_run", "prompt_hashes", "source_hashes")    # item keys of a views_v1 row
 RECORD_META = ("block_id", "part", "prompt_sha256", "pool_run", "greedy_origin", "source_sha256")
-MISSING = (
-    "which prompt prompt_sha256 hashes (A exports one hash; kept under the key a_export, no B prompt hash)",
-    "the hash of each source file (A exports one source_sha256; kept under the key a_export)",
-    "a check of the model revision (A's value is kept as exported; B has no run card to compare it with)",
-    "a span token count per name (span_len): B1's span_token_count columns are NaN",
-    "B votes: every B2 column and B3's six B rules are unavailable until a vote table is joined",
-)
-MISSING_IN_RECORDS = (
-    "path and span signals (candidate records hold none): has_path and has_span are None, the 41- and 58-column "
-    "sets and the top-ten membership are refused, B1's path and span columns are NaN",
-    "the Greedy answer (text and finish): the caller gives it, or the item cannot be built",
-)
-
-
 class MissingFromA(contract.ContractError):
     """A's export does not hold what the requested step needs."""
 
@@ -169,6 +164,13 @@ def _candidate(record: dict, id_field: str, where: str, aliases: dict) -> dict:
         if flag == "has_span" and has == 0 and any(record.get(f) not in (None, 0, 0.0) for f in fields):
             raise contract.ContractError(f"{where}: has_span 0, yet a span field holds a value")
         out.update({f: float(record[f]) if has and record.get(f) is not None else None for f in fields})
+    if "span_len" in record:                                          # the views carry the span's token count
+        count = record["span_len"]
+        if out["has_span"] == 1 and not (isinstance(count, (int, float)) and math.isfinite(count) and count > 0):
+            raise contract.ContractError(f"{where}: span_len {count!r} is not a token count of its span")
+        if out["has_span"] != 1 and count not in (None, 0, 0.0):
+            raise contract.ContractError(f"{where}: span_len {count!r} without a span")
+        out["span_len"] = float(count) if out["has_span"] == 1 else None
     return out
 
 
@@ -180,18 +182,6 @@ def _item(view: dict, candidates: list[dict], greedy_text: str, greedy_finish: s
             "incumbents": incumbents, "candidates": candidates}
     contract.check_item(item)
     return item
-
-
-def _report(items: list[dict], split: dict | None, missing) -> dict:
-    cands = [c for item in items for c in item["candidates"]]
-    named = {"prompt_hashes": MISSING[0], "source_hashes": MISSING[1]}      # not missing once A names the entries
-    missing = [m for m in missing if not any(m == line and all(HASH_KEY not in i[key] for i in items)
-                                             for key, line in named.items())]
-    return {"n_items": len(items), "candidates": len(cands), "split_checked": split is not None,
-            "candidates_by_state": {s: sum(1 for c in cands if c["a_state"] == s) for s in STATE_MAP.values()},
-            "candidates_without_starts": sum(1 for c in cands if c["support_starts"] is None),
-            "candidates_without_path_signals": sum(1 for c in cands if c["has_path"] is None),
-            "missing": list(missing)}
 
 
 def items_from_a_items(rows: list[dict], split: dict | None = None, *,
@@ -206,6 +196,10 @@ def items_from_a_items(rows: list[dict], split: dict | None = None, *,
         where = f"A item {row.get('item_id')!r}"
         _need(row, (*(f for f in META_MAP), "options"), where)
         view = _view(row, split, where)
+        if "paper_id" in row and row["paper_id"] != row["item_id"]:
+            raise contract.ContractError(f"{where}: paper_id {row['paper_id']!r} is not its item_id")
+        if "lists_run" in row:
+            view["lists_run"] = row["lists_run"]
         if contract.item_key(view) in seen:
             raise contract.ContractError(f"{where}: duplicate item key")
         seen.add(contract.item_key(view))
