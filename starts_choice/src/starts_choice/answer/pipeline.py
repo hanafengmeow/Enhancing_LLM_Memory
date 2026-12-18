@@ -20,8 +20,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import yaml
-from shared_core.common.config import ConfigError, check_keys, model_spec, path
+from shared_core.common.config import ConfigError, model_spec, path
 from shared_core.common.files import compress_jsonl, sha256_file, write_jsonl, write_text_atomic
 from shared_core.common.runs import (COMPLETE, STARTED, RunConfigError, check_settings, default_tag, experiment_entry,
                                      file_entry, finished_with_settings, new_run_dir, run_ref, write_run_card)
@@ -32,51 +31,25 @@ from shared_core.prompt import open_prompt
 from . import arms
 from .cohort import method_view, read_all
 from .model_profile import INPUTS_MODEL, asks_stored_question, has_stored_samples
+from ..common.experiment_files import check_counts, check_papers_text_model, read_experiment
 from ..common.tagged_runs import shard_tag
 from .results import ARMS, CANDIDATES_FILE, ORDINARY, STEP, run_readme
 from .scores import forward_scores
 
-FOLDER = Path(__file__).resolve().parents[3]                 # starts_choice/
-EXPERIMENTS_DIR = FOLDER / "config" / "experiments"
 COUNTS = ("n_candidates", "max_new_tokens", "batch_size")
 METHOD_KEYS = ("model", "pool", *COUNTS)                     # what the rows depend on
 KEYS = ("description", "step", "tag", "papers", *METHOD_KEYS)
 
 
-def experiment_file(name: str | Path) -> Path:
-    """An experiment file given as a path, or by its name in starts_choice/config/experiments/."""
-    p = Path(name)
-    if p.is_file():
-        return p.resolve()
-    if (EXPERIMENTS_DIR / p).is_file():
-        return EXPERIMENTS_DIR / p
-    raise ConfigError(f"no experiment file {name} (nor {EXPERIMENTS_DIR / p})")
-
-
 def load_experiment(name: str | Path) -> dict:
     """Every key of KEYS present and none other (no default in code), each checked; returns them with ``file``."""
-    file = experiment_file(name)
-    exp = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
-    check_keys(exp, KEYS, file.name)
-    missing = [k for k in KEYS if k not in exp]
-    if missing:
-        raise ConfigError(f"{file.name}: missing keys {missing} (every key is required)")
-    if exp["step"] != STEP:
-        raise ConfigError(f"{file.name}: step is {exp['step']!r}, this is the {STEP!r} step")
+    exp, file = read_experiment(name, KEYS, STEP)
     if exp["pool"] not in ARMS:
         raise ConfigError(f"{file.name}: pool is {exp['pool']!r}; it is one of {ARMS}")
-    for k in COUNTS:
-        if not isinstance(exp[k], int) or isinstance(exp[k], bool) or exp[k] < 1:
-            raise ConfigError(f"{file.name}: {k} must be a whole number, at least 1")
+    check_counts(exp, file, COUNTS)
     if exp["max_new_tokens"] < 2:
         raise ConfigError(f"{file.name}: max_new_tokens must be at least 2 (a forced start is the first token, the rest is continued)")
-    files = exp["papers"]
-    if not (isinstance(files, list) and files and all(isinstance(f, str) and f.strip() for f in files) and len(set(files)) == len(files)):
-        raise ConfigError(f"{file.name}: papers must be a list of different file names of data/inputs/")
-    for k in ("description", "tag"):
-        if not isinstance(exp[k], str) or not exp[k].strip():
-            raise ConfigError(f"{file.name}: {k} must be non-empty text")
-    model_spec(exp["model"])                                   # a key of models.yaml, else ConfigError
+    check_papers_text_model(exp, file)
     if exp["pool"] == ORDINARY and not has_stored_samples(exp["model"]):
         raise ConfigError(f"{file.name}: the ordinary pool is {INPUTS_MODEL}'s stored samples; model is {exp['model']!r}")
     return {**exp, "file": file}
