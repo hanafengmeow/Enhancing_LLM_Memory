@@ -79,9 +79,22 @@ compared).
 
 ## Runs
 
-See "State".
+`experimental/data/runs/selector_v3b/2026-12-18_qwen3-32b_smoke` (code 71f9ff01; CPU, about 3 seconds): the check on
+a small sample of real rows. Its csv tables are git-ignored like every csv under experimental/data/runs/ and stay in
+the worktree; run.json holds the headline counts. Nothing was fitted or scored.
+
+| What | Sample | Result |
+|---|---|---|
+| the pinned V2 copy against the V2 source | the first 200 tune papers of the Qwen3-32B K8 bundle; 173 have pairs, 4,754 pairs | the pair lists and the names are identical; 0 cells differ in the 22-, 41- and 58-column sets |
+| the V2 reference's columns | the same pairs | all 58 kept; `old_has_path` and `new_has_path` are constant (every option has a path); 14 span columns hold cells V2 filled with 0 (35 rows on the old side, 112 on the new side, 136 in the differences) |
+| B1 | the same pairs | 73 of 94 columns computed; 21 have no value: the 19 support and prefix columns (the bundles hold no supporting starts) and the 2 span token counts |
+| B3 | the same pairs, no B rates | 21 of 28 columns computed; `rule_greedy` is constant; the six B rules are unavailable |
+| raw fields | 6,169 candidates | frequency, A and the path fields for all; the span fields for 6,036 (97.8%); supporting starts and span token counts for none |
+| B windows | the first 200 build and tune papers of shard 1 of Llama-3.3-70B K8 (the shard has 759 papers; its 239 test papers and their 8,802 windows were dropped before use) | 7,307 windows, every one equal to its schedule and to the parser's parse: valid 6,588, partial 242, abstain 375, truncated 82, invalid 18, mixed 2, empty 0; 39 repeated and 372 unmatched fields; 26 of 7,307 candidates were shown only in windows that did not vote |
 
 ## State
 
-2026-12-18: B0 to B3 written tests first and tested on synthetic fixtures (`fixtures.py`, `votes/synthetic.py`).
-Nothing was fitted. Not done here, by the assignment: model fitting, target scoring, the test part, GPU, cloud.
+2026-12-18: B0 to B3 written tests first and tested on synthetic fixtures (`fixtures.py`, `votes/synthetic.py`); the
+small-sample check ran once (Runs). Nothing was fitted. Not done here, by the assignment: model fitting, target
+scoring, the test part, GPU, cloud. B2's pair columns ran on fixtures only: no item view exists yet for a model and K
+that has a complete B run.

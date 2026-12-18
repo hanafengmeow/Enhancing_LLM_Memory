@@ -111,3 +111,10 @@ def test_the_historical_zip_pairing_of_b3_is_the_sources():
         got = rules.zip_pairs(item)
         contract.check_pairs(got, item)
         assert [[p["incumbent_slot"], p["old_candidate_id"], p["candidate_id"]] for p in got] == want
+
+
+def test_the_reference_refuses_a_pool_without_a_for_every_candidate():
+    basic = items()[0]
+    basic["candidates"][3]["a_score"] = None
+    with pytest.raises(contract.ContractError, match="needs A"):
+        pairs_of(basic)

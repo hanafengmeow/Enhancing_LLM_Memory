@@ -1,0 +1,347 @@
+{
+  "run_id": "2026-12-18_qwen3-32b_smoke",
+  "created": "2026-12-18T15:19:03",
+  "status": "complete",
+  "settings": {
+    "schema": "selector_v3_1",
+    "sources_csv": {
+      "file": "selector_v3_sources.csv",
+      "sha256": "aa6d5c7293b53760d7581733f6bd93351c683e3c8cb513a2c59dafd75e38a438"
+    },
+    "evidence_csv": {
+      "file": "selector_v3_evidence.csv",
+      "sha256": "6f03a9243b3ad21b698d159984e7813f4e063bc7a3c7c33dad5de19bf2363ff4"
+    },
+    "roots": {
+      "worktrees": {
+        "env": "SELECTOR_V3_WORKTREES"
+      },
+      "inventory": {
+        "env": "SELECTOR_V3_INVENTORY",
+        "default": "~/Documents/ChatGPT/capstone/selection_v3_inventory"
+      }
+    },
+    "split": {
+      "root": "worktrees",
+      "file": "selector-signals/experimental/config/citation_502030_v1.csv",
+      "sha256": "187d365e11ea314e66eded05fff4172027c092a8351bb1dffd7477d511064d4b",
+      "counts": {
+        "build": 4554,
+        "tune": 1821,
+        "test": 2733
+      }
+    },
+    "v2": {
+      "source_commit": "03b71c73",
+      "source_root": "worktrees",
+      "source_dir": "carbon-selector/experimental/src/experimental",
+      "source_sha256": {
+        "learned_revision/features.py": "2f0aa19524baf5b53105789bbc1f479d1538487236bb8b6acbaf290c7df64ddc",
+        "learned_revision/proposals.py": "d5b8bcaf7c5dbd32d539cac475e1f169b2e8531640e4b794dac18966e0594cc9",
+        "learned_revision_gen/features.py": "8568b18e6fee69f60ea90b06c734b5224799c3d4b4663553c373f5de4ab4ddde",
+        "learned_revision_gen/matching.py": "f5b65185f2ae7f5e598defccf3add1ac3ede5460b635b29c7fc92851afee6e0b",
+        "learned_revision_gen/signals.py": "4b2bffe1c9d4188dab90604c276514dd3ebb2b46b405732407dde5474696d03e"
+      },
+      "max_challengers": 10,
+      "allow_equal_frequency": true,
+      "feature_sets": {
+        "freq_a": 22,
+        "freq_a_path": 41,
+        "freq_a_path_span": 58
+      },
+      "bundles": {
+        "qwen3-32b_k32": "carbon-selector/experimental/data/inputs/learned_revision_gen/qwen3-32b_k32_build_tune.jsonl.gz",
+        "qwen3-32b_k16": "carbon-selector/experimental/data/inputs/learned_revision_gen/qwen3-32b_k16_tune.jsonl.gz",
+        "qwen3-32b_k8": "carbon-selector/experimental/data/inputs/learned_revision_gen/qwen3-32b_k8_tune.jsonl.gz",
+        "qwen2.5-72b_k32": "carbon-selector/experimental/data/inputs/learned_revision_gen/qwen2.5-72b_k32_tune.jsonl.gz",
+        "llama-3.3-70b_k32": "carbon-selector/experimental/data/inputs/learned_revision_gen/llama-3.3-70b_k32_tune.jsonl.gz"
+      }
+    },
+    "b1": {
+      "prefix_shares": [
+        0.25,
+        0.5
+      ]
+    },
+    "b2": {
+      "group_size": 8,
+      "seed": 42,
+      "reply_format": "multi",
+      "empty_reply": "NO_MATCH",
+      "wilson_z": 1.959963984540054
+    },
+    "popqa": {
+      "text_ids": 13068,
+      "scoring_ids": 14267
+    },
+    "b3": {
+      "gaps": [
+        2,
+        4,
+        6,
+        10
+      ],
+      "loo_min_extra_frequency": 2,
+      "add_levels": [
+        0,
+        6
+      ],
+      "add_min_frequency": 2,
+      "delete_levels": [
+        0,
+        6
+      ],
+      "delete_frequency": 1,
+      "tie_gap": 6,
+      "top_filter_sizes": [
+        30,
+        50
+      ],
+      "a_cutoff": null,
+      "freq_cutoff": null
+    },
+    "smoke": {
+      "model": "qwen3-32b",
+      "tag": "smoke",
+      "bundle": "qwen3-32b_k8",
+      "papers": 200,
+      "b_cell": {
+        "model": "llama-3.3-70b",
+        "k": 8
+      },
+      "b_shard": 1
+    }
+  },
+  "experiment": {
+    "file": "experimental/config/selector_v3b/selector_v3b.yaml",
+    "sha256": "2c0daf0b1a91c98316ce36e08853f5e6e7bba45b2177db3abfb598ab346ae1a3"
+  },
+  "inputs": [
+    {
+      "file": "experimental/config/selector_v3b/selector_v3_sources.csv",
+      "sha256": "aa6d5c7293b53760d7581733f6bd93351c683e3c8cb513a2c59dafd75e38a438"
+    },
+    {
+      "file": "experimental/config/selector_v3b/selector_v3_evidence.csv",
+      "sha256": "6f03a9243b3ad21b698d159984e7813f4e063bc7a3c7c33dad5de19bf2363ff4"
+    }
+  ],
+  "upstream_runs": [],
+  "segments": [
+    {
+      "git_commit": "71f9ff01437ca5d8b99d6aba0f18ae7d1e8adfd0",
+      "submitted_commit": null,
+      "torch_version": "2.14.1",
+      "transformers_version": "5.18.0",
+      "gpu": "cpu",
+      "time": "2026-12-18T15:19:03"
+    }
+  ],
+  "git_commit": "71f9ff01437ca5d8b99d6aba0f18ae7d1e8adfd0",
+  "code_warning": null,
+  "torch_version": "2.14.1",
+  "transformers_version": "5.18.0",
+  "gpu": "cpu",
+  "updated": "2026-12-18T15:19:05",
+  "written": {
+    "papers": 200,
+    "papers_with_pairs": 173,
+    "pairs": 4754,
+    "v2_source": "V2 source at 03b71c73",
+    "manifests": {
+      "v2": {
+        "dimension": 58,
+        "names_sha256": "f063c3ab8a9a9620b66c842e711d1b012c0b4ac3b116169ac7d57825118045a2",
+        "dropped": []
+      },
+      "b1": {
+        "dimension": 73,
+        "names_sha256": "bc8d6efda9a03c91e34e2e6f94182bdb4772c2c5c71a7fa10b1814d78fd20e56",
+        "dropped": [
+          {
+            "feature": "old_first_start_frac",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "new_first_start_frac",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "d_first_start_frac",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "old_last_start_frac",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "new_last_start_frac",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "old_start_spread",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "new_start_spread",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "old_mean_start_frac",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "new_mean_start_frac",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "d_mean_start_frac",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "old_late_start_share",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "new_late_start_share",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "old_span_token_count",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "new_span_token_count",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "old_freq_frac_p25",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "new_freq_frac_p25",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "d_freq_frac_p25",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "old_freq_frac_p50",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "new_freq_frac_p50",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "d_freq_frac_p50",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "prefix_lead_flips",
+            "reason": "no value computed"
+          }
+        ]
+      },
+      "b3": {
+        "dimension": 21,
+        "names_sha256": "7d957a309e52d9d95fe568fb111b9fcf534b7ffb935b460706fac63eb6f671a4",
+        "dropped": [
+          {
+            "feature": "rule_greedy",
+            "reason": "constant"
+          },
+          {
+            "feature": "rule_vote",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "rule_both",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "rule_either",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "rule_only_a",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "rule_only_b",
+            "reason": "no value computed"
+          },
+          {
+            "feature": "rule_neither",
+            "reason": "no value computed"
+          }
+        ]
+      }
+    }
+  },
+  "headline": {
+    "v2_parity": [
+      {
+        "feature_set": "freq_a",
+        "n_pairs": 4754,
+        "n_columns": 22,
+        "pairs_identical": true,
+        "names_identical": true,
+        "n_cells_differing": 0,
+        "max_abs_difference": 0.0
+      },
+      {
+        "feature_set": "freq_a_path",
+        "n_pairs": 4754,
+        "n_columns": 41,
+        "pairs_identical": true,
+        "names_identical": true,
+        "n_cells_differing": 0,
+        "max_abs_difference": 0.0
+      },
+      {
+        "feature_set": "freq_a_path_span",
+        "n_pairs": 4754,
+        "n_columns": 58,
+        "pairs_identical": true,
+        "names_identical": true,
+        "n_cells_differing": 0,
+        "max_abs_difference": 0.0
+      }
+    ],
+    "b2": {
+      "papers": 200,
+      "windows": 7307,
+      "repeated_fields": 39,
+      "unmatched_fields": 372,
+      "short_pools": 0,
+      "empty_pools": 0,
+      "candidates": 7307,
+      "status_valid": 6588,
+      "status_partial": 242,
+      "status_abstain": 375,
+      "status_empty": 0,
+      "status_truncated": 82,
+      "status_mixed": 2,
+      "status_invalid": 18,
+      "candidates_measured": 7281,
+      "candidates_abstained": 26,
+      "mean_vote_rate": 0.46901943342000824
+    },
+    "columns": {
+      "v2": {
+        "requested": 58,
+        "fitted": 58
+      },
+      "b1": {
+        "requested": 94,
+        "fitted": 73
+      },
+      "b3": {
+        "requested": 28,
+        "fitted": 21
+      }
+    }
+  }
+}

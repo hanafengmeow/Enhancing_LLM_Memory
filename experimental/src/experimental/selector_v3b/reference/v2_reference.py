@@ -46,7 +46,9 @@ GROUPS = {"v2_base": list(BASE), "v2_path": list(PATH), "v2_span": list(SPAN)}
 
 
 def pairs(item: dict, max_challengers: int, allow_equal_frequency: bool) -> list[dict]:
-    """The item's V2 pairs as contract pair rows (the key and ``old_candidate_id``), in V2's order."""
+    """The item's V2 pairs as contract pair rows (the key and ``old_candidate_id``), in V2's order. Refuses a pool
+    in which a candidate has no A: the order of the challengers reads it."""
+    _need_a(item)
     held = {i["candidate_id"] for i in item["incumbents"] if i["candidate_id"] is not None}
     by_id = {c["candidate_id"]: c for c in item["candidates"]}
     top = sorted((c for c in item["candidates"] if c["candidate_id"] not in held),
@@ -101,10 +103,14 @@ def _zscores(cands: list[dict], field: str, flag: str) -> dict[int, tuple[float,
     return {c["candidate_id"]: ((c[field] - mu) / sd, False) if c[flag] == 1 else (0.0, True) for c in cands}
 
 
+def _need_a(item: dict) -> None:
+    if any(c["a_score"] is None for c in item["candidates"]):
+        raise contract.ContractError(f"item {item['item_id']!r}: the V2 reference needs A for every candidate")
+
+
 def _pool(item: dict) -> dict:
     cands = item["candidates"]
-    if any(c["a_score"] is None for c in cands):
-        raise contract.ContractError(f"item {item['item_id']!r}: the V2 reference needs A for every candidate")
+    _need_a(item)
     scores = [c["a_score"] for c in cands]
     std = float(np.std(scores)) if scores else 1.0
     ids = [c["candidate_id"] for c in cands]
