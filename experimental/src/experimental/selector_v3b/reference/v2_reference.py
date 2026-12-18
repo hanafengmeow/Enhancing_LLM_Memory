@@ -48,6 +48,7 @@ GROUPS = {"v2_base": list(BASE), "v2_path": list(PATH), "v2_span": list(SPAN)}
 def pairs(item: dict, max_challengers: int, allow_equal_frequency: bool) -> list[dict]:
     """The item's V2 pairs as contract pair rows (the key and ``old_candidate_id``), in V2's order. Refuses a pool
     in which a candidate has no A: the order of the challengers reads it."""
+    contract.check_item(item)
     _need_a(item)
     _need_signals(item, "has_path", "the order of the top challengers")
     held = {i["candidate_id"] for i in item["incumbents"] if i["candidate_id"] is not None}
@@ -191,6 +192,7 @@ def _build(items: list[dict], pairs_per_item: list[list[dict]], feature_set: str
     names = FEATURE_SETS[feature_set]
     rows, keys = [], []
     for item, item_pairs in zip(items, pairs_per_item):
+        contract.check_item(item)
         contract.check_pairs(item_pairs, item)
         if not item_pairs:
             continue

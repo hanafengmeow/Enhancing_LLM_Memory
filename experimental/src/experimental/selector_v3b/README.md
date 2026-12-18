@@ -28,8 +28,9 @@ reads no test paper, and writes nothing outside its own four folders.
 | check | the ledger of all stages on a small sample of real rows, counts only | `smoke.py` |
 
 Columns of one row: the 58 of V2, the 94 of B1, the 28 of B2 and the 28 of B3 have distinct names
-(`contract.check_feature_names`); every stage builds its rows from the same pairs in the same order and returns the
-pair keys, so two stages are joined only on equal ordered keys.
+(`contract.check_feature_names`). The V2 reference and B1 return the pair keys of their rows; B2 and B3 take one
+item's pairs and return rows in that order; `votes.features.paired_views` and the small-sample check compare the
+ordered keys before two stages are put side by side.
 
 ### The interface with V3-A
 
@@ -57,7 +58,8 @@ name that was written is A's default for "unknown" and becomes None, not zero st
 | a signal the input does not hold (no supporting starts, no aligned span, `span_token_count`) | NaN | ledger: missing count; a whole column: dropped, "no value computed" |
 | V2's own columns where V2 wrote 0 for an unavailable signal | 0, as V2 (the reference is frozen) | ledger: `n_zero_filled` |
 | a model or K without a complete B run | NaN in every B2 column and B3's six B rules | unavailable (`sources.UnavailableCell` when a cell is asked for) |
-| a name shown in windows that all abstained | rate 0 by the existing parser, the alternate rate NaN | state abstained, not measured |
+| a name no voting window showed | rate 0 by the existing parser (every window stays in its denominator), the alternate rate NaN | state abstained (a window answered NO_MATCH) or no_valid_reply (its windows were cut, empty, mixed or without an exact name), never measured |
+| a vote table of another paper, K or model | refused | `ContractError`: every table row carries its paper, K and model |
 | the two validation-tuned cut-offs (no value in the inventory) | no column | one report line, unavailable |
 
 ### Not reconstructed exactly
@@ -67,6 +69,15 @@ the candidates the pool median of the `median` rule runs over (all options), the
 top-filter and add selections (pool order, the earlier option), which stored probability the top filter used
 (`path_prob_sum`), whether a gap is "at least" or "more than" (at least), the cut-offs' inequality. `rule_top_freq50`
 has no historical row (the table has freq30 only); it exists because one setting lists the sizes of both rankings.
+
+### Independent review (2026-12-18, commits up to 3d29c7b6)
+
+A reviewer that did not write the code found 14 points; all confirmed ones are fixed with a test that failed before
+the fix, except three left as they are: the view's K is the row's `k` and is not compared with the K in a pool run's
+name (a name is not parsed for a number); "late" in `late_start_share` is the second half of K by definition in the
+code, not a setting; the small-sample check writes its view's `greedy_origin` and its placeholder model revision in
+code. The reviewer also re-derived, on synthetic rows, the V2 copy against the source (2,927 pairs, no cell
+differing), B3's replace rules (8,126 pairs) and 17 B1 columns (1,859 pairs) without a difference.
 
 ## Inputs
 

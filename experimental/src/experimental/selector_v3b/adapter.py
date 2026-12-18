@@ -97,5 +97,7 @@ def _candidate(option: dict) -> dict:
     for flag, fields in (("has_path", PATH_FIELDS), ("has_span", SPAN_FIELDS)):
         has = int(option.get(flag, 0))
         out[flag] = has
+        if flag == "has_span" and not has and any(option.get(f) not in (None, 0, 0.0) for f in fields):
+            raise contract.ContractError(f"option {option['option']}: has_span 0, yet a span field holds a value")
         out.update({f: float(option[f]) if has and option.get(f) is not None else None for f in fields})
     return out

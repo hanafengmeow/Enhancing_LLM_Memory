@@ -150,3 +150,49 @@ def test_a_start_beyond_the_view_k_is_refused_as_a_future_prefix():
     ledger.check_prefix([7, 3, None], 8)                                    # None: the row used no start
     with pytest.raises(contract.ContractError, match="future prefix"):
         ledger.check_prefix([7, 8], 8)
+
+
+# -- findings of the independent review (2026-12-18) --------------------------
+
+def test_the_guard_hashes_the_names_that_arrived_and_keeps_its_own_copy_of_the_manifest():
+    X, names = reference()
+    man = ledger.manifest("v2", ledger.column_report(X, names, requested=names), drop=False)
+    with pytest.raises(contract.ContractError, match="names_sha256"):
+        ledger.Guarded(Recorder(), {**man, "names_sha256": "0" * 64})       # a manifest whose hash is not its names'
+    guard = ledger.Guarded(Recorder(), man)
+    man["fitted"].reverse()                                                 # the caller's dict changes afterwards
+    with pytest.raises(contract.ContractError, match="order"):
+        guard.fit(X, np.arange(18.0), names[::-1])
+    guard.fit(X, np.arange(18.0), names)
+    assert guard.seen["fit"]["names_sha256"] == ledger.names_sha256(names)
+
+
+@pytest.mark.parametrize("target, error", [
+    (lambda col: np.where(np.arange(col.size) == 2, np.nan, 1.0 + np.arange(col.size)), "target"),
+    (lambda col: np.where(np.arange(col.size) == 2, np.inf, 1.0 + np.arange(col.size)), "target"),
+    (lambda col: -col, "target"),
+    (lambda col: 2.0 * col + 1.0, "target"),
+    (lambda col: col + 1e-12, "target"),
+])
+def test_the_guard_refuses_a_bad_target_and_a_target_that_is_a_column_rescaled(target, error):
+    X, names = reference()
+    man = ledger.manifest("v2", ledger.column_report(X, names, requested=names), drop=False)
+    with pytest.raises(contract.ContractError, match=error):
+        ledger.Guarded(Recorder(), man).fit(X, target(X[:, names.index("da")].copy()), names)
+
+
+def test_a_fit_on_fewer_than_two_rows_is_refused_because_nothing_can_be_checked_on_it():
+    X, names = reference()
+    man = ledger.manifest("v2", ledger.column_report(X, names, requested=names), drop=False)
+    for n in (0, 1):
+        with pytest.raises(contract.ContractError, match="rows"):
+            ledger.Guarded(Recorder(), man).fit(X[:n], np.zeros(n), names)
+
+
+def test_columns_with_the_same_values_under_two_names_are_reported():
+    X = np.array([[1.0, 1.0, 5.0, np.nan], [2.0, 2.0, 5.0, 7.0], [3.0, 3.0, 5.0, 8.0]])
+    assert ledger.identical_columns(X, ["new_a", "new_b", "pool_c", "new_d"]) == [("new_a", "new_b")]
+    Xr, names = reference()
+    man = ledger.manifest("v2", ledger.column_report(Xr, names, requested=names), drop=False)
+    guard = ledger.Guarded(Recorder(), man).fit(Xr, np.arange(18.0), names)
+    assert guard.identical_columns == [list(p) for p in ledger.identical_columns(Xr, names)]

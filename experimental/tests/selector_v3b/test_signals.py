@@ -181,3 +181,9 @@ def test_field_availability_counts_what_the_input_holds():
 def test_a_prefix_share_outside_zero_to_one_is_refused():
     with pytest.raises(ValueError, match="prefix"):
         signals.layout({"prefix_shares": [0.5, 1.0]})
+
+
+def test_the_pool_rank_correlation_by_hand():
+    """p-basic: frequencies 5, 1, 3, 4, 1, 2 (ranks 5, 0.5, 3, 4, 0.5, 2) and A 1.5, -2, 0.5, 2.5, -1, 3 (ranks 3, 0,
+    2, 4, 1, 5): covariance sum 10, squared deviations 17 and 17.5."""
+    assert bob_dee()["pool_freq_a_rank_corr"] == pytest.approx(10 / math.sqrt(17 * 17.5))

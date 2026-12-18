@@ -6,9 +6,12 @@ B2).
     vote_table     per candidate: votes, appearances and rate exactly as the existing parser scores them
                    (comparative.vote_scores), then, apart, the alternate denominator and the diagnostics
 
-Three states are never folded (contract): measured (a voting window showed the name; its rate may be a measured
-zero), abstained (shown, but no window that showed it voted), unavailable (no complete B cell: features.py writes
-NaN). A NO_MATCH window is an exposure: it stays in the denominator m.
+A candidate's state is never folded into its rate: measured (a voting window showed the name; its rate may be a
+measured zero), abstained (no window that showed it voted and at least one answered NO_MATCH), no_valid_reply (no
+window that showed it voted or abstained: every one was cut at its budget, empty, mixed or without an exact name),
+and, for a view without a complete B cell, unavailable (features.py writes NaN). A NO_MATCH window is an exposure
+and, like every non-voting window, stays in the denominator m of the parser's rate. Every row carries its paper, its
+K and, when the caller gives it, its model, so a table is joined only to the item it was built for.
 
 Worked example: pool Ann Lee, Bob Kay, A. Lee (n = m = 3, three windows); replies "Ann Lee", "NO_MATCH" and a reply
 cut at its budget -> Ann Lee: b_votes 1, b_appearances 3, b_rate 1/3 (the parser's), alt_voting_appearances 1,
@@ -26,6 +29,7 @@ from shared_core.recognition.schema import VOTING_STATUSES, WINDOW_STATUSES
 from .. import contract
 
 PARSE_FIELDS = ("status", "picked", "unmatched", "repeats")
+NO_VALID_REPLY = "no_valid_reply"       # shown, never in a window that voted or abstained (module docstring)
 
 
 def _pool(paper: dict) -> tuple[list, list, int]:
@@ -103,10 +107,12 @@ def wilson(votes: int, m: int, z: float) -> tuple[float, float]:
     return (0.0 if votes == 0 else centre - half), (1.0 if votes == m else centre + half)
 
 
-def vote_table(paper: dict, rows: list[dict], settings: dict, k: int) -> list[dict]:
-    """One row per candidate in pool order, after audit_windows: ``b_votes``, ``b_appearances`` (m) and ``b_rate``
-    as comparative.vote_scores gives them (non-voting windows stay in m), the rate's Wilson interval, the ``state``
-    (measured or abstained), and apart from them the alternate (``alt_voting_*``: the windows that voted as the
+def vote_table(paper: dict, rows: list[dict], settings: dict, k: int, *, model: str | None = None) -> list[dict]:
+    """One row per candidate in pool order, after audit_windows: the view it belongs to (``item_id``, ``k``,
+    ``model`` or None when the caller does not name it), ``b_votes``, ``b_appearances`` (m) and ``b_rate`` as
+    comparative.vote_scores gives them (non-voting windows stay in m), the rate's Wilson interval, the ``state``
+    (measured, abstained or no_valid_reply) with the windows behind it (``abstain_exposures``,
+    ``unusable_exposures``), and apart from them the alternate (``alt_voting_*``: the windows that voted as the
     denominator; its rate None when there is none), the picks per display position and the mean reply-order rank of
     its picks (None when never picked). [] for an empty pool."""
     audit = audit_windows(paper, rows, settings, k)
@@ -130,8 +136,11 @@ def vote_table(paper: dict, rows: list[dict], settings: dict, k: int) -> list[di
             raise contract.ContractError(f"paper {paper['paper_id']} place {p}: {sum(picks[p])} picks counted, the "
                                          f"parser scores {c['votes']} votes")
         low, high = wilson(c["votes"], c["appearances"], settings["wilson_z"])
-        out.append({"candidate_id": ids[p], "text": texts[p], "place": p,
-                    "state": contract.MEASURED if seen[p] else contract.ABSTAINED,
+        abstain = audit["abstain_exposures"][p]
+        state = contract.MEASURED if seen[p] else contract.ABSTAINED if abstain else NO_VALID_REPLY
+        out.append({"item_id": paper["paper_id"], "k": k, "model": model,
+                    "candidate_id": ids[p], "text": texts[p], "place": p, "state": state,
+                    "abstain_exposures": abstain, "unusable_exposures": c["appearances"] - seen[p] - abstain,
                     "b_votes": c["votes"], "b_appearances": c["appearances"], "b_rate": c["score"],
                     "b_rate_low": low, "b_rate_high": high, "alt_voting_votes": c["votes"],
                     "alt_voting_appearances": seen[p], "alt_voting_rate": c["votes"] / seen[p] if seen[p] else None,

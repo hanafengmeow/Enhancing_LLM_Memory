@@ -28,9 +28,10 @@ MEASURED, ABSTAINED, UNAVAILABLE = "measured", "abstained", "unavailable"   # th
 # Nothing of these may sit in an item or a feature matrix: labels, outcomes, citation metadata, identifiers.
 FORBIDDEN_KEYS = frozenset({"gold", "authors", "label", "labels", "group", "citation_bin", "citations",
                             "delta_m", "delta_h", "delta_recall", "y_gain", "y_loss"})
-FORBIDDEN_FEATURE = re.compile(
-    r"(^|_)(gold|labels?(?!_mass)|outcomes?|oracle|win_rate|recall|delta_m|delta_h|citations?|"
-    r"paper_id|item_id|block_id|text_id|qids?)(_|$)|^y_")           # label_mass (the Yes/No probability mass) is a signal
+FORBIDDEN_FEATURE = re.compile(          # by token, any case; "gold" anywhere; label_mass (the Yes/No mass) is a signal
+    r"gold|(^|_)(labels?(?!_mass)|outcomes?|oracle|win_rate|recall|correct|delta_m|delta_h|citations?|authors?|"
+    r"group|block|part|year|field|slot|ids?|qids?)(_|$)|(^|_)y_", re.IGNORECASE)   # ids: paper, item, block, text,
+#                                                                                    candidate; A's tokens included
 SIGNAL_NUMBERS = ("a_score", "a_l_yes", "a_l_no", "a_label_mass")
 
 
@@ -103,9 +104,8 @@ def _check_candidates(candidates: list[dict], k: int, where: str) -> dict[str, i
             if sorted(set(starts)) != list(starts) or len(starts) != freq or any(s < 0 for s in starts):
                 raise ContractError(f"{where} candidate {cid}: support_starts {starts} are not {freq} distinct "
                                     "ascending starts")
-        for name in SIGNAL_NUMBERS:
-            value = c.get(name)
-            if value is not None and not math.isfinite(value):
+        for name, value in c.items():           # every number of a candidate: A, path and span signals alike
+            if isinstance(value, float) and not math.isfinite(value):
                 raise ContractError(f"{where} candidate {cid}: non-finite {name} {value!r} (unavailable is None)")
         state = c.get("a_state")                # optional: the state of the A readout, when the source exports one
         if state is not None:

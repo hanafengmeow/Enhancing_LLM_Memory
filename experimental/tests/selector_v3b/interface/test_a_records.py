@@ -249,3 +249,11 @@ def test_a_duplicate_shifted_or_foreign_pair_record_is_refused(change, error):
     change(records)
     with pytest.raises(contract.ContractError, match=error):
         a_records.pairs_from_a_pair_records(records, item)
+
+
+def test_a_span_value_under_as_flag_zero_is_refused():
+    """Review finding 11, on A's shape too: has_span 0 says "no span", a value beside it contradicts it."""
+    rows = a_items()
+    rows[4]["options"][0]["span_logp_mean_max"] = -1.2
+    with pytest.raises(contract.ContractError, match="has_span"):
+        a_records.items_from_a_items(rows)

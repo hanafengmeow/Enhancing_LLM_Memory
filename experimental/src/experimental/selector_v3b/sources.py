@@ -44,7 +44,6 @@ CONFIG_KEYS = {
 }
 INT_COLUMNS = ("K", "expected_shards", "complete_cards", "indexed_pairs", "local_hash_pairs", "items_on_cards",
                "rows_on_cards", "verified_pairs", "ab_identical_items")
-RUN_FOLDER = {"starts_choice": "starts_choice/data/runs/recognize", "popqa": "popqa/data/runs/recognize"}
 SHARD = re.compile(r"(?:-s|\.shard)(\d+)of(\d+)$")
 
 
@@ -65,7 +64,22 @@ def load_config() -> dict:
         missing = [k for k in keys if k not in part]
         if missing:
             raise KeyError(f"{CONFIG_FILE.name}{'' if section is None else ':' + section}: missing {missing}")
+    check_nested(cfg)
     return cfg
+
+
+def check_nested(cfg: dict) -> None:
+    """The settings one level further down whose keys are fixed: each root's entry, the split's counts, the three
+    V2 feature sets, the smoke check's B cell. KeyError names the section and the key that is unknown or missing."""
+    fixed = {**{f"roots.{name}": (entry, ("env", "default"), ("env",)) for name, entry in cfg["roots"].items()},
+             "split.counts": (cfg["split"]["counts"], ("build", "tune", "test"), ("build", "tune", "test")),
+             "v2.feature_sets": (cfg["v2"]["feature_sets"], ("freq_a", "freq_a_path", "freq_a_path_span"),
+                                 ("freq_a", "freq_a_path", "freq_a_path_span")),
+             "smoke.b_cell": (cfg["smoke"]["b_cell"], ("model", "k"), ("model", "k"))}
+    for where, (part, allowed, required) in fixed.items():
+        unknown, missing = sorted(set(part) - set(allowed)), [k for k in required if k not in part]
+        if unknown or missing:
+            raise KeyError(f"{CONFIG_FILE.name}:{where}: unknown key(s) {unknown}, missing {missing}")
 
 
 def _pinned_csv(key: str) -> list[dict]:
@@ -95,8 +109,10 @@ def is_complete(cell: dict) -> bool:
     """Every expected shard has a complete card and a verified pair of files; a B cell's pools are, item for item,
     its A cell's."""
     n = cell["expected_shards"]
-    done = cell["complete_cards"] == n and cell["verified_pairs"] == n
-    return done and (cell["signal"] != "B" or cell["ab_identical_items"] == cell["items_on_cards"])
+    if not n or cell["complete_cards"] != n or cell["verified_pairs"] != n:     # blank (unchecked) or 0 is not complete
+        return False
+    return cell["signal"] != "B" or (bool(cell["items_on_cards"])
+                                     and cell["ab_identical_items"] == cell["items_on_cards"])
 
 
 def complete_cells(cells: list[dict], task: str, signal: str) -> list[tuple[str, int]]:

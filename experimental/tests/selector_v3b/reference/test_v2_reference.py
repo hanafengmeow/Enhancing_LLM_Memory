@@ -118,3 +118,14 @@ def test_the_reference_refuses_a_pool_without_a_for_every_candidate():
     basic["candidates"][3]["a_score"] = None
     with pytest.raises(contract.ContractError, match="needs A"):
         pairs_of(basic)
+
+
+def test_a_test_part_item_is_refused_by_the_reference_too():
+    """Review finding: pairs() and matrix() did not check the item."""
+    basic = items()[0]
+    good = pairs_of(basic)
+    basic["part"] = "test"
+    with pytest.raises(contract.TestAccessError):
+        pairs_of(basic)
+    with pytest.raises(contract.TestAccessError):
+        v2_reference.matrix([basic], [good], "freq_a")

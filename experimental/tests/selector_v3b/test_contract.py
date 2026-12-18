@@ -127,3 +127,34 @@ def test_the_filter_log_counts_every_drop_with_its_reason():
     assert log.dropped() == 3
     with pytest.raises(contract.ContractError):
         log.record("pairs", "grew", 7, 8)
+
+
+# -- findings of the independent review (2026-12-18) --------------------------
+
+@pytest.mark.parametrize("name", ["old_authors_n", "group", "new_y_gain", "candidate_id", "incumbent_slot", "part",
+                                  "goldmatch", "Gold", "is_correct", "new_block", "pub_year", "old_field",
+                                  "new_Citation_count"])
+def test_names_the_first_filter_let_through_are_refused(name):
+    with pytest.raises(contract.ContractError, match="forbidden"):
+        contract.check_feature_names(["old_freq_frac", name])
+
+
+def test_every_column_of_every_stage_still_passes_the_stricter_filter():
+    from experimental.selector_v3b import signals, sources
+    from experimental.selector_v3b.reference import v2_reference
+    from experimental.selector_v3b.rules import actions, indicators
+    from experimental.selector_v3b.votes import features
+    cfg = sources.load_config()
+    names = [*v2_reference.FEATURE_SETS["freq_a_path_span"], *signals.layout(cfg["b1"])[0], *features.FEATURE_NAMES,
+             *indicators.names(cfg["b3"]), *actions.add_names(cfg["b3"]), *actions.delete_names(cfg["b3"])]
+    contract.check_feature_names(names)
+    assert len(names) == 58 + 94 + 28 + 28 + 4
+
+
+@pytest.mark.parametrize("field, value", [("path_prob_sum", math.nan), ("span_logp_mean_max", math.inf),
+                                          ("start_logp_max", -math.inf)])
+def test_a_non_finite_path_or_span_value_is_refused_like_a_non_finite_a(field, value):
+    item = copy.deepcopy(items()["p-basic"])
+    item["candidates"][0][field] = value
+    with pytest.raises(contract.ContractError, match=field):
+        contract.check_item(item)

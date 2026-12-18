@@ -122,6 +122,8 @@ def _candidate(record: dict, id_field: str, where: str) -> dict:
     for flag, fields in (("has_path", PATH_FIELDS), ("has_span", SPAN_FIELDS)):
         has = None if record.get(flag) is None else int(record[flag])       # None: A's record does not hold it
         out[flag] = has
+        if flag == "has_span" and has == 0 and any(record.get(f) not in (None, 0, 0.0) for f in fields):
+            raise contract.ContractError(f"{where}: has_span 0, yet a span field holds a value")
         out.update({f: float(record[f]) if has and record.get(f) is not None else None for f in fields})
     return out
 

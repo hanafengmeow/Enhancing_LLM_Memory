@@ -70,9 +70,14 @@ def feature_tables(items: list[dict], cfg: dict) -> dict:
               "b1": (xs, list(ns), signals.layout(cfg["b1"])[1], None, True),
               "b3": (xr, nr, indicators.groups(cfg["b3"]), None, True)}
     rows, manifests = [], {}
+    if [contract.pair_key(p) for item_pairs in pairs for p in item_pairs] != keys:
+        raise contract.ContractError("B3's rows are not the V2 reference's pairs")
     for stage, (x, names, groups, zero_filled, drop) in stages.items():
         report = ledger.column_report(x, names, requested=names, groups=groups, zero_filled=zero_filled)
         manifests[stage] = ledger.manifest(stage, report, drop=drop)
+        for r in report:                        # the ledger says what the manifest says: a frozen column is kept
+            if r["status"] == ledger.DROPPED and r["feature"] in manifests[stage]["fitted"]:
+                r["status"], r["reason"] = ledger.FITTED, f"kept by the frozen reference: {r['reason']}"
         rows += [{"stage": stage, **{k: v for k, v in r.items() if k != "requested"}} for r in report]
     contract.check_feature_names([r["feature"] for r in rows])
     return {"n_items": len(items), "n_items_with_pairs": sum(1 for p in pairs if p), "n_pairs": len(keys),
@@ -137,7 +142,7 @@ def _b2_sample(cfg: dict, evidence: dict, split: dict, cells_: list[dict], log: 
         counts["empty_pools"] += int(audit["empty_pool"])
         for status, c in audit["statuses"].items():
             counts[f"status_{status}"] = counts.get(f"status_{status}", 0) + c
-        for row in tables.vote_table(paper, rows, cfg["b2"], want["k"]):
+        for row in tables.vote_table(paper, rows, cfg["b2"], want["k"], model=want["model"]):
             counts["candidates"] += 1
             counts[f"candidates_{row['state']}"] = counts.get(f"candidates_{row['state']}", 0) + 1
             rates.append(row["b_rate"])
@@ -162,6 +167,12 @@ def run(tag: str | None = None) -> Path:
     split = adapter.load_split(sources.pinned(split_cfg["root"], split_cfg["file"], evidence), split_cfg["sha256"],
                                split_cfg["counts"])
     settings = {k: v for k, v in cfg.items()}
+    b_cell = cells.require_paper_b_cell(cfg["smoke"]["b_cell"]["model"], cfg["smoke"]["b_cell"]["k"], cells_)
+    shard_files = sources.cell_files(b_cell, evidence)[cfg["smoke"]["b_shard"]].values()
+    read = [("worktrees", split_cfg["file"]), ("worktrees", cfg["v2"]["bundles"][cfg["smoke"]["bundle"]]),
+            *((root, relative) for root, relative, _, _ in shard_files)]
+    settings["pinned_inputs"] = [{"root": root, "file": relative, "sha256": evidence[(root, relative)][1]}
+                                 for root, relative in read]      # every source file the run reads, by root
     run_dir = new_run_dir(STUDY, cfg["smoke"]["model"], tag or cfg["smoke"]["tag"])
     check_settings(run_dir, settings)
     inputs = [file_entry(sources.CONFIG_DIR / cfg[k]["file"]) for k in ("sources_csv", "evidence_csv")]

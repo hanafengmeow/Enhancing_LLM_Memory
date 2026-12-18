@@ -56,3 +56,27 @@ def test_a_pinned_file_is_refused_when_its_bytes_changed(tmp_path):
         sources.verified(file, 4, sha)
     with pytest.raises(sources.SourceError, match="missing"):
         sources.verified(tmp_path / "none.csv", 3, sha)
+
+
+# -- findings of the independent review (2026-12-18) --------------------------
+
+def test_a_cell_with_blank_or_zero_counts_is_never_complete():
+    cell = {"signal": "B", "expected_shards": 12, "complete_cards": 12, "verified_pairs": 12,
+            "ab_identical_items": 9108, "items_on_cards": 9108}
+    assert sources.is_complete(cell) and sources.is_complete({**cell, "signal": "A", "ab_identical_items": None})
+    for change in ({"expected_shards": None, "complete_cards": None, "verified_pairs": None},
+                   {"ab_identical_items": None, "items_on_cards": None},
+                   {"expected_shards": 0, "complete_cards": 0, "verified_pairs": 0},
+                   {"verified_pairs": None}, {"items_on_cards": 0, "ab_identical_items": 0}):
+        assert not sources.is_complete({**cell, **change}), change
+
+
+def test_the_nested_settings_are_key_checked_too():
+    cfg = sources.load_config()
+    sources.check_nested(cfg)
+    for section, key in (("roots", "inventory"), ("smoke", "b_cell")):
+        broken = {**cfg, section: {**cfg[section], key: {**cfg[section][key], "typo": 1}}}
+        with pytest.raises(Exception, match="typo"):
+            sources.check_nested(broken)
+    with pytest.raises(Exception, match="counts"):
+        sources.check_nested({**cfg, "split": {**cfg["split"], "counts": {"build": 1, "tune": 1}}})

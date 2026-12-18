@@ -99,3 +99,12 @@ def test_load_split_checks_the_hash_and_the_counts_and_separates_the_test_ids(tm
     file.write_text("paper_id,block_id,citation_bin,part\na,1,0-2,build\nb,1,0-2,tune\n")
     with pytest.raises(contract.ContractError, match="block"):
         adapter.load_split(file, sha256_file(file), {"build": 1, "tune": 1, "test": 0})
+
+
+# -- findings of the independent review (2026-12-18) --------------------------
+
+def test_a_span_value_under_the_flag_zero_is_a_contradiction_not_a_missing_span():
+    row = copy.deepcopy(fixtures.bundle_rows()[0])
+    row["options"][4]["span_logp_mean_max"] = -1.2                  # Eve Fox: has_span 0, yet a value
+    with pytest.raises(contract.ContractError, match="has_span"):
+        convert(row)

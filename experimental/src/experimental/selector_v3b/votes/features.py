@@ -51,6 +51,10 @@ def _pool_context(item: dict, table: list[dict]) -> dict:
     the pool-level readings: the best rate, each rate's rank percentile, the rank correlation of rate and A."""
     by_id: dict = {}
     for t in table:
+        view = (t["item_id"], t["k"], t["model"] if t["model"] is not None else item["model"])
+        if view != (item["item_id"], item["k"], item["model"]):
+            raise contract.ContractError(f"item {item['item_id']!r} (K {item['k']}, {item['model']}): the votes are "
+                                         f"of another view (paper {t['item_id']!r}, K {t['k']}, {t['model']})")
         if t["candidate_id"] in by_id:
             raise contract.ContractError(f"item {item['item_id']!r}: candidate {t['candidate_id']} twice in its votes")
         by_id[t["candidate_id"]] = t
@@ -79,11 +83,13 @@ def pair_vote_features(item: dict, pairs: list[dict], table: list[dict] | None) 
     imputed) and the report says unavailable. A NaN under available votes is an undefined reading (no A readout, no
     pick, no voting window, m 1), counted per column in ``report["undefined"]``. Refused: pairs check_pairs
     refuses, a table that is not the item's pool."""
+    contract.check_item(item)
     contract.check_pairs(pairs, item)
     shape = (len(pairs), len(FEATURE_NAMES))
     if table is None:
         return np.full(shape, np.nan), FEATURE_NAMES, {
-            "availability": contract.UNAVAILABLE, "n_pairs": len(pairs), "n_unavailable": len(pairs),
+            "availability": contract.UNAVAILABLE, "model_checked": False, "n_pairs": len(pairs),
+            "n_unavailable": len(pairs),
             "n_abstained_old": 0, "n_abstained_new": 0, "undefined": {}}
     ctx = _pool_context(item, table)
     slot_id = {i["slot"]: i["candidate_id"] for i in item["incumbents"]}
@@ -120,8 +126,21 @@ def pair_vote_features(item: dict, pairs: list[dict], table: list[dict] | None) 
     undefined = {name: int(np.isnan(X[:, j]).sum()) for j, name in enumerate(FEATURE_NAMES) if np.isnan(X[:, j]).any()}
     return X, FEATURE_NAMES, {
         "availability": contract.MEASURED, "n_pairs": len(pairs), "n_unavailable": 0,
+        "model_checked": bool(table) and all(t["model"] is not None for t in table),   # False: the table named none
         "n_abstained_old": sum(s[0] == contract.ABSTAINED for s in states),
         "n_abstained_new": sum(s[1] == contract.ABSTAINED for s in states), "undefined": undefined}
+
+
+def b_rates(table: list[dict] | None) -> dict | None:
+    """``{candidate id: rate}`` for the historical B rules (rules/indicators.py): the parser's rate of every
+    candidate, votes over all m windows that showed it, so a name shown and never picked has the measured rate 0
+    (a NO_MATCH window is an exposure). None for a view without a vote table. The states come apart: b_states."""
+    return None if table is None else {t["candidate_id"]: t["b_rate"] for t in table}
+
+
+def b_states(table: list[dict] | None) -> dict | None:
+    """``{candidate id: state}`` (measured, abstained, no_valid_reply); None for a view without a vote table."""
+    return None if table is None else {t["candidate_id"]: t["state"] for t in table}
 
 
 def paired_views(base_pairs: list[dict], base_x: np.ndarray, base_names, vote_pairs: list[dict],

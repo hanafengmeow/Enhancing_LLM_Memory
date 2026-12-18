@@ -67,8 +67,8 @@ def test_unavailable_votes_are_nan_in_every_column_and_reported_never_zero():
     item, pairs = basic_item()
     X, names, report = features.pair_vote_features(item, pairs, None)
     assert X.shape == (3, len(features.FEATURE_NAMES)) and np.isnan(X).all()
-    assert report == {"availability": contract.UNAVAILABLE, "n_pairs": 3, "n_unavailable": 3, "n_abstained_old": 0,
-                      "n_abstained_new": 0, "undefined": {}}
+    assert report == {"availability": contract.UNAVAILABLE, "model_checked": False, "n_pairs": 3, "n_unavailable": 3,
+                      "n_abstained_old": 0, "n_abstained_new": 0, "undefined": {}}
 
 
 def test_an_abstained_candidate_is_flagged_and_a_missing_a_score_gives_nan_agreement_only():
@@ -117,3 +117,37 @@ def test_the_same_rows_with_and_without_the_vote_columns():
                 (pairs, base_x, ("b_old_rate", "x"), pairs, vote_x, vote_names)]:
         with pytest.raises(contract.ContractError):
             features.paired_views(*bad)
+
+
+# -- findings of the independent review (2026-12-18) --------------------------
+
+def test_votes_of_another_paper_k_or_model_are_refused_even_when_the_names_are_the_same():
+    item, pairs = basic_item()
+    other = paper_row("p-other", SHORT)
+    with pytest.raises(contract.ContractError, match="another view"):
+        features.pair_vote_features(item, pairs, tables.vote_table(other, window_rows(other, 8, picker()), SETTINGS, 8))
+    paper = paper_row("p-basic", SHORT)
+    k16 = tables.vote_table(paper, window_rows(paper, 16, picker("Dee Roe")), SETTINGS, 16)
+    with pytest.raises(contract.ContractError, match="another view"):
+        features.pair_vote_features(item, pairs, k16)
+    rows = window_rows(paper, 8, picker("Dee Roe"))
+    with pytest.raises(contract.ContractError, match="another view"):
+        features.pair_vote_features(item, pairs, tables.vote_table(paper, rows, SETTINGS, 8, model="other-model"))
+    named = tables.vote_table(paper, rows, SETTINGS, 8, model="tiny-model")
+    assert features.pair_vote_features(item, pairs, named)[2]["model_checked"] is True
+    assert features.pair_vote_features(item, pairs, basic_table())[2]["model_checked"] is False     # said, not assumed
+
+
+def test_a_test_part_item_never_gets_vote_features():
+    item, pairs = basic_item()
+    item["part"] = "test"
+    with pytest.raises(contract.TestAccessError):
+        features.pair_vote_features(item, pairs, basic_table())
+
+
+def test_the_rates_the_rules_read_are_the_parsers_and_the_states_come_apart_from_them():
+    paper = paper_row("p-basic", SHORT)
+    silent = tables.vote_table(paper, window_rows(paper, 8, picker()), SETTINGS, 8)          # every window NO_MATCH
+    assert features.b_rates(silent) == {i: 0.0 for i in range(1, 7)}       # shown and not picked: the parser's zero
+    assert set(features.b_states(silent).values()) == {contract.ABSTAINED}
+    assert features.b_rates(None) is None and features.b_states(None) is None

@@ -17,6 +17,7 @@ it is never turned into 0 here, and it reaches only an estimator declared to tak
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 
@@ -112,15 +113,31 @@ def check_prefix(max_start_used, k: int) -> None:
                                      f"(largest {max(late)})")
 
 
+def identical_columns(X, names) -> list[tuple[str, str]]:
+    """The pairs of non-constant columns that hold the same values under two names (missing values in the same
+    rows), in column order. Reported, not refused: a frozen reference may hold such a pair on a small sample."""
+    X, names = np.asarray(X, dtype=np.float64), list(names)
+    live = [j for j in range(X.shape[1]) if np.unique(X[:, j][~np.isnan(X[:, j])]).size > 1]
+    return [(names[a], names[b]) for i, a in enumerate(live) for b in live[i + 1:]
+            if np.array_equal(X[:, a], X[:, b], equal_nan=True)]
+
+
 class Guarded:
     """An estimator that only ever sees the manifest's columns: ``fit(X, y, names)`` and ``predict(X, names)`` refuse
     other names or another order, another dimension, a forbidden name, an infinite value, a missing value (unless the
-    estimator is declared to take them), a target that is one of the columns, and a predict before fit. ``seen`` keeps
-    the names' hash, the shape and the matrix hash of what reached each call."""
+    estimator is declared to take them), a fit on fewer than two rows, a target with a missing or infinite value, a
+    target that is one of the columns or a rescaled copy of one, and a predict before fit. ``seen`` keeps the hash of
+    the names that arrived, the shape and the matrix hash of each call; ``identical_columns`` the pairs of columns
+    with the same values at fit. The manifest is checked against its own hash and copied when the guard is made."""
 
     def __init__(self, estimator, man: dict, takes_missing: bool = False) -> None:
-        self.estimator, self.manifest, self.takes_missing = estimator, man, takes_missing
+        if man["names_sha256"] != names_sha256(man["fitted"]) or man["dimension"] != len(man["fitted"]):
+            raise contract.ContractError(f"{man['feature_set']}: the manifest's names_sha256 or dimension is not "
+                                         "its fitted names'")
+        self.estimator, self.takes_missing = estimator, takes_missing
+        self.manifest = copy.deepcopy(man)              # the guard's own copy: a later change of the caller's is not seen
         self.seen: dict[str, dict] = {}
+        self.identical_columns: list[list[str]] = []    # of the matrix that reached fit (identical_columns)
 
     def _check(self, X: np.ndarray, names) -> np.ndarray:
         X, names = np.asarray(X, dtype=np.float64), list(names)
@@ -138,19 +155,38 @@ class Guarded:
             raise contract.ContractError(f"{int(np.isnan(X).sum())} missing value(s) for an estimator that takes none")
         return X
 
-    def _note(self, call: str, X: np.ndarray) -> None:
-        self.seen[call] = {"names_sha256": self.manifest["names_sha256"], "shape": list(X.shape),
+    def _note(self, call: str, X: np.ndarray, names) -> None:
+        self.seen[call] = {"names_sha256": names_sha256(names), "shape": list(X.shape),    # of what arrived
                            "matrix_sha256": matrix_sha256(X)}
+
+    @staticmethod
+    def _target_like(X: np.ndarray, y: np.ndarray, names) -> list[str]:
+        """The columns that are the target or a rescaled copy of it (equal, or perfectly correlated on the rows
+        where the column has a value)."""
+        out = []
+        for j, name in enumerate(names):
+            col, seen = X[:, j], ~np.isnan(X[:, j])
+            if np.array_equal(col, y, equal_nan=True):
+                out.append(name)
+            elif seen.sum() >= 3 and np.ptp(col[seen]) > 0 and np.ptp(y[seen]) > 0 \
+                    and abs(np.corrcoef(col[seen], y[seen])[0, 1]) >= 1.0 - 1e-9:
+                out.append(name)
+        return out
 
     def fit(self, X, y, names):
         X = self._check(X, names)
         y = np.asarray(y, dtype=np.float64)
         if y.shape != (X.shape[0],):
             raise contract.ContractError(f"{X.shape[0]} rows of features for a target of shape {y.shape}")
-        same = [n for j, n in enumerate(names) if X.shape[0] > 1 and np.array_equal(X[:, j], y)]
+        if X.shape[0] < 2:
+            raise contract.ContractError(f"a fit on {X.shape[0]} rows: nothing can be checked on fewer than two")
+        if not np.isfinite(y).all():
+            raise contract.ContractError("the target holds a missing or an infinite value")
+        same = self._target_like(X, y, list(names))
         if same:
-            raise contract.ContractError(f"the target is among the features: column(s) {same}")
-        self._note("fit", X)
+            raise contract.ContractError(f"the target, or a rescaled copy of it, is among the features: {same}")
+        self._note("fit", X, names)
+        self.identical_columns = [list(p) for p in identical_columns(X, names)]
         self.estimator.fit(X, y)
         return self
 
@@ -158,5 +194,5 @@ class Guarded:
         if "fit" not in self.seen:
             raise contract.ContractError("predict before fit")
         X = self._check(X, names)
-        self._note("predict", X)
+        self._note("predict", X, names)
         return self.estimator.predict(X)

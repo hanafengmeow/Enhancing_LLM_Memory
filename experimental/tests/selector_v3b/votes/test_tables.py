@@ -159,3 +159,27 @@ def test_the_wilson_interval_of_a_vote_rate():
 
 def test_an_empty_pool_has_an_empty_table():
     assert tables.vote_table(paper_row("p-empty", []), [], SETTINGS, 8) == []
+
+
+# -- findings of the independent review (2026-12-18) --------------------------
+
+@pytest.mark.parametrize("reply, finish, state, rate, abstain, unusable", [
+    ("Zed Zed", "stop", contract.MEASURED, 1.0, 0, 0),
+    ("NO_MATCH", "stop", contract.ABSTAINED, 0.0, 1, 0),
+    ("Zed Zed", "length", tables.NO_VALID_REPLY, 0.0, 0, 1),               # cut at the budget
+    ("Zed Q", "stop", tables.NO_VALID_REPLY, 0.0, 0, 1),                   # no exact name
+    ("", "stop", tables.NO_VALID_REPLY, 0.0, 0, 1),                        # nothing written
+])
+def test_a_name_whose_windows_were_cut_or_unreadable_is_not_called_abstained(reply, finish, state, rate, abstain,
+                                                                              unusable):
+    paper = paper_row("p-one", ["Zed Zed"])
+    row = tables.vote_table(paper, window_rows(paper, 8, lambda _w, _shown: (reply, finish)), SETTINGS, 8)[0]
+    assert (row["state"], row["b_rate"], row["abstain_exposures"], row["unusable_exposures"]) == (
+        state, rate, abstain, unusable)
+
+
+def test_every_row_of_a_vote_table_carries_its_paper_its_k_and_the_model_when_given():
+    paper, rows = basic()
+    table = tables.vote_table(paper, rows, SETTINGS, 8, model="tiny-model")
+    assert {(t["item_id"], t["k"], t["model"]) for t in table} == {("p-basic", 8, "tiny-model")}
+    assert {t["model"] for t in tables.vote_table(paper, rows, SETTINGS, 8)} == {None}

@@ -50,7 +50,10 @@ def test_the_tables_hold_counts_only_never_a_name_a_label_or_an_id():
 def test_no_items_give_empty_tables_not_an_error():
     out = smoke.feature_tables([], CFG)
     assert (out["n_items"], out["n_pairs"]) == (0, 0)
-    assert all(r["status"] == "dropped" for r in out["ledger"])
+    assert all(r["status"] == "dropped" for r in out["ledger"] if r["stage"] != "v2")
+    frozen = [r for r in out["ledger"] if r["stage"] == "v2"]          # the frozen 58 stay in the manifest, so in the ledger
+    assert all((r["status"], r["reason"]) == ("fitted", "kept by the frozen reference: no value computed")
+               for r in frozen)
 
 
 def test_the_parity_table_compares_the_copy_with_the_source_run_on_the_same_rows():
@@ -62,3 +65,16 @@ def test_the_parity_table_compares_the_copy_with_the_source_run_on_the_same_rows
     assert all((r["pairs_identical"], r["names_identical"], r["n_cells_differing"], r["max_abs_difference"]) ==
                (True, True, 0, 0.0) for r in rows)
     assert [(r["n_pairs"], r["n_columns"]) for r in rows] == [(18, 22), (18, 41), (18, 58)]
+
+
+def test_the_ledger_rows_of_the_frozen_reference_say_what_its_manifest_says():
+    """Review finding: the ledger marked two constant V2 columns dropped while the manifest kept all 58."""
+    out = smoke.feature_tables(items(), CFG)
+    v2 = [r for r in out["ledger"] if r["stage"] == "v2"]
+    assert all(r["status"] == "fitted" for r in v2) and len(v2) == out["manifests"]["v2"]["dimension"] == 58
+    constant = {r["feature"]: r["reason"] for r in v2 if r["constant"]}
+    assert "old_has_path" in constant and all(reason == "kept by the frozen reference: constant"
+                                              for reason in constant.values())
+    for stage in ("b1", "b3"):
+        fitted = [r["feature"] for r in out["ledger"] if r["stage"] == stage and r["status"] == "fitted"]
+        assert fitted == out["manifests"][stage]["fitted"]
