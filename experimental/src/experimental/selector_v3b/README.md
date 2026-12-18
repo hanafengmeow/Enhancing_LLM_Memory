@@ -123,6 +123,12 @@ the worktree; run.json holds the headline counts. Nothing was fitted or scored.
 | raw fields | 6,169 candidates | frequency, A and the path fields for all; the span fields for 6,036 (97.8%); supporting starts and span token counts for none |
 | B windows | the first 200 build and tune papers of shard 1 of Llama-3.3-70B K8 (the shard has 759 papers; its 239 test papers and their 8,802 windows were dropped before use) | 7,307 windows, every one equal to its schedule and to the parser's parse: valid 6,588, partial 242, abstain 375, truncated 82, invalid 18, mixed 2, empty 0; 39 repeated and 372 unmatched fields; 26 of 7,307 candidates were shown only in windows that did not vote |
 
+`experimental/data/runs/selector_v3b/2026-12-18_qwen3-32b_smoke-r2` (code cc28d79d): the same check after the
+review's fixes, a new run beside the first. Every count above is unchanged. New in it: the two constant V2 columns
+read "fitted, kept by the frozen reference"; the 26 candidates no voting window showed are all abstained (each had a
+NO_MATCH window) and none is no_valid_reply; run.json lists the four source files the run read, by root, relative
+path and sha256.
+
 ## State
 
 2026-12-18: B0 to B3 written tests first and tested on synthetic fixtures (`fixtures.py`, `votes/synthetic.py`); the
