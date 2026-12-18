@@ -1,0 +1,99 @@
+{
+  "schema_version": "selector_v3_1",
+  "candidate_key_fields": [
+    "task",
+    "split_version",
+    "model",
+    "model_revision",
+    "k",
+    "item_id",
+    "candidate_id"
+  ],
+  "pair_key_fields": [
+    "task",
+    "split_version",
+    "model",
+    "model_revision",
+    "k",
+    "item_id",
+    "incumbent_slot",
+    "candidate_id"
+  ],
+  "metadata_fields": [
+    "block_id",
+    "part",
+    "prompt_sha256",
+    "pool_run",
+    "greedy_origin",
+    "source_sha256"
+  ],
+  "required_candidate_fields": [
+    "task",
+    "split_version",
+    "model",
+    "model_revision",
+    "k",
+    "item_id",
+    "candidate_id",
+    "block_id",
+    "part",
+    "prompt_sha256",
+    "pool_run",
+    "greedy_origin",
+    "source_sha256",
+    "text",
+    "candidates",
+    "score",
+    "l_yes",
+    "l_no",
+    "label_mass",
+    "signal_state",
+    "supporting_starts"
+  ],
+  "required_pair_fields": [
+    "task",
+    "split_version",
+    "model",
+    "model_revision",
+    "k",
+    "item_id",
+    "incumbent_slot",
+    "candidate_id",
+    "block_id",
+    "part",
+    "prompt_sha256",
+    "pool_run",
+    "greedy_origin",
+    "source_sha256",
+    "incumbent_candidate_id",
+    "incumbent_text",
+    "candidate_text"
+  ],
+  "signal_states": [
+    "measured",
+    "abstention",
+    "unavailable"
+  ],
+  "forbidden_feature_tokens": [
+    "gold",
+    "citation",
+    "author",
+    "block",
+    "part",
+    "paper_id",
+    "group",
+    "year",
+    "field",
+    "text_id",
+    "qid",
+    "item_id",
+    "outcome",
+    "win_rate"
+  ],
+  "rules": [
+    "Zero-based incumbent slots in original Greedy output order.",
+    "Original pool candidate_id and unchanged surface spelling (no identity merging).",
+    "Reject duplicate keys, future starts (start >= k), wrong pool_run, non-finite scores, test rows, and legacy group keys.",
+    "Never silently inner-join external signals; mark missing rows unavailable instead of zero or abstention."
+  ]
+}
