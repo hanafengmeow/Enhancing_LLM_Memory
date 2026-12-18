@@ -1,0 +1,15 @@
+model: paper-all9
+tag: paper-study-v1
+fixture_mode: false
+allow_real_fit: false
+split_version: citation_502030_v1
+feature_set: freq_a_path_span
+seed: 42
+folds: 5
+n_boot: 2000
+ci_level: 0.95
+max_rematch_challengers: 10
+tau_grid: [-0.01, -0.005, 0.0, 0.005, 0.01, 0.02]
+estimator: ridge
+objective: delta_recall
+views_subdir: experimental/data/inputs/selector_v3a/views_v1

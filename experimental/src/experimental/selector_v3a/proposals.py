@@ -164,6 +164,35 @@ def apply_rgr_unlocked_rule(rec: dict, max_challengers: int = 10) -> dict:
     return _greedy_one_to_one(rec, eligible, lambda p: (-(p["a_new"] - p["a_old"]), -(p["c_new"] - p["c_old"]), p["new_opt"], -p["old_opt"]))
 
 
+def apply_equal_budget_rule(records: list[dict], target_n_edits: int, max_challengers: int = 10) -> list[dict]:
+    """Global zero-parameter rule control accepting up to target_n_edits rem_unlocked swaps ranked by dA then dc."""
+    budget = max(0, int(target_n_edits))
+    if budget == 0:
+        return [_greedy_output(r) for r in records]
+    cands: list[tuple[tuple, int, dict]] = []
+    for ridx, rec in enumerate(records):
+        for p in build_expanded_pairs(rec, max_challengers=max_challengers, strict_freq=False):
+            if p["a_new"] > p["a_old"]:
+                key = (-(p["a_new"] - p["a_old"]), -(p["c_new"] - p["c_old"]), rec["paper_id"], p["new_opt"], -p["old_opt"])
+                cands.append((key, ridx, p))
+    cands.sort(key=lambda item: item[0])
+    chosen_by_rec: dict[int, list[dict]] = {i: [] for i in range(len(records))}
+    used_slots: set[tuple[int, int]] = set()
+    used_opts: set[tuple[int, int]] = set()
+    accepted = 0
+    for _, ridx, p in cands:
+        if accepted >= budget:
+            break
+        sk, ok = (ridx, p["slot"]), (ridx, p["new_opt"])
+        if sk in used_slots or ok in used_opts:
+            continue
+        used_slots.add(sk)
+        used_opts.add(ok)
+        chosen_by_rec[ridx].append(p)
+        accepted += 1
+    return [_apply_chosen_swaps(rec, chosen_by_rec[i]) for i, rec in enumerate(records)]
+
+
 def apply_bipartite_utility(rec: dict, pairs: list[dict], utilities: np.ndarray, tau: float = 0.0) -> dict:
     """Exact max-weight one-to-one assignment over (slot -> challenger) edges with keep dummy option."""
     if not pairs or len(utilities) != len(pairs):
