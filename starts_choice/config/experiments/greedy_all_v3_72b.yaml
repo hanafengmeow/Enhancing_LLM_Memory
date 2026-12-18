@@ -1,0 +1,17 @@
+# starts_choice, the greedy step on ALL 9,108 papers with Qwen2.5-72B-Instruct (the user, 2026-12-18: a real greedy answer per
+# paper for every model, independent of the forced starts). The same papers, question, decoding and answer limit as
+# this model's forced starts (answer_starts_all_v3_72b.yaml); only the step differs (src/starts_choice/greedy/README.md).
+#   python starts_choice/scripts/greedy/run.py --exp greedy_all_v3_72b.yaml --limit 5        (the smoke test)
+#   python starts_choice/scripts/greedy/run.py --exp greedy_all_v3_72b.yaml [--shard I/N]    (one GPU job, or one per shard)
+description: >
+  One greedy answer per paper on all 9,108 papers with Qwen2.5-72B-Instruct, generated on its own (never a forced start), with
+  its token ids and their log probabilities; the forced starts' question, decoding and answer limit.
+step: greedy
+model: qwen2.5-72b                     # a key of core/config/models.yaml
+tag: greedy-all-v3                     # -> data/runs/greedy/<date>_qwen2.5-72b_greedy-all-v3[-s<I>of<N>]/
+papers:                                # data/inputs/, read one after another: 3,446 + 1,833 + 3,829 = 9,108 papers (manifest.csv)
+  - papers_build_v3.jsonl
+  - papers_tune_v3.jsonl
+  - papers_test_v3.jsonl
+max_new_tokens: 96                     # as the forced starts (answer_starts_all_v3*.yaml) and Step 1
+batch_size: 32                         # papers per batch, for the generation and the scoring pass, as the forced starts

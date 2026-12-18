@@ -215,3 +215,35 @@ def judged(copy_root, tmp_path, monkeypatch):
         return run_judge(f)
     return judge
 
+
+
+# ── greedy runs (the greedy step's reader tests) ─────────────────────────────────────────────────────────────────────
+
+GREEDY = dict(description="test", step="greedy", model="qwen3-32b", tag="g", papers=["papers_tune.jsonl"], max_new_tokens=6,
+              batch_size=4)
+
+
+@pytest.fixture(scope="module")
+def greedy_runs(tmp_path_factory, tokenizer, tiny_model):
+    """A data root with the greedy run of GREEDY on the tune input (tag g) and its two shard runs (g-s1of2, g-s2of2),
+    made once per test module; ``(root, whole run, [shard runs])``."""
+    from starts_choice.greedy.pipeline import run_greedy
+    root = tmp_path_factory.mktemp("greedy") / EXPERIMENT
+    _write_inputs(root, tokenizer)
+    exp = _exp_file(root.parent / "exp", "greedy_g.yaml", GREEDY)
+    with pytest.MonkeyPatch.context() as mp:
+        _use_root(mp, root)
+        whole = run_greedy(exp, model=tiny_model, tokenizer=tokenizer)
+        shards = [run_greedy(exp, shard=(i, 2), model=tiny_model, tokenizer=tokenizer) for i in (1, 2)]
+    return root, whole, shards
+
+
+@pytest.fixture
+def greedy_root(greedy_runs, tmp_path, monkeypatch):
+    """A copy of ``greedy_runs``' data root that the test may change, set as its data root; the same triple in the copy."""
+    import shutil
+    src, whole, shards = greedy_runs
+    root = tmp_path / "copy" / EXPERIMENT
+    shutil.copytree(src, root)
+    _use_root(monkeypatch, root)
+    return root, root / whole.relative_to(src), [root / s.relative_to(src) for s in shards]
