@@ -1,0 +1,7 @@
+group,method,questions,resolved,correct_to_correct,correct_to_incorrect,incorrect_to_correct,incorrect_to_incorrect,scored,scored_correct,voted,voted_correct,all_abstain,all_abstain_correct,abstain_and_failed,abstain_and_failed_correct,all_failed,all_failed_correct,empty_pool
+popqa,comparative,14267,14267,3383,652,617,9615,,,11931,3915,2313,85,1,0,2,0,20
+popqa-disamb,comparative,0,0,0,0,0,0,,,0,0,0,0,0,0,0,0,0
+entityqa,comparative,0,0,0,0,0,0,,,0,0,0,0,0,0,0,0,0
+witqa,comparative,0,0,0,0,0,0,,,0,0,0,0,0,0,0,0,0
+popqa s_pop<100,comparative,1399,1399,253,71,51,1024,,,1065,285,332,19,0,0,0,0,2
+longtailqa (939 + 460),comparative,1399,1399,253,71,51,1024,,,1065,285,332,19,0,0,0,0,2

@@ -1,0 +1,17 @@
+# popqa, the evaluate step with a select run as the method (docs/discussions/codex/design/2026-12-16_name_selection_ab.md
+# section 7.3): qwen2.5-72b's direct answers (greedy-all, 4 shards, judged by rules and two subagent passes) against scheme B v2's
+# top1 pick over the options of merge starts-all2 (K = 32), from the full recognize run comparative-k32-v2 (code 072fe98e).
+#   python popqa/scripts/evaluate/run.py --exp evaluate_select_qwen2.5-72b_comparative-k32.yaml
+description: every question scored, the direct answer against scheme B v2's top1 pick over all 32 forced starts
+step: evaluate
+model: qwen2.5-72b
+tag: select-comparative-k32-v2
+greedy_tag: greedy-all
+greedy_shards: 4
+greedy_judge_tag: greedy-all-subagent2
+answer_tag: starts-all
+answer_shards: 20
+merge_tag: starts-all2
+select_run: select/2026-12-17_qwen2.5-72b_comparative-k32-v2-top1-v1
+n_boot: 2000                    # as core/config/base.yaml evaluate.n_bootstrap
+seed: 42
