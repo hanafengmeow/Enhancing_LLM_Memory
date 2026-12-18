@@ -1,0 +1,7 @@
+group,questions,greedy_refusal,greedy_unsure,greedy_differs_from_candidate0,method_exact,method_contained,method_abstain,method_several,method_other,method_single,method_no_options
+popqa,14267,0.010864232144108782,0.0,0.06700778019205159,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+popqa-disamb,0,nan,nan,nan,nan,nan,nan,nan,nan,nan,nan
+entityqa,0,nan,nan,nan,nan,nan,nan,nan,nan,nan,nan
+witqa,0,nan,nan,nan,nan,nan,nan,nan,nan,nan,nan
+popqa s_pop<100,1399,0.012151536812008578,0.0,0.05075053609721229,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+longtailqa (939 + 460),939,0.013844515441959531,0.0,0.038338658146964855,0.0,0.0,0.0,0.0,0.0,0.0,0.0
