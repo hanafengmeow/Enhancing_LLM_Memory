@@ -26,6 +26,29 @@ Writes: `data/runs/greedy/<date>_<model>_<tag>[-s<i>of<n>]/` with `greedy.jsonl.
 through `results.load_run` and `results.load_shards`. The answer step's greedy reader (`answer.results.load_greedy`,
 candidate 0 of the forced starts) and its runs are unchanged.
 
+## How this answer differs from candidate 0 of the forced starts
+
+This run is the baseline; candidate 0 of the forced starts is a candidate, not the greedy answer. Candidate 0's
+first token is the most likely token that is not a stop token, not a special token of the tokenizer and not only white
+space (`answer.generate.answer_starts`); plain greedy decoding takes the most likely token whatever it is. When the
+most likely first token is one of those, the two answers differ from the first token on (more likely on models other
+than Qwen, whose templates and tokenizers differ); even when it is not, they can differ later through batch layout
+(next section).
+
+## Batch layout, shards and the scoring pass
+
+- In bf16 an answer depends on the batch it was generated in (the padding of the other rows changes the arithmetic):
+  the batch size and the papers of a batch are part of a run (`settings.batch_size`, `batch_index`), and a resumed run
+  forms the same batches. The tiny model's tests (float32) show batched and single-paper ids equal; on a GPU in bf16
+  they need not be.
+- So a model's full run is made with one shard count, fixed once and kept for that model (shard i of n holds papers
+  i, i+n, ...: another n puts papers into other batches). `results.load_shards` reads the runs of one count only
+  (`<tag>-s<i>of<n>`) and refuses a shard missing, incomplete or with other settings.
+- The log probabilities come from a pass whose batches are padded on the right, while the generation's were padded on
+  the left: in bf16 a generated token need not be the argmax of the stored log probabilities at its position, and a
+  stored value can differ slightly from what the generation computed. In float32 (the tests on the tiny model) the generated ids
+  are the argmax of an unpadded forward pass at every position, and the stored values equal that pass's within 1e-4.
+
 ## The end token, padding and the empty answer (one rule)
 
 - `token_ids` are the generated ids before the first stop token. The stop token is not in them; it is stored apart
@@ -41,7 +64,7 @@ candidate 0 of the forced starts) and its runs are unchanged.
 The log probabilities come from one teacher-forced forward pass over the question followed by the ids and the stop
 token (right padded in batches of `batch_size`, float32 log softmax): `token_logps[t]` = log softmax(logits at the
 position before token t)[token t], the first answer token read at the question's last position. They are not the
-generation's own logits (`settings.scoring` = teacher_forced); a batch's layout can move a bf16 value slightly.
+generation's own logits (`settings.scoring` = teacher_forced); see "Batch layout" above for what that means in bf16.
 
 Worked example (the tests' tiny model): an answer of 3 tokens that stopped at `<|im_end|>`: `token_ids` [a, b, c],
 `token_logps` [x, y, z], `n_scored` 3, `logp_sum` x+y+z, `logp_mean` (x+y+z)/3, `stop_token_id` the id of
