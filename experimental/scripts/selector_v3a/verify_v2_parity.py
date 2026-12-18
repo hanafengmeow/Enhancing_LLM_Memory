@@ -58,16 +58,35 @@ def verify_v2_parity(carbon_root: Path, feature_sample: int = 200) -> dict:
     max_abs_diff = None
     ref_src = carbon_root / "experimental" / "src"
     if ref_src.is_dir():
+        import os
+        import subprocess
         import sys
-        sys.path.insert(0, str(ref_src))
-        try:
-            from experimental.learned_revision_gen import features as v2_feats  # type: ignore
-            X_ref, names_ref = v2_feats.pair_gen_feature_matrix(sub_recs, sub_ps, feature_set="freq_a_path_span")
-            assert tuple(names_ref) == tuple(names_new)
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            in_pkl = Path(td) / "sub.json"
+            out_npz = Path(td) / "ref.npz"
+            in_pkl.write_text(json.dumps([
+                {"paper_id": r["paper_id"], "greedy_text": r["greedy_text"], "greedy_finish": r["greedy_finish"],
+                 "options": r["options"], "k": r["k"], "pairs": ps}
+                for r, ps in zip(build_rows[:feature_sample], sub_ps)
+            ]), encoding="utf-8")
+            code = (
+                "import json, sys, numpy as np\n"
+                "from experimental.learned_revision_gen import features as vf\n"
+                "from experimental.learned_revision import proposals as vp\n"
+                "rows = json.load(open(sys.argv[1]))\n"
+                "recs = [vp.build_paper_record(r['paper_id'], r['greedy_text'], r['greedy_finish'], r['options'], r['k']) for r in rows]\n"
+                "X, names = vf.pair_gen_feature_matrix(recs, [r['pairs'] for r in rows], feature_set='freq_a_path_span')\n"
+                "np.savez(sys.argv[2], X=X, names=np.array(names, dtype=object))\n"
+            )
+            env = {**os.environ, "PYTHONPATH": f"{carbon_root}/src:{carbon_root}/core/src:{carbon_root}/experimental/src"}
+            subprocess.run([sys.executable, "-c", code, str(in_pkl), str(out_npz)], check=True, env=env, cwd=str(carbon_root))
+            ref_data = np.load(out_npz, allow_pickle=True)
+            names_ref = tuple(str(x) for x in ref_data["names"].tolist())
+            X_ref = np.asarray(ref_data["X"], dtype=np.float64)
+            assert names_ref == tuple(names_new), (names_ref, names_new)
             max_abs_diff = float(np.max(np.abs(X_new - X_ref))) if X_new.size else 0.0
             assert max_abs_diff == 0.0, f"feature parity diff={max_abs_diff}"
-        finally:
-            sys.path.remove(str(ref_src))
 
     return {
         "n_build_papers": len(build_rows),
