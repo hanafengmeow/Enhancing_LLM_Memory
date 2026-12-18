@@ -22,7 +22,7 @@ PATH_DEFAULTS = {
 }
 SPAN_DEFAULTS = {
     "has_span": 0, "span_cov_frac": 0.0, "span_logp_mean_max": 0.0, "span_logp_mean_avg": 0.0,
-    "span_logp_min_max": 0.0, "span_first_tok_logp_max": 0.0, "span_minus_path_fmean": 0.0,
+    "span_logp_min_max": 0.0, "span_first_tok_logp_max": 0.0, "span_minus_path_fmean": 0.0, "span_len": None,
 }
 
 
@@ -182,10 +182,10 @@ def aggregate_option_signals(paper_id: str, options: list[dict], lists_candidate
         if len(supp) != int(opt["candidates"]):
             raise ValueError(f"paper {paper_id} opt {opt['option']} ({text!r}): support {len(supp)} != {opt['candidates']}")
         if not supp:
-            enriched.append({**opt, **PATH_DEFAULTS, **SPAN_DEFAULTS, "supporting_starts": []})
+            enriched.append({**opt, **PATH_DEFAULTS, **SPAN_DEFAULTS, "supporting_starts": [], "support_starts": [],
+                             "signal_state": opt.get("signal_state", "unavailable" if opt.get("score") is None else "measured")})
             continue
-        fmeans = [cand_info[c]["fmean"] for c in supp]
-        ranks = [cand_info[c]["rank"] for c in supp]
+        fmeans, ranks = [cand_info[c]["fmean"] for c in supp], [cand_info[c]["rank"] for c in supp]
         pos_list = [cand_info[c]["norm_names"].index(text) for c in supp]
         sp_hits = [cand_info[c]["spans"][text] for c in supp if text in cand_info[c]["spans"]]
         fmean_max = float(max(fmeans))
@@ -194,10 +194,13 @@ def aggregate_option_signals(paper_id: str, options: list[dict], lists_candidate
                    "span_logp_mean_avg": float(np.mean([s["span_mean"] for s in sp_hits])),
                    "span_logp_min_max": float(max(s["span_min"] for s in sp_hits)),
                    "span_first_tok_logp_max": float(max(s["span_first"] for s in sp_hits)),
-                   "span_minus_path_fmean": float(max(s["span_mean"] for s in sp_hits)) - fmean_max}
+                   "span_minus_path_fmean": float(max(s["span_mean"] for s in sp_hits)) - fmean_max,
+                   "span_len": float(np.mean([s["span_len"] for s in sp_hits]))}
                   if sp_hits else dict(SPAN_DEFAULTS))
+        s_supp = sorted(supp)
+        st = opt.get("signal_state", "unavailable" if opt.get("score") is None else "measured")
         enriched.append({
-            **opt, "supporting_starts": sorted(supp), "has_path": 1,
+            **opt, "supporting_starts": s_supp, "support_starts": list(s_supp), "signal_state": st, "has_path": 1,
             "path_prob_sum": float(sum(p_path[c] for c in supp)),
             "path_mean_prob_sum": float(sum(p_mean[c] for c in supp)),
             "path_fmean_max": fmean_max, "path_fmean_mean": float(np.mean(fmeans)),
@@ -235,13 +238,11 @@ def _load_allowed_subset(inputs_dir: Path, man: dict, parts: tuple[str, ...], ma
     papers, skipped_test = {}, 0
     for fn in ("papers_build_v3.jsonl", "papers_tune_v3.jsonl", "papers_test_v3.jsonl"):
         pf = inputs_dir / fn
-        if not pf.is_file():
-            continue
+        if not pf.is_file(): continue
         with pf.open(encoding="utf-8") as fh:
             for line in fh:
                 r = json.loads(line); pid = r["paper_id"]
-                if pid in man["test_ids"]:
-                    skipped_test += 1; continue
+                if pid in man["test_ids"]: skipped_test += 1; continue
                 if man["allowed"].get(pid) in parts and len(papers) < max_papers:
                     m = man["meta"][pid]
                     if str(r["block_id"]) != str(m["block_id"]) or str(r["citation_bin"]) != str(m["citation_bin"]):
@@ -252,8 +253,7 @@ def _load_allowed_subset(inputs_dir: Path, man: dict, parts: tuple[str, ...], ma
 def dry_run_paper_cell(source_data: str | Path, split_manifest: str | Path, model: str, k: int, *,
                        expected_manifest_sha256: str | None = None, parts: tuple[str, ...] = ("build",), max_papers: int = 5) -> dict:
     """Strictly read-only loader & integrity verifier for one Paper A cell (no training, no test, no writes)."""
-    if any(pt == "test" for pt in parts):
-        raise ValueError("dry_run_paper_cell refuses test split")
+    if any(pt == "test" for pt in parts): raise ValueError("dry_run_paper_cell refuses test split")
     cell, src = PAPER_SOURCE_CELLS[(model, int(k))], Path(source_data)
     man = load_split_manifest(split_manifest, expected_manifest_sha256)
     runs_dir = src / "runs"; _check_cards(runs_dir, cell)

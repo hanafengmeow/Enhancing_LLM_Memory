@@ -1,0 +1,6 @@
+split_version: citation_502030_v1
+split_manifest_sha256: 187d365e11ea314e66eded05fff4172027c092a8351bb1dffd7477d511064d4b
+max_challengers: 10
+out_subdir: experimental/data/inputs/selector_v3a/views_v1
+no_model_fitting: true
+test_access: false
