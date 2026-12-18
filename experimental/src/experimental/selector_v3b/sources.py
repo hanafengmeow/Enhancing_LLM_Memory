@@ -30,13 +30,14 @@ FOLDER = Path(__file__).resolve().parents[3]                    # experimental/
 CONFIG_DIR = FOLDER / "config" / "selector_v3b"
 CONFIG_FILE = CONFIG_DIR / "selector_v3b.yaml"
 CONFIG_KEYS = {
-    None: ("schema", "sources_csv", "evidence_csv", "roots", "split", "v2", "b1", "b2", "popqa", "b3", "smoke"),
+    None: ("schema", "sources_csv", "evidence_csv", "roots", "split", "v2", "a_interface", "b1", "b2", "popqa", "b3",
+           "smoke"),
     "sources_csv": ("file", "sha256"), "evidence_csv": ("file", "sha256"),
     "roots": ("worktrees", "inventory"), "split": ("root", "file", "sha256", "counts"),
     "v2": ("source_commit", "source_root", "source_dir", "source_sha256", "max_challengers",
            "allow_equal_frequency", "feature_sets", "bundles"),
     "b1": ("prefix_shares",), "b2": ("group_size", "seed", "reply_format", "empty_reply", "wilson_z"),
-    "popqa": ("text_ids", "scoring_ids"),
+    "popqa": ("text_ids", "scoring_ids"), "a_interface": ("commit", "files"),
     "b3": ("gaps", "loo_min_extra_frequency", "add_levels", "add_min_frequency", "delete_levels",
            "delete_frequency", "tie_gap", "top_filter_sizes", "a_cutoff", "freq_cutoff"),
     "smoke": ("model", "tag", "bundle", "papers", "b_cell", "b_shard"),

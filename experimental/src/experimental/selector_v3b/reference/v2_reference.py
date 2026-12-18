@@ -49,6 +49,7 @@ def pairs(item: dict, max_challengers: int, allow_equal_frequency: bool) -> list
     """The item's V2 pairs as contract pair rows (the key and ``old_candidate_id``), in V2's order. Refuses a pool
     in which a candidate has no A: the order of the challengers reads it."""
     _need_a(item)
+    _need_signals(item, "has_path", "the order of the top challengers")
     held = {i["candidate_id"] for i in item["incumbents"] if i["candidate_id"] is not None}
     by_id = {c["candidate_id"]: c for c in item["candidates"]}
     top = sorted((c for c in item["candidates"] if c["candidate_id"] not in held),
@@ -106,6 +107,13 @@ def _zscores(cands: list[dict], field: str, flag: str) -> dict[int, tuple[float,
 def _need_a(item: dict) -> None:
     if any(c["a_score"] is None for c in item["candidates"]):
         raise contract.ContractError(f"item {item['item_id']!r}: the V2 reference needs A for every candidate")
+
+
+def _need_signals(item: dict, flag: str, what: str) -> None:
+    """Refuses an item whose source did not export the path (or span) signals: None is unknown, not "none"."""
+    if any(c[flag] is None for c in item["candidates"]):
+        raise contract.ContractError(f"item {item['item_id']!r}: {flag[4:]} signals were not exported for this "
+                                     f"view; {what} needs them")
 
 
 def _pool(item: dict) -> dict:
@@ -186,6 +194,10 @@ def _build(items: list[dict], pairs_per_item: list[list[dict]], feature_set: str
         contract.check_pairs(item_pairs, item)
         if not item_pairs:
             continue
+        if feature_set != "freq_a":
+            _need_signals(item, "has_path", f"the feature set {feature_set}")
+        if feature_set == "freq_a_path_span":
+            _need_signals(item, "has_span", f"the feature set {feature_set}")
         st = _pool(item)
         slots = {i["slot"]: i["candidate_id"] for i in item["incumbents"]}
         for index, p in enumerate(item_pairs):

@@ -20,6 +20,7 @@ reads no test paper, and writes nothing outside its own four folders.
 | contract | the `selector_v3_1` key, items and pairs, forbidden feature names, counted joins and filters | `contract.py` |
 | adapter | a V2 input bundle row to an item; the split decides the part; labels and citation stay outside | `adapter.py` |
 | sources | the settings, the pinned inventories, complete and unavailable recognition cells | `sources.py` |
+| interface with A | A's export at b9718da0 (items, candidate records, pair records), read through git, adapted field by field; what A does not export is named in the report and stays None | `interface/` |
 | B0 | the V2 reference pinned: pair membership and 22 base + 19 path + 17 span columns, the controls freq_a (22), freq_a_path (41), freq_a_path_span (58); the V2 source run read-only for parity; the feature ledger and the guard at fit and predict | `reference/` |
 | B1 | 94 new inference-time columns in 13 groups, read from the item's own K only, NaN where the input holds no value | `signals.py` |
 | B2 | the B windows audited against pool, schedule and parser; the vote table as the existing parser scores it, alternates apart; 28 pair columns in 6 groups, NaN for a cell without a complete B run; the same rows with and without votes; PopQA schema and coverage only | `votes/` |
@@ -29,6 +30,25 @@ reads no test paper, and writes nothing outside its own four folders.
 Columns of one row: the 58 of V2, the 94 of B1, the 28 of B2 and the 28 of B3 have distinct names
 (`contract.check_feature_names`); every stage builds its rows from the same pairs in the same order and returns the
 pair keys, so two stages are joined only on equal ordered keys.
+
+### The interface with V3-A
+
+Both branches name their schema `selector_v3_1` and share the eight-field key; the other fields differ. B adapts A's
+export explicitly (`interface/a_records.py`, the mapping table is its docstring): `schema_version` to `schema`, one
+`prompt_sha256` and one `source_sha256` to `prompt_hashes` and `source_hashes` under the key `a_export` (A does not
+say which prompt or file each hashes), `option` to `candidate_id`, `candidates` to `frequency`, `score` and the label
+numbers to `a_score` and `a_*`, `signal_state` (measured, abstention, unavailable) to `a_state` (measured, abstained,
+unavailable), `supporting_starts` to `support_starts`, `incumbent_candidate_id` to `old_candidate_id`; the two texts of
+a pair record are compared with the item's and a shifted slot or a renamed candidate is refused. A's
+`gold_authors`, `citation_bin` and `fixture_case` are returned apart. The tests run A's five exported items and the
+11 candidate and 8 pair records A's own code builds from them (stored as A wrote them, re-made from the commit when it
+is in the repository) through to the 58-, 94- and 28-column matrices and an estimator behind the guard.
+
+Not in A's export, reported and left None or NaN: which prompt the one hash belongs to and any B prompt hash; a hash
+per source file; a span token count; B votes; in the flat candidate records also the path and span signals
+(`has_path` None: the 41- and 58-column sets and the top-ten membership are refused by name, the 22-column set
+works) and the Greedy answer (`MissingFromA` unless the caller gives it). An empty list of supporting starts for a
+name that was written is A's default for "unknown" and becomes None, not zero starts.
 
 ### What stays missing
 

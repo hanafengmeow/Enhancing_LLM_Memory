@@ -107,6 +107,14 @@ def _check_candidates(candidates: list[dict], k: int, where: str) -> dict[str, i
             value = c.get(name)
             if value is not None and not math.isfinite(value):
                 raise ContractError(f"{where} candidate {cid}: non-finite {name} {value!r} (unavailable is None)")
+        state = c.get("a_state")                # optional: the state of the A readout, when the source exports one
+        if state is not None:
+            held = [n for n in SIGNAL_NUMBERS if c.get(n) is not None]
+            if state not in (MEASURED, ABSTAINED, UNAVAILABLE):
+                raise ContractError(f"{where} candidate {cid}: a_state {state!r} is not one of the three states")
+            if (state == UNAVAILABLE) == bool(held) or (held and len(held) != len(SIGNAL_NUMBERS)):
+                raise ContractError(f"{where} candidate {cid}: a_state {state!r} with A numbers {held}: an "
+                                    "unavailable readout holds none, a measured or abstained one holds all")
     return by_text
 
 
