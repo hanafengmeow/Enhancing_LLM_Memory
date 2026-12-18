@@ -1,0 +1,109 @@
+{
+  "run_id": "2026-12-18_llama-3.3-70b_comparative-k8-v2.shard3of4",
+  "created": "2026-12-18T03:30:26",
+  "status": "complete",
+  "settings": {
+    "method": "comparative",
+    "tag": "v2",
+    "prompt": "recognize_comparative_v2.txt",
+    "batch_size": 64,
+    "group_size": 8,
+    "seed": 42,
+    "reply_format": "single",
+    "empty_reply": "NO_MATCH",
+    "reply_margin_tokens": 16,
+    "model": "llama-3.3-70b",
+    "k": 8,
+    "pool": "merge/2026-12-17_llama-3.3-70b_starts-first8",
+    "n_texts": 3267,
+    "limit": null,
+    "inputs": [
+      "DisambEntityQA.csv",
+      "DisambPopQA.csv",
+      "DisambWITQA.csv",
+      "test.tsv"
+    ],
+    "prompt_file": "recognize_comparative_v2.txt",
+    "prompt_sha256": "d710093d160ed1510e522f20663798c0e211a488d3f940d52f4fb31591d24a07",
+    "shard": {
+      "k": 3,
+      "n": 4
+    },
+    "model_revision": "6f6073b423013f6a7d4d9f39144961bfbfbc386b",
+    "chat_template_sha256": "e10ca381b1ccc5cf9db52e371f3b6651576caee0a630b452e2816b2d404d4b65"
+  },
+  "experiment": {
+    "file": "popqa/config/experiments/recognize_comparative_v2.yaml",
+    "sha256": "bf2bac73c32a561929849a2bdc4762c99e5ffc29e3cf29f64146a4f260974f8f"
+  },
+  "upstream_runs": [
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard1of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard2of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard3of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard4of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard5of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard6of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard7of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard8of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard9of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard10of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard11of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard12of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard13of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard14of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard15of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard16of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard17of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard18of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard19of20",
+    "answer/2026-12-17_llama-3.3-70b_starts-all.shard20of20",
+    "judge/2026-12-17_llama-3.3-70b_starts-all-subagent2",
+    "merge/2026-12-17_llama-3.3-70b_starts-first8"
+  ],
+  "compressed": true,
+  "inputs": [
+    {
+      "file": "popqa/data/inputs/DisambEntityQA.csv",
+      "sha256": "f4f9aaa727e0f360c8e1c759c1ad186e2086ff46b3f869f1a7bfa22d6d977d3e"
+    },
+    {
+      "file": "popqa/data/inputs/DisambPopQA.csv",
+      "sha256": "4ebbc53819310279f8bab48c00b0c1324f6defdd8f3d434e867e00069493ec03"
+    },
+    {
+      "file": "popqa/data/inputs/DisambWITQA.csv",
+      "sha256": "9db2041b7dcf0cf8cbea2236f73c0b35ed721a704e7689919ad04e2779daf8ec"
+    },
+    {
+      "file": "popqa/data/inputs/test.tsv",
+      "sha256": "9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b"
+    },
+    {
+      "file": "popqa/data/inputs/manifest.csv",
+      "sha256": "50e1652927a2d8bc294ad5933ac8484306d95e5f1c5e768d8c8624877b86c1c8"
+    }
+  ],
+  "segments": [
+    {
+      "git_commit": "072fe98e7e39b178de5e2b7181403369ed699262",
+      "submitted_commit": "072fe98e7e39b178de5e2b7181403369ed699262",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA B200",
+      "time": "2026-12-18T03:30:26"
+    }
+  ],
+  "git_commit": "072fe98e7e39b178de5e2b7181403369ed699262",
+  "submitted_commit": "072fe98e7e39b178de5e2b7181403369ed699262",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA B200",
+  "updated": "2026-12-18T03:52:31",
+  "expected": {
+    "recognize": 22156
+  },
+  "written": {
+    "recognize": 22156
+  }
+}
