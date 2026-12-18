@@ -32,7 +32,7 @@ frequency while Bob Kay is in neither: equal_a 1, equal_freq 1; p 0.05 <- 0.20: 
 
 A cell is NaN whenever a signal its rule reads is unavailable (a missing A or p of the pair, a pool statistic with a
 candidate's signal missing, no B rates for the view), also where another condition already fails: never a guessed 0.
-Add and delete are another action space (rule_actions.py) and never columns here. Not exactly reconstructed (no
+Add and delete are another action space (actions.py) and never columns here. Not exactly reconstructed (no
 replay code in the inventory): the candidates the pool median runs over (all options here), the tie-breaks of the
 equal-count and top-filter selections (pool order here), which stored probability the top-filter table used
 (path_prob_sum here), and the inequality of the cut-offs (strictly above here).
@@ -46,17 +46,17 @@ from collections import Counter
 
 import numpy as np
 
-from . import contract
+from .. import contract
 
 REQUIRED = ("gaps", "loo_min_extra_frequency", "tie_gap", "top_filter_sizes", "a_cutoff", "freq_cutoff")
 GROUPS = {          # group -> column names in order; {key} is one name per value of that setting
-    "frequency": ("rule_greedy", "rule_freq"),
-    "a_rules": ("rule_rgr", "rule_gap{gaps}", "rule_neg", "rule_cross", "rule_median", "rule_loo"),
-    "b_rules": ("rule_vote", "rule_both", "rule_either", "rule_only_a", "rule_only_b", "rule_neither"),
-    "tie_policy": ("rule_tie", "rule_tie_top", "rule_tie_gap{tie_gap}", "rule_tie_top_gap{tie_gap}"),
-    "equal_count": ("rule_equal_a", "rule_equal_freq"),
-    "probability_top_filter": ("rule_prob", "rule_top_prob{top_filter_sizes}", "rule_top_freq{top_filter_sizes}"),
-    "tuned_cutoffs": ("rule_a_cutoff", "rule_freq_cutoff"),
+    "b3_frequency": ("rule_greedy", "rule_freq"),
+    "b3_a_rules": ("rule_rgr", "rule_gap{gaps}", "rule_neg", "rule_cross", "rule_median", "rule_loo"),
+    "b3_b_rules": ("rule_vote", "rule_both", "rule_either", "rule_only_a", "rule_only_b", "rule_neither"),
+    "b3_tie_policy": ("rule_tie", "rule_tie_top", "rule_tie_gap{tie_gap}", "rule_tie_top_gap{tie_gap}"),
+    "b3_equal_count": ("rule_equal_a", "rule_equal_freq"),
+    "b3_probability_top_filter": ("rule_prob", "rule_top_prob{top_filter_sizes}", "rule_top_freq{top_filter_sizes}"),
+    "b3_tuned_cutoffs": ("rule_a_cutoff", "rule_freq_cutoff"),
 }
 CUTOFFS = {"rule_a_cutoff": "a_cutoff", "rule_freq_cutoff": "freq_cutoff"}      # a column only with a value
 HISTORICAL_CONTROLS = ("rule_gap{gaps}", "rule_tie_gap{tie_gap}", "rule_tie_top_gap{tie_gap}", *CUTOFFS)
@@ -242,11 +242,11 @@ def pair_indicators(item: dict, pairs: list[dict], settings: dict,
     for group, members in grouped.items():
         for name in members:
             n_bad = sum(reasons[name].values())
-            no_view = group == "b_rules" and rates is None
+            no_view = group == "b3_b_rules" and rates is None
             state = contract.UNAVAILABLE if no_view or (len(pairs) > 0 and n_bad == len(pairs)) else contract.MEASURED
             report.append({"name": name, "group": group, "produced": True, "state": state, "n_rows": len(pairs),
                            "n_unavailable": n_bad, "reason": B_VIEW if no_view else "; ".join(sorted(reasons[name]))})
-    report += [{"name": name, "group": "tuned_cutoffs", "produced": False, "state": contract.UNAVAILABLE,
+    report += [{"name": name, "group": "b3_tuned_cutoffs", "produced": False, "state": contract.UNAVAILABLE,
                 "n_rows": len(pairs), "n_unavailable": len(pairs), "reason": NO_CUTOFF}
                for name, key in CUTOFFS.items() if settings[key] is None]
     return matrix, columns, report

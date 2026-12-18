@@ -2,7 +2,7 @@
 
 A copy of carbon-selector 03b71c73 (learned_revision/features.py pair_feature_matrix "full",
 learned_revision_gen/features.py pair_gen_feature_matrix, learned_revision_gen/matching.py build_expanded_pairs),
-which is not in main; tests/selector_v3b/test_v2_reference.py holds it to the source value for value. It is frozen:
+which is not in main; tests/selector_v3b/reference/test_v2_reference.py holds it to the source value for value. It is frozen:
 a new signal goes into signals.py, never into these columns.
 
     pairs     per matched incumbent slot, in slot order, the top ``max_challengers`` non-incumbents (by frequency, then
@@ -25,7 +25,7 @@ import math
 
 import numpy as np
 
-from . import contract
+from .. import contract
 
 BASE = ("old_freq_frac", "new_freq_frac", "dfreq_frac", "old_a", "new_a", "da",
         "freq_log_ratio", "old_is_singleton", "new_is_singleton", "old_p_yes", "new_p_yes", "dp_yes",

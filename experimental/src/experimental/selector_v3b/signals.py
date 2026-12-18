@@ -1,4 +1,4 @@
-"""B1: the new signals of a pair, all available at inference time, none of them a V2 column (v2_reference.py keeps
+"""B1: the new signals of a pair, all available at inference time, none of them a V2 column (reference/v2_reference.py keeps
 those; the A log ratio and its difference stay there and are not repeated here).
 
 Every signal is read from the item's own view: its pool at its K, its supporting starts below its K. Nothing is taken

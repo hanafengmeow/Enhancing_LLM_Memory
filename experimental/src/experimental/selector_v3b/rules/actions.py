@@ -1,6 +1,6 @@
 """B3: the historical add and delete rules as 0/1 indicators. They change the action space (the answer gains or loses
 a name), so each has its own table with its own key and is compared apart; neither is ever a column of the replace
-matrix (rules.py).
+matrix (indicators.py).
 
 Source: the inventory's history_1218/INDEX.md, "RGR full CPU replay, 2026-12-18" (rendered in English): "Paper
 add0/6 append, independently, at most one new name: the most frequent one with frequency >= 2 and A above the level;
@@ -27,7 +27,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import contract, rules
+from .. import contract
+from . import indicators as rules
 
 ADD_REQUIRED = ("add_levels", "add_min_frequency")
 DELETE_REQUIRED = ("delete_levels", "delete_frequency")

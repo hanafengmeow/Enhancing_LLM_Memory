@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from experimental.selector_v3b import adapter, contract, fixtures, ledger, sources, v2_reference
+from experimental.selector_v3b import adapter, contract, fixtures, sources
+from experimental.selector_v3b.reference import ledger, v2_reference
 
 GOLDEN = json.loads((Path(__file__).parent / "golden_v2_reference.json").read_text())
 V2 = sources.load_config()["v2"]

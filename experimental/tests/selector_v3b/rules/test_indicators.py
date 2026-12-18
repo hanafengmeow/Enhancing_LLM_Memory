@@ -12,7 +12,8 @@ import math
 import numpy as np
 import pytest
 
-from experimental.selector_v3b import adapter, contract, fixtures, rules, sources
+from experimental.selector_v3b import adapter, contract, fixtures, sources
+from experimental.selector_v3b.rules import indicators as rules
 
 SETTINGS = sources.load_config()["b3"]
 B_RATES = {1: 0.5, 2: 0.25, 3: 0.75, 4: 0.5, 5: 0.0, 6: 1.0}
@@ -252,20 +253,21 @@ def test_the_matrix_holds_indicators_only_under_checked_names():
     contract.check_feature_names(names)
     assert all(n.startswith("rule_") for n in names)
     assert set(np.unique(matrix).tolist()) <= {0.0, 1.0}
-    assert not any("add" in n or "delete" in n for n in names)        # another action space: rule_actions.py
+    assert not any("add" in n or "delete" in n for n in names)        # another action space: actions.py
 
 
 def test_groups_cover_every_name_once_and_the_historical_controls_are_named():
     names = rules.names({**SETTINGS, "a_cutoff": 1.0, "freq_cutoff": 2})
     grouped = rules.groups({**SETTINGS, "a_cutoff": 1.0, "freq_cutoff": 2})
-    assert set(grouped) == set(rules.GROUPS) == {"frequency", "a_rules", "b_rules", "tie_policy", "equal_count",
-                                                 "probability_top_filter", "tuned_cutoffs"}
+    assert set(grouped) == set(rules.GROUPS) == {
+        "b3_frequency", "b3_a_rules", "b3_b_rules", "b3_tie_policy", "b3_equal_count", "b3_probability_top_filter",
+        "b3_tuned_cutoffs"}
     assert sorted(n for g in grouped.values() for n in g) == sorted(names)
     controls = rules.historical_controls(SETTINGS)
     assert {"rule_gap2", "rule_gap4", "rule_gap6", "rule_gap10", "rule_tie_gap6", "rule_tie_top_gap6",
             "rule_a_cutoff", "rule_freq_cutoff"} == set(controls)
-    assert grouped["tuned_cutoffs"] == ["rule_a_cutoff", "rule_freq_cutoff"]
-    assert rules.groups(SETTINGS)["tuned_cutoffs"] == []              # no value: no column
+    assert grouped["b3_tuned_cutoffs"] == ["rule_a_cutoff", "rule_freq_cutoff"]
+    assert rules.groups(SETTINGS)["b3_tuned_cutoffs"] == []              # no value: no column
 
 
 def test_the_inputs_that_need_their_own_checks_are_named_and_not_computed():

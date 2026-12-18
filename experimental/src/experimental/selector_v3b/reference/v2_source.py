@@ -18,7 +18,7 @@ from pathlib import Path
 
 from shared_core.common.files import sha256_file
 
-from . import sources
+from .. import sources
 
 PROBE = r"""
 import json, sys

@@ -7,7 +7,8 @@ import math
 import numpy as np
 import pytest
 
-from experimental.selector_v3b import adapter, contract, fixtures, ledger, signals, sources, v2_reference
+from experimental.selector_v3b import adapter, contract, fixtures, signals, sources
+from experimental.selector_v3b.reference import ledger, v2_reference
 
 CFG = sources.load_config()
 B1, V2 = CFG["b1"], CFG["v2"]

@@ -1,12 +1,14 @@
 """B3: the add and delete rules, a second action space with its own tables and keys (never columns of the replace
-matrix). The fixture papers are described at the top of test_rules.py."""
+matrix). The fixture papers are described at the top of test_indicators.py."""
 
 import math
 
 import numpy as np
 import pytest
 
-from experimental.selector_v3b import adapter, contract, fixtures, rule_actions, rules, sources
+from experimental.selector_v3b import adapter, contract, fixtures, sources
+from experimental.selector_v3b.rules import actions as rule_actions
+from experimental.selector_v3b.rules import indicators as rules
 
 SETTINGS = sources.load_config()["b3"]
 

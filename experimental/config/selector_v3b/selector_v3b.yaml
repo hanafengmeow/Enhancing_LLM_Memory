@@ -62,6 +62,12 @@ b2:
   empty_reply: NO_MATCH
   wilson_z: 1.959963984540054              # the 95% score interval of a vote rate
 
+# PopQA is explored transfer: schema and coverage only. 13,068 distinct question texts (the join key, text_id) stand
+# for 14,267 scored questions (qids); the two counts are never mixed (design note, "Snapshot and keys").
+popqa:
+  text_ids: 13068
+  scoring_ids: 14267
+
 # B3: the historical rules (I/history_1218/INDEX.md, "RGR full CPU replay"). The gaps and the add/delete levels are
 # historical controls, not settings to tune. The two validation-tuned cut-offs (A_cutoff, freq_cutoff) have no value
 # in the inventory: they stay null and the code reports them unavailable.

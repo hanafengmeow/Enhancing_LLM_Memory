@@ -15,13 +15,38 @@ reads no test paper, and writes nothing outside its own four folders.
 
 ## Stages
 
-| Stage | What | Module |
+| Stage | What | Code |
 |---|---|---|
 | contract | the `selector_v3_1` key, items and pairs, forbidden feature names, counted joins and filters | `contract.py` |
 | adapter | a V2 input bundle row to an item; the split decides the part; labels and citation stay outside | `adapter.py` |
 | sources | the settings, the pinned inventories, complete and unavailable recognition cells | `sources.py` |
+| B0 | the V2 reference pinned: pair membership and 22 base + 19 path + 17 span columns, the controls freq_a (22), freq_a_path (41), freq_a_path_span (58); the V2 source run read-only for parity; the feature ledger and the guard at fit and predict | `reference/` |
+| B1 | 94 new inference-time columns in 13 groups, read from the item's own K only, NaN where the input holds no value | `signals.py` |
+| B2 | the B windows audited against pool, schedule and parser; the vote table as the existing parser scores it, alternates apart; 28 pair columns in 6 groups, NaN for a cell without a complete B run; the same rows with and without votes; PopQA schema and coverage only | `votes/` |
+| B3 | the historical rules as 0/1 columns (28 with the current settings, 7 groups), add and delete in their own tables | `rules/` |
+| check | the ledger of all stages on a small sample of real rows, counts only | `smoke.py` |
 
-The stages B0 to B3 are added below as they are written.
+Columns of one row: the 58 of V2, the 94 of B1, the 28 of B2 and the 28 of B3 have distinct names
+(`contract.check_feature_names`); every stage builds its rows from the same pairs in the same order and returns the
+pair keys, so two stages are joined only on equal ordered keys.
+
+### What stays missing
+
+| Case | In the matrix | Reported as |
+|---|---|---|
+| a signal the input does not hold (no supporting starts, no aligned span, `span_token_count`) | NaN | ledger: missing count; a whole column: dropped, "no value computed" |
+| V2's own columns where V2 wrote 0 for an unavailable signal | 0, as V2 (the reference is frozen) | ledger: `n_zero_filled` |
+| a model or K without a complete B run | NaN in every B2 column and B3's six B rules | unavailable (`sources.UnavailableCell` when a cell is asked for) |
+| a name shown in windows that all abstained | rate 0 by the existing parser, the alternate rate NaN | state abstained, not measured |
+| the two validation-tuned cut-offs (no value in the inventory) | no column | one report line, unavailable |
+
+### Not reconstructed exactly
+
+The inventory holds no replay code, so these follow the written description and are stated in the module docstrings:
+the candidates the pool median of the `median` rule runs over (all options), the tie-breaks of the equal-count,
+top-filter and add selections (pool order, the earlier option), which stored probability the top filter used
+(`path_prob_sum`), whether a gap is "at least" or "more than" (at least), the cut-offs' inequality. `rule_top_freq50`
+has no historical row (the table has freq30 only); it exists because one setting lists the sizes of both rankings.
 
 ## Inputs
 
@@ -38,14 +63,25 @@ These sources are not copied into `experimental/data/inputs/`: the design note p
 hold the true authors, and raw rows are not to be published. This departs from experimental/README.md's rule that
 inputs are copies; the departure is the design note's.
 
+What the inputs do not hold yet (A's contract brings it): a model revision per view (the check writes
+"not-bound-in-the-v2-bundle"), the supporting starts of each option (B1's support and prefix groups are NaN on the V2
+bundles), a token count per name span, and a pool view for the three Paper B cells (the V2 bundles are Qwen3-32B
+K8/16/32 and K32 of the two large models; the complete B cells are Qwen2.5-72B K8/K16 and Llama-3.3-70B K8).
+
 ## How to run
 
     PYTHONPATH=core/src:experimental/src .venv/bin/python -m pytest -q experimental/tests/selector_v3b
+    PYTHONPATH=core/src:experimental/src .venv/bin/python -m experimental.selector_v3b.smoke
+
+The tests need none of the read-only sources except one: the live comparison with the V2 source is skipped when
+`carbon-selector` is not on the machine (the stored `tests/selector_v3b/reference/golden_v2_reference.json` is always
+compared).
 
 ## Runs
 
-None yet.
+See "State".
 
 ## State
 
-2026-12-18: contract, adapter and sources written and tested on synthetic fixtures (`fixtures.py`).
+2026-12-18: B0 to B3 written tests first and tested on synthetic fixtures (`fixtures.py`, `votes/synthetic.py`).
+Nothing was fitted. Not done here, by the assignment: model fitting, target scoring, the test part, GPU, cloud.

@@ -22,7 +22,7 @@ import json
 
 import numpy as np
 
-from . import contract
+from .. import contract
 
 FITTED, DROPPED = "fitted", "dropped"
 NOT_IN_MATRIX, NOT_COMPUTED, CONSTANT = "not in the matrix", "no value computed", "constant"
