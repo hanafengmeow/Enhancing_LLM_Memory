@@ -1,0 +1,179 @@
+{
+  "run_id": "2026-12-17_qwen3-32b_binary-k32-v1-s13of18",
+  "created": "2026-12-17T23:59:08",
+  "status": "complete",
+  "settings": {
+    "model": "qwen3-32b",
+    "method": "binary",
+    "version": "v1",
+    "k": 32,
+    "pool_run": "people/2026-12-09_qwen3-32b_starts-all-v3c",
+    "lists_run": "lists/2026-12-01_qwen3-32b_starts-all-v3",
+    "prompt": "recognize_binary_v1.txt",
+    "prompt_sha256": "0a73a1ba2992414d8ba7371f88f64ba639c1f2d0a26b78ded7a931ac229da969",
+    "papers_files": [
+      "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "starts_choice/data/inputs/papers_test_v3.jsonl"
+    ],
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "batch_size": 64,
+    "labels": {
+      "yes": "Yes",
+      "no": "No"
+    },
+    "top_k": 20,
+    "limit": null,
+    "shard": {
+      "k": 13,
+      "n": 18
+    },
+    "n_papers": 506,
+    "n_papers_all": 9108,
+    "model_revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/recognize_binary_v1.yaml",
+    "sha256": "a75e034a8ec13d84dbdb2ae474c9ceffdbef4dad1c861159f3301b38466c9a01"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/recognize_binary_v1.txt",
+      "sha256": "0a73a1ba2992414d8ba7371f88f64ba639c1f2d0a26b78ded7a931ac229da969"
+    }
+  ],
+  "upstream_runs": [
+    "people/2026-12-09_qwen3-32b_starts-all-v3c",
+    "lists/2026-12-01_qwen3-32b_starts-all-v3",
+    "judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s2of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s3of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s4of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s5of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s6of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s7of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s8of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s9of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s10of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s11of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s12of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s13of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s14of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s15of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s16of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s17of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s18of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s19of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s20of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s21of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s22of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s23of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s24of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s25of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s26of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s27of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s28of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s29of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s30of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s31of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s32of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s33of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s34of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s35of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s36of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s37of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s38of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s39of40",
+    "answer/2026-11-30_qwen3-32b_starts-all-v3-s40of40"
+  ],
+  "upstream_chain": {
+    "people": "people/2026-12-09_qwen3-32b_starts-all-v3c",
+    "lists": "lists/2026-12-01_qwen3-32b_starts-all-v3",
+    "judge": "judge/2026-11-30_qwen3-32b_starts-all-v3-sonnet55",
+    "answer": [
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s1of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s2of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s3of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s4of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s5of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s6of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s7of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s8of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s9of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s10of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s11of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s12of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s13of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s14of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s15of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s16of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s17of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s18of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s19of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s20of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s21of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s22of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s23of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s24of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s25of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s26of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s27of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s28of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s29of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s30of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s31of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s32of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s33of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s34of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s35of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s36of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s37of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s38of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s39of40",
+      "answer/2026-11-30_qwen3-32b_starts-all-v3-s40of40"
+    ]
+  },
+  "expected": {
+    "binary.jsonl": 52009
+  },
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-12-17T23:59:08"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "submitted_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-12-18T00:24:53",
+  "written": {
+    "papers": 506,
+    "empty_pools": 0,
+    "candidates": 52009
+  }
+}
