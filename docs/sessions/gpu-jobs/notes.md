@@ -70,3 +70,8 @@
   side only, a version that does not match, missing evidence or no reply: wait. Batches already submitted or released
   before this rule stay as they are (not cancelled, not resubmitted). Smoke results still go to paper-tools; placement
   stays gpu-jobs' own.
+- A held task never stays in a submit list: every list fed to the submit loop is rebuilt from released tasks only, and
+  the loop resubmits any name whose last task FAILED or was CANCELED. Wrong (2026-12-18): restarting the loop with
+  three smokes followed by an older list that still held 13 PopQA shards waiting for a release; the loop resubmitted
+  them (hq 2247-2259) hours before Codex's release (they matched it in commit and scope only by luck). Right: smokes
+  alone, or smokes plus a list filtered against the release notices.
