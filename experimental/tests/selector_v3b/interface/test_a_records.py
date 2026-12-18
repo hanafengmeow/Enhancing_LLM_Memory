@@ -14,16 +14,16 @@ import pytest
 from experimental.selector_v3b import contract, sources
 from experimental.selector_v3b.interface import a_records
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).parent / "a_b9718da0"            # the first export, kept reproducible
 CFG = sources.load_config()
-A_FILES = {"a_fixtures_for_b.jsonl": "experimental/config/selector_v3a/fixtures_for_b.jsonl",
-           "a_schema_selector_v3_1.json": "experimental/config/selector_v3a/schema_selector_v3_1.json"}
-SCHEMA = json.loads((HERE / "a_schema_selector_v3_1.json").read_text())
-GOLDEN = json.loads((HERE / "a_records_golden.json").read_text())
+A_FILES = {"fixtures_for_b.jsonl": "experimental/config/selector_v3a/fixtures_for_b.jsonl",
+           "schema_selector_v3_1.json": "experimental/config/selector_v3a/schema_selector_v3_1.json"}
+SCHEMA = json.loads((HERE / "schema_selector_v3_1.json").read_text())
+GOLDEN = json.loads((HERE / "records_golden.json").read_text())
 
 
 def a_items() -> list[dict]:
-    return [json.loads(line) for line in (HERE / "a_fixtures_for_b.jsonl").read_text().splitlines()]
+    return [json.loads(line) for line in (HERE / "fixtures_for_b.jsonl").read_text().splitlines()]
 
 
 def adapted() -> dict:
@@ -42,9 +42,9 @@ def a_pairs(item_id: str) -> list[dict]:
 # -- what is compared: A's bytes and A's schema --------------------------------
 
 def test_the_stored_copies_are_as_bytes_at_the_pinned_commit():
-    assert GOLDEN["a_commit"] == CFG["a_interface"]["commit"] == "b9718da0"
+    assert GOLDEN["a_commit"] == "b9718da0" and "b9718da0" in CFG["a_interface"]["versions"]
     for name, path in A_FILES.items():
-        assert hashlib.sha256((HERE / name).read_bytes()).hexdigest() == CFG["a_interface"]["files"][path]
+        assert hashlib.sha256((HERE / name).read_bytes()).hexdigest() == CFG["a_interface"]["versions"]["b9718da0"][path]
 
 
 def test_both_sides_share_the_name_and_the_join_keys_and_nothing_else_is_assumed():

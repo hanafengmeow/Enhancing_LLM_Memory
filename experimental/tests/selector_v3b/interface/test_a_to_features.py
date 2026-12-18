@@ -15,13 +15,13 @@ from experimental.selector_v3b.interface import a_records
 from experimental.selector_v3b.reference import ledger, v2_reference
 from experimental.selector_v3b.rules import indicators
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).parent / "a_b9718da0"            # the first export, kept reproducible
 CFG = sources.load_config()
-GOLDEN = json.loads((HERE / "a_records_golden.json").read_text())
+GOLDEN = json.loads((HERE / "records_golden.json").read_text())
 
 
 def a_items() -> list[dict]:
-    return [json.loads(line) for line in (HERE / "a_fixtures_for_b.jsonl").read_text().splitlines()]
+    return [json.loads(line) for line in (HERE / "fixtures_for_b.jsonl").read_text().splitlines()]
 
 
 def adapted() -> dict:

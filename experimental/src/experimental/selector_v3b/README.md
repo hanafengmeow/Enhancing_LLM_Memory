@@ -20,7 +20,7 @@ reads no test paper, and writes nothing outside its own four folders.
 | contract | the `selector_v3_1` key, items and pairs, forbidden feature names, counted joins and filters | `contract.py` |
 | adapter | a V2 input bundle row to an item; the split decides the part; labels and citation stay outside | `adapter.py` |
 | sources | the settings, the pinned inventories, complete and unavailable recognition cells | `sources.py` |
-| interface with A | A's export at b9718da0 (items, candidate records, pair records), read through git, adapted field by field; what A does not export is named in the report and stays None | `interface/` |
+| interface with A | A's export at two pinned commits (items, candidate records, pair records, shared bundle rows), read through git, adapted field by field; what A does not export is named in the report and stays None | `interface/` |
 | B0 | the V2 reference pinned: pair membership and 22 base + 19 path + 17 span columns, the controls freq_a (22), freq_a_path (41), freq_a_path_span (58); the V2 source run read-only for parity; the feature ledger and the guard at fit and predict | `reference/` |
 | B1 | 94 new inference-time columns in 13 groups, read from the item's own K only, NaN where the input holds no value | `signals.py` |
 | B2 | the B windows audited against pool, schedule and parser; the vote table as the existing parser scores it, alternates apart; 28 pair columns in 6 groups, NaN for a cell without a complete B run; the same rows with and without votes; PopQA schema and coverage only | `votes/` |
@@ -44,6 +44,15 @@ a pair record are compared with the item's and a shifted slot or a renamed candi
 `gold_authors`, `citation_bin` and `fixture_case` are returned apart. The tests run A's five exported items and the
 11 candidate and 8 pair records A's own code builds from them (stored as A wrote them, re-made from the commit when it
 is in the repository) through to the 58-, 94- and 28-column matrices and an estimator behind the guard.
+
+Two versions of A's export are pinned (settings `a_interface`): b9718da0, the first, kept reproducible with its own
+stored copies and tests, and 1546d2e0, the current one. Since 1546d2e0 A's records also carry companion keys under B's
+names and name the entries of `prompt_hashes` (`A`) and `source_hashes` (`primary`). B still reads A's own fields and
+uses a companion only to check it: a record whose two spellings disagree is refused; the named hash dictionaries are
+kept as A wrote them. The alias `abstained` for `abstention` is read only when the caller passes the schema file of
+a version that declares it. A's shared fixtures of that version (8 rows in the V2 bundle layout with a split
+manifest) go through B's own bundle adapter and split loader unchanged, keep A's `signal_state` as `a_state`, and
+give the same 58 columns in B's copy and in the V2 source.
 
 Not in A's export, reported and left None or NaN: which prompt the one hash belongs to and any B prompt hash; a hash
 per source file; a span token count; B votes; in the flat candidate records also the path and span signals

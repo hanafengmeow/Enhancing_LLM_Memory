@@ -49,18 +49,27 @@ v2:
     qwen2.5-72b_k32: carbon-selector/experimental/data/inputs/learned_revision_gen/qwen2.5-72b_k32_tune.jsonl.gz
     llama-3.3-70b_k32: carbon-selector/experimental/data/inputs/learned_revision_gen/llama-3.3-70b_k32_tune.jsonl.gz
 
-# The interface with V3-A (branch codex/selector-v3a): the commit whose export B adapts, and the files of it B reads
-# (read-only, through git: the two exported files, and the three modules that produce A's candidate and pair
-# records), each with the sha256 of its content at that commit. A newer A commit is adapted by changing this block
-# and re-running the interface tests.
+# The interface with V3-A (branch codex/selector-v3a): the commits whose export B adapts, each with the files of it B
+# reads (read-only, through git) and the sha256 of each file's content at that commit. "current" is the version new
+# work adapts; an older version stays here so its tests keep reproducing it. A newer A commit is adapted by adding
+# a version, storing its copies under tests/selector_v3b/interface/a_<commit>/ and re-running the interface tests.
 a_interface:
-  commit: b9718da0
-  files:
-    experimental/config/selector_v3a/fixtures_for_b.jsonl: 99ce26e6975da090cf818a6fd85639ed525268c6a176683fe2db11016fa032a6
-    experimental/config/selector_v3a/schema_selector_v3_1.json: df61947008611a1c608859c5700a59dbdbc30408c6b6e82ff9d8298d3ad5d27a
-    experimental/src/experimental/selector_v3a/__init__.py: 1969a45f22ace8e0efe9d6e52c6395722ad334957e9a466eceaaf07e990ec8b2
-    experimental/src/experimental/selector_v3a/contract.py: 5e9a63ca12a5dcee3345079602f9078ffa4eaf42c289cd7b969e35edfd6c4107
-    experimental/src/experimental/selector_v3a/proposals.py: f7b083d4ebf07b165c724fa8a842e8b2e8defbfe8a49181808c00eaa6c0a0e3c
+  current: 1546d2e0
+  versions:
+    b9718da0:                             # the first export: A's field names only
+      experimental/config/selector_v3a/fixtures_for_b.jsonl: 99ce26e6975da090cf818a6fd85639ed525268c6a176683fe2db11016fa032a6
+      experimental/config/selector_v3a/schema_selector_v3_1.json: df61947008611a1c608859c5700a59dbdbc30408c6b6e82ff9d8298d3ad5d27a
+      experimental/src/experimental/selector_v3a/__init__.py: 1969a45f22ace8e0efe9d6e52c6395722ad334957e9a466eceaaf07e990ec8b2
+      experimental/src/experimental/selector_v3a/contract.py: 5e9a63ca12a5dcee3345079602f9078ffa4eaf42c289cd7b969e35edfd6c4107
+      experimental/src/experimental/selector_v3a/proposals.py: f7b083d4ebf07b165c724fa8a842e8b2e8defbfe8a49181808c00eaa6c0a0e3c
+    1546d2e0:                             # A's names plus companion keys under B's names; shared bundle-layout fixtures
+      experimental/config/selector_v3a/fixtures_for_b.jsonl: de3a75b85dc9727ba4a11d7da34050b3a6a06ddab444ce5fe0b80f2b25e42b99
+      experimental/config/selector_v3a/schema_selector_v3_1.json: 19b810eb41561b8887c95d629a76a8866ae465e6d76d18af3fe4da340f6b6dd8
+      experimental/config/selector_v3a/shared_bundle_fixtures.jsonl: f25d14fc0d164e4fb1fd08fb56d8d78b064bb635c4b34a543eb304977eae4945
+      experimental/config/selector_v3a/shared_split_manifest.csv: 822f0a8d9f930822ba325c7ebbb7db2ad1604fd5f21d48f3c6b681ae6c5b4eb5
+      experimental/src/experimental/selector_v3a/__init__.py: 1969a45f22ace8e0efe9d6e52c6395722ad334957e9a466eceaaf07e990ec8b2
+      experimental/src/experimental/selector_v3a/contract.py: 19887483c3af53793a682b8545c51a758b289820149e4db275ae3698ef3b493a
+      experimental/src/experimental/selector_v3a/proposals.py: f7b083d4ebf07b165c724fa8a842e8b2e8defbfe8a49181808c00eaa6c0a0e3c
 
 # B1: the prefixes of the view's K at which frequency is read again (shares of K; never a start beyond K).
 b1:

@@ -1,0 +1,10 @@
+paper_id,block_id,citation_bin,part
+sh-basic,1,129-256,build
+sh-empty,2,0-2,tune
+sh-ties,3,513-1024,tune
+sh-none,4,9-16,build
+sh-many,5,1025-2048,build
+sh-unmatched,6,17-32,tune
+sh-nospan,7,2049-4096,build
+sh-abstain,8,4097+,tune
+sh-test-excluded,99,0-2,test

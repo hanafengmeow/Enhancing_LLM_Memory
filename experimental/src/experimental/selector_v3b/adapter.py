@@ -8,6 +8,7 @@
 The split decides a paper's part, whatever a file name or a row says: a row whose part disagrees is refused, a test
 paper is never converted. A signal the bundle does not hold stays None: the bundle writes zeros under ``has_span`` 0,
 the item writes None there, and ``support_starts`` (which starts wrote the name) is None unless the row gives it.
+Rows in this layout that carry A's ``signal_state`` per option (V3-A's shared fixtures) keep it as ``a_state``.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ SPAN_FIELDS = ("span_cov_frac", "span_logp_mean_max", "span_logp_mean_avg", "spa
                "span_first_tok_logp_max", "span_minus_path_fmean")
 A_FIELDS = {"a_score": "score", "a_l_yes": "l_yes", "a_l_no": "l_no", "a_label_mass": "label_mass"}
 OUTSIDE_X = ("gold", "citation_bin")
+# A's vocabulary for the state of an A readout (its signal_state) and the contract's word for each
+STATE_MAP = {"measured": contract.MEASURED, "abstention": contract.ABSTAINED, "unavailable": contract.UNAVAILABLE}
 SPLIT_PARTS = ("build", "tune", "test")
 
 
@@ -90,8 +93,17 @@ def item_from_v2_bundle(row: dict, split: dict, *, task: str, model: str, model_
 def _candidate(option: dict) -> dict:
     """One pool option as a candidate: the original id and text, the frequency, the A readout, the path and span
     signals (None where the bundle's flag says there is none), the supporting starts when the row holds them."""
+    spellings = [list(option[k]) for k in ("support_starts", "supporting_starts") if option.get(k) is not None]
+    if len(spellings) == 2 and spellings[0] != spellings[1]:       # A's shared rows hold the starts under both names
+        raise contract.ContractError(f"option {option['option']}: support_starts {spellings[0]} and "
+                                     f"supporting_starts {spellings[1]} differ")
     out = {"candidate_id": int(option["option"]), "text": option["text"], "frequency": int(option["candidates"]),
-           "support_starts": list(option["support_starts"]) if option.get("support_starts") is not None else None}
+           "support_starts": spellings[0] if spellings else None}
+    if "signal_state" in option:                                   # the row says how the A readout came out
+        if option["signal_state"] not in STATE_MAP:
+            raise contract.ContractError(f"option {option['option']}: signal_state {option['signal_state']!r} is "
+                                         f"not one of {sorted(STATE_MAP)}")
+        out["a_state"] = STATE_MAP[option["signal_state"]]
     out.update({name: float(option[source]) if option.get(source) is not None else None
                 for name, source in A_FIELDS.items()})
     for flag, fields in (("has_path", PATH_FIELDS), ("has_span", SPAN_FIELDS)):

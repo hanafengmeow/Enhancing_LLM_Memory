@@ -37,7 +37,7 @@ CONFIG_KEYS = {
     "v2": ("source_commit", "source_root", "source_dir", "source_sha256", "max_challengers",
            "allow_equal_frequency", "feature_sets", "bundles"),
     "b1": ("prefix_shares",), "b2": ("group_size", "seed", "reply_format", "empty_reply", "wilson_z"),
-    "popqa": ("text_ids", "scoring_ids"), "a_interface": ("commit", "files"),
+    "popqa": ("text_ids", "scoring_ids"), "a_interface": ("current", "versions"),
     "b3": ("gaps", "loo_min_extra_frequency", "add_levels", "add_min_frequency", "delete_levels",
            "delete_frequency", "tie_gap", "top_filter_sizes", "a_cutoff", "freq_cutoff"),
     "smoke": ("model", "tag", "bundle", "papers", "b_cell", "b_shard"),
