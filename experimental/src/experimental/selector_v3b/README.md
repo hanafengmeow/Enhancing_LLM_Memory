@@ -26,6 +26,8 @@ reads no test paper, and writes nothing outside its own four folders.
 | B2 | the B windows audited against pool, schedule and parser; the vote table as the existing parser scores it, alternates apart; 28 pair columns in 6 groups, NaN for a cell without a complete B run; the same rows with and without votes; PopQA schema and coverage only | `votes/` |
 | B3 | the historical rules as 0/1 pair indicators (33 with the current settings, 7 groups), not policy outputs; the four cut-off columns are controls only and never fitted; add and delete in their own tables | `rules/` |
 | check | the ledger of all stages on a small sample of real rows, counts only | `smoke.py` |
+| B2 on real pairs | A's exported view of a cell joined with the cell's complete B run; every stage on the same pairs with and without votes, counts only | `b2_check.py` |
+| PopQA transfer | one question text of the stored PopQA runs as an item of the task popqa, part transfer, for the frozen columns; never fitted on | `interface/popqa_items.py` |
 
 Columns of one row: the 58 of V2, the 94 of B1, the 28 of B2 and the 33 of B3 have distinct names
 (`contract.check_feature_names`). The V2 reference and B1 return the pair keys of their rows; B2 and B3 take one
@@ -146,6 +148,43 @@ review's fixes, a new run beside the first. Every count above is unchanged. New 
 read "fitted, kept by the frozen reference"; the 26 candidates no voting window showed are all abstained (each had a
 NO_MATCH window) and none is no_valid_reply; run.json lists the four source files the run read, by root, relative
 path and sha256.
+
+### B2 on the real pairs of the three complete Paper B cells
+
+Runs `2026-12-18_llama-3.3-70b_b2-real-v1-k8`, `2026-12-18_qwen2.5-72b_b2-real-v1-k8` and
+`2026-12-18_qwen2.5-72b_b2-real-v1-k16` (code e40f01d6, CPU, 43 to 59 seconds each). Each joins A's exported view of
+the cell (4,554 build and 1,821 tune papers, A's own pair records) with the cell's complete B run. Nothing was fitted,
+no file of true authors was opened, no test paper was read; csv tables are git-ignored, run.json holds the counts.
+
+| | Llama-3.3-70B K8 | Qwen2.5-72B K8 | Qwen2.5-72B K16 |
+|---|---:|---:|---:|
+| papers (all have a vote table; no pool differs) | 6,375 | 6,375 | 6,375 |
+| papers with at least one pair | 6,016 | 6,178 | 6,184 |
+| pairs (build / tune) | 283,379 (203,885 / 79,494) | 248,660 (178,252 / 70,408) | 244,707 (175,235 / 69,472) |
+| papers whose A pairs are the pairs B builds | 6,375 | 6,375 | 6,375 |
+| B windows, all equal to schedule and parser | 246,426 | 221,372 | 411,824 |
+| windows answered NO_MATCH | 16,187 (6.6%) | 119,871 (54.1%) | 237,902 (57.8%) |
+| windows cut, mixed or without an exact name | 2,214 | 44 | 75 |
+| candidates measured / abstained / no valid reply | 245,797 / 626 / 3 | 189,274 / 32,098 / 0 | 348,134 / 63,690 / 0 |
+| B1 columns with a value (of 94) | 94 | 94 | 94 |
+| B2 columns with a value, with votes / without (of 28) | 28 / 0 | 28 / 0 | 28 / 0 (one constant: every pool fills a window) |
+| B3 columns with a value, with votes / without (of 33) | 33 / 27 | 33 / 27 | 33 / 27 |
+| cells whose value differs between with and without | 0 | 0 | 0 |
+| anomalies (rates outside 0..1, inverted intervals, refused items, other pools, other pairs) | 0 | 0 | 0 |
+
+What the counts say, and no more: (1) the join is clean in all three cells: every paper has its votes, every pool is
+the same pool, A's pairs are B's pairs; (2) without votes every B2 column and B3's six B rules are empty (NaN), never
+zero, and votes change no other column; (3) Qwen2.5-72B answers NO_MATCH in more than half of its windows, so about
+15% of its candidates were shown only in abstaining windows: the parser's rate for them is 0 (the window counts as an
+exposure) while the rate over voting windows is undefined, and the two must not be read as the same zero;
+(4) eight B2 columns have undefined cells even with votes (a name never picked has no pick position or rank, a name
+without a voting window has no alternate rate, a pool with a constant side has no rank correlation), counted per
+column in with_without.csv.
+
+B1's 21 columns that were empty on the V2 bundles (19 on supporting starts and prefixes, 2 span token counts) all
+have values on A's views, which carry the starts and the token counts: the 19 have no missing cell in any of the
+three cells; the two token counts are missing only where a name has no aligned span (for example 3,583 of 283,379
+rows on the old side for Llama-3.3-70B K8). On the V2 bundles they stay empty: the bundles do not hold those fields.
 
 ## State
 

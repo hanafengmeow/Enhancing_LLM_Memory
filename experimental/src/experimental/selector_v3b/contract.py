@@ -45,6 +45,19 @@ class TestAccessError(ContractError):
     __test__ = False                               # not a pytest class
 
 
+TRAINABLE = ("starts_choice", "build")            # the only rows a model may be fitted, normalised or balanced on
+
+
+def check_trainable(items) -> None:
+    """Refuses any item that may not be fitted on: only build items of the paper task train; a tune item selects and
+    is not fitted on; PopQA is explored transfer and is never fitted, normalised, balanced or tuned on."""
+    for item in items:
+        if (item["task"], item["part"]) != TRAINABLE:
+            why = ("is a transfer task and is never fitted, normalised, balanced or tuned on"
+                   if item["task"] != TRAINABLE[0] else f"is a {item['part']} item, and only build items are fitted on")
+            raise ContractError(f"item {item['item_id']!r} of {item['task']} {why}")
+
+
 def item_key(item: dict) -> tuple:
     return tuple(item[k] for k in ITEM_KEY)
 
