@@ -104,7 +104,14 @@ def load_shards(
 ) -> dict:
     """Load all shards of a run tag and verify agreement and exact item coverage."""
     dirs, ignored = shard_runs(STEP, tag, n_shards, model)
-    out = {"runs": [run_ref(d) for d in dirs], "ignored": ignored, "settings": None, "rows": {}}
+    out = {
+        "runs": [run_ref(d) for d in dirs],
+        "ignored": ignored,
+        "settings": None,
+        "git_commit": None,
+        "inputs": None,
+        "rows": {},
+    }
     first_commit = None
     first_inputs = None
     for i, d in enumerate(dirs, start=1):
@@ -146,6 +153,8 @@ def load_shards(
                 f"{run_ref(d)} holds {len(run['rows'])} items, expected {len(expected)} for shard {i}/{n_shards}"
             )
         out["rows"].update(run["rows"])
+    out["git_commit"] = first_commit
+    out["inputs"] = first_inputs
     return out
 
 

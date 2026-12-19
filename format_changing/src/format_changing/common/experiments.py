@@ -14,9 +14,17 @@ from .prompts_matrix import PAPER_ALL_CELLS, POPQA_ALL_CELLS
 from .prompts_minyan import TRACK_A_POPQA_DIAG_CELLS
 
 TASKS = ("paper", "popqa", "popqa_diag_full", "popqa_diag_author")
+EVALUATE_TASKS = (*TASKS, "cross_model")
 GENERATE_KEYS = (
     "description", "step", "task", "model", "tag", "inputs",
     "cells", "max_new_tokens", "batch_size", "score_batch_size",
+)
+EVALUATE_KEYS = (
+    "description", "step", "task", "model", "tag", "generate_tag",
+    "shards", "cells", "expected_limit", "n_boot", "seed",
+)
+CROSS_MODEL_KEYS = (
+    "description", "step", "task", "tag", "evaluate_runs",
 )
 EXPERIMENT_DIR = Path(__file__).resolve().parents[3] / "config" / "experiments"
 
@@ -97,6 +105,59 @@ def load_generate_experiment(exp_name: str | Path) -> dict:
     _require_pos_int(raw["max_new_tokens"], "max_new_tokens", where)
     _require_pos_int(raw["batch_size"], "batch_size", where)
     _require_pos_int(raw["score_batch_size"], "score_batch_size", where)
+    return {**raw, "file": exp_file}
+
+
+def load_evaluate_experiment(exp_name: str | Path) -> dict:
+    """Load and strictly validate an evaluate or cross_model experiment YAML."""
+    exp_file = resolve_experiment_file(exp_name)
+    where = str(exp_file)
+    with open(exp_file, encoding="utf-8") as f:
+        raw = yaml.safe_load(f)
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{where}: expected a YAML mapping, got {type(raw).__name__}")
+    task = raw.get("task")
+    if task not in EVALUATE_TASKS:
+        raise ConfigError(f"{where}: unknown evaluate task {task!r}; expected one of {EVALUATE_TASKS}")
+    keys = CROSS_MODEL_KEYS if task == "cross_model" else EVALUATE_KEYS
+    check_keys(raw, keys, where)
+    missing = [k for k in keys if k not in raw]
+    if missing:
+        raise ConfigError(f"{where}: missing required key(s): {missing}")
+    if not isinstance(raw["description"], str) or not raw["description"].strip():
+        raise ConfigError(f"{where}: description must be a non-empty string")
+    if raw["step"] != "evaluate":
+        raise ConfigError(f"{where}: step must be 'evaluate', got {raw['step']!r}")
+    if not isinstance(raw["tag"], str) or not raw["tag"].strip():
+        raise ConfigError(f"{where}: tag must be a non-empty string")
+    if task == "cross_model":
+        runs = raw["evaluate_runs"]
+        if not isinstance(runs, list) or not runs or not all(isinstance(r, str) and r.strip() for r in runs):
+            raise ConfigError(f"{where}: evaluate_runs must be a non-empty list of run refs")
+        if len(set(runs)) != len(runs):
+            raise ConfigError(f"{where}: evaluate_runs contains duplicates")
+        return {**raw, "file": exp_file}
+    if not isinstance(raw["model"], str) or not raw["model"].strip():
+        raise ConfigError(f"{where}: model must be a non-empty string key of models.yaml")
+    model_spec(raw["model"])
+    if not isinstance(raw["generate_tag"], str) or not raw["generate_tag"].strip():
+        raise ConfigError(f"{where}: generate_tag must be a non-empty string")
+    _require_pos_int(raw["shards"], "shards", where)
+    _require_pos_int(raw["n_boot"], "n_boot", where)
+    if isinstance(raw["seed"], bool) or not isinstance(raw["seed"], int):
+        raise ConfigError(f"{where}: seed must be an integer, got {raw['seed']!r}")
+    exp_limit = raw["expected_limit"]
+    if exp_limit is not None:
+        _require_pos_int(exp_limit, "expected_limit", where)
+    cells = raw["cells"]
+    if not isinstance(cells, list) or not cells or not all(isinstance(c, str) for c in cells):
+        raise ConfigError(f"{where}: cells must be a non-empty list of strings")
+    if len(set(cells)) != len(cells):
+        raise ConfigError(f"{where}: cells contains duplicate entries: {cells}")
+    allowed = set(valid_cells_for_task(task))
+    invalid = [c for c in cells if c not in allowed]
+    if invalid:
+        raise ConfigError(f"{where}: invalid cell(s) for task {task!r}: {invalid}")
     return {**raw, "file": exp_file}
 
 
