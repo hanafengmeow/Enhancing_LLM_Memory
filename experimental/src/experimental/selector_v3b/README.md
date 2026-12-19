@@ -186,6 +186,55 @@ have values on A's views, which carry the starts and the token counts: the 19 ha
 three cells; the two token counts are missing only where a name has no aligned span (for example 3,583 of 283,379
 rows on the old side for Llama-3.3-70B K8). On the V2 bundles they stay empty: the bundles do not hold those fields.
 
+### PopQA as a frozen-feature transfer task: the nine cells
+
+Runs `2026-12-18_<model>_popqa-transfer-v1-k<K>` for Qwen3-32B, Qwen2.5-72B and Llama-3.3-70B at K 8, 16 and 32 (code
+28641a3e, CPU, 12 to 30 seconds each). Each reads the cell's A run with its merge pool, the model's independent
+Greedy run and its forced-start answers, every file with the bytes and sha256 of the backup manifest at the pinned
+commit of method-v4, and counts the V2 reference's, B1's and B3's columns on the items' V2 pairs. Nothing was fitted,
+normalised, balanced or tuned on PopQA; no evaluation file (the answers' correctness) was opened.
+
+| Model, K | candidates | Greedy answer in the pool / not in it | texts with a pair | pairs |
+|---|---:|---:|---:|---:|
+| Qwen3-32B, 8 | 93,494 | 11,107 / 1,961 | 7,476 | 49,143 |
+| Qwen3-32B, 16 | 186,782 | 11,121 / 1,947 | 6,826 | 61,954 |
+| Qwen3-32B, 32 | 375,388 | 11,144 / 1,924 | 6,476 | 54,394 |
+| Qwen2.5-72B, 8 | 88,185 | 11,779 / 1,289 | 7,749 | 47,195 |
+| Qwen2.5-72B, 16 | 173,451 | 11,790 / 1,278 | 6,890 | 57,007 |
+| Qwen2.5-72B, 32 | 346,259 | 11,801 / 1,267 | 6,261 | 46,376 |
+| Llama-3.3-70B, 8 | 88,319 | 11,707 / 1,361 | 6,023 | 34,514 |
+| Llama-3.3-70B, 16 | 171,831 | 11,721 / 1,347 | 5,148 | 40,066 |
+| Llama-3.3-70B, 32 | 339,430 | 11,732 / 1,336 | 4,395 | 29,808 |
+
+In every cell: 13,068 question texts stand for 14,267 scored questions (kept apart from the items); the candidate
+count is the inventory's; every candidate has its A row and its path signals; no item is refused by the reference;
+no Greedy answer is empty. A text has a pair only when its Greedy answer is in the pool and a challenger is at least
+as frequent (the unlocked membership, top ten). A Greedy answer that is not in the pool (1,267 to 1,961 texts a
+cell) is kept unmatched and has no pair: nothing is comparable there.
+
+What is not equivalent to the paper task, counted and not hidden: on PopQA 11 of the 58 frozen columns are constant
+(one Greedy name per question: `greedy_n_names`, `greedy_present_frac`; a single answer has no place in a list and
+always has its own span: the two `has_path`, the two `first_pos_frac`, `old_has_span`, `new_has_span`,
+`both_have_span`, the two `span_cov_frac`), and 5 of B1's 94 are. A model fitted on paper build rows keeps its build
+scaling for them, so they add one fixed offset to every PopQA prediction and cannot rank PopQA pairs. The span
+columns are an adaptation (the reply's own tokens without the stop token), not the papers' name spans inside a list.
+B votes were not joined here: for PopQA this study holds the vote schema and coverage only.
+
+### Transfer tasks beyond PopQA: what exists (read-only check, 2026-12-18)
+
+Looked for files, loaders, settings and stored runs in the worktrees method-v4, selector-v3a, selector-v3b,
+carbon-selector, selector-signals and popqa-port. Nothing was downloaded or created.
+
+| Dataset | Inputs in the repository | Stored model runs | Interface in this study | Missing before a frozen transfer |
+|---|---|---|---|---|
+| EntityQuestions | only LongTailQA's disambiguated part, `popqa/data/inputs/DisambEntityQA.csv`: 2,882 rows, 2,877 distinct question texts, pinned in the popqa experiment's manifest; the original benchmark's files are not here | Qwen3-32B: its Greedy, forced-start and merge runs include these texts (a merge pool of 18,647 texts = 13,068 PopQA + 448 PopQA-disamb + 2,877 EntityQA + 2,254 WITQA); Qwen2.5-72B and Llama-3.3-70B: merge pools hold the 13,068 PopQA texts only; A and B recognition ran on PopQA texts only, for all three models | `interface/popqa_items.py` reads this layout (text_id, merge options, binary rows, Greedy, forced starts) and would apply unchanged | A recognition on these texts for each model, and merge pools for the two large models (GPU work); a decision whether the LongTailQA part stands for EntityQuestions; the dataset's scoring |
+| TriviaQA | none: no file, loader, setting or run in any of the worktrees | none | none | the dataset files (a download), a loader and prompts, every model run, its scoring |
+| QAMPARI | none | none | none; its questions have several answers, so an item would have several incumbent slots like a paper's author list and needs its own rule for splitting an answer into slots | everything TriviaQA lacks, plus that splitting rule and a set-valued scoring |
+
+Not verified: that no selection analysis has looked at the EntityQuestions texts (the inventory lists no such
+analysis; that is not proof). WITQA (2,254 texts, the same state as EntityQuestions) is in the same runs and was not
+asked about.
+
 ## State
 
 2026-12-18: B0 to B3 written tests first and tested on synthetic fixtures (`fixtures.py`, `votes/synthetic.py`); the
