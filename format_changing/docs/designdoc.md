@@ -41,18 +41,21 @@ training, zero external judge, and zero privileged metadata labels**:
 
 | Rival explanation | Prediction under the factorial design | What refutes it |
 |---|---|---|
-| **H1: Domain-native pretraining schema** (BibTeX works mainly because academic metadata appears verbatim as `@article{...}` in pretraining corpora) | On Paper, `bib3` beats generic portable formats (`kv`, `json`, `md_table`, `wiki_infobox`) and `nl`; on PopQA, portable formats give smaller gains while verbatim BibTeX works mainly on the 1,514-ID `author` subset | Generic structured formats (`json`, `wiki_infobox`, `md_table`, `kv`) match `bib3` on Paper and beat `nl` across non-author PopQA relations |
+| **H1: Domain-native schema fit** (motivated by how academic metadata appears verbatim as `@article{...}` records in pretraining text, though prompt experiments alone cannot prove pretraining corpus frequency) | On Paper, `bib3` beats `list3_bibnames` (same `"Last, First and ..."` author notation without `@article{...}`), generic portable formats (`kv`, `json`, `md_table`, `wiki_infobox`), and `nl`; on PopQA, verbatim BibTeX helps mainly on the 1,514-ID `author` subset | Generic structured formats (`json`, `wiki_infobox`, `md_table`, `kv`) or `list3_bibnames` match `bib3` on Paper, and portable structured formats beat `nl` across non-author PopQA relations |
 | **H2: Chat-template suppression** (the gain comes from bypassing instruction/chat turn wrappers and alignment refusal priors, not from structured syntax) | `nl_raw_0` and `nl_raw_3` jump nearly as much over `nl_chat_0` / `nl_chat_3` as structured `raw` formats do; structured `chat` cells (`*_chat_3`) show little gain over `nl_chat_3` | Within `raw` alone (`*_raw_3` vs `nl_raw_3`) and within `chat` alone (`*_chat_3` vs `nl_chat_3`), structured representations still significantly outperform `nl` |
 | **H3: Few-shot demonstration / output calibration** (3 examples merely stop `<NAME>` placeholders or calibrate list length / answer brevity) | `0-shot` structured cells fail or underperform `nl`, and `nl_chat_3` captures most of the gain over `nl_chat_0` once 3 examples are shown | `*_raw_3` and `*_chat_3` beat `nl_chat_3` and `nl_raw_3` at matched 3-shot information, or `0-shot` structured cells without placeholders already beat `0-shot` `nl` |
 | **H4: Length / hallucination trade-off** (a format merely writes fewer or more guesses, shifting `Recall = M/(M+H+U)` without finding new true facts, or overwrites `Greedy`-correct facts) | `M` (true authors named) and `any` (`M >= 1`) do not rise—only `H` (made-up names) falls; or `recovered` roughly equals `lost` | `M`, `m_strict`, `coverage`, and `any` rise with positive net `recovered - lost` and 95% block-bootstrap CI above 0 |
 
 ### 1.3 Two strictly separated experimental tracks (**decided**, 2026-12-18)
 - **Track A — Verbatim Minyan Reproduction and Diagnostic Suite:**
-  - **Paper (9,108 papers):** Verbatim reproduction of `chat0`, `chat3`, `list3`, `bib0`, `bib3`, and `bib3chat` from
-    `dd5993120-creator/cs7980@338f7ac80205be0940be55e0e39acb536cd7cfcc`: the **9,105** non-example papers run with
-    Minyan's exact `FEWSHOT` examples, the **3** `FEWSHOT` papers run with Minyan's backup set `FEWSHOT_ALT["bib3x1"]`
-    to cover all **9,108** papers without self-leakage, and Minyan's **6,374**-paper test split is reported alongside
-    `9,108`, `9,105`, `3,829` (`split_v3` test), and `2,683` (`6,374` intersect `3,829`).
+  - **Paper (9,108 papers, 7 arms):** Verbatim reproduction of Minyan's 6 arms (`chat0`, `chat3`, `list3`, `bib0`,
+    `bib3`, `bib3chat`) from `dd5993120-creator/cs7980@338f7ac80205be0940be55e0e39acb536cd7cfcc` (unchanged word for
+    word), plus one controlled raw listing bridge arm **`list3_bibnames`** (identical to `list3` except the 3 example
+    author lists are written `"Last, First and ..."` as in `bib3` and read back with `bib3`'s name parser without
+    requiring a closing BibTeX brace): the **9,105** non-example papers run with Minyan's exact `FEWSHOT` examples,
+    the **3** `FEWSHOT` papers run with Minyan's backup set `FEWSHOT_ALT["bib3x1"]` to cover all **9,108** papers
+    without self-leakage, and Minyan's **6,374**-paper test split is reported alongside `9,108`, `9,105`, `3,829`
+    (`split_v3` test), and `2,683` (`6,374` intersect `3,829`).
   - **PopQA Diagnostic (`14,267` IDs via `13,068` distinct question texts, plus `1,514`-ID / `1,409`-text surface
     `author` subset):** Verbatim Minyan templates (`chat0`, `chat3`, `list3`, `bib0`, `bib3`, `bib3chat`) with the
     same 3 paper examples unchanged, setting `title = question` and `year = ""` (never inventing a year), plus a
@@ -120,12 +123,10 @@ training, zero external judge, and zero privileged metadata labels**:
      question itself (e.g., `"Denmark"` in `"In what city was Valdemar III of Denmark born?"`). Because every Track B
      `chat` cell prefills the structural prefix (including `question`) before generation, the generated span never
      needs to echo `question`, preventing false-positive substring inflation.
-6. **Model roster confirmation (`qwen3-32b` + 6 models, **verified**):** `core/config/models.yaml` defines 8 non-test,
-   non-8B-Qwen entries (`qwen3-32b`, `qwen2.5-72b`, `gemma-4-31b`, `olmo-3.1-32b`, `llama-3.3-70b`, `llama-3.1-8b`,
-   `mistral-small-3.2-24b`, `qwen3-14b`). Following `starts_choice`'s 7-model greedy suite (`commit 72f6f095`, after
-   `gemma-4-31b` exhibited severe repetition loops in the 2026-12-07 diagnostic), the default 6 follow-up models after
-   `qwen3-32b` are **`llama-3.1-8b`, `qwen3-14b`, `mistral-small-3.2-24b`, `olmo-3.1-32b`, `llama-3.3-70b`, and
-   `qwen2.5-72b`** (Section 6). `gemma-4-31b` remains available via config if explicitly requested.
+6. **Model roster confirmation (`qwen3-32b` + 6 models, **verified**):** Following `starts_choice`'s 7-model greedy
+   suite (`commit 72f6f095`), Stage 1 runs **`qwen3-32b`** first, followed in Stage 2 by the **6 comparison models**:
+   **`llama-3.1-8b`, `qwen3-14b`, `mistral-small-3.2-24b`, `olmo-3.1-32b`, `llama-3.3-70b`, and `qwen2.5-72b`**
+   (Section 6).
 7. **Design-only commit boundary (**verified**):** Per the user's instruction for this commit, only
    `format_changing/docs/designdoc.md` and the registry line in `experiments.txt` are committed on branch
    `codex/format-changing`. Because `tests/test_experiments.py` requires `README.md`, `pyproject.toml`, `tests/`, and
@@ -143,9 +144,9 @@ another experiment's `data/inputs/` directly.
 
 | Input file (`format_changing/data/inputs/`) | Source (`manifest.csv`) | Rows / Check |
 |---|---|---|
-| `papers_build_v3.jsonl` | `starts_choice/data/inputs/papers_build_v3.jsonl` | 3,446 build papers (`sha256: f1b5761a...`) |
-| `papers_tune_v3.jsonl` | `starts_choice/data/inputs/papers_tune_v3.jsonl` | 1,833 tune papers (`sha256: 742539cc...`) |
-| `papers_test_v3.jsonl` | `starts_choice/data/inputs/papers_test_v3.jsonl` | 3,829 test papers (`sha256: b5ee3e98...`) |
+| `papers_build_v3.jsonl` | `starts_choice/data/inputs/papers_build_v3.jsonl` | 3,446 build papers (`sha256: f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d`) |
+| `papers_tune_v3.jsonl` | `starts_choice/data/inputs/papers_tune_v3.jsonl` | 1,833 tune papers (`sha256: 742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9`) |
+| `papers_test_v3.jsonl` | `starts_choice/data/inputs/papers_test_v3.jsonl` | 3,829 test papers (`sha256: b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449`) |
 | `minyan_split.csv` | `dd5993120-creator/cs7980@338f7ac80205be0940be55e0e39acb536cd7cfcc` (`gts.splits`, `paper_id,split`) | 9,108 rows: `test` = 6,374, `tune` = 2,734; exact match to the 9,108 `paper_id`s |
 | `popqa_test.tsv` | `popqa/data/inputs/test.tsv` (Mallen et al. 2023) | 14,267 rows, 13,068 distinct `question` strings (`sha256: 9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b`) |
 
@@ -157,7 +158,8 @@ another experiment's `data/inputs/` directly.
   - Every `0-shot` cell (`chat0` / `nl_chat_0`, `bib0`, `nl_raw_0`, `kv_raw_0`, `kv_chat_0`, `json_raw_0`,
     `json_chat_0`, `md_table_raw_0`, `md_table_chat_0`, `wiki_infobox_raw_0`, `wiki_infobox_chat_0`) queries all
     **9,108** papers directly with identical template rules.
-  - Every `3-shot` cell (`chat3` / `nl_chat_3`, `list3`, `bib3`, `bib3chat`, and the 10 Track-B 3-shot cells) queries
+  - Every `3-shot` cell (`chat3` / `nl_chat_3`, `list3`, `list3_bibnames`, `bib3`, `bib3chat`, and the 10 Track-B
+    3-shot cells) queries
     the **9,105** non-`FEWSHOT` papers using Minyan's `FEWSHOT` tuple (3 papers), and queries the **3** `FEWSHOT`
     papers themselves (`66d890912381e2536d2dbc117a0ce59158c3be90`, `7618c6ae2c05cd2b6ea24f6c2e4bfd26079bd5d6`,
     `3d1f9a530e710fdd4e2313bda4c8a1f574e60ab6`) using Minyan's first backup tuple `FEWSHOT_ALT["bib3x1"]` (Section 3.1).
@@ -171,8 +173,8 @@ another experiment's `data/inputs/` directly.
   3. `minyan_test_6374` (`N = 6,374`): `minyan_split == "test"` (contains 0 papers from `FEWSHOT` or `FEWSHOT_ALT`, all
      12 of which lie in `minyan_split == "tune"`).
   4. `split_v3_test_3829` (`N = 3,829`): `part == "test"` of our split v3 (direct comparison with `caa`, `caa2`, `bipo`,
-     `starts_choice`, `gen_select`; contains 1 `FEWSHOT` paper, `7618c6ae...`, which uses `bib3x1` in 3-shot cells;
-     the 3,828-paper slice without it is also recorded as a sanity check).
+     `starts_choice`, `gen_select`; contains 1 `FEWSHOT` paper, `7618c6ae2c05cd2b6ea24f6c2e4bfd26079bd5d6`, which uses
+     `bib3x1` in 3-shot cells; the 3,828-paper slice without it is also recorded as a sanity check).
   5. `both_test_2683` (`N = 2,683`): `minyan_split == "test"` intersect `part == "test"`.
 
 ### 2.2 PopQA task (14,267 row IDs via 13,068 distinct question texts, **decided**)
@@ -240,11 +242,12 @@ def bibtex_name(name: str) -> str:
     return f"{last}, {first}" if first else last
 ```
 
-### 3.2 Verbatim templates, exact whitespace, and newlines for the 6 Minyan arms
+### 3.2 Verbatim templates, exact whitespace, and newlines for the 6 Minyan arms (plus Paper `list3_bibnames`)
 
 In every template below, `<TITLE>` and `<YEAR>` denote raw string substitution (`f"{title}"`, `f"{year}"`) with **no
 character escaping** (verbatim `formats.py`). Every prompt ends strictly at the character shown—no trailing space or
-newline is added after the closing character.
+newline is added after the closing character. Minyan's 6 original templates `(1)`–`(6)` are preserved 100% unchanged;
+`(3b) list3_bibnames` is added on Paper only as a single-factor bridge between `list3` and `bib3`.
 
 #### (1) `chat0` (0-shot natural-language chat; identical to Track B Paper `nl_chat_0`)
 - Chat messages:
@@ -260,7 +263,7 @@ newline is added after the closing character.
   On Qwen3, `apply_chat_template` ends with `<|im_start|>assistant\n<think>\n\n</think>\n\n`.
 
 #### (2) `chat3` (3-shot multi-turn natural-language chat; identical to Track B Paper `nl_chat_3`)
-- Chat messages (`7` messages + generation prompt: `1` system + `3` `(user, assistant)` example pairs + `1` target user):
+- Chat messages (`8` messages + generation prompt: `1` system + `3` `(user, assistant)` example pairs = `6` messages + `1` target user):
   - `messages[0]`: `{"role": "system", "content": OPEN_SYSTEM}`
   - For each `e` in `EXAMPLES` (`FEWSHOT`, or `bib3x1` for the 3 `FEWSHOT` papers):
     - `{"role": "user", "content": open_user_text(e["title"], e["year"])}`
@@ -290,6 +293,31 @@ newline is added after the closing character.
 - Exact boundary check: records are separated by `"\n\n"`; inside each example record, `"Authors:"` is followed by
   `" "` and `", ".join(authors)`; the target record ends immediately at `"Authors:"` with **no trailing space** (so BPE
   emits the leading space attached to the first name token, e.g. `' Guoliang Wang...'`).
+
+#### (3b) `list3_bibnames` (Paper-only 3-shot raw listing control with `bib3` author notation, **decided**, 2026-12-18)
+- Identical to `list3` in record container, newlines, target prefix (`Title: <TITLE>\nYear: <YEAR>\nAuthors:`), and
+  `STOP = ("\n",)`, except each example's `Authors:` value is formatted with `bib3`'s exact `"Last, First and ..."`
+  rule (`" and ".join(map(bibtex_name, e["authors"]))`):
+  ```text
+  Title: Limits on super-resolution and how to break them
+  Year: 2000
+  Authors: Baker, Simon and Kanade, Takeo
+
+  Title: Biomass-derived carbon: synthesis and applications in energy storage and conversion
+  Year: 2016
+  Authors: Deng, Jiang and Li, Mingming and Wang, Yong
+
+  Title: Neural Factorization Machines for Sparse Predictive Analytics
+  Year: 2017
+  Authors: He, Xiangnan and Chua, Tat-Seng
+
+  Title: <TITLE>
+  Year: <YEAR>
+  Authors:
+  ```
+- Purpose: `list3_bibnames` vs `list3` isolates `"Last, First and ..."` author notation inside the plain listing
+  container; `bib3` vs `list3_bibnames` isolates the `@article{...}` BibTeX container when author notation and name
+  parser are held identical.
 
 #### (4) `bib0` (0-shot raw BibTeX continuation)
 - Raw text (`bibtex_prompt(title, year, key="paper")`, 2-space indent, single curly braces around values, ending right
@@ -398,82 +426,109 @@ To prevent both missing-BOS and double-BOS bugs across all 7 models under Huggin
   `tokenizer(prompt_text, add_special_tokens=False)["input_ids"]`. Because every chat template already emits its own
   leading BOS token where the architecture uses one (`<s>` on Mistral Small 3.2, `<|begin_of_text|>` on Llama 3.1/3.3;
   none on Qwen2.5/Qwen3/OLMo 3.1), `add_special_tokens=False` yields exact single-BOS chat token ids.
-- **`raw` prompts** (`list3`, `bib0`, `bib3`, and all Track B `*_raw_*` cells): encoded via
+- **`raw` prompts** (`list3`, `list3_bibnames`, `bib0`, `bib3`, and all Track B `*_raw_*` cells): encoded via
   `ids = tokenizer(prompt_text, add_special_tokens=False)["input_ids"]`; if `tokenizer.bos_token_id is not None` and
   `ids[:1] != [tokenizer.bos_token_id]`, prepend `[tokenizer.bos_token_id]`.
   - On `qwen3-32b`, `qwen3-14b`, and `qwen2.5-72b` (`bos_token_id is None`), `ids` are unchanged byte for byte from
     Minyan's `with_bos`.
-  - On `llama-3.1-8b`, `llama-3.3-70b`, `mistral-small-3.2-24b` (`bos_token_id = 1`), and `gemma-4-31b`, every `raw`
-    prompt starts with exactly one `bos_token_id`, matching vLLM's `encode(with_bos(text))`.
+  - On `llama-3.1-8b`, `llama-3.3-70b`, and `mistral-small-3.2-24b` (`bos_token_id = 1`), every `raw` prompt starts
+    with exactly one `bos_token_id`, matching vLLM's `encode(with_bos(text))`.
 
 ### 3.5 Decoding, stop sequences, and `finish_reason` boundary rules (**decided**)
-- **Decoding parameters (identical across all arms, tasks, and models):**
+- **Decoding parameters (identical across all arms and tasks for a given model):**
   - `GREEDY = {"do_sample": False, "temperature": None, "top_p": None, "top_k": None, "repetition_penalty": 1.0}`
     (explicitly overriding `Qwen2.5-72B-Instruct`'s `generation_config` `repetition_penalty = 1.05`).
-  - `max_new_tokens = 96`, `dtype = bfloat16`, left-padded batches of fixed `batch_size = 32` (`position_ids` derived
-    from `attention_mask`), plus one right-padded teacher-forced forward pass (`score_spans`, float32 `log_softmax`)
-    storing `token_logps`, `logp_sum`, `logp_mean`, and `stop_logp`.
+  - `max_new_tokens = 96`, `dtype = bfloat16`, left-padded batches (`position_ids` derived from `attention_mask`).
+    `batch_size` (and `score_batch_size`) is fixed **per model** in its experiment config according to card memory and
+    3-shot prompt length (e.g., smaller batch size on 70B/72B than on 8B–32B) and kept identical across every format
+    run of that model so within-model comparisons share batch layout.
+  - **Memory-safe teacher-forced scoring pass (`score_spans`):** `token_logps`, `logp_sum`, `logp_mean`, and `stop_logp`
+    are computed in a teacher-forced pass without **ever** materializing or casting full-batch `[B, T, V]` prompt+target
+    logits to `float32` (which would allocate 10–20+ GB of extra VRAM on 150k+ vocabularies and OOM on 70B/72B).
+    Specifically, `prefix + target` rows are left-padded (`position_ids = position_ids_of(mask)`) so every row's
+    `count_r <= 97` target tokens (including any stop token) sit at the right end of the batch; passing
+    `logits_to_keep = max_count + 1` (`<= 98`) projects only the final `max_count + 1` positions through the LM head,
+    and `log_softmax` is computed in `float32` one row at a time on `logits[r, -count_r - 1 : -1].float()` (`<= 97 x V`,
+    freed immediately after gathering).
 - **Token stops (`stop_token_ids`):** `generation_config.eos_token_id` union `{tokenizer.eos_token_id}` union
   `turn_end_ids(tokenizer)` (catching OLMo 3.1's `<|im_end|>` as well as `<|endoftext|>`).
 - **Format string stops (`STOP`) for Track A:**
   - `chat0`, `chat3`: `STOP = ()` (token stops only).
-  - `list3`: `STOP = ("\n",)`.
+  - `list3`, `list3_bibnames`: `STOP = ("\n",)`.
   - `bib0`, `bib3`, `bib3chat`: `STOP = ("},\n", "}\n")`.
 - **Exact boundary cutting and `finish_reason`:**
   1. First cut generated `gen_ids` at the earliest token in `stop_token_ids` (`token_cut`, recording `stop_token_id`
      when hit). Decode `kept_ids` with `skip_special_tokens=True` to obtain `raw_text`.
-  2. If `STOP` is non-empty, find the earliest character index `pos` in `raw_text` where any `s in STOP` occurs.
-     - If found: `trimmed_text = raw_text[:pos]`, `matched_stop_str = s`, `finish_reason = "stop"`,
-       `stop_kind = "string"`. (During batched HF `model.generate`, a custom batched `StoppingCriteria` marks a row
-       finished once its decoded continuation after the prompt contains any `s in STOP`, so finished rows stop early
-       without wasting tokens; post-decode cutting at `pos` guarantees deterministic exactness regardless of multi-character
-       token boundaries.)
+  2. If `STOP` is non-empty, find the earliest valid match `(pos, s)` in `raw_text` among `s in STOP`. For `json`
+     (`STOP["json"] = ("\"\n}", "\",\n", "\"\n", "\"}")`), matching is **escape-aware**: a candidate match starting
+     with `"` at index `pos` is valid **if and only if** `pos` is preceded by an **even** number of consecutive
+     backslashes `\` in `raw_text` (so an escaped `\"` inside a string value never triggers stop).
+     - If a valid match is found: `trimmed_text = raw_text[:pos]`, `matched_stop_str = s`, `finish_reason = "stop"`,
+       `stop_kind = "string"`. (During batched HF `model.generate`, a custom batched `StoppingCriteria` applies the
+       exact same escape-aware check to each row's decoded continuation after the prompt so finished rows stop early;
+       post-decode cutting at `pos` guarantees deterministic exactness across multi-character tokens.)
      - Else if `token_cut` hit a stop token: `trimmed_text = raw_text`, `matched_stop_str = None`,
        `finish_reason = "stop"`, `stop_kind = "token"`.
-     - Else (`len(kept_ids) == max_new_tokens` with neither stop token nor `STOP` string): `trimmed_text = raw_text`,
+     - Else (`len(kept_ids) == max_new_tokens` with neither stop token nor valid `STOP` string): `trimmed_text = raw_text`,
        `matched_stop_str = None`, `finish_reason = "length"`, `stop_kind = "length"`.
-  3. Downstream parsers read `trimmed_text` and receive `finish_reason` (`"stop"` vs `"length"`), so `panel.py`'s
-     truncated-last-name drop fires **if and only if** `finish_reason == "length"`. Both `raw_text` and `trimmed_text`
-     are stored in `generations.jsonl.gz`.
+  3. Downstream parsers receive `(format, trimmed_text, finish_reason, matched_stop_str)`—so stripping `matched_stop_str`
+     from `trimmed_text` never causes the parser to misread a cleanly closed field as missing its closing delimiter, and
+     `panel.py`'s truncated-last-name drop fires **if and only if** `finish_reason == "length"`. Both `raw_text` and
+     `trimmed_text` (plus `matched_stop_str` and `stop_kind`) are stored in `generations.jsonl.gz`.
 
-### 3.6 Verbatim Minyan parsers (`normalize_answer`)
+### 3.6 Verbatim Minyan parsers (`normalize_answer`) and `list3_bibnames` readout
 - `chat0`, `chat3`: `trimmed_text.strip()`.
 - `list3`: `trimmed_text.split("\n", 1)[0].strip().rstrip(".").strip()`.
-- `bib0`, `bib3`, `bib3chat`:
-  1. `bibtex_field(trimmed_text)`: scan characters with brace depth `depth = 0` (`{` increments, `}` at `depth == 0`
-     returns `trimmed_text[:i]`, `}` at `depth > 0` decrements; if unclosed, returns `trimmed_text`).
+- `bib0`, `bib3`, `bib3chat`, and `list3_bibnames`:
+  1. `bibtex_field(trimmed_text)` (*applied to `bib0`, `bib3`, `bib3chat` only*): scan characters with brace depth
+     `depth = 0` (`{` increments, `}` at `depth == 0` returns `trimmed_text[:i]`, `}` at `depth > 0` decrements; if
+     unclosed, returns `trimmed_text`). For `list3_bibnames`, take the first line
+     `field_text = trimmed_text.split("\n", 1)[0].strip().rstrip(".").strip()` directly, **without** requiring or
+     cutting on a closing BibTeX brace `}`.
   2. `strip_latex(s)`: replace `\(ss|aa|AA|ae|AE|oe|OE|o|O|l|L|i|j)(?![A-Za-z])` via `_LATEX_LETTERS` (`aa->a`, `AA->A`,
      others mapped to ASCII equivalents), strip `\[`'^"~=.]` and `\[uvHtcdbkr](?:\s+|(?=\{))`, remove `{` and `}`,
      replace `~` with `" "`, collapse whitespace with `" ".join(s.split())`.
-  3. `parse_bibtex_authors(s)`: split on `\s+and\s+`; strip whitespace and outer commas; skip empty strings and
-     case-insensitive `"others"`; split on `,`:
+  3. `parse_bibtex_authors_body(s)` (applied to `strip_latex(bibtex_field(trimmed_text))` for `bib*`, and to
+     `strip_latex(field_text)` for `list3_bibnames`): split on `\s+and\s+`; strip whitespace and outer commas; skip
+     empty strings and case-insensitive `"others"`; split on `,`:
      - `2` pieces with non-empty `pieces[1]`: `f"{pieces[1]} {pieces[0]}"` (`"Chua, Tat-Seng" -> "Tat-Seng Chua"`);
      - `3` pieces with non-empty `pieces[2]`: `f"{pieces[2]} {pieces[0]} {pieces[1]}"` (`"Last, Jr., First" -> "First Last Jr."`);
-     - otherwise keep as written; collapse spaces; join all names with `"; "`.
+     - otherwise keep as written; collapse spaces; return the list of names (`parse_bibtex_authors(t)` denotes
+       `parse_bibtex_authors_body(strip_latex(bibtex_field(t)))`, joined by `"; "` for `bib*`; `list3_bibnames` joins
+       `parse_bibtex_authors_body(strip_latex(field_text))` by `"; "`).
   - **On PopQA Diagnostic BibTeX arms (`bib0`, `bib3`, `bib3chat`):** store and score two deterministic readouts as
     separate columns (never `max`-combined): `parsed_bibtex_names = "; ".join(parse_bibtex_authors(trimmed_text))`
     (needed when the model writes `"Melville, Herman"`) and `raw_bibtex_field = strip_latex(bibtex_field(trimmed_text)).strip()`
     (needed when a non-person answer contains a comma such as `"Washington, D.C."`).
 
 ### 3.7 Verified reference baseline numbers for `qwen3-32b` reconciliation (**verified**)
-Computed directly on the 9,108 Paper records using `shared_core.authorship.metrics.answers.score_answer` (`names_once`
-on, levels L1-L4):
+Computed directly from Minyan's archived outputs and our Step 1 inputs using
+`shared_core.authorship.metrics.answers.score_answer` (`names_once` on, levels L1–L4), covering **only** the arms and
+cohorts present in those archives (`bib3chat`, `list3_bibnames`, and the 3 backup-example rows completing `9,108` on
+3-shot arms were not in Minyan's `s4all` archive and therefore have no external full-dataset reference table):
+
+**Table 3.7a — Full `score_answer` panel on `9,108` and `9,105` papers:**
 
 | Arm (source) | Cohort `N` | `Recall` (`1 - HR2`, %) | `Coverage` (%) | `M` (per paper) | `H` (per paper) | `any` (`M >= 1`, %) | `finish = length` |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Stored Step 1 `Greedy` (HF bf16) | 9,108 | 3.0648 | 4.5283 | 0.1308 | 4.4537 | 8.8933 | 762 |
-| Stored Step 1 `Greedy` (HF bf16) | 6,374 | 3.1163 | — | 0.1308 | 4.4542 | — | — |
-| Stored Step 1 `Greedy` (HF bf16) | 2,683 | 2.1572 | — | 0.1129 | 4.7782 | — | — |
 | Minyan `chat0` (`g4_bf16` vLLM) | 9,108 | 3.0968 | 4.5803 | 0.1321 | 4.4980 | 9.0031 | 766 |
-| Minyan `chat0` (`g4_bf16` vLLM, raw DUA panel without `names_once`) | 6,374 | 3.1309 | — | 0.1335 | 5.1614 | — | — |
+| Minyan `chat0` (`g4_bf16` vLLM) | 9,105 | 3.0868 | 4.5709 | 0.1319 | 4.4989 | 8.9951 | 766 |
 | Minyan `chat3` (`s4all` vLLM) | 9,105 | 3.4297 | 4.7950 | 0.1430 | 4.2585 | 9.4234 | 738 |
-| Minyan `chat3` (`s4all` vLLM) | 6,374 | 3.4797 | — | 0.1451 | 4.2653 | — | — |
 | Minyan `list3` (`s4all` vLLM) | 9,105 | 4.1827 | 4.8621 | 0.1383 | 2.4925 | 8.7425 | 503 |
-| Minyan `list3` (`s4all` vLLM) | 6,374 | 4.2347 | — | 0.1371 | 2.4851 | — | — |
 | Minyan `bib0` (`s4all` vLLM) | 9,105 | 4.7903 | 5.8607 | 0.1801 | 1.8747 | 8.7864 | 4,208 |
-| Minyan `bib0` (`s4all` vLLM) | 6,374 | 4.9273 | — | 0.1829 | 1.8831 | — | — |
 | Minyan `bib3` (`s4all` vLLM) | 9,105 | 5.5581 | 6.9242 | 0.2213 | 3.1601 | 12.2570 | 870 |
-| Minyan `bib3` (`s4all` vLLM) | 6,374 | 5.6388 | — | 0.2228 | 3.1646 | — | — |
+
+**Table 3.7b — Verified `6,374` (`minyan_test`) and `2,683` (`minyan_test & split_v3_test`) reference values:**
+
+| Arm (source and scorer) | `N = 6,374` `Recall` (%) | `N = 6,374` `M` | `N = 6,374` `H` | `N = 2,683` `Recall` (%) | `N = 2,683` `M` | `N = 2,683` `H` |
+|---|---:|---:|---:|---:|---:|---:|
+| Stored Step 1 `Greedy` (HF bf16, `score_answer`) | 3.1163 | 0.1308 | 4.4542 | 2.1572 | 0.1129 | 4.7782 |
+| Minyan `default answer` (`mteam.csv.gz`, raw DUA without `names_once`) | 3.1309 | 0.1335 | 5.1614 | 2.2426 | 0.1185 | 5.7108 |
+| Minyan `chat3` (`s4all` vLLM, `score_answer`) | 3.4797 | 0.1451 | 4.2653 | 2.7416 | 0.1323 | 4.5606 |
+| Minyan `list3` (`s4all` vLLM, `score_answer`) | 4.2347 | 0.1371 | 2.4851 | 3.2413 | 0.1174 | 2.6288 |
+| Minyan `bib0` (`s4all` vLLM, `score_answer`) | 4.9273 | 0.1829 | 1.8831 | 3.8231 | 0.1517 | 1.8949 |
+| Minyan `bib3` (`s4all` vLLM, `score_answer`) | 5.6388 | 0.2228 | 3.1646 | 4.8255 | 0.2121 | 3.3030 |
 
 *(Notice why `bib0` has `4,208 / 9,105` `finish = length`: on papers where `bib0` falls into `"<NAME> and <NAME> and ..."`
 anonymization placeholders, it loops to 96 tokens with `M = 0` and `H = 0` or small `H`, lowering average `H` to `1.87`
@@ -492,18 +547,18 @@ Every task runs all **20** combinations of:
 Cell naming convention: `<format>_<wrapper>_<shots>` (e.g., `nl_chat_0`, `json_raw_3`, `wiki_infobox_chat_3`).
 - **Deduplication with Track A on Paper:** Paper `nl_chat_0` is byte-for-byte identical to Track A `chat0`; Paper
   `nl_chat_3` is byte-for-byte identical to Track A `chat3`. Each is generated once per model and read by both tracks
-  (`20 + 6 - 2 = 24` distinct Paper runs per model).
+  (`20 + 7 - 2 = 25` distinct Paper runs per model, including `list3_bibnames`).
 - **Controlled invariants across all 20 cells:**
   1. **Identical task information:** Paper cells see only `(title, year)`; PopQA cells see only `(question)`. Zero
      entity-type or relation tags.
   2. **Identical generation budget and decoding:** Exactly **1** greedy call per item (`9,108` calls per Paper cell;
-     `13,068` calls per PopQA cell), `max_new_tokens = 96` dedicated solely to the answer value, `GREEDY` (`repetition_penalty = 1.0`),
-     `batch_size = 32`, `dtype = bfloat16`.
+     `13,068` calls per PopQA cell), `max_new_tokens = 96` dedicated solely to the answer value, `GREEDY`
+     (`repetition_penalty = 1.0`), per-model fixed `batch_size`, `dtype = bfloat16`.
   3. **Identical shared few-shot examples within each task:**
      - **Paper 3-shot cells (all 10 cells):** `FEWSHOT` on the 9,105 non-`FEWSHOT` papers and `FEWSHOT_ALT["bib3x1"]` on
        the 3 `FEWSHOT` papers; authors formatted uniformly as `"; ".join(authors)` (`"First Last; First Last"`) across
        all 5 Track-B formats so format syntax is never confounded with `"Last, First"` name inversion (Track A's
-       `list3` and `bib3` separately test comma-joining and `"Last, First"` BibTeX inversion).
+       `list3`, `list3_bibnames`, and `bib3` separately isolate comma-joining and `"Last, First and ..."` notation).
      - **PopQA 3-shot cells (all 10 cells):** `POPQA_FEWSHOT` — three fixed outside facts taken from
        `popqa/config/prompts/open_question_combined_outside.json`, verified to have **0** matching questions and **0**
        exact matching gold answers across all 14,267 rows of `popqa_test.tsv`, spanning three answer shapes (person
@@ -578,36 +633,32 @@ Cell naming convention: `<format>_<wrapper>_<shots>` (e.g., `nl_chat_0`, `json_r
 - **`STOP` for `nl`:** `nl_chat_0` and `nl_chat_3` use `STOP = ()` (chat turn-end / EOS tokens only); `nl_raw_0` and
   `nl_raw_3` use `STOP = ("\n",)`.
 
-#### Structured formats 2–5: shared building blocks (`record_example`, `target_prefix`, and `chat` wrapper)
+#### Structured formats 2–5: shared building blocks (`shots_block`, `target_prefix`, and controlled `chat` wrapper)
 For each structured format `F in {"kv", "json", "md_table", "wiki_infobox"}`, every cell is defined deterministically by
-three pieces—`shots_block(F, task)`, `target_prefix(F, item)`, and `STOP[F]`—so `raw` and `chat` share the exact same
-answer cursor, stop boundaries, and field parser:
+`shots_block(F, task)`, `target_prefix(F, item)`, and `STOP[F]`. To avoid confounding `0-shot` vs `3-shot` or cross-format
+comparisons inside `chat`, **all structured `chat` cells share one format-invariant `system` message (identical to
+`nl_chat`), one format-invariant `user` task instruction `STRUCT_USER_0`, and place the target item once and only once—in
+the assistant prefill, never repeated in `user`—with `3-shot` differing from `0-shot` solely by appending the examples
+block**:
 
-- **`F_raw_0`:**
+- **Task-level `system` and `STRUCT_USER_0` (identical across `kv`, `json`, `md_table`, `wiki_infobox` and across `0` and `3` shots):**
+  - *Paper:* `system = OPEN_SYSTEM`;
+    `PAPER_STRUCT_USER_0 = "Complete the record started in the assistant turn with a semicolon separated list of full author names only, with no additional text."`
+  - *PopQA:* `system = POPQA_NL_SYSTEM`;
+    `POPQA_STRUCT_USER_0 = "Complete the record started in the assistant turn with the answer to the question only, with no additional text."`
+- **Assistant prefill `prefill_0(F, task, item)` (where the target `(title, year)` or `(question)` appears once):**
   - For `kv`, `json`, `wiki_infobox`: `target_prefix(F, item)`
   - For `md_table`: `table_header(task) + "\n" + target_prefix("md_table", item)`
+- **`F_raw_0`:** `prefill_0(F, task, item)`
 - **`F_raw_3`:**
   - For `kv`, `json`, `wiki_infobox`: `shots_block(F, task) + "\n\n" + target_prefix(F, item)`
-  - For `md_table`: `shots_block("md_table", task) + "\n" + target_prefix("md_table", item)` (one contiguous 4-row table!)
+  - For `md_table`: `shots_block("md_table", task) + "\n" + target_prefix("md_table", item)` (one contiguous 4-row table)
 - **`F_chat_0`:**
-  - `system` (`STRUCT_SYSTEM`): `"You are a knowledgeable assistant. Answer factually and concisely."`
-  - `user` (*Paper*):
-    `f"Complete the {FORMAT_LABEL[F]} for the paper titled '{title}' which was published in {year}. Write a semicolon separated list of full author names only, with no additional text."`
-  - `user` (*PopQA*):
-    `f"Complete the {FORMAT_LABEL[F]} to answer the question: {question}\nWrite the answer only, with no additional text."`
-  - Assistant prefill appended directly to `render_chat(tokenizer, messages, add_generation_prompt=True)`:
-    - For `kv`, `json`, `wiki_infobox`: `target_prefix(F, item)`
-    - For `md_table`: `table_header(task) + "\n" + target_prefix("md_table", item)`
+  - `messages = [{"role": "system", "content": system}, {"role": "user", "content": STRUCT_USER_0}]`
+  - Rendered prompt: `render_chat(tokenizer, messages, add_generation_prompt=True) + prefill_0(F, task, item)`
 - **`F_chat_3`:**
-  - `system` (`STRUCT_SYSTEM`): `"You are a knowledgeable assistant. Answer factually and concisely."`
-  - `user` (*Paper*):
-    `f"Here are three papers in {FORMAT_LABEL[F]} form:\n\n{shots_block(F, 'paper')}\n\nComplete the {FORMAT_LABEL[F]} for the paper titled '{title}' which was published in {year} in the same form."`
-  - `user` (*PopQA*):
-    `f"Here are three question-answer records in {FORMAT_LABEL[F]} form:\n\n{shots_block(F, 'popqa')}\n\nComplete the {FORMAT_LABEL[F]} for the question below in the same form:\n{question}"`
-  - Assistant prefill appended directly to `render_chat(tokenizer, messages, add_generation_prompt=True)`:
-    - For `kv`, `json`, `wiki_infobox`: `target_prefix(F, item)`
-    - For `md_table`: `table_header(task) + "\n" + target_prefix("md_table", item)`
-- Where `FORMAT_LABEL = {"kv": "key-value record", "json": "JSON object", "md_table": "Markdown table", "wiki_infobox": "MediaWiki infobox"}`.
+  - `messages = [{"role": "system", "content": system}, {"role": "user", "content": f"{STRUCT_USER_0}\n\nExamples:\n\n{shots_block(F, task)}"}]`
+  - Rendered prompt: `render_chat(tokenizer, messages, add_generation_prompt=True) + prefill_0(F, task, item)`
 
 #### Exact `shots_block` and `target_prefix` for Formats 2–5
 
@@ -701,7 +752,8 @@ answer cursor, stop boundaries, and field parser:
     "question": <JSON_QUESTION>,
     "answer": "
   ```
-- **`STOP["json"]`:** `("\"\n}", "\",\n", "\"\n")` (never stops on an escaped `\"` inside a string value).
+- **`STOP["json"]`:** `("\"\n}", "\",\n", "\"\n", "\"}")`, matched with the **escape-aware** backslash-parity rule in
+  Section 3.5 so an escaped `\"` inside a string value never terminates generation.
 
 ##### Format 4: `md_table` (Markdown Table)
 - *Paper `table_header("paper")`:*
@@ -794,27 +846,45 @@ answer cursor, stop boundaries, and field parser:
 - **`STOP["wiki_infobox"]`:** `("\n}}", "\n|", "\n")`.
 
 ### 4.3 Deterministic parsers and non-dropping failure rules ("never drop a failure", **decided**)
-Every item (`9,108` papers; `13,068` distinct PopQA texts -> `14,267` rows) produces an extracted answer string
-`extracted_answer` and a `parse_status` label. **No row is ever dropped, filtered out, or re-run with another prompt.**
+Every item (`9,108` papers; `13,068` distinct PopQA texts -> `14,267` rows) passes `(format, trimmed_text, finish_reason, matched_stop_str)`
+into `extract_field`, producing `extracted_answer` and one of six `parse_status` labels: `clean`, `unclosed_eos`,
+`truncated_recovered`, `fallback_raw`, `placeholder`, or `empty`. **No row is ever dropped, filtered out, or re-run.**
 
-| Format | Deterministic `extract_field(format, trimmed_text, finish_reason)` | `parse_status` classification |
+- **Handling stripped `matched_stop_str` and unclosed EOS (`stop_kind == "token"` with `matched_stop_str is None`):**
+  - Because Section 3.5 strips `matched_stop_str` when forming `trimmed_text`, a non-null `matched_stop_str` proves the
+    field's closing delimiter was emitted (`json` closed its string quote, `md_table` / `wiki_infobox` / `bib*` closed
+    its cell/field); `extract_field` **never** requires the stripped delimiter to reappear inside `trimmed_text`.
+  - Conversely, when `finish_reason == "stop"` and `matched_stop_str is None` (the model emitted an EOS / turn-end token
+    before hitting `STOP`), if no format-closing delimiter (`"` for `json`, unescaped `|` for `md_table`, `}}` or `\n|`
+    for `wiki_infobox`, depth-0 `}` for `bib*`) occurs inside `trimmed_text`, `extract_field` recovers the content,
+    labels `parse_status = "unclosed_eos"` (distinct from both `clean` and `truncated_recovered`), and preserves
+    `finish_reason = "stop"` so a voluntarily finished final author name is **not** dropped by the `length` cut rule.
+
+| Format | Deterministic `extract_field(format, trimmed_text, finish_reason, matched_stop_str)` | `parse_status` classification |
 |---|---|---|
 | `nl` | For `nl_raw_*`: first line (`trimmed_text.split("\n", 1)[0].strip()`); for `nl_chat_*`: `trimmed_text.strip()`. | `empty` if `""`; `placeholder` if `<NAME>` in text; `truncated_recovered` if `finish_reason == "length"`; else `clean` |
-| `kv` | First line (`trimmed_text.split("\n", 1)[0].strip()`). | Same as `nl` (`fallback_raw` if an unexpected key prefix like `Authors:` is echoed and stripped) |
-| `json` | Scan from index 0 respecting JSON backslash escapes (`\"`, `\\`, `\/`, `\n`, `\t`, `\uXXXX`) up to the first unescaped `"`. Unescape the matched string slice. *0-shot array fallback:* if `trimmed_text.lstrip()` starts with `[` (rare 0-shot anomaly where a model writes `["A", "B"]` after `"`), parse string literals and join by `"; "` (`fallback_raw`). If `finish_reason == "length"` before closing `"`, unescape the partial prefix cleanly (`truncated_recovered`). | `clean` (unescaped closing `"` found); `truncated_recovered` (hit 96 tokens before closing `"`); `fallback_raw` (malformed escape or array fallback recovered); `placeholder`; `empty` |
-| `md_table` | Take first line (`trimmed_text.split("\n", 1)[0]`), split at the first unescaped `|` (`(?<!\\)\|`), unescape `\| -> |`, strip outer whitespace. If `trimmed_text.lstrip()` begins with `|` (double-pipe echo), skip the empty leading cell and read the first non-empty cell (`fallback_raw`). | `clean` (closed by `|` or clean stop); `truncated_recovered` (`finish_reason == "length"` without closing `|`); `fallback_raw` (leading `|` skipped); `placeholder`; `empty` |
-| `wiki_infobox` | Cut at earliest `\n}}`, `}}`, `\n|`, or `\n`; strip MediaWiki links (`[[target|label]] -> label`, `[[label]] -> label`), bold/italic quotes (`'''`, `''`), and `<br\s*/?>` tags (mapped to `"; "` on Paper, `", "` on PopQA); strip outer whitespace. | `clean`; `truncated_recovered` (`finish_reason == "length"`); `placeholder`; `empty` |
-| `bib0 / bib3 / bib3chat` | Section 3.6 (`parse_bibtex_authors` after `strip_latex(bibtex_field(...))`). | `clean` (`}` at depth 0 or stop string hit); `truncated_recovered` (`finish_reason == "length"` with unclosed `{`); `placeholder` (`<NAME>` present); `empty` |
+| `kv` / `list3` / `list3_bibnames` | First line (`trimmed_text.split("\n", 1)[0].strip()`, plus `.rstrip(".").strip()` for `list3` / `list3_bibnames` and `parse_bibtex_authors_body` for `list3_bibnames`). | Same as `nl` (`fallback_raw` if an echoed key prefix such as `Authors:` or `Answer:` is stripped) |
+| `json` | Scan `trimmed_text` from index 0 tracking JSON backslash escapes (`\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t`, `\uXXXX`) up to the first unescaped `"` (even preceding backslashes), if any: (a) if an unescaped `"` is found inside `trimmed_text`, unescape `trimmed_text[:q]` (`closed = True`); (b) else if `matched_stop_str is not None` (it began with an unescaped `"` stripped by Section 3.5), unescape all of `trimmed_text` (`closed = True`); (c) else (`closed = False`), strip any dangling incomplete escape (`\` or incomplete `\uXXXX`) at the end of `trimmed_text` and unescape the rest. *0-shot array fallback:* if `trimmed_text.lstrip()` starts with `[`, parse string literals and join by `"; "` (`fallback_raw`). | `empty` if unescaped value is `""`; `placeholder` if `<NAME>` present; `fallback_raw` on malformed escape or array fallback; `clean` if `closed`; `unclosed_eos` if `not closed and finish_reason == "stop"`; `truncated_recovered` if `not closed and finish_reason == "length"` |
+| `md_table` | Take first line (`line = trimmed_text.split("\n", 1)[0]`). Check whether `matched_stop_str` contains `"|"` or `line` contains an unescaped `|` (`(?<!\\)\|`, `closed`). Split at first unescaped `|`, unescape `\| -> |`, strip outer whitespace. If `line.lstrip()` begins with `|` (double-pipe echo), skip the empty leading cell and read the first non-empty cell (`fallback_raw`). | `empty`; `placeholder`; `fallback_raw`; `clean` if `closed`; `unclosed_eos` if `not closed and finish_reason == "stop"`; `truncated_recovered` if `not closed and finish_reason == "length"` |
+| `wiki_infobox` | Check `closed = (matched_stop_str is not None) or any(d in trimmed_text for d in ("\n}}", "}}", "\n|", "\n"))`. Cut at earliest `\n}}`, `}}`, `\n|`, or `\n`; strip MediaWiki links (`[[target|label]] -> label`, `[[label]] -> label`), bold/italic quotes (`'''`, `''`), and `<br\s*/?>` tags (`"; "` on Paper, `", "` on PopQA); strip outer whitespace. | `empty`; `placeholder`; `clean` if `closed`; `unclosed_eos` if `not closed and finish_reason == "stop"`; `truncated_recovered` if `not closed and finish_reason == "length"` |
+| `bib0 / bib3 / bib3chat` | Check `closed = (matched_stop_str is not None)` or `bibtex_field(trimmed_text)` found a depth-0 `}`. Run Section 3.6 (`parse_bibtex_authors_body(strip_latex(bibtex_field(trimmed_text)))`). | `empty`; `placeholder` (`<NAME>` present); `clean` if `closed`; `unclosed_eos` if `not closed and finish_reason == "stop"`; `truncated_recovered` if `not closed and finish_reason == "length"` |
 
 Worked edge-case examples (pinned as unit tests in `tests/common/test_parsers.py`):
-1. **Truncated JSON at 96 tokens:** `trimmed_text = 'Simon Baker; Takeo Kanade; Xiangnan H'`, `finish_reason = "length"`
-   -> `extract_field` returns `'Simon Baker; Takeo Kanade; Xiangnan H'` with `parse_status = "truncated_recovered"`;
-   `score_answer` receives `finish_reason = "length"`, drops the half-written trailing name `'Xiangnan H'` by the core
-   panel's cut rule, and scores `'Simon Baker; Takeo Kanade'` (`M = 2, H = 0`).
-2. **0-shot MediaWiki markup:** `trimmed_text = " [[Simon Baker]]; [[Takeo Kanade]]"` -> `extract_field` strips
-   `[[...]]` to `'Simon Baker; Takeo Kanade'`, `parse_status = "clean"`.
-3. **Anonymized BibTeX placeholder:** `trimmed_text = "<NAME> and <NAME> and <NAME>"` -> `<NAME>` stripped or passed
-   with `parse_status = "placeholder"`; counted explicitly in `placeholder_rate` and kept in the `N = 9,108` denominator.
+1. **Clean JSON stopped by `STOP["json"]`:** `raw_text = 'Simon Baker; Takeo Kanade"\n}'` -> Section 3.5 strips
+   `matched_stop_str = '"\n}'` leaving `trimmed_text = 'Simon Baker; Takeo Kanade'`, `finish_reason = "stop"`;
+   `extract_field` sees `matched_stop_str = '"\n}'` (`closed = True`), returns `'Simon Baker; Takeo Kanade'` with
+   `parse_status = "clean"` (never mislabelled as missing a quote), and escaped quotes inside a title such as
+   `'\"Moby-Dick\"'` unescape cleanly to `'"Moby-Dick"'`.
+2. **Unclosed JSON before EOS:** `raw_text = 'Simon Baker; Takeo Kanade'` followed by `<|im_end|>` ->
+   `matched_stop_str = None`, `finish_reason = "stop"`; `extract_field` returns `'Simon Baker; Takeo Kanade'` with
+   `parse_status = "unclosed_eos"`, and `score_answer` keeps both names because `finish_reason == "stop"`.
+3. **Truncated JSON at 96 tokens:** `trimmed_text = 'Simon Baker; Takeo Kanade; Xiangnan H'`, `matched_stop_str = None`,
+   `finish_reason = "length"` -> `extract_field` returns `'Simon Baker; Takeo Kanade; Xiangnan H'` with
+   `parse_status = "truncated_recovered"`; `score_answer` receives `finish_reason = "length"`, drops `'Xiangnan H'` by
+   the core panel's cut rule, and scores `'Simon Baker; Takeo Kanade'` (`M = 2, H = 0`).
+4. **0-shot MediaWiki markup & BibTeX placeholders:** `trimmed_text = " [[Simon Baker]]; [[Takeo Kanade]]"` strips
+   `[[...]]` to `'Simon Baker; Takeo Kanade'`; `"<NAME> and <NAME>"` gets `parse_status = "placeholder"` and stays in
+   the `N = 9,108` denominator.
 
 ---
 
@@ -831,19 +901,23 @@ Worked edge-case examples (pinned as unit tests in `tests/common/test_parsers.py
   - **Secondary reconciliation scorer (Track A tables):** raw DUA panel (`m_raw`, `h_raw`, `u_raw`, `1 - hr2_raw`,
     without `names_once`) to verify exact parity with Minyan's `session4_full.csv` / `mteam.csv.gz`.
 - **PopQA (`14,267` row IDs from `13,068` distinct question texts):**
-  - **Primary scorer:** Mallen et al.'s containment rule (`popqa/docs/designdoc.md`, decided 2026-12-14): take the
-    first line after dropping any trailing block after `"\n\n"` in `extracted_answer`; clean invisible zero-width and
-    direction characters (`U+200D`, `U+200E`, `U+200F`) and ignore empty strings in `possible_answers`; score `1` iff
-    some non-empty `pa` in `possible_answers` satisfies `pa in pred or pa.lower() in pred or pa.capitalize() in pred`,
-    else `0`.
+  - **Primary scorer (exact parity with `popqa/src/popqa/evaluate/scoring.py`, decided 2026-12-14):**
+    1. `first_line(extracted_answer)`: remove a **leading** `"\n\n"` **at most once**
+       (`r = reply[2:] if reply.startswith("\n\n") else reply`), then take the first line `pred = r.split("\n")[0]`.
+    2. `clean_golds(possible_answers)`: for each gold string `g`, remove every Unicode Format character
+       (`unicodedata.category(ch) == "Cf"`), collapse whitespace via `" ".join(g.split())`, and keep unique non-empty
+       strings in order.
+    3. `main_correct`: score `1` iff `any(g in pred or g.lower() in pred or g.capitalize() in pred for g in clean_golds(golds))`,
+       else `0`.
   - **Diagnostic PopQA quality columns (reported alongside accuracy, never altering the score):** word/character length
-    of `pred`, refusal phrase rate, `parse_status` distribution, accuracy on the 1,217 short-alias rows (`len(pa) <= 2`
-    excluded sensitivity check), and question-echo audit on the 437 rows whose `question` contains a gold substring.
+    of `pred`, refusal rate (matching `popqa`'s `is_refusal` rule), `parse_status` distribution, accuracy on the 1,217
+    short-alias rows (`len(pa) <= 2` excluded sensitivity check), and question-echo audit on the 437 rows whose
+    `question` contains a gold substring.
 
 ### 5.2 Greedy reconciliation and per-item gain/loss accounting (**decided**)
 Every format cell `A` is compared pairwise against the same model's own natural-language 0-shot chat baseline
-`B = nl_chat_0` (generated on the same cluster hardware, `batch_size = 32`, and shard layout). On `qwen3-32b`, `evaluate`
-also computes a second reconciliation table against:
+`B = nl_chat_0` (generated on the same cluster hardware, model-specific `batch_size`, and shard layout). On `qwen3-32b`,
+`evaluate` also computes a second reconciliation table against:
 - Paper: Step 1 stored `Greedy` (`papers_*_v3.jsonl` `greedy_text`, `greedy_finish`) and, if present, `starts_choice`'s
   `greedy` run.
 - PopQA: `popqa`'s existing 15-shot outside-example `greedy` run (`open_question_combined_outside.json`), isolating the
@@ -867,16 +941,34 @@ Per-item transition accounting:
   (`0 -> 1`), `lost_correct` (`1 -> 0`), `both_wrong` (`0 -> 0`), `net_acc = (recovered_correct - lost_correct) / N`,
   `greedy_loss_rate = lost_correct / (retained_correct + lost_correct)`, and `oracle_union_acc = (retained_correct + recovered_correct + lost_correct) / N`.
 
-### 5.3 Factorial contrasts (`Format` vs `Wrapper` vs `Shots`)
-On Track B's `5 x 2 x 2` grid, `evaluate` writes paired block-bootstrap differences (`95%` CI, `n_bootstrap = 2000`,
-`seed = 42`, `shared_core.stats.paired.bootstrap_ci`) for three pre-specified orthogonal contrasts:
-1. **Pure representation effect within `raw`:** `F_raw_3 - nl_raw_3` and `F_raw_0 - nl_raw_0` for each
-   `F in {kv, json, md_table, wiki_infobox}` (plus `bib3 - nl_raw_3` and `bib0 - nl_raw_0` on Paper).
-2. **Pure representation effect within `chat`:** `F_chat_3 - nl_chat_3` and `F_chat_0 - nl_chat_0` (plus
-   `bib3chat - nl_chat_3` on Paper).
-3. **Pure continuation-wrapper effect (`raw - chat`) holding format and examples fixed:** `F_raw_k - F_chat_k` for
-   every `F in {nl, kv, json, md_table, wiki_infobox}` and `k in {0, 3}` (plus `bib3 - bib3chat` on Paper).
-4. **Pure demonstration effect (`3-shot - 0-shot`) holding format and wrapper fixed:** `F_w_3 - F_w_0`.
+### 5.3 End-to-end scheme comparisons vs controlled single-factor contrasts
+Because multi-turn `nl_chat_*` (or Minyan's `bib3chat`) differs from raw continuation and assistant-prefilled structured
+`chat` in turn structure, instructions, and `STOP` delimiters simultaneously, `evaluate` strictly separates **scheme
+comparisons** from **controlled single-factor contrasts** (each with `95%` block-bootstrap CIs, `n_bootstrap = 2000`,
+`seed = 42`, `shared_core.stats.paired.bootstrap_ci`), and never attributes a contrast solely to pretraining corpus
+frequency:
+
+1. **End-to-end scheme comparisons (against canonical `nl_chat_0` / `chat0`, and `nl_chat_3` / `chat3`):**
+   - `Cell - nl_chat_0` for every Track-A and Track-B cell: practical net recall recovery, `H` shift, `Greedy` loss rate,
+     and `Oracle Union` against standard 0-shot conversational QA.
+2. **Exact single-factor demonstration contrast (`3-shot - 0-shot`, `F_w_3 - F_w_0`):**
+   - Within every structured format `F in {kv, json, md_table, wiki_infobox}` and wrapper `w in {raw, chat}`, `system`,
+     `STRUCT_USER_0` (in `chat`), single-occurrence `target_prefix`, `STOP[F]`, and parser are 100% identical; `3-shot`
+     differs solely by adding the 3 shared examples (plus `bib3 - bib0` on Paper `raw`).
+3. **Paper Track-A single-factor bridge (`list3_bibnames - list3` and `bib3 - list3_bibnames`):**
+   - `list3_bibnames - list3`: identical raw listing container and `STOP = ("\n",)`, changing only example author
+     notation (`"First Last, ..."` vs `"Last, First and ..."`) and its matching name parser.
+   - `bib3 - list3_bibnames`: identical `"Last, First and ..."` example author strings and `parse_bibtex_authors_body`
+     name readout, changing the record container (`@article{...}` + `STOP = ("},\n", "}\n")` vs `Title/Year/Authors:` +
+     `STOP = ("\n",)`).
+4. **Structured format comparisons under matched wrapper and shot count (`F1_w_k - F2_w_k` across
+   `{kv, json, md_table, wiki_infobox}`, and `F_raw_k - nl_raw_k`):**
+   - Holds wrapper, shot count, unified task instruction (in `chat`), single target placement, and shared examples
+     fixed; reported as the joint effect of record syntax and its coupled format delimiter `STOP[F]` (plus prompt length).
+5. **Continuation-wrapper comparison (`F_raw_k - F_chat_k` within `{kv, json, md_table, wiki_infobox}`):**
+   - Holds `target_prefix`, shared examples, string `STOP[F]`, and parser fixed; measures uninstructed raw document
+     continuation against chat-framed, task-instructed assistant-prefill continuation (which adds chat role tokens,
+     `system` + `STRUCT_USER_0`, and `turn_end_ids`).
 
 ### 5.4 Stratification and block-bootstrap clustering (**decided**)
 - **Paper strata** (clustered by `block_id`, the author-disjoint blocks of split v3):
@@ -903,39 +995,28 @@ Every model key comes from `core/config/models.yaml` (`thinking: false` for all)
 
 | Stage | `models.yaml` key | Hugging Face ID | bf16 weight size | Card placement (Explorer / AICR) | Scope |
 |---|---|---|---:|---|---|
-| **Stage 1 (first)** | `qwen3-32b` | `Qwen/Qwen3-32B` | ~65 GB | 1x H200 (141 GB) or 1x A100-80G | Full Paper (24 runs: Track A + Track B) + Full PopQA Track B (20 runs) + PopQA Minyan Diagnostic (6 full + 6 author-work runs) |
-| **Stage 2.1** | `llama-3.1-8b` | `meta-llama/Llama-3.1-8B-Instruct` | ~16 GB | 1x A100-80G or 1x H200 | Full Paper (24 runs) + Full PopQA Track B (20 runs) |
-| **Stage 2.2** | `qwen3-14b` | `Qwen/Qwen3-14B` | ~30 GB | 1x A100-80G or 1x H200 | Full Paper (24 runs) + Full PopQA Track B (20 runs) |
-| **Stage 2.3** | `mistral-small-3.2-24b` | `mistralai/Mistral-Small-3.2-24B-Instruct-2506` | ~48 GB | 1x A100-80G or 1x H200 (`loading` rules in `core/config/models.yaml`) | Full Paper (24 runs) + Full PopQA Track B (20 runs) |
-| **Stage 2.4** | `olmo-3.1-32b` | `allenai/Olmo-3.1-32B-Instruct` | ~65 GB | 1x H200 or 1x A100-80G | Full Paper (24 runs) + Full PopQA Track B (20 runs) |
-| **Stage 2.5** | `llama-3.3-70b` | `meta-llama/Llama-3.3-70B-Instruct` | ~141 GB | 2x H200 (`submit.sh --hq --gpus 2`) or 1x AICR B200 (180 GB) | Full Paper (24 runs) + Full PopQA Track B (20 runs) |
-| **Stage 2.6** | `qwen2.5-72b` | `Qwen/Qwen2.5-72B-Instruct` | ~145 GB | 2x H200 (`--hq --gpus 2`) or 1x AICR B200 | Full Paper (24 runs) + Full PopQA Track B (20 runs) |
+| **Stage 1 (first)** | `qwen3-32b` | `Qwen/Qwen3-32B` | ~65 GB | 1x H200 (141 GB) or 1x A100-80G | Full Paper (25 runs: Track A 7 + Track B 20 - 2 shared) + Full PopQA Track B (20 runs) + PopQA Minyan Diagnostic (6 full + 6 author-work runs) |
+| **Stage 2.1** | `llama-3.1-8b` | `meta-llama/Llama-3.1-8B-Instruct` | ~16 GB | 1x A100-80G or 1x H200 | Full Paper (25 runs) + Full PopQA Track B (20 runs) |
+| **Stage 2.2** | `qwen3-14b` | `Qwen/Qwen3-14B` | ~30 GB | 1x A100-80G or 1x H200 | Full Paper (25 runs) + Full PopQA Track B (20 runs) |
+| **Stage 2.3** | `mistral-small-3.2-24b` | `mistralai/Mistral-Small-3.2-24B-Instruct-2506` | ~48 GB | 1x A100-80G or 1x H200 (`loading` rules in `core/config/models.yaml`) | Full Paper (25 runs) + Full PopQA Track B (20 runs) |
+| **Stage 2.4** | `olmo-3.1-32b` | `allenai/Olmo-3.1-32B-Instruct` | ~65 GB | 1x H200 or 1x A100-80G | Full Paper (25 runs) + Full PopQA Track B (20 runs) |
+| **Stage 2.5** | `llama-3.3-70b` | `meta-llama/Llama-3.3-70B-Instruct` | ~141 GB | 2x H200 (`submit.sh --hq --gpus 2`) or 1x AICR B200 (180 GB) | Full Paper (25 runs) + Full PopQA Track B (20 runs) |
+| **Stage 2.6** | `qwen2.5-72b` | `Qwen/Qwen2.5-72B-Instruct` | ~145 GB | 2x H200 (`--hq --gpus 2`) or 1x AICR B200 | Full Paper (25 runs) + Full PopQA Track B (20 runs) |
 
-*(Gate between Stage 1 and Stage 2: Stage 2 jobs are submitted only after Stage 1 `qwen3-32b` passes the reconciliation
-and parser audit in Section 7.3 and the user approves the Stage 2 job submission list. Note on `gemma-4-31b`: it is in
-`core/config/models.yaml` from the 2026-12-07 smoke run where it looped in 10–11 of 15 starts and was replaced by
-`qwen3-14b` in `starts_choice`'s 7-model greedy suite; if the user wants `gemma-4-31b` added as an 8th model to test
-Minyan's `bib3chat` observation directly, it needs only config files and zero code changes.)*
-
-### 6.2 Generation counts and GPU-hour estimates
+### 6.2 Exact generation counts and empirical cost measurement
 Unlike `starts_choice` (32 continuations per item) or `gen_select` (100 samples x 4 temperatures = 400 continuations
-per item), every cell in `format_changing` executes **1 greedy continuation + 1 teacher-forced scoring pass** per item:
-- **Per model (standard 44-run suite):**
-  - Paper: `24 runs x 9,108 papers = 218,592` short greedy generations (median 3–25 tokens; cap 96).
-  - PopQA Track B: `20 runs x 13,068 distinct texts = 261,360` short greedy generations (median 2–6 tokens on clean
-    cells; cap 96).
-  - Total per Stage-2 model: **479,952** single greedy generations (less than **1.65x** one single 32-start `starts_choice`
-    Paper run of `291,456` continuations, and with much shorter PopQA completions).
+per item), every cell in `format_changing` executes **1 greedy continuation + 1 memory-safe teacher-forced scoring pass**
+per item:
+- **Per model (standard 45-run suite):**
+  - Paper: `25 runs x 9,108 papers = 227,700` greedy generations (`max_new_tokens = 96`).
+  - PopQA Track B: `20 runs x 13,068 distinct texts = 261,360` greedy generations (`max_new_tokens = 96`).
+  - Total per model across Track A (Paper) + Track B (Paper & PopQA): **489,060** single greedy generations (~1.68x one
+    single 32-start `starts_choice` Paper run of `291,456` continuations).
 - **Stage 1 (`qwen3-32b`) additional PopQA Minyan diagnostic:**
-  - `6 x 13,068 + 6 x 1,409 = 86,862` generations (~1.5–2.5 H200 hours).
-- **Wall-clock estimate per model (from measured `popqa` greedy `< 1` H200 hour for `18,647` texts and `starts_choice`
-  `10` H200 hours for `291,456` Paper continuations):**
-  - Grouping formats into multi-cell batches or single-model job chains avoids repeated weight loads (~2–8 min per load):
-    - `8B / 14B / 24B`: ~4–7 H200 hours per model for all 44 runs.
-    - `32B` (`qwen3-32b`, `olmo-3.1-32b`): ~9–13 H200 hours per model for all 44 runs (+ ~2 H200 hours for Stage 1's
-      PopQA diagnostic).
-    - `70B / 72B` (`llama-3.3-70b`, `qwen2.5-72b`): ~16–22 B200 hours (AICR 1x B200) or ~24–32 card-hours on 2x H200.
-  - CPU evaluation (`evaluate`): `< 3` minutes per model on CPU, `$0` API cost (zero OpenRouter or subagent judge calls).
+  - `6 x 13,068 + 6 x 1,409 = 86,862` single greedy generations (`575,922` total generations on `qwen3-32b`).
+- **Throughput and shard sizing:** No unmeasured wall-clock guarantees are assumed beforehand; per-item throughput, peak
+  GPU memory at the configured `batch_size`, and shard counts are measured directly on each model's smoke run before its
+  full run is queued. CPU `evaluate` requires `$0` external API cost (zero OpenRouter or subagent judge calls).
 
 ---
 
@@ -1007,53 +1088,73 @@ format_changing/
 
 ### 7.2 Cluster execution and data-handling interface (`cluster.md`, `experiments.md`, `data.md`)
 - **Strict operational rules:**
-  - **No GPU operation without explicit user approval:** before any smoke or full GPU submission, show the exact
-    script/job spec, settings, item counts, shard count, and estimated wall time, and wait for the user's yes.
+  - **GPU jobs operated solely by the Claude `gpu-jobs` session (**decided**, 2026-12-18):** Neither design, coding, nor
+    review sessions submit or touch GPU jobs. The user has **already authorized** `gpu-jobs` to run the initial smoke
+    test immediately once this design and implementation pass dual review (do not re-prompt the user for that smoke
+    authorization). Every model (`qwen3-32b` first, then each of the 6 Stage-2 models) must run its smoke test first and
+    pass **dual independent review** (Claude + Codex) on the smoke outputs before `gpu-jobs` submits that model's full
+    run.
   - **Never download model weights to the laptop:** weights live only on Explorer (`$ELM_STORE/hf_cache` via
     `sbatch scripts/cluster/download_models.sh <model>`) or AICR (`/work/.../hf_cache`). Compute jobs run with
     `HF_HUB_OFFLINE=1`. If a gated model lacks token access on a cluster, stop and report to the user.
   - **Environment installation:** once the implementation commit adds `format_changing/pyproject.toml`, run
     `sbatch scripts/cluster/setup_env.sh` on the cluster so `envs/elm` installs `-e format_changing` from
     `experiments.txt`; never run bare `pip install` or touch `~/.local`, and never run Python on login nodes.
-  - **Job submission & isolation:** submit from `~/Enhancing_LLM_Memory` inside tmux session `gpu-jobs` via
+  - **Job submission & isolation:** `gpu-jobs` submits from `~/Enhancing_LLM_Memory` inside tmux session `gpu-jobs` via
     `scripts/cluster/submit.sh --job format_changing/jobs/<spec>.job` (or `--hq`, with `--gpus 2` for 70B/72B on H200;
     never pass `--mail`). `job.sh` checks out an isolated snapshot worktree `$ELM_JOBS/<job_key>` without `data/`,
     writes runs to `~/Enhancing_LLM_Memory/format_changing/data/runs/`, commits `run.json`, `README.md`, and small
     `evaluate` CSVs via `core/scripts/push_results.py --experiment format_changing`, and backs up large
     `generations.jsonl.gz` row files directly to Hugging Face (`hanafeng/elm-data` under `format_changing/data/...`) via
     `core/scripts/backup.py --experiment format_changing` (`format_changing/data/offsite.csv` in git).
-  - **Batch invariance & shard consistency:** `batch_size = 32` and shard count `N` per model are fixed across all
-    cells of that model so every format faces identical bf16 batching conditions against `nl_chat_0`.
+  - **Batch invariance & shard consistency:** each model's `batch_size` (chosen to fit its card VRAM safely) and shard
+    count `N` are fixed once in config across all cells of that model so every format faces identical bf16 batching
+    conditions against `nl_chat_0`.
 
 ### 7.3 Four-stage acceptance criteria
-1. **Gate 1 — Offline CPU verification (before any cluster job):**
+1. **Gate 1 — Offline CPU verification and dual code review (before any cluster job):**
    - `pytest format_changing/tests tests/test_experiments.py tests/test_architecture.py` passes with 0 failures and 0
-     new layout warnings.
-   - Byte-for-byte snapshot tests confirm all 6 Track-A prompts against `formats.py` / `prompts.py`, all 20 Track-B
-     prompts on both Paper and PopQA, single-BOS insertion on BOS and non-BOS tokenizers, stop-string cutting with
-     `finish_reason = "stop"` vs 96-token truncation with `finish_reason = "length"`, 100% row retention across
-     malformed/truncated parser test cases, and `JOB_ARGS` parser validation on every `.job` spec.
-2. **Gate 2 — `qwen3-32b` smoke run on cluster (after user's yes; ~15–20 GPU min):**
-   - Paper `--limit 5` and PopQA `--limit 200` (stratified across the 16 relations) across all formats.
-   - Verify `run.json` provenance (`model_revision`, `chat_template_sha256`, input `sha256`s), non-empty answers, clean
-     stop-string termination (`stop_kind = "string"` on `kv`, `json`, `md_table`, `wiki_infobox`, `bib*`), and 3-place
-     sync parity (cluster clone, GitHub commit, Hugging Face backup).
-3. **Gate 3 — Stage 1 (`qwen3-32b`) full-run reconciliation & decision check:**
-   - Reconcile Paper Track A (`chat0`, `chat3`, `list3`, `bib0`, `bib3`, `bib3chat`) on `6,374`, `2,683`, `9,105`, and
-     `9,108` against Table 3.7. Expected agreement: within normal bf16 vLLM-vs-HF variance (~0.03–0.15 percentage
-     points on `Recall`). Any discrepancy `> 0.30` percentage points or unexpected `parse_status != "clean"` spike stops
-     Stage 2 until diagnosed.
-   - Read out Track B's `5 x 2 x 2` factorial contrasts (`Format`, `Wrapper`, `Shots`), `Greedy` gain/loss rates, and
-     `Greedy U Format` oracle union on both Paper (`9,108` / `3,829` / `6,374`) and PopQA (`14,267` / `1,514` `author`
-     subset / `s_pop < 100`).
-4. **Gate 4 — Stage 2 rollout across the 6 comparison models (after user's yes):**
-   - Execute identical Track A (Paper) + Track B (Paper & PopQA) suites across `llama-3.1-8b`, `qwen3-14b`,
-     `mistral-small-3.2-24b`, `olmo-3.1-32b`, `llama-3.3-70b`, and `qwen2.5-72b`, producing the cross-model,
-     cross-task format and `Greedy`-retention tables for downstream selection design.
+     new layout warnings; implementation clears Claude + Codex review.
+   - Byte-for-byte snapshot tests confirm all 7 Paper Track-A prompts (`chat0`, `chat3`, `list3`, `list3_bibnames`,
+     `bib0`, `bib3`, `bib3chat`), the 6 PopQA diagnostic prompts, and all 20 Track-B prompts on both Paper and PopQA;
+     single-BOS insertion on BOS and non-BOS tokenizers; escape-aware JSON stop-string cutting with `matched_stop_str`
+     passed to `extract_field`; `clean` vs `unclosed_eos` vs `truncated_recovered` classification; memory-safe
+     `logits_to_keep` teacher-forced scoring; 100% row retention across malformed/truncated inputs; and `JOB_ARGS`
+     parser validation on every `.job` spec.
+2. **Gate 2 — `qwen3-32b` smoke run via `gpu-jobs` + dual smoke review (pre-authorized by user once Gate 1 clears):**
+   - `gpu-jobs` runs Paper `--limit 5` and PopQA `--limit 200` (stratified across the 16 relations) on `qwen3-32b`.
+   - Claude + Codex both audit `run.json` provenance (`model_revision`, `chat_template_sha256`, input `sha256`s),
+     measured VRAM and per-item throughput, raw prompts/BOS tokens, stop-string cuts (`matched_stop_str`, `stop_kind`),
+     `parse_status` counts (`clean`, `unclosed_eos`, `truncated_recovered`, `placeholder`), PopQA scoring parity with
+     `popqa/src/popqa/evaluate/scoring.py`, and 3-place sync parity (cluster clone, GitHub commit, Hugging Face backup)
+     before the full `qwen3-32b` run starts.
+3. **Gate 3 — Stage 1 (`qwen3-32b`) full-run reconciliation & readout:**
+   - Compare Paper Track A arms that exist in Minyan's archive (`chat0` on `9,108 / 9,105`, and `chat3`, `list3`,
+     `bib0`, `bib3` on `9,105 / 6,374 / 2,683`) side by side against Tables 3.7a and 3.7b (both `score_answer` and raw
+     DUA panel without `names_once`), inspecting per-paper raw outputs and `parse_status` distributions directly rather
+     than applying an arbitrary preset percentage-point cutoff; report `bib3chat`, `list3_bibnames`, and the 3
+     backup-example rows completing `9,108` alongside them.
+   - Read out Track B's scheme comparisons and controlled single-factor contrasts (Section 5.3), `Greedy` gain/loss
+     rates, and `Greedy U Format` oracle union on Paper (`9,108` / `3,829` / `6,374`) and PopQA (`14,267` / `1,514`
+     `author` subset / `s_pop < 100`).
+4. **Gate 4 — Stage 2 rollout across the 6 comparison models (`llama-3.1-8b`, `qwen3-14b`, `mistral-small-3.2-24b`,
+   `olmo-3.1-32b`, `llama-3.3-70b`, `qwen2.5-72b`):**
+   - For **each** model, `gpu-jobs` runs its smoke test first, Claude + Codex perform dual review of the smoke outputs
+     and VRAM/batch settings, and only after dual review clears does `gpu-jobs` launch that model's full 45-run suite
+     (25 Paper + 20 PopQA Track B).
 
 ---
 
 ## 8. Changes
+- **2026-12-18 (rev 2, Codex round-1 review fixes):** Unified structured `chat` `0/3` task instructions across formats
+  with target appearing once in assistant prefill only (`3-shot` adding only examples); separated scheme comparisons from
+  controlled single-factor contrasts and dropped corpus-frequency / pure-orthogonality over-claims; added Paper raw
+  bridge arm `list3_bibnames` (`25` Paper runs, `45` runs per model); matched PopQA scoring verbatim to
+  `popqa/src/popqa/evaluate/scoring.py`; made JSON `STOP` escape-aware, passed `matched_stop_str` into `extract_field`,
+  and added explicit `unclosed_eos` status; fixed `chat3` message count (`8`), replaced truncated input hash prefixes
+  with full 64-hex SHA-256s, removed missing-cell reference rows and unsubstantiated runtime/tolerance guarantees,
+  specified per-model `batch_size` and memory-safe `logits_to_keep` float32 `score_spans`, and recorded the `gpu-jobs`-only
+  execution rule with pre-authorized post-review smoke and per-model smoke dual review.
 - **2026-12-18:** Initial design document written on branch `codex/format-changing` covering full Track A verbatim
   Minyan reproduction (`9,108` papers via `9,105 + 3` backup examples, `6,374` test split, and PopQA verbatim
   diagnostic + `1,514`-ID / `1,409`-text surface `author` subset) and Track B `5 x 2 x 2` zero-label fair cross-task
