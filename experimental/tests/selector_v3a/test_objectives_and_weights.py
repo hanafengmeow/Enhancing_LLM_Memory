@@ -142,3 +142,83 @@ def test_eval_strict_alignment_guards_and_13_citation_bins_plus_gt1024():
     for b in evaluation.CITATION_BINS_13:
         assert f"bin:{b}" in snames
 
+
+def test_bipartite_strict_validation_and_label_fallback_alignment():
+    """apply_bipartite_utility/outputs reject truncation, length, non-finite, and key mismatch; labels match fallback."""
+    opts = [
+        {"option": 1, "text": "Old A", "candidates": 1, "score": -1.0, "l_yes": -1.1, "l_no": -0.1, "label_mass": 0.99},
+        {"option": 2, "text": "New B", "candidates": 2, "score": 2.0, "l_yes": -0.1, "l_no": -2.1, "label_mass": 0.99},
+    ]
+    rec = proposals.build_paper_record("p1", "Old A", "stop", opts, 8)
+    ps = proposals.build_expanded_pairs(rec, max_challengers=10, strict_freq=False)
+    assert len(ps) == 1
+
+    # apply_bipartite_utility rejects wrong length, non-finite, bad tau, bad paper_id, duplicate pair key
+    with pytest.raises(ValueError, match="length"):
+        proposals.apply_bipartite_utility(rec, ps, np.array([]), tau=0.0)
+    with pytest.raises(ValueError, match="length"):
+        proposals.apply_bipartite_utility(rec, [], np.array([0.5]), tau=0.0)
+    with pytest.raises(ValueError, match="finite"):
+        proposals.apply_bipartite_utility(rec, ps, np.array([np.nan]), tau=0.0)
+    with pytest.raises(ValueError, match="finite"):
+        proposals.apply_bipartite_utility(rec, ps, np.array([0.5]), tau=np.inf)
+    with pytest.raises(ValueError, match="paper_id"):
+        proposals.apply_bipartite_utility(rec, [{**ps[0], "paper_id": "other"}], np.array([0.5]), tau=0.0)
+    with pytest.raises(ValueError, match="duplicate"):
+        proposals.apply_bipartite_utility(rec, [ps[0], ps[0]], np.array([0.5, 0.5]), tau=0.0)
+    with pytest.raises(ValueError, match="mismatch|option|text"):
+        proposals.apply_bipartite_utility(rec, [{**ps[0], "new_text": "Wrong"}], np.array([0.5]), tau=0.0)
+
+    # apply_bipartite_outputs rejects record/pair zip truncation, total utility mismatch, bad pair_keys
+    with pytest.raises(ValueError, match="length"):
+        objectives.apply_bipartite_outputs([rec, rec], [ps], np.array([0.5]), tau=0.0)
+    with pytest.raises(ValueError, match="length"):
+        objectives.apply_bipartite_outputs([rec], [ps], np.array([0.5, 0.6]), tau=0.0)
+    with pytest.raises(ValueError, match="finite"):
+        objectives.apply_bipartite_outputs([rec], [ps], np.array([np.inf]), tau=0.0)
+    with pytest.raises(ValueError, match="pair_key"):
+        objectives.apply_bipartite_outputs([rec], [ps], np.array([0.5]), tau=0.0, pair_keys=[("p1", 0, 1, 99)])
+    ok_outs = objectives.apply_bipartite_outputs([rec], [ps], np.array([0.5]), tau=0.0, pair_keys=[("p1", 0, 1, 2)])
+    assert ok_outs[0]["text"] == "New B"
+
+    # label_pair_outcomes aligns with _apply_chosen_swaps when new_text triggers reparse fallback
+    opts_fb = [
+        {"option": 1, "text": "Old A", "candidates": 1, "score": -1.0, "l_yes": -1.1, "l_no": -0.1, "label_mass": 0.99},
+        {"option": 2, "text": "Bad; Split", "candidates": 2, "score": 2.0, "l_yes": -0.1, "l_no": -2.1, "label_mass": 0.99},
+    ]
+    rec_fb = proposals.build_paper_record("pfb", "Old A", "stop", opts_fb, 8)
+    ps_fb = proposals.build_expanded_pairs(rec_fb, max_challengers=10, strict_freq=False)
+    labs = proposals.label_pair_outcomes(rec_fb, ps_fb, ["Bad", "Split"])
+    assert labs[0]["fallback"] is True and labs[0]["delta_m"] == 0 and labs[0]["delta_recall"] == 0.0 and labs[0]["y_cls"] == 0
+
+
+def test_ridge_uses_fixed_alpha_or_block_cv_never_ridgecv():
+    """estimator='ridge' uses sklearn Ridge (not RidgeCV); block CV scales strictly inside folds; legacy V2 isolated."""
+    from sklearn.linear_model import Ridge, RidgeCV
+
+    rng = np.random.default_rng(11)
+    n, d = 120, len(features.V2_58_FEATURES)
+    X = rng.normal(size=(n, d))
+    y_rec = 0.05 * X[:, 5] + 0.02 * rng.normal(size=n)
+    y_m = np.where(y_rec > 0.03, 1, np.where(y_rec < -0.03, -1, 0)).astype(int)
+    y_cls = y_m.copy()
+    names = features.V2_58_FEATURES
+    folds = weights.assign_block_folds([f"b_{i // 3}" for i in range(n)], n_folds=4, seed=42)
+
+    f_ridge = objectives.fit_objective(X, y_m, y_rec, y_cls, names, "delta_recall", "ridge", alpha=10.0, seed=42)
+    assert isinstance(f_ridge["model"].named_steps["reg"], Ridge)
+    assert not isinstance(f_ridge["model"].named_steps["reg"], RidgeCV)
+    assert f_ridge["alpha"] == pytest.approx(10.0)
+
+    f_legacy = objectives.fit_objective(X, y_m, y_rec, y_cls, names, "delta_recall", "ridge_cv_legacy_v2", seed=42)
+    assert isinstance(f_legacy["model"].named_steps["reg"], RidgeCV)
+
+    best_a, info = objectives.select_ridge_alpha_block_cv(
+        X, y_m, y_rec, y_cls, names, folds, "delta_recall", alphas=(0.1, 1.0, 10.0, 100.0), seed=42,
+    )
+    assert best_a in (0.1, 1.0, 10.0, 100.0)
+    assert info["cv_mode"] == "author_block_grouped_in_fold_scaled"
+    assert set(info["oof_mse_by_alpha"]) == {0.1, 1.0, 10.0, 100.0}
+    with pytest.raises(ValueError, match="alphas"):
+        objectives.select_ridge_alpha_block_cv(X, y_m, y_rec, y_cls, names, folds, "delta_recall", alphas=())
+

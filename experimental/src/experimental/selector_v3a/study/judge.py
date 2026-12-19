@@ -21,13 +21,16 @@ def _sha256(path: Path) -> str:
 
 def build_frozen_judge(fitted: dict, tau: float, *, condition: str, train_models: list[str], train_ks: list[int],
                        split_version: str, max_challengers: int = 10, strict_freq: bool = False,
-                       feature_set: str = "freq_a_path_span", lam: float = 1.0) -> dict:
+                       feature_set: str = "freq_a_path_span", lam: float = 1.0,
+                       alpha_cv_mode: str = "fixed") -> dict:
     """Freeze a fitted sklearn pipeline (all scalers fit strictly on Paper build) with provenance."""
     return {
         "schema_version": SCHEMA_VERSION,
         "condition": condition,
         "objective": fitted["objective"],
         "estimator": fitted["estimator"],
+        "selected_alpha": fitted.get("alpha"),
+        "alpha_cv_mode": alpha_cv_mode,
         "feature_set": feature_set,
         "feature_names": tuple(fitted["feature_names"]),
         "schema_hash": fitted["schema_hash"],
@@ -59,6 +62,8 @@ def save_frozen_judge(judge: dict, out_dir: str | Path, name: str) -> dict:
         "condition": judge["condition"],
         "objective": judge["objective"],
         "estimator": judge["estimator"],
+        "selected_alpha": judge.get("selected_alpha"),
+        "alpha_cv_mode": judge.get("alpha_cv_mode", "fixed"),
         "feature_set": judge["feature_set"],
         "schema_hash": judge["schema_hash"],
         "tau": judge["tau"],
@@ -102,5 +107,6 @@ def score_view_with_judge(judge: dict, view_rows: list[dict]) -> tuple[list[dict
     if actual_hash != judge["schema_hash"]:
         raise ValueError(f"frozen judge schema mismatch: {actual_hash[:12]} != {judge['schema_hash'][:12]}")
     u = objectives.predict_objective_utility(judge, X, names, lam=float(judge["lam"]))
-    outs = objectives.apply_bipartite_outputs(recs, ps, u, tau=float(judge["tau"]))
+    pair_keys = [(rec["paper_id"], int(p["slot"]), int(p["old_opt"]), int(p["new_opt"])) for rec, plist in zip(recs, ps) for p in plist]
+    outs = objectives.apply_bipartite_outputs(recs, ps, u, tau=float(judge["tau"]), pair_keys=pair_keys)
     return outs, u

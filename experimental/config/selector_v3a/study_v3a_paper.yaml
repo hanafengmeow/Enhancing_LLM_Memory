@@ -12,4 +12,7 @@ max_rematch_challengers: 10
 tau_grid: [-0.01, -0.005, 0.0, 0.005, 0.01, 0.02]
 estimator: ridge
 objective: delta_recall
+ridge_alpha_mode: block_cv
+fixed_alpha: 10.0
+alpha_grid: [0.1, 1.0, 10.0, 100.0, 1000.0]
 views_subdir: experimental/data/inputs/selector_v3a/views_v1

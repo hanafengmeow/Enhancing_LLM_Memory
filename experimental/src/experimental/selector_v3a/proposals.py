@@ -194,11 +194,38 @@ def apply_equal_budget_rule(records: list[dict], target_n_edits: int, max_challe
 
 
 def apply_bipartite_utility(rec: dict, pairs: list[dict], utilities: np.ndarray, tau: float = 0.0) -> dict:
-    """Exact max-weight one-to-one assignment over (slot -> challenger) edges with keep dummy option."""
-    if not pairs or len(utilities) != len(pairs):
+    """Exact max-weight one-to-one assignment over (slot -> challenger) edges with strict count/finite/key checks."""
+    if not math.isfinite(float(tau)):
+        raise ValueError(f"paper {rec['paper_id']}: non-finite tau={tau!r}")
+    u_arr = np.asarray(utilities, dtype=np.float64)
+    if u_arr.ndim != 1 or len(u_arr) != len(pairs):
+        raise ValueError(f"paper {rec['paper_id']}: utility length {len(u_arr)} != pairs length {len(pairs)}")
+    if not np.all(np.isfinite(u_arr)):
+        raise ValueError(f"paper {rec['paper_id']}: non-finite utility values detected")
+    if not pairs:
         return _greedy_output(rec)
-    slots = sorted({p["slot"] for p in pairs})
-    new_opts = sorted({p["new_opt"] for p in pairs})
+    opt_by_id = {int(o["option"]): o for o in rec["options"]}
+    inc_set, present = set(rec["incumbents"]), set(rec["present_slots"])
+    seen_keys: set[tuple] = set()
+    for idx, p in enumerate(pairs):
+        if p.get("paper_id") != rec["paper_id"]:
+            raise ValueError(f"pair[{idx}]: paper_id {p.get('paper_id')!r} != {rec['paper_id']!r}")
+        slot, old_id, new_id = int(p["slot"]), int(p["old_opt"]), int(p["new_opt"])
+        if slot not in present:
+            raise ValueError(f"pair[{idx}]: invalid or unmatched incumbent slot {slot} on {rec['paper_id']}")
+        if int(rec["by_text"][rec["incumbents"][slot]]["option"]) != old_id:
+            raise ValueError(f"pair[{idx}]: old_opt {old_id} mismatch at slot {slot} on {rec['paper_id']}")
+        if new_id not in opt_by_id or opt_by_id[new_id]["text"] != p["new_text"]:
+            raise ValueError(f"pair[{idx}]: option/text mismatch for new_opt={new_id} on {rec['paper_id']}")
+        if p["new_text"] in inc_set:
+            raise ValueError(f"pair[{idx}]: challenger {p['new_text']!r} is already an incumbent on {rec['paper_id']}")
+        pkey = (rec["paper_id"], slot, new_id)
+        if pkey in seen_keys:
+            raise ValueError(f"pair[{idx}]: duplicate pair key {pkey}")
+        seen_keys.add(pkey)
+
+    slots = sorted({int(p["slot"]) for p in pairs})
+    new_opts = sorted({int(p["new_opt"]) for p in pairs})
     n_s, n_c = len(slots), len(new_opts)
     s_idx, c_idx = {s: i for i, s in enumerate(slots)}, {c: j for j, c in enumerate(new_opts)}
 
@@ -206,10 +233,10 @@ def apply_bipartite_utility(rec: dict, pairs: list[dict], utilities: np.ndarray,
     for i in range(n_s):
         gain[i, n_c + i] = 0.0
     pair_map: dict[tuple[int, int], dict] = {}
-    for p, u in zip(pairs, utilities):
+    for p, u in zip(pairs, u_arr):
         net = float(u) - float(tau)
         if net > 0.0:
-            i, j = s_idx[p["slot"]], c_idx[p["new_opt"]]
+            i, j = s_idx[int(p["slot"])], c_idx[int(p["new_opt"])]
             if net > gain[i, j]:
                 gain[i, j] = net
                 pair_map[(i, j)] = p
@@ -219,14 +246,13 @@ def apply_bipartite_utility(rec: dict, pairs: list[dict], utilities: np.ndarray,
 
 
 def label_pair_outcomes(rec: dict, pairs: list[dict], gold_authors: list[str]) -> list[dict]:
-    """Exact L1-L4 delta_m, delta_h, delta_recall, and 3-class y_cls keeping unchanged pairs."""
+    """Exact L1-L4 delta_m, delta_h, delta_recall, and 3-class y_cls aligned with inference reparse fallback."""
     gold = tuple(gold_authors)
     gs = _cached_score(gold, rec["greedy_text"], rec["greedy_finish"])
     out = []
     for p in pairs:
-        names = list(rec["incumbents"])
-        names[p["slot"]] = p["new_text"]
-        es = _cached_score(gold, NAME_SEP.join(names), "stop")
+        applied = _apply_chosen_swaps(rec, [p])
+        es = gs if applied["fallback"] else _cached_score(gold, applied["text"], applied["finish_reason"])
         dm = int(es["m"] - gs["m"])
         out.append({
             **p,
@@ -234,5 +260,6 @@ def label_pair_outcomes(rec: dict, pairs: list[dict], gold_authors: list[str]) -
             "delta_h": int(es["h"] - gs["h"]),
             "delta_recall": float(es["recall"] - gs["recall"]),
             "y_cls": 1 if dm > 0 else (-1 if dm < 0 else 0),
+            "fallback": bool(applied["fallback"]),
         })
     return out

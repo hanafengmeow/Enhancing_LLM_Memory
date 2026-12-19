@@ -92,6 +92,7 @@ def test_study_entrypoint_joint_9_full_k_lomo_and_frozen_judge_roundtrip(tmp_pat
         "split_version: citation_502030_v1\nfeature_set: freq_a_path_span\nseed: 42\n"
         "folds: 3\nn_boot: 20\nci_level: 0.95\nmax_rematch_challengers: 10\n"
         "tau_grid: [-0.005, 0.0, 0.005]\nestimator: ridge\nobjective: delta_recall\n"
+        "ridge_alpha_mode: block_cv\nfixed_alpha: 10.0\nalpha_grid: [1.0, 10.0, 100.0]\n"
         "views_subdir: experimental/data/inputs/selector_v3a/views_v1\n",
         encoding="utf-8",
     )
@@ -143,9 +144,16 @@ def test_study_entrypoint_joint_9_full_k_lomo_and_frozen_judge_roundtrip(tmp_pat
         assert sum(int(x["net_m"]) for x in pprows) == int(r["net_m"])
 
     # Protocol (3): Serializable frozen judge round-trip on mock cross-task (PopQA-like) view
+    from sklearn.linear_model import Ridge, RidgeCV
     j_path = run_dir / "a6_joint_all9_judge.pt"
     assert j_path.is_file()
     loaded = jmod.load_frozen_judge(j_path)
+    assert isinstance(loaded["model"].named_steps["reg"], Ridge)
+    assert not isinstance(loaded["model"].named_steps["reg"], RidgeCV)
+    assert loaded["alpha_cv_mode"] == "author_block_grouped_in_fold_scaled"
+    with (run_dir / "judge_manifest.csv").open(encoding="utf-8") as fh:
+        jm_rows = list(csv.DictReader(fh))
+    assert all(r["alpha_cv_mode"] == "author_block_grouped_in_fold_scaled" and float(r["selected_alpha"]) > 0 for r in jm_rows)
     cross_rows = [r for r in pipeline._make_synthetic_views(6, seed=99) if r["model"] == "qwen3-32b" and r["k"] == 8]
     outs1, u1 = jmod.score_view_with_judge(loaded, cross_rows)
     outs2, u2 = jmod.score_view_with_judge(loaded, cross_rows)
