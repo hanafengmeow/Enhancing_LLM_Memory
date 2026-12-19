@@ -10,11 +10,13 @@ from format_changing.evaluate.strata import (
     CITATION_BINS,
     LONG_TAIL_BINS,
     PAPER_COHORTS,
+    POPQA_COHORTS,
     POPQA_SPOP_BANDS,
     paper_blocks,
     paper_cohort_masks,
     paper_strata_masks,
     popqa_blocks,
+    popqa_cohort_masks,
     popqa_strata_masks,
     spop_band,
 )
@@ -75,6 +77,11 @@ class TestPaperStrataRealInputs:
         assert sum(masks["split_v3_test_3829"]) == 3829
         assert sum(masks["split_v3_test_3828_no_fewshot"]) == 3828
         assert sum(masks["both_test_2683"]) == 2683
+        assert "citations_le_32" in PAPER_COHORTS
+        assert len(PAPER_COHORTS) == 7
+        assert sum(masks["citations_le_32"]) == sum(
+            p["citation_bin"] in LONG_TAIL_BINS for p in papers
+        )
 
         # None of FEWSHOT_IDS appear in non_example_9105 or minyan_test_6374
         for idx, p in enumerate(papers):
@@ -123,6 +130,12 @@ class TestPaperStrataRealInputs:
 class TestPopQAStrataRealInputs:
     def test_strata_masks_counts(self, real_inputs):
         rows = load_popqa(real_inputs)
+        cohorts = popqa_cohort_masks(rows)
+        assert tuple(cohorts.keys()) == POPQA_COHORTS == ("all", "surface_author", "s_pop<100")
+        assert sum(cohorts["all"]) == 14267
+        assert sum(cohorts["surface_author"]) == 1514
+        assert sum(cohorts["s_pop<100"]) == 1399
+
         entries = popqa_strata_masks(rows)
         by_key = {(g, v): m for g, v, m in entries}
         assert len(by_key) == len(entries)

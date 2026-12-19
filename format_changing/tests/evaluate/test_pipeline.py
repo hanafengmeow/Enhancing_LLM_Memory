@@ -1,7 +1,8 @@
-"""End-to-end tests for format_changing.evaluate.pipeline: scope, externals, cross-model, and real YAMLs."""
+"""End-to-end tests for format_changing.evaluate.pipeline: scope, externals, symmetry, and real YAMLs."""
 
 from __future__ import annotations
 
+import csv
 import gzip
 import importlib.util
 import json
@@ -10,9 +11,11 @@ from pathlib import Path
 
 import pytest
 from shared_core.common.config import data_root, runs_dir
+from shared_core.common.files import sha256_file
 from shared_core.common.runs import UpstreamError, read_run_card, run_ref
 
-from format_changing.common.inputs import load_papers, load_popqa, popqa_texts, select_limit
+from format_changing.common.inputs import MANIFEST, load_papers, select_limit
+from format_changing.evaluate.external import POPQA_COMBINED_OUTSIDE_FILE, starts_choice_baseline_filename
 from format_changing.evaluate.pipeline import run_evaluate
 from format_changing.evaluate.results import (
     CROSS_MODEL_SUMMARY_FILE, EXTERNAL_RECONCILIATION_FILE, POPQA_DIAG_BIBTEX_FILE,
@@ -32,28 +35,24 @@ def _write_yaml(tmp_path: Path, name: str, cfg: dict) -> Path:
     return p
 
 
-def _write_gz(path: Path, rows: list[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(path, "wt", encoding="utf-8") as fh:
-        fh.writelines(json.dumps(r) + "\n" for r in rows)
-
-
-def _make_starts_choice(repo_root: Path, model: str, paper_ids: list[str]) -> None:
-    d = repo_root / "starts_choice" / "data" / "runs" / "greedy" / f"2026-12-18_{model}_greedy-all-v3"
-    _write_gz(d / "greedy.jsonl.gz", [{"paper_id": pid, "text": "Alice Smith", "finish_reason": "stop"} for pid in paper_ids])
-    (d / "run.json").write_text(json.dumps({"status": "complete", "git_commit": "abc", "settings": {"model": model}}), encoding="utf-8")
-
-
-def _make_popqa_external(repo_root: Path, text_ids: list[str]) -> None:
-    base = repo_root / "popqa" / "data" / "runs" / "greedy"
-    for k in range(1, 5):
-        d = base / f"2026-12-18_qwen3-32b_greedy-all.shard{k}of4"
-        chunk = [tid for idx, tid in enumerate(text_ids) if idx % 4 == k - 1]
-        _write_gz(d / "greedy.jsonl.gz", [{"text_id": tid, "text": "Answer"} for tid in chunk])
-        card = {"status": "complete", "git_commit": "abc", "inputs": [], "settings": {
-            "model": "qwen3-32b", "prompt_file": "open_question_combined_outside.json", "shard": {"k": k, "n": 4},
-        }}
-        (d / "run.json").write_text(json.dumps(card), encoding="utf-8")
+def _write_verified_starts_choice(inputs_dir: Path, model: str, paper_ids: list[str]) -> Path:
+    fname = starts_choice_baseline_filename(model)
+    target = inputs_dir / fname
+    with gzip.open(target, "wt", encoding="utf-8") as fh:
+        for pid in paper_ids:
+            fh.write(json.dumps({
+                "paper_id": pid, "text": "Alice Smith", "finish_reason": "stop", "model": model,
+                "model_revision": "test-rev", "chat_template_sha256": "test-chat",
+            }) + "\n")
+    manifest = inputs_dir / MANIFEST
+    with open(manifest, encoding="utf-8", newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["file"] != fname]
+    rows.append({"file": fname, "source": "synthetic-test", "sha256": sha256_file(target)})
+    with open(manifest, "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["file", "source", "sha256"])
+        w.writeheader()
+        w.writerows(rows)
+    return target
 
 
 def _load_gen_main():
@@ -82,14 +81,13 @@ def _make_paper_eval(tmp_path: Path, tiny_model, tokenizer, model: str, cells: l
     return gen_runs, eval_exp
 
 
-def test_evaluate_paper_scope_externals_and_refusals(tmp_path, real_inputs, tokenizer, tiny_model):
-    shutil.copytree(real_inputs, data_root() / "data" / "inputs")
+def test_evaluate_paper_scope_externals_symmetry_and_refusals(tmp_path, real_inputs, tokenizer, tiny_model):
+    inputs_dir = data_root() / "data" / "inputs"
+    shutil.copytree(real_inputs, inputs_dir)
     cells = ["nl_chat_0", "nl_chat_3", "list3", "list3_bibnames", "bib0", "bib3"]
     gen_runs, eval_exp = _make_paper_eval(tmp_path, tiny_model, tokenizer, "qwen3-32b", cells, "qp", 6)
 
-    # Unavailable starts_choice_greedy + available step1_stored_greedy (external only)
-    empty_repo = tmp_path / "empty_repo"
-    eval_dir = run_evaluate(eval_exp, repo_root=empty_repo)
+    eval_dir = run_evaluate(eval_exp)
     loaded = load_evaluate_run(eval_dir)
     assert RECONCILIATION_FILE in loaded["card"]["written_tables"]
     assert EXTERNAL_RECONCILIATION_FILE in loaded["card"]["written_tables"]
@@ -100,39 +98,56 @@ def test_evaluate_paper_scope_externals_and_refusals(tmp_path, real_inputs, toke
     ext_status = loaded["card"]["external_baselines"]
     assert ext_status["step1_stored_greedy"]["status"] == "available"
     assert ext_status["starts_choice_greedy"]["status"] == "unavailable"
-    ext_rows = loaded["tables"]["external_reconciliation"]
-    assert {(r["external_baseline"], r["status"]) for r in ext_rows} == {
+    assert {(r["external_baseline"], r["status"]) for r in loaded["tables"]["external_reconciliation"]} == {
         ("step1_stored_greedy", "available"),
         ("starts_choice_greedy", "unavailable"),
     }
-    # Counter-example: self-match == 1.0, different cell outputs < 1.0
+    # F3: symmetric citations_le_32 cohort in every headline table
+    for tname in ("summary", "transitions", "contrasts", "oracle_union", "parse_status", "reconciliation", "external_reconciliation"):
+        assert "citations_le_32" in {r["cohort"] for r in loaded["tables"][tname]}, f"missing citations_le_32 in {tname}"
+    ci_rows = [r for r in loaded["tables"]["contrasts"] if r["cohort"] == "citations_le_32"]
+    assert ci_rows and all(r["ci_low"] != "" and r["ci_high"] != "" for r in ci_rows)
+
     recon_all = [r for r in loaded["tables"]["reconciliation"] if r["cohort"] == "all_9108"]
     by_cell = {r["cell"]: float(r["exact_text_match_rate"]) for r in recon_all}
     assert by_cell["nl_chat_0"] == 1.0
     assert by_cell["bib3"] < 1.0
-    # No-op re-run
-    assert run_evaluate(eval_exp, repo_root=empty_repo) == eval_dir
+    assert run_evaluate(eval_exp) == eval_dir
 
-    # Available starts_choice_greedy in synthetic repo_root
-    papers_all = load_papers(data_root() / "data" / "inputs", require_minyan=True)
+    # Optional starts_choice_greedy verified inside data/inputs/
+    papers_all = load_papers(inputs_dir, require_minyan=True)
     sel, _ = select_limit([{"item_id": p["paper_id"]} for p in papers_all], 6, task="paper")
-    ext_repo = tmp_path / "ext_repo"
-    _make_starts_choice(ext_repo, "qwen3-32b", [x["item_id"] for x in sel])
+    sc_path = _write_verified_starts_choice(inputs_dir, "qwen3-32b", [x["item_id"] for x in sel])
     eval_exp2 = _write_yaml(tmp_path, "eval_qp_ext.yaml", {
         "description": "t", "step": "evaluate", "task": "paper", "model": "qwen3-32b", "tag": "e-qp-ext",
         "generate_tag": "g-qp", "shards": 1, "cells": cells, "expected_limit": 6, "n_boot": 20, "seed": 42,
     })
-    loaded_ext = load_evaluate_run(run_evaluate(eval_exp2, repo_root=ext_repo))
+    loaded_ext = load_evaluate_run(run_evaluate(eval_exp2))
     assert loaded_ext["card"]["external_baselines"]["starts_choice_greedy"]["status"] == "available"
-    assert {r["baseline"] for r in loaded_ext["tables"]["transitions"]} == {"nl_chat_0"}
     assert {(r["external_baseline"], r["status"]) for r in loaded_ext["tables"]["external_reconciliation"]} == {
-        ("step1_stored_greedy", "available"),
-        ("starts_choice_greedy", "available"),
+        ("step1_stored_greedy", "available"), ("starts_choice_greedy", "available"),
     }
 
-    # llama-3.1-8b NEVER mentions step1_stored_greedy anywhere
+    # Tampering with present optional starts_choice_greedy raises UpstreamError
+    sc_path.write_bytes(b"corrupted")
+    eval_exp_bad = _write_yaml(tmp_path, "eval_qp_bad_sc.yaml", {
+        "description": "t", "step": "evaluate", "task": "paper", "model": "qwen3-32b", "tag": "e-qp-bad-sc",
+        "generate_tag": "g-qp", "shards": 1, "cells": cells, "expected_limit": 6, "n_boot": 20, "seed": 42,
+    })
+    with pytest.raises(UpstreamError):
+        run_evaluate(eval_exp_bad)
+    sc_path.unlink()
+    manifest_p = inputs_dir / MANIFEST
+    with open(manifest_p, encoding="utf-8", newline="") as fh:
+        kept = [r for r in csv.DictReader(fh) if r["file"] != sc_path.name]
+    with open(manifest_p, "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["file", "source", "sha256"])
+        w.writeheader()
+        w.writerows(kept)
+
+    # llama-3.1-8b NEVER mentions step1_stored_greedy
     _, llama_exp = _make_paper_eval(tmp_path, tiny_model, tokenizer, "llama-3.1-8b", ["nl_chat_0", "bib3"], "lp", 6)
-    llama_dir = run_evaluate(llama_exp, repo_root=empty_repo)
+    llama_dir = run_evaluate(llama_exp)
     llama_loaded = load_evaluate_run(llama_dir)
     assert "step1_stored_greedy" not in llama_loaded["card"]["external_baselines"]
     for fn in ("transitions.csv", "reconciliation.csv", "external_reconciliation.csv"):
@@ -152,48 +167,58 @@ def test_evaluate_paper_scope_externals_and_refusals(tmp_path, real_inputs, toke
             "generate_tag": "g-qp", "shards": 1, "cells": cells, "expected_limit": exp_limit, "n_boot": 20, "seed": 42,
         })
         with pytest.raises(UpstreamError, match=match):
-            run_evaluate(mm, repo_root=empty_repo)
+            run_evaluate(mm)
 
 
-def test_evaluate_popqa_diag_and_cross_model_refusals(tmp_path, real_inputs, tokenizer, tiny_model):
-    shutil.copytree(real_inputs, data_root() / "data" / "inputs")
-    empty_repo = tmp_path / "empty_repo"
+def test_evaluate_popqa_mandatory_baseline_symmetry_and_cross_model(tmp_path, real_inputs, tokenizer, tiny_model):
+    inputs_dir = data_root() / "data" / "inputs"
+    shutil.copytree(real_inputs, inputs_dir)
 
-    # Track B PopQA (unavailable then available external)
     gen_b = _write_yaml(tmp_path, "gen_qb.yaml", {
         "description": "t", "step": "generate", "task": "popqa", "model": "qwen3-32b", "tag": "gqb",
         "inputs": ["popqa_test.tsv"], "cells": ["nl_chat_0", "kv_raw_0", "kv_chat_0"],
         "max_new_tokens": 4, "batch_size": 4, "score_batch_size": 4,
     })
-    run_generate(gen_b, limit=8, model=tiny_model, tokenizer=tokenizer)
+    run_generate(gen_b, limit=32, model=tiny_model, tokenizer=tokenizer)
     eval_b = _write_yaml(tmp_path, "eval_qb.yaml", {
         "description": "t", "step": "evaluate", "task": "popqa", "model": "qwen3-32b", "tag": "eqb",
         "generate_tag": "gqb", "shards": 1, "cells": ["nl_chat_0", "kv_raw_0", "kv_chat_0"],
-        "expected_limit": 8, "n_boot": 30, "seed": 42,
+        "expected_limit": 32, "n_boot": 30, "seed": 42,
     })
-    dir_b = run_evaluate(eval_b, repo_root=empty_repo)
+    dir_b = run_evaluate(eval_b)
     loaded_b = load_evaluate_run(dir_b)
     assert POPQA_DIAG_BIBTEX_FILE not in loaded_b["card"]["written_tables"]
     assert EXTERNAL_RECONCILIATION_FILE in loaded_b["card"]["written_tables"]
-    assert "subset=all" not in {r["stratum"] for r in loaded_b["tables"]["transitions"]}
-    assert "all" in {r["stratum"] for r in loaded_b["tables"]["transitions"]}
-    assert loaded_b["card"]["external_baselines"]["popqa_15shot_combined_outside"]["status"] == "unavailable"
-    assert {(r["external_baseline"], r["status"]) for r in loaded_b["tables"]["external_reconciliation"]} == {
-        ("popqa_15shot_combined_outside", "unavailable"),
-    }
+    assert loaded_b["card"]["external_baselines"]["popqa_15shot_combined_outside"]["status"] == "available"
+    assert "popqa_15shot_combined_outside" not in {r["baseline"] for r in loaded_b["tables"]["transitions"]}
 
-    all_popqa = load_popqa(data_root() / "data" / "inputs")
-    sel_q, _ = select_limit(popqa_texts(all_popqa), 8, task="popqa", popqa_rows=all_popqa)
-    ext_repo = tmp_path / "ext_repo"
-    _make_popqa_external(ext_repo, [t["text_id"] for t in sel_q])
-    eval_b_ext = _write_yaml(tmp_path, "eval_qb_ext.yaml", {
-        "description": "t", "step": "evaluate", "task": "popqa", "model": "qwen3-32b", "tag": "eqb-ext",
-        "generate_tag": "gqb", "shards": 1, "cells": ["nl_chat_0", "kv_raw_0", "kv_chat_0"],
-        "expected_limit": 8, "n_boot": 20, "seed": 42,
-    })
-    loaded_b_ext = load_evaluate_run(run_evaluate(eval_b_ext, repo_root=ext_repo))
-    assert loaded_b_ext["card"]["external_baselines"]["popqa_15shot_combined_outside"]["status"] == "available"
-    assert "popqa_15shot_combined_outside" not in {r["baseline"] for r in loaded_b_ext["tables"]["transitions"]}
+    # F3: symmetric PopQA headline cohorts in all 6 analytical tables
+    expected_cohorts = {"all", "surface_author", "s_pop<100"}
+    assert expected_cohorts <= {r["cohort"] for r in loaded_b["tables"]["summary"]}
+    assert expected_cohorts <= {r["stratum"] for r in loaded_b["tables"]["transitions"]}
+    assert "subset=all" not in {r["stratum"] for r in loaded_b["tables"]["transitions"]}
+    assert "subset=surface_author" not in {r["stratum"] for r in loaded_b["tables"]["transitions"]}
+    assert "subset=non_author" in {r["stratum"] for r in loaded_b["tables"]["transitions"]}
+    assert expected_cohorts <= {r["cohort"] for r in loaded_b["tables"]["contrasts"]}
+    assert expected_cohorts <= {r["cohort"] for r in loaded_b["tables"]["oracle_union"]}
+    assert expected_cohorts <= {r["cohort"] for r in loaded_b["tables"]["parse_status"]}
+    ext_rows = loaded_b["tables"]["external_reconciliation"]
+    assert {r["cohort"] for r in ext_rows} == expected_cohorts
+    assert {r["status"] for r in ext_rows} == {"available"}
+
+    # Missing or corrupted mandatory PopQA 15-shot baseline MUST raise UpstreamError
+    baseline_path = inputs_dir / POPQA_COMBINED_OUTSIDE_FILE
+    orig_bytes = baseline_path.read_bytes()
+    for tag, action in (("eqb-corrupt", lambda: baseline_path.write_bytes(b"bad")), ("eqb-missing", baseline_path.unlink)):
+        action()
+        ev_bad = _write_yaml(tmp_path, f"{tag}.yaml", {
+            "description": "t", "step": "evaluate", "task": "popqa", "model": "qwen3-32b", "tag": tag,
+            "generate_tag": "gqb", "shards": 1, "cells": ["nl_chat_0", "kv_raw_0", "kv_chat_0"],
+            "expected_limit": 32, "n_boot": 10, "seed": 42,
+        })
+        with pytest.raises(UpstreamError):
+            run_evaluate(ev_bad)
+    baseline_path.write_bytes(orig_bytes)
 
     # Track A diag_full and diag_author + Paper (for cross_model refusals)
     for task, tag, limit in (("popqa_diag_full", "gqd", 8), ("popqa_diag_author", "gqa", 4)):
@@ -206,18 +231,17 @@ def test_evaluate_popqa_diag_and_cross_model_refusals(tmp_path, real_inputs, tok
     dir_d = run_evaluate(_write_yaml(tmp_path, "eval_qd.yaml", {
         "description": "t", "step": "evaluate", "task": "popqa_diag_full", "model": "qwen3-32b", "tag": "eqd",
         "generate_tag": "gqd", "shards": 1, "cells": ["chat0", "bib3"], "expected_limit": 8, "n_boot": 20, "seed": 42,
-    }), repo_root=empty_repo)
+    }))
     assert POPQA_DIAG_BIBTEX_FILE in load_evaluate_run(dir_d)["card"]["written_tables"]
     dir_a = run_evaluate(_write_yaml(tmp_path, "eval_qa.yaml", {
         "description": "t", "step": "evaluate", "task": "popqa_diag_author", "model": "qwen3-32b", "tag": "eqa",
         "generate_tag": "gqa", "shards": 1, "cells": ["chat0", "bib3"], "expected_limit": 4, "n_boot": 20, "seed": 42,
-    }), repo_root=empty_repo)
+    }))
     _, p_exp = _make_paper_eval(tmp_path, tiny_model, tokenizer, "qwen3-32b", ["nl_chat_0"], "cmp", 6)
-    dir_p = run_evaluate(p_exp, repo_root=empty_repo)
+    dir_p = run_evaluate(p_exp)
     _, l_exp = _make_paper_eval(tmp_path, tiny_model, tokenizer, "llama-3.1-8b", ["nl_chat_0"], "cml", 6)
-    dir_l = run_evaluate(l_exp, repo_root=empty_repo)
+    dir_l = run_evaluate(l_exp)
 
-    # Synthetic full-limit copy and duplicate-model paper copy
     dir_p_full = runs_dir("evaluate") / "2026-12-18_qwen3-32b_e-cmp-full"
     shutil.copytree(dir_p, dir_p_full)
     p_card = read_run_card(dir_p_full)
@@ -227,7 +251,6 @@ def test_evaluate_popqa_diag_and_cross_model_refusals(tmp_path, real_inputs, tok
     dir_p_dup = runs_dir("evaluate") / "2026-12-18_qwen3-32b_e-cmp-dup"
     shutil.copytree(dir_p, dir_p_dup)
 
-    # Valid cross_model run
     cm_ok = run_evaluate(_write_yaml(tmp_path, "cm_ok.yaml", {
         "description": "t", "step": "evaluate", "task": "cross_model", "tag": "cm-ok",
         "evaluate_runs": [run_ref(dir_p), run_ref(dir_l)],
@@ -237,15 +260,14 @@ def test_evaluate_popqa_diag_and_cross_model_refusals(tmp_path, real_inputs, tok
     assert cm_card["settings"]["source_task"] == "paper"
     assert cm_card["settings"]["expected_limit"] == 6
 
-    bad_cases = [
+    for tag, refs, pattern in (
         ("paper-popqa", [run_ref(dir_p), run_ref(dir_b)], "single"),
         ("popqa-diag", [run_ref(dir_b), run_ref(dir_d)], "single"),
         ("diag-full-auth", [run_ref(dir_d), run_ref(dir_a)], "single"),
         ("smoke-full", [run_ref(dir_p), run_ref(dir_p_full)], "expected_limit"),
         ("dup-model", [run_ref(dir_p), run_ref(dir_p_dup)], "duplicate model"),
         ("nested-cm", [run_ref(cm_ok)], "cross_model"),
-    ]
-    for tag, refs, pattern in bad_cases:
+    ):
         exp = _write_yaml(tmp_path, f"cm_{tag}.yaml", {
             "description": "t", "step": "evaluate", "task": "cross_model", "tag": f"bad-{tag}", "evaluate_runs": refs,
         })
@@ -257,7 +279,6 @@ def test_evaluate_popqa_diag_and_cross_model_refusals(tmp_path, real_inputs, tok
 def test_real_yaml_smoke_end_to_end(tmp_path, real_inputs, tokenizer, tiny_model):
     shutil.copytree(real_inputs, data_root() / "data" / "inputs")
     gen_main = _load_gen_main()
-    empty_repo = tmp_path / "empty_repo"
     specs = [
         ("generate_paper_qwen3_32b.yaml", "paper", "paper-v1", 5, ["nl_chat_0", "bib3"]),
         ("generate_popqa_qwen3_32b.yaml", "popqa", "popqa-v1", 16, ["nl_chat_0", "kv_raw_0"]),
@@ -272,5 +293,5 @@ def test_real_yaml_smoke_end_to_end(tmp_path, real_inputs, tokenizer, tiny_model
             "description": "t", "step": "evaluate", "task": task, "model": "qwen3-32b", "tag": f"ev-{task}",
             "generate_tag": g_tag, "shards": 1, "cells": cells, "expected_limit": limit, "n_boot": 10, "seed": 42,
         })
-        loaded = load_evaluate_run(run_evaluate(ev_exp, repo_root=empty_repo))
+        loaded = load_evaluate_run(run_evaluate(ev_exp))
         assert "summary" in loaded["tables"] and "transitions" in loaded["tables"]

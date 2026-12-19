@@ -910,18 +910,23 @@ Worked edge-case examples (pinned as unit tests in `tests/common/test_parsers.py
     3. `main_correct`: score `1` iff `any(g in pred or g.lower() in pred or g.capitalize() in pred for g in clean_golds(golds))`,
        else `0`.
   - **Diagnostic PopQA quality columns (reported alongside accuracy, never altering the score):** word/character length
-    of `pred`, refusal rate (matching `popqa`'s `is_refusal` rule), `parse_status` distribution, accuracy on the 1,217
-    short-alias rows (`len(pa) <= 2` excluded sensitivity check), and question-echo audit on the 437 rows whose
-    `question` contains a gold substring.
+    of `pred`, refusal rate (matching `popqa`'s `is_refusal` rule), `parse_status` distribution, accuracy excluding the
+    1,215 short-alias rows (pre-cleaning note was 1,217; verified `popqa_test.tsv` has 1,215 rows with any `len(pa) <= 2`
+    after `clean_golds`), and question-echo audit on the 437 rows whose `question` contains a gold substring.
 
 ### 5.2 Greedy reconciliation and per-item gain/loss accounting (**decided**)
 Every format cell `A` is compared pairwise against the same model's own natural-language 0-shot chat baseline
 `B = nl_chat_0` (generated on the same cluster hardware, model-specific `batch_size`, and shard layout). On `qwen3-32b`,
 `evaluate` also computes a second reconciliation table against:
-- Paper: Step 1 stored `Greedy` (`papers_*_v3.jsonl` `greedy_text`, `greedy_finish`) and, if present, `starts_choice`'s
-  `greedy` run.
-- PopQA: `popqa`'s existing 15-shot outside-example `greedy` run (`open_question_combined_outside.json`), isolating the
-  effect of `popqa`'s 15-example baseline vs 0-shot `nl_chat_0` and 3-shot `nl_chat_3`.
+- Paper: Step 1 stored `Greedy` (`papers_*_v3.jsonl` `greedy_text`, `greedy_finish`) and, if a SHA-256-verified copy is
+  registered in `format_changing/data/inputs/manifest.csv`, `starts_choice`'s `greedy` run (`evaluate` never reads
+  sibling run directories directly).
+- PopQA: a compact SHA-256-verified extract of `popqa`'s 15-shot outside-example `greedy` run
+  (`open_question_combined_outside.json`, registered in `format_changing/data/inputs/manifest.csv` as
+  `popqa_qwen3_32b_15shot_combined_outside.jsonl.gz`), isolating the effect of `popqa`'s 15-example baseline vs 0-shot
+  `nl_chat_0` and 3-shot `nl_chat_3`. This baseline is mandatory for `qwen3-32b` Track B PopQA evaluation (missing,
+  corrupted, incomplete, or mixed-version data raises `UpstreamError`). Scoring raw replies directly yields `main_text`
+  = `3,180 / 14,267` (`22.29%`), distinct from `popqa`'s judge-extracted `main_answer` (`3,159 / 14,267`).
 
 Per-item transition accounting:
 - **Paper author-level transitions** (`shared_core.authorship.metrics.answers.matched_gold_indices` and `transitions`):
@@ -972,14 +977,20 @@ frequency:
 
 ### 5.4 Stratification and block-bootstrap clustering (**decided**)
 - **Paper strata** (clustered by `block_id`, the author-disjoint blocks of split v3):
-  1. The 5 cohorts (`all_9108`, `non_example_9105`, `minyan_test_6374`, `split_v3_test_3829`, `both_test_2683`).
+  1. The 7 headline cohorts (`all_9108`, `non_example_9105`, `minyan_test_6374`, `split_v3_test_3829`,
+     `split_v3_test_3828_no_fewshot`, `both_test_2683`, and `citations_le_32`), each receiving symmetric summary,
+     transitions, paired block-bootstrap CIs, oracle union, parse status, reconciliation, and external reconciliation
+     tables.
   2. All **13 citation bins** (`0-2`, `3-4`, `5-8`, `9-16`, `17-32`, `33-64`, `65-128`, `129-256`, `257-512`,
      `513-1024`, `1025-2048`, `2049-4096`, `4097+`) and the long-tail band (`<= 32` citations vs `> 32`).
   3. Split v3 recognition groups (`recalled` 214, `known` 5,680, `notsure` 994, `unknown` 2,220; explicitly labelled as
      Qwen3-32B's Step-1 recognition partition when read on other models).
   4. Split v3 parts (`build` 3,446, `tune` 1,833, `test` 3,829).
 - **PopQA strata** (clustered by connected components of rows sharing `s_uri` or `question`, matching `popqa` evaluate):
-  1. Overall (`14,267` IDs), surface `author` subset (`1,514` IDs / `1,409` texts), and non-author complement (`12,753` IDs).
+  1. Three symmetric headline cohorts (`all`: `14,267` IDs, `surface_author`: `1,514` IDs / `1,409` texts, and
+     `s_pop<100`: `1,399` IDs), each receiving summary, transitions, paired block-bootstrap CIs (clustered on the full
+     connected components), oracle union, parse status, and external reconciliation tables; plus the non-author complement
+     (`12,753` IDs) in `strata.csv` and `transitions.csv`.
   2. Each of the **16 relations** (`prop`, read at evaluation only).
   3. Popularity (`s_pop`) bands: `0-9` (18), `10-99` (1,381), `100-999` (5,791), `1,000-9,999` (4,259),
      `10,000-99,999` (2,235), `>= 100,000` (583), plus the standard long-tail subsets `s_pop < 100` (`1,399` IDs) and
@@ -1146,6 +1157,13 @@ format_changing/
 ---
 
 ## 8. Changes
+- **2026-12-18 (rev 3, post-Gate-1 evaluation audit F1/F3 + erratum):** Moved external baseline loading strictly into
+  SHA-256-verified files registered in `format_changing/data/inputs/manifest.csv` (removing direct reads of sibling run
+  directories); made the compact `qwen3-32b` PopQA 15-shot `combined_outside` extract mandatory for `qwen3-32b` Track B
+  PopQA evaluation (`main_text` = `3,180 / 14,267` vs judge-extracted `main_answer` = `3,159 / 14,267`); added symmetric
+  headline tables (summary, transitions, paired block-bootstrap CIs, oracle union, parse status, external
+  reconciliation) for PopQA (`all`, `surface_author`, `s_pop<100`) and Paper `citations_le_32`; corrected the short-alias
+  erratum from `1,217` (pre-cleaning note) to `1,215` after `clean_golds`.
 - **2026-12-18 (rev 2, Codex round-1 review fixes):** Unified structured `chat` `0/3` task instructions across formats
   with target appearing once in assistant prefill only (`3-shot` adding only examples); separated scheme comparisons from
   controlled single-factor contrasts and dropped corpus-frequency / pure-orthogonality over-claims; added Paper raw

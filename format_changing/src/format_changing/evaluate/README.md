@@ -8,6 +8,7 @@ CPU-only evaluation step that loads validated `generate` shards (strictly verify
 
 - Complete `generate` runs via `format_changing.generate.results.load_shards` (verified against `data/inputs/manifest.csv`).
 - Gold labels from `data/inputs/` (`papers_*_v3.jsonl`, `minyan_split.csv`, `popqa_test.tsv`).
+- External baselines strictly from SHA-256-verified copies registered in `data/inputs/manifest.csv` (never reading sibling experiment run directories directly): `popqa_qwen3_32b_15shot_combined_outside.jsonl.gz` (mandatory for `qwen3-32b` Track B PopQA; raises `UpstreamError` if missing, corrupted, manifest-mismatched, incomplete, or mixed-version) and optional `starts_choice_greedy_<model>.jsonl.gz` (`unavailable` when absent; raises `UpstreamError` if present and invalid).
 - For `cross_model`: complete `evaluate` runs via `format_changing.evaluate.results.load_evaluate_run`.
 
 ## Writes
@@ -15,7 +16,7 @@ CPU-only evaluation step that loads validated `generate` shards (strictly verify
 `data/runs/evaluate/<date>_<model>_<tag>/` (or `<date>_compare-<tag>/` for `cross_model`):
 - `summary.csv`, `strata.csv`, `transitions.csv`, `contrasts.csv`, `parse_status.csv`, `oracle_union.csv`
 - `reconciliation.csv` (Paper only: `score_answer` vs raw DUA panel and the model's own `nl_chat_0` baseline)
-- `external_reconciliation.csv` (optional sibling greedy baselines: `step1_stored_greedy` for `qwen3-32b` Paper, `starts_choice_greedy` for Paper, and `popqa_15shot_combined_outside` for `qwen3-32b` Track B PopQA)
+- `external_reconciliation.csv` (external baselines from verified `data/inputs/` copies: `step1_stored_greedy` for `qwen3-32b` Paper, optional `starts_choice_greedy` for Paper, and mandatory `popqa_15shot_combined_outside` for `qwen3-32b` Track B PopQA — scoring raw replies with `main_text` yielding 3,180 / 14,267, distinct from `popqa` judge-extracted `main_answer` 3,159 / 14,267)
 - `popqa_diag_bibtex.csv` (PopQA Track A diagnostic BibTeX cells only: separate `parsed_bibtex_correct` vs `raw_bibtex_correct`)
 - `cross_model_summary.csv`, `cross_model_contrasts.csv`, `cross_model_transitions.csv` (`cross_model` only)
 - `run.json`, `README.md`
@@ -26,7 +27,7 @@ CPU-only evaluation step that loads validated `generate` shards (strictly verify
 |---|---|
 | `model` | model key from `core/config/models.yaml` |
 | `suite` | experimental suite (`track_a_paper`, `track_b_paper`, `track_b_popqa`, `minyan_popqa_diag`) |
-| `cohort` | evaluation cohort (`all_9108`, `non_example_9105`, `minyan_test_6374`, `split_v3_test_3829`, `split_v3_test_3828_no_fewshot`, `both_test_2683`, or `all`) |
+| `cohort` | evaluation cohort (Paper: `all_9108`, `non_example_9105`, `minyan_test_6374`, `split_v3_test_3829`, `split_v3_test_3828_no_fewshot`, `both_test_2683`, `citations_le_32`; PopQA: `all`, `surface_author`, `s_pop<100`) |
 | `stratum` | stratum label (`citation_bin=...`, `tail_band=...`, `group=...`, `part=...`, `subset=...`, `relation=...`, `s_pop_band=...`, `long_tail=...`, `text_uniqueness=...`, `quality=...`) |
 | `cell` | canonical cell name |
 | `baseline` | baseline cell name (`nl_chat_0` or `chat0`) |
@@ -117,7 +118,7 @@ CPU-only evaluation step that loads validated `generate` shards (strictly verify
 | `exact_text_match_count` | count of items with identical `extracted_answer` text |
 | `exact_text_match_rate` | share of items with identical `extracted_answer` text |
 | `task` | task name in `external_reconciliation.csv` (`paper` or `popqa`) |
-| `external_baseline` | sibling greedy baseline key (`step1_stored_greedy`, `starts_choice_greedy`, or `popqa_15shot_combined_outside`) |
+| `external_baseline` | verified baseline key (`step1_stored_greedy`, `starts_choice_greedy`, or `popqa_15shot_combined_outside` scoring raw-reply `main_text` 3,180 / 14,267 vs judge-extracted `main_answer` 3,159 / 14,267) |
 | `status` | external baseline availability (`available`, `unavailable`, or `not_applicable`) |
 | `reason` | explanation when an external baseline is `unavailable` or `not_applicable` |
 | `cell_primary` | cell mean primary metric (`recall` for Paper, `main_correct` for PopQA) |

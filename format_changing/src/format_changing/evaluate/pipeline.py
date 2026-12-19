@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from shared_core.common.config import REPO, load_config, path
+from shared_core.common.config import load_config, path
 from shared_core.common.files import write_text_atomic
 from shared_core.common.runs import (
     COMPLETE, STARTED, UpstreamError, check_settings, experiment_entry,
@@ -23,7 +23,9 @@ from .results import (
     RECONCILIATION_FILE, STEP, STRATA_FILE, SUMMARY_FILE, TRANSITIONS_FILE, load_evaluate_run, run_readme,
 )
 from .scoring import score_paper_item, score_popqa_item
-from .strata import paper_blocks, paper_cohort_masks, paper_strata_masks, popqa_blocks, popqa_strata_masks
+from .strata import (
+    paper_blocks, paper_cohort_masks, paper_strata_masks, popqa_blocks, popqa_cohort_masks, popqa_strata_masks,
+)
 from .tables import (
     CONTRAST_COLUMNS, CROSS_MODEL_CONTRAST_COLUMNS, CROSS_MODEL_SUMMARY_COLUMNS, CROSS_MODEL_TRANSITION_COLUMNS,
     EXTERNAL_RECONCILIATION_COLUMNS, ORACLE_UNION_COLUMNS, PAPER_TRANSITION_COLUMNS, PARSE_STATUS_COLUMNS,
@@ -35,9 +37,10 @@ _CROSS_CELL_KEYS = ("model", "model_revision", "chat_template_sha256", "inputs_s
 _DIAG_BIBTEX_CELLS = frozenset(("bib0", "bib3", "bib3chat"))
 _PAPER_CONTRAST_METRICS = ("recall", "coverage", "m", "h", "any", "f1")
 _POPQA_CONTRAST_METRICS = ("main_correct",)
+_EXT_META_KEYS = ("status", "reason", "runs", "input_file", "input_sha256")
 
 
-def _load_and_verify_cells(exp: dict, item_ids: list[str]) -> tuple[dict[str, dict[str, dict]], list[str]]:
+def _load_and_verify_cells(exp: dict, item_ids: list[str]) -> tuple[dict[str, dict[str, dict]], list[str], dict]:
     """Load every requested cell via load_shards and enforce strict cross-cell parity."""
     task, expected_limit = exp["task"], exp["expected_limit"]
     rows_by_cell, upstream_runs = {}, []
@@ -68,7 +71,12 @@ def _load_and_verify_cells(exp: dict, item_ids: list[str]) -> tuple[dict[str, di
             raise UpstreamError(f"cell {cell!r} does not cover exact expected item_id set")
         rows_by_cell[cell] = loaded["rows"]
         upstream_runs.extend(loaded["runs"])
-    return rows_by_cell, upstream_runs
+    return rows_by_cell, upstream_runs, ref_shared or {}
+
+
+def _expected_identity(ref_shared: dict) -> tuple[str | None, str | None]:
+    exp_rev = ref_shared.get("model_revision")
+    return exp_rev, (ref_shared.get("chat_template_sha256") if exp_rev is not None else None)
 
 
 def _write_tables(run_dir: Path, files: list[tuple[str, tuple[str, ...], list[dict]]]) -> list[str]:
@@ -85,14 +93,17 @@ def _mask_list(items: list[dict] | None, mask: list[bool]) -> list[dict] | None:
     return [x for x, keep in zip(items, mask, strict=True) if keep] if items is not None else None
 
 
-def _evaluate_paper(exp: dict, run_dir: Path, settings: dict, ci_level: float, repo_root: Path) -> tuple[list[str], dict]:
-    papers_all = load_papers(path("data") / "inputs", require_minyan=True)
+def _evaluate_paper(exp: dict, run_dir: Path, settings: dict, ci_level: float) -> tuple[list[str], dict]:
+    inputs_dir = path("data") / "inputs"
+    papers_all = load_papers(inputs_dir, require_minyan=True)
     selected, _ = select_limit([{"item_id": p["paper_id"]} for p in papers_all], exp["expected_limit"], task="paper")
     sel_ids = [x["item_id"] for x in selected]
     by_id = {p["paper_id"]: p for p in papers_all}
     papers = [by_id[i] for i in sel_ids]
 
-    rows_by_cell, upstream = _load_and_verify_cells(exp, sel_ids)
+    rows_by_cell, upstream, ref_shared = _load_and_verify_cells(exp, sel_ids)
+    exp_rev, exp_chat = _expected_identity(ref_shared)
+    st = load_starts_choice_greedy(inputs_dir, exp["model"], sel_ids, expected_model_revision=exp_rev, expected_chat_template_sha256=exp_chat)
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]), upstream_runs=upstream)
 
     gen_lists = {c: [rm[i] for i in sel_ids] for c, rm in rows_by_cell.items()}
@@ -105,8 +116,7 @@ def _evaluate_paper(exp: dict, run_dir: Path, settings: dict, ci_level: float, r
         sg = _score_paper(papers, [p["greedy_text"] for p in papers], [p["greedy_finish"] for p in papers])
         external_status["step1_stored_greedy"] = {"status": "available", "reason": "", "runs": []}
         ext_arms.append(("step1_stored_greedy", sg, "available", ""))
-    st = load_starts_choice_greedy(repo_root, exp["model"], sel_ids)
-    external_status["starts_choice_greedy"] = {k: st[k] for k in ("status", "reason", "runs")}
+    external_status["starts_choice_greedy"] = {k: st[k] for k in _EXT_META_KEYS}
     st_scores = _score_paper(papers, [st["rows"][i]["text"] for i in sel_ids], [st["rows"][i]["finish_reason"] for i in sel_ids]) if st["status"] == "available" else None
     ext_arms.append(("starts_choice_greedy", st_scores, st["status"], st["reason"]))
 
@@ -160,15 +170,22 @@ def _diag_bib_summary(label: str, cell: str, sub_sl: list[dict]) -> dict:
     }
 
 
-def _evaluate_popqa(exp: dict, run_dir: Path, settings: dict, ci_level: float, repo_root: Path) -> tuple[list[str], dict]:
-    task = exp["task"]
-    all_rows = load_popqa(path("data") / "inputs")
+def _evaluate_popqa(exp: dict, run_dir: Path, settings: dict, ci_level: float) -> tuple[list[str], dict]:
+    task, inputs_dir = exp["task"], path("data") / "inputs"
+    all_rows = load_popqa(inputs_dir)
     selected, _ = select_limit(popqa_texts(all_rows, author_only=(task == "popqa_diag_author")), exp["expected_limit"], task=task, popqa_rows=all_rows)
     sel_tids = [t["text_id"] for t in selected]
     tid_of_qid = {qid: t["text_id"] for t in selected for qid in t["qids"]}
     eval_rows = [r for r in all_rows if r["qid"] in tid_of_qid]
 
-    rows_by_cell, upstream = _load_and_verify_cells(exp, sel_tids)
+    rows_by_cell, upstream, ref_shared = _load_and_verify_cells(exp, sel_tids)
+    exp_rev, exp_chat = _expected_identity(ref_shared)
+    ext = ext_s = None
+    external_status: dict[str, dict] = {}
+    if task == "popqa" and exp["model"] == "qwen3-32b":
+        ext = load_popqa_combined_outside_greedy(inputs_dir, exp["model"], sel_tids, expected_model_revision=exp_rev, expected_chat_template_sha256=exp_chat)
+        external_status["popqa_15shot_combined_outside"] = {k: ext[k] for k in _EXT_META_KEYS}
+        ext_s = [score_popqa_item(r, ext["rows"][tid_of_qid[r["qid"]]]) for r in eval_rows]
     write_run_card(run_dir, status=STARTED, settings=settings, **experiment_entry(exp["file"]), upstream_runs=upstream)
 
     gen_lists = {c: [rm[tid_of_qid[r["qid"]]] for r in eval_rows] for c, rm in rows_by_cell.items()}
@@ -181,15 +198,26 @@ def _evaluate_popqa(exp: dict, run_dir: Path, settings: dict, ci_level: float, r
     }
     b_name = "chat0" if task.startswith("popqa_diag") else "nl_chat_0"
     baseline = b_name if b_name in scores_by_cell else None
-    blocks, strata = popqa_blocks(eval_rows), popqa_strata_masks(eval_rows)
+    blocks, cohorts, strata = popqa_blocks(eval_rows), popqa_cohort_masks(eval_rows), popqa_strata_masks(eval_rows)
 
-    summary_rows, strata_rows, trans_rows, diag_bib_rows, external_rows = [], [], [], [], []
-    external_status: dict[str, dict] = {}
-    for cell, sl in scores_by_cell.items():
-        r = summarize_popqa_cell(cell, suite_by_cell[cell], "all", sl)
-        summary_rows.append({**{k: v for k, v in r.items() if k != "stratum"}, "cohort": "all"})
-        if baseline is not None:
-            trans_rows.append(popqa_transitions(sl, scores_by_cell[baseline], stratum="all", cell=cell, baseline=baseline))
+    summary_rows, strata_rows, trans_rows, contrast_rows = [], [], [], []
+    parse_rows, union_rows, diag_bib_rows, external_rows = [], [], [], []
+    for cname, mask in cohorts.items():
+        if not any(mask):
+            continue
+        sub_g = {c: _mask_list(gl, mask) for c, gl in gen_lists.items()}
+        sub_s = {c: _mask_list(sl, mask) for c, sl in scores_by_cell.items()}
+        parse_rows.extend(parse_status_rows(cname, sub_g))
+        for cell, sl in sub_s.items():
+            row = summarize_popqa_cell(cell, suite_by_cell[cell], cname, sl)
+            summary_rows.append({**{k: v for k, v in row.items() if k != "stratum"}, "cohort": cname})
+            if baseline is not None:
+                trans_rows.append(popqa_transitions(sl, sub_s[baseline], stratum=cname, cell=cell, baseline=baseline))
+            if ext is not None and ext_s is not None:
+                external_rows.append(reconcile_popqa_external(cname, cell, "popqa_15shot_combined_outside", sl, _mask_list(ext_s, mask), status=ext["status"], reason=ext["reason"]))
+        union_rows.append(multi_format_oracle_union("popqa", sub_s, sub_s[baseline] if baseline else None, cohort=cname))
+        contrast_rows.extend(compute_contrasts(task, scores_by_cell, blocks, cohort=cname, mask=mask, metrics=_POPQA_CONTRAST_METRICS, n_boot=exp["n_boot"], seed=exp["seed"], ci_level=ci_level))
+
     for grp, val, mask in strata:
         if not any(mask):
             continue
@@ -197,23 +225,17 @@ def _evaluate_popqa(exp: dict, run_dir: Path, settings: dict, ci_level: float, r
         for cell, sl in scores_by_cell.items():
             sub_sl = _mask_list(sl, mask)
             strata_rows.append(summarize_popqa_cell(cell, suite_by_cell[cell], label, sub_sl))
-            if grp == "subset" and val != "all" and baseline is not None:
+            if grp == "subset" and val == "non_author" and baseline is not None:
                 trans_rows.append(popqa_transitions(sub_sl, _mask_list(scores_by_cell[baseline], mask), stratum=label, cell=cell, baseline=baseline))
             if grp == "subset" and task.startswith("popqa_diag") and cell in _DIAG_BIBTEX_CELLS:
                 diag_bib_rows.append(_diag_bib_summary(label, cell, sub_sl))
 
     files = [
         (SUMMARY_FILE, SUMMARY_COLUMNS, summary_rows), (STRATA_FILE, STRATA_COLUMNS, strata_rows),
-        (TRANSITIONS_FILE, POPQA_TRANSITION_COLUMNS, trans_rows),
-        (CONTRASTS_FILE, CONTRAST_COLUMNS, compute_contrasts(task, scores_by_cell, blocks, cohort="all", mask=None, metrics=_POPQA_CONTRAST_METRICS, n_boot=exp["n_boot"], seed=exp["seed"], ci_level=ci_level)),
-        (PARSE_STATUS_FILE, PARSE_STATUS_COLUMNS, parse_status_rows("all", gen_lists)),
-        (ORACLE_UNION_FILE, ORACLE_UNION_COLUMNS, [multi_format_oracle_union("popqa", scores_by_cell, scores_by_cell[baseline] if baseline else None, cohort="all")]),
+        (TRANSITIONS_FILE, POPQA_TRANSITION_COLUMNS, trans_rows), (CONTRASTS_FILE, CONTRAST_COLUMNS, contrast_rows),
+        (PARSE_STATUS_FILE, PARSE_STATUS_COLUMNS, parse_rows), (ORACLE_UNION_FILE, ORACLE_UNION_COLUMNS, union_rows),
     ]
-    if task == "popqa" and exp["model"] == "qwen3-32b":
-        ext = load_popqa_combined_outside_greedy(repo_root, exp["model"], sel_tids)
-        external_status["popqa_15shot_combined_outside"] = {k: ext[k] for k in ("status", "reason", "runs")}
-        ext_s = [score_popqa_item(r, ext["rows"][tid_of_qid[r["qid"]]]) for r in eval_rows] if ext["status"] == "available" else None
-        external_rows = [reconcile_popqa_external("all", c, "popqa_15shot_combined_outside", sl, ext_s, status=ext["status"], reason=ext["reason"]) for c, sl in scores_by_cell.items()]
+    if ext is not None:
         files.append((EXTERNAL_RECONCILIATION_FILE, EXTERNAL_RECONCILIATION_COLUMNS, external_rows))
     if diag_bib_rows:
         files.append((POPQA_DIAG_BIBTEX_FILE, POPQA_DIAG_BIBTEX_COLUMNS, diag_bib_rows))
@@ -250,12 +272,11 @@ def _run_cross_model(exp: dict) -> Path:
     return run_dir
 
 
-def run_evaluate(exp_name: str | Path, *, repo_root: Path | None = None) -> Path:
+def run_evaluate(exp_name: str | Path) -> Path:
     """Run CPU evaluation for one model/task or aggregate across completed evaluate runs."""
     exp = load_evaluate_experiment(exp_name)
     if exp["task"] == "cross_model":
         return _run_cross_model(exp)
-    root = REPO if repo_root is None else Path(repo_root)
     ci_level = float(load_config()["evaluate"]["ci_level"])
     settings = {k: exp[k] for k in ("task", "model", "generate_tag", "shards", "cells", "expected_limit", "n_boot", "seed")}
     settings["ci_level"] = ci_level
@@ -263,7 +284,7 @@ def run_evaluate(exp_name: str | Path, *, repo_root: Path | None = None) -> Path
     if finished_with_settings(run_dir, settings):
         return run_dir
     check_settings(run_dir, settings)
-    tables, ext_status = _evaluate_paper(exp, run_dir, settings, ci_level, root) if exp["task"] == "paper" else _evaluate_popqa(exp, run_dir, settings, ci_level, root)
+    tables, ext_status = _evaluate_paper(exp, run_dir, settings, ci_level) if exp["task"] == "paper" else _evaluate_popqa(exp, run_dir, settings, ci_level)
     card = write_run_card(run_dir, written_tables=tables, external_baselines=ext_status)
     write_text_atomic(run_dir / "README.md", run_readme({**card, "status": COMPLETE}))
     write_run_card(run_dir, status=COMPLETE)

@@ -32,6 +32,8 @@ def test_readme_documents_every_written_column():
     documented = set(re.findall(r"^\|\s*`([^`]+)`\s*\|", section, re.M))
     missing = {f"{fn}:{col}" for fn, cols in WRITTEN_COLUMNS.items() for col in cols if col not in documented}
     assert not missing, f"undocumented columns: {sorted(missing)}"
+    for token in ("citations_le_32", "s_pop<100", "main_text", "3,180", "3,159"):
+        assert token in text, f"README missing expected documentation token: {token}"
 
 
 def test_load_evaluate_run_and_refusals():

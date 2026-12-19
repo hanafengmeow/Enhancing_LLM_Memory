@@ -4,3 +4,4 @@ papers_tune_v3.jsonl,starts_choice/data/inputs/papers_tune_v3.jsonl,742539cc9d83
 papers_test_v3.jsonl,starts_choice/data/inputs/papers_test_v3.jsonl,b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449
 minyan_split.csv,dd5993120-creator/cs7980@338f7ac80205be0940be55e0e39acb536cd7cfcc (msplit.csv),abf790d5e63997095d84a7c543da6d6a205f9a2a85b853366b628055fb0f6619
 popqa_test.tsv,popqa/data/inputs/test.tsv,9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b
+popqa_qwen3_32b_15shot_combined_outside.jsonl.gz,popqa/data/runs/greedy/2026-12-09_qwen3-32b_greedy-all.shard{1..4}of4 (git=5f575bfab18b; model_rev=9216db5781bf; prompt=open_question_combined_outside.json sha=14740a9da5ac; shard_sha256=s1:4efb95fa9ff3/s2:2dc952ba33b4/s3:4d68818030bd/s4:35af10b7081e; 13068 popqa:* texts; main_text=3180/14267 vs judge main_answer=3159/14267),54ac5067300e12bc1ba43cb31bf4a2b15c2cdcfeee886152678c410e550b10d1

@@ -1,217 +1,221 @@
-"""Plain-file loaders and reconciliation helpers for sibling greedy baseline runs."""
+"""SHA-256-verified data/inputs baseline loaders and reconciliation helpers."""
 
 from __future__ import annotations
 
+import csv
+import gzip
 import json
+import os
+import zlib
 from pathlib import Path
-import re
 
-from shared_core.common.files import iter_jsonl_resume, stored_path
 from shared_core.common.runs import UpstreamError
 
+from ..common.inputs import MANIFEST, InputDataError, verify_manifest
 from .contrasts import paper_transitions, popqa_transitions
 from .tables import EXTERNAL_RECONCILIATION_COLUMNS, _item_text, _mean_valid
 
-_POPQA_BASELINE = "popqa_15shot_combined_outside"
-_POPQA_PROMPT_FILE = "open_question_combined_outside.json"
-_POPQA_PROMPT_SHA256 = "14740a9da5ace25a23baa82103f43cc2f0858b70da25cd63e5dd26854042bd76"
-_POPQA_TSV_SHA256 = "9a5227f41bff0e4c331d4a774d946b12f95307892b58f860a9606ef356e6089b"
-_POPQA_SHARD_RE = re.compile(r"^.+_qwen3-32b_greedy-all\.shard([1-4])of4$")
+POPQA_BASELINE = "popqa_15shot_combined_outside"
+POPQA_COMBINED_OUTSIDE_FILE = "popqa_qwen3_32b_15shot_combined_outside.jsonl.gz"
+POPQA_PROMPT_FILE = "open_question_combined_outside.json"
+POPQA_PROMPT_SHA256 = "14740a9da5ace25a23baa82103f43cc2f0858b70da25cd63e5dd26854042bd76"
 
-_STARTS_BASELINE = "starts_choice_greedy"
-_STARTS_UNSHARDED_RE = re.compile(r"^.+_greedy-all-v3$")
-_STARTS_SHARD_RE = re.compile(r"^.+_greedy-all-v3-s(\d+)of(\d+)$")
+STARTS_BASELINE = "starts_choice_greedy"
+_VALID_FINISH = frozenset(("stop", "length"))
 
 
-def _read_card(folder: Path) -> dict | None:
-    card_path = folder / "run.json"
-    if not card_path.exists():
-        return None
+def starts_choice_baseline_filename(model: str) -> str:
+    """Return the canonical optional starts_choice baseline filename in data/inputs/."""
+    return f"starts_choice_greedy_{model}.jsonl.gz"
+
+
+def _unavailable(baseline: str, reason: str) -> dict:
+    return {
+        "baseline": baseline, "status": "unavailable", "reason": reason,
+        "runs": [], "input_file": None, "input_sha256": None, "rows": None,
+    }
+
+
+def _manifest_lists(inputs_dir: Path, filename: str) -> bool:
+    manifest_path = inputs_dir / MANIFEST
+    if not manifest_path.is_file():
+        return False
     try:
-        data = json.loads(card_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return None
-    return data if isinstance(data, dict) else None
+        with open(manifest_path, encoding="utf-8", newline="") as fh:
+            return any((row.get("file") or "").strip() == filename for row in csv.DictReader(fh))
+    except (OSError, csv.Error) as exc:
+        raise UpstreamError(f"failed to read {manifest_path}: {exc}") from exc
 
 
-def _sig_key(card: dict, *, include_inputs: bool = False, strip_shard: bool = False) -> str:
-    settings = card.get("settings")
-    if strip_shard and isinstance(settings, dict):
-        settings = {k: v for k, v in settings.items() if k != "shard"}
-    payload: dict = {"settings": settings, "git_commit": card.get("git_commit")}
-    if include_inputs:
-        payload["inputs"] = card.get("inputs")
-    return json.dumps(payload, sort_keys=True)
+def _require_str(row: dict, key: str, filename: str, lineno: int) -> str:
+    val = row.get(key)
+    if not isinstance(val, str) or not val:
+        raise UpstreamError(f"{filename}: line {lineno} missing/invalid non-empty string {key!r}")
+    return val
 
 
-def _pick_unique(label: str, candidates: list[tuple[Path, dict]], *, include_inputs: bool = False) -> tuple[Path, dict]:
-    first_sig = _sig_key(candidates[0][1], include_inputs=include_inputs)
-    for _, card in candidates[1:]:
-        if _sig_key(card, include_inputs=include_inputs) != first_sig:
-            names = ", ".join(p.name for p, _ in candidates)
-            raise UpstreamError(f"conflicting complete runs for {label}: {names}")
-    return candidates[-1]
+def _load_verified_baseline_file(
+    inputs_dir: Path,
+    *,
+    baseline: str,
+    filename: str,
+    model: str,
+    id_key: str,
+    expected_ids: list[str],
+    value_fn,
+    id_prefix: str | None = None,
+    expected_prompt_file: str | None = None,
+    expected_prompt_sha256: str | None = None,
+    expected_model_revision: str | None = None,
+    expected_chat_template_sha256: str | None = None,
+) -> dict:
+    """Verify manifest SHA-256 and validate every row of a baseline input file."""
+    inputs_dir = Path(inputs_dir)
+    try:
+        verified = verify_manifest(inputs_dir, (filename,))
+    except InputDataError as exc:
+        raise UpstreamError(f"baseline {baseline!r} failed manifest check: {exc}") from exc
 
-
-def _unavailable(baseline: str, reason: str, runs: list[str] | None = None) -> dict:
-    return {"baseline": baseline, "status": "unavailable", "reason": reason, "runs": runs or [], "rows": None}
-
-
-def _missing_data_files(folders: list[Path]) -> list[str]:
-    return [d.name for d in folders if not stored_path(d / "greedy.jsonl").exists()]
-
-
-def _iter_rows_unique(folders: list[Path], id_key: str, expected_ids: list[str], value_fn) -> dict:
+    digest = verified[filename]
+    target = inputs_dir / filename
     wanted = set(expected_ids)
-    seen: set = set()
+    seen: set[str] = set()
     mapping: dict = {}
-    for folder in folders:
-        for row in iter_jsonl_resume(folder / "greedy.jsonl"):
-            item_id = row[id_key]
-            if item_id in seen:
-                raise UpstreamError(f"duplicate {id_key} {item_id!r} in {folder.name}")
-            seen.add(item_id)
-            if item_id in wanted:
-                mapping[item_id] = value_fn(row)
-    return mapping
+    revisions: set[str] = set()
+    chat_shas: set[str] = set()
+    runs: set[str] = set()
+    count = 0
 
+    try:
+        opener = gzip.open if target.name.endswith(".gz") else open
+        with opener(target, "rt", encoding="utf-8") as fh:
+            for lineno, line in enumerate(fh, 1):
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                count += 1
+                if not isinstance(row, dict):
+                    raise UpstreamError(f"{filename}: line {lineno} is not a JSON object")
+                item_id = _require_str(row, id_key, filename, lineno)
+                if id_prefix is not None and not item_id.startswith(id_prefix):
+                    raise UpstreamError(f"{filename}: line {lineno} {id_key} {item_id!r} must start with {id_prefix!r}")
+                if item_id in seen:
+                    raise UpstreamError(f"{filename}: duplicate {id_key} {item_id!r} at line {lineno}")
+                seen.add(item_id)
 
-def _finalize_load(baseline: str, folders: list[Path], rel_prefix: str, id_key: str, expected_ids: list[str], value_fn) -> dict:
-    found_refs = [f"{rel_prefix}/{d.name}" for d in folders]
-    missing_files = _missing_data_files(folders)
-    if missing_files:
-        return _unavailable(baseline, f"missing greedy.jsonl(.gz) in: {', '.join(missing_files)}", found_refs)
-    mapping = _iter_rows_unique(folders, id_key, expected_ids, value_fn)
+                text = row.get("text")
+                if not isinstance(text, str):
+                    raise UpstreamError(f"{filename}: line {lineno} missing/invalid string 'text'")
+                finish = row.get("finish_reason")
+                if finish not in _VALID_FINISH:
+                    raise UpstreamError(f"{filename}: line {lineno} invalid finish_reason {finish!r}")
+                row_model = _require_str(row, "model", filename, lineno)
+                if row_model != model:
+                    raise UpstreamError(f"{filename}: line {lineno} model {row_model!r} != expected {model!r}")
+
+                rev = _require_str(row, "model_revision", filename, lineno)
+                chat = _require_str(row, "chat_template_sha256", filename, lineno)
+                revisions.add(rev)
+                chat_shas.add(chat)
+                if expected_prompt_file is not None and row.get("prompt_file") != expected_prompt_file:
+                    raise UpstreamError(f"{filename}: line {lineno} prompt_file {row.get('prompt_file')!r} != {expected_prompt_file!r}")
+                if expected_prompt_sha256 is not None and row.get("prompt_sha256") != expected_prompt_sha256:
+                    raise UpstreamError(f"{filename}: line {lineno} prompt_sha256 {row.get('prompt_sha256')!r} != {expected_prompt_sha256!r}")
+
+                if isinstance(row.get("source_run"), str) and row["source_run"]:
+                    runs.add(row["source_run"])
+                if item_id in wanted:
+                    mapping[item_id] = value_fn(row)
+    except (ValueError, OSError, EOFError, zlib.error) as exc:
+        raise UpstreamError(f"baseline {baseline!r} corrupted in {filename}: {exc}") from exc
+
+    if count == 0:
+        raise UpstreamError(f"baseline {baseline!r} file {filename} is empty")
+    if len(revisions) != 1:
+        raise UpstreamError(f"{filename}: mixed model_revision values: {sorted(revisions)}")
+    if len(chat_shas) != 1:
+        raise UpstreamError(f"{filename}: mixed chat_template_sha256 values: {sorted(chat_shas)}")
+
+    file_rev = next(iter(revisions))
+    file_chat = next(iter(chat_shas))
+    if expected_model_revision is not None and file_rev != expected_model_revision:
+        raise UpstreamError(f"{filename}: model_revision {file_rev!r} != run {expected_model_revision!r}")
+    if expected_chat_template_sha256 is not None and file_chat != expected_chat_template_sha256:
+        raise UpstreamError(f"{filename}: chat_template_sha256 {file_chat!r} != run {expected_chat_template_sha256!r}")
+
     missing_ids = [item_id for item_id in expected_ids if item_id not in mapping]
     if missing_ids:
-        return _unavailable(baseline, f"missing {len(missing_ids)} expected {id_key}(s)", found_refs)
-    return {"baseline": baseline, "status": "available", "reason": "", "runs": found_refs, "rows": mapping}
+        raise UpstreamError(f"{filename}: missing {len(missing_ids)} expected {id_key}(s), first={missing_ids[0]!r}")
+
+    return {
+        "baseline": baseline,
+        "status": "available",
+        "reason": "",
+        "runs": sorted(runs),
+        "input_file": filename,
+        "input_sha256": digest,
+        "rows": mapping,
+    }
 
 
-def load_popqa_combined_outside_greedy(repo_root: Path, model: str, expected_text_ids: list[str]) -> dict:
-    """Load the 4-shard qwen3-32b PopQA 15-shot combined_outside greedy run as plain files."""
+def load_popqa_combined_outside_greedy(
+    inputs_dir: Path,
+    model: str,
+    expected_text_ids: list[str],
+    *,
+    expected_model_revision: str | None = None,
+    expected_chat_template_sha256: str | None = None,
+) -> dict:
+    """Load the mandatory verified qwen3-32b PopQA 15-shot baseline from data/inputs/."""
     if model != "qwen3-32b":
         return {
-            "baseline": _POPQA_BASELINE,
+            "baseline": POPQA_BASELINE,
             "status": "not_applicable",
             "reason": "PopQA 15-shot combined_outside baseline applies to qwen3-32b reconciliation only",
             "runs": [],
+            "input_file": None,
+            "input_sha256": None,
             "rows": None,
         }
-    rel_prefix = "popqa/data/runs/greedy"
-    greedy_dir = Path(repo_root) / rel_prefix
-    if not greedy_dir.is_dir():
-        return _unavailable(_POPQA_BASELINE, f"missing directory: {greedy_dir}")
-
-    by_shard: dict[int, list[tuple[Path, dict]]] = {}
-    for entry in sorted(p for p in greedy_dir.iterdir() if p.is_dir()):
-        match = _POPQA_SHARD_RE.match(entry.name)
-        if not match:
-            continue
-        k = int(match.group(1))
-        card = _read_card(entry)
-        settings = (card or {}).get("settings") or {}
-        if (
-            not card
-            or card.get("status") != "complete"
-            or settings.get("model") != "qwen3-32b"
-            or settings.get("prompt_file") != _POPQA_PROMPT_FILE
-            or settings.get("shard") != {"k": k, "n": 4}
-        ):
-            continue
-        by_shard.setdefault(k, []).append((entry, card))
-
-    chosen = {
-        k: _pick_unique(f"PopQA shard {k}of4", cands, include_inputs=True)
-        for k, cands in sorted(by_shard.items())
-    }
-    found_refs = [f"{rel_prefix}/{chosen[k][0].name}" for k in sorted(chosen)]
-    problems: list[str] = []
-    missing_shards = [k for k in (1, 2, 3, 4) if k not in chosen]
-    if missing_shards:
-        problems.append(f"missing shard(s): {', '.join(str(k) for k in missing_shards)}")
-    if not missing_shards:
-        prompt_shas = {(chosen[k][1].get("settings") or {}).get("prompt_sha256") for k in (1, 2, 3, 4)}
-        if len(prompt_shas) != 1 or (next(iter(prompt_shas)) not in (None, _POPQA_PROMPT_SHA256)):
-            return _unavailable(_POPQA_BASELINE, f"prompt_sha256 mismatch across shards: {sorted(map(str, prompt_shas))}", found_refs)
-        for k in (1, 2, 3, 4):
-            for entry in chosen[k][1].get("inputs") or ():
-                if isinstance(entry, dict) and Path(str(entry.get("file", ""))).name in ("test.tsv", "popqa_test.tsv"):
-                    if entry.get("sha256") != _POPQA_TSV_SHA256:
-                        return _unavailable(_POPQA_BASELINE, f"shard {k} test.tsv sha256 mismatch", found_refs)
-    missing_files = _missing_data_files([chosen[k][0] for k in sorted(chosen)])
-    if missing_files:
-        problems.append(f"missing greedy.jsonl(.gz) in: {', '.join(missing_files)}")
-    if problems:
-        return _unavailable(_POPQA_BASELINE, "; ".join(problems), found_refs)
-    return _finalize_load(
-        _POPQA_BASELINE, [chosen[k][0] for k in (1, 2, 3, 4)], rel_prefix, "text_id", expected_text_ids, lambda r: r["text"]
+    return _load_verified_baseline_file(
+        Path(inputs_dir),
+        baseline=POPQA_BASELINE,
+        filename=POPQA_COMBINED_OUTSIDE_FILE,
+        model="qwen3-32b",
+        id_key="text_id",
+        expected_ids=expected_text_ids,
+        value_fn=lambda r: r["text"],
+        id_prefix="popqa:",
+        expected_prompt_file=POPQA_PROMPT_FILE,
+        expected_prompt_sha256=POPQA_PROMPT_SHA256,
+        expected_model_revision=expected_model_revision,
+        expected_chat_template_sha256=expected_chat_template_sha256,
     )
 
 
-def _select_starts_choice_folders(greedy_dir: Path, model: str) -> tuple[list[Path], str]:
-    unsharded: list[tuple[Path, dict]] = []
-    sharded: dict[int, dict[int, list[tuple[Path, dict]]]] = {}
-    for entry in sorted(p for p in greedy_dir.iterdir() if p.is_dir()):
-        card = _read_card(entry)
-        if not card or card.get("status") != "complete" or (card.get("settings") or {}).get("model") != model:
-            continue
-        if _STARTS_UNSHARDED_RE.match(entry.name):
-            unsharded.append((entry, card))
-            continue
-        match = _STARTS_SHARD_RE.match(entry.name)
-        if match:
-            k, n = int(match.group(1)), int(match.group(2))
-            if 1 <= k <= n:
-                sharded.setdefault(n, {}).setdefault(k, []).append((entry, card))
-
-    if unsharded:
-        return [_pick_unique(f"starts_choice unsharded {model}", unsharded)[0]], ""
-    if not sharded:
-        return [], f"no complete starts_choice greedy run found for model {model!r}"
-
-    for n in sorted(sharded, reverse=True):
-        chosen_k = {
-            k: _pick_unique(f"starts_choice {model} shard {k}of{n}", cands)
-            for k, cands in sorted(sharded[n].items())
-        }
-        if len(chosen_k) == n:
-            if len({_sig_key(c, strip_shard=True) for _, c in chosen_k.values()}) > 1:
-                names = ", ".join(p.name for p, _ in chosen_k.values())
-                raise UpstreamError(f"conflicting settings/git_commit across starts_choice shards: {names}")
-            return [chosen_k[k][0] for k in range(1, n + 1)], ""
-
-    best_n = max(sharded, key=lambda n: (len(sharded[n]), n))
-    present = sorted(sharded[best_n])
-    missing = [k for k in range(1, best_n + 1) if k not in present]
-    return (
-        [sharded[best_n][k][-1][0] for k in present],
-        f"incomplete shard set (n={best_n}), missing shard(s): {', '.join(str(k) for k in missing)}",
-    )
-
-
-def load_starts_choice_greedy(repo_root: Path, model: str, expected_paper_ids: list[str]) -> dict:
-    """Load complete unsharded or sharded starts_choice greedy-all-v3 run(s) as plain files."""
-    rel_prefix = "starts_choice/data/runs/greedy"
-    greedy_dir = Path(repo_root) / rel_prefix
-    if not greedy_dir.is_dir():
-        return _unavailable(_STARTS_BASELINE, f"missing directory: {greedy_dir}")
-
-    folders, problem = _select_starts_choice_folders(greedy_dir, model)
-    found_refs = [f"{rel_prefix}/{d.name}" for d in folders]
-    problems = ([problem] if problem else [])
-    missing_files = _missing_data_files(folders)
-    if missing_files:
-        problems.append(f"missing greedy.jsonl(.gz) in: {', '.join(missing_files)}")
-    if problems:
-        return _unavailable(_STARTS_BASELINE, "; ".join(problems), found_refs)
-    return _finalize_load(
-        _STARTS_BASELINE,
-        folders,
-        rel_prefix,
-        "paper_id",
-        expected_paper_ids,
-        lambda r: {"text": r["text"], "finish_reason": r["finish_reason"]},
+def load_starts_choice_greedy(
+    inputs_dir: Path,
+    model: str,
+    expected_paper_ids: list[str],
+    *,
+    expected_model_revision: str | None = None,
+    expected_chat_template_sha256: str | None = None,
+) -> dict:
+    """Load optional verified starts_choice greedy baseline from data/inputs/ only."""
+    inputs_dir = Path(inputs_dir)
+    fname = starts_choice_baseline_filename(model)
+    if not os.path.lexists(inputs_dir / fname) and not _manifest_lists(inputs_dir, fname):
+        return _unavailable(STARTS_BASELINE, f"optional verified baseline {fname} not present in {inputs_dir}")
+    return _load_verified_baseline_file(
+        inputs_dir,
+        baseline=STARTS_BASELINE,
+        filename=fname,
+        model=model,
+        id_key="paper_id",
+        expected_ids=expected_paper_ids,
+        value_fn=lambda r: {"text": r["text"], "finish_reason": r["finish_reason"]},
+        expected_model_revision=expected_model_revision,
+        expected_chat_template_sha256=expected_chat_template_sha256,
     )
 
 

@@ -15,6 +15,7 @@ PAPER_COHORTS = (
     "split_v3_test_3829",
     "split_v3_test_3828_no_fewshot",
     "both_test_2683",
+    "citations_le_32",
 )
 CITATION_BINS = (
     "0-2", "3-4", "5-8", "9-16", "17-32", "33-64", "65-128",
@@ -24,11 +25,12 @@ LONG_TAIL_BINS = frozenset(("0-2", "3-4", "5-8", "9-16", "17-32"))
 PAPER_GROUPS = ("recalled", "known", "notsure", "unknown")
 PAPER_PARTS = ("build", "tune", "test")
 
+POPQA_COHORTS = ("all", "surface_author", "s_pop<100")
 POPQA_SPOP_BANDS = ("0-9", "10-99", "100-999", "1000-9999", "10000-99999", ">=100000")
 
 
 def paper_cohort_masks(papers: list[dict]) -> dict[str, list[bool]]:
-    """Return boolean masks for all six Paper evaluation cohorts."""
+    """Return boolean masks for all seven Paper evaluation cohorts."""
     return {
         "all_9108": [True] * len(papers),
         "non_example_9105": [p["paper_id"] not in FEWSHOT_IDS for p in papers],
@@ -38,6 +40,7 @@ def paper_cohort_masks(papers: list[dict]) -> dict[str, list[bool]]:
             p["part"] == "test" and p["paper_id"] not in FEWSHOT_IDS for p in papers
         ],
         "both_test_2683": [p["minyan_split"] == "test" and p["part"] == "test" for p in papers],
+        "citations_le_32": [p["citation_bin"] in LONG_TAIL_BINS for p in papers],
     }
 
 
@@ -95,6 +98,15 @@ def popqa_blocks(rows: list[dict]) -> list[int]:
             j = first.setdefault(key, i)
             parent[find(i)] = find(j)
     return [find(i) for i in range(len(rows))]
+
+
+def popqa_cohort_masks(rows: list[dict]) -> dict[str, list[bool]]:
+    """Return boolean masks for all three symmetric PopQA headline cohorts."""
+    return {
+        "all": [True] * len(rows),
+        "surface_author": [is_surface_author_question(r["question"]) for r in rows],
+        "s_pop<100": [r["s_pop"] < 100 for r in rows],
+    }
 
 
 def popqa_strata_masks(rows: list[dict]) -> list[tuple[str, str, list[bool]]]:

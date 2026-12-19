@@ -1,226 +1,236 @@
-"""Unit tests for format_changing.evaluate.external."""
+"""Unit tests for format_changing.evaluate.external (verified data/inputs loaders)."""
 
 from __future__ import annotations
 
+import csv
 import gzip
 import json
 from pathlib import Path
 
 import pytest
 
+from shared_core.common.files import sha256_file
 from shared_core.common.runs import UpstreamError
 
+from format_changing.common.inputs import MANIFEST, load_popqa, popqa_texts
 from format_changing.evaluate.external import (
-    _POPQA_PROMPT_SHA256,
-    _POPQA_TSV_SHA256,
+    POPQA_COMBINED_OUTSIDE_FILE,
+    POPQA_PROMPT_FILE,
+    POPQA_PROMPT_SHA256,
     load_popqa_combined_outside_greedy,
     load_starts_choice_greedy,
     reconcile_paper_external,
     reconcile_popqa_external,
+    starts_choice_baseline_filename,
 )
 from format_changing.evaluate.scoring import score_paper_item, score_popqa_item
 from format_changing.evaluate.tables import EXTERNAL_RECONCILIATION_COLUMNS
 
-
-def _write_run(folder: Path, card: dict, rows: list[dict] | None = None, *, compressed: bool = True) -> Path:
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "run.json").write_text(json.dumps(card), encoding="utf-8")
-    if rows is not None:
-        payload = "".join(json.dumps(r) + "\n" for r in rows).encode("utf-8")
-        if compressed:
-            with gzip.open(folder / "greedy.jsonl.gz", "wb") as f:
-                f.write(payload)
-        else:
-            (folder / "greedy.jsonl").write_bytes(payload)
-    return folder
+_REV = "9216db5781bf21249d130ec9da846c4624c16137"
+_CHAT = "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
 
 
-def _popqa_card(k: int, *, git_commit: str = "abc123", prompt_sha: str = _POPQA_PROMPT_SHA256,
-                tsv_sha: str = _POPQA_TSV_SHA256) -> dict:
-    return {
-        "status": "complete",
-        "git_commit": git_commit,
-        "inputs": [{"file": "test.tsv", "sha256": tsv_sha}],
-        "settings": {
-            "model": "qwen3-32b",
-            "prompt_file": "open_question_combined_outside.json",
-            "prompt_sha256": prompt_sha,
-            "shard": {"k": k, "n": 4},
-        },
+def _write_verified_gz(inputs_dir: Path, filename: str, rows: list[dict], *, register: bool = True) -> Path:
+    inputs_dir.mkdir(parents=True, exist_ok=True)
+    target = inputs_dir / filename
+    with gzip.open(target, "wt", encoding="utf-8") as fh:
+        fh.writelines(json.dumps(r) + "\n" for r in rows)
+    if register:
+        _register_manifest(inputs_dir, filename, sha256_file(target))
+    return target
+
+
+def _register_manifest(inputs_dir: Path, filename: str, digest: str, source: str = "test-source") -> None:
+    manifest = inputs_dir / MANIFEST
+    existing: list[dict] = []
+    if manifest.is_file():
+        with open(manifest, encoding="utf-8", newline="") as fh:
+            existing = [r for r in csv.DictReader(fh) if r["file"] != filename]
+    existing.append({"file": filename, "source": source, "sha256": digest})
+    with open(manifest, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["file", "source", "sha256"])
+        writer.writeheader()
+        writer.writerows(existing)
+
+
+def _popqa_row(tid: str = "popqa:1", text: str = "Ada", **overrides) -> dict:
+    row = {
+        "text_id": tid, "text": text, "finish_reason": "stop", "model": "qwen3-32b",
+        "prompt_file": POPQA_PROMPT_FILE, "prompt_sha256": POPQA_PROMPT_SHA256,
+        "model_revision": _REV, "chat_template_sha256": _CHAT,
+        "git_commit": "5f575bfab18b852a25f48e5fd6382d78a63205a2",
+        "shard": 1, "source_run": "popqa/data/runs/greedy/2026-12-09_qwen3-32b_greedy-all.shard1of4",
     }
+    row.update(overrides)
+    return row
 
 
-def _starts_card(*, model: str = "qwen3-32b", git_commit: str = "def456", shard: dict | None = None) -> dict:
-    settings: dict = {"model": model, "max_new_tokens": 64}
-    if shard is not None:
-        settings["shard"] = shard
-    return {"status": "complete", "git_commit": git_commit, "settings": settings}
-
-
-def _write_popqa_shards(base: Path, ks=(1, 2, 3, 4), *, omit_rows_k: int | None = None, plain_k: int | None = None) -> None:
-    for k in ks:
-        rows = None if k == omit_rows_k else [{"text_id": f"t{k}", "text": f"ans{k}"}]
-        _write_run(
-            base / f"2026-12-09_qwen3-32b_greedy-all.shard{k}of4",
-            _popqa_card(k),
-            rows,
-            compressed=(k != plain_k),
-        )
+def _starts_row(pid: str = "p1", text: str = "Ada Lovelace", **overrides) -> dict:
+    row = {
+        "paper_id": pid, "text": text, "finish_reason": "stop", "model": "qwen3-32b",
+        "model_revision": _REV, "chat_template_sha256": _CHAT,
+    }
+    row.update(overrides)
+    return row
 
 
 class TestPopQACombinedOutsideLoader:
     def test_not_applicable_for_non_qwen3_32b(self, tmp_path):
-        res = load_popqa_combined_outside_greedy(tmp_path, "llama-3.1-8b", ["t1"])
+        res = load_popqa_combined_outside_greedy(tmp_path, "llama-3.1-8b", ["popqa:1"])
         assert res["baseline"] == "popqa_15shot_combined_outside"
         assert res["status"] == "not_applicable"
         assert res["runs"] == []
         assert res["rows"] is None
         assert "qwen3-32b" in res["reason"]
 
-    def test_available_four_shards_compressed_and_plain(self, tmp_path):
-        _write_popqa_shards(tmp_path / "popqa" / "data" / "runs" / "greedy", plain_k=2)
-        res = load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["t1", "t3", "t4"])
+    def test_real_verified_baseline_exact_3180_main_text(self, real_inputs):
+        popqa_rows = load_popqa(real_inputs)
+        texts = popqa_texts(popqa_rows)
+        tids = [t["text_id"] for t in texts]
+        res = load_popqa_combined_outside_greedy(
+            real_inputs, "qwen3-32b", tids,
+            expected_model_revision=_REV, expected_chat_template_sha256=_CHAT,
+        )
         assert res["baseline"] == "popqa_15shot_combined_outside"
         assert res["status"] == "available"
-        assert res["reason"] == ""
+        assert res["input_file"] == POPQA_COMBINED_OUTSIDE_FILE
+        assert len(res["input_sha256"]) == 64
         assert len(res["runs"]) == 4
-        assert res["rows"] == {"t1": "ans1", "t3": "ans3", "t4": "ans4"}
+        assert len(res["rows"]) == 13_068
+        tid_of_qid = {qid: t["text_id"] for t in texts for qid in t["qids"]}
+        hits = sum(score_popqa_item(r, res["rows"][tid_of_qid[r["qid"]]])["main_correct"] for r in popqa_rows)
+        assert hits == 3_180
 
-    def test_filters_multidataset_and_rejects_bad_shas(self, tmp_path):
-        base = tmp_path / "popqa" / "data" / "runs" / "greedy"
-        for k in (1, 2, 3, 4):
-            _write_run(
-                base / f"2026-12-09_qwen3-32b_greedy-all.shard{k}of4",
-                _popqa_card(k),
-                [{"text_id": f"popqa:{k}", "text": f"p{k}"}, {"text_id": f"entityqa:{k}", "text": f"e{k}"}],
-            )
-        res = load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1", "popqa:4"])
-        assert res["status"] == "available" and res["rows"] == {"popqa:1": "p1", "popqa:4": "p4"}
-        # Bad prompt_sha256
-        _write_run(base / "2026-12-09_qwen3-32b_greedy-all.shard1of4", _popqa_card(1, prompt_sha="0" * 64), [{"text_id": "popqa:1", "text": "p1"}])
-        assert load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])["status"] == "unavailable"
-        # Bad test.tsv sha256
-        _write_run(base / "2026-12-09_qwen3-32b_greedy-all.shard1of4", _popqa_card(1, tsv_sha="f" * 64), [{"text_id": "popqa:1", "text": "p1"}])
-        assert "sha256" in load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])["reason"]
-
-    def test_unavailable_when_jsonl_gz_missing(self, tmp_path):
-        _write_popqa_shards(tmp_path / "popqa" / "data" / "runs" / "greedy", omit_rows_k=2)
-        res = load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["t1"])
-        assert res["status"] == "unavailable"
-        assert res["rows"] is None
-        assert "shard2of4" in res["reason"]
-
-    def test_unavailable_when_shard_3_missing(self, tmp_path):
-        _write_popqa_shards(tmp_path / "popqa" / "data" / "runs" / "greedy", ks=(1, 2, 4))
-        res = load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["t1"])
-        assert res["status"] == "unavailable"
-        assert res["rows"] is None
-        assert "3" in res["reason"]
-
-    def test_unavailable_when_expected_text_id_missing(self, tmp_path):
-        _write_popqa_shards(tmp_path / "popqa" / "data" / "runs" / "greedy")
-        res = load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["t1", "t99", "t100"])
-        assert res["status"] == "unavailable"
-        assert res["rows"] is None
-        assert "2" in res["reason"]
-
-    def test_conflicting_duplicate_shard_raises_upstream_error(self, tmp_path):
-        base = tmp_path / "popqa" / "data" / "runs" / "greedy"
-        _write_popqa_shards(base)
-        _write_run(
-            base / "2026-12-10_qwen3-32b_greedy-all.shard1of4",
-            _popqa_card(1, git_commit="commitB"),
-            [{"text_id": "t1", "text": "ans1"}],
-        )
+    def test_missing_file_or_manifest_raises(self, tmp_path):
         with pytest.raises(UpstreamError):
-            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["t1"])
-
-    def test_duplicate_text_id_across_shards_raises_upstream_error(self, tmp_path):
-        base = tmp_path / "popqa" / "data" / "runs" / "greedy"
-        for k in range(1, 5):
-            tid = "dup" if k in (1, 2) else f"t{k}"
-            _write_run(
-                base / f"2026-12-09_qwen3-32b_greedy-all.shard{k}of4",
-                _popqa_card(k),
-                [{"text_id": tid, "text": f"ans{k}"}],
-            )
+            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])
+        _write_verified_gz(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, [_popqa_row()], register=False)
         with pytest.raises(UpstreamError):
-            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["dup"])
+            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])
+
+    def test_sha_mismatch_and_corrupt_gz_or_json_raise(self, tmp_path):
+        _write_verified_gz(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, [_popqa_row()])
+        _register_manifest(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, "0" * 64)
+        with pytest.raises(UpstreamError, match="sha256"):
+            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])
+
+        bad_gz = tmp_path / POPQA_COMBINED_OUTSIDE_FILE
+        bad_gz.write_bytes(b"not-a-gzip")
+        _register_manifest(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, sha256_file(bad_gz))
+        with pytest.raises(UpstreamError):
+            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])
+
+        with gzip.open(bad_gz, "wt", encoding="utf-8") as fh:
+            fh.write("{broken json\n")
+        _register_manifest(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, sha256_file(bad_gz))
+        with pytest.raises(UpstreamError):
+            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])
+
+        # Truncated gzip stream (EOFError / zlib.error) must raise UpstreamError
+        good_gz = _write_verified_gz(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, [_popqa_row()])
+        bad_gz.write_bytes(good_gz.read_bytes()[:-10])
+        _register_manifest(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, sha256_file(bad_gz))
+        with pytest.raises(UpstreamError):
+            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])
+
+    def test_stray_plain_jsonl_cannot_hijack_verified_gz(self, tmp_path):
+        _write_verified_gz(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, [_popqa_row("popqa:1", "Verified")])
+        stray = tmp_path / POPQA_COMBINED_OUTSIDE_FILE.removesuffix(".gz")
+        stray.write_text(json.dumps(_popqa_row("popqa:1", "Hijacked")) + "\n", encoding="utf-8")
+        res = load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", ["popqa:1"])
+        assert res["rows"] == {"popqa:1": "Verified"}
+
+    @pytest.mark.parametrize(
+        ("rows", "kwargs", "pattern"),
+        [
+            ([_popqa_row(model="llama-3.1-8b")], {}, "model"),
+            ([_popqa_row(prompt_file="other.json")], {}, "prompt_file"),
+            ([_popqa_row(prompt_sha256="0" * 64)], {}, "prompt_sha256"),
+            ([_popqa_row(tid="entityqa:1")], {}, "popqa:"),
+            ([_popqa_row(tid="popqa:1"), _popqa_row(tid="popqa:1")], {}, "duplicate"),
+            ([_popqa_row(tid="popqa:1"), _popqa_row(tid="popqa:2", model_revision="rev2")], {}, "model_revision"),
+            ([_popqa_row(tid="popqa:1"), _popqa_row(tid="popqa:2", chat_template_sha256="chat2")], {}, "chat_template"),
+            ([_popqa_row()], {"expected_model_revision": "other-rev"}, "model_revision"),
+            ([_popqa_row()], {"expected_chat_template_sha256": "other-chat"}, "chat_template"),
+            ([_popqa_row(tid="popqa:1")], {"expected_ids": ["popqa:1", "popqa:2"]}, "missing"),
+            ([_popqa_row(finish_reason="error")], {}, "finish_reason"),
+            ([], {}, "empty"),
+        ],
+    )
+    def test_schema_version_and_coverage_errors_raise(self, tmp_path, rows, kwargs, pattern):
+        _write_verified_gz(tmp_path, POPQA_COMBINED_OUTSIDE_FILE, rows)
+        expected_ids = kwargs.pop("expected_ids", ["popqa:1"])
+        with pytest.raises(UpstreamError, match=pattern):
+            load_popqa_combined_outside_greedy(tmp_path, "qwen3-32b", expected_ids, **kwargs)
 
 
 class TestStartsChoiceGreedyLoader:
-    def test_unsharded_available(self, tmp_path):
-        base = tmp_path / "starts_choice" / "data" / "runs" / "greedy"
-        _write_run(
-            base / "2026-12-01_qwen3-32b_greedy-all-v3",
-            _starts_card(model="qwen3-32b"),
-            [
-                {"paper_id": "p1", "text": "Ada Lovelace", "finish_reason": "stop"},
-                {"paper_id": "p2", "text": "Grace Hopper", "finish_reason": "length"},
-            ],
-        )
-        res = load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1", "p2"])
-        assert res["baseline"] == "starts_choice_greedy"
-        assert res["status"] == "available"
-        assert len(res["runs"]) == 1
-        assert res["rows"] == {
-            "p1": {"text": "Ada Lovelace", "finish_reason": "stop"},
-            "p2": {"text": "Grace Hopper", "finish_reason": "length"},
-        }
-
-    def test_sharded_2of2_available(self, tmp_path):
-        base = tmp_path / "starts_choice" / "data" / "runs" / "greedy"
-        for k in (1, 2):
-            _write_run(
-                base / f"2026-12-02_qwen3-32b_greedy-all-v3-s{k}of2",
-                _starts_card(model="qwen3-32b", shard={"k": k, "n": 2}),
-                [{"paper_id": f"p{k}", "text": f"Author {k}", "finish_reason": "stop"}],
-            )
-        res = load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1", "p2"])
-        assert res["status"] == "available"
-        assert len(res["runs"]) == 2
-        assert res["rows"] == {
-            "p1": {"text": "Author 1", "finish_reason": "stop"},
-            "p2": {"text": "Author 2", "finish_reason": "stop"},
-        }
-
-    def test_sharded_mismatched_commit_raises_upstream_error(self, tmp_path):
-        base = tmp_path / "starts_choice" / "data" / "runs" / "greedy"
-        for k, commit in ((1, "c1"), (2, "c2")):
-            _write_run(
-                base / f"2026-12-02_qwen3-32b_greedy-all-v3-s{k}of2",
-                _starts_card(model="qwen3-32b", git_commit=commit, shard={"k": k, "n": 2}),
-                [{"paper_id": f"p{k}", "text": f"Author {k}", "finish_reason": "stop"}],
-            )
-        with pytest.raises(UpstreamError):
-            load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1", "p2"])
-
-    def test_unavailable_missing_folder(self, tmp_path):
+    def test_unavailable_when_absent_from_inputs_and_manifest(self, tmp_path):
         res = load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1"])
         assert res["baseline"] == "starts_choice_greedy"
         assert res["status"] == "unavailable"
         assert res["rows"] is None
         assert res["runs"] == []
 
-    def test_unavailable_missing_jsonl_gz(self, tmp_path):
-        base = tmp_path / "starts_choice" / "data" / "runs" / "greedy"
-        _write_run(base / "2026-12-01_qwen3-32b_greedy-all-v3", _starts_card(), rows=None)
-        res = load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1"])
-        assert res["status"] == "unavailable"
-        assert res["rows"] is None
-        assert "greedy.jsonl" in res["reason"]
-
-    def test_unavailable_incomplete_shard_set(self, tmp_path):
-        base = tmp_path / "starts_choice" / "data" / "runs" / "greedy"
-        _write_run(
-            base / "2026-12-02_qwen3-32b_greedy-all-v3-s1of2",
-            _starts_card(shard={"k": 1, "n": 2}),
-            [{"paper_id": "p1", "text": "Author 1", "finish_reason": "stop"}],
+    def test_available_when_verified_in_inputs(self, tmp_path):
+        fname = starts_choice_baseline_filename("qwen3-32b")
+        _write_verified_gz(tmp_path, fname, [
+            _starts_row("p1", "Ada Lovelace", finish_reason="stop"),
+            _starts_row("p2", "Grace Hopper", finish_reason="length"),
+        ])
+        res = load_starts_choice_greedy(
+            tmp_path, "qwen3-32b", ["p1", "p2"],
+            expected_model_revision=_REV, expected_chat_template_sha256=_CHAT,
         )
-        res = load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1"])
-        assert res["status"] == "unavailable"
-        assert res["rows"] is None
-        assert "2" in res["reason"]
+        assert res["baseline"] == "starts_choice_greedy"
+        assert res["status"] == "available"
+        assert res["input_file"] == fname
+        assert len(res["input_sha256"]) == 64
+        assert res["rows"] == {
+            "p1": {"text": "Ada Lovelace", "finish_reason": "stop"},
+            "p2": {"text": "Grace Hopper", "finish_reason": "length"},
+        }
+
+    def test_unregistered_or_listed_but_missing_raises(self, tmp_path):
+        fname = starts_choice_baseline_filename("qwen3-32b")
+        _write_verified_gz(tmp_path, fname, [_starts_row()], register=False)
+        with pytest.raises(UpstreamError):
+            load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1"])
+
+        (tmp_path / fname).unlink()
+        _register_manifest(tmp_path, fname, "a" * 64)
+        with pytest.raises(UpstreamError):
+            load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1"])
+
+    @pytest.mark.parametrize(
+        ("rows", "kwargs", "pattern"),
+        [
+            ([_starts_row(model="llama-3.1-8b")], {}, "model"),
+            ([_starts_row("p1"), _starts_row("p2", model_revision="rev2")], {}, "model_revision"),
+            ([_starts_row("p1")], {"expected_model_revision": "other-rev"}, "model_revision"),
+            ([_starts_row("p1")], {"expected_chat_template_sha256": "other-chat"}, "chat_template"),
+            ([_starts_row("p1"), _starts_row("p1")], {}, "duplicate"),
+            ([_starts_row("p1")], {"expected_ids": ["p1", "p2"]}, "missing"),
+        ],
+    )
+    def test_present_but_invalid_raises(self, tmp_path, rows, kwargs, pattern):
+        fname = starts_choice_baseline_filename("qwen3-32b")
+        _write_verified_gz(tmp_path, fname, rows)
+        expected_ids = kwargs.pop("expected_ids", ["p1"])
+        with pytest.raises(UpstreamError, match=pattern):
+            load_starts_choice_greedy(tmp_path, "qwen3-32b", expected_ids, **kwargs)
+
+    def test_sha_mismatch_and_broken_symlink_raise(self, tmp_path):
+        fname = starts_choice_baseline_filename("qwen3-32b")
+        _write_verified_gz(tmp_path, fname, [_starts_row()])
+        _register_manifest(tmp_path, fname, "f" * 64)
+        with pytest.raises(UpstreamError, match="sha256"):
+            load_starts_choice_greedy(tmp_path, "qwen3-32b", ["p1"])
+        sym_dir = tmp_path / "sym"
+        sym_dir.mkdir()
+        (sym_dir / fname).symlink_to(tmp_path / "does_not_exist.gz")
+        with pytest.raises(UpstreamError):
+            load_starts_choice_greedy(sym_dir, "qwen3-32b", ["p1"])
 
 
 class TestExternalReconciliation:
@@ -249,7 +259,7 @@ class TestExternalReconciliation:
 
         unavail = reconcile_paper_external(
             "all_9108", "bib3", "starts_choice_greedy", cell_scores, None,
-            status="unavailable", reason="missing greedy.jsonl.gz",
+            status="unavailable", reason="optional baseline absent",
         )
         assert unavail["status"] == "unavailable"
         assert unavail["cell_primary"] == pytest.approx(0.25)
