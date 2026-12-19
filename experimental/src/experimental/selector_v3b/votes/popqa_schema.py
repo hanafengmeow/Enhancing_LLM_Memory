@@ -33,7 +33,8 @@ QIDS_FIELD = "qids"                    # outside every key and every feature (co
 def expected_counts() -> dict:
     """``{"text_ids", "scoring_ids"}`` from the settings: the distinct question texts the recognition ran on (the
     inventory's items_on_cards of every PopQA cell) and the PopQA questions the scoring counts."""
-    return dict(sources.load_config()["popqa"])
+    popqa = sources.load_config()["popqa"]
+    return {"text_ids": popqa["text_ids"], "scoring_ids": popqa["scoring_ids"]}
 
 
 def transfer_key(pool: dict, *, split_version: str, model: str, model_revision: str, k: int) -> dict:

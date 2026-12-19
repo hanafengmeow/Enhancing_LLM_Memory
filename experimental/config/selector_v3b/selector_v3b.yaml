@@ -106,9 +106,17 @@ b2:
 
 # PopQA is explored transfer: schema and coverage only. 13,068 distinct question texts (the join key, text_id) stand
 # for 14,267 scored questions (qids); the two counts are never mixed (design note, "Snapshot and keys").
+# The stored PopQA runs are read from the branch method-v4's worktree (root worktrees); every file is opened only
+# with the bytes and sha256 that popqa/data/offsite.csv lists at source_commit. A PopQA item's split_version is a
+# name for "all of PopQA, transfer only": PopQA has no build or tune part here.
 popqa:
   text_ids: 13068
   scoring_ids: 14267
+  split_version: popqa_transfer_v1
+  source_commit: cbe28154
+  root: worktrees
+  dir: method-v4
+  chunk_items: 500
 
 # B3: the historical rules (I/history_1218/INDEX.md, "RGR full CPU replay"; the definitions were confirmed by Codex
 # from the original replay on 2026-12-18). They are historical controls: nothing here is a value to tune.
