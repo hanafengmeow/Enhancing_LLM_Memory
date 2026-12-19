@@ -35,7 +35,7 @@ summed over the name's paths: the same order as the log-sum-exp, both being the 
                    by p / by frequency. top_prob<N>_then_a: within the top N by p, re-select by A as many names as
                    Greedy wrote; 1 when the challenger is re-selected and the incumbent is not
     tuned_cutoffs  a_cutoff_old / _new: the incumbent's / the challenger's a is at least the view's historical tau;
-                   freq_cutoff_old / _new: the same for c / K. The tau is the one of the item's model and K (settings
+                   freq_cutoff_old / _new: the same for c / K. The tau is the one of the item's task, model and K (settings
                    b3.cutoffs: 18 runs); a view without one has NaN here and is reported unavailable
 
 Worked example (fixtures p-basic): Bob Kay (c 1, a -2.0) <- Dee Roe (c 4, a 2.5), pool median A 1.0: freq 1, rgr 1,
@@ -82,7 +82,7 @@ B_VIEW = "no B rates for this view (no complete B run): unavailable"
 B_PAIR = "no B rate for a candidate of the pair"
 P_PAIR = "path_prob_sum missing for a candidate of the pair"
 P_POOL = "a pool ranking needs every candidate's path_prob_sum"
-NO_TAU = "no historical calibration for this model and K (settings b3.cutoffs)"
+NO_TAU = "no historical calibration for this task, model and K (settings b3.cutoffs)"
 
 
 def check_settings(settings: dict, required=REQUIRED) -> None:
@@ -128,13 +128,14 @@ def control_only(settings: dict) -> list[str]:
     return list(CONTROL_ONLY)
 
 
-def _taus(settings: dict, model: str, k: int) -> dict:
-    """``{"a": tau or None, "freq": tau or None}`` of the view's model and K; refuses two runs for one signal."""
+def _taus(settings: dict, task: str, model: str, k: int) -> dict:
+    """``{"a": tau or None, "freq": tau or None}`` of the view's task, model and K (a threshold fitted on the paper
+    task is never read for another task); refuses two runs for one signal."""
     out: dict = {"a": None, "freq": None}
     for run in settings["cutoffs"]["runs"]:
-        if (run["model"], run["k"]) == (model, k):
+        if (run["task"], run["model"], run["k"]) == (task, model, k):
             if out[run["signal"]] is not None:
-                raise contract.ContractError(f"b3.cutoffs: two calibrations for {model} K{k} {run['signal']}")
+                raise contract.ContractError(f"b3.cutoffs: two calibrations for {task} {model} K{k} {run['signal']}")
             out[run["signal"]] = float(run["tau"])
     return out
 
@@ -194,7 +195,7 @@ def _pool(item: dict, settings: dict) -> dict:
     return {"max_freq": max((c["frequency"] for c in cands), default=0), "n_names": len(item["incumbents"]),
             "median_a": float(np.median(scores)) if scores and None not in scores else None,
             "a_rank": _top(cands, "a_score"), "freq_rank": _top(cands, "frequency"), "prob_rank": prob_rank,
-            "k": item["k"], "taus": _taus(settings, item["model"], item["k"]),
+            "k": item["k"], "taus": _taus(settings, item["task"], item["model"], item["k"]),
             "then_a": {size: _then_a(cands, prob_rank, size, len(item["incumbents"]))
                        for size in settings["top_filter_prob_sizes"]}}
 

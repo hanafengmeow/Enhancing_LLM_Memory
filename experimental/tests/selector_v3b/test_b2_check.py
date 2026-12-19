@@ -113,4 +113,28 @@ def test_the_tables_hold_counts_only(tmp_path):
     flat = repr(out)
     for secret in ("Ann Lee", "John Smith", "fx_spell", "gold"):
         assert secret not in flat
-    assert not np.isnan([v for v in out["summary"].values() if isinstance(v, float)]).any()
+    assert all(isinstance(v, int) for v in out["summary"].values())
+
+
+# -- second independent review (2026-12-18) --------------------------------------------------------------------
+
+def test_the_summary_is_whole_counts_and_an_item_the_reference_refuses_is_counted(tmp_path):
+    items, pairs, _ = loaded(tmp_path)
+    out = b2_check.compare(items, pairs, votes_for(items, "fx_normal"), CFG, chunk=2)
+    assert out["summary"] and all(isinstance(v, int) for v in out["summary"].values())
+    broken = items["fx_spell"]["candidates"][0]
+    broken.update(a_state=contract.UNAVAILABLE, a_score=None, a_l_yes=None, a_l_no=None, a_label_mass=None)
+    out = b2_check.compare(items, pairs, votes_for(items, "fx_normal"), CFG, chunk=2)
+    s = out["summary"]
+    assert (s["items_refused_by_reference"], s["pairs_refused_by_reference"], s["pairs"]) == (1, 4, 4)
+    assert s["anomalies"] == 1
+
+
+def test_a_rate_outside_zero_to_one_and_an_inverted_interval_are_counted_also_without_pairs(tmp_path):
+    items, pairs, _ = loaded(tmp_path)
+    votes = votes_for(items, "fx_normal", "fx_nospan")
+    votes["fx_normal"][0]["b_rate"] = 1.5
+    votes["fx_nospan"][0].update(b_rate_low=0.9, b_rate_high=0.1)
+    pairs["fx_nospan"] = []                                         # checked although the item has no pair
+    s = b2_check.compare(items, pairs, votes, CFG, chunk=2)["summary"]
+    assert (s["rates_outside_0_1"], s["intervals_inverted"]) == (1, 1) and s["anomalies"] >= 2

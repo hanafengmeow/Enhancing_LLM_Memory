@@ -163,3 +163,19 @@ def test_only_build_items_of_the_paper_task_may_be_fitted():
     contract.check_trainable([i for i in paper if i["part"] == "build"])
     with pytest.raises(contract.ContractError, match="tune"):
         contract.check_trainable(paper)
+
+
+# -- second independent review (2026-12-18): no silent choice among the stored rows ---------------------------
+
+@pytest.mark.parametrize("change, error", [
+    (lambda d: d["merge"]["options"][0]["spellings"].append(["footballer", 1]), "two options"),
+    (lambda d: d["binary"].append({**d["binary"][0], "candidate_id": 9, "text": "ghost"}), "not in the pool"),
+    (lambda d: d["answers"]["candidates"].append(dict(d["answers"]["candidates"][0])), "twice"),
+    (lambda d: d["answers"]["candidates"][0].update(n_tokens=7), "n_tokens"),
+])
+def test_stored_rows_that_would_need_a_silent_choice_are_refused(change, error):
+    data = rows()
+    change(data)
+    with pytest.raises(contract.ContractError, match=error):
+        popqa_items.item_from_popqa(data["pool"], data["merge"], data["binary"], data["greedy"], data["answers"],
+                                    **VIEW)

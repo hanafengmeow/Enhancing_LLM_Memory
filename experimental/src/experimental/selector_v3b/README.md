@@ -189,7 +189,7 @@ rows on the old side for Llama-3.3-70B K8). On the V2 bundles they stay empty: t
 ### PopQA as a frozen-feature transfer task: the nine cells
 
 Runs `2026-12-18_<model>_popqa-transfer-v1-k<K>` for Qwen3-32B, Qwen2.5-72B and Llama-3.3-70B at K 8, 16 and 32 (code
-28641a3e, CPU, 12 to 30 seconds each). Each reads the cell's A run with its merge pool, the model's independent
+28641a3e, CPU, 10 to 32 seconds each). Each reads the cell's A run with its merge pool, the model's independent
 Greedy run and its forced-start answers, every file with the bytes and sha256 of the backup manifest at the pinned
 commit of method-v4, and counts the V2 reference's, B1's and B3's columns on the items' V2 pairs. Nothing was fitted,
 normalised, balanced or tuned on PopQA; no evaluation file (the answers' correctness) was opened.
@@ -237,7 +237,12 @@ asked about.
 
 ## State
 
-2026-12-18: B0 to B3 written tests first and tested on synthetic fixtures (`fixtures.py`, `votes/synthetic.py`); the
-small-sample check ran once (Runs). Nothing was fitted. Not done here, by the assignment: model fitting, target
-scoring, the test part, GPU, cloud. B2's pair columns ran on fixtures only: no item view exists yet for a model and K
-that has a complete B run.
+2026-12-18. Written tests first and tested on synthetic fixtures (`fixtures.py`, `votes/synthetic.py`, A's own
+fixtures): the contract, the adapters (V2 bundles, A's export at two pinned versions and its views, PopQA), B0 to B3,
+the ledger and the guard. Run on real rows, CPU, counts only: the small-sample check (twice), B2 on the pairs of the
+three complete Paper B cells, PopQA's nine cells. Reviewed twice by a reviewer that did not write the code; the
+confirmed findings are fixed.
+
+Not done, by the assignment: fitting any model, scoring against true authors or answers, the test part, GPU, cloud.
+Waiting on others: A's views of the other six cells (B1 and the reference can be counted on them when they land; B2
+cannot, their B runs are partial), recognition runs on EntityQuestions texts, and any data for TriviaQA and QAMPARI.

@@ -32,6 +32,11 @@ def candidate(item: dict, candidate_id: int) -> dict:
     return next(c for c in item["candidates"] if c["candidate_id"] == candidate_id)
 
 
+def set_a(cand: dict, score: float) -> None:
+    """Another A score for a candidate, with its No log probability moved so that the readout stays consistent."""
+    cand["a_score"], cand["a_l_no"] = score, cand["a_l_yes"] - score
+
+
 def table(item: dict, pairs: list[dict], settings: dict = SETTINGS, b_rates=None) -> list[dict]:
     matrix, names, _ = rules.pair_indicators(item, pairs, settings, b_rates)
     assert matrix.shape == (len(pairs), len(names))
@@ -84,7 +89,7 @@ def test_the_a_rules_on_the_fixture_pairs():
 
 def test_a_gap_is_met_at_exactly_its_size_and_loo_needs_two_more_starts():
     item = item_of("p-basic")
-    candidate(item, 6)["a_score"] = 2.0                 # Bob Kay (-2.0) <- Fay Orr (frequency 2, A 2.0): gap 4.0
+    set_a(candidate(item, 6), 2.0)                 # Bob Kay (-2.0) <- Fay Orr (frequency 2, A 2.0): gap 4.0
     row, = table(item, [pair(item, 1, 6)])
     assert (row["rule_rgr"], row["rule_gap2"], row["rule_gap4"], row["rule_gap6"]) == (1, 1, 1, 0)
     assert row["rule_loo"] == 0                         # only one start more than Bob Kay
@@ -100,7 +105,7 @@ def test_neg_cross_and_median_read_the_signs_and_the_pool_median():
     # (0.25, -0.75, 0.25, 1.0, 4.0) is 0.25 and 0.25 <= 0.25 < 1.0
     row, = table(item, [pair(item, 0, 4)])
     assert (row["rule_rgr"], row["rule_neg"], row["rule_cross"], row["rule_median"]) == (1, 0, 0, 1)
-    lia["a_score"] = -0.5                               # Jo Park (-0.75) <- Lia Chen (-0.5): old negative, new not positive
+    set_a(lia, -0.5)                               # Jo Park (-0.75) <- Lia Chen (-0.5): old negative, new not positive
     row, = table(item, [pair(item, 1, 4)])
     assert (row["rule_rgr"], row["rule_neg"], row["rule_cross"], row["rule_median"]) == (1, 1, 0, 0)
 
@@ -129,7 +134,7 @@ def test_the_b_rules_split_the_frequency_proposals_by_who_supports_them():
     assert [ann_alee[n] for n in B_NAMES] == [0, 0, 0, 0, 0, 0]
     row, = table(item, [pair(item, 1, 6)], b_rates={**B_RATES, 6: 0.1})     # A supports, B does not
     assert [row[n] for n in B_NAMES] == [0, 0, 1, 1, 0, 0]
-    candidate(item, 6)["a_score"] = -3.0                                    # A does not support (-3 < -2)
+    set_a(candidate(item, 6), -3.0)                                    # A does not support (-3 < -2)
     row, = table(item, [pair(item, 1, 6)], b_rates=B_RATES)                 # B supports (1.0 > 0.25)
     assert [row[n] for n in B_NAMES] == [1, 0, 1, 0, 1, 0]
     row, = table(item, [pair(item, 1, 6)], b_rates={**B_RATES, 6: 0.25})    # a B tie is no support
@@ -164,7 +169,7 @@ def test_the_tie_policy_compares_equal_frequencies_and_asks_for_a_gap_of_six():
     # both pairs tie at frequency 2, the pool's highest; the A gaps are 1.0 and 0.75
     assert [jo_kai[n] for n in TIE_NAMES] == [1, 1, 0, 0] and [ian_lia[n] for n in TIE_NAMES] == [1, 1, 0, 0]
     assert (jo_kai["rule_freq"], jo_kai["rule_rgr"]) == (0, 0)        # a tie is never a frequency proposal
-    candidate(item, 4)["a_score"] = 6.25                              # Ian Moss (0.25) <- Lia Chen: gap exactly 6
+    set_a(candidate(item, 4), 6.25)                              # Ian Moss (0.25) <- Lia Chen: gap exactly 6
     _, ian_lia = table(item, rules.zip_pairs(item))
     assert [ian_lia[n] for n in TIE_NAMES] == [1, 1, 1, 1]
 

@@ -131,3 +131,43 @@ def test_the_frozen_columns_of_a_cell_are_counted_without_fitting(tmp_path):
     by = {r["feature"]: r for r in tables["ledger"]}
     assert by["old_first_pos_frac"]["reason"] == "kept by the frozen reference: constant"
     assert "t1" not in repr(tables) and "politician" not in repr(tables)
+
+
+# -- second independent review (2026-12-18) --------------------------------------------------------------------
+
+def test_an_item_names_the_answer_and_greedy_files_it_was_read_from(tmp_path):
+    pins = tree(tmp_path)
+    out = popqa_source.read_cell(tmp_path, CELL, pins, "popqa_transfer_v1")
+    t1, t3 = out["items"][0], out["items"][1]
+    assert t1["source_hashes"]["answers"] == pins[f"{RUNS}/answer/2026-01-01_tiny-model_starts-all.shard1of2/candidates.jsonl.gz"][1]
+    assert t3["source_hashes"]["greedy"] == pins[f"{RUNS}/greedy/2026-01-01_tiny-model_greedy-all.shard2of2/greedy.jsonl.gz"][1]
+
+
+def test_two_greedy_runs_of_one_model_are_refused_not_mixed(tmp_path):
+    pins = tree(tmp_path)
+    extra = f"{RUNS}/greedy/2026-01-05_tiny-model_greedy-all.shard1of2/greedy.jsonl.gz"
+    write(tmp_path, extra, [{"text_id": "t1", "text": "x", "finish_reason": "stop"}])
+    file = tmp_path / extra
+    pins = {**pins, extra: (file.stat().st_size, hashlib.sha256(file.read_bytes()).hexdigest())}     # pinned, too
+    with pytest.raises(sources.SourceError, match="no single complete greedy-all run"):
+        popqa_source.read_cell(tmp_path, CELL, pins, "popqa_transfer_v1")
+
+
+def test_cards_that_disagree_on_revision_or_upstream_and_a_text_in_two_files_are_refused(tmp_path):
+    pins = tree(tmp_path)
+    card_file = tmp_path / f"{RUNS}/recognize/{CELL['run_prefix']}.shard2of2/run.json"
+    card = json.loads(card_file.read_text())
+    card["settings"]["model_revision"] = "rev9"
+    card_file.write_text(json.dumps(card))
+    repinned = {**pins, str(card_file.relative_to(tmp_path)): (card_file.stat().st_size,
+                                                               hashlib.sha256(card_file.read_bytes()).hexdigest())}
+    with pytest.raises(sources.SourceError, match="model_revision"):
+        popqa_source.read_cell(tmp_path, CELL, repinned, "popqa_transfer_v1")
+    pins = tree(tmp_path)
+    dup = f"{RUNS}/answer/2026-01-01_tiny-model_starts-all.shard2of2/candidates.jsonl.gz"
+    write(tmp_path, dup, [{"text_id": "t3", "candidates": []}, {"text_id": "t1", "candidates": []}])
+    file = tmp_path / dup
+    with pytest.raises(contract.ContractError, match="two files"):
+        popqa_source.read_cell(tmp_path, CELL, {**pins, dup: (file.stat().st_size,
+                                                              hashlib.sha256(file.read_bytes()).hexdigest())},
+                               "popqa_transfer_v1")

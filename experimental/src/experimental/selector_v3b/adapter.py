@@ -27,6 +27,7 @@ PATH_FIELDS = ("path_prob_sum", "path_mean_prob_sum", "path_fmean_max", "path_fm
 SPAN_FIELDS = ("span_cov_frac", "span_logp_mean_max", "span_logp_mean_avg", "span_logp_min_max",
                "span_first_tok_logp_max", "span_minus_path_fmean")
 A_FIELDS = {"a_score": "score", "a_l_yes": "l_yes", "a_l_no": "l_no", "a_label_mass": "label_mass"}
+NO_SIGNAL = {"rel_pos_mean": 1.0}       # what V2 wrote under a flag of 0 where it is not 0 (its PATH_DEFAULTS)
 OUTSIDE_X = ("gold", "citation_bin")
 # A's vocabulary for the state of an A readout (its signal_state) and the contract's word for each
 STATE_MAP = {"measured": contract.MEASURED, "abstention": contract.ABSTAINED, "unavailable": contract.UNAVAILABLE}
@@ -84,7 +85,7 @@ def item_from_v2_bundle(row: dict, split: dict, *, task: str, model: str, model_
             "model_revision": model_revision, "k": int(row["k"]), "item_id": pid, "block_id": block, "part": part,
             "prompt_hashes": dict(prompt_hashes), "pool_run": pool_run, "greedy_origin": greedy_origin,
             "source_hashes": dict(source_hashes), "greedy_text": row["greedy_text"] or "",
-            "greedy_finish": row["greedy_finish"] or "stop", "incumbents": incumbents, "candidates": candidates}
+            "greedy_finish": row["greedy_finish"], "incumbents": incumbents, "candidates": candidates}
     contract.check_item(item)
     outside = {"gold": list((row.get("gold") or {}).get("authors", [])), "citation_bin": row.get("citation_bin")}
     return item, outside
@@ -106,10 +107,30 @@ def _candidate(option: dict) -> dict:
         out["a_state"] = STATE_MAP[option["signal_state"]]
     out.update({name: float(option[source]) if option.get(source) is not None else None
                 for name, source in A_FIELDS.items()})
+    out.update(signal_fields(option, f"option {option['option']}"))
+    return out
+
+
+def signal_fields(record: dict, where: str) -> dict:
+    """The path and span signals of one option row with their flags: under a flag of 1 every field must hold a
+    value; under 0 none may (V2's zeros, and its 1.0 for rel_pos_mean, mean "none") and the item gets None; a flag
+    the row does not hold is None (not exported: unknown). Anything else is refused: no value is read past its flag
+    and none is filled in."""
+    out: dict = {}
     for flag, fields in (("has_path", PATH_FIELDS), ("has_span", SPAN_FIELDS)):
-        has = int(option.get(flag, 0))
-        out[flag] = has
-        if flag == "has_span" and not has and any(option.get(f) not in (None, 0, 0.0) for f in fields):
-            raise contract.ContractError(f"option {option['option']}: has_span 0, yet a span field holds a value")
-        out.update({f: float(option[f]) if has and option.get(f) is not None else None for f in fields})
+        has = record.get(flag)
+        if has is None:
+            out.update({flag: None, **dict.fromkeys(fields)})
+        elif has not in (0, 1):
+            raise contract.ContractError(f"{where}: {flag} {has!r} is not 0 or 1")
+        elif has:
+            lacking = [f for f in fields if record.get(f) is None]
+            if lacking:
+                raise contract.ContractError(f"{where}: {flag} 1, yet {lacking} hold no value")
+            out.update({flag: 1, **{f: float(record[f]) for f in fields}})
+        else:
+            held = [f for f in fields if record.get(f) not in (None, 0, 0.0, NO_SIGNAL.get(f))]
+            if held:
+                raise contract.ContractError(f"{where}: {flag} 0, yet {held} hold a value")
+            out.update({flag: 0, **dict.fromkeys(fields)})
     return out

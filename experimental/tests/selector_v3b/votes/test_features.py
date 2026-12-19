@@ -68,7 +68,8 @@ def test_unavailable_votes_are_nan_in_every_column_and_reported_never_zero():
     X, names, report = features.pair_vote_features(item, pairs, None)
     assert X.shape == (3, len(features.FEATURE_NAMES)) and np.isnan(X).all()
     assert report == {"availability": contract.UNAVAILABLE, "model_checked": False, "n_pairs": 3, "n_unavailable": 3,
-                      "n_abstained_old": 0, "n_abstained_new": 0, "undefined": {}}
+                      "n_abstained_old": 0, "n_abstained_new": 0, "n_no_valid_reply_old": 0,
+                      "n_no_valid_reply_new": 0, "undefined": {}}
 
 
 def test_an_abstained_candidate_is_flagged_and_a_missing_a_score_gives_nan_agreement_only():
@@ -151,3 +152,23 @@ def test_the_rates_the_rules_read_are_the_parsers_and_the_states_come_apart_from
     assert features.b_rates(silent) == {i: 0.0 for i in range(1, 7)}       # shown and not picked: the parser's zero
     assert set(features.b_states(silent).values()) == {contract.ABSTAINED}
     assert features.b_rates(None) is None and features.b_states(None) is None
+
+
+# -- second independent review (2026-12-18): a name no window could be read for ------------------------------
+
+def test_a_candidate_with_no_readable_window_is_told_apart_from_an_abstained_one_in_the_matrix():
+    item, pairs = basic_item()
+    paper = paper_row("p-basic", SHORT)
+    unread = tables.vote_table(paper, window_rows(paper, 8, lambda _w, _s: ("Nobody Here", "stop")), SETTINGS, 8)
+    silent = tables.vote_table(paper, window_rows(paper, 8, picker()), SETTINGS, 8)
+    assert {t["state"] for t in unread} == {tables.NO_VALID_REPLY} and {t["state"] for t in silent} == {contract.ABSTAINED}
+    xu, names, report_u = features.pair_vote_features(item, pairs, unread)
+    xs, _, report_s = features.pair_vote_features(item, pairs, silent)
+    assert len(names) == 30 and {"b_old_abstained", "b_new_abstained"} <= set(features.GROUPS["b2_raw"])
+    col = {n: j for j, n in enumerate(names)}
+    assert xu[:, col["b_new_measured"]].tolist() == xs[:, col["b_new_measured"]].tolist() == [0.0, 0.0, 0.0]
+    assert xu[:, col["b_new_abstained"]].tolist() == [0.0, 0.0, 0.0]           # nothing was read: not an abstention
+    assert xs[:, col["b_new_abstained"]].tolist() == [1.0, 1.0, 1.0]
+    assert (report_u["n_no_valid_reply_new"], report_u["n_abstained_new"]) == (3, 0)
+    assert (report_s["n_no_valid_reply_new"], report_s["n_abstained_new"]) == (0, 3)
+    assert features.b_states(unread)[1] == tables.NO_VALID_REPLY and features.b_rates(unread)[1] == 0.0

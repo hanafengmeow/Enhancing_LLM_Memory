@@ -22,6 +22,11 @@ def candidate(item: dict, candidate_id: int) -> dict:
     return next(c for c in item["candidates"] if c["candidate_id"] == candidate_id)
 
 
+def set_a(cand: dict, score: float) -> None:
+    """Another A score for a candidate, with its No log probability moved so that the readout stays consistent."""
+    cand["a_score"], cand["a_l_no"] = score, cand["a_l_yes"] - score
+
+
 def test_add_marks_at_most_one_new_name_per_level_the_most_frequent_that_passes():
     item = item_of("p-basic")
     keys, matrix, names, report = rule_actions.add_indicators(item, SETTINGS)
@@ -33,7 +38,7 @@ def test_add_marks_at_most_one_new_name_per_level_the_most_frequent_that_passes(
     # level 0: frequency >= 2 and A > 0 leaves A. Lee, Dee Roe, Fay Orr; the most frequent is Dee Roe. Level 6: none.
     assert matrix.tolist() == [[0, 0], [1, 0], [0, 0], [0, 0]]
     assert all(r["state"] == contract.MEASURED for r in report)
-    candidate(item, 6)["a_score"] = 7.0
+    set_a(candidate(item, 6), 7.0)
     _, matrix, _, _ = rule_actions.add_indicators(item, SETTINGS)
     assert matrix.tolist() == [[0, 0], [1, 0], [0, 0], [0, 1]]        # Fay Orr alone passes level 6
 
@@ -56,7 +61,7 @@ def test_delete_marks_an_incumbent_written_once_with_a_low_a():
     assert all(set(k) == set(contract.ITEM_KEY) | {"incumbent_slot"} for k in keys)
     assert matrix.tolist() == [[0, 0], [1, 0]]                        # -2.0 < 0 but not < -6
     assert all(r["n_unmatched_slots"] == 1 for r in report)           # Cy Poe: counted, no row
-    candidate(item, 2)["a_score"] = -6.5
+    set_a(candidate(item, 2), -6.5)
     assert rule_actions.delete_indicators(item, SETTINGS)[1].tolist() == [[0, 0], [1, 1]]
     candidate(item, 2).update(frequency=2, support_starts=[0, 1])     # written twice: never deleted
     assert rule_actions.delete_indicators(item, SETTINGS)[1].tolist() == [[0, 0], [0, 0]]

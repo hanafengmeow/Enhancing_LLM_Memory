@@ -65,7 +65,7 @@ def test_as_real_export_reaches_every_feature_matrix_and_an_estimator():
     report = ledger.column_report(xv, list(nv), requested=list(nv))
     guard = ledger.Guarded(type("Keep", (), {"fit": lambda self, X, y: setattr(self, "X", X.copy())})(),
                            ledger.manifest("freq_a_path_span", report, drop=False))
-    guard.fit(xv, np.arange(8.0), list(nv))
+    guard.fit(xv, np.arange(8.0), list(nv), contract.TRAINABLE)
     np.testing.assert_array_equal(guard.estimator.X, xv)
     by_pair = {(k[5], k[6], k[7]): row for k, row in zip(keys, xv)}
     row = dict(zip(nv, by_pair[("fx_normal", 1, 3)]))                      # Wrong One (1 of 8) <- Bo Park (4 of 8)
@@ -116,7 +116,7 @@ def test_as_item_joins_a_vote_table_and_gives_the_same_rows_with_and_without_vot
     xb, nb, report = features.pair_vote_features(item, pairs, table)
     xv, nv, _ = v2_reference.matrix([item], [pairs], "freq_a_path_span")
     views = features.paired_views(pairs, xv, nv, pairs, xb, nb)
-    assert views["without"][0].shape == (4, 58) and views["with"][0].shape == (4, 58 + 28)
+    assert views["without"][0].shape == (4, 58) and views["with"][0].shape == (4, 58 + 30)
     np.testing.assert_array_equal(views["with"][0][:, :58], views["without"][0])
     assert report["availability"] == contract.MEASURED and dict(zip(nb, xb[0]))["b_rate_diff"] == 1.0
     rates = {t["candidate_id"]: t["b_rate"] for t in table}

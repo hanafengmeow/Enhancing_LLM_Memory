@@ -32,6 +32,7 @@ from shared_core.common.runs import COMPLETE, STARTED, check_settings, file_entr
 from . import adapter, contract, signals, sources
 from .interface import a_records
 from .reference import ledger, v2_reference
+from .reference.running import RunningReport
 from .rules import indicators
 from .votes import cells, features, tables
 
@@ -135,13 +136,13 @@ def compare(items: dict, pairs: dict, votes: dict, cfg: dict, chunk: int) -> dic
               "b2_without": (list(features.FEATURE_NAMES), features.GROUPS),
               "b3_with": (b3_names, indicators.groups(cfg["b3"])),
               "b3_without": (b3_names, indicators.groups(cfg["b3"]))}
-    running = {s: ledger.RunningReport(names, track_zero_filled=s == "v2") for s, (names, _) in stages.items()}
+    running = {s: RunningReport(names, track_zero_filled=s == "v2") for s, (names, _) in stages.items()}
     moved = {s: np.zeros((3, len(stages[f"{s}_with"][0])), dtype=np.int64) for s in ("b2", "b3")}
     s = dict.fromkeys(("items", "items_with_pairs", "pairs", "pairs_build", "pairs_tune", "items_with_votes",
                        "items_without_votes", "items_empty_pool", "items_pool_mismatch", "pairs_with_votes",
                        "pairs_without_votes", "items_pairs_equal_to_b", "items_pairs_differ_from_b",
                        "items_refused_by_reference", "pairs_refused_by_reference", "rates_outside_0_1",
-                       "intervals_inverted"), 0)
+                       "intervals_inverted", "items_votes_refused"), 0)
     for start in range(0, len(ids), chunk):
         its, ps, tabs = [], [], []
         for item_id in ids[start:start + chunk]:
@@ -152,6 +153,13 @@ def compare(items: dict, pairs: dict, votes: dict, cfg: dict, chunk: int) -> dic
                 s["items_pool_mismatch"] += 1
                 table = None
             s["items_with_votes" if table is not None else "items_without_votes"] += 1
+            bad = [(not 0.0 <= row["b_rate"] <= 1.0, row["b_rate_low"] > row["b_rate_high"]) for row in table or []]
+            s["rates_outside_0_1"] += sum(b[0] for b in bad)     # every joined vote table, pairs or not
+            s["intervals_inverted"] += sum(b[1] for b in bad)
+            if any(b[0] or b[1] for b in bad):                   # such a table is not used: its item keeps NaN
+                s["items_with_votes"], s["items_without_votes"] = s["items_with_votes"] - 1, s["items_without_votes"] + 1
+                s["items_votes_refused"] += 1
+                table = None
             try:
                 own = v2_reference.pairs(item, v2["max_challengers"], v2["allow_equal_frequency"])
             except contract.ContractError:                   # no A or no path signal for a candidate: counted
@@ -180,9 +188,6 @@ def compare(items: dict, pairs: dict, votes: dict, cfg: dict, chunk: int) -> dic
             parts["b2_without"].append(features.pair_vote_features(item, item_pairs, None)[0])
             parts["b3_with"].append(indicators.pair_indicators(item, item_pairs, cfg["b3"], features.b_rates(table))[0])
             parts["b3_without"].append(indicators.pair_indicators(item, item_pairs, cfg["b3"], None)[0])
-            for row in table or []:
-                s["rates_outside_0_1"] += int(not 0.0 <= row["b_rate"] <= 1.0)
-                s["intervals_inverted"] += int(row["b_rate_low"] > row["b_rate_high"])
         mats = {"v2": xv, "b1": xs, **{k: np.vstack(v) for k, v in parts.items()}}
         running["v2"].add(xv, zero_filled=v2_reference.zero_filled(its, ps, "freq_a_path_span"))
         for stage in running:

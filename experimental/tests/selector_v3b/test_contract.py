@@ -148,7 +148,7 @@ def test_every_column_of_every_stage_still_passes_the_stricter_filter():
     names = [*v2_reference.FEATURE_SETS["freq_a_path_span"], *signals.layout(cfg["b1"])[0], *features.FEATURE_NAMES,
              *indicators.names(cfg["b3"]), *actions.add_names(cfg["b3"]), *actions.delete_names(cfg["b3"])]
     contract.check_feature_names(names)
-    assert len(names) == 58 + 94 + 28 + 33 + 4
+    assert len(names) == 58 + 94 + 30 + 33 + 4
 
 
 @pytest.mark.parametrize("field, value", [("path_prob_sum", math.nan), ("span_logp_mean_max", math.inf),
@@ -157,4 +157,26 @@ def test_a_non_finite_path_or_span_value_is_refused_like_a_non_finite_a(field, v
     item = copy.deepcopy(items()["p-basic"])
     item["candidates"][0][field] = value
     with pytest.raises(contract.ContractError, match=field):
+        contract.check_item(item)
+
+
+# -- second independent review (2026-12-18) --------------------------------------------------------------------
+
+@pytest.mark.parametrize("name", ["target", "new_target", "y", "gain", "n_hits", "em", "new_win", "paperid",
+                                  "ncitations", "cited_by"])
+def test_more_names_of_an_outcome_or_an_identifier_are_refused(name):
+    with pytest.raises(contract.ContractError, match="forbidden"):
+        contract.check_feature_names(["old_freq_frac", name])
+
+
+@pytest.mark.parametrize("change, error", [
+    (lambda c: c.update(a_score=c["a_score"] + 1.0), "a_score"),           # not l_yes - l_no
+    (lambda c: c.update(a_label_mass=7.5), "a_label_mass"),
+    (lambda c: c.update(a_label_mass=0.0), "a_label_mass"),
+    (lambda c: c.update(has_path=2), "has_path"),
+])
+def test_an_a_readout_that_contradicts_itself_and_a_flag_that_is_no_flag_are_refused(change, error):
+    item = copy.deepcopy(items()["p-basic"])
+    change(item["candidates"][0])
+    with pytest.raises(contract.ContractError, match=error):
         contract.check_item(item)

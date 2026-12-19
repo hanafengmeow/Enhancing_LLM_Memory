@@ -28,10 +28,11 @@ MEASURED, ABSTAINED, UNAVAILABLE = "measured", "abstained", "unavailable"   # th
 # Nothing of these may sit in an item or a feature matrix: labels, outcomes, citation metadata, identifiers.
 FORBIDDEN_KEYS = frozenset({"gold", "authors", "label", "labels", "group", "citation_bin", "citations",
                             "delta_m", "delta_h", "delta_recall", "y_gain", "y_loss"})
-FORBIDDEN_FEATURE = re.compile(          # by token, any case; "gold" anywhere; label_mass (the Yes/No mass) is a signal
-    r"gold|(^|_)(labels?(?!_mass)|outcomes?|oracle|win_rate|recall|correct|delta_m|delta_h|citations?|authors?|"
-    r"group|block|part|year|field|slot|ids?|qids?)(_|$)|(^|_)y_", re.IGNORECASE)   # ids: paper, item, block, text,
-#                                                                                    candidate; A's tokens included
+FORBIDDEN_FEATURE = re.compile(          # by token, any case; label_mass (the Yes/No mass) is a signal
+    r"gold|citation|paperid|cited|(^|_)(labels?(?!_mass)|outcomes?|oracle|win_rate|wins?|recall|correct|target|gains?|"
+    r"hits?|em|y|delta_m|delta_h|authors?|group|block|part|year|field|slot|ids?|qids?)(_|$)", re.IGNORECASE)
+CONTROL_ONLY_PREFIXES = ("rule_a_cutoff", "rule_freq_cutoff")   # thresholds tuned on old labels: reported, never fitted
+A_TOLERANCE = 1e-6                                             # a_score against a_l_yes - a_l_no; the mass above 1
 SIGNAL_NUMBERS = ("a_score", "a_l_yes", "a_l_no", "a_label_mass")
 
 
@@ -48,14 +49,31 @@ class TestAccessError(ContractError):
 TRAINABLE = ("starts_choice", "build")            # the only rows a model may be fitted, normalised or balanced on
 
 
+def check_trainable_part(task: str, part: str, what: str) -> None:
+    """Refuses rows of (task, part) that may not be fitted on (check_trainable)."""
+    if (task, part) != TRAINABLE:
+        why = ("is a transfer task and is never fitted, normalised, balanced or tuned on" if task != TRAINABLE[0]
+               else f"is a {part} row, and only build rows are fitted on")
+        raise ContractError(f"{what} of {task} {why}")
+
+
 def check_trainable(items) -> None:
     """Refuses any item that may not be fitted on: only build items of the paper task train; a tune item selects and
     is not fitted on; PopQA is explored transfer and is never fitted, normalised, balanced or tuned on."""
     for item in items:
-        if (item["task"], item["part"]) != TRAINABLE:
-            why = ("is a transfer task and is never fitted, normalised, balanced or tuned on"
-                   if item["task"] != TRAINABLE[0] else f"is a {item['part']} item, and only build items are fitted on")
-            raise ContractError(f"item {item['item_id']!r} of {item['task']} {why}")
+        check_trainable_part(item["task"], item["part"], f"item {item['item_id']!r}")
+
+
+def control_only_names(names) -> list[str]:
+    """The names among ``names`` that are controls only (the historical cut-off columns)."""
+    return [n for n in names if n.startswith(CONTROL_ONLY_PREFIXES)]
+
+
+def check_fit_names(names) -> None:
+    """Refuses a list of columns to fit that holds a control-only column."""
+    bad = control_only_names(names)
+    if bad:
+        raise ContractError(f"column(s) {bad} are control only (thresholds tuned on old labels): never fitted")
 
 
 def item_key(item: dict) -> tuple:
@@ -120,6 +138,14 @@ def _check_candidates(candidates: list[dict], k: int, where: str) -> dict[str, i
         for name, value in c.items():           # every number of a candidate: A, path and span signals alike
             if isinstance(value, float) and not math.isfinite(value):
                 raise ContractError(f"{where} candidate {cid}: non-finite {name} {value!r} (unavailable is None)")
+        for flag in ("has_path", "has_span"):   # 1: the signals are there; 0: there are none; None: not exported
+            if c.get(flag) not in (None, 0, 1):
+                raise ContractError(f"{where} candidate {cid}: {flag} {c[flag]!r} is not 0, 1 or None")
+        score, yes, no, mass = (c.get(n) for n in SIGNAL_NUMBERS)
+        if None not in (score, yes, no) and abs(score - (yes - no)) > A_TOLERANCE:
+            raise ContractError(f"{where} candidate {cid}: a_score {score!r} is not a_l_yes - a_l_no ({yes - no!r})")
+        if mass is not None and not 0.0 < mass <= 1.0 + A_TOLERANCE:
+            raise ContractError(f"{where} candidate {cid}: a_label_mass {mass!r} is not a probability above 0")
         state = c.get("a_state")                # optional: the state of the A readout, when the source exports one
         if state is not None:
             held = [n for n in SIGNAL_NUMBERS if c.get(n) is not None]

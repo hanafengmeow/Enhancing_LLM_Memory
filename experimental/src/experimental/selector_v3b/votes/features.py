@@ -21,7 +21,7 @@ from .. import contract
 
 GROUPS = {          # correlated transformations of one reading stay in one group
     "b2_raw": ("b_old_votes", "b_new_votes", "b_appearances", "b_old_rate", "b_new_rate", "b_old_measured",
-               "b_new_measured"),
+               "b_new_measured", "b_old_abstained", "b_new_abstained"),   # neither flag: no window could be read
     "b2_relative": ("b_rate_diff", "b_old_margin_to_best", "b_new_margin_to_best", "b_old_rate_rank_pct",
                     "b_new_rate_rank_pct"),
     "b2_alternate_denominator": ("b_old_alt_voting_rate", "b_new_alt_voting_rate", "b_alt_voting_rate_diff"),
@@ -89,7 +89,7 @@ def pair_vote_features(item: dict, pairs: list[dict], table: list[dict] | None) 
     if table is None:
         return np.full(shape, np.nan), FEATURE_NAMES, {
             "availability": contract.UNAVAILABLE, "model_checked": False, "n_pairs": len(pairs),
-            "n_unavailable": len(pairs),
+            "n_unavailable": len(pairs), "n_no_valid_reply_old": 0, "n_no_valid_reply_new": 0,
             "n_abstained_old": 0, "n_abstained_new": 0, "undefined": {}}
     ctx = _pool_context(item, table)
     slot_id = {i["slot"]: i["candidate_id"] for i in item["incumbents"]}
@@ -104,6 +104,8 @@ def pair_vote_features(item: dict, pairs: list[dict], table: list[dict] | None) 
             "b_old_votes": old["b_votes"], "b_new_votes": new["b_votes"], "b_appearances": old["b_appearances"],
             "b_old_rate": old["b_rate"], "b_new_rate": new["b_rate"],
             "b_old_measured": old["state"] == contract.MEASURED, "b_new_measured": new["state"] == contract.MEASURED,
+            "b_old_abstained": old["state"] == contract.ABSTAINED,
+            "b_new_abstained": new["state"] == contract.ABSTAINED,
             "b_rate_diff": diff, "b_old_margin_to_best": old["b_rate"] - ctx["best"],
             "b_new_margin_to_best": new["b_rate"] - ctx["best"],
             "b_old_rate_rank_pct": ctx["pct"][old_id], "b_new_rate_rank_pct": ctx["pct"][new_id],
@@ -128,13 +130,18 @@ def pair_vote_features(item: dict, pairs: list[dict], table: list[dict] | None) 
         "availability": contract.MEASURED, "n_pairs": len(pairs), "n_unavailable": 0,
         "model_checked": bool(table) and all(t["model"] is not None for t in table),   # False: the table named none
         "n_abstained_old": sum(s[0] == contract.ABSTAINED for s in states),
-        "n_abstained_new": sum(s[1] == contract.ABSTAINED for s in states), "undefined": undefined}
+        "n_abstained_new": sum(s[1] == contract.ABSTAINED for s in states),
+        "n_no_valid_reply_old": sum(s[0] not in (contract.MEASURED, contract.ABSTAINED) for s in states),
+        "n_no_valid_reply_new": sum(s[1] not in (contract.MEASURED, contract.ABSTAINED) for s in states),
+        "undefined": undefined}
 
 
 def b_rates(table: list[dict] | None) -> dict | None:
     """``{candidate id: rate}`` for the historical B rules (rules/indicators.py): the parser's rate of every
-    candidate, votes over all m windows that showed it, so a name shown and never picked has the measured rate 0
-    (a NO_MATCH window is an exposure). None for a view without a vote table. The states come apart: b_states."""
+    candidate, votes over all m windows that showed it, so a name shown and never picked has the rate 0 (a NO_MATCH
+    window is an exposure, and so is a window that could not be read: the parser keeps both in its denominator, and
+    the historical rules read this rate). None for a view without a vote table. The state says which zero it is
+    (b_states; in the matrix the flags b_*_measured and b_*_abstained, neither set when no window could be read)."""
     return None if table is None else {t["candidate_id"]: t["b_rate"] for t in table}
 
 

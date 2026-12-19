@@ -62,6 +62,10 @@ def _signals(options: list[dict], answers: dict[int, dict]) -> dict[int, dict]:
             out[o["option"]] = {"has_path": None, **PATH_NONE, "has_span": None, **SPAN_NONE}
             continue
         rows = [answers[s] for s in starts]
+        short = [s for s, r in zip(starts, rows) if int(r["n_tokens"]) > len(r["token_logps"])]
+        if short:
+            raise contract.ContractError(f"option {o['option']}: n_tokens of start(s) {short} exceeds the stored "
+                                         "token log probabilities")
         spans = [[float(x) for x in r["token_logps"][:int(r["n_tokens"])]] for r in rows]
         fmeans = [float(r["forward_mean"]) for r in rows]
         path = {"has_path": 1, "path_prob_sum": sum(p_sum[s] for s in starts),
@@ -108,7 +112,15 @@ def item_from_popqa(pool: dict, merge: dict, binary: list[dict], greedy: dict, a
         if r["candidate_id"] in scores:
             raise contract.ContractError(f"{where}: option {r['candidate_id']} twice in the binary rows")
         scores[r["candidate_id"]] = r
-    by_start = {int(c["candidate"]): c for c in answers["candidates"] if int(c["candidate"]) < k}
+    foreign = sorted(set(scores) - {o["option"] for o in options})
+    if foreign:
+        raise contract.ContractError(f"{where}: binary rows of option(s) {foreign}, which are not in the pool")
+    by_start: dict[int, dict] = {}
+    for c in answers["candidates"]:
+        if int(c["candidate"]) in by_start:
+            raise contract.ContractError(f"{where}: start {c['candidate']} twice in the answer row")
+        if int(c["candidate"]) < k:
+            by_start[int(c["candidate"])] = c
     signals = _signals(options, by_start)
     candidates, spelled = [], {}
     for o in options:
@@ -121,16 +133,17 @@ def item_from_popqa(pool: dict, merge: dict, binary: list[dict], greedy: dict, a
                            "support_starts": sorted(int(s) for s in o["candidates"]),
                            "a_state": contract.UNAVAILABLE if row is None else contract.MEASURED, **numbers,
                            **signals[o["option"]]})
-        for spelling, _count in o.get("spellings", [[o["text"], 0]]):
-            spelled.setdefault(spelling, int(o["option"]))
-        spelled.setdefault(o["text"], int(o["option"]))
+        for spelling in {o["text"], *(s for s, _count in o.get("spellings", []))}:
+            if spelled.setdefault(spelling, int(o["option"])) != int(o["option"]):
+                raise contract.ContractError(f"{where}: the spelling {spelling!r} is claimed by two options "
+                                             f"({spelled[spelling]} and {o['option']})")
     answer = (greedy.get("text") or "").strip()
     incumbents = [{"slot": 0, "text": answer, "candidate_id": None}] if answer else []
     item = {"schema": contract.SCHEMA, "task": TASK, "split_version": split_version, "model": model,
             "model_revision": model_revision, "k": int(k), "item_id": tid, "block_id": tid, "part": PART,
             "prompt_hashes": dict(prompt_hashes), "pool_run": pool_run, "greedy_origin": greedy_origin,
             "source_hashes": dict(source_hashes), "greedy_text": answer,
-            "greedy_finish": greedy.get("finish_reason") or "stop", "incumbents": incumbents,
+            "greedy_finish": greedy.get("finish_reason"), "incumbents": incumbents,
             "candidates": candidates}
     if answer in spelled:                                # one of the option's spellings, exactly
         option = next(c for c in candidates if c["candidate_id"] == spelled[answer])

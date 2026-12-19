@@ -122,7 +122,8 @@ popqa:
 # from the original replay on 2026-12-18). They are historical controls: nothing here is a value to tune.
 #   top filter: the pool's top N by path probability (the historical table has 30 and 50), and by frequency (30).
 #   cutoffs: the 18 validation-tuned thresholds of the earlier selection runs (branch method-v4 at the commit below,
-#     starts_choice/data/runs/select/<run>/run.json, calibration.tau), one per model, K and signal (a = the A score,
+#     starts_choice/data/runs/select/<run>/run.json, calibration.tau), one per task, model, K and signal (a = the A
+#     score,
 #     freq = candidates / K); a name passes when its value is at least tau. They were fitted on the old split's
 #     validation labels: controls only, never a column to fit and never a value to tune.
 b3:
@@ -138,24 +139,24 @@ b3:
   cutoffs:
     source_commit: cbe28154
     runs:
-      - {model: qwen3-32b, k: 8, signal: a, run: 2026-12-17_qwen3-32b_binary-k8-v1-select-v1, tau: 2.2499998956918716}
-      - {model: qwen3-32b, k: 8, signal: freq, run: 2026-12-17_qwen3-32b_frequency-k8-select-v1, tau: 0.25}
-      - {model: qwen3-32b, k: 16, signal: a, run: 2026-12-17_qwen3-32b_binary-k16-v1-select-v1, tau: 3.7499999590218067}
-      - {model: qwen3-32b, k: 16, signal: freq, run: 2026-12-17_qwen3-32b_frequency-k16-select-v1, tau: 0.1875}
-      - {model: qwen3-32b, k: 32, signal: a, run: 2026-12-17_qwen3-32b_binary-k32-v1-select-v1, tau: 5.0000002342276275}
-      - {model: qwen3-32b, k: 32, signal: freq, run: 2026-12-17_qwen3-32b_frequency-k32-select-v1, tau: 0.125}
-      - {model: qwen2.5-72b, k: 8, signal: a, run: 2026-12-17_qwen2.5-72b_binary-k8-v1-select-v1, tau: 6.874999820953235}
-      - {model: qwen2.5-72b, k: 8, signal: freq, run: 2026-12-17_qwen2.5-72b_frequency-k8-select-v1, tau: 0.25}
-      - {model: qwen2.5-72b, k: 16, signal: a, run: 2026-12-17_qwen2.5-72b_binary-k16-v1-select-v1, tau: 8.375000146479579}
-      - {model: qwen2.5-72b, k: 16, signal: freq, run: 2026-12-17_qwen2.5-72b_frequency-k16-select-v1, tau: 0.1875}
-      - {model: qwen2.5-72b, k: 32, signal: a, run: 2026-12-17_qwen2.5-72b_binary-k32-v1-select-v1, tau: 9.75000000174623}
-      - {model: qwen2.5-72b, k: 32, signal: freq, run: 2026-12-17_qwen2.5-72b_frequency-k32-select-v1, tau: 0.125}
-      - {model: llama-3.3-70b, k: 8, signal: a, run: 2026-12-17_llama-3.3-70b_binary-k8-v1-select-v1, tau: 10.375000238906068}
-      - {model: llama-3.3-70b, k: 8, signal: freq, run: 2026-12-17_llama-3.3-70b_frequency-k8-select-v1, tau: 0.25}
-      - {model: llama-3.3-70b, k: 16, signal: a, run: 2026-12-17_llama-3.3-70b_binary-k16-v1-select-v1, tau: 11.874999642396688}
-      - {model: llama-3.3-70b, k: 16, signal: freq, run: 2026-12-17_llama-3.3-70b_frequency-k16-select-v1, tau: 0.1875}
-      - {model: llama-3.3-70b, k: 32, signal: a, run: 2026-12-18_llama-3.3-70b_binary-k32-v1-select-v1, tau: 12.87500023842199}
-      - {model: llama-3.3-70b, k: 32, signal: freq, run: 2026-12-18_llama-3.3-70b_frequency-k32-select-v1, tau: 0.09375}
+      - {task: starts_choice, model: qwen3-32b, k: 8, signal: a, run: 2026-12-17_qwen3-32b_binary-k8-v1-select-v1, tau: 2.2499998956918716}
+      - {task: starts_choice, model: qwen3-32b, k: 8, signal: freq, run: 2026-12-17_qwen3-32b_frequency-k8-select-v1, tau: 0.25}
+      - {task: starts_choice, model: qwen3-32b, k: 16, signal: a, run: 2026-12-17_qwen3-32b_binary-k16-v1-select-v1, tau: 3.7499999590218067}
+      - {task: starts_choice, model: qwen3-32b, k: 16, signal: freq, run: 2026-12-17_qwen3-32b_frequency-k16-select-v1, tau: 0.1875}
+      - {task: starts_choice, model: qwen3-32b, k: 32, signal: a, run: 2026-12-17_qwen3-32b_binary-k32-v1-select-v1, tau: 5.0000002342276275}
+      - {task: starts_choice, model: qwen3-32b, k: 32, signal: freq, run: 2026-12-17_qwen3-32b_frequency-k32-select-v1, tau: 0.125}
+      - {task: starts_choice, model: qwen2.5-72b, k: 8, signal: a, run: 2026-12-17_qwen2.5-72b_binary-k8-v1-select-v1, tau: 6.874999820953235}
+      - {task: starts_choice, model: qwen2.5-72b, k: 8, signal: freq, run: 2026-12-17_qwen2.5-72b_frequency-k8-select-v1, tau: 0.25}
+      - {task: starts_choice, model: qwen2.5-72b, k: 16, signal: a, run: 2026-12-17_qwen2.5-72b_binary-k16-v1-select-v1, tau: 8.375000146479579}
+      - {task: starts_choice, model: qwen2.5-72b, k: 16, signal: freq, run: 2026-12-17_qwen2.5-72b_frequency-k16-select-v1, tau: 0.1875}
+      - {task: starts_choice, model: qwen2.5-72b, k: 32, signal: a, run: 2026-12-17_qwen2.5-72b_binary-k32-v1-select-v1, tau: 9.75000000174623}
+      - {task: starts_choice, model: qwen2.5-72b, k: 32, signal: freq, run: 2026-12-17_qwen2.5-72b_frequency-k32-select-v1, tau: 0.125}
+      - {task: starts_choice, model: llama-3.3-70b, k: 8, signal: a, run: 2026-12-17_llama-3.3-70b_binary-k8-v1-select-v1, tau: 10.375000238906068}
+      - {task: starts_choice, model: llama-3.3-70b, k: 8, signal: freq, run: 2026-12-17_llama-3.3-70b_frequency-k8-select-v1, tau: 0.25}
+      - {task: starts_choice, model: llama-3.3-70b, k: 16, signal: a, run: 2026-12-17_llama-3.3-70b_binary-k16-v1-select-v1, tau: 11.874999642396688}
+      - {task: starts_choice, model: llama-3.3-70b, k: 16, signal: freq, run: 2026-12-17_llama-3.3-70b_frequency-k16-select-v1, tau: 0.1875}
+      - {task: starts_choice, model: llama-3.3-70b, k: 32, signal: a, run: 2026-12-18_llama-3.3-70b_binary-k32-v1-select-v1, tau: 12.87500023842199}
+      - {task: starts_choice, model: llama-3.3-70b, k: 32, signal: freq, run: 2026-12-18_llama-3.3-70b_frequency-k32-select-v1, tau: 0.09375}
 
 # The CPU check on a small sample of real rows (smoke.py): how many papers of a bundle and of a B shard it reads.
 smoke:

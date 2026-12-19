@@ -25,7 +25,7 @@ def report(items: list[dict], split: dict | None, missing) -> dict:
     whether a split was checked, and the lines of ``missing`` that still hold for these items."""
     cands = [c for item in items for c in item["candidates"]]
     named = {"prompt_hashes": MISSING[0], "source_hashes": MISSING[1]}      # not missing once A names the entries
-    missing = [m for m in missing if not any(m == line and all(HASH_KEY not in i[key] for i in items)
+    missing = [m for m in missing if not any(m == line and items and all(HASH_KEY not in i[key] for i in items)
                                              for key, line in named.items())]
     spanned = [c for c in cands if c["has_span"] == 1]
     if spanned and all(c.get("span_len") is not None for c in spanned):

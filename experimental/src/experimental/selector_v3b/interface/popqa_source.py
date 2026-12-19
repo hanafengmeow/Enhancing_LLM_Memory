@@ -31,6 +31,7 @@ from shared_core.common.runs import COMPLETE, STARTED, check_settings, file_entr
 
 from .. import contract, signals, sources
 from ..reference import ledger, v2_reference
+from ..reference.running import RunningReport
 from ..rules import indicators
 from . import popqa_items
 
@@ -67,15 +68,18 @@ def _rows(root: Path, relative: str, pinned: dict):
 
 def _greedy_files(root: Path, model: str) -> list[str]:
     """The model's independent Greedy run: one complete set of shards, by name; anything else is refused."""
-    found: dict[int, dict[int, str]] = {}
+    found: dict[int, dict[int, list[str]]] = {}
     for folder in sorted((root / RUNS / "greedy").glob(f"*_{model}_greedy-all.shard*of*")):
         m = SHARD.search(folder.name)
         if m and "smoke" not in folder.name:
-            found.setdefault(int(m.group(2)), {})[int(m.group(1))] = f"{RUNS}/greedy/{folder.name}/greedy.jsonl.gz"
-    if len(found) != 1 or sorted(next(iter(found.values()))) != list(range(1, next(iter(found)) + 1)):
-        raise sources.SourceError(f"{model}: no single complete greedy-all run (shard sets found: "
-                                  f"{ {n: sorted(s) for n, s in found.items()} })")
-    return [path for _, path in sorted(next(iter(found.values())).items())]
+            found.setdefault(int(m.group(2)), {}).setdefault(int(m.group(1)), []).append(
+                f"{RUNS}/greedy/{folder.name}/greedy.jsonl.gz")
+    shards = next(iter(found.values()), {})
+    if len(found) != 1 or sorted(shards) != list(range(1, next(iter(found)) + 1)) or any(len(v) != 1
+                                                                                         for v in shards.values()):
+        raise sources.SourceError(f"{model}: no single complete greedy-all run (greedy shard folders found per "
+                                  f"shard count: { {n: {i: len(v) for i, v in s.items()} for n, s in found.items()} })")
+    return [paths[0] for _, paths in sorted(shards.items())]
 
 
 def read_cell(root: Path, cell: dict, pinned: dict, split_version: str) -> dict:
@@ -85,8 +89,13 @@ def read_cell(root: Path, cell: dict, pinned: dict, split_version: str) -> dict:
     model, k, n = cell["model"], cell["K"], cell["expected_shards"]
     folders = [f"{RUNS}/recognize/{cell['run_prefix']}.shard{i}of{n}" for i in range(1, n + 1)]
     cards = [json.loads(_file(root, f"{f}/run.json", pinned).read_text(encoding="utf-8")) for f in folders]
+    answer_files = [f"{RUNS}/{u}/candidates.jsonl.gz" for u in cards[0]["upstream_runs"] if u.startswith("answer/")]
     for card in cards:
         s = card["settings"]
+        if card["upstream_runs"] != cards[0]["upstream_runs"] or s["model_revision"] != cards[0]["settings"][
+                "model_revision"]:
+            raise sources.SourceError(f"{cell['run_prefix']}: its shards' cards disagree on upstream runs or on "
+                                      "model_revision")
         for name, got, want in (("model", s["model"], model), ("K", s["k"], k), ("pool", s["pool"], cell["pool"]),
                                 ("prompt", s["prompt_sha256"], cell["prompt_sha256"])):
             if got != want or card.get("status") != "complete":
@@ -96,14 +105,25 @@ def read_cell(root: Path, cell: dict, pinned: dict, split_version: str) -> dict:
     merge_file = f"{RUNS}/{cell['pool']}/options.jsonl.gz"
     pools = [list(_rows(root, f"{f}/pools.jsonl.gz", pinned)) for f in folders]
     wanted = {p["text_id"] for shard in pools for p in shard}
-    merge = {r["text_id"]: r for r in _rows(root, merge_file, pinned) if r["text_id"] in wanted}
-    answer_files = [f"{RUNS}/{u}/candidates.jsonl.gz" for u in cards[0]["upstream_runs"] if u.startswith("answer/")]
     keep = ("candidate", "start", "n_tokens", "token_logps", "forward_sum", "forward_mean")
-    answers = {r["text_id"]: {"text_id": r["text_id"], "candidates": [{f: c[f] for f in keep} for c in r["candidates"]
-                                                                       if int(c["candidate"]) < k]}
-               for file in answer_files for r in _rows(root, file, pinned) if r["text_id"] in wanted}
     greedy_files = _greedy_files(root, model)
-    greedy = {r["text_id"]: r for file in greedy_files for r in _rows(root, file, pinned) if r["text_id"] in wanted}
+
+    def once(files: list[str], shape) -> tuple[dict, dict]:
+        """``({text: its row}, {text: the file it came from})``; a text in two rows or two files is refused."""
+        rows, origin = {}, {}
+        for file in files:
+            for r in _rows(root, file, pinned):
+                if r["text_id"] in wanted:
+                    if r["text_id"] in rows:
+                        raise contract.ContractError(f"PopQA text {r['text_id']!r} is in two files or rows "
+                                                     f"({origin[r['text_id']]} and {file})")
+                    rows[r["text_id"]], origin[r["text_id"]] = shape(r), file
+        return rows, origin
+
+    merge, _ = once([merge_file], lambda r: r)
+    answers, answer_of = once(answer_files, lambda r: {"text_id": r["text_id"], "candidates": [
+        {f: c[f] for f in keep} for c in r["candidates"]]})
+    greedy, greedy_of = once(greedy_files, lambda r: r)
     read += [merge_file, *answer_files, *greedy_files]
     items, outside = [], {}
     c = dict.fromkeys(("texts", "qids", "candidates", "empty_pools", "a_rows", "candidates_without_a",
@@ -129,7 +149,8 @@ def read_cell(root: Path, cell: dict, pinned: dict, split_version: str) -> dict:
             item, out = popqa_items.item_from_popqa(
                 pool, merge[tid], rows.get(tid, []), greedy[tid], answers[tid], split_version=split_version,
                 model=model, model_revision=cards[0]["settings"]["model_revision"], k=k, pool_run=cell["pool"],
-                greedy_origin="independent_greedy", prompt_hashes={"A": cell["prompt_sha256"]}, source_hashes=hashes)
+                greedy_origin="independent_greedy", prompt_hashes={"A": cell["prompt_sha256"]},
+                source_hashes={**hashes, "answers": pinned[answer_of[tid]][1], "greedy": pinned[greedy_of[tid]][1]})
             items.append(item)
             outside[tid] = out
             c["texts"] += 1
@@ -152,7 +173,7 @@ def frozen_tables(items: list[dict], cfg: dict) -> dict:
     b1_names, b1_groups = signals.layout(cfg["b1"])
     stages = {"v2": (list(v2_reference.FEATURE_SETS["freq_a_path_span"]), v2_reference.GROUPS),
               "b1": (b1_names, b1_groups), "b3": (list(indicators.names(cfg["b3"])), indicators.groups(cfg["b3"]))}
-    running = {s: ledger.RunningReport(names, track_zero_filled=s == "v2") for s, (names, _) in stages.items()}
+    running = {s: RunningReport(names, track_zero_filled=s == "v2") for s, (names, _) in stages.items()}
     s = dict.fromkeys(("items", "items_with_pairs", "pairs", "items_refused_by_reference"), 0)
     for start in range(0, len(items), chunk):
         its, ps = [], []

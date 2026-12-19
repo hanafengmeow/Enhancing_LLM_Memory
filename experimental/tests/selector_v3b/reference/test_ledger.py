@@ -9,6 +9,7 @@ import pytest
 
 from experimental.selector_v3b import adapter, contract, fixtures, sources
 from experimental.selector_v3b.reference import ledger, v2_reference
+from experimental.selector_v3b.reference.running import RunningReport
 
 GOLDEN = json.loads((Path(__file__).parent / "golden_v2_reference.json").read_text())
 V2 = sources.load_config()["v2"]
@@ -91,7 +92,7 @@ def test_the_58_reference_columns_reach_fit_and_predict_exactly_as_the_source_co
     assert man["dimension"] == 58
     guard = ledger.Guarded(Recorder(), man)
     y = np.arange(X.shape[0], dtype=float)
-    guard.fit(X, y, names)
+    guard.fit(X, y, names, contract.TRAINABLE)
     want = np.asarray(GOLDEN["matrices"]["freq_a_path_span"]["X"])
     np.testing.assert_array_equal(guard.estimator.fit_X, want)             # the known fixture reached the estimator
     out = guard.predict(X[:5], names)
@@ -115,8 +116,8 @@ def test_the_guard_refuses_another_order_a_gap_a_missing_or_an_infinite_value(ch
     guard = ledger.Guarded(Recorder(), man)
     Xb, nb = change(X, names)
     with pytest.raises(contract.ContractError, match=error):
-        guard.fit(Xb, np.zeros(Xb.shape[0]), nb)
-    guard.fit(X, np.zeros(X.shape[0]), names)
+        guard.fit(Xb, np.zeros(Xb.shape[0]), nb, contract.TRAINABLE)
+    guard.fit(X, np.zeros(X.shape[0]), names, contract.TRAINABLE)
     with pytest.raises(contract.ContractError, match=error):
         guard.predict(Xb, nb)
 
@@ -124,9 +125,9 @@ def test_the_guard_refuses_another_order_a_gap_a_missing_or_an_infinite_value(ch
 def test_missing_values_pass_only_to_an_estimator_declared_to_take_them():
     X = np.array([[1.0, np.nan], [2.0, 3.0], [4.0, 5.0]])
     man = ledger.manifest("b", ledger.column_report(X, ["new_a", "new_b"], requested=["new_a", "new_b"]), drop=True)
-    ledger.Guarded(Recorder(), man, takes_missing=True).fit(X, np.zeros(3), ["new_a", "new_b"])
+    ledger.Guarded(Recorder(), man, takes_missing=True).fit(X, np.zeros(3), ["new_a", "new_b"], contract.TRAINABLE)
     with pytest.raises(contract.ContractError, match="missing"):
-        ledger.Guarded(Recorder(), man).fit(X, np.zeros(3), ["new_a", "new_b"])
+        ledger.Guarded(Recorder(), man).fit(X, np.zeros(3), ["new_a", "new_b"], contract.TRAINABLE)
 
 
 def test_predict_before_fit_and_a_target_among_the_columns_are_refused():
@@ -135,9 +136,9 @@ def test_predict_before_fit_and_a_target_among_the_columns_are_refused():
     with pytest.raises(contract.ContractError, match="before fit"):
         ledger.Guarded(Recorder(), man).predict(X, names)
     with pytest.raises(contract.ContractError, match="target"):
-        ledger.Guarded(Recorder(), man).fit(X, X[:, names.index("da")].copy(), names)
+        ledger.Guarded(Recorder(), man).fit(X, X[:, names.index("da")].copy(), names, contract.TRAINABLE)
     with pytest.raises(contract.ContractError, match="rows"):
-        ledger.Guarded(Recorder(), man).fit(X, np.zeros(3), names)
+        ledger.Guarded(Recorder(), man).fit(X, np.zeros(3), names, contract.TRAINABLE)
 
 
 def test_a_forbidden_name_never_gets_into_a_manifest():
@@ -162,8 +163,8 @@ def test_the_guard_hashes_the_names_that_arrived_and_keeps_its_own_copy_of_the_m
     guard = ledger.Guarded(Recorder(), man)
     man["fitted"].reverse()                                                 # the caller's dict changes afterwards
     with pytest.raises(contract.ContractError, match="order"):
-        guard.fit(X, np.arange(18.0), names[::-1])
-    guard.fit(X, np.arange(18.0), names)
+        guard.fit(X, np.arange(18.0), names[::-1], contract.TRAINABLE)
+    guard.fit(X, np.arange(18.0), names, contract.TRAINABLE)
     assert guard.seen["fit"]["names_sha256"] == ledger.names_sha256(names)
 
 
@@ -178,7 +179,7 @@ def test_the_guard_refuses_a_bad_target_and_a_target_that_is_a_column_rescaled(t
     X, names = reference()
     man = ledger.manifest("v2", ledger.column_report(X, names, requested=names), drop=False)
     with pytest.raises(contract.ContractError, match=error):
-        ledger.Guarded(Recorder(), man).fit(X, target(X[:, names.index("da")].copy()), names)
+        ledger.Guarded(Recorder(), man).fit(X, target(X[:, names.index("da")].copy()), names, contract.TRAINABLE)
 
 
 def test_a_fit_on_fewer_than_two_rows_is_refused_because_nothing_can_be_checked_on_it():
@@ -186,7 +187,7 @@ def test_a_fit_on_fewer_than_two_rows_is_refused_because_nothing_can_be_checked_
     man = ledger.manifest("v2", ledger.column_report(X, names, requested=names), drop=False)
     for n in (0, 1):
         with pytest.raises(contract.ContractError, match="rows"):
-            ledger.Guarded(Recorder(), man).fit(X[:n], np.zeros(n), names)
+            ledger.Guarded(Recorder(), man).fit(X[:n], np.zeros(n), names, contract.TRAINABLE)
 
 
 def test_columns_with_the_same_values_under_two_names_are_reported():
@@ -194,7 +195,7 @@ def test_columns_with_the_same_values_under_two_names_are_reported():
     assert ledger.identical_columns(X, ["new_a", "new_b", "pool_c", "new_d"]) == [("new_a", "new_b")]
     Xr, names = reference()
     man = ledger.manifest("v2", ledger.column_report(Xr, names, requested=names), drop=False)
-    guard = ledger.Guarded(Recorder(), man).fit(Xr, np.arange(18.0), names)
+    guard = ledger.Guarded(Recorder(), man).fit(Xr, np.arange(18.0), names, contract.TRAINABLE)
     assert guard.identical_columns == [list(p) for p in ledger.identical_columns(Xr, names)]
 
 
@@ -206,7 +207,7 @@ def test_the_running_report_over_chunks_is_the_report_of_the_whole_matrix():
     filled[::5, 41:] = True
     whole = ledger.column_report(X, names, requested=[*names, "new_reverse"], groups=v2_reference.GROUPS,
                                  zero_filled=filled)
-    running = ledger.RunningReport(names, track_zero_filled=True)
+    running = RunningReport(names, track_zero_filled=True)
     for part in (slice(0, 7), slice(7, 7), slice(7, 18)):                           # an empty chunk in the middle
         running.add(X[part], zero_filled=filled[part])
     rows = running.rows(requested=[*names, "new_reverse"], groups=v2_reference.GROUPS)
