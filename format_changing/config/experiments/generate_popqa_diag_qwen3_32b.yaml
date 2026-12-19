@@ -1,0 +1,19 @@
+description: >
+  Track A verbatim Minyan diagnostic on all 13,068 distinct PopQA question texts (year empty)
+  with Qwen3-32B. Quarantined from Track B.
+step: generate
+task: popqa_diag_full
+model: qwen3-32b
+tag: popqa-diag-full-v1
+inputs:
+  - popqa_test.tsv
+cells:
+  - chat0
+  - chat3
+  - list3
+  - bib0
+  - bib3
+  - bib3chat
+max_new_tokens: 96
+batch_size: 32
+score_batch_size: 32

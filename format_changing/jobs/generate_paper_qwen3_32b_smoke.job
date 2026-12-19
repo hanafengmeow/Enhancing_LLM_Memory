@@ -1,0 +1,8 @@
+# format_changing Stage 1 smoke test: Paper (--limit 5) on Qwen3-32B across all 25 canonical cells.
+# Run via gpu-jobs only after Gate 1 dual review clears.
+#   scripts/cluster/submit.sh --job format_changing/jobs/generate_paper_qwen3_32b_smoke.job --dry-run
+JOB_SCRIPT=format_changing/scripts/generate/run.py
+JOB_ARGS=(--exp generate_paper_qwen3_32b.yaml --limit 5)
+JOB_GPU=h200
+JOB_HOURS=2
+JOB_NAME=fc-paper-q32-smoke

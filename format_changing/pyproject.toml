@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "format_changing"
+version = "0.1.0"
+description = "format_changing: prompt representation and raw-vs-chat continuation across paper authorship and PopQA"
+requires-python = ">=3.11"
+# Install: .venv/bin/python -m pip install -e format_changing --no-deps (it imports shared_core: pip install -e core first)
+dependencies = ["shared_core", "pyyaml", "numpy", "pandas"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+format_changing = ["**/*.md"]
