@@ -23,13 +23,13 @@ reads no test paper, and writes nothing outside its own four folders.
 | interface with A | A's export at two pinned commits (items, candidate records, pair records, shared bundle rows), read through git, adapted field by field; what A does not export is named in the report and stays None | `interface/` |
 | B0 | the V2 reference pinned: pair membership and 22 base + 19 path + 17 span columns, the controls freq_a (22), freq_a_path (41), freq_a_path_span (58); the V2 source run read-only for parity; the feature ledger and the guard at fit and predict | `reference/` |
 | B1 | 94 new inference-time columns in 13 groups, read from the item's own K only, NaN where the input holds no value | `signals.py` |
-| B2 | the B windows audited against pool, schedule and parser; the vote table as the existing parser scores it, alternates apart; 28 pair columns in 6 groups, NaN for a cell without a complete B run; the same rows with and without votes; PopQA schema and coverage only | `votes/` |
+| B2 | the B windows audited against pool, schedule and parser; the vote table as the existing parser scores it, alternates apart; 30 pair columns in 6 groups (two flags a side tell measured, abstained and no valid reply apart), NaN for a cell without a complete B run; the same rows with and without votes; PopQA schema and coverage only | `votes/` |
 | B3 | the historical rules as 0/1 pair indicators (33 with the current settings, 7 groups), not policy outputs; the four cut-off columns are controls only and never fitted; add and delete in their own tables | `rules/` |
 | check | the ledger of all stages on a small sample of real rows, counts only | `smoke.py` |
 | B2 on real pairs | A's exported view of a cell joined with the cell's complete B run; every stage on the same pairs with and without votes, counts only | `b2_check.py` |
 | PopQA transfer | one question text of the stored PopQA runs as an item of the task popqa, part transfer, for the frozen columns; never fitted on | `interface/popqa_items.py` |
 
-Columns of one row: the 58 of V2, the 94 of B1, the 28 of B2 and the 33 of B3 have distinct names
+Columns of one row: the 58 of V2, the 94 of B1, the 30 of B2 and the 33 of B3 have distinct names
 (`contract.check_feature_names`). The V2 reference and B1 return the pair keys of their rows; B2 and B3 take one
 item's pairs and return rows in that order; `votes.features.paired_views` and the small-sample check compare the
 ordered keys before two stages are put side by side.
@@ -99,6 +99,15 @@ code, not a setting; the small-sample check writes its view's `greedy_origin` an
 code. The reviewer also re-derived, on synthetic rows, the V2 copy against the source (2,927 pairs, no cell
 differing), B3's replace rules (8,126 pairs) and 17 B1 columns (1,859 pairs) without a difference.
 
+A second review (commits 3d29c7b6 to 28641a3e: the interface with A, B2 on real pairs, the replayed rules, PopQA)
+confirmed 15 more points, fixed in 0bf897e9 with tests that failed first. The two that mattered: a historical
+cut-off was looked up by model and K only, so a PopQA item was given the paper task's threshold (now by task; PopQA
+has none); and a candidate no window could be read for could not be told from an abstained one in the B2 matrix (now
+two flags a side). The rest made the adapters stricter: nothing of A's or PopQA's rows is repaired, defaulted or read
+past. Left as they are: a name is not checked for a number that names its K; the indicator test for
+`path_prob_sum` ordering names as the log-sum-exp holds unless a share underflows to 0 (the reviewer found none below
+1e-300 among 467,798 candidates of two K8 views; K16 and K32 views were not scanned).
+
 ## Inputs
 
 Read-only, named by root and relative path and pinned by bytes and sha256 in
@@ -151,8 +160,10 @@ path and sha256.
 
 ### B2 on the real pairs of the three complete Paper B cells
 
-Runs `2026-12-18_llama-3.3-70b_b2-real-v1-k8`, `2026-12-18_qwen2.5-72b_b2-real-v1-k8` and
-`2026-12-18_qwen2.5-72b_b2-real-v1-k16` (code e40f01d6, CPU, 43 to 59 seconds each). Each joins A's exported view of
+Runs `2026-12-18_llama-3.3-70b_b2-real-v2-k8`, `2026-12-18_qwen2.5-72b_b2-real-v2-k8` and
+`2026-12-18_qwen2.5-72b_b2-real-v2-k16` (code 0bf897e9, after the second review's fixes; CPU, about a minute each).
+The first runs (`b2-real-v1`, code e40f01d6, B2 with 28 columns) are kept beside them: every count below is the
+same in both, and the stricter adapter of the second run refused no row of the real views. Each joins A's exported view of
 the cell (4,554 build and 1,821 tune papers, A's own pair records) with the cell's complete B run. Nothing was fitted,
 no file of true authors was opened, no test paper was read; csv tables are git-ignored, run.json holds the counts.
 
@@ -167,7 +178,7 @@ no file of true authors was opened, no test paper was read; csv tables are git-i
 | windows cut, mixed or without an exact name | 2,214 | 44 | 75 |
 | candidates measured / abstained / no valid reply | 245,797 / 626 / 3 | 189,274 / 32,098 / 0 | 348,134 / 63,690 / 0 |
 | B1 columns with a value (of 94) | 94 | 94 | 94 |
-| B2 columns with a value, with votes / without (of 28) | 28 / 0 | 28 / 0 | 28 / 0 (one constant: every pool fills a window) |
+| B2 columns with a value, with votes / without (of 30) | 30 / 0 | 30 / 0 | 30 / 0 (one constant: every pool fills a window) |
 | B3 columns with a value, with votes / without (of 33) | 33 / 27 | 33 / 27 | 33 / 27 |
 | cells whose value differs between with and without | 0 | 0 | 0 |
 | anomalies (rates outside 0..1, inverted intervals, refused items, other pools, other pairs) | 0 | 0 | 0 |
@@ -188,8 +199,12 @@ rows on the old side for Llama-3.3-70B K8). On the V2 bundles they stay empty: t
 
 ### PopQA as a frozen-feature transfer task: the nine cells
 
-Runs `2026-12-18_<model>_popqa-transfer-v1-k<K>` for Qwen3-32B, Qwen2.5-72B and Llama-3.3-70B at K 8, 16 and 32 (code
-28641a3e, CPU, 10 to 32 seconds each). Each reads the cell's A run with its merge pool, the model's independent
+Runs `2026-12-18_<model>_popqa-transfer-v2-k<K>` for Qwen3-32B, Qwen2.5-72B and Llama-3.3-70B at K 8, 16 and 32 (code
+0bf897e9, after the second review's fixes; CPU). The first runs (`popqa-transfer-v1`, code 28641a3e, 10 to 32
+seconds each) are kept beside them: every count in the table is the same in both. They differ in one thing: in the
+first runs the four historical cut-off columns of B3 were computed on PopQA with the paper task's thresholds (the
+second review's first finding); in the second they are empty, because PopQA has no calibration. Those columns are
+controls only and were in no manifest in either run. Each reads the cell's A run with its merge pool, the model's independent
 Greedy run and its forced-start answers, every file with the bytes and sha256 of the backup manifest at the pinned
 commit of method-v4, and counts the V2 reference's, B1's and B3's columns on the items' V2 pairs. Nothing was fitted,
 normalised, balanced or tuned on PopQA; no evaluation file (the answers' correctness) was opened.
@@ -218,7 +233,8 @@ always has its own span: the two `has_path`, the two `first_pos_frac`, `old_has_
 `both_have_span`, the two `span_cov_frac`), and 5 of B1's 94 are. A model fitted on paper build rows keeps its build
 scaling for them, so they add one fixed offset to every PopQA prediction and cannot rank PopQA pairs. The span
 columns are an adaptation (the reply's own tokens without the stop token), not the papers' name spans inside a list.
-B votes were not joined here: for PopQA this study holds the vote schema and coverage only.
+B votes were not joined here: for PopQA this study holds the vote schema and coverage only. Of B3's 33 columns 23
+have values on PopQA: the six B rules (no votes joined) and the four cut-offs (no calibration) are empty.
 
 ### Transfer tasks beyond PopQA: what exists (read-only check, 2026-12-18)
 
