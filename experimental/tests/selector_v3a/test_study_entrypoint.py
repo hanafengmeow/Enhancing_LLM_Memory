@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import hashlib
 import json
 from pathlib import Path
 
@@ -14,6 +15,23 @@ from experimental.selector_v3a import evaluation, pipeline, proposals
 from experimental.selector_v3a.study import judge as jmod, runner
 
 
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _write_cell_meta(cdir: Path, m: str, k: int, n_papers: int, counts: dict, split_ver: str = "citation_502030_v1") -> None:
+    files = {
+        fn: {"sha256": _sha256_file(cdir / fn), "bytes": (cdir / fn).stat().st_size}
+        for fn in ("items_enriched.jsonl.gz", "gold_and_meta.jsonl.gz")
+    }
+    meta = {
+        "status": "COMPLETE", "model": m, "k": int(k), "split_version": split_ver,
+        "split_manifest_sha256": "a" * 64, "n_papers": n_papers, "counts_by_part": counts, "files": files,
+    }
+    (cdir / "manifest.json").write_text(json.dumps(meta), encoding="utf-8")
+    (cdir / "COMPLETE.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
 def _write_synthetic_views_v1(views_root: Path, n_papers: int = 36, seed: int = 42) -> None:
     all_rows = pipeline._make_synthetic_views(n_papers, seed=seed)
     by_cell: dict[tuple[str, int], list[dict]] = {}
@@ -22,9 +40,11 @@ def _write_synthetic_views_v1(views_root: Path, n_papers: int = 36, seed: int = 
     for (m, k), rows in by_cell.items():
         cdir = views_root / f"{m}_k{k}"
         cdir.mkdir(parents=True, exist_ok=True)
+        counts = {"build": 0, "tune": 0}
         with gzip.open(cdir / "items_enriched.jsonl.gz", "wt", encoding="utf-8") as fi, \
              gzip.open(cdir / "gold_and_meta.jsonl.gz", "wt", encoding="utf-8") as fg:
             for r in rows:
+                counts[r["part"]] += 1
                 fi.write(json.dumps({
                     "paper_id": r["paper_id"], "block_id": r["block_id"], "part": r["part"],
                     "model": m, "k": k, "greedy_text": r["greedy_text"], "greedy_finish": r["greedy_finish"],
@@ -32,9 +52,9 @@ def _write_synthetic_views_v1(views_root: Path, n_papers: int = 36, seed: int = 
                 }) + "\n")
                 fg.write(json.dumps({
                     "paper_id": r["paper_id"], "block_id": r["block_id"], "part": r["part"],
-                    "citation_bin": r["citation_bin"], "gold": r["gold"],
+                    "model": m, "k": k, "citation_bin": r["citation_bin"], "gold": r["gold"],
                 }) + "\n")
-        (cdir / "COMPLETE.json").write_text(json.dumps({"status": "COMPLETE", "model": m, "k": k}), encoding="utf-8")
+        _write_cell_meta(cdir, m, k, len(rows), counts)
 
 
 def test_real_fit_lock_refuses_unlock_bypass(tmp_path, monkeypatch):
@@ -161,3 +181,84 @@ def test_study_entrypoint_joint_9_full_k_lomo_and_frozen_judge_roundtrip(tmp_pat
     bad_j = {**loaded, "schema_hash": "deadbeef"}
     with pytest.raises(ValueError, match="schema mismatch"):
         jmod.score_view_with_judge(bad_j, cross_rows)
+
+
+def test_load_exported_views_strict_guards(tmp_path):
+    """Strict loader checks zip line parity, file SHA-256, model/K, unique IDs, split/block isolation, and cross-cell set."""
+    def _mk(sub: str, mut=None):
+        vr = tmp_path / sub
+        _write_synthetic_views_v1(vr, n_papers=12, seed=42)
+        if mut:
+            mut(vr)
+        return vr
+
+    def _rw_cell(cdir: Path, items: list[dict], golds: list[dict], *, m: str = "qwen3-32b", k: int = 8, refresh: bool = True):
+        with gzip.open(cdir / "items_enriched.jsonl.gz", "wt", encoding="utf-8") as fi:
+            for x in items: fi.write(json.dumps(x) + "\n")
+        with gzip.open(cdir / "gold_and_meta.jsonl.gz", "wt", encoding="utf-8") as fg:
+            for x in golds: fg.write(json.dumps(x) + "\n")
+        if refresh:
+            cnt = {"build": sum(1 for x in items if x["part"] == "build"), "tune": sum(1 for x in items if x["part"] == "tune")}
+            _write_cell_meta(cdir, m, k, len(items), cnt)
+
+    def _read_cell(cdir: Path):
+        it = [json.loads(ln) for ln in gzip.open(cdir / "items_enriched.jsonl.gz", "rt", encoding="utf-8")]
+        gm = [json.loads(ln) for ln in gzip.open(cdir / "gold_and_meta.jsonl.gz", "rt", encoding="utf-8")]
+        return it, gm
+
+    # 1. Valid 2-cell load passes
+    vr_ok = _mk("ok")
+    loaded = runner.load_exported_views(vr_ok, cells=(("qwen3-32b", 8), ("qwen3-32b", 16)), expected_split_version="citation_502030_v1")
+    assert len(loaded[("qwen3-32b", 8)]) == 12 and len(loaded[("qwen3-32b", 16)]) == 12
+
+    # 2. Truncated gold_and_meta caught even with refreshed SHA-256 (zip strict=True)
+    def _trunc(vr):
+        cd = vr / "qwen3-32b_k8"; it, gm = _read_cell(cd); _rw_cell(cd, it, gm[:-1])
+    with pytest.raises(ValueError, match="line count|argument 2 is shorter"):
+        runner.load_exported_views(_mk("trunc", _trunc), cells=(("qwen3-32b", 8),))
+
+    # 3. Corrupted file SHA-256 vs manifest.json / COMPLETE.json
+    def _bad_sha(vr):
+        cd = vr / "qwen3-32b_k8"; it, gm = _read_cell(cd); _rw_cell(cd, it, gm[:-1], refresh=False)
+    with pytest.raises(ValueError, match="sha256"):
+        runner.load_exported_views(_mk("badsha", _bad_sha), cells=(("qwen3-32b", 8),))
+
+    # 4. Wrong model / k inside metadata or JSONL row
+    def _bad_meta_k(vr):
+        cd = vr / "qwen3-32b_k8"; m = json.loads((cd / "manifest.json").read_text()); m["k"] = 16
+        (cd / "manifest.json").write_text(json.dumps(m))
+    with pytest.raises(ValueError, match="model|k "):
+        runner.load_exported_views(_mk("badmk", _bad_meta_k), cells=(("qwen3-32b", 8),))
+
+    def _bad_row_model(vr):
+        cd = vr / "qwen3-32b_k8"; it, gm = _read_cell(cd); it[0]["model"] = "llama-3.3-70b"; _rw_cell(cd, it, gm)
+    with pytest.raises(ValueError, match="model"):
+        runner.load_exported_views(_mk("badrm", _bad_row_model), cells=(("qwen3-32b", 8),))
+
+    # 5. Duplicate paper_id inside a cell
+    def _dup(vr):
+        cd = vr / "qwen3-32b_k8"; it, gm = _read_cell(cd); it[1]["paper_id"] = it[0]["paper_id"]; gm[1]["paper_id"] = gm[0]["paper_id"]
+        _rw_cell(cd, it, gm)
+    with pytest.raises(ValueError, match="duplicate"):
+        runner.load_exported_views(_mk("dup", _dup), cells=(("qwen3-32b", 8),))
+
+    # 6. Forbidden test row and build/tune block overlap
+    def _test_row(vr):
+        cd = vr / "qwen3-32b_k8"; it, gm = _read_cell(cd); it[0]["part"] = "test"; gm[0]["part"] = "test"
+        _rw_cell(cd, it, gm)
+    with pytest.raises(ValueError, match="test"):
+        runner.load_exported_views(_mk("testrow", _test_row), cells=(("qwen3-32b", 8),))
+
+    def _blk_overlap(vr):
+        cd = vr / "qwen3-32b_k8"; it, gm = _read_cell(cd)
+        t_idx = next(i for i, x in enumerate(it) if x["part"] == "tune")
+        b_blk = next(x["block_id"] for x in it if x["part"] == "build")
+        it[t_idx]["block_id"] = b_blk; gm[t_idx]["block_id"] = b_blk; _rw_cell(cd, it, gm)
+    with pytest.raises(ValueError, match="overlap"):
+        runner.load_exported_views(_mk("blkov", _blk_overlap), cells=(("qwen3-32b", 8),))
+
+    # 7. Cross-cell paper set mismatch
+    def _xcell(vr):
+        cd = vr / "qwen3-32b_k16"; it, gm = _read_cell(cd); _rw_cell(cd, it[:-1], gm[:-1], k=16)
+    with pytest.raises(ValueError, match="cross-cell"):
+        runner.load_exported_views(_mk("xcell", _xcell), cells=(("qwen3-32b", 8), ("qwen3-32b", 16)))

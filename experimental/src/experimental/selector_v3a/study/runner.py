@@ -16,13 +16,11 @@ from shared_core.common.runs import COMPLETE, STARTED, check_settings, experimen
 
 from .. import SCHEMA_VERSION, evaluation, features, objectives, pipeline, proposals, weights
 from . import judge as jmod
+from .loader import ALL_CELLS, ALL_KS, ALL_MODELS, load_exported_views
 
 EXPERIMENT, STUDY = "experimental", "selector_v3a"
 WORKTREE_ROOT = Path(__file__).resolve().parents[5]
 REAL_VIEWS_V1 = (WORKTREE_ROOT / "experimental/data/inputs/selector_v3a/views_v1").resolve()
-ALL_MODELS = ("qwen3-32b", "qwen2.5-72b", "llama-3.3-70b")
-ALL_KS = (8, 16, 32)
-ALL_CELLS: tuple[tuple[str, int], ...] = tuple((m, k) for m in ALL_MODELS for k in ALL_KS)
 CONFIG_KEYS = (
     "model", "tag", "fixture_mode", "allow_real_fit", "split_version", "feature_set",
     "seed", "folds", "n_boot", "ci_level", "max_rematch_challengers", "tau_grid",
@@ -38,39 +36,6 @@ def _load_cfg(exp_path: str | Path) -> dict:
     missing = [k for k in CONFIG_KEYS if k not in cfg]
     if missing: raise ConfigError(f"{p.name}: missing keys {missing}")
     return {**cfg, "file": p}
-
-
-def load_exported_views(views_root: str | Path, cells: tuple[tuple[str, int], ...] = ALL_CELLS,
-                        parts: tuple[str, ...] = ("build", "tune")) -> dict[tuple[str, int], list[dict]]:
-    """Load complete label-separated views_v1 cells, keeping gold/citation strictly for offline labeling/eval."""
-    if any(pt == "test" for pt in parts):
-        raise ValueError("load_exported_views refuses test split")
-    vroot = Path(views_root)
-    out: dict[tuple[str, int], list[dict]] = {}
-    for m, k in cells:
-        cdir = vroot / f"{m}_k{k}"
-        comp_f = cdir / "COMPLETE.json"
-        if not comp_f.is_file() or json.loads(comp_f.read_text(encoding="utf-8")).get("status") != "COMPLETE":
-            raise ValueError(f"cell {cdir.name}: missing or incomplete COMPLETE.json")
-        rows: list[dict] = []
-        with gzip.open(cdir / "items_enriched.jsonl.gz", "rt", encoding="utf-8") as fi, \
-             gzip.open(cdir / "gold_and_meta.jsonl.gz", "rt", encoding="utf-8") as fg:
-            for li, lg in zip(fi, fg):
-                it, gm = json.loads(li), json.loads(lg)
-                pid, part = it["paper_id"], it["part"]
-                if part == "test":
-                    raise ValueError(f"test row {pid} found in {cdir.name}")
-                if pid != gm["paper_id"] or part != gm["part"]:
-                    raise ValueError(f"{cdir.name}: misaligned items_enriched vs gold_and_meta on {pid}")
-                if part not in parts:
-                    continue
-                rows.append({
-                    "paper_id": pid, "block_id": it["block_id"], "part": part, "citation_bin": gm["citation_bin"],
-                    "model": m, "k": int(k), "greedy_text": it["greedy_text"], "greedy_finish": it["greedy_finish"],
-                    "gold": gm["gold"], "options": it["options"],
-                })
-        out[(m, int(k))] = rows
-    return out
 
 
 def _pack(vrows: list[dict], max_rem: int, feature_set: str) -> dict:
@@ -148,9 +113,9 @@ def run_paper_study(exp_path: str | Path, *, views_root: str | Path | None = Non
             vr = Path(views_root).resolve()
             if vr == REAL_VIEWS_V1 or REAL_VIEWS_V1 in vr.parents:
                 raise ValueError("fixture_mode=true refuses real views_v1 directory")
-            raw = load_exported_views(vroot, ALL_CELLS, parts=("build", "tune"))
+            raw = load_exported_views(vroot, ALL_CELLS, parts=("build", "tune"), expected_split_version=str(cfg["split_version"]))
     else:
-        raw = load_exported_views(vroot, ALL_CELLS, parts=("build", "tune"))
+        raw = load_exported_views(vroot, ALL_CELLS, parts=("build", "tune"), expected_split_version=str(cfg["split_version"]))
 
     settings = {k: v for k, v in cfg.items() if k != "file"}
     settings["schema_version"], settings["is_smoke"] = SCHEMA_VERSION, bool(cfg["fixture_mode"])
