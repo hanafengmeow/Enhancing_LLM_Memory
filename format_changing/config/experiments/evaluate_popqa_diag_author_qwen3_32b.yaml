@@ -1,0 +1,18 @@
+description: CPU evaluation of Track A PopQA surface author-work diagnostic (1,514
+  rows) for qwen3-32b.
+step: evaluate
+task: popqa_diag_author
+model: qwen3-32b
+tag: eval-popqa-diag-author-v1
+generate_tag: popqa-diag-author-v1
+shards: 1
+cells:
+- chat0
+- chat3
+- list3
+- bib0
+- bib3
+- bib3chat
+expected_limit: null
+n_boot: 2000
+seed: 42

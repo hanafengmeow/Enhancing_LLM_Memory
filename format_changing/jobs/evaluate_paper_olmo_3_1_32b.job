@@ -1,0 +1,7 @@
+# CPU evaluation for Paper (olmo-3.1-32b).
+#   scripts/cluster/submit.sh --job format_changing/jobs/evaluate_paper_olmo_3_1_32b.job --dry-run
+JOB_SCRIPT=format_changing/scripts/evaluate/run.py
+JOB_ARGS=(--exp evaluate_paper_olmo_3_1_32b.yaml)
+JOB_GPU=none
+JOB_HOURS=2
+JOB_NAME=fc-eval-paper-o32

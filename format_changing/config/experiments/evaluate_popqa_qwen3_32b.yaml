@@ -1,0 +1,32 @@
+description: CPU evaluation of all 20 Track B PopQA cells for qwen3-32b (full 14,267
+  rows).
+step: evaluate
+task: popqa
+model: qwen3-32b
+tag: eval-popqa-v1
+generate_tag: popqa-v1
+shards: 1
+cells:
+- nl_raw_0
+- nl_raw_3
+- nl_chat_0
+- nl_chat_3
+- kv_raw_0
+- kv_raw_3
+- kv_chat_0
+- kv_chat_3
+- json_raw_0
+- json_raw_3
+- json_chat_0
+- json_chat_3
+- md_table_raw_0
+- md_table_raw_3
+- md_table_chat_0
+- md_table_chat_3
+- wiki_infobox_raw_0
+- wiki_infobox_raw_3
+- wiki_infobox_chat_0
+- wiki_infobox_chat_3
+expected_limit: null
+n_boot: 2000
+seed: 42

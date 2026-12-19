@@ -1,0 +1,7 @@
+# Smoke test Paper (--limit 5) on mistral-small-3.2-24b. Placement: 1x A100-80G or 1x H200.
+#   scripts/cluster/submit.sh --job format_changing/jobs/generate_paper_mistral_small_3_2_24b_smoke.job --dry-run
+JOB_SCRIPT=format_changing/scripts/generate/run.py
+JOB_ARGS=(--exp generate_paper_mistral_small_3_2_24b.yaml --limit 5)
+JOB_GPU=a100
+JOB_HOURS=2
+JOB_NAME=fc-paper-m24-smoke

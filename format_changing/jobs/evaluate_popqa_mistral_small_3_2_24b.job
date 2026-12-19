@@ -1,0 +1,7 @@
+# CPU evaluation for Track B PopQA (mistral-small-3.2-24b).
+#   scripts/cluster/submit.sh --job format_changing/jobs/evaluate_popqa_mistral_small_3_2_24b.job --dry-run
+JOB_SCRIPT=format_changing/scripts/evaluate/run.py
+JOB_ARGS=(--exp evaluate_popqa_mistral_small_3_2_24b.yaml)
+JOB_GPU=none
+JOB_HOURS=2
+JOB_NAME=fc-eval-popqa-m24

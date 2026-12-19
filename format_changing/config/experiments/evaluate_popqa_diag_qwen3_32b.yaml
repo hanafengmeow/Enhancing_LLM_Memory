@@ -1,0 +1,17 @@
+description: CPU evaluation of Track A PopQA diagnostic (full 14,267 rows) for qwen3-32b.
+step: evaluate
+task: popqa_diag_full
+model: qwen3-32b
+tag: eval-popqa-diag-full-v1
+generate_tag: popqa-diag-full-v1
+shards: 1
+cells:
+- chat0
+- chat3
+- list3
+- bib0
+- bib3
+- bib3chat
+expected_limit: null
+n_boot: 2000
+seed: 42

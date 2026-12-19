@@ -1,0 +1,7 @@
+# Full PopQA Track B run (20 cells) on llama-3.3-70b. Placement: 2x H200 (--hq --gpus 2) or 1x AICR B200 (--platform aicr --gpu b200). Run only after smoke dual review clears.
+#   scripts/cluster/submit.sh --job format_changing/jobs/generate_popqa_llama_3_3_70b_full.job --dry-run
+JOB_SCRIPT=format_changing/scripts/generate/run.py
+JOB_ARGS=(--exp generate_popqa_llama_3_3_70b.yaml)
+JOB_GPU=h200
+JOB_HOURS=8
+JOB_NAME=fc-popqa-l70-full

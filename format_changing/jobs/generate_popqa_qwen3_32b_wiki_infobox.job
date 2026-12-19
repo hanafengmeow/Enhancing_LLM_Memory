@@ -1,0 +1,7 @@
+# Full PopQA Track B run (wiki_infobox) on qwen3-32b after smoke dual review clears.
+#   scripts/cluster/submit.sh --job format_changing/jobs/generate_popqa_qwen3_32b_wiki_infobox.job --dry-run
+JOB_SCRIPT=format_changing/scripts/generate/run.py
+JOB_ARGS=(--exp generate_popqa_qwen3_32b.yaml --cells wiki_infobox_raw_0,wiki_infobox_raw_3,wiki_infobox_chat_0,wiki_infobox_chat_3)
+JOB_GPU=h200
+JOB_HOURS=8
+JOB_NAME=fc-popqa-q32-wiki-infobox

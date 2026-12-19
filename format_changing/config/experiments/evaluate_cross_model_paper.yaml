@@ -1,0 +1,13 @@
+description: Cross-model aggregation for Paper evaluate runs (replace placeholder
+  dates with completed run ids before running).
+step: evaluate
+task: cross_model
+tag: paper-all-models-v1
+evaluate_runs:
+- evaluate/YYYY-MM-DD_qwen3-32b_eval-paper-v1
+- evaluate/YYYY-MM-DD_llama-3.1-8b_eval-paper-v1
+- evaluate/YYYY-MM-DD_qwen3-14b_eval-paper-v1
+- evaluate/YYYY-MM-DD_mistral-small-3.2-24b_eval-paper-v1
+- evaluate/YYYY-MM-DD_olmo-3.1-32b_eval-paper-v1
+- evaluate/YYYY-MM-DD_llama-3.3-70b_eval-paper-v1
+- evaluate/YYYY-MM-DD_qwen2.5-72b_eval-paper-v1

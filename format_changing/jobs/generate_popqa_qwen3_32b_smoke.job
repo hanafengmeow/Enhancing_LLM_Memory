@@ -1,5 +1,4 @@
-# format_changing Stage 1 smoke test: PopQA Track B (--limit 200 stratified across 16 relations) on Qwen3-32B.
-# Run via gpu-jobs only after Gate 1 dual review clears.
+# Smoke test PopQA Track B (--limit 200 stratified) on qwen3-32b. Placement: 1x H200 or 1x A100-80G.
 #   scripts/cluster/submit.sh --job format_changing/jobs/generate_popqa_qwen3_32b_smoke.job --dry-run
 JOB_SCRIPT=format_changing/scripts/generate/run.py
 JOB_ARGS=(--exp generate_popqa_qwen3_32b.yaml --limit 200)

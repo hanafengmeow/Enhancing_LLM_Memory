@@ -1,0 +1,7 @@
+# Full PopQA Track A diagnostic (13,068 texts) on qwen3-32b. Quarantined from Track B.
+#   scripts/cluster/submit.sh --job format_changing/jobs/generate_popqa_diag_qwen3_32b_full.job --dry-run
+JOB_SCRIPT=format_changing/scripts/generate/run.py
+JOB_ARGS=(--exp generate_popqa_diag_qwen3_32b.yaml)
+JOB_GPU=h200
+JOB_HOURS=8
+JOB_NAME=fc-popqadiag-q32-full

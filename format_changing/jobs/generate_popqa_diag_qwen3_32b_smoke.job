@@ -1,5 +1,4 @@
-# format_changing Stage 1 smoke test: PopQA Track A diagnostic (--limit 200 stratified) on Qwen3-32B.
-# Quarantined from Track B. Run via gpu-jobs only after Gate 1 dual review clears.
+# Smoke test PopQA Track A diagnostic full (--limit 200 stratified) on qwen3-32b. Quarantined from Track B.
 #   scripts/cluster/submit.sh --job format_changing/jobs/generate_popqa_diag_qwen3_32b_smoke.job --dry-run
 JOB_SCRIPT=format_changing/scripts/generate/run.py
 JOB_ARGS=(--exp generate_popqa_diag_qwen3_32b.yaml --limit 200)

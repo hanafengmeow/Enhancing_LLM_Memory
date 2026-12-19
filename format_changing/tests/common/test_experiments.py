@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import json
+import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -10,10 +13,13 @@ import yaml
 
 from shared_core.common.config import ConfigError
 from shared_core.common.runs import COMPLETE, STARTED, UpstreamError
+from shared_core.common.shards import parse_shard
 
 from format_changing.common.experiments import (
+    EXPERIMENT_DIR,
     TASKS,
     cell_tag,
+    load_evaluate_experiment,
     load_generate_experiment,
     resolve_experiment_file,
     shard_runs,
@@ -175,3 +181,76 @@ def test_shard_runs_refuses_mixed_versions_under_same_tag(data_root, alt_extra, 
     _make_run(data_root, "generate", "2026-12-19_qwen3-32b_fc-mix", COMPLETE, **alt_extra)
     with pytest.raises(UpstreamError, match=f"conflicting.*{match}"):
         shard_runs("generate", "fc-mix", 1, "qwen3-32b")
+
+
+_JOB_LINE_RE = re.compile(
+    r"^\s*(#.*)?$|^JOB_(SCRIPT|ARGS|GPU|HOURS|CHAIN|SHARDS|PACK|CHECKS|MEM|NAME)="
+    r"(\(([^()\[\];&|`$<>\\\"']|'[^']*'|\"[^\"$`\\]*\")*\)|[^\[\]\s;&|`$<>()\\\"']*)$"
+)
+_SEVEN_MODELS = (
+    "qwen3-32b", "llama-3.1-8b", "qwen3-14b", "mistral-small-3.2-24b",
+    "olmo-3.1-32b", "llama-3.3-70b", "qwen2.5-72b",
+)
+
+
+def test_all_checked_in_yaml_configs_and_job_specs():
+    fc_root = EXPERIMENT_DIR.parents[1]
+    repo_root = fc_root.parent
+    manifest_files = {r["file"] for r in csv.DictReader((fc_root / "data" / "inputs" / "manifest.csv").open(encoding="utf-8"))}
+    gen_yamls = sorted(EXPERIMENT_DIR.glob("generate_*.yaml"))
+    eval_yamls = sorted(EXPERIMENT_DIR.glob("evaluate_*.yaml"))
+    assert len(gen_yamls) == 16 and len(eval_yamls) == 18
+
+    gen_models = set()
+    for y in gen_yamls:
+        cfg = load_generate_experiment(y.name)
+        gen_models.add(cfg["model"])
+        assert set(cfg["inputs"]) <= manifest_files, y.name
+    assert gen_models == set(_SEVEN_MODELS)
+    for y in eval_yamls:
+        cfg = load_evaluate_experiment(y.name)
+        if cfg["task"] == "cross_model":
+            assert all(not ("diag" in r and "popqa-v1" in r) for r in cfg["evaluate_runs"])
+
+    jobs = sorted((fc_root / "jobs").glob("*.job"))
+    assert len(jobs) == 64
+    for slug in ("qwen3_32b", "llama_3_1_8b", "qwen3_14b", "mistral_small_3_2_24b", "olmo_3_1_32b", "llama_3_3_70b", "qwen2_5_72b"):
+        assert (fc_root / "jobs" / f"generate_paper_{slug}_smoke.job").is_file()
+        assert (fc_root / "jobs" / f"generate_paper_{slug}_smoke32.job").is_file()
+        assert (fc_root / "jobs" / f"generate_popqa_{slug}_smoke.job").is_file()
+    assert (fc_root / "jobs" / "generate_popqa_diag_author_qwen3_32b_smoke.job").is_file()
+
+    cjk = re.compile(r"[\u4e00-\u9fff]")
+    for jf in jobs:
+        text = jf.read_text(encoding="utf-8")
+        assert not cjk.search(text), jf.name
+        kv: dict[str, str] = {}
+        for lineno, line in enumerate(text.splitlines(), 1):
+            assert _JOB_LINE_RE.match(line), f"{jf.name}:{lineno}: {line!r}"
+            if line.startswith("JOB_"):
+                k, v = line.split("=", 1)
+                kv[k] = v
+        script = kv["JOB_SCRIPT"]
+        assert script in ("format_changing/scripts/generate/run.py", "format_changing/scripts/evaluate/run.py"), jf.name
+        assert (repo_root / script).is_file(), script
+        assert kv["JOB_GPU"] in ("h200", "a100", "none"), jf.name
+        hours = int(kv["JOB_HOURS"])
+        assert 1 <= hours <= 8, jf.name
+        tokens = shlex.split(kv["JOB_ARGS"][1:-1])
+        assert tokens[0] == "--exp" and len(tokens) >= 2, (jf.name, tokens)
+        exp_name = tokens[1]
+        is_gen = script.endswith("generate/run.py")
+        exp = load_generate_experiment(exp_name) if is_gen else load_evaluate_experiment(exp_name)
+        allowed_flags = {"--cell", "--cells", "--shard", "--limit", "--tag", "--accept-code-change"} if is_gen else set()
+        i = 2
+        while i < len(tokens):
+            flag = tokens[i]
+            assert flag in allowed_flags and i + 1 < len(tokens), (jf.name, flag)
+            val = tokens[i + 1]
+            if flag in ("--cell", "--cells"):
+                assert set(val.split(",")) <= set(exp["cells"]), (jf.name, val)
+            elif flag == "--shard":
+                parse_shard(val)
+            elif flag == "--limit":
+                assert int(val) >= 1, (jf.name, val)
+            i += 2
