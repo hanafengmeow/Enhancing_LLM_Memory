@@ -1,0 +1,190 @@
+{
+  "run_id": "2026-12-18_olmo-3.1-32b_comparative-k32-v2-s40of118",
+  "created": "2026-12-21T11:19:39",
+  "status": "complete",
+  "settings": {
+    "model": "olmo-3.1-32b",
+    "method": "comparative",
+    "version": "v2",
+    "k": 32,
+    "pool_run": "people/2026-12-16_olmo-3.1-32b_starts-all-v3",
+    "lists_run": "lists/2026-12-16_olmo-3.1-32b_starts-all-v3",
+    "prompt": "recognize_comparative_v2.txt",
+    "prompt_sha256": "a002204dbee4e77d257849b387ac8c440a7c76f6409a430ec4ff7c4b60f1f15d",
+    "papers_files": [
+      "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "starts_choice/data/inputs/papers_test_v3.jsonl"
+    ],
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "batch_size": 32,
+    "group_size": 8,
+    "seed": 42,
+    "reply_format": "multi",
+    "empty_reply": "NO_MATCH",
+    "reply_margin_tokens": 16,
+    "limit": null,
+    "shard": {
+      "k": 40,
+      "n": 118
+    },
+    "n_papers": 77,
+    "n_papers_all": 9108,
+    "model_revision": "ac0587e4a7744a551c059d8cd17ba220bc940dae",
+    "chat_template_sha256": "49a944c9814e130bd3cc80a2420c55ff22e24a4e4ba97009aa60000909b5eac3"
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/recognize_comparative_v2.yaml",
+    "sha256": "c9dac4658849d19241457ebba42cfced88e26d9a457656bc375ec8fce2443a76"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/recognize_comparative_v2.txt",
+      "sha256": "a002204dbee4e77d257849b387ac8c440a7c76f6409a430ec4ff7c4b60f1f15d"
+    }
+  ],
+  "upstream_runs": [
+    "people/2026-12-16_olmo-3.1-32b_starts-all-v3",
+    "lists/2026-12-16_olmo-3.1-32b_starts-all-v3",
+    "judge/2026-12-16_olmo-3.1-32b_starts-all-v3-readers",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s1of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s2of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s3of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s4of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s5of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s6of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s7of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s8of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s9of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s10of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s11of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s12of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s13of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s14of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s15of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s16of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s17of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s18of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s19of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s20of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s21of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s22of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s23of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s24of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s25of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s26of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s27of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s28of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s29of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s30of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s31of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s32of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s33of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s34of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s35of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s36of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s37of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s38of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s39of40",
+    "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s40of40"
+  ],
+  "upstream_chain": {
+    "people": "people/2026-12-16_olmo-3.1-32b_starts-all-v3",
+    "lists": "lists/2026-12-16_olmo-3.1-32b_starts-all-v3",
+    "judge": "judge/2026-12-16_olmo-3.1-32b_starts-all-v3-readers",
+    "answer": [
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s1of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s2of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s3of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s4of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s5of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s6of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s7of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s8of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s9of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s10of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s11of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s12of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s13of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s14of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s15of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s16of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s17of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s18of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s19of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s20of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s21of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s22of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s23of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s24of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s25of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s26of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s27of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s28of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s29of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s30of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s31of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s32of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s33of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s34of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s35of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s36of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s37of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s38of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s39of40",
+      "answer/2026-12-07_olmo-3.1-32b_starts-all-v3-s40of40"
+    ]
+  },
+  "expected": {
+    "windows.jsonl": 5657
+  },
+  "stop_ids": [
+    100257,
+    100265
+  ],
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200 NVL",
+      "time": "2026-12-21T11:19:39"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "submitted_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200 NVL",
+  "updated": "2026-12-21T11:37:45",
+  "written": {
+    "papers": 77,
+    "empty_pools": 0,
+    "windows": 5657,
+    "statuses": {
+      "abstain": 824,
+      "invalid": 42,
+      "partial": 35,
+      "truncated": 3,
+      "valid": 4753
+    }
+  }
+}
