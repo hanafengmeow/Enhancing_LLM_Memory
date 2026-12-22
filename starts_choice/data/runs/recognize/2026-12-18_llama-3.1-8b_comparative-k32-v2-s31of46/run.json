@@ -1,0 +1,127 @@
+{
+  "run_id": "2026-12-18_llama-3.1-8b_comparative-k32-v2-s31of46",
+  "created": "2026-12-21T23:59:20",
+  "status": "complete",
+  "settings": {
+    "model": "llama-3.1-8b",
+    "method": "comparative",
+    "version": "v2",
+    "k": 32,
+    "pool_run": "people/2026-12-16_llama-3.1-8b_starts-all-v3",
+    "lists_run": "lists/2026-12-16_llama-3.1-8b_starts-all-v3",
+    "prompt": "recognize_comparative_v2.txt",
+    "prompt_sha256": "a002204dbee4e77d257849b387ac8c440a7c76f6409a430ec4ff7c4b60f1f15d",
+    "papers_files": [
+      "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "starts_choice/data/inputs/papers_test_v3.jsonl"
+    ],
+    "papers_sha256": [
+      "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d",
+      "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9",
+      "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    ],
+    "batch_size": 32,
+    "group_size": 8,
+    "seed": 42,
+    "reply_format": "multi",
+    "empty_reply": "NO_MATCH",
+    "reply_margin_tokens": 16,
+    "limit": null,
+    "shard": {
+      "k": 31,
+      "n": 46
+    },
+    "n_papers": 198,
+    "n_papers_all": 9108,
+    "model_revision": "0e9e39f249a16976918f6564b8830bc894c89659",
+    "chat_template_sha256": "e10ca381b1ccc5cf9db52e371f3b6651576caee0a630b452e2816b2d404d4b65"
+  },
+  "experiment": {
+    "file": "starts_choice/config/experiments/recognize_comparative_v2.yaml",
+    "sha256": "c9dac4658849d19241457ebba42cfced88e26d9a457656bc375ec8fce2443a76"
+  },
+  "inputs": [
+    {
+      "file": "starts_choice/data/inputs/papers_build_v3.jsonl",
+      "sha256": "f1b5761adf8344f889952e8db6f05024f46ad268178a4a69c91dd3485d2f9a4d"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_tune_v3.jsonl",
+      "sha256": "742539cc9d8364daaff5e46633c14668f69795874bd2695d6327342665a783b9"
+    },
+    {
+      "file": "starts_choice/data/inputs/papers_test_v3.jsonl",
+      "sha256": "b5ee3e98df3c70f2d2260d61c6bc4c856294c378c0d5a445055d8d2b00d0b449"
+    },
+    {
+      "file": "starts_choice/config/prompts/recognize_comparative_v2.txt",
+      "sha256": "a002204dbee4e77d257849b387ac8c440a7c76f6409a430ec4ff7c4b60f1f15d"
+    }
+  ],
+  "upstream_runs": [
+    "people/2026-12-16_llama-3.1-8b_starts-all-v3",
+    "lists/2026-12-16_llama-3.1-8b_starts-all-v3",
+    "judge/2026-12-16_llama-3.1-8b_starts-all-v3-readers",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s1of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s2of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s3of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s4of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s5of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s6of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s7of8",
+    "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s8of8"
+  ],
+  "upstream_chain": {
+    "people": "people/2026-12-16_llama-3.1-8b_starts-all-v3",
+    "lists": "lists/2026-12-16_llama-3.1-8b_starts-all-v3",
+    "judge": "judge/2026-12-16_llama-3.1-8b_starts-all-v3-readers",
+    "answer": [
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s1of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s2of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s3of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s4of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s5of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s6of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s7of8",
+      "answer/2026-12-16_llama-3.1-8b_starts-all-v3-s8of8"
+    ]
+  },
+  "expected": {
+    "windows.jsonl": 14464
+  },
+  "stop_ids": [
+    128001,
+    128008,
+    128009
+  ],
+  "segments": [
+    {
+      "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "submitted_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+      "torch_version": "2.11.0+cu128",
+      "transformers_version": "5.18.0",
+      "gpu": "NVIDIA H200",
+      "time": "2026-12-21T23:59:20"
+    }
+  ],
+  "git_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "submitted_commit": "e8ee33ad24b2e4f6f0772eebd8bff0ca2abf7418",
+  "code_warning": null,
+  "torch_version": "2.11.0+cu128",
+  "transformers_version": "5.18.0",
+  "gpu": "NVIDIA H200",
+  "updated": "2026-12-22T00:11:26",
+  "written": {
+    "papers": 198,
+    "empty_pools": 0,
+    "windows": 14464,
+    "statuses": {
+      "abstain": 549,
+      "invalid": 7,
+      "partial": 85,
+      "truncated": 3,
+      "valid": 13820
+    }
+  }
+}
